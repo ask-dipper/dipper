@@ -3,6 +3,7 @@ import type { Listing } from "@dipper/core/browser";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { DiscoverPage } from "./discover.tsx";
+import { skillApi } from "./skill-api.ts";
 import { catalogueApi } from "./catalogue-api.ts";
 
 test("an editor can inspect sample rows, change the period and use a template in one action", async () => {
@@ -65,6 +66,22 @@ test("Discover opens a readable detail and refreshes both tabs after saving", as
   vi.spyOn(catalogueApi, "get").mockImplementation(async () =>
     Promise.resolve({ ...item, method: "Read the metrics." }),
   );
+  vi.spyOn(skillApi, "get").mockResolvedValue({
+    ...item,
+    kind: "built-in",
+    version: 1,
+    inputs: [],
+    name: "my-data",
+    instructions: "Read the metrics.",
+    enabled: true,
+    pending: false,
+    canRun: true,
+    canEdit: false,
+    canSwitch: false,
+    canReview: false,
+    canCopy: true,
+    hasAccess: true,
+  });
   const save = vi.spyOn(catalogueApi, "save").mockImplementation(async () => {
     item = { ...item, saved: true, library: ["All in library", "Saved for later"] };
     return Promise.resolve(item);

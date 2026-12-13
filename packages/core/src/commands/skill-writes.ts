@@ -2,6 +2,7 @@
 // everyone's answers, so only admins and developers write them, from the chat or the CLI, and they
 // publish with no approval. They manage every skill, even one whose access leaves them out. Each
 // change commits like a publish.
+import { personalSkills } from "../skills/personal.ts";
 import { removingSkill, type AfterRemoval } from "../notes/removal.ts";
 import { changeHomes } from "../notes/lifecycle.ts";
 import { readFile } from "node:fs/promises";
@@ -53,7 +54,7 @@ export const skillPreview = defineCommand({
     const own = await readFile(join(context.repoDir, file), "utf8").catch(ifMissing(null));
     const replaces = own ?? (await builtInText(skill));
     const saved = withEnding(text);
-    const warnings = await checked(context, skill, saved, own === null);
+    const warnings = await checkPublication(context, skill, saved, own === null);
     return { result: { file, text: saved, replaces, warnings } };
   },
 });
@@ -80,7 +81,10 @@ export const skillPublish = defineCommand({
           return {
             text: saved,
             message: `${before === undefined ? "Add" : "Change"} skill ${skill}`,
-            result: { file, warnings: await checked(context, skill, saved, before === undefined) },
+            result: {
+              file,
+              warnings: await checkPublication(context, skill, saved, before === undefined),
+            },
           };
         },
         () => {
@@ -141,12 +145,16 @@ async function builtInText(name: string): Promise<string | null> {
  * declare, and, for a skill the client doesn't have yet, a client that already has as many skills
  * as it can, built-in ones included. A client's version of a built-in skill replaces it.
  */
-async function checked(
+export async function checkPublication(
   context: Context,
   skill: string,
   text: string,
   added: boolean,
+  approving = false,
 ): Promise<string[]> {
+  if (added && !approving && personalSkills.find(context, `skill:${skill}`)) {
+    throw new CommandError("conflict", "Use another name for this workspace skill.");
+  }
   const { skill: read, problems, warnings } = checkSkill(skill, text);
   const access = await readAccessFile(context.repoDir);
   const all = [...problems, ...unknownGroups(read, listGroups(access))];

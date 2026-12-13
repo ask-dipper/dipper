@@ -3,6 +3,14 @@
 // keeps the same browser API. dependency-cruiser.config.js enforces the Node-free boundary.
 export { CommandEnvelope } from "./command-envelope.ts";
 export {
+  SkillDetail,
+  type CreateSkill,
+  type EditSkill,
+  type ReviewSkill,
+  type CopySkill,
+  type SwitchSkill,
+} from "./skills/personal-schema.ts";
+export {
   QuestionView,
   type DraftQuestion,
   type UpdateQuestion,

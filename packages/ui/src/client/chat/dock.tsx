@@ -16,8 +16,8 @@ import {
   type RefObject,
   type ReactNode,
 } from "react";
-import { reportDraftChanged, useSkillsChanges } from "../data/change-signal.ts";
-import { settle, useLoad } from "../data/load.ts";
+import { reportDraftChanged } from "../data/change-signal.ts";
+import { useLoad } from "../data/load.ts";
 import { OpenAppProvider, openAppStore, useOpenApp, type OpenAppStore } from "../data/open-app.ts";
 import { download, fromBase64 } from "../download.ts";
 import { useDockSelection, InspectionProvider, type Inspector } from "../inspection.tsx";
@@ -135,29 +135,10 @@ function useAnswerTools(api: ChatApi, options: ToolsFor): AnswerTools {
 
 const NO_SKILLS: readonly SkillSummary[] = [];
 
-/**
- * The skills the person can run, read again whenever the agent publishes or removes one. None
- * until they load, and the last list when a reading fails.
- */
+/** Re-read after writes and when returning to a tab where someone revoked access. */
 function useSkillList(api: ChatApi | undefined): readonly SkillSummary[] {
-  const changes = useSkillsChanges();
-  const load = api?.skills;
-  const [skills, setSkills] = useState(NO_SKILLS);
-  useEffect(() => {
-    if (load === undefined) {
-      return undefined;
-    }
-    let live = true;
-    void settle(load()).then((read) => {
-      if (live && read.state === "loaded") {
-        setSkills(read.value);
-      }
-    });
-    return () => {
-      live = false;
-    };
-  }, [load, changes]);
-  return skills;
+  const list = useCurrent(api?.skills);
+  return list.state === "loaded" ? list.value : NO_SKILLS;
 }
 
 interface ChatListsProps {

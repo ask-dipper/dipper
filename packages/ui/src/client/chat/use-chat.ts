@@ -7,7 +7,6 @@ import {
   reportEventsChanged,
   reportHubChanged,
   reportRoutinesChanged,
-  reportSkillsChanged,
   reportWrote,
   subscribeRoutinesChanged,
 } from "../data/change-signal.ts";
@@ -68,9 +67,6 @@ function reportChanges(tool: string): void {
   reportWrote();
   if (tool.startsWith("event.")) {
     reportEventsChanged();
-  }
-  if (tool.startsWith("skill.")) {
-    reportSkillsChanged();
   }
   if (tool.startsWith("app.")) {
     reportDraftChanged();

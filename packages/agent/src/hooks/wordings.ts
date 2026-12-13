@@ -27,6 +27,20 @@ import { fieldsOf, writeTarget } from "../conversations/write-input.ts";
 import { batchQuestion, type Worded, type Wording } from "./approval.ts";
 import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
 
+
+function skillWording(input: unknown): Wording {
+  const d = fieldsOf(input);
+  const editing = d.has("id");
+  const visibility = editing
+    ? `Changes the live method for everyone with access to ${String(d.get("id"))}. Withdraws any pending review.`
+    : `Intended audience · ${String(d.get("intendedAudience"))}. Only you can run it until you share it.`;
+  return {
+    question: editing ? "Apply these skill changes?" : "Save this skill privately?",
+    allowing: [d.get("title"), d.get("description"), d.get("instructions"), visibility].join(
+      "\n\n",
+    ),
+  };
+}
 function questionWording(input: unknown): Wording {
   const data = fieldsOf(input);
   const edit = data.has("id");
@@ -132,6 +146,9 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
       };
     },
   ],
+  ["skill.create", skillWording],
+  ["skill.edit", skillWording],
+  ["skill.share", shareWording],
   ["question.create", questionWording],
   ["question.update", questionWording],
   ["question.share", shareWording],
