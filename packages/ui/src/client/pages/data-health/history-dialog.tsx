@@ -22,7 +22,7 @@ import {
   DialogTitle,
 } from "../../../vendor/shadcn/dialog.tsx";
 import { errorMessage } from "../../data/load.ts";
-import type { HistoryAsk, TrimHistoryCommands } from "../../stack-api.ts";
+import type { HealthCommands } from "../../stack-api.ts";
 import { Block } from "../../states/skeleton.tsx";
 import { TileError } from "../../states/tile-states.tsx";
 import { ExtendHistory } from "./extend-history.tsx";
@@ -38,10 +38,10 @@ type OneLoad = LoadList["loads"][number];
 
 /** What a developer does with a load's history. */
 export interface HistoryChanges {
-  readonly extendHistory: (load: string, from: string) => Promise<void>;
-  readonly startHistory: (ask: HistoryAsk) => Promise<HistoryStarted>;
-  readonly cancelHistory: (id: string) => Promise<HistoryLoad>;
-  readonly trim?: TrimHistoryCommands;
+  readonly api: Pick<
+    HealthCommands,
+    "extendHistory" | "startHistory" | "cancelHistory" | "trimHistory"
+  >;
   /** Reads the runs again, once a history load starts or is canceled. */
   readonly started: () => void;
 }
@@ -84,7 +84,7 @@ interface TrimControlProps extends Pick<DialogProps, "reading" | "changes" | "cl
 
 function TrimControl({ reading, load, changes, clock }: TrimControlProps): ReactNode {
   const { history, refresh } = reading;
-  if (changes?.trim === undefined || history.state !== "loaded") {
+  if (changes === undefined || history.state !== "loaded") {
     return null;
   }
   const shown = history.value;
@@ -98,7 +98,7 @@ function TrimControl({ reading, load, changes, clock }: TrimControlProps): React
     <HistoryTrim
       key={shown.trimBlocked}
       blockedReason={shown.trimBlocked}
-      api={changes.trim}
+      api={changes.api.trimHistory}
       load={load}
       latest={shown.days.last}
       retainFrom={shown.retainFrom}
@@ -116,7 +116,7 @@ function TrimControl({ reading, load, changes, clock }: TrimControlProps): React
 function historyExtension(
   load: string,
   history: LoadHistory | undefined,
-  extend: HistoryChanges["extendHistory"] | undefined,
+  extend: HealthCommands["extendHistory"] | undefined,
   refresh: () => void,
 ): ReactNode {
   if (
@@ -163,7 +163,7 @@ export function HistoryDialog({ load, reading, changes, clock, close }: DialogPr
           </DialogDescription>
         </DialogHeader>
         <RetentionNote history={shown} />
-        {historyExtension(load.name, shown, changes?.extendHistory, refresh)}
+        {historyExtension(load.name, shown, changes?.api.extendHistory, refresh)}
         <Problem text={problem} className="text-[13px] text-bad" />
         {history.state === "loading" ? (
           <div role="status" aria-label="Reading the load’s days" className="flex flex-col gap-3">
@@ -221,7 +221,7 @@ function useActs(load: string, refresh: () => void, changes: HistoryChanges | un
         : (span, reload) => {
             setStarting(true);
             void attempt(async () => {
-              setAfter(await changes.startHistory({ load, ...span, reload }));
+              setAfter(await changes.api.startHistory({ load, ...span, reload }));
             }).finally(() => {
               setStarting(false);
             });
@@ -231,7 +231,7 @@ function useActs(load: string, refresh: () => void, changes: HistoryChanges | un
         ? undefined
         : (id) => {
             void attempt(async () => {
-              await changes.cancelHistory(id);
+              await changes.api.cancelHistory(id);
             });
           },
     starting,
