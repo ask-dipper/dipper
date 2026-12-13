@@ -17,6 +17,8 @@ import { Problem } from "../../states/problem.tsx";
 import { catalogueApi } from "./catalogue-api.ts";
 import { objectPath } from "../context/notes-api.ts";
 import { RequestDetail } from "./request.tsx";
+import { CollectionPage } from "./collection.tsx";
+import { discoverPath } from "./catalogue-api.ts";
 import { TemplatePanel } from "./template.tsx";
 import { ItemIcon, ListingStatus } from "./rows.tsx";
 
@@ -87,6 +89,13 @@ interface DetailProps {
   close: () => void;
 }
 function Details({ item, close }: DetailProps) {
+  if (item.category === "Collections") {
+    return (
+      <CollectionPage id={item.id}>
+        <SaveButton item={item} />
+      </CollectionPage>
+    );
+  }
   if (item.category === "Requests") {
     return <RequestDetail id={item.id} />;
   }
@@ -136,7 +145,7 @@ function Body({ item, close, panel }: DetailProps & { panel: boolean }) {
   const Title = panel ? DialogTitle : "h1";
   const Description = panel ? DialogDescription : "p";
   return (
-    <div className="grid min-w-0 content-start gap-5 text-sm wrap-anywhere">
+    <div className="mx-auto grid w-full max-w-[720px] min-w-0 content-start gap-5 text-sm wrap-anywhere">
       {!panel && (
         <Button variant="ghost" size="sm" className="justify-self-start" onClick={close}>
           <ArrowLeft /> Discover
@@ -149,6 +158,21 @@ function Body({ item, close, panel }: DetailProps & { panel: boolean }) {
       <Title className="text-[28px] leading-tight font-bold tracking-tight">{item.title}</Title>
       <Description className="text-sm text-fg-2">{item.description}</Description>
       <Details item={item} close={close} />
+      {item.collections !== undefined && (
+        <section className="grid gap-2 border-t border-border pt-3">
+          <h2 className="font-semibold">Included in</h2>
+          {item.collections.map((c, i) => (
+            <Link
+              key={c.id}
+              className="text-info hover:underline"
+              href={discoverPath(c.id, c.started)}
+            >
+              {c.title}
+              {c.started && ` · Checklist ${String(i)}`}
+            </Link>
+          ))}
+        </section>
+      )}
     </div>
   );
 }

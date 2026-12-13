@@ -76,7 +76,8 @@ function Browse({ items, library }: ViewProps) {
   const [ready, setReady] = useState(false);
   const shown = items.filter(
     (item) =>
-      (library || (item.category !== "Apps" && item.category !== "Requests")) &&
+      (library ||
+        (item.libraryOnly !== true && item.category !== "Apps" && item.category !== "Requests")) &&
       matchesListing(item, {
         text: words,
         ...(category === "All" ? {} : { category }),

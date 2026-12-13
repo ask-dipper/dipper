@@ -41,6 +41,12 @@ export const Listing = Type.Object(
     action: Type.String(),
     saved: Type.Boolean(),
     library: Type.Array(LibraryFilter),
+    libraryOnly: Type.Optional(Type.Boolean()),
+    collections: Type.Optional(
+      Type.Array(
+        Type.Object({ id: ListingId, title: Type.String(), started: Type.Boolean() }, strict),
+      ),
+    ),
     path: Type.Optional(Type.String()),
     method: Type.Optional(Type.String()),
     prompt: Type.Optional(Type.String()),

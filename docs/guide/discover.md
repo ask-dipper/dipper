@@ -1,7 +1,7 @@
 ---
 title: Find and save work in Discover
 for: everyone
-commands: [catalogue.list, catalogue.get, catalogue.save, template.get, template.use, template.create, template.share, request.preview, request.send, request.get, request.fulfil, request.cancel]
+commands: [catalogue.list, catalogue.get, catalogue.save, template.get, template.use, template.create, template.share, request.preview, request.send, request.get, request.fulfil, request.cancel, collection.create, collection.get, collection.start, collection.change, collection.verify]
 ---
 
 # Find and save work in Discover
@@ -34,7 +34,15 @@ and the dependency before sending. Track the request in Library. You can cancel 
 is pending. A workspace developer sees it under For review and can record evidence that
 setup can proceed. You still have to try and check the result.
 
-You can also ask Dipper to find an item in Discover or list your saved items.
+Choose a collection to see the results and who can set them up. Start a private checklist
+or use New collection to design your own. Follow a result to its Discover item or reuse
+an app you already have. Skip optional steps you don't want to count. While you wait for
+a developer, keep working on other results.
+
+After setup, verify each included result with what you observed. Reopen the checklist from
+Library or ask Dipper in any chat to pick up where you left off. Download the current
+checklist as Markdown or use Revise choice to clear a result and check it again. Starting
+another copy leaves the first checklist alone.
 
 ## What changes and where
 

@@ -92,6 +92,13 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
   ["app.workbook.edit", editWorkbookWording],
   ["app.workbook.refresh", refreshWorkbookWording],
   [
+    "collection.verify",
+    (input) => ({
+      question: `Have you checked the result for ${String(fieldsOf(input).get("step"))}?`,
+      allowing: `This marks one collection result verified with your evidence.\n\n${String(fieldsOf(input).get("evidence"))}`,
+    }),
+  ],
+  [
     "note.save",
     (input) => {
       const fields = fieldsOf(input);

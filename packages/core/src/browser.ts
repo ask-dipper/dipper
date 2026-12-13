@@ -32,6 +32,13 @@ export {
   type TemplateDays,
 } from "./discover/template-schema.ts";
 export { CreatedApp } from "./apps/drafts/schema.ts";
+export {
+  Checklist,
+  type ResultStep,
+  type CreateCollection,
+  type ChangeStep,
+  type VerifyStep,
+} from "./discover/collection-schema.ts";
 export { RequestPreview, RequestView } from "./discover/request-schema.ts";
 export { NoteObject, NoteObjects, References, type LinkNote } from "./notes/object-schema.ts";
 export type { ErrorCode } from "./errors.ts";

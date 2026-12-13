@@ -1,4 +1,11 @@
 import type { Category, Listing, CreateTemplate } from "@dipper/core/browser";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "../../../vendor/shadcn/dropdown-menu.tsx";
+import { NewCollection } from "./new-collection.tsx";
 import { Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -57,7 +64,7 @@ export function ChooseApp({
   );
 }
 
-const choices = ["From scratch", "From an app"].map((label) => ({ label, value: label }));
+const startChoices = ["From scratch", "From an app"].map((label) => ({ label, value: label }));
 type FieldChange = (value: string) => void;
 function SourceFields({
   start,
@@ -81,7 +88,7 @@ function SourceFields({
       <Segmented
         label="Starting point"
         look="range"
-        choices={choices}
+        choices={startChoices}
         value={start}
         onChange={choose}
       />
@@ -189,6 +196,22 @@ function DraftForm({ close }: { close: () => void }) {
   );
 }
 
+const creationOptions = [
+  {
+    category: "App templates",
+    title: "New app template",
+    description:
+      "Start privately. Reusing an app keeps its layout and leaves the original unchanged.",
+  },
+  {
+    category: "Collections",
+    title: "New collection",
+    description:
+      "Create a private template with at least one required result. Only you can see your checklists.",
+  },
+] as const;
+type Option = (typeof creationOptions)[number];
+
 export function NewItem({
   items,
   category,
@@ -196,35 +219,32 @@ export function NewItem({
   items: Listing[];
   category: Category | "All";
 }): ReactNode {
-  const [open, show] = useState(false);
-  if (
-    (category !== "All" && category !== "App templates") ||
-    !items.some((item) => item.category === "App templates" && item.ready)
-  ) {
-    return null;
-  }
+  const [selected, selectOption] = useState<Option>();
+  const close = () => {
+    selectOption(undefined);
+  };
   return (
     <>
-      <Button
-        onClick={() => {
-          show(true);
+      <NewButton category={category} items={items} selectOption={selectOption} />
+      <Dialog
+        open={selected !== undefined}
+        onOpenChange={(open) => {
+          if (!open) {
+            close();
+          }
         }}
       >
-        <Plus />
-        New app template
-      </Button>
-      <Dialog open={open} onOpenChange={show}>
-        <DialogContent className="max-h-[90dvh] overflow-auto rounded-card border-0 bg-card">
-          <DialogTitle>New app template</DialogTitle>
-          <DialogDescription>
-            Start privately. Reusing an app keeps its layout and leaves the original unchanged.
-          </DialogDescription>
-          <DraftForm
-            close={() => {
-              show(false);
-            }}
-          />
-        </DialogContent>
+        {selected && (
+          <DialogContent className="max-h-[90dvh] overflow-auto rounded-card border-0 bg-card">
+            <DialogTitle>{selected.title}</DialogTitle>
+            <DialogDescription>{selected.description}</DialogDescription>
+            {selected.category === "Collections" ? (
+              <NewCollection items={items} close={close} />
+            ) : (
+              <DraftForm close={close} />
+            )}
+          </DialogContent>
+        )}
       </Dialog>
     </>
   );
@@ -265,5 +285,61 @@ function TemplateButtons({
         </Button>
       )}
     </div>
+  );
+}
+
+function NewButton({
+  items,
+  category,
+  selectOption,
+}: {
+  items: Listing[];
+  category: Category | "All";
+  selectOption: (value: Option) => void;
+}) {
+  const choices = creationOptions.filter(
+    (option) =>
+      (category === "All" || option.category === category) &&
+      (option.category !== "App templates" ||
+        items.some((i) => i.category === "App templates" && i.ready)),
+  );
+  const [first] = choices;
+  if (!first) {
+    return null;
+  }
+  return (
+    <>
+      {category === "All" ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button>
+              <Plus />
+              New
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {choices.map((option) => (
+              <DropdownMenuItem
+                key={option.category}
+                onSelect={() => {
+                  selectOption(option);
+                }}
+              >
+                {option.title}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : (
+        <Button
+          onClick={() => {
+            selectOption(first);
+          }}
+        >
+          <Plus />
+          {first.title}
+        </Button>
+      )}
+    </>
   );
 }

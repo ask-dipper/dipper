@@ -1,0 +1,143 @@
+import { expect, it } from "vitest";
+import { libraryFixture, type LibraryFixture } from "../test/library.ts";
+import { answer } from "../test/result.ts";
+import { RequestPreview, RequestView } from "../discover/request-schema.ts";
+import { Checklist } from "../discover/collection-schema.ts";
+import { Listing } from "../discover/schema.ts";
+const template = { id: "collection:stock" };
+const owner = "sam";
+async function first(call: LibraryFixture["call"]) {
+  return answer(Checklist, await call(owner, "collection.start", template));
+}
+it("starts a separate private copy each time and links back without showing another person's work", async () => {
+  const { call } = await libraryFixture();
+  const plan = answer(Checklist, await call(owner, "collection.get", template));
+  expect(plan).toMatchObject({ started: false, total: 3, verified: 0 });
+  expect(plan.steps[0]?.permission).toMatch(/editor/i);
+  const started = await first(call);
+  const other = await first(call);
+  expect(other.id).not.toBe(started.id);
+  const linked = answer(
+    Listing,
+    await call(owner, "catalogue.get", { id: "template:cover" }),
+  ).collections?.map((c) => c.id);
+  expect(linked).toContain(template.id);
+  expect(linked).toContain(started.id);
+  expect(JSON.stringify(await call("li", "catalogue.get", { id: "template:cover" }))).not.toContain(
+    started.id,
+  );
+  for (const name of ["collection.get", "collection.start", "catalogue.get"]) {
+    expect(await call("li", name, { id: started.id })).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+  }
+  expect(await call(owner, "collection.start", { id: started.id })).toMatchObject({ ok: false });
+});
+it("restores accepted choices, requests and evidence in a new chat and reopens without counting setup", async () => {
+  const { call } = await libraryFixture();
+  let list = await first(call);
+  const { id } = list;
+  const read = async () =>
+    answer(Checklist, await call(owner, "collection.get", { id }, { surface: { name: "chat" } }));
+  const change = async (step: string, action: string, app?: string) =>
+    call(owner, "collection.change", {
+      id,
+      version: list.version,
+      step,
+      action,
+      ...(app !== undefined ? { app } : {}),
+    });
+  const check = async (step: string, evidence: string) =>
+    call(owner, "collection.verify", { id, version: list.version, step, evidence });
+  expect(await change("template:cover", "Skip")).toMatchObject({ ok: false });
+  expect(await check("example:low", "Too early")).toMatchObject({ ok: false });
+  list = answer(Checklist, await change("template:cover", "Reuse", "sales"));
+  expect(list.markdown).toContain("Weekly sales");
+  expect(list.verified).toBe(0);
+  list = answer(Checklist, await change("example:buy", "Skip"));
+  expect(list.total).toBe(2);
+  const dependency = "Inventory";
+  const { audience } = answer(RequestPreview, await call(owner, "request.preview", { dependency }));
+  const request = answer(RequestView, await call(owner, "request.send", { dependency, audience }));
+  expect(await change("example:low", "Set up")).toMatchObject({ ok: false });
+  list = answer(Checklist, await check("template:cover", "Matched the cover figures."));
+  expect(list.markdown).toContain("Waiting on developer");
+  expect(list.markdown).toContain("Skipped");
+  expect(list.markdown).toContain("Matched the cover figures.");
+  expect(list).toMatchObject({ verified: 1, total: 2, complete: false });
+  expect(await read()).toEqual(list);
+  expect(
+    await call("omar", "request.fulfil", {
+      id: request.id,
+      version: request.version,
+      evidence: "Inventory populated.",
+    }),
+  ).toMatchObject({ ok: true });
+  list = await read();
+  expect(list.verified).toBe(1);
+  expect(list.markdown).toContain("Inventory populated.");
+  expect(await check("example:low", "Before setup")).toMatchObject({ ok: false });
+  list = answer(Checklist, await change("example:low", "Set up"));
+  expect(list.complete).toBe(false);
+  expect(await check("example:low", "  ")).toMatchObject({ ok: false });
+  list = answer(Checklist, await check("example:low", "The test identified the right products."));
+  expect(list).toMatchObject({ verified: 2, total: 2, complete: true });
+  expect(await call(owner, "catalogue.get", template)).toMatchObject({
+    result: { status: "Complete" },
+  });
+  expect(await call(owner, "catalogue.list", { library: "Completed" })).toMatchObject({
+    result: [{ id, status: "Complete" }],
+  });
+  list = answer(Checklist, await change("example:buy", "Reset"));
+  expect(list).toMatchObject({ complete: false, verified: 2, total: 3 });
+  list = answer(Checklist, await change("template:cover", "Reset"));
+  expect(list.verified).toBe(1);
+  expect((await first(call)).verified).toBe(0);
+  expect(
+    JSON.stringify(await call(owner, "catalogue.list", { library: "Completed" })),
+  ).not.toContain(id);
+});
+it("refuses hidden apps, stale changes, empty outcomes and private-template access, including after revocation", async () => {
+  const { call } = await libraryFixture();
+  const step = { item: "template:cover", result: "Check the daily rate.", optional: false };
+  const input = { title: "My inventory", description: "A fresh look", steps: [step] };
+  const draft = answer(Listing, await call(owner, "collection.create", input));
+  expect(
+    await call(owner, "collection.create", { ...input, steps: [{ ...step, optional: true }] }),
+  ).toMatchObject({ ok: false });
+  expect(await call(owner, "collection.create", { ...input, steps: [step, step] })).toMatchObject({
+    ok: false,
+  });
+  expect(await call("li", "collection.get", { id: draft.id })).toMatchObject({ ok: false });
+  const { id, version } = answer(
+    Checklist,
+    await call(owner, "collection.start", { id: draft.id }),
+  );
+  const inputChange = { id, version, step: step.item, action: "Reuse", app: "sales" };
+  expect(await call("li", "collection.change", inputChange)).toMatchObject({ ok: false });
+  expect(await call(owner, "collection.change", { ...inputChange, app: "missing" })).toMatchObject({
+    ok: false,
+  });
+  expect(await call(owner, "collection.change", inputChange)).toMatchObject({ ok: true });
+  expect(await call(owner, "collection.change", inputChange)).toMatchObject({
+    ok: false,
+    error: { code: "conflict" },
+  });
+  expect(await call("li", "app.set", { app: "sales", title: "Another title" })).toMatchObject({
+    ok: true,
+  });
+  const latest = answer(Checklist, await call(owner, "collection.get", { id }));
+  expect(latest.markdown).toContain("Another title");
+  expect(await call("li", "app.set", { app: "sales", archived: true })).toMatchObject({ ok: true });
+  const denied = answer(Checklist, await call(owner, "collection.get", { id }));
+  expect(JSON.stringify(denied)).not.toContain("Another title");
+  expect(
+    await call(owner, "collection.verify", {
+      id,
+      version: latest.version,
+      step: step.item,
+      evidence: "yes",
+    }),
+  ).toMatchObject({ ok: false });
+});
