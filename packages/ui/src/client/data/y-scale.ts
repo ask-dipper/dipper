@@ -5,9 +5,15 @@ import { extentOf, niceYDomain, stackExtent, type Extent } from "@dipper/charts"
 import type { ChartSeries } from "./series.ts";
 
 /** The ends a y_axis sets, either or both. */
-export interface Ends {
+interface Ends {
   readonly min?: number | undefined;
   readonly max?: number | undefined;
+}
+
+/** What a chart contributes to a scale: the values it draws and the ends it sets. */
+export interface ScaleMember extends Ends {
+  readonly scale?: string;
+  readonly extent: Extent;
 }
 
 /** Room past the values, as Bklit leaves when it fits an axis, so a bar's top isn't the plot's. */
@@ -29,12 +35,17 @@ export function drawnExtent(
   return { min: Math.min(min, ...levels), max: Math.max(max, ...levels) };
 }
 
-/** The extent covering all of these, as the charts in one scale share. */
-export function unionOf(extents: readonly Extent[]): Extent {
-  return {
-    min: Math.min(0, ...extents.map(({ min }) => min)),
-    max: Math.max(0, ...extents.map(({ max }) => max)),
-  };
+/** Each chart covers the whole scale. Any chart in it can set either end for them all. */
+export function sharedDomain(own: ScaleMember, members: readonly ScaleMember[]): [number, number] {
+  let { min, max } = own;
+  let { min: low, max: high } = own.extent;
+  for (const member of members) {
+    min ??= member.min;
+    max ??= member.max;
+    low = Math.min(low, member.extent.min);
+    high = Math.max(high, member.extent.max);
+  }
+  return fixedDomain({ min: low, max: high }, { min, max });
 }
 
 /**

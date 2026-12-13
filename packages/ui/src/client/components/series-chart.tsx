@@ -245,12 +245,15 @@ function useFixedDomains(
     twoAxes: ValueAxes | undefined;
   },
 ): ValueAxes["domains"] {
-  const extent = useMemo(
-    () => drawnExtent(drawn, data.series, { stacked, levels: reference.map(({ value }) => value) }),
-    [drawn, data.series, stacked, reference],
-  );
-  const [low, high] =
-    useYDomain(id, twoAxes === undefined && !percent ? yAxis : undefined, extent) ?? [];
+  const axis = twoAxes === undefined && !percent ? yAxis : undefined;
+  const entry = useMemo(() => {
+    if (axis === undefined) {
+      return undefined;
+    }
+    const levels = reference.map(({ value }) => value);
+    return { ...axis, extent: drawnExtent(drawn, data.series, { stacked, levels }) };
+  }, [axis, drawn, data.series, stacked, reference]);
+  const [low, high] = useYDomain(id, entry) ?? [];
   return useMemo(() => {
     if (percent) {
       return PERCENT_DOMAIN;
