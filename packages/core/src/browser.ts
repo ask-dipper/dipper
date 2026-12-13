@@ -451,3 +451,11 @@ export {
   traceConnected,
   type LineageTarget,
 } from "./lineage/graph.ts";
+export {
+  WorkingKey,
+  WorkingNotes,
+  WorkingNote,
+  nextChecks,
+  workingTitle,
+  type ChangeWorking,
+} from "./notes/working-schema.ts";

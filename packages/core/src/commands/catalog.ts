@@ -45,6 +45,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     web: "Read a web page.",
   }),
   ...cliTask("apps", {
+    working: "Resume unfinished investigations from chat.",
     example: "Try a routine or alert without activating it.",
     question: "Ask or share reusable questions in Discover.",
     collection: "Start a collection, resume a private checklist and verify results.",

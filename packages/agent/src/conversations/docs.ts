@@ -1,6 +1,7 @@
 // The documents Dipper keeps beside each transcript in Pi Durable. Each is committed atomically
 // with the work that changes it, so a restart finds them as they were.
 import { defineDoc, defineDocFamily } from "@earendil-works/pi-durable";
+import { WorkingKey } from "@dipper/core";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { FollowedRun, DiscoveryActivity, Speed } from "../browser.ts";
@@ -80,6 +81,7 @@ const Page = Type.Object({
   scope: Type.Optional(Type.Array(Type.String())),
   withoutNote: Type.Optional(Type.String()),
   preview: Type.Optional(Type.String()),
+  working: Type.Optional(WorkingKey),
   /** The page context as the AI model reads it. */
   text: Type.String(),
 });

@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Keep a private working note for seven days and resume an unfinished investigation in a new chat while you still have access to the evidence. Upgrade step: none.
+
 - See how Shopify sales is defined, what it needs and which files differ before setting it up or reviewing updates in chat. Upgrade step: none.
 
 - Browse connectors and see which sources are loading or unused. Developers can enter a key securely, start setup and confirm before turning a source off. Upgrade step: none.

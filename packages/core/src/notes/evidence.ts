@@ -106,7 +106,9 @@ export function resolveNotes(ctx: NoteContext, input: Lookup): Source[] {
       ids.add(parent);
     }
   }
-  const scoped = [...ctx.objects.values()].filter((e) => ids.has(e.object.id)).map(objectSource);
+  const scoped = [...ctx.objects.values()]
+    .filter((e) => e.object.kind !== "Conversation" && ids.has(e.object.id))
+    .map(objectSource);
   const explicit = notes.filter((n) => ids.has(n.id));
   const others = notes.filter((n) => !ids.has(n.id) && inScope(n, ids));
   const always = others.filter((n) => n.inclusion === "Always include");

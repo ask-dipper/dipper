@@ -68,6 +68,22 @@ changes** in Context. Suggestions are private and won't guide a new answer. Appr
 creates an unverified note. If someone else edits the original, review it and ask for a
 fresh suggestion.
 
+### Resume an unfinished investigation
+
+Ask Dipper to leave a working note while checking a discrepancy, such as missing refunds.
+Review the next check, the day to look at and the sources, then choose **Allow**.
+Open **Personal** in Context to edit the check, reopen its original chat, remove it or
+choose **Resume in new chat**. You can also ask Dipper to resume by topic.
+
+Only you see the lead. Dipper checks access to its original chat and every source again.
+It keeps the topic, next check, optional date and source IDs separate from approved notes.
+The lead expires **seven days** after creation, even if you edit it. Removing its original
+chat clears it sooner. A working note never supplies verified evidence or preferences.
+
+Removing a conversation also removes its exclusive approved notes. A note that another
+item still references moves to standalone Context for your review and stays private.
+Removing a chat from history doesn't erase the stored transcript.
+
 ### Follow a number to its source
 
 In an app, open **App context** or choose the book on a chart. In Metrics, choose

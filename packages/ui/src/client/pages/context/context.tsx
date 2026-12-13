@@ -24,6 +24,7 @@ import { noteApi, contextPath } from "./notes-api.ts";
 import { NoteEditor, blankNote } from "./editor.tsx";
 import { Reader, DownloadNote } from "./reader.tsx";
 import { PendingReviews } from "./suggestions.tsx";
+import { useWorking, WorkingReader } from "./working.tsx";
 import { Filters, NoteRows } from "./filters.tsx";
 
 interface PaneProps {
@@ -122,7 +123,8 @@ function Library({ notes, canShare, homes, object }: LibraryProps) {
   const requested = query.get("note");
   const template = noteTypes.find((t) => t === query.get("type")) ?? "Note";
   const matches = notes.filter((note) => matchesNote(note, filter));
-  const active = requested ?? matches[0]?.id;
+  const working = useWorking(filter, object === undefined);
+  const active = requested ?? matches[0]?.id ?? working.items[0]?.id;
   const open = (id?: string) => {
     navigate(contextPath(id, object?.id));
   };
@@ -146,31 +148,8 @@ function Library({ notes, canShare, homes, object }: LibraryProps) {
         }}
       />
       <div className="grid min-w-0 items-start gap-5 md:grid-cols-[minmax(260px,30%)_minmax(0,1fr)]">
-        <NoteRows notes={matches} active={active} open={open} />
-        <section className="min-w-0 rounded-card bg-card p-5 shadow-card sm:p-6">
-          {active === "new" ? (
-            <CreateNote
-              homes={homes}
-              key={template}
-              initial={{
-                ...blankNote(),
-                type: template,
-                home: template === "Preference" ? "personal" : (object?.id ?? "personal"),
-              }}
-              canShare={canShare}
-              done={done}
-              cancel={() => {
-                open();
-              }}
-            />
-          ) : active === undefined ? (
-            <p className="text-sm text-fg-2">
-              Start a new note or import Markdown to keep useful context here.
-            </p>
-          ) : (
-            <OpenNote homes={homes} key={active} id={active} canShare={canShare} done={done} />
-          )}
-        </section>
+        <NoteRows notes={matches} active={active} open={open} working={working} />
+        <ActiveReader {...{ active, working, open, template, object, homes, canShare, done }} />
       </div>
     </>
   );
@@ -252,5 +231,57 @@ function LibraryHeader({
         </Button>
       )}
     </div>
+  );
+}
+
+interface ActiveProps extends PaneProps {
+  active: string | undefined;
+  working: ReturnType<typeof useWorking>;
+  open: (id?: string) => void;
+  template: NoteInput["type"];
+  object: NoteObject | undefined;
+}
+function ActiveReader({
+  active,
+  working,
+  open,
+  template,
+  object,
+  homes,
+  canShare,
+  done,
+}: ActiveProps) {
+  const lead = working.items.find((row) => row.id === active);
+  return (
+    <section className="min-w-0 rounded-card bg-card p-5 shadow-card sm:p-6">
+      {lead ? (
+        <WorkingReader key={lead.id} note={lead} timezone={working.timezone} done={done} />
+      ) : active?.startsWith("working:") === true ? (
+        <p role="status">
+          {working.busy ? "Checking access…" : "This working note is no longer available."}
+        </p>
+      ) : active === "new" ? (
+        <CreateNote
+          homes={homes}
+          key={template}
+          initial={{
+            ...blankNote(),
+            type: template,
+            home: template === "Preference" ? "personal" : (object?.id ?? "personal"),
+          }}
+          canShare={canShare}
+          done={done}
+          cancel={() => {
+            open();
+          }}
+        />
+      ) : active === undefined ? (
+        <p className="text-sm text-fg-2">
+          Start a new note or import Markdown to keep useful context here.
+        </p>
+      ) : (
+        <OpenNote homes={homes} key={active} id={active} canShare={canShare} done={done} />
+      )}
+    </section>
   );
 }

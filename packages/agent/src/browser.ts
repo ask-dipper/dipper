@@ -18,6 +18,7 @@ import {
   Versioned as DiscoverSelection,
   ViewOpened,
   WorkbookSelection,
+  WorkingKey,
   WarehouseSource,
 } from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
@@ -462,6 +463,7 @@ export const NewMessage = Type.Object({
   typed: Type.Optional(Type.String({ maxLength: 20_000 })),
   withoutNote: Type.Optional(NoteId),
   preview: Type.Optional(DiscoverSelection),
+  working: Type.Optional(WorkingKey),
   images: Type.Optional(Type.Array(Attachment, { maxItems: MAX_IMAGES })),
   files: Type.Optional(Type.Array(CsvFile, { maxItems: MAX_FILES })),
   bar: Type.Optional(BarSelection),

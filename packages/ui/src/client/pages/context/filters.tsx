@@ -1,4 +1,5 @@
 import { noteStates, noteTypes, type NoteFilter, type NoteView } from "@dipper/core/browser";
+import { WorkingRow, type useWorking } from "./working.tsx";
 import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import { SearchBox } from "../../components/search-box.tsx";
@@ -59,15 +60,24 @@ export function Filters({ filter, change, notes }: FilterProps): ReactNode {
 export function NoteRows({
   notes,
   active,
+  working,
   open,
 }: {
   notes: NoteView[];
   active: string | undefined;
+  working: ReturnType<typeof useWorking>;
   open: (id: string) => void;
 }): ReactNode {
   return (
     <div className="max-h-64 min-w-0 overflow-y-auto rounded-card bg-card shadow-card md:max-h-[calc(100dvh-18rem)]">
-      {notes.length === 0 && <p className="p-5 text-sm text-fg-2">No matching notes.</p>}
+      {working.error !== undefined && (
+        <p className="p-5 text-sm text-fg-2" role="alert">
+          {working.error}
+        </p>
+      )}
+      {notes.length === 0 && working.items.length === 0 && !working.busy && (
+        <p className="p-5 text-sm text-fg-2">No matching notes.</p>
+      )}
       {notes.map((note) => (
         <button
           key={note.id}
@@ -91,6 +101,15 @@ export function NoteRows({
             {note.homeTitle} · {note.type}
           </span>
         </button>
+      ))}
+      {working.items.map((note) => (
+        <WorkingRow
+          key={note.id}
+          note={note}
+          timezone={working.timezone}
+          active={note.id === active}
+          open={open}
+        />
       ))}
     </div>
   );

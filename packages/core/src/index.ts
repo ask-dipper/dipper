@@ -202,3 +202,5 @@ export { says, saysQuoted, VALUE_TAG, type QuotedNumber } from "./chat/number-ta
 export { DEFAULT_THINKING_LEVEL, THINKING_LEVELS, ThinkingLevel } from "./chat/thinking.ts";
 export { COLORS, ICONS } from "@dipper/contracts";
 export { parseYaml } from "./parse.ts";
+export { WorkingKey, WorkingNote } from "./notes/working-schema.ts";
+export { clearConversation, sweepWorking } from "./notes/working-store.ts";

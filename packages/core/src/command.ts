@@ -88,6 +88,10 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly repoDir: string;
   /** Private Discover and Context records, outside the client repo. */
   readonly libraryDir?: string;
+  /** Live index of this caller’s chats. No titles or transcript content crosses this boundary. */
+  readonly conversations?: () => Promise<
+    readonly { readonly id: string; readonly createdAt: string }[]
+  >;
   /** Only on a retry that explicitly omits one Context note. */
   readonly withoutNote?: string;
   readonly models?: { readonly primary: string; readonly overview?: string } | undefined;

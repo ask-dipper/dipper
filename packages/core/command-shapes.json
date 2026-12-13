@@ -272,5 +272,10 @@
   "view.set": "394af191",
   "warehouse.get": "ec23b897",
   "warehouse.query": "1f541989",
-  "web.read": "289d4da1"
+  "web.read": "289d4da1",
+  "working.edit": "5547bd73",
+  "working.list": "046715f0",
+  "working.remove": "bd8831cc",
+  "working.resume": "ae55f391",
+  "working.save": "65f119a9"
 }

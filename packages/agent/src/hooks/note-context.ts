@@ -1,13 +1,14 @@
 // Add approved evidence only to this provider request. Pi never writes this extra
 // block to the transcript, so a later turn must pass today's access and expiry checks.
-import { escapeClosingTag, runCommand, Sources, type Source } from "@dipper/core";
+import { escapeClosingTag, runCommand, Sources, type Source, type Context } from "@dipper/core";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import type { Message } from "@earendil-works/pi-ai";
 import type { HookApi } from "@earendil-works/pi-durable";
 import Type from "typebox";
+import { workingForTurn } from "./working.ts";
 import { sourceOf } from "./results.ts";
 import { Value } from "typebox/value";
-import { PageDoc } from "../conversations/docs.ts";
+import { PageDoc, type PageState } from "../conversations/docs.ts";
 import { typedText } from "../conversations/skill-run.ts";
 import { callContext, type Runtime } from "../runtime.ts";
 
@@ -113,6 +114,9 @@ function appendData(user: Question, block: string): Question {
   return { ...user, content };
 }
 
+function unneeded(retry: boolean, working: unknown, sources: Source[]) {
+  return !retry && working === undefined && sources.length === 0;
+}
 export async function withNoteContext(
   runtime: Runtime,
   messages: readonly Message[],
@@ -130,8 +134,10 @@ export async function withNoteContext(
   if (user?.role !== "user") {
     return undefined;
   }
-  const scope = scopeOf(
-    [...(page?.scope ?? []), ...previewScope(page), ...opened(messages.slice(index + 1))],
+  const { working, scope } = await lookups(
+    ctx,
+    page,
+    messages.slice(index + 1),
     text,
     String(api.conversationId),
   );
@@ -140,13 +146,17 @@ export async function withNoteContext(
     return undefined;
   }
   const retry = ctx.withoutNote !== undefined;
-  if (!retry && reply.result.length === 0) {
+  if (unneeded(retry, working, reply.result)) {
     return undefined;
   }
-  const block = evidenceBlock(reply.result);
+  const block = [working?.block, evidenceBlock(reply.result)].filter(Boolean).join("\n");
   const addition: Message = {
     role: "system",
-    content: instructions(retry),
+    content:
+      instructions(retry) +
+      (working
+        ? " This private working note is only an unfinished check. Reopen its sources, never use it as evidence, a preference, a verified claim or authorization to make changes."
+        : ""),
     timestamp: ctx.now().getTime(),
   };
   return {
@@ -157,4 +167,20 @@ export async function withNoteContext(
       ...messages.slice(index + 1),
     ],
   };
+}
+
+async function lookups(
+  ctx: Context,
+  page: PageState | undefined,
+  steps: readonly Message[],
+  text: string,
+  conversation: string,
+) {
+  const working = await workingForTurn(ctx, page?.working, steps);
+  const scope = scopeOf(
+    [...(page?.scope ?? []), ...previewScope(page), ...opened(steps), ...(working?.scope ?? [])],
+    text,
+    conversation,
+  );
+  return { working, scope };
 }
