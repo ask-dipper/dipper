@@ -13,7 +13,7 @@ import { includeReferenceLines } from "./reference-line.tsx";
 import type { TimeSeriesChartInnerProps as FrameProps } from "./time-series-chart-frame.tsx";
 import { useChartInteraction } from "./use-chart-interaction.ts";
 import { useChartReveal, type ChartReveal } from "./use-chart-reveal.ts";
-import { buildYScalesFromDomains, getPrimaryYScale } from "./y-axis-scales.ts";
+import { buildYScales } from "./y-axis-scales.ts";
 import { computeYDomainsByAxis } from "./y-domain-utils.ts";
 import {
   bands,
@@ -139,18 +139,12 @@ function useTimeSeriesScales(
     });
     return includeReferenceLines(base, children);
   }, [children, data, domainLines, lines]);
-  const yScales = useMemo(
+  const { yScale, yScales } = useMemo(
     () =>
-      buildYScalesFromDomains({
-        domainsByAxis: { ...yDomainTargetByAxis, ...fixed },
-        innerHeight,
-        lines: domainLines ?? lines,
-      }),
-    [domainLines, fixed, innerHeight, lines, yDomainTargetByAxis],
-  );
-  const yScale = getPrimaryYScale(
-    yScales,
-    scaleLinear({ range: [innerHeight, 0], domain: [0, 100], nice: true }),
+      buildYScales(yDomainTargetByAxis, (domain, axis) =>
+        scaleLinear<number>({ range: [innerHeight, 0], domain: fixed[axis] ?? domain }),
+      ),
+    [fixed, innerHeight, yDomainTargetByAxis],
   );
   const xLabels = useMemo(() => buildXLabels(data, x, xLabelKey), [data, x, xLabelKey]);
   return { x, yScales, yScale, xLabels };

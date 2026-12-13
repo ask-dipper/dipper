@@ -14,8 +14,8 @@ import { includeReferenceLines } from "./reference-line.tsx";
 import type { TimeSeriesChartInnerProps as FrameProps } from "./time-series-chart-frame.tsx";
 import { useChartInteraction } from "./use-chart-interaction.ts";
 import { useChartReveal, type ChartReveal } from "./use-chart-reveal.ts";
-import { buildYScalesForLines, getPrimaryYScale } from "./y-axis-scales.ts";
-import type { YDomain } from "./y-domain-utils.ts";
+import { buildYScales, type YDomain } from "./y-axis-scales.ts";
+import { computeYDomainsByAxis } from "./y-domain-utils.ts";
 import { numberOf, numberX, type NumberX } from "./x-model.ts";
 
 interface ScatterChartInnerProps extends FrameProps {
@@ -35,10 +35,6 @@ function numericYDomain(
   const fallbackPad = Math.abs(high) * 0.05;
   const pad = spanPad !== 0 ? spanPad : fallbackPad !== 0 ? fallbackPad : 1;
   return [low - pad, high + pad];
-}
-
-function domainPair(values: readonly number[]): YDomain {
-  return [values[0] ?? 0, values[1] ?? 100];
 }
 
 /** How the plot's axes are set from outside: their fixed ends, and which are logarithmic. */
@@ -84,45 +80,21 @@ function useScatterScales(
   const { fixed, log } = axes;
   const x = useScatterX(props, innerWidth, axes);
 
-  const yScales = useMemo(() => {
-    const scales = buildYScalesForLines({
+  const { yScale, yScales } = useMemo(() => {
+    const base = computeYDomainsByAxis({
       lines,
-      data,
-      innerHeight,
       resolveDomain: (dataKeys) => numericYDomain(data, dataKeys),
     });
-    const domains = includeReferenceLines(
-      Object.fromEntries(
-        Object.entries(scales).map(([axis, scale]) => [axis, domainPair(scale.domain())]),
-      ),
-      children,
-    );
+    const domains = includeReferenceLines(base, children);
+    const range = [innerHeight, 0];
     const fixedY = fixed["y"];
-    if (log.y && fixedY !== undefined) {
-      return Object.fromEntries(
-        Object.entries(scales).map(([axis, scale]) => [
-          axis,
-          scaleLog<number>({ range: scale.range(), domain: fixedY }),
-        ]),
-      );
-    }
-    return Object.fromEntries(
-      Object.entries(scales).map(([axis, scale]) => [
-        axis,
-        fixedY !== undefined
-          ? scale.copy().domain(fixedY)
-          : scale
-              .copy()
-              .domain(domains[axis] ?? scale.domain())
-              .nice(),
-      ]),
+    return buildYScales(domains, (domain) =>
+      log.y && fixedY !== undefined
+        ? scaleLog<number>({ range, domain: fixedY })
+        : scaleLinear<number>({ range, domain: fixedY ?? domain, nice: fixedY === undefined }),
     );
   }, [children, data, fixed, innerHeight, lines, log.y]);
 
-  const yScale = getPrimaryYScale(
-    yScales,
-    scaleLinear<number>({ range: [innerHeight, 0], domain: [0, 100] }),
-  );
   const xLabels = useMemo(
     () =>
       data.map((d) => {

@@ -3,7 +3,8 @@
 import { isValidElement, type ReactNode } from "react";
 import { forEachChartChild } from "./chart-children.ts";
 import { useChartStable } from "./chart-context.tsx";
-import { niceYDomain, type YDomain } from "./y-domain-utils.ts";
+import type { YDomains } from "./y-axis-scales.ts";
+import { niceYDomain } from "./y-domain-utils.ts";
 
 interface ReferenceLineProps {
   readonly value: number;
@@ -11,11 +12,8 @@ interface ReferenceLineProps {
 }
 
 /** Charts with horizontal reference lines have a single value axis. */
-export function includeReferenceLines(
-  domains: Record<string, YDomain>,
-  children: ReactNode,
-): Record<string, YDomain> {
-  let domain = domains["left"] ?? [0, 100];
+export function includeReferenceLines(domains: YDomains, children: ReactNode): YDomains {
+  let domain = domains.left;
   forEachChartChild(children, (child) => {
     if (child.type !== ReferenceLine || !isValidElement<ReferenceLineProps>(child)) {
       return;

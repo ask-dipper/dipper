@@ -1,7 +1,5 @@
 import { scaleLinear } from "@visx/scale";
-import { groupLinesByYAxisId, type LineConfig, normalizeYAxisId } from "./y-axis-scales.ts";
-
-export type YDomain = [number, number];
+import { type LineConfig, normalizeYAxisId, type YDomain, type YDomains } from "./y-axis-scales.ts";
 
 /** Apply visx `nice()` to raw domain endpoints for stable grid ticks. */
 export function niceYDomain(domain: YDomain): YDomain {
@@ -16,16 +14,14 @@ export function computeYDomainsByAxis({
 }: {
   readonly lines: readonly LineConfig[];
   readonly resolveDomain: (dataKeys: string[]) => YDomain;
-}): Record<string, YDomain> {
-  const groups = groupLinesByYAxisId(lines);
-  const domains: Record<string, YDomain> = {};
+}): YDomains {
+  const groups = Map.groupBy(lines, (line) => normalizeYAxisId(line.yAxisId));
+  const domains: YDomains = { left: [0, 100] };
 
   for (const [axisId, axisLines] of groups) {
     const dataKeys = axisLines.map((line) => line.dataKey);
-    domains[normalizeYAxisId(axisId)] = niceYDomain(resolveDomain(dataKeys));
+    domains[axisId] = niceYDomain(resolveDomain(dataKeys));
   }
-
-  domains["left"] ??= niceYDomain([0, 100]);
 
   return domains;
 }
