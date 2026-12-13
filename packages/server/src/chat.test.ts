@@ -167,6 +167,15 @@ describe("the chat routes", () => {
     expect((await call("PATCH", `${path}/${id}`, SAM, {})).status).toBe(400);
   });
 
+  it("checks sign-in with HEAD without opening an event stream", async () => {
+    await start([]);
+    const id = await create(SAM);
+    expect(await call("HEAD", `/api/chat/conversations/${id}/events`, SAM)).toEqual({
+      status: 204,
+      body: undefined,
+    });
+  });
+
   it("stream a message's answer to its owner", async () => {
     await start(["Net revenue was **$41,200** last week."]);
     expect(await call("GET", "/api/chat", SAM)).toEqual({
@@ -429,7 +438,7 @@ describe("the chat routes", () => {
     expect(status).toBe(403);
   });
 
-  it("refuse a personal API token, which only reads, on every route", async () => {
+  it("refuses a personal API token on every conversation route", async () => {
     agent = await scriptedAgent({ repoDir, apiUrl: config.cube.apiUrl, replies: ["Hello."] });
     const { id } = await agent.create(SAM);
     const token: RequestPerson = { email: SAM, via: "token" };
@@ -459,15 +468,26 @@ describe("the chat routes", () => {
       ["GET", "/api/chat/conversations", undefined],
       ["POST", "/api/chat/conversations", {}],
       ["GET", `/api/chat/conversations/${id}`, undefined],
+      ["PATCH", `/api/chat/conversations/${id}`, { thinking: "high" }],
       ["DELETE", `/api/chat/conversations/${id}`, undefined],
       ["GET", `/api/chat/conversations/${id}/events`, undefined],
+      ["GET", `/api/chat/conversations/${id}/answers/a1`, undefined],
+      ["GET", `/api/chat/conversations/${id}/answers/a1/png`, undefined],
+      ["GET", `/api/chat/conversations/${id}/images/image1`, undefined],
       ["POST", `/api/chat/conversations/${id}/messages`, { text: "Publish my draft." }],
       ["POST", `/api/chat/conversations/${id}/answers`, { questionsId: "q", answers: [] }],
+      ["POST", `/api/chat/conversations/${id}/read`, {}],
       ["POST", `/api/chat/conversations/${id}/abort`, {}],
       ["POST", `/api/chat/conversations/${id}/messages/r1/withdraw`, {}],
+      ["GET", `/api/chat/conversations/${id}/feedback`, undefined],
+      ["POST", `/api/chat/conversations/${id}/feedback/0`, { rating: "up" }],
     ] as const) {
       expect(await call(method, path, SAM, body)).toEqual(refused);
     }
+    expect(await call("HEAD", `/api/chat/conversations/${id}/events`, SAM)).toEqual({
+      status: 403,
+      body: undefined,
+    });
     expect(await agent.get(SAM, id)).toMatchObject({ history: [] });
   });
 });
