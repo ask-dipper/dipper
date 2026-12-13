@@ -19,13 +19,13 @@ export function settingsForSourceAdd(preset: Preset): readonly string[] {
 /** What the person chose for the new source. */
 export interface Turning {
   /** How often its schedule runs, for a preset with one. */
-  readonly cadence?: string;
+  readonly cadence?: string | undefined;
   /** Where its schedule's runs start, for a preset whose schedule takes a start. */
-  readonly start: string;
+  readonly start?: string | undefined;
   /** Where its history starts, for a preset that takes one. */
-  readonly historyStart?: string;
+  readonly historyStart?: string | undefined;
   /** Its other settings, such as Loop Returns' shop_id or a BigQuery connection's tables. */
-  readonly settings?: Readonly<Record<string, unknown>>;
+  readonly settings?: Readonly<Record<string, unknown>> | undefined;
 }
 
 /**
@@ -63,14 +63,58 @@ function otherSettings(preset: Preset, settings: Readonly<Record<string, unknown
   return settings;
 }
 
+/** The cadence to write: the one asked for if the preset allows it, daily or its slowest if not. */
+function cadenceFor(preset: Preset, asked: string | undefined): string | undefined {
+  const { cadences } = preset;
+  if (cadences.length === 0) {
+    if (asked !== undefined) {
+      throw new CommandError("invalid_input", `${preset.source} runs by hand, with no schedule.`);
+    }
+    return undefined;
+  }
+  const chosen = asked ?? (cadences.includes("daily") ? "daily" : cadences.at(-1));
+  if (chosen === undefined || !cadences.includes(chosen)) {
+    throw new CommandError(
+      "invalid_input",
+      `${preset.source}'s schedule takes ${cadences.join(", ")}.`,
+    );
+  }
+  return chosen;
+}
+
+export interface ScheduleBlock {
+  readonly start?: string;
+  readonly refresh: string;
+}
+
+/** The first schedule follows the preset's shape. Default the start to the current whole second. */
+export function scheduleBlock(
+  preset: Preset,
+  cadence: string,
+  start: string | undefined,
+  now: () => Date,
+): ScheduleBlock {
+  const first =
+    start ??
+    now()
+      .toISOString()
+      .replace(/\.\d{3}Z$/u, "Z");
+  return {
+    ...(preset.schedule.includes("start") ? { start: first } : {}),
+    refresh: cadence,
+  };
+}
+
 /** The source's block in client.yaml: its settings, schedule, and history start, or null for none. */
-export function blockOf(preset: Preset, turning: Turning): Record<string, unknown> | null {
+export function blockOf(
+  preset: Preset,
+  turning: Turning,
+  now: () => Date,
+): Record<string, unknown> | null {
+  const cadence = cadenceFor(preset, turning.cadence);
   const block: Record<string, unknown> = { ...otherSettings(preset, turning.settings) };
-  if (preset.settings.includes("schedule") && turning.cadence !== undefined) {
-    block["schedule"] = {
-      ...(preset.schedule.includes("start") ? { start: turning.start } : {}),
-      refresh: turning.cadence,
-    };
+  if (preset.settings.includes("schedule") && cadence !== undefined) {
+    block["schedule"] = scheduleBlock(preset, cadence, turning.start, now);
   }
   if (turning.historyStart !== undefined) {
     if (!preset.settings.includes("history_start")) {

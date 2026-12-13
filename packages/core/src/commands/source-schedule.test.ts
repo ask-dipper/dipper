@@ -52,6 +52,33 @@ async function withBareKlaviyo(reloaded?: Parameters<typeof setUp>[1], yaml = YA
 const ADD = { source: "klaviyo", cadence: "weekly", start: "2026-11-01T00:00:00Z" };
 
 describe("source.schedule.add", () => {
+  it("uses the current whole second when the source takes a start and none is given", async () => {
+    const { context, clientYaml } = await withBareKlaviyo();
+    const result = await runCommand(
+      "source.schedule.add",
+      { source: "klaviyo", cadence: "weekly" },
+      {
+        ...context,
+        now: () => new Date("2026-11-01T07:15:23.987Z"),
+      },
+    );
+    expect(result.ok).toBe(true);
+    expect(await clientYaml()).toContain('start: "2026-11-01T07:15:23Z"\n      refresh: weekly');
+  });
+
+  it("keeps edits made while Dagster lists the loads and never reloads a stale schedule", async () => {
+    const { context, loads, repoDir, clientYaml } = await withBareKlaviyo();
+    const concurrent = `${YAML}# Another edit\n`;
+    loads.list.mockReset().mockImplementationOnce(async () => {
+      await writeFile(join(repoDir, "client.yaml"), concurrent);
+      return [BARE];
+    });
+    const result = await runCommand("source.schedule.add", ADD, context);
+    expect(result).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await clientYaml()).toBe(concurrent);
+    expect(loads.reload).not.toHaveBeenCalled();
+  });
+
   it("adds the schedule under the source as the person, and Dagster lists it switched off", async () => {
     const { context, clientYaml, repoDir } = await withBareKlaviyo();
     const added = await runCommand("source.schedule.add", ADD, context);

@@ -8,7 +8,14 @@ import { keyStatus } from "./keys.ts";
 import type { Load } from "../loads/runner.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
 import { loadOnceReloaded, reloadUntilGone } from "../loads/reload.ts";
-import { blockText, withoutSource, withSource } from "./client-yaml.ts";
+import {
+  blockOf,
+  blockText,
+  checkBlock,
+  withoutSource,
+  withSource,
+  type Turning,
+} from "./client-yaml.ts";
 import { readStaging } from "./library.ts";
 import type { AddedSource, KeyStatus } from "./schemas.ts";
 import { readClientYaml } from "../loads/current.ts";
@@ -17,7 +24,7 @@ import type { Placement } from "./placement.ts";
 import { sourcesOf } from "./setup.ts";
 
 /** Used before validating schedule settings and again when committing the change. */
-export async function requiredKey(context: Context, placement: Placement): Promise<KeyStatus> {
+async function requiredKey(context: Context, placement: Placement): Promise<KeyStatus> {
   const key = await keyStatus(sourcesOf(context).settingsDir, placement.file);
   if (!key.set) {
     throw new CommandError(
@@ -35,10 +42,12 @@ export async function requiredKey(context: Context, placement: Placement): Promi
 export async function addSource(
   context: Context,
   placement: Placement,
-  block: Record<string, unknown> | null,
-  key: KeyStatus,
+  input: Turning,
 ): Promise<AddedSource> {
   const { path, label } = placement;
+  const key = await requiredKey(context, placement);
+  const block = blockOf(placement.preset, input, context.now);
+  checkBlock(placement, block);
   const checked = await readClientYaml(context);
   const added = withSource(checked, path, block);
   const { find, complete } = sourceLoads(placement, added);

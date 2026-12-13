@@ -1,5 +1,4 @@
 import { writeFileSync } from "node:fs";
-import { sourceScheduleAdd } from "./source-schedule.ts";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "bun:test";
@@ -9,6 +8,7 @@ import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
 import { contractWithSheets, setUp } from "../test/sources.ts";
 import type { Load } from "../loads/runner.ts";
+import { sourceScheduleAdd } from "./sources.ts";
 
 const JOB = "google_sheets_catalog_eu_prices_load";
 const TARGET = { source: "google_sheets", connection: "catalog" };

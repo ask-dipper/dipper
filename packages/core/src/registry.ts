@@ -137,7 +137,6 @@ import { sourcePipeTest } from "./commands/source-pipe-test.ts";
 import { sourcePipeDraft } from "./commands/source-pipes.ts";
 import { sourceRawLook } from "./commands/source-raw.ts";
 import { sourceRemove } from "./commands/source-remove.ts";
-import { sourceScheduleAdd } from "./commands/source-schedule.ts";
 import {
   sourceTableAdd,
   sourceTableDataRemove,
@@ -145,7 +144,7 @@ import {
   sourceTableRemove,
 } from "./commands/source-table.ts";
 import { sourceTables } from "./commands/source-tables.ts";
-import { sourceAdd, sourceKeyForm, sourceList } from "./commands/sources.ts";
+import { sourceAdd, sourceKeyForm, sourceList, sourceScheduleAdd } from "./commands/sources.ts";
 import { guideCommands } from "./commands/guide.ts";
 import { runCommands } from "./commands/runs.ts";
 import { stackGet } from "./commands/stack.ts";
