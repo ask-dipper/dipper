@@ -32,10 +32,11 @@ const source = {
     timeDimension: { dimension: "orders.ordered_at", granularity: "month" },
     order: [["orders.sales_channel", "desc"]],
   },
-  dates: { operator: "between", start: "2026-11-01", end: "2026-11-30" },
+  // Acme can refund an order up to 30 days later. Use a settled month for exact values.
+  dates: { operator: "between", start: "2026-09-01", end: "2026-09-30" },
 };
-const original = "$85,750.13",
-  revised = "$86,574.65";
+const original = "$59,745.09",
+  revised = "$60,319.56";
 interface Plan {
   app: string;
   revision: number;
@@ -205,7 +206,7 @@ async function actuals(page: Page) {
   await add(page, "Warehouse data");
   const approve = await ask(
     page,
-    "Add November 2026 order value by sales channel as a monthly pivot with web first.",
+    "Add September 2026 order value by sales channel as a monthly pivot with web first.",
   );
   const sample = chat(page).getByRole("table", { name: "Warehouse preview" });
   await sample.waitFor();
@@ -283,7 +284,7 @@ async function forecast(page: Page) {
     await page.keyboard.type(formula, { delay: 15 });
     await page.keyboard.press("Enter");
   });
-  await expectCell(page, "85750.13");
+  await expectCell(page, "59745.09");
   await button(page, "Named ranges").click();
   await button(page, "Name selected cells").click();
   await page.getByLabel("Range name").fill("web_revenue");
@@ -310,6 +311,56 @@ async function published(settings: Config, app: string): Promise<Workbook> {
   return result.result.workbook;
 }
 
+async function lockSheet(page: Page) {
+  const tab = page.getByRole("tab", { name: "Sheet1", exact: true });
+  await tab.click({ button: "right" });
+  await execute(page, "app.workbook.edit", async () =>
+    page.getByRole("menuitem", { name: "Lock sheet", exact: true }).click(),
+  );
+  const locked = page.getByText("Sheet locked", { exact: true });
+  await locked.waitFor();
+  await button(page, "Sheet menu for Sheet1").click();
+  await execute(page, "app.workbook.edit", async () =>
+    page.getByRole("menuitem", { name: "Unlock sheet", exact: true }).click(),
+  );
+  await locked.waitFor({ state: "hidden" });
+  await grid(page, "Sheet1");
+}
+
+async function moveForecast(page: Page, settings: Config, app: string) {
+  await selectB2(page);
+  // Drag row 2 below row 3. The canvas has a 20px header and 28px rows.
+  const canvas = page.getByRole("tabpanel").locator("canvas").last();
+  const box = await canvas.boundingBox();
+  if (!box) {
+    throw new Error("Missing spreadsheet canvas");
+  }
+  const x = box.x + 22;
+  const y = box.y + 62;
+  await page.mouse.click(x, y);
+  await button(page, "Rows").waitFor();
+  const edit = await execute(page, "app.workbook.edit", async () => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, box.y + 100, { steps: 18 });
+    await page.mouse.up();
+  });
+  expect(edit).toMatchObject({
+    undo: [{ op: "moveLines", axis: "row", start: 3, count: 1, to: 2 }],
+    draft: { outputs: ["web_revenue"] },
+  });
+  const context = await contextFor(settings, owner, { name: "cli" });
+  const pending = await runCommand("app.draft.get", { app }, context);
+  expect(pending).toMatchObject({
+    result: { app: { workbook: { ranges: [{ name: "web_revenue", range: "B3" }] } } },
+  });
+  expect((await published(settings, app)).ranges?.[0]?.range).toBe("B2");
+  await execute(page, "app.workbook.edit", async () => button(page, "Undo sheet change").click());
+  await button(page, "Review draft").waitFor({ state: "hidden" });
+  await grid(page, "Sheet1");
+  await expectCell(page, "59745.09");
+}
+
 async function draft(page: Page, settings: Config, plan: Plan) {
   const book = await published(settings, plan.app);
   const tab = book.sheets.find((s) => s.name === "Assumptions");
@@ -330,7 +381,7 @@ async function draft(page: Page, settings: Config, plan: Plan) {
 }
 
 async function verifyDraft(page: Page, viewer: Page) {
-  await expectCell(page, "86574.65");
+  await expectCell(page, "60319.56");
   await execute(page, "app.workbook.edit", async () => button(page, "Currency").click());
   await page.reload();
   await grid(page);
@@ -354,7 +405,7 @@ async function verifyDraft(page: Page, viewer: Page) {
 async function reversed(settings: Config, app: string) {
   const file = join(settings.repoDir, "apps", app, "app.yaml");
   const yaml = await readFile(file, "utf8");
-  expect(yaml).not.toContain("82452.05");
+  expect(yaml).not.toContain("57447.2");
   const saved = parseDocument(yaml);
   const path = ["workbook", "sheets", 1, "source", "dataset", "order", 0, 1];
   expect(saved.getIn(path)).toBe("desc");
@@ -375,8 +426,8 @@ async function reversed(settings: Config, app: string) {
     ok: true,
     result: {
       sample: [
-        ["pos", "Order value", 6702],
-        ["web", "Order value", 82452.05],
+        ["pos", "Order value", 4002],
+        ["web", "Order value", 57447.2],
       ],
     },
   });
@@ -408,7 +459,7 @@ async function revoke(page: Page, viewer: Page) {
   await viewer.reload();
   await viewer.getByText("This page isn’t available").waitFor();
   expect(await viewer.locator("body").innerText()).not.toMatch(
-    /web_revenue|86,?574|85,?750|82,?452/,
+    /web_revenue|60,?319|59,?745|57,?447/,
   );
 }
 
@@ -421,9 +472,11 @@ test("Acme operating plan from Ask Dipper through publication, a reordered refre
   await assumptions(editor);
   await share(editor);
   await forecast(editor);
+  await lockSheet(editor);
+  await moveForecast(editor, settings, plan.app);
   const viewer = await open(reader, `/${plan.app}`);
   await grid(viewer);
-  await expectCell(viewer, "85750.13", true);
+  await expectCell(viewer, "59745.09", true);
   await draft(editor, settings, plan);
   await verifyDraft(editor, viewer);
   await draft(editor, settings, plan);
