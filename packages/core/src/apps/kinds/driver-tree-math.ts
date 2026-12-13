@@ -45,7 +45,7 @@ const EMPTY_VALUES = {
   pctChange: null,
 };
 
-function finiteNumber(value: unknown): number | null {
+export function finiteNumber(value: unknown): number | null {
   if (typeof value === "number") {
     return Number.isFinite(value) ? value : null;
   }

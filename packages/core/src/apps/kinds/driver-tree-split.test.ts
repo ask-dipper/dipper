@@ -26,7 +26,7 @@ function scalarResult(field: string, cur: number, prev?: number, aggType = "sum"
 function splitResult(
   field: string,
   dimension: string,
-  currentRows: readonly (readonly [string | null, number])[],
+  currentRows: readonly (readonly [string | null, number | string | null])[],
   opts: {
     readonly priorRows?: readonly (readonly [string | null, number])[] | undefined;
     readonly aggType?: string;
@@ -65,6 +65,45 @@ const ROOT: DriverNode = {
 };
 
 describe("applyDriverSplits", () => {
+  it("joins repeated slices by dimension and ranks them by the size of the change", () => {
+    const dimension = "sales.region";
+    const result = splitResult(
+      REV,
+      dimension,
+      [
+        ["East", "15"],
+        ["East", null],
+        ["East", 5],
+        ["West", 35],
+        ["", 10],
+        [null, 5],
+      ],
+      {
+        priorRows: [
+          ["East", 15],
+          ["South", 45],
+        ],
+      },
+    );
+    const split: DriverNodeSplitState = {
+      status: "ready",
+      spec: { dimension, dimensionTitle: "Region" },
+      result,
+    };
+    const applied = applyDriverSplits(ROOT, new Map(), new Map([["net_rev", split]]));
+    const { children } = resolveDriverTree(
+      applied.root,
+      applied.datasetStates,
+      new Set(["net_rev"]),
+    );
+    expect(children.map(({ node, current, prior }) => [node.label, current, prior])).toEqual([
+      ["South", 0, 45],
+      ["West", 35, 0],
+      ["(blank)", 15, 0],
+      ["East", 20, 15],
+    ]);
+  });
+
   it("keeps top 6 slices plus Other (N more) for additive sums and shows all 7 when tail has 1", () => {
     const nineCurrent: [string, number][] = Array.from({ length: 9 }, (_, i) => [
       `Region ${String(i + 1)}`,
