@@ -7,7 +7,7 @@ import { checkFiles, keepFiles } from "../attachments/csv-files.ts";
 import { CsvFile, MAX_FILES } from "../browser.ts";
 import { skillBlock, skillsSection } from "../conversations/skill-run.ts";
 import { shownOf } from "../hooks/wordings.ts";
-import { brandContext } from "../sections/index.ts";
+import { brandContext } from "../sections/brand.ts";
 import { FileRefused } from "../errors.ts";
 import { offered } from "./commands.ts";
 
