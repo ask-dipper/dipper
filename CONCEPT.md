@@ -65,7 +65,8 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | Data | [Data stack](concept/data-stack.md) | Pipelines, client dbt marts, Cube, and optional Dagster; freshness |
 | | [Connectors](concept/connectors.md) | External loading and staging; adding an API source from the chat, with its key form and check |
 | | [Metrics, dimensions, and terms](concept/metrics.md) | Definitions in the Cube model, targets, terms with no data yet, `discover`, who changes what, the Metrics page |
-| | [Business context](concept/business-context.md) | Events, the brand context file, corrections as proposals, and why Dipper has no automatic memory |
+| | [Business context](concept/business-context.md) | Today’s events, brand context file and corrections as proposals |
+| | [Context](concept/context.md) | Exploring approved memory, profiles, references, overviews, verification and Context health |
 | | [Skills](concept/skills.md) | Written methods for repeated jobs: the skill file, who writes them, how they run on every surface, built-in skills |
 | | [The guide](concept/guide.md) | Dipper's own pages for the people who use it, `guide.list` and `guide.get`, and the pipeline skill |
 | | [Plugins](concept/plugins.md) | Built-in skill folders with instructions for Dipper to set one thing up: a data source, models and cubes, or a skill. Standard dbt models and cubes come as reference files, set up and kept up to date with the usual dbt and cube commands |
@@ -77,7 +78,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Edit lifecycle](concept/edit-lifecycle.md) | Drafts, publish, drift, history |
 | | [Access](concept/access.md) | Roles (viewer, editor, developer, admin), groups, `access.yaml`, column rules in Cube, Restricted and Workspace visibility |
 | Surfaces | [Interface](concept/interface.md) | The top bar, search, home page, Apps page, app and hub menus, shared states, the look |
-| | [Marketplace](concept/marketplace.md) | One page where everyone sees the plugins, connectors, skills, and extensions Dipper offers, and why each source loads. Designed, then [deferred](#deferred) |
+| | [Discover](concept/marketplace.md) | Explore reusable work and resume it in Library. Storybook design, not yet shipped |
 | | [Chat](concept/chat.md) | The chat panel, kinds of agent action, answers, `ask`, metric hover cards, home page |
 | | [Alerts](concept/alerts.md) | A person's scheduled checks on data: the check's SQL, schedules and the quiet period, sending, failed runs |
 | | [Routines](concept/routines.md) | A person's scheduled prompts and skills: recurring routine conversations, one-off follow-ups, quiet runs, rolling summaries, and target-scoped routine grants. Designed, build order in the spec |
@@ -102,6 +103,11 @@ These are planned checks and improvements, not prerequisites for using Dipper.
 2. **Make optional controls match the installation.** Test the app and chat with no loads connected, a client's own tagged Dagster job, and the standard Pipelines stack. Offer only actions the connection supports and the person may take. An absent integration needs no setup warning; a broken connection still needs a clear error.
 3. **Prove independent adoption.** Connect a client's own refresh job without installing Pipelines. Let a developer start it and follow the run, without offering schedule changes the job doesn't support. For a start-only connection, verify the app and CLI both refuse unauthorized `load.schedule` and `run.cancel` requests. Disconnect it and verify the same reports still work without changing the Cube files.
 4. **Prove model portability.** Run the client's model in a separate Cube deployment against the same tables. Compare a filtered metric and a joined breakdown, verify group restrictions and test the same personal field with and without the `pii` permission, and document what must move besides the [model files](concept/metrics.md#portability).
+
+### Exploring
+
+- [Discover](concept/marketplace.md) ([#340](https://github.com/ask-dipper/dipper/issues/340)) replaces the deferred Marketplace design. Start with the approved Explore, Library and collection journeys.
+- [Context](concept/context.md) ([#279](https://github.com/ask-dipper/dipper/issues/279)) extends today’s business context. Explore typed notes, profiles and references, approved chat memory, low-cost overviews and Context health. Group context is out of scope.
 
 ## Open questions
 
@@ -129,4 +135,3 @@ Set aside on purpose. Each could become a feature later, designed then:
 - **Sending data back to tools:** segments to Klaviyo, conversions to Meta, and tags to Shopify.
 - **Command result envelope:** the shape of results and errors, and how changes to existing tools stay compatible with ChatGPT's fixed tool list.
 - **App file migrations:** how older app files are rewritten when a schema change breaks them.
-- **The Marketplace** ([#720](https://github.com/ask-dipper/dipper/issues/720)): one page for the plugins, connectors, skills, and extensions Dipper offers, and why each source loads. Its design is kept in [marketplace](concept/marketplace.md), with the issues for each step.

@@ -39,6 +39,8 @@ Typing @ in the ask box names something exactly, so the agent never has to guess
 - **The agent reads a tag as the exact pick.** Its instructions say an app, hub, or page tag names that one by its ID, which `view.open` takes as it is, and a component tag names a component of the open app. It doesn't ask which one the person meant.
 - **The conversation shows each mention as a chip:** a metric with its card, a component by its title, and an app, a hub, or a page as a link that opens it.
 
+**Exploring:** [Context in chat](context.md#chat-and-working-memory) adds direct note mentions and a separate list of notes the answer actually used. A mention is not permission to save a preference or share a private note.
+
 ## Three kinds of agent action
 
 Each is shown differently:
