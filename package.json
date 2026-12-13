@@ -26,6 +26,7 @@
     "eval:run": "DIPPER_REPO=fixtures/client DIPPER_SANDBOX_IMAGE=dipper-sandbox:local DIPPER_SANDBOX_ALLOW_NO_RUNTIME=1 DIPPER_CUBE_URL=http://localhost:4000/cubejs-api/v1 DIPPER_CUBE_SECRET=local-dev-only DIPPER_PI_AUTH_FILE=\"$HOME/.pi/agent/auth.json\" node scripts/evals/main.ts",
     "web": "stack/web.sh",
     "web:chat": "stack/web.sh --chat",
+    "workbook:verify": "node scripts/workbook/verify.ts",
     "storybook": "pnpm --filter @dipper/ui run storybook",
     "tunnel": "scripts/tunnel.sh",
     "acme": "L=\"$HOME/.dipper/acme\" && mkdir -p \"$L\" && (cd fixtures/client/generator && uv run --locked --group acme python -m acme_seed.load \"$L\") && export DIPPER_DUCKLAKE_CATALOG=\"$L/catalog.duckdb\" DIPPER_LAKE_DATA_PATH=\"$L/data\" && cd fixtures/client/transform && uv run --locked --group acme dbt build --quiet --target-path \"$L/dbt\"",
@@ -70,6 +71,10 @@
     "@types/istanbul-lib-coverage": "2.0.6",
     "@types/istanbul-lib-instrument": "1.7.8",
     "@types/node": "24.19.2",
+    "@univerjs/core": "1.6.3",
+    "@univerjs/engine-formula": "1.6.3",
+    "@univerjs/sheets": "1.6.3",
+    "@univerjs/sheets-formula": "1.6.3",
     "bun-types": "1.4.5",
     "dependency-cruiser": "18.7.0",
     "eslint-plugin-jest": "29.17.2",
@@ -84,6 +89,7 @@
     "remark-validate-links": "13.1.0",
     "tsgo": "npm:typescript@7.0.2",
     "typebox": "1.4.3",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "yaml": "2.9.1"
   }
 }
