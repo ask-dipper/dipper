@@ -143,7 +143,7 @@ function sheetSizes(sizes: WorkbookSheet["sizes"]) {
   return { rowData, columnData };
 }
 
-export function sheetData(sheet: WorkbookSheet, family: string): SheetData {
+export function sheetData(sheet: WorkbookSheet, family: string, readOnlyFill?: string): SheetData {
   const cellData: Grid = {};
   for (const [address, cell] of Object.entries(sheet.cells)) {
     const split = address.search(/[0-9]/);
@@ -155,7 +155,12 @@ export function sheetData(sheet: WorkbookSheet, family: string): SheetData {
   return {
     id: sheet.id,
     name: sheet.name,
-    defaultStyle: { ff: family, ...(sheet.kind === "sheet" ? {} : { bg: { rgb: "#F6F7F9" } }) },
+    defaultStyle: {
+      ff: family,
+      ...(sheet.kind === "sheet" || readOnlyFill === undefined
+        ? {}
+        : { bg: { rgb: readOnlyFill } }),
+    },
     rowCount: SHEET_ROWS,
     columnCount: SHEET_COLUMNS,
     defaultColumnWidth: 120,

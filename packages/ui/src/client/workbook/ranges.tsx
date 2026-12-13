@@ -7,6 +7,7 @@ import { Input } from "../../vendor/shadcn/input.tsx";
 import { Label } from "../../vendor/shadcn/label.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
 import { ActionDialog } from "../components/action-dialog.tsx";
+import { Choice } from "../inputs/fields.tsx";
 import { Consumers } from "./review.tsx";
 import type { Focus, Editor } from "./editor.ts";
 import type { SheetTab } from "./tabs.tsx";
@@ -87,22 +88,19 @@ function RangeFields({ area, update, tabs }: Fields) {
         </p>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Label className="grid min-w-0 gap-2">
-          Sheet
-          <select
-            className="h-9 w-full min-w-0 rounded-control border bg-card px-2 text-sm"
+        <div className="grid min-w-0 gap-2">
+          <Label htmlFor={`${id}-sheet`}>Sheet</Label>
+          <Choice
+            label="Sheet"
+            id={`${id}-sheet`}
+            className="min-h-9 w-full rounded-control"
             value={area.sheetId}
-            onChange={(e) => {
-              update({ ...area, sheetId: e.target.value });
+            options={tabs.map((sheet) => ({ value: sheet.id, label: sheet.name }))}
+            onChange={(sheetId) => {
+              update({ ...area, sheetId });
             }}
-          >
-            {tabs.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </Label>
+          />
+        </div>
         <Label className="grid gap-2">
           Cells
           <Input

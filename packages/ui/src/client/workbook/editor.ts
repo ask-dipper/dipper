@@ -37,13 +37,18 @@ interface EditorOptions {
   readonly selected: (id: string, tabs: SheetTab[]) => void;
 }
 
+function themeValue(token: string) {
+  return getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+}
+
 function initial(app: string, workbook: Workbook, family: string): Partial<IWorkbookData> {
+  const readOnlyFill = themeValue("--theme-workbook-source");
   return {
     id: app,
     name: app,
     sheetOrder: workbook.sheets.map((s) => s.id),
     sheets: Object.fromEntries(
-      workbook.sheets.map((sheet) => [sheet.id, sheetData(sheet, family)]),
+      workbook.sheets.map((sheet) => [sheet.id, sheetData(sheet, family, readOnlyFill)]),
     ),
   };
 }
@@ -302,6 +307,7 @@ function addNames(
   };
   function draw() {
     clear();
+    const stroke = themeValue("--theme-series-4");
     const sheet = book.getActiveSheet();
     for (const item of names) {
       if (!item.protected || item.sheetId !== sheet.getSheetId()) {
@@ -309,9 +315,9 @@ function addNames(
       }
       marks.push(
         sheet.getRange(item.range).highlight({
-          stroke: "#8872CE",
+          stroke,
           strokeWidth: 1.25,
-          fill: "rgba(137,115,215,0.04)",
+          fill: "transparent",
           widgetSize: 0,
         }),
       );
@@ -342,11 +348,8 @@ function select(book: FWorkbook, id: string, range?: string) {
 
 function brandFamily() {
   return (
-    getComputedStyle(document.documentElement)
-      .getPropertyValue("--theme-font")
-      .split(",")[0]
-      ?.replaceAll('"', "")
-      .trim() ?? "Plus Jakarta Sans Variable"
+    themeValue("--theme-font").split(",")[0]?.replaceAll('"', "").trim() ??
+    "Plus Jakarta Sans Variable"
   );
 }
 
