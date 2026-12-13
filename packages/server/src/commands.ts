@@ -181,7 +181,7 @@ function refuseRenderCommand(
   if (person.via !== "render") {
     return false;
   }
-  if (person.renderScope !== undefined && renderAllowsCommand(person.renderScope, name, input)) {
+  if (renderAllowsCommand(person.scope, name, input)) {
     return false;
   }
   response.status(403).json(failure("forbidden", RENDER_SCOPE_REFUSAL));
@@ -204,13 +204,11 @@ const RENDER_DOWNLOAD_REFUSAL = "Headless render tokens can't download datasets.
 
 /** Whether a render token's signed scope permits running this read command with this input. */
 function renderAllowsCommand(scope: RenderScope, name: string, input: unknown): boolean {
-  if (RENDER_SHARED_COMMANDS.has(name)) {
-    return true;
-  }
+  const shared = RENDER_SHARED_COMMANDS.has(name);
   if (scope.kind !== "app") {
-    return false;
+    return shared;
   }
-  if (name === "event.list") {
+  if (shared || name === "event.list") {
     return true;
   }
   return (

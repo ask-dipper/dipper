@@ -29,7 +29,7 @@ function drawings(router: Router, site: AnswerSite) {
     if (
       person?.via !== "render" ||
       person.email !== item.email ||
-      !renderAllowed(person, request)
+      !renderAllowed(person.scope, request)
     ) {
       response
         .status(403)

@@ -15,7 +15,6 @@ import {
   type Access,
   type Config,
   type RenderClaims,
-  type RenderScope,
   type Session,
 } from "@dipper/core";
 import type { McpPerson } from "@dipper/mcp-server";
@@ -77,22 +76,23 @@ function decodePicker(value: string): string | undefined {
   }
 }
 
-/** Who a request is made as, and how Dipper knows. */
-export interface RequestPerson {
+interface InteractivePerson {
+  readonly via: "picker" | "session";
   readonly email: string;
-  /**
-   * Someone signed in, or picked on this machine, changes things, and only someone signed in, and
-   * so with a session, manages tokens. Personal API tokens and headless render tokens only read.
-   */
-  readonly via: "picker" | "session" | "token" | "render";
-  /** What a render token was minted to draw, when `via === "render"`. */
-  readonly renderScope?: RenderScope;
 }
 
-const requestPersonOf = (
-  via: RequestPerson["via"],
-  email: string | undefined,
-): RequestPerson | undefined => (email === undefined ? undefined : { email, via });
+/**
+ * Someone signed in or picked on this machine can make changes. Only a session can manage
+ * tokens. A personal token only reads, and a render token must name the page it can draw.
+ */
+export type RequestPerson =
+  | InteractivePerson
+  | { readonly via: "token"; readonly email: string }
+  | ({ readonly via: "render" } & RenderClaims);
+
+export function isInteractive(person: RequestPerson | undefined): person is InteractivePerson {
+  return person?.via === "picker" || person?.via === "session";
+}
 
 /**
  * Finds who a request is made as: a valid headless render token first (so an app input named `as`
@@ -107,7 +107,7 @@ export function identify(
   return async (request) => {
     const render = await renderClaimsOf(config, request);
     if (render !== undefined) {
-      return { email: render.email, via: "render", renderScope: render.scope };
+      return { ...render, via: "render" };
     }
     const picked = picker ? personOf(request) : undefined;
     if (picked !== undefined) {
@@ -117,7 +117,8 @@ export function identify(
     if (session !== undefined) {
       return { email: session, via: "session" };
     }
-    return requestPersonOf("token", await signIn?.tokenEmailOf(request.headers.authorization));
+    const email = await signIn?.tokenEmailOf(request.headers.authorization);
+    return email === undefined ? undefined : { email, via: "token" };
   };
 }
 
