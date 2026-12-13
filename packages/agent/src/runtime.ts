@@ -64,9 +64,6 @@ export function runStopper(
   };
 }
 
-/** A run stops after this many turns, so one looping conversation can't use up the month. */
-export const MAX_TURNS = 25;
-
 /**
  * The context a tool call runs its command in: the owner's, with the conversation the call came
  * from, and the call's abort signal, so stopping a run stops its commands too, such as a Cube

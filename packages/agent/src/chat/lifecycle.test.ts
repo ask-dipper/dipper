@@ -135,6 +135,25 @@ describe("abort", () => {
 });
 
 describe("the runaway guard", () => {
+  it("reports a normal finish when the last allowed turn answers the person", async () => {
+    const { agent } = await testAgent({
+      repoDir: shared.repoDir,
+      apiUrl: shared.cube.apiUrl,
+      maxTurns: 1,
+      responses: [fauxAssistantMessage("Here is the answer.")],
+    });
+    const { id } = await agent.create(SAM);
+    const events: AgentEvent[] = [];
+    const stop = await agent.watch(SAM, id, (event) => events.push(event));
+    await agent.send(SAM, id, { text: "Can you answer?" });
+    await agent.idle(SAM, id);
+    await eventually(() => {
+      expect(events.at(-1)).toEqual({ type: "run_end" });
+    });
+    await stop();
+    await agent.close();
+  });
+
   it("stops a run after the set number of turns and says so", async () => {
     const loop = (n: number) =>
       fauxAssistantMessage(
