@@ -2,8 +2,7 @@ import { scaleLinear } from "@visx/scale";
 import type { ReactNode } from "react";
 import type { LineConfig } from "./chart-context.tsx";
 import { includeReferenceLines } from "./reference-line.tsx";
-import { stackOffsetsOf } from "./stack-offsets.ts";
-import { extentOf, stackExtent } from "./value-extents.ts";
+import { extentOf, stackExtent, stackRow } from "./value-extents.ts";
 import { buildYScales, type YDomain, type YScales } from "./y-axis-scales.ts";
 import { computeYDomainsByAxis } from "./y-domain-utils.ts";
 
@@ -56,8 +55,12 @@ export function buildStackOffsets(
   }
   const offsets = new Map<number, Map<string, number>>();
   const dataKeys = lines.map((line) => line.dataKey);
-  data.forEach((d, i) => {
-    offsets.set(i, stackOffsetsOf(d, dataKeys));
+  data.forEach((row, i) => {
+    const bases = new Map<string, number>();
+    stackRow(row, dataKeys, (key, base) => {
+      bases.set(key, base);
+    });
+    offsets.set(i, bases);
   });
   return offsets;
 }

@@ -1,7 +1,7 @@
 // Whether a chart's series can be stacked, a stack's totals, and each series' place in it. A
 // stack says its segments add up to its height, which only sums and counts do: an average or a
 // rate by channel has no total.
-import { stackOffsetsOf } from "@dipper/charts";
+import { stackRow } from "@dipper/charts";
 import { stackProblem } from "@dipper/core/browser";
 import type { ChartSeries } from "./series.ts";
 
@@ -20,16 +20,6 @@ export const STACK_HIGH = "__stack_high";
 
 type Row = Readonly<Record<string, unknown>>;
 
-/** Each of these series' ends in a row's stack, by key: where its band starts and where it ends. */
-function bandsOf(row: Row, keys: readonly string[]): [string, { base: number; top: number }][] {
-  const offsets = stackOffsetsOf(row, keys);
-  return keys.map((key) => {
-    const base = offsets.get(key) ?? 0;
-    const value = row[key];
-    return [key, { base, top: base + (typeof value === "number" ? value : 0) }];
-  });
-}
-
 /**
  * A chart's rows with each series' place in the stack beside its value, for a chart that draws
  * the stack itself: stacked the way a stacked bar's segments are. A bucket a series has no value
@@ -39,21 +29,19 @@ function bandsOf(row: Row, keys: readonly string[]): [string, { base: number; to
 export function stackedRows(
   series: readonly ChartSeries[],
   rows: readonly Row[],
-  shown: readonly ChartSeries[] = series,
+  shown?: readonly ChartSeries[],
 ): Record<string, unknown>[] {
   const keys = series.map((s) => s.key);
-  const drawn = shown.map((s) => s.key);
+  const drawn = shown?.map((s) => s.key);
   return rows.map((row) => {
-    const tops = bandsOf(row, keys).map(([, { top }]) => top);
-    const stacked: Record<string, unknown> = {
-      ...row,
-      [STACK_LOW]: Math.min(0, ...tops),
-      [STACK_HIGH]: Math.max(0, ...tops),
-    };
-    for (const [key, { base, top }] of bandsOf(row, drawn)) {
+    const stacked: Record<string, unknown> = { ...row };
+    const visible = stackRow(row, drawn ?? keys, (key, base, top) => {
       stacked[`${key}${BASE}`] = base;
       stacked[`${key}${TOP}`] = top;
-    }
+    });
+    const full = drawn === undefined ? visible : stackRow(row, keys);
+    stacked[STACK_LOW] = full.min;
+    stacked[STACK_HIGH] = full.max;
     return stacked;
   });
 }
