@@ -112,6 +112,18 @@ describe("what the judge reads", () => {
     expect(await said([typed("Load it."), followed({ said: 9 })])).toBe(undefined);
   });
 
+  it("never substitutes another entry for the exact instruction a followed run names", async () => {
+    const latest = conversationOf([typed("An unrelated request."), followed({ said: 9 })]);
+    const unrelated = conversationOf([typed("An unrelated request.")]);
+    const actual = await saidIn({
+      entries: async (query, ...rest) =>
+        query.minEntryId === undefined
+          ? latest.entries(query, ...rest)
+          : unrelated.entries({}, ...rest),
+    });
+    expect(actual).toBeUndefined();
+  });
+
   it("passes over notes that started no turn", async () => {
     const quiet = followed({ carried: false, said: 1 });
     const unrun = routine({ kind: "one_off", prompt: "Publish it.", ran: false });
