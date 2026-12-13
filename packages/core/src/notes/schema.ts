@@ -1,4 +1,5 @@
 import Type, { type Static } from "typebox";
+import { Audience } from "../discover/share-schema.ts";
 import { strict } from "../strict.ts";
 
 export const noteTypes = [
@@ -94,6 +95,7 @@ export const Retained = Type.Object(
     audience: Type.String(),
     private: Type.Optional(Type.Boolean()),
     readers: Type.Array(Type.String()),
+    sharing: Type.Optional(Type.Object({ owner: Type.String(), audience: Audience }, strict)),
     editors: Type.Array(Type.String()),
     app: Type.Optional(
       Type.Object(

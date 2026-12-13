@@ -67,6 +67,9 @@ function opened(messages: readonly Message[]): string[] {
   return ids;
 }
 
+function previewScope(page: { preview?: string } | undefined) {
+  return page?.preview === undefined ? [] : [page.preview];
+}
 function scopeOf(page: readonly string[], text: string, conversation: string): string[] {
   const ids = new Set(page);
   const skill = /^\/([\w-]+)/u.exec(text)?.[1];
@@ -125,7 +128,7 @@ export async function withNoteContext(
     return undefined;
   }
   const scope = scopeOf(
-    [...(page?.scope ?? []), ...opened(messages.slice(index + 1))],
+    [...(page?.scope ?? []), ...previewScope(page), ...opened(messages.slice(index + 1))],
     text,
     String(api.conversationId),
   );

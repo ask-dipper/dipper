@@ -39,7 +39,8 @@ import {
   routineGrantOption,
 } from "../routines/routine-grants.ts";
 import { ownerContext, type AgentContext, type Runtime, type WritePreview } from "../runtime.ts";
-import { CODE_RUN, inputOf, sourceOf } from "../command-runtime/command-names.ts";
+import { ASK_TOGETHER, CODE_RUN, inputOf, PUBLISH_CUBE_DRAFTS, sourceOf } from "../command-runtime/command-names.ts";
+import { PageDoc } from "../conversations/docs.ts";
 import { ALLOW_ONCE } from "../conversations/permission-choices.ts";
 import { fieldsOf } from "../conversations/write-input.ts";
 import { runsUnasked } from "./auto-allow.ts";
@@ -115,6 +116,24 @@ function writeOpenSpec(
     question: routineWriteQuestion(base, routine, grantable),
     routineGrant: pendingGrantOf(routine, key.command, grantable),
   };
+}
+
+/** A shared prompt can never authorise a side effect, even through a batch. */
+export async function checkPreview(
+  call: ToolHookCall,
+  api: HookApi,
+  context: PiContext,
+): Promise<{ block: string } | undefined> {
+  if (!chatWrite(call) && call.name !== ASK_TOGETHER && call.name !== PUBLISH_CUBE_DRAFTS) {
+    return undefined;
+  }
+  const page = await api.snapshot(PageDoc, api.conversationId, context);
+  return page?.preview === undefined
+    ? undefined
+    : {
+        block:
+          "This Discover run is read-only. Answer once. Changes need a new message from the person.",
+      };
 }
 
 /**

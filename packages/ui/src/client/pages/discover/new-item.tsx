@@ -5,6 +5,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "../../../vendor/shadcn/dropdown-menu.tsx";
+import { QuestionForm } from "./question-form.tsx";
 import { NewCollection } from "./new-collection.tsx";
 import { Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -198,6 +199,12 @@ function DraftForm({ close }: { close: () => void }) {
 
 const creationOptions = [
   {
+    category: "Questions",
+    title: "New question",
+    description:
+      "Start privately with Dipper or draft the wording here. Save a question to use again with current data.",
+  },
+  {
     category: "App templates",
     title: "New app template",
     description:
@@ -238,7 +245,9 @@ export function NewItem({
           <DialogContent className="max-h-[90dvh] overflow-auto rounded-card border-0 bg-card">
             <DialogTitle>{selected.title}</DialogTitle>
             <DialogDescription>{selected.description}</DialogDescription>
-            {selected.category === "Collections" ? (
+            {selected.category === "Questions" ? (
+              <QuestionForm close={close} />
+            ) : selected.category === "Collections" ? (
               <NewCollection items={items} close={close} />
             ) : (
               <DraftForm close={close} />

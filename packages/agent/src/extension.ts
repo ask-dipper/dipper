@@ -13,7 +13,7 @@ import { afterRound, runAtLimit, withLimitNotice } from "./hooks/run-limits.ts";
 import { labeled } from "./command-runtime/result-label.ts";
 import { checkHost } from "./hooks/web-hosts.ts";
 import { checkSetRules, forgetSetRules, withSetRules } from "./hooks/set-rules.ts";
-import { askBatch, checkWrite } from "./hooks/writes.ts";
+import { askBatch, checkWrite, checkPreview } from "./hooks/writes.ts";
 import type { Runtime } from "./runtime.ts";
 import { sections } from "./sections/index.ts";
 import { askTool } from "./tools/ask.ts";
@@ -43,6 +43,7 @@ export function dipperExtension(runtime: Runtime): Extension {
         beforeTool: async (call, api, context) =>
           (await checkHost(runtime, call, api, context)) ??
           (await checkSetRules(runtime, call, api, context)) ??
+          (await checkPreview(call, api, context)) ??
           checkWrite(runtime, call, api, context),
         afterTool: async (call, result, api, context) => {
           const limited = await runAtLimit(runtime, api.conversationId, context);

@@ -17,6 +17,9 @@ import { appIn, replay } from "../apps/drafts/replay.ts";
 import type { Context } from "../command.ts";
 import { personOf } from "../commands/person.ts";
 import { visibleHubs } from "../hubs/files.ts";
+import { readableQuestions, questionTitle } from "../discover/question-gallery.ts";
+import { audienceFor } from "../discover/audience.ts";
+import { personal } from "../discover/share-schema.ts";
 import { myCollections } from "../discover/collection-store.ts";
 import { skillsFor } from "../skills/repo.ts";
 import { connectors } from "./connectors.ts";
@@ -132,6 +135,24 @@ async function visibleDashboards(ctx: Context): Promise<App[]> {
   }
   return all;
 }
+function questionEntries(ctx: Context) {
+  return readableQuestions(ctx).map((row) =>
+    objectEntry(
+      {
+        id: row.id,
+        title: questionTitle(row.text),
+        kind: "Question",
+        private: personal(row.audience),
+        canEdit: personOf(ctx) === row.owner,
+        audience: audienceFor(ctx, row),
+        path: `${pathOf({ page: "discover" })}?item=${encodeURIComponent(row.id)}`,
+      },
+      row,
+      row.requires.map((name) => `metric:${name}`),
+      row.text,
+    ),
+  );
+}
 async function automationEntries(ctx: Context): Promise<ObjectEntry[]> {
   const owner = personOf(ctx);
   const [alerts, routines] = await Promise.all([
@@ -244,7 +265,7 @@ export async function noteContext(ctx: Context, withModel = false): Promise<Note
     sharedEntries(ctx),
     connectorEntries(ctx),
   ]);
-  const entries = [...automation, ...shared, ...installed];
+  const entries = [...automation, ...shared, ...installed, ...questionEntries(ctx)];
   const connectorOf = new Map<string, string>();
   for (const entry of entries) {
     for (const source of entry.sources ?? []) {

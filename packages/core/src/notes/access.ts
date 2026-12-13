@@ -1,5 +1,6 @@
 // Access is derived for this command. A note's identifier is never a grant.
 import type { Context } from "../command.ts";
+import { included } from "../discover/audience.ts";
 import { personOf } from "../commands/person.ts";
 import { CommandError } from "../errors.ts";
 import type { NoteRecord, NoteView, NoteDetail, Revision } from "./schema.ts";
@@ -19,9 +20,16 @@ export function mayShare(ctx: Context): boolean {
   return ctx.person.admin || ctx.person.role === "developer";
 }
 
+function retainsAccess(ctx: Context, rule: Retained, me: string) {
+  const shared = rule.sharing;
+  return (
+    rule.readers.includes(me) &&
+    (!shared || me === shared.owner || included(ctx.person, shared.audience))
+  );
+}
 function formerAccess(ctx: Context, rule: Retained): NoteAccess | undefined {
   const me = personOf(ctx);
-  if (!rule.readers.includes(me)) {
+  if (!retainsAccess(ctx, rule, me)) {
     return undefined;
   }
   const app = rule.app;

@@ -27,6 +27,7 @@ import {
   type Store,
 } from "./conversations/conversations.ts";
 import { questionSnapshot } from "./conversations/questions-state.ts";
+import { previewMessage } from "./conversations/preview.ts";
 import { watchConversation } from "./chat/events.ts";
 import {
   speedConversations,
@@ -462,6 +463,7 @@ async function sendChatMessage(
   await checkCeiling(accounts.spending, args.email);
   await accounts.beforeRun(args.id);
   if (
+    args.message.preview !== undefined ||
     args.message.bar !== undefined ||
     args.message.node !== undefined ||
     !(await settlePhrase(runtime, store, { email: args.email, id: args.id, message: args.message }))
@@ -584,6 +586,9 @@ interface Sending {
  * CSV files, which are kept for the person in their conversation first.
  */
 async function outgoing(runtime: Runtime, store: Store, { email, id, message, files }: Sending) {
+  if (message.preview !== undefined) {
+    return previewMessage(runtime, email, message.preview, message);
+  }
   const prompt = await withSkill(runtime, email, message.text);
   if (files.length === 0) {
     return { ...message, prompt };
