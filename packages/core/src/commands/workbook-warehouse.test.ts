@@ -354,14 +354,18 @@ it("previews the full impact of a disappearing category and binds approval to th
   });
   expect(await read("sheet-1", "B2", 4)).toEqual(["#N/A"]);
   expect(await read(sheetId, "A4:B4", 4)).toEqual(["Store", 42]);
-  fake.replies.push(channels(["Email", 21], ["Web", 11], ["Store", 42]));
+  const restored = channels(["Email", 21], ["Web", 11], ["Store", 42]);
+  // A new reader has no cached rows. Their live query sees the restored category before approval.
+  fake.replies.push(restored, restored);
+  expect(await read("sheet-1", "B2", 4, viewer)).toEqual(["#N/A"]);
   const back = await outcome(4);
   if (back.status !== "review") {
     throw new Error("Expected review before restoring a referenced category");
   }
-  fake.replies.push(channels(["Email", 21], ["Web", 11], ["Store", 42]));
+  fake.replies.push(restored, restored);
   expect(await force(4, back.confirm)).toMatchObject({ result: { status: "refreshed" } });
   expect(await read("sheet-1", "B2", 5)).toEqual([43]);
+  expect(await read("sheet-1", "B2", 5, viewer)).toEqual([43]);
 }, 30000);
 
 it("keeps month and metric coordinates through a rolling pivot even when the result is reordered", async () => {
@@ -387,6 +391,8 @@ it("keeps month and metric coordinates through a rolling pivot even when the res
   });
   expect(await read(sheetId, "E1:F3", 4)).toEqual(["2026-10", "2026-11", 899, 900, 11, 12]);
   expect(await read("sheet-1", "B2", 4)).toEqual(["#N/A"]);
+  fake.replies.push(monthly);
+  expect(await read(sheetId, "D1:D2", 4, viewer)).toEqual(["Unavailable", "#N/A"]);
 }, 25000);
 
 it("keeps the permitted last result stale after a failure and clears the warning on recovery", async () => {
@@ -444,6 +450,8 @@ it("reviews a missing category in just one month even when every row and column 
   expect(await force(3, proposal.confirm)).toMatchObject({ result: { status: "refreshed" } });
   expect(await read(sheetId, "D2:E2", 4)).toEqual(["#N/A", 18452]);
   expect(await read("sheet-1", "B2", 4)).toEqual(["#N/A"]);
+  fake.replies.push(original);
+  expect(await read(sheetId, "D2:E2", 4, viewer)).toEqual(["#N/A", 18452]);
 }, 20000);
 
 it("propagates stale warnings through a linked total, then rechecks both the reader and draft owner after access loss", async () => {

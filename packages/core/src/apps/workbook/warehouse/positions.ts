@@ -63,6 +63,16 @@ function formatted(
   return format !== undefined ? { value, format } : { value };
 }
 
+// A new reader may query Cube after a missing key has returned. Keep its reserved
+// cells unavailable until the refresh that restores those references is accepted.
+function available(keys: string[], absent: string[] | undefined) {
+  const indexes = new Map(keys.map((key, i) => [key, i]));
+  for (const id of absent ?? []) {
+    indexes.delete(id);
+  }
+  return indexes;
+}
+
 /** Positions come from the definition. Query order is never a spreadsheet coordinate. */
 export function render(
   table: Table,
@@ -70,9 +80,10 @@ export function render(
   saved: WarehousePlacement,
 ): WorkbookSheet["cells"] {
   const cells: WorkbookSheet["cells"] = {};
-  const rows = new Map(received.rows.map((key, i) => [key, i]));
+  const rows = available(received.rows, saved.absentRows);
+  const columns = available(received.columns, saved.absentColumns);
   const gaps = new Set(received.gaps);
-  const columns = new Map(received.columns.map((key, i) => [key, i]));
+  const reserved = new Set(saved.gaps);
   for (const [c, key] of saved.columns.entries()) {
     const index = columns.get(key);
     const column = index === undefined ? undefined : table.columns[index];
@@ -80,7 +91,8 @@ export function render(
       ? { text: column.title, bold: true }
       : { text: "Unavailable", bold: true };
     for (const [r, id] of saved.rows.entries()) {
-      const cell = cellAt(table, rows.get(id), index, gaps);
+      const row = reserved.has(r * saved.columns.length + c) ? undefined : rows.get(id);
+      const cell = cellAt(table, row, index, gaps);
       if (cell) {
         cells[addressOf(r + 1, c)] = cell;
       }
