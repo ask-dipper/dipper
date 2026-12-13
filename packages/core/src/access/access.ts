@@ -22,7 +22,7 @@ const BUILT_IN_SCOPES = new Map([
   ["lake", "Raw, staging, and mart tables in the sandbox"],
 ]);
 
-export function isBuiltInScope(name: string): boolean {
+function isBuiltInScope(name: string): boolean {
   return BUILT_IN_SCOPES.has(name);
 }
 
