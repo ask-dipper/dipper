@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
 import { cardText, friendlyName } from "./card-text.ts";
+import { subjects, usesInput } from "../skills/delivered.ts";
+import { renderDbt, renderCubes } from "../skills/reference.ts";
+import { repoText } from "../repo/files.ts";
+import { builds } from "../guide/pages.ts";
 import { memberHomes } from "./model.ts";
 import {
   datasetMembers,
@@ -260,6 +264,36 @@ async function connectorEntries(ctx: Context): Promise<ObjectEntry[]> {
   }));
 }
 
+async function subjectEntries(ctx: Context, tools: ObjectEntry[]): Promise<ObjectEntry[]> {
+  const models = await subjects(ctx.repoDir);
+  return Promise.all(
+    models.map(async (model) => {
+      const { id, title, installed, reference } = model;
+      const files = [
+        ...renderDbt(reference, { staging: "ref", sql: "duckdb" }),
+        ...renderCubes(reference, "marts"),
+      ];
+      const local = await Promise.all(files.map(async (f) => repoText(ctx.repoDir, f.path)));
+      const inputs = tools
+        .filter((tool) => tool.sources?.some((name) => usesInput(model, name, [])) === true)
+        .map((tool) => tool.object.id);
+      return objectEntry(
+        {
+          id,
+          title,
+          kind: "Data model",
+          audience: "Workspace",
+          canEdit: builds(ctx.person),
+          path: `${pathOf({ page: "discover" })}?item=${encodeURIComponent(id)}`,
+        },
+        [files, local],
+        inputs,
+        `${title} · ${installed ? "Installed in this workspace" : "Standard definitions for setup"}`,
+      );
+    }),
+  );
+}
+
 /** Resolve through each domain on this call. Neither a past link nor a stored note grants access. */
 export async function noteContext(ctx: Context, withModel = false): Promise<NoteContext> {
   const [apps, automation, shared, installed] = await Promise.all([
@@ -268,7 +302,13 @@ export async function noteContext(ctx: Context, withModel = false): Promise<Note
     sharedEntries(ctx),
     connectorEntries(ctx),
   ]);
-  const entries = [...automation, ...shared, ...installed, ...questionEntries(ctx)];
+  const entries = [
+    ...automation,
+    ...shared,
+    ...installed,
+    ...(await subjectEntries(ctx, installed)),
+    ...questionEntries(ctx),
+  ];
   const connectorOf = new Map<string, string>();
   for (const entry of entries) {
     for (const source of entry.sources ?? []) {

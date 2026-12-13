@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- See how Shopify sales is defined, what it needs and which files differ before setting it up or reviewing updates in chat. Upgrade step: none.
+
 - Browse connectors and see which sources are loading or unused. Developers can enter a key securely, start setup and confirm before turning a source off. Upgrade step: none.
 
 - Try a routine or alert on your own data before scheduling it. Save a private example, share it independently, and open active controls from Library. Upgrade step: none.

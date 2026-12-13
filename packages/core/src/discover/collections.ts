@@ -107,7 +107,12 @@ export async function createCollection(ctx: Context, input: CreateCollection): P
   const used = new Set<string>();
   for (const step of input.steps) {
     const source = supply.items.find((item) => item.id === step.item);
-    if (!source || source.category === "Apps" || source.libraryOnly === true) {
+    if (
+      !source ||
+      source.status === "Coming soon" ||
+      source.category === "Apps" ||
+      source.libraryOnly === true
+    ) {
       throw invalidInput("Choose an available Discover item for each result.");
     }
     if (used.has(step.item)) {

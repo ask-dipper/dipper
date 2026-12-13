@@ -143,5 +143,7 @@ Home with `home.set` only when the person says the numbers look right.
 2. Show each difference in plain words: what the standard now does, and what the brand's copy
    does. Say which differences look like the brand's own choices, such as an answer to one of
    the questions or a metric they added, and keep those unless the person says otherwise.
-3. Draft the differences the person wants with `dbt.draft` and `cube.draft`, then check and
-   publish them as in "Setting it up". Show the confirm numbers again afterwards.
+3. Keep the team's choices. Read existing models with `dbt.get` and draft only the approved
+   differences with `dbt.edit` and `cube.edit`. Use `dbt.draft` and `cube.draft` for new files.
+   Check the drafts and show `draft.preview` before asking to publish the versions they saw.
+   Show the same comparison numbers again afterwards.
