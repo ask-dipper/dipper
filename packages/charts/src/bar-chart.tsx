@@ -21,7 +21,7 @@ import { BAR_GAP } from "./band-slots.ts";
 import { BarActions, moveBarFocus } from "./bar-actions.ts";
 import { buildStackOffsets, computeBarValueScales } from "./bar-value-scales.ts";
 import { resolveDateFormat } from "./chart-formatters.ts";
-import { forEachChartChild, partitionChartChildren } from "./chart-child-passthrough.ts";
+import { forEachChartChild } from "./chart-children.ts";
 import {
   ChartProvider,
   type LineConfig,
@@ -418,12 +418,13 @@ const ChartCore = memo(function ChartCoreImpl(core: ChartCoreProps) {
         height={height}
         innerHeight={innerHeight}
         innerWidth={innerWidth}
-        layers={partitionChartChildren(children)}
         margin={margin}
         plotGroupProps={barPlotGroupProps(isLoaded, clearTooltip, handleMouseMove)}
         svgProps={barSvgProps(actions !== undefined)}
         width={width}
-      />
+      >
+        {children}
+      </ChartSvgFrame>
     </ChartProvider>
   );
 });

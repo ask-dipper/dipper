@@ -1,7 +1,7 @@
 // Moves a configured source's first day earlier without changing its schedules or starting a run.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { isScalar, parseDocument } from "yaml";
+import { isScalar } from "yaml";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { Day, historyGoing, type LoadHistory } from "./history.ts";
@@ -9,7 +9,7 @@ import type { LoadRunner } from "./runner.ts";
 import { changeLoadConfiguration } from "./configuration.ts";
 import { readClientYaml } from "./current.ts";
 import { historiesOf, loadsOf } from "./guard.ts";
-import { checkBlock, namesUnder, sourceBlock } from "../sources/client-yaml.ts";
+import { checkBlock, namesUnder, parseClientYaml, sourceBlock } from "../sources/client-yaml.ts";
 import { readLibrary } from "../sources/library.ts";
 import { placementOf, type Placement } from "../sources/placement.ts";
 
@@ -61,7 +61,7 @@ export async function historySetting(
     if (!source.loads.includes(history.load)) {
       continue;
     }
-    const block = sourceBlock(text, source.path);
+    const block = sourceBlock(parseClientYaml(text), source.path);
     if (Value.Check(Settings, block) && block[START] === first) {
       return { source, first, retainFrom: floorOf(block) };
     }
@@ -70,7 +70,8 @@ export async function historySetting(
 }
 
 function withStart(text: string | undefined, source: Placement, from: string, to: string): string {
-  const block = sourceBlock(text, source.path);
+  const doc = parseClientYaml(text);
+  const block = sourceBlock(doc, source.path);
   if (!Value.Check(Settings, block) || block[START] !== from) {
     throw new CommandError(
       "conflict",
@@ -79,7 +80,6 @@ function withStart(text: string | undefined, source: Placement, from: string, to
   }
   mustRetain(to, floorOf(block));
   checkBlock(source, { ...block, [START]: to });
-  const doc = parseDocument(text ?? "");
   const node: unknown = doc.getIn([...source.path, START], true);
   if (!isScalar(node)) {
     throw new CommandError("invalid_input", "client.yaml must set the history start to one date.");

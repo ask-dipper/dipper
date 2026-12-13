@@ -42,7 +42,7 @@ import {
 } from "../routines/routine-grants.ts";
 import type { AgentContext } from "../support/context.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
-import { RUN_COMMAND } from "../command-runtime/command-names.ts";
+import { inputOf, sourceOf, type Call } from "../command-runtime/command-names.ts";
 import {
   ALLOW,
   ALLOW_ALWAYS_ROUTINE,
@@ -52,7 +52,6 @@ import {
   fieldsOf,
 } from "./approval.ts";
 import { runsUnasked } from "./auto-allow.ts";
-import { sourceOf } from "./results.ts";
 import {
   routineCreateQuestion,
   runQuestion,
@@ -73,7 +72,7 @@ export function canonical(value: unknown): string {
 }
 
 /** The chat's write or external command a call runs, if it runs one. */
-export function chatWrite(call: Pick<ToolHookCall, "name" | "arguments">): Command | undefined {
+export function chatWrite(call: Call): Command | undefined {
   const name = sourceOf(call);
   const command = commandsOn(CHAT).find((each) => each.name === name);
   return command === undefined || command.effects === "read" ? undefined : command;
@@ -95,7 +94,7 @@ async function writeOf(
   if (command === undefined) {
     return undefined;
   }
-  const input = call.name === RUN_COMMAND ? (call.arguments["input"] ?? {}) : call.arguments;
+  const input = inputOf(call) ?? {};
   // A call that can't run, for who the person is or a wrong input, is refused as it is, unasked.
   if (!Value.Check(command.input, input)) {
     return undefined;

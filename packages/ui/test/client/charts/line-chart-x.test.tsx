@@ -3,7 +3,7 @@ import { curveLinear } from "@visx/curve";
 import { beforeEach, describe, expect, it } from "bun:test";
 import { reduceMotion } from "../components/reduced-motion.ts";
 import { sizeCharts } from "../components/sized-observer.ts";
-import { LineChart, Grid, Line, XAxis, type XKind } from "@dipper/charts";
+import { FixedDomains, LineChart, Grid, Line, XAxis, type XKind } from "@dipper/charts";
 
 beforeEach(reduceMotion);
 beforeEach(sizeCharts);
@@ -64,6 +64,23 @@ describe("a line chart's x", () => {
     await waitFor(() => {
       expect(container.textContent).toContain("South");
     });
+  });
+
+  it("clips the series but keeps the grid outside it when grouped in a fragment", async () => {
+    const data = [0, 3, 10].map((x) => ({ x, y: x }));
+    const { container } = render(
+      <FixedDomains value={{ left: [0, 5] }}>
+        <LineChart data={data} xKind="number" xDataKey="x" margin={margin} style={{ height: 200 }}>
+          <>
+            <Grid vertical />
+            <Line dataKey="y" />
+          </>
+        </LineChart>
+      </FixedDomains>,
+    );
+    await pointXs(container);
+    expect(container.querySelector(".visx-columns")?.closest("g[clip-path]")).toBeNull();
+    expect(container.querySelector("path.visx-linepath")?.closest("g[clip-path]")).toBeTruthy();
   });
 
   it("draws vertical grid lines across a number x, and none between categories", async () => {

@@ -161,7 +161,7 @@ describe("ComboChart", () => {
     expect(labels).toContain("$20K");
     expect(labels).not.toContain("$40K");
     expect(labels).not.toContain("40%");
-    // ChartSvgFrame clips preOverlay marks (bars + line) to the plot bounds when FixedDomains is set.
+    // A fixed domain clips both the bars and the line to the plot bounds.
     expect(container.querySelector("g[clip-path^='url(#']")).not.toBeNull();
   });
 });

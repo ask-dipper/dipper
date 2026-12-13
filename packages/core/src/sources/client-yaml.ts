@@ -104,13 +104,15 @@ export function checkBlock(placement: Placement, block: unknown): void {
   );
 }
 
+/** A key with no settings still turns a source on. */
+function hasBlock(doc: Document, path: readonly string[]): boolean {
+  const parent: unknown = doc.getIn(path.slice(0, -1), true);
+  return isMap(parent) && parent.has(path.at(-1));
+}
+
 /** Whether client.yaml has a block at the path, such as ["sources", "klaviyo"]. */
 export function hasSource(text: string | undefined, path: readonly string[]): boolean {
-  if (text === undefined) {
-    return false;
-  }
-  const parent: unknown = parseDocument(text).getIn(path.slice(0, -1), true);
-  return isMap(parent) && parent.has(path.at(-1));
+  return text !== undefined && hasBlock(parseDocument(text), path);
 }
 
 /** The names client.yaml lists under the path, such as a source's connections. */
@@ -130,14 +132,8 @@ export function withSource(
   path: readonly string[],
   block: unknown,
 ): string {
-  if (text === undefined) {
-    throw new CommandError("not_found", "The client repo has no client.yaml.");
-  }
-  const doc = parseDocument(text);
-  if (doc.errors.length > 0) {
-    throw new CommandError("invalid_input", "client.yaml in the client repo doesn't parse.");
-  }
-  if (hasSource(text, path)) {
+  const doc = parseClientYaml(text);
+  if (hasBlock(doc, path)) {
     throw new CommandError("conflict", `client.yaml turns ${path.slice(1).join(".")} on already.`);
   }
   doc.setIn(path, quoted(doc, block));
@@ -197,10 +193,8 @@ export function parseClientYaml(text: string | undefined): ReturnType<typeof par
 }
 
 /** The source's block as plain data: undefined when it is off, null when it is on with no settings. */
-export function sourceBlock(text: string | undefined, path: readonly string[]): unknown {
-  const doc = parseClientYaml(text);
-  const parent: unknown = doc.getIn(path.slice(0, -1), true);
-  if (!isMap(parent) || !parent.has(path.at(-1))) {
+export function sourceBlock(doc: Document, path: readonly string[]): unknown {
+  if (!hasBlock(doc, path)) {
     return undefined;
   }
   const node: unknown = doc.getIn(path, true);

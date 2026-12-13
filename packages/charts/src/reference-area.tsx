@@ -16,8 +16,6 @@ export interface ReferenceAreaProps {
   strokeDasharray?: string | undefined;
   /** Fill between `y1` and `y2`. */
   fill?: string | undefined;
-  /** Draw over the series, in child order, instead of under them. */
-  front?: boolean | undefined;
 }
 
 const DEFAULT_FILL = "color-mix(in oklch, var(--chart-foreground-muted) 12%, transparent)";

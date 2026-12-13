@@ -3,18 +3,7 @@
 import type { ToolExecutionResult, ToolHookCall } from "@earendil-works/pi-durable";
 import { escapeClosingTag } from "@dipper/core";
 import { canChartResult, resultName } from "../conversations/shown.ts";
-import { RUN_COMMAND, TYPED_COMMANDS, toolName } from "../command-runtime/command-names.ts";
-
-const COMMAND_OF = new Map(TYPED_COMMANDS.map((name) => [toolName(name), name]));
-
-/** Where a call's result came from: the command it ran, or the tool's own name. */
-export function sourceOf(call: Pick<ToolHookCall, "name" | "arguments">): string {
-  if (call.name === RUN_COMMAND) {
-    const { command } = call.arguments;
-    return typeof command === "string" ? command : RUN_COMMAND;
-  }
-  return COMMAND_OF.get(call.name) ?? call.name;
-}
+import { sourceOf, type Call } from "../command-runtime/command-names.ts";
 
 /** An attribute value with its quotes and angle brackets escaped. */
 function attribute(value: string): string {
@@ -25,7 +14,7 @@ function attribute(value: string): string {
  * The URL a web.read call asks for, as the AI model wrote it, or undefined for any other call. It
  * isn't parsed: the label shows the text as given, and web-hosts.ts parses it for the host.
  */
-export function webReadUrl(call: Pick<ToolHookCall, "name" | "arguments">): string | undefined {
+export function webReadUrl(call: Call): string | undefined {
   const { input } = call.arguments;
   if (sourceOf(call) !== "web.read" || typeof input !== "object" || input === null) {
     return undefined;

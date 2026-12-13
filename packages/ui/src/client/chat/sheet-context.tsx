@@ -8,7 +8,7 @@ type Book = NonNullable<OpenApp["workbook"]>;
 export function SheetContext({ workbook }: { readonly workbook: Book }): ReactNode {
   const { selection } = workbook;
   return (
-    <div className="flex min-w-0 shrink-0 items-center gap-2 px-4 pt-2 text-xs text-fg-2">
+    <div className="flex min-w-0 shrink-0 items-center gap-2 px-4 py-2 text-xs text-fg-2">
       <Grid2x2Icon aria-hidden="true" className="size-3.5 shrink-0 text-brand" />
       {selection ? (
         <>
@@ -40,7 +40,13 @@ export function SheetWelcome(): ReactNode {
 }
 
 /** Keep the grab handle on screen even after resizing the window. */
-export function MoveChat({ panel }: { readonly panel: RefObject<HTMLElement | null> }): ReactNode {
+export function MoveChat({
+  panel,
+  onMoved,
+}: {
+  readonly panel: RefObject<HTMLElement | null>;
+  readonly onMoved: () => void;
+}): ReactNode {
   const start = useRef<{ left: number; top: number } | undefined>(undefined);
   function begin(event: PointerEvent<HTMLDivElement>) {
     const box = panel.current?.getBoundingClientRect();
@@ -76,6 +82,7 @@ export function MoveChat({ panel }: { readonly panel: RefObject<HTMLElement | nu
       onPointerMove={drag}
       onLostPointerCapture={() => {
         start.current = undefined;
+        onMoved();
       }}
     >
       <GripHorizontalIcon className="size-4" />

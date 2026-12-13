@@ -6,8 +6,7 @@ import { Value } from "typebox/value";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
-import { checkBlock } from "../sources/client-yaml.ts";
-import { sourceBlock } from "../sources/client-yaml.ts";
+import { checkBlock, parseClientYaml, sourceBlock } from "../sources/client-yaml.ts";
 import { addSchedule } from "../sources/schedule.ts";
 import { AddedSchedule, Connection } from "../sources/schemas.ts";
 import { placementFor } from "./sources.ts";
@@ -51,7 +50,7 @@ export const sourceScheduleAdd = defineCommand({
       );
     }
     const checked = await readClientYaml(context);
-    const block = sourceBlock(checked, placement.path);
+    const block = sourceBlock(parseClientYaml(checked), placement.path);
     if (block === undefined) {
       throw new CommandError(
         "not_found",

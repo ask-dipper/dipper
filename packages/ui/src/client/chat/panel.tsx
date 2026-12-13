@@ -13,6 +13,7 @@ import {
 } from "react";
 import { ArrowRightIcon } from "lucide-react";
 import { cn } from "../../vendor/shadcn/utils.ts";
+import { useHeight } from "./height.ts";
 import { MoveChat, SheetContext, SheetWelcome } from "./sheet-context.tsx";
 import type { OpenApp } from "../data/open-app.ts";
 import { Pond } from "../brand/pond.tsx";
@@ -62,7 +63,8 @@ import {
 } from "./rows.ts";
 import type { ChatController } from "./use-chat.ts";
 import { WaitingLine } from "./waiting.tsx";
-import { useDocks, WidthHandle, useWidth } from "./width.tsx";
+import { useDocks, useWidth } from "./width.tsx";
+import { ResizeHandle } from "./resize-handle.tsx";
 import { starterLabel } from "./skills.ts";
 
 // Keep the chart renderers out of the shell until the conversation shows a visual answer.
@@ -585,7 +587,7 @@ const column = (expanded: boolean): string =>
   );
 
 const FLOATING =
-  "fixed z-30 flex h-[min(var(--chat-height,32rem),calc(100dvh-var(--chrome)-4.5rem))] max-w-[calc(100vw-1.5rem)] flex-col rounded-card border bg-background shadow-panel outline-none right-[clamp(10px,var(--chat-right,16px),calc(100vw_-_var(--panel-width,400px)_-_10px))] bottom-[clamp(10px,var(--chat-bottom,52px),calc(100dvh_-_min(var(--chat-height,32rem),calc(100dvh_-_var(--chrome)_-_4.5rem))_-_10px))]";
+  "fixed z-30 flex h-(--chat-height) max-h-[calc(100dvh-var(--chrome,0px)-4.5rem)] max-w-[calc(100vw-1.5rem)] flex-col rounded-card border bg-background shadow-panel outline-none right-[clamp(10px,var(--chat-right,16px),calc(100vw_-_var(--panel-width,400px)_-_10px))] bottom-[clamp(10px,var(--chat-bottom,52px),calc(100dvh_-_var(--chat-height,32rem)_-_10px))]";
 
 const panelClass = (expanded: boolean): string =>
   cn(
@@ -622,11 +624,41 @@ function Greeting({
   );
 }
 
-function floatingClass(chat: ChatController) {
-  const preview = chat.view.questions.some((set) =>
-    set.questions.some((q) => q.warehouse !== undefined),
-  );
-  return cn(FLOATING, preview && "[--chat-height:41rem]");
+function hasWarehousePreview(chat: ChatController): boolean {
+  return chat.view.questions.some((set) => set.questions.some((q) => q.warehouse !== undefined));
+}
+
+function useEdges(
+  panel: RefObject<HTMLElement | null>,
+  expanded: boolean,
+  workbook: boolean,
+  chat: ChatController,
+) {
+  const { width, handle } = useWidth(panel);
+  const floating = workbook && !expanded;
+  const height = useHeight(panel, floating, floating && hasWarehousePreview(chat));
+  if (!floating) {
+    return {
+      className: panelClass(expanded),
+      style: expanded ? undefined : { width },
+      handles: expanded ? null : <ResizeHandle {...handle} />,
+    };
+  }
+  return {
+    className: FLOATING,
+    style: {
+      width,
+      "--chat-height": `${String(height.handle.size)}px`,
+      "--panel-width": `${String(width)}px`,
+    },
+    handles: (
+      <>
+        <ResizeHandle {...handle} />
+        <ResizeHandle {...height.handle} />
+        <MoveChat panel={panel} onMoved={height.measure} />
+      </>
+    ),
+  };
 }
 
 export function ChatPanel({
@@ -643,8 +675,7 @@ export function ChatPanel({
 }: ChatPanelProps): ReactNode {
   const panel = useRef<HTMLElement>(null);
   const { expanded, onExpand } = useSize(panel);
-  const { width, handle } = useWidth(panel);
-  const floating = workbook !== undefined && !expanded;
+  const edges = useEdges(panel, expanded, workbook !== undefined, chat);
   const { rows, empty, queries } = useTranscript(chat.view);
   const { leave, onKeyDown } = useLeave(panel, expanded, onLeave);
   return (
@@ -652,14 +683,13 @@ export function ChatPanel({
       ref={panel}
       aria-label="Ask Dipper"
       data-dipper-chat={chat.current}
-      style={expanded ? undefined : { width }}
+      style={edges.style}
       // Takes the keyboard out of the ask box, so letters are G keys again.
       tabIndex={-1}
       onKeyDown={onKeyDown}
-      className={floating ? floatingClass(chat) : panelClass(expanded)}
+      className={edges.className}
     >
-      {expanded ? null : <WidthHandle {...handle} />}
-      {floating ? <MoveChat panel={panel} /> : null}
+      {edges.handles}
       <ChatHeader
         copyId={copyId}
         chat={chat}
