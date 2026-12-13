@@ -203,11 +203,22 @@ describe("sessionOf", () => {
   });
 
   it("tells the support account that it is one, and nobody else", () => {
-    const support = sessionOf({ ...facts, signedIn: { email: "support@dipper.dev" } });
+    const support = sessionOf({ ...facts, signedIn: { email: "Support@dipper.dev" } });
     expect(support).toMatchObject({ role: "developer", admin: false, support: true });
     expect(sessionOf({ ...facts, signedIn: { email: "dev@acme.com" } })).not.toHaveProperty(
       "support",
     );
+  });
+
+  it("uses the picked person's support flag even when an admin signed in", () => {
+    const session = sessionOf({
+      ...facts,
+      picker: true,
+      picked: "support@dipper.dev",
+      signedIn: maya,
+    });
+    expect(session).toMatchObject({ admin: false, support: true });
+    expect(session.people.find(({ email }) => email === maya.email)).not.toHaveProperty("support");
   });
 
   it("tells nobody, or someone access.yaml doesn't list, no role, groups, or admins", () => {

@@ -20,7 +20,7 @@ groups:
 `;
 
 describe("parseAccess", () => {
-  it("returns every person, the support accounts, and every group with its description", () => {
+  it("keeps the support flag on each person alongside their role and admin flag", () => {
     const access = ACCESS.replace(
       "\ngroups:",
       "\n  - { email: support@dipper.dev, role: developer, support: true }\ngroups:",
@@ -55,7 +55,6 @@ describe("parseAccess", () => {
           ownScopes: [],
         },
       ],
-      support: ["support@dipper.dev"],
       groups: [
         { name: "everyone", scopes: [] },
         { name: "finance", description: "Margins and COGS", scopes: [] },
@@ -66,9 +65,7 @@ describe("parseAccess", () => {
       ],
     });
   });
-});
 
-describe("listSupport", () => {
   it("refuses a support account that is an admin", () => {
     const access = ACCESS.replace(
       "\ngroups:",

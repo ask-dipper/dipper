@@ -165,12 +165,11 @@ interface SessionFacts {
  * whether the account is Dipper's support account.
  */
 function pickable(access: Access): Session["people"] {
-  const support = new Set(access.support);
-  return access.people.map(({ email, role, admin }) => ({
+  return access.people.map(({ email, role, admin, support }) => ({
     email,
     role,
     admin,
-    ...(support.has(email) ? { support: true } : {}),
+    ...(support ? { support } : {}),
   }));
 }
 
@@ -201,7 +200,7 @@ function accessOf(
     ? { admin: false, role: null, groups: [], admins: [] }
     : {
         admin: person.admin,
-        ...(access.support.includes(person.email) ? { support: true } : {}),
+        ...(person.support ? { support: true } : {}),
         role: person.role,
         groups: [...person.groups],
         admins: access.people.filter((listed) => listed.admin).map((listed) => listed.email),

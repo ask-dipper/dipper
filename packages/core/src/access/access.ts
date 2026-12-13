@@ -61,12 +61,14 @@ const AccessFile = Type.Object(
   { additionalProperties: false },
 );
 
-export interface Person {
+/** A support account can have any role, but can never be an admin. */
+type AccountFlags =
+  | { readonly support: true; readonly admin: false }
+  | { readonly support: false; readonly admin: boolean };
+
+export type Person = AccountFlags & {
   readonly email: string;
   readonly role: Role;
-  readonly admin: boolean;
-  /** True for Dipper's own support account, the only one that may file feedback to Dipper. */
-  readonly support: boolean;
   /**
    * Every name the person holds, as Cube gets them: `everyone`, their groups, and their scopes,
    * held directly or through a group.
@@ -76,7 +78,7 @@ export interface Person {
   readonly scopes?: readonly string[];
   /** The scopes access.yaml gives the person directly, not through a group. None when left out. */
   readonly ownScopes?: readonly string[];
-}
+};
 
 /** The person's groups without their scopes: the names that open an app or a hub. */
 export function teamsOf(person: Person): string[] {
@@ -155,36 +157,35 @@ function checkNames(file: File, { groups, scopes }: Declared): void {
   }
 }
 
-/** A person's groups and the scopes the file gives them directly. */
-function heldBy(entry: File["people"][number]) {
-  return { groups: entry.groups ?? [], own: [...new Set(entry.scopes ?? [])] };
-}
-
-/**
- * Throws if the file lists a person twice, gives someone a group or a scope it doesn't declare,
- * makes a support account an admin, or declares a name it can't.
- */
-function checkFile(file: File, declared: Declared): void {
-  checkNames(file, declared);
+/** Checks each person in file order, refusing duplicate emails regardless of case. */
+function peopleOf(file: File, declared: Declared): Person[] {
   const seen = new Set<string>();
-  for (const entry of file.people) {
+  return file.people.map((entry) => {
     const email = entry.email.toLowerCase();
     if (seen.has(email)) {
       throw new Error(`access.yaml lists ${email} more than once.`);
     }
     seen.add(email);
-    if (entry.support === true && entry.admin === true) {
-      throw new Error(
-        `access.yaml makes the support account ${entry.email} an admin. A support account can't be an admin.`,
-      );
-    }
-    checkHeld(entry, declared);
-  }
+    return personOf(entry, declared);
+  });
 }
 
-/** Throws if the person has a group or a scope the file doesn't declare. */
-function checkHeld(entry: File["people"][number], declared: Declared): void {
-  const { groups, own } = heldBy(entry);
+function accountFlags(entry: File["people"][number]): AccountFlags {
+  if (entry.support !== true) {
+    return { admin: entry.admin ?? false, support: false };
+  }
+  if (entry.admin === true) {
+    throw new Error(
+      `access.yaml makes the support account ${entry.email} an admin. A support account can't be an admin.`,
+    );
+  }
+  return { admin: false, support: true };
+}
+
+/** The person's groups and direct scopes, checked against the file's declarations. */
+function heldBy(entry: File["people"][number], declared: Declared) {
+  const groups = entry.groups ?? [];
+  const own = [...new Set(entry.scopes ?? [])];
   const unknown = groups.filter((group) => group !== EVERYONE && !declared.groups.has(group));
   if (unknown.length > 0) {
     const scopes = unknown.filter((name) => declared.scopes.has(name));
@@ -200,6 +201,7 @@ function checkHeld(entry: File["people"][number], declared: Declared): void {
       `access.yaml gives ${entry.email} scopes it doesn't declare: ${strange.join(", ")}.`,
     );
   }
+  return { groups, own };
 }
 
 /** A group as access.yaml declares it: what it is for, and the scopes its people get. */
@@ -212,8 +214,6 @@ interface DeclaredGroup extends GroupInfo {
 export interface Access {
   /** Every person, in the file's order. */
   readonly people: readonly Person[];
-  /** The emails of Dipper's support accounts, in the file's order. */
-  readonly support: readonly string[];
   /** `everyone`, then every group the file declares, each with its description. */
   readonly groups: readonly DeclaredGroup[];
   /** Every scope, built-in ones first, each with its description. */
@@ -224,14 +224,14 @@ const described = (name: string, description: string | undefined): GroupInfo =>
   description === undefined ? { name } : { name, description };
 
 function personOf(entry: File["people"][number], declared: Declared): Person {
-  const { groups, own } = heldBy(entry);
+  const flags = accountFlags(entry);
+  const { groups, own } = heldBy(entry, declared);
   const carried = groups.flatMap((group) => declared.groups.get(group)?.scopes ?? []);
   const scopes = [...new Set([...own, ...carried])];
   return {
     email: entry.email,
     role: entry.role,
-    admin: entry.admin ?? false,
-    support: entry.support ?? false,
+    ...flags,
     groups: [...new Set([EVERYONE, ...groups, ...scopes])],
     scopes,
     ownScopes: own,
@@ -242,11 +242,9 @@ function personOf(entry: File["people"][number], declared: Declared): Person {
 export function parseAccess(accessYaml: string): Access {
   const file = parseYaml(AccessFile, accessYaml, "access.yaml");
   const declared = declaredIn(file);
-  checkFile(file, declared);
-  const people = file.people.map((entry) => personOf(entry, declared));
+  checkNames(file, declared);
   return {
-    people,
-    support: people.filter((person) => person.support).map((person) => person.email),
+    people: peopleOf(file, declared),
     groups: [
       { name: EVERYONE, scopes: [] },
       ...[...declared.groups].map(([name, { about, scopes }]) => ({
