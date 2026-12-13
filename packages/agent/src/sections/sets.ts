@@ -91,23 +91,13 @@ export const SHARED_GROUPS: readonly string[] = [
 const ALWAYS = new Set(["metric.list", "cube.list", "event.list"]);
 
 /** The set a command is listed under, or undefined for one every conversation lists. */
-export function setOf(
-  command: string,
-  sets: readonly CommandSet[] = COMMAND_SETS,
-): string | undefined {
+export function setOf(command: string): string | undefined {
   if (ALWAYS.has(command)) {
     return undefined;
   }
   const group = commandGroup(command);
-  return sets.find((set) => set.groups.includes(group))?.name;
+  return COMMAND_SETS.find((set) => set.groups.includes(group))?.name;
 }
-
-/** A command the prompt lists, by its name alone: command.describe gives the rest. */
-interface Listed {
-  readonly name: string;
-}
-
-type Lines = (input: PromptInput, context: PiContext) => Promise<readonly Listed[]>;
 
 /** The rules every conversation reads. */
 export function sharedRules(): string {
@@ -133,27 +123,26 @@ export function shortRules(set: string): string | undefined {
   return texts.length === 0 ? undefined : texts.join("\n\n");
 }
 
-/** The commands' names on one line, or undefined when there are none. */
-function joined(lines: readonly Listed[]): string | undefined {
-  return lines.length === 0 ? undefined : `Commands: ${lines.map(({ name }) => name).join(", ")}`;
-}
-
-/**
- * The commands section, which lists the commands in no set, and then a section for each set: the
- * short form of its rules and its commands' names. `lines` gives the commands the person may run
- * from the chat, without the typed tools.
- */
-export function setSections(lines: Lines): PromptSection[] {
-  const shared = section("commands", async (input, context) =>
-    joined((await lines(input, context)).filter(({ name }) => setOf(name) === undefined)),
-  );
-  const perSet = COMMAND_SETS.map((set) =>
-    section(`commands-${set.name}`, async (input, context) => {
-      const own = (await lines(input, context)).filter(({ name }) => setOf(name) === set.name);
-      const parts = [shortRules(set.name), joined(own)].filter((part) => part !== undefined);
-      // A set with nothing for this person, such as loads for a viewer, has no section at all.
-      return parts.length === 0 ? undefined : parts.join("\n\n");
-    }),
-  );
-  return [shared, ...perSet];
+/** Shared commands first, then each set's short rules and the commands this person may run. */
+export function setSections(
+  prompt: (
+    input: PromptInput,
+    context: PiContext,
+  ) => Promise<{
+    readonly commands: ReadonlyMap<string | undefined, readonly string[]>;
+  }>,
+): PromptSection[] {
+  function forSet(name?: string) {
+    const key = name === undefined ? "commands" : `commands-${name}`;
+    const rules = name === undefined ? undefined : shortRules(name);
+    return section(key, async (input, context) => {
+      const names = (await prompt(input, context)).commands.get(name);
+      if (names === undefined) {
+        return rules;
+      }
+      const line = `Commands: ${names.join(", ")}`;
+      return rules === undefined ? line : `${rules}\n\n${line}`;
+    });
+  }
+  return [forSet(), ...COMMAND_SETS.map(({ name }) => forSet(name))];
 }

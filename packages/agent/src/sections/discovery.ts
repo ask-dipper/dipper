@@ -1,6 +1,6 @@
 // Jev scores local candidates. Never use provider text as a command or a prompt.
-import { catalog as commandCatalog, runAs, type AgentContext } from "../support/context.ts";
-import type { Decider, Envelope } from "@dipper/core";
+import { runAs, type AgentContext } from "../support/context.ts";
+import { listCommands, type Decider, type Envelope } from "@dipper/core";
 import Type, { type Static } from "typebox";
 import { MOST_CHARACTERS } from "../hooks/judge.ts";
 import { TYPED_COMMANDS } from "../command-runtime/command-names.ts";
@@ -93,7 +93,7 @@ export async function suggest(
     mode,
     ask,
     {
-      lines: commandCatalog(context),
+      lines: listCommands(context),
       describe: async (name) => runAs("command.describe", { name }, context),
     },
     decide,
