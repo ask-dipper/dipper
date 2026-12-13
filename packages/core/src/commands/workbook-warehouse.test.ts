@@ -493,6 +493,54 @@ it("reviews a missing category in just one month even when every row and column 
   expect(await read(sheetId, "D2:E2", 4, viewer)).toEqual(["#N/A", 18452]);
 }, 20000);
 
+it("preserves unavailable warehouse positions as errors through a linked range and SUM", async () => {
+  await fromChannels();
+  const range = {
+    op: "defineRange",
+    sheetId,
+    id: "counts",
+    name: "channel_counts",
+    range: "B2:B3",
+    protected: false,
+  };
+  expect(await repo.run(owner, edit, { app, revision: 2, ops: [range] })).toMatchObject({
+    ok: true,
+  });
+  const board = "channel-board";
+  await repo.run(owner, "app.workbook.create", { app: board, title: "Channel board" });
+  const link = {
+    op: "addOutput",
+    sheetId: "counts",
+    name: "Counts",
+    source: { app, id: "counts" },
+  };
+  const sum = {
+    op: "setCells",
+    sheetId: "sheet-1",
+    cells: { A1: { formula: "=SUM(Counts!A1:A2)" } },
+  };
+  expect(await repo.run(owner, edit, { app: board, revision: 1, ops: [link, sum] })).toMatchObject({
+    ok: true,
+  });
+  const total = async () =>
+    repo.run(owner, "app.workbook.read", {
+      app: board,
+      revision: 2,
+      sheetId: "sheet-1",
+      range: "A1",
+    });
+  expect(await total()).toMatchObject({ result: { cells: [{ result: 30 }] } });
+  const onlyWeb = channels(["Web", 10]);
+  fake.replies.push(onlyWeb, onlyWeb);
+  const review = await outcome(3);
+  if (review.status !== "review") {
+    throw new Error("Expected review of the linked range");
+  }
+  expect(review.affected.join(" ")).toContain("Channel board");
+  expect(await force(3, review.confirm)).toMatchObject({ result: { status: "refreshed" } });
+  expect(await total()).toMatchObject({ result: { cells: [{ result: "#N/A" }] } });
+}, 20000);
+
 it("propagates stale warnings through a linked total, then rechecks both the reader and draft owner after access loss", async () => {
   fake.replies.push(monthly, monthly, monthly);
   await attach(source, (await previewOf(source)).preview);
