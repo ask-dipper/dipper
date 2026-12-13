@@ -10,6 +10,7 @@ import { reportWrote } from "../../data/change-signal.ts";
 import { useLoad } from "../../data/load.ts";
 import { navigate } from "../../navigation/router.tsx";
 import { Problem } from "../../states/problem.tsx";
+import { DependencyHelp } from "./request.tsx";
 import { catalogueApi } from "./catalogue-api.ts";
 
 const periods = [7, 28, 90] as const;
@@ -230,6 +231,7 @@ function Actions({ template, days, children }: PanelProps & { days: TemplateDays
       <Problem text={action.problem} />
       <div className="grid gap-2 border-t border-border pt-3">
         {children}
+        <DependencyHelp requirements={template.requirements} />
         <Share template={template} />
       </div>
     </aside>

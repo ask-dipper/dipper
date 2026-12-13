@@ -1,3 +1,4 @@
+import { requestListings } from "./requests.ts";
 import { templateListings } from "./templates.ts";
 import Type from "typebox";
 import type { AppSummary } from "@dipper/contracts";
@@ -119,6 +120,7 @@ export async function catalogue(ctx: Context): Promise<Listing[]> {
   const saved = new Set(bookmarks.find(ctx, personOf(ctx)));
   const items = [
     ...templateListings(ctx),
+    ...(await requestListings(ctx)),
     ...skills.filter((skill) => skill.name !== "shopify-sales").map(skillListing),
     ...live,
   ];

@@ -1,7 +1,7 @@
 ---
 title: Find and save work in Discover
 for: everyone
-commands: [catalogue.list, catalogue.get, catalogue.save, template.get, template.use, template.create, template.share]
+commands: [catalogue.list, catalogue.get, catalogue.save, template.get, template.use, template.create, template.share, request.preview, request.send, request.get, request.fulfil, request.cancel]
 ---
 
 # Find and save work in Discover
@@ -29,6 +29,11 @@ metrics in this new draft. Review and publish it as you would any app.
 Choose New app template to start with metric labels or a layout from a published app.
 Review its title, labels and preview before sharing with the workspace. It starts privately.
 
+If you need a missing source or model, choose Request developer help. Read the recipients
+and the dependency before sending. Track the request in Library. You can cancel it while it
+is pending. A workspace developer sees it under For review and can record evidence that
+setup can proceed. You still have to try and check the result.
+
 You can also ask Dipper to find an item in Discover or list your saved items.
 
 ## What changes and where
@@ -41,6 +46,10 @@ The preview numbers, source permissions, prose, callouts, data bindings and Cont
 stay behind. Driver trees use a table placeholder until you connect the metrics.
 
 ## If it goes wrong
+
+Requests live in Library. Dipper sends no email. If no developer is available, ask an
+admin to add one. If your reviewers lose access, reopen the request and review the new
+recipients.
 
 Check the active filters. When access changes an item can disappear from Library, even if
 you saved it. Ask its owner to check your access.

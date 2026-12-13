@@ -3,6 +3,8 @@
 Each Dipper version is one commit, tagged `v<version>` and published as a GitHub release by the
 `check` workflow once a push with entries under "## Unreleased
 
+- Ask workspace developers for missing data in Discover. See who receives the request and track it through Library. Upgrade step: none.
+
 - Preview app templates with sample data. Save a layout privately, review before sharing, or turn one into an editable draft in Apps. Upgrade step: none." passes
 ([docs/release-policy.md](docs/release-policy.md)). Each client pins a version in its
 `dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person

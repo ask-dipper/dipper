@@ -22,7 +22,7 @@ export const libraryFilters = [
   "Saved for later",
   "For review",
 ] as const;
-export const Category = Type.Enum([...categories, "Apps"] as const);
+export const Category = Type.Enum([...categories, "Apps", "Requests"] as const);
 export type Category = Static<typeof Category>;
 export const LibraryFilter = Type.Enum([...libraryFilters]);
 export type LibraryFilter = Static<typeof LibraryFilter>;

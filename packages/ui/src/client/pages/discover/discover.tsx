@@ -76,7 +76,7 @@ function Browse({ items, library }: ViewProps) {
   const [ready, setReady] = useState(false);
   const shown = items.filter(
     (item) =>
-      (library || item.category !== "Apps") &&
+      (library || (item.category !== "Apps" && item.category !== "Requests")) &&
       matchesListing(item, {
         text: words,
         ...(category === "All" ? {} : { category }),
@@ -169,11 +169,13 @@ function LibraryControls({
         className="rounded-control bg-sunken p-2"
         onChange={(event) => {
           choose(
-            [...kinds, "Apps" as const].find((value) => value === event.target.value) ?? "All",
+            [...kinds, "Apps" as const, "Requests" as const].find(
+              (value) => value === event.target.value,
+            ) ?? "All",
           );
         }}
       >
-        {[...kinds, "Apps"].map((value) => (
+        {[...kinds, "Apps", "Requests"].map((value) => (
           <option key={value} value={value}>
             {value === "All" ? "All types" : value}
           </option>

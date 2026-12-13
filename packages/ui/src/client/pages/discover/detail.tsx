@@ -15,6 +15,7 @@ import { usePageChat } from "../../page-chat.ts";
 import { Link, navigate } from "../../navigation/router.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { catalogueApi } from "./catalogue-api.ts";
+import { RequestDetail } from "./request.tsx";
 import { TemplatePanel } from "./template.tsx";
 import { ItemIcon, ListingStatus } from "./rows.tsx";
 
@@ -85,6 +86,9 @@ interface DetailProps {
   close: () => void;
 }
 function Details({ item, close }: DetailProps) {
+  if (item.category === "Requests") {
+    return <RequestDetail id={item.id} />;
+  }
   if (item.category === "App templates") {
     return (
       <TemplatePanel id={item.id}>
