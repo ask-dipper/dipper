@@ -27,7 +27,10 @@ export async function openStorage(dataDir: string | undefined): Promise<Storage>
  * or takes over five seconds, the installed list applies. Without, the providers' API keys, which
  * hosted stacks set.
  */
-export async function openModels(piAuthFile: string | undefined): Promise<Models> {
+export async function openModels(
+  piAuthFile: string | undefined,
+  installedOnly = false,
+): Promise<Models> {
   if (piAuthFile === undefined) {
     return builtinModels();
   }
@@ -36,7 +39,8 @@ export async function openModels(piAuthFile: string | undefined): Promise<Models
   return ModelRuntime.create({
     authPath: piAuthFile,
     modelsPath: null,
-    allowModelNetwork: true,
+    allowModelNetwork: !installedOnly,
+    ...(installedOnly ? { refreshOnCreate: false } : {}),
     modelRefreshTimeoutMs: 5000,
   });
 }

@@ -1,6 +1,7 @@
 // What browser code may import from core: schemas, types, and pure functions that never reach
 // Node's built-in modules. The app contracts live in @dipper/contracts, and this entry point
 // keeps the same browser API. dependency-cruiser.config.js enforces the Node-free boundary.
+export { CommandEnvelope } from "./command-envelope.ts";
 export type { ErrorCode } from "./errors.ts";
 export {
   AccessEdited,

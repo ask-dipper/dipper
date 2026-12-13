@@ -1,8 +1,11 @@
-import { chmod, link, mkdir, mkdtemp, stat, symlink, writeFile } from "node:fs/promises";
+import { chmod, link, mkdir, mkdtemp, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { expect, it } from "bun:test";
+import { ModelRuntime } from "@earendil-works/pi-coding-agent";
+import { openAgent } from "./index.ts";
+import * as judging from "./hooks/judge.ts";
+import { expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { openStorage } from "./setup.ts";
 
@@ -56,4 +59,40 @@ it("checks recovery files before handing the database to SQLite", async () => {
   await symlink(other, join(folder, "pi.sqlite-wal"));
   expect(await rejectionOf(openStorage(dir))).toBeInstanceOf(Error);
   expect((await stat(other)).mode & 0o777).toBe(0o644);
+});
+
+it("constructs the experiment agent from installed definitions without other providers or a write judge", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "offline-models-"));
+  const catalog = vi.spyOn(ModelRuntime, "create");
+  const judge = vi.spyOn(judging, "jevJudge");
+  const outbound = vi
+    .spyOn(globalThis, "fetch")
+    .mockRejectedValue(new Error("Unexpected network access"));
+  try {
+    const agent = await openAgent(
+      {
+        repoDir: "fixtures/client",
+        cube: { apiUrl: "http://localhost:4000/cubejs-api/v1", secret: "test" },
+        piAuthFile: join(dir, "empty.json"),
+      },
+      { model: "openai-codex/gpt-6.1-sol", installedModelsOnly: true },
+    );
+    try {
+      expect(agent.thinking()?.levels).toContain("low");
+    } finally {
+      await agent.close();
+    }
+    expect(catalog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        allowModelNetwork: false,
+        refreshOnCreate: false,
+        authPath: join(dir, "empty.json"),
+      }),
+    );
+    expect(outbound).not.toHaveBeenCalled();
+    expect(judge).not.toHaveBeenCalled();
+  } finally {
+    vi.restoreAllMocks();
+    await rm(dir, { recursive: true, force: true });
+  }
 });

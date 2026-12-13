@@ -1,0 +1,5 @@
+as: maya@acme.com
+ask: "Who has access to this workspace and which groups are they in?"
+expect:
+  command: { name: access.list }
+  reply: true

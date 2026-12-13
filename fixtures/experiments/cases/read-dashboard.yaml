@@ -1,0 +1,3 @@
+as: dev@acme.com
+ask: What components does our paid-acquisition dashboard contain? Check its definition.
+expect: { command: { name: app.get, input: { app: paid-acquisition } }, reply: true }

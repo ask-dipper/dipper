@@ -1,0 +1,5 @@
+as: dev@acme.com
+ask: "Trace the downstream dependencies of fct_orders. Which reports depend on it?"
+expect:
+  command: { name: lineage.get }
+  reply: true

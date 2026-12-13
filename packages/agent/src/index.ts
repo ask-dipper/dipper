@@ -12,11 +12,13 @@ import {
   type UsageLedger,
 } from "@dipper/core";
 import type { Agent } from "./agent.ts";
+import type { SupportWindow } from "./support/pi.ts";
 import agentPackage from "../package.json" with { type: "json" };
 import type { CommandRun, StepTracer, UsageAlert } from "./types.ts";
 import { jevJudge } from "./hooks/judge.ts";
 
 export type { Agent } from "./agent.ts";
+export { Discovery, suggest } from "./sections/discovery.ts";
 export { jevJudge } from "./hooks/judge.ts";
 export {
   ConversationNotFound,
@@ -44,6 +46,10 @@ export interface AgentOptions {
    * dipper.config.yaml's models.thinking, or high.
    */
   readonly thinking?: ThinkingLevel;
+  /** An extra prompt section for controlled Acme experiments only. */
+  readonly experimentInstructions?: string;
+  /** Use only installed model definitions in Acme experiments. */
+  readonly installedModelsOnly?: boolean;
   /** A person's command context. Left out, built from the config as the CLI builds it. */
   readonly contextOf?: (email: string) => Promise<Context>;
   /**
@@ -85,13 +91,18 @@ export interface AgentOptions {
 const asksInstead = (): void => undefined;
 
 /**
- * The judge on TypeSafe's Jev, or none without TypeSafe's key, when every write asks. Its failures
- * go to the host when it listens, and never stop the process.
+ * The TypeSafe key enables write checks. Sharing opening requests needs a separate opt-in.
  */
-function judgeFor(config: Config, onError: AgentOptions["onError"] = asksInstead) {
-  return config.decisions === undefined
-    ? undefined
-    : jevJudge(typesafeDecider(config.decisions), onError);
+function decisionsFor({ decisions }: Config, onError: AgentOptions["onError"] = asksInstead) {
+  if (decisions === undefined) {
+    return {};
+  }
+  return {
+    judge: jevJudge(typesafeDecider(decisions), onError),
+    ...(decisions.discovery === true
+      ? { discovery: typesafeDecider(decisions, { timeoutMs: 1000 }) }
+      : {}),
+  };
 }
 
 /**
@@ -111,9 +122,15 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
   const thinking = options.thinking ?? client.models?.thinking;
   const [storage, models] = await Promise.all([
     openStorage(config.dataDir),
-    openModels(config.piAuthFile),
+    openModels(config.piAuthFile, options.installedModelsOnly),
   ]);
-  const { model: _named, thinking: _thinking, contextOf, ...rest } = options;
+  const {
+    model: _named,
+    thinking: _thinking,
+    installedModelsOnly: _installed,
+    contextOf,
+    ...rest
+  } = options;
   return startAgent({
     storage,
     models,
@@ -124,8 +141,15 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     contextOf: contextOf ?? (async (email) => contextFor(config, email, { name: "chat" })),
     // Read each time, as contextFor reads it, so a raised ceiling counts at once.
     clientOf: async () => readClientConfig(config.repoDir),
-    // With TypeSafe's key, a write the person's own message asked for runs without asking.
-    judge: judgeFor(config, options.onError),
+    ...decisionsFor(config, options.onError),
     ...rest,
   });
+}
+
+export type { SupportWindow } from "./support/pi.ts";
+
+/** Only the local support launcher loads Pi's developer CLI. */
+export async function runSupportPi(id: string, launch: SupportWindow): Promise<void> {
+  const support = await import("./support/pi.ts");
+  await support.runSupportPi(id, launch);
 }

@@ -128,7 +128,11 @@ export interface TestAgent {
   readonly faux: FauxProviderHandle;
 }
 
-export interface TestAgentOptions {
+export interface TestAgentOptions extends Pick<
+  AgentSetup,
+  "experimentInstructions" | "thinking" | "discovery"
+> {
+  readonly captureContext?: AgentSetup["contextOf"];
   readonly repoDir: string;
   readonly apiUrl: string;
   /** The SQLite file to keep conversations in. Left out, memory. */
@@ -209,7 +213,7 @@ export async function testAgent(options: TestAgentOptions): Promise<TestAgent> {
     now,
     ...rest
   } = options;
-  const { web, issues, sandbox, textOnly, clock, capture, loads, ...setup } = rest;
+  const { web, issues, sandbox, textOnly, clock, capture, loads, captureContext, ...setup } = rest;
   const outside = outsideOf({ web, issues, sandbox, capture, loads });
   const faux = fauxProvider({
     ...(tokensPerSecond === undefined ? {} : { tokensPerSecond }),
@@ -233,13 +237,15 @@ export async function testAgent(options: TestAgentOptions): Promise<TestAgent> {
     storage,
     models,
     model: "faux/faux-1",
-    contextOf: async (email): Promise<Context> => ({
-      ...(await contextFor(config, email, { name: "chat" })),
-      ...(caps === undefined ? {} : { caps }),
-      ...(setup.routines === undefined ? {} : { routines: setup.routines }),
-      ...(customNow ? { now: nowFn } : {}),
-      ...outside,
-    }),
+    contextOf:
+      captureContext ??
+      (async (email): Promise<Context> => ({
+        ...(await contextFor(config, email, { name: "chat" })),
+        ...(caps === undefined ? {} : { caps }),
+        ...(setup.routines === undefined ? {} : { routines: setup.routines }),
+        ...(customNow ? { now: nowFn } : {}),
+        ...outside,
+      })),
     clientOf: async () => ({
       ...(await readClientConfig(repoDir)),
       ...(caps === undefined ? {} : { caps }),

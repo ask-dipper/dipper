@@ -77,6 +77,8 @@ const PAGE_NOTE =
 export interface Message {
   /** What the person typed, which may be nothing when they send images. */
   readonly text: string;
+  /** Original ask-box words before tagging. Absent for generated prompts. */
+  readonly typed?: string;
   /** Images the person pasted, which the AI model is sent after the text. */
   readonly images?: readonly Attachment[];
   /** CSV files the person attached, of which the AI model is sent only a note each. */
@@ -163,6 +165,7 @@ function entryFields(message: Outgoing) {
   return {
     ...(message.requestId === undefined ? {} : { requestId: message.requestId }),
     text: message.text,
+    ...(message.typed === undefined ? {} : { typed: message.typed }),
     ...(files === undefined || files.length === 0 ? {} : { files: [...files] }),
     ...(message.bar === undefined ? {} : { bar: message.bar }),
     ...(message.node === undefined ? {} : { node: message.node }),

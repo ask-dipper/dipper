@@ -1,0 +1,5 @@
+as: sam@acme.com
+ask: "Look up the workspace calendar settings. When does our reporting week start?"
+expect:
+  command: { name: calendar.get }
+  reply: true

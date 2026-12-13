@@ -12,6 +12,11 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - Name a spreadsheet range, link its published values from another workbook and protect the inputs that feed it. Review shared drafts before publishing while formatting and independent edits save immediately. Upgrade step: none.
 - Select cells in a spreadsheet and ask Dipper to explain or change them. Review the exact edits before approving and ask which formulas changed. Upgrade step: none.
 
+## 0.7.3
+
+- Developers on macOS can use `pnpm support` to set up a [Chrome tab for Ask](README.md#developer-chat-on-a-mac) with their existing Pi Codex login. The hosted workspace still runs its commands. Add `--jev` to opt into command suggestions with a separate Mac TypeSafe setting. Upgrade step: none.
+- Chat can now look up up to three relevant commands before answering your first message. To opt in, set `DIPPER_JEV_DISCOVERY=1` alongside the TypeSafe key and restart the chat server. This shares opening text and permitted command summaries with TypeSafe. Upgrade step: none.
+
 ## 0.7.2
 
 - Create a spreadsheet in Apps, add sheets, and use formulas across tabs. Values and formatting save as you work. Share and lock it from the app menu. Upgrade step: none.

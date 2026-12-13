@@ -1,5 +1,5 @@
 // What the dipper extension's tools, sections, and hooks need from the open agent.
-import type { Context, FeedbackStore } from "@dipper/core";
+import type { Context, Decider, FeedbackStore } from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
 import { InfoDoc } from "./conversations/docs.ts";
@@ -13,6 +13,9 @@ export interface GapReports {
 }
 
 export interface Runtime {
+  readonly experimentInstructions?: string | undefined;
+  /** Optional ranking for a person's first request, separate from the write judge. */
+  readonly discovery?: Decider | undefined;
   /** The context a command runs in for this person, from the in-app agent's surface. */
   readonly contextOf: (email: string) => Promise<Context>;
   /** The open Harness. Throws before it opens. */

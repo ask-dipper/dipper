@@ -1,0 +1,5 @@
+as: sam@acme.com
+ask: "Show me all the hubs I can use in this workspace."
+expect:
+  command: { name: hub.list }
+  reply: true

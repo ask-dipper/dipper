@@ -1,0 +1,5 @@
+as: sam@acme.com
+ask: "What colors does our current dashboard theme use? Check the saved settings."
+expect:
+  command: { name: theme.get }
+  reply: true

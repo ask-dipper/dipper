@@ -83,7 +83,10 @@ test("words after /new are sent as a message", () => {
   const { box, onSend, onNew } = show();
   typeIn(box, "/new customers last week");
   fireEvent.keyDown(box, { key: "Enter" });
-  expect(onSend).toHaveBeenCalledWith({ text: "/new customers last week" });
+  expect(onSend).toHaveBeenCalledWith({
+    typed: "/new customers last week",
+    text: "/new customers last week",
+  });
   expect(onNew).not.toHaveBeenCalled();
 });
 
@@ -97,5 +100,5 @@ test("a box that can't start a new chat doesn't list /new, and sends it", () => 
   ).toEqual(["New products/new-productsHow the newest products sell."]);
   fireEvent.keyDown(box, { key: "Escape" });
   fireEvent.keyDown(box, { key: "Enter" });
-  expect(onSend).toHaveBeenCalledWith({ text: "/new" });
+  expect(onSend).toHaveBeenCalledWith({ typed: "/new", text: "/new" });
 });

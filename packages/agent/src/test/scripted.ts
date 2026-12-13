@@ -1,11 +1,18 @@
 // The agent on pi-ai's faux AI model, for other packages' tests: the web server's chat routes test
 // against it without importing Pi. Its replies are plain data, so nothing here names a Pi type.
-import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
+import { createModels } from "@earendil-works/pi-ai/models";
+import { startSupportAgent } from "../support/agent.ts";
+import type { SupportWindow } from "../support/pi.ts";
+import {
+  fauxAssistantMessage,
+  fauxToolCall,
+  fauxProvider,
+} from "@earendil-works/pi-ai/providers/faux";
 import type { WebReader } from "@dipper/core";
 import { dipperExtension } from "../extension.ts";
 import { sourceOf } from "../hooks/results.ts";
 import type { Agent } from "../agent.ts";
-import { testAgent } from "./fixtures.ts";
+import { testAgent, type TestAgentOptions } from "./fixtures.ts";
 import type { CommandRun } from "../types.ts";
 
 /** JSON, as a tool call's arguments. */
@@ -19,9 +26,13 @@ type ScriptJson =
 export type ScriptedReply =
   | string
   | { readonly tool: string; readonly args: Readonly<Record<string, ScriptJson>> }
+  | { readonly thinking: string; readonly text: string }
   | { readonly error: string };
 
-export interface ScriptedAgentOptions {
+export interface ScriptedAgentOptions extends Pick<
+  TestAgentOptions,
+  "tracer" | "thinking" | "experimentInstructions" | "captureContext"
+> {
   /** The client repo, such as fixtures/client. */
   readonly repoDir: string;
   /** Cube's API, such as a test Cube's. */
@@ -41,6 +52,12 @@ function stepOf(reply: ScriptedReply) {
   if (typeof reply === "string") {
     return fauxAssistantMessage(reply);
   }
+  if ("thinking" in reply) {
+    return fauxAssistantMessage([
+      { type: "thinking", thinking: reply.thinking },
+      { type: "text", text: reply.text },
+    ]);
+  }
   if ("error" in reply) {
     return fauxAssistantMessage("", { stopReason: "error", errorMessage: reply.error });
   }
@@ -52,6 +69,17 @@ export async function scriptedAgent(options: ScriptedAgentOptions): Promise<Agen
   const { replies, ...rest } = options;
   const { agent } = await testAgent({ ...rest, responses: replies.map(stepOf) });
   return agent;
+}
+
+/** A browser test runs the same local tools, without loading Pi credentials or contacting a provider. */
+export function scriptedSupport(replies: readonly ScriptedReply[]): Parameters<SupportWindow>[0] {
+  return async (workspace) => {
+    const faux = fauxProvider();
+    faux.setResponses(replies.map(stepOf));
+    const models = createModels();
+    models.setProvider(faux.provider);
+    return startSupportAgent({ model: "faux/faux-1", models, workspace });
+  };
 }
 
 /** The step labels emitted by the installed agent tools, without running the tools. */

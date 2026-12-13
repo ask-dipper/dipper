@@ -49,6 +49,7 @@ const NOT_SET_UP =
 /** A message holds text, images, CSV files, or any of them together. */
 const NewMessage = Type.Object({
   text: Type.String({ maxLength: 20_000 }),
+  typed: Type.Optional(Type.String({ maxLength: 20_000 })),
   images: Type.Optional(Type.Array(Attachment, { maxItems: MAX_IMAGES })),
   files: Type.Optional(Type.Array(CsvFile, { maxItems: MAX_FILES })),
   bar: Type.Optional(BarSelection),

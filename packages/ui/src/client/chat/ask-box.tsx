@@ -353,12 +353,13 @@ function sending({ props, editor, attached, words, selection }: SendingParts) {
     words.setPicks(NO_CHOICES);
     selection.clearSelection();
   };
-  const sendText = (sent: string): void => {
+  const sendText = (sent: string, original?: string): void => {
     if (attached.preparing || props.blocked === true) {
       return;
     }
     onSend({
       text: sent,
+      ...(original !== undefined && original !== "" ? { typed: original } : {}),
       ...(attached.images.length === 0 ? {} : { images: attached.images }),
       ...(attached.files.length === 0 ? {} : { files: attached.files }),
       ...(selection.bar === undefined ? {} : { bar: selection.bar }),
@@ -383,7 +384,12 @@ function sending({ props, editor, attached, words, selection }: SendingParts) {
     if (startNew !== undefined && startsNew(typed)) {
       startNew();
     } else if (!empty) {
-      sendText(questionOf(editor.state.doc, words.reading));
+      const doc = editor.state.doc;
+      // Do not expand chips into app titles or metric IDs for discovery.
+      sendText(
+        questionOf(doc, words.reading),
+        doc.textBetween(0, doc.content.size, "\n", " ").trim(),
+      );
     }
   };
   return { sendText, startNew, send, empty };

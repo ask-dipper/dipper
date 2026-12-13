@@ -109,6 +109,12 @@ Use `app.edit` with one or more operations to change an app draft. Read back the
 another client, set `DIPPER_CLIENT_DIR` to its folder; settings come from its own `.env`
 ([.env.example](.env.example)).
 
+To preload up to three relevant command descriptions on the first chat request, set
+`DIPPER_JEV_DISCOVERY=1` alongside `DIPPER_TYPESAFE_API_KEY` and restart the chat server. This
+sends TypeSafe the person's opening text and names and summaries of commands they can use.
+The key alone already enables [write checks](concept/commands.md); it does not enable discovery.
+Check the [privacy requirements](concept/privacy-and-retention.md#agreements) before enabling TypeSafe for a client.
+
 To use Dipper from a coding agent on this machine, such as Claude Code or Cursor, add a stdio MCP
 server that runs `pnpm --silent dipper mcp --as dev@acme.com` from this folder. It offers every
 command an agent can run, including the data stack's
@@ -126,6 +132,47 @@ Both addresses take just a scheme, host and optional port.
 The proxy must replace `X-Forwarded-For` with the client's IP address, not pass through or append
 to the incoming header. Dipper uses that single address for sign-in limits. Without a trusted
 forwarded address it counts by the connecting socket's IP.
+
+### Developer chat on a Mac
+
+For your own development work, use the workspace owner's approved data policy and a Pi
+Codex subscription you control. From this checkout on your Mac, run
+`pnpm support https://workspace.example.org --as dev@example.org`. This installs a local
+Chrome native messaging host for that workspace and writes an unpacked extension. It uses
+your existing Pi login. The default model is `gpt-6.2-sol`. Check `pi --list-models` for availability.
+Use `--model` for another model available through the same Pi subscription.
+
+1. In regular Google Chrome, open `chrome://extensions`, turn on Developer mode and choose
+   **Load unpacked**. Select the **Dipper Pi** folder printed by the command. Pin Dipper Pi.
+2. Sign in normally in the tab it opens. The email must match a developer with admin or support
+   access. The Mac checks the session against the email and never supplies a user to the server.
+3. Check for **PI** on the extension, then use Ask. Review the native Mac prompt for each
+   message. If the badge is missing or says **OFF**, close that tab and click the extension to
+   open a new one. Other tabs still use the workspace's usual AI connection.
+
+Only the extension's tab can reach the local agent. While the extension is active, Chrome
+blocks hosted chat requests in that tab, even when Pi stops. The host runs Pi from this
+checkout and keeps conversation history in memory until you close the tab. Keep this
+checkout and its dependencies available. Closing the tab before disabling or reloading
+the extension avoids switching back to hosted chat.
+
+OpenAI receives your approved text, page and app names, conversation and workspace results
+under your personal plan. The local agent masks contact details in command results. The
+hosted workspace authorizes and runs each command and records it as web activity. Developer
+chat supports text, a limited set of reads and separately confirmed draft edits. Review and
+publish drafts in Dipper. Files, images and routines are unavailable in this mode.
+
+Jev is off by default. With the workspace owner's permission, put only your
+`DIPPER_TYPESAFE_API_KEY` and `DIPPER_JEV_DISCOVERY=1` in
+`~/.config/dipper/support-jev.env` on your Mac with mode `0600`. Add `--jev` to the
+install command, then close and reopen the developer tab. The Mac prompt shows the exact
+opening text before it and standard command summaries go directly to TypeSafe on your
+account. Jev can suggest up to three commands. It cannot approve drafts. A timeout leaves
+normal command discovery available. Older workspaces that omit the original typed text
+skip Jev. To turn it off, reinstall without `--jev` and reopen the tab.
+
+To uninstall, close the tab, remove Dipper Pi from Chrome, and remove the native host
+registration printed by the command and the corresponding local support directory.
 
 ### Worktrunk worktrees
 
@@ -147,6 +194,7 @@ Before pushing, follow the [public repo safety setup](docs/publish-safely.md).
 | `pnpm check`      | Lint, types, unused code, and the tests a change since `main` can affect. Only CI runs every test |
 | `pnpm test:stack` | After changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers    |
 | `pnpm e2e`        | Runs Dipper and Pipelines together on disposable local DuckLake with synthetic data ([how](docs/end-to-end-check.md)) |
+| `pnpm eval:experiment` | Compare agent configurations on Acme ([guide](docs/eval-experiments.md)) |
 | `pnpm eval`       | When you want to check the agent's answers ([how](concept/evals.md))                      |
 | `pnpm storybook`  | To look at screens without the stack                                                       |
 

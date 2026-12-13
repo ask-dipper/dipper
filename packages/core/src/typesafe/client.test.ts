@@ -58,6 +58,18 @@ const answers = (noul: Record<string, number>) =>
   });
 
 describe("the TypeSafe client", () => {
+  it("retains the reported input token count for experiment costs", async () => {
+    const { url } = await typesafe(
+      200,
+      JSON.stringify({
+        answers: { asked: { noul: 0.7 }, target: { noul: 0.81 } },
+        usage: { input_tokens: 512 },
+      }),
+    );
+    expect(
+      await typesafeDecider(SETTINGS, { url })({ state: STATE, questions: QUESTIONS }),
+    ).toMatchObject({ ok: true, inputTokens: 512 });
+  });
   it("asks every question about the state in one request and reads each probability", async () => {
     const { seen, url } = await typesafe(200, answers({ asked: 0.98, target: 0.12 }));
     const decided = await typesafeDecider(SETTINGS, { url })({
