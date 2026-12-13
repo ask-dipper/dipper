@@ -43,7 +43,6 @@ function stillContext(x: XModel): Still {
     margin: { top: 20, right: 20, bottom: 20, left: 20 },
     columnWidth: 360,
     lines: [],
-    referenceAreas: [],
     isLoaded: true,
     animationDuration: 0,
     xLabels: ["Mar 2"],

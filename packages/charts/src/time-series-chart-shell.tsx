@@ -186,7 +186,6 @@ function buildTimeSeriesContext(
     readonly chartPhase: ChartPhase;
     readonly isLoaded: boolean;
     readonly revealEpoch: number;
-    readonly referenceAreas: ReturnType<typeof extractReferenceAreaConfigs>;
   },
 ) {
   const { width, height, data, margin, animationDuration, lines } = props;
@@ -282,7 +281,6 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCoreImpl(
     margin,
     ...scales,
   });
-  const referenceAreas = useMemo(() => extractReferenceAreaConfigs(children), [children]);
   const useClipReveal = data.length > 1 && innerWidth > 0 && animationDuration > 0;
   const extraDefs = buildRevealClipDef({
     enabled: useClipReveal,
@@ -301,7 +299,6 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCoreImpl(
         chartPhase,
         isLoaded,
         revealEpoch,
-        referenceAreas,
       })}
     >
       <ChartSvgFrame

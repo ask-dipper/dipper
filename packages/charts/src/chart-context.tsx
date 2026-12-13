@@ -14,7 +14,6 @@ import {
   useState,
 } from "react";
 import type { ChartPhase } from "./chart-phase.ts";
-import type { ReferenceAreaConfig } from "./reference-area-config.ts";
 import type { XModel } from "./x-model.ts";
 import { DEFAULT_Y_AXIS_ID, type LineConfig } from "./y-axis-scales.ts";
 import type { YDomain } from "./y-domain-utils.ts";
@@ -112,8 +111,6 @@ export interface ChartContextValue extends ChartHoverContextValue {
   columnWidth: number;
   containerRef: RefObject<HTMLDivElement | null>;
   lines: LineConfig[];
-  /** {@link ReferenceArea} bands — drives y-axis label colors in range. */
-  referenceAreas: ReferenceAreaConfig[];
   chartPhase: ChartPhase;
   yDomainTargetByAxis: Record<string, YDomain>;
   isLoaded: boolean;
@@ -156,7 +153,6 @@ function useScaleSlice(v: ChartContextValue) {
       columnWidth: v.columnWidth,
       containerRef: v.containerRef,
       lines: v.lines,
-      referenceAreas: v.referenceAreas,
     }),
     [
       v.data,
@@ -172,7 +168,6 @@ function useScaleSlice(v: ChartContextValue) {
       v.columnWidth,
       v.containerRef,
       v.lines,
-      v.referenceAreas,
     ],
   );
 }

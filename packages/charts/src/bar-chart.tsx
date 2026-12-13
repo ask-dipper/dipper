@@ -32,7 +32,6 @@ import {
 import { type ChartPhase, DEFAULT_CHART_LIFECYCLE } from "./chart-phase.ts";
 import { ChartSvgFrame } from "./chart-svg-frame.tsx";
 import { FixedDomains } from "./fixed-domains.tsx";
-import { extractReferenceAreaConfigs } from "./reference-area-config.ts";
 import { useChartPhaseOrchestrator } from "./use-chart-phase-orchestrator.ts";
 import { useScheduledTooltip } from "./use-scheduled-tooltip.ts";
 import { getPrimaryYScale, normalizeYAxisId } from "./y-axis-scales.ts";
@@ -315,7 +314,6 @@ function buildBarContextValue(options: {
   readonly columnWidth: number;
   readonly tooltipData: TooltipData | null;
   readonly setTooltipData: ReturnType<typeof useScheduledTooltip<TooltipData>>["setTooltipData"];
-  readonly referenceAreas: ReturnType<typeof extractReferenceAreaConfigs>;
   readonly isLoaded: boolean;
   readonly revealEpoch: number;
 }) {
@@ -327,7 +325,6 @@ function buildBarContextValue(options: {
     columnWidth,
     tooltipData,
     setTooltipData,
-    referenceAreas,
     isLoaded,
     revealEpoch,
   } = options;
@@ -349,7 +346,6 @@ function buildBarContextValue(options: {
     setTooltipData,
     containerRef,
     lines: scales.lines,
-    referenceAreas,
     isLoaded,
     animationDuration: props.animationDuration ?? 1100,
     animationEasing: props.animationEasing ?? DEFAULT_ANIMATION_EASING,
@@ -403,7 +399,6 @@ const ChartCore = memo(function ChartCoreImpl(core: ChartCoreProps) {
     margin,
     scheduleTooltip,
   });
-  const referenceAreas = useMemo(() => extractReferenceAreaConfigs(children), [children]);
   const contextValue = buildBarContextValue({
     core,
     scales,
@@ -412,7 +407,6 @@ const ChartCore = memo(function ChartCoreImpl(core: ChartCoreProps) {
     columnWidth,
     tooltipData,
     setTooltipData,
-    referenceAreas,
     isLoaded,
     revealEpoch,
   });
