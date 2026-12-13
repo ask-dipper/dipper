@@ -3,10 +3,10 @@
 // CLI's --as, whoever runs the process says who it acts as, and access.yaml decides what they may
 // run. Nothing but JSON-RPC goes to the output, so failures go to logError.
 import type { Readable, Writable } from "node:stream";
-import { readBrandContext, type Config, type McpProfile, type Stores } from "@dipper/core";
+import type { Config, McpProfile, Stores } from "@dipper/core";
 import { serveStdio, StdioServerTransport } from "@modelcontextprotocol/server/stdio";
-import { addSkillPrompts } from "./prompts.ts";
-import { personContext, toolServer, type McpPerson } from "./tools.ts";
+import { serverForStdio } from "./server.ts";
+import type { McpPerson } from "./tools.ts";
 
 /** Who a local connection acts as, and what it is offered. */
 export interface LocalConnection {
@@ -49,7 +49,6 @@ export function localMcp(
   { input, output, stores, report, logError, viewHtml }: LocalOptions,
 ): LocalMcp {
   const person: McpPerson = { email, scope, via: "local" };
-  const context = async () => personContext({ config, person, stores, report, profile });
   const transport = new StdioServerTransport(input, output);
   const ended = Promise.withResolvers<undefined>();
   const end = () => {
@@ -58,19 +57,7 @@ export function localMcp(
   input.once("end", end);
   input.once("close", end);
   const handle = serveStdio(
-    async () => {
-      const brandContext = await readBrandContext(config.repoDir);
-      const server = toolServer(config, person, viewHtml, {
-        stores,
-        report,
-        logError,
-        brandContext,
-        context,
-        profile,
-      });
-      await addSkillPrompts(server, context);
-      return server;
-    },
+    serverForStdio({ config, person, profile, stores, report, logError, viewHtml }),
     { transport, ...(logError === undefined ? {} : { onerror: logError }) },
   );
   return {

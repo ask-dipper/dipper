@@ -1,33 +1,26 @@
 // The external MCP's tools (concept/external-mcp.md). Each runs its command as the person, so
 // the role and group checks apply here as on every surface.
 import {
-  CommandError,
   commandsOn,
-  contextFor,
   draft2020,
   failure,
   runCommand,
   shortInput,
-  version,
-  type Config,
   type Context,
   type McpProfile,
-  type Stores,
-  type Surface,
 } from "@dipper/core";
 import {
   registerAppResource,
   registerAppTool,
   RESOURCE_MIME_TYPE,
 } from "@modelcontextprotocol/ext-apps/server";
-import {
+import type {
+  CallToolResult,
   McpServer,
-  type CallToolResult,
-  type StandardSchemaWithJSON,
+  StandardSchemaWithJSON,
 } from "@modelcontextprotocol/server";
 import Type, { type TSchema } from "typebox";
 import { withHubs, type Follow } from "./hubs.ts";
-import { serverInstructions } from "./instructions.ts";
 import { toolResult, withQueryContext } from "./result.ts";
 import { Value } from "typebox/value";
 
@@ -153,48 +146,24 @@ const RunCommand = Type.Object(
   { additionalProperties: false },
 );
 
-const NO_PERSON =
-  "Add ?as= and your email to the MCP server's URL, such as /mcp?as=you@example.com.";
+type Run = Follow["run"];
 
-type Run = (name: string, input: unknown) => Promise<CallToolResult>;
+/** The person's command context, or why there is none. */
+export type ContextResult = { readonly context: Context } | { readonly error: string };
 
-/** What the tools use besides the person they act as. */
-export interface ToolServerOptions {
-  /** Where each command call is recorded as a usage event. */
-  readonly stores?: Stores | undefined;
-  /** Hears about draft files the draft list skipped. */
-  readonly report?: ((error: unknown) => void) | undefined;
-  /** Hears about the server's own failures, such as hubs list_apps couldn't list. */
-  readonly logError?: ((error: Error) => void) | undefined;
-  /** The brand's context.md, which the server's instructions carry. */
-  readonly brandContext?: string | undefined;
-  /**
-   * The person's context for this request, which every tool shares (contextOnce). Without it, the
-   * server builds its own.
-   */
-  readonly context?: (() => Promise<Opened>) | undefined;
-  /**
-   * Which commands the two run tools reach (concept/external-mcp.md#profiles). Left out, the
-   * analyst profile's. It must match the profile the context was built with.
-   */
-  readonly profile?: McpProfile | undefined;
+interface ToolOptions {
+  readonly person: McpPerson | undefined;
+  readonly profile: McpProfile;
+  readonly context: () => Promise<ContextResult>;
+  readonly logError: ((error: Error) => void) | undefined;
+  readonly viewHtml: (() => Promise<string>) | undefined;
 }
 
-/**
- * Builds the tools for one request, made as the person. `viewHtml` reads the view's HTML, which
- * the UI package builds; without it, as on a local connection where the view may not be built, the
- * tools answer with no view. With `stores`, each call is recorded as a usage event.
- */
-export function toolServer(
-  config: Config,
-  person: McpPerson | undefined,
-  viewHtml: (() => Promise<string>) | undefined,
-  options: ToolServerOptions = {},
-): McpServer {
-  const { stores, report, logError, brandContext, context: shared, profile = "analyst" } = options;
-  const instructions = serverInstructions(brandContext, person?.scope);
-  const server = new McpServer({ name: "dipper", version }, { instructions });
-  const context = shared ?? contextOnce({ config, person, stores, report, profile });
+/** Offer the same fixed tools on both profiles. The profile limits what the run tools reach. */
+export function registerTools(
+  server: McpServer,
+  { person, profile, context, logError, viewHtml }: ToolOptions,
+): void {
   const run: Run = async (name, input) => runAs(context, name, input);
   const changes = seesChanges(person);
   registerCommandTools(server, { run, logError }, { changes, viewHtml });
@@ -202,7 +171,6 @@ export function toolServer(
   if (changes) {
     registerRunTool(server, run, "write", profile);
   }
-  return server;
 }
 
 /**
@@ -211,7 +179,7 @@ export function toolServer(
  */
 function registerCommandTools(
   server: McpServer,
-  follow: Follow & { readonly run: Run },
+  follow: Follow,
   { changes, viewHtml }: { changes: boolean; viewHtml: (() => Promise<string>) | undefined },
 ): void {
   const tools = changes ? TOOLS : TOOLS.filter(({ does = "read" }) => does === "read");
@@ -322,63 +290,11 @@ export function jsonSchema(schema: TSchema): StandardSchemaWithJSON<unknown, unk
 }
 
 /**
- * What one request builds the person's context from: the client's config, who the request acts as,
- * and where its calls are recorded and bad draft files reported.
- */
-export interface RequestSetup {
-  readonly config: Config;
-  readonly person: McpPerson | undefined;
-  readonly stores: Stores | undefined;
-  readonly report: ((error: unknown) => void) | undefined;
-  /** Left out, the analyst profile. */
-  readonly profile?: McpProfile | undefined;
-}
-
-/** The person's command context, or why there is none. */
-export type Opened = { readonly context: Context } | { readonly error: string };
-
-/**
- * The person's command context, or why there is none: nobody called, or access.yaml doesn't list
- * them. Any other failure, such as an access.yaml that is invalid, is thrown, so the host sees an
- * error instead of a refusal.
- */
-export async function personContext({
-  config,
-  person,
-  stores,
-  report,
-  profile = "analyst",
-}: RequestSetup): Promise<Opened> {
-  if (person === undefined) {
-    return { error: NO_PERSON };
-  }
-  try {
-    const surface: Surface = { name: "mcp", scope: person.scope, profile };
-    return { context: await contextFor(config, person.email, surface, { report, stores }) };
-  } catch (error) {
-    if (error instanceof CommandError && error.code === "forbidden") {
-      return { error: error.message };
-    }
-    throw error;
-  }
-}
-
-/**
- * personContext, built the first time it is asked for and then shared, so one request reads
- * access.yaml once for its prompts and every command it runs. Make one for each request, so a
- * change to access.yaml applies to the next.
- */
-export function contextOnce(setup: RequestSetup): () => Promise<Opened> {
-  let opened: Promise<Opened> | undefined;
-  return async () => (opened ??= personContext(setup));
-}
-
-/**
  * Runs a command as the person. The command layer masks contact details for anyone without the
  * pii scope, since the result goes to a model, and refuses a change to a person whose sign-in only reads.
  */
 async function runAs(
-  context: () => Promise<Opened>,
+  context: () => Promise<ContextResult>,
   name: string,
   input: unknown,
 ): Promise<CallToolResult> {
