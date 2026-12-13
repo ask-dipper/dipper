@@ -21,6 +21,7 @@ import {
 import { Choice, PILL, PillName } from "./fields.tsx";
 
 interface DateRangeControlProps {
+  readonly allowComparison?: boolean;
   readonly label: string;
   readonly value: DateRangeValue | null;
   readonly weekStart: Weekday;
@@ -61,6 +62,7 @@ export function DateRangeControl(props: DateRangeControlProps): ReactNode {
           className="w-auto min-w-[min(20rem,calc(100vw-1rem))] p-0 shadow-pop"
         >
           <Editor
+            allowComparison={props.allowComparison ?? true}
             label={label}
             form={form}
             weekStart={weekStart}
@@ -80,6 +82,7 @@ export function DateRangeControl(props: DateRangeControlProps): ReactNode {
 }
 
 type EditorProps = FieldsProps & {
+  readonly allowComparison: boolean;
   readonly label: string;
   /** Apply passes the new value; Cancel passes nothing. */
   readonly onDone: (value?: DateRangeValue | null) => void;
@@ -103,7 +106,9 @@ function Editor(props: EditorProps) {
           <CornerDownRightIcon className="size-3.5 shrink-0" />
           {rule.ok ? datesText(rule.value, props.today, props.weekStart) : rule.missing}
         </p>
-        {form.operator === null ? null : <CompareChoice form={form} onChange={onChange} />}
+        {!props.allowComparison || form.operator === null ? null : (
+          <CompareChoice form={form} onChange={onChange} />
+        )}
       </div>
       <footer className="flex justify-end gap-2 border-t px-3 py-2.5">
         <Button

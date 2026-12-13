@@ -23,7 +23,15 @@ import {
 import "@univerjs/preset-sheets-core/lib/index.css";
 import { initial, lines, model, period, type Cell } from "./plan.ts";
 
-import { baseData, endColumn, extent, sample, type Dataset, type Query } from "./warehouse.ts";
+import {
+  baseData,
+  endColumn,
+  startColumn,
+  extent,
+  sample,
+  type Dataset,
+  type Query,
+} from "./warehouse.ts";
 
 type Grid = Record<number, Record<number, ICellData>>;
 const currency = '"$"#,##0;[Red]("$"#,##0);"-"';
@@ -53,15 +61,21 @@ const lockedStyle = { ff: family, bg: lockedFill };
 const sourceRows = [0, 3, 5];
 
 function sourceGrid(data: Dataset, valueStyle: IStyleData = { ...actual, bg: lockedFill }): Grid {
-  const header: Record<number, ICellData> = { 0: { v: data.heading, s: band } };
+  const header: Record<number, ICellData> = {};
+  for (const [i, v] of data.headings.entries()) {
+    header[i] = { v, s: band };
+  }
   const cells: Grid = { 0: header };
   for (const [i, month] of data.months.entries()) {
-    header[i + 1] = { v: month, s: band };
+    header[i + data.headings.length] = { v: month, s: band };
   }
   for (const [i, row] of data.rows.entries()) {
-    const values: Record<number, ICellData> = { 0: { v: row.label, s: band } };
+    const values: Record<number, ICellData> = {};
+    for (const [j, v] of row.labels.entries()) {
+      values[j] = { v, s: band };
+    }
     for (const [col, v] of row.values.entries()) {
-      values[col + 1] = { v, s: valueStyle };
+      values[col + data.headings.length] = { v, s: valueStyle };
     }
     cells[i + 1] = values;
   }
@@ -300,7 +314,7 @@ export function mount(
         index: book.getSheets().length,
         sheet: mergeWorksheetSnapshotWithDefault({
           ...dimensions,
-          columnCount: Math.max(dimensions.columnCount, data.months.length + 1),
+          columnCount: Math.max(dimensions.columnCount, data.months.length + data.headings.length),
           defaultStyle: lockedStyle,
           id,
           name: data.name,
@@ -344,7 +358,7 @@ function registerRows(define: (key: string, ref: string) => void, data: Dataset)
   const end = endColumn(data);
   for (const [i, row] of data.rows.entries()) {
     const r = String(i + 2);
-    define(row.key, `'${data.name}'!$B$${r}:$${end}$${r}`);
+    define(row.key, `'${data.name}'!$${startColumn(data)}$${r}:$${end}$${r}`);
   }
 }
 

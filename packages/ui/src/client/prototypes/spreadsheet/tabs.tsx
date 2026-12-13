@@ -262,7 +262,7 @@ function Rows({ editor, data, close }: { editor: Editor; data: Dataset; close: (
             }}
           >
             <span className="flex items-center justify-between text-sm font-medium">
-              {row.label}
+              {row.labels.filter(Boolean).join(" / ")}
               <span>{money(row.values.reduce((a, b) => a + b, 0))}</span>
             </span>
             <code className="block break-all text-xs text-fg-2">=SUM({row.key})</code>

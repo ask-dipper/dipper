@@ -38,11 +38,19 @@ function Preview({ data }: { data: Dataset }) {
         <span className="font-medium">Preview</span>
         <span>Acme · Sample data</span>
       </div>
-      <div className="overflow-auto rounded-control border">
+      <div className="max-h-56 overflow-auto rounded-control border">
         <table className="w-full text-right text-xs whitespace-nowrap tabular-nums">
-          <thead className="bg-sunken">
+          <caption className="sr-only">{data.name}</caption>
+          <thead className="sticky top-0 z-10 bg-sunken">
             <tr>
-              <th className="sticky left-0 bg-sunken px-3 py-2 text-left">{data.heading}</th>
+              {data.headings.map((heading) => (
+                <th
+                  key={heading}
+                  className="bg-sunken px-3 py-2 text-left first:sticky first:left-0"
+                >
+                  {heading}
+                </th>
+              ))}
               {data.months.map((m) => (
                 <th className="px-3 py-2" key={m}>
                   {m}
@@ -53,7 +61,14 @@ function Preview({ data }: { data: Dataset }) {
           <tbody>
             {data.rows.map((row) => (
               <tr className="border-t last:font-semibold" key={row.key}>
-                <td className="sticky left-0 bg-card px-3 py-2 text-left">{row.label}</td>
+                {row.labels.map((label, i) => (
+                  <td
+                    key={data.headings[i]}
+                    className="bg-card px-3 py-2 text-left first:sticky first:left-0"
+                  >
+                    {label}
+                  </td>
+                ))}
                 {row.values.map((v, i) => (
                   <td className="px-3 py-2 text-info" key={data.months[i]}>
                     {money(v)}
@@ -158,7 +173,7 @@ function Browse({ query, update }: Props) {
                   update({
                     ...query,
                     metric,
-                    split: breakdowns(metric).includes(query.split) ? query.split : "Total",
+                    dimensions: query.dimensions.filter((key) => breakdowns(metric).includes(key)),
                   });
                 }}
               >
@@ -214,22 +229,20 @@ function Ask({ update, invalidate }: Props & { invalidate: () => void }) {
         {hint}
       </p>
       <p className="text-xs leading-5 text-fg-2">
-        Sample requests support revenue, cost of goods or marketing spend by channel or region for 3
-        or 6 months.
+        Sample requests support revenue, cost of goods or marketing spend by channel, region or
+        category for 3 or 6 months.
       </p>
     </form>
   );
 }
 
 const groups: Record<Split, string> = {
-  Total: "No breakdown",
   Channel: "Channel",
   Region: "Region",
   Category: "Product category",
 };
 function details(metric: Metric): Record<Split, string> {
   return {
-    Total: "Combine all values in one row.",
     Channel:
       metric === "Marketing" ? "Where the ad budget was spent." : "Where the order was placed.",
     Region:
@@ -249,9 +262,22 @@ function Breakdown({ query, update }: Props) {
   );
   return (
     <div className="space-y-3">
-      <h3 className="text-sm font-semibold">
-        Break down by <span className="font-normal text-fg-3">· Rows</span>
-      </h3>
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold">
+          Break down by <span className="font-normal text-fg-3">· Rows</span>
+        </h3>
+        {query.dimensions.length > 0 && (
+          <button
+            type="button"
+            className="text-xs text-info hover:underline"
+            onClick={() => {
+              update({ ...query, dimensions: [] });
+            }}
+          >
+            Clear
+          </button>
+        )}
+      </div>
       <Input
         type="search"
         aria-label="Search dimensions"
@@ -261,7 +287,8 @@ function Breakdown({ query, update }: Props) {
           setSearch(e.target.value);
         }}
       />
-      <div className="max-h-56 overflow-auto">
+      <p className="text-xs text-fg-2">Select one or more dimensions in row order.</p>
+      <div className="max-h-52 overflow-auto">
         {matches.length === 0 && (
           <p className="text-xs text-fg-2">No matching dimensions for {metrics[query.metric]}.</p>
         )}
@@ -270,14 +297,23 @@ function Breakdown({ query, update }: Props) {
             key={key}
             type="button"
             className="block w-full rounded-control p-2 text-left hover:bg-hover aria-pressed:bg-selected"
-            aria-pressed={key === query.split}
+            aria-pressed={query.dimensions.includes(key)}
             onClick={() => {
-              update({ ...query, split: key });
+              update({
+                ...query,
+                dimensions: query.dimensions.includes(key)
+                  ? query.dimensions.filter((item) => item !== key)
+                  : [...query.dimensions, key],
+              });
             }}
           >
             <span className="flex items-center justify-between text-sm font-medium">
               {groups[key]}
-              {key === query.split && <Check size={14} />}
+              {query.dimensions.includes(key) && (
+                <span className="grid size-5 place-items-center rounded-full bg-info text-xs text-white">
+                  {query.dimensions.indexOf(key) + 1}
+                </span>
+              )}
             </span>
             <span className="mt-1 block text-xs leading-4 text-fg-2">{description[key]}</span>
           </button>
@@ -301,6 +337,7 @@ function Timing({ query, update }: Props) {
       <h3 className="text-sm font-semibold">Dates</h3>
       <div className="flex min-w-0">
         <DateRangeControl
+          allowComparison={false}
           label={dateFields[query.metric] ?? "Date"}
           value={query.range}
           weekStart="monday"
@@ -374,14 +411,12 @@ function Layout({
         <div className="mt-4 border-t pt-3">
           <p className="mb-2 text-sm font-medium">
             {metrics[query.metric]}
-            {query.split === "Total" ? "" : ` by ${groups[query.split].toLowerCase()}`} ·{" "}
-            {dated ? `${labels[query.grain]} · ${ruleText(query.range)}` : "Current snapshot"}
+            {query.dimensions.length === 0
+              ? ""
+              : ` by ${query.dimensions.map((key) => groups[key]).join(" → ")}`}{" "}
+            · {dated ? `${labels[query.grain]} · ${ruleText(query.range)}` : "Current snapshot"}
           </p>
-          {dated && query.range?.compare !== undefined ? (
-            <p role="status" className="text-sm text-fg-2">
-              Turn off comparison to preview this sample.
-            </p>
-          ) : data.months.length === 0 ? (
+          {data.months.length === 0 ? (
             <p role="status" className="text-sm text-fg-2">
               No sample data for these dates. Try July–December 2026 or All dates.
             </p>
@@ -488,13 +523,7 @@ export function WarehouseDialog({
             Cancel
           </Button>
           <Button
-            disabled={
-              busy ||
-              data.months.length === 0 ||
-              (dateFields[query.metric] !== null && query.range?.compare !== undefined) ||
-              !title.trim() ||
-              (mode !== 0 && !ready)
-            }
+            disabled={busy || data.months.length === 0 || !title.trim() || (mode !== 0 && !ready)}
             onClick={() => {
               void submit();
             }}
