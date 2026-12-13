@@ -1,10 +1,27 @@
 import Type from "typebox";
+import { ModelView } from "../discover/model-schema.ts";
+import { inspectModel } from "../discover/data-models.ts";
+import { ItemKey } from "../discover/share-schema.ts";
+import { invalidInput } from "../errors.ts";
 import { defineCommand } from "../command.ts";
 import { strict } from "../strict.ts";
 import { catalogue, detail, saveForLater } from "../discover/catalogue.ts";
 import { Browse, Catalogue, Listing, ListingId, matches } from "../discover/schema.ts";
 
 export const catalogueCommands = [
+  defineCommand({
+    name: "catalogue.model",
+    description:
+      "Describes a Discover data model’s standard metrics, splits, source tables, setup choices and availability. Authors see differing file names, never credentials.",
+    guidance:
+      "Use the returned skill only when offered. Compare fitted files with skill.reference. Preserve brand changes, ask which differences to draft and check before asking to publish. Never assume a local difference needs replacing.",
+    role: "viewer",
+    mcp: false,
+    input: ItemKey,
+    output: ModelView,
+    effects: "read",
+    run: async ({ id }, ctx) => ({ result: await inspectModel(ctx, id) }),
+  }),
   defineCommand({
     name: "catalogue.list",
     description:
@@ -41,7 +58,10 @@ export const catalogueCommands = [
     role: "viewer",
     mcp: false,
     run: async ({ id, saved }, ctx) => {
-      await detail(ctx, id);
+      const current = await detail(ctx, id);
+      if (current.status === "Coming soon" && saved) {
+        throw invalidInput("This planned model isn’t available yet.");
+      }
       saveForLater(ctx, id, saved);
       return { result: await detail(ctx, id) };
     },

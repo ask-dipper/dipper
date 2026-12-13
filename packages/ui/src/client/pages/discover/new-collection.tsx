@@ -86,6 +86,7 @@ export function NewCollection({
   const sources = items.filter(
     (i) =>
       i.libraryOnly !== true &&
+      i.status !== "Coming soon" &&
       !["Apps", "Requests", "Collections", "Context templates"].includes(i.category),
   );
   const [title, name] = useState("");

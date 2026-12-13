@@ -89,27 +89,38 @@ export function ConnectorTiles({ items }: { items: Listing[] }): ReactNode {
 export function Rows({ items, library }: RowsProps): ReactNode {
   return (
     <div className="@container overflow-hidden rounded-card bg-card shadow-card">
-      {items.map((item) => (
-        <Link
-          href={discoverPath(item.id, library)}
-          key={item.id}
-          className="flex min-w-0 items-center gap-3 border-b border-line-faint px-4 py-4 text-left text-sm last:border-0 hover:bg-hover focus-visible:outline-offset-[-3px]"
-        >
-          <ItemIcon category={item.category} />
-          <span className="min-w-0 flex-1 wrap-anywhere">
-            <span className="block font-semibold">{item.title}</span>
-            <span className="mt-1 block text-xs text-fg-2">
-              {item.category === "Skills" ? item.audience : item.description}
-              {item.saved && <span className="text-info"> · Saved</span>}
+      {items.map((item) =>
+        item.status === "Coming soon" ? (
+          <div
+            key={item.id}
+            className="flex items-center gap-3 border-b border-line-faint px-4 py-4 text-sm text-fg-2 last:border-0"
+          >
+            <ItemIcon category={item.category} />
+            <span className="min-w-0 flex-1">{item.title}</span>
+            <span className="text-xs">Coming soon</span>
+          </div>
+        ) : (
+          <Link
+            href={discoverPath(item.id, library)}
+            key={item.id}
+            className="flex min-w-0 items-center gap-3 border-b border-line-faint px-4 py-4 text-left text-sm last:border-0 hover:bg-hover focus-visible:outline-offset-[-3px]"
+          >
+            <ItemIcon category={item.category} />
+            <span className="min-w-0 flex-1 wrap-anywhere">
+              <span className="block font-semibold">{item.title}</span>
+              <span className="mt-1 block text-xs text-fg-2">
+                {item.category === "Skills" ? item.audience : item.description}
+                {item.saved && <span className="text-info"> · Saved</span>}
+              </span>
             </span>
-          </span>
-          <span className="hidden w-28 text-fg-2 @3xl:block">{item.category}</span>
-          <span className="hidden w-32 truncate text-fg-2 @xl:block">{item.author}</span>
-          <span className="max-w-28 text-right text-xs text-fg-2 tabular-nums">
-            <ListingStatus item={item} />
-          </span>
-        </Link>
-      ))}
+            <span className="hidden w-28 text-fg-2 @3xl:block">{item.category}</span>
+            <span className="hidden w-32 truncate text-fg-2 @xl:block">{item.author}</span>
+            <span className="max-w-28 text-right text-xs text-fg-2 tabular-nums">
+              <ListingStatus item={item} />
+            </span>
+          </Link>
+        ),
+      )}
     </div>
   );
 }

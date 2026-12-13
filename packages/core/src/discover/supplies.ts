@@ -1,3 +1,4 @@
+import { modelListings } from "./data-models.ts";
 import { subjects } from "../skills/delivered.ts";
 import { connectorViews, connectorListing } from "./connectors.ts";
 import { gallery } from "./question-gallery.ts";
@@ -93,20 +94,26 @@ export interface Supplies {
   readonly apps: AppSummary[];
   readonly requests: RequestView[];
 }
+async function dataItems(ctx: Context): Promise<Listing[]> {
+  const models = await subjects(ctx.repoDir);
+  const connectors = await connectorViews(ctx, models);
+  return [...connectors.map(connectorListing), ...(await modelListings(ctx, models, connectors))];
+}
+
 export async function supplies(ctx: Context): Promise<Supplies> {
-  const [skills, live, requests, fields, connectors] = await Promise.all([
+  const [skills, live, requests, fields, data] = await Promise.all([
     skillListings(ctx),
     liveWork(ctx),
     myRequests(ctx),
     knownFields(ctx),
-    subjects(ctx.repoDir).then(async (models) => connectorViews(ctx, models)),
+    dataItems(ctx),
   ]);
   const items = [
     ...templateListings(ctx),
     ...gallery(ctx, fields),
     ...exampleListings(ctx, fields),
     ...skills,
-    ...connectors.map(connectorListing),
+    ...data,
     ...live.items,
   ];
   return { items, apps: live.apps.filter((a) => a.draft?.published !== false), requests };

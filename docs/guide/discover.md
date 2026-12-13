@@ -1,7 +1,7 @@
 ---
 title: Find and save work in Discover
 for: everyone
-commands: [catalogue.list, catalogue.get, catalogue.save, template.get, template.use, template.create, template.share, request.preview, request.send, request.get, request.fulfil, request.cancel, collection.create, collection.get, collection.start, collection.change, collection.verify, collection.remove, catalogue.fields, question.get, question.ask, question.create, question.update, question.share, question.remove, skill.inspect, skill.create, skill.copy, skill.edit, skill.share, skill.switch, skill.request, skill.withdraw, skill.review, skill.delete, example.get, example.plan, example.try, example.check, example.create, example.share, example.remove, routine.create, alert.create, connector.get, source.key.form, source.key.set, source.add, source.remove, source.pipe.draft]
+commands: [catalogue.list, catalogue.get, catalogue.save, template.get, template.use, template.create, template.share, request.preview, request.send, request.get, request.fulfil, request.cancel, collection.create, collection.get, collection.start, collection.change, collection.verify, collection.remove, catalogue.fields, question.get, question.ask, question.create, question.update, question.share, question.remove, skill.inspect, skill.create, skill.copy, skill.edit, skill.share, skill.switch, skill.request, skill.withdraw, skill.review, skill.delete, example.get, example.plan, example.try, example.check, example.create, example.share, example.remove, routine.create, alert.create, catalogue.model, skill.reference, connector.get, source.key.form, source.key.set, source.add, source.remove, source.pipe.draft]
 ---
 
 # Find and save work in Discover
@@ -120,6 +120,23 @@ tool outside the library, choose **Build a connector** to start a custom pipe.
 before stopping new loads. A dependent model, an installed setup that needs the
 source, or a queued or running job can block this change. The loaded data and
 key stay in place.
+
+### Inspect a data model
+
+Open **Data models** and select Shopify sales. Compare the standard metrics and
+splits with the live metrics you have access to. Review the source and output
+tables, setup questions and usual answers. Coming soon lists planned subjects.
+
+Developers can use **Add key** for a missing credential. With the sources available,
+choose **Set up in chat**. Dipper checks what’s already there and asks how your team
+counts orders, revenue, refunds, customers and products. Review the draft and checks
+before publishing. Compare the results with Shopify before adding numbers to Home.
+
+**Update available** means files in the workspace differ from the current standard.
+The difference could be intentional. **Review update in chat** compares them. Keep
+the team’s decisions and choose only the changes you want drafted. Review and
+approve those drafts separately. If setup is unavailable, check whether your
+workspace has Pipelines, model drafts and the standard setup method enabled.
 
 ## What changes and where
 

@@ -68,6 +68,11 @@ const presets: Preset[] = [
   },
 ];
 
+export function linkedQuestions(fields: ReadonlySet<string>): { id: string; title: string }[] {
+  return presets
+    .filter((p) => p.requires.every((name) => fields.has(name)))
+    .map((p) => ({ id: p.id, title: p.text }));
+}
 function readable(names: string[], data: KnownFields) {
   return names.filter((name) => data.has(name));
 }
