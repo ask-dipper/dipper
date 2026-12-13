@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.5.1
+
 - Paste a JSON source key into a masked field or choose a file on your device. Dipper receives the key only when you save it. Upgrade step: none.
 
 ## 0.5.0
