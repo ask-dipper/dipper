@@ -1,9 +1,10 @@
-import { type Workbook, type WorkbookOp, WorkbookCell, SheetId } from "@dipper/contracts";
+import { type Workbook, type WorkbookOp, SheetId } from "@dipper/contracts";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../../errors.ts";
 import { workbookWorker } from "./worker.ts";
 import type { LineOp } from "./lines.ts";
+import { applyFormulas, hasFormulas } from "./formula-cells.ts";
 
 const Updates = Type.Array(
   Type.Object({
@@ -27,11 +28,7 @@ export async function rewriteReferences(
   book: Workbook,
   op: LineOp | Extract<WorkbookOp, { op: "renameSheet" }>,
 ): Promise<void> {
-  if (
-    !book.sheets.some((sheet) =>
-      Object.values(sheet.cells).some((cell) => cell.formula !== undefined),
-    )
-  ) {
+  if (!hasFormulas(book)) {
     return;
   }
   const changes = await workbookWorker(
@@ -39,15 +36,5 @@ export async function rewriteReferences(
     { book, op },
     updates,
   );
-  for (const { sheetId, address, formula } of changes) {
-    const sheet = book.sheets.find((item) => item.id === sheetId);
-    const cell = sheet?.cells[address];
-    if (!sheet || !cell || !Value.Check(WorkbookCell, { ...cell, formula })) {
-      throw new CommandError(
-        "invalid_input",
-        `Check the formula at ${sheet?.name ?? sheetId}!${address}. It must fit in 4,096 characters.`,
-      );
-    }
-    sheet.cells[address] = { ...cell, formula };
-  }
+  applyFormulas(book, changes);
 }

@@ -1,7 +1,7 @@
 import { BooleanNumber } from "@univerjs/presets";
 import { expect, test } from "bun:test";
 import type { WorkbookSheet } from "@dipper/core/browser";
-import { sheetData, readSheet, autoRows } from "./cells.ts";
+import { sheetData, readSheet, autoRows, sheetPatch } from "./cells.ts";
 
 test("the grid preserves values, literal text, cross-sheet formulas and formatting without storing cached results", () => {
   const input: WorkbookSheet = {
@@ -85,4 +85,42 @@ test("reopening measures each wrapped, multiline or enlarged row once and respec
     },
   });
   expect(rows.map(({ startRow }) => startRow)).toEqual([0, 2, 3]);
+});
+
+test("an in-place change clears old content and sizes without rewriting unmodified cells", () => {
+  const before: WorkbookSheet = {
+    id: "sales",
+    name: "Sales",
+    kind: "sheet",
+    sizes: { rows: { 2: 52 }, columns: { B: 135 } },
+    cells: {
+      A1: { text: "Q1" },
+      A2: { formula: "=B2" },
+      B2: { text: "Long", wrap: "wrap" },
+      B3: { value: 20 },
+    },
+  };
+  const after: WorkbookSheet = {
+    ...before,
+    sizes: { rows: { 3: 52 }, columns: { C: 135 } },
+    cells: {
+      A1: { text: "Q1" },
+      A2: { text: "=B3" },
+      B3: { formula: "=C3", bold: true },
+      C3: { value: 0 },
+    },
+  };
+  const { cellValue, rowData, columnData } = sheetPatch(before, after);
+  expect(cellValue[0]).toBeUndefined();
+  expect(cellValue[1]?.[0]).toMatchObject({ f: null, si: null, v: "=B3", p: null });
+  expect(cellValue[1]?.[1]).toBeNull();
+  expect(cellValue[2]?.[1]).toMatchObject({ f: "=C3", v: null, s: { bl: BooleanNumber.TRUE } });
+  expect(cellValue[2]?.[2]?.v).toBe(0);
+  expect(rowData).toEqual({ 1: null, 2: { h: 52, ia: BooleanNumber.FALSE } });
+  expect(columnData).toEqual({ 1: null, 2: { w: 135 } });
+  expect(sheetPatch(after, structuredClone(after))).toEqual({
+    cellValue: {},
+    rowData: {},
+    columnData: {},
+  });
 });

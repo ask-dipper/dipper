@@ -69,6 +69,7 @@ function canvas() {
     getSkeleton: () => undefined,
     getSelection: () => ({ getActiveRangeList: () => [{ getRange: () => at(address) }] }),
     getVisibleRange: () => at("F131:P151"),
+    refreshCanvas: vi.fn(),
     scrollToCell: scroll,
     getRange: (value: string) => value,
     setActiveRange: (value: string) => {
@@ -78,6 +79,7 @@ function canvas() {
   };
   const book = {
     getActiveSheet: () => sheet,
+    getId: () => "budget",
     getSheetBySheetId: () => sheet,
     setActiveSheet: vi.fn(),
     setEditable: editable,
@@ -94,9 +96,14 @@ function canvas() {
     setPermissionDialogVisible: vi.fn(),
     toggleDarkMode: vi.fn(),
   };
-  const grid = { univer: { dispose: vi.fn() }, univerAPI: api };
+  const clearUndoRedo = vi.fn();
+  const grid = {
+    univer: { dispose: vi.fn(), __getInjector: () => ({ get: () => ({ clearUndoRedo }) }) },
+    univerAPI: api,
+  };
   return {
     grid,
+    clearUndoRedo,
     editable,
     editing,
     scroll,
@@ -178,7 +185,7 @@ async function open({ locked = false, editable = true, revision = 2 } = {}) {
     { editWorkbook },
   );
   const reopen = vi.fn();
-  render(
+  const { unmount } = render(
     <WorkbookPage
       app="budget"
       title="Budget"
@@ -197,12 +204,12 @@ async function open({ locked = false, editable = true, revision = 2 } = {}) {
   await waitFor(() => {
     expect(screen.queryByText("Opening spreadsheet…")).toBeNull();
   });
-  return { host, editWorkbook, reopen };
+  return { host, editWorkbook, reopen, unmount };
 }
 const undoButton = () => screen.queryByRole("button", { name: "Undo sheet change" });
 
-test("dragging rows sends one structural request, restores the scroll window and offers Undo only for that revision", async () => {
-  const { editWorkbook } = await open();
+test("dragging rows and undo keep the same canvas, scroll position and revision checks", async () => {
+  const { host, editWorkbook, unmount } = await open();
   act(() => {
     current.select("A133:AZ134");
   });
@@ -214,12 +221,11 @@ test("dragging rows sends one structural request, restores the scroll window and
   expect(editWorkbook).toHaveBeenCalledWith("budget", 1, [
     { op: "moveLines", axis: "row", sheetId: tab.id, start: 133, count: 2, to: 137 },
   ]);
-  await waitFor(() => {
-    expect(current.scroll).toHaveBeenCalledWith(130, 5);
-  });
+  expect(host.isConnected).toBe(true);
+  expect(current).toBe(previous);
+  expect(current.scroll).not.toHaveBeenCalled();
   expect(current.selection()).toBe("A137:AZ138");
-  expect(previous.emit("command", { id: sheets.MoveRowsCommand.id, params: rows })).toBe(false);
-  expect(previous.grid.univer.dispose).toHaveBeenCalledTimes(1);
+  expect(current.clearUndoRedo).toHaveBeenCalledWith("budget");
   // Keyboard undo belongs to an active cell editor or a focused message box first.
   current.editing.mockReturnValue(true);
   fireEvent.keyDown(document, { key: "z", ctrlKey: true });
@@ -240,8 +246,18 @@ test("dragging rows sends one structural request, restores the scroll window and
     { op: "moveLines", axis: "row", sheetId: tab.id, start: 137, count: 2, to: 133 },
   ]);
   await waitFor(() => {
+    expect(screen.getByRole("main").getAttribute("aria-busy")).toBe("false");
     expect(undoButton()).toBeNull();
   });
+  expect(host.isConnected).toBe(true);
+  expect(current).toBe(previous);
+  expect(current.selection()).toBe("A133:AZ134");
+  expect(previous.grid.univer.dispose).not.toHaveBeenCalled();
+  unmount();
+  await waitFor(() => {
+    expect(previous.grid.univer.dispose).toHaveBeenCalledTimes(1);
+  });
+  expect(previous.emit("command", { id: sheets.MoveRowsCommand.id, params: rows })).toBe(false);
 });
 
 function context(host: HTMLElement, axis: "row" | "column", index: number) {
@@ -339,4 +355,29 @@ test("ignore unrelated commands and invalid header drags and keep the grid if a 
   ).toBe(true);
   expect(await screen.findByText("Finish editing the current cell first.")).toBeTruthy();
   expect(editWorkbook).not.toHaveBeenCalled();
+});
+
+test("while the save is in flight, show the new selection and allow typing without closing the grid", async () => {
+  const { host, editWorkbook } = await open();
+  const saving = Promise.withResolvers<WorkbookSaved>();
+  editWorkbook.mockReturnValueOnce(saving.promise);
+  context(host, "row", 5);
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Move down" }));
+  await waitFor(() => {
+    expect(current.selection()).toBe("A7:AZ7");
+  });
+  expect(screen.getByRole("main").hasAttribute("inert")).toBe(false);
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(screen.getByText("Saving…")).toBeTruthy();
+  act(() => {
+    current.select("B8");
+  });
+  saving.resolve({
+    revision: 2,
+    undo: [{ op: "moveLines", sheetId: tab.id, axis: "row", start: 7, count: 1, to: 6 }],
+  });
+  await screen.findByRole("button", { name: "Undo sheet change" });
+  expect(current.selection()).toBe("B8");
+  expect(host.isConnected).toBe(true);
+  expect(editWorkbook).toHaveBeenCalledTimes(1);
 });

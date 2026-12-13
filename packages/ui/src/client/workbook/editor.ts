@@ -20,9 +20,16 @@ import {
   type ISetWorksheetRowAutoHeightMutationParams,
 } from "@univerjs/preset-sheets-core";
 import enUS from "@univerjs/preset-sheets-core/locales/en-US";
-import { CommandType, LocaleType, createUniver, type IWorkbookData } from "@univerjs/presets";
+import {
+  CommandType,
+  LocaleType,
+  IUndoRedoService,
+  createUniver,
+  type IWorkbookData,
+} from "@univerjs/presets";
 import "@univerjs/preset-sheets-core/lib/index.css";
 import { autoRows, readSheet, sheetData } from "./cells.ts";
+import { focusLines, repaint } from "./repaint.ts";
 import { headerMenus } from "./line-events.ts";
 import {
   dragLines,
@@ -242,10 +249,16 @@ function fitRows(
   const active = api.addEvent(api.Event.ActiveSheetChanged, schedule);
   const ready = api.addEvent(api.Event.LifeCycleChanged, schedule);
   schedule();
-  return () => {
-    active.dispose();
-    ready.dispose();
-    cancelAnimationFrame(frame);
+  return {
+    update(sheet: WorkbookSheet) {
+      remaining.set(sheet.id, sheet);
+      schedule();
+    },
+    dispose() {
+      active.dispose();
+      ready.dispose();
+      cancelAnimationFrame(frame);
+    },
   };
 }
 
@@ -364,7 +377,7 @@ function addNames(
   book: FWorkbook,
   workbook: Workbook,
 ) {
-  const names = workbook.ranges ?? [];
+  let names = workbook.ranges ?? [];
   for (const item of names) {
     const sheet = book.getSheetBySheetId(item.sheetId);
     if (sheet) {
@@ -401,10 +414,16 @@ function addNames(
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(draw);
   });
-  return () => {
-    cancelAnimationFrame(frame);
-    changed.dispose();
-    clear();
+  return {
+    update(next: Workbook) {
+      names = next.ranges ?? [];
+      draw();
+    },
+    dispose() {
+      cancelAnimationFrame(frame);
+      changed.dispose();
+      clear();
+    },
   };
 }
 
@@ -442,9 +461,74 @@ function createGrid(host: HTMLElement, options: EditorOptions) {
   return { container, family, univer, api, book };
 }
 
+// Native mutations are synchronous, including updates to formulas on other
+// tabs. Ignore just this paint, then resume watching the very next keystroke.
+function layoutChanges(
+  grid: ReturnType<typeof createGrid>,
+  options: EditorOptions,
+  schedule: () => void,
+) {
+  const { api, book, univer } = grid;
+  const names = addNames(api, book, options.workbook);
+  const fit = fitRows(api, book, options.workbook);
+  let repainting = false;
+  let live = true;
+  const mutations = api.addEvent(api.Event.CommandExecuted, (event) => {
+    if (
+      !repainting &&
+      event.type === CommandType.MUTATION &&
+      event.id.startsWith("sheet.mutation.")
+    ) {
+      schedule();
+    }
+  });
+  function apply(before: Workbook, after: Workbook, target: Focus | undefined) {
+    if (!live) {
+      return;
+    }
+    repainting = true;
+    try {
+      repaint(api, book, before, after);
+      focusLines(book, target);
+      names.update(after);
+      const active = after.sheets.find((sheet) => sheet.id === book.getActiveSheet().getSheetId());
+      if (active) {
+        fit.update(active);
+      }
+      // Native history still points at the old coordinates. Dipper keeps
+      // the inverse of the entire move, including dependent references.
+      univer.__getInjector().get(IUndoRedoService).clearUndoRedo(book.getId());
+      options.highlight(focusOf(book));
+    } finally {
+      repainting = false;
+    }
+  }
+  return {
+    preview(before: Workbook, after: Workbook, target: Focus | undefined) {
+      const origin = rememberFocus(book);
+      const restore = () => {
+        apply(after, before, origin);
+      };
+      try {
+        apply(before, after, target);
+      } catch (error) {
+        restore();
+        throw error;
+      }
+      return restore;
+    },
+    dispose() {
+      live = false;
+      names.dispose();
+      fit.dispose();
+      mutations.dispose();
+    },
+  };
+}
+
 export function mount(host: HTMLElement, options: EditorOptions): Editor {
-  const { container, family, univer, api, book } = createGrid(host, options);
-  const releaseNames = addNames(api, book, options.workbook);
+  const grid = createGrid(host, options);
+  const { container, family, univer, api, book } = grid;
   const releaseHeaders = options.editable
     ? headerMenus({
         api,
@@ -455,20 +539,16 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
         open: options.menu,
       })
     : undefined;
-  const stopFitting = fitRows(api, book, options.workbook);
   const release = permissions(api, book, options);
   const moves = guardMoves(api, book, options);
   const releaseClipboard = guardClipboard(api, book, options);
   const watch = followEdits(book, options);
   const stopSelection = followSelection(api, book, options);
   const selected = api.addEvent(api.Event.ActiveSheetChanged, watch.selected);
-  const mutations = api.addEvent(api.Event.CommandExecuted, (event) => {
-    if (event.type === CommandType.MUTATION && event.id.startsWith("sheet.mutation.")) {
-      watch.schedule();
-    }
-  });
+  const layout = layoutChanges(grid, options, watch.schedule);
   return {
     focus: () => rememberFocus(book),
+    preview: (before, after, target) => layout.preview(before, after, target),
     editing: () => book.isCellEditing(),
     finish: watch.finish,
     select: (id, range) => {
@@ -485,14 +565,12 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
     },
     dispose: () => {
       releaseHeaders?.();
-      releaseNames();
+      layout.dispose();
       moves.dispose();
       releaseClipboard();
       stopSelection();
-      stopFitting();
       release();
       selected.dispose();
-      mutations.dispose();
       watch.flush();
       container.remove();
       // Univer owns a second React root. Let the outer commit finish before unmounting it.
@@ -503,6 +581,7 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
   };
 }
 export interface Editor {
+  readonly preview: (before: Workbook, after: Workbook, target: Focus | undefined) => () => void;
   readonly focus: () => Focus | undefined;
   readonly editing: () => boolean;
   readonly finish: () => Promise<boolean>;

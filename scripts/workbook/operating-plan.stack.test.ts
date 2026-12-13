@@ -327,10 +327,51 @@ async function lockSheet(page: Page) {
   await grid(page, "Sheet1");
 }
 
+// A resized C ends past x=432. After moving it right, the same point must
+// select D. A stale canvas can show the right cells with the old hit targets.
+async function moveSizedColumn(page: Page) {
+  const panel = page.getByRole("tabpanel");
+  const canvas = panel.locator("canvas").last();
+  const originalCanvas = await canvas.elementHandle();
+  const address = panel.locator("input:not([aria-label])").first();
+  const box = await canvas.boundingBox();
+  if (!box) {
+    throw new Error("Missing spreadsheet canvas");
+  }
+  const { x } = box;
+  const y = box.y + 10;
+  async function hit(column: "C" | "D") {
+    await page.mouse.click(x + 432, y);
+    await eventually(
+      async () => {
+        expect(await address.inputValue()).toBe(`${column}:${column}`);
+      },
+      { timeout: 5000 },
+    );
+    expect(await originalCanvas.evaluate((node) => node.isConnected)).toBe(true);
+  }
+  await execute(page, "app.workbook.edit", async () => {
+    await page.mouse.move(x + 406, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 468, y, { steps: 18 });
+    await page.mouse.up();
+  });
+  await hit("C");
+  await page.mouse.click(x + 317, y, { button: "right" });
+  await execute(page, "app.workbook.edit", async () =>
+    page.getByRole("menuitem", { name: "Move right", exact: true }).click(),
+  );
+  await button(page, "Undo sheet change").waitFor();
+  await hit("D");
+  await execute(page, "app.workbook.edit", async () => button(page, "Undo sheet change").click());
+  await hit("C");
+}
+
 async function moveForecast(page: Page, settings: Config, app: string) {
   await selectB2(page);
   // Drag row 2 below row 3. The canvas has a 20px header and 28px rows.
   const canvas = page.getByRole("tabpanel").locator("canvas").last();
+  const originalCanvas = await canvas.elementHandle();
   const box = await canvas.boundingBox();
   if (!box) {
     throw new Error("Missing spreadsheet canvas");
@@ -355,9 +396,12 @@ async function moveForecast(page: Page, settings: Config, app: string) {
     result: { app: { workbook: { ranges: [{ name: "web_revenue", range: "B3" }] } } },
   });
   expect((await published(settings, app)).ranges?.[0]?.range).toBe("B2");
+  await button(page, "Undo sheet change").waitFor();
+  expect(await originalCanvas.evaluate((node) => node.isConnected)).toBe(true);
   await execute(page, "app.workbook.edit", async () => button(page, "Undo sheet change").click());
   await button(page, "Review draft").waitFor({ state: "hidden" });
   await grid(page, "Sheet1");
+  expect(await originalCanvas.evaluate((node) => node.isConnected)).toBe(true);
   await expectCell(page, "59745.09");
 }
 
@@ -473,6 +517,7 @@ test("Acme operating plan from Ask Dipper through publication, a reordered refre
   await share(editor);
   await forecast(editor);
   await lockSheet(editor);
+  await moveSizedColumn(editor);
   await moveForecast(editor, settings, plan.app);
   const viewer = await open(reader, `/${plan.app}`);
   await grid(viewer);

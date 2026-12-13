@@ -118,6 +118,7 @@ export {
   type AnswerParts,
 } from "./apps/answer.ts";
 export { boundOf } from "@dipper/contracts";
+export { previewLines } from "./apps/workbook/line-preview.ts";
 export {
   Workbook,
   WarehousePreview,
