@@ -12,16 +12,8 @@ import {
   type QuestionsState,
 } from "./docs.ts";
 import type { RunAllowed } from "../hooks/allowed.ts";
-import {
-  allowedAnswer,
-  allows,
-  allowsAlwaysForRoutine,
-  refusedAnswer,
-  wantsTestRun,
-  type AskedWrite,
-  type Ran,
-} from "../hooks/writes.ts";
-import type { Answer } from "../browser.ts";
+import { allowedAnswer, refusedAnswer, type AskedWrite, type Ran } from "../hooks/writes.ts";
+import { permissionAnswer, type PermissionAnswer } from "./permission-choices.ts";
 import type { AnswerOutcome } from "../types.ts";
 import { grantChosen } from "../routines/routine-grants.ts";
 import { answerText, checkAnswers } from "./questions.ts";
@@ -39,17 +31,18 @@ interface Starting extends AskedWrite {
   readonly grant?: PendingGrant | undefined;
 }
 
-function pendingGrantFor(open: OpenSet, answers: readonly Answer[]): PendingGrant | undefined {
-  return grantChosen(open.routineGrant, allowsAlwaysForRoutine(answers));
-}
-
 function recordOneShotHost(
   doc: Draft<QuestionsState>,
   open: OpenSet,
-  answers: readonly Answer[],
+  permission: PermissionAnswer,
   grant: PendingGrant | undefined,
 ): void {
-  if (open.kind === "host" && open.host !== undefined && allows(answers) && grant === undefined) {
+  if (
+    open.kind === "host" &&
+    open.host !== undefined &&
+    permission.allowed &&
+    grant === undefined
+  ) {
     doc.hosts.push(open.host);
   }
 }
@@ -57,11 +50,11 @@ function recordOneShotHost(
 function startingWriteFor(
   open: OpenSet,
   calls: CommandCall[],
-  answers: readonly Answer[],
+  permission: PermissionAnswer,
   grant: PendingGrant | undefined,
 ): Starting {
   const question = open.questions[0]?.question ?? "";
-  const testRun = open.testRun === true && wantsTestRun(answers) ? { testRun: true } : {};
+  const testRun = open.testRun === true && permission.wantsTestRun ? { testRun: true } : {};
   const granted = grant === undefined ? {} : { grant };
   return { id: open.id, calls, question, ...testRun, ...granted };
 }
@@ -85,14 +78,15 @@ function settle(
   doc.open = doc.open.filter((each) => each.id !== open.id);
   const { kind, questions } = open;
   doc.settled = [...(doc.settled ?? []), { kind, questions, answers: checked.answers }];
-  const grant = pendingGrantFor(open, checked.answers);
-  recordOneShotHost(doc, open, checked.answers, grant);
+  const permission = permissionAnswer(checked.answers);
+  const grant = grantChosen(open.routineGrant, permission.alwaysForRoutine);
+  recordOneShotHost(doc, open, permission, grant);
   const calls = kind === "write" ? callsOf(open) : [];
   if (calls.length === 0) {
     doc.pending.push(answerText(questions, checked.answers));
     return grant === undefined ? {} : { grant };
   }
-  return settleWrite(doc, startingWriteFor(open, calls, checked.answers, grant), checked.answers);
+  return settleWrite(doc, startingWriteFor(open, calls, permission, grant), permission);
 }
 
 /**
@@ -111,10 +105,10 @@ function callsOf(open: OpenSet): CommandCall[] {
 function settleWrite(
   doc: Draft<QuestionsState>,
   asked: Starting,
-  answers: readonly Answer[],
+  permission: PermissionAnswer,
 ): { readonly run?: Starting } {
-  if (!allows(answers)) {
-    doc.pending.push(refusedAnswer(asked, answers));
+  if (!permission.allowed) {
+    doc.pending.push(refusedAnswer(asked, permission.answers));
     return {};
   }
   doc.running = [...(doc.running ?? []), asked.id];

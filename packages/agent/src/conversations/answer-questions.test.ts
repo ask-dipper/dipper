@@ -4,7 +4,7 @@ import { createRegistry, Harness, MemoryStorage } from "@earendil-works/pi-durab
 import { expect, it, onTestFinished, vi } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { RunAllowed } from "../hooks/allowed.ts";
-import { ALLOW_ALWAYS_ROUTINE } from "../hooks/approval.ts";
+import { ALLOW_ALWAYS_ROUTINE } from "./permission-choices.ts";
 import { answerQuestions } from "./answer-questions.ts";
 import { createConversation, ownConversation, type Store } from "./conversations.ts";
 import { QuestionsDoc } from "./docs.ts";
