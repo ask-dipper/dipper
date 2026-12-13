@@ -44,8 +44,9 @@ Copies start without notes. Archiving hides the notes until you restore the app.
 deadlines keep running. Select Invalidate on change to require a fresh check after an edit.
 
 Delete app removes its notes too. If another item links to a note, the note survives in
-standalone Context for review with its previous access restrictions. A link alone never
-gives someone permission to read it.
+standalone Context for review with its previous access restrictions. **Always include**
+changes to **Reference** so guidance for a deleted app won’t apply to every chat.
+A link alone never gives someone permission to read the note.
 
 ### Which sources did the answer use?
 

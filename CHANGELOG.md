@@ -34,7 +34,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Start or create a collection in Discover. Reuse apps, follow requests and return to your private checklist in Library or chat. Download the same progress as Markdown. Upgrade step: none.
 
-- Keep notes on apps, components, datasets and other items. Review shared context and follow references. Deleting an app preserves referenced notes with their original access. Upgrade step: none.
+- Keep notes on apps, components, datasets and other items. Review shared context and follow references. Deleting an app keeps linked notes as references with their original access. Upgrade step: none.
 
 - Ask workspace developers for missing data in Discover. See who receives the request and track it through Library. Upgrade step: none.
 

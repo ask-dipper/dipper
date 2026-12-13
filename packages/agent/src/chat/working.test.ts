@@ -165,8 +165,9 @@ it("clears a removed conversation’s leads and private notes except independent
       result: {
         home: "standalone",
         private: true,
+        inclusion: "Reference",
         reviewReason:
-          "The original item was deleted. Check this surviving reference and its audience.",
+          "The original item was deleted. Check who can read this note. It now uses Reference so it won’t apply to every chat.",
       },
     });
   } finally {

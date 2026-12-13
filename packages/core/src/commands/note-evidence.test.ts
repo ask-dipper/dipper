@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import { libraryFixture } from "../test/library.ts";
-import { decision } from "../test/context-notes.ts";
+import { decision, addRoutine } from "../test/context-notes.ts";
 import { answer } from "../test/result.ts";
 import { NoteDetail, type NoteInput } from "../notes/schema.ts";
 import { Sources } from "../notes/evidence-schema.ts";
@@ -39,6 +39,32 @@ it("retrieves scoped guidance, relevant references and explicit mentions, never 
   expect(
     await call("ana", "note.resolve", { text: `@${shared.id}`, scope: ["app:sales"] }),
   ).toMatchObject({ result: [] });
+});
+it("does not expand app-only guidance to every chat when a reference survives deletion", async () => {
+  const f = await libraryFixture(true);
+  const { call } = f;
+  const routine = await addRoutine(f);
+  const { id } = answer(NoteDetail, await call("li", "note.save", decision()));
+  const resolve = async (text: string, scope: string[] = []) =>
+    answer(Sources, await call("li", "note.resolve", { text, scope })).map((e) => e.id);
+  expect(await call("li", "note.link", { from: routine, to: id })).toMatchObject({ ok: true });
+  const otherTopic = "List active customers.";
+  expect(await resolve(otherTopic, ["app:sales"])).toContain(id);
+  expect(await resolve(otherTopic)).not.toContain(id);
+  expect(await call("li", "app.remove", { app: "sales", confirm: true })).toMatchObject({
+    ok: true,
+  });
+  expect(await resolve(otherTopic)).not.toContain(id);
+  expect(await resolve(otherTopic, [routine])).not.toContain(id);
+  expect(await resolve("When is the refund date?")).toContain(id);
+  expect(await resolve(`Check @${id}`)).toContain(id);
+  const saved = answer(NoteDetail, await call("li", "note.get", { id }));
+  expect(saved).toMatchObject({ home: "standalone", inclusion: "Reference", preserved: true });
+  expect(saved.reviewReason).toContain("Reference");
+  expect(await call("li", "note.review", { id, version: saved.version })).toMatchObject({
+    ok: true,
+  });
+  expect(await resolve(otherTopic)).not.toContain(id);
 });
 it("keeps stale or disputed claims out of evidence and rechecks old citations after a change, removal, expiry or revocation", async () => {
   const { call } = await libraryFixture();

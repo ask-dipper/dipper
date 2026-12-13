@@ -93,8 +93,13 @@ function keep(note: NoteRecord, rights: Restrictions): NoteRecord {
     ...note,
     version: note.version + 1,
     retained: retained(note.current.home, rights),
-    current: { ...note.current, home: "standalone", onChange: false },
-    reviewReason: "The original item was deleted. Check this surviving reference and its audience.",
+    // Always include was scoped to the deleted home. Moving to the library
+    // must not turn that choice into guidance for every future conversation.
+    current: { ...note.current, home: "standalone", onChange: false, inclusion: "Reference" },
+    reviewReason:
+      note.current.inclusion === "Always include"
+        ? "The original item was deleted. Check who can read this note. It now uses Reference so it won’t apply to every chat."
+        : "The original item was deleted. Check this surviving reference and its audience.",
   };
 }
 function retainedIds(
