@@ -94,7 +94,7 @@ A piece of knowledge with one home, a type and a record of who last checked it. 
 The view of knowledge that needs attention, including stale notes, disputed claims, broken links and suggested changes.
 
 **References**:
-The links, mentions and dependencies a person can see for an object or person. A mention does not by itself mean something depends on the object.
+The links, mentions and dependencies a person can see for an object or **Context note**. A mention does not by itself mean something depends on the object.
 
 **Cube model**:
 The client's governed definitions and calculations in Cube.

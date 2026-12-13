@@ -1,6 +1,7 @@
 // Storybook only. The role switch changes Maya’s permissions, not whose library she sees.
 import Type, { type Static } from "typebox";
 import { catalog, entry, loading, missing, type Entry, type Role } from "./marketplace-catalog.ts";
+import type { Notebook } from "./context-sample.ts";
 import type { DemoDraft } from "./marketplace-draft.tsx";
 
 export const PlanRecord = Type.Object({
@@ -10,6 +11,7 @@ export const PlanRecord = Type.Object({
 });
 export type Plan = Static<typeof PlanRecord>;
 export interface Demo {
+  notebook: Notebook;
   plans?: Record<string, Plan>;
   models?: string[];
   enabled?: string[];
@@ -19,7 +21,6 @@ export interface Demo {
   shared: string[];
   skills?: Record<string, Skill>;
   saved?: string[];
-  files: { item: string; name: string; text: string }[];
   choices: Record<string, string>;
 }
 

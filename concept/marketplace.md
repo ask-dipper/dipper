@@ -1,6 +1,6 @@
 # Discover
 
-**Exploring, not shipped.** [Discover, #340](https://github.com/ask-dipper/dipper/issues/340). This replaces the deferred Marketplace design. The design reference is Storybook’s **Prototypes → Discover** in the full shell, with made-up Acme data. The prototype simulates chat, sharing, setup and persistence. It does not publish, contact developers or grant real access.
+**Planned, not shipped.** [Discover, #340](https://github.com/ask-dipper/dipper/issues/340). This replaces the deferred Marketplace design. The design reference is Storybook’s **Prototypes → Discover** in the full shell, with made-up Acme data. The prototype simulates chat, sharing, setup and persistence. It does not publish, contact developers or grant real access.
 
 ## The page
 
@@ -8,14 +8,18 @@
 
 - **Explore** opens first. Browse featured collections, app templates, the question gallery, routines, alerts, skills, connectors and data models. Search or narrow by category. Show who made each item, including Dipper presets, the brand’s own work and personal or shared work. Say what is ready, already set up, missing or needs a developer. Saving for later is private and runs nothing.
 - **Library** is not a second view of the full catalogue. It holds what someone has made, saved, started or received. Filter by Mine, Shared with me, the organisation, In progress, Completed, Saved for later and For review. A draft can be both Mine and In progress. Show approvals and dependency requests only to people entitled to see them. Link to the actual app, routine or alert rather than creating another copy of its controls.
-- **New** starts a conversation about a skill, app template, collection, question, routine or alert. Inside a category, name the action, such as New skill. Start privately, name the intended audience and review before sharing. Connectors and data models use developer setup instead. [Context templates](context.md#notes-and-the-library) are a further exploration.
+- **New** starts a conversation about a skill, app template, collection, question, routine or alert. Inside a category, name the action, such as New skill. Start privately, name the intended audience and review before sharing. Connectors and data models use developer setup instead. A [Context template](context.md#notes-and-the-library) starts a blank note of a fixed type. It does not publish an existing note.
 - **Details** explain what the item does, how it works and who can access it, with headings specific to the item. Give the main action priority. Put secondary actions like copying, saving and attaching files below a divider. Use the normal chat panel beside the item. Do not offer a layout switcher.
+
+## What carries over
+
+Sharing the live item shares its shared notes automatically. Using a template or copying an item starts clean: no inherited notes, links to those notes, approvals or verification. Personal notes stay private in either case. See [Context ownership](context.md#access-and-lifecycle).
 
 ## Collections
 
 A collection groups things that solve one problem, such as avoiding stockouts. It has a full page and a definition of done. Preview the results, dependencies and permissions before starting. Each result links to the item that supplies it. Show the collections an item belongs to on its detail view.
 
-- Keep a durable checklist for each started collection, outside the chat. Resume from Library or a new conversation. Offer to reuse an existing app, with the same icons and colours as Apps. Record the choice, any skipped optional steps and outstanding requests. Keep the downloadable Markdown checklist in sync with the decisions and results.
+- Keep a durable checklist for each started collection, outside the chat. Resume from Library or a new conversation. Offer to reuse an existing app, with the same icons and colours as Apps. Record the choice, any skipped optional steps and outstanding requests. Generate the downloadable Markdown checklist from that same record. A decision can live in Context and link back to the started collection. Editing a note cannot complete a step.
 - A missing source or model can put a step into **Waiting on developer**. Preserve the request across visits, show it to developers for review and allow independent work to continue. Fulfilling a dependency makes setup possible; it does not verify the result.
 - A person checks each result after seeing it work. A configured low-stock alert is not proof that its test warning identified the right products. Show progress against included steps only. Mark **Complete** with a check in Explore and Library when every included result is verified. Reopen the checklist to revise a choice. This is separate from [verifying a note](context.md#verification).
 
