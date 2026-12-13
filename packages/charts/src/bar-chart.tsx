@@ -2,7 +2,6 @@
 
 import { localPoint } from "@visx/event";
 import { ParentSize } from "@visx/responsive";
-import { scaleBand } from "@visx/scale";
 import type { Transition } from "motion/react";
 import {
   memo,
@@ -15,10 +14,9 @@ import {
   useRef,
 } from "react";
 import { twMerge } from "tailwind-merge";
-import { BAR_GAP } from "./band-slots.ts";
 import { BarActions, moveBarFocus } from "./bar-actions.ts";
 import { buildStackOffsets, computeBarValueScales } from "./bar-value-scales.ts";
-import { resolveDateFormat } from "./chart-formatters.ts";
+import { labelOf, resolveDateFormat } from "./chart-formatters.ts";
 import { Bar } from "./bar.tsx";
 import { seriesProps } from "./chart-children.ts";
 import {
@@ -35,7 +33,7 @@ import { FixedDomains } from "./fixed-domains.tsx";
 import { useChartReveal, type ChartReveal } from "./use-chart-reveal.ts";
 import { useScheduledTooltip } from "./use-scheduled-tooltip.ts";
 import { normalizeYAxisId } from "./y-axis-scales.ts";
-import { categoryX } from "./x-model.ts";
+import { bands, categoryX } from "./x-model.ts";
 
 type BarOrientation = "vertical" | "horizontal";
 
@@ -50,7 +48,6 @@ export interface BarChartProps {
   readonly className?: string | undefined;
   readonly orientation?: BarOrientation | undefined;
   readonly stacked?: boolean | undefined;
-  readonly stackGap?: number | undefined;
   readonly children?: ReactNode | undefined;
   /**
    * The left margin for a chart this wide, measured with the box's font: room for a horizontal
@@ -67,42 +64,21 @@ interface ChartCoreProps {
   readonly containerRef: RefObject<HTMLDivElement | null>;
 }
 
-function useBarAccessors(data: readonly Record<string, unknown>[], xDataKey: string) {
-  const dateFormat = useMemo(() => resolveDateFormat(data, xDataKey), [data, xDataKey]);
-  const categoryAccessor = useCallback(
-    (d: Record<string, unknown>): string => {
-      const value = d[xDataKey];
-      if (value instanceof Date) {
-        return dateFormat.format(value);
-      }
-      return typeof value === "string" || typeof value === "number" ? String(value) : "";
-    },
-    [xDataKey, dateFormat],
-  );
-  return categoryAccessor;
-}
-
-function useBarCategoryScale(options: {
-  readonly data: readonly Record<string, unknown>[];
-  readonly categoryAccessor: (d: Record<string, unknown>) => string;
-  readonly isHorizontal: boolean;
-  readonly innerWidth: number;
-  readonly innerHeight: number;
-}) {
-  const { data, categoryAccessor, isHorizontal, innerWidth, innerHeight } = options;
-  const x = useMemo(
-    () =>
-      categoryX(
-        scaleBand<string>({
-          range: isHorizontal ? [0, innerHeight] : [0, innerWidth],
-          domain: data.map(categoryAccessor),
-          padding: BAR_GAP,
-        }),
-        categoryAccessor,
-      ),
-    [categoryAccessor, data, innerHeight, innerWidth, isHorizontal],
-  );
-  const xLabels = useMemo(() => data.map(categoryAccessor), [data, categoryAccessor]);
+/** One label per row, shared by the scale, axis, bars and tooltip. */
+function useBarCategories(
+  data: readonly Record<string, unknown>[],
+  xDataKey: string,
+  length: number,
+) {
+  const { key, xLabels } = useMemo(() => {
+    const dateFormat = resolveDateFormat(data, xDataKey);
+    const category = (row: Record<string, unknown>): string => {
+      const value = row[xDataKey];
+      return value instanceof Date ? dateFormat.format(value) : labelOf(value);
+    };
+    return { key: category, xLabels: data.map(category) };
+  }, [data, xDataKey]);
+  const x = useMemo(() => categoryX(bands(xLabels, length), key), [xLabels, length, key]);
   return { x, xLabels };
 }
 
@@ -165,14 +141,7 @@ function useBarScales(
   const { data, xDataKey = "name", orientation = "vertical", children } = props;
   const isHorizontal = orientation === "horizontal";
   const lines = useMemo(() => extractBarConfigs(children), [children]);
-  const categoryAccessor = useBarAccessors(data, xDataKey);
-  const { x, xLabels } = useBarCategoryScale({
-    data,
-    categoryAccessor,
-    isHorizontal,
-    innerWidth,
-    innerHeight,
-  });
+  const { x, xLabels } = useBarCategories(data, xDataKey, isHorizontal ? innerHeight : innerWidth);
   const values = useBarValueScales({ props, lines, innerWidth, innerHeight, isHorizontal, fixed });
   return { ...values, isHorizontal, lines, x, xLabels };
 }

@@ -5,7 +5,7 @@ import type { Transition } from "motion/react";
 import { memo, type ReactNode, useContext, useId, useMemo } from "react";
 import { DEFAULT_CHART_ENTER_TRANSITION } from "./animation.ts";
 import { ChartProvider, type LineConfig, type TooltipState } from "./chart-context.tsx";
-import { dateBucketFormatter, shortDateFmt } from "./chart-formatters.ts";
+import { dateBucketFormatter, labelOf, shortDateFmt } from "./chart-formatters.ts";
 import { ChartRevealClip } from "./chart-reveal-clip.tsx";
 import { ChartSvgFrame } from "./chart-svg-frame.tsx";
 import { FixedDomains } from "./fixed-domains.tsx";
@@ -67,10 +67,7 @@ function buildXLabels(
   xLabelKey: string | undefined,
 ): string[] {
   if (xLabelKey !== undefined && xLabelKey !== "") {
-    return data.map((d) => {
-      const raw = d[xLabelKey];
-      return typeof raw === "string" || typeof raw === "number" ? String(raw) : "";
-    });
+    return data.map((row) => labelOf(row[xLabelKey]));
   }
   if (x.kind === "time") {
     const dates = data.map(x.value);
