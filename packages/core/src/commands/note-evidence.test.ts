@@ -98,3 +98,61 @@ it("excludes a single note throughout a retry, without changing it or hiding rel
   });
   expect(answer(Sources, await call("li", "note.resolve", { text, scope }))).toEqual(initial);
 });
+
+it("resolves ordinary turns from approved standalone and personal notes without listing chats or loading unrelated objects", async () => {
+  const { call, as } = await libraryFixture();
+  const { drafts } = as("li");
+  if (!drafts) {
+    throw new Error("Expected a draft store.");
+  }
+  let reads = 0;
+  const tracking = {
+    drafts: {
+      ...drafts,
+      list: async () => {
+        reads++;
+        return Promise.resolve([]);
+      },
+    },
+    conversations: async () => {
+      reads++;
+      return Promise.resolve([]);
+    },
+  };
+  const turn = { text: "Friday refunds", scope: ["conversation:here"] };
+  expect(await call("li", "note.resolve", turn, tracking)).toMatchObject({ result: [] });
+  const own = answer(NoteDetail, await call("li", "note.save", decision("personal")));
+  await call("li", "note.save", decision("app:sales"));
+  const sources = answer(Sources, await call("li", "note.resolve", turn, tracking));
+  expect(sources.map((r) => r.id)).toEqual([own.id]);
+  expect(reads).toBe(0);
+});
+
+it("checks only the caller's live chat for conversation notes without inspecting unrelated drafts", async () => {
+  const { call, as } = await libraryFixture();
+  const { drafts } = as("li");
+  if (!drafts) {
+    throw new Error("Expected a draft store.");
+  }
+  const chats = { conversations: async () => Promise.resolve([{ id: "one", createdAt: NOW }]) };
+  const note = answer(
+    NoteDetail,
+    await call("li", "note.save", decision("conversation:one"), chats),
+  );
+  let draftReads = 0;
+  const tracking = {
+    drafts: {
+      ...drafts,
+      list: async () => {
+        draftReads++;
+        return Promise.resolve([]);
+      },
+    },
+  };
+  const input = { text: "Refunds", scope: ["conversation:one"] };
+  expect(await call("li", "note.resolve", input, { ...chats, ...tracking })).toMatchObject({
+    result: [{ id: note.id }],
+  });
+  expect(await call("li", "note.resolve", input, tracking)).toMatchObject({ result: [] });
+  expect(draftReads).toBe(0);
+});

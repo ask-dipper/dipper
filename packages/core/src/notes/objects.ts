@@ -338,13 +338,34 @@ export async function noteContext(ctx: Context, withModel = false): Promise<Note
   }
   const members = await memberHomes(ctx, withModel, connectorOf);
   const metrics = new Map(members.map((m) => [m.object.id, m.object.title]));
+  entries.push(...(await conversationEntries(ctx)));
+  entries.unshift(...apps.flatMap((app) => dashboard(ctx, app, metrics)));
+  entries.push(
+    ...members.map((m) => objectEntry(m.object, m.version, m.dependencies, m.definition)),
+  );
+  return { ...ctx, objects: new Map(entries.map((entry) => [entry.object.id, entry])) };
+}
+
+export async function conversationEntries(
+  ctx: Context,
+  ids?: ReadonlySet<string>,
+): Promise<ObjectEntry[]> {
+  const entries: ObjectEntry[] = [];
+  const format = new Intl.DateTimeFormat("en-US", {
+    timeZone: ctx.timezone,
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
   for (const { id, createdAt } of (await ctx.conversations?.()) ?? []) {
-    const title = `Chat · ${new Intl.DateTimeFormat("en-US", { timeZone: ctx.timezone, dateStyle: "medium", timeStyle: "short" }).format(new Date(createdAt))}`;
+    const home = `conversation:${id}`;
+    if (ids && !ids.has(home)) {
+      continue;
+    }
     entries.push(
       objectEntry(
         {
-          id: `conversation:${id}`,
-          title,
+          id: home,
+          title: `Chat · ${format.format(new Date(createdAt))}`,
           kind: "Conversation",
           audience: "Only you",
           canEdit: true,
@@ -354,11 +375,7 @@ export async function noteContext(ctx: Context, withModel = false): Promise<Note
       ),
     );
   }
-  entries.unshift(...apps.flatMap((app) => dashboard(ctx, app, metrics)));
-  entries.push(
-    ...members.map((m) => objectEntry(m.object, m.version, m.dependencies, m.definition)),
-  );
-  return { ...ctx, objects: new Map(entries.map((entry) => [entry.object.id, entry])) };
+  return entries;
 }
 
 function components(

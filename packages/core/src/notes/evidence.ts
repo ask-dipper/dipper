@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
 import { mentionsIn } from "../chat/mentions.ts";
 import { visibleNotes } from "./access.ts";
-import type { NoteContext, ObjectEntry } from "./objects.ts";
+import { noteContext, conversationEntries, type NoteContext, type ObjectEntry } from "./objects.ts";
+import { notes as saved } from "./records.ts";
+import { dataHome } from "./model.ts";
+import type { Context } from "../command.ts";
 import type { NoteView } from "./schema.ts";
 import type { Lookup, Source } from "./evidence-schema.ts";
 
@@ -92,9 +95,25 @@ function inScope(note: NoteView, ids: Set<string>): boolean {
 }
 /** No edges are followed. A component has one owner app. A private link to another
  * item is never permission to read, cite or instruct the agent from that item. */
-export function resolveNotes(ctx: NoteContext, input: Lookup): Source[] {
+export async function resolveNotes(ctx: Context, input: Lookup): Promise<Source[]> {
   const ids = named(input);
-  const notes = visibleNotes(ctx);
+  if ([...ids].some((id) => !id.startsWith("conversation:"))) {
+    const full = await noteContext(ctx, [...ids].some(dataHome));
+    return select(full, input, ids, visibleNotes(full));
+  }
+  // Most turns have only the current conversation in scope. A note on
+  // some other object cannot apply here, even if another note links to it.
+  const records = saved.list(ctx);
+  const scope: NoteContext = { ...ctx, objects: new Map() };
+  if (!records.some((record) => ids.has(record.current.home))) {
+    return select(scope, input, ids, visibleNotes(scope, records));
+  }
+  const conversations = await conversationEntries(ctx, ids);
+  const live = { ...ctx, objects: new Map(conversations.map((e) => [e.object.id, e])) };
+  return select(live, input, ids, visibleNotes(live));
+}
+
+function select(ctx: NoteContext, input: Lookup, ids: Set<string>, notes: NoteView[]): Source[] {
   for (const note of notes) {
     if (ids.has(note.id)) {
       ids.add(note.home);
