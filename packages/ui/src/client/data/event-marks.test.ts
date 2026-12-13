@@ -28,7 +28,7 @@ const placed = (
   granularity: string | undefined = "week",
 ) =>
   eventMarks(events, rows, dates, granularity).map((mark) => [
-    mark.label,
+    rows[mark.index]?.label,
     mark.events.map((e) => e.id),
   ]);
 
@@ -114,8 +114,10 @@ describe("eventMarks", () => {
     ).toEqual([["2026-03-10T23:00:00.000", ["that-day"]]]);
   });
 
-  it("keeps each bucket's own date, so the tooltip finds its events", () => {
-    const [mark] = eventMarks([event("a", "2026-03-04")], WEEKS, DATES, "week");
-    expect(mark?.date).toBe(WEEKS[0]?.date);
+  it("keeps the original row index and date when an earlier row has no bucket", () => {
+    const rows = [{ date: null, label: "No date" }, ...WEEKS];
+    const [mark] = eventMarks([event("a", "2026-03-10")], rows, DATES, "week");
+    expect(mark?.date).toBe(WEEKS[1]?.date);
+    expect(mark?.index).toBe(2);
   });
 });

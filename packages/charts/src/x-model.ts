@@ -1,7 +1,7 @@
 // A chart's x: where each row sits across the plot, in one of three kinds. A time or a number x
 // places a row by its value; a category x gives each row a band and places it in the band's
 // middle. Every part of a chart asks the model where a row is (`at`) and which row is nearest a
-// pixel (`nearestIndex`); only axes, tooltips, and event markers ask which kind it is.
+// pixel (`nearestIndex`).
 // A horizontal bar chart's categories run down the plot, so there `at` is a distance from the top.
 import type { scaleLog } from "@visx/scale";
 import { scaleBand, scaleLinear, scaleTime } from "@visx/scale";

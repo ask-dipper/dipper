@@ -8,18 +8,17 @@ import { eventRange } from "./event-range.ts";
 
 type Dates = DatasetResult["current"]["dates"];
 
-/** The events on one bucket, with the bucket's own date and label. */
+/** The events on one bucket, with its date and its row in the plot. */
 export interface EventMark {
+  readonly index: number;
   readonly date: Date;
-  readonly label: string;
   readonly events: readonly Event[];
 }
 
-/** A chart row's bucket: when it starts and ends here, and its label. */
-interface Bucket {
-  readonly date: Date;
+/** Collect events on their buckets in row order. */
+interface Bucket extends EventMark {
   readonly end: Date;
-  readonly label: string;
+  readonly events: Event[];
 }
 
 /**
@@ -33,23 +32,20 @@ export function eventMarks(
   dates: Dates,
   granularity?: string,
 ): EventMark[] {
-  const buckets = rows.flatMap((row) => bucketOf(row, granularity));
-  const shown = eventRange([dates]) ?? {};
-  const placed = new Map<number, Event[]>();
-  for (const event of events) {
-    const index = bucketIndex(buckets, daysOf(event, shown));
-    if (index !== undefined) {
-      placed.set(index, [...(placed.get(index) ?? []), event]);
+  if (events.length === 0) {
+    return [];
+  }
+  const buckets: Bucket[] = [];
+  for (const [index, { date, label }] of rows.entries()) {
+    if (date instanceof Date && typeof label === "string") {
+      buckets.push({ index, date, end: after(date, granularity), events: [] });
     }
   }
-  return [...placed]
-    .toSorted(([a], [b]) => a - b)
-    .flatMap(([index, onBucket]) => {
-      const bucket = buckets[index];
-      return bucket === undefined
-        ? []
-        : [{ date: bucket.date, label: bucket.label, events: onBucket }];
-    });
+  const shown = eventRange([dates]) ?? {};
+  for (const event of events) {
+    firstBucket(buckets, daysOf(event, shown))?.events.push(event);
+  }
+  return buckets.filter((bucket) => bucket.events.length > 0);
 }
 
 /** The event's days within the chart's dates, or undefined when it has none there. */
@@ -62,24 +58,16 @@ function daysOf(event: Event, shown: EventRange): { first: string; last: string 
 }
 
 /** The first bucket that holds part of the days, from the first day's midnight to the last's end. */
-function bucketIndex(
+function firstBucket(
   buckets: readonly Bucket[],
   days: { first: string; last: string } | undefined,
-): number | undefined {
+): Bucket | undefined {
   if (days === undefined) {
     return undefined;
   }
   const from = midnight(days.first, 0);
   const until = midnight(days.last, 1);
-  const index = buckets.findIndex((bucket) => bucket.date < until && bucket.end > from);
-  return index === -1 ? undefined : index;
-}
-
-function bucketOf(row: Readonly<Record<string, unknown>>, granularity?: string): Bucket[] {
-  const { date, label } = row;
-  return date instanceof Date && typeof label === "string"
-    ? [{ date, end: after(date, granularity), label }]
-    : [];
+  return buckets.find((bucket) => bucket.date < until && bucket.end > from);
 }
 
 /** How to move a local time one bucket on, by the bucket's size. */
