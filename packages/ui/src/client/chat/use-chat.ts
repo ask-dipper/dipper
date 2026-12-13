@@ -35,12 +35,15 @@ function placeOf(): PageContext {
 
 /** The page the person is on, with the first named component of the open app selected. */
 function pageOf(store: OpenAppStore, text: string): PageContext {
-  const place = placeOf();
+  const inspected = store.inspected.get();
+  const place = inspected === undefined ? placeOf() : { ...placeOf(), inspected };
   const open = store.get();
   if (open === undefined) {
     return place;
   }
-  const named = selectedIn(text);
+  const named =
+    selectedIn(text) ??
+    open.components?.find(({ id }) => `component:${open.app.id}:${id}` === inspected)?.id;
   const selected = open.components?.some(({ id }) => id === named) === true ? named : undefined;
   return {
     ...place,

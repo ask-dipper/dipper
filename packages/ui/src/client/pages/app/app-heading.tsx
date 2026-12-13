@@ -3,21 +3,17 @@
 // out the menu, marked [data-export-hidden] (core's render.ts).
 import type { Look } from "@dipper/core/browser";
 import type { ReactNode } from "react";
-import { Button } from "../../../vendor/shadcn/button.tsx";
-import { Link } from "../../navigation/router.tsx";
-import { objectPath } from "../context/notes-api.ts";
 import { Tile } from "../../components/look.tsx";
 import { TitleMenu } from "../../shell/slot.tsx";
 
 interface AppHeadingProps {
   readonly title: string;
   readonly look: Look;
-  readonly id?: string;
   /** The "⋯" menu's items. Without them there is no button, as on an app never published. */
   readonly menu?: ReactNode;
 }
 
-export function AppHeading({ title, look, menu, id }: AppHeadingProps): ReactNode {
+export function AppHeading({ title, look, menu }: AppHeadingProps): ReactNode {
   return (
     <div className="flex min-w-0 items-center gap-3">
       <Tile look={look} />
@@ -26,11 +22,6 @@ export function AppHeading({ title, look, menu, id }: AppHeadingProps): ReactNod
         <div data-export-hidden className="-ml-1.5 flex">
           <TitleMenu title={title} menu={menu} />
         </div>
-      )}
-      {id !== undefined && (
-        <Button variant="ghost" size="sm" data-export-hidden asChild>
-          <Link href={objectPath(`app:${id}`)}>Context</Link>
-        </Button>
       )}
     </div>
   );

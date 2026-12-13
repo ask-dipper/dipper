@@ -30,6 +30,7 @@ import { ActionDialog } from "../components/action-dialog.tsx";
 import { MENU, MENU_ITEM } from "../components/more-menu.tsx";
 import { StatusChip } from "../components/status-chip.tsx";
 import { copy } from "../components/copy.ts";
+import { InspectionTabs } from "../inspection.tsx";
 import { UnreadDot } from "./unread.tsx";
 import { WaitingMark } from "./waiting.tsx";
 import type { ChatController, SpeedControl } from "./chat-controller.ts";
@@ -303,7 +304,7 @@ export function ChatHeader({
   );
   return (
     <header className="@container/chat-header flex h-14 shrink-0 items-center gap-1 px-4">
-      <h2 className="min-w-0 flex-1 truncate text-[18px] font-bold tracking-tight">Ask Dipper</h2>
+      <InspectionTabs />
       {copyId ? toast : null}
       {removing === undefined ? null : (
         <RemoveDialog

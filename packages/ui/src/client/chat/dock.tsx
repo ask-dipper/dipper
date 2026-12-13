@@ -20,6 +20,8 @@ import { reportDraftChanged, useSkillsChanges } from "../data/change-signal.ts";
 import { settle, useLoad } from "../data/load.ts";
 import { OpenAppProvider, openAppStore, useOpenApp, type OpenAppStore } from "../data/open-app.ts";
 import { download, fromBase64 } from "../download.ts";
+import { useDockSelection, InspectionProvider, type Inspector } from "../inspection.tsx";
+import { ContextSidebar } from "../pages/context/sidebar.tsx";
 import { navigate } from "../navigation/router.tsx";
 import { useDark } from "../theme/mode.ts";
 import { partsOf } from "./add-to-app.tsx";
@@ -287,6 +289,7 @@ function ChatDock({
 }
 
 export interface Dock {
+  readonly inspector?: Inspector;
   /** Where the app's page reports itself, for the chat to read. */
   readonly store: OpenAppStore;
   readonly open: boolean;
@@ -410,24 +413,12 @@ const UNAVAILABLE = {
   panel: undefined,
 };
 
-function useOpenState() {
-  // Until the first opening, the answers need neither the theme nor the calendar.
-  const [open, setOpen] = useState<boolean>();
-  const toggle = useCallback(() => {
-    setOpen((now) => now !== true);
-  }, []);
-  const close = useCallback(() => {
-    setOpen(false);
-  }, []);
-  return { open: open === true, opened: open !== undefined, setOpen, toggle, close };
-}
-
 export function useChatDock(api: ChatApi, person: DockPerson): Dock {
   const [store] = useState(openAppStore);
   const load = useLoad(api.available);
-  const { open, opened, setOpen, toggle, close } = useOpenState();
   const { setPage, leave } = usePage();
   const available = load.state === "loaded" && load.value;
+  const { open, opened, setOpen, toggle, close, inspector } = useDockSelection(store, available);
   const commands = useRef<DockCommands>(null);
   const { ask, askText, pick, fresh, startNew } = useRequests(setOpen, commands);
   const { about, askAbout, askAboutBar, askAboutNode } = useSelectionRequest(setOpen);
@@ -451,11 +442,12 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
     [conversations, list.failure, ask, pick, askAbout, askAboutBar, askAboutNode],
   );
   if (!available) {
-    return { ...UNAVAILABLE, store, setPage };
+    return { ...UNAVAILABLE, store, setPage, inspector };
   }
   return {
     store,
-    open,
+    inspector,
+    open: open && !inspector.reading,
     toggle,
     startNew,
     unread: conversations?.some(({ unread }) => unread) ?? false,
@@ -481,27 +473,28 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
 }
 
 /** The page, narrowed to make room for the chat docked on its right. */
-export function WithChat({
-  dock,
-  home,
-  children,
-}: {
-  dock: Dock;
-  home: boolean;
-  children: ReactNode;
-}): ReactNode {
-  const { setPage } = dock;
+export function WithChat({ dock, home, children }: { dock: Dock; home:boolean; children: ReactNode }): ReactNode {
+  const { setPage, inspector } = dock;
   return (
-    <PageChatProvider value={dock.page}>
-      <ChatLists api={dock.api} home={home} opened={dock.panel?.opened === true}>
-        <div className="flex flex-1">
-          {/* Takes the keyboard from the chat on Escape, with no ring around the whole page. */}
-          <div ref={setPage} tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
-            <OpenAppProvider value={dock.store}>{children}</OpenAppProvider>
+    <InspectionProvider value={inspector}>
+      <PageChatProvider value={dock.page}>
+        <ChatLists api={dock.api} home={home} opened={dock.panel?.opened === true}>
+          <div className="flex flex-1">
+            {/* Takes the keyboard from the chat on Escape, with no ring around the whole page. */}
+            <div ref={setPage} tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
+              <OpenAppProvider value={dock.store}>{children}</OpenAppProvider>
+            </div>
+            {dock.panel === undefined ? null : (
+              <div className={inspector?.reading === true ? "hidden" : "contents"}>
+                <ChatDock {...dock.panel} />
+              </div>
+            )}
+            {inspector?.reading === true && inspector.id !== undefined && (
+              <ContextSidebar viewer={inspector} id={inspector.id} />
+            )}
           </div>
-          {dock.panel === undefined ? null : <ChatDock {...dock.panel} />}
-        </div>
-      </ChatLists>
-    </PageChatProvider>
+        </ChatLists>
+      </PageChatProvider>
+    </InspectionProvider>
   );
 }

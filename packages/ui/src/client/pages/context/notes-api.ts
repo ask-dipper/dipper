@@ -1,4 +1,5 @@
 import {
+  ContextOverview,
   NoteList,
   NoteObjects,
   References,
@@ -17,6 +18,8 @@ import { reportWrote } from "../../data/change-signal.ts";
 import { download } from "../../download.ts";
 
 export const noteApi = {
+  overview: async (id: string, signal: AbortSignal): Promise<ContextOverview> =>
+    run("note.overview", { id }, ContextOverview, signal),
   homes: async (signal: AbortSignal): Promise<NoteObject[]> =>
     run("note.homes", {}, NoteObjects, signal),
   references: async (id: string, signal?: AbortSignal): Promise<References> =>

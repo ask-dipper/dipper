@@ -15,6 +15,8 @@ interface Connector {
   id: string;
   title: string;
   version: unknown[];
+  sources: string[];
+  active: number;
   fields: FieldRef[];
 }
 function columns(staging: Staging | undefined, source: string): FieldRef[] {
@@ -42,14 +44,18 @@ async function definitions(ctx: Context): Promise<Connector[]> {
       id,
       title: connectorTitle(preset.connector),
       version: [],
+      sources: [],
+      active: 0,
       fields: [],
     };
     const source = preset.source;
     const path = ["sources", source];
     const enabled = yaml.hasIn(path);
     const block: unknown = yaml.getIn(path);
+    row.sources.push(source);
     row.version.push([preset, enabled, block, staging?.by_source[source]]);
     if (enabled) {
+      row.active += 1;
       row.fields.push(...columns(staging, source));
     }
     result.set(id, row);

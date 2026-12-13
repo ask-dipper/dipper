@@ -1,5 +1,14 @@
 import { createHash } from "node:crypto";
-import { walkDriverNodes, type App, type Component } from "@dipper/contracts";
+import { cardText, friendlyName } from "./card-text.ts";
+import { memberHomes } from "./model.ts";
+import {
+  datasetMembers,
+  upstreamsOf,
+  isDerived,
+  walkDriverNodes,
+  type App,
+  type Component,
+} from "@dipper/contracts";
 import { hasRole } from "../access/access.ts";
 import { visibleApps } from "../apps/files.ts";
 import { canEdit } from "../apps/permissions.ts";
@@ -19,6 +28,8 @@ export interface ObjectEntry {
   readonly object: NoteObject;
   readonly fingerprint: string;
   readonly dependencies: readonly string[];
+  readonly definition: string;
+  readonly sources?: string[];
   readonly fields?: readonly FieldRef[];
 }
 export interface NoteContext extends Context {
@@ -28,12 +39,18 @@ export function objectEntry(
   object: NoteObject,
   version: unknown,
   dependencies: string[] = [],
+  definition = `${object.kind} · ${object.title}`,
 ): ObjectEntry {
   const fingerprint = createHash("sha256").update(JSON.stringify(version)).digest("hex");
-  return { object, fingerprint, dependencies };
+  return { object, fingerprint, dependencies, definition };
 }
 
 function uses(card: Component, id: string): string[] {
+  if ("compare" in card && card.compare.dataset !== undefined) {
+    return [
+      ...new Set([card.dataset, card.compare.dataset].map((name) => `dataset:${id}:${name}`)),
+    ];
+  }
   if ("dataset" in card) {
     return [`dataset:${id}:${card.dataset}`];
   }
@@ -44,7 +61,7 @@ function uses(card: Component, id: string): string[] {
     ...new Set(walkDriverNodes(card.root).map(({ node }) => `dataset:${id}:${node.dataset}`)),
   ];
 }
-function dashboard(ctx: Context, app: App): ObjectEntry[] {
+function dashboard(ctx: Context, app: App, metrics: ReadonlyMap<string, string>): ObjectEntry[] {
   const parent = `app:${app.id}`;
   const { archived, ...definition } = app;
   if (archived !== undefined) {
@@ -59,27 +76,30 @@ function dashboard(ctx: Context, app: App): ObjectEntry[] {
         : ["Owner and admins", ...(app.access?.groups ?? [])].join(" · "),
   };
   const common = { parent, ...access };
-  const items = placedComponents(app).map(({ component }) =>
-    objectEntry(
-      {
-        id: `component:${app.id}:${component.id}`,
-        kind: "Component",
-        title: component.title ?? component.id,
-        ...common,
-      },
+  const items = placedComponents(app).map(({ component }) => {
+    const { title, definition: caption } = cardText(app, component, metrics);
+    return objectEntry(
+      { id: `component:${app.id}:${component.id}`, kind: "Component", title, ...common },
       [component, app.title],
       uses(component, app.id),
-    ),
-  );
+      caption,
+    );
+  });
   const datasets = Object.entries(app.datasets ?? {}).map(([name, data]) =>
     objectEntry(
       {
         id: `dataset:${app.id}:${name}`,
         kind: "Dataset",
-        title: name,
+        title: friendlyName(name),
         ...common,
       },
       [data, app.title],
+      isDerived(data)
+        ? upstreamsOf(app.datasets ?? {}, name).map((key) => `dataset:${app.id}:${key}`)
+        : [...new Set(datasetMembers(data))].map((member) => `metric:${member}`),
+      isDerived(data)
+        ? `Combines datasets in ${app.title}.`
+        : `Reads ${String(data.measures?.length ?? 0)} measures for ${app.title}.${data.timeDimension?.granularity === undefined ? "" : ` Grouped by ${data.timeDimension.granularity}.`}`,
     ),
   );
   return [
@@ -87,15 +107,17 @@ function dashboard(ctx: Context, app: App): ObjectEntry[] {
       { id: parent, kind: "App", title: app.title, ...access },
       definition,
       items.map((item) => item.object.id),
+      app.description ??
+        `${app.title} brings together ${String(items.length)} components and ${String(datasets.length)} datasets.`,
     ),
     ...items,
     ...datasets,
   ];
 }
 
-async function appEntries(ctx: Context): Promise<ObjectEntry[]> {
+async function visibleDashboards(ctx: Context): Promise<App[]> {
   const published = await visibleApps(ctx);
-  const all = published.flatMap((app) => dashboard(ctx, app));
+  const all = [...published];
   if (!ctx.drafts || !hasRole(ctx.person, "editor")) {
     return all;
   }
@@ -105,7 +127,7 @@ async function appEntries(ctx: Context): Promise<ObjectEntry[]> {
     }
     const app = appIn(replay(draft.base.text, draft.entries, ctx.weekStart), ctx.weekStart);
     if (app && canEdit(app, ctx.person)) {
-      all.push(...dashboard(ctx, app));
+      all.push(app);
     }
   }
   return all;
@@ -132,6 +154,7 @@ async function automationEntries(ctx: Context): Promise<ObjectEntry[]> {
         },
         row.version,
         row.choices.flatMap((c) => (c.app === undefined ? [] : [`app:${c.app}`])),
+        row.template.description,
       ),
     ),
     ...alerts.map((alert) =>
@@ -144,6 +167,8 @@ async function automationEntries(ctx: Context): Promise<ObjectEntry[]> {
           path: pathOf({ page: "alerts", alert: alert.id }),
         },
         alert.updatedAt,
+        [],
+        `Checks ${alert.name} on schedule ${alert.schedule}.`,
       ),
     ),
     ...routines.map((r) =>
@@ -151,6 +176,7 @@ async function automationEntries(ctx: Context): Promise<ObjectEntry[]> {
         { ...mine, id: `routine:${r.id}`, title: r.name, kind: "Routine" },
         r.updatedAt,
         r.skill === null ? [] : [`skill:${r.skill}`],
+        r.prompt ?? `Runs ${r.skill ?? r.name} on ${r.schedule ?? r.runAt ?? "request"}.`,
       ),
     ),
   ];
@@ -170,6 +196,7 @@ async function sharedEntries(ctx: Context): Promise<ObjectEntry[]> {
         },
         hub,
         apps.map((id) => `app:${id}`),
+        `Groups ${String(apps.length)} apps with shared filters.`,
       ),
     ),
     ...skills.map((skill) =>
@@ -182,13 +209,15 @@ async function sharedEntries(ctx: Context): Promise<ObjectEntry[]> {
           canEdit: skill.kind === "client" && (ctx.person.admin || ctx.person.role === "developer"),
         },
         skill.text,
+        [],
+        skill.description,
       ),
     ),
   ];
 }
 async function connectorEntries(ctx: Context): Promise<ObjectEntry[]> {
   const installed = await connectors(ctx);
-  return installed.map(({ id, title, version, fields }) => ({
+  return installed.map(({ id, title, version, fields, sources, active }) => ({
     ...objectEntry(
       {
         id,
@@ -199,18 +228,34 @@ async function connectorEntries(ctx: Context): Promise<ObjectEntry[]> {
         path: `${pathOf({ page: "discover" })}?item=${encodeURIComponent(id)}`,
       },
       version,
+      [],
+      `${title} has ${String(active)} of ${String(sources.length)} sources enabled.`,
     ),
+    sources,
     ...(ctx.person.role === "developer" ? { fields } : {}),
   }));
 }
 
 /** Resolve through each domain on this call. Neither a past link nor a stored note grants access. */
-export async function noteContext(ctx: Context): Promise<NoteContext> {
-  const groups = await Promise.all([
-    appEntries(ctx),
+export async function noteContext(ctx: Context, withModel = false): Promise<NoteContext> {
+  const [apps, automation, shared, installed] = await Promise.all([
+    visibleDashboards(ctx),
     automationEntries(ctx),
     sharedEntries(ctx),
     connectorEntries(ctx),
   ]);
-  return { ...ctx, objects: new Map(groups.flat().map((entry) => [entry.object.id, entry])) };
+  const entries = [...automation, ...shared, ...installed];
+  const connectorOf = new Map<string, string>();
+  for (const entry of entries) {
+    for (const source of entry.sources ?? []) {
+      connectorOf.set(source, entry.object.id);
+    }
+  }
+  const members = await memberHomes(ctx, withModel, connectorOf);
+  const metrics = new Map(members.map((m) => [m.object.id, m.object.title]));
+  entries.unshift(...apps.flatMap((app) => dashboard(ctx, app, metrics)));
+  entries.push(
+    ...members.map((m) => objectEntry(m.object, m.version, m.dependencies, m.definition)),
+  );
+  return { ...ctx, objects: new Map(entries.map((entry) => [entry.object.id, entry])) };
 }

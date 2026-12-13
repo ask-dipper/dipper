@@ -451,6 +451,7 @@ export const PageContext = Type.Object({
   /** The component of the open app the message is about. */
   selected: Type.Optional(Type.String()),
   workbook: Type.Optional(WorkbookSelection),
+  inspected: Type.Optional(Type.String({ minLength: 1, maxLength: 320 })),
 });
 export type PageContext = Static<typeof PageContext>;
 
