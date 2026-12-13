@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Home no longer shows a sun or moon beside the greeting. Upgrade step: none.
+
 - Routines that finish after a restart now show the correct cost and mark reports unread. Quiet runs show “Nothing new” without an unread dot. Upgrade step: none.
 
 - Keep a private working note for seven days and resume an unfinished investigation in a new chat while you still have access to the evidence. Upgrade step: none.

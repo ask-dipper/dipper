@@ -167,7 +167,7 @@ export const NewThingsToDo: Story = {
 /** With the chat set up: a box to ask a question, and the conversations to pick back up. */
 export const WithChat: Story = { decorators: [withChat(CHAT)] };
 
-/** These hours are local to the viewer. Use Storybook's Mode switch to see the moon, in the phase of that date. */
+/** These hours are local to the viewer. Use Storybook's Mode switch for the night sky. */
 function skyAt(hour: number): Story {
   return {
     args: { now: new Date(2026, 10, 6, hour), name: "Sam Rivera" },
@@ -178,22 +178,6 @@ export const MorningSky: Story = skyAt(8);
 export const MiddaySky: Story = skyAt(12);
 export const DuskSky: Story = skyAt(18);
 export const OvernightSky: Story = skyAt(22);
-
-/** The moon at 10 PM on a November 2026 night. Use Storybook's Mode switch to see it. */
-function moonOn(day: number): Story {
-  return {
-    args: { now: new Date(2026, 10, day, 22), name: "Sam Rivera" },
-    decorators: [withChat(CHAT)],
-  };
-}
-export const MoonNew: Story = moonOn(9);
-export const MoonWaxingCrescent: Story = moonOn(13);
-export const MoonFirstQuarter: Story = moonOn(17);
-export const MoonWaxingGibbous: Story = moonOn(20);
-export const MoonFull: Story = moonOn(24);
-export const MoonWaningGibbous: Story = moonOn(28);
-export const MoonLastQuarter: Story = moonOn(31);
-export const MoonWaningCrescent: Story = moonOn(35);
 
 /** With the chat set up, before the person has asked anything. */
 export const WithChatNoConversations: Story = {

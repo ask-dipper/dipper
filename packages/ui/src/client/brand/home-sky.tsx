@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useRefreshedAt } from "../data/refresh.ts";
 import "./home-sky.css";
 
-/** The page-wide sky and sun follow the viewer's clock, not the workspace calendar. */
+/** The page-wide sky follows the viewer's clock, not the workspace calendar. */
 export function HomeSky({
   children,
   now,

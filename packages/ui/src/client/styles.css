@@ -318,11 +318,7 @@
   --chart-marker-badge-foreground: var(--theme-card);
 }
 
-/* Home's sky follows the viewer's local hour in light mode. Dark mode stays moonlit. */
-[data-sky] {
-  --theme-home-sun: linear-gradient(155deg, #ffdc85, #efa638);
-  --theme-home-glow: rgb(246 183 68 / 15%);
-}
+/* Home's sky follows the viewer's local hour in light mode. Dark mode stays a night sky. */
 [data-sky="morning"] {
   --theme-home-sky: #d6eafb;
   --theme-home-horizon: #f9e9d7;

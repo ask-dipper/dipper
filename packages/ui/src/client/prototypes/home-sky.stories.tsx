@@ -1,4 +1,4 @@
-// Try Home's shipped sky at different times. Use Storybook's Mode switch for the moonlit sky.
+// Try Home's shipped sky at different times. Use Storybook's Mode switch for the night sky.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { sampleApi } from "../../../stories/sample.ts";
@@ -36,7 +36,7 @@ function SkyPreview({ initial }: { readonly initial: Scene }) {
         aria-label="Time of day preview"
         className="fixed inset-x-0 bottom-4 mx-auto w-fit max-w-[96%] rounded-xl border border-border bg-background px-3 py-2 text-xs shadow-pop"
       >
-        <p className="mb-1 text-fg-2">{zone} · Use Mode to see the moonlit sky.</p>
+        <p className="mb-1 text-fg-2">{zone} · Use Mode to see the night sky.</p>
         <div className="flex flex-wrap items-center gap-1">
           {scenes.map((item) => (
             <button
