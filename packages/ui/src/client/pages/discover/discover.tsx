@@ -6,7 +6,7 @@ import {
   type LibraryFilter,
   type Category,
 } from "@dipper/core/browser";
-import { useState, type ReactNode } from "react";
+import { useState, useRef, type ReactNode } from "react";
 import { SearchBox } from "../../components/search-box.tsx";
 import { Segmented } from "../../components/segmented.tsx";
 import { useCurrent } from "../../data/current.ts";
@@ -20,25 +20,43 @@ import { discoverPath } from "../../navigation/discover.ts";
 import { catalogueApi } from "./catalogue-api.ts";
 import { NewItem } from "./new-item.tsx";
 import { ItemDetail } from "./detail.tsx";
-import { ConnectorTiles, Rows, Library, noMatches, filterButton } from "./rows.tsx";
+import { Library, filterButton } from "./rows.tsx";
+import { Storefront } from "./storefront.tsx";
 
 const views = [
   { value: "Explore", label: "Explore" },
   { value: "Library", label: "Library" },
 ];
 const kinds: readonly (Category | "All")[] = ["All", ...categories];
-interface ExploreProps {
-  items: Listing[];
+interface Categories {
   category: Category | "All";
   choose: (value: Category | "All") => void;
 }
-function Explore({ items, category, choose }: ExploreProps) {
+interface ExploreProps extends Categories {
+  items: Listing[];
+  searching: boolean;
+}
+function Explore({ items, category, choose, searching }: ExploreProps) {
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  function showAll(kind: Category) {
+    choose(kind);
+    const selected = buttons.current.get(kind);
+    selected?.focus();
+    selected?.scrollIntoView({ block: "center" });
+  }
   return (
     <>
-      <nav aria-label="Categories" className="flex gap-1 overflow-auto">
+      <nav aria-label="Categories" className="flex flex-wrap gap-1">
         {kinds.map((kind) => (
           <button
             key={kind}
+            ref={(button) => {
+              if (button) {
+                buttons.current.set(kind, button);
+              } else {
+                buttons.current.delete(kind);
+              }
+            }}
             className={filterButton}
             type="button"
             aria-pressed={kind === category}
@@ -50,23 +68,7 @@ function Explore({ items, category, choose }: ExploreProps) {
           </button>
         ))}
       </nav>
-      {items.length === 0
-        ? noMatches
-        : categories.map((kind) => {
-            const group = items.filter((entry) => entry.category === kind);
-            return group.length === 0 ? null : (
-              <section key={kind} className="grid min-w-0 gap-3">
-                <h2 className="text-lg font-semibold tracking-tight">
-                  {kind === "Questions" ? "Question gallery" : kind}
-                </h2>
-                {kind === "Connectors" ? (
-                  <ConnectorTiles items={group} />
-                ) : (
-                  <Rows items={group} library={false} />
-                )}
-              </section>
-            );
-          })}
+      <Storefront items={items} browsing={category === "All" && !searching} showAll={showAll} />
     </>
   );
 }
@@ -113,18 +115,23 @@ function Browse({ items, library }: ViewProps) {
           onWords={search}
           className="w-full sm:ml-auto sm:w-72"
         />
-        <NewItem category={category} items={items} />
         <Button variant="ghost" asChild>
           <Link href={contextPath()}>
             <BookOpen />
             Context
           </Link>
         </Button>
+        <NewItem category={category} items={items} />
       </div>
       {library ? (
         <Library items={shown} filter={filter} onFilter={onFilter} controls={controls} />
       ) : (
-        <Explore items={shown} category={category} choose={choose} />
+        <Explore
+          items={shown}
+          category={category}
+          choose={choose}
+          searching={words.trim() !== ""}
+        />
       )}
     </>
   );
@@ -169,7 +176,7 @@ function LibraryControls({
   choose,
   ready,
   setReady,
-}: Omit<ExploreProps, "items"> & { ready: boolean; setReady: (ready: boolean) => void }) {
+}: Categories & { ready: boolean; setReady: (ready: boolean) => void }) {
   return (
     <div className="flex items-center gap-3 text-xs">
       <Choice

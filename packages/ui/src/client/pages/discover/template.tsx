@@ -1,3 +1,4 @@
+import { sampleFor, type Sample } from "./template-sample.ts";
 import type { Component } from "@dipper/core/browser";
 import type { TemplateView, TemplateDays } from "@dipper/core/browser";
 import { useCallback, useState, type ReactNode } from "react";
@@ -16,63 +17,6 @@ import { catalogueApi } from "./catalogue-api.ts";
 
 const periods = [7, 28, 90] as const;
 const choices = periods.map((n) => ({ label: `${String(n)} days`, value: String(n) }));
-interface Sample {
-  values: string[];
-  rows: string[][];
-  columns: [string, string, string];
-  series: number[];
-}
-const money = (value: number) =>
-  value.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-const count = (value: number) => value.toLocaleString("en-US");
-
-// Illustrative data is local to this preview. Only the period and template ID reach Apps.
-function sampleFor(id: string, days: number): Sample {
-  const series = Array.from({ length: days }, (_, i) => Math.round(47 + 10 * Math.cos(i) + i / 5));
-  const units = series.reduce((a, b) => a + b, 0);
-  const pace = Math.ceil(units / days);
-  if (id === "template:cover") {
-    const inventory = 895;
-    return {
-      series,
-      columns: ["Product", "Units", "Cover"],
-      values: [`${String(Math.floor(inventory / pace))} days`, count(inventory), count(pace)],
-      rows: [
-        ["Throw", "270", `${String(Math.floor(270 / (pace * 0.6)))} days`],
-        ["Cushion", "625", `${String(Math.floor(625 / (pace * 0.4)))} days`],
-      ],
-    };
-  }
-  if (id === "template:repeat") {
-    const repeats = Math.round(units * (0.12 + days / 500));
-    return {
-      series,
-      columns: ["Cohort", "Customers", "Returned"],
-      values: [count(repeats), count(units), `${String(Math.round((100 * repeats) / units))}%`],
-      rows: [
-        ["First half", count(Math.floor(units / 2)), count(Math.floor(repeats / 2))],
-        ["Second half", count(Math.ceil(units / 2)), count(Math.ceil(repeats / 2))],
-      ],
-    };
-  }
-  const trading = id === "template:trading";
-  const avg = 58 + Math.floor(days / 10);
-  const amounts = trading
-    ? [money(units * avg), count(units), money(avg)]
-    : [count(units), count(7 * days), count(3 * days), count(pace)];
-  const first = Math.round(units * 0.7);
-  return {
-    series,
-    values: amounts,
-    columns: trading ? ["Channel", "Orders", "Total"] : ["Group", "Count", "Total"],
-    rows: [first, units - first].map((n, i) => [
-      trading ? (i === 0 ? "Online" : "In store") : i === 0 ? "A" : "B",
-      count(n),
-      trading ? money(n * avg) : count(n * 2),
-    ]),
-  };
-}
-
 function SampleTable({ data, title }: { data: Sample; title: string }) {
   return (
     <table className="w-full text-right text-sm @max-[11rem]/sample:[&_tr>:nth-child(2)]:hidden">
