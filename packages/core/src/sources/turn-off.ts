@@ -8,7 +8,6 @@
 // the client without them.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { isNode, parseDocument } from "yaml";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { ifMissing } from "../repo/files.ts";
@@ -21,7 +20,13 @@ import { snapshotReasons } from "../dbt/snapshot-files.ts";
 import { mapModelSql } from "../marts/dbt.ts";
 import { readsOf, withoutComments } from "../marts/feeds.ts";
 import { declaredNameOf, sourceFile } from "./dbt-source.ts";
-import { blockText, clientBlocks, withoutSource, withSource } from "./client-yaml.ts";
+import {
+  blockText,
+  clientBlocks,
+  withoutSource,
+  withSource,
+  type ClientBlocks,
+} from "./client-yaml.ts";
 import { activeRunReasons } from "./active-runs.ts";
 import { sourceLoads, unchanged } from "./load-owner.ts";
 import { readStaging, type Preset } from "./library.ts";
@@ -98,7 +103,7 @@ async function stagingReaders(
   context: Context,
   placement: Placement,
   models: readonly Model[],
-  clientYaml: string | undefined,
+  blocks: ClientBlocks,
 ): Promise<string[]> {
   const bySource = (await readStaging(sourcesOf(context)))?.by_source ?? {};
   const { preset, connection } = placement;
@@ -107,9 +112,7 @@ async function stagingReaders(
   // read every connection, such as VeraCore's: they stop building only with the last connection.
   const shared =
     connection === undefined ||
-    clientBlocks(clientYaml)
-      .namesUnder(["sources", preset.source])
-      .every((each) => each === connection);
+    blocks.namesUnder(["sources", preset.source]).every((each) => each === connection);
   const own = connection === undefined ? undefined : bySource[connection];
   const tables = Object.keys(own ?? (shared ? bySource[preset.source] : undefined) ?? {});
   return tables.length === 0 ? [] : failing(tables, models);
@@ -147,7 +150,7 @@ async function declaredFor(repoDir: string, loads: readonly Load[]): Promise<Dec
 /** What still needs the source: what reads its tables, and what is in flight. */
 interface Needs {
   readonly jobs: (job: string) => boolean;
-  readonly clientYaml: string | undefined;
+  readonly blocks: ClientBlocks;
   readonly declared: readonly Declared[];
 }
 
@@ -178,7 +181,7 @@ export function modelReasons(
 async function mustBeUnused(
   context: Context,
   placement: Placement,
-  { jobs, clientYaml, declared }: Needs,
+  { jobs, blocks, declared }: Needs,
 ): Promise<void> {
   const { label } = placement;
   const [models, runs, snapshots] = await Promise.all([
@@ -188,19 +191,13 @@ async function mustBeUnused(
   ]);
   const reasons = modelReasons(
     label,
-    await stagingReaders(context, placement, models, clientYaml),
+    await stagingReaders(context, placement, models, blocks),
     rawReaders(declared, models),
   );
   reasons.push(...snapshots, ...runs);
   if (reasons.length > 0) {
     throw new CommandError("conflict", `${label} stays on. ${reasons.join(" ")}`);
   }
-}
-
-/** The block's value in client.yaml, to put it back. */
-export function blockIn(text: string | undefined, path: readonly string[]): unknown {
-  const node: unknown = parseDocument(text ?? "").getIn(path, true);
-  return isNode(node) ? node.toJSON() : node;
 }
 
 /** What leaves the client repo in one commit: a block of client.yaml, and files beside it. */
@@ -279,15 +276,16 @@ export async function removeSource(
 ): Promise<RemovedSource> {
   const { path, label } = placement;
   const clientYaml = await readClientYaml(context);
-  if (!clientBlocks(clientYaml).has(path)) {
+  const blocks = clientBlocks(clientYaml);
+  if (!blocks.has(path)) {
     throw new CommandError("not_found", `${label} isn't on: client.yaml has no ${path.join(".")}.`);
   }
   const listed = context.loads === undefined ? [] : await context.loads.list(context.signal);
   const loads = sourceLoads(placement, clientYaml);
   const own = listed.filter((each) => loads.owns(each.name));
   const declared = await declaredFor(context.repoDir, own);
-  await mustBeUnused(context, placement, { jobs: loads.jobs(presets), clientYaml, declared });
-  const block = blockIn(clientYaml, path);
+  await mustBeUnused(context, placement, { jobs: loads.jobs(presets), blocks, declared });
+  const block = blocks.value(path);
   const restored =
     declared.length === 0
       ? "Dipper put the block back in client.yaml."

@@ -1,6 +1,25 @@
 import { expect, it } from "bun:test";
 import { clientBlocks } from "./client-yaml.ts";
 
+it("reads the original settings for a rollback, distinguishing an empty key from an absent one", () => {
+  const blocks = clientBlocks(`sources:
+  shopify:
+  custom:
+    tables:
+      daily: { enabled: false, start: "0007" }
+      hourly:
+pipes:
+  notes: [first, second]
+`);
+  const tables = ["sources", "custom", "tables"];
+  expect(blocks.value(["sources", "shopify"])).toBeNull();
+  expect(blocks.value([...tables, "daily"])).toEqual({ enabled: false, start: "0007" });
+  expect(blocks.value([...tables, "hourly"])).toBeNull();
+  expect(blocks.value([...tables, "missing"])).toBeUndefined();
+  expect(blocks.value(["pipes", "notes"])).toEqual(["first", "second"]);
+  expect(clientBlocks(undefined).value(tables)).toBeUndefined();
+});
+
 it("counts an empty source block as configured and lists its siblings in file order", () => {
   const text = `sources:
   shopify:

@@ -6,9 +6,9 @@
 // of the file, comments included, as it was.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { Document, isMap, isNode, isScalar, parseDocument } from "yaml";
+import { Document, isMap, parseDocument } from "yaml";
 import { CommandError } from "../errors.ts";
-import { parseClientYaml, quoted } from "./client-yaml.ts";
+import { mapNames, parseClientYaml, quoted, type ClientBlocks } from "./client-yaml.ts";
 import type { Placement } from "./placement.ts";
 
 /** The setting that holds a block's tables. */
@@ -42,11 +42,9 @@ const listOf = ({ path }: Placement): string[] => [...path, TABLES];
 
 /** The tables the block lists, by name, or undefined where it lists none. */
 export function listedTables(text: string | undefined, placement: Placement): string[] | undefined {
-  const map: unknown =
-    text === undefined ? undefined : parseDocument(text).getIn(listOf(placement), true);
-  return isMap(map)
-    ? map.items.map(({ key }) => String(isScalar(key) ? key.value : key))
-    : undefined;
+  return text === undefined
+    ? undefined
+    : mapNames(parseDocument(text).getIn(listOf(placement), true));
 }
 
 /** Whether a load of the block still writes the raw table: a listed table, or one's keys. */
@@ -70,19 +68,18 @@ export function rawTablesOf(table: string, listed: readonly string[]): string[] 
   return listed.includes(keys) ? [table] : [table, keys];
 }
 
-/** A table's settings as client.yaml holds them, or undefined when the block doesn't list it. */
-export function tableSettings(
-  text: string | undefined,
-  placement: Placement,
-  table: string,
-): { settings: unknown } | undefined {
-  const doc = parseDocument(text ?? "");
-  const path = [...listOf(placement), table];
-  if (!doc.hasIn(path)) {
-    return undefined;
-  }
-  const node: unknown = doc.getIn(path, true);
-  return { settings: isNode(node) ? node.toJSON() : (node ?? null) };
+export interface TableListing {
+  readonly names: readonly string[];
+  readonly settings: (table: string) => unknown;
+}
+
+/** Names and settings from the same source block. A table without settings has a null value. */
+export function tableListing(blocks: ClientBlocks, placement: Placement): TableListing {
+  const path = listOf(placement);
+  return {
+    names: blocks.namesUnder(path),
+    settings: (table) => blocks.value([...path, table]),
+  };
 }
 
 /** client.yaml with the table added after the ones the block lists. */

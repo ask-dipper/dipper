@@ -3,7 +3,7 @@
 // Pipelines publishes for it, and leaves the rest of the file, comments included, as it was.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { Document, isMap, isScalar, parseDocument, Scalar, visit, type Node } from "yaml";
+import { Document, isMap, isNode, isScalar, parseDocument, Scalar, visit, type Node } from "yaml";
 import { CommandError } from "../errors.ts";
 import type { Preset } from "./library.ts";
 import type { Placement } from "./placement.ts";
@@ -113,7 +113,16 @@ function hasBlock(doc: Document, path: readonly string[]): boolean {
 /** Read-only lookups for the sources, connections, tables and pipes in one client.yaml. */
 export interface ClientBlocks {
   readonly has: (path: readonly string[]) => boolean;
+  /** Keep the original value for validation or rollback, including an explicit null. */
+  readonly value: (path: readonly string[]) => unknown;
   readonly namesUnder: (path: readonly string[]) => string[];
+}
+
+/** A missing map differs from an empty one when deciding which raw tables to declare. */
+export function mapNames(node: unknown): string[] | undefined {
+  return isMap(node)
+    ? node.items.map(({ key }) => String(isScalar(key) ? key.value : key))
+    : undefined;
 }
 
 /** A missing file has no blocks. Edits still require a valid document from parseClientYaml. */
@@ -121,12 +130,11 @@ export function clientBlocks(text: string | undefined): ClientBlocks {
   const doc = text === undefined ? undefined : parseDocument(text);
   return {
     has: (path) => doc !== undefined && hasBlock(doc, path),
-    namesUnder: (path) => {
+    value: (path): unknown => {
       const node: unknown = doc?.getIn(path, true);
-      return isMap(node)
-        ? node.items.map((pair) => String(isScalar(pair.key) ? pair.key.value : pair.key))
-        : [];
+      return isNode(node) ? node.toJSON() : node;
     },
+    namesUnder: (path) => mapNames(doc?.getIn(path, true)) ?? [],
   };
 }
 
