@@ -6,7 +6,7 @@ import type { TextContent } from "@earendil-works/pi-ai";
 import { CommandError, csvRow, escapeClosingTag, parseCsv, type AttachedFiles } from "@dipper/core";
 import { MAX_FILE_BYTES, MAX_FILES, type CsvFile, type FileRef } from "../browser.ts";
 import { BASE64 } from "./images.ts";
-import { dipperNote } from "../conversations/notes.ts";
+import { dipperNote } from "../content/notes.ts";
 import { FileRefused } from "../errors.ts";
 
 export { FileRefused };

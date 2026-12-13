@@ -12,7 +12,7 @@ import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import type { CsvFile } from "../browser.ts";
 import { FileRefused } from "./csv-files.ts";
 import { answerAfter, calls, runs, testAgent, toolTexts } from "../test/fixtures.ts";
-import { messageText } from "../conversations/shown.ts";
+import { messageText } from "../content/blocks.ts";
 
 const shared = sharedRepoAndCube();
 

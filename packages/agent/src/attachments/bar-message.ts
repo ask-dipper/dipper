@@ -3,7 +3,7 @@ import type { TextContent } from "@earendil-works/pi-ai";
 import type { Static } from "typebox";
 import { BarSelection } from "./bar-selection.ts";
 import { selectionBlock, selectionFrom } from "./selection-block.ts";
-import { dipperNote } from "../conversations/notes.ts";
+import { dipperNote } from "../content/notes.ts";
 
 const TAG = "bar-selection";
 

@@ -34,7 +34,7 @@ import {
 } from "../conversations/conversations.ts";
 import { FOLLOWED, FollowedDoc, QuestionsDoc, SetRulesDoc } from "../conversations/docs.ts";
 import { usageOf } from "../usage/conversation.ts";
-import { messageText } from "../conversations/shown.ts";
+import { messageText } from "../content/blocks.ts";
 import type { Runtime } from "../runtime.ts";
 import { overCeiling, type Spending } from "../usage/spending.ts";
 import {

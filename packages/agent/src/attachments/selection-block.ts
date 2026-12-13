@@ -3,7 +3,7 @@ import type { TextContent } from "@earendil-works/pi-ai";
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { escapeClosingTag } from "@dipper/core";
-import { parsedJson } from "../conversations/shown.ts";
+import { parsedJson } from "../content/blocks.ts";
 
 /** Formats a browser selection payload inside a delimited XML-like tag with closing tags escaped. */
 export function selectionBlock(tag: string, note: string, payload: unknown): TextContent {
