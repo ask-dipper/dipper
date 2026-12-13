@@ -6,7 +6,7 @@ import { hasRole } from "../access/access.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { Day, HistoryCanceled, HistoryStarted, LoadHistory } from "../loads/history.ts";
-import { historiesOf } from "../loads/guard.ts";
+import { historiesOf, trimJobSupport } from "../loads/guard.ts";
 import { historySetting } from "../loads/history-extend.ts";
 import { trimSupport } from "../loads/history-trim-configuration.ts";
 import { trimActivity } from "../loads/history-trim-report.ts";
@@ -66,10 +66,8 @@ async function trimAvailability(
   if (support.reason !== undefined) {
     return { trimBlocked: support.reason };
   }
-  const { startTrim, trimBuild, trimRevisions } = context.drops ?? {};
-  return startTrim === undefined || trimBuild === undefined || trimRevisions === undefined
-    ? { trimBlocked: "Connect to a Pipelines stack that supports history trimming." }
-    : { canTrim: true };
+  const jobs = trimJobSupport(context);
+  return "reason" in jobs ? { trimBlocked: jobs.reason } : { canTrim: true };
 }
 
 export const loadHistory = defineCommand({

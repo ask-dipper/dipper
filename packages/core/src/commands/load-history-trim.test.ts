@@ -224,6 +224,28 @@ it.each([
   },
 );
 
+it.each(["startTrim", "trimBuild", "trimRevisions"] as const)(
+  "keeps history readable but blocks both the offer and preview without %s",
+  async (missing) => {
+    const { ctx, startTrim } = await setup(undefined, ["shopify_orders"]);
+    const { [missing]: omitted, ...drops } = ctx.drops;
+    const partial = { ...ctx, drops };
+    const message = "Connect to a Pipelines stack that supports history trimming.";
+    const history = await runCommand("load.history", { load: LOAD }, partial);
+    expect(history).toMatchObject({
+      ok: true,
+      result: { days: { first: "2025-01-01" }, canExtend: true, trimBlocked: message },
+    });
+    expect(history).not.toHaveProperty("result.canTrim");
+    expect(await runCommand("load.history.trim.preview", PREVIEW, partial)).toMatchObject({
+      ok: false,
+      error: { code: "not_set_up", message },
+    });
+    expect(omitted).not.toHaveBeenCalled();
+    expect(startTrim).not.toHaveBeenCalled();
+  },
+);
+
 it("refuses a trim when Pipelines 5 does not list the source", async () => {
   const { ctx, startTrim } = await setup(undefined, ["shopify_sessions"]);
   const error = "This Pipelines release has no date-cutoff rule for this source.";

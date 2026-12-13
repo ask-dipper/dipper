@@ -3,8 +3,8 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { withRepoOperationLock } from "../repo/lock.ts";
 import { AFTER_TRIM } from "./drop-runner.ts";
-import { loadsOf } from "./guard.ts";
-import { actor, jobs, ready, readTrimRun, reviewedRevisions } from "./history-trim-report.ts";
+import { loadsOf, trimJobsOf } from "./guard.ts";
+import { actor, ready, readTrimRun, reviewedRevisions } from "./history-trim-report.ts";
 import { DBT_BUILD_JOB } from "./pipelines-jobs.ts";
 import type { LoadRun } from "./run.ts";
 
@@ -23,7 +23,7 @@ export async function rebuildAfterTrim(
     context.repoDir,
     "history-rebuild",
     async () => {
-      const existing = await jobs(context).trimBuild(receipt, context.signal);
+      const existing = await trimJobsOf(context).trimBuild(receipt, context.signal);
       if (existing !== undefined) {
         if (existing.status !== "failed" && existing.status !== "canceled") {
           return existing;

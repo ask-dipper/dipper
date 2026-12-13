@@ -10,12 +10,11 @@ import {
   TRIM_JOB,
   trimApplyKey,
 } from "../loads/drop-runner.ts";
-import { historiesOf } from "../loads/guard.ts";
+import { historiesOf, trimJobsOf } from "../loads/guard.ts";
 import { Day, historyGoing } from "../loads/history.ts";
 import { rebuildAfterTrim } from "../loads/history-trim-build.ts";
 import {
   actor,
-  jobs,
   ready,
   reviewedRevisions,
   warningsDigest,
@@ -86,7 +85,7 @@ export const loadHistoryTrimPreview = defineCommand({
     const { source, resource, warnings } = await trimOf(context, load);
     const revision = await revisionOf(context);
     const tags = actor(context);
-    const start = jobs(context).startTrim;
+    const start = trimJobsOf(context).startTrim;
     const projectCheck = await start(
       { job: TRIM_CHECK_JOB, settings: { source: source.label, revision }, tags },
       context.signal,
@@ -188,7 +187,7 @@ export const loadHistoryTrimApply = defineCommand({
       throw new CommandError("invalid_input", "A history trim cannot lower the saved cutoff.");
     }
     const confirm = { source, cutoff, preview, projectCheck, warnings };
-    const start = jobs(context).startTrim;
+    const start = trimJobsOf(context).startTrim;
     await verified(context, confirm);
     if (retainFrom !== cutoff) {
       await configureTrim(context, load, confirm, first);

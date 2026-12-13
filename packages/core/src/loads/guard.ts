@@ -2,6 +2,7 @@
 // Who may change a load is each command's own role: developers.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import type { Drops } from "./drop-runner.ts";
 import type { LoadHistories } from "./history.ts";
 import type { Load, LoadRunner, LoadSchedule } from "./runner.ts";
 
@@ -22,6 +23,26 @@ export function historiesOf(context: Context): LoadHistories {
     throw notSetUp();
   }
   return context.histories;
+}
+
+type TrimJobs = Required<Pick<Drops, "startTrim" | "trimBuild" | "trimRevisions">>;
+
+/** Offer a trim only when the stack supports the whole operation, including its reporting build. */
+export function trimJobSupport({ drops }: Context): TrimJobs | { reason: string } {
+  const { startTrim, trimBuild, trimRevisions } = drops ?? {};
+  if (startTrim === undefined || trimBuild === undefined || trimRevisions === undefined) {
+    return { reason: "Connect to a Pipelines stack that supports history trimming." };
+  }
+  return { startTrim, trimBuild, trimRevisions };
+}
+
+/** A command that needs these jobs refuses with the same reason the history view shows. */
+export function trimJobsOf(context: Context): TrimJobs {
+  const support = trimJobSupport(context);
+  if ("reason" in support) {
+    throw new CommandError("not_set_up", support.reason);
+  }
+  return support;
 }
 
 /** Ask for one job's details. Runners can still return other loads, so check the name. */
