@@ -29,6 +29,7 @@ const homes = new Map<string, [string, string]>([
   ["catalogue.get", ["id", ""]],
   ["collection.get", ["id", ""]],
   ["note.get", ["id", ""]],
+  ["note.overview", ["id", ""]],
   ["note.references", ["id", ""]],
   ["skill.get", ["name", "skill:"]],
   ["metric.get", ["metric", "metric:"]],

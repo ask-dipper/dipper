@@ -1,6 +1,7 @@
 // A metric's card (concept/chat.md#metric-definitions): what it means, on hover, or in a popover on
 // a touch screen, which has no hover. It opens from a metric the agent named and from a metric's
 // name in an app: a KPI's title and a table's header.
+import { InspectButton } from "../inspection.tsx";
 import { pathOf, type Metric } from "@dipper/core/browser";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { createContext, useContext, type ReactElement, type ReactNode } from "react";
@@ -43,6 +44,7 @@ export function MetricCard({ metric }: { readonly metric: Metric }): ReactNode {
       >
         Open in Metrics
       </Link>
+      <InspectButton id={`metric:${metric.name}`} label="Metric context" />
     </div>
   );
 }

@@ -50,6 +50,9 @@ function pageState(page: PageContext): PageState {
     lines.push(`Selected component: ${page.selected}`);
   }
   const workbook = selectedWorkbook(page, lines);
+  if (page.inspected !== undefined) {
+    lines.push(`Selected context: ${page.inspected}`);
+  }
   // App titles and input values can hold text anyone with edit access wrote, so they are labeled
   // as data, and a closing tag inside them is broken up, as in tool results.
   const body = escapeClosingTag(lines.join("\n"), "page");
@@ -76,7 +79,7 @@ function selectedWorkbook({ app, workbook }: PageContext, lines: string[]) {
 }
 
 function scopeIds(page: PageContext): string[] {
-  const ids: string[] = [];
+  const ids: string[] = page.inspected === undefined ? [] : [page.inspected];
   if (page.app) {
     ids.push(`app:${page.app.id}`);
     if (page.selected !== undefined) {

@@ -14,7 +14,15 @@ export const evidenceCommands = [
     effects: "read",
     role: "viewer",
     mcp: false,
-    run: async (input, ctx) => ({ result: resolveNotes(await noteContext(ctx), input) }),
+    run: async (input, ctx) => ({
+      result: resolveNotes(
+        await noteContext(
+          ctx,
+          /(?:metric|source):/u.test(`${input.text} ${(input.scope ?? []).join(" ")}`),
+        ),
+        input,
+      ),
+    }),
   }),
   defineCommand({
     name: "note.citations",
@@ -25,7 +33,7 @@ export const evidenceCommands = [
     effects: "read",
     role: "viewer",
     mcp: false,
-    run: async ({ keys }, ctx) => ({ result: citationSources(await noteContext(ctx), keys) }),
+    run: async ({ keys }, ctx) => ({ result: citationSources(await noteContext(ctx, true), keys) }),
   }),
   defineCommand({
     name: "note.mentions",
@@ -35,6 +43,6 @@ export const evidenceCommands = [
     effects: "read",
     role: "viewer",
     mcp: false,
-    run: async (_, ctx) => ({ result: mentionTargets(await noteContext(ctx)) }),
+    run: async (_, ctx) => ({ result: mentionTargets(await noteContext(ctx, true)) }),
   }),
 ];

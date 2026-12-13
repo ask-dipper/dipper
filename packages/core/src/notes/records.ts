@@ -6,6 +6,10 @@ import { Pending } from "./suggestion-schema.ts";
 import { Broken } from "./health-schema.ts";
 import Type from "typebox";
 import { strict } from "../strict.ts";
+export const latestChanges = records(
+  "object-changes",
+  Type.Object({ id: Type.String(), at: Type.String() }, strict),
+);
 export const broken = records("broken-links", Broken);
 const StoredEdge = Type.Object(
   { ...NoteEdge.properties, owner: Type.Optional(Type.String()) },

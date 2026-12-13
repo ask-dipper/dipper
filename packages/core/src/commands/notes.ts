@@ -3,6 +3,7 @@ import { defineCommand } from "../command.ts";
 import { changeLibrary } from "../library/db.ts";
 import { strict } from "../strict.ts";
 import { notes } from "../notes/records.ts";
+import { dataHome } from "../notes/model.ts";
 import { noteContext } from "../notes/objects.ts";
 import { writeContext } from "../notes/operation.ts";
 import { unlinkTargets } from "../notes/lifecycle.ts";
@@ -63,8 +64,10 @@ const noteSave = defineCommand({
   effects: "write",
   mcp: false,
   run: async (input, ctx) => ({
-    result: await writeContext(ctx, (scope) =>
-      changeLibrary(scope, (db) => writeNote(scope, db, input)),
+    result: await writeContext(
+      ctx,
+      (scope) => changeLibrary(scope, (db) => writeNote(scope, db, input)),
+      dataHome(input.home),
     ),
   }),
 });
@@ -152,7 +155,7 @@ const noteHomes = defineCommand({
   effects: "read",
   mcp: false,
   run: async (_, ctx) => ({
-    result: [...(await noteContext(ctx)).objects.values()].map((entry) => entry.object),
+    result: [...(await noteContext(ctx, true)).objects.values()].map((entry) => entry.object),
   }),
 });
 const noteReferences = defineCommand({
@@ -164,7 +167,7 @@ const noteReferences = defineCommand({
   role: "viewer",
   effects: "read",
   mcp: false,
-  run: async ({ id }, ctx) => ({ result: references(await noteContext(ctx), id) }),
+  run: async ({ id }, ctx) => ({ result: references(await noteContext(ctx, true), id) }),
 });
 const noteLink = defineCommand({
   name: "note.link",
@@ -176,7 +179,7 @@ const noteLink = defineCommand({
   effects: "write",
   mcp: false,
   run: async (input, ctx) => ({
-    result: await writeContext(ctx, (scope) => linkNote(scope, input)),
+    result: await writeContext(ctx, (scope) => linkNote(scope, input), true),
   }),
 });
 

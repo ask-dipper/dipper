@@ -8,7 +8,8 @@ import { CardError } from "../../states/tile-states.tsx";
 import { select } from "./controls.tsx";
 import { useCurrent } from "./live.ts";
 import { noteApi, objectPath, contextPath } from "./notes-api.ts";
-import { Relations, RelationList, homeName } from "./references.tsx";
+import { FactualOverview } from "./overview.tsx";
+import { Relations, homeName } from "./references.tsx";
 
 export function PickObject({ homes }: { homes: NoteObject[] }): ReactNode {
   return (
@@ -32,22 +33,6 @@ export function PickObject({ homes }: { homes: NoteObject[] }): ReactNode {
   );
 }
 const tabs = ["Overview", "Context", "References"].map((value) => ({ label: value, value }));
-function Overview({ data }: { data: References }) {
-  const { object, owned, children } = data;
-  return (
-    <section className="grid min-w-0 gap-4 rounded-card bg-card p-5 text-sm shadow-card">
-      <h2 className="text-lg font-semibold">About {object.title}</h2>
-      <p>
-        {object.kind} · {object.audience}
-      </p>
-      <p>
-        {owned.filter((n) => n.status === "Verified").length} of {owned.length} notes verified
-      </p>
-      <RelationList heading="Components and datasets" items={children} />
-      <RelationList heading="Depends on" items={data.dependsOn} />
-    </section>
-  );
-}
 export function ObjectPage({
   id,
   children,
@@ -74,7 +59,9 @@ export function ObjectPage({
           <Relations data={load.value} />
         </div>
       ) : tab === "Overview" ? (
-        <Overview data={load.value} />
+        <div className="rounded-card bg-card p-5 shadow-card">
+          <FactualOverview id={id} />
+        </div>
       ) : (
         children(load.value)
       )}

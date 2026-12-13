@@ -2,6 +2,7 @@ import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { strict } from "../strict.ts";
 import { changeLibrary } from "../library/db.ts";
+import { dataHome } from "../notes/model.ts";
 import { noteContext } from "../notes/objects.ts";
 import { writeContext } from "../notes/operation.ts";
 import { NoteDetail } from "../notes/schema.ts";
@@ -26,8 +27,10 @@ export const suggestionsCommands = [
     draft: true,
     mcp: false,
     run: async (input, ctx) => ({
-      result: await writeContext(ctx, (scope) =>
-        changeLibrary(scope, (db) => propose(scope, db, input)),
+      result: await writeContext(
+        ctx,
+        (scope) => changeLibrary(scope, (db) => propose(scope, db, input)),
+        dataHome(input.proposed.home),
       ),
     }),
   }),

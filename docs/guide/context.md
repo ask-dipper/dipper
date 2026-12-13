@@ -1,7 +1,7 @@
 ---
 title: Keep and verify notes in Context
 for: everyone
-commands: [note.list, note.get, note.save, note.verify, note.dispute, note.export, note.remove, note.homes, note.resolve, note.citations, note.mentions, note.references, note.link, app.remove]
+commands: [note.list, note.get, note.save, note.verify, note.dispute, note.export, note.remove, note.homes, note.resolve, note.citations, note.mentions, note.references, note.overview, note.link, app.remove]
 ---
 
 # Keep and verify notes in Context
@@ -67,6 +67,18 @@ or **Dismiss** to discard the suggestion. Leave it open to decide later under **
 changes** in Context. Suggestions are private and won't guide a new answer. Approval
 creates an unverified note. If someone else edits the original, review it and ask for a
 fresh suggestion.
+
+### Follow a number to its source
+
+In an app, open **App context** or choose the book on a chart. In Metrics, choose
+**Metric context**. Follow **Depends on** from chart to dataset, metric and source.
+Choose **Used by** or the back arrow to retrace your steps. Expand a decision to
+review the evidence. Open the original note or definition to correct it.
+
+**Open in Context** shows the object's notes. **References** lists its links.
+**Overview** assembles its definition, dependencies, assumptions and recent changes
+without using an AI model. If chat is available, switch to **Ask Dipper** to ask
+about the same selection. Switching tabs alone does not send a message.
 
 ### Context health
 

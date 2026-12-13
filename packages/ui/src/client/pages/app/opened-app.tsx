@@ -186,7 +186,7 @@ function LivePage({ app, draft: start, api, reopen, ...page }: LivePageProps): R
       onDraft={draft.show}
     />
   );
-  const heading = <AppHeading id={app.id} title={settings.title} look={settings} menu={menu} />;
+  const heading = <AppHeading title={settings.title} look={settings} menu={menu} />;
   return (
     <AppMenuProvider api={api}>
       <TabTitle title={settings.title} />
@@ -224,7 +224,7 @@ function UnpublishedPage(props: DraftPageProps & { readonly id: string }): React
   const draft = useDraft({ api, app: id, start, editor: true, onEnd });
   const drawn = draft.view?.app ?? undefined;
   const title = drawn?.title ?? id;
-  const heading = <AppHeading id={id} title={title} look={drawn ?? {}} />;
+  const heading = <AppHeading title={title} look={drawn ?? {}} />;
   return (
     <>
       <TabTitle title={title} />
