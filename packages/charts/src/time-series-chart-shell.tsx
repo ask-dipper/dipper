@@ -29,9 +29,12 @@ import {
 function collectNumericExtents(
   data: readonly Record<string, unknown>[],
   dataKeys: readonly string[],
+  includeZero: boolean,
 ): { minValue: number; maxValue: number } {
-  let minValue = Number.POSITIVE_INFINITY;
-  let maxValue = Number.NEGATIVE_INFINITY;
+  // A fill contributes zero even if its values are missing. With no rows there is no fill.
+  const hasBaseline = includeZero && data.length > 0;
+  let minValue = hasBaseline ? 0 : Number.POSITIVE_INFINITY;
+  let maxValue = hasBaseline ? 0 : Number.NEGATIVE_INFINITY;
   for (const d of data) {
     for (const key of dataKeys) {
       const value = d[key];
@@ -53,8 +56,9 @@ function collectNumericExtents(
 function resolveTimeSeriesYDomain(
   data: readonly Record<string, unknown>[],
   dataKeys: readonly string[],
+  includeZero: boolean,
 ): [number, number] {
-  const { minValue, maxValue } = collectNumericExtents(data, dataKeys);
+  const { minValue, maxValue } = collectNumericExtents(data, dataKeys, includeZero);
   if (minValue >= 0) {
     return [0, maxValue <= 0 ? 100 : maxValue * 1.1];
   }
@@ -102,7 +106,7 @@ function buildXLabels(
 
 interface TimeSeriesChartInnerProps extends FrameProps {
   readonly lines: LineConfig[];
-  readonly clipPathId: string;
+  readonly includeZero: boolean;
 }
 
 export function TimeSeriesChartInner(props: TimeSeriesChartInnerProps): ReactNode {
@@ -119,15 +123,13 @@ export function TimeSeriesChartInner(props: TimeSeriesChartInnerProps): ReactNod
 }
 
 function useTimeSeriesScales(
-  props: Pick<
-    TimeSeriesChartInnerProps,
-    "children" | "data" | "domainLines" | "lines" | "xDataKey" | "xKind" | "xLabelKey"
-  >,
+  props: TimeSeriesChartInnerProps,
   innerWidth: number,
   innerHeight: number,
   fixed: Readonly<Record<string, [number, number]>>,
 ) {
-  const { children, data, domainLines, lines, xDataKey, xKind = "time", xLabelKey } = props;
+  const { children, data, domainLines, includeZero, lines } = props;
+  const { xDataKey, xKind = "time", xLabelKey } = props;
   const x = useMemo(
     () => buildX(data, xKind, xDataKey, innerWidth),
     [data, innerWidth, xDataKey, xKind],
@@ -135,10 +137,11 @@ function useTimeSeriesScales(
   const yDomainTargetByAxis = useMemo(() => {
     const base = computeYDomainsByAxis({
       lines: domainLines ?? lines,
-      resolveDomain: (dataKeys) => resolveTimeSeriesYDomain(data, dataKeys),
+      includeZero,
+      resolveDomain: (dataKeys, fromZero) => resolveTimeSeriesYDomain(data, dataKeys, fromZero),
     });
     return includeReferenceLines(base, children);
-  }, [children, data, domainLines, lines]);
+  }, [children, data, domainLines, includeZero, lines]);
   const { yScale, yScales } = useMemo(
     () =>
       buildYScales(yDomainTargetByAxis, (domain, axis) =>
@@ -198,7 +201,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCoreImpl(
 ) {
   const { width, height, data, margin, animationDuration, children, lines } = props;
   const fixed = useContext(FixedDomains);
-  const uniqueClipPathId = `${props.clipPathId}-${useId().replaceAll(":", "")}`;
+  const uniqueClipPathId = `chart-grow-clip-${useId().replaceAll(":", "")}`;
   const innerWidth = width - margin.left - margin.right;
   const innerHeight = height - margin.top - margin.bottom;
 

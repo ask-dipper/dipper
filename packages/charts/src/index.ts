@@ -1,5 +1,4 @@
 // Rendering primitives and scale helpers used by Dipper's chart tiles.
-export { AreaChart } from "./area-chart.tsx";
 export { Area } from "./area.tsx";
 export { BandLine } from "./band-line.tsx";
 export { BarActions } from "./bar-actions.ts";
@@ -12,7 +11,7 @@ export type { ChartContextValue, LineConfig, TooltipData } from "./chart-context
 export { FixedDomains, LogAxes } from "./fixed-domains.tsx";
 export { Grid } from "./grid.tsx";
 export { BarCategoryAxis, BarValueAxis, HorizontalBarChart } from "./horizontal-bar-axes.tsx";
-export { LineChart } from "./line-chart.tsx";
+export { AreaChart, LineChart } from "./line-chart.tsx";
 export { Line } from "./line.tsx";
 export { fewLogTicks, logDomain } from "./log-ticks.ts";
 export { MarkerTooltipContent, useActiveMarkers } from "./markers/chart-markers.tsx";

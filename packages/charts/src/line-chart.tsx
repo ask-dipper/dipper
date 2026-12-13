@@ -11,26 +11,32 @@ import {
 } from "./time-series-chart-frame.tsx";
 import { TimeSeriesChartInner } from "./time-series-chart-shell.tsx";
 
-export type LineChartProps = TimeSeriesChartProps;
-
-export function extractLineConfigs(children: ReactNode): LineConfig[] {
-  return seriesProps(children, Line).map(({ dataKey, stroke, strokeWidth, yAxisId }) => ({
-    dataKey,
-    stroke: stroke ?? chartCssVars.linePrimary,
-    strokeWidth: strokeWidth ?? 2.5,
-    yAxisId,
-  }));
-}
-
-function ChartInner(props: TimeSeriesChartInnerProps): ReactNode {
-  const lines = useMemo(() => extractLineConfigs(props.children), [props.children]);
-  return (
-    <TimeSeriesChartInner {...props} clipPathId="chart-grow-clip" lines={lines}>
-      {props.children}
-    </TimeSeriesChartInner>
+function useLines(children: ReactNode): LineConfig[] {
+  return useMemo(
+    () =>
+      seriesProps(children, Line).map(({ dataKey, stroke, strokeWidth, yAxisId }) => ({
+        dataKey,
+        stroke: stroke ?? chartCssVars.linePrimary,
+        strokeWidth: strokeWidth ?? 2.5,
+        yAxisId,
+      })),
+    [children],
   );
 }
 
-export function LineChart(props: LineChartProps): ReactNode {
-  return <TimeSeriesChartFrame {...props} Inner={ChartInner} />;
+function LineInner(props: TimeSeriesChartInnerProps): ReactNode {
+  return <TimeSeriesChartInner {...props} lines={useLines(props.children)} includeZero={false} />;
+}
+
+function AreaInner(props: TimeSeriesChartInnerProps): ReactNode {
+  return <TimeSeriesChartInner {...props} lines={useLines(props.children)} includeZero />;
+}
+
+export function LineChart(props: TimeSeriesChartProps): ReactNode {
+  return <TimeSeriesChartFrame {...props} Inner={LineInner} />;
+}
+
+/** An area fills from zero to its line, even when all values are negative. */
+export function AreaChart(props: TimeSeriesChartProps): ReactNode {
+  return <TimeSeriesChartFrame {...props} Inner={AreaInner} />;
 }
