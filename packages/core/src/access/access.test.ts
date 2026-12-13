@@ -9,7 +9,6 @@ import {
   modelAccess,
   parseAccess,
   policyNamesOf,
-  teamsOf,
 } from "./access.ts";
 import { CommandError } from "../errors.ts";
 
@@ -186,19 +185,17 @@ describe("scopes", () => {
     expect(findPerson(SCOPED, "fin@acme.com").scopes).toEqual(["profitability"]);
   });
 
-  it("gives a person the scopes they hold directly and the ones their groups carry", () => {
+  it("keeps group membership separate from direct and carried scopes", () => {
     expect(findPerson(SCOPED, "fin@acme.com")).toMatchObject({
-      groups: ["everyone", "finance", "profitability"],
+      groups: ["everyone", "finance"],
       scopes: ["profitability"],
       ownScopes: [],
     });
     expect(findPerson(SCOPED, "head@acme.com")).toMatchObject({
-      groups: ["everyone", "growth", "profitability"],
+      groups: ["everyone", "growth"],
       scopes: ["profitability"],
       ownScopes: ["profitability"],
     });
-    // Their teams leave the scopes out, as an app's access names only groups.
-    expect(teamsOf(findPerson(SCOPED, "head@acme.com"))).toEqual(["everyone", "growth"]);
   });
 
   it("lists scopes apart from groups, and keeps them out of what an app can name", () => {

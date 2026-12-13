@@ -42,7 +42,7 @@ describe("contextFor", () => {
     Object.assign(sam.person.groups, { 0: "changed" });
     Object.assign(sam.homeMetrics, { 0: "changed" });
     expect(await read("SAM")).toMatchObject({
-      person: { email: "Sam@acme.com", role: "viewer", groups: ["everyone", "pii"] },
+      person: { email: "Sam@acme.com", role: "viewer", groups: ["everyone"], scopes: ["pii"] },
       homeMetrics: ["orders.count"],
     });
     expect(parse.mock.calls.map(([, , file]) => file).toSorted()).toEqual([
@@ -90,7 +90,7 @@ describe("contextFor", () => {
       name: "cli",
     });
     expect(context).toMatchObject({
-      person: { email: "maya@acme.com", groups: ["everyone", "finance", "pii"] },
+      person: { email: "maya@acme.com", groups: ["everyone", "finance"], scopes: ["pii"] },
       timezone: "America/New_York",
       weekStart: "monday",
       repoDir: fixtureRepo,

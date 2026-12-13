@@ -10,14 +10,7 @@ import Type, {
   type TSchema,
 } from "typebox";
 import { Value } from "typebox/value";
-import {
-  builtInKind,
-  EVERYONE,
-  parseAccess,
-  teamsOf,
-  type Access,
-  type Person,
-} from "../access/access.ts";
+import { builtInKind, EVERYONE, parseAccess, type Access, type Person } from "../access/access.ts";
 import type { GroupMembers, PersonInfo, ScopeMembers } from "../access/result.ts";
 import type { Context } from "../command.ts";
 import type { GroupFile } from "../access/group-files.ts";
@@ -76,7 +69,7 @@ export async function changeAccess<T>(
   return { result };
 }
 
-/** The person as access.list gives them, with everyone and their scopes left out of their groups. */
+/** The person as access.list gives them, omitting everyone and distinguishing direct scopes. */
 export function personInfo(person: Person): PersonInfo {
   const own = person.ownScopes ?? [];
   return {
@@ -84,7 +77,7 @@ export function personInfo(person: Person): PersonInfo {
     role: person.role,
     admin: person.admin,
     support: person.support,
-    groups: teamsOf(person).filter((group) => group !== EVERYONE),
+    groups: person.groups.filter((group) => group !== EVERYONE),
     scopes: [...own],
     groupScopes: (person.scopes ?? []).filter((scope) => !own.includes(scope)),
   };
