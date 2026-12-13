@@ -2,9 +2,9 @@
 // never its arguments or result, which may hold customer details. The results the chat uses are the
 // exception: an Analysis result, an answer the agent showed with answer.show, a query's rows, and a
 // screenshot the agent took, by reference.
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Message } from "@earendil-works/pi-ai";
-import type { Conversation, Cursor, EntryRecord } from "@earendil-works/pi-durable";
+import type { EntryRecord } from "@earendil-works/pi-durable";
+import { readTranscript, type Transcript } from "../content/transcript.ts";
 import { followedOf } from "../follow/followed-entry.ts";
 import { routineInfoOf, routineOutcomeOf } from "../routines/routine-entry.ts";
 import { stripRoutineSummary } from "../routines/routine-summary.ts";
@@ -17,8 +17,6 @@ import type { HistoryItem, ImageRef } from "../browser.ts";
 import { legacyAnswers, legacyPerson, type Answered } from "./legacy-message.ts";
 import { messageDataOf, type MessageData } from "../conversations/message-entry.ts";
 import type { QuestionsState } from "../conversations/docs.ts";
-
-const context = BACKGROUND_CONTEXT;
 
 /** A tool call's result, with what the chat shows of it, and the screenshot it took if any. */
 function resultItem(
@@ -129,7 +127,7 @@ type Kept = Partial<Pick<QuestionsState, "answered" | "unasked">>;
  * questions with the choices made.
  */
 export async function historyFor(
-  conversation: Conversation,
+  conversation: Transcript,
   { answered = [], unasked = [] }: Kept = {},
 ): Promise<HistoryItem[]> {
   const reading: Reading = {
@@ -140,14 +138,9 @@ export async function historyFor(
     unasked: new Map(unasked.map(({ callId, line }) => [callId, line])),
     placed: 0,
   };
-  let cursor: Cursor | undefined;
-  do {
-    const page = await conversation.entries({ order: "ascending" }, 200, cursor, context);
-    for (const entry of page.items) {
-      readEntry(entry, reading);
-    }
-    cursor = page.next;
-  } while (cursor !== undefined);
+  await readTranscript(conversation, (entry) => {
+    readEntry(entry, reading);
+  });
   return reading.items;
 }
 

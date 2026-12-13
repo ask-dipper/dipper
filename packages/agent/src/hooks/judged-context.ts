@@ -6,9 +6,8 @@
 // so the AI model can't write its own permission, and neither do tool results. When the person's
 // last word was something other than typed text, such as "Don't allow" on a card, or the turn has
 // no instruction of theirs, nothing is read and the write asks.
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { Cursor, EntryId, EntryRecord } from "@earendil-works/pi-durable";
-import { entryById, type Transcript } from "../content/transcript.ts";
+import type { EntryId, EntryRecord } from "@earendil-works/pi-durable";
+import { entryById, newestFirst, type Transcript } from "../content/transcript.ts";
 import { followedSaidOf } from "../follow/followed-entry-data.ts";
 import { routineTurnOf } from "../routines/routine-entry-data.ts";
 import { stripRoutineSummary } from "../routines/routine-summary.ts";
@@ -34,24 +33,6 @@ function shownIn(entry: EntryRecord): string | undefined {
   );
   const text = texts.filter((each) => each !== "").join("\n");
   return text === "" ? undefined : text;
-}
-
-/** The conversation's entries, newest first, from `newest` back when it is given. */
-async function* newestFirst(
-  conversation: Transcript,
-  newest?: EntryId,
-): AsyncGenerator<EntryRecord> {
-  let cursor: Cursor | undefined;
-  do {
-    const page = await conversation.entries(
-      { order: "descending", ...(newest === undefined ? {} : { maxEntryId: newest }) },
-      100,
-      cursor,
-      BACKGROUND_CONTEXT,
-    );
-    yield* page.items;
-    cursor = page.next;
-  } while (cursor !== undefined);
 }
 
 /**

@@ -3,10 +3,10 @@
 import { CommandError, Day, QueryInput, type ChartResult } from "@dipper/core";
 import type { Context } from "@earendil-works/chord/context";
 import type { Message } from "@earendil-works/pi-ai";
-import type { Conversation, Cursor } from "@earendil-works/pi-durable";
 import { Value } from "typebox/value";
 import { inputOf, sourceOf } from "../command-runtime/command-names.ts";
 import { textBlocks } from "../content/blocks.ts";
+import { readTranscript, type Transcript } from "../content/transcript.ts";
 import { resultName, tableKindOf, type TableKind } from "../command-runtime/result-label.ts";
 import { chartTableOf } from "./shown.ts";
 
@@ -66,21 +66,20 @@ function remember(message: Message, ref: string, sources: Map<string, Source>): 
 
 /** A previously successful result from this conversation, or no result. Never searches other chats. */
 export async function chartResultIn(
-  conversation: Conversation,
+  conversation: Transcript,
   ref: string,
   context: Context,
 ): Promise<ChartResult | undefined> {
   const sources = new Map<string, Source>();
-  let cursor: Cursor | undefined;
-  do {
-    const page = await conversation.entries({ order: "ascending" }, 200, cursor, context);
-    for (const entry of page.items) {
+  await readTranscript(
+    conversation,
+    (entry) => {
       for (const message of entry.model ?? []) {
         remember(message, ref, sources);
       }
-    }
-    cursor = page.next;
-  } while (cursor !== undefined);
+    },
+    context,
+  );
   const tables = [...sources.values()].flatMap(({ table }) => (table === undefined ? [] : [table]));
   if (tables.length > 1) {
     throw new CommandError(
