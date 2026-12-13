@@ -14,11 +14,8 @@ type Row = Record<string, unknown>;
 type Curve = Parameters<typeof LinePath<Row>>[0]["curve"];
 
 export interface BandLineProps {
-  /**
-   * Key in data to use for y values. Not named `dataKey`: the bar chart counts every child with
-   * a `dataKey` as a bar series, and would narrow its bars to leave room for this one.
-   */
-  readonly valueKey: string;
+  /** The field to plot over each group of bars. */
+  readonly dataKey: string;
   /** Y-scale group id. Name the line in the chart's `domainLines` so the scale exists. */
   readonly yAxisId?: string | number | undefined;
   /** Stroke color. Default: var(--chart-line-primary) */
@@ -153,15 +150,15 @@ function BandLineStrokes({
 }
 
 function BandLineContent({ props, x: model }: BandLineContentProps): ReactNode {
-  const { valueKey, yAxisId, stroke = chartCssVars.linePrimary, strokeWidth = 2, curve } = props;
+  const { dataKey, yAxisId, stroke = chartCssVars.linePrimary, strokeWidth = 2, curve } = props;
   const { data, innerWidth, innerHeight, isLoaded } = useChartStable();
   const coverId = `band-line-${useId().replaceAll(":", "")}`;
-  const fade = useSeriesFade(valueKey);
+  const fade = useSeriesFade(dataKey);
   const tooltipData = useTooltipData();
   const yScale = useYScale(yAxisId);
-  const defined = (d: Row): boolean => typeof d[valueKey] === "number";
+  const defined = (d: Row): boolean => typeof d[dataKey] === "number";
   const x = model.at;
-  const y = (d: Row): number => (typeof d[valueKey] === "number" ? yScale(d[valueKey]) : 0);
+  const y = (d: Row): number => (typeof d[dataKey] === "number" ? yScale(d[dataKey]) : 0);
   const revealing = props.reveal !== undefined && !isLoaded;
 
   return (
