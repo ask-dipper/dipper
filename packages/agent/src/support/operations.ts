@@ -5,8 +5,8 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { checkFiles, keepFiles } from "../attachments/csv-files.ts";
 import { CsvFile, MAX_FILES } from "../browser.ts";
-import { skillBlock, skillsSection } from "../conversations/skill-run.ts";
-import { brandContext } from "../sections/brand.ts";
+import { skillBlock } from "../conversations/skill-run.ts";
+import { promptContent } from "./prompt.ts";
 import { FileRefused } from "../errors.ts";
 import { previewForWorkspace } from "./write-preview.ts";
 
@@ -51,8 +51,10 @@ export async function supportOperation(
         web: as.web !== undefined,
       };
     }
-    case "__prompt":
-      return { brand: await brandContext(as), skills: skillsSection(await skillsFor(as)) };
+    case "__prompt": {
+      const content = promptContent(as);
+      return { brand: await content.brand(), skills: await content.skills() };
+    }
     case "__skill": {
       if (!Value.Check(Skill, input)) {
         return null;
