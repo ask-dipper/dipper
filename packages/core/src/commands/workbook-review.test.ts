@@ -398,3 +398,89 @@ it("keeps a formula that uses a draft sheet name out of published cells, even in
     },
   });
 }, 45000);
+
+it("keeps an unpublished assumption private when an editor duplicates its sheet and edits the copy", async () => {
+  const { repo, revision } = await protectedPlan();
+  const change = await edit(repo, revision, set({ A1: { value: 35 } }));
+  const copy = await edit(repo, change.revision, {
+    op: "duplicateSheet",
+    sheetId,
+    id: "scenario",
+    name: "Scenario",
+  });
+  const note = await edit(repo, copy.revision, {
+    op: "setCells",
+    sheetId: "scenario",
+    cells: { E3: { text: "Working model" } },
+  });
+  const published = await repo.run(viewer, "app.get", { app });
+  expect(published).toMatchObject({
+    result: { workbook: { sheets: [{ cells: { A1: { value: 10 } } }, { id: "model" }] } },
+  });
+  expect(published).not.toHaveProperty("result.workbook.sheets.2");
+  expect(await repo.run(editor, "app.draft.get", { app })).toMatchObject({
+    result: {
+      app: {
+        workbook: {
+          sheets: [
+            {},
+            { id: "scenario", cells: { A1: { value: 35 }, E3: { text: "Working model" } } },
+            {},
+          ],
+        },
+      },
+    },
+  });
+  expect(
+    await repo.run(editor, "app.discard", { app, version: note.draft?.version }),
+  ).toMatchObject({ ok: true });
+  expect(await repo.run(viewer, "app.get", { app })).toEqual(published);
+}, 45000);
+
+it("maps a second move and manual sizes back to the live row and column while the layout is in review", async () => {
+  const { repo, revision } = await protectedPlan();
+  const size = (columns: Record<string, number>, rows: Record<string, number>) => ({
+    op: "setSizes",
+    sheetId,
+    sizes: { columns, rows },
+  });
+  const initial = await edit(repo, revision, size({ A: 115, B: 130 }, { "1": 31 }));
+  const row = await edit(repo, initial.revision, {
+    op: "moveLines",
+    axis: "row",
+    sheetId,
+    start: 1,
+    count: 1,
+    to: 4,
+  });
+  const column = await edit(repo, row.revision, {
+    op: "moveLines",
+    axis: "column",
+    sheetId,
+    start: 1,
+    count: 1,
+    to: 3,
+  });
+  const resize = await edit(repo, column.revision, size({ C: 180 }, { "4": 47 }));
+  const style = await edit(repo, resize.revision, set({ C4: { value: 10, italic: true } }));
+  const live = await repo.run(viewer, "app.get", { app });
+  expect(live).toMatchObject({
+    result: {
+      workbook: {
+        sheets: [
+          {
+            cells: { A1: { value: 10, italic: true } },
+            sizes: { columns: { A: 180 }, rows: { "1": 47 } },
+          },
+          {},
+        ],
+      },
+    },
+  });
+  expect(live).not.toHaveProperty("result.workbook.sheets.0.sizes.columns.B");
+  expect(live).not.toHaveProperty("result.workbook.sheets.0.sizes.columns.C");
+  expect(
+    await repo.run(editor, "app.discard", { app, version: style.draft?.version }),
+  ).toMatchObject({ ok: true });
+  expect(await repo.run(viewer, "app.get", { app })).toEqual(live);
+}, 45000);

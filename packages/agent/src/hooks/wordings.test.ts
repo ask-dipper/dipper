@@ -66,6 +66,25 @@ describe("a write's own words", () => {
     expect(text).toContain("Delete the sheet Plan");
   });
 
+  it("uses the copy's name and multi-letter columns when asking to reorganize a second scenario", () => {
+    const input = {
+      app: "plan",
+      revision: 4,
+      ops: [
+        { op: "duplicateSheet", sheetId: "s", id: "sc", name: "Scenario" },
+        { op: "moveSheet", sheetId: "sc", position: 1 },
+        { op: "insertLines", axis: "column", start: 26, count: 3, sheetId: "sc" },
+        { op: "lockSheet", sheetId: "sc", locked: true },
+      ],
+    };
+    const shown = { title: "Costs", summary: undefined, sheets: new Map([["s", "Budget"]]) };
+    const text = writeQuestion("app.workbook.edit", input, shown).options[0]?.description;
+    expect(text).toContain("Duplicate Budget as Scenario");
+    expect(text).toContain("Move Scenario to position 1");
+    expect(text).toContain("Insert blank columns Z–AB on Scenario");
+    expect(text).toContain("Lock Scenario. Any editor can unlock this sheet.");
+  });
+
   it("are kept only for commands that exist", () => {
     const names = new Set(commands.map(({ name }) => name));
     expect(WORDED.filter((name) => !names.has(name))).toEqual([]);
