@@ -3,6 +3,7 @@
 // page groups a connector's loads and marks the library's.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { clientBlocks } from "../sources/client-yaml.ts";
 import { connectionsIn, type ConnectionOfLoad } from "../sources/load-owner.ts";
 import { presetOfLoad, readLibrary, type Preset } from "../sources/library.ts";
 import { hasPerTableLoads } from "../sources/placement.ts";
@@ -53,7 +54,7 @@ export async function withOrigins(
   const presets = await libraryOf(context);
   const needsYaml = context.repoDir !== undefined && presets.some(hasPerTableLoads);
   const clientYaml = needsYaml ? await readClientYaml({ repoDir: context.repoDir }) : undefined;
-  const connectionOf = connectionsIn(clientYaml);
+  const connectionOf = connectionsIn(clientBlocks(clientYaml));
   return loads.map((load) => withPreset(load, presets, connectionOf));
 }
 

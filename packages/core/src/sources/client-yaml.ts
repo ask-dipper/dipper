@@ -149,8 +149,8 @@ export function checkBlock(placement: Placement, block: unknown): void {
 }
 
 /** A key with no settings still turns a source on. */
-function hasBlock(doc: Document, path: readonly string[]): boolean {
-  const parent: unknown = doc.getIn(path.slice(0, -1), true);
+function hasBlock(doc: Document | undefined, path: readonly string[]): boolean {
+  const parent: unknown = doc?.getIn(path.slice(0, -1), true);
   return isMap(parent) && parent.has(path.at(-1));
 }
 
@@ -159,26 +159,30 @@ export interface ClientBlocks {
   readonly has: (path: readonly string[]) => boolean;
   /** Keep the original value for validation or rollback, including an explicit null. */
   readonly value: (path: readonly string[]) => unknown;
+  /** Absence differs from an empty map when deciding which raw tables to declare. */
+  readonly namesIfMap: (path: readonly string[]) => string[] | undefined;
   readonly namesUnder: (path: readonly string[]) => string[];
 }
 
-/** A missing map differs from an empty one when deciding which raw tables to declare. */
-export function mapNames(node: unknown): string[] | undefined {
+function mapNames(node: unknown): string[] | undefined {
   return isMap(node)
     ? node.items.map(({ key }) => String(isScalar(key) ? key.value : key))
     : undefined;
 }
 
-/** A missing file has no blocks. Edits still require a valid document from parseClientYaml. */
+/** Parse on first use. A load named directly by the contract may need no lookups at all. */
 export function clientBlocks(text: string | undefined): ClientBlocks {
-  const doc = text === undefined ? undefined : parseDocument(text);
+  let parsed: Document | undefined;
+  const document = () => (text === undefined ? undefined : (parsed ??= parseDocument(text)));
+  const namesIfMap = (path: readonly string[]) => mapNames(document()?.getIn(path, true));
   return {
-    has: (path) => doc !== undefined && hasBlock(doc, path),
+    has: (path) => hasBlock(document(), path),
     value: (path): unknown => {
-      const node: unknown = doc?.getIn(path, true);
+      const node: unknown = document()?.getIn(path, true);
       return isNode(node) ? node.toJSON() : node;
     },
-    namesUnder: (path) => mapNames(doc?.getIn(path, true)) ?? [],
+    namesIfMap,
+    namesUnder: (path) => namesIfMap(path) ?? [],
   };
 }
 
