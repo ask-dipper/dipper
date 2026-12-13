@@ -48,6 +48,7 @@ async function liveWork(ctx: Context): Promise<{ items: Listing[]; apps: AppSumm
     author: person,
     audience: "Only you",
     library: ["Mine"] satisfies LibraryFilter[],
+    libraryOnly: true,
   };
   const items = [
     ...apps
@@ -64,7 +65,6 @@ async function liveWork(ctx: Context): Promise<{ items: Listing[]; apps: AppSumm
         description: row.prompt ?? row.skill ?? "Your routine",
         action: "Open routine",
         status: row.state,
-        prompt: `Show my routine ${row.id} and its controls.`,
       }),
     ),
     ...alerts.map((row) =>
@@ -101,7 +101,7 @@ export async function supplies(ctx: Context): Promise<Supplies> {
   const items = [
     ...templateListings(ctx),
     ...gallery(ctx, fields),
-    ...exampleListings(),
+    ...exampleListings(ctx, fields),
     ...skills,
     ...live.items,
   ];

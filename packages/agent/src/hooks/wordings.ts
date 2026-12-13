@@ -4,6 +4,7 @@
 // questions, and batch questions for code runs and ask_together.
 import {
   commandDefinition,
+  scheduleInWords,
   DEFAULT_HOME_DAYS,
   DRAFT_KINDS,
   draftPublishApproval,
@@ -28,6 +29,44 @@ import { batchQuestion, type Worded, type Wording } from "./approval.ts";
 import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
 
 
+function timing(input: unknown) {
+  const schedule = fieldsOf(input).get("schedule");
+  return typeof schedule === "string" ? `${scheduleInWords(schedule)} · workspace time` : "";
+}
+function alertWording(input: unknown): Wording {
+  const d = fieldsOf(input);
+  return {
+    question: `Activate the alert “${String(d.get("name"))}”?`,
+    allowing: [
+      timing(input),
+      "Email me when this check becomes true.",
+      String(d.get("sql")),
+      JSON.stringify(d.get("query")),
+      JSON.stringify(d.get("options")),
+      d.get("app"),
+      d.get("note"),
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+  };
+}
+function exampleWording(input: unknown): Wording {
+  const d = fieldsOf(input);
+  const task = d.get("prompt") ?? JSON.stringify(d.get("condition"));
+  return {
+    question: "Save this example privately?",
+    allowing: [
+      d.get("title"),
+      task,
+      d.get("requires"),
+      `Sample · ${String(d.get("sample"))}`,
+      `Suggested · ${timing(input)}`,
+      `Intended audience · ${String(d.get("intendedAudience"))}. Nothing will run.`,
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+  };
+}
 function skillWording(input: unknown): Wording {
   const d = fieldsOf(input);
   const editing = d.has("id");
@@ -143,6 +182,21 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
       return {
         question: `Remember “${String(fields.get("title"))}” in Context?`,
         allowing: `${String(fields.get("body"))}\n\n${String(fields.get("type"))} · ${String(fields.get("home"))} · ${String(arg.get("audience"))} · ${String(fields.get("inclusion"))} · Unverified · Review every ${String(fields.get("days"))} days${fields.get("onChange") === true ? " and on change" : ""}`,
+      };
+    },
+  ],
+  ["alert.create", alertWording],
+  ["example.create", exampleWording],
+  [
+    "example.share",
+    (input) => {
+      const recipients = fieldsOf(input).get("audience");
+      if (!Value.Check(Audience, recipients)) {
+        return undefined;
+      }
+      return {
+        question: "Share this example?",
+        allowing: `${String(fieldsOf(input).get("id"))} · ${audienceText(recipients)}. Shares the template and sample. No live schedule, permissions or past results follow it.`,
       };
     },
   ],
@@ -407,7 +461,7 @@ export function writeQuestion(name: string, input: unknown, shown: WritePreview)
 export function routineCreateQuestion(name: string, input: unknown): Question {
   return {
     header: "Permission",
-    question: asking(name, input, undefined),
+    question: `${asking(name, input, undefined)} ${timing(input)}`,
     options: [
       {
         label: CREATE_AND_TEST,

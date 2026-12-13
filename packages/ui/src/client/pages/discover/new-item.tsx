@@ -5,6 +5,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "../../../vendor/shadcn/dropdown-menu.tsx";
+import { NewExample } from "./new-example.tsx";
 import { SkillForm } from "./skill-form.tsx";
 import { QuestionForm } from "./question-form.tsx";
 import { NewCollection } from "./new-collection.tsx";
@@ -200,6 +201,16 @@ function DraftForm({ close }: { close: () => void }) {
 
 const creationOptions = [
   {
+    category: "Routines",
+    title: "New routine",
+    description: "Draft a reusable example. Saving it won’t schedule a run.",
+  },
+  {
+    category: "Alerts",
+    title: "New alert",
+    description: "Draft an example with a sample message. No alert will be activated.",
+  },
+  {
     category: "Skills",
     title: "New skill",
     description: "Start privately in chat or write the method here. Review it before sharing.",
@@ -235,6 +246,9 @@ function Creation({
   close: () => void;
 }) {
   switch (option.category) {
+    case "Routines":
+    case "Alerts":
+      return <NewExample category={option.category} close={close} />;
     case "Skills":
       return <SkillForm close={close} />;
     case "Questions":

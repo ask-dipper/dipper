@@ -16,7 +16,12 @@ export async function knownFields(ctx: Context): Promise<KnownFields> {
         ["Segment", cube.segments ?? []],
       ] as const) {
         for (const item of items) {
-          fields.set(item.name, { kind, name: item.name, title: titleOf(item) });
+          fields.set(item.name, {
+            kind,
+            name: item.name,
+            title: titleOf(item),
+            ...timeDimension(kind, item.type),
+          });
         }
       }
     }
@@ -31,6 +36,9 @@ export async function knownFields(ctx: Context): Promise<KnownFields> {
   return fields;
 }
 
+function timeDimension(kind: string, type: string | undefined): Pick<Field, "time"> {
+  return kind === "Dimension" && type === "time" ? { time: true } : {};
+}
 export function checkFields(fields: KnownFields, names: readonly string[]): void {
   if (!names.every((name) => fields.has(name))) {
     throw new CommandError(

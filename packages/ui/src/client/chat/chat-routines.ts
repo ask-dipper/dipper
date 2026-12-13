@@ -1,6 +1,7 @@
 // The routine list and actions shown alongside chat. The session provides the selected
 // conversation and reacts when a routine run needs fresh conversation history.
 import type { RoutineView } from "@dipper/core/browser";
+import { reportWrote } from "../data/change-signal.ts";
 import { errorMessage, settle } from "../data/load.ts";
 import type { ChatApi } from "./chat-api.ts";
 import type { RoutineBusy, RoutineController } from "./chat-controller.ts";
@@ -172,6 +173,7 @@ export class ChatRoutines {
     this.routineFailure = undefined;
     this.options.changed();
     void work()
+      .then(reportWrote)
       .catch((caught: unknown) => {
         if (this.active) {
           this.routineFailure = {

@@ -4,6 +4,7 @@ export const Field = Type.Object(
   {
     name: Type.String(),
     title: Type.String(),
+    time: Type.Optional(Type.Literal(true)),
     kind: Type.Enum(["Metric", "Dimension", "Segment"] as const),
   },
   strict,

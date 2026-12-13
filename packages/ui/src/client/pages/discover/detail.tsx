@@ -19,6 +19,8 @@ import { objectPath } from "../context/notes-api.ts";
 import { RequestDetail } from "./request.tsx";
 import { CollectionPage } from "./collection.tsx";
 import { discoverPath } from "./catalogue-api.ts";
+import { ExampleDetail } from "./example.tsx";
+import { OpenRoutine } from "./routine.tsx";
 import { SkillPanel } from "./skill.tsx";
 import { QuestionPanel } from "./question.tsx";
 import { TemplatePanel } from "./template.tsx";
@@ -52,6 +54,9 @@ export function SaveButton({ item }: { item: Listing }): ReactNode {
 function Primary({ item, close }: { item: Listing; close: () => void }) {
   const chat = usePageChat();
   const action = useAction({ again: true });
+  if (item.id.startsWith("routine:")) {
+    return <OpenRoutine id={item.id.slice("routine:".length)} />;
+  }
   if (item.path !== undefined) {
     return (
       <Button asChild>
@@ -96,6 +101,13 @@ function Details({ item, close }: DetailProps) {
       <CollectionPage id={item.id}>
         <SaveButton item={item} />
       </CollectionPage>
+    );
+  }
+  if (item.id.startsWith("example:")) {
+    return (
+      <ExampleDetail id={item.id} close={close}>
+        <SaveButton item={item} />
+      </ExampleDetail>
     );
   }
   if (item.category === "Skills") {

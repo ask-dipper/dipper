@@ -18,6 +18,7 @@ interface Props {
   description: string;
   save: (input: ShareItem) => Promise<unknown>;
   workspace?: boolean;
+  notes?: boolean;
 }
 function names(input: string) {
   return [
@@ -95,6 +96,7 @@ export function Sharing({
   description,
   save,
   workspace = true,
+  notes = true,
 }: Props): ReactNode {
   const [edit, show] = useState(false);
   const [audience, review] = useState<Audience>();
@@ -110,8 +112,8 @@ export function Sharing({
     <section className="grid w-full min-w-0 gap-3 rounded-control border p-4 text-sm">
       <h3 className="font-semibold">Who can use this</h3>
       <p className="text-fg-2">
-        {description} Shared notes follow this item. Personal notes stay private. This grants no
-        data access.
+        {description} {notes && "Shared notes follow this item. Personal notes stay private."} This
+        grants no data access.
       </p>
       {audience === undefined ? (
         <Recipients initial={current} workspace={workspace} review={review} />
