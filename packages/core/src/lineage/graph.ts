@@ -20,20 +20,11 @@ export const LINEAGE_LAYER_LABEL: Readonly<Record<LineageLayer, string>> = {
   consumer: "Apps & Alerts",
 };
 
-type LineageDirection = "both" | "upstream" | "downstream";
+type Direction = "upstream" | "downstream";
 
 interface NeighborhoodOptions {
-  readonly direction?: LineageDirection | undefined;
+  readonly direction?: Direction | "both" | undefined;
   readonly hops?: number | undefined;
-}
-
-export interface LineageNeighborhood {
-  readonly nodes: readonly LineageNode[];
-  readonly edges: readonly LineageEdge[];
-  readonly upstreamIds: ReadonlySet<string>;
-  readonly downstreamIds: ReadonlySet<string>;
-  readonly stalePathNodeIds: ReadonlySet<string>;
-  readonly stalePathEdgeIds: ReadonlySet<string>;
 }
 
 export interface LineageTrace {
@@ -47,122 +38,77 @@ export type LineageTarget =
   | { readonly kind: "cube"; readonly name: string }
   | { readonly kind: "raw"; readonly load: string; readonly table?: string | undefined };
 
-function buildAdjacency(edges: readonly LineageEdge[]): {
-  readonly upstream: ReadonlyMap<string, readonly LineageEdge[]>;
-  readonly downstream: ReadonlyMap<string, readonly LineageEdge[]>;
-} {
-  const upstream = new Map<string, LineageEdge[]>();
-  const downstream = new Map<string, LineageEdge[]>();
-  for (const edge of edges) {
-    const down = downstream.get(edge.from) ?? [];
-    down.push(edge);
-    downstream.set(edge.from, down);
-
-    const up = upstream.get(edge.to) ?? [];
-    up.push(edge);
-    upstream.set(edge.to, up);
-  }
-  return { upstream, downstream };
-}
-
-function walkBfs(
-  adj: ReadonlyMap<string, readonly LineageEdge[]>,
-  startId: string,
-  nextId: (edge: LineageEdge) => string,
-  maxHops?: number,
-): { readonly visited: Set<string>; readonly edges: Set<string> } {
-  const visited = new Set<string>();
-  const edges = new Set<string>();
-  const queue: { readonly id: string; readonly depth: number }[] = [{ id: startId, depth: 0 }];
-
-  while (queue.length > 0) {
-    const item = queue.shift();
-    if (item === undefined || (maxHops !== undefined && item.depth >= maxHops)) {
-      continue;
-    }
-    for (const edge of adj.get(item.id) ?? []) {
-      edges.add(edge.id);
-      const neighbor = nextId(edge);
-      if (neighbor !== startId && !visited.has(neighbor)) {
-        visited.add(neighbor);
-        queue.push({ id: neighbor, depth: item.depth + 1 });
-      }
-    }
-  }
-  return { visited, edges };
-}
-
-/** Traces all upstream and downstream nodes and edges connected to `startId`. */
-export function traceConnected(edges: readonly LineageEdge[], startId: string): LineageTrace {
-  const { upstream, downstream } = buildAdjacency(edges);
-  const up = walkBfs(upstream, startId, (edge) => edge.from);
-  const down = walkBfs(downstream, startId, (edge) => edge.to);
-  return {
-    nodeIds: new Set([startId, ...up.visited, ...down.visited]),
-    edgeIds: new Set([...up.edges, ...down.edges]),
-  };
-}
-
-const isUnhealthy = (node: LineageNode): boolean =>
-  node.freshness?.status === "stale" || node.freshness?.status === "failed";
-
-/** Propagates stale or failed source health downstream across the graph. */
-export function propagateStaleness(graph: Pick<LineageGraph, "nodes" | "edges">): LineageTrace {
-  const { downstream } = buildAdjacency(graph.edges);
-  const queue = graph.nodes.filter(isUnhealthy).map((node) => node.id);
-  const nodeIds = new Set<string>(queue);
+/** Follow one direction breadth-first so the first visit to a node uses the fewest hops. */
+function walk(
+  edges: readonly LineageEdge[],
+  starts: readonly string[],
+  direction: Direction,
+  hops = Infinity,
+): LineageTrace {
+  const upstream = direction === "upstream";
+  const byNode = Map.groupBy(edges, (edge) => (upstream ? edge.to : edge.from));
+  const nodeIds = new Set(starts);
   const edgeIds = new Set<string>();
+  const queue = starts.map((id) => ({ id, depth: 0 }));
 
-  while (queue.length > 0) {
-    const current = queue.shift();
-    if (current === undefined) {
-      continue;
+  for (const { id, depth } of queue) {
+    if (depth >= hops) {
+      break;
     }
-    for (const edge of downstream.get(current) ?? []) {
+    for (const edge of byNode.get(id) ?? []) {
       edgeIds.add(edge.id);
-      if (!nodeIds.has(edge.to)) {
-        nodeIds.add(edge.to);
-        queue.push(edge.to);
+      const next = upstream ? edge.from : edge.to;
+      if (!nodeIds.has(next)) {
+        nodeIds.add(next);
+        queue.push({ id: next, depth: depth + 1 });
       }
     }
   }
   return { nodeIds, edgeIds };
 }
 
-/** Extracts the focused node's upstream and/or downstream slice with propagated staleness. */
-export function extractNeighborhood(
-  graph: Pick<LineageGraph, "nodes" | "edges">,
-  focusId: string,
-  options: LineageNeighborhoodOptions = {},
-): LineageNeighborhood {
-  const direction = options.direction ?? "both";
-  const { upstream, downstream } = buildAdjacency(graph.edges);
-  const up =
-    direction === "downstream"
-      ? { visited: new Set<string>(), edges: new Set<string>() }
-      : walkBfs(upstream, focusId, (edge) => edge.from, options.hops);
-  const down =
-    direction === "upstream"
-      ? { visited: new Set<string>(), edges: new Set<string>() }
-      : walkBfs(downstream, focusId, (edge) => edge.to, options.hops);
-
-  const visibleIds = new Set<string>([focusId, ...up.visited, ...down.visited]);
-  const keptEdgeIds = new Set<string>([...up.edges, ...down.edges]);
-  const nodes = graph.nodes.filter((node) => visibleIds.has(node.id));
-  const edges = graph.edges.filter((edge) => keptEdgeIds.has(edge.id));
-  const stale = propagateStaleness({ nodes, edges });
-
+/** Trace each direction separately so a shared input doesn't bring in unrelated consumers. */
+export function traceConnected(
+  edges: readonly LineageEdge[],
+  startId: string,
+  { direction = "both", hops }: NeighborhoodOptions = {},
+): LineageTrace {
+  if (direction !== "both") {
+    return walk(edges, [startId], direction, hops);
+  }
+  const up = walk(edges, [startId], "upstream", hops);
+  const down = walk(edges, [startId], "downstream", hops);
   return {
-    nodes,
-    edges,
-    upstreamIds: up.visited,
-    downstreamIds: down.visited,
-    stalePathNodeIds: stale.nodeIds,
-    stalePathEdgeIds: stale.edgeIds,
+    nodeIds: new Set([...up.nodeIds, ...down.nodeIds]),
+    edgeIds: new Set([...up.edgeIds, ...down.edgeIds]),
   };
 }
 
-type LineageNeighborhoodOptions = NeighborhoodOptions;
+/** Propagates stale or failed source health downstream across the graph. */
+export function propagateStaleness(graph: Pick<LineageGraph, "nodes" | "edges">): LineageTrace {
+  const unhealthy = graph.nodes.filter(
+    (node) => node.freshness?.status === "stale" || node.freshness?.status === "failed",
+  );
+  return walk(
+    graph.edges,
+    unhealthy.map((node) => node.id),
+    "downstream",
+  );
+}
+
+/** Keep the command's nodes and edges in their original order. */
+export function extractNeighborhood(
+  graph: LineageGraph,
+  focusId: string,
+  options: NeighborhoodOptions = {},
+): LineageGraph {
+  const { nodeIds, edgeIds } = traceConnected(graph.edges, focusId, options);
+  return {
+    ...graph,
+    nodes: graph.nodes.filter((node) => nodeIds.has(node.id)),
+    edges: graph.edges.filter((edge) => edgeIds.has(edge.id)),
+  };
+}
 
 function rawMatchesTable(node: LineageNode, table: string): boolean {
   const sought = table.toLowerCase();

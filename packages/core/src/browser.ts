@@ -348,7 +348,6 @@ export {
   LineageNode,
 } from "./lineage/schema.ts";
 export {
-  extractNeighborhood,
   LINEAGE_LAYER_LABEL,
   LINEAGE_LAYER_ORDER,
   propagateStaleness,

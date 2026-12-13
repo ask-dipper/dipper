@@ -51,6 +51,10 @@ describe("lineage.get", () => {
     expect(upIds).toEqual(
       new Set(["model:fct_orders", "model:fct_sales", "model:stg_shopify_orders__orders"]),
     );
+    expect(upResult.edges.map((edge) => edge.id).toSorted()).toEqual([
+      "model:fct_sales->model:fct_orders",
+      "model:stg_shopify_orders__orders->model:fct_orders",
+    ]);
 
     const downstream = await runCommand(
       "lineage.get",

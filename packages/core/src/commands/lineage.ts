@@ -53,13 +53,6 @@ export const lineageGet = defineCommand({
     if (focusId === undefined) {
       throw new CommandError("not_found", `No node named ${node} was found in lineage.`);
     }
-    const neighborhood = extractNeighborhood(graph, focusId, { direction, hops });
-    return {
-      result: {
-        ...graph,
-        nodes: [...neighborhood.nodes],
-        edges: [...neighborhood.edges],
-      },
-    };
+    return { result: extractNeighborhood(graph, focusId, { direction, hops }) };
   },
 });
