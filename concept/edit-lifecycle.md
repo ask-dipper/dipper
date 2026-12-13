@@ -9,7 +9,7 @@
 - History is `git log` for the app, and rollback is a revert. Clients never see git.
 - `dipper validate` runs as a pre-commit hook and in CI, and the server refuses to load an app that doesn't parse.
 
-Planned [spreadsheet edits](spreadsheets.md#what-needs-review) use the same app permissions. A workbook classifies changes by what they affect before deciding which edits need a draft.
+[Spreadsheet edits](spreadsheets.md#what-needs-review) use the same app permissions. A workbook classifies changes by what they affect before deciding which edits need a draft.
 
 ## App drafts
 
