@@ -1,4 +1,4 @@
-import { COMPARISONS, type ExampleView, type ExampleCondition } from "@dipper/core/browser";
+import type { ExampleView, ExampleCondition } from "@dipper/core/browser";
 import { useCallback, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { ConfirmRemove } from "../../components/confirm-remove.tsx";
@@ -19,11 +19,28 @@ interface Props {
   example: ExampleView;
   close: () => void;
 }
-function words({ measure, period, split, comparison, threshold }: ExampleCondition): string {
-  const when = period
-    ? ` over ${String(period.days)} completed ${period.days === 1 ? "day" : "days"} using ${period.dimension}`
-    : "";
-  return `${measure}${split === undefined ? "" : ` by ${split}`}${when} ${COMPARISONS[comparison].words} ${threshold.toLocaleString("en-US")}`;
+function fields({ measure, period, split }: ExampleCondition): string {
+  const by = split === undefined ? "" : ` by ${split}`;
+  const when = period ? ` · ${period.dimension}` : "";
+  return `${measure}${by}${when}`;
+}
+
+function Method({ example }: { example: ExampleView }) {
+  const text = example.conditionInWords ?? example.prompt;
+  const additional = text !== undefined && text !== example.description;
+  return (
+    <>
+      {additional && (
+        <>
+          <h2 className="font-semibold">
+            {example.category === "Alerts" ? "Condition" : "What it does"}
+          </h2>
+          <p className="whitespace-pre-wrap">{text}</p>
+        </>
+      )}
+      {example.condition && <p className="text-xs text-fg-2">{fields(example.condition)}</p>}
+    </>
+  );
 }
 
 function Manage({ example, close }: Props) {
@@ -73,12 +90,7 @@ function Preview({ example }: { example: ExampleView }) {
   return (
     <>
       <section className="grid gap-1">
-        <h2 className="font-semibold">
-          {example.category === "Alerts" ? "Condition" : "What it does"}
-        </h2>
-        <p className="whitespace-pre-wrap">
-          {example.condition ? words(example.condition) : (example.prompt ?? example.description)}
-        </p>
+        <Method example={example} />
         <p>Suggested schedule · {example.scheduleInWords} (workspace time)</p>
         <p className="text-fg-2">
           {example.audience} · Example only. Set up your own schedule separately.

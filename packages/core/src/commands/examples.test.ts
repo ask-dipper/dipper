@@ -103,13 +103,14 @@ it("counts every matching product and limits only the displayed names", async ()
 it("uses one accessible supply measure with its own product split and rechecks it before each trial", async () => {
   const { run } = await setup();
   const fields = (cube: string) => [
-    { name: `${cube}.avg_days_of_supply`, kind: "measure" as const },
-    { name: `${cube}.product_title`, kind: "dimension" as const },
+    { name: `${cube}.avg_days_of_supply`, kind: "measure" as const, shortTitle: "Days of supply" },
+    { name: `${cube}.product_title`, kind: "dimension" as const, shortTitle: "Product" },
   ];
   const id = "example:low";
   const get = async () => answer(ExampleView, await run("sam", "example.get", { id }));
   fake.members.set("everyone", fields("warehouse"));
   const first = await get();
+  expect(first.conditionInWords).toBe("Days of supply by Product falls below 7.");
   expect(first.condition).toMatchObject({
     measure: "warehouse.avg_days_of_supply",
     split: "warehouse.product_title",
@@ -130,7 +131,10 @@ it("uses one accessible supply measure with its own product split and rechecks i
     error: { code: "conflict" },
   });
   fake.members.set("everyone", [...fields("warehouse"), ...fields("other")]);
-  expect((await get()).ready).toBe(false);
+  const ambiguous = await get();
+  expect(ambiguous.ready).toBe(false);
+  expect(ambiguous.condition).toBeUndefined();
+  expect(ambiguous.conditionInWords).toBeUndefined();
   fake.members.set("everyone", [
     { name: "warehouse.avg_days_of_supply", kind: "measure" },
     { name: "other.product_title", kind: "dimension" },
