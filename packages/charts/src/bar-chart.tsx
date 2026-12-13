@@ -34,7 +34,7 @@ import { ChartSvgFrame } from "./chart-svg-frame.tsx";
 import { FixedDomains } from "./fixed-domains.tsx";
 import { useChartReveal, type ChartReveal } from "./use-chart-reveal.ts";
 import { useScheduledTooltip } from "./use-scheduled-tooltip.ts";
-import { getPrimaryYScale, normalizeYAxisId } from "./y-axis-scales.ts";
+import { normalizeYAxisId } from "./y-axis-scales.ts";
 import { categoryX } from "./x-model.ts";
 
 type BarOrientation = "vertical" | "horizontal";
@@ -116,7 +116,7 @@ function useBarValueScales(options: {
 }) {
   const { props, lines, innerWidth, innerHeight, isHorizontal, fixed } = options;
   const stacked = props.stacked === true;
-  const { valueScale, yScales } = useMemo(
+  const values = useMemo(
     () =>
       computeBarValueScales({
         data: props.data,
@@ -144,12 +144,7 @@ function useBarValueScales(options: {
     () => buildStackOffsets(props.data, lines, stacked),
     [props.data, lines, stacked],
   );
-  return {
-    valueScale,
-    yScales,
-    primaryYScale: getPrimaryYScale(yScales, valueScale),
-    stackOffsets,
-  };
+  return { ...values, stackOffsets };
 }
 
 function extractBarConfigs(children: ReactNode): LineConfig[] {
@@ -202,9 +197,8 @@ function computeBarTooltipPositions(
   barPos: number,
   scales: ReturnType<typeof useBarScales>,
 ): { readonly xPositions: Record<string, number>; readonly yPositions: Record<string, number> } {
-  const { lines, x, isHorizontal, stackOffsets, yScales, valueScale, primaryYScale } = scales;
+  const { lines, x, isHorizontal, stackOffsets, yScales, yScale } = scales;
   const stacked = stackOffsets !== undefined;
-  const fallbackScale = isHorizontal ? valueScale : primaryYScale;
   const bandWidth = x.scale.bandwidth();
   const yPositions: Record<string, number> = {};
   const xPositions: Record<string, number> = {};
@@ -219,7 +213,7 @@ function computeBarTooltipPositions(
     if (typeof value !== "number") {
       return;
     }
-    const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? fallbackScale;
+    const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? yScale;
     const scaled = axisScale(stacked ? (offsets?.get(line.dataKey) ?? 0) + value : value);
     const slotCenter = barPos + idx * (itemSize + groupGap) + itemSize / 2;
     if (isHorizontal) {
@@ -297,7 +291,7 @@ function buildBarContextValue(options: {
   return {
     data: props.data,
     x: scales.x,
-    yScale: scales.isHorizontal ? scales.valueScale : scales.primaryYScale,
+    yScale: scales.yScale,
     yScales: scales.yScales,
     width,
     height,

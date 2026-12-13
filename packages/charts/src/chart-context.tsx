@@ -1,6 +1,5 @@
 "use client";
 
-import type { scaleLinear } from "@visx/scale";
 import type { Transition } from "motion/react";
 import {
   createContext,
@@ -15,11 +14,9 @@ import {
 } from "react";
 import type { ChartReveal } from "./use-chart-reveal.ts";
 import type { XModel } from "./x-model.ts";
-import { DEFAULT_Y_AXIS_ID, type LineConfig } from "./y-axis-scales.ts";
+import { type LineConfig, normalizeYAxisId, type YScale, type YScales } from "./y-axis-scales.ts";
 
 export type { LineConfig } from "./y-axis-scales.ts";
-
-type ScaleLinear<Output> = ReturnType<typeof scaleLinear<Output>>;
 
 // CSS variable references for theming
 export const chartCssVars = {
@@ -86,14 +83,10 @@ export interface TooltipState {
   readonly setTooltipData: Dispatch<SetStateAction<TooltipData | null>>;
 }
 
-export interface ChartContextValue extends TooltipState, ChartReveal {
+export interface ChartContextValue extends TooltipState, ChartReveal, YScales {
   data: Record<string, unknown>[];
   /** Where each row sits across the plot (x-model.ts). */
   x: XModel;
-  /** Primary (left) y-scale — alias for `yScales[DEFAULT_Y_AXIS_ID]`. */
-  yScale: ScaleLinear<number>;
-  /** Per-axis y-scales keyed by `yAxisId`. */
-  yScales: Record<string, ScaleLinear<number>>;
   width: number;
   height: number;
   innerWidth: number;
@@ -226,10 +219,9 @@ export function useChartStable(): ChartStableContextValue {
 }
 
 /** Y-scale for a series axis (`yAxisId` on Line / Area / YAxis). */
-export function useYScale(yAxisId?: string | number): ScaleLinear<number> {
+export function useYScale(yAxisId?: string | number): YScale {
   const { yScales, yScale } = useChartStable();
-  const id = yAxisId === undefined || yAxisId === "" ? DEFAULT_Y_AXIS_ID : String(yAxisId);
-  return yScales[id] ?? yScale;
+  return yScales[normalizeYAxisId(yAxisId)] ?? yScale;
 }
 
 /** Only marks that follow the pointer subscribe here. A null value hides the tooltip. */

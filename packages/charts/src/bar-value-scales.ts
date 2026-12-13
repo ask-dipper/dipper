@@ -3,9 +3,8 @@ import type { ReactNode } from "react";
 import type { LineConfig } from "./chart-context.tsx";
 import { includeReferenceLines } from "./reference-line.tsx";
 import { stackOffsetsOf } from "./stack-offsets.ts";
-import { buildYScalesForLines, wrapSingleYScale } from "./y-axis-scales.ts";
-
-type ScaleLinear = ReturnType<typeof scaleLinear<number>>;
+import { buildYScales, type YDomain, type YScales } from "./y-axis-scales.ts";
+import { computeYDomainsByAxis } from "./y-domain-utils.ts";
 
 function computeStackExtent(
   data: readonly Record<string, unknown>[],
@@ -50,14 +49,6 @@ function scanSeriesBounds(
   return { min, max };
 }
 
-function domainPair(values: readonly number[]): [number, number] {
-  return [values[0] ?? 0, values[1] ?? 100];
-}
-
-function nonZeroOrDefault(value: number, fallback: number): number {
-  return value !== 0 ? value : fallback;
-}
-
 interface BarValueScaleOptions {
   readonly data: readonly Record<string, unknown>[];
   readonly series: readonly LineConfig[];
@@ -69,72 +60,31 @@ interface BarValueScaleOptions {
   readonly fixed: Readonly<Record<string, [number, number]>>;
 }
 
-function buildVerticalBarYScales(
-  options: BarValueScaleOptions,
-  stackExtent: { readonly min: number; readonly max: number },
-  maxVal: number,
-): Record<string, ScaleLinear> {
-  const { data, series, children, innerHeight, stacked, fixed } = options;
-  const scales = buildYScalesForLines({
-    lines: series,
-    data,
-    innerHeight,
-    resolveDomain: (dataKeys) => {
-      if (stacked) {
-        return [stackExtent.min * 1.1, maxVal * 1.1];
-      }
-      const { min, max } = scanSeriesBounds(data, dataKeys);
-      return max === 0 && min === 0 ? [0, 110] : [min * 1.1, max * 1.1];
-    },
-  });
-  const domains = includeReferenceLines(
-    Object.fromEntries(
-      Object.entries(scales).map(([axis, scale]) => [axis, domainPair(scale.domain())]),
-    ),
-    children,
-  );
-  return Object.fromEntries(
-    Object.entries(scales).map(([axis, scale]) => {
-      const fixedDomain = fixed[axis];
-      const next =
-        fixedDomain !== undefined
-          ? scale.copy().domain(fixedDomain)
-          : scale
-              .copy()
-              .domain(domains[axis] ?? scale.domain())
-              .nice();
-      return [axis, next];
-    }),
-  );
+/** A stack fits the totals above and below zero. Grouped bars fit their individual values. */
+function barDomains({ data, series, isHorizontal, stacked }: BarValueScaleOptions) {
+  const stack = stacked ? computeStackExtent(data, series) : undefined;
+  const resolveDomain = (keys: string[]): YDomain => {
+    const { min, max } = stack ?? scanSeriesBounds(data, keys);
+    // Grouped columns use exactly 110 here. Padding 100 by 10% puts the end just past
+    // 110, which the scale rounds up to 120 for horizontal bars and stacks.
+    if (!stacked && !isHorizontal && min === 0 && max === 0) {
+      return [0, 110];
+    }
+    const upper = max === 0 && (stacked || min === 0) ? 100 : max;
+    return [min * 1.1, upper * 1.1];
+  };
+  return isHorizontal
+    ? { left: resolveDomain(series.map((line) => line.dataKey)) }
+    : computeYDomainsByAxis({ lines: series, resolveDomain });
 }
 
-export function computeBarValueScales(options: BarValueScaleOptions): {
-  readonly valueScale: ScaleLinear;
-  readonly yScales: Record<string, ScaleLinear>;
-} {
-  const { data, series, children, innerWidth, innerHeight, isHorizontal, stacked, fixed } = options;
-  const stackExtent = computeStackExtent(data, series);
-  const groupedBounds = scanSeriesBounds(
-    data,
-    series.map((line) => line.dataKey),
+export function computeBarValueScales(options: BarValueScaleOptions): YScales {
+  const { children, innerWidth, innerHeight, isHorizontal, fixed } = options;
+  const domains = includeReferenceLines(barDomains(options), children);
+  const range = isHorizontal ? [0, innerWidth] : [innerHeight, 0];
+  return buildYScales(domains, (domain, axis) =>
+    scaleLinear<number>({ range, domain: fixed[axis] ?? domain, nice: fixed[axis] === undefined }),
   );
-  const maxVal = nonZeroOrDefault(stacked ? stackExtent.max : groupedBounds.max, 100);
-  const minVal = stacked ? (isHorizontal ? stackExtent.min : 0) : groupedBounds.min;
-  const hMax = minVal < 0 && !stacked ? groupedBounds.max : maxVal;
-
-  const leftDomain = includeReferenceLines({ left: [minVal * 1.1, hMax * 1.1] }, children)["left"];
-  const fixedLeft = fixed["left"];
-  const resolvedLeft = fixedLeft ?? leftDomain;
-  const valueScale = scaleLinear({
-    range: isHorizontal ? [0, innerWidth] : [innerHeight, 0],
-    ...(resolvedLeft === undefined ? {} : { domain: resolvedLeft }),
-    nice: fixedLeft === undefined,
-  });
-
-  if (isHorizontal) {
-    return { valueScale, yScales: wrapSingleYScale(valueScale) };
-  }
-  return { valueScale, yScales: buildVerticalBarYScales(options, stackExtent, maxVal) };
 }
 
 export function buildStackOffsets(

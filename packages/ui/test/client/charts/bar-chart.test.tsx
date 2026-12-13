@@ -17,6 +17,27 @@ function hoverBar(bar: Element, clientX: number) {
   fireEvent.mouseMove(bar, { clientX, clientY: 10 });
 }
 
+function ValueDomain() {
+  const { yScale } = useChart();
+  return <text>{yScale.domain().join(", ")}</text>;
+}
+
+it("keeps the existing rounded bounds for bars whose values are all zero", async () => {
+  const data = [{ name: "First", a: 0 }];
+  const chart = (orientation: "horizontal" | "vertical", stacked: boolean) => (
+    <BarChart data={data} animationDuration={0} orientation={orientation} stacked={stacked}>
+      <Bar dataKey="a" />
+      <ValueDomain />
+    </BarChart>
+  );
+  const { rerender } = render(chart("vertical", false));
+  expect(await screen.findByText("0, 110")).toBeDefined();
+  rerender(chart("horizontal", false));
+  expect(screen.getByText("0, 120")).toBeDefined();
+  rerender(chart("vertical", true));
+  expect(screen.getByText("0, 120")).toBeDefined();
+});
+
 function HoverPoint() {
   const { tooltipData } = useChart();
   return (
