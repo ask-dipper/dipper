@@ -211,6 +211,8 @@ What this says:
   renders the route it is given, and pages still use the shell's slots and headings.
 - **Chat and the shell share navigation.** The shell hosts the chat dock. Both read links, route
   information, and keyboard shortcuts from `navigation/`.
+- **Name scoring is shared.** Chat, search, Apps, and Metrics use `data/name-score.ts`.
+  Chat ranks names it already matched. The other three also try one spelling correction.
 - **The layout assembles tiles.** Both the layout and tiles use the shared app edit contract in
   `data/app-edit.ts`. Error feedback belongs to `states/`, which the components can render.
 - **Some tiles compose page services.** The card frame uses page data and chat actions, and

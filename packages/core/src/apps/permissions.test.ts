@@ -106,14 +106,12 @@ describe("who can change an app", () => {
 describe("a scope", () => {
   it("never opens an app, even one an old file shares with it", () => {
     const shared = { access: { visibility: "restricted" as const, groups: ["pii"] } };
-    const holder = {
+    const holder = person({
       email: "kim@acme.com",
-      role: "viewer" as const,
-      admin: false,
-      support: false,
+      role: "viewer",
       groups: ["everyone", "pii"],
       scopes: ["pii"],
-    };
+    });
     expect(canSee(shared, holder)).toBe(false);
     expect(
       canSee(

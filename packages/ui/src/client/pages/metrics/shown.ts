@@ -1,7 +1,7 @@
 // What the Metrics page lists, and in what order: every metric but targets, which show under
 // their metric, in areas named after their cubes, narrowed by what the person typed.
 import type { Metric } from "@dipper/core/browser";
-import { matchScore } from "../../shell/search/score.ts";
+import { matchScore } from "../../data/name-score.ts";
 
 /** The metrics with rows of their own. A target shows under its metric; unlisted metrics show on request. */
 export function listedMetrics(metrics: readonly Metric[], includeUnlisted = false): Metric[] {

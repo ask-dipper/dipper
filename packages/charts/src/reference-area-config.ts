@@ -5,7 +5,6 @@ export interface ReferenceAreaConfig {
   readonly yAxisId: string;
   readonly y1?: number | undefined;
   readonly y2?: number | undefined;
-  readonly axisLabelColor?: string | undefined;
 }
 
 function getChildComponentName(child: ReactElement): string {
@@ -32,9 +31,7 @@ function readReferenceAreaConfig(props: unknown): ReferenceAreaConfig | null {
     typeof rawYAxisId === "string" || typeof rawYAxisId === "number" ? rawYAxisId : undefined;
   const y1 = typeof record["y1"] === "number" ? record["y1"] : undefined;
   const y2 = typeof record["y2"] === "number" ? record["y2"] : undefined;
-  const axisLabelColor =
-    typeof record["axisLabelColor"] === "string" ? record["axisLabelColor"] : undefined;
-  return { yAxisId: normalizeYAxisId(yAxisId), y1, y2, axisLabelColor };
+  return { yAxisId: normalizeYAxisId(yAxisId), y1, y2 };
 }
 
 function readChildrenProp(props: unknown): ReactNode {
@@ -45,7 +42,7 @@ function readChildrenProp(props: unknown): ReactNode {
   return isValidElement(children) || Array.isArray(children) ? children : null;
 }
 
-/** Collect {@link ReferenceArea} props from chart children for axis label styling. */
+/** Collect {@link ReferenceArea} props from chart children to keep their values on scale. */
 export function extractReferenceAreaConfigs(children: ReactNode): ReferenceAreaConfig[] {
   const configs: ReferenceAreaConfig[] = [];
   const visit = (node: ReactNode): void => {

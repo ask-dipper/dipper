@@ -150,7 +150,7 @@ function useScatterScales(
       }),
     [data, xLabelKey],
   );
-  return { x, referenceAreas, yScales, yScale, xLabels };
+  return { x, yScales, yScale, xLabels };
 }
 
 function buildScatterContext(

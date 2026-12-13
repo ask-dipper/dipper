@@ -1,7 +1,5 @@
-// How well a typed query matches a name (concept/interface.md, "Search"; concept/chat.md,
-// "Metric names while typing"). The search box and the chat's metric menu share this scorer, so a
-// word finds the same things in both. It is cmdk's fuzzy scorer, which forgives a skipped letter
-// or two swapped ones, plus one wrong or extra letter.
+// Chat ranks the meanings of a matched name with nameScore (concept/chat.md).
+// Search, Apps and Metrics also try one extra typo with matchScore (concept/interface.md).
 import { defaultFilter } from "cmdk";
 
 /** Shorter queries get no typo: one letter off "tax" is a different word. */
