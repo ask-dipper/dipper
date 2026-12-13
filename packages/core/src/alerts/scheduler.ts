@@ -94,7 +94,7 @@ async function send(parts: Parts, message: AlertMessage): Promise<boolean> {
 async function readsPersonal(alert: Alert, context: Context): Promise<boolean> {
   try {
     const meta = await visibleMeta(context);
-    const flagged = personalMembers(meta, []);
+    const flagged = personalMembers(meta);
     return membersOf(alert.query).some((member) => flagged.has(member));
   } catch (error) {
     if (error instanceof CommandError) {

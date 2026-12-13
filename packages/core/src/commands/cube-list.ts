@@ -7,7 +7,7 @@ import { readAccessFile } from "../access/file.ts";
 import { defineCommand } from "../command.ts";
 import { loadMeta, type Meta } from "../cube/client.ts";
 import { visibleMeta } from "../cube/request.ts";
-import { personalMembers } from "../cube/personal.ts";
+import { maskedMembers } from "../cube/personal.ts";
 import { titleOf, wordingOf, type MetaMember } from "../cube/wording.ts";
 import { calculationsOf } from "../cubes/calculation.ts";
 import { joinsOf } from "../cubes/joins.ts";
@@ -46,7 +46,7 @@ export const cubeList = defineCommand({
       readModel(repoDir).catch((): Located[] => []),
       readModelReach(repoDir),
     ]);
-    const list = cubesOf(own, whole, personalMembers(own, person.groups));
+    const list = cubesOf(own, whole, maskedMembers(own, person.scopes));
     return { result: withModel(list, model, reach) };
   },
 });

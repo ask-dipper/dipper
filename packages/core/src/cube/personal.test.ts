@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { displayFor, personalMembers, refuseProbes } from "./personal.ts";
+import { displayFor, maskedMembers, personalMembers, refuseProbes } from "./personal.ts";
 
 const model = {
   cubes: [
@@ -18,11 +18,14 @@ const flagged = ["orders.last_email", "orders.customer_email", "orders.signed_up
 
 describe("personalMembers", () => {
   it("lists the measures and dimensions flagged exactly true", () => {
-    expect([...personalMembers(model, ["everyone", "finance"])]).toEqual(flagged);
+    expect([...personalMembers(model)]).toEqual(flagged);
   });
 
-  it("lists none for a person with the pii scope, who sees them all", () => {
-    expect([...personalMembers(model, ["everyone", "pii"])]).toEqual([]);
+  it("masks all flagged members without pii and keeps their flags even when a person holds pii", () => {
+    expect([...maskedMembers(model, undefined)]).toEqual(flagged);
+    expect([...maskedMembers(model, ["everyone", "finance"])]).toEqual(flagged);
+    expect([...maskedMembers(model, ["everyone", "pii"])]).toEqual([]);
+    expect([...personalMembers(model)]).toEqual(flagged);
   });
 });
 

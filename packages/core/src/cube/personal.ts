@@ -6,9 +6,8 @@ import Type, { type Static } from "typebox";
 import { Compile } from "typebox/compile";
 import type { Cell } from "./schema.ts";
 import { CommandError } from "../errors.ts";
+import { seesContacts } from "../privacy/mask.ts";
 
-/** The scope that sees personal data (concept/access.md#people-groups-and-scopes). */
-const PII_GROUP = "pii";
 /** What a flagged member's values show as for everyone else. */
 const HIDDEN = "[hidden]";
 
@@ -27,12 +26,9 @@ interface Model {
   }[];
 }
 
-/** The flagged members whose values the groups may not see. None for a person with the pii scope. */
-export function personalMembers(model: Model, groups: readonly string[]): ReadonlySet<string> {
+/** Every flagged member. Alert messages withhold these values even for an owner who holds pii. */
+export function personalMembers(model: Model): ReadonlySet<string> {
   const personal = new Set<string>();
-  if (groups.includes(PII_GROUP)) {
-    return personal;
-  }
   for (const cube of model.cubes) {
     for (const members of [cube.measures, cube.dimensions]) {
       for (const member of members) {
@@ -43,6 +39,14 @@ export function personalMembers(model: Model, groups: readonly string[]): Readon
     }
   }
   return personal;
+}
+
+/** Which flagged members to mask. Cube passes scopes and groups in one list. */
+export function maskedMembers(
+  model: Model,
+  scopes: readonly string[] | undefined,
+): ReadonlySet<string> {
+  return seesContacts(scopes) ? new Set() : personalMembers(model);
 }
 
 /** Refuses a query that filters or sorts by a member in `personal`. */

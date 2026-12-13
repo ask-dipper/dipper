@@ -14,7 +14,7 @@ import {
   type LoadQuery,
   type QueryResult,
 } from "./schema.ts";
-import { displayFor, memberOf, personalMembers, refuseProbes } from "./personal.ts";
+import { displayFor, maskedMembers, memberOf, refuseProbes } from "./personal.ts";
 import { queryReader } from "./column-page.ts";
 import type { DirectPage, FirstPageReader } from "./native-reader.ts";
 import { CommandError } from "../errors.ts";
@@ -353,7 +353,7 @@ function memberList(meta: Meta, groups: readonly string[]): MemberList {
       return visible;
     },
     get facts() {
-      facts ??= { measures: measureFactsOf(meta), personal: personalMembers(meta, groups), meta };
+      facts ??= { measures: measureFactsOf(meta), personal: maskedMembers(meta, groups), meta };
       return facts;
     },
   };
