@@ -127,3 +127,51 @@ it("keeps both audiences when a parent is deleted, purges exclusive notes and un
     result: { mentionedIn: [] },
   });
 });
+
+it("never reactivates stale evidence when a changed checklist is deleted", async () => {
+  const { call } = await libraryFixture();
+  const list = answer(Checklist, await call("li", "collection.start", { id: "collection:stock" }));
+  const { id, version } = answer(
+    NoteDetail,
+    await call("li", "note.save", {
+      ...decision(list.id),
+      onChange: true,
+    }),
+  );
+  const checked = answer(
+    NoteDetail,
+    await call("li", "note.verify", {
+      id,
+      version,
+      evidence: "Checked the selected steps.",
+    }),
+  );
+  expect(checked.status).toBe("Verified");
+  expect(await call("li", "note.link", { from: "app:sales", to: id })).toMatchObject({ ok: true });
+  const changed = answer(
+    Checklist,
+    await call("li", "collection.change", {
+      id: list.id,
+      version: list.version,
+      step: "example:buy",
+      action: "Skip",
+    }),
+  );
+  const read = async () => answer(NoteDetail, await call("li", "note.get", { id }));
+  expect((await read()).status).toBe("Stale");
+  expect(
+    await call("li", "collection.remove", { id: list.id, version: changed.version }),
+  ).toMatchObject({ ok: true });
+  const kept = await read();
+  expect(kept).toMatchObject({ status: "Stale", checks: checked.checks, preserved: true });
+  const lookup = await call("li", "note.resolve", { text: `@${id}` });
+  expect(lookup).toMatchObject({ result: [{ id, status: "Stale" }] });
+  expect(JSON.stringify(lookup)).not.toContain(checked.body);
+  expect(
+    await call("li", "note.verify", {
+      id,
+      version: kept.version,
+      evidence: "Confirmed independently after the change.",
+    }),
+  ).toMatchObject({ result: { status: "Verified" } });
+});

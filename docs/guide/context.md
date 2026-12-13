@@ -46,6 +46,7 @@ deadlines keep running. Select Invalidate on change to require a fresh check aft
 Delete app removes its notes too. If another item links to a note, the note survives in
 standalone Context for review with its previous access restrictions. **Always include**
 changes to **Reference** so guidance for a deleted app won’t apply to every chat.
+If the check depended on that app staying the same, verify the note again.
 A link alone never gives someone permission to read the note.
 
 ### Which sources did the answer use?
