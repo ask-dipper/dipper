@@ -44,7 +44,8 @@ import { lockedMessage, inputProblem } from "./commands.ts";
 import { Frame } from "./frame.tsx";
 import { EditRange, Inspector, tone } from "./inspector.tsx";
 
-interface SheetProps {
+export interface SheetProps {
+  displayTools?: ReactNode;
   actions: ReactNode;
   outlook: () => void;
   plan: PlanProps;
@@ -85,6 +86,7 @@ function sampleSelection(id: string, plan: PlanProps) {
   }
 }
 export function Spreadsheet({
+  displayTools,
   actions,
   outlook,
   plan,
@@ -145,6 +147,20 @@ export function Spreadsheet({
       saved.set(sheet.name, { left: el.scrollLeft, top: el.scrollTop });
     };
   }, [sheet.name]);
+  const display = displayTools !== undefined;
+  useLayoutEffect(() => {
+    if (!display || !grid.current) {
+      return;
+    }
+    const el = grid.current;
+    const observer = new ResizeObserver(() => {
+      el.querySelector("[data-selection]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+    };
+  }, [display]);
   const id = selection[0] ?? "E2";
   const cell = values.get(id);
   const areas = byCell(sheet.ranges);
@@ -331,6 +347,12 @@ export function Spreadsheet({
         aria-selected={selection.includes(key)}
         className={cn(
           "relative flex min-w-0 items-center border-r border-b border-line-faint px-2.5 text-chart-body hover:bg-hover",
+          key.startsWith("A") &&
+            "@min-[506px]/sheet:sticky @min-[506px]/sheet:left-9 @min-[506px]/sheet:z-3 @min-[506px]/sheet:bg-card",
+          key.startsWith("A") && (special || r === 1) && "@min-[506px]/sheet:bg-sunken",
+          key.startsWith("A") &&
+            selection.includes(key) &&
+            "@min-[506px]/sheet:ring-2 @min-[506px]/sheet:ring-inset @min-[506px]/sheet:ring-water-deep",
           !heading && "justify-end",
           r === 1 && title !== undefined && "bg-sunken/70 font-semibold",
           special && "bg-sunken/40 font-semibold",
@@ -450,9 +472,15 @@ export function Spreadsheet({
             "grid-cols-[minmax(0,1fr)_294px] max-md:grid-cols-[minmax(0,1fr)_min(275px,60vw)]",
         )}
       >
-        <section className="flex min-w-0 flex-col overflow-hidden bg-card">
-          <div className="flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b px-2">
+        <section
+          className={cn(
+            "flex min-w-0 flex-col overflow-hidden bg-card",
+            displayTools !== undefined && "@container/sheet",
+          )}
+        >
+          <div className="relative flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b px-2">
             {actions}
+            {displayTools}
             {actions === undefined && (
               <Button
                 variant="ghost"
@@ -493,29 +521,45 @@ export function Spreadsheet({
               <Italic />
             </Button>
             <div className="mx-1 h-5 border-r" />
-            <Button size="sm" variant="ghost" onClick={toggle}>
+            <Button
+              size="sm"
+              variant="ghost"
+              title={visible ? "Hide ranges" : "Show ranges"}
+              onClick={toggle}
+            >
               {visible ? <Eye /> : <EyeOff />}
-              {visible ? "Hide ranges" : "Show ranges"}
+              <span className="@max-[576px]/sheet:sr-only">
+                {visible ? "Hide ranges" : "Show ranges"}
+              </span>
             </Button>
-            <Button size="sm" variant="ghost" onClick={rangeDialog}>
+            <Button
+              size="sm"
+              variant="ghost"
+              title={current ? "Edit range" : "Define range"}
+              onClick={rangeDialog}
+            >
               <Scan />
-              {current ? "Edit range" : "Define range"}
+              <span className="@max-[485px]/sheet:sr-only">
+                {current ? "Edit range" : "Define range"}
+              </span>
             </Button>
             <Button
               size="sm"
               variant="ghost"
               className="ml-auto"
+              title="Named ranges"
               onClick={() => {
                 panel(true);
               }}
             >
               <List />
-              Named ranges
+              <span className="@max-[692px]/sheet:sr-only">Named ranges</span>
             </Button>
             <Button
               size="sm"
               variant="ghost"
               className="aria-pressed:bg-selected"
+              title="Inspector"
               aria-pressed={inspected}
               onClick={() => {
                 setDirectory(false);
@@ -524,7 +568,7 @@ export function Spreadsheet({
               }}
             >
               <PanelRight />
-              Inspector
+              <span className="@max-[760px]/sheet:sr-only">Inspector</span>
             </Button>
           </div>
           <div className="flex h-9 shrink-0 items-center gap-3 border-b pr-3 text-sm">
@@ -617,12 +661,15 @@ export function Spreadsheet({
                 commit(raw);
               }
             }}
-            className="relative min-h-0 flex-1 scroll-pt-[26px] scroll-pl-9 overflow-auto outline-none [container-type:inline-size]"
+            className="relative min-h-0 flex-1 scroll-pt-[26px] scroll-pl-9 overflow-auto outline-none [container-type:inline-size] @min-[506px]/sheet:scroll-pl-[198px]"
           >
             <div
               className="isolate grid select-none"
               style={{
-                gridTemplateColumns: `36px 180px repeat(${String(columns.length - 1)}, minmax(clamp(112px, calc((100cqw - 216px) / 6), 144px), 1fr))`,
+                gridTemplateColumns:
+                  displayTools !== undefined
+                    ? `36px 162px repeat(${String(columns.length - 1)}, minmax(clamp(100px, calc((100cqw - 198px) / ${sheet.name === "Forecast" ? "6" : "4"}), 144px), 1fr))`
+                    : `36px 180px repeat(${String(columns.length - 1)}, minmax(clamp(112px, calc((100cqw - 216px) / 6), 144px), 1fr))`,
                 gridTemplateRows: `26px ${rows.map((r) => (sheet.name === "Forecast" && [7, 10, 13, 18].includes(r) ? "22px" : "30px")).join(" ")}`,
               }}
             >
@@ -632,6 +679,7 @@ export function Spreadsheet({
                   key={c}
                   className={cn(
                     "sticky top-0 z-10 flex items-center justify-center border-r border-b bg-sunken text-xs text-fg-3",
+                    c === "A" && "@min-[506px]/sheet:left-9 @min-[506px]/sheet:z-15",
                     selection.some((k) => k.startsWith(c)) && "bg-selected font-semibold text-info",
                   )}
                 >
@@ -664,55 +712,58 @@ export function Spreadsheet({
                 />
               )}
               <div
+                data-selection=""
                 style={position(bounds(selection))}
                 className="pointer-events-none z-2 border-2 border-water-deep bg-selected/15"
               />
             </div>
           </div>
-          <div className="flex h-9 shrink-0 items-center gap-3 border-t bg-card px-2 text-xs whitespace-nowrap text-fg-2">
-            <nav
-              className="flex h-full min-w-0 items-center overflow-x-auto"
-              aria-label="Worksheets"
-            >
-              {sheets.map((item) => (
-                <button
-                  key={item.name}
-                  type="button"
-                  aria-pressed={item.name === sheet.name}
-                  className="h-full border-b-2 border-transparent px-3 font-medium hover:bg-hover aria-pressed:border-water-deep aria-pressed:bg-selected aria-pressed:text-info"
-                  onClick={() => {
-                    switchTab(item.name);
-                  }}
-                >
-                  {item.name}
-                </button>
-              ))}
-            </nav>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              title="Add worksheet"
-              aria-label="Add worksheet"
-              onClick={() => {
-                warn("");
-                setDirectory(false);
-                addSheet();
-              }}
-            >
-              <Plus />
-            </Button>
-            <span className="ml-auto">
-              {selection.length > 1
-                ? `${String(selection.length)} cells`
-                : protection
-                  ? "Read only"
-                  : "Editable"}
-            </span>
-            <span className="hidden border-l pl-4 lg:block" aria-live="polite">
-              Q1 net revenue{" "}
-              <strong className="ml-1 text-foreground">{money(quarter(plan.book, 0))}</strong>
-            </span>
-          </div>
+          {displayTools === undefined && (
+            <div className="flex h-9 shrink-0 items-center gap-3 border-t bg-card px-2 text-xs whitespace-nowrap text-fg-2">
+              <nav
+                className="flex h-full min-w-0 items-center overflow-x-auto"
+                aria-label="Worksheets"
+              >
+                {sheets.map((item) => (
+                  <button
+                    key={item.name}
+                    type="button"
+                    aria-pressed={item.name === sheet.name}
+                    className="h-full border-b-2 border-transparent px-3 font-medium hover:bg-hover aria-pressed:border-water-deep aria-pressed:bg-selected aria-pressed:text-info"
+                    onClick={() => {
+                      switchTab(item.name);
+                    }}
+                  >
+                    {item.name}
+                  </button>
+                ))}
+              </nav>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                title="Add worksheet"
+                aria-label="Add worksheet"
+                onClick={() => {
+                  warn("");
+                  setDirectory(false);
+                  addSheet();
+                }}
+              >
+                <Plus />
+              </Button>
+              <span className="ml-auto">
+                {selection.length > 1
+                  ? `${String(selection.length)} cells`
+                  : protection
+                    ? "Read only"
+                    : "Editable"}
+              </span>
+              <span className="hidden border-l pl-4 lg:block" aria-live="polite">
+                Q1 net revenue{" "}
+                <strong className="ml-1 text-foreground">{money(quarter(plan.book, 0))}</strong>
+              </span>
+            </div>
+          )}
         </section>
         {inspected && (
           <Inspector

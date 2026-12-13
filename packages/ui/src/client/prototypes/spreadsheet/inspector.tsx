@@ -66,7 +66,12 @@ function RangeLabel({ type, range }: { type: string; range: Area }): ReactNode {
     </span>
   );
 }
-function problem(ranges: Area[], draft: Area, old: Area | undefined, removing: boolean) {
+export function rangeProblem(
+  ranges: Area[],
+  draft: Area,
+  old: Area | undefined,
+  removing: boolean,
+): string {
   if (old && old.users.length > 0 && (removing || draft.ref !== old.ref || !draft.published)) {
     return "In use";
   }
@@ -107,7 +112,7 @@ export function EditRange({ ctx, close }: { ctx: RangeContext; close: () => void
   const message =
     duplicate && !removing
       ? "That name is already used in this workbook."
-      : problem(sheet.ranges, draft, current, removing);
+      : rangeProblem(sheet.ranges, draft, current, removing);
   const permanent = protection(draft, values);
   const inUse = message === "In use";
   function apply() {

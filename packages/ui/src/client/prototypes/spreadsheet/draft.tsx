@@ -108,7 +108,7 @@ export function Review({ base, draft, publish, discard }: ReviewProps): ReactNod
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
-          className="bg-card"
+          className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] overflow-auto bg-card max-sm:p-4"
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             keepEditing.current?.focus();
@@ -136,11 +136,11 @@ export function Review({ base, draft, publish, discard }: ReviewProps): ReactNod
               <strong>{revenue(draft)}</strong>
             </div>
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 max-sm:gap-1">
             <Button
               size="sm"
               variant="ghost"
-              className="mr-auto text-bad"
+              className="mr-auto text-bad max-sm:px-1 max-sm:text-xs"
               onClick={() => {
                 setOpen(false);
                 discard();
@@ -149,6 +149,7 @@ export function Review({ base, draft, publish, discard }: ReviewProps): ReactNod
               Discard draft
             </Button>
             <Button
+              className="max-sm:px-1 max-sm:text-xs"
               ref={keepEditing}
               size="sm"
               variant="ghost"
@@ -160,6 +161,7 @@ export function Review({ base, draft, publish, discard }: ReviewProps): ReactNod
             </Button>
             <Button
               size="sm"
+              className="max-sm:px-2 max-sm:text-xs"
               onClick={() => {
                 setOpen(false);
                 publish();
