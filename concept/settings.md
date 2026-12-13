@@ -5,6 +5,7 @@ Settings is one area with two halves, opened from the avatar menu. Everyone sees
 ## Your account
 
 - **Profile.** Name, email, and avatar. The name can be changed here. The picture is the Google account's, and without one the avatar shows initials. The email comes from sign-in and can't be changed here. Role and groups are shown read-only, with the admin who can change them.
+  - The proposed [person profile and references](context.md#profiles-and-references) add responsibilities, ownership and permitted mentions. They do not make private preferences visible to other people.
 - **Appearance.** Light, Dark, or System, and an accent color from tested presets. Both apply to this browser only. Chart palettes are the workspace's, set by admins.
 - **Tokens.** Personal API tokens ([external MCP](external-mcp.md)): create with a lifetime of 7, 30, or 90 days, see each once, see when each was last used, and revoke.
 

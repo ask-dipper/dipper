@@ -60,6 +60,8 @@ history or use this operation to process a shopper's deletion request.
 - Its text and images, including the agent's screenshots, stay in the Pi Durable store until the client leaves. Pi Durable's transcript entries are append-only, and it has no way to remove one.
 - Removing the text would need one storage file per conversation, deleted with it. That is not built.
 
+The proposed [working notes](context.md#chat-and-working-memory) have their own short lifetime. They cannot be a way to retrieve a deleted conversation. Removing a conversation must also remove its owned context and invalidate access to evidence available only through it. A separately approved note has its own [home and lifecycle](context.md#access-and-lifecycle).
+
 ## Agreements
 
 - Each client signs a data processing agreement with me. It says I read a conversation only when someone sends it with feedback ([reading conversations](measurement.md#reading-conversations)). It lists Fireworks, Anthropic, GitHub, and Postmark as subprocessors. TypeSafe joins that list, with zero data retention turned on, before a client's stack gets its key. The text of feedback the support account files with `feedback.file` goes to GitHub, in Dipper's own repo, and the agent is told to leave out the brand's figures and customer details ([chat](chat.md#feedback)).
