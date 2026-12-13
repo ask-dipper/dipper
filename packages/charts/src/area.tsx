@@ -30,7 +30,7 @@ export function Area({
   fill = chartCssVars.linePrimary,
   curve = curveNatural,
 }: AreaProps): ReactNode {
-  const { renderData, x } = useChartStable();
+  const { data, x } = useChartStable();
   const yScale = useYScale(yAxisId);
   const fade = useSeriesFade(dataKey);
 
@@ -52,7 +52,7 @@ export function Area({
   return (
     <AreaPath
       curve={curve}
-      data={renderData}
+      data={data}
       defined={(datum) => Number.isFinite(getY(datum, dataKey))}
       fill={fill}
       pointerEvents="none"

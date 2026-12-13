@@ -2,22 +2,17 @@
 
 import { scaleLinear } from "@visx/scale";
 import type { Transition } from "motion/react";
-import { memo, type ReactNode, useContext, useEffect, useId, useMemo } from "react";
-import { DEFAULT_ANIMATION_EASING, DEFAULT_CHART_ENTER_TRANSITION } from "./animation.ts";
-import {
-  ChartProvider,
-  type LineConfig,
-  type Margin,
-  type TooltipState,
-} from "./chart-context.tsx";
+import { memo, type ReactNode, useContext, useId, useMemo } from "react";
+import { DEFAULT_CHART_ENTER_TRANSITION } from "./animation.ts";
+import { ChartProvider, type LineConfig, type TooltipState } from "./chart-context.tsx";
 import { dateBucketFormatter, shortDateFmt } from "./chart-formatters.ts";
-import { type ChartPhase, isChartInteractionPhase } from "./chart-phase.ts";
 import { ChartRevealClip } from "./chart-reveal-clip.tsx";
 import { ChartSvgFrame } from "./chart-svg-frame.tsx";
 import { FixedDomains } from "./fixed-domains.tsx";
 import { includeReferenceLines } from "./reference-line.tsx";
+import type { TimeSeriesChartInnerProps as FrameProps } from "./time-series-chart-frame.tsx";
 import { useChartInteraction } from "./use-chart-interaction.ts";
-import { useChartPhaseOrchestrator } from "./use-chart-phase-orchestrator.ts";
+import { useChartReveal, type ChartReveal } from "./use-chart-reveal.ts";
 import { buildYScalesFromDomains, getPrimaryYScale } from "./y-axis-scales.ts";
 import { computeYDomainsByAxis } from "./y-domain-utils.ts";
 import {
@@ -105,24 +100,9 @@ function buildXLabels(
   return data.map((row) => (x.kind === "number" ? String(x.value(row)) : x.key(row)));
 }
 
-export interface TimeSeriesChartInnerProps {
-  readonly width: number;
-  readonly height: number;
-  readonly data: Record<string, unknown>[];
-  readonly xDataKey: string;
-  readonly xLabelKey?: string | undefined;
-  readonly xKind?: XKind | undefined;
-  readonly margin: Margin;
-  readonly animationDuration: number;
-  readonly animationEasing?: string | undefined;
-  readonly enterTransition?: Transition | undefined;
-  readonly revealSignature?: string | undefined;
-  readonly children: ReactNode;
-  readonly containerRef: React.RefObject<HTMLDivElement | null>;
+interface TimeSeriesChartInnerProps extends FrameProps {
   readonly lines: LineConfig[];
-  readonly domainLines?: LineConfig[] | undefined;
   readonly clipPathId: string;
-  readonly onPhaseChange?: ((phase: ChartPhase) => void) | undefined;
 }
 
 export function TimeSeriesChartInner(props: TimeSeriesChartInnerProps): ReactNode {
@@ -173,7 +153,7 @@ function useTimeSeriesScales(
     scaleLinear({ range: [innerHeight, 0], domain: [0, 100], nice: true }),
   );
   const xLabels = useMemo(() => buildXLabels(data, x, xLabelKey), [data, x, xLabelKey]);
-  return { x, yDomainTargetByAxis, yScales, yScale, xLabels };
+  return { x, yScales, yScale, xLabels };
 }
 
 /** The width each row has across the plot: a band each, or a gap between each pair of numbers. */
@@ -186,11 +166,7 @@ function buildTimeSeriesContext(
   props: TimeSeriesChartInnerProps,
   scales: ReturnType<typeof useTimeSeriesScales>,
   interaction: TooltipState,
-  lifecycle: {
-    readonly chartPhase: ChartPhase;
-    readonly isLoaded: boolean;
-    readonly revealEpoch: number;
-  },
+  reveal: ChartReveal,
 ) {
   const { width, height, data, margin, animationDuration, lines } = props;
   const innerWidth = width - margin.left - margin.right;
@@ -198,9 +174,8 @@ function buildTimeSeriesContext(
   return {
     ...scales,
     ...interaction,
-    ...lifecycle,
+    ...reveal,
     data,
-    renderData: data,
     width,
     height,
     innerWidth,
@@ -210,7 +185,6 @@ function buildTimeSeriesContext(
     containerRef: props.containerRef,
     lines,
     animationDuration,
-    animationEasing: props.animationEasing ?? DEFAULT_ANIMATION_EASING,
     enterTransition: props.enterTransition,
   };
 }
@@ -225,43 +199,6 @@ function resolveEnterTransition(
   );
 }
 
-function buildRevealClipDef(options: {
-  readonly enabled: boolean;
-  readonly chartPhase: ChartPhase;
-  readonly clipPathId: string;
-  readonly enterTransition: Transition | undefined;
-  readonly animationDuration: number;
-  readonly innerHeight: number;
-  readonly innerWidth: number;
-  readonly revealEpoch: number;
-}): ReactNode {
-  if (!options.enabled) {
-    return null;
-  }
-  return (
-    <ChartRevealClip
-      animating={options.chartPhase === "revealing"}
-      clipPathId={options.clipPathId}
-      enterTransition={resolveEnterTransition(options.enterTransition, options.animationDuration)}
-      height={options.innerHeight + 20}
-      revealEpoch={options.revealEpoch}
-      targetWidth={options.innerWidth}
-    />
-  );
-}
-
-function useTimeSeriesPhase(
-  animationDuration: number,
-  revealSignature: string,
-  onPhaseChange: ((phase: ChartPhase) => void) | undefined,
-) {
-  const phaseState = useChartPhaseOrchestrator({ animationDuration, revealSignature });
-  useEffect(() => {
-    onPhaseChange?.(phaseState.chartPhase);
-  }, [phaseState.chartPhase, onPhaseChange]);
-  return phaseState;
-}
-
 const TimeSeriesChartCore = memo(function TimeSeriesChartCoreImpl(
   props: TimeSeriesChartInnerProps,
 ) {
@@ -271,40 +208,30 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCoreImpl(
   const innerWidth = width - margin.left - margin.right;
   const innerHeight = height - margin.top - margin.bottom;
 
-  const { chartPhase, revealEpoch, isLoaded } = useTimeSeriesPhase(
-    animationDuration,
-    props.revealSignature ?? "",
-    props.onPhaseChange,
-  );
+  const reveal = useChartReveal(animationDuration);
   const scales = useTimeSeriesScales(props, innerWidth, innerHeight, fixed);
   const interaction = useChartInteraction({
     mode: "time-series",
-    canInteract: isLoaded && isChartInteractionPhase(chartPhase),
+    canInteract: reveal.isLoaded,
     data,
     lines,
     margin,
     ...scales,
   });
   const useClipReveal = data.length > 1 && innerWidth > 0 && animationDuration > 0;
-  const extraDefs = buildRevealClipDef({
-    enabled: useClipReveal,
-    chartPhase,
-    clipPathId: uniqueClipPathId,
-    enterTransition: props.enterTransition,
-    animationDuration,
-    innerHeight,
-    innerWidth,
-    revealEpoch,
-  });
+  const extraDefs = useClipReveal ? (
+    <ChartRevealClip
+      animating={!reveal.isLoaded}
+      clipPathId={uniqueClipPathId}
+      enterTransition={resolveEnterTransition(props.enterTransition, animationDuration)}
+      height={innerHeight + 20}
+      revealEpoch={reveal.revealEpoch}
+      targetWidth={innerWidth}
+    />
+  ) : null;
 
   return (
-    <ChartProvider
-      value={buildTimeSeriesContext(props, scales, interaction, {
-        chartPhase,
-        isLoaded,
-        revealEpoch,
-      })}
-    >
+    <ChartProvider value={buildTimeSeriesContext(props, scales, interaction, reveal)}>
       <ChartSvgFrame
         boundsClipPadY={2}
         extraDefs={extraDefs}

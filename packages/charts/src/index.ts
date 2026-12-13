@@ -9,7 +9,6 @@ export { BarXAxis } from "./bar-x-axis.tsx";
 export { Bar } from "./bar.tsx";
 export { ChartProvider, chartCssVars, useChart, useChartStable } from "./chart-context.tsx";
 export type { ChartContextValue, LineConfig, TooltipData } from "./chart-context.tsx";
-export { DEFAULT_CHART_LIFECYCLE } from "./chart-phase.ts";
 export { FixedDomains, LogAxes } from "./fixed-domains.tsx";
 export { Grid } from "./grid.tsx";
 export { BarCategoryAxis, BarValueAxis, HorizontalBarChart } from "./horizontal-bar-axes.tsx";

@@ -231,7 +231,7 @@ export function Scatter(props: ScatterProps): ReactNode {
       <RevealingDots
         dataKey={dataKey}
         points={points}
-        revealEpoch={chart.revealEpoch ?? 0}
+        revealEpoch={chart.revealEpoch}
         style={dotStyle}
       />
     );

@@ -11,12 +11,10 @@ import {
   type RefObject,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
 } from "react";
 import { twMerge } from "tailwind-merge";
-import { DEFAULT_ANIMATION_EASING } from "./animation.ts";
 import { BAR_GAP } from "./band-slots.ts";
 import { BarActions, moveBarFocus } from "./bar-actions.ts";
 import { buildStackOffsets, computeBarValueScales } from "./bar-value-scales.ts";
@@ -32,10 +30,9 @@ import {
   type TooltipState,
   useMargin,
 } from "./chart-context.tsx";
-import { type ChartPhase, DEFAULT_CHART_LIFECYCLE } from "./chart-phase.ts";
 import { ChartSvgFrame } from "./chart-svg-frame.tsx";
 import { FixedDomains } from "./fixed-domains.tsx";
-import { useChartPhaseOrchestrator } from "./use-chart-phase-orchestrator.ts";
+import { useChartReveal, type ChartReveal } from "./use-chart-reveal.ts";
 import { useScheduledTooltip } from "./use-scheduled-tooltip.ts";
 import { getPrimaryYScale, normalizeYAxisId } from "./y-axis-scales.ts";
 import { categoryX } from "./x-model.ts";
@@ -48,16 +45,13 @@ export interface BarChartProps {
   readonly xDataKey?: string | undefined;
   readonly margin?: Partial<Margin> | undefined;
   readonly animationDuration?: number | undefined;
-  readonly animationEasing?: string | undefined;
   readonly enterTransition?: Transition | undefined;
-  readonly revealSignature?: string | undefined;
   readonly aspectRatio?: string | undefined;
   readonly className?: string | undefined;
   readonly orientation?: BarOrientation | undefined;
   readonly stacked?: boolean | undefined;
   readonly stackGap?: number | undefined;
   readonly children?: ReactNode | undefined;
-  readonly onPhaseChange?: ((phase: ChartPhase) => void) | undefined;
   /**
    * The left margin for a chart this wide, measured with the box's font: room for a horizontal
    * chart's category names. It wins over `margin.left`.
@@ -296,16 +290,12 @@ function buildBarContextValue(options: {
   readonly innerHeight: number;
   readonly columnWidth: number;
   readonly tooltip: TooltipState;
-  readonly isLoaded: boolean;
-  readonly revealEpoch: number;
+  readonly reveal: ChartReveal;
 }) {
-  const { core, scales, innerWidth, innerHeight, columnWidth, tooltip, isLoaded, revealEpoch } =
-    options;
+  const { core, scales, innerWidth, innerHeight, columnWidth, tooltip, reveal } = options;
   const { props, width, height, margin, containerRef } = core;
   return {
-    ...DEFAULT_CHART_LIFECYCLE,
     data: props.data,
-    renderData: props.data,
     x: scales.x,
     yScale: scales.isHorizontal ? scales.valueScale : scales.primaryYScale,
     yScales: scales.yScales,
@@ -318,11 +308,9 @@ function buildBarContextValue(options: {
     ...tooltip,
     containerRef,
     lines: scales.lines,
-    isLoaded,
+    ...reveal,
     animationDuration: props.animationDuration ?? 1100,
-    animationEasing: props.animationEasing ?? DEFAULT_ANIMATION_EASING,
     enterTransition: props.enterTransition,
-    revealEpoch,
     xLabels: scales.xLabels,
     orientation: props.orientation ?? "vertical",
     stacked: props.stacked === true,
@@ -354,13 +342,7 @@ const ChartCore = memo(function ChartCoreImpl(core: ChartCoreProps) {
   const columnWidth =
     data.length < 1 ? 0 : (scales.isHorizontal ? innerHeight : innerWidth) / data.length;
   const staggerMs = data.length > 1 ? animationDuration * 0.4 : 0;
-  const { chartPhase, revealEpoch, isLoaded } = useChartPhaseOrchestrator({
-    animationDuration: animationDuration + staggerMs,
-    revealSignature: props.revealSignature ?? "",
-  });
-  useEffect(() => {
-    props.onPhaseChange?.(chartPhase);
-  }, [chartPhase, props]);
+  const reveal = useChartReveal(animationDuration + staggerMs);
 
   const handleMouseMove = useBarHoverHandler({
     scales,
@@ -376,8 +358,7 @@ const ChartCore = memo(function ChartCoreImpl(core: ChartCoreProps) {
     innerHeight,
     columnWidth,
     tooltip,
-    isLoaded,
-    revealEpoch,
+    reveal,
   });
 
   return (
@@ -388,7 +369,7 @@ const ChartCore = memo(function ChartCoreImpl(core: ChartCoreProps) {
         innerHeight={innerHeight}
         innerWidth={innerWidth}
         margin={margin}
-        plotGroupProps={barPlotGroupProps(isLoaded, clearTooltip, handleMouseMove)}
+        plotGroupProps={barPlotGroupProps(reveal.isLoaded, clearTooltip, handleMouseMove)}
         svgProps={barSvgProps(actions !== undefined)}
         width={width}
       >

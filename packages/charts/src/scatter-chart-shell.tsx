@@ -1,43 +1,25 @@
 "use client";
 
 import { scaleLinear, scaleLog } from "@visx/scale";
-import type { Transition } from "motion/react";
-import { type ReactNode, useContext, useEffect, useMemo } from "react";
-import { DEFAULT_ANIMATION_EASING } from "./animation.ts";
+import { type ReactNode, useContext, useMemo } from "react";
 import {
   type ChartContextValue,
   ChartProvider,
   type LineConfig,
-  type Margin,
   type TooltipState,
 } from "./chart-context.tsx";
-import { type ChartPhase, DEFAULT_CHART_LIFECYCLE } from "./chart-phase.ts";
 import { ChartSvgFrame } from "./chart-svg-frame.tsx";
 import { FixedDomains, LogAxes, type LogAxesValue } from "./fixed-domains.tsx";
 import { includeReferenceLines } from "./reference-line.tsx";
+import type { TimeSeriesChartInnerProps as FrameProps } from "./time-series-chart-frame.tsx";
 import { useChartInteraction } from "./use-chart-interaction.ts";
-import { useChartPhaseOrchestrator } from "./use-chart-phase-orchestrator.ts";
+import { useChartReveal, type ChartReveal } from "./use-chart-reveal.ts";
 import { buildYScalesForLines, getPrimaryYScale } from "./y-axis-scales.ts";
 import type { YDomain } from "./y-domain-utils.ts";
 import { numberOf, numberX, type NumberX } from "./x-model.ts";
 
-export interface ScatterChartInnerProps {
-  readonly width: number;
-  readonly height: number;
-  readonly data: Record<string, unknown>[];
-  readonly xDataKey: string;
-  readonly xLabelKey?: string | undefined;
-  readonly margin: Margin;
-  readonly animationDuration: number;
-  readonly animationEasing?: string | undefined;
-  readonly enterTransition?: Transition | undefined;
-  readonly revealSignature?: string | undefined;
-  readonly children: ReactNode;
-  readonly containerRef: React.RefObject<HTMLDivElement | null>;
+interface ScatterChartInnerProps extends FrameProps {
   readonly lines: LineConfig[];
-  /** The series the y axis is fitted to, when not the ones drawn: a plot that leaves some out. */
-  readonly domainLines?: LineConfig[] | undefined;
-  readonly onPhaseChange?: ((phase: ChartPhase) => void) | undefined;
 }
 
 function numericYDomain(
@@ -156,18 +138,16 @@ function buildScatterContext(
   props: ScatterChartInnerProps,
   scales: ReturnType<typeof useScatterScales>,
   interaction: TooltipState,
-  lifecycle: { readonly isLoaded: boolean; readonly revealEpoch: number },
+  reveal: ChartReveal,
 ): ChartContextValue {
   const { width, height, data, margin, animationDuration, lines } = props;
   const innerWidth = width - margin.left - margin.right;
   const innerHeight = height - margin.top - margin.bottom;
   return {
-    ...DEFAULT_CHART_LIFECYCLE,
     ...scales,
     ...interaction,
-    ...lifecycle,
+    ...reveal,
     data,
-    renderData: data,
     width,
     height,
     innerWidth,
@@ -177,35 +157,18 @@ function buildScatterContext(
     containerRef: props.containerRef,
     lines,
     animationDuration,
-    animationEasing: props.animationEasing ?? DEFAULT_ANIMATION_EASING,
     enterTransition: props.enterTransition,
   };
 }
 
 export function ScatterChartInner(props: ScatterChartInnerProps): ReactNode {
-  const {
-    width,
-    height,
-    data,
-    margin,
-    animationDuration,
-    revealSignature = "",
-    children,
-    lines,
-  } = props;
+  const { width, height, data, margin, animationDuration, children, lines } = props;
   const fixed = useContext(FixedDomains);
   const log = useContext(LogAxes);
   const innerWidth = width - margin.left - margin.right;
   const innerHeight = height - margin.top - margin.bottom;
 
-  const { chartPhase, revealEpoch, isLoaded } = useChartPhaseOrchestrator({
-    animationDuration,
-    revealSignature,
-  });
-  useEffect(() => {
-    props.onPhaseChange?.(chartPhase);
-  }, [chartPhase, props]);
-
+  const reveal = useChartReveal(animationDuration);
   const scales = useScatterScales(props, innerWidth, innerHeight, { fixed, log });
   const { interactionHandlers, interactionStyle, ...tooltip } = useChartInteraction({
     x: scales.x,
@@ -214,7 +177,7 @@ export function ScatterChartInner(props: ScatterChartInnerProps): ReactNode {
     data,
     lines,
     margin,
-    canInteract: isLoaded,
+    canInteract: reveal.isLoaded,
     mode: "scatter",
   });
 
@@ -223,7 +186,7 @@ export function ScatterChartInner(props: ScatterChartInnerProps): ReactNode {
   }
 
   return (
-    <ChartProvider value={buildScatterContext(props, scales, tooltip, { isLoaded, revealEpoch })}>
+    <ChartProvider value={buildScatterContext(props, scales, tooltip, reveal)}>
       <ChartSvgFrame
         hasFixedDomains={Object.keys(fixed).length > 0}
         height={height}
