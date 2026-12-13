@@ -4,7 +4,6 @@ import { scaleLinear, scaleLog } from "@visx/scale";
 import type { Transition } from "motion/react";
 import { type ReactNode, useContext, useEffect, useMemo } from "react";
 import { DEFAULT_ANIMATION_EASING } from "./animation.ts";
-import { partitionChartChildren } from "./chart-child-passthrough.ts";
 import {
   type ChartContextValue,
   ChartProvider,
@@ -208,42 +207,35 @@ export function ScatterChartInner(props: ScatterChartInnerProps): ReactNode {
   }, [chartPhase, props]);
 
   const scales = useScatterScales(props, innerWidth, innerHeight, { fixed, log });
-  const { tooltipData, setTooltipData, interactionHandlers, interactionStyle } =
-    useChartInteraction({
-      x: scales.x,
-      yScale: scales.yScale,
-      yScales: scales.yScales,
-      data,
-      lines,
-      margin,
-      canInteract: isLoaded,
-      mode: "scatter",
-    });
+  const { interactionHandlers, interactionStyle, ...tooltip } = useChartInteraction({
+    x: scales.x,
+    yScale: scales.yScale,
+    yScales: scales.yScales,
+    data,
+    lines,
+    margin,
+    canInteract: isLoaded,
+    mode: "scatter",
+  });
 
   if (width < 10 || height < 10) {
     return null;
   }
 
   return (
-    <ChartProvider
-      value={buildScatterContext(
-        props,
-        scales,
-        { tooltipData, setTooltipData },
-        { isLoaded, revealEpoch },
-      )}
-    >
+    <ChartProvider value={buildScatterContext(props, scales, tooltip, { isLoaded, revealEpoch })}>
       <ChartSvgFrame
         hasFixedDomains={Object.keys(fixed).length > 0}
         height={height}
         innerHeight={innerHeight}
         innerWidth={innerWidth}
-        layers={partitionChartChildren(children)}
         margin={margin}
         plotGroupProps={{ ...interactionHandlers, style: interactionStyle }}
         svgProps={{ className: "overflow-visible" }}
         width={width}
-      />
+      >
+        {children}
+      </ChartSvgFrame>
     </ChartProvider>
   );
 }

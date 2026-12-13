@@ -4,7 +4,6 @@ import { scaleLinear } from "@visx/scale";
 import type { Transition } from "motion/react";
 import { memo, type ReactNode, useContext, useEffect, useId, useMemo } from "react";
 import { DEFAULT_ANIMATION_EASING, DEFAULT_CHART_ENTER_TRANSITION } from "./animation.ts";
-import { partitionChartChildren } from "./chart-child-passthrough.ts";
 import { ChartProvider, type LineConfig, type Margin } from "./chart-context.tsx";
 import { dateBucketFormatter, shortDateFmt } from "./chart-formatters.ts";
 import { type ChartPhase, isChartInteractionPhase } from "./chart-phase.ts";
@@ -308,12 +307,13 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCoreImpl(
         height={height}
         innerHeight={innerHeight}
         innerWidth={innerWidth}
-        layers={partitionChartChildren(children)}
         margin={margin}
         plotGroupProps={{ ...interaction.interactionHandlers, style: interaction.interactionStyle }}
         revealClipId={useClipReveal ? uniqueClipPathId : undefined}
         width={width}
-      />
+      >
+        {children}
+      </ChartSvgFrame>
     </ChartProvider>
   );
 });

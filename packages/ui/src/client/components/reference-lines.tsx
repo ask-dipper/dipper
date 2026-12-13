@@ -15,7 +15,7 @@ const GAP = 4;
  */
 export function referenceLines(marks: readonly ReferenceMark[]): ReactNode[] {
   return marks.map((mark) => (
-    <ReferenceArea key={`reference-${mark.key}`} front y1={mark.value} stroke={mark.color} />
+    <ReferenceArea key={`reference-${mark.key}`} y1={mark.value} stroke={mark.color} />
   ));
 }
 
