@@ -1,6 +1,7 @@
 // The client repo's skills folder (concept/skills.md): one folder per skill, each holding only its
 // SKILL.md until the sandbox runs scripts. readSkills adds the built-in skills, and the client has
 // at most MAX_SKILLS in all.
+import { personalMethods } from "./personal.ts";
 import type { Dirent } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -152,23 +153,33 @@ export function unknownGroups(skill: Skill | undefined, groups: readonly string[
  * of its groups (concept/skills.md). A built-in skill is also limited to the people who may run the
  * commands it needs. The skill can't widen what they see: commands still check.
  */
-export function canRun(skill: Skill, person: Person): boolean {
+export function canRun(
+  skill: Pick<Skill, "disabled" | "groups" | "audience">,
+  person: Person,
+): boolean {
   const { groups } = skill;
   const allowed =
     groups === undefined || policyNamesOf(person).some((name) => groups.includes(name));
-  return allowed && (skill.audience === undefined || inAudience(skill.audience, person));
+  return (
+    skill.disabled !== true &&
+    allowed &&
+    (skill.audience === undefined || inAudience(skill.audience, person))
+  );
 }
 
 /** The skills the person may run here, sorted by name. A skill with problems is left out. */
-export async function skillsFor({
-  repoDir,
-  person,
-  surface,
-}: Pick<Context, "repoDir" | "person" | "surface">): Promise<Skill[]> {
+export async function skillsFor(
+  context: Pick<Context, "repoDir" | "person" | "surface" | "libraryDir">,
+): Promise<Skill[]> {
+  const { repoDir, person, surface } = context;
   const { skills } = await readSkills(repoDir);
-  return skills.flatMap(({ checked: { skill } }) =>
+  const reserved = new Set(skills.map((s) => s.folder));
+  const available = skills.flatMap(({ checked: { skill } }) =>
     skill !== undefined && canRun(skill, person) && skillHandoff(skill, surface) === undefined
       ? [skill]
       : [],
+  );
+  return [...available, ...personalMethods(context).filter((s) => !reserved.has(s.name))].toSorted(
+    (a, b) => a.name.localeCompare(b.name),
   );
 }

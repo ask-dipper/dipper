@@ -5,7 +5,7 @@ import { Problem } from "../states/problem.tsx";
 
 interface ConfirmRemoveProps {
   readonly name: string;
-  readonly action?: "Remove" | "Revoke";
+  readonly action?: "Remove" | "Revoke" | "Turn off";
   readonly variant?: "outline" | "ghost";
   readonly disabled?: boolean;
   readonly beside?: ReactNode;

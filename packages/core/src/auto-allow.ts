@@ -3,6 +3,7 @@
 // already asked"). Every command that asks first is classified here, and auto-allow.test.ts checks
 // the list against the registry, so a new command asks until someone decides otherwise.
 import { asksFirst } from "./asks.ts";
+import { directConfirmation } from "./library/confirmation.ts";
 import type { Command } from "./command.ts";
 
 /**
@@ -42,6 +43,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "hub.save": JUDGE,
   "hub.remove": JUDGE,
   "hub.restore": NEVER,
+  ...directConfirmation(NEVER),
   "pin.add": JUDGE,
   "pin.remove": JUDGE,
   "home.set": JUDGE,

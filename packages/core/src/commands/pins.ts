@@ -15,7 +15,7 @@ import { HUB_PIN, PinnedApp, type PinStore } from "../home/pins.ts";
 import { NOTHING, strict } from "../strict.ts";
 import { NAMED_DAYS, RecentApp } from "../usage/events.ts";
 import { idOf, type Noun } from "./app-or-hub.ts";
-import { personOf } from "./person.ts";
+import { personOf } from "../access/person.ts";
 import { dayOf } from "../usage/rollup.ts";
 
 const pinsOf = (context: Context): PinStore => kept(context.pins, "Pins are");

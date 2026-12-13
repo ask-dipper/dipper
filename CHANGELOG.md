@@ -10,6 +10,42 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - In spreadsheets, Ask Dipper opens at 520 × 660 pixels when space allows and keeps the active range in a chip above the message text. Previously saved panel sizes still apply. Upgrade step: none.
 
+- Keep a private working note for seven days and resume an unfinished investigation in a new chat while you still have access to the evidence. Upgrade step: none.
+
+- See how Shopify sales is defined, what it needs and which files differ before setting it up or reviewing updates in chat. Upgrade step: none.
+
+- Browse connectors and see which sources are loading or unused. Developers can enter a key securely, start setup and confirm before turning a source off. Upgrade step: none.
+
+- Try a routine or alert on your own data before scheduling it. Save a private example, share it independently, and open active controls from Library. Upgrade step: none.
+
+- Create a personal skill in Discover, share a live version, or keep an independent copy. Submit a method for workspace approval and manage who can run it. Upgrade step: none.
+
+- Ask a question from Discover or draft your own in chat. Share its wording and required data without sharing answers or granting access. Upgrade step: none.
+
+- Request optional lower-cost wording for an overview. Dipper checks the same monthly AI limit as chat and reuses wording while the facts and permissions match. Upgrade step: none.
+
+- Open Context beside an app to follow a chart to its metric and source. See decisions and stale assumptions without spending AI credits, or ask Dipper about the same selection. Upgrade step: none.
+
+- Review Context health beside Data health, check connector field declarations and optionally schedule private chat digests. Upgrade step: none.
+
+- Review suggested notes and preferences inline in chat or later in Context. Edit, approve or dismiss them before Dipper remembers anything. Upgrade step: none.
+
+- See what a chat answer relied on. Mention a note with @, inspect its evidence or retry the question without that note for one answer. Upgrade step: none.
+
+- Start blank notes of each type from Discover. Keep a private decision with a started collection without changing its checklist or verification. Upgrade step: none.
+
+- Start or create a collection in Discover. Reuse apps, follow requests and return to your private checklist in Library or chat. Download the same progress as Markdown. Upgrade step: none.
+
+- Keep notes on apps, components, datasets and other items. Review shared context and follow references. Deleting an app keeps linked notes as references with their original access. Upgrade step: none.
+
+- Ask workspace developers for missing data in Discover. Review the recipients in chat or the app and track the request in Library. Upgrade step: for Dipper Pi, update the workspace and Pi together.
+
+- Preview app templates with sample data. Save a layout privately, review before sharing, or turn one into an editable draft in Apps. Upgrade step: none.
+
+- Keep Markdown notes in Personal or shared Context, search and download them, and review revisions, evidence, disputes and verification deadlines. Upgrade step: none.
+
+- Open Discover to explore reusable work, preview sample dashboards and resume a featured collection. Save items privately and return to them from Library. Upgrade step: none.
+
 ## 0.7.8
 
 - Ask Dipper keeps web reads outside scripts so each new site still needs your permission. Scripted changes now follow the same approval rules as other requests, including separate questions for access changes and warehouse tabs, and keep the exact email address you approve. Upgrade step: for Dipper Pi, update the workspace and Pi together.

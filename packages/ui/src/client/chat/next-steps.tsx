@@ -35,7 +35,7 @@ const SAVE: NextStep = {
 interface For {
   /** Whether the agent is still working on the reply. */
   readonly running: boolean;
-  /** Whether the person may write skills: a developer or an admin. */
+  /** Whether the person can save a private skill. */
   readonly writesSkills: boolean;
 }
 

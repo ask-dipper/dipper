@@ -9,12 +9,16 @@ import {
   CubePreviewResult,
   DraftPreview,
   KeyForm,
+  SuggestionId,
   QueryResult,
   ModeSet,
+  NoteId,
   SEED_FILE_CAP,
   ThinkingLevel,
+  Versioned as DiscoverSelection,
   ViewOpened,
   WorkbookSelection,
+  WorkingKey,
   WarehouseSource,
 } from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
@@ -245,6 +249,7 @@ export const ToolDisplay = Type.Object({
   cubePreview: Type.Optional(CubePreviewResult),
   /** A source's key form, from source.key.form (concept/connectors.md#the-key). */
   keyForm: Type.Optional(KeyForm),
+  suggestionId: Type.Optional(SuggestionId),
   /** The plan as a `plan` call left it (concept/chat.md#plans). */
   plan: Type.Optional(Plan),
   /** A screenshot the agent took with view.screenshot, by reference. */
@@ -448,6 +453,7 @@ export const PageContext = Type.Object({
   /** The component of the open app the message is about. */
   selected: Type.Optional(Type.String()),
   workbook: Type.Optional(WorkbookSelection),
+  inspected: Type.Optional(Type.String({ minLength: 1, maxLength: 320 })),
 });
 export type PageContext = Static<typeof PageContext>;
 
@@ -455,6 +461,9 @@ export type PageContext = Static<typeof PageContext>;
 export const NewMessage = Type.Object({
   text: Type.String({ maxLength: 20_000 }),
   typed: Type.Optional(Type.String({ maxLength: 20_000 })),
+  withoutNote: Type.Optional(NoteId),
+  preview: Type.Optional(DiscoverSelection),
+  working: Type.Optional(WorkingKey),
   images: Type.Optional(Type.Array(Attachment, { maxItems: MAX_IMAGES })),
   files: Type.Optional(Type.Array(CsvFile, { maxItems: MAX_FILES })),
   bar: Type.Optional(BarSelection),

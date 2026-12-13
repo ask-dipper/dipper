@@ -144,6 +144,7 @@ export interface TestAgentOptions extends Pick<
   "experimentInstructions" | "thinking" | "discovery"
 > {
   readonly captureContext?: AgentSetup["contextOf"];
+  readonly alerts?: Context["alerts"];
   readonly repoDir: string;
   readonly apiUrl: string;
   /** A synthetic stack can use the same Cube connection as the web commands. */
@@ -226,6 +227,7 @@ export async function testAgent(options: TestAgentOptions): Promise<TestAgent> {
     responses,
     tokensPerSecond,
     caps,
+    alerts,
     dataDir,
     sources,
     now,
@@ -261,6 +263,7 @@ export async function testAgent(options: TestAgentOptions): Promise<TestAgent> {
         ...(await contextFor(config, email, { name: "chat" })),
         ...(caps === undefined ? {} : { caps }),
         ...(setup.routines === undefined ? {} : { routines: setup.routines }),
+        ...(alerts === undefined ? {} : { alerts }),
         ...(customNow ? { now: nowFn } : {}),
         ...outside,
       })),

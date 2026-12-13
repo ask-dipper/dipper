@@ -4,6 +4,7 @@
 // questions, and batch questions for code runs and ask_together.
 import {
   commandDefinition,
+  scheduleInWords,
   DEFAULT_HOME_DAYS,
   DRAFT_KINDS,
   draftPublishApproval,
@@ -12,6 +13,7 @@ import {
   type RunAsk,
 } from "@dipper/core";
 import type { AgentContext, WritePreview } from "../runtime.ts";
+import { Audience, audienceText } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
 import { ACCESS_WORDINGS } from "./access-wording.ts";
@@ -25,6 +27,83 @@ import { ALLOW, CREATE_AND_TEST, CREATE_ONLY } from "../conversations/permission
 import { fieldsOf, writeTarget } from "../conversations/write-input.ts";
 import { batchQuestion, type Worded, type Wording } from "./approval.ts";
 import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
+
+function dateOf(input: unknown) {
+  const date = fieldsOf(input).get("date");
+  return typeof date === "string" ? date : "";
+}
+function timing(input: unknown) {
+  const schedule = fieldsOf(input).get("schedule");
+  return typeof schedule === "string" ? `${scheduleInWords(schedule)} · workspace time` : "";
+}
+function alertWording(input: unknown): Wording {
+  const d = fieldsOf(input);
+  return {
+    question: `Activate the alert “${String(d.get("name"))}”?`,
+    allowing: [
+      timing(input),
+      "Email me when this check becomes true.",
+      String(d.get("sql")),
+      JSON.stringify(d.get("query")),
+      JSON.stringify(d.get("options")),
+      d.get("app"),
+      d.get("note"),
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+  };
+}
+function exampleWording(input: unknown): Wording {
+  const d = fieldsOf(input);
+  const task = d.get("prompt") ?? JSON.stringify(d.get("condition"));
+  return {
+    question: "Save this example privately?",
+    allowing: [
+      d.get("title"),
+      task,
+      d.get("requires"),
+      `Sample · ${String(d.get("sample"))}`,
+      `Suggested · ${timing(input)}`,
+      `Intended audience · ${String(d.get("intendedAudience"))}. Nothing will run.`,
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+  };
+}
+function skillWording(input: unknown): Wording {
+  const d = fieldsOf(input);
+  const editing = d.has("id");
+  const visibility = editing
+    ? `Changes the live method for everyone with access to ${String(d.get("id"))}. Withdraws any pending review.`
+    : `Intended audience · ${String(d.get("intendedAudience"))}. Only you can run it until you share it.`;
+  return {
+    question: editing ? "Apply these skill changes?" : "Save this skill privately?",
+    allowing: [d.get("title"), d.get("description"), d.get("instructions"), visibility].join(
+      "\n\n",
+    ),
+  };
+}
+function questionWording(input: unknown): Wording {
+  const data = fieldsOf(input);
+  const edit = data.has("id");
+  return {
+    question: edit
+      ? "Update this question for its current readers?"
+      : "Save this question privately?",
+    allowing: `${String(data.get("text"))}\n\nIntended audience · ${String(data.get("intendedAudience"))}\nRequired data · ${String(data.get("requires"))}\nSaves the wording only.`,
+  };
+}
+function shareWording(input: unknown): Wording | undefined {
+  const data = fieldsOf(input);
+  const sharing = data.get("audience");
+  if (!Value.Check(Audience, sharing)) {
+    return undefined;
+  }
+  return {
+    question: "Change who can use this item?",
+    allowing: `${String(data.get("id"))}\n${audienceText(sharing)} · Includes shared notes. No data access is granted.`,
+  };
+}
 
 /** What the metrics become, or nothing when the input leaves them as they are. */
 function metricsWords(metrics: unknown): string | undefined {
@@ -91,6 +170,108 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
   ["app.workbook.create", createWorkbookWording],
   ["app.workbook.edit", editWorkbookWording],
   ["app.workbook.refresh", refreshWorkbookWording],
+  [
+    "working.save",
+    (input) => {
+      const f = fieldsOf(input);
+      return {
+        question: "Keep a private working note for seven days?",
+        allowing: `${String(f.get("topic"))} · ${String(f.get("next"))} ${dateOf(input)}\n\nFrom this chat and ${String(f.get("evidence"))}. Only you can resume it. Removing this chat clears the note.`,
+      };
+    },
+  ],
+  [
+    "working.edit",
+    (input) => ({
+      question: "Update your next check?",
+      allowing: `${String(fieldsOf(input).get("next"))} ${dateOf(input)} · Expiry stays the same.`,
+    }),
+  ],
+  [
+    "working.remove",
+    () => ({
+      question: "Delete this private working note?",
+      allowing: "You won’t be able to resume the investigation from it. Your chat stays in Recent.",
+    }),
+  ],
+  [
+    "collection.verify",
+    (input) => ({
+      question: `Have you checked the result for ${String(fieldsOf(input).get("step"))}?`,
+      allowing: `This marks one collection result verified with your evidence.\n\n${String(fieldsOf(input).get("evidence"))}`,
+    }),
+  ],
+  [
+    "suggestion.approve",
+    (input) => {
+      const arg = fieldsOf(input);
+      const fields = fieldsOf(arg.get("wording"));
+      return {
+        question: `Remember “${String(fields.get("title"))}” in Context?`,
+        allowing: `${String(fields.get("body"))}\n\n${String(fields.get("type"))} · ${String(fields.get("home"))} · ${String(arg.get("audience"))} · ${String(fields.get("inclusion"))} · Unverified · Review every ${String(fields.get("days"))} days${fields.get("onChange") === true ? " and on change" : ""}`,
+      };
+    },
+  ],
+  ["alert.create", alertWording],
+  ["example.create", exampleWording],
+  [
+    "example.share",
+    (input) => {
+      const recipients = fieldsOf(input).get("audience");
+      if (!Value.Check(Audience, recipients)) {
+        return undefined;
+      }
+      return {
+        question: "Share this example?",
+        allowing: `${String(fieldsOf(input).get("id"))} · ${audienceText(recipients)}. Shares the template and sample. No live schedule, permissions or past results follow it.`,
+      };
+    },
+  ],
+  ["skill.create", skillWording],
+  ["skill.edit", skillWording],
+  ["skill.share", shareWording],
+  ["question.create", questionWording],
+  ["question.update", questionWording],
+  ["question.share", shareWording],
+  [
+    "note.wording",
+    (input) => ({
+      question: "Use a lower-cost model to reword this overview?",
+      allowing: `For ${String(fieldsOf(input).get("id"))}. Sends the readable definitions and verified notes. Counts toward this month’s AI use unless already cached.`,
+    }),
+  ],
+  [
+    "note.save",
+    (input) => {
+      const fields = fieldsOf(input);
+      const home = fields.get("home");
+      const audience =
+        home === "personal"
+          ? "Only you"
+          : home === "standalone"
+            ? "Everyone in this workspace"
+            : "Everyone with access to this object";
+      return {
+        question: `Save “${String(fields.get("title"))}” in Context?`,
+        allowing: `${String(fields.get("body"))}\n\n${String(home)} · ${audience} · ${String(fields.get("inclusion"))} · Unverified`,
+      };
+    },
+  ],
+  [
+    "request.send",
+    (input, shown) => ({
+      question: `Request developer help with ${String(fieldsOf(input).get("dependency"))}?`,
+      allowing: shown?.summary ?? "Review who receives this request again.",
+    }),
+  ],
+  [
+    "app.remove",
+    (input) => ({
+      question: `Delete the app ${String(fieldsOf(input).get("app"))}?`,
+      allowing:
+        "This removes the app and its exclusive Context notes. Referenced notes keep their previous audience and move to standalone Context for review. The app file stays in Git history.",
+    }),
+  ],
   ["feedback.file", issueWording],
   ["dbt.cleanup", dbtCleanupWording],
   ["draft.publish", publishWording],
@@ -306,7 +487,7 @@ export function writeQuestion(name: string, input: unknown, shown: WritePreview)
 export function routineCreateQuestion(name: string, input: unknown): Question {
   return {
     header: "Permission",
-    question: asking(name, input, undefined),
+    question: `${asking(name, input, undefined)} ${timing(input)}`,
     options: [
       {
         label: CREATE_AND_TEST,

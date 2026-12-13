@@ -19,12 +19,6 @@ function changeSignal(): {
 }
 
 /**
- * A skill was published or removed, so the ask box's / menu reads them again
- * (concept/skills.md#how-they-run).
- */
-export const { report: reportSkillsChanged, useChanges: useSkillsChanges } = changeSignal();
-
-/**
  * An event was added, changed, or removed, so open charts ask for their markers again
  * (concept/business-context.md#what-uses-them).
  */

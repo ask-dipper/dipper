@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import type { Clock } from "../../data/clock.ts";
 import { LastRun } from "./last-run.tsx";
 import type { RunActions } from "./run-details.tsx";
-import { SourceIcon } from "./source-icon.tsx";
+import { SourceIcon } from "../../components/source-icon.tsx";
 import { compactDuration, RunNow, tookMs, waysOf, type LoadEdits } from "./way-cells.tsx";
 
 type OneLoad = LoadList["loads"][number];

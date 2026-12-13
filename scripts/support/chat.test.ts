@@ -5,7 +5,7 @@ import { localChat } from "./chat.ts";
 const email = "support@dipper.dev";
 const base = "/api/chat/conversations";
 
-async function fixture(jev = false) {
+async function fixture(jev = false, lead?: object) {
   const agent = await scriptedAgent({
     repoDir: "fixtures/client",
     apiUrl: "http://127.0.0.1:1",
@@ -24,6 +24,9 @@ async function fixture(jev = false) {
   const chat = localChat({
     post: async (name, input, options) => {
       posts.push({ name, input, options });
+      if (name === "working.resume") {
+        return Promise.resolve({ ok: true, result: lead ?? null });
+      }
       return Promise.resolve({ ok: true, result: name === "__feedback" ? [] : null });
     },
     agent,
@@ -39,6 +42,57 @@ async function fixture(jev = false) {
   const path = `${base}/${id}`;
   return { chat, path, agent, id, control, prompts, posts };
 }
+
+test("a temporary Pi chat refuses to import an unavailable investigation", async () => {
+  const { chat, path, control, prompts } = await fixture();
+  control.approved = true;
+  const working = { id: "working:00000000-1234-1234-1234-123456789abc", version: 1 };
+  const reply = await chat("POST", `${path}/messages`, {
+    text: "Resume",
+    requestId: "lead",
+    working,
+  });
+  expect(reply).toMatchObject({
+    ok: false,
+    error: {
+      code: "not_found",
+      message: "Reopen the working note in your workspace chat to check access.",
+    },
+  });
+  expect(prompts).toHaveLength(0);
+});
+
+test("shows the selected next step at local approval without sending a hosted transcript", async () => {
+  const working = { id: "working:00000000-1234-1234-1234-123456789abc", version: 1 };
+  const lead = {
+    ...working,
+    topic: "Refunds",
+    next: "Compare processing dates",
+    conversation: "private-id",
+    evidence: [
+      {
+        id: "app:weekly-sales",
+        title: "Weekly sales",
+        kind: "App",
+        audience: "Workspace",
+        canEdit: false,
+      },
+    ],
+    createdAt: "2026-12-10T12:00:00Z",
+    expiresAt: "2026-12-17T12:00:00Z",
+  };
+  const { chat, path, agent, id, prompts, posts } = await fixture(false, lead);
+  const reply = await chat("POST", `${path}/messages`, {
+    text: "Resume",
+    requestId: "lead",
+    working,
+  });
+  expect(reply.ok).toBe(false);
+  expect(prompts[0]).toContain("Compare processing dates");
+  expect(prompts[0]).not.toContain("private-id");
+  expect(posts).toMatchObject([{ name: "working.resume", input: working }]);
+  expect((await agent.get(email, id))?.history).toHaveLength(0);
+});
 
 test("local developer chat confirms the opening message, deduplicates replays and keeps answers in memory", async () => {
   const { chat, path, agent, id, control, prompts } = await fixture();

@@ -1,4 +1,15 @@
 export { preparePrivateSqlite } from "./private-files.ts";
+export {
+  Suggestion,
+  Suggestions,
+  SuggestionKey,
+  SuggestionId,
+  type Approval as NoteApproval,
+} from "./notes/suggestion-schema.ts";
+export { requestSummary } from "./discover/requests.ts";
+export { Launch, Versioned as DiscoverSelection } from "./discover/share-schema.ts";
+export type { OverviewWriter } from "./notes/writer.ts";
+export { Sources, Source, Lookup as NoteLookup } from "./notes/evidence-schema.ts";
 export { version } from "./version.ts";
 export { maskContacts } from "./privacy/mask.ts";
 
@@ -38,6 +49,7 @@ export { contextFor, isTimeZone, pagesUrlOf, readClientConfig } from "./context.
 export { ownerContext } from "./schedule/owner.ts";
 export { historyTrimBuildPass } from "./history-trim-builds.ts";
 export {
+  scheduleInWords,
   formatQuietRoutineDivider,
   formatRoutineDivider,
   formatScheduledTime,
@@ -191,3 +203,6 @@ export { says, saysQuoted, VALUE_TAG, type QuotedNumber } from "./chat/number-ta
 export { DEFAULT_THINKING_LEVEL, THINKING_LEVELS, ThinkingLevel } from "./chat/thinking.ts";
 export { COLORS, ICONS } from "@dipper/contracts";
 export { parseYaml } from "./parse.ts";
+export { WorkingKey, WorkingNote } from "./notes/working-schema.ts";
+export { clearConversation } from "./notes/lifecycle.ts";
+export { sweepWorking } from "./notes/working-store.ts";

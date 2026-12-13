@@ -4,7 +4,15 @@
 import { findTopPage, pathOf, TOP_PAGES, type Destination } from "../web/view.ts";
 
 /** What a tag can name: a metric or dimension, an app, a hub, a page, or a component of the open app. */
-export const MENTION_KINDS = ["metric", "app", "hub", "page", "component"] as const;
+export const MENTION_KINDS = [
+  "metric",
+  "app",
+  "hub",
+  "page",
+  "component",
+  "note",
+  "context",
+] as const;
 
 export type MentionKind = (typeof MENTION_KINDS)[number];
 
@@ -35,7 +43,7 @@ const KIND = MENTION_KINDS.join("|");
  * Every tag in a text. Splitting by it puts each tag's words, kind, and ID between the text
  * around it. IDs hold letters, digits, _, ., and -, as app IDs and Cube members do.
  */
-export const MENTION_TAGS = new RegExp(String.raw`\[([^\]]*)\]\((${KIND}):([\w.-]+)\)`, "g");
+export const MENTION_TAGS = new RegExp(String.raw`\[([^\]]*)\]\((${KIND}):([\w.:-]+)\)`, "g");
 
 /** Characters a tag's words can't hold: its own brackets would end it early. */
 const BRACKETS = /[[\]()]/g;
@@ -74,6 +82,10 @@ export function mentionPath({ kind, id }: Pick<Mention, "kind" | "id">): string 
       return pathOf({ page: "app", app: id });
     case "hub":
       return pathOf({ page: "hub", hub: id });
+    case "note":
+      return `${pathOf({ page: "context" })}?${new URLSearchParams({ note: `note:${id}` }).toString()}`;
+    case "context":
+      return `${pathOf({ page: "context" })}?${new URLSearchParams({ object: id }).toString()}`;
     case "page":
       return findTopPage(id)?.path;
     case "metric":

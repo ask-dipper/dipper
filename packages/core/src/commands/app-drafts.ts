@@ -117,7 +117,7 @@ export const appCopy = defineCommand({
   },
 });
 
-async function created(context: Context, id: string): Promise<CreatedApp> {
+export async function created(context: Context, id: string): Promise<CreatedApp> {
   const next: CreatedApp["next"] = { command: "app.draft.get", input: { app: id } };
   return { ...linked(context, await readDraftView(context, id)), next };
 }

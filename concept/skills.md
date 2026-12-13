@@ -59,7 +59,7 @@ inputs:
 Skills shape how everyone's answers are made, so only admins and developers write them.
 
 - Admins and developers write, change, and remove skills from the chat or the CLI, and publish with no approval (`skill.list`, `skill.get`, `skill.preview`, `skill.publish`, `skill.remove`). Each change commits like a publish.
-- Every published skill is shared with everyone its `access` allows. There are no private skills.
+- Every published skill is shared with everyone its `access` allows. There are no private skills today. [Discover](marketplace.md#skills) proposes personal skills, live sharing and independent copies.
 - An answer doesn't announce the skill it used. Reading a skill's steps is a step under "View activity," so an answer that doesn't match an app can be traced to the skill.
 - After a conversation that went well, an admin or developer can ask the agent to "save this as a skill." The agent drafts the file from the steps it took, and they review and publish it.
 - The repo agent and I write skills directly, then run `dipper validate`.
@@ -98,7 +98,7 @@ Dipper ships a small set of skills in its own code, so a new brand has skills th
   skills: { off: [dipper-101] }
   ```
 
-- **Admins and developers will switch skills from the Marketplace** with `skill.switch`, which changes the same list ([marketplace](marketplace.md#skills)). Nobody switches a skill off for themselves only.
+- **In the proposed [Discover](marketplace.md#skills) design**, admins and developers switch built-in skills for the brand using the same list. A personal skill’s switch is separate and affects everyone with access to that skill.
 - **The client's version wins.** A skill in the client repo with a built-in skill's name replaces the built-in one for that client, with nothing to switch off. `skill.preview` on a built-in name checks the client's own version, beside the built-in one it would replace. Removing that version brings the built-in one back.
 - **Built-in skills are read-only.** `skill.remove` on a built-in skill the client has no version of says to switch it off in the config instead.
 - **One source for the lists.** `skill.list`, `skill.get`, the agent's skills prompt section, the `/` menu, search, and MCP prompts all read the same catalog of built-in and client skills. Each surface lists the skills the person can run there. `skill.list` gives each skill's `kind`, `built-in` or `client`.

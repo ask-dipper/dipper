@@ -31,6 +31,9 @@ describe("guide.list", () => {
       const pages = listed.ok ? listed.result : undefined;
       expect(pages).toContainEqual(overview);
       expect(pages).not.toContainEqual<unknown>(expect.objectContaining({ for: "developers" }));
+      for (const name of ["context", "discover"]) {
+        expect(pages).toContainEqual<unknown>(expect.objectContaining({ name, for: "everyone" }));
+      }
     }
   });
 });

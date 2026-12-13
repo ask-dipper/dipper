@@ -28,6 +28,7 @@ import {
 import { answerChart } from "./commands/answer-chart.ts";
 import { answerFromApp, answerShow } from "./commands/answer.ts";
 import { appAddAnswer } from "./commands/answer-add.ts";
+import { appRemove } from "./commands/app-remove.ts";
 import { appSet } from "./commands/app-settings.ts";
 import {
   appWorkbookCreate,
@@ -63,6 +64,20 @@ import {
   openDatasetDownload,
   type DatasetDownload,
 } from "./commands/datasets.ts";
+import { evidenceCommands } from "./commands/note-evidence.ts";
+import { noteCommands } from "./commands/notes.ts";
+import { templatesCommands } from "./commands/templates.ts";
+import { requestsCommands } from "./commands/requests.ts";
+import { collectionsCommands } from "./commands/collections.ts";
+import { suggestionsCommands } from "./commands/suggestions.ts";
+import { healthCommands } from "./commands/context-health.ts";
+import { overviewsCommands } from "./commands/overviews.ts";
+import { questionsCommands } from "./commands/questions.ts";
+import { personalSkillCommands } from "./commands/personal-skills.ts";
+import { examplesCommands } from "./commands/examples.ts";
+import { connectorsCommands } from "./commands/connectors.ts";
+import { workingCommands } from "./commands/working.ts";
+import { catalogueCommands } from "./commands/catalogue.ts";
 import { discover } from "./commands/discover.ts";
 import { eventPreview, eventList, eventPublish, eventRemove } from "./commands/events.ts";
 import { exportApp } from "./commands/export.ts";
@@ -156,6 +171,20 @@ import { recorded } from "./usage/record.ts";
 /** Every command, in the order surfaces list them. */
 export const commands: readonly Command[] = [
   discover,
+  ...catalogueCommands,
+  ...workingCommands,
+  ...connectorsCommands,
+  ...examplesCommands,
+  ...personalSkillCommands,
+  ...questionsCommands,
+  ...overviewsCommands,
+  ...healthCommands,
+  ...suggestionsCommands,
+  ...collectionsCommands,
+  ...requestsCommands,
+  ...templatesCommands,
+  ...noteCommands,
+  ...evidenceCommands,
   queryRun,
   answerShow,
   answerChart,
@@ -217,6 +246,7 @@ export const commands: readonly Command[] = [
   appWorkbookRead,
   appWorkbookPreview,
   appWorkbookRefresh,
+  appRemove,
   appCopy,
   appCreate,
   appEdit,

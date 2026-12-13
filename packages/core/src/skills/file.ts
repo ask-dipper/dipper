@@ -39,10 +39,12 @@ const FrontMatter = Type.Object({
     ),
   ),
   inputs: Type.Optional(Type.Array(InputField, { maxItems: MAX_INPUTS })),
+  dipperTitle: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
+  dipperEnabled: Type.Optional(Type.Boolean()),
 });
 
 /** Where a skill comes from: Dipper's code, or the client repo (concept/skills.md). */
-type SkillKind = "built-in" | "client";
+type SkillKind = "built-in" | "client" | "personal";
 
 /** Who may run a built-in skill: everyone, people who may draft apps, people who build, or admins. */
 export type Audience = "everyone" | "editors" | "developers" | "admins";
@@ -51,6 +53,8 @@ export type Audience = "everyone" | "editors" | "developers" | "admins";
 export interface Skill {
   readonly name: string;
   readonly kind: SkillKind;
+  readonly title?: string;
+  readonly disabled?: true;
   /** Who may run a built-in skill, by the commands it needs. Undefined for a client skill. */
   readonly audience?: Audience;
   readonly description: string;
@@ -83,11 +87,11 @@ export function skillFile(name: string): string {
   return `skills/${name}/SKILL.md`;
 }
 
-const SPLIT = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\S]*)$/;
+export const SKILL_PARTS = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\S]*)$/;
 
 /** Checks the text of the SKILL.md in the folder of that name. */
 export function checkSkill(folder: string, text: string): CheckedSkill {
-  const parts = SPLIT.exec(text);
+  const parts = SKILL_PARTS.exec(text);
   if (parts === null) {
     return {
       problems: ["The skill needs front matter between --- lines, with a name and a description."],
@@ -112,12 +116,23 @@ export function checkSkill(folder: string, text: string): CheckedSkill {
     kind: "client",
     description,
     groups: access?.groups,
+    ...displaySettings(checked.value),
     ...(inputs.length === 0 ? {} : { inputs: inputs.map(withRequired) }),
     file: skillFile(folder),
     text,
     instructions,
   };
   return { skill, problems, warnings };
+}
+
+function displaySettings({
+  dipperTitle,
+  dipperEnabled,
+}: Static<typeof FrontMatter>): Pick<Skill, "title" | "disabled"> {
+  return {
+    ...(dipperTitle === undefined ? {} : { title: dipperTitle }),
+    ...(dipperEnabled === false ? { disabled: true } : {}),
+  };
 }
 
 function checkName(folder: string, name: string): string[] {
@@ -144,7 +159,7 @@ function checkInputs(inputs: readonly { readonly name: string }[]): string[] {
   return repeated.map((name) => `The skill has more than one input named ${name}.`);
 }
 
-function checkSteps(instructions: string): string[] {
+export function checkSteps(instructions: string): string[] {
   if (instructions === "") {
     return ["The skill has no steps after its front matter."];
   }

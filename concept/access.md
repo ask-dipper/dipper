@@ -43,6 +43,8 @@ scopes:
 - A name is a group or a scope, never both. `pii` and `lake` are listed only as scopes: `access.yaml` is refused where they are among a person's groups or the declared groups, as files wrote them before scopes, with a message saying where they go.
 - Cube gets one list for a person, their groups and their scopes together, so a cube's access policy names a scope the way it names a group.
 
+The proposed [Context rules](context.md#access-and-lifecycle) use the same permission checks. Sharing an object automatically shares its owned, shared notes with the same audience. Neither linking a note nor mentioning a person grants access. Personal notes stay private. Groups continue to control access but do not supply context.
+
 ## Changing people and groups
 
 Admins and developers change `access.yaml` from Dipper, in the chat and the CLI, with `access.edit`. It takes a list of ops, the way `app.edit` does, applies them in order, and commits them together, so all of them happen or none does. Each commit is as the person, like a publish, so the history of who could see what stays in git. It takes effect on the next request with no restart: Dipper reads `access.yaml` on every request, and Cube gets the person's groups with every query.

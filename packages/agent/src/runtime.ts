@@ -6,7 +6,7 @@ import type { TextContent } from "@earendil-works/pi-ai";
 import type { CheckedFile } from "./attachments/csv-files.ts";
 import type { CsvFile } from "./browser.ts";
 import { questionSnapshot } from "./conversations/questions-state.ts";
-import { InfoDoc } from "./conversations/docs.ts";
+import { InfoDoc, PageDoc } from "./conversations/docs.ts";
 import type { Judge } from "./hooks/judge.ts";
 import type { CommandRun } from "./types.ts";
 
@@ -29,12 +29,17 @@ export interface PromptContent {
 }
 
 /** Only these fields can change between looking up the owner and running a command. */
-export type CallContext = Pick<Context, "origin" | "signal" | "chartResult" | "onCodeAsks">;
+export type CallContext = Pick<
+  Context,
+  "origin" | "signal" | "chartResult" | "onCodeAsks" | "withoutNote"
+>;
 
 /** The fields shared by both chats. Command and prompt readers are bound to this person. */
 export type AgentContext = Pick<Context, "person" | "timezone" | "surface" | "routines"> &
   CallContext & {
     readonly web?: Context["web"] | true;
+    /** A signed-in workspace only returns notes the person asks for explicitly. */
+    readonly notes?: "automatic" | "explicit";
     readonly writeRefusal?: (name: string, input: unknown) => string | undefined;
     readonly run: (
       name: string,
@@ -67,6 +72,9 @@ export interface ChatBackend {
   readonly follow?: (email: string) => Promise<Context>;
   readonly routineContext?: (email: string) => Promise<Context>;
   readonly offerGapTool: boolean;
+  readonly conversationRemoved?: (email: string, id: string) => Promise<void>;
+  /** The approved wording must match the workspace copy after contact masking. */
+  readonly matchesPreview?: (shown: string, current: string) => boolean;
 }
 
 export interface Runtime {
@@ -135,8 +143,13 @@ export async function callContext(
     return questions?.hosts ?? [];
   });
   const as = { ...owner, origin: { conversation: String(api.conversationId) } };
+  const page = await api.snapshot(PageDoc, api.conversationId, context);
   const signal = context.abortSignal;
-  return signal === undefined ? as : { ...as, signal };
+  return {
+    ...as,
+    ...(page?.withoutNote === undefined ? {} : { withoutNote: page.withoutNote }),
+    ...(signal === undefined ? {} : { signal }),
+  };
 }
 
 /** The conversation owner's command context. Throws for a conversation Dipper didn't make. */

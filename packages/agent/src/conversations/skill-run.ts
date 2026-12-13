@@ -20,11 +20,14 @@ const UNAVAILABLE = dipperNote(
  * of its description, or undefined when there are none. skill.get gives the rest.
  */
 export function skillsSection(skills: readonly Skill[]): string | undefined {
-  if (skills.length === 0) {
+  // Personal methods run on request. A shared description must not become instructions
+  // in someone else's system prompt, even after it changes.
+  const automatic = skills.filter((skill) => skill.kind !== "personal");
+  if (automatic.length === 0) {
     return undefined;
   }
   // One line each, so a description can't start a line of its own.
-  const lines = skills.map(({ name, description }) => {
+  const lines = automatic.map(({ name, description }) => {
     const about = firstSentence(description.replaceAll(/\s+/g, " ").trim());
     return `- ${name}: ${escapeClosingTag(about, "skills")}`;
   });

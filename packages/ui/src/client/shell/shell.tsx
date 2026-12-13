@@ -37,6 +37,9 @@ import { stripShown, ViewingAs } from "./viewing-as.tsx";
 const SEARCH_PAGES: readonly (readonly [TopPageId, string, readonly string[]])[] = [
   ["home", "Go home", ["start"]],
   ["apps", "Browse apps", ["all apps"]],
+  ["discover", "Explore Discover", ["library", "templates", "saved"]],
+  ["context-health", "Review Context health", ["checks", "verification", "disputes"]],
+  ["context", "Open Context", ["notes", "preferences"]],
   ["metrics", "Browse metrics", ["definitions"]],
   ["settings", "Open settings", ["preferences", "account"]],
 ];
@@ -112,7 +115,7 @@ function usePersonDock({ session, api, chat }: Omit<ShellProps, "routes">) {
   const editor = session.role === "editor" || session.role === "developer";
   // The people who would hand a conversation's ID to whoever looks into a problem with it.
   const copyId = session.role === "developer" || session.admin || session.support === true;
-  const writesSkills = session.role === "developer" || session.admin;
+  const writesSkills = session.support !== true;
   const dock = useChatDock(
     chat,
     useMemo(() => ({ editor, copyId, writesSkills, pins }), [editor, copyId, writesSkills, pins]),

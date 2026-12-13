@@ -3,7 +3,7 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { Conversation } from "@earendil-works/pi-durable";
-import { escapeClosingTag } from "@dipper/core";
+import { escapeClosingTag, type DiscoverSelection, type WorkingKey } from "@dipper/core";
 import { ownConversation, personKey, touch, type Store } from "./conversations.ts";
 import { PageDoc, type PageState } from "./docs.ts";
 import type { Attachment, CsvFile, FileRef, PageContext } from "../browser.ts";
@@ -50,10 +50,14 @@ function pageState(page: PageContext): PageState {
     lines.push(`Selected component: ${page.selected}`);
   }
   const workbook = selectedWorkbook(page, lines);
+  if (page.inspected !== undefined) {
+    lines.push(`Selected context: ${page.inspected}`);
+  }
   // App titles and input values can hold text anyone with edit access wrote, so they are labeled
   // as data, and a closing tag inside them is broken up, as in tool results.
   const body = escapeClosingTag(lines.join("\n"), "page");
   return {
+    scope: scopeIds(page),
     text: `${PAGE_NOTE}\n<page-context>\n${body}\n</page-context>`,
     ...(workbook === undefined ? {} : { workbook }),
   };
@@ -71,6 +75,27 @@ function selectedWorkbook({ app, workbook }: PageContext, lines: string[]) {
     lines.push("The grid has unsaved changes. These cells may differ from the saved workbook.");
   }
   return { app: app.id, revision, pending };
+}
+
+function scopeIds(page: PageContext): string[] {
+  const ids: string[] = page.inspected === undefined ? [] : [page.inspected];
+  if (page.app) {
+    ids.push(`app:${page.app.id}`);
+    if (page.selected !== undefined) {
+      ids.push(`component:${page.app.id}:${page.selected}`);
+    }
+  }
+  if (page.hub) {
+    ids.push(`hub:${page.hub.id}`);
+  }
+  const query = new URLSearchParams(page.path?.split("?")[1] ?? "");
+  for (const key of ["object", "item", "note"]) {
+    const id = query.get(key);
+    if (id !== null && id.length > 0) {
+      ids.push(id);
+    }
+  }
+  return ids;
 }
 
 /** The page the person is on, by its title and address, on every page and not only on an app. */
@@ -104,6 +129,10 @@ export interface Message {
   readonly page?: PageContext;
   /** Sending again with the same ID sends nothing twice, as after a dropped connection. */
   readonly requestId?: string;
+  /** Exclude this note only until the next person message. */
+  readonly withoutNote?: string;
+  readonly preview?: DiscoverSelection;
+  readonly working?: WorkingKey;
 }
 
 /**
@@ -150,10 +179,25 @@ export async function commitMessage(
       message: titleText(message),
       now: store.now,
     });
+    const page = await tx.doc(PageDoc, conversation.id);
     if (message.page !== undefined) {
-      const current = await tx.doc(PageDoc, conversation.id);
-      delete current.workbook;
-      Object.assign(current, pageState(message.page));
+      delete page.workbook;
+      Object.assign(page, pageState(message.page));
+    }
+    if (message.working === undefined) {
+      delete page.working;
+    } else {
+      page.working = message.working;
+    }
+    if (message.preview === undefined) {
+      delete page.preview;
+    } else {
+      page.preview = message.preview.id;
+    }
+    if (message.withoutNote === undefined) {
+      delete page.withoutNote;
+    } else {
+      page.withoutNote = message.withoutNote;
     }
     return declineQuestions(tx, at, personKey(email));
   }, context);

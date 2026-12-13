@@ -14,6 +14,8 @@ import {
   type ChartResult,
   DraftPreview,
   KeyForm,
+  Suggestion,
+  SuggestionKey,
   QueryResult,
 } from "@dipper/core";
 import { Compile } from "typebox/schema";
@@ -71,6 +73,17 @@ const isKeyForm = (value: unknown): value is KeyForm => Value.Check(KeyForm, val
 function keyFormOf(tool: string, blocks: readonly string[]): { keyForm?: KeyForm } {
   const found = tool === "source.key.form" ? resultIn(blocks, isKeyForm) : undefined;
   return found === undefined ? {} : { keyForm: found.result };
+}
+
+function suggestionOf(tool: string, blocks: readonly string[]): { suggestionId?: string } {
+  const found =
+    tool === "suggestion.propose" || tool === "suggestion.get"
+      ? resultIn(
+          blocks,
+          (v): v is { id: string } => Value.Check(SuggestionKey, v) || Value.Check(Suggestion, v),
+        )
+      : undefined;
+  return found === undefined ? {} : { suggestionId: found.result.id };
 }
 
 function analysisOf(tool: string, blocks: readonly string[]): { analysis?: AnalysisResult } {
@@ -163,6 +176,7 @@ export function shownOf(called: Called, blocks: readonly string[]): Omit<ToolDis
     ...previewOf(tool, blocks),
     ...cubePreviewOf(tool, blocks),
     ...keyFormOf(tool, blocks),
+    ...suggestionOf(tool, blocks),
     ...planOf(tool, blocks),
   };
 }

@@ -11,7 +11,7 @@ import { useRefreshes } from "../../data/refresh.ts";
 import { inFlight } from "../../data/run-status.ts";
 import type { TrimHistoryCommands } from "../../stack-api.ts";
 import { localDateOf } from "../../inputs/date-range.ts";
-import { DayPopover } from "./day-picker.tsx";
+import { DayPopover } from "../../inputs/day-picker.tsx";
 
 interface Props {
   readonly blockedReason?: string | undefined;

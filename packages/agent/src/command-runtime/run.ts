@@ -1,5 +1,6 @@
 // Executes Dipper commands for both tool calls and approved calls.
 import { runAs } from "./run-as.ts";
+import { contextReceipt } from "./context.ts";
 import { failure, type Envelope, type RunAsk } from "@dipper/core";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import { keepStarted } from "../follow/follow.ts";
@@ -12,7 +13,7 @@ export const CODE_ASKS = Symbol("code asks");
 export type CommandResult = ToolExecutionResult & { readonly [CODE_ASKS]?: readonly RunAsk[] };
 
 /** What the AI model gets back: the result as JSON, or the error's code and message. */
-function toolResult(envelope: Envelope, check?: unknown): ToolExecutionResult {
+export function toolResult(envelope: Envelope, check?: unknown): ToolExecutionResult {
   if (!envelope.ok) {
     const { code, message } = envelope.error;
     return { output: [{ type: "text", text: `${code}: ${message}` }], isError: true };
@@ -59,6 +60,7 @@ export async function ranCommand(
     await keepStarted(runtime.harness(), { name, input, as, envelope, answered });
   }
   runtime.onCommand?.({ command: name, input, envelope });
-  const result = toolResult(envelope, await checkAfter(name, envelope, as, input));
+  const receipt = contextReceipt(name, envelope);
+  const result = toolResult(receipt, await checkAfter(name, envelope, as, input));
   return { envelope, result: asks === undefined ? result : { ...result, [CODE_ASKS]: asks } };
 }

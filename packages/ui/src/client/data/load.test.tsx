@@ -114,6 +114,19 @@ test("keeps the same answer when nothing it shows changed, so nothing draws agai
   expect(result.current).toBe(first);
 });
 
+test("drops a cached answer when a refresh reports revoked access", async () => {
+  const load = icons("chart-line");
+  load.mockRejectedValueOnce(new ApiError("No access", { code: "not_found" }));
+  const { result } = renderHook(() => useLoad(load));
+  await waitFor(() => {
+    expect(result.current.state).toBe("loaded");
+  });
+  act(reportWrote);
+  await waitFor(() => {
+    expect(result.current.state).toBe("failed");
+  });
+});
+
 test("keeps the old answer when reading again fails", async () => {
   const load = icons("chart-line");
   load.mockRejectedValueOnce(new ApiError("Can't reach Dipper's server."));

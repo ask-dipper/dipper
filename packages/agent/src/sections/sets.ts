@@ -33,7 +33,7 @@ export const COMMAND_SETS: readonly CommandSet[] = [
   },
   {
     name: "apps",
-    groups: ["app", "hub", "input", "theme", "pin"],
+    groups: ["template", "app", "hub", "input", "theme", "pin"],
   },
   {
     name: "alerts",
@@ -45,11 +45,11 @@ export const COMMAND_SETS: readonly CommandSet[] = [
   },
   {
     name: "brand",
-    groups: ["term", "event", "context"],
+    groups: ["working", "suggestion", "term", "event", "context", "note"],
   },
   {
     name: "skills",
-    groups: ["skill"],
+    groups: ["connector", "example", "question", "collection", "request", "skill", "catalogue"],
   },
   {
     name: "loads",

@@ -9,6 +9,12 @@ import { GUIDE_HEADINGS, guidePage, guidePages } from "./pages.ts";
 const viewer = findPerson("people:\n  - { email: sam@acme.com, role: viewer }\n", "sam@acme.com");
 
 describe("the guide's pages", () => {
+  it("includes the Discover and Context guides", async () => {
+    const names = (await guidePages()).map(({ name }) => name);
+    expect(names).toContain("discover");
+    expect(names).toContain("context");
+  });
+
   it("each have the same headings, in order, under their title", async () => {
     const pages = await guidePages();
     const found = pages.map((page) => ({

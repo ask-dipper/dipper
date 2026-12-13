@@ -84,6 +84,17 @@ describe("api", () => {
     expect(await rejectionOf(pageApi.listMetrics())).toBeInstanceOf(ApiError);
   });
 
+  it("accepts access warnings when the app visibility changes", async () => {
+    const result = {
+      ...appSummary("trading", "Trading"),
+      restricted: ["Some readers need a scope."],
+    };
+    stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.resolve(Response.json({ ok: true, result }))),
+    );
+    expect(await pageApi.setAppVisibility("trading", { visibility: "workspace" })).toEqual(result);
+  });
   it("combines the caller's cancellation with the request deadline", async () => {
     const controller = new AbortController();
     const fetch = vi.fn(async (_path: string, init?: RequestInit) => {

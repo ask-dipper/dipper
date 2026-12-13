@@ -15,7 +15,7 @@ export interface Route {
   readonly path: string;
   readonly page: (params: Params) => ReactNode;
   /** The top bar link this page lights up, if one. */
-  readonly current?: "home" | "apps" | undefined;
+  readonly current?: "home" | "apps" | "discover" | undefined;
 }
 
 export interface Match {

@@ -2,6 +2,7 @@
 // page's right as pages change under it, and ⌘⇧J opens it on a new conversation. Search's "Ask dipper:" row opens it on a new conversation
 // with the question sent, and so does Home's ask box. Home's recent conversations open here too.
 // Without chat set up, there is no button and no panel.
+import { useCurrent } from "../data/current.ts";
 import { useChatCatalog, ChatCatalogProvider, NO_PLACES } from "./chat-catalog.ts";
 import { pathOf, type SkillSummary } from "@dipper/core/browser";
 import {
@@ -15,10 +16,12 @@ import {
   type RefObject,
   type ReactNode,
 } from "react";
-import { reportDraftChanged, useSkillsChanges } from "../data/change-signal.ts";
-import { settle, useLoad } from "../data/load.ts";
+import { reportDraftChanged } from "../data/change-signal.ts";
+import { useLoad } from "../data/load.ts";
 import { OpenAppProvider, openAppStore, useOpenApp, type OpenAppStore } from "../data/open-app.ts";
 import { download, fromBase64 } from "../download.ts";
+import { useDockSelection, InspectionProvider, type Inspector } from "../inspection.tsx";
+import { ContextSidebar } from "../context/sidebar.tsx";
 import { navigate } from "../navigation/router.tsx";
 import { useDark } from "../theme/mode.ts";
 import { partsOf } from "./add-to-app.tsx";
@@ -132,29 +135,10 @@ function useAnswerTools(api: ChatApi, options: ToolsFor): AnswerTools {
 
 const NO_SKILLS: readonly SkillSummary[] = [];
 
-/**
- * The skills the person can run, read again whenever the agent publishes or removes one. None
- * until they load, and the last list when a reading fails.
- */
+/** Re-read after writes and when returning to a tab where someone revoked access. */
 function useSkillList(api: ChatApi | undefined): readonly SkillSummary[] {
-  const changes = useSkillsChanges();
-  const load = api?.skills;
-  const [skills, setSkills] = useState(NO_SKILLS);
-  useEffect(() => {
-    if (load === undefined) {
-      return undefined;
-    }
-    let live = true;
-    void settle(load()).then((read) => {
-      if (live && read.state === "loaded") {
-        setSkills(read.value);
-      }
-    });
-    return () => {
-      live = false;
-    };
-  }, [load, changes]);
-  return skills;
+  const list = useCurrent(api?.skills);
+  return list.state === "loaded" ? list.value : NO_SKILLS;
 }
 
 interface ChatListsProps {
@@ -175,14 +159,15 @@ function ChatLists({ api, home, opened, children }: ChatListsProps) {
   const skills = useSkillList(box);
   const images = useLoad(box?.images);
   // Home provides its own lists to its ask box. Only the panel needs a separate read.
-  const places = useLoad(opened ? api?.places : undefined);
+  const places = useCurrent(opened ? api?.places : undefined);
   const catalog = useMemo(
     () => ({
       skills,
       places: places.state === "loaded" ? places.value : NO_PLACES,
+      mentions: box?.mentions,
       seesImages: images.state === "loaded" && images.value,
     }),
-    [skills, places, images],
+    [skills, places, images, box],
   );
   return (
     <MetricsProvider value={metrics}>
@@ -286,6 +271,7 @@ function ChatDock({
 }
 
 export interface Dock {
+  readonly inspector?: Inspector;
   /** Where the app's page reports itself, for the chat to read. */
   readonly store: OpenAppStore;
   readonly open: boolean;
@@ -409,24 +395,12 @@ const UNAVAILABLE = {
   panel: undefined,
 };
 
-function useOpenState() {
-  // Until the first opening, the answers need neither the theme nor the calendar.
-  const [open, setOpen] = useState<boolean>();
-  const toggle = useCallback(() => {
-    setOpen((now) => now !== true);
-  }, []);
-  const close = useCallback(() => {
-    setOpen(false);
-  }, []);
-  return { open: open === true, opened: open !== undefined, setOpen, toggle, close };
-}
-
 export function useChatDock(api: ChatApi, person: DockPerson): Dock {
   const [store] = useState(openAppStore);
   const load = useLoad(api.available);
-  const { open, opened, setOpen, toggle, close } = useOpenState();
   const { setPage, leave } = usePage();
   const available = load.state === "loaded" && load.value;
+  const { open, opened, setOpen, toggle, close, inspector } = useDockSelection(store, available);
   const commands = useRef<DockCommands>(null);
   const { ask, askText, pick, fresh, startNew } = useRequests(setOpen, commands);
   const { about, askAbout, askAboutBar, askAboutNode } = useSelectionRequest(setOpen);
@@ -450,11 +424,12 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
     [conversations, list.failure, ask, pick, askAbout, askAboutBar, askAboutNode],
   );
   if (!available) {
-    return { ...UNAVAILABLE, store, setPage };
+    return { ...UNAVAILABLE, store, setPage, inspector };
   }
   return {
     store,
-    open,
+    inspector,
+    open: open && !inspector.reading,
     toggle,
     startNew,
     unread: conversations?.some(({ unread }) => unread) ?? false,
@@ -489,18 +464,27 @@ export function WithChat({
   home: boolean;
   children: ReactNode;
 }): ReactNode {
-  const { setPage } = dock;
+  const { setPage, inspector } = dock;
   return (
-    <ChatLists api={dock.api} home={home} opened={dock.panel?.opened === true}>
-      <div className="flex flex-1">
-        {/* Takes the keyboard from the chat on Escape, with no ring around the whole page. */}
-        <div ref={setPage} tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
-          <OpenAppProvider value={dock.store}>
-            <PageChatProvider value={dock.page}>{children}</PageChatProvider>
-          </OpenAppProvider>
-        </div>
-        {dock.panel === undefined ? null : <ChatDock {...dock.panel} />}
-      </div>
-    </ChatLists>
+    <InspectionProvider value={inspector}>
+      <PageChatProvider value={dock.page}>
+        <ChatLists api={dock.api} home={home} opened={dock.panel?.opened === true}>
+          <div className="flex flex-1">
+            {/* Takes the keyboard from the chat on Escape, with no ring around the whole page. */}
+            <div ref={setPage} tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
+              <OpenAppProvider value={dock.store}>{children}</OpenAppProvider>
+            </div>
+            {dock.panel === undefined ? null : (
+              <div className={inspector?.reading === true ? "hidden" : "contents"}>
+                <ChatDock {...dock.panel} />
+              </div>
+            )}
+            {inspector?.reading === true && inspector.id !== undefined && (
+              <ContextSidebar viewer={inspector} id={inspector.id} />
+            )}
+          </div>
+        </ChatLists>
+      </PageChatProvider>
+    </InspectionProvider>
   );
 }

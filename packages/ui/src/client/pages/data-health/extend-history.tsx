@@ -4,7 +4,7 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Label } from "../../../vendor/shadcn/label.tsx";
 import { ActionDialog } from "../../components/action-dialog.tsx";
 import { localDateOf } from "../../inputs/date-range.ts";
-import { DayPopover } from "./day-picker.tsx";
+import { DayPopover } from "../../inputs/day-picker.tsx";
 import { formatDay } from "../../data/format.ts";
 
 interface Props {

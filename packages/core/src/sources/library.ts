@@ -197,6 +197,14 @@ export async function pipelineDropJobs(setup: SourceSetup): Promise<ReadonlySet<
   return new Set(Object.keys((await readContract(setup)).drop_jobs?.jobs ?? {}));
 }
 
+/** Read the connector names and the field declarations from the same installed revision. */
+export async function installedSources(
+  setup: SourceSetup,
+): Promise<{ presets: Preset[]; staging: Staging | undefined }> {
+  const contract = await readContract(setup);
+  return { presets: presetsOf(contract), staging: contract.staging };
+}
+
 /** The library's presets, from the contract file. */
 export async function readLibrary(
   setup: SourceSetup,

@@ -18,6 +18,7 @@ import { Value } from "typebox/value";
 
 export interface CommandOptions {
   readonly conversation?: string | undefined;
+  readonly withoutNote?: string;
   readonly chart?: unknown;
   readonly confirmed?: boolean;
 }
