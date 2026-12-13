@@ -9,9 +9,14 @@ import { mayRun } from "@dipper/core";
 import { SetRulesDoc } from "../conversations/docs.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
 import { setOf, setRules } from "../sections/sets.ts";
-import { ASK_TOGETHER, RUN_COMMAND } from "../command-runtime/command-names.ts";
+import {
+  ASK_TOGETHER,
+  RUN_COMMAND,
+  inputOf,
+  sourceOf,
+  type Call,
+} from "../command-runtime/command-names.ts";
 import { fieldsOf, isPipeDraft } from "./approval.ts";
-import { sourceOf } from "./results.ts";
 import { chatWrite } from "./writes.ts";
 
 const DESCRIBE = "command.describe";
@@ -29,12 +34,8 @@ function setOfCommand(command: string | undefined, input: unknown): string | und
   return isPipeDraft(command, input) ? "loads" : setOf(command);
 }
 
-/** The input a call gives its command, whether through run_command or a typed tool. */
-const inputOf = (call: Pick<ToolHookCall, "name" | "arguments">): unknown =>
-  call.name === RUN_COMMAND ? call.arguments["input"] : call.arguments;
-
 /** The command a call is about: the one it describes, or the one it runs. */
-function aboutOf(call: Pick<ToolHookCall, "name" | "arguments">): string {
+function aboutOf(call: Call): string {
   const command = sourceOf(call);
   if (command !== DESCRIBE) {
     return command;
