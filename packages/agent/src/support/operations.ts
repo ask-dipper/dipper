@@ -1,6 +1,6 @@
 // Server half of the local agent. Only the server touches client files or
 // constructs command contexts. Nothing here can start a run or choose a model.
-import { failure, mayRun, skillsFor, type Context } from "@dipper/core";
+import { failure, maskContacts, mayRun, skillsFor, type Context } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { checkFiles, keepFiles } from "../attachments/csv-files.ts";
@@ -32,11 +32,12 @@ async function saveFiles(as: Context, input: unknown) {
     return null;
   }
   try {
-    return await keepFiles(
+    const notes = await keepFiles(
       as.attachedFiles,
       { ...as.origin, person: as.person.email },
       checkFiles(input.files),
     );
+    return notes.map((note) => ({ ...note, text: maskContacts(note.text) }));
   } catch (error) {
     if (error instanceof FileRefused) {
       return failure("invalid_file", error.message);

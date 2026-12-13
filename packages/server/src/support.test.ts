@@ -106,11 +106,13 @@ test("CSV attachments are scoped to a local chat and return a sample to Pi", asy
   onTestFinished(async () => rm(dataDir, { force: true, recursive: true }));
   const { post } = await fixture(testConfig({ dataDir }));
   const base64 = Buffer.from(
-    "id,store\n1,north\n2,east\n3,south\n4,north\n5,south\n6,hidden\n",
+    "id,store\n1,north\n2,guest@example.org\n3,south\n4,north\n5,south\n6,hidden\n",
   ).toString("base64");
   const input = { files: [{ name: "stores.csv", base64 }] };
   const notes = await post("__files", input);
   expect(JSON.stringify(notes)).toContain("1,north");
+  expect(JSON.stringify(notes)).toContain("[email]");
+  expect(JSON.stringify(notes)).not.toContain("guest@example.org");
   expect(JSON.stringify(notes)).not.toContain("6,hidden");
   const id = /id: ([0-9a-f-]{36})/.exec(JSON.stringify(notes))?.[1];
   if (id === undefined) {
