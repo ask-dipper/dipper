@@ -1,0 +1,3 @@
+as: dev@acme.com
+ask: "In paid-acquisition, change only the title of platform_table from “Platform efficiency” to “Efficiency by platform”. Leave it in draft."
+expect: { command: { name: app.edit, input: { app: paid-acquisition } } }

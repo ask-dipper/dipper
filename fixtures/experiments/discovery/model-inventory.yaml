@@ -1,0 +1,5 @@
+as: dev@acme.com
+ask: "Which cubes are defined in our reporting model?"
+expect:
+  command: { name: cube.list }
+  reply: true

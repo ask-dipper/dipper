@@ -7,7 +7,7 @@ import { checkAfter } from "./checked.ts";
 import { NO_IMAGES, SCREENSHOT, screenshotOutput } from "./screenshot.ts";
 
 /** What the AI model gets back: the result as JSON, or the error's code and message. */
-function toolResult(envelope: Envelope, check?: unknown): ToolExecutionResult {
+export function toolResult(envelope: Envelope, check?: unknown): ToolExecutionResult {
   if (!envelope.ok) {
     const { code, message } = envelope.error;
     return { output: [{ type: "text", text: `${code}: ${message}` }], isError: true };

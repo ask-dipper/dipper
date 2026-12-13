@@ -29,7 +29,11 @@ export interface YesNo {
 type Undecided = "timeout" | "network" | "http" | "malformed";
 
 export type Decided =
-  | { readonly ok: true; readonly probabilities: Readonly<Record<string, number>> }
+  | {
+      readonly ok: true;
+      readonly inputTokens?: number;
+      readonly probabilities: Readonly<Record<string, number>>;
+    }
   | { readonly ok: false; readonly reason: Undecided };
 
 /** Asks every question about the state in one request. */
@@ -38,6 +42,7 @@ export type Decider = (
   signal?: AbortSignal,
 ) => Promise<Decided>;
 
+const Metered = Type.Object({ usage: Type.Object({ input_tokens: Type.Integer({ minimum: 0 }) }) });
 const Probability = Type.Number({ minimum: 0, maximum: 1 });
 
 // What Dipper reads from TypeSafe's reply. Other fields are ignored.
@@ -99,7 +104,11 @@ export function typesafeDecider(
       const probabilities = probabilitiesOf(reply, Object.keys(questions));
       return probabilities === undefined
         ? { ok: false, reason: "malformed" }
-        : { ok: true, probabilities };
+        : {
+            ok: true,
+            probabilities,
+            ...(Value.Check(Metered, reply) ? { inputTokens: reply.usage.input_tokens } : {}),
+          };
     } catch (error) {
       // No decision is itself the answer the caller needs: it asks the person instead.
       if (error instanceof SyntaxError) {

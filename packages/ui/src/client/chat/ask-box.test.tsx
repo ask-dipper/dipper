@@ -90,6 +90,7 @@ describe("the ask box", () => {
     send();
     expect(onSend).toHaveBeenCalledWith({
       text: "How many [orders](metric:orders.count) last week?",
+      typed: "How many orders last week?",
     });
     expect(box.textContent).toBe("");
   });
@@ -111,7 +112,10 @@ describe("the ask box", () => {
     });
     expect(chip?.getAttribute("title")).toMatch(/^Gross revenue: /);
     send();
-    expect(onSend).toHaveBeenCalledWith({ text: "What was [revenue](metric:sales.gross_revenue)" });
+    expect(onSend).toHaveBeenCalledWith({
+      typed: "What was",
+      text: "What was [revenue](metric:sales.gross_revenue)",
+    });
   });
 
   it("picks with the arrow keys and Enter, and holds the choice for the word typed again", () => {
@@ -139,7 +143,7 @@ describe("the ask box", () => {
     typeIn(box, "Revenues");
     expect(screen.getByRole("listbox")).toBeDefined();
     send();
-    expect(onSend).toHaveBeenCalledWith({ text: "Revenues" });
+    expect(onSend).toHaveBeenCalledWith({ typed: "Revenues", text: "Revenues" });
   });
 
   it("holds a choice an earlier question in the conversation made", () => {
@@ -148,6 +152,7 @@ describe("the ask box", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
     send();
     expect(onSend).toHaveBeenCalledWith({
+      typed: "And revenue this week?",
       text: "And [revenue](metric:sales.net_revenue) this week?",
     });
   });
@@ -163,6 +168,7 @@ describe("the ask box", () => {
     typeAfter(box, " How many orders?");
     send();
     expect(onSend).toHaveBeenCalledWith({
+      typed: `${text} How many orders?`,
       text: `${text} How many [orders](metric:orders.count)?`,
     });
   });
@@ -175,6 +181,7 @@ describe("the ask box", () => {
     typeAfter(box, " and orders");
     send();
     expect(onSend).toHaveBeenCalledWith({
+      typed: "and orders",
       text: "[revenue](metric:sales.gross_revenue) and [orders](metric:orders.count)",
     });
   });
@@ -198,6 +205,7 @@ describe("the ask box", () => {
     typeAfter(box, " and orders");
     send();
     expect(onSend).toHaveBeenCalledWith({
+      typed: "by orders\norders (raw) and orders",
       text:
         "[revenue](metric:sales.net_revenue) by [orders](metric:orders.count)\n" +
         "orders (raw) and [orders](metric:orders.count)",
@@ -210,7 +218,10 @@ describe("the ask box", () => {
     fireEvent.click(screen.getByRole("option", { name: /^Gross revenue/ }));
     copyPasteAll(box);
     send();
-    expect(onSend).toHaveBeenCalledWith({ text: "What was [revenue](metric:sales.gross_revenue)" });
+    expect(onSend).toHaveBeenCalledWith({
+      typed: "What was",
+      text: "What was [revenue](metric:sales.gross_revenue)",
+    });
   });
 
   it("starts a new line with Shift+Enter", () => {
@@ -220,7 +231,7 @@ describe("the ask box", () => {
     expect(onSend).not.toHaveBeenCalled();
     expect(box.querySelectorAll("p")).toHaveLength(2);
     send();
-    expect(onSend).toHaveBeenCalledWith({ text: "First" });
+    expect(onSend).toHaveBeenCalledWith({ typed: "First", text: "First" });
   });
 
   it("offers Stop while the agent works, and Send beside it once there are words", () => {
@@ -231,7 +242,10 @@ describe("the ask box", () => {
     const box = screen.getByRole("textbox", { name: "Add to your question…" });
     typeIn(box, "By month, not week.");
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    expect(onSend).toHaveBeenCalledWith({ text: "By month, not week." });
+    expect(onSend).toHaveBeenCalledWith({
+      typed: "By month, not week.",
+      text: "By month, not week.",
+    });
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     expect(onStop).toHaveBeenCalledOnce();
@@ -288,7 +302,10 @@ describe("components in the ask box", () => {
       expect(box.querySelector('[data-component="by_week"]')?.textContent).toBe("@Revenue by week");
     });
     send();
-    expect(onSend).toHaveBeenCalledWith({ text: "Why did [Revenue by week](component:by_week)" });
+    expect(onSend).toHaveBeenCalledWith({
+      typed: "Why did",
+      text: "Why did [Revenue by week](component:by_week)",
+    });
   });
 
   it("keeps listing through the spaces of a title, and makes all that was typed the chip", async () => {
@@ -304,7 +321,10 @@ describe("components in the ask box", () => {
       expect(box.querySelector('[data-component="by_week"]')?.textContent).toBe("@Revenue by week");
     });
     send();
-    expect(onSend).toHaveBeenCalledWith({ text: "Why did [Revenue by week](component:by_week)" });
+    expect(onSend).toHaveBeenCalledWith({
+      typed: "Why did",
+      text: "Why did [Revenue by week](component:by_week)",
+    });
   });
 
   it("closes once the words go on past any title, or a space follows the @", () => {
@@ -314,7 +334,10 @@ describe("components in the ask box", () => {
     typeIn(box, "Why did @rev and more");
     expect(screen.queryByRole("listbox")).toBeNull();
     send();
-    expect(onSend).toHaveBeenCalledWith({ text: "Why did @rev and more" });
+    expect(onSend).toHaveBeenCalledWith({
+      typed: "Why did @rev and more",
+      text: "Why did @rev and more",
+    });
   });
 
   it("keeps a component chip a chip when it is copied and pasted", async () => {
@@ -326,7 +349,10 @@ describe("components in the ask box", () => {
     });
     copyPasteAll(box);
     send();
-    expect(onSend).toHaveBeenCalledWith({ text: "Why did [Revenue by week](component:by_week)" });
+    expect(onSend).toHaveBeenCalledWith({
+      typed: "Why did",
+      text: "Why did [Revenue by week](component:by_week)",
+    });
   });
 
   it("stays closed after Escape as the words go on", () => {
@@ -342,7 +368,10 @@ describe("components in the ask box", () => {
     typeIn(box, "mail sam@acme.com or @nothing");
     expect(screen.queryByRole("listbox")).toBeNull();
     send();
-    expect(onSend).toHaveBeenCalledWith({ text: "mail sam@acme.com or @nothing" });
+    expect(onSend).toHaveBeenCalledWith({
+      typed: "mail sam@acme.com or @nothing",
+      text: "mail sam@acme.com or @nothing",
+    });
   });
 });
 
@@ -404,6 +433,7 @@ describe("a node selection and a component together", () => {
     typeIn(field, "Explain this drop");
     fireEvent.keyDown(field, { key: "Enter" });
     expect(onSend).toHaveBeenCalledWith({
+      typed: "Explain this drop",
       text: "Explain this drop",
       node: GROSS_SALES_NODE,
     });

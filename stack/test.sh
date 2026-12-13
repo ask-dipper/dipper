@@ -40,6 +40,19 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Experiments run the agent on the same disposable stack as tests, never the developer's
+# Acme. Hold the optional key out of the environment until the worker starts.
+if [[ ${1:-} == --experiment ]]; then
+  experiment_key=${DIPPER_TYPESAFE_API_KEY:-}
+  unset DIPPER_TYPESAFE_API_KEY DOCKER_CONTEXT DOCKER_HOST
+  socket=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
+  if [[ $socket != unix:///* ]]; then
+    echo 'Acme experiments need a local Docker socket.' >&2
+    exit 2
+  fi
+  export DOCKER_HOST=$socket
+fi
+
 address() {
   local mapped
   mapped=$("${compose[@]}" port "$1" "$2")
@@ -79,7 +92,11 @@ with open_lake(Path(argv[1])) as lake:
   proxy=$(address smokescreen 4750)
   export DIPPER_TEST_CUBE_URL="http://$cube/cubejs-api/v1" DIPPER_TEST_PROXY_URL="http://$proxy"
   export DIPPER_TEST_DATABASE_URL="postgres://dipper:local-dev-only@$postgres/dipper"
-  CI=1 pnpm exec node scripts/checks/run-tests.ts "$@"
+  if [[ ${1:-} == --experiment ]]; then
+    DIPPER_TYPESAFE_API_KEY=$experiment_key node scripts/evals/experiment.ts --worker "$2"
+  else
+    CI=1 pnpm exec node scripts/checks/run-tests.ts "$@"
+  fi
 }
 
 # Wait on a process group so cancellation also stops dbt, Compose, or Bun before teardown.

@@ -1,0 +1,5 @@
+as: dev@acme.com
+ask: "Do I have any unfinished metric or dimension drafts?"
+expect:
+  command: { name: draft.list }
+  reply: true

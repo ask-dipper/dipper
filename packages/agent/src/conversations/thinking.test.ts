@@ -15,6 +15,7 @@ async function start(
   options: {
     readonly reasoningModel?: boolean;
     readonly thinking?: ThinkingLevel;
+    readonly codexId?: string;
     readonly storage?: Storage;
   } = {},
 ) {
@@ -28,7 +29,10 @@ async function start(
   if (codex === undefined || fake === undefined) {
     throw new Error("The test model catalog is empty.");
   }
-  const chosen = options.reasoningModel === false ? `faux/${fake.id}` : `openai-codex/${codex.id}`;
+  const chosen =
+    options.reasoningModel === false
+      ? `faux/${fake.id}`
+      : `openai-codex/${options.codexId ?? codex.id}`;
   const stream = models.streamSimple.bind(models);
   const calls = vi
     .spyOn(models, "streamSimple")
@@ -48,6 +52,18 @@ async function start(
   return { agent, calls };
 }
 
+it("reports the effective thinking level when the requested level is below the minimum", async () => {
+  const { agent } = await start({ thinking: "off", codexId: "gpt-6.1-sol" });
+  try {
+    const info = agent.thinking();
+    expect(info?.default).toBe("minimal");
+    expect(info?.levels).toContain(info?.default);
+    const { id } = await agent.create(SAM);
+    expect((await agent.get(SAM, id))?.thinking).toBe(info?.default);
+  } finally {
+    await agent.close();
+  }
+});
 it("defaults new conversations to high thinking and sends that reasoning level to the model", async () => {
   const { agent, calls } = await start();
   try {

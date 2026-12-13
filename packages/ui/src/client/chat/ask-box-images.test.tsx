@@ -60,7 +60,11 @@ describe("images in the ask box", () => {
     const [image] = await images(1);
     expect(image?.getAttribute("src")).toBe("data:image/png;base64,iVBORw0KGgo=");
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(onSend).toHaveBeenCalledExactlyOnceWith({ text: "What is this?", images: [PNG] });
+    expect(onSend).toHaveBeenCalledExactlyOnceWith({
+      typed: "What is this?",
+      text: "What is this?",
+      images: [PNG],
+    });
     expect(screen.queryByRole("img")).toBeNull();
   });
 
@@ -78,7 +82,10 @@ describe("images in the ask box", () => {
     });
     typeIn(box, "What was revenue last week?");
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(onSend).toHaveBeenCalledWith({ text: "What was revenue last week?" });
+    expect(onSend).toHaveBeenCalledWith({
+      typed: "What was revenue last week?",
+      text: "What was revenue last week?",
+    });
   });
 
   it("sends an image with no text", async () => {
@@ -114,7 +121,10 @@ describe("images in the ask box", () => {
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(onSend).toHaveBeenCalledExactlyOnceWith({ text: "What is this?" });
+    expect(onSend).toHaveBeenCalledExactlyOnceWith({
+      typed: "What is this?",
+      text: "What is this?",
+    });
   });
 
   it("takes PNG, JPEG, WebP and GIF images and says a fifth is one too many", async () => {

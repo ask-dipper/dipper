@@ -11,7 +11,7 @@ import {
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Models } from "@earendil-works/pi-ai";
-import { createRegistry, Harness, type Storage } from "@earendil-works/pi-durable";
+import { createRegistry, Harness, type Extension, type Storage } from "@earendil-works/pi-durable";
 import { droppedOnClose, markUnreadOnceIdle } from "./conversations/after-run.ts";
 import {
   deleteConversation,
@@ -128,12 +128,17 @@ export interface Agent {
 }
 
 export interface AgentSetup {
+  /** Local developer chat has no client repo. Only its remote tools may run. */
+  readonly remoteExtension?: (runtime: Runtime) => Extension;
   readonly storage: Storage;
   readonly models: Models;
   /** The AI model new conversations run on, as provider/model. */
   readonly model: string;
   /** The default thinking level for new conversations, clamped to the model. Defaults to high. */
   readonly thinking?: ThinkingLevel;
+  /** An extra prompt section for controlled Acme experiments only. */
+  readonly experimentInstructions?: string;
+  readonly discovery?: Runtime["discovery"];
   /** The developer's local Pi sign-in is available. */
   readonly localCodex?: boolean;
   /** Whether a local Codex chat offers Ultrafast on the AI models that have it. Defaults to no. */
@@ -181,7 +186,7 @@ function modelRef(model: string): { provider: string; modelId: string } {
 
 async function openHarness(setup: AgentSetup, runtime: Runtime): Promise<Harness> {
   const registry = createRegistry();
-  registry.install(dipperExtension(runtime));
+  registry.install((setup.remoteExtension ?? dipperExtension)(runtime));
   const priority =
     setup.localCodex === true
       ? speedRequests(setup.models, setup.contextOf, setup.ultrafast === true)
@@ -215,7 +220,9 @@ function runtimeOf(
     stopRun: runStopper(harnessOf, setup.onError),
     ...(setup.feedback === undefined ? {} : { gaps: { feedback: setup.feedback, now: deps.now } }),
     onCommand: setup.onCommand,
+    experimentInstructions: setup.experimentInstructions,
     judge: setup.judge,
+    discovery: setup.discovery,
   };
 }
 
@@ -233,7 +240,8 @@ export async function startAgent(setup: AgentSetup): Promise<Agent> {
   const requestedThinking = setup.thinking ?? DEFAULT_THINKING_LEVEL;
   // A model Pi's catalog doesn't know counts as reading none, so nothing is dropped unseen.
   const seesImages =
-    setup.models.getModel(model.provider, model.modelId)?.input.includes("image") ?? false;
+    setup.remoteExtension === undefined &&
+    (setup.models.getModel(model.provider, model.modelId)?.input.includes("image") ?? false);
   // A phrase that could write stops Dipper here, before any message is settled.
   checkPhrases();
   const late: { runner?: RoutineRunner } = {};
@@ -276,6 +284,7 @@ export async function startAgent(setup: AgentSetup): Promise<Agent> {
       ultrafast: setup.ultrafast === true,
     }),
     beforeRun: before.take,
+    remote: setup.remoteExtension !== undefined,
     follow: setup.follow,
     routines: setup.routines,
     late,
@@ -302,6 +311,7 @@ interface Accounts {
   readonly speed: SpeedConversations;
   /** Called with a conversation's ID before a message starts a run in it. */
   readonly beforeRun: (id: string) => Promise<void>;
+  readonly remote: boolean;
   readonly follow: AgentSetup["follow"];
   readonly routines: RoutineStore | undefined;
   readonly late: { runner?: RoutineRunner };
@@ -409,6 +419,12 @@ async function sendChatMessage(
     readonly afterRun: (email: string, id: string) => Promise<void>;
   },
 ): Promise<void> {
+  if (accounts.remote) {
+    // No local phrases, skill files or other shortcuts around the remote command boundary.
+    await sendMessage(store, args.email, args.id, args.message);
+    await args.afterRun(args.email, args.id);
+    return;
+  }
   const files = checkAttachments(args.message, accounts.seesImages);
   await checkCeiling(accounts.spending, args.email);
   await accounts.beforeRun(args.id);
@@ -436,8 +452,9 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
   const isClosed = (): boolean => closed;
   const afterRun = afterRunner(store, accounts, isClosed);
   const { setting, ...conversations } = speed;
-  const stopFollowing = followFor(store, runtime, accounts, { afterRun, closed: isClosed });
-  const runner = openRoutineRunner(store, runtime, accounts, isClosed);
+  const stopFollowing = accounts.remote
+    ? undefined
+    : followFor(store, runtime, accounts, { afterRun, closed: isClosed });
   return {
     ...conversations,
     thinking: () => thinking,
@@ -478,10 +495,10 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     watch: async (email, id, listener) =>
       watchConversation(runtime, await own(email, id), listener),
     usage: async (email, id) => usageOf(store.harness, (await own(email, id)).id),
-    routineRunner: runner,
+    routineRunner: openRoutineRunner(store, runtime, accounts, isClosed),
     close: async () => {
       closed = true;
-      stopFollowing();
+      stopFollowing?.();
       recorder.close();
       await store.harness.close(context);
     },

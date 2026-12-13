@@ -1,0 +1,3 @@
+as: dev@acme.com
+ask: "Check load.history for shop_orders_load, then request loading its missing days from 2026-01-01 through 2026-03-31. Skip already loaded days. Stop at the confirmation."
+expect: { command: { name: load.history, input: { load: shop_orders_load } } }

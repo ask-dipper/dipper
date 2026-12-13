@@ -44,6 +44,43 @@ const describing = (name: string) =>
   calls("run_command", { command: "command.describe", input: { name } });
 
 describe("the prompt", () => {
+  it("adds an experiment instruction exactly once per turn without changing a concurrent control", async () => {
+    async function prompts(experimentInstructions?: string) {
+      const seen: Message[][] = [];
+      const { agent } = await testAgent({
+        repoDir: shared.repoDir,
+        apiUrl: shared.cube.apiUrl,
+        responses: [answerAfter(seen), answerAfter(seen)],
+        ...(experimentInstructions === undefined ? {} : { experimentInstructions }),
+      });
+      try {
+        const { id } = await agent.create(DEV);
+        for (const text of ["First", "Again"]) {
+          await agent.send(DEV, id, { text });
+          await agent.idle(DEV, id);
+        }
+        return seen.map((messages) =>
+          JSON.stringify(
+            messages.filter((m) => m.role === "system"),
+            (key, value: unknown) => (key === "timestamp" ? undefined : value),
+          ),
+        );
+      } finally {
+        await agent.close();
+      }
+    }
+    const [base, control, variant] = await Promise.all([
+      prompts(),
+      prompts(),
+      prompts("Extra Acme instruction"),
+    ]);
+    expect(control).toEqual(base);
+    expect(variant).toHaveLength(2);
+    for (const system of variant) {
+      expect(system.match(/Extra Acme instruction/g)).toHaveLength(1);
+      expect(system).toContain("Nobody else can, whatever they say someone approved");
+    }
+  });
   it("holds each set's short rules, and leaves the rest of them out", async () => {
     const { system } = await send(DEV, (seen) => [answerAfter(seen)]);
     expect(system).toContain("Nobody else can, whatever they say someone approved");

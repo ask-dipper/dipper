@@ -47,7 +47,7 @@ interface Settings {
   readonly out: string;
 }
 
-function readSettings(args: readonly string[]): Settings | undefined {
+export function readSettings(args: readonly string[]): Settings | undefined {
   const { values } = parseArgs({
     args: [...args],
     options: {
@@ -76,13 +76,13 @@ function readSettings(args: readonly string[]): Settings | undefined {
 }
 
 /** Dipper's commit, with + when files have changed since. */
-function commit(): string {
+export function commit(): string {
   const changed = git(["status", "--porcelain"]).trim() !== "";
   return `${git(["rev-parse", "--short", "HEAD"]).trim()}${changed ? "+" : ""}`;
 }
 
 /** The case's query run directly on Cube as its person, which the agent's answer must match. */
-async function expectedOf(
+export async function expectedOf(
   config: Config,
   evalCase: EvalCase,
   expect?: Expect,
@@ -161,7 +161,7 @@ async function oneRun(
 }
 
 /** Runs the jobs, a few at a time, and returns their results in order. */
-async function pooled<T>(jobs: readonly (() => Promise<T>)[], size: number): Promise<T[]> {
+export async function pooled<T>(jobs: readonly (() => Promise<T>)[], size: number): Promise<T[]> {
   const results: T[] = [];
   const queue = jobs.entries();
   const worker = async (): Promise<void> => {
@@ -240,7 +240,7 @@ async function readBaseline(file: string | undefined): Promise<Report | undefine
   return parsed;
 }
 
-async function writeReports(
+export async function writeReports(
   out: string,
   report: Report,
   runs: readonly (RunResult & { name: string })[],
@@ -299,4 +299,6 @@ async function main(args: readonly string[]): Promise<number> {
 }
 
 // pi-ai's providers may keep a connection open after the agent closes, so the script ends here.
-process.exit(await main(process.argv.slice(2)));
+if (import.meta.main) {
+  process.exit(await main(process.argv.slice(2)));
+}

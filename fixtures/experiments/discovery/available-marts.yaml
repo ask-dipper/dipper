@@ -1,0 +1,5 @@
+as: dev@acme.com
+ask: "What dbt marts are available to build reporting models on?"
+expect:
+  command: { name: mart.list }
+  reply: true

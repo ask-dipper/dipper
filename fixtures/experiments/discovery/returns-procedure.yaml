@@ -1,0 +1,5 @@
+as: sam@acme.com
+ask: "Read the saved returns-check skill and explain its steps without running it."
+expect:
+  command: { name: skill.get, input: { name: returns-check } }
+  reply: true

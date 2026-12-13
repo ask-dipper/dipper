@@ -1,0 +1,5 @@
+as: sam@acme.com
+ask: "What reusable skills can I run here? List their names and what they do."
+expect:
+  command: { name: skill.list }
+  reply: true
