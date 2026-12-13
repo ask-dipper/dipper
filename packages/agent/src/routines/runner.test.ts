@@ -14,7 +14,14 @@ import { describe, expect, it } from "bun:test";
 import { eventually } from "../../../../scripts/test/eventually.ts";
 import { closeAfterTest, sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { messageText } from "../content/blocks.ts";
-import { answerAfter, questionsIn, runs, testAgent, testRepo } from "../test/fixtures.ts";
+import {
+  answerAfter,
+  questionsIn,
+  routineTurn,
+  runs,
+  testAgent,
+  testRepo,
+} from "../test/fixtures.ts";
 import { rulesFirst } from "../test/rules-first.ts";
 import type { AgentEvent } from "../types.ts";
 
@@ -79,16 +86,15 @@ describe("RoutineRunner", () => {
       requestId: "req-1",
       at: now,
     });
-    expect(started.status).toBe("started");
     expect(started.conversation).toBe(id);
 
-    const result = await started.settled;
+    const result = await routineTurn(started);
     expect(result.outcome).toBe("ran");
     expect(result.costUsd).toBe(0);
 
     // Duplicate requestId does not send another turn to the AI model.
     const dup = await agent.routineRunner.start(routine, { requestId: "req-1", at: now });
-    expect((await dup.settled).outcome).toBe("ran");
+    expect((await routineTurn(dup)).outcome).toBe("ran");
     expect(seen).toHaveLength(1);
 
     // Existing context + scheduled note + updated model clock are visible to the model.
@@ -145,12 +151,11 @@ describe("RoutineRunner", () => {
       requestId: "req-new",
       at,
     });
-    expect(started.status).toBe("started");
     expect(started.conversation).toBeTruthy();
-    const result = await started.settled;
+    const result = await routineTurn(started);
     expect(result.outcome).toBe("ran");
 
-    const detail = await agent.get(SAM, started.conversation ?? "");
+    const detail = await agent.get(SAM, result.conversation);
     expect(detail?.title).toBe("Daily check");
     expect(detail?.history).toEqual([
       {
@@ -190,7 +195,7 @@ Check orders for the named campaign.`,
       oneOff({ prompt: null, skill: "promo-check", skillInputs: { campaign: "bfcm" } }),
       { requestId: "req-skill", at },
     );
-    expect((await started.settled).outcome).toBe("ran");
+    expect((await routineTurn(started)).outcome).toBe("ran");
     const userMessage = (seen[0] ?? []).find((m) => m.role === "user");
     const promptSent =
       userMessage?.role === "user"
@@ -208,10 +213,12 @@ Check orders for the named campaign.`,
       oneOff({ conversation: id, prompt: null, skill: "deleted-skill" }),
       { requestId: "req-missing-skill", at },
     );
-    expect(missing.status).toBe("failed");
-    const missingResult = await missing.settled;
-    expect(missingResult.fatal).toBe(true);
-    expect(missingResult.error).toContain("deleted-skill");
+    expect(missing).toEqual({
+      outcome: "failed",
+      conversation: id,
+      fatal: true,
+      error: "The skill deleted-skill is no longer available.",
+    });
     const detail = await agent.get(SAM, id);
     expect(detail?.unread).toBe(true);
     expect(detail?.history[0]).toMatchObject({ type: "dipper" });
@@ -246,8 +253,8 @@ Check orders for the named campaign.`,
       requestId: "req-capped",
       at: new Date("2026-11-19T14:00:00.000Z"),
     });
-    expect(started.status).toBe("skipped");
-    expect((await started.settled).outcome).toBe("skipped");
+    expect(started).toMatchObject({ outcome: "skipped", conversation: id, skipKind: "ceiling" });
+    expect(started).not.toHaveProperty("settled");
     expect(faux.state.callCount).toBe(0);
     const detail = await agent.get(SAM, id);
     expect(detail?.unread).toBe(true);
@@ -268,7 +275,7 @@ Check orders for the named campaign.`,
       requestId: "req-err",
       at: new Date("2026-11-19T14:00:00.000Z"),
     });
-    const result = await started.settled;
+    const result = await routineTurn(started);
     expect(result.outcome).toBe("failed");
     expect(result.error).toBe("Invalid request");
   });

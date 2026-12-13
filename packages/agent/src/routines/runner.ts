@@ -10,9 +10,9 @@ import {
   type Routine,
   type RoutineRunner,
   type RoutineRunOptions,
-  type RoutineRunResult,
+  type RoutineTurnResult,
   type Skill,
-  type StartedRoutineRun,
+  type RoutineNotStarted,
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import {
@@ -56,37 +56,6 @@ export interface RoutineRunnerParts {
   readonly recordUsage: (conversation: Conversation, owner: string) => void;
   readonly onError: (error: unknown) => void;
   readonly closed: () => boolean;
-}
-
-interface ImmediateFields {
-  readonly status: "skipped" | "failed";
-  readonly conversation: string | null;
-  readonly error: string;
-  readonly fatal: boolean;
-  readonly skipKind?: "ceiling" | "busy";
-}
-
-function immediateResult({
-  status,
-  conversation,
-  error,
-  fatal,
-  skipKind,
-}: ImmediateFields): StartedRoutineRun {
-  return {
-    status,
-    conversation,
-    error,
-    settled: Promise.resolve({
-      outcome: status,
-      conversation,
-      summary: null,
-      error,
-      costUsd: null,
-      ...(fatal ? { fatal: true } : {}),
-      ...(skipKind === undefined ? {} : { skipKind }),
-    }),
-  };
 }
 
 async function resolveOwnerContext(runtime: Runtime, owner: string): Promise<Context | undefined> {
@@ -247,7 +216,7 @@ interface SettledInput {
 async function applySettledOutcome(
   parts: RoutineRunnerParts,
   input: SettledInput,
-  outcome: RoutineRunResult["outcome"],
+  outcome: RoutineTurnResult["outcome"],
 ): Promise<void> {
   if (input.beforeCost === undefined) {
     return;
@@ -296,17 +265,15 @@ async function classifySettled(parts: RoutineRunnerParts, input: SettledInput) {
 async function awaitSettled(
   parts: RoutineRunnerParts,
   input: SettledInput,
-): Promise<RoutineRunResult> {
+): Promise<RoutineTurnResult> {
   const { conversation, options, beforeCost } = input;
   await conversation.waitForIdle(bgContext);
-  const { outcome, summary, error } = await classifySettled(parts, input);
-  await applySettledOutcome(parts, input, outcome);
+  const classified = await classifySettled(parts, input);
+  await applySettledOutcome(parts, input, classified.outcome);
   const afterCost = (await usageOf(parts.store.harness, conversation.id)).costUsd;
-  const result: RoutineRunResult = {
-    outcome,
+  const result: RoutineTurnResult = {
+    ...classified,
     conversation: String(conversation.id),
-    summary,
-    error,
     costUsd: beforeCost === undefined ? 0 : Math.max(0, afterCost - beforeCost),
   };
   if (options.onSettled !== undefined) {
@@ -331,7 +298,7 @@ async function checkRunAvailability(
     readonly conversation: Conversation;
     readonly skill: Skill | undefined;
   },
-): Promise<PreparedRun | StartedRoutineRun> {
+): Promise<PreparedRun | RoutineNotStarted> {
   const { as, conversation, skill } = target;
   const id = String(conversation.id);
   const ready = await checkConversationReady(
@@ -341,13 +308,12 @@ async function checkRunAvailability(
     routine.kind === "recurring",
   );
   if (ready.state === "busy") {
-    return immediateResult({
-      status: "skipped",
+    return {
+      outcome: "skipped",
       conversation: id,
       error: ready.error,
-      fatal: false,
       skipKind: "busy",
-    });
+    };
   }
   if (ready.state === "duplicate") {
     return { as, conversation, skill, duplicate: true };
@@ -362,13 +328,12 @@ async function checkRunAvailability(
       lineSuffix: `skipped: ${error}`,
       note: `<dipper-note>\nDipper skipped the scheduled routine "${routine.name}": ${error}\n</dipper-note>`,
     });
-    return immediateResult({
-      status: "skipped",
+    return {
+      outcome: "skipped",
       conversation: id,
       error,
-      fatal: false,
       skipKind: "ceiling",
-    });
+    };
   }
   return { as, conversation, skill, duplicate: false };
 }
@@ -377,24 +342,24 @@ async function prepareRun(
   parts: RoutineRunnerParts,
   routine: Routine,
   options: RoutineRunOptions,
-): Promise<PreparedRun | StartedRoutineRun> {
+): Promise<PreparedRun | RoutineNotStarted> {
   const as = await resolveOwnerContext(parts.runtime, routine.owner);
   if (as === undefined) {
-    return immediateResult({
-      status: "failed",
+    return {
+      outcome: "failed",
       conversation: routine.conversation,
       error: "Its owner is no longer listed in access.yaml.",
       fatal: true,
-    });
+    };
   }
   const conversation = await resolveTargetConversation(parts.store, routine);
   if (conversation === undefined) {
-    return immediateResult({
-      status: "failed",
+    return {
+      outcome: "failed",
       conversation: routine.conversation,
       error: "Its conversation was deleted.",
       fatal: true,
-    });
+    };
   }
   const skillResult = await resolveSkill(as, routine);
   if (!skillResult.ok) {
@@ -406,12 +371,12 @@ async function prepareRun(
       lineSuffix: `paused: ${skillResult.error}`,
       note: `<dipper-note>\nDipper could not run the scheduled routine "${routine.name}": ${skillResult.error}\n</dipper-note>`,
     });
-    return immediateResult({
-      status: "failed",
+    return {
+      outcome: "failed",
       conversation: String(conversation.id),
       error: skillResult.error,
       fatal: true,
-    });
+    };
   }
   return checkRunAvailability(parts, routine, options, {
     as,
@@ -522,7 +487,7 @@ async function postPauseNote(
   });
 }
 
-function trackSettled(settled: Promise<RoutineRunResult>, parts: RoutineRunnerParts): void {
+function trackSettled(settled: Promise<RoutineTurnResult>, parts: RoutineRunnerParts): void {
   settled.catch((error: unknown) => {
     if (!droppedOnClose(error, parts.closed())) {
       parts.onError(error);
@@ -541,7 +506,7 @@ export function createRoutineRunner(parts: RoutineRunnerParts): RoutineRunner {
     postNote: async (routine, note) => postPauseNote(parts, routine, note),
     start: async (routine, options) => {
       const prepared = await prepareRun(parts, routine, options);
-      if ("status" in prepared) {
+      if ("outcome" in prepared) {
         return prepared;
       }
       const { as, conversation, duplicate } = prepared;
@@ -552,13 +517,12 @@ export function createRoutineRunner(parts: RoutineRunnerParts): RoutineRunner {
       if (!duplicate) {
         await prepareConversationTurn(parts, { conversation, routine, options });
         if (!(await submitRoutineInput(prepared, routine, options))) {
-          return immediateResult({
-            status: "skipped",
+          return {
+            outcome: "skipped",
             conversation: id,
             error: BUSY_SKIP_ERROR,
-            fatal: false,
             skipKind: "busy",
-          });
+          };
         }
         recordUsage(conversation, routine.owner);
       }
@@ -572,7 +536,7 @@ export function createRoutineRunner(parts: RoutineRunnerParts): RoutineRunner {
       if (options.onSettled !== undefined) {
         trackSettled(settled, parts);
       }
-      return { status: "started", conversation: id, settled };
+      return { conversation: id, settled };
     },
   };
 }

@@ -52,10 +52,11 @@ export {
 } from "./routines/grants.ts";
 export type {
   PreviousRoutineRun,
+  RoutineNotStarted,
   RoutineRunner,
   RoutineRunOptions,
-  RoutineRunResult,
-  StartedRoutineRun,
+  RoutineStart,
+  RoutineTurnResult,
 } from "./routines/runner.ts";
 export { duckdbMirror, privateHomeMirror } from "./usage/home-mirror.ts";
 export { refreshHomeMirror, refreshIsDue } from "./home/mirror/refresh.ts";

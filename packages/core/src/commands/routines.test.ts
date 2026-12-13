@@ -10,13 +10,8 @@ import type { Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import type { CubeConnection } from "../cube/client.ts";
 import { runCommand } from "../registry.ts";
-import type {
-  PreviousRoutineRun,
-  RoutineRunner,
-  RoutineRunResult,
-  StartedRoutineRun,
-} from "../routines/runner.ts";
-import { MAX_ACTIVE_ROUTINES, RoutineView, type Routine } from "../routines/schema.ts";
+import type { PreviousRoutineRun, RoutineRunner, RoutineTurnResult } from "../routines/runner.ts";
+import { MAX_ACTIVE_ROUTINES, RoutineView } from "../routines/schema.ts";
 import { memoryRoutines, type RoutineStore } from "../routines/store.ts";
 import { testContext } from "../test/context.ts";
 
@@ -24,13 +19,7 @@ let routines: RoutineStore;
 let now: Date;
 let conversations: Map<string, Set<string>>;
 let createdCounter: number;
-let nextStart:
-  | ((
-      routine: Routine,
-      onSettled?: (r: RoutineRunResult) => Promise<void>,
-      previousRun?: PreviousRoutineRun,
-    ) => Promise<StartedRoutineRun>)
-  | undefined;
+let nextStart: RoutineRunner["start"] | undefined;
 
 const cube: CubeConnection = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 
@@ -60,10 +49,10 @@ function fakeRunner(): RoutineRunner {
       Promise.resolve(conversations.get(owner)?.has(conversationId) ?? false),
     start: async (routine, options) => {
       if (nextStart !== undefined) {
-        return nextStart(routine, options.onSettled, options.previousRun);
+        return nextStart(routine, options);
       }
       const id = routine.conversation ?? `conv-${String(++createdCounter)}`;
-      const result: RoutineRunResult = {
+      const result: RoutineTurnResult = {
         outcome: "ran",
         conversation: id,
         summary: "Checked weekly orders.",
@@ -74,7 +63,7 @@ function fakeRunner(): RoutineRunner {
         await options.onSettled?.(result);
         return result;
       })();
-      return { status: "started", conversation: id, settled };
+      return { conversation: id, settled };
     },
   };
 }
@@ -528,22 +517,26 @@ describe("routine.run and routine.runs", () => {
     );
     nextStart = async () =>
       Promise.resolve({
-        status: "skipped",
+        outcome: "skipped",
         conversation: "conv-1",
         error: "Ceiling reached.",
-        settled: Promise.resolve({
-          outcome: "skipped",
-          conversation: "conv-1",
-          summary: null,
-          error: "Ceiling reached.",
-          costUsd: null,
-        }),
+        skipKind: "ceiling",
       });
     expect(await runCommand("routine.run", { id: created.id }, as(SAM))).toMatchObject({
       ok: false,
       error: { code: "forbidden", message: "Ceiling reached." },
     });
     expect((await routines.get(created.id))?.state).toBe("paused");
+    expect(await routines.runs(created.id, { limit: 2 })).toEqual([
+      {
+        at: now.toISOString(),
+        outcome: "skipped",
+        conversation: "conv-1",
+        error: "Ceiling reached.",
+        summary: null,
+        costUsd: null,
+      },
+    ]);
 
     const recurring = Value.Parse(
       RoutineView,
@@ -555,17 +548,10 @@ describe("routine.run and routine.runs", () => {
     );
     nextStart = async () =>
       Promise.resolve({
-        status: "failed",
+        outcome: "failed",
         conversation: recurring.conversation ?? null,
         error: "Its conversation was deleted.",
-        settled: Promise.resolve({
-          outcome: "failed",
-          conversation: recurring.conversation ?? null,
-          summary: null,
-          error: "Its conversation was deleted.",
-          costUsd: null,
-          fatal: true,
-        }),
+        fatal: true,
       });
     expect(await runCommand("routine.run", { id: recurring.id }, as(SAM))).toMatchObject({
       ok: false,
@@ -610,20 +596,13 @@ describe("routine.run and routine.runs", () => {
       costUsd: 0.01,
     });
     let capturedPrevious: PreviousRoutineRun | undefined;
-    nextStart = async (_routine, _onSettled, previousRun) => {
+    nextStart = async (_routine, { previousRun }) => {
       capturedPrevious = previousRun;
       return Promise.resolve({
-        status: "skipped",
-        conversation: recurring.conversation ?? null,
+        outcome: "skipped",
+        conversation: recurring.conversation ?? "conv-1",
         error: "Skipped while the conversation is busy.",
-        settled: Promise.resolve({
-          outcome: "skipped",
-          conversation: recurring.conversation ?? null,
-          summary: null,
-          error: "Skipped while the conversation is busy.",
-          costUsd: null,
-          skipKind: "busy",
-        }),
+        skipKind: "busy",
       });
     };
     expect(await runCommand("routine.run", { id: recurring.id }, as(SAM))).toMatchObject({
