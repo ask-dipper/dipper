@@ -2,6 +2,8 @@ import { expect, it } from "bun:test";
 import { libraryFixture, type LibraryFixture } from "../test/library.ts";
 import { answer } from "../test/result.ts";
 import { RequestPreview, RequestView } from "../discover/request-schema.ts";
+import { checklists, templatesFor } from "../discover/collection-store.ts";
+import { changeLibrary } from "../library/db.ts";
 import { Checklist } from "../discover/collection-schema.ts";
 import { Listing } from "../discover/schema.ts";
 const template = { id: "collection:stock" };
@@ -34,6 +36,32 @@ it("starts a separate private copy each time and links back without showing anot
   }
   expect(await call(owner, "collection.start", { id: started.id })).toMatchObject({ ok: false });
 });
+it("opens the most recently started checklist first regardless of randomly assigned IDs", async () => {
+  const { call, as } = await libraryFixture();
+  const ctx = as(owner);
+  const plan = templatesFor(ctx).find((row) => row.id === template.id);
+  if (!plan) {
+    throw new Error("Missing collection");
+  }
+  const row = { version: 1, owner: ctx.person.email, template: plan };
+  changeLibrary(ctx, (db) => {
+    const earlier = "started:zzz";
+    checklists.put(db, earlier, { ...row, id: earlier, at: "2026-11-12T12:00:00Z", choices: [] });
+    const later = "started:aaa";
+    checklists.put(db, later, {
+      ...row,
+      id: later,
+      at: "2026-11-14T12:00:00Z",
+      choices: [{ action: "Skip", item: "example:buy" }],
+    });
+  });
+  const view = answer(Checklist, await call(owner, "collection.get", template));
+  expect(view.copies.map((copy) => copy.id)).toEqual(["started:aaa", "started:zzz"]);
+  expect(await call(owner, "catalogue.get", template)).toMatchObject({
+    result: { status: "0 of 2 verified" },
+  });
+});
+
 it("restores accepted choices, requests and evidence in a new chat and reopens without counting setup", async () => {
   const { call } = await libraryFixture();
   let list = await first(call);

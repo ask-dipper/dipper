@@ -56,7 +56,11 @@ async function liveWork(ctx: Context): Promise<{ items: Listing[]; apps: AppSumm
   const items = [
     ...apps
       .filter(
-        (app) => app.owner?.toLowerCase() === person || app.groups.length > 0 || reused.has(app.id),
+        (app) =>
+          app.visibility === "workspace" ||
+          app.owner?.toLowerCase() === person ||
+          app.groups.length > 0 ||
+          reused.has(app.id),
       )
       .map((app) => appListing(ctx, app)),
     ...routines.map((row) =>
