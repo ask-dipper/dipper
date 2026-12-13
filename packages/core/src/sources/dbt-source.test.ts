@@ -6,9 +6,8 @@ import { describe, expect, it } from "bun:test";
 import { parse } from "yaml";
 import { CommandError } from "../errors.ts";
 import {
-  selectDeclaredTables,
+  planDeclaration,
   sourceFile,
-  upsertDeclaredText,
   type DeclaredSource,
   type DeclaredTable,
 } from "./dbt-source.ts";
@@ -45,26 +44,26 @@ const SOURCE: DeclaredSource = {
   comment: " The raw tables in raw_planning, written by Dipper's source.declare.",
 };
 
-describe("selectDeclaredTables", () => {
+describe("planDeclaration", () => {
   it("returns only the requested tables in available order", () => {
-    const selected = selectDeclaredTables(SOURCE.by, AVAILABLE, {
+    const selected = planDeclaration(SOURCE, AVAILABLE, {
       promo_dates: [],
       catalog_items: ["contact_email"],
     });
-    expect(selected.map((table) => table.name)).toEqual(["catalog_items", "promo_dates"]);
+    expect(selected.names).toEqual(["catalog_items", "promo_dates"]);
   });
 
   it("refuses empty pii, unknown tables, and unknown columns", () => {
     const failureOf = (pii: Record<string, string[]>): string => {
       try {
-        selectDeclaredTables(SOURCE.by, AVAILABLE, pii);
+        planDeclaration(SOURCE, AVAILABLE, pii);
       } catch (error) {
         return error instanceof CommandError ? error.message : "";
       }
       return "";
     };
     const expectError = (pii: Record<string, string[]>, expected: string) => {
-      expect(() => selectDeclaredTables(SOURCE.by, AVAILABLE, pii)).toThrow(CommandError);
+      expect(() => planDeclaration(SOURCE, AVAILABLE, pii)).toThrow(CommandError);
       expect(failureOf(pii)).toBe(expected);
     };
     expectError(
@@ -82,7 +81,7 @@ describe("selectDeclaredTables", () => {
   });
 });
 
-describe("upsertDeclaredText", () => {
+describe("writing a planned declaration", () => {
   const file = "transform/models/staging/planning/_planning__sources.yml";
   const keepAll = () => true;
   const [CATALOG, TARGETS, PROMO] = AVAILABLE;
@@ -90,12 +89,20 @@ describe("upsertDeclaredText", () => {
     throw new Error("Missing test fixture table");
   }
 
+  it("uses the original column decisions for both new and existing files", () => {
+    const pii = { catalog_items: ["contact_email"] };
+    const declaration = planDeclaration(SOURCE, AVAILABLE, pii);
+    const options = { keep: keepAll, file };
+    const fresh = declaration.write(undefined, options);
+    pii.catalog_items.length = 0;
+    const updated = declaration.write("version: 2\nsources: []\n", options);
+    expect(parse(updated)).toEqual(parse(fresh));
+    expect(updated).toContain("pii: true");
+  });
+
   it("writes a fresh sources file with only the selected tables when before is undefined", () => {
-    const written = upsertDeclaredText(undefined, SOURCE, [CATALOG], {
-      pii: { catalog_items: ["contact_email"] },
-      keep: keepAll,
-      file,
-    });
+    const declaration = planDeclaration(SOURCE, [CATALOG], { catalog_items: ["contact_email"] });
+    const written = declaration.write(undefined, { keep: keepAll, file });
     expect(written).toContain(
       "# The raw tables in raw_planning, written by Dipper's source.declare.",
     );
@@ -167,8 +174,11 @@ describe("upsertDeclaredText", () => {
       name: "Daily_Targets",
       columns: { day: "date", target_revenue: "double", notes: "varchar" },
     };
-    const merged = upsertDeclaredText(before, SOURCE, [updatedTargets, PROMO], {
-      pii: { Daily_Targets: ["notes"], promo_dates: [] },
+    const declaration = planDeclaration(SOURCE, [updatedTargets, PROMO], {
+      Daily_Targets: ["notes"],
+      promo_dates: [],
+    });
+    const merged = declaration.write(before, {
       keep: (name) => name !== "retired_tab",
       file,
     });
@@ -218,8 +228,7 @@ describe("upsertDeclaredText", () => {
   it("refuses malformed YAML, missing sources list, or non-sequence tables entry", () => {
     const expectInvalid = (before: string) => {
       expect(() =>
-        upsertDeclaredText(before, SOURCE, [TARGETS], {
-          pii: { daily_targets: [] },
+        planDeclaration(SOURCE, [TARGETS], { daily_targets: [] }).write(before, {
           keep: keepAll,
           file,
         }),
