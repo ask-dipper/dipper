@@ -38,7 +38,7 @@ type Listener = (event: AgentEvent) => void;
 
 /**
  * Whether a tool result entry is a success, and its text blocks: the command's result as JSON,
- * between the blocks of the label every result gets (hooks/results.ts).
+ * between the blocks of the label every result gets (command-runtime/result-label.ts).
  */
 function resultOf(entry: EntryRecord | undefined): {
   ok: boolean;

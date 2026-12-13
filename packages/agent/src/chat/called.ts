@@ -2,8 +2,8 @@
 // script, which the chat keeps beside the run's result (concept/sandbox.md).
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { sourceOf, type Call } from "../command-runtime/command-names.ts";
-import { CODE_RUN, type Called } from "../conversations/shown.ts";
+import { CODE_RUN, sourceOf, type Call } from "../command-runtime/command-names.ts";
+import type { Called } from "../conversations/shown.ts";
 
 const CodeInput = Type.Object({ input: Type.Object({ code: Type.String() }) });
 
