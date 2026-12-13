@@ -10,12 +10,18 @@ import {
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { LiveDoc, type Conversation, type Tx } from "@earendil-works/pi-durable";
-import { markUnread, type Store } from "../conversations/conversations.ts";
-import { waitingForAnswers } from "../conversations/questions-state.ts";
+import { markUnreadIn, type Store } from "../conversations/conversations.ts";
+import { questionSnapshot, waitingForAnswers } from "../conversations/questions-state.ts";
 import { FOLLOWED, FollowedDoc } from "../conversations/docs.ts";
 import { usageOf } from "../usage/conversation.ts";
 import { messageText } from "../content/blocks.ts";
-import { quietRoutineLine, ROUTINE_OUTCOME_ENTRY } from "./routine-entry.ts";
+import {
+  quietRoutineLine,
+  ROUTINE_OUTCOME_ENTRY,
+  routineInfoOf,
+  routineLine,
+  routineOutcomeOf,
+} from "./routine-entry.ts";
 import { parseRoutineReply } from "./routine-summary.ts";
 
 const bgContext = BACKGROUND_CONTEXT;
@@ -46,30 +52,6 @@ async function lastAssistantMessage(conversation: Conversation) {
   return undefined;
 }
 
-async function recordQuietOutcome(
-  conversation: Conversation,
-  routine: Routine,
-  options: RoutineRunOptions,
-  timezone: string,
-): Promise<void> {
-  await conversation.submit(
-    {
-      type: "write",
-      entry: {
-        kind: ROUTINE_OUTCOME_ENTRY,
-        data: {
-          routineId: routine.id,
-          requestId: options.requestId,
-          quiet: true,
-          line: quietRoutineLine(timezone, options.at),
-        },
-      },
-      requestId: `${options.requestId}:outcome`,
-    },
-    bgContext,
-  );
-}
-
 interface SettledInput {
   readonly conversation: Conversation;
   readonly routine: Routine;
@@ -78,19 +60,61 @@ interface SettledInput {
   readonly beforeCost: number | undefined;
 }
 
+// Queued inputs have an entry only once placed. Look it up after the run is idle.
+async function startingCost(input: SettledInput): Promise<number | undefined> {
+  if (input.beforeCost !== undefined) {
+    return input.beforeCost;
+  }
+  const { conversation, options } = input;
+  return conversation.commit(async (tx) => {
+    const turn = await tx.submissionByRequest(conversation.id, options.requestId);
+    if (turn?.type !== "input" || turn.entry === undefined) {
+      return undefined;
+    }
+    return routineInfoOf(await tx.entry(turn.entry))?.beforeCost;
+  }, bgContext);
+}
+
 async function applySettledOutcome(
-  store: Store,
   input: SettledInput,
   outcome: RoutineTurnResult["outcome"],
-): Promise<void> {
-  if (input.beforeCost === undefined) {
-    return;
-  }
-  if (outcome === "quiet") {
-    await recordQuietOutcome(input.conversation, input.routine, input.options, input.timezone);
-    return;
-  }
-  await markUnread(store, input.conversation.id, true);
+  costUsd: number,
+  requestId: string,
+): Promise<number> {
+  const { conversation, routine, options, timezone } = input;
+  const conversationId = conversation.id;
+  return conversation.commit(async (tx) => {
+    const existing = await tx.submissionByRequest(conversationId, requestId);
+    if (existing !== undefined) {
+      const saved = existing.entry === undefined ? undefined : await tx.entry(existing.entry);
+      return routineOutcomeOf(saved)?.costUsd ?? 0;
+    }
+    // Claim the request and deliver it atomically, including across restarts.
+    const quiet = outcome === "quiet";
+    const entry = await tx.appendEntry(conversationId, {
+      kind: ROUTINE_OUTCOME_ENTRY,
+      data: {
+        routineId: routine.id,
+        requestId: options.requestId,
+        quiet,
+        costUsd,
+        line: quiet
+          ? quietRoutineLine(timezone, options.at)
+          : routineLine(routine, timezone, options.at),
+      },
+    });
+    await tx.createSubmission({
+      conversationId,
+      requestId,
+      type: "write",
+      status: "done",
+      entry: entry.id,
+    });
+    if (!quiet) {
+      await markUnreadIn(tx, conversationId, true);
+    }
+    return costUsd;
+  }, bgContext);
 }
 
 function assistantFailure(last: Awaited<ReturnType<typeof lastAssistantMessage>>): {
@@ -127,14 +151,15 @@ async function classifySettled(input: SettledInput) {
 }
 
 export async function awaitSettled(store: Store, input: SettledInput): Promise<RoutineTurnResult> {
-  const { conversation, options, beforeCost } = input;
+  const { conversation, options } = input;
   await conversation.waitForIdle(bgContext);
   const busy = await conversation.commit(
     async (tx) => waitingOn(tx, conversation.id, String(conversation.id)),
     bgContext,
   );
+  const beforeCost = await startingCost(input);
   const afterCost = (await usageOf(store.harness, conversation.id)).costUsd;
-  const costUsd = beforeCost === undefined ? 0 : Math.max(0, afterCost - beforeCost);
+  let costUsd = beforeCost === undefined ? 0 : Math.max(0, afterCost - beforeCost);
   const classified =
     busy === undefined
       ? await classifySettled(input)
@@ -149,9 +174,25 @@ export async function awaitSettled(store: Store, input: SettledInput): Promise<R
             updatedAt: input.routine.updatedAt,
           },
         };
-  // Only a question needs the owner's attention while a routine is waiting.
-  if (busy === undefined || busy === "question") {
-    await applySettledOutcome(store, input, classified.outcome);
+  // Question notifications must not claim the final outcome of a multi-turn run.
+  if (busy === undefined) {
+    costUsd = await applySettledOutcome(
+      input,
+      classified.outcome,
+      costUsd,
+      `${options.requestId}:outcome`,
+    );
+  } else if (busy === "question") {
+    const questions = await questionSnapshot(store.harness, conversation.id, bgContext);
+    const question = questions?.open[0];
+    if (question !== undefined) {
+      await applySettledOutcome(
+        input,
+        classified.outcome,
+        costUsd,
+        `${options.requestId}:question:${question.id}`,
+      );
+    }
   }
   const result: RoutineTurnResult = {
     ...classified,

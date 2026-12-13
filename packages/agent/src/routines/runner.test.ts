@@ -1,5 +1,7 @@
 // Tests for the RoutineRunner over Pi Durable conversations and the faux AI model.
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import {
   contextFor,
@@ -10,7 +12,7 @@ import {
 } from "@dipper/core";
 import type { Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, onTestFinished, vi } from "bun:test";
 import { eventually } from "../../../../scripts/test/eventually.ts";
 import { closeAfterTest, sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { messageText } from "../content/blocks.ts";
@@ -24,6 +26,9 @@ import {
 } from "../test/fixtures.ts";
 import { rulesFirst } from "../test/rules-first.ts";
 import type { AgentEvent } from "../types.ts";
+
+import * as usage from "../usage/conversation.ts";
+import { NONE } from "../usage/spending.ts";
 
 const shared = sharedRepoAndCube();
 const SAM = "sam@acme.com";
@@ -54,6 +59,80 @@ function oneOff(overrides: Partial<Routine> = {}): Routine {
 }
 
 describe("RoutineRunner", () => {
+  it.each(["always", "quiet_when_unchanged"] as const)(
+    "settles %s delivery once across a restart",
+    async (delivery) => {
+      const folder = await mkdtemp(join(tmpdir(), "dipper-routine-"));
+      onTestFinished(async () => rm(folder, { recursive: true, force: true }));
+      const file = join(folder, "pi.sqlite");
+      const snapshot = join(folder, "restart.sqlite");
+      const setup = { repoDir: shared.repoDir, apiUrl: shared.cube.apiUrl };
+      // Capture exactly what a restart would see while the model is still answering.
+      const first = await testAgent({
+        ...setup,
+        file,
+        responses: [
+          () => {
+            const db = new DatabaseSync(file);
+            try {
+              db.prepare("VACUUM INTO ?").run(snapshot);
+            } finally {
+              db.close();
+            }
+            return fauxAssistantMessage("Done.");
+          },
+        ],
+      });
+      const closeFirst = closeAfterTest(async () => first.agent.close());
+      const { id } = await first.agent.create(SAM);
+      const routine = oneOff({
+        kind: "recurring",
+        schedule: "0 9 * * *",
+        runAt: null,
+        conversation: id,
+        delivery,
+      });
+      const options = { requestId: "restart", at: new Date("2026-11-19T14:00:00Z") };
+      // The faux model always reports zero spend. Simulate previous turns costing $2.
+      const totals = vi.spyOn(usage, "usageOf").mockResolvedValue({ ...NONE, costUsd: 2 });
+      onTestFinished(() => {
+        totals.mockRestore();
+      });
+      await routineTurn(await first.agent.routineRunner.start(routine, options));
+      await closeFirst();
+
+      totals.mockResolvedValue({ ...NONE, costUsd: 2.25 });
+      const { agent } = await testAgent({
+        ...setup,
+        file: snapshot,
+        responses: [
+          fauxAssistantMessage(
+            'Checked.\n\n<routine-summary quiet="true">Stable.</routine-summary>',
+          ),
+        ],
+      });
+      closeAfterTest(async () => agent.close());
+      const result = await routineTurn(await agent.routineRunner.start(routine, options));
+      const quiet = delivery === "quiet_when_unchanged";
+      expect(result.outcome).toBe(quiet ? "quiet" : "ran");
+      const detail = await agent.get(SAM, id);
+      expect(detail?.unread).toBe(!quiet);
+      expect(detail?.history[0]).toMatchObject(
+        quiet
+          ? { quiet: true, text: "Nov 19 · 9:00 AM · Nothing new" }
+          : { text: "Thursday, Nov 19 · 9:00 AM" },
+      );
+      expect(result.costUsd).toBe(0.25);
+      await agent.read(SAM, id);
+      totals.mockResolvedValue({ ...NONE, costUsd: 3 });
+      const repeated = await routineTurn(await agent.routineRunner.start(routine, options));
+      expect(repeated.costUsd).toBe(0.25);
+      const replay = await agent.get(SAM, id);
+      expect(replay?.unread).toBe(false);
+      expect(replay?.history).toEqual(detail?.history);
+    },
+  );
+
   it("runs a one-off in an existing conversation, keeping context, clock, unread, SSE, usage, and requestId dedup", async () => {
     const ledger = memoryLedger();
     const seen: Message[][] = [];

@@ -16,6 +16,7 @@ export const RoutineEntryData = Type.Object({
   at: Type.String(),
   line: Type.String(),
   ran: Type.Boolean(),
+  beforeCost: Type.Optional(Type.Number()),
   /** For a one-off routine's run: the prompt its person wrote, which a write there is judged on. */
   prompt: Type.Optional(Type.String()),
 });
