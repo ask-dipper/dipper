@@ -36,10 +36,28 @@ function pageState(page: PageContext): PageState {
   if (page.selected !== undefined) {
     lines.push(`Selected component: ${page.selected}`);
   }
+  const workbook = selectedWorkbook(page, lines);
   // App titles and input values can hold text anyone with edit access wrote, so they are labeled
   // as data, and a closing tag inside them is broken up, as in tool results.
   const body = escapeClosingTag(lines.join("\n"), "page");
-  return { text: `${PAGE_NOTE}\n<page-context>\n${body}\n</page-context>` };
+  return {
+    text: `${PAGE_NOTE}\n<page-context>\n${body}\n</page-context>`,
+    ...(workbook === undefined ? {} : { workbook }),
+  };
+}
+
+function selectedWorkbook({ app, workbook }: PageContext, lines: string[]) {
+  if (!app || !workbook) {
+    return undefined;
+  }
+  const { name, sheetId, revision, range, pending = false } = workbook;
+  lines.push(
+    `Workbook selection at send time: ${name}!${range} (sheetId ${sheetId}, revision ${String(revision)}).`,
+  );
+  if (pending) {
+    lines.push("The grid has unsaved changes. These cells may differ from the saved workbook.");
+  }
+  return { app: app.id, revision, pending };
 }
 
 /** The page the person is on, by its title and address, on every page and not only on an app. */
@@ -113,7 +131,9 @@ export async function commitMessage(
     // Checked again in the commit, so a conversation deleted meanwhile refuses the message.
     await touch(tx, store, { id: conversation.id, owner: personKey(email) }, titleText(message));
     if (message.page !== undefined) {
-      Object.assign(await tx.doc(PageDoc, conversation.id), pageState(message.page));
+      const current = await tx.doc(PageDoc, conversation.id);
+      delete current.workbook;
+      Object.assign(current, pageState(message.page));
     }
     const questions = await tx.doc(QuestionsDoc, conversation.id);
     for (const open of questions.open) {

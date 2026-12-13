@@ -27,6 +27,7 @@ const READS = [
   "skill.get",
   "app.list",
   "app.get",
+  "app.workbook.read",
   "app.draft.get",
   "app.check",
   "app.history",

@@ -1,9 +1,20 @@
 import Type from "typebox";
 import { stringify } from "yaml";
-import { AppId, WorkbookCreated, WorkbookOps, WorkbookSaved, type App } from "@dipper/contracts";
+import {
+  addresses,
+  AppId,
+  SheetId,
+  WorkbookReading,
+  WorkbookRange,
+  WorkbookCreated,
+  WorkbookOps,
+  WorkbookSaved,
+  type App,
+} from "@dipper/contracts";
 import { editYaml } from "../apps/edit.ts";
 import { appFile, openApp } from "../apps/files.ts";
 import { mustEdit } from "../apps/permissions.ts";
+import { calculate, impactOf, valueAt } from "../apps/workbook/calculate.ts";
 import { editWorkbook } from "../apps/workbook.ts";
 import { changeRepoFile } from "../change-repo.ts";
 import { defineCommand } from "../command.ts";
@@ -49,6 +60,47 @@ export const appWorkbookCreate = defineCommand({
   },
 });
 
+export const appWorkbookRead = defineCommand({
+  name: "app.workbook.read",
+  description:
+    "Reads up to 200 selected spreadsheet cells with their calculated values, formulas and formatting. Pass the sheet ID, A1 range and revision the person saw. A conflict means the workbook changed.",
+  input: Type.Object(
+    { app: AppId, sheetId: SheetId, range: WorkbookRange, revision: Type.Integer({ minimum: 1 }) },
+    strict,
+  ),
+  output: WorkbookReading,
+  effects: "read",
+  role: "viewer",
+  example: { app: "revenue-plan", sheetId: "sheet-1", range: "B2:D2", revision: 1 },
+  run: async ({ app, sheetId, range, revision }, context) => {
+    const { workbook } = await openApp(context, app);
+    const sheet = workbook?.sheets.find((item) => item.id === sheetId);
+    if (!workbook || !sheet) {
+      throw new CommandError("invalid_input", "Choose a sheet from this workbook.");
+    }
+    if (workbook.revision !== revision) {
+      throw new CommandError(
+        "conflict",
+        "The spreadsheet changed. Check the selection again before continuing.",
+      );
+    }
+    const selected = addresses(range, 200);
+    if (selected.length === 0) {
+      throw new CommandError("invalid_input", "Choose up to 200 cells, starting at the top left.");
+    }
+    const computed = await calculate(workbook);
+    const cells = selected.map((address) => {
+      const cell = sheet.cells[address];
+      return {
+        address,
+        result: valueAt(computed, sheet, address),
+        ...(cell === undefined ? {} : { cell }),
+      };
+    });
+    return { result: { revision, sheetId, name: sheet.name, range, cells } };
+  },
+});
+
 export const appWorkbookEdit = defineCommand({
   name: "app.workbook.edit",
   description:
@@ -56,7 +108,17 @@ export const appWorkbookEdit = defineCommand({
   guidance:
     "Use for spreadsheet apps only. Preserve the rest of a cell when changing the formula, value or formatting. Never send a formula's calculated value.",
   input: Type.Object(
-    { app: AppId, revision: Type.Integer({ minimum: 1 }), ops: WorkbookOps },
+    {
+      app: AppId,
+      revision: Type.Integer({ minimum: 1 }),
+      ops: WorkbookOps,
+      report: Type.Optional(
+        Type.Boolean({
+          description:
+            "Include before and after results for up to 60 cells. Chat includes these automatically.",
+        }),
+      ),
+    },
     strict,
   ),
   output: WorkbookSaved,
@@ -74,7 +136,7 @@ export const appWorkbookEdit = defineCommand({
       },
     ],
   },
-  run: async ({ app: id, revision, ops }, context) => {
+  run: async ({ app: id, revision, ops, report }, context) => {
     const result = await changeRepoFile(context, appFile(id), async (before) => {
       const app = await openApp(context, id);
       mustEdit(app, context.person);
@@ -82,10 +144,14 @@ export const appWorkbookEdit = defineCommand({
         throw new CommandError("invalid_input", "Choose a spreadsheet app.");
       }
       const { workbook, undo } = editWorkbook(app.workbook, revision, ops);
+      const impact =
+        report === true || context.surface.name === "chat"
+          ? await impactOf(app.workbook, workbook)
+          : undefined;
       return {
         text: editYaml(before, [{ key: "workbook", value: workbook }]),
         message: `Edit spreadsheet "${app.title}"`,
-        result: { revision: workbook.revision, undo },
+        result: { revision: workbook.revision, undo, ...(impact === undefined ? {} : { impact }) },
       };
     });
     return { result };

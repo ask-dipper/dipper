@@ -11,6 +11,10 @@
   "dependencies": {
     "@dipper/contracts": "workspace:*",
     "@duckdb/node-api": "1.5.6-r.2",
+    "@univerjs/core": "1.6.3",
+    "@univerjs/engine-formula": "1.6.3",
+    "@univerjs/sheets": "1.6.3",
+    "@univerjs/sheets-formula": "1.6.3",
     "cron-parser": "5.10.5",
     "culori": "4.0.2",
     "jose": "6.2.14",

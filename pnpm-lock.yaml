@@ -362,6 +362,18 @@ importers:
       '@duckdb/node-api':
         specifier: 1.5.6-r.2
         version: 1.5.6-r.2
+      '@univerjs/core':
+        specifier: 1.6.3
+        version: 1.6.3(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/engine-formula':
+        specifier: 1.6.3
+        version: 1.6.3(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/sheets':
+        specifier: 1.6.3
+        version: 1.6.3(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/sheets-formula':
+        specifier: 1.6.3
+        version: 1.6.3(react@19.3.1)(rxjs@7.8.2)
       cron-parser:
         specifier: 5.10.5
         version: 5.10.5

@@ -193,12 +193,13 @@ function LivePage({ app, draft: start, api, reopen, ...page }: LivePageProps): R
       {app.workbook ? (
         <WorkbookPage
           app={app.id}
+          title={settings.title}
+          read={api.getApp}
           workbook={app.workbook}
           latest={settings.workbookRevision ?? app.workbook.revision}
           editable={settings.can.edit}
-          heading={heading}
           save={api.editWorkbook}
-          reopen={reopen}
+          {...{ heading, reopen }}
         />
       ) : (
         <Drafted

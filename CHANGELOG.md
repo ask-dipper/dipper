@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Select cells in a spreadsheet and ask Dipper to explain or change them. Review the exact edits before approving and ask which formulas changed. Upgrade step: none.
+
 ## 0.7.2
 
 - Create a spreadsheet in Apps, add sheets, and use formulas across tabs. Values and formatting save as you work. Share and lock it from the app menu. Upgrade step: none.

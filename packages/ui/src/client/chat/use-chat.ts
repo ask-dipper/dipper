@@ -47,6 +47,7 @@ function pageOf(store: OpenAppStore, text: string): PageContext {
     app: open.app,
     ...(open.hub === undefined ? {} : { hub: open.hub }),
     inputs: open.inputs,
+    ...(open.workbook?.selection === undefined ? {} : { workbook: open.workbook.selection }),
     ...(selected === undefined ? {} : { selected }),
   };
 }
@@ -115,6 +116,9 @@ function browserChatHost(store: OpenAppStore): ChatHost {
           }
           if (event.type === "tool_end" && event.ok && event.wrote === true) {
             reportChanges(event.tool);
+            if (event.tool === "app.workbook.edit") {
+              store.get()?.workbook?.refresh();
+            }
           }
         },
         stop: () => {

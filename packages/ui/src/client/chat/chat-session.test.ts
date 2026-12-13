@@ -55,6 +55,32 @@ const flush = async (): Promise<void> => {
 };
 
 describe("ChatSession (plain Node)", () => {
+  it("keeps the workbook selection from Send across opening a conversation and retrying", async () => {
+    const watch = vi.fn<ChatApi["watch"]>(() => () => undefined);
+    const send = vi
+      .fn<ChatApi["send"]>()
+      .mockRejectedValueOnce(new ApiError("Offline"))
+      .mockResolvedValueOnce(undefined);
+    const selection = { sheetId: "assumptions", name: "Assumptions", range: "B2:D2", revision: 4 };
+    let current = selection;
+    const session = createChatSession({
+      api: fakeChatApi({ send, watch }),
+      host: { pageContext: () => ({ app: { id: "plan", title: "Plan" }, workbook: current }) },
+    });
+    onTestFinished(() => {
+      session.dispose();
+    });
+    session.send({ text: "Set these to 5%" });
+    current = { sheetId: "other", name: "Other", range: "F1", revision: 5 };
+    await flush();
+    watch.mock.lastCall?.[1].onOpen();
+    await flush();
+    expect(send.mock.calls[0]?.[1].page?.workbook).toEqual(selection);
+    session.getSnapshot().retry?.();
+    await flush();
+    expect(send.mock.calls[1]?.[1].page?.workbook).toEqual(selection);
+  });
+
   it("clears the first-send timeout once the stream opens and reuses requestId on retry", async () => {
     fakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     onTestFinished(() => {

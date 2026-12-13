@@ -13,12 +13,17 @@ export const SheetName = Type.String({
   pattern: "^(?![\\s'])(?!.*[\\s']$)[^\\[\\]:*?/\\\\\\x00-\\x1f]+$",
   description: "A unique tab name, ignoring case. For example, Forecast.",
 });
-const SheetId = Type.String({
+export const SheetId = Type.String({
   pattern: "^(?!constructor$|prototype$)[a-z][a-z0-9_-]{0,47}$",
   description: "Stable sheet ID, such as forecast. Formulas use the sheet name.",
 });
+const cellPattern = "A?[A-Z]([1-9][0-9]{0,2}|1000)";
+export const WorkbookRange = Type.String({
+  pattern: `^${cellPattern}(:${cellPattern})?$`,
+  description: "One A1 address or a rectangle, such as B2:D2, within A1:AZ1000.",
+});
 const Address = Type.String({
-  pattern: "^A?[A-Z]([1-9][0-9]{0,2}|1000)$",
+  pattern: `^${cellPattern}$`,
   description: "A1 address from A1 through AZ1000.",
 });
 const Color = Type.Optional(Type.String({ pattern: "^#[0-9a-fA-F]{6}$" }));
@@ -128,5 +133,43 @@ export const WorkbookCreated = Type.Object(
   },
   strict,
 );
-export const WorkbookSaved = Type.Object({ revision: Revision, undo: WorkbookOps }, strict);
+export const WorkbookSelection = Type.Object(
+  {
+    sheetId: SheetId,
+    name: SheetName,
+    range: WorkbookRange,
+    revision: Revision,
+    pending: Type.Optional(Type.Boolean()),
+  },
+  strict,
+);
+export type WorkbookSelection = Static<typeof WorkbookSelection>;
+
+const Result = Type.Union([Type.Number(), Type.String(), Type.Boolean(), Type.Null()]);
+export const WorkbookReading = Type.Object(
+  {
+    revision: Revision,
+    name: SheetName,
+    range: WorkbookRange,
+    sheetId: SheetId,
+    cells: Type.Array(
+      Type.Object({ address: Address, cell: Type.Optional(WorkbookCell), result: Result }, strict),
+    ),
+  },
+  strict,
+);
+const WorkbookImpact = Type.Object(
+  {
+    total: Type.Integer({ minimum: 0 }),
+    changes: Type.Array(
+      Type.Object({ sheet: SheetName, address: Address, before: Result, after: Result }, strict),
+    ),
+  },
+  strict,
+);
+export type WorkbookImpact = Static<typeof WorkbookImpact>;
+export const WorkbookSaved = Type.Object(
+  { revision: Revision, undo: WorkbookOps, impact: Type.Optional(WorkbookImpact) },
+  strict,
+);
 export type WorkbookSaved = Static<typeof WorkbookSaved>;

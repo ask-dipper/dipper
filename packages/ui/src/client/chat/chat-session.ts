@@ -71,7 +71,9 @@ export interface ChatSession {
   readonly readAgain: () => void;
 }
 
-type Unsent = (Submitted & { readonly conversation: string }) | undefined;
+type Unsent =
+  | (Submitted & { readonly conversation: string; readonly page: PageContext | undefined })
+  | undefined;
 
 interface FirstSend {
   opened?: PromiseWithResolvers<undefined>;
@@ -439,14 +441,14 @@ class SessionState {
     target: string | undefined,
     message: Message,
   ): { readonly submission: Submitted; readonly deliver: (id: string) => Promise<void> } {
-    const requestId = isAgain(this.unsent, target, message)
-      ? this.unsent.requestId
-      : crypto.randomUUID();
+    const retry = isAgain(this.unsent, target, message) ? this.unsent : undefined;
+    const requestId = retry?.requestId ?? crypto.randomUUID();
+    // Capture before opening a conversation or reconnecting. A retry sends the same request.
+    const page = retry === undefined ? this.host.pageContext?.(message.text) : retry.page;
     const submission: Submitted = { message, requestId };
     const deliver = async (id: string): Promise<void> => {
       const attempt = Symbol();
       this.latestSend = attempt;
-      const page = this.host.pageContext?.(message.text);
       try {
         await this.api.send(id, {
           ...message,
@@ -455,7 +457,7 @@ class SessionState {
         });
       } catch (error) {
         if (this.latestSend === attempt) {
-          this.unsent = { ...submission, conversation: id };
+          this.unsent = { ...submission, conversation: id, page };
         }
         throw error;
       }

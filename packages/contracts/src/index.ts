@@ -190,6 +190,11 @@ export {
   WorkbookOps,
   WorkbookCreated,
   WorkbookSaved,
+  WorkbookRange,
+  SheetId,
+  WorkbookSelection,
+  WorkbookReading,
+  type WorkbookImpact,
   SheetName,
   SHEET_COLUMNS,
   SHEET_ROWS,
@@ -197,6 +202,7 @@ export {
   MAX_WORKBOOK_CELLS,
   type WorkbookSheet,
 } from "./apps/workbook.ts";
+export { position, addressOf, addresses } from "./apps/coordinates.ts";
 export { COMPONENT_TYPES, shrunkTooFar, smallestSize, usualSizeOf } from "./apps/sizes.ts";
 export type { Size } from "./apps/sizes.ts";
 export {

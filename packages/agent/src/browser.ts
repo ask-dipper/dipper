@@ -14,6 +14,7 @@ import {
   SEED_FILE_CAP,
   ThinkingLevel,
   ViewOpened,
+  WorkbookSelection,
 } from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
@@ -423,6 +424,7 @@ export const PageContext = Type.Object({
   inputs: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
   /** The component of the open app the message is about. */
   selected: Type.Optional(Type.String()),
+  workbook: Type.Optional(WorkbookSelection),
 });
 export type PageContext = Static<typeof PageContext>;
 

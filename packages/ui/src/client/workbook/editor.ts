@@ -1,5 +1,10 @@
 // This is the only runtime import of the spreadsheet UI. Dashboard pages never load it.
-import type { Workbook, WorkbookSheet } from "@dipper/core/browser";
+import {
+  addressOf,
+  type Workbook,
+  type WorkbookSelection,
+  type WorkbookSheet,
+} from "@dipper/core/browser";
 import {
   AddWorksheetMergeCommand,
   SetBorderBasicCommand,
@@ -16,7 +21,11 @@ import "@univerjs/preset-sheets-core/lib/index.css";
 import { autoRows, readSheet, sheetData } from "./cells.ts";
 import type { SheetTab } from "./tabs.tsx";
 
+export type Focus = Pick<WorkbookSelection, "name" | "sheetId" | "range">;
+
 interface EditorOptions {
+  readonly focus: Focus | undefined;
+  readonly highlight: (focus: Focus | undefined) => void;
   readonly app: string;
   readonly workbook: Workbook;
   readonly editable: boolean;
@@ -134,6 +143,42 @@ function fitRows(
   };
 }
 
+function focusOf(book: FWorkbook): Focus | undefined {
+  const sheet = book.getActiveSheet();
+  const ranges = sheet.getSelection()?.getActiveRangeList() ?? [];
+  if (ranges.length > 1) {
+    return undefined;
+  }
+  const range = ranges[0]?.getRange();
+  const first = range ? addressOf(range.startRow, range.startColumn) : "A1";
+  const last = range ? addressOf(range.endRow, range.endColumn) : first;
+  return {
+    sheetId: sheet.getSheetId(),
+    name: sheet.getSheetName(),
+    range: first === last ? first : `${first}:${last}`,
+  };
+}
+
+function followSelection(book: FWorkbook, options: EditorOptions) {
+  const highlight = () => {
+    options.highlight(focusOf(book));
+  };
+  const selection = book.onSelectionChange(highlight);
+  const frame = requestAnimationFrame(() => {
+    const { focus } = options;
+    if (focus && book.getSheetBySheetId(focus.sheetId)) {
+      book.setActiveSheet(focus.sheetId);
+      const sheet = book.getActiveSheet();
+      sheet.setActiveRange(sheet.getRange(focus.range));
+    }
+    highlight();
+  });
+  return () => {
+    cancelAnimationFrame(frame);
+    selection.dispose();
+  };
+}
+
 function followEdits(book: FWorkbook, options: EditorOptions) {
   let pending = false;
   function flush() {
@@ -155,6 +200,7 @@ function followEdits(book: FWorkbook, options: EditorOptions) {
       .getSheets()
       .map((sheet) => ({ id: sheet.getSheetId(), name: sheet.getSheetName() }));
     options.selected(book.getActiveSheet().getSheetId(), tabs);
+    options.highlight(focusOf(book));
   }
   async function finish() {
     if (book.isCellEditing() && !(await book.endEditingAsync(true))) {
@@ -187,6 +233,7 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
   const stopFitting = fitRows(api, book, options.workbook);
   const release = options.editable ? undefined : readOnly(api, book);
   const watch = followEdits(book, options);
+  const stopSelection = followSelection(book, options);
   const selected = api.addEvent(api.Event.ActiveSheetChanged, watch.selected);
   const mutations = api.addEvent(api.Event.CommandExecuted, (event) => {
     if (event.type === CommandType.MUTATION && event.id.startsWith("sheet.mutation.")) {
@@ -194,6 +241,7 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
     }
   });
   return {
+    focus: () => focusOf(book),
     editing: () => book.isCellEditing(),
     finish: watch.finish,
     select: (id: string) => {
@@ -209,6 +257,7 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
       api.toggleDarkMode(on);
     },
     dispose: () => {
+      stopSelection();
       stopFitting();
       release?.();
       selected.dispose();
@@ -223,6 +272,7 @@ export function mount(host: HTMLElement, options: EditorOptions): Editor {
   };
 }
 export interface Editor {
+  readonly focus: () => Focus | undefined;
   readonly editing: () => boolean;
   readonly finish: () => Promise<boolean>;
   readonly select: (id: string) => void;

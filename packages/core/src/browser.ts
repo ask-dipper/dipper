@@ -30,6 +30,8 @@ export {
   WorkbookOps,
   WorkbookCreated,
   WorkbookSaved,
+  WorkbookSelection,
+  addressOf,
   SheetName,
   SHEET_COLUMNS,
   SHEET_ROWS,
