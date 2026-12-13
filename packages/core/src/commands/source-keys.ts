@@ -8,13 +8,14 @@ import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { signedIn } from "../surface.ts";
+import { withWriteLock } from "../repo/lock.ts";
 import type { Load } from "../loads/runner.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { reloadEach } from "../loads/reload.ts";
 import { hasSource } from "../sources/client-yaml.ts";
-import { removeKey, writeKey } from "../sources/keys.ts";
+import { removeKey, writeKey, type Writer } from "../sources/keys.ts";
 import { Connection, KeySet, KeyStatus } from "../sources/schemas.ts";
-import { findPresetOrPipe, leftPipeKey, pipeReading } from "../pipes/keys.ts";
+import { findPresetOrPipe, leftPipeKey, pipeReading, protectPublishedKey } from "../pipes/keys.ts";
 import { readLibrary, unknownSource } from "../sources/library.ts";
 import { placementOf, type Placement } from "../sources/placement.ts";
 import { credentialDirectory, sourcesOf } from "../sources/setup.ts";
@@ -82,15 +83,13 @@ async function mustBeUnread(
 }
 
 /**
- * Refuses to set a library source's key over the key of a pipe client.yaml lists whose file is the
+ * Keep published pipe keys usable. Refuse to set a library source's key over a pipe whose file is the
  * same, such as bigquery_vendor's for bigquery's connection vendor, or a klaviyo pipe published
  * before the library had klaviyo, so the pipe keeps its own.
  */
-async function mustNotBeListedPipes(
-  context: Context,
-  { placement, library }: Keyed,
-): Promise<void> {
+async function checkPublishedPipe(context: Context, { placement, library }: Keyed): Promise<void> {
   if (!library) {
+    await protectPublishedKey(context, placement.preset);
     return;
   }
   const pipe = pipeReading(placement.file);
@@ -154,11 +153,25 @@ export const sourceKeySet = defineCommand({
         "Sign in to Dipper’s web app and enter the key in its form.",
       );
     }
-    const target = await keyed(context, source, connection, "set");
-    await mustNotBeListedPipes(context, target);
-    const { placement, sharing } = target;
-    const writer = { email: context.person.email, at: context.now(), confirmed };
-    const key = await writeKey(await credentialDirectory(context), placement, values, writer);
+    // Keep a save and its host confirmation together with the draft and client.yaml
+    // they were checked against. Release the lock before waiting for Dagster.
+    const { key, sharing } = await withWriteLock(
+      context.repoDir,
+      async () => {
+        const target = await keyed(context, source, connection, "set");
+        await checkPublishedPipe(context, target);
+        const writer: Writer = {
+          target: target.library ? "library" : "pipe",
+          email: context.person.email,
+          at: context.now(),
+          confirmed,
+        };
+        const folder = await credentialDirectory(context);
+        const saved = await writeKey(folder, target.placement, values, writer);
+        return { key: saved, sharing: target.sharing };
+      },
+      { signal: context.signal },
+    );
     const reloaded = await reloadFor(context, sharing);
     return {
       result: { source, ...(connection === undefined ? {} : { connection }), key, reloaded },
@@ -181,9 +194,15 @@ export const sourceKeyRemove = defineCommand({
   mcp: "developer",
   role: "developer",
   run: async ({ source, connection }, context) => {
-    const { placement, sharing } = await keyed(context, source, connection, "remove");
-    await mustBeUnread(context, placement, sharing);
-    await removeKey(await credentialDirectory(context), placement.file);
+    await withWriteLock(
+      context.repoDir,
+      async () => {
+        const { placement, sharing } = await keyed(context, source, connection, "remove");
+        await mustBeUnread(context, placement, sharing);
+        await removeKey(await credentialDirectory(context), placement.file);
+      },
+      { signal: context.signal },
+    );
     return { result: { source, key: { set: false } } };
   },
 });

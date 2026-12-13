@@ -1,6 +1,7 @@
 // The chat panel grows to a full page from where it is docked, and docks the same way (expand.ts).
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "bun:test";
+import { eventually } from "../../../../../scripts/test/eventually.ts";
 import { spyOnGetter, stubGlobal, restoreStubs } from "../../../../../scripts/test/stubs.ts";
 import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
 import { navigate } from "../navigation/location.tsx";
@@ -33,64 +34,47 @@ async function docked(): Promise<void> {
 /** The panel with none of it covered. */
 const WHOLE = "inset(0px 0px 0px 0px)";
 
-const fillsPage = (): boolean => panel().className.includes("fixed");
+const fillsPage = (): boolean =>
+  within(panel()).queryByRole("separator", { name: "Chat width" }) === null;
 
 describe("the chat panel's expand", () => {
-  it("fills the page from where it was docked, uncovered from its docked edge leftward", async () => {
+  it("expands from the docked edge and stays full page until it docks again", async () => {
     await docked();
     press("Expand chat");
     expect(fillsPage()).toBe(true);
     expect(panel().style.clipPath).toBe("inset(0px 0px 0px 700px)");
-    await waitFor(() => {
-      expect(panel().style.clipPath).toBe(WHOLE);
-    });
-  });
-
-  it("docks the same way: it stays a full page while it is covered again, then docks", async () => {
-    await docked();
-    press("Expand chat");
-    await waitFor(() => {
+    await eventually(() => {
       expect(panel().style.clipPath).toBe(WHOLE);
     });
     press("Dock chat");
     expect(fillsPage()).toBe(true);
-    await waitFor(() => {
-      expect(fillsPage()).toBe(false);
-    });
+    await within(panel()).findByRole("separator", { name: "Chat width" });
     expect(panel().style.clipPath).toBe("");
   });
 
-  it("holds the page under it still while it fills the page, and lets it scroll once docked", async () => {
+  it("holds the page still when expanded and docks immediately with reduced motion", async () => {
     reduceMotion();
     await docked();
     const still = (): boolean => document.documentElement.hasAttribute("data-chat-page");
     expect(still()).toBe(false);
     press("Expand chat");
-    expect(still()).toBe(true);
-    press("Dock chat");
-    expect(still()).toBe(false);
-  });
-
-  it("fills the page and docks at once with reduced motion on", async () => {
-    reduceMotion();
-    await docked();
-    press("Expand chat");
     expect(fillsPage()).toBe(true);
+    expect(still()).toBe(true);
     expect(panel().style.clipPath).toBe("");
     press("Dock chat");
     expect(fillsPage()).toBe(false);
+    expect(still()).toBe(false);
   });
 
   it("leaves to the right when closed as a full page, out of reach while it goes", async () => {
     await docked();
     press("Expand chat");
-    await waitFor(() => {
+    await eventually(() => {
       expect(panel().style.clipPath).toBe(WHOLE);
     });
     fireEvent.keyDown(window, { key: "j", metaKey: true });
-    expect(panel()).not.toBeNull();
     expect(panel().closest("[inert]")).not.toBeNull();
-    await waitFor(() => {
+    await eventually(() => {
       expect(document.querySelector('aside[aria-label="Ask Dipper"]')).toBeNull();
     });
   });
@@ -128,8 +112,8 @@ describe("the chat panel's expand", () => {
     expect(fillsPage()).toBe(true);
   });
 
-  it("is a full page in a window too narrow to dock in, with no way to dock", async () => {
-    stubGlobal("innerWidth", 500);
+  it("uses the whole page at 639 pixels and docks as soon as the window reaches 640", async () => {
+    stubGlobal("innerWidth", 639);
     try {
       show(fakeChat());
       await screen.findByRole("button", { name: "Ask" });
@@ -139,11 +123,10 @@ describe("the chat panel's expand", () => {
       expect(panel().style.clipPath).toBe("");
       expect(screen.queryByRole("button", { name: "Dock chat" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Expand chat" })).toBeNull();
-      expect(screen.queryByRole("separator", { name: "Chat width" })).toBeNull();
       expect(screen.getByRole("button", { name: "Close chat" })).toBeTruthy();
 
       // Widened, it docks, and can expand again.
-      stubGlobal("innerWidth", 1280);
+      stubGlobal("innerWidth", 640);
       act(() => {
         window.dispatchEvent(new Event("resize"));
       });

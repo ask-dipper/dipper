@@ -4,6 +4,7 @@ import { NODE } from "./test/node.ts";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmod,
+  link,
   stat,
   symlink,
   mkdir,
@@ -426,17 +427,53 @@ describe("pnpm stack", () => {
   });
 });
 
-it("selects a bucket reader on the catalog network without a data volume", async () => {
-  const reader = join(home, "reader.json");
-  await writeFile(reader, "{}", { mode: 0o000 });
-  // A rootful Docker engine can mount a reader file that the host CLI cannot open.
-  const bucket = {
+function bucketSettings(reader: string) {
+  return {
     DIPPER_CLIENT_DIR: client,
     DIPPER_LAKE_NETWORK: "catalog",
     DIPPER_LAKE_READER_SETTINGS_HOST_PATH: reader,
     DUCKLAKE_DATA_PATH: "s3://fixture/data/",
     DIPPER_READY_QUERY: '{"measures":["Orders.count"]}',
   };
+}
+
+it("keeps the bucket credential file private and outside the client checkout", async () => {
+  const reader = join(home, "reader.json");
+  await writeFile(reader, "synthetic reader value", { mode: 0o600 });
+  const options = bucketSettings(reader);
+  for (const mode of [0o644, 0o660, 0o602]) {
+    await chmod(reader, mode);
+    const refused = attempt(options);
+    expect(refused.status).toBe(2);
+    expect(refused.stderr).toContain("DIPPER_LAKE_READER_SETTINGS_HOST_PATH");
+    expect(refused.stderr).not.toContain("synthetic reader value");
+  }
+  await chmod(reader, 0o640);
+  expect(attempt(options).status).toBe(0);
+  const local = join(client, "reader.json");
+  await writeFile(local, "untracked", { mode: 0o600 });
+  expect(attempt(bucketSettings(local)).status).toBe(2);
+  const alias = join(home, "alias");
+  await symlink(client, alias);
+  expect(attempt(bucketSettings(join(alias, "reader.json"))).status).toBe(2);
+});
+
+it("refuses linked bucket reader settings without changing the file", async () => {
+  const reader = join(home, "reader.json");
+  await writeFile(reader, "unchanged", { mode: 0o600 });
+  const alias = join(home, "alias.json");
+  await symlink(reader, alias);
+  expect(attempt(bucketSettings(alias)).status).toBe(2);
+  await link(reader, join(home, "linked.json"));
+  expect(attempt(bucketSettings(reader)).status).toBe(2);
+  expect(await readFile(reader, "utf8")).toBe("unchanged");
+});
+
+it("selects a bucket reader on the catalog network without a data volume", async () => {
+  const reader = join(home, "reader.json");
+  await writeFile(reader, "{}", { mode: 0o000 });
+  // A rootful Docker engine can mount a reader file that the host CLI cannot open.
+  const bucket = bucketSettings(reader);
   const selected = settings(bucket);
   expect(selected.get("CUBEJS_DB_TYPE")).toBe("duckdb");
   expect(selected.get("CUBEJS_DB_DUCKDB_EXTENSIONS")).toBe("ducklake,postgres,httpfs");

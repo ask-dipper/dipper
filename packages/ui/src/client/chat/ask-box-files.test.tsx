@@ -67,16 +67,14 @@ describe("CSV files in the ask box", () => {
   });
 
   it("takes a CSV file dropped on the box, and removes it", async () => {
-    const { box } = show();
-    const container = box.closest("div.relative");
-    if (container === null) {
-      throw new Error("The ask box has no container.");
-    }
-    fireEvent.drop(container, { dataTransfer: { files: [csv()], types: ["Files"] } });
+    show();
+    const send = screen.getByRole("button", { name: "Send" });
+    const dataTransfer = { files: [csv()], types: ["Files"] };
+    expect(fireEvent.drop(send, { dataTransfer })).toBe(false);
     await chips(1);
     fireEvent.click(screen.getByRole("button", { name: "Remove stores.csv" }));
     expect(screen.queryByRole("list", { name: "Files to send" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Send" })).toHaveProperty("disabled", true);
+    expect(send).toHaveProperty("disabled", true);
   });
 
   it("refuses a file over the cap before it is sent", () => {

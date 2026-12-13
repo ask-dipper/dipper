@@ -11,6 +11,58 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - Developers on macOS can use `pnpm support` to set up a [Chrome tab for Ask](README.md#developer-chat-on-a-mac) with their existing Pi Codex login. The hosted workspace still runs its commands. Upgrade step: none.
 - Chat can now look up up to three relevant commands before answering your first message. To opt in, set `DIPPER_JEV_DISCOVERY=1` alongside the TypeSafe key and restart the chat server. This shares opening text and permitted command summaries with TypeSafe. Upgrade step: none.
 
+## 0.7.2
+
+- Create a spreadsheet in Apps, add sheets, and use formulas across tabs. Values and formatting save as you work. Share and lock it from the app menu. Upgrade step: none.
+
+## 0.7.1
+
+- The Python sandbox now uses Python 3.14.10 and builds from pinned images with only its runtime and dependency files. Upgrade step: none.
+
+## 0.7.0
+
+- Breaking: Cube receives only Cube and warehouse settings from the client's file. Upgrade step: [check custom settings and recreate Cube](docs/new-client.md#check-the-settings-cube-reads).
+
+## 0.6.1
+
+- Dipper's sign-in database now uses PostgreSQL 18.7. Upgrade step: [back up the database and check the PostgreSQL migration notes](docs/new-client.md#upgrade-the-sign-in-database) before restarting.
+
+## 0.6.0
+
+- Breaking: Dipper saves the approved hosts inside each custom pipe's encrypted key and protects a published pipe when a draft changes hosts. Upgrade step: pin Pipelines and its contract with pipe host checks before saving keys. [Confirm existing custom pipes' hosts](docs/new-client.md#share-source-credentials-with-dagster) during migration.
+
+## 0.5.3
+
+- Saving or removing a source key now waits for other workspace changes. Turning on a source checks its key again before committing. Upgrade step: none.
+
+## 0.5.2
+
+- Reopening a chat updates its source key status and removes forms that no longer match the destination or your access. Upgrade step: none.
+
+## 0.5.1
+
+- Paste a JSON source key into a masked field or choose a file on your device. Dipper receives the key only when you save it. Upgrade step: none.
+
+## 0.5.0
+
+- Breaking: a bucket reader needs a private settings file outside the client repo. Upgrade step: [check the bucket key file and Docker access](docs/new-client.md#bucket-backed-ducklake) before a restart or lake move.
+
+## 0.4.0
+
+- Breaking: a client's web log, listener and server lock are private to the hosting account. Upgrade step: [check the data directory and existing web files](docs/new-client.md#keep-settings-files-private) before restarting.
+
+## 0.3.7
+
+- Customer clustering prepares categorical traits and compares candidate groups faster. Upgrade step: none.
+
+## 0.3.6
+
+- Customer clustering and driver analysis use less memory and prepare large samples faster. Upgrade step: none.
+
+## 0.3.5
+
+- Large queries and CSV downloads can now use the native reader when Cube sends numbers without quotes. Upgrade step: none.
+
 ## 0.3.4
 
 - Large queries with many numeric measures return faster when the native Cube reader is installed. Upgrade step: none.

@@ -1,5 +1,5 @@
 import type { MetricList } from "@dipper/core/browser";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "bun:test";
 import type { Api } from "../../api.ts";
 import { PageChatProvider, type PageChat } from "../../page-chat.ts";
@@ -17,8 +17,6 @@ function acme(commands: Partial<Api> = {}): Api {
 }
 
 const list = async () => within(await screen.findByRole("region", { name: "Metric list" }));
-const rowTitles = async () =>
-  (await list()).getAllByRole("button").map((row) => row.querySelector("strong")?.textContent);
 const detail = async (title: string) => screen.findByRole("region", { name: title });
 const terms = () => screen.getByRole("region", { name: "Not tracked yet" });
 
@@ -27,34 +25,40 @@ beforeEach(() => {
   document.title = "Dipper";
 });
 
-test("lists every metric with its icon, title, and description, in the model's order", async () => {
-  render(<MetricsPage api={acme()} />);
-  expect(await rowTitles()).toEqual([
-    "Net revenue",
-    "Gross revenue",
-    "Returns",
-    "Orders",
-    "New customers",
-    "Repeat rate",
-  ]);
-  const row = (await list()).getByRole("button", { name: /Orders/ });
-  expect(row.textContent).toContain("Orders placed, not counting test or cancelled orders.");
-  expect(row.querySelector("svg")).not.toBeNull();
-});
+function expectMetrics(rows: HTMLElement[], titles: string[]) {
+  expect(rows).toHaveLength(titles.length);
+  for (const [index, title] of titles.entries()) {
+    expect(rows[index]?.textContent).toContain(title);
+  }
+}
 
-test("shows a target under its metric, not as a row of its own", async () => {
+test("groups metrics in model order and shows targets only under their metric", async () => {
   render(<MetricsPage api={acme()} />);
-  expect(await rowTitles()).not.toContain("Revenue target");
+  const catalog = await list();
+  expect(catalog.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
+    "Sales",
+    "Orders",
+    "Customers",
+  ]);
+  const rows = (area: string) =>
+    within(catalog.getByRole("list", { name: area })).getAllByRole("button");
+  expectMetrics(rows("Sales"), ["Net revenue", "Gross revenue", "Returns"]);
+  expectMetrics(rows("Orders"), ["Orders"]);
+  expectMetrics(rows("Customers"), ["New customers", "Repeat rate"]);
+  const row = catalog.getByRole("button", { name: /^Orders/ });
+  expect(row.textContent).toContain("Orders placed, not counting test or cancelled orders.");
+  await waitFor(() => {
+    expect(row.querySelector('[data-icon="receipt"]')).not.toBeNull();
+  });
   const shown = await detail("Net revenue");
   expect(within(shown).getByText("Revenue target")).toBeDefined();
   expect(shown.textContent).toContain("The monthly revenue target by channel");
 });
 
-test("shows every field of the picked metric", async () => {
+test("shows the picked metric's definition, direction, dimensions and notes", async () => {
   render(<MetricsPage api={acme()} />);
   const shown = await detail("Net revenue");
   const text = shown.textContent;
-  expect(shown.querySelector("svg")).not.toBeNull();
   expect(text).toContain("Order revenue after discounts, refunds, and returns");
   for (const alias of ["revenue", "sales", "net sales"]) {
     expect(within(shown).getByText(alias)).toBeDefined();
@@ -94,21 +98,6 @@ test("leaves out the direction of a metric without one, and says no app uses it"
   const shown = await detail("Repeat rate");
   expect(shown.textContent).not.toMatch(/is better/);
   expect(shown.textContent).toContain("No app uses it yet.");
-  expect(shown.querySelector("svg")).not.toBeNull();
-});
-
-test("shows area headings and their metrics when browsing all metrics", async () => {
-  render(<MetricsPage api={acme()} />);
-  const catalog = await list();
-  expect(catalog.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
-    "Sales",
-    "Orders",
-    "Customers",
-  ]);
-  const sales = within(catalog.getByRole("list", { name: "Sales" }));
-  expect(
-    sales.getAllByRole("button").map((row) => row.querySelector("strong")?.textContent),
-  ).toEqual(["Net revenue", "Gross revenue", "Returns"]);
 });
 
 test("filters to one area without repeating its heading", async () => {
@@ -121,8 +110,9 @@ test("filters to one area without repeating its heading", async () => {
     "Customers",
   ]);
   fireEvent.click(areas.getByRole("button", { name: "Customers" }));
-  expect(await rowTitles()).toEqual(["New customers", "Repeat rate"]);
-  expect((await list()).queryByRole("heading")).toBeNull();
+  const filtered = await list();
+  expectMetrics(filtered.getAllByRole("button"), ["New customers", "Repeat rate"]);
+  expect(filtered.queryByRole("heading")).toBeNull();
   expect(areas.getByRole("button", { name: "Customers" }).getAttribute("aria-pressed")).toBe(
     "true",
   );
@@ -173,13 +163,7 @@ const MAY_EDIT: MetricList = {
   can: { ...ACME_METRICS.can, editWording: true },
 };
 
-test("has no Edit wording button for a person who may not edit", async () => {
-  render(<MetricsPage api={acme()} />);
-  const shown = await detail("Net revenue");
-  expect(within(shown).queryByRole("button", { name: "Edit wording" })).toBeNull();
-});
-
-test("an admin or a developer edits a metric's title, description, aliases, and icon", async () => {
+async function editWording() {
   const setMetricWording = vi.fn<Api["setMetricWording"]>(async (wording) =>
     Promise.resolve({
       ...wording,
@@ -188,12 +172,17 @@ test("an admin or a developer edits a metric's title, description, aliases, and 
       warnings: [],
     }),
   );
-  const listMetrics = vi.fn(async () => Promise.resolve(MAY_EDIT));
+  const listMetrics = async () => Promise.resolve(MAY_EDIT);
   render(<MetricsPage api={acme({ listMetrics, setMetricWording })} />);
   fireEvent.click(
     within(await detail("Net revenue")).getByRole("button", { name: "Edit wording" }),
   );
   const dialog = within(await screen.findByRole("dialog", { name: "Edit wording of Net revenue" }));
+  return { setMetricWording, dialog };
+}
+
+test("saves a metric's title, description, aliases and chosen icon", async () => {
+  const { setMetricWording, dialog } = await editWording();
   const save = dialog.getByRole<HTMLButtonElement>("button", { name: "Save" });
   // Nothing has changed yet.
   expect(save.disabled).toBe(true);
@@ -215,15 +204,17 @@ test("an admin or a developer edits a metric's title, description, aliases, and 
     aliases: ["revenue", "takings"],
     icon: "receipt",
   });
-  expect(shown.querySelector('[data-icon="receipt"], .lucide-receipt')).not.toBeNull();
-  expect(await rowTitles()).toContain("Net sales");
+  await waitFor(() => {
+    expect(shown.querySelector('[data-icon="receipt"]')).not.toBeNull();
+  });
+  expect((await list()).getByRole("button", { name: /^Net sales/ })).toBeDefined();
   expect(within(shown).getByText("takings")).toBeDefined();
   expect(within(shown).queryByText("net sales")).toBeNull();
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByRole("status").textContent).toBe("Saved.");
   act(reportWrote);
   expect(await detail("Net revenue")).toBeDefined();
-  expect(await rowTitles()).not.toContain("Net sales");
+  expect((await list()).queryByRole("button", { name: /^Net sales/ })).toBeNull();
 });
 
 test("a refused edit stays in the dialog, with why", async () => {
@@ -244,67 +235,37 @@ test("a refused edit stays in the dialog, with why", async () => {
   expect(behind.textContent).toContain("Order revenue after discounts");
 });
 
-test("offers New metric to the people who may add one, and asks the agent for it", async () => {
+function withChat(metrics: MetricList) {
   const ask = vi.fn<PageChat["ask"]>();
   const chat: PageChat = { conversations: [], ask, open: vi.fn<PageChat["open"]>() };
-  const mayAdd: MetricList = { ...ACME_METRICS, can: { ...ACME_METRICS.can, addMetric: true } };
   render(
     <PageChatProvider value={chat}>
-      <MetricsPage api={acme({ listMetrics: async () => Promise.resolve(mayAdd) })} />
+      <MetricsPage api={acme({ listMetrics: async () => Promise.resolve(metrics) })} />
     </PageChatProvider>,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "New metric" }));
-  expect(ask).toHaveBeenCalledWith({ text: "Add a new metric. Ask me what it should count." });
+  return ask;
+}
+
+test.each([
+  ["New metric", /new metric.*count/i],
+  ["New cube", /new cube.*mart.*groups/i],
+] as const)("asks the agent for a %s when creation is allowed", async (label, request) => {
+  const ask = withChat({ ...ACME_METRICS, can: { ...ACME_METRICS.can, addMetric: true } });
+  fireEvent.click(await screen.findByRole("button", { name: label }));
+  expect(ask).toHaveBeenCalledOnce();
+  expect(ask.mock.calls[0]?.[0].text).toMatch(request);
 });
 
-test("offers New cube to the same people, and asks the agent for it", async () => {
-  const ask = vi.fn<PageChat["ask"]>();
-  const chat: PageChat = { conversations: [], ask, open: vi.fn<PageChat["open"]>() };
-  const mayAdd: MetricList = { ...ACME_METRICS, can: { ...ACME_METRICS.can, addMetric: true } };
-  render(
-    <PageChatProvider value={chat}>
-      <MetricsPage api={acme({ listMetrics: async () => Promise.resolve(mayAdd) })} />
-    </PageChatProvider>,
-  );
-  fireEvent.click(await screen.findByRole("button", { name: "New cube" }));
-  expect(ask).toHaveBeenCalledWith({
-    text: "Add a new cube on a dbt mart. Ask me what data it is for and which groups should see it.",
-  });
-});
-
-test("has no New metric button for a person who may not add one", async () => {
-  const chat: PageChat = {
-    conversations: [],
-    ask: vi.fn<PageChat["ask"]>(),
-    open: vi.fn<PageChat["open"]>(),
-  };
-  render(
-    <PageChatProvider value={chat}>
-      <MetricsPage api={acme()} />
-    </PageChatProvider>,
-  );
-  await detail("Net revenue");
+test("hides editing and creation actions from a reader, even with chat available", async () => {
+  withChat(ACME_METRICS);
+  const shown = await detail("Net revenue");
+  expect(within(shown).queryByRole("button", { name: "Edit wording" })).toBeNull();
   expect(screen.queryByRole("button", { name: "New metric" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "New cube" })).toBeNull();
 });
 
 test("an icon the person didn't pick isn't sent", async () => {
-  const setMetricWording = vi.fn<Api["setMetricWording"]>(async (wording) =>
-    Promise.resolve({
-      ...wording,
-      aliases: [...wording.aliases],
-      file: "model/cubes/sales.yml",
-      warnings: [],
-    }),
-  );
-  render(
-    <MetricsPage
-      api={acme({ listMetrics: async () => Promise.resolve(MAY_EDIT), setMetricWording })}
-    />,
-  );
-  fireEvent.click(
-    within(await detail("Net revenue")).getByRole("button", { name: "Edit wording" }),
-  );
-  const dialog = within(await screen.findByRole("dialog"));
+  const { setMetricWording, dialog } = await editWording();
   fireEvent.change(dialog.getByLabelText("Title"), { target: { value: "Net sales" } });
   fireEvent.click(dialog.getByRole("button", { name: "Save" }));
   await detail("Net sales");
@@ -313,30 +274,14 @@ test("an icon the person didn't pick isn't sent", async () => {
 });
 
 test("marks a metric unlisted from Edit wording and hides it from the default list", async () => {
-  const setMetricWording = vi.fn<Api["setMetricWording"]>(async (wording) =>
-    Promise.resolve({
-      ...wording,
-      aliases: [...wording.aliases],
-      file: "model/cubes/sales.yml",
-      warnings: [],
-    }),
-  );
-  render(
-    <MetricsPage
-      api={acme({ listMetrics: async () => Promise.resolve(MAY_EDIT), setMetricWording })}
-    />,
-  );
-  fireEvent.click(
-    within(await detail("Net revenue")).getByRole("button", { name: "Edit wording" }),
-  );
-  const dialog = within(await screen.findByRole("dialog"));
+  const { setMetricWording, dialog } = await editWording();
   fireEvent.click(dialog.getByLabelText("Unlisted"));
   fireEvent.click(dialog.getByRole("button", { name: "Save" }));
   expect(await detail("Gross revenue")).toBeDefined();
   expect(setMetricWording).toHaveBeenCalledWith(
     expect.objectContaining({ name: "sales.net_revenue", unlisted: true }),
   );
-  expect(await rowTitles()).not.toContain("Net revenue");
+  expect((await list()).queryByRole("button", { name: /^Net revenue/ })).toBeNull();
   expect(screen.getByRole("button", { name: "Show unlisted (1)" })).toBeDefined();
 });
 

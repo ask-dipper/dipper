@@ -22,10 +22,11 @@ test("finds raw selects and imports of the native-select component", () => {
 });
 
 test("Dipper uses styled menus instead of browser-native dropdowns", () => {
-  const files = globSync(["src/**/*.{ts,tsx,html}", "*.html"], { cwd: PACKAGE });
-  expect(files).toContain("src/client/inputs/fields.tsx");
+  const files = globSync(["src/**/*.{ts,tsx,html}", "*.html"], { cwd: PACKAGE }).filter(
+    (file) => !/\.test\.tsx?$/u.test(file),
+  );
+  expect(files.some((file) => file.endsWith(".tsx"))).toBe(true);
   const found = files
-    .filter((file) => !/\.test\.tsx?$/u.test(file))
     .toSorted()
     .flatMap((file) =>
       nativeDropdowns(readFileSync(`${PACKAGE}/${file}`, "utf8")).map((hit) => `${file}:${hit}`),

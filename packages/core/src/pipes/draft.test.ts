@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { parse } from "yaml";
-import { HELPDESK, HELPDESK_CODE, HELPDESK_PYTHON } from "../test/pipes.ts";
+import { HELPDESK, HELPDESK_PYTHON } from "../test/pipes.ts";
 import { pipeCodeFile, pipeProblems, pipeText, secretsOf } from "./draft.ts";
 
 describe("pipeProblems", () => {
@@ -73,6 +73,5 @@ describe("a pipe with a Python resource", () => {
     const { code: _code, ...settingsOnly } = HELPDESK_PYTHON;
     const draft = { ...settingsOnly, resources: [{ name: "notes", endpoint: { path: "notes" } }] };
     expect(pipeProblems(draft).join(" ")).toContain("python.settings needs a resource");
-    expect(HELPDESK_CODE).toContain("def tickets");
   });
 });

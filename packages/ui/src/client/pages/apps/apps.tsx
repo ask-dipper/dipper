@@ -12,12 +12,14 @@ import { Library, type LibraryApi, type Viewer } from "../../library/library.tsx
 import { CardError } from "../../states/tile-states.tsx";
 import { LOADING_BLOCK } from "../../states/skeleton.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
+import { NewSpreadsheet } from "./new-spreadsheet.tsx";
 import { usePageTitle } from "../../states/title.ts";
 
 export type { Viewer } from "../../library/library.tsx";
 
 /** The commands the page reads and restores apps with. Tests and stories pass their own. */
-type AppsApi = LibraryApi & Pick<Api, "session" | "listApps" | "listHubs" | "calendar">;
+type AppsApi = LibraryApi &
+  Pick<Api, "session" | "listApps" | "listHubs" | "calendar" | "createWorkbook">;
 
 interface AppsPageProps {
   readonly api?: AppsApi;
@@ -68,9 +70,9 @@ const NEW_APP = "I'd like to make a new app. Ask me what it should show.";
  * New app, for editors with a chat: it opens the chat on a new conversation, where the person says
  * what they want and the agent makes the app's draft.
  */
-function NewApp({ editor }: { readonly editor: boolean }): ReactNode {
+function NewApp(): ReactNode {
   const ask = usePageChat()?.ask;
-  return !editor || ask === undefined ? null : (
+  return ask === undefined ? null : (
     <Button
       type="button"
       size="sm"
@@ -91,9 +93,14 @@ export function AppsPage(props: AppsPageProps): ReactNode {
   const load = useApps(api, person);
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 pt-8 pb-16 sm:px-8">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[28px] font-bold tracking-tight text-foreground">Apps</h1>
-        {load.state === "loaded" ? <NewApp editor={load.value[0].editor} /> : null}
+        {load.state === "loaded" && load.value[0].editor ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <NewSpreadsheet create={api.createWorkbook} />
+            <NewApp />
+          </div>
+        ) : null}
       </div>
       {load.state === "loading" ? <PageSkeleton /> : null}
       {load.state === "failed" ? (

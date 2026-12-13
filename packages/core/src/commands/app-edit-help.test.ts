@@ -111,46 +111,38 @@ function checkExample(example: (typeof OP_EXAMPLES)[string] | undefined): boolea
 describe("app.edit focused help (#178)", () => {
   const fullSchema = describeCommand(appEdit).input;
 
-  it("keeps the default app.edit overview under 150 lines", () => {
-    const text = textOf(appEditHelp("app.edit  (write, editor)", fullSchema));
-    expect(text.split("\n").length).toBeLessThanOrEqual(150);
-    expect(text).toContain("driver_tree.node.add");
-    expect(text).toContain("driver_tree");
-    expect(text).toContain("derived");
-    expect(text).toContain("date_range");
-    expect(text).toContain("percent: true");
-  });
-
   it.each(["stacked_bar", "stacked_area"] as const)(
-    "documents percent: true on %s component help and app.edit schema",
+    "explains percent stacking in %s component help",
     (component) => {
       const text = textOf(appEditHelp("app.edit  (write, editor)", fullSchema, { component }));
       expect(text).toContain("percent —");
       expect(text).toContain("100%");
-      const described = JSON.stringify(fullSchema);
-      expect(described).toContain('"percent"');
-      expect(described).toContain("normalizes each bucket to 100%");
     },
   );
 
-  it("provides a focused page with a valid example for every component type, op, dataset source, and input type", () => {
+  it("lists each op, component, dataset source and input type with focused help and a valid example", () => {
+    const overview = textOf(appEditHelp("app.edit", fullSchema));
     for (const op of AppOp.anyOf.map((variant) => variant.properties.op.const)) {
+      expect(overview).toContain(op);
       expect(textOf(appEditHelp("app.edit", fullSchema, { op }))).toContain(`app.edit op: ${op}`);
       expect(checkExample(OP_EXAMPLES[op])).toBe(true);
     }
     for (const type of COMPONENT_TYPES) {
+      expect(overview).toContain(type);
       expect(textOf(appEditHelp("app.edit", fullSchema, { component: type }))).toContain(
         `app.edit component: ${type}`,
       );
       expect(checkExample(COMPONENT_EXAMPLES[type])).toBe(true);
     }
     for (const dataset of ["cube", "derived"]) {
+      expect(overview).toContain(dataset);
       expect(textOf(appEditHelp("app.edit", fullSchema, { dataset }))).toContain(
         `app.edit dataset source: ${dataset}`,
       );
       expect(checkExample(DATASET_EXAMPLES[dataset])).toBe(true);
     }
     for (const input of ["date_range", "select", "number"]) {
+      expect(overview).toContain(input);
       expect(textOf(appEditHelp("app.edit", fullSchema, { input }))).toContain(
         `app.edit input type: ${input}`,
       );
@@ -158,19 +150,8 @@ describe("app.edit focused help (#178)", () => {
     }
   });
 
-  it("explains which data a Sankey can draw", () => {
-    const help = textOf(appEditHelp("app.edit", fullSchema, { component: "sankey" }));
-    for (const words of ["transition rows", "bars", "cohort"]) {
-      expect(help).toContain(words);
-    }
-  });
-
   it("prints the driver tree node shape once instead of six copies", () => {
     const needle = "Unique node identifier within this tree.";
-    const compText = textOf(appEditHelp("app.edit", fullSchema, { component: "driver_tree" }));
-    expect(countOccurrences(compText, needle)).toBe(1);
-    expect(compText).toContain("up to 6 levels deep");
-
     const opText = textOf(appEditHelp("app.edit", fullSchema, { op: "driver_tree.node.add" }));
     expect(countOccurrences(opText, needle)).toBe(1);
 

@@ -83,21 +83,24 @@ describe("chartData", () => {
     ]);
   });
 
-  it("splits a measure by a second dimension, keeping mapped colors", () => {
+  it("keeps each region's revenue and color, including revenue with no region", () => {
     const rows = [
       { [week.name]: "2026-02-16T00:00:00.000", [region.name]: "West", [revenue.name]: 1 },
       { [week.name]: "2026-02-16T00:00:00.000", [region.name]: "East", [revenue.name]: 2 },
+      { [week.name]: "2026-02-16T00:00:00.000", [region.name]: null, [revenue.name]: 3 },
     ];
     const data = chartData(
       { x: "orders.ordered_at", y: [revenue.name] },
       { ...result(rows), columns: [week, region, revenue] },
       { [region.name]: { East: 3 } },
     );
-    expect(data.series.map((s) => [s.label, s.color])).toEqual([
-      ["West", "var(--chart-1)"],
-      ["East", "var(--chart-3)"],
-    ]);
-    expect(data.rows[0]).toMatchObject({ s0_0: 1, s1_0: 2 });
+    expect(data.series.map(({ label, color, key }) => [label, color, data.rows[0]?.[key]])).toEqual(
+      [
+        ["West", "var(--chart-1)", 1],
+        ["East", "var(--chart-3)", 2],
+        ["–", "var(--chart-2)", 3],
+      ],
+    );
   });
 
   it("uses exactly the saved chart's grouping and keeps both comparison groups' values", () => {
@@ -197,11 +200,11 @@ describe("chartData", () => {
     expect(data.rows.map((row) => row["s0_cmp"])).toEqual([1, 2]);
   });
 
-  it.each([undefined])("uses numeric grouping as x (%s), not an unselected measure", (x) => {
+  it("uses the numeric grouping as the default x axis and leaves out unselected measures", () => {
     const score = { name: "orders.score", title: "Score", type: "number" as const };
     const count = { name: "orders.count", title: "Count", type: "number" as const };
     const data = chartData(
-      { x, y: [revenue.name] },
+      { y: [revenue.name] },
       {
         ...result([
           { [score.name]: 1, [revenue.name]: 10, [count.name]: 2 },
@@ -219,10 +222,10 @@ describe("chartData", () => {
     expect(data.series.map((s) => s.column.name)).toEqual([revenue.name]);
   });
 
-  it.each([undefined])("splits by a numeric grouping with time x (%s)", (x) => {
+  it("uses time as the default x axis and splits by the numeric grouping", () => {
     const score = { name: "orders.score", title: "Score", type: "number" as const };
     const data = chartData(
-      { x, y: [revenue.name] },
+      { y: [revenue.name] },
       {
         ...result([
           { [week.name]: "2026-02-16T00:00:00.000", [score.name]: 1, [revenue.name]: 10 },

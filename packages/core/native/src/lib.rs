@@ -2,7 +2,7 @@
 //! the annotation and decides which columns may be read. Anything outside this subset
 //! goes back through the usual reader with the original bytes.
 use napi_derive::napi;
-use rows::Rows;
+use rows::{Cell, Rows};
 use serde::de::IgnoredAny;
 use serde::Deserialize;
 use serde_json::value::RawValue;
@@ -81,11 +81,6 @@ fn read_reply(input: &[u8]) -> Option<Reply<'_>> {
     reply.error.is_none().then_some(reply)
 }
 
-fn finite(text: &str) -> Option<f64> {
-    let value: f64 = text.parse().ok()?;
-    value.is_finite().then_some(value)
-}
-
 fn render(input: &[u8], columns: &[Column], period: Option<&str>) -> Option<Page> {
     let reply = read_reply(input)?;
     let projected: Vec<_> = columns
@@ -108,11 +103,12 @@ fn render(input: &[u8], columns: &[Column], period: Option<&str>) -> Option<Page
             if index > 0 || period.is_some() {
                 chunk.push(',');
             }
-            match values.and_then(|v| v.text(row)) {
-                None if column.zero => chunk.push('0'),
-                None => (),
-                Some(text) if column.numeric => chunk.push_str(number.format_finite(finite(text)?)),
-                Some(text) => field(&mut chunk, text),
+            match values.map_or(&Cell::Null, |v| &v.cells[row]) {
+                Cell::Null if column.zero => chunk.push('0'),
+                Cell::Null => (),
+                cell if column.numeric => chunk.push_str(number.format_finite(cell.number()?)),
+                Cell::Text(text) => field(&mut chunk, text),
+                Cell::Number(_) => return None,
             }
         }
         chunk.push_str("\r\n");
@@ -166,11 +162,15 @@ fn read_columns(input: &[u8], columns: &[Column]) -> Option<Batch> {
         let values = reply.data.field(&column.name);
         if column.numeric {
             let mut numbers = Vec::with_capacity(reply.data.count);
-            for row in 0..reply.data.count {
-                numbers.push(match values.and_then(|v| v.text(row)) {
-                    Some(text) => finite(text)?,
-                    None => f64::NAN,
-                });
+            if let Some(field) = values {
+                for cell in &field.cells {
+                    numbers.push(match cell {
+                        Cell::Null => f64::NAN,
+                        _ => cell.number()?,
+                    });
+                }
+            } else {
+                numbers.resize(reply.data.count, f64::NAN);
             }
             fields.push(Values::Numbers(numbers));
         } else {

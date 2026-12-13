@@ -58,10 +58,15 @@ describe("readConfig", () => {
   it("reads what warehouse.get says of the warehouse from Cube's own settings, by name only", () => {
     const env = {
       ...ENV,
-      CUBEJS_DB_TYPE: "snowflake",
+      CUBEJS_DB_TYPE: " Snowflake ",
       CUBEJS_DB_NAME: "DIPPER_SAMPLE_SHOP",
-      CUBEJS_DB_SNOWFLAKE_ACCOUNT: "ab12345",
+      CUBEJS_DB_SNOWFLAKE_ACCOUNT: "ab12345.us-east-1",
+      CUBEJS_DB_SNOWFLAKE_ROLE: "READER",
+      CUBEJS_DB_SNOWFLAKE_WAREHOUSE: "COMPUTE",
       CUBEJS_DB_USER: "SERVICE",
+      CUBEJS_DB_PASS: "test-only",
+      CUBEJS_DB_HOST: "db.internal",
+      CUBEJS_DB_SNOWFLAKE_PRIVATE_KEY: "test-key",
     };
     expect(readConfig(env).warehouse).toEqual({
       kind: "snowflake",
@@ -69,11 +74,19 @@ describe("readConfig", () => {
     });
   });
 
+  it("keeps addresses and invalid database names out of the warehouse details", () => {
+    for (const name of ["postgres://user:pw@host/db", "db.internal:5432", "a b", ""]) {
+      const env = { ...ENV, CUBEJS_DB_TYPE: "snowflake", CUBEJS_DB_NAME: name };
+      expect(readConfig(env).warehouse).toEqual({ kind: "snowflake" });
+    }
+  });
+
   it.each([
     { type: " Snowflake ", extensions: "", kind: "snowflake" },
     { type: "duckdb", extensions: "httpfs, ducklake", kind: "ducklake" },
     { type: "duckdb", extensions: "", kind: "duckdb" },
     { type: "bigquery", extensions: "", kind: "bigquery" },
+    { type: "invalid/type", extensions: "", kind: "duckdb" },
     { type: "invalid/type", extensions: "ducklake", kind: "ducklake" },
   ])("reports $kind for Cube's $type setting and selects its SQL", ({ type, extensions, kind }) => {
     const config = readConfig({

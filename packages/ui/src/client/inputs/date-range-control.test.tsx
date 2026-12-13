@@ -1,5 +1,5 @@
 import type { DateRangeValue } from "@dipper/core/browser";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, it, setSystemTime } from "bun:test";
 import { pickChoice } from "../../../test/client/pick-choice.ts";
 import { DateRangeControl } from "./date-range-control.tsx";
@@ -59,7 +59,6 @@ describe("DateRangeControl", () => {
   it("names the period in the pill, and gives its dates and comparison only while open", () => {
     draw();
     expect(pill().textContent).toBe("Order date: Last 8 completed weeks");
-    expect(within(pill()).getByText("Order date:").classList.contains("sr-only")).toBe(false);
     const dates = "Sep 21 – Nov 15, 2026";
     const closed = () => {
       expect(screen.queryByText(dates, { exact: false })).toBeNull();

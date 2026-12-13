@@ -2,6 +2,8 @@
 // shared filters in place of the inputs they replace. The tab shows the published app. Its
 // layout is edited on the app's own page.
 import type { HubTab, LiveApp, LiveHub, ThemeResult, Weekday } from "@dipper/core/browser";
+import { pathOf } from "@dipper/core/browser";
+import { Link } from "../../navigation/router.tsx";
 import { useCallback, useMemo, type ReactNode } from "react";
 import type { Api, AppApi } from "../../api.ts";
 import { Loaded } from "../../states/loaded.tsx";
@@ -31,6 +33,21 @@ export function HubTabView(props: HubTabProps): ReactNode {
     { followWrites: false },
   );
   if (load.state === "loaded" && "layout" in load.value) {
+    if (load.value.workbook !== undefined) {
+      return (
+        <>
+          <TabNav hub={hub} current={tab.app} />
+          <div className="p-6 text-sm">
+            <Link
+              className="underline underline-offset-4"
+              href={pathOf({ page: "app", app: tab.app })}
+            >
+              Open {load.value.title}
+            </Link>
+          </div>
+        </>
+      );
+    }
     return <Tab {...props} app={load.value} />;
   }
   return (

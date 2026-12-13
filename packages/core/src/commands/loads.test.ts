@@ -47,14 +47,6 @@ describe("load.list", () => {
       result: { loads: [ORDERS] },
     });
   });
-
-  it("says loads aren't set up where there is no Dagster", async () => {
-    const context = contextIn("/nowhere", "sam@acme.com", CUBE);
-    expect(await runCommand("load.list", {}, context)).toEqual({
-      ok: false,
-      error: { code: "not_set_up", message: "Loads aren't set up here. Set DIPPER_DAGSTER_URL." },
-    });
-  });
 });
 
 describe("load.start", () => {

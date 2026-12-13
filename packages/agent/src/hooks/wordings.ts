@@ -19,6 +19,7 @@ import {
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
 import { ACCESS_WORDINGS } from "./access-wording.ts";
+import { createWorkbookWording, editWorkbookWording } from "./workbook-wording.ts";
 import {
   ALLOW,
   batchQuestion,
@@ -34,6 +35,7 @@ import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
 export interface Shown {
   readonly title: string | undefined;
   readonly summary: string | undefined;
+  readonly sheets?: ReadonlyMap<string, string>;
 }
 
 /** What the metrics become, or nothing when the input leaves them as they are. */
@@ -94,10 +96,12 @@ const dbtCleanupWording: Worded = (input) => ({
 });
 
 /** Every command with words of its own. Any other write gets the plain question. */
-const WORDINGS: ReadonlyMap<string, Worded> = new Map([
+const WORDINGS = new Map<string, (input: unknown, shown?: Shown) => Wording | undefined>([
   ...Object.entries(LOAD_WORDINGS),
   ...Object.entries(ACCESS_WORDINGS),
   ["home.set", homeWording],
+  ["app.workbook.create", createWorkbookWording],
+  ["app.workbook.edit", editWorkbookWording],
   ["feedback.file", issueWording],
   ["dbt.cleanup", dbtCleanupWording],
   ["draft.publish", publishWording],
@@ -106,12 +110,12 @@ const WORDINGS: ReadonlyMap<string, Worded> = new Map([
 const INPUTS = new Map(commands.map((command) => [command.name, command.input]));
 
 /** The command's own wording for this input, or undefined for the plain write question. */
-export function wordingOf(name: string, input: unknown): Wording | undefined {
+export function wordingOf(name: string, input: unknown, shown?: Shown): Wording | undefined {
   const worded = WORDINGS.get(name);
   const schema = INPUTS.get(name);
   return worded === undefined || schema === undefined || !Value.Check(schema, input)
     ? undefined
-    : worded(input);
+    : worded(input, shown);
 }
 
 /** The commands with words of their own, for the test that each still exists. */
@@ -300,17 +304,20 @@ function details(name: string, input: unknown): string {
   return parts.length === 0 ? "" : `With ${parts.join(", ")}. `;
 }
 
-/** The title of the app the input names, when the person can see one by that id. */
-async function titleOf(as: Context, input: unknown): Promise<string | undefined> {
-  const id = [...fieldsOf(input)].find(([key]) => key === "app")?.[1];
+/** Use app and sheet names only when the person can see them. */
+async function appNames(as: Context, input: unknown): Promise<Pick<Shown, "title" | "sheets">> {
+  const id = fieldsOf(input).get("app");
   if (typeof id !== "string") {
-    return undefined;
+    return { title: undefined };
   }
   try {
-    return (await findApp(as, id)).title;
+    const { title, workbook } = await findApp(as, id);
+    return workbook === undefined
+      ? { title }
+      : { title, sheets: new Map(workbook.sheets.map((sheet) => [sheet.id, sheet.name])) };
   } catch (error) {
     if (error instanceof CommandError) {
-      return undefined;
+      return { title: undefined };
     }
     throw error;
   }
@@ -347,7 +354,7 @@ export async function publishSummary(
 /** Resolves the app title and publish/remove summary shown in a write's permission card. */
 export async function shownOf(as: Context, name: string, input: unknown): Promise<Shown> {
   return {
-    title: await titleOf(as, input),
+    ...(await appNames(as, input)),
     summary: await publishSummary(as, name, input),
   };
 }
@@ -388,7 +395,7 @@ function writeWording(name: string, input: unknown, { title, summary }: Shown): 
 
 /** The question Dipper asks before a write or external command. */
 export function writeQuestion(name: string, input: unknown, shown: Shown): Question {
-  const { question, allowing } = wordingOf(name, input) ?? writeWording(name, input, shown);
+  const { question, allowing } = wordingOf(name, input, shown) ?? writeWording(name, input, shown);
   return {
     header: "Permission",
     question,
@@ -476,7 +483,7 @@ export async function togetherQuestion(as: Context, asks: readonly RunAsk[]): Pr
 /** The one question for a code run's changes, each named as its own question would name it. */
 export async function runQuestion(as: Context, asks: readonly RunAsk[]): Promise<Question> {
   const shown = async ({ command, input }: RunAsk): Promise<Shown> => ({
-    title: await titleOf(as, input),
+    ...(await appNames(as, input)),
     summary: asks.length === 1 ? await publishSummary(as, command, input) : undefined,
   });
   const [only] = asks;

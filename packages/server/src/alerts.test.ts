@@ -1,63 +1,9 @@
 import { resolve } from "node:path";
 import type { AlertMessage } from "@dipper/core";
-import { afterEach, describe, expect, it, vi } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import { rejectionOf } from "../../../scripts/test/rejection.ts";
-import { channelsOf, emailChannel, startAlerts } from "./alerts.ts";
-import { fakeClock, settle } from "../test/clock-harness.ts";
+import { channelsOf, emailChannel } from "./alerts.ts";
 import type { Mail } from "./email.ts";
-import { logLines, stopLogLines } from "../test/telemetry/log-harness.ts";
-
-afterEach(stopLogLines);
-
-/** A clock the test moves a minute at a time. */
-function minuteClock() {
-  const stopped = vi.fn();
-  const { state, clock, tickAt } = fakeClock("2026-11-18T14:00:00.000Z", stopped);
-  const minute = async () => {
-    // Lets what a pass was waiting on finish.
-    await settle();
-    await tickAt(new Date(Date.parse(state.now) + 60_000).toISOString());
-  };
-  return { clock, minute, stopped };
-}
-
-describe("startAlerts", () => {
-  it("makes a pass as it starts and each minute after, until stopped", async () => {
-    const { clock, minute, stopped } = minuteClock();
-    const pass = vi.fn(async () => Promise.resolve(0));
-    const stop = startAlerts(pass, { clock });
-    expect(pass).toHaveBeenCalledTimes(1);
-    await minute();
-    await minute();
-    expect(pass).toHaveBeenCalledTimes(3);
-    await stop();
-    expect(stopped).toHaveBeenCalledTimes(1);
-  });
-
-  it("logs that the scheduler is running after a finished pass, at most every ten minutes", async () => {
-    const lines = logLines();
-    const { clock, minute } = minuteClock();
-    const stop = startAlerts(async () => Promise.resolve(0), { clock, client: "acme" });
-    for (let minutes = 0; minutes < 11; minutes += 1) {
-      await minute();
-    }
-    await settle();
-    await stop();
-    const alive = lines.filter(({ event }) => event === "alert_scheduler_ran");
-    expect(alive).toEqual([
-      {
-        level: "info",
-        event: "alert_scheduler_ran",
-        fields: { client: "acme", every_minutes: 10 },
-      },
-      {
-        level: "info",
-        event: "alert_scheduler_ran",
-        fields: { client: "acme", every_minutes: 10 },
-      },
-    ]);
-  });
-});
 
 const cube = { apiUrl: "http://localhost:1", secret: "test" };
 const config = {

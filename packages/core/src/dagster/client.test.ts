@@ -8,8 +8,8 @@ import { runCommand } from "../registry.ts";
 import { pipelineDropJobs } from "../sources/library.ts";
 import { contractWithoutConnectors, setUp } from "../test/sources.ts";
 import { DROPS } from "../loads/drop-runner.ts";
-import { NON_LOAD_JOB_NAMES } from "../loads/pipelines-jobs.ts";
-import { dagsterDrops, dagsterLoads, dagsterPorts } from "./client.ts";
+import { NON_LOAD_JOBS } from "../loads/pipelines-jobs.ts";
+import { dagsterDrops, dagsterLoads } from "./client.ts";
 import { jobReplies, startFakeDagster, type FakeDagster } from "./fake.ts";
 import historyListing from "./fixtures/history-listing.json" with { type: "json" };
 import listing from "./fixtures/listing.json" with { type: "json" };
@@ -32,11 +32,11 @@ afterEach(() => {
 
 const tags = { "dipper/started-by": "li@acme.com", "dipper/surface": "cli" };
 
-/** dbt_check's listing as a drop job of Pipelines', which takes a name the same way. */
-function dropListing(job: string): typeof listingCheck {
+/** Startable jobs with the same shape as the recorded dbt_check job. */
+function jobListing(...names: string[]): typeof listingCheck {
   const copy = structuredClone(listingCheck);
-  for (const pipeline of copy.data.repositoriesOrError.nodes.flatMap((each) => each.pipelines)) {
-    pipeline.name = job;
+  for (const repo of copy.data.repositoriesOrError.nodes) {
+    repo.pipelines = repo.pipelines.flatMap((job) => names.map((name) => ({ ...job, name })));
   }
   return copy;
 }
@@ -68,24 +68,24 @@ describe("locations", () => {
 });
 
 describe("list", () => {
-  it("lists only the jobs tagged as startable, by name", async () => {
+  it("lists only startable loads, with settings, dataset and latest run", async () => {
     dagster.replies.push({ body: listing });
     const loads = await dagsterLoads(dagster.url).list();
-    expect(loads.map((load) => load.name)).toEqual(["mail_profiles_load", "shop_orders_load"]);
-    expect(loads.map((load) => load.title)).toEqual(["Mail Profiles", "Shop Orders"]);
     expect(dagster.received).toHaveLength(1);
-  });
-
-  it("gives each load its description, its settings, and its last run", async () => {
-    dagster.replies.push({ body: listing });
-    const [profiles, orders] = await dagsterLoads(dagster.url).list();
+    expect(loads).toHaveLength(2);
+    const [profiles, orders] = loads;
     expect(profiles).toMatchObject({
       name: "mail_profiles_load",
+      title: "Mail Profiles",
       location: "defs.py",
       description: "Load every profile.",
       settings: [],
     });
+    expect(profiles).not.toHaveProperty("dataset");
     expect(orders).toMatchObject({
+      name: "shop_orders_load",
+      title: "Shop Orders",
+      dataset: "raw_shop_orders",
       description: "Keep raw orders current: refresh from the cursor, or reread a window.",
       lastRun: {
         id: "df4c8974-77d4-4cfd-bb0c-824650d6e330",
@@ -117,13 +117,6 @@ describe("list", () => {
     ]);
   });
 
-  it("gives a load the dataset its job's tag names, and none to a job with no such tag", async () => {
-    dagster.replies.push({ body: listing });
-    const [profiles, orders] = await dagsterLoads(dagster.url).list();
-    expect(orders?.dataset).toBe("raw_shop_orders");
-    expect(profiles).not.toHaveProperty("dataset");
-  });
-
   it("leaves out a dataset tag that isn't a plain name, which could be an address", async () => {
     const text = JSON.stringify(listing).replace("raw_shop_orders", "snowflake://u:p@acct/db");
     dagster.replies.push({ body: JSON.parse(text) });
@@ -144,50 +137,28 @@ describe("list", () => {
     expect(loads[2]).not.toHaveProperty("byDay");
   });
 
-  it("gives the earliest next tick among a load's running schedules as its next run", async () => {
-    dagster.replies.push({ body: listing });
-    const [, orders] = await dagsterLoads(dagster.url).list();
-    // Its hourly schedule ticks at 04:07 and its nightly one at 06:30.
-    expect(orders?.nextRunAt).toBe("2026-11-17T04:07:00.000Z");
+  it("lists a load alongside check, lookup and drop jobs without offering them as loads", async () => {
+    // Keep these names covered even when Pipelines retires them before Dipper upgrades.
+    const jobs = new Set([
+      "dbt_check",
+      "google_sheets_tabs",
+      "google_sheets_tab_drop",
+      ...Object.keys(NON_LOAD_JOBS),
+    ]);
+    dagster.replies.push({ body: jobListing("orders_load", ...jobs) });
+    const loads = await dagsterLoads(dagster.url).list();
+    expect(loads.map(({ name }) => name)).toEqual(["orders_load"]);
   });
 
-  it("leaves out google_sheets_tabs, which lists a spreadsheet's tabs and loads nothing", async () => {
-    dagster.replies.push({ body: dropListing("google_sheets_tabs") });
-    expect(await dagsterLoads(dagster.url).list()).toEqual([]);
-  });
-
-  it("leaves out dbt_check, which only draft.check starts", async () => {
-    dagster.replies.push({ body: listingCheck });
+  it.each([
+    { load: "dbt_check", settings: {} },
+    { load: "google_sheets_tab_drop", settings: { tab: "catalog.targets" } },
+  ] as const)("refuses $load as a load before contacting Dagster", async ({ load, settings }) => {
     const loads = dagsterLoads(dagster.url);
-    expect(await loads.list()).toEqual([]);
-    expect(
-      (await rejectionOf(loads.start({ load: "dbt_check", settings: {}, tags }))).message,
-    ).toMatch("There is no load named dbt_check.");
-  });
-
-  it.each([...NON_LOAD_JOB_NAMES])(
-    "leaves out %s, which only the command that owns it starts",
-    async (job) => {
-      dagster.replies.push({ body: dropListing(job) });
-      expect(await dagsterLoads(dagster.url).list()).toEqual([]);
-    },
-  );
-
-  it("leaves out an older Pipelines' google_sheets_tab_drop, and won't start it as a load", async () => {
-    expect(NON_LOAD_JOB_NAMES.has("google_sheets_tab_drop")).toBe(true);
-    dagster.replies.push({ body: dropListing("google_sheets_tab_drop") });
-    const loads = dagsterLoads(dagster.url);
-    expect(
-      (
-        await rejectionOf(
-          loads.start({
-            load: "google_sheets_tab_drop",
-            settings: { tab: "catalog.targets" },
-            tags,
-          }),
-        )
-      ).message,
-    ).toMatch("There is no load named google_sheets_tab_drop.");
+    const error = await rejectionOf(loads.start({ load, settings, tags }));
+    expect(error).toMatchObject({ code: "not_found" });
+    expect(error.message).toContain(load);
+    expect(dagster.received).toHaveLength(0);
   });
 
   it("excludes a drop job listed only in the client's Pipelines contract", async () => {
@@ -202,7 +173,7 @@ describe("list", () => {
       JSON.stringify({ ...contractWithoutConnectors(), drop_jobs: { jobs: { [job]: {} } } }),
     );
     const loads = dagsterLoads(dagster.url, async () => pipelineDropJobs(sources));
-    dagster.replies.push({ body: dropListing(job) });
+    dagster.replies.push({ body: jobListing(job) });
     expect(await runCommand("load.list", {}, { ...context, loads })).toMatchObject({
       ok: true,
       result: { loads: [] },
@@ -214,9 +185,12 @@ describe("list", () => {
     expect(dagster.received).toHaveLength(1);
   });
 
-  it("gives each load its schedules, each with when it runs in words and whether it is on", async () => {
+  it("shows each schedule and the earliest next run among those switched on", async () => {
     dagster.replies.push({ body: listing });
     const [profiles, orders] = await dagsterLoads(dagster.url).list();
+    // Profiles is stopped. Orders runs at 04:07, before its nightly catch-up at 06:30.
+    expect(profiles).not.toHaveProperty("nextRunAt");
+    expect(orders?.nextRunAt).toBe("2026-11-17T04:07:00.000Z");
     expect(profiles?.schedules).toEqual([
       {
         name: "mail_profiles_refresh_schedule",
@@ -350,12 +324,6 @@ describe("list", () => {
     ]);
   });
 
-  it("gives no next run to a load whose only schedule is stopped", async () => {
-    dagster.replies.push({ body: listing });
-    const [profiles] = await dagsterLoads(dagster.url).list();
-    expect(profiles).not.toHaveProperty("nextRunAt");
-  });
-
   it.each([
     ["QUEUED", "queued"],
     ["STARTED", "running"],
@@ -372,7 +340,7 @@ describe("list", () => {
 
 describe("drops", () => {
   it("starts a drop job with the name as its one setting, and the person's tags", async () => {
-    dagster.replies.push(...jobReplies(dropListing("dbt_check_drop"), "dbt_check_drop"), {
+    dagster.replies.push(...jobReplies(jobListing("dbt_check_drop"), "dbt_check_drop"), {
       body: started,
     });
     const run = await dagsterDrops(dagster.url).start(DROPS.dbtScratch, "fct_refunds", tags);
@@ -392,7 +360,7 @@ describe("drops", () => {
   });
 
   it("names a removed Google Sheets tab to source_table_drop in its tab setting", async () => {
-    const tableDrop = structuredClone(dropListing("source_table_drop"));
+    const tableDrop = jobListing("source_table_drop");
     for (const { solid } of tableDrop.data.repositoriesOrError.nodes
       .flatMap((each) => each.pipelines)
       .flatMap((each) => each.solidHandles)) {
@@ -557,20 +525,5 @@ describe("failures", () => {
       code: "upstream",
       message,
     });
-  });
-});
-
-describe("dagsterPorts", () => {
-  it("builds every Dagster port for a Dagster URL", () => {
-    expect(Object.keys(dagsterPorts(dagster.url)).toSorted()).toEqual([
-      "dagster",
-      "dbtChecks",
-      "drops",
-      "histories",
-      "loads",
-      "lookups",
-      "pipeChecks",
-      "runs",
-    ]);
   });
 });

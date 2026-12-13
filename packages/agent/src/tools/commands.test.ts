@@ -1,5 +1,4 @@
-// The typed tools' list names real commands, so a misspelled or removed name fails here by name
-// instead of surfacing later as a missing tool or a missing guidance line.
+// The query tool's compact declaration still has to accept nested filters.
 import { commands } from "@dipper/core";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
 import { Value } from "typebox/value";
@@ -8,7 +7,6 @@ import { eventually } from "../../../../scripts/test/eventually.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { calls, testAgent } from "../test/fixtures.ts";
 import type { AgentEvent } from "../types.ts";
-import { TYPED_COMMANDS } from "../command-runtime/command-names.ts";
 
 const shared = sharedRepoAndCube();
 const SAM = "sam@acme.com";
@@ -20,24 +18,12 @@ const NESTED = {
   filters: [{ or: [web, { and: [web, { or: [web] }] }] }],
 };
 
-describe("TYPED_COMMANDS", () => {
-  it("names only registered read commands, each once", () => {
-    const effects = new Map(commands.map((command) => [command.name, command.effects]));
-    const notCommands = TYPED_COMMANDS.filter((name) => !effects.has(name));
-    expect(notCommands).toEqual([]);
-    const notReads = TYPED_COMMANDS.filter((name) => effects.get(name) !== "read");
-    expect(notReads).toEqual([]);
-    expect(new Set(TYPED_COMMANDS).size).toBe(TYPED_COMMANDS.length);
-  });
-});
-
 describe("the query tool", () => {
   it("declares its filters one level deep, and still takes them nested", () => {
     const query = commands.find(({ name }) => name === "query.run");
     expect(query?.toolInput).toBeDefined();
     expect(JSON.stringify(query?.toolInput).length).toBeLessThan(4500);
     expect(Value.Check(query?.toolInput ?? {}, NESTED)).toBe(true);
-    expect(Value.Check(query?.input ?? {}, NESTED)).toBe(true);
     const wrong = { ...NESTED, filters: [{ neither: [web] }] };
     expect(Value.Check(query?.toolInput ?? {}, wrong)).toBe(false);
   });

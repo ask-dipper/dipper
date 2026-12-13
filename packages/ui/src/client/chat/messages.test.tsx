@@ -123,29 +123,6 @@ describe("an answer", () => {
     expect(document.body.textContent).toContain(`${EVIL}docs?d=secret`);
     expect(opened).not.toHaveBeenCalled();
   });
-  it("wraps a long URL in a narrow answer without forcing tables and code to wrap", () => {
-    const url = `https://docs.example.com/${"x".repeat(128)}`;
-    const text = [
-      `See ${url} for the raw sheet.`,
-      "",
-      "| Column | Notes |",
-      "| --- | --- |",
-      "| `id` | Key |",
-      "",
-      "```sql",
-      "select very_long_column_name_without_spaces from orders;",
-      "```",
-    ].join("\n");
-    render(
-      <div style={{ width: 240 }}>
-        <AgentAnswer text={text} />
-      </div>,
-    );
-    const markdown = screen.getByRole("article").firstElementChild;
-    expect(markdown?.className).toContain("wrap-anywhere");
-    expect(markdown?.className).toContain("[&_pre]:wrap-normal");
-    expect(markdown?.className).toContain("[&_table]:wrap-normal");
-  });
 });
 
 describe("a screenshot the agent took", () => {

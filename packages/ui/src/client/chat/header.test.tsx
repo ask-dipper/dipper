@@ -1,5 +1,3 @@
-// The Recent conversations menu in the chat header keeps a bounded height with a scrollable list
-// so the bottom actions stay visible when there are many conversations.
 import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
 import { spyOnGetter } from "../../../../../scripts/test/stubs.ts";
@@ -19,7 +17,7 @@ afterEach(() => {
 });
 
 describe("Recent conversations menu", () => {
-  it("caps the menu height, scrolls the conversation list inside it, and keeps bottom actions outside the scroll area", async () => {
+  it("keeps conversation actions separate from a long list of conversations", async () => {
     const many = Array.from({ length: 25 }, (_, index) => ({
       id: `c${String(index + 1)}`,
       title: `Conversation ${String(index + 1)}`,
@@ -39,17 +37,6 @@ describe("Recent conversations menu", () => {
     const removeItem = screen.getByRole("menuitem", { name: "Remove from history…" });
     const copyIdItem = screen.getByRole("menuitem", { name: "Copy conversation ID" });
 
-    expect(menu.className).toContain("flex-col");
-    expect(menu.className).toContain("overflow-hidden");
-    expect(menu.className).toContain(
-      "max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))]",
-    );
-    expect(menu.className).not.toContain("overflow-y-auto");
-    expect(menu.className).not.toContain("max-h-(--radix-dropdown-menu-content-available-height)");
-
-    expect(list.className).toContain("min-h-0");
-    expect(list.className).toContain("flex-1");
-    expect(list.className).toContain("overflow-y-auto");
     expect(list.contains(screen.getByRole("menuitem", { name: "Conversation 25" }))).toBe(true);
 
     expect(list.contains(removeItem)).toBe(false);

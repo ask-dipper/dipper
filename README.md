@@ -10,6 +10,9 @@ This page is the map. The rules for changing code are in [AGENTS.md](AGENTS.md),
 in the spec, [CONCEPT.md](CONCEPT.md). [ARCHITECTURE.md](ARCHITECTURE.md) draws how the parts connect and
 how the main flows run.
 
+Follow the [public roadmap](https://github.com/orgs/ask-dipper/projects/1/views/1)
+or [pick up a developer task](CONTRIBUTING.md).
+
 ## How the pieces fit
 
 Every action in Dipper is a **command**, such as `query.run` or `load.start`. There is one list of
@@ -65,9 +68,10 @@ pnpm web:chat  # the same, with chat on a real AI model (also takes a client nam
 pnpm dipper --as sam@acme.com query.run '{"measures":["orders.count"]}'
 ```
 
-For faster large CSV downloads and SQL over many Cube rows, run `pnpm setup:native` with a stable Rust
-toolchain in the checkout that runs the server or CLI, then restart it. This tests and builds
-the optional Cube reader for your machine. Repeat after changing the Rust sources or lockfile.
+For faster large CSV downloads, numeric queries, customer statistics, and SQL over many Cube rows,
+run `pnpm setup:native` with a stable Rust toolchain in the checkout that runs the server or CLI,
+then restart it. This tests and builds the optional Cube reader for your machine. Repeat after
+changing the Rust sources or lockfile.
 A pinned web release tries this on its first build if Cargo is installed. Dipper uses
 TypeScript when the matching library is absent or a page needs special handling.
 

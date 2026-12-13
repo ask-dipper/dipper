@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
+import { findCube, readModel } from "../model/model.ts";
 import { runCommand } from "../registry.ts";
 import { failed, logOf } from "./client-repo.ts";
 import { cubeAnswers, EVENTS, REFUNDS, repoWithMarts } from "../test/cube-repo.ts";
@@ -21,6 +22,7 @@ describe("draft.publish of a cube", () => {
   it("writes the cube's file once Cube has run its metrics, commits as the person, and drops the draft", async () => {
     const repoDir = await repoWithMarts();
     const omar = authorIn(fake, "omar@acme.com", repoDir);
+    const before = await logOf(repoDir);
     const drafted = await runCommand("cube.draft", REFUNDS, omar);
     cubeAnswers(fake, "finance", NUMBERS);
     const published = await runCommand(
@@ -36,9 +38,7 @@ describe("draft.publish of a cube", () => {
     expect(drafted).toMatchObject({ result: { definition: text } });
     expect(await logOf(repoDir)).toEqual([
       'omar@acme.com: Add cube "Refunds", with the calendar cube',
-      "setup@acme.com: Add marts",
-      "setup@acme.com: Add model",
-      "setup@acme.com: Start",
+      ...before,
     ]);
     // Cube ran every metric at once, from the draft.
     expect(fake.queries).toEqual([
@@ -53,14 +53,7 @@ describe("draft.publish of a cube", () => {
       ok: true,
       result: [],
     });
-  });
-
-  it("then takes a new metric from metric.draft, like any cube", async () => {
-    const repoDir = await repoWithMarts();
-    const omar = authorIn(fake, "omar@acme.com", repoDir);
-    await runCommand("cube.draft", REFUNDS, omar);
-    cubeAnswers(fake, "finance", NUMBERS);
-    await runCommand("draft.publish", { kind: "cube", name: "refunds" }, omar);
+    // The newly published cube can now take a metric with the cube's own visibility.
     const big = {
       cube: "refunds",
       title: "Big refunds",
@@ -158,9 +151,11 @@ describe("draft.publish of a cube", () => {
     const omar = authorIn(fake, "omar@acme.com", repoDir);
     await runCommand("cube.draft", REFUNDS, omar);
     const refused = await runCommand("draft.publish", { kind: "cube", name: "refunds" }, omar);
-    expect(refused).toMatchObject({ ok: false });
-    expect(JSON.stringify(refused)).toContain(
-      "Cube couldn't run refunds.refund_count, refunds.refunded_amount, so nothing was published.",
+    expect(refused).toHaveProperty(
+      "error.message",
+      expect.stringContaining(
+        "Cube couldn't run refunds.refund_count, refunds.refunded_amount, so nothing was published.",
+      ),
     );
     expect(existsSync(fileOf(repoDir, "refunds"))).toBe(false);
     expect(await runCommand("draft.get", { kind: "cube", name: "refunds" }, omar)).toMatchObject({
@@ -187,7 +182,8 @@ describe("draft.publish of a cube", () => {
   it("counts a key dbt doesn't test, and refuses one that repeats", async () => {
     const repoDir = await repoWithMarts();
     const omar = authorIn(fake, "omar@acme.com", repoDir);
-    await runCommand("cube.draft", EVENTS, omar);
+    const dimensions = [{ column: "event_id", title: "Event", type: "number" }];
+    await runCommand("cube.draft", { ...EVENTS, dimensions }, omar);
     cubeAnswers(fake, "everyone", { "events.dipper_rows": 10, "events.dipper_keys": 9 });
     expect(await runCommand("draft.publish", { kind: "cube", name: "events" }, omar)).toEqual(
       failed(
@@ -203,23 +199,14 @@ describe("draft.publish of a cube", () => {
         ok: true,
       },
     );
-    const text = await readFile(fileOf(repoDir, "events"), "utf8");
-    // The counts Cube made of the key are never part of the cube.
+    const { text, cube } = findCube(await readModel(repoDir), "events");
     expect(text).not.toContain("dipper_rows");
-    expect(text).toContain("primary_key: true");
+    // A key the author chose to show must still appear in Cube's member list.
+    expect(cube.dimensions).toMatchObject([{ name: "event_id", primary_key: true, public: true }]);
   });
 });
 
 describe("draft.preview of a cube", () => {
-  it("keeps a key that is also a shown dimension in the members Cube lists", async () => {
-    const repoDir = await repoWithMarts();
-    const omar = authorIn(fake, "omar@acme.com", repoDir);
-    const dimensions = [{ column: "event_id", title: "Event", type: "number" }];
-    const drafted = await runCommand("cube.draft", { ...EVENTS, dimensions }, omar);
-    // Cube leaves a primary key out of its member list unless it is public.
-    expect(JSON.stringify(drafted)).toContain("primary_key: true\\n        public: true");
-  });
-
   it("shows the cube's file and its metrics' numbers to someone in its groups", async () => {
     const repoDir = await repoWithMarts();
     const omar = authorIn(fake, "omar@acme.com", repoDir);

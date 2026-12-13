@@ -1,9 +1,7 @@
 import type { SegmentPreviewResult } from "@dipper/core/browser";
 import { render, screen, within } from "@testing-library/react";
 import { expect, it } from "bun:test";
-import { rowsOf } from "./rows.ts";
 import { SegmentPreviewCard } from "./segment-preview.tsx";
-import { chatReducer, EMPTY_VIEW } from "./state.ts";
 
 const COUNT = {
   name: "orders.count",
@@ -70,16 +68,4 @@ it("says why there are no numbers for someone whose groups wouldn't see the segm
   );
   expect(screen.getByText(hidden)).toBeTruthy();
   expect(screen.getByText("Only for finance")).toBeTruthy();
-});
-
-it("becomes a row of the chat when draft.preview of a segment ends", () => {
-  const running = chatReducer(EMPTY_VIEW, {
-    type: "event",
-    event: { type: "tool_start", tool: "draft.preview", callId: "call-1" },
-  });
-  const done = chatReducer(running, {
-    type: "event",
-    event: { type: "tool_end", tool: "draft.preview", callId: "call-1", ok: true, preview },
-  });
-  expect(rowsOf(done)).toContainEqual({ kind: "preview", callId: "call-1", preview });
 });

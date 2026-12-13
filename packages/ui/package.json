@@ -27,6 +27,8 @@
     "@tiptap/pm": "3.32.2",
     "@tiptap/react": "3.32.2",
     "@tiptap/suggestion": "3.32.2",
+    "@univerjs/preset-sheets-core": "1.6.3",
+    "@univerjs/presets": "1.6.3",
     "@visx/curve": "4.0.0",
     "@visx/event": "4.0.0",
     "@visx/scale": "4.0.0",

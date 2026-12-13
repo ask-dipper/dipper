@@ -14,7 +14,11 @@ export DIPPER_LAKE_NETWORK=${project}_default
 export DUCKLAKE_DATA_PATH=s3://fixture/data/ DIPPER_LAKE_READER_SETTINGS_HOST_PATH=$work/reader.json
 export DIPPER_READY_QUERY='{"measures":["orders.count"],"dimensions":["orders.order_id"],"filters":[{"member":"orders.order_id","operator":"equals","values":["bucket-2999"]}],"limit":1}'
 platform() { docker compose --env-file /dev/null -p "$project" -f "$root/stack/e2e/bucket.compose.yaml" "$@"; }
-cube() { docker compose --env-file /dev/null -p "$project-cube" -f "$root/compose.yaml" -f "$root/stack/lake-bucket.compose.yaml" -f "$root/stack/e2e/bucket-health.compose.yaml" "$@"; }
+cube() {
+  bash "$root/stack/cube-settings.sh" docker compose --env-file /dev/null -p "$project-cube" \
+    -f "$root/compose.yaml" -f - -f "$root/stack/lake-bucket.compose.yaml" \
+    -f "$root/stack/e2e/bucket-health.compose.yaml" "$@"
+}
 cleanup() {
   local status=$?
   trap - EXIT
@@ -43,7 +47,9 @@ for role in writer reader; do
   if [[ $role == reader ]]; then port=9001; fi
   printf '{"endpoint_url":"http://object-store:%s","region":"us-east-1","access_key_id":"fixture%s","secret_access_key":"fixture%spassword"}\n' \
     "$port" "$role" "$role" > "$work/$role.json"
-  chmod 644 "$work/$role-password" "$work/$role.json"
+  chmod 644 "$work/$role-password"
+  # Only the non-root fixture loader needs the writer file. Keep Cube's reader private.
+  if [[ $role == writer ]]; then chmod 644 "$work/$role.json"; fi
 done
 export DIPPER_CUBE_SECRET
 DIPPER_CUBE_SECRET=$(openssl rand -hex 32)

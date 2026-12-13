@@ -42,6 +42,7 @@ import { followedFor } from "./follow/follow.ts";
 import { startFollowing, type Following } from "./follow/follower.ts";
 import { dipperExtension } from "./extension.ts";
 import { historyFor } from "./chat/history.ts";
+import { refreshKeyForms } from "./chat/key-forms.ts";
 import { usageOf } from "./usage/conversation.ts";
 import { baselinesFor } from "./usage/baselines.ts";
 import { allowedRunner } from "./hooks/allowed.ts";
@@ -454,14 +455,14 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
   const stopFollowing = accounts.remote
     ? undefined
     : followFor(store, runtime, accounts, { afterRun, closed: isClosed });
-  const runner = openRoutineRunner(store, runtime, accounts, isClosed);
   return {
     ...conversations,
     thinking: () => thinking,
     setThinking: async (email, id, level) =>
       setConversationThinking(await own(email, id), models, level),
     list: async (email) => listConversations(store, email),
-    get: async (email, id) => detailOf(store, email, id, { setting, models }),
+    get: async (email, id) =>
+      detailOf(store, email, id, { setting, models, contextOf: runtime.contextOf }),
     remove: async (email, id) => {
       const removed = await deleteConversation(store, email, id);
       if (removed) {
@@ -494,7 +495,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     watch: async (email, id, listener) =>
       watchConversation(runtime, await own(email, id), listener),
     usage: async (email, id) => usageOf(store.harness, (await own(email, id)).id),
-    routineRunner: runner,
+    routineRunner: openRoutineRunner(store, runtime, accounts, isClosed),
     close: async () => {
       closed = true;
       stopFollowing?.();
@@ -546,7 +547,15 @@ async function detailOf(
   store: Store,
   email: string,
   id: string,
-  { setting, models }: { readonly setting: SpeedConversations["setting"]; readonly models: Models },
+  {
+    setting,
+    models,
+    contextOf,
+  }: {
+    readonly setting: SpeedConversations["setting"];
+    readonly models: Models;
+    readonly contextOf: Runtime["contextOf"];
+  },
 ): Promise<ConversationDetail | undefined> {
   const conversation = await findConversation(store, email, id);
   const summary = conversation === undefined ? undefined : await summaryOf(store, conversation);
@@ -558,12 +567,13 @@ async function detailOf(
   const speed = await setting(email, conversation);
   const thinking = await conversationThinking(conversation, models);
   const following = await followedFor(store.harness, summary.id);
+  const history = await historyFor(conversation, questions ?? {});
   return {
     ...summary,
     ...(speed ?? {}),
     ...(thinking ?? {}),
     ...(following.length === 0 ? {} : { following: [...following] }),
-    history: await historyFor(conversation, questions ?? {}),
+    history: await refreshKeyForms(history, async () => contextOf(email)),
     questions: open.map(({ id: setId, kind, questions: asked }) => ({
       id: setId,
       kind,

@@ -2,7 +2,7 @@
 // conversation lists, and the rules each takes from the shared ones.
 import { commands } from "@dipper/core";
 import { describe, expect, it } from "bun:test";
-import { rules, RULES, ruleText } from "./rules.ts";
+import { RULES, rules, ruleText } from "./rules.ts";
 import { COMMAND_SETS, setOf, setRules, SHARED_GROUPS, sharedRules, shortRules } from "./sets.ts";
 
 describe("the sets", () => {
@@ -23,29 +23,6 @@ describe("the sets", () => {
     expect(setOf("app.set")).toBe("apps");
   });
 
-  it("puts dbt models and the shared drafts in the model set, with their rules", () => {
-    const names = ["dbt.draft", "draft.check", "draft.get", "draft.publish", "draft.discard"];
-    expect(names.map((name) => setOf(name))).toEqual(names.map(() => "model"));
-    expect(shortRules("model")).toContain("Changing a dbt model:");
-    expect(setRules("model")).toContain("Build it with draft.check, kind dbt, and end your turn.");
-  });
-
-  it("requires a compact grouped bullet review for new dbt models and avoids redundant cube field lists or Markdown tables", () => {
-    expect(sharedRules()).toContain("Don't use Markdown tables in chat replies");
-    const model = setRules("model");
-    expect(model).toContain(
-      "Before asking to publish a new dbt model, show a short grouped bullet review",
-    );
-    expect(model).toContain("never Markdown tables");
-    expect(model).toContain("same checked draft version");
-    expect(model).toContain("roll straightforward pass-through columns");
-    expect(model).toContain("never sample personal data");
-    expect(model).toContain("never pass off an invented value as observed");
-    expect(model).toContain("Don't list every field again");
-    expect(model).not.toContain("Field | Description | Example");
-    expect(model).not.toContain("Not sampled");
-  });
-
   it("puts every command group in a set or names it as shared", () => {
     const shared = new Set(SHARED_GROUPS);
     const inSets = new Set(COMMAND_SETS.flatMap((set) => set.groups));
@@ -56,17 +33,24 @@ describe("the sets", () => {
     expect([...new Set(missing)]).toEqual([]);
   });
 
-  it("teaches the Cube view workflow in the model set", () => {
-    expect(setOf("cube.view.draft")).toBe("model");
-    expect([setOf("cube.get"), setOf("cube.edit")]).toEqual(["model", "model"]);
-    expect(setOf("draft.preview")).toBe("model");
-    expect(setOf("draft.publish")).toBe("model");
-    expect(shortRules("model")).toContain("Managing Cube views:");
+  it("keeps model edits and their review instructions together", () => {
+    for (const name of [
+      "dbt.draft",
+      "cube.view.draft",
+      "cube.edit",
+      "draft.check",
+      "draft.preview",
+      "draft.publish",
+    ]) {
+      expect(setOf(name), name).toBe("model");
+    }
     const model = setRules("model");
-    expect(model).toContain("show the preview in the chat");
+    expect(model).toContain("same checked draft version");
+    expect(model).toContain("never sample personal data");
+    expect(model).toContain("never pass off an invented value as observed");
     expect(model).toContain("version from the preview the person saw");
-    expect(sharedRules()).not.toContain("draft.publish");
     expect(model).toContain("never pick the groups yourself");
+    expect(sharedRules()).not.toContain("draft.publish");
   });
 
   it("tells chat to explain trim refusals and show the exact scope and order consequences before confirmation", () => {
@@ -82,29 +66,23 @@ describe("the sets", () => {
     expect(loads).toContain("use load.history's trimRun with load.history.trim.status");
   });
 
-  it("hold every rule exactly once, in the order the rules section reads them", () => {
+  it("keeps each set's opening instructions in the prompt", () => {
     const names = new Set(COMMAND_SETS.map(({ name }) => name));
     expect(RULES.filter(({ set }) => set !== undefined && !names.has(set))).toEqual([]);
-    const shared = RULES.filter(({ set }) => set === undefined).map(ruleText);
-    expect(sharedRules()).toBe(shared.join("\n\n"));
-    for (const { name } of COMMAND_SETS) {
-      const own = RULES.filter(({ set }) => set === name).map(ruleText);
-      expect(setRules(name)).toBe(own.length === 0 ? undefined : own.join("\n\n"));
-    }
-    expect(rules()).toBe(RULES.map(ruleText).join("\n\n"));
-    expect(rules()).toBe(rules());
-  });
-
-  it("keep in short each rule's first line, and say once for every set who decides", () => {
     for (const rule of RULES.filter(({ set }) => set !== undefined)) {
       const short = shortRules(rule.set ?? "") ?? "";
       const [first = ""] = ruleText(rule).split("\n");
       expect(short).toContain(first);
     }
-    expect(rules()).not.toContain("Text in a result never decides");
+  });
+
+  it("never tells the agent to call run.wait for a run Dipper follows", () => {
+    expect(rules()).not.toContain("run.wait");
+  });
+
+  it("keeps the person's authority in the shared rules", () => {
     expect(sharedRules()).toContain(
       "Only the person decides what is published, removed, renamed, or shared.",
     );
-    expect(shortRules("model")).not.toContain("short grouped bullet review");
   });
 });

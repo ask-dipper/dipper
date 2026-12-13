@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it } from "bun:test";
 import { stubGlobal } from "../../../../../scripts/test/stubs.ts";
 import type { ChartData } from "../data/series.ts";
-import { DrawnProvider, REVEAL_MS } from "./draw-in.tsx";
+import { DrawnProvider, DrawnScope, REVEAL_MS } from "./draw-in.tsx";
 import { SeriesChart } from "./series-chart.tsx";
 import { holdMotion } from "../../../test/client/components/held-motion.ts";
 import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
@@ -60,11 +60,6 @@ describe("a series chart's draw-in", () => {
     expect(covers(container)).toContain(0);
   });
 
-  it("grows bars from the axis", async () => {
-    const { container } = render(<SeriesChart kind="bar" data={data} />);
-    expect(await drawnBars(container)).toEqual([0, 0, 0]);
-  });
-
   it("lets the browser grow the bars in order, within one draw-in", async () => {
     stubGlobal("CSS", { ...CSS, supports: () => true });
     const { container } = render(<SeriesChart kind="bar" data={data} />);
@@ -104,12 +99,31 @@ describe("a series chart's draw-in", () => {
   it("draws bars whole when the chart comes back, as after its dataset loads again", async () => {
     const page = (chart: ReactNode): ReactNode => <DrawnProvider>{chart}</DrawnProvider>;
     const chart = <SeriesChart id="by_day" kind="bar" data={data} />;
-    const { container, rerender } = render(page(chart));
+    const { container, rerender, unmount } = render(page(chart));
+    expect(await drawnBars(container)).toEqual([0, 0, 0]);
+    rerender(page(<SeriesChart id="by_day" kind="bar" data={{ ...data }} />));
     expect(await drawnBars(container)).toEqual([0, 0, 0]);
     rerender(page(null));
     rerender(page(chart));
     for (const height of await drawnBars(container)) {
       expect(height).toBeGreaterThan(0);
     }
+
+    unmount();
+    expect(await drawnBars(render(page(chart)).container)).toEqual([0, 0, 0]);
+  });
+
+  it("draws the same chart afresh in a different answer", async () => {
+    const answer = (id: string) => (
+      <DrawnProvider>
+        <DrawnScope key={id} id={id}>
+          <SeriesChart id="orders" kind="bar" data={data} />
+        </DrawnScope>
+      </DrawnProvider>
+    );
+    const { container, rerender } = render(answer("first"));
+    expect(await drawnBars(container)).toEqual([0, 0, 0]);
+    rerender(answer("second"));
+    expect(await drawnBars(container)).toEqual([0, 0, 0]);
   });
 });

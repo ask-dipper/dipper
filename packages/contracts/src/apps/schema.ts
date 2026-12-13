@@ -8,6 +8,7 @@ import { DateRangeValue } from "../dates/expression.ts";
 import { Component } from "./kinds/index.ts";
 import { Name } from "./kinds/parts.ts";
 import { Color, Icon } from "./look.ts";
+import { Workbook } from "./workbook.ts";
 
 // Components (concept/apps.md#components) are in kinds/, a file for each kind.
 export { Component, type DataComponent } from "./kinds/index.ts";
@@ -284,6 +285,7 @@ export const App = Type.Object(
     ),
     inputs: Type.Optional(Type.Record(Type.String(), Input)),
     datasets: Type.Optional(Type.Record(Type.String(), Dataset)),
+    workbook: Type.Optional(Workbook),
     layout: Layout,
   },
   strict,
@@ -334,6 +336,7 @@ export type DraftInfo = Static<typeof DraftInfo>;
 export const AppSummary = Type.Object(
   {
     ...FoundApp.properties,
+    workbookRevision: Type.Optional(Workbook.properties.revision),
     icon: Type.Optional(Icon),
     color: Type.Optional(Color),
     visibility: Visibility,
@@ -362,6 +365,17 @@ export const AppSummary = Type.Object(
   strict,
 );
 export type AppSummary = Static<typeof AppSummary>;
+
+const Restricted = Type.Array(Type.String(), {
+  description:
+    'With visibility, one line for each group whose people see "Restricted" in place of some of the app\'s metrics and dimensions unless they hold a scope. Empty when everyone the app is shared with sees all of it.',
+});
+
+/** Sharing an app also reports which of its metrics some groups cannot see. */
+export const AppSettingsResult = Type.Object(
+  { ...AppSummary.properties, restricted: Type.Optional(Restricted) },
+  strict,
+);
 
 const { archived: _archived, ...liveProperties } = App.properties;
 

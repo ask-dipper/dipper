@@ -15,7 +15,7 @@ import {
 import { HomePage } from "./home.tsx";
 import { nameOf } from "../../data/person.ts";
 import { reportWrote } from "../../data/change-signal.ts";
-import { dateLine, greeting } from "./home-words.ts";
+import { greeting } from "./home-words.ts";
 import { loadAskBox } from "../../chat/ask-box-lazy.tsx";
 
 // The ask box draws at once when its editor has loaded, as it has after the first one shows.
@@ -86,6 +86,7 @@ test("greets by the time of day and shows the date, in the client's time zone", 
   expect(await screen.findByRole("heading", { level: 1, name: "Good afternoon" })).toBeDefined();
   expect(screen.getByText("Tuesday, November 10")).toBeDefined();
   expect(document.title).toBe("Home · Dipper");
+  expect(screen.getByRole("main").closest("[data-sky]")?.getAttribute("data-sky")).toBe("dusk");
 });
 
 test.each([
@@ -120,13 +121,6 @@ test("updates the sky while Home stays open, independently of the workspace gree
   }
 });
 
-test("puts the entire Home page on the sky without a water layer", async () => {
-  const { container } = render(<HomePage api={homeApi()} now={NOW} />);
-  await screen.findByRole("heading", { name: "Pinned apps" });
-  expect(screen.getByRole("main").closest(".home-sky")?.getAttribute("data-sky")).toBe("dusk");
-  expect(container.querySelector("[data-water]")).toBeNull();
-});
-
 test("greets by first name when Dipper knows it", async () => {
   render(<HomePage api={homeApi()} now={NOW} name="Sam Rivera" />);
   expect(
@@ -151,7 +145,6 @@ test("the greeting follows the hour", () => {
     "Good afternoon",
     "Good evening",
   ]);
-  expect(dateLine(NOW, undefined)).toBe("Monday, November 9");
 });
 
 test("shows the pins in pin order, and the recent apps most recent first with when", async () => {

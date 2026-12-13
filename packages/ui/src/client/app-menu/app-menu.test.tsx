@@ -125,12 +125,6 @@ describe("the items each person sees", () => {
     await open({ can: { lock: true, setOwner: true }, app: { ...SALES, locked: true } });
     expect(items()).toEqual(["Pin to Home", "Copy link", "Owner…", "Unlock…"]);
   });
-
-  it("offers an editor Restore for an archived app, which can't be pinned", async () => {
-    const archived = { ...SALES, archived: { by: "maya@acme.com", at: "2026-11-03T15:04:05Z" } };
-    await open({ can: { restore: true }, app: archived });
-    expect(items()).toEqual(["Copy link", "Restore"]);
-  });
 });
 
 describe("Pin to Home", () => {
@@ -251,7 +245,7 @@ describe("Icon and color", () => {
 });
 
 describe("Rename", () => {
-  it("renames the app to the title typed, without spaces at its ends", async () => {
+  it("enables Rename only for a new title and saves it without surrounding spaces", async () => {
     const renamed = changed({ title: "Sales by week" });
     const renameApp = vi.fn(async () => Promise.resolve(renamed));
     const props = await open({ can: EDITOR }, { renameApp });
@@ -259,8 +253,12 @@ describe("Rename", () => {
     const dialog = await screen.findByRole("dialog", { name: "Rename Weekly sales" });
     const title = within(dialog).getByLabelText("Title");
     expect(title.getAttribute("maxlength")).toBe("120");
+    const rename = within(dialog).getByRole("button", { name: "Rename" });
+    expect(rename).toHaveProperty("disabled", true);
+    fireEvent.change(title, { target: { value: "  " } });
+    expect(rename).toHaveProperty("disabled", true);
     fireEvent.change(title, { target: { value: "  Sales by week " } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Rename" }));
+    fireEvent.click(rename);
     await waitFor(() => {
       expect(props.onChanged).toHaveBeenCalledWith(renamed);
     });
@@ -268,16 +266,6 @@ describe("Rename", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
-  });
-
-  it("keeps Rename off while the title is empty or unchanged", async () => {
-    await open({ can: EDITOR });
-    choose("Rename…");
-    const dialog = await screen.findByRole("dialog");
-    const button = within(dialog).getByRole("button", { name: "Rename" });
-    expect(button.hasAttribute("disabled")).toBe(true);
-    fireEvent.change(within(dialog).getByLabelText("Title"), { target: { value: "  " } });
-    expect(button.hasAttribute("disabled")).toBe(true);
   });
 
   it("shows the command's refusal and stays open", async () => {
@@ -288,7 +276,10 @@ describe("Rename", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Rename" }));
     expect((await within(dialog).findByRole("alert")).textContent).toBe(SIGN_IN);
     expect(props.onChanged).not.toHaveBeenCalled();
-    expect(screen.getByRole("dialog")).toBe(dialog);
+    expect(within(screen.getByRole("dialog")).getByLabelText("Title")).toHaveProperty(
+      "value",
+      "Sales",
+    );
   });
 });
 
@@ -407,26 +398,23 @@ describe("Lock and Archive", () => {
     expect(archiveApp).toHaveBeenCalledWith("sales");
   });
 
-  it("won't restore again after reopening the menu during a restore", async () => {
-    const restoreApp = vi.fn<Api["restoreApp"]>(async () => new Promise(() => undefined));
+  it("offers Restore in place of Pin and restores an archived app only once", async () => {
+    const pending = Promise.withResolvers<AppSummary>();
+    const restoreApp = vi.fn<Api["restoreApp"]>(async () => pending.promise);
     const archived = { ...SALES, archived: { by: "li@acme.com", at: "2026-11-10T14:00:00.000Z" } };
-    await open({ can: { restore: true }, app: archived }, { restoreApp });
+    const props = await open({ can: { restore: true }, app: archived }, { restoreApp });
+    expect(items()).toEqual(["Copy link", "Restore"]);
     choose("Restore");
     await openMenu();
     const restore = screen.getByRole("menuitem", { name: "Restore" });
     expect(restore.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(restore);
-    expect(restoreApp).toHaveBeenCalledOnce();
-  });
-
-  it("restores an archived app from its row", async () => {
-    const restoreApp = vi.fn(async () => Promise.resolve(changed({})));
-    const archived = { ...SALES, archived: { by: "maya@acme.com", at: "2026-11-03T15:04:05Z" } };
-    const props = await open({ can: { restore: true }, app: archived }, { restoreApp });
-    choose("Restore");
+    expect(restoreApp).toHaveBeenCalledExactlyOnceWith("sales");
+    expect(props.onChanged).not.toHaveBeenCalled();
+    const restored = changed({});
+    pending.resolve(restored);
     await waitFor(() => {
-      expect(props.onChanged).toHaveBeenCalledWith(changed({}));
+      expect(props.onChanged).toHaveBeenCalledExactlyOnceWith(restored);
     });
-    expect(restoreApp).toHaveBeenCalledWith("sales");
   });
 });

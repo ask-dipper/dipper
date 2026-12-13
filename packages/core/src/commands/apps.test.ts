@@ -6,6 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { AppSummary } from "@dipper/contracts";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
+import { CubeQuery } from "../cube/schema.ts";
 import { coverageReply } from "../cube/fake.ts";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
@@ -116,23 +117,6 @@ describe("app commands", () => {
     });
   });
 
-  it("says how complete a dataset's data is, from the sources its cubes read", async () => {
-    fake.cubeMeta.set("orders", { sources: ["shopify.orders"] });
-    const coverage = coverageReply({ "shopify.orders": "2026-11-18T13:00:00Z" });
-    const reply = () => totals("6", "100");
-    const input = { app: "weekly-sales", dataset: "orders" };
-    fake.replies.push(coverage, reply, reply);
-    expect(await runCommand("dataset.run", input, contextAs("sam@acme.com"))).toMatchObject({
-      ok: true,
-      asOf: "2026-11-18T13:00:00Z",
-    });
-    fake.replies.push(coverage, reply, reply);
-    expect(await runCommand("export.dataset", input, contextAs("sam@acme.com"))).toMatchObject({
-      ok: true,
-      asOf: "2026-11-18T13:00:00Z",
-    });
-  });
-
   it("runs and exports a derived dataset, as complete as the cubes its upstream reads", async () => {
     fake.members.set("finance", [
       { name: "margins.net_sales_with_cost", kind: "measure", aggType: "sum" },
@@ -216,14 +200,21 @@ describe("app commands", () => {
     });
   });
 
-  it("runs a dataset with the input defaults and its comparison", async () => {
-    const reply = (query: unknown) =>
-      JSON.stringify(query).includes("2026-09-21") ? totals("8", "100") : totals("6", "90");
-    fake.replies.push(reply, reply);
+  it("runs and exports both default periods with the source's completion time", async () => {
+    fake.cubeMeta.set("orders", { sources: ["shopify.orders"] });
+    const asOf = "2026-11-18T13:00:00Z";
+    const coverage = coverageReply({ "shopify.orders": asOf });
+    const period = Type.Object({ timeDimensions: CubeQuery.properties.timeDimensions });
+    const reply = (query: unknown) => {
+      const range = Value.Parse(period, query).timeDimensions?.[0]?.dateRange;
+      return range?.[0] === "2026-09-21" ? totals("8", "100") : totals("6", "90");
+    };
     const input = { app: "weekly-sales", dataset: "orders" };
-    expect(await runCommand("dataset.run", input, contextAs("sam@acme.com"))).toEqual({
+    const context = contextAs("sam@acme.com");
+    fake.replies.push(coverage, reply, reply);
+    expect(await runCommand("dataset.run", input, context)).toEqual({
       ok: true,
-      asOf: null,
+      asOf,
       result: {
         columns: [
           { name: "orders.count", title: "Orders", type: "number" },
@@ -244,6 +235,15 @@ describe("app commands", () => {
         note: null,
       },
     });
+    fake.replies.push(coverage, reply, reply);
+    expect(await runCommand("export.dataset", input, context)).toEqual({
+      ok: true,
+      asOf,
+      result: {
+        filename: "weekly-sales-orders.csv",
+        csv: "period,Orders,Average order value\r\ncurrent,8,100\r\ncomparison,6,90\r\n",
+      },
+    });
   });
 
   it("applies the person's input values, and drops filters on empty inputs", async () => {
@@ -255,6 +255,7 @@ describe("app commands", () => {
     };
     expect(await runCommand("dataset.run", input, contextAs("sam@acme.com"))).toMatchObject({
       ok: true,
+      asOf: null,
     });
     // The defaults compare with the previous period, so Cube answers twice.
     fake.replies.push(revenue("1"), revenue("1"));
@@ -309,20 +310,5 @@ describe("app commands", () => {
       error: { code: "not_found", message: "There is no app margins." },
     });
     expect(fake.queries).toEqual([]);
-  });
-
-  it("exports a dataset as CSV with a period column", async () => {
-    const reply = (query: unknown) =>
-      JSON.stringify(query).includes("2026-09-21") ? totals("8", "100") : totals("6", "90");
-    fake.replies.push(reply, reply);
-    const input = { app: "weekly-sales", dataset: "orders" };
-    expect(await runCommand("export.dataset", input, contextAs("sam@acme.com"))).toEqual({
-      ok: true,
-      asOf: null,
-      result: {
-        filename: "weekly-sales-orders.csv",
-        csv: "period,Orders,Average order value\r\ncurrent,8,100\r\ncomparison,6,90\r\n",
-      },
-    });
   });
 });

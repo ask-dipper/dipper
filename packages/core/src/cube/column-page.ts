@@ -1,5 +1,5 @@
-// SQL can pass whole columns from the Cube reader to DuckDB. Interactive queries
-// turn the same columns back into named rows, including dates for filling buckets.
+// SQL can pass whole columns to DuckDB. Customer statistics keeps selected traits,
+// and interactive queries turn columns back into named rows for filling buckets.
 import Type from "typebox";
 import { Compile } from "typebox/compile";
 import {
@@ -25,6 +25,20 @@ export interface SqlPage {
   readonly truncated: boolean;
 }
 
+type CountedPage = SqlPage & Pick<QueryResult, "total">;
+
+/** Customer statistics needs the total to report when it sampled a larger group. */
+export function countedColumns(): FirstPageReader<CountedPage> | undefined {
+  // Let fetch decode JSON directly when there is no native reader for the bytes.
+  if (nativeReader([]) === undefined) {
+    return undefined;
+  }
+  return {
+    header: readHeader,
+    prepare: (columns, total) => columnReader(columns, total)?.read,
+  };
+}
+
 const table = Compile(
   Type.Object({
     annotation: Type.String(),
@@ -45,7 +59,7 @@ function seriesOf(number: boolean, raw: unknown): Series | undefined {
   return text.Check(values) ? values : undefined;
 }
 
-/** Check every column and its length before handing the page to SQL. */
+/** Check every column and its length before handing the page to the caller. */
 function batchOf(columns: Columns, count: number, raw: unknown[]): ColumnBatch | undefined {
   if (raw.length !== columns.length) {
     return undefined;
@@ -62,7 +76,10 @@ function batchOf(columns: Columns, count: number, raw: unknown[]): ColumnBatch |
 }
 
 /** Booleans can arrive as strings that DuckDB needs to cast through its row appender. */
-export function columnReader(columns: Columns | undefined): DirectPage<SqlPage> | undefined {
+export function columnReader(
+  columns: Columns | undefined,
+  total?: number,
+): DirectPage<CountedPage> | undefined {
   if (
     columns === undefined ||
     columns.length === 0 ||
@@ -100,7 +117,8 @@ export function columnReader(columns: Columns | undefined): DirectPage<SqlPage> 
         return undefined;
       }
       const annotation: unknown = JSON.parse(result.annotation);
-      return { annotation, page: { columns, rows, truncated: false } };
+      const count = total === undefined ? {} : { total };
+      return { annotation, page: { columns, rows, truncated: false, ...count } };
     },
   };
 }

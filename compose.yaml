@@ -24,7 +24,7 @@ services:
 
   postgres:
     # The newest release at least 7 days old (AGENTS.md).
-    image: postgres:18.4
+    image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     ports: ["127.0.0.1:${DIPPER_POSTGRES_PORT:-5432}:5432"]
     restart: ${DIPPER_RESTART:-no}
     environment:
@@ -42,11 +42,8 @@ services:
     image: cubejs/cube:v1.8.15
     ports: ["127.0.0.1:${DIPPER_CUBE_PORT:-4000}:4000"]
     restart: ${DIPPER_RESTART:-no}
-    # The client's secret and warehouse settings, such as CUBEJS_API_SECRET and CUBEJS_DB_TYPE,
-    # come from its own .env, never from this file. Acme has none.
-    env_file:
-      - path: ${DIPPER_CLIENT_DIR:-./fixtures/client}/.env
-        required: false
+    # stack/cube-settings.sh adds only this client's Cube and warehouse settings.
+    # Never give Cube the web app's sign-in, email or provider credentials.
     environment:
       CUBEJS_CACHE_AND_QUEUE_DRIVER: memory
     volumes:

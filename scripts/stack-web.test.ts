@@ -3,7 +3,18 @@
 // web server starts.
 import { NODE } from "./test/node.ts";
 import { execFileSync, spawn } from "node:child_process";
-import { chmod, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -296,6 +307,25 @@ describe("stack/web.sh", () => {
     expect(await ranLog()).toEqual([]);
   });
 
+  it("keeps its lock private on first start and when taking over a stale lock", async () => {
+    const lock = join(home, ".dipper/clients/sample-shop/web.lock");
+    runWeb(["sample-shop"]);
+    expect((await stat(lock)).mode & 0o777).toBe(0o600);
+    await chmod(lock, 0o644);
+    runWeb(["sample-shop"]);
+    expect((await stat(lock)).mode & 0o777).toBe(0o600);
+  });
+
+  it("refuses a linked web lock without reading or overwriting its target", async () => {
+    const data = join(home, ".dipper/clients/sample-shop");
+    await mkdir(data, { recursive: true });
+    const target = join(home, "other-file");
+    await writeFile(target, "untouched");
+    await symlink(target, join(data, "web.lock"));
+    expect(failure(["sample-shop"])).toContain("web.lock");
+    expect(await readFile(target, "utf8")).toBe("untouched");
+  });
+
   it("refuses a second web server for the same client, naming the one that runs", async () => {
     const first = await keepServing(["sample-shop"]);
     try {
@@ -448,17 +478,5 @@ describe("stack/web.sh", () => {
     expect(runWeb(["--help"])).toMatch(/Usage:/);
     expect(runWeb(["-h"])).toMatch(/Usage:/);
     expect(await ranLog()).toEqual([]);
-  });
-});
-
-describe("package.json web scripts", () => {
-  it("wires web and web:chat through stack/web.sh", async () => {
-    const manifest: unknown = JSON.parse(await readFile(join(ROOT, "package.json"), "utf8"));
-    expect(manifest).toMatchObject({
-      scripts: {
-        web: "stack/web.sh",
-        "web:chat": "stack/web.sh --chat",
-      },
-    });
   });
 });

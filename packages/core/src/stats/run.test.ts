@@ -3,8 +3,10 @@ import { resolve } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
+import * as native from "../cube/native-reader.ts";
 import { runCommand } from "../registry.ts";
 import * as customers from "./customers.ts";
 import { analysisFixture, statisticsSandbox } from "./fixtures.ts";
@@ -29,8 +31,8 @@ const cases = contract;
 const SIZES = { sample: 2_000, page: 500 };
 const { customerRows } = customers;
 beforeEach(() => {
-  vi.spyOn(customers, "customerRows").mockImplementation(async (query, key, context) =>
-    customerRows(query, key, context, SIZES),
+  vi.spyOn(customers, "customerRows").mockImplementation(async (query, selection, context) =>
+    customerRows(query, selection, context, SIZES),
   );
 });
 
@@ -298,6 +300,86 @@ it("pages customer traits, reports a deterministic sample, and strips hashed key
   expect(cube.queries).toHaveLength(4);
   expect(cube.queries[3]).toMatchObject({ offset: 1_500, order: [[key, "asc"]] });
   expect(JSON.stringify(received)).not.toContain("customer_key");
+});
+
+it("keeps the customer total and missing traits when reading a page as columns", async () => {
+  const key = "customers.customer_key";
+  const trait = "customers.order_count";
+  const dimensions = [key, trait];
+  cube.members.set(
+    "everyone",
+    dimensions.map((name) => ({ name, kind: "dimension" })),
+  );
+  const annotation = {
+    measures: {},
+    timeDimensions: {},
+    dimensions: {
+      [key]: { type: "string", title: "Key" },
+      [trait]: { type: "number", title: "Orders" },
+    },
+  };
+  const ids = Array.from({ length: 1500 }, (_, i) => String(i).padStart(64, "0"));
+  const total = 2000;
+  const data = ids.map((id, i) => ({ [key]: id, [trait]: i === 0 ? null : i }));
+  cube.replies.push({ annotation, data, total });
+  const readTable = vi.fn(() => ({
+    annotation: JSON.stringify(annotation),
+    count: ids.length,
+    fields: [JSON.stringify(ids), Float64Array.from(ids, (_, i) => (i === 0 ? Number.NaN : i))],
+  }));
+  const header = vi.spyOn(native, "readHeader").mockResolvedValue({ annotation, total });
+  const reader = vi.spyOn(native, "nativeReader").mockReturnValue({
+    readHeader: () => undefined,
+    readTable,
+    renderCsv: () => undefined,
+  });
+  try {
+    const result = await customerRows({ dimensions }, { key, fields: [trait] }, context, {
+      page: ids.length,
+      sample: ids.length,
+    });
+    expect(readTable).toHaveBeenCalledTimes(1);
+    expect(result.rows).toHaveLength(ids.length);
+    expect(result.rows[0]).toEqual({ [trait]: null });
+    expect(result.rows.at(-1)).toEqual({ [trait]: 1499 });
+    expect(result.warnings[0]).toContain("a sample of 1,500 of 2,000 customers");
+  } finally {
+    reader.mockRestore();
+    header.mockRestore();
+  }
+});
+
+it("discards keys and unused values on each page but recognizes a key from an earlier page", async () => {
+  const key = "customers.customer_key";
+  const trait = "customers.order_count";
+  const unused = "customers.days_since_last_order";
+  const dimensions = [key, trait, unused];
+  cube.members.set(
+    "everyone",
+    dimensions.map((name) => ({ name, kind: "dimension" })),
+  );
+  const page = (...ids: number[]) => ({
+    annotation: {
+      measures: {},
+      timeDimensions: {},
+      dimensions: {
+        [key]: { type: "string", title: "Key" },
+        [trait]: { type: "number", title: "Orders" },
+        [unused]: { type: "number", title: "Days" },
+      },
+    },
+    data: ids.map((id) => ({
+      [key]: String(id).padStart(64, "0"),
+      [trait]: id === 2 ? null : String(id),
+      [unused]: "30",
+    })),
+    total: 3,
+  });
+  const read = async () =>
+    customerRows({ dimensions }, { key, fields: [trait] }, context, { page: 2, sample: 4 });
+  cube.replies.push(page(1, 2), page(3), page(1, 2), page(1));
+  expect((await read()).rows).toEqual([{ [trait]: 1 }, { [trait]: null }, { [trait]: 3 }]);
+  expect(await rejectionOf(read())).toMatchObject({ code: "invalid_input" });
 });
 
 it("rejects duplicate customer identities and a key used as a trait", async () => {

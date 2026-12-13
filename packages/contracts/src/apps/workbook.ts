@@ -1,0 +1,132 @@
+// The client owns the authored cells. Engine snapshots also contain calculation results,
+// permission resources and selection state, none of which belong in an app file.
+import Type, { type Static } from "typebox";
+import { strict } from "../strict.ts";
+
+export const SHEET_ROWS = 1000;
+export const SHEET_COLUMNS = 52;
+export const MAX_SHEETS = 20;
+export const MAX_WORKBOOK_CELLS = 5000;
+export const SheetName = Type.String({
+  minLength: 1,
+  maxLength: 31,
+  pattern: "^(?![\\s'])(?!.*[\\s']$)[^\\[\\]:*?/\\\\\\x00-\\x1f]+$",
+  description: "A unique tab name, ignoring case. For example, Forecast.",
+});
+const SheetId = Type.String({
+  pattern: "^(?!constructor$|prototype$)[a-z][a-z0-9_-]{0,47}$",
+  description: "Stable sheet ID, such as forecast. Formulas use the sheet name.",
+});
+const Address = Type.String({
+  pattern: "^A?[A-Z]([1-9][0-9]{0,2}|1000)$",
+  description: "A1 address from A1 through AZ1000.",
+});
+const Color = Type.Optional(Type.String({ pattern: "^#[0-9a-fA-F]{6}$" }));
+const Pixels = Type.Number({ minimum: 1, maximum: 10000 });
+const Sizes = Type.Object(
+  {
+    columns: Type.Record(Type.String({ pattern: "^A?[A-Z]$" }), Pixels, strict),
+    rows: Type.Record(Type.String({ pattern: "^([1-9][0-9]{0,2}|1000)$" }), Pixels, strict),
+  },
+  {
+    ...strict,
+    description: "Manual sizes in pixels by column letter and row number. Omit default sizes.",
+  },
+);
+
+export const WorkbookCell = Type.Object(
+  {
+    value: Type.Optional(Type.Union([Type.Number(), Type.Boolean()])),
+    text: Type.Optional(Type.String({ maxLength: 8192 })),
+    formula: Type.Optional(Type.String({ pattern: "^=", minLength: 2, maxLength: 4096 })),
+    format: Type.Optional(Type.String({ minLength: 1, maxLength: 256 })),
+    size: Type.Optional(Type.Number({ minimum: 1, maximum: 100 })),
+    bold: Type.Optional(Type.Boolean()),
+    italic: Type.Optional(Type.Boolean()),
+    underline: Type.Optional(Type.Boolean()),
+    strike: Type.Optional(Type.Boolean()),
+    align: Type.Optional(Type.Enum(["left", "center", "right"])),
+    vertical: Type.Optional(Type.Enum(["top", "middle", "bottom"])),
+    wrap: Type.Optional(Type.Enum(["wrap", "clip", "overflow"])),
+    color: Color,
+    fill: Color,
+  },
+  {
+    ...strict,
+    minProperties: 1,
+    description:
+      "One of value, literal text or formula, plus any formatting. A blank cell may have just formatting.",
+  },
+);
+export type WorkbookCell = Static<typeof WorkbookCell>;
+
+const Sheet = Type.Object(
+  {
+    id: SheetId,
+    name: SheetName,
+    kind: Type.Literal("sheet"),
+    sizes: Type.Optional(Sizes),
+    cells: Type.Record(Address, WorkbookCell, { ...strict, maxProperties: MAX_WORKBOOK_CELLS }),
+  },
+  strict,
+);
+export type WorkbookSheet = Static<typeof Sheet>;
+
+const Revision = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
+export const Workbook = Type.Object(
+  {
+    version: Type.Literal(1),
+    revision: Revision,
+    sheets: Type.Array(Sheet, { minItems: 1, maxItems: MAX_SHEETS }),
+  },
+  strict,
+);
+export type Workbook = Static<typeof Workbook>;
+
+export const WorkbookOp = Type.Union([
+  Type.Object({ op: Type.Literal("addSheet"), sheetId: SheetId, name: SheetName }, strict),
+  Type.Object(
+    { op: Type.Literal("setSizes"), sheetId: SheetId, sizes: Type.Union([Sizes, Type.Null()]) },
+    {
+      ...strict,
+      description:
+        "Replace a sheet’s manual row heights and column widths, or reset both with null.",
+    },
+  ),
+  Type.Object(
+    { op: Type.Literal("removeSheet"), sheetId: SheetId },
+    {
+      ...strict,
+      description: "Undo an addition. Only the last sheet, while empty, can be removed.",
+    },
+  ),
+  Type.Object(
+    {
+      op: Type.Literal("setCells"),
+      sheetId: SheetId,
+      cells: Type.Record(Address, Type.Union([WorkbookCell, Type.Null()]), {
+        ...strict,
+        minProperties: 1,
+        maxProperties: MAX_WORKBOOK_CELLS,
+        description:
+          "Replaces each named cell, including formatting. Use null to clear a cell. All other cells are unchanged.",
+      }),
+    },
+    strict,
+  ),
+]);
+export type WorkbookOp = Static<typeof WorkbookOp>;
+
+export const WorkbookOps = Type.Array(WorkbookOp, { minItems: 1, maxItems: 100 });
+export const WorkbookCreated = Type.Object(
+  {
+    app: Type.String(),
+    title: Type.String(),
+    revision: Revision,
+    sheetId: SheetId,
+    path: Type.String(),
+  },
+  strict,
+);
+export const WorkbookSaved = Type.Object({ revision: Revision, undo: WorkbookOps }, strict);
+export type WorkbookSaved = Static<typeof WorkbookSaved>;

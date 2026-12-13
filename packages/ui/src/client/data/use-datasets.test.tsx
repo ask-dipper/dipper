@@ -300,15 +300,10 @@ describe("useDatasets", () => {
     ]);
   });
 
-  it("runs each dataset once, even when two components read it", async () => {
+  it("runs each shared dataset once and reloads it when the default range is cleared", async () => {
     const page = renderDatasets({});
     await page.loaded();
     expect(page.runs()).toEqual(["totals", "weekly"]);
-  });
-
-  it("runs again when an input missing from the URL, so on its default, is cleared", async () => {
-    const page = renderDatasets({});
-    await page.loaded();
     page.rerender({ inputs: { range: null } });
     await page.loaded();
     expect(page.runs()).toEqual(["totals", "weekly", "totals", "weekly"]);

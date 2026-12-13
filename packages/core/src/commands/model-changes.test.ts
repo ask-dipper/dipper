@@ -1,8 +1,10 @@
 // Changing a metric or a segment made in Dipper by drafting it again, over made-up client repos
 // and a fake Cube.
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
+import Type from "typebox";
+import { Value } from "typebox/value";
 import type { Context, Envelope } from "../command.ts";
 import { metricDraftSummary } from "../metrics/summary.ts";
 import { git } from "../repo/git.ts";
@@ -21,6 +23,11 @@ import {
 import { fakeCube } from "../test/fake-cube.ts";
 
 const fake = fakeCube(resetCube);
+
+const Drafted = Type.Object({
+  ok: Type.Literal(true),
+  result: Type.Object({ version: Type.Integer() }),
+});
 
 const BIGGER = { ...BIG, name: "big_orders", title: "Bigger orders", filter: "order_value > 500" };
 
@@ -42,10 +49,19 @@ async function put(repoDir: string, file: string, text: string): Promise<void> {
 }
 
 describe("a draft under the name of a metric made in Dipper", () => {
-  it("changes the metric in place when published", async () => {
+  it("describes the change for approval and updates only the named metric in place", async () => {
     const { repoDir, omar } = await withBigOrders();
+    // A longer name starting with the metric's name isn't a reference to it.
+    await put(repoDir, "apps/weekly/app.yaml", "measures: [orders.big_orders_share]\n");
+    const drafted = await runCommand("metric.draft", BIGGER, omar);
+    expect(drafted).toMatchObject({ ok: true, result: { changes: true, uses: [] } });
+    const { version } = Value.Parse(Drafted, drafted).result;
+    expect(await metricDraftSummary(omar, "orders.big_orders", version)).toContain(
+      'Changes the metric "Bigger orders" in orders, for everyone to query.',
+    );
     cubeRuns(fake, "orders.big_orders");
-    expect(await publishDrafted(BIGGER, omar)).toMatchObject({
+    const input = { kind: "metric", name: "orders.big_orders", version };
+    expect(await runCommand("draft.publish", input, omar)).toMatchObject({
       ok: true,
       result: { name: "orders.big_orders", changes: true, visibleTo: ["everyone"] },
     });
@@ -55,15 +71,6 @@ describe("a draft under the name of a metric made in Dipper", () => {
     expect(text).toContain("order_value > 500");
     expect(text).not.toContain("order_value > 200");
     expect((await logOf(repoDir))[0]).toContain('Change metric "Bigger orders"');
-  });
-
-  it("is said to change the metric, where the person is asked to allow the publish", async () => {
-    const { omar } = await withBigOrders();
-    const drafted = await runCommand("metric.draft", BIGGER, omar);
-    const version = Number(/"version":(\d+)/.exec(JSON.stringify(drafted))?.[1]);
-    expect(await metricDraftSummary(omar, "orders.big_orders", version)).toContain(
-      'Changes the metric "Bigger orders" in orders, for everyone to query.',
-    );
   });
 
   it("moves between groups only when the draft names them, rewriting the cube's access policy", async () => {
@@ -92,10 +99,15 @@ describe("a draft under the name of a metric made in Dipper", () => {
     await put(repoDir, file, text);
     const drafted = await runCommand("metric.draft", BIGGER, omar);
     expect(drafted).toMatchObject({ ok: true, result: { changes: true, uses: [use] } });
-    expect(JSON.stringify(drafted)).toContain(
-      `orders.big_orders is used by ${use}. Publishing changes what it shows`,
+    expect(drafted).toHaveProperty(
+      "result.warnings",
+      expect.arrayContaining([
+        expect.stringContaining(
+          `orders.big_orders is used by ${use}. Publishing changes what it shows`,
+        ),
+      ]),
     );
-    const version = Number(/"version":(\d+)/.exec(JSON.stringify(drafted))?.[1]);
+    const { version } = Value.Parse(Drafted, drafted).result;
     expect(await metricDraftSummary(omar, "orders.big_orders", version)).toContain(
       `Changes the metric "Bigger orders" in orders, which ${use} uses, for everyone to query.`,
     );
@@ -103,19 +115,15 @@ describe("a draft under the name of a metric made in Dipper", () => {
 
   it("changes a metric in use when published, and leaves what uses it alone", async () => {
     const { repoDir, omar } = await withBigOrders();
-    await put(repoDir, "apps/weekly/app.yaml", "measures: [orders.big_orders]\n");
+    const weekly = "measures: [orders.big_orders]\n";
+    await put(repoDir, "apps/weekly/app.yaml", weekly);
     cubeRuns(fake, "orders.big_orders");
     expect(await publishDrafted(BIGGER, omar)).toMatchObject({
       ok: true,
       result: { changes: true, uses: ["the app weekly"] },
     });
     expect(await ordersIn(repoDir)).toContain("order_value > 500");
-  });
-
-  it("isn't taken as used by a longer name that starts the same", async () => {
-    const { repoDir, omar } = await withBigOrders();
-    await put(repoDir, "apps/weekly/app.yaml", "measures: [orders.big_orders_share]\n");
-    expect((await runCommand("metric.draft", BIGGER, omar)).ok).toBe(true);
+    expect(await readFile(join(repoDir, "apps/weekly/app.yaml"), "utf8")).toBe(weekly);
   });
 });
 
@@ -160,7 +168,10 @@ describe("a metric written in the model by hand", () => {
       ok: true,
       result: { name: "orders.cogs", changes: true, visibleTo: ["finance"] },
     });
-    expect(JSON.stringify(published)).toContain("written in the model by hand");
+    expect(published).toHaveProperty(
+      "result.warnings",
+      expect.arrayContaining([expect.stringContaining("written in the model by hand")]),
+    );
     expect(await ordersIn(repoDir)).toBe(
       before.replace(
         BY_HAND,

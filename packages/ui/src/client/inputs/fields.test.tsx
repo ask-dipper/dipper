@@ -17,15 +17,9 @@ function draw(value = "") {
   return apply;
 }
 
-it("shows the name and value inside one filter control", () => {
-  draw("web");
-  expect(pill().textContent).toBe("Channel: Online");
-  expect(within(pill()).getByText("Channel:").classList.contains("sr-only")).toBe(false);
-  expect(pill().querySelector("svg")).not.toBeNull();
-});
-
 it("shows all the options with the current choice selected when opened from the keyboard", async () => {
   draw("web");
+  expect(pill().textContent).toBe("Channel: Online");
   expect(screen.queryByRole("listbox")).toBeNull();
   fireEvent.keyDown(pill(), { key: "Enter" });
   expect(

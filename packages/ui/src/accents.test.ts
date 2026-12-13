@@ -61,14 +61,9 @@ describe.each(CASES)("the $accent accent in $mode mode", ({ mode, accent, theme 
   };
   const preset = (part: string): string => token(`accent-${accent}${part}`);
 
-  it("stands out as a mark on cards and the page", () => {
-    expect(contrast(preset(""), token("card"))).toBeGreaterThanOrEqual(3);
-    expect(contrast(preset(""), token("page"))).toBeGreaterThanOrEqual(3);
-  });
-
   // The focus ring is the accent itself (see "the focus ring" below), so it must show against
   // every surface a control sits on.
-  it("shows as a focus ring on every surface", () => {
+  it("stands out as a mark and focus ring on every surface", () => {
     for (const surface of ["card", "page", "popover", "hover", "sunken", "selected"]) {
       expect(contrast(preset(""), token(surface))).toBeGreaterThanOrEqual(3);
     }

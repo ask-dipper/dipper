@@ -2,6 +2,7 @@
 import { stringify } from "yaml";
 import type { Context } from "../../command.ts";
 import { openApp } from "../files.ts";
+import { requireDashboard } from "../workbook.ts";
 import { createAppDraft } from "./draft.ts";
 
 interface Copy {
@@ -16,13 +17,15 @@ export async function copyAppDraft(
   { from, app: id, title }: Copy,
 ): Promise<void> {
   await createAppDraft(context, id, async () => {
+    const source = await openApp(context, from);
+    requireDashboard(source);
     const {
       access: _access,
       owner: _owner,
       locked: _locked,
       archived: _archived,
       ...content
-    } = await openApp(context, from);
+    } = source;
     return stringify({ ...content, id, title, owner: context.person.email }, { lineWidth: 100 });
   });
 }

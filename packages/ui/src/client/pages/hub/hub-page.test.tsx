@@ -20,7 +20,7 @@ const SALES: App = {
   title: "Weekly sales",
   inputs: {
     period: { type: "date_range", default: { operator: "in_last", count: 4, unit: "week" } },
-    top: { type: "number", default: 10 },
+    top_orders: { type: "number", default: 10 },
   },
   datasets: { orders: { measures: ["orders.count"] } },
   layout: [],
@@ -31,7 +31,7 @@ const HUB: LiveHub = {
   title: "Growth",
   filters: {
     range: { type: "date_range", default: { operator: "in_last", count: 8, unit: "week" } },
-    region: { type: "select", options: ["North", "South"] },
+    region: { type: "select", label: "Sales region", options: ["North", "South"] },
   },
   tabs: [
     { app: "sales", title: "Weekly sales", inputs: { range: "period" }, unbound: ["region"] },
@@ -65,7 +65,7 @@ function show(api: Api, app?: string) {
 }
 
 beforeEach(() => {
-  window.history.replaceState(null, "", "/hubs/growth?region=North&top=5");
+  window.history.replaceState(null, "", "/hubs/growth?region=North&top_orders=5");
 });
 afterEach(() => {
   // React must unmount before the body empties, or it removes nodes that are gone.
@@ -74,28 +74,36 @@ afterEach(() => {
 });
 
 describe("a hub's page", () => {
-  it("names the hub and shows its apps as tabs, on the first", async () => {
+  it("links to a full-page spreadsheet instead of drawing an empty dashboard", async () => {
+    const app = liveApp({
+      id: "sales",
+      title: "Sales plan",
+      layout: [],
+      workbook: {
+        version: 1,
+        revision: 4,
+        sheets: [{ id: "forecast", name: "Forecast", kind: "sheet", cells: {} }],
+      },
+    });
+    show(pageApi(HUB, { getApp: async () => Promise.resolve(app) }));
+    const open = await screen.findByRole("link", { name: "Open Sales plan" });
+    expect(open.getAttribute("href")).toBe("/apps/sales");
+  });
+
+  it("names the hub and links its tabs with only the shared filters", async () => {
     const { slot } = show(pageApi(HUB));
     expect(await within(slot).findByText("Growth")).toBeDefined();
     const tabs = within(await screen.findByRole("navigation", { name: "Apps in this hub" }));
     expect(tabs.getByRole("link", { name: "Weekly sales" }).getAttribute("aria-current")).toBe(
       "page",
     );
-    expect(tabs.getByRole("link", { name: "Ads" }).getAttribute("aria-current")).toBeNull();
-  });
-
-  it("keeps the hub's filter values in a tab's link, and drops the app's own", async () => {
-    show(pageApi(HUB));
-    const ads = await screen.findByRole("link", { name: "Ads" });
+    const ads = tabs.getByRole("link", { name: "Ads" });
+    expect(ads.getAttribute("aria-current")).toBeNull();
+    // Switching tabs carries the shared filter but leaves this app's own input behind.
     expect(ads.getAttribute("href")).toBe("/hubs/growth/ads?region=North");
   });
 
-  it("says which filters don't apply to the tab", async () => {
-    show(pageApi(HUB));
-    expect(await screen.findByText("Region doesn’t apply to this tab.")).toBeDefined();
-  });
-
-  it("runs the app's datasets with the hub's filter in place of the app's input", async () => {
+  it("shows the filters by name and runs the dataset with only the ones that apply", async () => {
     const runDataset = vi.fn<Api["runDataset"]>(never);
     const cell = { id: "orders", type: "kpi" as const, dataset: "orders" };
     const app = liveApp({
@@ -103,12 +111,15 @@ describe("a hub's page", () => {
       layout: [{ ...cell, at: { x: 0, y: 0, w: 6, h: 8 }, field: "orders.count" }],
     });
     show(pageApi(HUB, { runDataset, getApp: async () => Promise.resolve(app) }));
+    expect(await screen.findByText("Sales region doesn’t apply to this tab.")).toBeDefined();
+    expect(screen.getByRole("button", { name: /^Dates: Last 8 weeks/ })).toBeDefined();
+    expect(screen.getByRole("spinbutton", { name: "Top orders" })).toHaveProperty("value", "5");
     await waitFor(() => {
       expect(runDataset).toHaveBeenCalled();
     });
     expect(runDataset.mock.calls[0]?.[2]).toEqual({
       period: { operator: "in_last", count: 8, unit: "week" },
-      top: 5,
+      top_orders: 5,
     });
   });
 

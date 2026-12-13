@@ -23,6 +23,7 @@ const FOR: Readonly<Record<HomeThingId, Gate>> = {
   build: { role: "editor" },
   "write-skill": SKILL_WRITERS,
   repeat: EVERYONE,
+  spreadsheet: { role: "editor" },
 };
 
 /** The things Dipper itself can tell are done, from what it keeps for the person. */

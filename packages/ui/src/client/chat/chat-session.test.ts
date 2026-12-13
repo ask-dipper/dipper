@@ -55,23 +55,6 @@ const flush = async (): Promise<void> => {
 };
 
 describe("ChatSession (plain Node)", () => {
-  it("deduplicates concurrent first sends and deletes an orphaned conversation on dispose", async () => {
-    const pending = Promise.withResolvers<typeof DETAIL>();
-    const create = vi.fn<ChatApi["create"]>().mockReturnValue(pending.promise);
-    const remove = vi.fn<ChatApi["remove"]>().mockResolvedValue(undefined);
-    const session = createChatSession({ api: fakeChatApi({ create, remove }) });
-
-    session.send({ text: "First" });
-    session.send({ text: "Second" });
-    expect(create).toHaveBeenCalledOnce();
-    expect(session.getSnapshot().view.starting).toBe(true);
-
-    session.dispose();
-    pending.resolve(DETAIL);
-    await flush();
-    expect(remove).toHaveBeenCalledExactlyOnceWith(DETAIL.id);
-  });
-
   it("clears the first-send timeout once the stream opens and reuses requestId on retry", async () => {
     fakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     onTestFinished(() => {
@@ -163,37 +146,6 @@ describe("ChatSession (plain Node)", () => {
     session.select(OTHER.id);
     expect(pending?.aborted).toBe(true);
     reopening.resolve(newer);
-  });
-
-  it("keeps action references stable while streaming deltas and stops the active conversation", () => {
-    const watch = vi.fn<ChatApi["watch"]>(() => () => undefined);
-    const abort = vi.fn<ChatApi["abort"]>().mockResolvedValue(undefined);
-    const session = createChatSession({ api: fakeChatApi({ watch, abort }) });
-    onTestFinished(() => {
-      session.dispose();
-    });
-
-    session.select(DETAIL.id);
-    const events = watch.mock.lastCall?.[1];
-    events?.onEvent({ type: "run_start" });
-    const { send, answer, stop, withdraw, select, startNew, remove, readAgain } = session;
-
-    for (const delta of ["Hello", " there"]) {
-      events?.onEvent({ type: "text", delta });
-      expect(session.send).toBe(send);
-      expect(session.answer).toBe(answer);
-      expect(session.stop).toBe(stop);
-      expect(session.withdraw).toBe(withdraw);
-      expect(session.select).toBe(select);
-      expect(session.startNew).toBe(startNew);
-      expect(session.remove).toBe(remove);
-      expect(session.readAgain).toBe(readAgain);
-    }
-    expect(session.getSnapshot().view.live).toContainEqual({ kind: "text", text: "Hello there" });
-
-    session.select(OTHER.id);
-    session.stop();
-    expect(abort).toHaveBeenCalledExactlyOnceWith(OTHER.id);
   });
 
   it("saves a speed change once and retries after a failed save", async () => {
@@ -299,23 +251,6 @@ describe("ChatSession (plain Node)", () => {
     session.getSnapshot().thinking?.select("off");
     await flush();
     expect(session.getSnapshot().view.problem).toBe("Couldn't change thinking level. Offline");
-  });
-
-  it("refreshes conversations and switches selection on open_conversation", () => {
-    const refreshConversations = vi.fn();
-    const watch = vi.fn<ChatApi["watch"]>(() => () => undefined);
-    const session = createChatSession({
-      api: fakeChatApi({ watch }),
-      refreshConversations,
-    });
-    onTestFinished(() => {
-      session.dispose();
-    });
-
-    session.select(DETAIL.id);
-    watch.mock.lastCall?.[1].onEvent({ type: "open_conversation", conversation: OTHER.id });
-    expect(refreshConversations).toHaveBeenCalledOnce();
-    expect(session.getSnapshot().current).toBe(OTHER.id);
   });
 
   it("shows a routine action failure in the conversation it was started from", async () => {

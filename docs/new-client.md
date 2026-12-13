@@ -106,6 +106,13 @@ On an ordinary file you own, run `chmod 600 <path>`. To create a new settings fi
 `umask 077` before copying its template and filling in credentials. Restart checks happen
 before services stop. Rotate any credentials that other users could have read.
 
+For a client's web app, also check `DIPPER_DATA_DIR` and its `web.log`, `web.listener` and
+`web.lock` before restarting. The directory and these files must belong to the hosting account
+and only that account can write them. Keep their parents under trusted ownership. Check for
+links and unexpected files first. On a verified directory and its regular files, remove extra
+write access with `chmod go-w <path>`. Restart restricts the three files to mode `0600`.
+Protect archived logs and the systemd journal separately.
+
 ### Fill in the client's `.env`
 
 Copy `.env.example` to `.env` in the client's repo and fill in every value:
@@ -119,6 +126,20 @@ Copy `.env.example` to `.env` in the client's repo and fill in every value:
   as the one in the Pipelines checkout you built it from.
 - `DIPPER_SOURCE_SETTINGS_DIR` is the same source settings folder Pipelines mounts.
 - `PGPASSWORD` is the reader password, from the reader password file.
+
+### Check the settings Cube reads
+
+Use `pnpm stack` or `pnpm client:restart` to recreate Cube. The stack only forwards
+`CUBEJS_*` settings and `DIPPER_READY_QUERY` from the client's file, plus the
+`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` catalog settings for
+DuckLake or `SNOWFLAKE_PRIVATE_KEY_BASE64` for Snowflake. The stack sets the cache
+and queue driver to memory. Keep each assignment on one line and use literal values.
+The stack does not expand dollar signs.
+
+If a custom `cube.js` reads another setting, give that setting a dedicated `CUBEJS_`
+name and update the reference. Keep Dipper's login, email and model credentials out
+of those settings. After upgrading, verify Cube is healthy with the new container.
+Retire the old container and rotate any credentials that may have been exposed.
 
 ### Isolate code runs
 
@@ -148,8 +169,13 @@ in Parquet that the readiness token's `everyone` group may read through a public
 placeholders. A metadata-only count can succeed even when data files are inaccessible.
 
 Provision a bucket identity with list access to the prefix and read access to its objects.
-Keep its private JSON file outside the client repo. Give the Docker service user access
-and restrict host permissions. Use the Pipelines settings fields `endpoint_url`, `region`,
+Keep its private JSON file on encrypted storage outside the client repo. Check the owner
+and parent directories before starting or switching readers. Use a regular file without
+symbolic or hard links. Give only the Cube service account read access (mode `0400` or
+`0600`) or use a dedicated Cube group (`0440` or `0640`). Dipper checks the file metadata
+without opening it. Rotate the bucket key if others could have read it.
+
+Use the Pipelines settings fields `endpoint_url`, `region`,
 `access_key_id` and `secret_access_key`, each a string. Use an HTTPS endpoint without a
 path. Cube mounts the file read-only and uses path-style S3 requests. Recreate Cube after
 rotating the file so the new binding and credentials take effect.
@@ -166,17 +192,34 @@ from the extension registry after that build.
 Dipper saves one encrypted JSON file per connector or named connection. Several sources may use
 the same file. The form sends new values to the Dipper server over HTTPS. The server encrypts
 them in memory with the workspace's public key before writing any file. Only the Pipelines
-ingestion service and its runs receive the private key. Keep Dipper under a different account,
-without access to the private key, Docker socket, ingestion state or its backups.
+ingestion service and its runs receive the private key.
+
+Run the web process under a different account, without access to the private key, ingestion's
+Docker socket, state or backups. The account running `pnpm client:restart` controls Docker.
+Its background process and a systemd `--user` unit inherit that account's privileges. For
+isolation, supervise the web process separately or isolate the whole Dipper stack from the
+ingestion host. Check access as the running web process. It must be able to read
+`source-settings.pub` and write settings, but unable to read the private key or control
+ingestion's containers.
 
 Before the first save, follow [Pipelines' preparation and upgrade guide](https://github.com/ask-dipper/pipelines/blob/main/docs/encrypted-source-settings.md)
 on the pinned release. Stop writes and drain runs. Prepare a **new** settings directory even
 for a fresh workspace. The offline ingestion tool encrypts and verifies any existing JSON files
 and publishes only `source-settings.pub` alongside them. Preserve Dipper's private notes separately.
-Point both services at the prepared folder and mount `SOURCE_SETTINGS_KEY_HOST_PATH` only in
-Pipelines. Set `DIPPER_PIPELINES_CONTRACT` to the matching release's contract. Confirm ingestion
-can load the sources before reopening the form. A missing public key or an older contract
-prevents a save. Installing Dipper alone never converts existing files.
+
+For custom pipes with credentials, verify the approved hosts with the key owner. Include
+the [pipe host approvals](https://github.com/ask-dipper/pipelines/blob/main/docs/encrypted-source-settings.md#confirm-custom-pipe-hosts)
+when preparing existing settings, including an earlier encrypted directory whose keys predate
+host checks. A rotation preserves approvals. Confirm each published pipe passes its check
+before resuming its schedule. A draft with different hosts needs its own name and key while
+the published pipe still uses the original key. Library sources need no host file.
+
+In `pipelines.env`, point `SOURCE_SETTINGS_HOST_DIR` at the prepared folder and
+`SOURCE_SETTINGS_KEY_HOST_PATH` at the matching private file outside it. Keep that file under
+ingestion's ownership with mode `0400` or `0600`. Give Dipper only the folder through
+`DIPPER_SOURCE_SETTINGS_DIR` and the matching contract through `DIPPER_PIPELINES_CONTRACT`.
+Confirm ingestion can load the sources before reopening the form. A missing public key or
+an older contract prevents a save. Installing Dipper alone never converts existing files.
 
 Protect the volume and any backups with encryption and limit who can restore them. Keep both
 the settings directory and its parent under trusted ownership. Only the owner may write the directory. Use regular files and real directories,
@@ -187,8 +230,8 @@ Dipper keeps who saved a key, the time and confirmed hosts in a private `.dipper
 inside the settings directory. This directory needs mode `0700` and new notes use `0600`.
 Pipelines doesn't need those notes. Check permissions on existing files without opening them.
 
-When Dipper and Dagster run as different users on Linux, give the workspace a private settings
-folder that Dipper owns and that belongs to the workspace’s dedicated Dagster group. Use the group
+On Linux, transfer ownership of the prepared folder, its encrypted JSON files and
+`source-settings.pub` to Dipper. Give the workspace its own dedicated Dagster group. Use the group
 ID that the ingestion service and its run containers map to on the host (normally `10001` with
 standard Docker). Keep the directory outside the checkout, do not add access rules for other users,
 and keep the mount read-only from the containers. An operator sets up group inheritance once:
@@ -196,25 +239,27 @@ and keep the mount read-only from the containers. An operator sets up group inhe
 ```sh
 # Set these to the host's settings folder and the Dagster group ID for this workspace.
 sudo chgrp "$dagster_gid" "$settings_dir"
-chmod 2750 "$settings_dir"
+sudo chmod 2750 "$settings_dir"
+test "$(stat -c '%a %g' "$settings_dir")" = "2750 $dagster_gid" || exit 1
 ```
 
-The `2` sets group inheritance: files added within the folder take its group. Dipper saves and
+Use an account allowed to set the group inheritance bit. Linux can silently drop it if the caller
+is outside the directory's group. Stop if the mode and numeric group check fails. Keep the web
+account out of ingestion's group. The `2` makes new files inherit that group. Dipper saves and
 replaces keys there with mode `0640`, readable by its owner and Dagster’s group but writable only
-by the owner. Without group inheritance, Dipper saves new keys with mode `0600`, suitable when both
-services run as the same user. It refuses to replace a shared key in a folder that does not opt in,
-so it cannot silently take away Dagster’s access. Do not make credential files world-readable.
+by the owner. Without group inheritance, Dipper saves new keys with mode `0600` and refuses
+to replace shared keys. Running both services under the same user defeats key separation.
 
-For an existing workspace, inspect permissions without opening any key:
+Check the prepared files, including the public key, without opening them:
 
 ```sh
-find "$settings_dir" -maxdepth 1 -type f -name '*.json' -printf '%m %U:%G %f\n'
+find "$settings_dir" -maxdepth 1 -type f \( -name '*.json' -o -name 'source-settings.pub' \) -printf '%m %U:%G %f\n'
 ```
 
-For each source settings file that does not match `640` and the Dagster group, confirm its path
+For each listed file that does not match `640` and the Dagster group, confirm its path
 is a regular file owned by Dipper, then run `sudo chgrp "$dagster_gid" "$settings_file"` and
-`chmod 0640 "$settings_file"`. In the ingestion container, run `test -r` on its mounted path to
-verify access. This does not read or replace the saved key.
+`sudo chmod 0640 "$settings_file"`. In the ingestion container, run `test -r` and `test ! -w` on
+each mounted path. Check the public key too. These checks leave all file contents untouched.
 
 Keep the original folder restricted and offline until verification finishes. For rollback before
 any new saves, stop both services and restore both previous versions, mounts and contract together.
@@ -238,23 +283,38 @@ port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<clie
 ### Upgrade an existing client
 
 1. Read both changelogs from the current pins through the target releases. Keep the old pins and
-   images available. Check the release notes before planning a rollback: reverting the pins does
-   not undo changes to stored data.
+   images available. Check [settings file permissions](#keep-settings-files-private) and take a
+   protected [sign-in database backup](#upgrade-the-sign-in-database). Verify the hosted HTTPS
+   origin, [chat model and credentials](#run-the-live-web-app-as-a-service) and
+   [sandbox runtime](#isolate-code-runs) before the maintenance window.
 2. Build and check the exact Pipelines release images as described under [Pin a toolkit
    version](#pin-a-toolkit-version). In the client's repo, set `version` to the target version
    and run `TOOLKIT_VERSION="$version" ./check` before changing the live pin. On an isolated
    stack, confirm the exact target Dipper release
    accepts the target Pipelines `contract.json` and can list sources (`source.list`) and loads
    (`load.list`). A passing model check does not prove those controls work.
-3. Use a maintenance window. Pause scheduled launches and wait until Dagster has no queued or
-   running work. If the new Pipelines contract needs a newer Dipper, deploy and verify that Dipper
-   release on the old Pipelines pin first. Then commit the new toolkit pin and run
-   `pnpm client:restart <client>`.
-4. Verify Dipper's `/version`, Dagster and both code locations' health, and the source and load
-   lists. Restore the prior schedule state and confirm the next scheduled run succeeds. These are
-   separate checks: if the next run is not due yet, record that it is still unverified.
+3. Pause source key changes and scheduled launches. Wait for Dagster to drain queued and running
+   work. If the new contract requires a newer Dipper, verify that Dipper with the old toolkit
+   first, keeping saves closed. For encrypted settings, check that the pinned contract declares
+   `secrets_folder.encryption.format` as `compact-jwe-v1` and
+   `secrets_folder.encryption.pipe_hosts` as `required-for-client-pipes`. Follow the
+   [offline preparation and switch instructions](#share-source-credentials-with-dagster).
+   Keep the original directory offline. Never run the old writer on the new directory.
+4. Commit the toolkit pin and restart the services with the matching contract and mounts.
+   Verify Dipper's `/version`, sign-in, sign-out and sign-in again, Dagster and both code
+   locations' health, and the source and load lists. Check that ingestion can open all enabled
+   sources before allowing new saves. After a save, keep the new directory and key together
+   and roll forward.
+5. Restore the prior schedule state and confirm the next scheduled run succeeds. Until it runs,
+   record that check as pending.
 
 ### Upgrade the sign-in database
+
+The managed database stays on PostgreSQL 18. Before moving an existing volume to 18.7,
+review [18.6](https://www.postgresql.org/docs/release/18.6/) and
+[18.7](https://www.postgresql.org/docs/release/18.7/) for any extension, replication,
+restore or index steps that apply. Keep the volume. Test the backup on an isolated stack
+and verify sign-in, sign-out and sign-in again after restart.
 
 The managed Postgres database uses one random password per stack. The first
 `pnpm client:restart <client>` on this version upgrades the existing volume in place. For a
@@ -298,7 +358,8 @@ machine, and `pnpm client:restart` keeps it on the pinned release too:
 
 1. Write the unit in `~/.config/systemd/user/<client>-web.service`. Set the address it serves on
    with `Environment=DIPPER_WEB_URL=http://127.0.0.1:<port>`, and add the sign-in settings, such
-   as an `EnvironmentFile=`, `DIPPER_PUBLIC_URL`, `PATH` with Node and pnpm, `Restart=on-failure`,
+   as an `EnvironmentFile=`, an HTTPS origin in `DIPPER_PUBLIC_URL`, `PATH` with Node and pnpm,
+   `Restart=on-failure`,
    and `WantedBy=default.target`. Build the UI in this checkout once with
    `pnpm --filter @dipper/ui build`. Set `ExecStart` to this checkout’s absolute
    `stack/web.sh --built --chat <absolute client folder> --fixed-port` until the first restart.
