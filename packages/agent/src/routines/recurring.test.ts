@@ -15,7 +15,7 @@ import type { Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
 import { describe, expect, it, vi } from "bun:test";
 import { eventually } from "../../../../scripts/test/eventually.ts";
-import { messageText } from "../conversations/shown.ts";
+import { messageText } from "../content/blocks.ts";
 import { closeAfterTest, sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { answerAfter, calls, questionsIn, runs, testAgent, testRepo } from "../test/fixtures.ts";
 import { rulesFirst } from "../test/rules-first.ts";

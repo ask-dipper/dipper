@@ -145,8 +145,9 @@ flowchart LR
 
   hooks -- 12 --> conv
   conv -- 5 --> hooks
-  attach -- 3 --> conv
-  conv -- 13 --> attach
+  conv --> attach
+  attach --> content["content/"]
+  conv --> content
   routines -- 8 --> conv
   conv -- 4 --> routines
   follow -- 3 --> conv
@@ -165,7 +166,7 @@ flowchart LR
   classDef hub fill:#1f2a44,stroke:#1f2a44,color:#ffffff
   classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
   class conv hub
-  class hooks,tools,attach,routines,follow,phrases,usage,sections work
+  class hooks,tools,attach,routines,follow,phrases,usage,sections,content work
 ```
 
 What this says:
@@ -195,6 +196,8 @@ What this says:
 - `conversations/conversations.ts` owns the membership check every operation uses to open a
   conversation. `messages.ts` records a new message and its context. `answer-questions.ts`
   settles questions and submits the answers when the pending sets and approved writes finish.
+- `content/` reads Pi text blocks and tool results and handles Dipper’s notes. Attachments and
+  conversations use it without needing to know how the chat displays a result.
 - `command-runtime/` connects the model's tool calls to the core command registry. The tools and
   hooks use it for command names and execution.
 

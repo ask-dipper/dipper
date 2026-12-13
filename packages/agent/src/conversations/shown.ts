@@ -17,10 +17,9 @@ import {
   KeyForm,
   QueryResult,
 } from "@dipper/core";
-import type { Message } from "@earendil-works/pi-ai";
-import Type from "typebox";
 import { Compile } from "typebox/schema";
 import { Value } from "typebox/value";
+import { resultIn } from "../content/blocks.ts";
 import {
   Plan,
   type SavedQuery,
@@ -44,57 +43,6 @@ export function resultName(callId: string): string {
 }
 
 const NAME = /^<tool-result [^>]*\bname="(q[0-9a-f]+)"/;
-
-const Result = Type.Object({
-  result: Type.Unknown(),
-  asOf: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-});
-
-/** The text of a message's text blocks, joined. */
-export function messageText(content: Message["content"]): string {
-  if (typeof content === "string") {
-    return content;
-  }
-  return content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
-}
-
-/** The text blocks of a tool result's content, leaving out any that aren't text. */
-export function textBlocks(content: Extract<Message, { role: "toolResult" }>["content"]): string[] {
-  return content.flatMap((block) => (block.type === "text" ? [block.text] : []));
-}
-
-/**
- * The first block that is JSON holding a `result` the check accepts, with the result's as-of time
- * (null when it has none), or undefined.
- */
-export function resultIn<T>(
-  blocks: readonly string[],
-  is: (value: unknown) => value is T,
-): { result: T; asOf: string | null } | undefined {
-  for (const block of blocks) {
-    // Only an object can hold a result. The labels around every call are plain text.
-    if (!block.trimStart().startsWith("{")) {
-      continue;
-    }
-    const value = parsedJson(block);
-    if (Value.Check(Result, value) && is(value.result)) {
-      return { result: value.result, asOf: value.asOf ?? null };
-    }
-  }
-  return undefined;
-}
-
-/** The JSON value in the text, or undefined when the text isn't JSON. */
-export function parsedJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
-  }
-}
 
 const isAnalysis = (value: unknown): value is AnalysisResult => Value.Check(AnalysisResult, value);
 const isAnswer = (value: unknown): value is Answer => Value.Check(Answer, value);

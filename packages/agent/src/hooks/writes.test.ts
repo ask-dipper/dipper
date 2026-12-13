@@ -1,7 +1,7 @@
 // The notes Dipper writes to the AI model after the person answers about a write.
 import { describe, expect, it } from "bun:test";
 import { KINDS, unreadPublish } from "@dipper/core";
-import { withoutNotes } from "../conversations/notes.ts";
+import { withoutNotes } from "../content/notes.ts";
 import { writeQuestion } from "./wordings.ts";
 import { allowedAnswer, refusedAnswer } from "./writes.ts";
 

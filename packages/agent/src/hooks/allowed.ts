@@ -8,7 +8,7 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ConversationId } from "@earendil-works/pi-durable";
 import type { CommandCall } from "../conversations/docs.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
-import { textBlocks } from "../conversations/shown.ts";
+import { textBlocks } from "../content/blocks.ts";
 import { startCreatedTestRun } from "../routines/routine-grants.ts";
 import { ranCommand } from "../command-runtime/run.ts";
 import { labeledOutput } from "./results.ts";

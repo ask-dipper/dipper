@@ -6,7 +6,7 @@
 import type { Draft } from "@earendil-works/chord";
 import type { ConversationId, Harness } from "@earendil-works/pi-durable";
 import type { QuestionsState } from "./docs.ts";
-import { dipperNote } from "./notes.ts";
+import { dipperNote } from "../content/notes.ts";
 
 /** The sets whose writes each open Harness is running, as conversation and set ID. */
 const live = new WeakMap<Harness, Set<string>>();

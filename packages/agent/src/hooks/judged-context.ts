@@ -12,7 +12,7 @@ import { followedSaidOf } from "../follow/followed-entry-data.ts";
 import { routineTurnOf } from "../routines/routine-entry-data.ts";
 import { stripRoutineSummary } from "../routines/routine-summary.ts";
 import { messageDataOf, type MessageData } from "../conversations/message-entry.ts";
-import { messageText } from "../conversations/shown.ts";
+import { messageText } from "../content/blocks.ts";
 
 /** The person's instruction, and the agent's last words before it, "" when it had none. */
 export interface Said {

@@ -33,8 +33,9 @@ import {
   type CommandCall,
   type PendingGrant,
 } from "../conversations/docs.ts";
-import { dipperNote } from "../conversations/notes.ts";
-import { CODE_RUN, isCode, resultIn, textBlocks } from "../conversations/shown.ts";
+import { dipperNote } from "../content/notes.ts";
+import { resultIn, textBlocks } from "../content/blocks.ts";
+import { CODE_RUN, isCode } from "../conversations/shown.ts";
 import {
   pendingGrantOf,
   recurringRoutineFor,
