@@ -5,7 +5,8 @@ import { Profiler, useRef, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { stubGlobal } from "../../../../../scripts/test/stubs.ts";
 import { WIDTH_KEY } from "./width-math.ts";
-import { WidthHandle, useWidth } from "./width.tsx";
+import { useWidth } from "./width.tsx";
+import { ResizeHandle } from "./resize-handle.tsx";
 
 let draws = 0;
 
@@ -21,7 +22,7 @@ function Panel(): ReactNode {
       }}
     >
       <aside ref={panel} aria-label="Ask Dipper" style={{ width }}>
-        <WidthHandle {...handle} />
+        <ResizeHandle {...handle} />
       </aside>
     </Profiler>
   );

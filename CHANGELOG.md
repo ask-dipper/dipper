@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Drag the top edge of Ask Dipper in a spreadsheet to resize the panel. Your browser remembers the height. Double-click the edge to reset it. The selected cells now have more space above the message box. Upgrade step: none.
 - Keep Refresh visible on narrow spreadsheet screens when warehouse data is stale. Open the source details to see when it last refreshed. Upgrade step: none.
 
 ## 0.7.5
