@@ -2,12 +2,11 @@
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { trimRule, type TrimRule } from "../sources/library.ts";
-import type { Placement } from "../sources/placement.ts";
-import { withHistoryFloor } from "./client-yaml.ts";
 import { changeLoadConfiguration } from "./configuration.ts";
 import { TRIM_JOB } from "./drop-runner.ts";
 import { findLoad, historiesOf, loadsOf } from "./guard.ts";
 import type { LoadHistory } from "./history.ts";
+import type { TrimEdit } from "./history-settings.ts";
 
 export async function trimSupport(
   context: Context,
@@ -38,8 +37,7 @@ export async function trimSupport(
 export async function configureTrim(
   context: Context,
   load: string,
-  confirm: { readonly source: Placement; readonly cutoff: string },
-  first: string,
+  edit: TrimEdit,
 ): Promise<boolean | undefined> {
   const runner = loadsOf(context);
   const found = await findLoad(runner, load, context.signal);
@@ -51,27 +49,23 @@ export async function configureTrim(
       { location: found.location, settled: (loads) => loads.some(({ name }) => name === load) },
       context.signal,
     );
-  const { source, cutoff } = confirm;
   return changeLoadConfiguration(
     context,
-    (before) => {
-      const changed = withHistoryFloor(before, source, first, cutoff);
-      return {
-        text: changed.text,
-        message: `Keep ${source.label} history from ${cutoff}`,
-        result: {
-          undo: () => {
-            throw new CommandError(
-              "conflict",
-              "The cutoff edit changed during reload; Dipper did not overwrite it.",
-            );
-          },
-          message: `Restore ${source.label} history settings`,
-          reload,
-          restored: "Dipper restored the previous history settings.",
+    (before) => ({
+      text: edit.apply(before),
+      message: `Keep ${edit.label} history from ${edit.cutoff}`,
+      result: {
+        undo: () => {
+          throw new CommandError(
+            "conflict",
+            "The cutoff edit changed during reload; Dipper did not overwrite it.",
+          );
         },
-      };
-    },
+        message: `Restore ${edit.label} history settings`,
+        reload,
+        restored: "Dipper restored the previous history settings.",
+      },
+    }),
     async () => {
       try {
         const result = await reload();
@@ -79,7 +73,7 @@ export async function configureTrim(
           return result;
         }
         const read = await historiesOf(context).read(load, context.signal);
-        return read.days?.first === (first > cutoff ? first : cutoff)
+        return read.days?.first === edit.first
           ? { result: true }
           : { reason: "Dagster did not expose the reviewed first day." };
       } catch (error) {
