@@ -25,6 +25,7 @@ import {
   testRepo,
 } from "../test/fixtures.ts";
 import { rulesFirst } from "../test/rules-first.ts";
+import type { Agent } from "../agent.ts";
 import type { AgentEvent } from "../types.ts";
 
 import * as usage from "../usage/conversation.ts";
@@ -63,7 +64,16 @@ describe("RoutineRunner", () => {
     "settles %s delivery once across a restart",
     async (delivery) => {
       const folder = await mkdtemp(join(tmpdir(), "dipper-routine-"));
-      onTestFinished(async () => rm(folder, { recursive: true, force: true }));
+      // Closing the agent checkpoints SQLite. Keep the database directory
+      // until that completes, including when an assertion fails mid-restart.
+      let running: Agent | undefined;
+      onTestFinished(async () => {
+        try {
+          await running?.close();
+        } finally {
+          await rm(folder, { recursive: true, force: true });
+        }
+      });
       const file = join(folder, "pi.sqlite");
       const snapshot = join(folder, "restart.sqlite");
       const setup = { repoDir: shared.repoDir, apiUrl: shared.cube.apiUrl };
@@ -83,7 +93,7 @@ describe("RoutineRunner", () => {
           },
         ],
       });
-      const closeFirst = closeAfterTest(async () => first.agent.close());
+      running = first.agent;
       const { id } = await first.agent.create(SAM);
       const routine = oneOff({
         kind: "recurring",
@@ -99,7 +109,8 @@ describe("RoutineRunner", () => {
         totals.mockRestore();
       });
       await routineTurn(await first.agent.routineRunner.start(routine, options));
-      await closeFirst();
+      await first.agent.close();
+      running = undefined;
 
       totals.mockResolvedValue({ ...NONE, costUsd: 2.25 });
       const { agent } = await testAgent({
@@ -111,7 +122,7 @@ describe("RoutineRunner", () => {
           ),
         ],
       });
-      closeAfterTest(async () => agent.close());
+      running = agent;
       const result = await routineTurn(await agent.routineRunner.start(routine, options));
       const quiet = delivery === "quiet_when_unchanged";
       expect(result.outcome).toBe(quiet ? "quiet" : "ran");
