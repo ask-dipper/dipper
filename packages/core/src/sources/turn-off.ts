@@ -22,8 +22,9 @@ import { mapModelSql } from "../marts/dbt.ts";
 import { readsOf, withoutComments } from "../marts/feeds.ts";
 import { declaredNameOf, sourceFile } from "./dbt-source.ts";
 import { blockText, clientBlocks, withoutSource, withSource } from "./client-yaml.ts";
-import { connectionsIn, fullyLoaded, ownsLoad, unchanged } from "./load-owner.ts";
-import { isJob, readStaging, type Preset } from "./library.ts";
+import { activeRunReasons } from "./active-runs.ts";
+import { fullyLoaded, jobOf, ownsLoad, unchanged } from "./load-owner.ts";
+import { readStaging, type Preset } from "./library.ts";
 import type { Placement } from "./placement.ts";
 import type { RemovedSource } from "./schemas.ts";
 import { sourcesOf } from "./setup.ts";
@@ -143,49 +144,6 @@ async function declaredFor(repoDir: string, loads: readonly Load[]): Promise<Dec
   return found.flat();
 }
 
-/**
- * Whether a job is the source's: a load the contract lists for it, or a job named after it and
- * after no source with a longer name, such as shopify_orders_history, and not
- * shopify_inventory_history_load for shopify_inventory.
- */
-export function jobOf(
-  placement: Placement,
-  presets: readonly Preset[],
-  clientYaml: string | undefined,
-): (job: string) => boolean {
-  const blocks = clientBlocks(clientYaml);
-  const prefix = (...parts: string[]) => `${parts.join("_")}_`;
-  const { preset, connection } = placement;
-  const own = connection === undefined ? prefix(preset.source) : prefix(preset.source, connection);
-  const others = presets.flatMap(({ source, connections }) =>
-    connections
-      ? blocks.namesUnder(["sources", source]).map((each) => prefix(source, each))
-      : [prefix(source)],
-  );
-  const owns = ownsLoad(placement, clientYaml);
-  const on = blocks.has(placement.path);
-  const connectionOf = connectionsIn(clientYaml);
-  const attributed = (job: string) =>
-    preset.loads.some((template) => isJob(template, job)) &&
-    (on || connectionOf(preset, job) !== undefined);
-  return (job: string) =>
-    owns(job) ||
-    (!attributed(job) &&
-      job.startsWith(own) &&
-      !others.some((other) => other.length > own.length && job.startsWith(other)));
-}
-
-/** The runs of the source's jobs that are queued or running, as the person reads them. */
-export async function runsOf(context: Context, owns: (job: string) => boolean): Promise<string[]> {
-  if (context.runs === undefined) {
-    return [];
-  }
-  const { runs } = await context.runs.active(context.signal);
-  return runs
-    .filter(({ job }) => owns(job))
-    .map(({ id, job, status }) => `${id} (${job}, ${status})`);
-}
-
 /** What still needs the source: what reads its tables, and what is in flight. */
 interface Needs {
   readonly presets: readonly Preset[];
@@ -225,7 +183,7 @@ async function mustBeUnused(
   const { label } = placement;
   const [models, runs, snapshots] = await Promise.all([
     readModels(context.repoDir, label),
-    runsOf(context, jobOf(placement, presets, clientYaml)),
+    activeRunReasons(context, { jobs: jobOf(placement, presets, clientYaml) }),
     snapshotReasons(context.repoDir, declared.flatMap(declaredRelations)),
   ]);
   const reasons = modelReasons(
@@ -233,12 +191,7 @@ async function mustBeUnused(
     await stagingReaders(context, placement, models, clientYaml),
     rawReaders(declared, models),
   );
-  reasons.push(...snapshots);
-  if (runs.length > 0) {
-    reasons.push(
-      `Runs of its jobs are queued or running: ${runs.join(", ")}. run.cancel stops them, or they end by themselves.`,
-    );
-  }
+  reasons.push(...snapshots, ...runs);
   if (reasons.length > 0) {
     throw new CommandError("conflict", `${label} stays on. ${reasons.join(" ")}`);
   }

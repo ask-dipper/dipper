@@ -18,7 +18,8 @@ import { presetNamed, readLibrary } from "../sources/library.ts";
 import { placementOf } from "../sources/placement.ts";
 import { Connection } from "../sources/schemas.ts";
 import { sourcesOf } from "../sources/setup.ts";
-import { jobOf, runsOf } from "../sources/turn-off.ts";
+import { activeRunReasons } from "../sources/active-runs.ts";
+import { jobOf } from "../sources/load-owner.ts";
 
 /** The source whose data goes, as Pipelines' source_drop names it, and how to tell it's done. */
 interface Dropping {
@@ -64,12 +65,7 @@ async function mustBeOff(context: Context, { name, path, owns, off }: Dropping):
   if (clientBlocks(await readClientYaml(context)).has(path)) {
     reasons.push(`client.yaml turns it on: ${off} turns it off first.`);
   }
-  const runs = await runsOf(context, owns);
-  if (runs.length > 0) {
-    reasons.push(
-      `Runs of its jobs are queued or running: ${runs.join(", ")}. run.cancel stops them, or they end by themselves.`,
-    );
-  }
+  reasons.push(...(await activeRunReasons(context, { jobs: owns })));
   if (reasons.length > 0) {
     throw new CommandError("conflict", `${name}'s data stays. ${reasons.join(" ")}`);
   }

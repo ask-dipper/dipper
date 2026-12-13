@@ -9,14 +9,8 @@ import { CommandError } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { blockText } from "../sources/client-yaml.ts";
-import {
-  blockIn,
-  modelReasons,
-  readModels,
-  runsOf,
-  turnOff,
-  type Find,
-} from "../sources/turn-off.ts";
+import { activeRunReasons } from "../sources/active-runs.ts";
+import { blockIn, modelReasons, readModels, turnOff, type Find } from "../sources/turn-off.ts";
 import { sourceFile } from "../sources/dbt-source.ts";
 import { pipeCodeFile, pipeFile } from "./draft.ts";
 import { pipeLoad } from "./turn-on.ts";
@@ -53,15 +47,10 @@ async function filesOf(context: Context, pipe: string): Promise<{ file: string; 
 async function mustBeUnused(context: Context, pipe: string): Promise<void> {
   const [models, runs] = await Promise.all([
     readModels(context.repoDir, pipe),
-    runsOf(context, (job) => job === pipeLoad(pipe)),
+    activeRunReasons(context, { load: pipeLoad(pipe) }),
   ]);
   const readers = models.filter(({ sources }) => sources.includes(pipe)).map(({ name }) => name);
-  const reasons = modelReasons(pipe, [], readers.toSorted());
-  if (runs.length > 0) {
-    reasons.push(
-      `Runs of its load are queued or running: ${runs.join(", ")}. run.cancel stops them, or they end by themselves.`,
-    );
-  }
+  const reasons = [...modelReasons(pipe, [], readers.toSorted()), ...runs];
   if (reasons.length > 0) {
     throw new CommandError("conflict", `The pipe ${pipe} stays published. ${reasons.join(" ")}`);
   }
