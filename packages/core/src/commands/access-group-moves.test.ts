@@ -98,11 +98,24 @@ describe("group.rename", () => {
     );
   });
 
-  it("refuses a built-in group, a name taken, and a viewer", async () => {
+  it("identifies reserved names by what they are even when a group operation names a scope", async () => {
     const repoDir = await acme();
     expect(
       await run(repoDir, "dev@acme.com", "group.rename", { group: "pii", to: "personal" }),
-    ).toEqual(failed("invalid_input", "pii is a built-in group. It can't be renamed or removed."));
+    ).toEqual(failed("invalid_input", "pii is a built-in scope. It can't be renamed or removed."));
+    expect(await run(repoDir, "dev@acme.com", "group.remove", { group: "lake" })).toEqual(
+      failed("invalid_input", "lake is a built-in scope. It can't be renamed or removed."),
+    );
+    for (const group of ["everyone", "dipper"]) {
+      expect(await run(repoDir, "dev@acme.com", "group.remove", { group })).toEqual(
+        failed("invalid_input", `${group} is a built-in group. It can't be renamed or removed.`),
+      );
+    }
+    expect(await logOf(repoDir)).toEqual(["setup@acme.com: Start"]);
+  });
+
+  it("refuses a taken name and a viewer", async () => {
+    const repoDir = await acme();
     expect(
       await run(repoDir, "dev@acme.com", "group.rename", { group: "finance", to: "marketing" }),
     ).toEqual(failed("conflict", "access.yaml already has the group marketing."));

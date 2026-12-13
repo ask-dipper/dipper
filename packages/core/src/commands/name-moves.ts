@@ -1,7 +1,7 @@
 // What renaming and removing a group or a scope share (concept/access.md#renaming-and-removing-a-group,
 // concept/access.md#renaming-and-removing-a-scope): access.yaml and every other file that names
 // the name change together, in one commit as the person.
-import { DIPPER_GROUP, isBuiltInGroup, isBuiltInScope, parseAccess } from "../access/access.ts";
+import { builtInKind, parseAccess } from "../access/access.ts";
 import { checkNameFree } from "../access/rules.ts";
 import type { TString } from "typebox";
 import type { Context } from "../command.ts";
@@ -22,12 +22,12 @@ interface Moved {
  * rename also needs a name no group or scope has yet: Cube reads both as one list.
  */
 function checkMovable(text: string, { kind, name, to }: Move): void {
-  const builtIn =
-    kind === "group" ? isBuiltInGroup(name) || name === DIPPER_GROUP : isBuiltInScope(name);
-  if (builtIn) {
+  const builtIn = builtInKind(name);
+  // Group operations also refuse built-in scopes that older files listed as groups.
+  if (builtIn === kind || builtIn === "scope") {
     throw new CommandError(
       "invalid_input",
-      `${name} is a built-in ${kind}. It can't be renamed or removed.`,
+      `${name} is a built-in ${builtIn}. It can't be renamed or removed.`,
     );
   }
   const access = parseAccess(text);
