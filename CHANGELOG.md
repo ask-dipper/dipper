@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.6.0
+
 - Breaking: Dipper saves the approved hosts inside each custom pipe's encrypted key and protects a published pipe when a draft changes hosts. Upgrade step: pin Pipelines and its contract with pipe host checks before saving keys. [Confirm existing custom pipes' hosts](docs/new-client.md#share-source-credentials-with-dagster) during migration.
 
 ## 0.5.3
