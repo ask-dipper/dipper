@@ -359,6 +359,14 @@ export function commandIndex(registered: readonly Command[]): ReadonlyMap<string
 
 const byName = commandIndex(commands);
 
+/**
+ * Look up a command's definition without checking access. Use commandsFor to list what a person
+ * can run and runCommand to make a call.
+ */
+export function commandDefinition(name: string): Omit<Command, "execute"> | undefined {
+  return byName.get(name);
+}
+
 /** The commands a surface offers, such as the read commands the external MCP lists. */
 export function commandsOn(surface: Surface): readonly Command[] {
   return commands.filter((command) => browsableOn(surface, command));

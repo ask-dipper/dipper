@@ -5,7 +5,7 @@ import { pipeline } from "node:stream/promises";
 import { constants, createGzip } from "node:zlib";
 import {
   CommandError,
-  commands,
+  commandDefinition,
   contextFor,
   downloadDataset,
   failure,
@@ -103,8 +103,9 @@ export function commandRoutes(
     if (refuseRenderCommand(person, name, input, response)) {
       return;
     }
-    const running = READ_COMMANDS.has(name) ? stopOnClose(context, response) : context;
     // A write can have a committed change to finish or restore after its caller leaves.
+    const running =
+      commandDefinition(name)?.effects === "read" ? stopOnClose(context, response) : context;
     const answer = await runCommand(name, input, running);
     if (!response.closed) {
       await sendReply(request, response, name, answer);
@@ -186,10 +187,6 @@ function refuseRenderCommand(
   response.status(403).json(failure("forbidden", RENDER_SCOPE_REFUSAL));
   return true;
 }
-
-const READ_COMMANDS = new Set(
-  commands.filter(({ effects }) => effects === "read").map(({ name }) => name),
-);
 
 const RENDER_SHARED_COMMANDS = new Set(["theme.get", "calendar.get"]);
 const RENDER_APP_COMMANDS = new Set([

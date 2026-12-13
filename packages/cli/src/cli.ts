@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import type { Readable, Writable } from "node:stream";
 import {
-  commands,
+  commandDefinition,
   commandsFor,
   contextFor,
   failure,
@@ -400,10 +400,8 @@ function checkWorkspaceFlags(
   if (values.out !== undefined && name !== "export.app") {
     return argumentError(io, "--out is only for export.app.");
   }
-  if (
-    values.wait === true &&
-    commands.some((command) => command.name === name && command.starts !== "run")
-  ) {
+  const command = commandDefinition(name);
+  if (values.wait === true && command !== undefined && command.starts !== "run") {
     return argumentError(
       io,
       `--wait is only for commands that start a run, such as load.start or draft.check. ${name} starts none.`,

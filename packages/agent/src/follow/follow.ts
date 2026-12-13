@@ -4,7 +4,7 @@
 // is, and a message from the person sets the count of turns Dipper started back to nothing
 // (concept/chat.md#a-followed-run).
 import {
-  commands,
+  commandDefinition,
   personKey,
   startedRuns,
   type Context,
@@ -17,11 +17,6 @@ import { FOLLOWED, FollowedDoc } from "../conversations/docs.ts";
 import { instructionIn } from "../hooks/judged-context.ts";
 
 const context = BACKGROUND_CONTEXT;
-
-/** The commands whose result is a run they started. */
-const STARTS_RUN = new Set(
-  commands.flatMap(({ name, starts }) => (starts === "run" ? [name] : [])),
-);
 
 /** Turns Dipper starts in a row, with no message from the person, before it only adds the line. */
 export const QUIET_TURNS = 5;
@@ -79,7 +74,11 @@ function withSaid(
  */
 export async function keepStarted(harness: Harness, ran: Ran): Promise<void> {
   const conversation = ran.as.origin?.conversation;
-  if (!ran.envelope.ok || conversation === undefined || !STARTS_RUN.has(ran.name)) {
+  if (
+    !ran.envelope.ok ||
+    conversation === undefined ||
+    commandDefinition(ran.name)?.starts !== "run"
+  ) {
     return;
   }
   const runs = startedRuns(ran.input, ran.envelope.result);

@@ -102,6 +102,7 @@ export {
 } from "./apps/render-token.ts";
 export { findApp } from "./apps/files.ts";
 export {
+  commandDefinition,
   commands,
   commandsFor,
   commandsOn,
