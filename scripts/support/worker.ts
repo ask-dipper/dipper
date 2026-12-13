@@ -1,5 +1,6 @@
 // Runs in the Chrome extension service worker. A session rule is both the tab
 // binding and a browser-level stop on accidental hosted chat requests.
+import type { frames } from "./frames.ts";
 import type { Port, record } from "./relay.ts";
 
 interface Rule {
@@ -162,19 +163,60 @@ export function acceptPage(
   });
 }
 
+export function nativePort(
+  host: string,
+  framing: typeof frames,
+): { pipe: Port; wire: ReturnType<typeof frames> } {
+  const native = chrome.runtime.connectNative(host);
+  const wire = framing();
+  return {
+    pipe: {
+      onMessage: native.onMessage,
+      onDisconnect: native.onDisconnect,
+      disconnect: () => {
+        native.disconnect();
+      },
+      postMessage: (message) => {
+        wire.send(message, (part) => {
+          native.postMessage(part);
+        });
+      },
+    },
+    wire,
+  };
+}
+
+export function closeDeveloperTab(control: TabControl, ports: Connections): void {
+  chrome.tabs.onRemoved.addListener((id) => {
+    void control.current().then(async (active) => {
+      if (id !== active) {
+        return;
+      }
+      ports.page = undefined;
+      const old = ports.native;
+      ports.native = undefined;
+      old?.disconnect();
+      await control.forget();
+    });
+  });
+}
+
 export function worker(
   origin: string,
   host: string,
   valid: typeof record,
   tabs: typeof developerTabs,
   accept: typeof acceptPage,
+  framing: typeof frames,
+  outbound: typeof nativePort,
+  closeTabs: typeof closeDeveloperTab,
 ): void {
   const control = tabs(origin);
-  const { current, badge, forget } = control;
+  const { badge } = control;
   const ports: Connections = {};
   function connect(id: number): Port {
-    const pipe = chrome.runtime.connectNative(host);
-    pipe.onMessage.addListener((value) => {
+    const { pipe, wire } = outbound(host, framing);
+    const receive = (value: unknown): void => {
       if (ports.native !== pipe || !valid(value)) {
         return;
       }
@@ -186,6 +228,14 @@ export function worker(
         void badge(id, "PI", "Dipper Pi · Ask on this Mac");
       } else {
         ports.page?.postMessage(value);
+      }
+    };
+    pipe.onMessage.addListener((part) => {
+      try {
+        wire.read(part, receive);
+      } catch {
+        pipe.disconnect();
+        ports.page?.disconnect();
       }
     });
     pipe.onDisconnect.addListener(() => {
@@ -200,16 +250,5 @@ export function worker(
     return pipe;
   }
   accept(origin, valid, ports, control, connect);
-  chrome.tabs.onRemoved.addListener((id) => {
-    void current().then(async (active) => {
-      if (id !== active) {
-        return;
-      }
-      ports.page = undefined;
-      const old = ports.native;
-      ports.native = undefined;
-      old?.disconnect();
-      await forget();
-    });
-  });
+  closeTabs(control, ports);
 }

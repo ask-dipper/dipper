@@ -20,7 +20,12 @@ async function fixture(jev = false) {
     }
     return Promise.resolve();
   };
+  const posts: unknown[] = [];
   const chat = localChat({
+    post: async (name, input, options) => {
+      posts.push({ name, input, options });
+      return Promise.resolve({ ok: true, result: name === "__feedback" ? [] : null });
+    },
     agent,
     email,
     check,
@@ -32,14 +37,14 @@ async function fixture(jev = false) {
   });
   const { id } = await agent.create(email);
   const path = `${base}/${id}`;
-  return { chat, path, agent, id, control, prompts };
+  return { chat, path, agent, id, control, prompts, posts };
 }
 
 test("local developer chat confirms the opening message, deduplicates replays and keeps answers in memory", async () => {
   const { chat, path, agent, id, control, prompts } = await fixture();
   expect(await chat("GET", "/api/chat")).toMatchObject({
     ok: true,
-    result: { available: true, images: false },
+    result: { available: true, images: true },
   });
   const ask = {
     text: "What changed?",
@@ -140,4 +145,41 @@ test("only explicitly enabled, original opening words go in the Mac Jev preview"
   ).toBe(true);
   await agent.idle(email, id);
   expect(prompts).toHaveLength(3);
+});
+
+test("uses the model's image support and keeps an uploaded image in the local chat", async () => {
+  const { chat, path, control, agent, id, prompts } = await fixture();
+  control.approved = true;
+  const images = [{ mimeType: "image/png", base64: "iVBORw0KGgoAAAANSUhEUg==" }];
+  expect(
+    (await chat("POST", `${path}/messages`, { text: "", requestId: "image", images })).ok,
+  ).toBe(true);
+  await agent.idle(email, id);
+  const detail = await agent.get(email, id);
+  const message = detail?.history.find((item) => item.type === "person");
+  const ref = message?.images?.[0]?.ref;
+  expect(ref).toBeDefined();
+  expect(await chat("GET", `${path}/images/${encodeURIComponent(ref ?? "")}`)).toEqual({
+    ok: true,
+    result: images[0],
+  });
+  expect(prompts[0]).toContain("image/png");
+  expect(prompts[0]).not.toContain("iVBOR");
+});
+
+test("only the selected local answer can be rated and the transcript stays on the Mac", async () => {
+  const { chat, path, agent, id, control, posts } = await fixture();
+  control.approved = true;
+  const rating = { rating: "up", comment: "Helpful." };
+  expect((await chat("POST", `${path}/feedback/0`, rating)).ok).toBe(false);
+  await chat("POST", `${path}/messages`, { text: "Private question", requestId: "one" });
+  await agent.idle(email, id);
+  expect((await chat("GET", `${path}/answers/unknown/png`)).ok).toBe(false);
+  expect((await chat("POST", `${path}/feedback/1`, rating)).ok).toBe(false);
+  expect((await chat("POST", `${path}/feedback/0`, rating)).ok).toBe(true);
+  expect((await chat("GET", `${path}/feedback`)).ok).toBe(true);
+  expect(posts).toEqual([
+    { name: "__rate", input: { ...rating, answer: 0 }, options: { conversation: id } },
+    { name: "__feedback", input: {}, options: { conversation: id } },
+  ]);
 });

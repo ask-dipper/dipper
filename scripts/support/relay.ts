@@ -1,5 +1,12 @@
 /// <reference lib="dom" />
-import type { composerSends, composerText } from "./composer.ts";
+import type {
+  composerSends,
+  composerText,
+  clickAction,
+  editorAction,
+  attached,
+  gesture,
+} from "./composer.ts";
 // This script runs in Chrome's isolated world. Never let the page choose an
 // endpoint, supply command responses, or see requests for session verification.
 export interface Port {
@@ -30,7 +37,7 @@ export async function workspaceRead(
     if (typeof name !== "string" || !/^\w+(?:\.\w+)*$/.test(name)) {
       return null;
     }
-    path = `/api/commands/${name}`;
+    path = `/api/support/${name}`;
     options.method = "POST";
     options.headers = { "content-type": "application/json" };
     options.body = JSON.stringify(input);
@@ -53,6 +60,10 @@ export function relay(
   read: typeof workspaceRead,
   capture: typeof composerSends,
   textOf: typeof composerText,
+  click: typeof clickAction,
+  edit: typeof editorAction,
+  uploads: typeof attached,
+  inspect: typeof gesture,
 ): void {
   if (location.origin !== origin || window !== window.top) {
     return;
@@ -61,14 +72,20 @@ export function relay(
     return;
   }
   const port = chrome.runtime.connect({ name: "developer" });
-  const composer = capture(valid, textOf);
+  const composer = capture(valid, textOf, click, edit, uploads, inspect);
   const forward = (event: MessageEvent<unknown>): void => {
     if (event.source !== window || event.origin !== origin || !valid(event.data)) {
       return;
     }
     const { type, id, data } = event.data;
     if (type === "dipper-request" && typeof id === "string") {
-      port.postMessage({ type: "page", id, data, fromComposer: composer.take(data) });
+      port.postMessage({
+        type: "page",
+        id,
+        data,
+        fromComposer: composer.take(data),
+        choice: composer.takeAnswer(data),
+      });
     } else if (type === "dipper-end") {
       port.postMessage({ type: "end" });
     }

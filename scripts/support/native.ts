@@ -5,6 +5,7 @@ import type { Readable } from "node:stream";
 import type { Decider } from "@dipper/core";
 import { runSupportPi } from "@dipper/agent";
 import type { Target } from "./site.ts";
+import { frames } from "./frames.ts";
 import { macDialogs } from "./dialogs.ts";
 import { supportSession } from "./window.ts";
 
@@ -61,18 +62,23 @@ export async function runNative(target: Target, model: string, discovery?: Decid
     fromChrome.destroy();
   };
   toChrome.once("error", disconnected);
+  const wire = frames();
   await runSupportPi(model, async (open) => {
     const session = await supportSession(
       target,
       open,
       macDialogs(target, model),
       (response) => {
-        toChrome.write(packet(response));
+        wire.send(response, (part) => {
+          toChrome.write(packet(part));
+        });
       },
       discovery,
     );
     try {
-      await messages(fromChrome, session.receive);
+      await messages(fromChrome, (part) => {
+        wire.read(part, session.receive);
+      });
     } finally {
       await session.close();
     }

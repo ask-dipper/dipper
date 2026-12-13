@@ -11,6 +11,8 @@ import {
 import { mcpHandler } from "@dipper/mcp-server";
 import type { Agent } from "@dipper/agent";
 import express, { type Request } from "express";
+import { supportRoutes } from "./support.ts";
+import { chatAgentOptions } from "./chat-agent.ts";
 import { chatRoutes } from "./chat.ts";
 import { mountClient } from "./client.ts";
 import { commandRoutes, reportDraft } from "./commands.ts";
@@ -126,6 +128,44 @@ export async function startServer(config: Config, options: ServerOptions): Promi
     }),
   );
   app.use(requestBoundary(serverAddresses(config)));
+  requestBodies(app, signIn);
+  app.use(personRoutes(config, signIn));
+  const whoIs = identify(config, signIn);
+  const answers = {
+    whoIs,
+    feedback: stores.feedback,
+    ...answerRendering(config, picker),
+    capture: options.capture,
+  };
+  app.use(
+    supportRoutes({
+      ...answers,
+      contextOf: chatAgentOptions(config, stores, signIn?.tokens).contextOf,
+      routineRunner: options.agent?.routineRunner,
+    }),
+  );
+  app.use(
+    commandRoutes(config, whoIs, {
+      signIn,
+      stores,
+      routineRunner: options.agent?.routineRunner,
+    }),
+  );
+  app.use(
+    chatRoutes({
+      agent: options.agent,
+      ...answers,
+      signsIn: signIn !== undefined,
+      shutdown: options.shutdown,
+    }),
+  );
+  const server = createServer(app);
+  await mountClient(app, options.dev ? server : undefined);
+  app.use(answerError);
+  return listen(server, webPort(new URL(webUrl)));
+}
+
+function requestBodies(app: express.Express, signIn: SignIn | undefined): void {
   // Before the JSON parser, since Better Auth reads the body itself. Better Auth also answers the
   // metadata that tells MCP clients where to sign in, which they look for at the root.
   if (signIn !== undefined) {
@@ -140,34 +180,13 @@ export async function startServer(config: Config, options: ServerOptions): Promi
     app.all("/api/auth/{*rest}", authBody, signIn.handler);
     app.get("/.well-known/{*rest}", signIn.handler);
   }
-  // A message may hold images (concept/chat.md#images) and CSV files, so it alone may be larger. The parser
-  // below leaves a body that is already read as it is.
+  // An Ask message, a local chart table or CSV upload may be larger than a normal command.
   app.post("/api/chat/conversations/:id/messages", express.json({ limit: MESSAGE_LIMIT }));
+  app.post(
+    ["/api/support/__files", "/api/support/__png", "/api/support/answer.chart"],
+    express.json({ limit: MESSAGE_LIMIT }),
+  );
   app.use(express.json({ limit: "1mb" }));
-  app.use(personRoutes(config, signIn));
-  const whoIs = identify(config, signIn);
-  app.use(
-    commandRoutes(config, whoIs, {
-      signIn,
-      stores,
-      routineRunner: options.agent?.routineRunner,
-    }),
-  );
-  app.use(
-    chatRoutes({
-      agent: options.agent,
-      whoIs,
-      signsIn: signIn !== undefined,
-      feedback: stores.feedback,
-      shutdown: options.shutdown,
-      ...answerRendering(config, picker),
-      capture: options.capture,
-    }),
-  );
-  const server = createServer(app);
-  await mountClient(app, options.dev ? server : undefined);
-  app.use(answerError);
-  return listen(server, webPort(new URL(webUrl)));
 }
 
 async function listen(server: Server, port: number): Promise<Server> {

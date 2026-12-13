@@ -18,6 +18,8 @@ import type { CommandRun, StepTracer, UsageAlert } from "./types.ts";
 import { jevJudge } from "./hooks/judge.ts";
 
 export type { Agent } from "./agent.ts";
+export { supportOperation } from "./support/operations.ts";
+export { offered as supportCommandFor } from "./support/commands.ts";
 export { Discovery, suggest } from "./sections/discovery.ts";
 export { jevJudge } from "./hooks/judge.ts";
 export {
@@ -146,6 +148,7 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
   });
 }
 
+export type { Workspace as SupportWorkspace } from "./support/commands.ts";
 export type { SupportWindow } from "./support/pi.ts";
 
 /** Only the local support launcher loads Pi's developer CLI. */

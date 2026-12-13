@@ -32,7 +32,9 @@ export function dipperExtension(runtime: Runtime): Extension {
       askTogetherTool(runtime),
       askTool(),
       planTool(runtime),
-      ...(runtime.gaps === undefined ? [] : [gapTool(runtime, runtime.gaps)]),
+      ...(runtime.gaps === undefined && runtime.workspace === undefined
+        ? []
+        : [gapTool(runtime, runtime.gaps)]),
     ],
     sections: sections(runtime),
     hooks: [

@@ -4,7 +4,8 @@
 // version, and Cube checks, in the order given. Metric, segment, and dimension drafts listed next to
 // each other go in one draft.publish, so they are checked together and land in one commit, as
 // drafts that rely on each other must (concept/metrics.md#adding-a-metric).
-import { CommandError, DRAFT_KINDS, JoinInput, runCommand, type Context } from "@dipper/core";
+import { runAs, type AgentContext } from "../support/context.ts";
+import { CommandError, DRAFT_KINDS, JoinInput } from "@dipper/core";
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import type { Question } from "../browser.ts";
@@ -77,8 +78,8 @@ const keyOf = (change: Change): string =>
   isJoin(change) ? `cube.join:${change.cube}:${change.to}` : `${change.kind}:${change.name}`;
 
 /** The draft's version as it stands now. Throws when the person can't read it. */
-async function versionOf(as: Context, { kind, name }: Draft): Promise<unknown> {
-  const read = await runCommand("draft.get", { kind, name }, as);
+async function versionOf(as: AgentContext, { kind, name }: Draft): Promise<unknown> {
+  const read = await runAs("draft.get", { kind, name }, as);
   if (!read.ok) {
     throw new CommandError(read.error.code, read.error.message);
   }
@@ -95,7 +96,7 @@ const stale = (name: string): CommandError =>
   );
 
 /** One draft's line in the question: what publishing it changes, or what it publishes. */
-async function draftLine(as: Context, draft: Draft): Promise<string> {
+async function draftLine(as: AgentContext, draft: Draft): Promise<string> {
   const current = await versionOf(as, draft);
   const summary = await publishSummary(as, PUBLISH, draft);
   if (summary !== undefined) {
@@ -121,7 +122,7 @@ function joinLine({ cube, to, column, to_column: toColumn, columns }: Join): str
   return `Join ${cube} to ${to}${on}.`;
 }
 
-async function lineOf(as: Context, change: Change): Promise<string> {
+async function lineOf(as: AgentContext, change: Change): Promise<string> {
   return isJoin(change) ? joinLine(change) : draftLine(as, change);
 }
 

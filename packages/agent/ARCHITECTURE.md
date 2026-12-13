@@ -18,6 +18,8 @@ kinds of thing: prompt sections, tools, and hooks.
 ```mermaid
 flowchart TB
   server(["The web server<br/>packages/server/src/chat.ts"]) --> index["index.ts<br/>startAgent: the calls a chat server makes<br/>send, watch, answer, abort, list"]
+  mac(["Dipper Pi on the Mac<br/>scripts/support/chat.ts"]) --> support["support/agent.ts<br/>memory storage and local Pi provider"]
+  support --> agentts
   index --> agentts["agent.ts<br/>one Pi Durable harness over one storage"]
   agentts --> pi[("Pi Durable<br/>conversations in SQLite,<br/>model calls, tool runs")]
   agentts --> ext["extension.ts<br/>everything Dipper adds to Pi"]
@@ -29,6 +31,9 @@ flowchart TB
   sections --> runtime["runtime.ts<br/>what tools and hooks reach:<br/>a person's context, the judge,<br/>the turn limit"]
   tools --> runtime
   hooks --> runtime
+  runtime -- local Pi --> remote["support/context.ts<br/>signed-in workspace operations"]
+  remote --> workspace["packages/server/src/support.ts<br/>chat context for this session"]
+  workspace --> core
   runtime --> core[("@dipper/core<br/>runCommand as the person")]
 
   agentts --> projection["chat/history.ts, chat/events.ts<br/>assemble what the browser reads"]

@@ -1,7 +1,8 @@
 // Only the local developer can approve a draft. Even a tool call crafted by the model
 // cannot reach unrelated commands via the signed-in browser.
 import { expect, test } from "bun:test";
-import { supportCommand, type Workspace } from "./commands.ts";
+import { commandsOn } from "@dipper/core";
+import { supportCommand, supportCommands, type Workspace } from "./commands.ts";
 
 function fixture() {
   const changes: string[] = [];
@@ -28,22 +29,57 @@ function fixture() {
 
 const draft = { app: "sales", title: "Sales" };
 
-test("refuses credentials, other surfaces, live changes and automation locally", async () => {
+test("developer chat takes its entire catalog from Ask, including browser and chat-only commands", () => {
+  expect(supportCommands.map(({ name }) => name)).toEqual(
+    commandsOn({ name: "chat" }).map(({ name }) => name),
+  );
+});
+
+test("the signed-in browser can describe and run view actions without changing external MCP", async () => {
+  const { workspace, changes, sent } = fixture();
+  const profile = commandsOn({ name: "mcp", profile: "developer", scope: "write" });
+  expect(profile.some(({ name }) => name === "view.set")).toBe(false);
+  for (const name of ["view.set", "view.open"]) {
+    expect((await supportCommand(workspace, "command.describe", { name })).ok).toBe(true);
+  }
+  expect((await supportCommand(workspace, "view.set", { mode: "light", accent: "ocean" })).ok).toBe(
+    true,
+  );
+  expect(
+    (await supportCommand(workspace, "view.open", { page: "app", app: "weekly-sales" })).ok,
+  ).toBe(true);
+  expect(
+    (await supportCommand(workspace, "view.open", { page: "app", path: "https://example.org" })).ok,
+  ).toBe(false);
+  expect((await supportCommand(workspace, "view.set", { mode: "unknown" })).ok).toBe(false);
+  expect(sent).toEqual([
+    'command.describe {"name":"view.set"}',
+    'command.describe {"name":"view.open"}',
+    'view.set {"mode":"light","accent":"ocean"}',
+    'view.open {"page":"app","app":"weekly-sales"}',
+  ]);
+  expect(changes).toEqual([]);
+});
+
+test("refuses credentials, non-chat surfaces and unconfirmed changes locally", async () => {
   const { workspace, changes, sent } = fixture();
   for (const name of [
     "token.create",
-    "access.edit",
-    "routine.run",
+    "source.key.set",
     "report_gap",
-    "app.publish",
-    "load.start",
-    "warehouse.query",
-    "web.read",
+    "source.raw.look",
     "../auth",
     "constructor",
   ]) {
     expect((await supportCommand(workspace, name, {})).ok).toBe(false);
     expect((await supportCommand(workspace, "command.describe", { name })).ok).toBe(false);
+  }
+  for (const [name, input] of [
+    ["app.publish", { app: "sales", version: 1 }],
+    ["pin.add", { app: "sales" }],
+    ["web.read", { url: "https://example.org/" }],
+  ] as const) {
+    expect((await supportCommand(workspace, name, input)).ok).toBe(false);
   }
   expect((await supportCommand(workspace, "app.create", { ...draft, extra: 1 })).ok).toBe(false);
   expect(sent).toEqual([]);

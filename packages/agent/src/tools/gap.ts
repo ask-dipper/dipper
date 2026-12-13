@@ -32,7 +32,7 @@ const REPORTED =
 const THEIRS_TO_BUILD =
   "Nothing was reported, because this person builds: they can add what is missing from this chat. Say what it takes in dbt and in the Cube model, and offer to do it now, with their say before anything is published. Don't say the Dipper team was told.";
 
-export function gapTool(runtime: Runtime, { feedback, now }: GapReports): ToolRegistration {
+export function gapTool(runtime: Runtime, gaps: GapReports | undefined): ToolRegistration {
   return defineTool({
     name: REPORT_GAP,
     description: GAP_DESCRIPTION,
@@ -41,9 +41,10 @@ export function gapTool(runtime: Runtime, { feedback, now }: GapReports): ToolRe
     replay: "safe",
     execute: async (args, api, context) => {
       const { person } = await callContext(runtime, api, context);
-      if (builds(person)) {
+      if (builds(person) || gaps === undefined) {
         return { output: [{ type: "text", text: THEIRS_TO_BUILD }] };
       }
+      const { feedback, now } = gaps;
       await feedback.reportGap({
         at: now().toISOString(),
         person: personKey(person.email),

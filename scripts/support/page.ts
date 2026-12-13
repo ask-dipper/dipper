@@ -9,6 +9,7 @@ interface Subscription {
 declare global {
   interface Window {
     dipperSupportEvents: (message: Subscription) => Promise<unknown[]>;
+    dipperSupportImage?: (path: string) => Promise<Blob>;
   }
 }
 
@@ -73,7 +74,7 @@ export function connectEvents(origin: string): void {
 }
 
 // The web page may request Ask operations. Only an isolated content script may
-// answer the native host's identity checks and run allowlisted workspace commands.
+// answer the native host's identity checks and run workspace commands as the signed-in person.
 export function pageRequests(
   origin: string,
   valid: typeof record,
@@ -139,6 +140,21 @@ export function connectPage(
     }
     const values: unknown[] = answer;
     return values;
+  };
+  // The browser loads <img> URLs outside fetch. Supply a local blob for
+  // images in this tab so even a history reload never asks the workspace.
+  window.dipperSupportImage = async (path) => {
+    const reply = await call({ method: "GET", path });
+    const image: unknown = valid(reply) && reply["ok"] === true ? reply["result"] : null;
+    if (
+      !valid(image) ||
+      typeof image["base64"] !== "string" ||
+      typeof image["mimeType"] !== "string"
+    ) {
+      throw new Error("Image unavailable.");
+    }
+    const bytes = Uint8Array.from(atob(image["base64"]), (letter) => letter.charCodeAt(0));
+    return new Blob([bytes], { type: image["mimeType"] });
   };
   events(origin);
   const original = window.fetch.bind(window);

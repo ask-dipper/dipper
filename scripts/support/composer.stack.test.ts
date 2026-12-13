@@ -2,7 +2,14 @@
 import { expect, test, onTestFinished } from "bun:test";
 import { chromium } from "playwright";
 import { toolEnv } from "@dipper/core";
-import { composerSends, composerText } from "./composer.ts";
+import {
+  composerSends,
+  composerText,
+  clickAction,
+  editorAction,
+  attached,
+  gesture,
+} from "./composer.ts";
 import { record } from "./relay.ts";
 
 async function composer() {
@@ -35,7 +42,7 @@ test("reads metric decorations, mentions, skills and paragraph breaks without ch
 test("only a matching, one-time, trusted send can continue the approved chat", async () => {
   const { page, editor } = await composer();
   const capture = await page.evaluateHandle<ReturnType<typeof composerSends>>(
-    `(${composerSends.toString()})(${record.toString()},${composerText.toString()})`,
+    `(${composerSends.toString()})(${record.toString()},${composerText.toString()},${clickAction.toString()},${editorAction.toString()},${attached.toString()},${gesture.toString()})`,
   );
   const take = async (id: string, text: string) =>
     capture.evaluate((guard, request) => guard.take(request), {

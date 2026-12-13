@@ -81,7 +81,7 @@ export function macDialogs(target: Target, model: string, show = confirm): Dialo
         title: "Use Pi for this chat on this Mac?",
         info: `${
           who
-        }\n\nOpenAI receives this question, your follow-ups and workspace results under your personal subscription (${
+        }\n\nOpenAI receives this question, your follow-ups, workspace context, results, images and CSV samples under your personal subscription (${
           model
         }). You won’t be asked again in this chat. Drafts still need approval.${jev === true ? `\n\n${notice}` : ""}\n\nOnly continue if this workspace permits that.`,
         button: "Start chat",

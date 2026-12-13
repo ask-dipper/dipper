@@ -1,4 +1,4 @@
-// The CLI email is a check on Dipper's answer, never an identity passed to the workspace.
+// The expected email pins this tab. Only the workspace session establishes identity.
 import { Session } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import Type from "typebox";

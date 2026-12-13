@@ -1,7 +1,7 @@
 // The `plan` tool (concept/chat.md#plans): the agent writes the steps of a longer job, and the chat
 // shows them as a checklist that each later call replaces. Like `ask`, it belongs to the in-app
 // agent and isn't a command: it changes nothing but what the conversation shows.
-import { runCommand, type Context } from "@dipper/core";
+import { runAs, type AgentContext } from "../support/context.ts";
 import { LoadRun } from "@dipper/core/browser";
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import Type from "typebox";
@@ -54,8 +54,8 @@ const { status } = LoadRun.properties;
 const Read = Type.Object({ status });
 
 /** How a run stands, read as the person with run.get. */
-async function lookAt(run: string, as: Context): Promise<RunLook> {
-  const envelope = await runCommand("run.get", { run }, as);
+async function lookAt(run: string, as: AgentContext): Promise<RunLook> {
+  const envelope = await runAs("run.get", { run }, as);
   if (envelope.ok) {
     return Value.Check(Read, envelope.result)
       ? { found: true, status: envelope.result.status }

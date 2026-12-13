@@ -1,9 +1,17 @@
 // Native Node strips types before these self-contained functions are written.
 // Only the exact workspace origin and a public Chrome native host name go into JS.
+import { frames } from "./frames.ts";
 import { connectEvents, connectPage, pageRequests } from "./page.ts";
-import { composerSends, composerText } from "./composer.ts";
+import {
+  composerSends,
+  composerText,
+  clickAction,
+  editorAction,
+  attached,
+  gesture,
+} from "./composer.ts";
 import { record, relay, workspaceRead } from "./relay.ts";
-import { developerTabs, worker, acceptPage } from "./worker.ts";
+import { developerTabs, worker, acceptPage, nativePort, closeDeveloperTab } from "./worker.ts";
 
 export function extensionFiles(
   origin: string,
@@ -20,7 +28,7 @@ export function extensionFiles(
     manifest_version: 3,
     name: "Dipper Pi",
     description: `Open Ask with Pi on this Mac for ${url.hostname}.`,
-    version: "1.1.0",
+    version: "1.2.0",
     key,
     permissions: ["nativeMessaging", "declarativeNetRequestWithHostAccess"],
     host_permissions: matches,
@@ -34,8 +42,8 @@ export function extensionFiles(
   return {
     "manifest.json": JSON.stringify(manifest, null, 2),
     "page.js": `(${connectPage.toString()})(${site},${pageRequests.toString()},${connectEvents.toString()},${record.toString()});`,
-    "relay.js": `(${relay.toString()})(${site},${record.toString()},${workspaceRead.toString()},${composerSends.toString()},${composerText.toString()});`,
-    "worker.js": `(${worker.toString()})(${site},${JSON.stringify(host)},${record.toString()},${developerTabs.toString()},${acceptPage.toString()});`,
+    "relay.js": `(${relay.toString()})(${site},${record.toString()},${workspaceRead.toString()},${composerSends.toString()},${composerText.toString()},${clickAction.toString()},${editorAction.toString()},${attached.toString()},${gesture.toString()});`,
+    "worker.js": `(${worker.toString()})(${site},${JSON.stringify(host)},${record.toString()},${developerTabs.toString()},${acceptPage.toString()},${frames.toString()},${nativePort.toString()},${closeDeveloperTab.toString()});`,
     "start.html": '<!doctype html><title>Opening Dipper Pi</title><script src="start.js"></script>',
     "start.js": 'chrome.runtime.sendMessage("start");',
   };

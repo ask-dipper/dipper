@@ -111,3 +111,23 @@ test("blocks the hosted route before navigation, isolates one tab and keeps the 
   await setImmediate();
   expect(rules).toHaveLength(0);
 });
+
+test("carries large uploads and image replies across bounded native frames without exposing a partial message", async () => {
+  const { native, onConnect, onClicked } = extension();
+  onClicked.fire(undefined);
+  await setImmediate();
+  const page = port();
+  onConnect.fire(page);
+  await setImmediate();
+  const value = { type: "page", data: { upload: "£🪿".repeat(230_000) } };
+  page.onMessage.fire(value);
+  await setImmediate();
+  const frames = native.sent.slice(1);
+  expect(frames.length).toBeGreaterThan(1);
+  for (const frame of frames) {
+    expect(Buffer.byteLength(JSON.stringify(frame))).toBeLessThanOrEqual(1024 * 1024);
+    expect(page.sent).toEqual([]);
+    native.onMessage.fire(frame);
+  }
+  expect(page.sent).toEqual([value]);
+});

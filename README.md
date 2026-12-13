@@ -145,7 +145,7 @@ Use `--model` for another model available through the same Pi subscription.
 1. In regular Google Chrome, open `chrome://extensions`, turn on Developer mode and choose
    **Load unpacked**. Select the **Dipper Pi** folder printed by the command. Pin Dipper Pi.
 2. Sign in normally in the tab it opens. The email must match a developer with admin or support
-   access. The Mac checks the session against the email and never supplies a user to the server.
+   access. The Mac and the server both check the email against your signed-in session.
 3. Check for **PI** on the extension, then use Ask. Review the native Mac prompt once per
    chat. In that chat, press Enter or click Send in the Ask box to send follow-ups without
    another prompt. Each draft still needs your approval. If the badge is missing or says
@@ -163,11 +163,19 @@ checkout and keeps conversation history in memory until you close the tab. Keep 
 checkout and its dependencies available. Closing the tab before disabling or reloading
 the extension avoids switching back to hosted chat.
 
-OpenAI receives your approved text, page and app names, conversation and workspace results
-under your personal plan. The local agent masks contact details in command results. The
-hosted workspace authorizes and runs each command and records it as web activity. Developer
-chat supports text, a limited set of reads and separately confirmed draft edits. Review and
-publish drafts in Dipper. Files, images and routines are unavailable in this mode.
+Developer chat uses the same tools, commands, skills and permission cards as Ask.
+The server checks your current access on every call and records commands as chat activity.
+You can open an app, change your theme, use charts, make drafts and approve changes in Ask.
+Features that need another service still need it on the workspace. For example, code and
+statistics need an isolated sandbox. Background work never runs on your Pi subscription.
+
+Use it only when the workspace permits sending this data to your personal provider.
+OpenAI receives your messages, attached images, conversation, workspace context, visible
+skills, app selections and command results. The Mac masks contact details in command
+results. A CSV goes to the workspace for use in this conversation. The model receives
+the file name, header and a sample of its rows. Images in chat history stay on the Mac.
+For a PNG download, the workspace draws only the selected chart and drops its copy after
+rendering. Ratings and comments go to the workspace without the conversation text.
 
 Jev is off by default. With the workspace owner's permission, put only your
 `DIPPER_TYPESAFE_API_KEY` and `DIPPER_JEV_DISCOVERY=1` in

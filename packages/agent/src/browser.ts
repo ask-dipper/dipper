@@ -451,6 +451,18 @@ export const PageContext = Type.Object({
 });
 export type PageContext = Static<typeof PageContext>;
 
+/** A message holds text, images, CSV files, or any of them together. */
+export const NewMessage = Type.Object({
+  text: Type.String({ maxLength: 20_000 }),
+  typed: Type.Optional(Type.String({ maxLength: 20_000 })),
+  images: Type.Optional(Type.Array(Attachment, { maxItems: MAX_IMAGES })),
+  files: Type.Optional(Type.Array(CsvFile, { maxItems: MAX_FILES })),
+  bar: Type.Optional(BarSelection),
+  node: Type.Optional(DriverNodeSelection),
+  page: Type.Optional(PageContext),
+  requestId: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
+});
+
 const displayKeys = Object.keys(ToolDisplay.properties).filter((key): key is keyof ToolDisplay =>
   Object.hasOwn(ToolDisplay.properties, key),
 );

@@ -89,6 +89,7 @@ function OptionButton({
       type="button"
       disabled={disabled}
       role={multi ? "checkbox" : "radio"}
+      data-dipper-option={label}
       aria-checked={chosen}
       onClick={onClick}
       className={cn(
@@ -343,6 +344,7 @@ export function QuestionsForm({ open, onAnswer }: QuestionsFormProps): ReactNode
   return (
     <form
       ref={form}
+      data-dipper-questions={open.id}
       aria-label="The agent's questions"
       className="flex min-w-0 flex-col gap-3 rounded-[20px] border bg-card p-4 shadow-card"
       onSubmit={(event) => {

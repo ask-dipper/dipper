@@ -74,9 +74,13 @@ export async function withSkill(runtime: Runtime, email: string, text: string): 
   if (name === undefined || name === "new") {
     return text;
   }
+  const hasText = text.slice(name.length + 1).trim() !== "";
+  if (runtime.workspace !== undefined) {
+    const block = await runtime.workspace.post("__skill", { name, hasText });
+    return typeof block === "string" ? `${text}\n\n${block}` : text + UNAVAILABLE;
+  }
   const context = await runtime.contextOf(email);
   const skill = (await skillsFor(context)).find((each) => each.name === name);
-  const hasText = text.slice(name.length + 1).trim() !== "";
   return skill === undefined ? text + UNAVAILABLE : `${text}\n\n${skillBlock(skill, hasText)}`;
 }
 

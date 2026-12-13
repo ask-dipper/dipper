@@ -1,22 +1,50 @@
 import { expect, onTestFinished, test } from "bun:test";
+import { commandsFor } from "@dipper/core";
+import type { SystemMessage } from "@earendil-works/pi-ai";
 import { createModels } from "@earendil-works/pi-ai/models";
 import {
   fauxAssistantMessage,
   fauxProvider,
   fauxToolCall,
 } from "@earendil-works/pi-ai/providers/faux";
+import { TYPED_COMMANDS, toolName } from "../command-runtime/command-names.ts";
 import { startSupportAgent } from "./agent.ts";
+import type { Workspace } from "./commands.ts";
 
 const email = "support@dipper.dev";
+
+function fixtureSite(post: Workspace["post"]): Workspace["post"] {
+  return async (name, input, options) => {
+    if (name === "__profile") {
+      return Promise.resolve({
+        email,
+        role: "developer",
+        admin: false,
+        support: true,
+        groups: ["everyone"],
+        timezone: "America/New_York",
+        web: true,
+      });
+    }
+    if (name === "__prompt") {
+      return Promise.resolve({ brand: "Acme context", skills: "Approved skills" });
+    }
+    return post(name, input, options);
+  };
+}
 
 async function open() {
   const faux = fauxProvider();
   const models = createModels();
   models.setProvider(faux.provider);
   const calls: string[] = [];
-  const control = { active: true, requests: 0 };
+  const control: { active: boolean; requests: number; prompt?: SystemMessage | undefined } = {
+    active: true,
+    requests: 0,
+  };
   faux.setResponses([
-    () => {
+    (context) => {
+      control.prompt = context.messages.find((item) => item.role === "system");
       control.requests++;
       return fauxAssistantMessage(fauxToolCall("query_run", { measures: ["sales.net_revenue"] }), {
         stopReason: "toolUse",
@@ -45,15 +73,15 @@ async function open() {
         return Promise.resolve();
       },
       approveDraft: async () => Promise.resolve(false),
-      post: async (name, input) => {
+      post: fixtureSite(async (name, input) => {
         calls.push(`${name} ${JSON.stringify(input)}`);
         return Promise.resolve({ ok: true, result: { value: 41200, buyer: "guest@example.org" } });
-      },
+      }),
     },
   });
   onTestFinished(async () => agent.close());
   const { id } = await agent.create(email);
-  return { agent, id, control, calls };
+  return { agent, id, control, calls, faux };
 }
 
 test("Pi Durable uses the remote query tool, native history and page context without a local client", async () => {
@@ -66,11 +94,63 @@ test("Pi Durable uses the remote query tool, native history and page context wit
   await agent.idle(email, id);
   expect(calls).toEqual(['query.run {"measures":["sales.net_revenue"]}']);
   expect(control.requests).toBe(2);
+  const sections = control.prompt?.sections ?? {};
+  expect(sections["brand-context"]).toContain("Acme context");
+  expect(sections["skills"]).toContain("Approved skills");
+  const allowed = commandsFor({
+    surface: { name: "chat" },
+    person: { email, role: "developer", admin: false, support: true, groups: ["everyone"] },
+  });
+  const names = Object.entries(sections)
+    .filter(([key]) => key === "commands" || key.startsWith("commands-"))
+    .flatMap(([, text]) => [...(text ?? "").matchAll(/^Commands: (.+)$/gm)])
+    .flatMap(([, line = ""]) => line.split(", "));
+  expect(names.toSorted()).toEqual(
+    allowed
+      .map(({ name }) => name)
+      .filter((name) => !TYPED_COMMANDS.includes(name))
+      .toSorted(),
+  );
+  expect(new Set(control.prompt?.toolsAdded?.map(({ name }) => name))).toEqual(
+    new Set([
+      ...TYPED_COMMANDS.map(toolName),
+      "run_command",
+      "ask",
+      "ask_together",
+      "plan",
+      "report_gap",
+    ]),
+  );
   const detail = await agent.get(email, id);
   expect(JSON.stringify(detail?.history)).toContain("Revenue was 41,200.");
   expect(JSON.stringify(detail)).not.toContain("guest@example.org");
   expect(await agent.get("someone@acme.com", id)).toBeUndefined();
-  expect(agent.seesImages()).toBe(false);
+  expect(agent.seesImages()).toBe(true);
+});
+
+test("Pi also offers the deferred publish tool once the chat reads a model draft", async () => {
+  const { agent, id, faux, calls } = await open();
+  const tools = new Set<string>();
+  const input = { kind: "metric", name: "orders.big_orders" };
+  faux.setResponses([
+    fauxAssistantMessage(fauxToolCall("run_command", { command: "draft.get", input }), {
+      stopReason: "toolUse",
+    }),
+    (context) => {
+      for (const message of context.messages) {
+        if (message.role === "system") {
+          for (const { name } of message.toolsAdded ?? []) {
+            tools.add(name);
+          }
+        }
+      }
+      return fauxAssistantMessage("Done.");
+    },
+  ]);
+  await agent.send(email, id, { text: "Look at the big orders draft" });
+  await agent.idle(email, id);
+  expect(calls).toEqual([`draft.get ${JSON.stringify(input)}`]);
+  expect(tools.has("publish_cube_drafts")).toBe(true);
 });
 
 test("no provider call after the support session ends", async () => {
@@ -107,7 +187,7 @@ test("an account-specific provider failure stays out of the browser and never fa
     models,
     workspace: {
       check: async () => Promise.resolve(),
-      post: async () => Promise.reject(new Error("Unexpected command")),
+      post: fixtureSite(async () => Promise.reject(new Error("Unexpected command"))),
       approveDraft: async () => Promise.resolve(false),
     },
   });
@@ -153,14 +233,14 @@ test("local discovery sees only the opening words and preloads only allowed remo
         );
         return Promise.resolve({ ok: true, probabilities });
       },
-      post: async (name, input) => {
+      post: fixtureSite(async (name, input) => {
         calls.push(name);
         return Promise.resolve(
           JSON.stringify(input).includes("app.list")
             ? { ok: true, result: { description: "Preloaded sample", buyer: "guest@example.org" } }
             : { ok: false, error: { code: "forbidden", message: "Private restriction" } },
         );
-      },
+      }),
     },
   });
   onTestFinished(async () => agent.close());
@@ -172,7 +252,7 @@ test("local discovery sees only the opening words and preloads only allowed remo
   expect(decisions).toHaveLength(1);
   expect(decisions[0]).toMatchObject({ state: "Which apps?" });
   expect(JSON.stringify(decisions)).not.toMatch(
-    /Expanded text|Private page|Follow up|source\.add:|query\.run:|Preloaded sample/,
+    /Expanded text|Private page|Follow up|token\.create:|query\.run:|Preloaded sample/,
   );
   expect(calls).toEqual(["command.describe", "command.describe"]);
   expect((await agent.get(email, id))?.discovery).toEqual({

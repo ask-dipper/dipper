@@ -12,7 +12,7 @@ import { labeled } from "../hooks/results.ts";
 import { commitMessage, type Message } from "../conversations/messages.ts";
 import { dipperNote } from "../content/notes.ts";
 import { matchPhrase, PHRASE_ENTRY, type Phrase, type SettledPhrase } from "./phrases.ts";
-import type { Runtime } from "../runtime.ts";
+import { chatContext, type Runtime } from "../runtime.ts";
 import { textBlocks } from "../content/blocks.ts";
 import { RUN_COMMAND } from "../command-runtime/command-names.ts";
 import { ranCommand } from "../command-runtime/run.ts";
@@ -45,7 +45,7 @@ async function ranPhrase(
   runtime: Runtime,
   { email, conversation, phrase }: { email: string; conversation: Conversation; phrase: Phrase },
 ): Promise<{ readonly callId: string; readonly blocks: string[] } | undefined> {
-  const person = await runtime.contextOf(email);
+  const person = await chatContext(runtime, email);
   const as = { ...person, origin: { conversation: String(conversation.id) } };
   const { command: name, input } = phrase;
   const { envelope, result } = await ranCommand(runtime, { name, input, as });
