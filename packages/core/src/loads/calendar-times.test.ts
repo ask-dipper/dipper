@@ -33,6 +33,16 @@ describe("wall-clock load times", () => {
     ]);
   });
 
+  it("keeps the native daily and weekly spring start after a temporary pause", () => {
+    const value = { pauseUntil: "2026-03-08T06:30:00Z" };
+    const now = new Date("2026-03-08T06:00:00Z");
+    for (const cron of ["30 2 * * *", "30 2 * * 0"]) {
+      expect(possibleStarts({ ...base, cron, value }, now, 1)).toEqual([
+        "2026-03-08T07:00:00.000Z",
+      ]);
+    }
+  });
+
   it("finds the later folded start even when its unshifted rule was yesterday", () => {
     const shifted = { rules: [{ start: "23:40" }], offsetMinutes: 90 };
     expect(next(shifted, "2026-11-01T05:50:00Z", 2)).toEqual([

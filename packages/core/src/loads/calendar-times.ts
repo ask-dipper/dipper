@@ -195,7 +195,8 @@ function scheduledWindows({ value, cron }: CalendarTiming) {
   const rules = value.rules ?? [baseWindow(cron)];
   // Resetting a daily or weekly preset restores Dagster's native behavior:
   // a missing local start runs at the end of the gap. Calendar windows skip it.
-  const preset = Object.keys(value).length === 0 && rules[0]?.everyMinutes === undefined;
+  const preset =
+    Object.keys(value).every((key) => key === "pauseUntil") && rules[0]?.everyMinutes === undefined;
   return { rules, preset };
 }
 

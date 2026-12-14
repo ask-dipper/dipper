@@ -79,8 +79,8 @@ function Review({ plan }: { readonly plan: CalendarPreview }): ReactNode {
         </section>
       ))}
       <p className="pt-3 text-xs text-fg-2">
-        Times that don’t exist when clocks change are skipped. Repeated times run once, at the later
-        time.
+        Custom windows skip missing times and use the later occurrence of a repeated time. A daily
+        or weekly preset can run at the end of a clock gap.
       </p>
     </div>
   );
