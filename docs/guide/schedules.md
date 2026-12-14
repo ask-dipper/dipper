@@ -1,80 +1,116 @@
 ---
-title: Schedules
+title: Schedule a data refresh
 for: developers
 commands: [load.list, load.schedule, load.schedule.preview, load.schedule.apply, load.cadence.preview, load.cadence.set, load.time.set, source.schedule.add, run.cancel]
 ---
 
-# Schedules
+# Schedule a data refresh
 
-## What you get
+Choose how often each source refreshes: every few minutes for orders during
+a sale, once a night for an ad platform that only reports daily. The schedule
+keeps working with chat closed. You can still [start a load by hand](load-data.md).
 
-Decide when data should refresh. Ask in chat or use **Data health → Loads**. The schedule
-keeps working when the chat is closed.
+**Who can do this:** Anyone can see whether a schedule is on. Developers change
+schedules in **Data health** or by asking in chat.
 
-## Who can do it
+## Set a schedule
 
-Developers change schedules. Everyone can see when a load runs and whether it is on.
+1. Open **Data health** from your account menu, scroll to **Loads** and find
+   the source. If it has no schedule, choose **Add schedule** where available
+   or ask in chat. A new refresh starts off.
+2. Choose how often to refresh. The options depend on the source. A star marks
+   the recommended interval. A warning means a refresh could come due before
+   the previous one finishes.
+3. For a daily or weekly refresh, ask to set the time. Check
+   the time zone before you confirm:
 
-## Steps
+   > Refresh orders at 6 am New York time every day. What time is that on our schedule?
 
-- **Turn one schedule on or off.** Open its frequency in the table or ask in chat
-  (`load.schedule`). The refresh and each audit have separate switches. An audit checks
-  older data for corrections. It waits while its refresh is off. Switching the refresh back
-  on doesn't restart an audit you turned off. Queued and running work continues unless you
-  cancel that run separately (`run.cancel`).
-- **Pick a regular frequency.** Choose a preset in the table or use `load.cadence.preview`
-  then `load.cadence.set`. A star marks the recommended speed for a library connector.
-  Faster runs can overlap. For daily or weekly runs, including audits, ask to set a time
-  like 06:30 (`load.time.set`). Moving faster than daily removes the regular refresh time.
-  Moving to daily or weekly removes the separate daily audit and its time.
-- **Choose your own times.** Open **Advanced schedule** on a row or **Manage schedules**
-  above the table. For example, start at 00:17 every four hours on weekdays. Add a second
-  window for weekends. Windows start at the time you enter and stop before the end time.
-  Split overnight hours at midnight. Turn off a window to keep it for later, or remove it.
-  Removing the last window leaves no scheduled starts. It doesn’t remove the source.
-  Choose a time zone and list any dates to skip. A monthly run on the 31st skips shorter
-  months. The first weekday means Monday to Friday, not a holiday calendar.
-- **Pause or skip.** Select the schedules, including audits if you want everything to wait.
-  Apply **Skip the next start** more than a minute before the start so the scheduler
-  has time to reload. Or pause until a local date and time and resume early if needed.
-  **Run now** starts the current refresh, not a separate repair of older data. You
-  can also run an audit while its refresh is off. Neither action ends a pause or
-  turns a schedule on.
-  Missed starts don't run again. Loads that track days catch up over later runs, but a
-  past snapshot can't be recreated.
-- **Coordinate loads.** Shift several schedules by the same number of minutes or stagger
-  them. Or choose **After loads** instead of fixed times. Choose inputs from the same
-  scheduler location as the receiving load. Each input's latest regular run
-  must succeed that day in the receiving schedule's time zone. An audit can wait for
-  its own refresh. Audits, repairs and history loads don't count as inputs. A retry
-  won't start the receiving schedule twice that day. If yesterday’s run started just
-  before midnight, the schedule still waits for the source’s minimum interval.
-- **Review and apply.** Check the changes, upcoming local starts and warnings before
-  applying once. Custom windows skip missing times when clocks go forward and use the
-  second occurrence when clocks go back. Without a custom schedule, a daily or weekly
-  preset can run at the end of a clock gap. In chat, Dipper reads `load.list`, previews the changes with
-  `load.schedule.preview`, then uses that preview's version with `load.schedule.apply`.
-- **Change your mind.** Open **Manage schedules** with nothing selected and choose
-  **Undo last change** to review reversing the last batch. Or choose **Restore regular
-  timing** on selected schedules to remove their custom timing, exceptions and pauses.
-- **Add the first schedule.** On an eligible source, choose **Add schedule** and a frequency,
-  or ask in chat (`source.schedule.add`). Its new refresh starts off. A connection's first
-  schedule applies to all tabs without their own schedules. Edit a tab to give it its own
-  timing without changing other tabs.
+4. Review the change and switch the schedule on. Then
+   [check when the next run is due](runs-and-the-queue.md).
 
-## What changes and where
+For [Google Sheets](google-sheets.md), a connection’s first schedule applies to
+all tabs without their own schedules. Change one tab’s timing to give it a
+schedule of its own without changing the others.
 
-Dagster remembers the switches. Dipper saves timing changes in your brand's `client.yaml`
-under your name. One batch makes one commit. Dipper checks each schedule after reloading.
+## Choose your own times
 
-## If it goes wrong
+Open **Advanced schedule** on a row or **Manage schedules** above the table.
+For example, start at 00:17 every four hours on weekdays. Add a second window
+for weekends. Choose a time zone and list any dates to skip.
 
-- **No advanced controls.** The connected load service must offer editable calendars.
-  An externally managed schedule may only offer an on/off switch.
-- **Too frequent.** Each source has a shortest allowed gap between runs. It applies across
-  all enabled windows together, even over midnight. Space the starts farther apart.
+- Windows include the start time but stop before the end time. Split overnight
+  hours at midnight. Disable a window to keep it for later, or remove it.
+  Removing the last window leaves no automatic starts. It keeps the source.
+- A monthly run on the 31st skips shorter months. The first weekday means
+  Monday to Friday, not a holiday calendar.
+- Custom windows skip missing times when clocks go forward and use the second
+  occurrence when clocks go back. A daily or weekly preset can run at the end
+  of a clock gap, including after a temporary pause.
+
+## Manage audits separately
+
+An **audit** rereads older data to catch changes, such as an order edited
+the day after it was placed. Each audit has its own switch and timing.
+An enabled audit waits while its refresh is off. Switching the refresh back
+on doesn’t restart an audit you turned off.
+
+Going faster than daily removes the fixed refresh time. Going back to daily
+or weekly removes the separate daily audit and its time.
+
+## Pause or skip starts
+
+Select the schedules to pause, including audits if you want everything to wait.
+Apply **Skip the next start** more than a minute before the start so the scheduler
+has time to reload. Or pause until a local date and time and resume early if
+needed. Off schedules stay off.
+
+- Switching off or pausing a schedule doesn’t cancel queued or running work.
+  Cancel a specific run separately.
+- **Run now** starts the current refresh, not a separate repair of older data.
+  You can run an audit while its refresh is off. Neither action ends a pause
+  or turns a schedule on.
+- Missed starts don’t run again. Loads that track days catch up over later runs,
+  but a past snapshot can’t be recreated.
+
+## Coordinate loads
+
+Shift several schedules by the same number of minutes or stagger their starts.
+Or choose **After loads** instead of fixed times. Choose inputs from the same
+scheduler location as the receiving load. Each input’s latest regular run must
+succeed that day in the receiving schedule’s time zone. An audit can wait for
+its own refresh. Audits, repairs and history loads don’t count as inputs.
+
+Retrying an input won’t start the receiving schedule twice that day. If yesterday’s
+run started just before midnight, the schedule still waits for the source’s minimum
+interval. Table builds that follow loads have a separate automatic trigger. They
+show as **After loads** or **Not scheduled** if that trigger is off.
+
+## Review or undo a change
+
+Check each schedule’s old and new timing, upcoming local starts and warnings
+before applying once. In chat, Dipper asks you to confirm the whole batch
+and checks that the settings still match what you reviewed.
+
+Dipper saves timing changes in `client.yaml` under your name, in one commit
+per batch. The loading service remembers the switches. Dipper checks each
+schedule after reloading.
+
+Open **Manage schedules** with nothing selected and choose **Undo last change**
+to review reversing the last batch. Or choose **Restore regular timing** on
+selected schedules to remove their custom timing, exceptions and pauses.
+
+## Troubleshooting
+
+- **No advanced controls.** The loading service must offer editable calendars.
+  An externally managed schedule may only offer an on/off switch. Some sources
+  only load by hand.
+- **Too frequent.** The source’s shortest allowed gap applies across all enabled
+  windows together, even over midnight. Space the starts farther apart.
 - **A preset is unavailable.** Edit the custom timing instead, or reset it first.
-- **Someone made another edit.** Save any pending changes to `client.yaml` separately,
-  then review the current settings again. Undo never replaces a newer edit to the file.
-- **A change didn't take.** Dipper tries to restore the whole batch and tells you if it
-  can't confirm the result. Check Data health before trying again.
+- **Someone made another edit.** Save pending changes to `client.yaml` separately,
+  then review the current settings again. Undo never replaces a newer edit.
+- **Your change didn’t take effect.** Dipper tries to restore the whole batch
+  and tells you if it can’t confirm the result. Check Data health before retrying.
+- **A refresh was skipped.** Scheduled refreshes pause for a source while its
+  [history load](load-history.md) runs.

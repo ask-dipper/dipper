@@ -10,6 +10,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Breaking: Developers can preview, change and undo load schedules in chat and Data health. `load.schedule.preview` and `load.schedule.apply` support custom times, pauses, staggering and dependencies. `load.list` shows editable calendars and eligible sources that can get a first schedule in Data health. `load.schedule` and `load.cadence.set` no longer switch companion audits. Upgrade step: upgrade Pipelines first for advanced timing, and switch each audit explicitly in scripts that used to rely on changing the refresh.
 
+- Ask Dipper how to do a task or what it can do for you. `docs.search` finds articles and commands available on your connection. `docs.get` reads the same articles as the docs site, which opens from Docs in the avatar menu and matches the version you run. Upgrade step: none.
+
 - Data health no longer lists Lake Move and Lake Rollback as loads, so nobody starts a lake move with Run now. Upgrade step: none.
 
 - Breaking: Discover shows active connectors first, then groups the rest by key status. Connector listings now include a `connector` summary with `active`, `total` and `key`. Their `status` reports key presence instead of unused counts. Upgrade step: reload open Discover tabs, allow the new field in strict catalogue readers and use `connector.get` for source dependencies.

@@ -57,6 +57,8 @@ const READS = [
   "run.wait",
   "guide.list",
   "guide.get",
+  "docs.search",
+  "docs.get",
   "usage.status",
   "view.open",
   "command.list",

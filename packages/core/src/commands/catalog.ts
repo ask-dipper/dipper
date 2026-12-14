@@ -103,6 +103,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     feedback: "File an issue with the Dipper team about a problem in Dipper.",
   }),
   ...cliTask("guide", {
+    docs: "Search Dipper’s documentation and read an article with the commands you can use.",
     guide: "List and read Dipper's built-in guide pages.",
     command: "List command groups, a group's commands, and one command's details.",
   }),

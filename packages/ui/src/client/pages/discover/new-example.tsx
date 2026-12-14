@@ -39,7 +39,7 @@ export function NewExample({ category, close }: Props): ReactNode {
           placeholder={
             alert
               ? "Warn me if daily orders fall below target."
-              : "Summarise last week’s orders on Monday morning."
+              : "Summarize last week’s orders on Monday morning."
           }
           value={intent}
           maxLength={3000}

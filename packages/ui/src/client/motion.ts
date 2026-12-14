@@ -33,5 +33,6 @@ export const isReduced = (): boolean => window.matchMedia(REDUCED).matches;
 
 /** Whether the person asked their system for reduced motion. */
 export function useReducedMotion(): boolean {
-  return useSyncExternalStore(onReduced, isReduced);
+  // Static pages render the resting mark before a browser can tell us its preference.
+  return useSyncExternalStore(onReduced, isReduced, () => true);
 }

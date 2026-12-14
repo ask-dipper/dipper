@@ -89,6 +89,8 @@
   "dbt.snapshot.remove": "ad4657b9",
   "dimension.draft": "d179c2c4",
   "discover": "b32b05d3",
+  "docs.get": "f6d6c820",
+  "docs.search": "13460508",
   "draft.check": "1691affb",
   "draft.check.get": "927f70c1",
   "draft.discard": "b1dbcb3d",

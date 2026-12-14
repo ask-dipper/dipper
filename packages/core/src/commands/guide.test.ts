@@ -42,7 +42,7 @@ describe("guide.get", () => {
   it("loads a page with its file and text", async () => {
     const got = await runCommand("guide.get", { name: "load-data" }, as("omar@acme.com"));
     const commands: unknown = expect.arrayContaining(["load.start"]);
-    const text: unknown = expect.stringContaining("## Steps");
+    const text: unknown = expect.stringContaining("## Start a load");
     expect(got).toMatchObject({
       ok: true,
       result: {
