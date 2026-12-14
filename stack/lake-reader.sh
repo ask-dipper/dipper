@@ -33,7 +33,11 @@ printf '%s\n' "DUCKLAKE_DATA_PATH=$DUCKLAKE_DATA_PATH" \
   "DIPPER_LAKE_VOLUME=$DIPPER_LAKE_VOLUME" \
   "DIPPER_LAKE_READER_SETTINGS_HOST_PATH=$DIPPER_LAKE_READER_SETTINGS_HOST_PATH" >>"$tmp"
 mv "$tmp" "$file"
-stack/client.sh docker compose up -d --build --no-deps --force-recreate --wait cube
+# Insert the client's Cube settings after the base and before lake overrides.
+stack/client.sh bash -s <<'UP'
+COMPOSE_FILE=${COMPOSE_FILE%%:*}:-:${COMPOSE_FILE#*:} \
+  bash stack/cube-settings.sh docker compose up -d --build --no-deps --force-recreate --wait cube
+UP
 if [[ $1 == disk ]]; then
   # Check all restored files as the running reader, including old snapshots.
   stack/client.sh docker compose exec -T cube node -e '
