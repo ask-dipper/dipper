@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, onTestFinished, test } from "bun:test";
-import { contextFor, readTestStack, runCommand } from "@dipper/core";
+import { type Context, contextFor, readTestStack, runCommand } from "@dipper/core";
 import { LiveApp, NoteList } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import { makeAcmeRepo } from "./acme-repo.ts";
@@ -50,6 +50,14 @@ test("Acme keeps the promotion scenario in review and shows Sam the published pl
   expect(await runCommand("app.draft.get", { app }, maya)).toMatchObject({
     result: { review: { changes } },
   });
+  await checkNotes(maya, sam);
+  await makeAcmeRepo(config.repoDir, { reset: true });
+  await seedDemo(maya, { reset: true });
+  expect(await read("B3")).toMatchObject({ result: { cells: [{ result: 0.1 }] } });
+  expect((await maya.drafts?.get(app))?.draft).toBeUndefined();
+}, 60000);
+
+async function checkNotes(maya: Context, sam: Context) {
   const shared = await runCommand("note.list", {}, sam);
   if (!shared.ok) {
     throw new Error(shared.error.message);
@@ -95,5 +103,31 @@ test("Acme keeps the promotion scenario in review and shows Sam the published pl
   expect(notes).toHaveLength(26);
   expect(await runCommand("note.list", { home: "app:margins" }, maya)).toMatchObject({
     result: { notes: [{ type: "Instruction" }] },
+  });
+}
+
+test("demo resumes setup before preview or sharing and skips archived dashboards", async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), "acme-retry-"));
+  onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
+  const config = { ...readTestStack(), dataDir, repoDir: join(dataDir, "repo") };
+  await makeAcmeRepo(config.repoDir);
+  const maya = await contextFor(config, "maya@acme.com", { name: "cli" });
+  const sam = await contextFor(config, "sam@acme.com", { name: "cli" });
+  const app = "promotion-plan";
+  const title = "Setting up Acme promotion plan";
+  expect(await runCommand("app.workbook.create", { app, title }, maya)).toMatchObject({ ok: true });
+  await seedDemo(maya);
+  expect(await runCommand("app.set", { app, title, visibility: "restricted" }, maya)).toMatchObject(
+    { ok: true },
+  );
+  expect(
+    await runCommand("app.set", { app: "inventory-health", archived: true }, maya),
+  ).toMatchObject({ ok: true });
+  await seedDemo(maya);
+  expect(await runCommand("app.get", { app }, sam)).toMatchObject({
+    result: { title: "Promotion plan" },
+  });
+  expect(await runCommand("note.list", { home: "app:inventory-health" }, maya)).toMatchObject({
+    result: { notes: [] },
   });
 }, 60000);

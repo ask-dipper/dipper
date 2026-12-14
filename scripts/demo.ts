@@ -13,6 +13,8 @@ import { Value } from "typebox/value";
 import { notes } from "./demo-notes.ts";
 
 const app = "promotion-plan";
+// Only the final, atomic rename and share removes this setup marker.
+const settingUp = "Setting up Acme promotion plan";
 const sheetId = "sheet-1";
 const source = {
   layout: "flat",
@@ -55,10 +57,7 @@ async function command(context: Context, name: string, input: unknown) {
   return reply.result;
 }
 
-async function createPlan(context: Context) {
-  await command(context, "app.workbook.create", { app, title: "Promotion plan" });
-  const opened = Value.Parse(LiveApp, await command(context, "app.get", { app }));
-  const revision = opened.workbook?.revision;
+async function fillPlan(context: Context, revision: number) {
   const preview = Value.Parse(
     WarehousePreview,
     await command(context, "app.workbook.preview", { app, revision, source }),
@@ -89,44 +88,89 @@ async function createPlan(context: Context) {
     throw new Error("Expected a review for the protected staffing estimate.");
   }
   await command(context, "app.publish", { app, version: saved.draft.version });
-  await command(context, "app.set", { app, visibility: "workspace" });
 }
 
-async function ensurePlan(context: Context) {
+// acme:reset has already replaced the repo, so app.discard cannot open the old
+// workbook. Clear just its orphaned draft, using the version we actually read.
+async function clearPlanDraft(context: Context) {
+  const store = context.drafts;
+  const stored = await store?.get(app);
+  if (stored?.draft?.workbook && (await store?.update(app, stored.version, null)) === undefined) {
+    throw new Error("The promotion draft changed during reset. Please retry.");
+  }
+}
+
+async function ensurePlan(context: Context, reset: boolean) {
   const existing = await runCommand("app.get", { app }, context);
-  if (existing.ok) {
-    if (
-      !Value.Check(LiveApp, existing.result) ||
-      existing.result.workbook?.ranges?.some((range) => range.name === "orders_over_capacity") !==
-        true
-    ) {
-      throw new Error(
-        "Acme already has a different or unfinished promotion-plan app. Run pnpm web to inspect it before trying the demo again.",
-      );
+  if (!existing.ok) {
+    if (existing.error.code !== "not_found") {
+      throw new Error(existing.error.message);
     }
+    if (reset) {
+      await clearPlanDraft(context);
+    }
+    await command(context, "app.workbook.create", { app, title: settingUp });
+  }
+  const opened = Value.Parse(
+    LiveApp,
+    existing.ok ? existing.result : await command(context, "app.get", { app }),
+  );
+  const ready = opened.workbook?.ranges?.some((range) => range.name === "orders_over_capacity");
+  if (opened.title !== settingUp && ready === true) {
     return;
   }
-  if (existing.error.code !== "not_found") {
-    throw new Error(existing.error.message);
-  }
-  await createPlan(context);
+  await finishPlan(context, opened, ready === true);
 }
 
-export async function seedDemo(context: Context): Promise<void> {
-  await ensurePlan(context);
+async function finishPlan(context: Context, opened: LiveApp, ready: boolean) {
+  const book = opened.workbook;
+  if (
+    opened.title !== settingUp ||
+    opened.owner !== context.person.email ||
+    !book ||
+    opened.draft
+  ) {
+    throw new Error(
+      "Run pnpm web to inspect the existing promotion-plan app before trying the demo again.",
+    );
+  }
+  if (!ready) {
+    const first = book.sheets[0];
+    if (book.sheets.length !== 1 || first?.id !== sheetId || Object.keys(first.cells).length > 0) {
+      throw new Error("The unfinished promotion plan was edited. Run pnpm web to inspect it.");
+    }
+    await fillPlan(context, book.revision);
+  }
+  await command(context, "app.set", { app, title: "Promotion plan", visibility: "workspace" });
+}
+
+async function addNote(context: Context, { check, ...note }: (typeof notes)[number]) {
+  // Recreate Acme’s history through the normal commands. Dipper computes expiry
+  // using today's date when the library opens, just as it does for any other note.
+  const at = context.now().getTime() - (check?.daysAgo ?? 0) * 86400000;
+  const then = { ...context, now: () => new Date(at) };
+  const saved = await runCommand("note.save", note, then);
+  if (!saved.ok) {
+    if (saved.error.code === "not_found" || saved.error.code === "forbidden") {
+      console.warn(`Skipping “${note.title}”: ${note.home} is unavailable.`);
+      return;
+    }
+    throw new Error(saved.error.message);
+  }
+  const { id, version } = Value.Parse(NoteDetail, saved.result);
+  if (check) {
+    await command(then, check.command, { id, version, evidence: check.evidence });
+  }
+}
+
+export async function seedDemo(context: Context, { reset = false } = {}): Promise<void> {
+  await ensurePlan(context, reset);
   const library = Value.Parse(NoteList, await command(context, "note.list", {}));
-  for (const { check, ...note } of notes) {
+  for (const note of notes) {
     if (library.notes.some((item) => item.home === note.home && item.title === note.title)) {
       continue;
     }
-    // Recreate Acme’s history through the normal commands. Dipper computes expiry
-    // using today's date when the library opens, just as it does for any other note.
-    const at = context.now().getTime() - (check?.daysAgo ?? 0) * 86400000;
-    const then = { ...context, now: () => new Date(at) };
-    const { id, version } = Value.Parse(NoteDetail, await command(then, "note.save", note));
-    if (check) {
-      await command(then, check.command, { id, version, evidence: check.evidence });
-    }
+    await addNote(context, note);
   }
 }
 
@@ -136,5 +180,7 @@ if (import.meta.main) {
   if (config.repoDir !== join(acme, "repo") || config.dataDir !== acme) {
     throw new Error("The demo only runs on local Acme.");
   }
-  await seedDemo(await contextFor(config, "maya@acme.com", { name: "cli" }));
+  await seedDemo(await contextFor(config, "maya@acme.com", { name: "cli" }), {
+    reset: process.argv.includes("--reset"),
+  });
 }

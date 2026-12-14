@@ -34,7 +34,7 @@ if [[ $reset -eq 1 ]]; then
 fi
 
 pnpm stack
-stack/client.sh node scripts/demo.ts
+stack/client.sh node scripts/demo.ts "$@"
 
 cat <<'EOF'
 
