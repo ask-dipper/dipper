@@ -26,7 +26,11 @@ export interface Download {
 }
 
 /** What the exports running say, the last one's failure, and a way to run one. */
-function useExports() {
+export function useExports(): {
+  problem: string | undefined;
+  working: ReadonlySet<string>;
+  run: (item: Download) => () => void;
+} {
   const [problem, setProblem] = useState<string>();
   const [working, setWorking] = useState<ReadonlySet<string>>(new Set());
   const run = (item: Download) => (): void => {
@@ -113,17 +117,12 @@ export function DownloadMenu({ items, whole = false }: DownloadMenuProps): React
   );
 }
 
-export function ExportMenu({
-  id,
-  dataset,
-}: {
-  id: string;
-  dataset?: string | undefined;
-}): ReactNode {
+/** The CSV and PNG downloads a component can run on the current page. */
+export function useComponentDownloads(id: string, dataset?: string): readonly Download[] {
   const { app, inputs, api } = usePage();
   const { exportDataset, exportApp } = api;
   if (exportDataset === undefined || exportApp === undefined) {
-    return null;
+    return [];
   }
   const csv = (name: string): Download => ({
     label: "CSV",
@@ -141,5 +140,16 @@ export function ExportMenu({
       download(file.filename, file.type, fromBase64(file.base64));
     },
   };
-  return <DownloadMenu items={dataset === undefined ? [png] : [csv(dataset), png]} />;
+  return dataset === undefined ? [png] : [csv(dataset), png];
+}
+
+export function ExportMenu({
+  id,
+  dataset,
+}: {
+  id: string;
+  dataset?: string | undefined;
+}): ReactNode {
+  const items = useComponentDownloads(id, dataset);
+  return items.length === 0 ? null : <DownloadMenu items={items} />;
 }

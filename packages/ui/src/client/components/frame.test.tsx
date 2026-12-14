@@ -2,6 +2,7 @@ import type { App, DatasetResult } from "@dipper/core/browser";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "bun:test";
 import { startsDrag } from "../layout/edit/handle.ts";
+import { InspectionProvider, type Inspector } from "../inspection.tsx";
 import { PageChatProvider } from "../page-chat.ts";
 import { fakeApi, THEME } from "../../../test/client/fake-api.ts";
 import { AppView } from "../app-view/app-view.tsx";
@@ -49,6 +50,13 @@ const whole: DatasetResult = { ...cutComparison, comparison: null };
 
 const NOTICE = "Showing the first 10,000 rows. Download the CSV for all of them.";
 
+/** Opens a card's "⋯" menu and picks an item. */
+async function pickAction(trigger: HTMLElement, item: string): Promise<void> {
+  fireEvent.keyDown(trigger, { key: "Enter" });
+  const menuItem = await screen.findByRole("menuitem", { name: item });
+  fireEvent.click(menuItem);
+}
+
 describe("Frame", () => {
   it("asks the chat about a component, by the title it shows", async () => {
     const askAbout = vi.fn();
@@ -70,13 +78,51 @@ describe("Frame", () => {
       </PageChatProvider>
     );
     const { container, rerender } = render(view(titled));
-    const ask = await screen.findByRole("button", { name: "Ask about this" });
-    expect(startsDrag(ask, container)).toBe(false);
-    fireEvent.click(ask);
+    const trigger = await screen.findByRole("button", { name: "Actions for Orders" });
+    expect(startsDrag(trigger, container)).toBe(false);
+    await pickAction(trigger, "Ask about this");
     expect(askAbout).toHaveBeenCalledWith({ id: "orders", title: "Orders" });
     rerender(view({ ...app, layout: { fill: { id: "orders", type: "table", dataset: "whole" } } }));
-    fireEvent.click(await screen.findByRole("button", { name: "Ask about this" }));
+    await pickAction(
+      await screen.findByRole("button", { name: "Actions for Orders Count" }),
+      "Ask about this",
+    );
     expect(askAbout).toHaveBeenLastCalledWith({ id: "orders", title: "Orders Count" });
+  });
+
+  it("folds Context into the hover-revealed card actions menu", async () => {
+    const inspect = vi.fn();
+    const inspector: Inspector = {
+      id: undefined,
+      reading: false,
+      inspect,
+      previous: undefined,
+      follow: vi.fn(),
+      close: vi.fn(),
+      read: vi.fn(),
+      ask: undefined,
+    };
+    const api = fakeApi({ runDataset: async () => Promise.resolve(whole) });
+    const titled: App = {
+      ...app,
+      layout: { fill: { id: "orders", type: "table", dataset: "whole", title: "Orders" } },
+    };
+    render(
+      <InspectionProvider value={inspector}>
+        <AppView
+          app={titled}
+          theme={THEME}
+          weekStart="monday"
+          timezone="America/New_York"
+          api={api}
+        />
+      </InspectionProvider>,
+    );
+    const trigger = await screen.findByRole("button", { name: "Actions for Orders" });
+    // Hidden at rest on hover-capable devices so cards don't show stray buttons.
+    expect(trigger.parentElement?.className).toContain("[@media(hover:hover)]:opacity-0");
+    await pickAction(trigger, "Context");
+    expect(inspect).toHaveBeenCalledWith("component:sales:orders");
   });
 
   it("shows a heading for a note only when it has a title", async () => {
@@ -126,7 +172,7 @@ describe("Frame", () => {
     );
     await screen.findByRole("alert");
     expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Ask about this" }));
+    await pickAction(screen.getByRole("button", { name: "Card actions" }), "Ask about this");
     expect(chat.askAbout).toHaveBeenCalledWith({ id: "trend", title: "trend" });
   });
 
@@ -136,7 +182,12 @@ describe("Frame", () => {
       <AppView app={app} theme={THEME} weekStart="monday" timezone="America/New_York" api={api} />,
     );
     await screen.findAllByText(/./);
-    expect(screen.queryByRole("button", { name: "Ask about this" })).toBeNull();
+    const trigger = screen.getAllByRole("button", { name: /^Actions for / })[0];
+    if (trigger === undefined) {
+      throw new Error("Expected a card actions button.");
+    }
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    expect(screen.queryByRole("menuitem", { name: "Ask about this" })).toBeNull();
   });
 
   it("says when a component's dataset has rows left out, in every component that uses it", async () => {

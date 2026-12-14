@@ -1,20 +1,15 @@
-// The box every component draws in: its title, "Ask about this", export menu, a notice when its dataset has rows
-// left out, and its own loading, error, and restricted states, so one failed dataset leaves the
-// rest of the page working (concept/interface.md#shared-states).
-import { InspectButton } from "../inspection.tsx";
+// The box every component draws in: its title, hover actions menu, a notice when its dataset has
+// rows left out, and its own loading, error, and restricted states, so one failed dataset leaves
+// the rest of the page working (concept/interface.md#shared-states).
 import { ROW_LIMIT } from "@dipper/core/browser";
-import { MessageCircleIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "../../vendor/shadcn/button.tsx";
 import { formatCount } from "../data/format.ts";
 import { MetricTitle } from "./metric-card.tsx";
-import { usePageChat } from "../page-chat.ts";
 import { CardTitle } from "./edit/card-title.tsx";
 import { CardMenu } from "./edit/menu.tsx";
 import { useEdit } from "../data/app-edit.ts";
 import { usePage } from "../page.ts";
-import { AlertMe } from "./alert/alert-me.tsx";
-import { ExportMenu } from "./exports.tsx";
+import { CardActions } from "./card-actions.tsx";
 
 const CUT_NOTICE = `Showing the first ${formatCount(ROW_LIMIT)} rows. Download the CSV for all of them.`;
 
@@ -117,23 +112,9 @@ function Bar({ id, title, dataset, metric, status, look }: BarProps): ReactNode 
       {look === LOOK.bare ? null : <Heading id={id} title={title} metric={metric} />}
       <div data-no-drag className={look.actions}>
         {status}
-        {editing ? null : (
-          <>
-            <ComponentContext id={id} title={title} />
-            <AskAbout id={id} title={title} />
-            <AlertMe dataset={dataset} title={title} />
-            <ExportMenu id={id} dataset={dataset} />
-          </>
-        )}
+        {editing ? null : <CardActions id={id} title={title} dataset={dataset} />}
       </div>
     </header>
-  );
-}
-
-function ComponentContext({ id, title }: { id: string; title: string | undefined }) {
-  const { app } = usePage();
-  return (
-    <InspectButton id={`component:${app.id}:${id}`} label={`Context for ${title ?? id}`} iconOnly />
   );
 }
 
@@ -168,30 +149,5 @@ export function Frame(props: FrameProps): ReactNode {
     <CardMenu id={id} title={menuTitle(props)}>
       {card}
     </CardMenu>
-  );
-}
-
-/**
- * "Ask about this" (concept/chat.md, "Context"): opens the chat with the component in the ask
- * box. Like the export menu it shows on hover, and not at all where there is no chat.
- */
-function AskAbout({ id, title }: { id: string; title: string | undefined }): ReactNode {
-  const askAbout = usePageChat()?.askAbout;
-  if (askAbout === undefined) {
-    return null;
-  }
-  return (
-    <Button
-      variant="ghost"
-      size="icon-xs"
-      aria-label="Ask about this"
-      title="Ask about this"
-      className="[@media(hover:hover)]:opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-      onClick={() => {
-        askAbout({ id, title: title ?? id });
-      }}
-    >
-      <MessageCircleIcon />
-    </Button>
   );
 }
