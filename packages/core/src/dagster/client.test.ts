@@ -162,6 +162,8 @@ describe("list", () => {
       "dbt_check",
       "google_sheets_tabs",
       "google_sheets_tab_drop",
+      "lake_move",
+      "lake_rollback",
       ...Object.keys(NON_LOAD_JOBS),
     ]);
     dagster.replies.push({ body: jobListing("orders_load", ...jobs) });
