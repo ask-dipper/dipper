@@ -5,10 +5,11 @@ Dipper ships a guide for the people who use it: how Dipper builds a pipeline, an
 ## The pages
 
 - **Plain words.** A page is written for someone who has never built a data pipeline. It names the commands a step uses, and says what the person gets, never how the system does it.
-- **The same five headings on every page,** in this order: What you get, Who can do it, Steps, What changes and where, If it goes wrong. So a person and the agent find the same thing in the same place.
+- **An opening, then the page's own headings.** Under its title a page opens with a paragraph that says what the person gets, with no heading. After that, each heading names a task or a question that page answers. A page says what an action changes only where it changes something, beside the step that does it. End with Troubleshooting only when there are genuine failures or fixes to offer — lighter pages end naturally when the topic is done.
+- **Callouts.** A paragraph that starts with a bold **Who can do this:** or **Warning:** is a callout, which the website draws as a card. Task guides put **Who can do this:** straight after their opening; overview, orientation, and troubleshooting pages skip it when permissions belong naturally in the body instead.
 - **Who it is for.** Each page says `for: everyone` or `for: developers` in its front matter. A developers' page is shown to developers and the support account, the people who build ([access](access.md#roles)), and answered as missing to anyone else, as a skill a person can't run is.
 - **Its commands.** Each page lists the commands its steps use. A test fails when a page names a command Dipper doesn't have, or uses one in its text that it doesn't list.
-- **Honest about holes.** Where a step can't be done from Dipper yet, such as loading a tool's history, the page says so under "If it goes wrong" and says who does it.
+- **Honest about holes.** Where a step can't be done from Dipper yet, such as loading a tool's history, the page says so under Troubleshooting and says who does it.
 - **Dipper's commands only.** A page describes what a person does in Dipper. Running [Pipelines](https://github.com/ask-dipper/pipelines) by hand is in Pipelines' own docs, so each repo's docs stand on their own. The overview says what a workspace without Pipelines can and can't do.
 
 ## Reading them
@@ -17,7 +18,8 @@ Dipper ships a guide for the people who use it: how Dipper builds a pipeline, an
 - **`guide.get`** loads one page as Markdown.
 - Both are read commands for everyone, on every surface: the in-app agent, the CLI, and external MCP.
 - **The agent reads before it explains.** Its rules tell it to load a step's page before it says how the step is done or who can do it, so its account of the path is the one written down.
-- Not built yet: a Help page in the web app that draws the same files.
+- **The docs site** draws the same files as a website. Each Dipper server serves the copy built with its own version at `/docs`, so the articles describe the Dipper that client runs. The [avatar menu](interface.md#avatar-menu) opens it. It holds no client data and needs no sign-in.
+- Proposed: one hosted site where a reader picks the version.
 
 ## The skill
 

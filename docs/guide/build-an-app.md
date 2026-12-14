@@ -1,0 +1,92 @@
+---
+title: Create and publish a dashboard
+for: everyone
+commands: [app.list, app.get, app.create, app.add_answer, app.edit, app.check, app.draft.get, app.draft.undo, app.publish, app.discard, app.history, app.restore_version, app.set, app.remove]
+---
+
+# Create and publish a dashboard
+
+A dashboard saves you from asking the same question every week. Build one from
+a chart you already have in chat, add the filters your team needs, and publish it
+when it’s ready. In Dipper, a dashboard is one kind of **app**, so you’ll see
+both words.
+
+You build in a **draft**. Nobody else sees your changes until you publish, so
+you can experiment freely.
+
+**Who can do this:** Editors and developers can create apps. To change an app someone else made, you
+also need to be able to open it. If its owner has locked it, only the owner and
+admins can edit it.
+
+## Build a dashboard from a chart
+
+1. [Ask a question](ask-a-question.md) that gives you a chart worth keeping.
+   For example:
+
+   > Show daily orders for the last four complete weeks as a line chart.
+
+2. Open the answer’s **…** menu and choose **Add to app…**. Pick an existing
+   app, or enter a title for a new one (such as *Weekly sales*) and choose
+   **Create**. Your new dashboard opens as a draft — you’ll see a **Draft** mark
+   beside its title, with your chart highlighted on the page.
+3. Build it out by asking in chat. Dipper updates the draft while you watch:
+
+   > Add a date filter that changes this chart, and add a total for the same dates.
+
+   Try changing the filter to make sure both the chart and the total respond. To
+   move or resize a chart by hand, or tweak a title, choose **Edit**, make your
+   change and choose **Done**.
+4. Choose **Review** at the top of the page. You’ll see every change made since
+   the last publish and who made it. Because editors share one draft per app,
+   the list can include colleagues’ edits too — undo anything that shouldn’t go
+   live yet.
+5. Choose **Publish**. The button shows how many changes are going out, and
+   viewers immediately see the new version.
+6. [Check who can open the app](share-an-app.md). A brand-new app is visible
+   only to you and your workspace’s admins until you share it.
+
+Starting without a chart? [Use an app template](app-templates.md), or choose
+**Apps → New app** and describe the dashboard you want in chat.
+
+## How drafts and publishing work
+
+![Editors work together in a shared draft while viewers see the published app. Review checks every change before Publish makes it live, and restoring an older version from History loads back into the draft.](diagram:draft-lifecycle)
+
+Each app has one shared draft. Viewers keep seeing the last published version
+until someone publishes. Publishing sends the whole draft, including other
+editors’ changes, which is why Review is worth a careful read.
+
+Publishing doesn’t change who can open the app. If you have several related
+dashboards — such as orders, returns and marketing — you can also
+[group them into a hub](hubs.md) with shared filters.
+
+## History, locking and archiving
+
+Open the app’s **…** menu to manage a published dashboard over time:
+
+- **Restore an older version:** Choose **History…** (available on dashboards,
+  not spreadsheets) to see every published change with who made it. Restoring a
+  version loads it into the app’s draft rather than publishing it straight away,
+  so you can review it first — and it keeps the app’s current owner, lock and
+  sharing settings. If the draft already has unpublished changes, Dipper asks
+  whether to discard them first.
+- **Lock an app:** The app’s owner or an admin can choose **Lock…** to stop
+  other editors from editing, publishing or archiving a key dashboard (choose
+  **Unlock…** to reopen it).
+- **Archive or delete:** Choose **Archive…** to hide a dashboard without losing
+  it — editors can bring it back anytime from **Apps → Archived → Restore**.
+  Choose **Delete app…** only to remove it permanently; Dipper blocks deletion
+  while a draft is open, a hub includes the app or a spreadsheet depends on it.
+
+## Troubleshooting
+
+- **No Add to app?** Check [your role](access.md). Some charts can’t be added:
+  one drawn from an analysis or from earlier results stays in chat. Ask for
+  a chart of a defined metric instead.
+- **Publish is unavailable.** Read the problems listed in **Review** and fix
+  them, or ask Dipper to. If someone changed the draft while you were reading
+  it, Review shows the new version. Check it and publish again.
+- **A warning says the app changed outside Dipper.** Publishing replaces those
+  outside changes with your draft. Check with whoever made them first.
+- **You want to start over.** Choose **Discard draft…** in Review, then confirm
+  with **Discard**. This drops every unpublished change, including other editors’.

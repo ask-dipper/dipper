@@ -59,7 +59,7 @@ function Manage({ example, close }: Props) {
             });
           }}
         >
-          Customise in chat
+          Customize in chat
         </Button>
       )}
       {sharing && (

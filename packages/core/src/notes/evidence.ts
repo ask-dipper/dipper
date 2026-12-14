@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { textRank, words } from "../text-rank.ts";
 import { mentionsIn } from "../chat/mentions.ts";
 import { visibleNotes } from "./access.ts";
 import { noteContext, conversationEntries, type NoteContext, type ObjectEntry } from "./objects.ts";
@@ -46,32 +47,6 @@ function noteSource(note: NoteView): Source {
   };
 }
 
-const common = new Set(
-  "about after and are before can could did does explain for from has have how into more our please see show that the their them there these this was what when where which why with would you your".split(
-    " ",
-  ),
-);
-function words(text: string): Set<string> {
-  const all = text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [];
-  return new Set(
-    all
-      .filter((word) => !common.has(word))
-      .map((word) => (word.length > 4 ? word.replace(/s$/u, "") : word)),
-  );
-}
-function rank(note: NoteView, terms: Set<string>): number {
-  const names = words(note.title);
-  const body = words(note.body);
-  let total = 0;
-  for (const word of terms) {
-    if (names.has(word)) {
-      total += 3;
-    } else if (body.has(word)) {
-      total += 1;
-    }
-  }
-  return total;
-}
 function named(input: Lookup): Set<string> {
   const scope = new Set(input.scope);
   const app = input.scope?.find((id) => id.startsWith("app:"))?.slice(4);
@@ -134,7 +109,7 @@ function select(ctx: NoteContext, input: Lookup, ids: Set<string>, notes: NoteVi
   const terms = words(input.text);
   const references = others
     .filter((n) => n.inclusion === "Reference")
-    .map((note) => ({ note, score: rank(note, terms) }))
+    .map((note) => ({ note, score: textRank(note.title, note.body, terms) }))
     .filter((row) => row.score >= 2)
     .sort((a, b) => b.score - a.score)
     .slice(0, 10)

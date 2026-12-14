@@ -1,39 +1,57 @@
 ---
-title: Make it chartable
+title: Make a table chartable
 for: developers
 commands: [mart.list, mart.get, cube.draft, draft.preview, draft.publish, query.run]
 ---
 
-# Make it chartable
+# Make a table chartable
 
-## What you get
+A reporting table is just rows. Nobody can ask Dipper about it yet, because
+Dipper doesn’t know what to count. This last stage is where you say: these
+rows are orders, the number people want is the count, they can split it by
+channel, and the Sales team may see it.
 
-Numbers people can ask Dipper for and put on apps, from the table you built.
+That definition is called a **cube**. Once it’s published, its numbers appear
+on the [Metrics page](metrics.md), in chat and in the dashboard builder. It’s
+also the reason two people asking the same question get the same answer.
 
-## Who can do it
+**Who can do this:** Developers build cubes. Before you publish, agree with the people who’ll use
+the numbers on two things: exactly what each [metric](metrics.md) counts, and
+which groups should see it.
 
-Developers.
+## Define the numbers
 
-## Steps
+1. Ask Dipper to look at the [reporting table](shape-tables.md). Confirm what
+   one row represents and which columns it has.
+2. Describe the numbers and how people can break them down:
 
-1. **Read the table** with `mart.get`. Only columns it describes can be used.
-2. **Say what you want from it:** what one row is, which numbers to count (such as orders or
-   revenue), what to split them by (such as channel), which date they are counted by, and which
-   groups should see them. Dipper never picks the groups for you.
-   Fields can come from more than one table. To put product fields on order lines, say so, and
-   Dipper looks up the products table in the same cube, matching each line to one product.
-3. **Draft and preview.** `cube.draft` saves it, and `draft.preview` shows a card with the cube's
-   metrics, dimensions, key check, numbers, and who would see them. In chat, Dipper adds what
-   one row represents, any non-obvious rules, and warnings before you publish.
-4. **Publish** with `draft.publish`. Then ask for a number to check it.
+   > Each row is an order. Count orders by the day they were placed.
+   > Let the Sales group split the count by channel.
 
-## What changes and where
+   If you need a field from another table, such as a product’s category, say
+   how the two match. Be precise: each order line should match exactly one
+   product, or totals will be counted twice.
+3. Read the draft’s preview. Check the metrics, the fields people can group by,
+   the sample numbers, who has access and any warnings. Look closely at rules
+   that include or exclude records, such as leaving out test orders.
+4. Publish. Then test it against something you trust. Ask Dipper for a number
+   you already know — like last month’s order count — and compare it with your
+   Shopify report. Finally, [check the freshness time](freshness.md).
 
-One file under `model/cubes/` in your brand's repo, saved under your name.
+## After you publish
 
-## If it goes wrong
+Dipper saves the definition, under your name, in `model/cubes/` in your
+workspace’s files. The numbers are available as soon as it’s published, and
+only to the groups you named.
 
-- **A column is refused.** It isn't described in the table yet. Add it there first
-  ([Shape tables](shape-tables.md)).
-- **Nobody else sees the numbers.** Only the groups you named do. Change who sees them, or add
-  people to a group.
+Changing a published metric’s definition changes every chart that uses it. Tell
+the people who rely on it before you do.
+
+## Troubleshooting
+
+- **Dipper refuses a column.** The column has no description in the reporting
+  table. [Add one there](shape-tables.md) first.
+- **A colleague can’t see the numbers.** Check which groups you named and
+  whether they’re in one. See [roles and access](access.md).
+- **The number doesn’t match your source tool.** Compare dates, time zones and
+  exclusions before assuming the data is wrong.

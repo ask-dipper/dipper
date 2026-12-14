@@ -1,72 +1,68 @@
 ---
 title: Build a connector
 for: developers
-commands: [source.pipe.draft, source.pipe.test, source.key.form, draft.check, draft.check.get, draft.publish, source.pipe.get, source.pipe.diagnose, source.pipe.remove, source.data.remove, run.wait, run.cancel, dbt.remove]
+commands: [source.pipe.draft, source.pipe.test, source.key.form, draft.check, draft.check.get, draft.publish, draft.discard, source.pipe.get, source.pipe.diagnose, source.pipe.diagnose.get, source.pipe.remove, run.wait, run.cancel]
 ---
 
 # Build a connector
 
-For a tool the library doesn't cover. Dipper writes the connector with you from the tool's API
-docs.
+Your help desk, your returns app or your 3PL probably isn’t in
+[Dipper’s connector library](connect-a-tool.md). If the tool has an **API**,
+a documented way for other software to read its data, Dipper can build
+a connector for it. You point Dipper at the documentation and say what you
+need. It writes the connector, and you test it on a sample before any of it
+goes live.
 
-## What you get
+**Who can do this:** Developers build, test and publish connectors. Before you start, have two
+things ready: a link to the tool’s API documentation, and someone who can
+create an access key for you in that tool.
 
-A connector of your own, saved in your brand's repo, that loads the tool's data like any other.
+## Build and test the connector
 
-## Who can do it
+1. Ask Dipper for the connector, and be specific about the data you want:
 
-Developers.
+   > Build a connector for our help desk. Load tickets and replies, but leave
+   > out attachments. Here’s the link to the API documentation.
 
-## Steps
+2. Read the draft Dipper comes back with. It lists the web addresses the
+   connector will contact, how it signs in and which lists of data it reads.
+   Most tools need only settings. For an awkward one, Dipper may write a small
+   piece of Python and test it without contacting the tool.
+3. Open the key form, check the addresses your key will be sent to and enter
+   the key. **Enter your key only in the form, never in chat.**
+4. Ask for a test load. Dipper reads up to 1,000 rows from each list into
+   a separate test area. Look at the tables, the columns and the sample rows.
+   Is it the data you expected?
+5. Mark the personal data. For each table, confirm which columns hold details
+   such as names, addresses or emails. Dipper suggests answers but needs your
+   decision, because these columns are protected from then on.
+6. Review the tested version and publish it. Then [load the data](load-data.md)
+   and check it before you switch on its [schedule](schedules.md).
 
-1. **Draft it.** Tell Dipper which tool. It reads the tool's API docs and writes the connector as
-   settings: where the API is, how it signs in, and which lists to fetch. `source.pipe.draft` saves
-   the draft. Nothing loads yet.
-2. **Only if settings aren't enough,** Dipper writes a small piece of Python for one list, and
-   tries it offline first with `source.pipe.test`.
-3. **Enter the key** in the form `source.key.form` shows, as for any tool.
-4. **Run a test load.** `draft.check`, with the kind `source.pipe`, loads a small sample, at most
-   1,000 rows from each list, into a test area that nothing else reads. `run.wait` waits for it,
-   and `draft.check.get` shows each table, its columns, and a few sample rows.
-5. **Decide what is personal data.** For every table, say which columns hold a name, an email, an
-   address, or the like. Dipper asks. It never decides for you.
-6. **Publish.** `draft.publish` saves the connector and switches on its load, with a daily
-   schedule that starts off.
+## What publishing changes
 
-Then [load the data](load-data.md).
+Nothing live changes until you publish. Drafts and test loads stay in their
+test area, which Dipper clears when you publish or discard the draft.
 
-**To unpublish a connector,** ask Dipper in the chat, such as "unpublish the Helpdesk connector".
-Dipper asks you first, then takes it out with `source.pipe.remove`. To remove it with everything
-made on it, follow the steps in [Connect a tool](connect-a-tool.md): this is the step that turns
-it off. Then `source.data.remove` deletes the data it loaded, by the connector's name.
+Publishing saves the connector in your workspace’s files, under `pipes/`, and
+adds it to `client.yaml`. It also records the new raw tables and which columns
+are personal. The schedule starts switched off.
 
-## What changes and where
+To stop a published connector, [unpublish it](remove-a-source.md). The key and
+the data it loaded stay until you remove them.
 
-- The draft and the test load touch nothing anyone reads.
-- Discarding the draft, or publishing it, deletes the copy Dipper saved for its test loads, and the
-  test area its test loads wrote. A test load of the draft that is still running stops first.
-- Publishing adds `pipes/<name>.yaml` to your brand's repo, lists the connector in `client.yaml`,
-  and writes a file that tells the table-building step about the raw tables and their personal data.
-- Unpublishing deletes those files and the connector's Python, and takes it out of `client.yaml`,
-  in one change. Its loads and schedule stop. The data it already loaded stays in the warehouse
-  until `source.data.remove`, and its key stays saved.
+## Troubleshooting
 
-## If it goes wrong
-
-- **The test load is queued.** It waits its turn behind other runs. See
-  [Runs and the queue](runs-and-the-queue.md).
-- **Sample rows show "(masked)".** Only people with the `pii` scope see sample values before the
-  personal-data decision is made.
-- **Publish says to check first.** The test load must have passed for the exact version of the
-  draft you are publishing. Run it again after any change.
-- **The key needs replacing after publishing.** This may not work from the form yet. Ask whoever
-  hosts your Dipper.
-- **Its load starts failing after it was published.** `source.pipe.get` shows the connector as it
-  was published, and `source.pipe.diagnose` tries it again into the test area. See
-  [When something goes wrong](when-something-goes-wrong.md).
-- **Dipper won't unpublish a connector.** Something still needs it, and Dipper names what:
-  - One of your brand's tables reads its raw tables. `dbt.remove` takes that table out first,
-    after anything that reads it.
-  - A load of it is waiting or running. `run.cancel` stops it, or wait for it to end.
-- **Freshness never shows for this data.** A connector you built doesn't report how up to date it
-  is yet. See [Freshness](freshness.md).
+- **Sample values are masked.** Until you’ve made the personal-data decisions,
+  only people allowed to read personal data see the real values.
+- **Publish asks for another check.** You changed the draft after testing it.
+  Test again. Dipper publishes only a version that passed.
+- **Loads fail after publishing.** Ask Dipper to diagnose the connector. It
+  reruns a test in the test area and reports what the tool replied. See
+  [Troubleshoot a run](when-something-goes-wrong.md).
+- **The form won’t replace a published key.** The key form updates keys while
+  you’re working in a draft, and refuses to overwrite a published key if the
+  draft changes web addresses or the published connector has errors. Check the
+  published connector first, or ask whoever hosts your workspace.
+- **There’s no freshness time.** Connectors you build don’t report
+  [freshness](freshness.md) yet.

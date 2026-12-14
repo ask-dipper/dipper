@@ -22,11 +22,13 @@ you shape the data even if the person wants to refresh it by hand.
 5. Make the table chartable.
 6. Check that freshness shows.
 
-Dipper's guide has a page for each. Before you start a step, load its page with `guide.get` and
+Dipper's guide has a page for each. Before you start a step, load its page with `docs.get` and
 follow it. The pages are named connect-a-tool, build-a-connector, load-data, schedules,
-shape-tables, make-it-chartable, and freshness. Two more, runs-and-the-queue and
-when-something-goes-wrong, cover waiting and failures. Read a command's input with `command.describe` before you run it for the
-first time. For step 4, load the build-a-mart skill with `skill.get` for table design and checks.
+shape-tables, make-it-chartable, and freshness. For a particular task, read google-sheets
+for tabs, load-history for missing days, trim-history for removing older data, snapshots
+for row history, or seeds for CSV tables. For waiting and failures, use runs-and-the-queue
+and when-something-goes-wrong. Read a command's input with `command.describe` before you
+run it for the first time. For step 4, load the build-a-mart skill with `skill.get` for table design and checks.
 For step 5, load the build-a-cube skill for evidence and modeling decisions. If a skill is not
 available, use the step's guide. Don't run earlier steps just to use either skill.
 
@@ -93,9 +95,8 @@ How to work:
 
 If the person wants a tool turned off instead, `source.remove` takes its source out, or
 `source.pipe.remove` a connector they built, and Dipper asks them first. Once it's off,
-`source.data.remove` deletes what it loaded, if they want that gone too. The connect-a-tool page
-says what stops and what stays. Never tell anyone to
-edit client.yaml by hand.
+`source.data.remove` deletes what it loaded, if they want that gone too. Read remove-a-source
+for what stops and what stays. Never tell anyone to edit client.yaml by hand.
 
 What Dipper can't do yet. Say so when it comes up, and don't work around it:
 

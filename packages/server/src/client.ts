@@ -10,12 +10,14 @@ import { reportError } from "./telemetry/log.ts";
 /** The browser app's package, a sibling of this one in every checkout. */
 const UI_DIR = fileURLToPath(new URL("../../ui/", import.meta.url));
 const DIST_DIR = fileURLToPath(new URL("../../ui/dist", import.meta.url));
+const DOCS_DIR = fileURLToPath(new URL("../../ui/docs/dist", import.meta.url));
 
 /**
  * With a developer's server, Vite serves the app and sends its reloads through that server, so
  * two of them on one machine don't compete for Vite's own reload port.
  */
 export async function mountClient(app: Express, devServer?: Server): Promise<void> {
+  mountDocs(app, DOCS_DIR);
   if (devServer !== undefined) {
     const { createServer } = await import("vite");
     const vite = await createServer({
@@ -61,6 +63,32 @@ function pagePolicy(index: string): string {
     // Tables may load HTTPS product images. Chat embeds images and the tab icon uses a data URL.
     "img-src 'self' https: data: blob:",
   ].join("; ");
+}
+
+/**
+ * The docs site built with this version, at /docs, so its articles describe the Dipper this
+ * client runs. The pages hold no client data, so reading them needs no sign-in. An address
+ * the site doesn't have is not found, instead of opening the app.
+ */
+export function mountDocs(app: Express, dist: string): void {
+  const policy = [
+    "default-src 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+    "form-action 'none'",
+    "script-src 'self'",
+    "font-src 'self' data:",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+  ].join("; ");
+  app.use("/docs", (_request, response, next) => {
+    response.setHeader("content-security-policy", policy);
+    next();
+  });
+  app.use("/docs", express.static(dist));
+  app.use("/docs", (_request, response) => {
+    response.status(404).type("text").send("Dipper has no docs page at this address.");
+  });
 }
 
 /** A file from Vite's output, or its precompressed copy under .br/ or .gzip/. */

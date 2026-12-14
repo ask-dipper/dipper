@@ -1,10 +1,10 @@
-// The guide's pages (concept/guide.md): each has the same headings, names only commands Dipper
+// The guide's pages (concept/guide.md): each opens with a paragraph under its title, names only commands Dipper
 // has, and says who it is for as the commands themselves do.
 import { describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import { mayRun } from "../command.ts";
 import { commands } from "../registry.ts";
-import { GUIDE_HEADINGS, guidePage, guidePages } from "./pages.ts";
+import { guidePage, guidePages } from "./pages.ts";
 
 const viewer = findPerson("people:\n  - { email: sam@acme.com, role: viewer }\n", "sam@acme.com");
 
@@ -15,29 +15,29 @@ describe("the guide's pages", () => {
     expect(names).toContain("context");
   });
 
-  it("each have the same headings, in order, under their title", async () => {
+  it("each open with a paragraph under their title, before any heading of their own", async () => {
     const pages = await guidePages();
     const found = pages.map((page) => ({
       name: page.name,
-      titled: page.text.startsWith(`# ${page.title}\n`),
-      headings: [...page.text.matchAll(/^## (.+)$/gmu)].map(([, heading]) => heading),
+      opens: /^[\p{L}“]/u.test(page.text.slice(`# ${page.title}\n\n`.length)),
+      titled: page.text.startsWith(`# ${page.title}\n\n`),
     }));
-    expect(found).toEqual(
-      pages.map(({ name }) => ({ name, titled: true, headings: [...GUIDE_HEADINGS] })),
-    );
+    expect(found).toEqual(pages.map(({ name }) => ({ name, opens: true, titled: true })));
   });
 
-  it("name only commands Dipper has, and every command they name in their text", async () => {
+  it("list real commands in the agent annotations and keep them out of the shared instructions", async () => {
     const known = new Set(commands.map(({ name }) => name));
-    const pages = await guidePages();
-    const found = pages.map((page) => ({
-      name: page.name,
-      unknown: page.commands.filter((name) => !known.has(name)),
-      unlisted: [...page.text.matchAll(/`([a-z_]+(?:\.[a-z_]+)+)`/gu)]
-        .map(([, name = ""]) => name)
-        .filter((name) => known.has(name) && !page.commands.includes(name)),
-    }));
-    expect(found).toEqual(pages.map(({ name }) => ({ name, unknown: [], unlisted: [] })));
+    for (const page of await guidePages()) {
+      expect(
+        page.commands.filter((name) => !known.has(name)),
+        page.name,
+      ).toEqual([]);
+      const inline = page.text.match(/\b[a-z_]+(?:\.[a-z_]+)+\b/gu) ?? [];
+      expect(
+        inline.filter((name) => known.has(name)),
+        page.name,
+      ).toEqual([]);
+    }
   });
 
   it("are for everyone only when a viewer may run a command they name", async () => {
