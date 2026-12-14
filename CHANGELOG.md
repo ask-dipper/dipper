@@ -1,12 +1,14 @@
 # Changelog
 
-Each Dipper version is one commit, tagged `v<version>` and published as a GitHub release by the
-`check` workflow once a push with entries under "## Unreleased" passes
-([docs/release-policy.md](docs/release-policy.md)). Each client pins a version in its
-`dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person
+Each passing push to `main` updates the `nightly` prerelease. Each night or on a manual run,
+the `check` workflow publishes pending entries as a stable release tagged `v<version>` after
+all checks pass ([docs/release-policy.md](docs/release-policy.md)). Each client pins a version
+in `dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person
 would notice, starting breaking ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
+
+- Hosts can opt a client into `DIPPER_VERSION=nightly` and see the running commit in Settings → Stack and at `/version`. New and existing clients keep their numbered versions by default. Upgrade step: none.
 
 ## 0.7.9
 

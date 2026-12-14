@@ -1,10 +1,9 @@
 import { readFileSync } from "node:fs";
 
-/**
- * Dipper's release: the repo's VERSION file, which a release raises (docs/release-policy.md). A
- * checkout of a release tag reports that release, and a checkout between releases the last one.
- */
-export const version: string = readFileSync(
-  new URL("../../../VERSION", import.meta.url),
-  "utf8",
-).trim();
+// restart.sh verifies each nightly checkout and names it after the resolved commit. Report that
+// build even if the tag has moved since startup. VERSION always names the last stable release.
+const root = new URL("../../../", import.meta.url);
+const nightly = /\/(nightly-[0-9a-f]{12})[0-9a-f]{28}\/$/u.exec(root.pathname);
+
+export const version: string =
+  nightly?.[1] ?? readFileSync(new URL("VERSION", root), "utf8").trim();
