@@ -243,7 +243,7 @@ function RangeTrigger({ selected }: { readonly selected: OutputInfo | undefined 
         ) : (
           <ScanIcon aria-hidden="true" className="size-4" />
         )}
-        <span className="hidden max-w-40 truncate sm:block">{selected?.name ?? "Ranges"}</span>
+        <span className="max-w-40 truncate">{selected?.name ?? "Ranges"}</span>
         <ChevronDownIcon aria-hidden="true" className="size-3.5" />
       </Button>
     </PopoverTrigger>

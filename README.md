@@ -6,6 +6,9 @@ in its own git repo as YAML and Markdown. [Pipelines](https://github.com/ask-dip
 loads the raw data and stages it; Dipper builds everything on top and can drive Pipelines' loads,
 schedules, and checks through Dagster.
 
+Open the web app on a laptop or desktop. Phones show a [notice](concept/interface.md#shared-states)
+instead of the workspace. You can still connect and use Dipper in Claude or ChatGPT on a phone.
+
 This page is the map. The rules for changing code are in [AGENTS.md](AGENTS.md), and the design is
 in the spec, [CONCEPT.md](CONCEPT.md). [ARCHITECTURE.md](ARCHITECTURE.md) draws how the parts connect and
 how the main flows run.
@@ -211,7 +214,7 @@ Before pushing, follow the [public repo safety setup](docs/publish-safely.md).
 | `pnpm e2e`        | Runs Dipper and Pipelines together on disposable local DuckLake with synthetic data ([how](docs/end-to-end-check.md)) |
 | `pnpm eval:experiment` | Compare agent configurations on Acme ([guide](docs/eval-experiments.md)) |
 | `pnpm eval`       | When you want to check the agent's answers ([how](concept/evals.md))                      |
-| `pnpm storybook`  | To look at screens without the stack                                                       |
+| `pnpm storybook`  | To preview laptop and desktop layouts without the stack                                     |
 
 Use `pnpm test <path>` for focused runs. It starts Bun with file isolation, at most three
 workers, and CI mode so a focused test (`.only`) or missing snapshot fails the run. Name a

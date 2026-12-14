@@ -2,12 +2,13 @@
 // page for someone who hasn't signed in. An MCP client sends people to /connect to sign in and
 // allow it.
 import "@fontsource-variable/plus-jakarta-sans";
-import { useCallback, useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { api } from "./api.ts";
-import { useBrowserSession } from "./browser/session.ts";
+import { api, type Session } from "./api.ts";
+import { isConnectPath, useBrowserSession } from "./browser/session.ts";
 import { showTabIcon } from "./brand/tab-icon.ts";
 import { chatApi } from "./chat/chat-api.ts";
+import { BiggerScreen } from "./states/bigger-screen.tsx";
 import { Loaded } from "./states/loaded.tsx";
 import { useLoad } from "./data/load.ts";
 import { LiveSession } from "./data/session.tsx";
@@ -19,21 +20,29 @@ import "./styles.css";
 import { startAccent } from "./theme/accent.ts";
 import { startMode } from "./theme/mode.ts";
 
-function Root() {
-  const load = useLoad(useCallback(async () => api.session(), []));
+export function Root(): ReactNode {
+  const pathname = usePathname();
+  // A narrow desktop window isn't a phone, and a phone turned sideways still is.
+  const phone = /iPhone|iPod|Windows Phone|Android.*Mobile/i.test(window.navigator.userAgent);
+  const showNotice = phone && !isConnectPath(pathname);
+  const load = useLoad(showNotice ? undefined : api.session);
+  if (showNotice) {
+    return <BiggerScreen />;
+  }
   // The session is loaded once, then kept live, so a name saved on Profile reaches the top bar.
   return (
     <Loaded load={load}>
       {(loaded) => (
-        <LiveSession initial={loaded}>{(session) => <Page session={session} />}</LiveSession>
+        <LiveSession initial={loaded}>
+          {(session) => <Page session={session} pathname={pathname} />}
+        </LiveSession>
       )}
     </Loaded>
   );
 }
 
-function Page({ session }: { readonly session: Awaited<ReturnType<typeof api.session>> }) {
+function Page({ session, pathname }: { readonly session: Session; readonly pathname: string }) {
   useBrowserSession(api, session);
-  const pathname = usePathname();
   const routes = useMemo(() => appRoutes(session, chatApi), [session]);
   const gated = authPage(api, session, pathname);
   if (gated !== undefined) {

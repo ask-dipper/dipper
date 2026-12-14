@@ -6,6 +6,7 @@
 import { useEffect, type ReactElement, type ReactNode } from "react";
 import { onDemand } from "./states/on-demand.ts";
 import { api as dipperApi, type Api, type Session } from "./api.ts";
+import { isConnectPath } from "./browser/session.ts";
 import { canBrowseData, isDeveloper, nameOf } from "./data/person.ts";
 import { cubeDraftKinds } from "./drafts/cube-kinds.ts";
 import type { ChatApi } from "./chat/chat-api.ts";
@@ -112,7 +113,7 @@ function dataRoutes(session: Session): Route[] {
 /** The page that must open before the shell, if any. */
 export function authPage(api: Api, session: Session, pathname: string): ReactElement | undefined {
   // An app acts as whoever signed in, never as the person the picker shows.
-  const connecting = pathname === "/connect" || pathname === "/connect/allow";
+  const connecting = isConnectPath(pathname);
   if (connecting ? !session.signedIn : session.current === null && session.methods.length > 0) {
     const error = new URL(window.location.href).searchParams.get("error");
     return <SignInPage api={api} methods={session.methods} error={error} />;

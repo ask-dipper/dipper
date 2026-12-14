@@ -173,8 +173,8 @@ function Entry({
 /** A quiet label before what it names, such as the people in a group. */
 function Line({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-4">
-      <span className="shrink-0 text-[12px] font-medium text-fg-3 sm:w-16 sm:pt-1">{label}</span>
+    <div className="flex items-start gap-4">
+      <span className="w-16 shrink-0 pt-1 text-[12px] font-medium text-fg-3">{label}</span>
       <div className="flex min-w-0 flex-1">{children}</div>
     </div>
   );

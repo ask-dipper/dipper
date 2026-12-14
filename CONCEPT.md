@@ -13,7 +13,7 @@ Two modalities:
 - **Analyze:** conversational analytics through a chat panel available on every page, plus Claude, ChatGPT, or any other MCP client. Every answer produces a dataset and a visual. There is no separate Analyze view.
 - **Apps:** dashboards and any other interface connected to the warehouse, laid out on a 12-column grid. Apps can optionally be grouped into **hubs**, shown as tabs with shared filters.
 
-Expected usage: client staff open Dipper for regular dashboards and often ask questions from Claude or similar chat apps with Dipper connected.
+Expected usage: client staff open Dipper on a laptop or desktop for regular dashboards and often ask questions from Claude or similar chat apps with Dipper connected.
 
 Principles:
 
@@ -128,7 +128,7 @@ Set aside on purpose. Each could become a feature later, designed then:
 - **Workspace admin pages:** Approvals, Privacy, and the audit log, with retention jobs and client exit.
 - **Checked questions from brands:** editors pin a question and its expected answer, rerun after each AI model change.
 - **In-app notifications:** a bell or an inbox in the app, also a channel for [alerts](concept/alerts.md). The chat button's dot marks unread replies.
-- **An interface designed for phones** ([#133](https://github.com/isaaclyon/dipper/issues/133)). On a phone, the external MCP in Claude or ChatGPT serves better ([interface](concept/interface.md#principles)).
+- **The web app on phones**. Phones show a [notice to open the link on a computer](concept/interface.md#shared-states) instead. People can still connect and use Dipper in Claude or ChatGPT through [external MCP](concept/external-mcp.md).
 - **Goals:** goals with progress and smaller goals inside them. Targets on metrics, such as a budget, cover plans ([metrics](concept/metrics.md#metrics)).
 - **Attribution:** Dipper shows the conversions and attributed revenue that ad platforms, Klaviyo, and Postscript report, and builds no attribution or incrementality model of its own.
 - **Other store platforms and marketplaces.**

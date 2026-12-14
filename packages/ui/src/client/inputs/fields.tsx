@@ -101,7 +101,7 @@ function ChoiceField(props: SelectProps & { readonly pill?: boolean }): ReactNod
         )}
       >
         {pill ? <PillName>{label}</PillName> : null}
-        <span className={pill ? "min-w-0 truncate sm:max-w-56" : "min-w-0 wrap-anywhere"}>
+        <span className={pill ? "max-w-56 min-w-0 truncate" : "min-w-0 wrap-anywhere"}>
           <Select.Value placeholder={placeholder ?? label}>{shown}</Select.Value>
         </span>
         <Select.Icon asChild>

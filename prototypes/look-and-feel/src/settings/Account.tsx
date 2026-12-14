@@ -1,4 +1,4 @@
-import { Laptop, Mail, Smartphone } from "lucide-react";
+import { Laptop, Mail, Monitor } from "lucide-react";
 import { person } from "@/data/sample";
 import { Avatar, Button } from "@/ui/primitives";
 import { PanelHeader, Row, Section, Segmented, Tag } from "./parts";
@@ -44,7 +44,7 @@ export function AccountPanel({ admin }: { admin: boolean }) {
               <Laptop className="size-4 text-fg-3" /> Chrome on Mac · this device
             </span>
             <span className="flex items-center gap-2">
-              <Smartphone className="size-4 text-fg-3" /> Safari on iPhone · 2 days ago
+              <Monitor className="size-4 text-fg-3" /> Firefox on Windows · 2 days ago
             </span>
           </span>
         </Row>

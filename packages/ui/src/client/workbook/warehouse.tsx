@@ -195,7 +195,7 @@ function RefreshButton({ refresh }: { readonly refresh: Refresh }) {
         onClick={start}
       >
         <RefreshCwIcon className={busy ? "size-3.5 animate-spin" : "size-3.5"} aria-hidden="true" />
-        <span className="hidden md:inline">{busy ? "Refreshing…" : "Refresh"}</span>
+        {busy ? "Refreshing…" : "Refresh"}
       </Button>
       {review ? (
         <ActionDialog
@@ -223,11 +223,11 @@ export function WarehouseBar({ sheet, copy, refresh, timezone }: Props): ReactNo
   const refreshed = formatAsOf(time, timezone, new Date());
   return (
     <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-1 border-b bg-muted/40 px-4 py-1 text-xs text-fg-2">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="flex min-w-0 grow basis-64 items-center gap-2">
         <LockKeyholeIcon className="size-3.5 shrink-0" aria-hidden="true" />
         <span className="shrink-0 font-medium">Read-only</span>
         <SourceButton sheet={sheet} refreshed={refreshed} />
-        <span className="hidden truncate sm:block">
+        <span className="truncate">
           Last refreshed <time dateTime={time}>{refreshed}</time>
         </span>
       </div>
@@ -243,7 +243,7 @@ export function WarehouseBar({ sheet, copy, refresh, timezone }: Props): ReactNo
           className="text-xs"
         >
           <CopyIcon className="size-3.5" aria-hidden="true" />
-          <span className="hidden md:inline">Make editable copy</span>
+          Make editable copy
         </Button>
       ) : null}
       <SourceStatus sheet={sheet} />

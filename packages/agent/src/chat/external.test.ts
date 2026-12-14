@@ -14,7 +14,7 @@ const shared = sharedRepoAndCube();
 const SUPPORT = "support@dipper.dev";
 
 const TITLE = "The chart's legend overlaps its bars";
-const BODY = "Open Weekly sales on a phone.\nThe legend covers the first bar.";
+const BODY = "Open Weekly sales with chat docked.\nThe legend covers the first bar.";
 
 const files = (id: string, title = TITLE) =>
   calls("run_command", { command: "feedback.file", input: { title, body: BODY } }, id);

@@ -121,7 +121,7 @@ export function AppCard({ app, hub = false, onUnpin, unpinning = false }: AppCar
 
 /** Cards in rows of up to three. */
 export function CardGrid({ children }: { readonly children: ReactNode }): ReactNode {
-  return <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{children}</ul>;
+  return <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3">{children}</ul>;
 }
 
 interface RecentRowProps {
@@ -224,7 +224,7 @@ export function GreetingSkeleton(): ReactNode {
 /** Three cards. */
 export function CardsSkeleton(): ReactNode {
   return (
-    <div role="status" aria-label="Loading" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div role="status" aria-label="Loading" className="grid grid-cols-2 gap-3 lg:grid-cols-3">
       {THREE.map((card) => (
         <div key={card} className="flex items-center gap-3 rounded-card bg-card p-4 shadow-card">
           <Block className="size-9 shrink-0" />
