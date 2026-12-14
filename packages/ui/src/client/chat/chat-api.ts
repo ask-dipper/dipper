@@ -101,7 +101,7 @@ export interface ChatApi extends Pick<
   readonly ratings: (id: string) => Promise<Rated[]>;
   /** Rates an answer, by its place among the conversation's answers. */
   readonly rate: (id: string, answer: number, feedback: NewRating) => Promise<void>;
-  /** The metrics the person can query, for the cards of the ones an answer names. */
+  /** All metrics the person can query, including direct links to unlisted ones. */
   readonly metrics: () => Promise<readonly Metric[]>;
   /** The apps and hubs the person can open, for the ask box's @ menu. */
   readonly places: () => Promise<Places>;
@@ -228,7 +228,7 @@ export const chatApi: ChatApi = {
   rate: async (id, answer, feedback) => {
     await callRoute(path(id, `/feedback/${String(answer)}`), "POST", feedback);
   },
-  metrics: async () => (await api.listMetrics()).metrics,
+  metrics: async () => (await api.listMetrics({ include_unlisted: true })).metrics,
   places: async () => {
     const [apps, hubs] = await Promise.all([api.listApps(), api.listHubs()]);
     return placesOf(apps, hubs);

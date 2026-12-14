@@ -2,7 +2,7 @@
 // page's right as pages change under it, and ⌘⇧J opens it on a new conversation. Search's "Ask dipper:" row opens it on a new conversation
 // with the question sent, and so does Home's ask box. Home's recent conversations open here too.
 // Without chat set up, there is no button and no panel.
-import { useCurrent } from "../data/current.ts";
+import { useCurrent, useFocusCount } from "../data/current.ts";
 import { useChatCatalog, ChatCatalogProvider, NO_PLACES } from "./chat-catalog.ts";
 import { pathOf, type SkillSummary } from "@dipper/core/browser";
 import {
@@ -22,7 +22,7 @@ import { OpenAppProvider, openAppStore, useOpenApp, type OpenAppStore } from "..
 import { download, fromBase64 } from "../download.ts";
 import { useDockSelection, InspectionProvider, type Inspector } from "../inspection.tsx";
 import { ContextSidebar } from "../context/sidebar.tsx";
-import { navigate, usePathname } from "../navigation/router.tsx";
+import { navigate } from "../navigation/router.tsx";
 import { useDark } from "../theme/mode.ts";
 import { partsOf } from "./add-to-app.tsx";
 import { AnswerToolsProvider, type AddToApp, type AnswerTools } from "./answer-tools.ts";
@@ -34,7 +34,7 @@ import { DrawnProvider } from "../components/draw-in.tsx";
 import {
   MetricsProvider,
   metricsByName,
-  useMetrics,
+  useListedMetrics,
   type Metrics,
 } from "../components/metric-card.tsx";
 import { PageChatProvider, type PageChat } from "../page-chat.ts";
@@ -151,7 +151,7 @@ interface ChatListsProps {
 
 /** Context can show metric cards without chat. Only an ask box needs menus and attachments. */
 function ChatLists({ api, listMetrics, home, opened, children }: ChatListsProps) {
-  const load = useLoad(listMetrics);
+  const load = useLoad(listMetrics, { again: useFocusCount() });
   const metrics: Metrics = useMemo(
     () => metricsByName(load.state === "loaded" ? load.value : []),
     [load],
@@ -186,7 +186,7 @@ interface StarterParts {
 function useStarters(store: OpenAppStore, { editor, apps }: StarterParts): Starters {
   const app = useOpenApp(store);
   const dark = useDark();
-  const loaded = useMetrics();
+  const loaded = useListedMetrics();
   const metrics = useMemo(() => metricsToAsk([...loaded.values()]), [loaded]);
   const all = useChatCatalog().skills;
   const skills = useMemo(() => all.map(({ name }) => name), [all]);
@@ -455,7 +455,7 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
 }
 
 /** Notes need the same permission-filtered metrics even in a workspace with no chat. */
-function metricSource(dock: Dock, path: string): ChatApi["metrics"] | undefined {
+function metricSource(dock: Dock, path: string | undefined): ChatApi["metrics"] | undefined {
   const context =
     dock.inspector?.reading === true ||
     path === pathOf({ page: "context" }) ||
@@ -466,22 +466,21 @@ function metricSource(dock: Dock, path: string): ChatApi["metrics"] | undefined 
 /** The page, narrowed to make room for the chat docked on its right. */
 export function WithChat({
   dock,
-  home,
+  path,
   children,
 }: {
   dock: Dock;
-  home: boolean;
+  path: string | undefined;
   children: ReactNode;
 }): ReactNode {
   const { setPage, inspector, panel } = dock;
-  const listMetrics = metricSource(dock, usePathname());
   return (
     <InspectionProvider value={inspector}>
       <PageChatProvider value={dock.page}>
         <ChatLists
           api={panel?.api}
-          listMetrics={listMetrics}
-          home={home}
+          listMetrics={metricSource(dock, path)}
+          home={path === "/"}
           opened={panel?.opened === true}
         >
           <div className="flex flex-1">
