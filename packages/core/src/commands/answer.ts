@@ -31,13 +31,13 @@ export const answerShow = defineCommand({
   run: async (input, context) => {
     const app = answerApp(input, context);
     const dataset = app.datasets?.[ANSWER] ?? {};
-    const asOf = await coverageOf(context, datasetMembers(dataset));
-    const result = await runDataset(afterCoverage(context, asOf), {
+    const read = afterCoverage(context, await coverageOf(context, datasetMembers(dataset)));
+    const result = await runDataset(read.context, {
       app,
       dataset: ANSWER,
       inputs: {},
     });
-    return { result: { line: input.line, app, result }, asOf };
+    return { result: { line: input.line, app, result }, asOf: read.asOf };
   },
 });
 
@@ -63,15 +63,18 @@ export const answerFromApp = defineCommand({
       },
       context,
     );
-    const asOf = await coverageOf(context, membersRead(app.datasets ?? {}, ANSWER));
-    const result = await runDataset(afterCoverage(context, asOf), {
+    const read = afterCoverage(
+      context,
+      await coverageOf(context, membersRead(app.datasets ?? {}, ANSWER)),
+    );
+    const result = await runDataset(read.context, {
       app,
       dataset: ANSWER,
       inputs: input.inputs ?? {},
     });
     return {
       result: { line: input.line, source: { app: source.id, title: source.title }, app, result },
-      asOf,
+      asOf: read.asOf,
     };
   },
 });

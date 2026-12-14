@@ -192,7 +192,11 @@ function meta(
     cubes: [...new Set(visible.map(cubeOf))].map((name) => ({
       name,
       ...cubeWording.get(name),
-      meta: cubeMeta.get(name),
+      meta:
+        cubeMeta.get(name) ??
+        (name === "coverage" || name === "landing_page_coverage"
+          ? { report_coverage: true }
+          : undefined),
       ...describe(visible.filter((member) => cubeOf(member) === name)),
     })),
   };

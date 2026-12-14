@@ -4,6 +4,7 @@ cubes:
   - name: coverage
     description: One row per data source, showing the time through which its data is complete.
     sql_table: lake.main.report_coverage
+    meta: { report_coverage: true }
     dimensions:
       - name: source
         sql: source

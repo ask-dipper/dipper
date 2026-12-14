@@ -83,48 +83,71 @@ function scheduleReplies(
 }
 
 describe("published data", () => {
-  it.each(["lake.pipelines.coverage", 'LAKE."PIPELINES"."COVERAGE"'])(
-    "does not date an older report from live source coverage at %s",
-    async (relation) => {
-      const repoDir = await mkdtemp(join(tmpdir(), "report-proof-"));
-      try {
-        await mkdir(join(repoDir, "model/cubes"), { recursive: true });
-        await writeFile(
-          join(repoDir, "model/cubes/coverage.yml"),
-          coverageCubeText({ table: "lake.marts.orders" }).replace(
-            "lake.pipelines.coverage",
-            relation,
-          ),
-        );
-        const context = { ...sam(), repoDir };
-        fake.replies.push(coverageReply(COVERAGE));
-        const listed = await runCommand("freshness.list", {}, context);
-        expect(listed).toMatchObject({
-          ok: true,
-          result: {
-            sources: [
-              { source: "sheets.costs", completeUntil: COVERAGE["sheets.costs"] },
-              { source: "shopify.orders", completeUntil: COVERAGE["shopify.orders"] },
-            ],
-          },
-        });
-        fake.replies.push(
-          (query) =>
-            JSON.stringify(query).includes("coverage.source")
-              ? coverageReply(COVERAGE)
-              : count("12"),
-          count("12"),
-        );
-        expect(
-          await runCommand("query.run", { measures: ["orders.count"] }, context),
-        ).toMatchObject({
-          ok: true,
-          result: { rows: [{ "orders.count": 12 }] },
-          asOf: null,
-        });
-      } finally {
-        await rm(repoDir, { recursive: true, force: true });
-      }
+  it.each([
+    "sql_table: lake.pipelines.coverage",
+    'sql_table: LAKE."PIPELINES"."COVERAGE"',
+    "sql: SELECT source, complete_until FROM lake.pipelines.coverage",
+  ])("does not date an older report from live source coverage at %s", async (relation) => {
+    const repoDir = await mkdtemp(join(tmpdir(), "report-proof-"));
+    try {
+      await mkdir(join(repoDir, "model/cubes"), { recursive: true });
+      fake.cubeMeta.set("coverage", {});
+      await writeFile(
+        join(repoDir, "model/cubes/coverage.yml"),
+        coverageCubeText({ table: "lake.marts.orders" }).replace(
+          "sql_table: lake.pipelines.coverage",
+          relation,
+        ),
+      );
+      const context = { ...sam(), repoDir };
+      fake.replies.push(coverageReply(COVERAGE));
+      const listed = await runCommand("freshness.list", {}, context);
+      expect(listed).toMatchObject({
+        ok: true,
+        result: {
+          sources: [
+            { source: "sheets.costs", completeUntil: COVERAGE["sheets.costs"] },
+            { source: "shopify.orders", completeUntil: COVERAGE["shopify.orders"] },
+          ],
+        },
+      });
+      fake.replies.push(
+        (query) =>
+          JSON.stringify(query).includes("coverage.source") ? coverageReply(COVERAGE) : count("12"),
+        count("12"),
+      );
+      expect(await runCommand("query.run", { measures: ["orders.count"] }, context)).toMatchObject({
+        ok: true,
+        result: { rows: [{ "orders.count": 12 }] },
+        asOf: null,
+      });
+    } finally {
+      await rm(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  it.each(["rows", "evidence"])(
+    "withholds a publication time when Cube serves %s from an older rollup",
+    async (served) => {
+      const rollup = { usedPreAggregations: { totals: { lastUpdatedAt: 1 } } };
+      fake.replies.push(
+        { ...coverageReply(COVERAGE), ...(served === "evidence" ? rollup : {}) },
+        { ...count("12"), ...(served === "rows" ? rollup : {}) },
+        coverageReply(COVERAGE),
+        count("21"),
+      );
+      const context = sam();
+      const query = { measures: ["orders.count"] };
+      expect(await runCommand("query.run", query, context)).toMatchObject({
+        ok: true,
+        asOf: null,
+        result: { rows: [{ "orders.count": 12 }] },
+      });
+      expect(await runCommand("query.run", query, context)).toMatchObject({
+        ok: true,
+        asOf: COVERAGE["shopify.orders"],
+        result: { rows: [{ "orders.count": 21 }] },
+      });
     },
   );
 

@@ -65,16 +65,16 @@ export async function readTile(
   // Read before the data, so the data is at least as complete.
   const asOf = await coverageOf(context, [metric, date]);
   // The days can't be added up into the number, as for a rate, so each is read on its own.
-  const current = afterCoverage(context, asOf);
+  const read = afterCoverage(context, asOf);
   const [result, days] = await Promise.all([
-    runDataset(current, { app, dataset: METRIC, inputs: {} }),
-    runDataset(current, { app, dataset: DAILY, inputs: {} }),
+    runDataset(read.context, { app, dataset: METRIC, inputs: {} }),
+    runDataset(read.context, { app, dataset: DAILY, inputs: {} }),
   ]);
   const trend = {
     current: valuesOf(days.current.rows, metric),
     previous: valuesOf(days.comparison?.rows ?? [], metric),
   };
-  return { result: { ...result, trend }, asOf, date };
+  return { result: { ...result, trend }, asOf: read.asOf, date };
 }
 
 /** The metric in each row, in the rows' order, which is the days'. */

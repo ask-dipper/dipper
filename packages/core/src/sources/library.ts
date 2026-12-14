@@ -1,6 +1,7 @@
 // Pipelines' standard library of sources, read from the contract.json of the toolkit the client
 // pins (concept/connectors.md#the-standard-library): which sources client.yaml may turn on, the
 // settings each takes there, its settings file, and the form a person fills that file in with.
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
@@ -109,6 +110,8 @@ export interface SourceSetup {
   readonly contract: string;
   /** Pipelines' settings folder, as this machine sees it. */
   readonly settingsDir: string;
+  /** The pinned toolkit advertises the full estimate job when Dipper starts. */
+  readonly estimates?: boolean;
 }
 
 /** The fastest cadence of each lane that isn't named after its cadence. */
@@ -178,6 +181,10 @@ async function readContract(setup: SourceSetup): Promise<Contract> {
   if (text === undefined) {
     throw new CommandError("not_set_up", `There is no Pipelines contract at ${setup.contract}.`);
   }
+  return parseContract(text);
+}
+
+function parseContract(text: string): Contract {
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -210,9 +217,21 @@ const EstimateJob = Type.Object({
   scan: Type.Array(Type.String()),
 });
 
-/** Do not submit a query to a toolkit without the complete dry-run contract. */
+/** Read once at startup for the synchronous catalog. An unavailable toolkit
+ * must not prevent Dipper starting. Dispatch checks the current file again. */
+export function offersEstimates(contract: string): boolean {
+  try {
+    return supportsEstimates(parseContract(readFileSync(contract, "utf8")));
+  } catch {
+    return false;
+  }
+}
+
 export async function canEstimate(setup: SourceSetup): Promise<boolean> {
-  const capability = (await readContract(setup)).bigquery_estimate;
+  return supportsEstimates(await readContract(setup));
+}
+
+function supportsEstimates({ bigquery_estimate: capability }: Contract): boolean {
   return (
     Value.Check(EstimateJob, capability) &&
     capability.metadata.includes("estimate") &&

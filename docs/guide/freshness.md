@@ -28,5 +28,6 @@ Nothing.
 
 - **No "As of".** A developer can check which sources the report names and whether
   the last successful build recorded their times. A load time on its own cannot date
-  a report. Dipper still shows the numbers you have permission to see.
+  a report. A saved summary can also have a different build time. Dipper still
+  shows the numbers you have permission to see.
 - **Data from a connector you built.** It doesn't report freshness yet.

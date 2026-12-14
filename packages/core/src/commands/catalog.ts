@@ -195,7 +195,7 @@ export function availableCommands(
       browsableOn(surface, command) &&
       mayRun(person, command) &&
       (command.name !== "source.table.estimate" ||
-        (sources !== undefined && lookups !== undefined)) &&
+        (sources?.estimates === true && lookups !== undefined)) &&
       (command.effects === "read" || credentialAllowsWrite(surface)),
   );
 }

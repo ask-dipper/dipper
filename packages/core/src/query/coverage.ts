@@ -34,7 +34,7 @@ export async function coverageOf(
   if (raw === undefined || raw.some((name) => reads.has(name))) {
     return null;
   }
-  const times = await coverageTimes(context, reads.keys());
+  const times = await coverageTimes(context, reads.keys(), "report");
   let oldest: string | null = null;
   for (const [cube, sources] of reads) {
     const bySource = times.get(cube);
@@ -72,20 +72,35 @@ async function rawCoverageCubes(repoDir: string): Promise<string[] | undefined> 
 
 /** Only rows read after the evidence may carry its time. A cached result may
  * have been computed before publication, even with up-to-date refresh keys. */
-export function afterCoverage<T extends Context>(context: T, asOf: string | null): T {
-  return asOf === null ? context : { ...context, cube: { ...context.cube, freshRows: true } };
+export function afterCoverage<T extends Context>(
+  context: T,
+  asOf: string | null,
+): { readonly context: T; readonly asOf: string | null } {
+  const freshRows = { usedRollup: false };
+  return {
+    context: asOf === null ? context : { ...context, cube: { ...context.cube, freshRows } },
+    // A rollup has its own build. Its input cutoffs aren't known, even
+    // when its creation time is later than the publication.
+    get asOf(): string | null {
+      return freshRows.usedRollup ? null : asOf;
+    },
+  };
 }
 
 /** Read independent schedules together, bounding the work even for a whole model. */
 const COVERAGE_BATCH = 4;
 
-async function coverageTimes(context: Context, cubes: Iterable<string>) {
+async function coverageTimes(
+  context: Context,
+  cubes: Iterable<string>,
+  scope: "source" | "report",
+) {
   const times = new Map<string, Map<unknown, unknown>>();
   const names = [...new Set(cubes)];
   if (names.length === 0) {
     return times;
   }
-  const present = await coverageCubes(context);
+  const present = await coverageCubes(context, scope);
   for (let i = 0; i < names.length; i += COVERAGE_BATCH) {
     const batch = names.slice(i, i + COVERAGE_BATCH);
     await Promise.all(
@@ -101,9 +116,16 @@ async function coverageTimes(context: Context, cubes: Iterable<string>) {
  * The coverage cubes the model has. Only Dipper's own group sees them, so they are looked up as
  * that group, not as the person.
  */
-async function coverageCubes(context: Context): Promise<ReadonlySet<string>> {
+async function coverageCubes(
+  context: Context,
+  scope: "source" | "report",
+): Promise<ReadonlySet<string>> {
   const meta = await loadMeta(context.cube, [DIPPER_GROUP], context.signal);
-  return new Set(meta.cubes.map((cube) => cube.name));
+  return new Set(
+    meta.cubes
+      .filter((cube) => scope === "source" || cube.meta?.report_coverage === true)
+      .map((cube) => cube.name),
+  );
 }
 
 /**
@@ -123,8 +145,9 @@ async function timesIn(
   const source = `${cube}.source`;
   const completeUntil = `${cube}.complete_until`;
   try {
+    const freshRows = { usedRollup: false };
     const { rows } = await loadQuery(
-      { ...context.cube, freshRows: true },
+      { ...context.cube, freshRows },
       {
         query: { dimensions: [source, completeUntil] },
         groups: [DIPPER_GROUP],
@@ -133,7 +156,9 @@ async function timesIn(
         modelGroups: async () => modelGroups(context.repoDir),
       },
     );
-    return new Map(rows.map((row) => [row[source], row[completeUntil]]));
+    return freshRows.usedRollup
+      ? new Map()
+      : new Map(rows.map((row) => [row[source], row[completeUntil]]));
   } catch (error) {
     if (cubeCouldNotRun(error)) {
       return new Map();
@@ -202,6 +227,7 @@ export async function freshnessOf(context: Context): Promise<SourceCoverage[]> {
   const times = await coverageTimes(
     context,
     [...readers.values()].map((reader) => reader.coverage),
+    "source",
   );
   return [...readers]
     .map(([source, { coverage, cubes }]): SourceCoverage => {

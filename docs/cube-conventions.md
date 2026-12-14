@@ -107,6 +107,7 @@ On a cube:
 | `meta.icon` | A [Lucide](https://lucide.dev) icon name, which `cube.change` and the Data page also set | The cube shows a box on the Data page |
 | `meta.sources` | The sources the cube reads, as named in the [coverage cube](#coverage) | Results that read the cube show no freshness |
 | `meta.coverage` | The coverage cube to read, when it isn't `coverage` | The cube named `coverage` is used |
+| `meta.report_coverage` | `true` only on a coverage cube that records the inputs of a successful report build | The cube can describe sources but cannot date a report |
 | `meta.mart` | On a cube with `sql` written by hand, the dbt mart whose YAML describes the columns that SQL returns. `cube.change` with `mart` sets it | Dipper can't tell the cube's columns, so it adds no dimension or join to the cube |
 
 Good habits that need no key:
@@ -329,9 +330,11 @@ cubes:
 
 [Pipelines publishes](https://github.com/ask-dipper/pipelines/blob/main/contract.json) `pipelines.coverage` alongside staging. A raw input can advance while a report waits or fails. Dipper does not use that relation for a result's `asOf`, even when qualified with a database name. A source time does not cover weekly-only tables.
 
-**Reporting tables.** Point `coverage`, or the report's `meta.coverage`, at a relation with those same two dimensions that describes the published tables. Capture the input cutoffs **before** reading the inputs. Replace the evidence only on successful publication. Do not use build end time, a view over current source times, or a successful schedule. Missing evidence means no claim. For independent schedules use separate coverage cubes. To keep live source times in `freshness.list`, leave the generated `coverage` cube on `pipelines.coverage` and set `meta.coverage` on each report to its publication cube. With no Pipelines, the same two dimensions work.
+**Reporting tables.** Point `coverage`, or the report's `meta.coverage`, at a relation with those same two dimensions that describes the published tables. Set `meta: { report_coverage: true }` on the **coverage cube**, not the report. An unmarked cube, including one defined with `sql`, cannot date a report. Capture the input cutoffs **before** reading the inputs. Replace the evidence only on successful publication. Do not use build end time, a view over current source times, or a successful schedule. Missing evidence means no claim. For independent schedules use separate coverage cubes. To keep live source times in `freshness.list`, leave the generated `coverage` cube on `pipelines.coverage` and set `meta.coverage` on each report to its publication cube. With no Pipelines, the same two dimensions work.
 
-[Acme's dbt hooks](../fixtures/client/transform/macros/report_coverage.sql) use one writer and a full build. They record per-invocation inputs and replace `lake.main.report_coverage` after all models succeed. This is a lower bound, not an atomic swap of all marts. If a build can roll data back, publish its evidence atomically with its tables or omit the times. Don't point other projects at Acme's relation.
+**Cube rollups.** A pre-aggregation is a summary built separately from the report's tables. If Cube serves the evidence or any of the result from one, Dipper returns the rows without an “As of” time. Bypassing Cube's result cache alone cannot prove when that summary read its inputs.
+
+[Acme's dbt hooks](../fixtures/client/transform/macros/report_coverage.sql) use one writer and a full serving build. They record per-invocation inputs and replace `lake.main.report_coverage` after all models succeed. Neither hook runs in a scratch namespace. Acme serves the `lake` target's `main` schema with no `DBT_NAMESPACE`; other projects must check their own serving namespace. This is a lower bound, not an atomic swap of all marts. If a build can roll data back, publish its evidence atomically with its tables or omit the times. Don't point other projects at Acme's relation.
 
 | Two-input check (UTC) | Result | As of |
 | --- | --- | --- |

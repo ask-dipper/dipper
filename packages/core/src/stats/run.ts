@@ -67,11 +67,11 @@ export async function runStatistics(
   checkTimeAxis(input.method, input.query);
   const queries = input.method === "compare" ? [input.query, input.baseline] : [input.query];
   const asOf = await coverageOf(context, queries.flatMap(membersOf));
-  const current = afterCoverage(context, asOf);
+  const read = afterCoverage(context, asOf);
   const prepared =
     input.method === "cluster" || input.method === "drivers"
-      ? await prepareCustomers(input, fields, current)
-      : await prepareSeries(input, fields, completeThrough(current, asOf));
+      ? await prepareCustomers(input, fields, read.context)
+      : await prepareSeries(input, fields, completeThrough(read.context, asOf));
   const result = await calculate(context.sandbox, prepared.body, context.signal);
   result.warnings.push(...prepared.warnings);
   if (input.query.limit !== undefined) {
@@ -80,7 +80,7 @@ export async function runStatistics(
   if (input.method === "anomaly") {
     await attachEvents(result, prepared.rows, input.query, context);
   }
-  return { result, asOf };
+  return { result, asOf: read.asOf };
 }
 
 function fieldsOf(input: StatisticsIntent): readonly string[] {

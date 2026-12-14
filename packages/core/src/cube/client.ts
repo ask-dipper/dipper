@@ -29,8 +29,8 @@ export type Warehouse = "duckdb" | "snowflake";
 export interface CubeConnection {
   /** Cube's REST API, such as http://localhost:4000/cubejs-api/v1. */
   readonly apiUrl: string;
-  /** Bypass Cube’s result cache when reading evidence or pairing rows with it. */
-  readonly freshRows?: boolean;
+  /** One per result, shared by its pages. Bypassing the result cache does not bypass rollups. */
+  readonly freshRows?: { usedRollup: boolean };
   /** Cube's API secret, which signs each request's security context. */
   readonly secret: string;
   /**
@@ -132,6 +132,8 @@ const MetaResponse = Type.Object({
         Type.Object({
           sources: Type.Optional(Type.Array(Type.String())),
           coverage: Type.Optional(Type.String()),
+          /** Only publication evidence can date reports. Unmarked cubes describe sources. */
+          report_coverage: Type.Optional(Type.Unknown()),
           /** The time dimension its metrics are counted by, such as happened_at (concept/metrics.md). */
           date: Type.Optional(Type.String()),
           /** A Lucide icon's name. People write it by hand, so cube/wording.ts reads it. */
@@ -207,7 +209,21 @@ export async function checkMembers(cube: CubeConnection, request: LoadRequest): 
 }
 
 function cachePolicy(cube: CubeConnection) {
-  return cube.freshRows === true ? { cache: "no-cache" } : {};
+  return cube.freshRows === undefined ? {} : { cache: "no-cache" };
+}
+
+/** Cube omits this field on a rollup miss. Check it even on native pages
+ * without decoding large results that don't have it. */
+function noteRollup({ freshRows }: CubeConnection, response: unknown): void {
+  if (freshRows === undefined || freshRows.usedRollup) {
+    return;
+  }
+  if (response instanceof RawPage && !response.bytes.includes('"usedPreAggregations"')) {
+    return;
+  }
+  const reply = response instanceof RawPage ? response.json() : response;
+  freshRows.usedRollup =
+    typeof reply === "object" && reply !== null && "usedPreAggregations" in reply;
 }
 
 /**
@@ -234,6 +250,7 @@ export async function load<T = never>(
         { path: "/load", groups, body, signal, raw: direct !== undefined },
         deadline,
       );
+      noteRollup(cube, response);
       if (direct !== undefined && response instanceof RawPage) {
         const result = await readDirect(response.bytes, direct, request.query, facts);
         if (result !== undefined) {

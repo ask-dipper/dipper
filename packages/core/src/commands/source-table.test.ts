@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "bun:test";
 import type { Context } from "../command.ts";
+import { readConfig } from "../config.ts";
 import { parse } from "yaml";
 import { locationRunner } from "../test/location-runner.ts";
 import { runsWith } from "../test/active-runs.ts";
@@ -242,9 +243,20 @@ describe("source.table.estimate", () => {
   it("offers a scan estimate to developers only with Pipelines and Dagster set up", async () => {
     const { context } = await estimating();
     const { sources, lookups, ...local } = context;
+    const pinned = (caller: Context) => ({
+      ...caller,
+      sources: readConfig({
+        DIPPER_REPO: caller.repoDir,
+        DIPPER_CUBE_URL: caller.cube.apiUrl,
+        DIPPER_CUBE_SECRET: caller.cube.secret,
+        DIPPER_PIPELINES_CONTRACT: caller.sources?.contract,
+        DIPPER_SOURCE_SETTINGS_DIR: caller.sources?.settingsDir,
+      }).sources,
+    });
     const names = (caller: Context) => commandsFor(caller).map(({ name }) => name);
-    expect(names(context)).toContain("source.table.estimate");
-    for (const offline of [local, { ...local, sources }, { ...local, lookups }]) {
+    expect(names(pinned(context))).toContain("source.table.estimate");
+    const older = pinned((await client()).context);
+    for (const offline of [local, { ...local, sources }, { ...local, lookups }, older]) {
       expect(names(offline)).not.toContain("source.table.estimate");
       expect(
         await runCommand("command.describe", { name: "source.table.estimate" }, offline),
