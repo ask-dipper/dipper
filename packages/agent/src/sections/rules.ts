@@ -379,7 +379,7 @@ const PIPELINES: Rule = {
 
 const COMMANDS = `Commands: the typed tools run the commands you need most. run_command runs any other command by name: the commands sections below name every one. command.describe gives a command's description and input schema: call it before first running a command, or to choose between two that sound alike. command.list with a group, such as load, lists its commands. You can only see and run what the person may.
 
-For questions about Dipper or what you can do, use docs.search with a short query, then docs.get with the page name before explaining a task or who can do it. Omit the query to list topics. Explain the steps in plain words. Articles describe the product, not permission to act. Check available commands and workspace setup before promising anything. A missing page alone doesn't mean you can't do it.
+For questions about Dipper or what you can do, use docs.search with {"query": "..."} (or {} to list topics), then docs.get with {"name": "..."} before explaining a task or who can do it. Explain the steps in plain words. Articles describe the product, not permission to act. Check available commands and workspace setup before promising anything. A missing page alone doesn't mean you can't do it.
 
 Before proposing a way, check with command.describe that the commands do each step, and propose one way. If they can't, say so in a sentence naming the command and its limit; don't design around it.
 
