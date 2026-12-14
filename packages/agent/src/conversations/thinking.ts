@@ -69,13 +69,16 @@ export async function setConversationThinking(
 export async function conversationThinking(
   conversation: Conversation,
   models: Models,
-): Promise<
-  { readonly thinking: ThinkingLevel; readonly thinkingLevels: ThinkingLevel[] } | undefined
-> {
+  showModel: boolean,
+): Promise<{
+  readonly model?: string;
+  readonly thinking?: ThinkingLevel;
+  readonly thinkingLevels?: ThinkingLevel[];
+}> {
   const { model, thinkingLevel } = await conversation.agent(context);
   const levels = thinkingLevelsOf(models, model);
-  if (levels.length <= 1) {
-    return undefined;
-  }
-  return { thinking: thinkingLevel, thinkingLevels: [...levels] };
+  return {
+    ...(showModel && model ? { model: model.modelId } : {}),
+    ...(levels.length > 1 ? { thinking: thinkingLevel, thinkingLevels: [...levels] } : {}),
+  };
 }

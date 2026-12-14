@@ -276,6 +276,9 @@ export type Speed = Static<typeof Speed>;
 export const ChatStatus = Type.Object({
   available: Type.Boolean(),
   images: Type.Boolean(),
+  models: Type.Optional(
+    Type.Array(Type.Object({ id: Type.String(), thinking: Type.Optional(ThinkingOptions) })),
+  ),
   /** The speeds the person can choose for a new conversation, slowest first. Omitted for no choice. */
   speeds: Type.Optional(Type.Array(Speed, { minItems: 2 })),
   thinking: Type.Optional(ThinkingOptions),
@@ -342,6 +345,7 @@ export type DiscoveryActivity = Static<typeof DiscoveryActivity>;
 
 /** A conversation with its history and the sets of questions waiting for an answer. */
 export const ConversationDetail = Type.Object({
+  model: Type.Optional(Type.String()),
   ...ConversationSummary.properties,
   discovery: Type.Optional(DiscoveryActivity),
   /** Omitted when the person or the conversation's model has no speed choice. */

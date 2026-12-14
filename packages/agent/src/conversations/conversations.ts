@@ -30,6 +30,7 @@ export interface Store {
   /** Conversation IDs by their text, as people's links and the web API carry them. */
   readonly ids: Map<string, ConversationId>;
   readonly model: ModelRef;
+  readonly modelIds?: readonly string[] | undefined;
   readonly thinking: ThinkingLevel;
   readonly now: () => Date;
 }

@@ -6,6 +6,7 @@ export type { AgentEvent } from "./browser.ts";
 
 /** Options when starting a new conversation. */
 export interface CreateConversationOptions {
+  readonly model?: string;
   readonly title?: string | undefined;
   readonly speed?: Speed | undefined;
   readonly thinking?: ThinkingLevel | undefined;

@@ -9,14 +9,14 @@ import type { Workspace } from "./commands.ts";
 const provider = "openai-codex";
 type Registry = Pick<
   ModelRegistry,
-  "find" | "getProvider" | "hasConfiguredAuth" | "isUsingOAuth" | "streamSimple"
+  "getAvailable" | "find" | "getProvider" | "hasConfiguredAuth" | "isUsingOAuth" | "streamSimple"
 >;
 
 export function subscriptionModels(
   registry: Registry,
-  id: string,
-): Pick<Models, "getModel" | "streamSimple"> {
-  function selected() {
+  initial: string,
+): Pick<Models, "getModel" | "streamSimple"> & { readonly ids: string[] } {
+  function selected(id: string) {
     const model = registry.find(provider, id);
     if (
       !model ||
@@ -32,14 +32,28 @@ export function subscriptionModels(
     }
     return model;
   }
-  const model = selected();
+  const model = selected(initial);
+  // Attachments are enabled for the whole window. Only offer compatible models.
+  const choices = new Map([[initial, model]]);
+  for (const candidate of registry.getAvailable()) {
+    if (
+      candidate.provider === provider &&
+      /^gpt-[a-zA-Z0-9.-]+$/.test(candidate.id) &&
+      candidate.input.includes("image") === model.input.includes("image") &&
+      registry.isUsingOAuth(candidate) &&
+      registry.hasConfiguredAuth(candidate)
+    ) {
+      choices.set(candidate.id, candidate);
+    }
+  }
   return {
-    getModel: (name, modelId) => (name === provider && modelId === id ? model : undefined),
+    ids: [...choices.keys()],
+    getModel: (name, modelId) => (name === provider ? choices.get(modelId) : undefined),
     streamSimple: (requested, context, options) => {
-      if (requested.provider !== provider || requested.id !== id) {
+      if (requested.provider !== provider || !choices.has(requested.id)) {
         throw new Error("Unexpected developer model.");
       }
-      return registry.streamSimple(selected(), context, { ...options, maxRetries: 0 });
+      return registry.streamSimple(selected(requested.id), context, { ...options, maxRetries: 0 });
     },
   };
 }
@@ -55,7 +69,12 @@ export async function runSupportPi(id: string, launch: SupportWindow): Promise<v
       try {
         const models = subscriptionModels(context.modelRegistry, id);
         await launch(async (workspace) =>
-          startSupportAgent({ workspace, model: `${provider}/${id}`, models }),
+          startSupportAgent({
+            workspace,
+            modelIds: models.ids,
+            model: `${provider}/${id}`,
+            models,
+          }),
         );
         window.resolve(undefined);
       } catch (error) {

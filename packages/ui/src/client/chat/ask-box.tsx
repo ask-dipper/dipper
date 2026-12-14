@@ -50,7 +50,8 @@ import { useAttachments } from "./use-attachments.ts";
 import type { Shrink } from "./shrink-image.ts";
 import { ThinkingPicker } from "./thinking-picker.tsx";
 import { useMenu, type Key } from "./use-menu.ts";
-import type { ThinkingControl } from "./chat-controller.ts";
+import { ModelPicker } from "./model-picker.tsx";
+import type { ModelControl, ThinkingControl } from "./chat-controller.ts";
 
 interface AskBoxProps {
   readonly placeholder: string;
@@ -76,6 +77,7 @@ interface AskBoxProps {
   /** Escape in the box with no menu open over it, which takes the keyboard out of the box. */
   readonly onEscape?: (() => void) | undefined;
   /** Thinking level picker, shown in the box's toolbar when the AI model supports choices. */
+  readonly model?: ModelControl | undefined;
   readonly thinking?: ThinkingControl | undefined;
 }
 
@@ -439,6 +441,7 @@ interface AskInputRowProps {
   readonly empty: boolean;
   readonly onSend: () => void;
   readonly onStop: (() => void) | undefined;
+  readonly model: ModelControl | undefined;
   readonly thinking: ThinkingControl | undefined;
 }
 
@@ -448,9 +451,10 @@ function AskInputRow({
   empty,
   onSend,
   onStop,
+  model,
   thinking,
 }: AskInputRowProps): ReactNode {
-  const withToolbar = thinking !== undefined;
+  const withToolbar = model !== undefined || thinking !== undefined;
   return (
     <div className={withToolbar ? "flex min-w-0 flex-col" : "flex min-w-0 items-end gap-2"}>
       <EditorContent
@@ -464,7 +468,12 @@ function AskInputRow({
             : "flex shrink-0 items-center gap-2"
         }
       >
-        {thinking === undefined ? null : <ThinkingPicker {...thinking} />}
+        {withToolbar ? (
+          <div className="flex min-w-0 items-center">
+            {model && <ModelPicker {...model} />}
+            {thinking && <ThinkingPicker {...thinking} />}
+          </div>
+        ) : null}
         <div className="flex items-center gap-2">
           <AttachButton add={addFile} />
           <RoundButton empty={empty} onSend={onSend} onStop={onStop} />
@@ -527,6 +536,7 @@ export function AskBox(props: AskBoxProps): ReactNode {
         empty={empty || attached.preparing || props.blocked === true}
         onSend={send}
         onStop={onStop}
+        model={props.model}
         thinking={props.thinking}
       />
     </div>

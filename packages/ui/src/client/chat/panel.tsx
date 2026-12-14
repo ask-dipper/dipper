@@ -505,6 +505,7 @@ function Composer({ chat, empty, about, expanded, fresh, now, onEscape, context 
         // so does each ask for a new conversation.
         focusOn={chord ? undefined : `${expanded ? "expanded" : "docked"} ${String(fresh)}`}
         onEscape={onEscape}
+        model={chat.model}
         thinking={chat.thinking}
         {...(running ? { onStop: chat.stop } : {})}
       />

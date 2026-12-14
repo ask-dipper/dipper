@@ -25,6 +25,7 @@ const Ask = Type.Object(
 type Ask = Static<typeof Ask>;
 const Create = Type.Object(
   {
+    model: Type.Optional(Type.String()),
     title: Type.Optional(Type.String({ maxLength: 200 })),
     thinking: Type.Optional(ThinkingLevel),
     speed: Type.Optional(Speed),
@@ -44,7 +45,7 @@ interface Chat {
   readonly email: string;
   readonly check: () => Promise<void>;
   readonly jev?: boolean;
-  readonly approve: (message: string, jev?: boolean) => Promise<boolean>;
+  readonly approve: (message: string, jev?: boolean, model?: string) => Promise<boolean>;
 }
 
 function pageOf(page: PageContext = {}): PageContext {
@@ -128,7 +129,7 @@ async function confirmMessage(chat: Chat, id: string, submission: Submission) {
     return failure("not_found", "Reopen the working note in your workspace chat to check access.");
   }
   const preview = previewOf(submission, lead, typed);
-  return (await chat.approve(preview, typed !== undefined))
+  return (await chat.approve(preview, typed !== undefined, detail.model))
     ? ({ ok: true, typed } as const)
     : failure("forbidden", "You cancelled this chat on your Mac.");
 }
@@ -391,6 +392,12 @@ async function conversations(
     return done(await agent.list(email));
   }
   if (method === "POST" && Value.Check(Create, body)) {
+    if (
+      body.model !== undefined &&
+      agent.modelChoices?.some((choice) => choice.id === body.model) !== true
+    ) {
+      return unsupported;
+    }
     return done(await agent.create(email, body));
   }
   return unsupported;
@@ -401,6 +408,7 @@ async function chatStatus(chat: Chat) {
   return done({
     available: true,
     images: agent.seesImages(),
+    ...(agent.modelChoices ? { models: agent.modelChoices } : {}),
     thinking: agent.thinking(),
     ...(speeds.length > 1 ? { speeds } : {}),
   });

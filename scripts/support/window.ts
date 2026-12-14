@@ -10,7 +10,7 @@ import { subscriptions } from "./events.ts";
 import { sessionGuard, type Target } from "./site.ts";
 
 export interface Dialogs {
-  readonly approve: (message: string, jev?: boolean) => Promise<boolean>;
+  readonly approve: (message: string, jev?: boolean, model?: string) => Promise<boolean>;
   readonly approveDraft: (name: string, input: string) => Promise<boolean>;
 }
 

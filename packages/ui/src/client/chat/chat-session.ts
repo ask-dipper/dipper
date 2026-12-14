@@ -3,6 +3,7 @@
 // React and browser side effects sit behind thin adapters (`use-chat.ts` and `ChatHost`).
 import type {
   Answer,
+  ChatStatus,
   PageContext,
   Speed,
   ThinkingLevel,
@@ -10,7 +11,13 @@ import type {
 } from "@dipper/agent/browser";
 import { errorMessage, hasCode, settle } from "../data/load.ts";
 import type { ChatApi, Message } from "./chat-api.ts";
-import type { RoutineController, SpeedControl, ThinkingControl } from "./chat-controller.ts";
+import { readKept, writeKept } from "../browser/stored.ts";
+import type {
+  ModelControl,
+  RoutineController,
+  SpeedControl,
+  ThinkingControl,
+} from "./chat-controller.ts";
 import {
   chatReducer,
   EMPTY_VIEW,
@@ -50,6 +57,7 @@ interface ChatSessionSnapshot {
   readonly current: string | undefined;
   readonly view: ChatView;
   readonly speed: SpeedControl | undefined;
+  readonly model: ModelControl | undefined;
   readonly thinking: ThinkingControl | undefined;
   readonly routines: RoutineController;
   readonly retry: (() => void) | undefined;
@@ -206,6 +214,8 @@ class SessionState {
 
   newSpeeds: readonly Speed[] = [];
   speedSaving = false;
+  models: ChatStatus["models"];
+  preferred: string | undefined;
   thinkingDefaults: ThinkingOptions | undefined = undefined;
   thinkingSaving = false;
 
@@ -336,6 +346,35 @@ class SessionState {
     this.emit();
   }
 
+  private modelControl(): ModelControl | undefined {
+    const locked = this.view.conversation !== undefined || this.view.starting === true;
+    const id = this.view.conversation === undefined ? this.preferred : this.view.model;
+    if (id === undefined || !this.models) {
+      return undefined;
+    }
+    return {
+      id,
+      choices: this.models.map((item) => item.id),
+      disabled: locked,
+      select: (next) => {
+        const choice = this.models?.find((item) => item.id === next);
+        if (
+          !choice ||
+          this.view.conversation !== undefined ||
+          this.view.starting === true ||
+          next === this.preferred
+        ) {
+          return;
+        }
+        this.preferred = choice.id;
+        writeKept("dipper.pi-model", choice.id);
+        this.thinkingDefaults = choice.thinking;
+        this.view = { ...this.view, thinking: undefined };
+        this.emit();
+      },
+    };
+  }
+
   private buildSnapshot(): ChatSessionSnapshot {
     const current = this.view.conversation;
     const speeds = this.offeredSpeeds();
@@ -363,7 +402,15 @@ class SessionState {
       this.view.canResend === true && lastMessage(this.view) !== undefined
         ? this.retryAction
         : undefined;
-    return { current, view: this.view, speed, thinking, routines, retry };
+    return {
+      current,
+      view: this.view,
+      speed,
+      model: this.modelControl(),
+      thinking,
+      routines,
+      retry,
+    };
   }
 
   /** The speeds to offer: the shown conversation's, or a new conversation's before it exists. */
@@ -378,8 +425,21 @@ class SessionState {
         this.emit();
       }
     });
+    if (this.api.models) {
+      void settle(this.api.models()).then((read) => {
+        if (this.disposed || read.state !== "loaded" || !read.value || read.value.length === 0) {
+          return;
+        }
+        this.models = read.value;
+        const saved = readKept("dipper.pi-model");
+        const choice = this.models.find((item) => item.id === saved) ?? this.models[0];
+        this.preferred = choice?.id;
+        this.thinkingDefaults = choice?.thinking;
+        this.emit();
+      });
+    }
     void settle(this.api.thinking()).then((read) => {
-      if (!this.disposed && read.state === "loaded") {
+      if (!this.disposed && !this.models && read.state === "loaded") {
         this.thinkingDefaults = read.value;
         this.emit();
       }
@@ -485,7 +545,9 @@ class SessionState {
     }
     const attempt: FirstSend = {};
     this.pendingFirst = attempt;
-    const createOptions = createOptionsOf(this.view.speed ?? "standard", this.view.thinking, fresh);
+    const settings = createOptionsOf(this.view.speed ?? "standard", this.view.thinking, fresh);
+    const model = this.preferred;
+    const createOptions = model !== undefined ? { ...settings, model } : settings;
     this.dispatch({ type: "sent", submission, starting: true });
     let id: string;
     try {
@@ -511,7 +573,7 @@ class SessionState {
     const opened = Promise.withResolvers<undefined>();
     attempt.opened = opened;
     this.openings.set(id, opened);
-    this.dispatch({ type: "began", conversation: id });
+    this.dispatch({ type: "began", conversation: id, model });
     await whenOpen(opened.promise);
     this.openings.delete(id);
     if (this.pendingFirst === attempt) {

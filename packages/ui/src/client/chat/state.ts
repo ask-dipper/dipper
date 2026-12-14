@@ -45,6 +45,7 @@ export interface ChatView {
   readonly conversation?: string | undefined;
   readonly speed?: Speed | undefined;
   readonly speeds?: readonly Speed[] | undefined;
+  readonly model?: string | undefined;
   readonly thinking?: ThinkingLevel | undefined;
   readonly thinkingLevels?: readonly ThinkingLevel[] | undefined;
   readonly history: readonly HistoryItem[];
@@ -88,6 +89,7 @@ type Detail = Pick<
   | "speed"
   | "speeds"
   | "thinking"
+  | "model"
   | "thinkingLevels"
   | "following"
   | "discovery"
@@ -133,7 +135,7 @@ export type ChatAction =
     }
   | { readonly type: "first_settled"; readonly cancelled?: true }
   /** A new chat's first message made its conversation. */
-  | { readonly type: "began"; readonly conversation: string }
+  | { readonly type: "began"; readonly conversation: string; readonly model?: string | undefined }
   /** Another conversation, or a new one, opens. */
   | { readonly type: "reset"; readonly conversation: string | undefined };
 
@@ -285,7 +287,7 @@ function withEvent(view: ChatView, event: StreamEvent): ChatView {
 }
 
 function withDetail(view: ChatView, detail: Detail) {
-  const { history, questions, speed, speeds, thinking, thinkingLevels, following } = detail;
+  const { history, questions, speed, speeds, model, thinking, thinkingLevels, following } = detail;
   const saved = new Set(
     history.flatMap((item) =>
       item.type === "person" && item.requestId !== undefined ? [item.requestId] : [],
@@ -322,6 +324,7 @@ function withDetail(view: ChatView, detail: Detail) {
     questions,
     speed,
     speeds,
+    model,
     thinking,
     thinkingLevels,
     following,
@@ -470,7 +473,7 @@ export function chatReducer(view: ChatView, action: ChatAction): ChatView {
     case "connection":
       return streamState(view, action.connected);
     case "began":
-      return { ...view, conversation: action.conversation };
+      return { ...view, conversation: action.conversation, model: action.model };
     case "reset":
       return { ...EMPTY_VIEW, conversation: action.conversation };
   }
