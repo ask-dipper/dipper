@@ -100,7 +100,14 @@ export const Browse = Type.Object(
 export type Browse = Static<typeof Browse>;
 
 export function matches(item: Listing, { text = "", category, library, ready }: Browse): boolean {
-  const words = [item.title, item.description, item.category, item.author, ...item.requirements]
+  const words = [
+    item.title,
+    item.description,
+    item.category,
+    item.author,
+    item.connector ? item.status : "",
+    ...item.requirements,
+  ]
     .join(" ")
     .toLowerCase();
   return (

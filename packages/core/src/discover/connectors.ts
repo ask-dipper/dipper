@@ -10,7 +10,7 @@ import { CONNECTION, installedSources, type Preset, type Staging } from "../sour
 import { placementOf } from "../sources/placement.ts";
 import { subjects, usesInput, type Subject } from "../skills/delivered.ts";
 import type { ConnectorSource, ConnectorView } from "./connector-schema.ts";
-import { workspaceReaders, directReaders, type Readers } from "./readers.ts";
+import { unavailable, workspaceReaders, directReaders, type Readers } from "./readers.ts";
 import { connectorKeyLabels, listing, type Listing } from "./schema.ts";
 
 interface Workspace {
@@ -156,14 +156,6 @@ async function tools(
     }),
   );
   return [...views, builder(ctx, true)];
-}
-
-function unavailable(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    "code" in error &&
-    ["EACCES", "EPERM", "ENOTDIR"].includes(String(error.code))
-  );
 }
 
 export async function connectorViews(

@@ -138,6 +138,7 @@ export function ConnectorGroups({
                     className="min-w-0 rounded-control bg-card p-3 shadow-card hover:shadow-pop"
                   >
                     <Name item={item} />
+                    <span className="sr-only">{title}</span>
                   </Link>
                 ))}
               </div>

@@ -2,7 +2,7 @@ import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, it, expect } from "bun:test";
 import { answer } from "../test/result.ts";
-import { Catalogue } from "../discover/schema.ts";
+import { Catalogue, matches } from "../discover/schema.ts";
 import { ConnectorView } from "../discover/connector-schema.ts";
 import { messageOf } from "../test/sources.ts";
 import { runCommand } from "../registry.ts";
@@ -47,6 +47,7 @@ describe("Discover connectors", () => {
     const list = await call("omar", "catalogue.list", about, options);
     const tile = answer(Catalogue, list).find((item) => item.id === shopify.id);
     expect(tile?.description).toContain("1 of 1");
+    expect(tile && matches(tile, { text: "Shopify key set" })).toBe(true);
     expect(tile).toMatchObject({
       status: "Key set",
       connector: { active: 1, total: 1, key: "Set" },
@@ -100,6 +101,11 @@ describe("Discover connectors", () => {
     const view = answer(ConnectorView, await runCommand("connector.get", shopify, context));
     expect(loads.list).toHaveBeenCalledTimes(1);
     expect(view.sources[0]?.readers).toContain("raw_orders");
+    loads.list.mockRejectedValueOnce(
+      Object.assign(new Error("Permission denied"), { code: "EACCES" }),
+    );
+    const limited = answer(ConnectorView, await runCommand("connector.get", shopify, context));
+    expect(limited.sources[0]).toMatchObject({ active: true, readersKnown: false });
   });
   it("counts actual reporting readers, not a staging table’s own same-name adapter", async () => {
     const { context, repoDir } = await setUp();

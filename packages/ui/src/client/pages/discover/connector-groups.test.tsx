@@ -37,6 +37,7 @@ test("Discover previews active connectors first, then configured keys", () => {
   ]);
   expect(screen.getByText("Some keys missing")).toBeDefined();
   expect(screen.getByText("2 / 3")).toBeDefined();
+  expect(screen.getByRole("link", { name: /ga4 Key set, nothing loading/ })).toBeDefined();
 });
 test("the full list separates missing, partial and unavailable keys and keeps the builder", () => {
   const builder: Listing = {
