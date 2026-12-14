@@ -72,9 +72,11 @@ export interface ChatApi extends Pick<
   readonly images: () => Promise<boolean>;
   /** The speeds a new conversation can have, slowest first. Empty when there is no choice. */
   readonly speeds: () => Promise<readonly Speed[]>;
+  readonly models?: () => Promise<ChatStatus["models"]>;
   readonly thinking: () => Promise<ThinkingOptions | undefined>;
   readonly list: () => Promise<ConversationSummary[]>;
   readonly create: (options?: {
+    readonly model?: string;
     readonly speed?: Speed;
     readonly thinking?: ThinkingLevel;
   }) => Promise<ConversationSummary>;
@@ -174,11 +176,13 @@ export const chatApi: ChatApi = {
   available: async () => (await status()).available,
   images: async () => (await status()).images,
   speeds: async () => (await status()).speeds ?? [],
+  models: async () => (await status()).models,
   thinking: async () => (await status()).thinking,
   list: async () =>
     parsed(Type.Array(ConversationSummary), await callRoute("/api/chat/conversations", "GET")),
   create: async (options = {}) => {
     const body = {
+      ...(options.model === undefined ? {} : { model: options.model }),
       ...(options.speed === undefined ? {} : { speed: options.speed }),
       ...(options.thinking === undefined ? {} : { thinking: options.thinking }),
     };

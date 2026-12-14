@@ -116,6 +116,20 @@ describe("the chat panel", () => {
     ).toBeTruthy();
   });
 
+  it("shows friendly model names and remembers the exact Pi model for new chats", async () => {
+    const chat = fakeChat(true, {
+      models: async () => Promise.resolve([{ id: "gpt-6.2-sol" }, { id: "gpt-6.3-astra" }]),
+    });
+    show(chat);
+    await screen.findByRole("button", { name: "Ask" });
+    fireEvent.keyDown(window, { key: "j", metaKey: true });
+    const picker = await screen.findByRole("button", { name: "Model: Sol 6.2" });
+    fireEvent.pointerDown(picker, { button: 0 });
+    fireEvent.click(await screen.findByText("gpt-6.3-astra"));
+    expect(await screen.findByRole("button", { name: "Model: Astra 6.3" })).toBeTruthy();
+    expect(window.localStorage.getItem("dipper.pi-model")).toBe("gpt-6.3-astra");
+  });
+
   it("shows the thinking picker in the ask box when the model supports thinking levels", async () => {
     const chat = fakeChat(true, {
       thinking: async () =>
@@ -129,6 +143,7 @@ describe("the chat panel", () => {
       expect(document.activeElement).toBe(box);
     });
     expect(await screen.findByRole("button", { name: "Thinking: High" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Model:/ })).toBeNull();
     expect(document.activeElement).toBe(box);
   });
 

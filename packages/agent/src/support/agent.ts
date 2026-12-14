@@ -57,12 +57,14 @@ function checkedModels(
 
 export async function startSupportAgent(options: {
   readonly model: string;
+  readonly modelIds?: readonly string[];
   readonly models: Pick<Models, "getModel" | "streamSimple">;
   readonly workspace: Workspace;
 }): Promise<Agent> {
   return startAgent({
     storage: new MemoryStorage(),
     model: options.model,
+    modelIds: options.modelIds,
     models: checkedModels(options.models, options.workspace.check),
     localCodex: true,
     backend: workspaceBackend(options.workspace),

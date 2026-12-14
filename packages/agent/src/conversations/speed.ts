@@ -1,4 +1,4 @@
-import { CommandError, type Context } from "@dipper/core";
+import { CommandError, DEFAULT_THINKING_LEVEL, type Context } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Model, Models } from "@earendil-works/pi-ai";
 import { clampThinkingLevel, hasApi } from "@earendil-works/pi-ai/models";
@@ -21,7 +21,7 @@ import {
   type Store,
 } from "./conversations.ts";
 import { InfoDoc } from "./docs.ts";
-import { checkThinkingLevel } from "./thinking.ts";
+import { checkThinkingLevel, defaultThinkingOf } from "./thinking.ts";
 import type { ConversationSummary, Speed } from "../browser.ts";
 import type { CreateConversationOptions } from "../types.ts";
 import { SpeedRefused } from "../errors.ts";
@@ -30,6 +30,17 @@ const context = BACKGROUND_CONTEXT;
 
 function isCodex(model: Model<string> | undefined): model is Model<"openai-codex-responses"> {
   return model?.provider === "openai-codex" && hasApi(model, "openai-codex-responses");
+}
+
+function selectedStore(store: Store, models: Models, id: string | undefined): Store {
+  if (id === undefined) {
+    return store;
+  }
+  if (store.modelIds?.includes(id) !== true) {
+    throw new Error("Unavailable chat model.");
+  }
+  const model = { ...store.model, modelId: id };
+  return { ...store, model, thinking: defaultThinkingOf(models, model, DEFAULT_THINKING_LEVEL) };
 }
 
 /**
@@ -136,13 +147,14 @@ export function speedConversations(
     offeredFor(email, enabled ? (await conversation.agent(context)).model : undefined);
   return {
     create: async (email, options = {}) => {
+      const selected = selectedStore(store, models, options.model);
       if (options.speed !== undefined && options.speed !== "standard") {
-        checkSpeed(options.speed, await offeredFor(email, store.model));
+        checkSpeed(options.speed, await offeredFor(email, selected.model));
       }
       if (options.thinking !== undefined) {
-        checkThinkingLevel(models, store.model, options.thinking);
+        checkThinkingLevel(models, selected.model, options.thinking);
       }
-      return createConversation(store, email, options);
+      return createConversation(selected, email, options);
     },
     speeds: async (email) => offeredFor(email, store.model),
     setSpeed: async (email, id, speed) => {

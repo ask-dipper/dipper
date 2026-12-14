@@ -165,12 +165,9 @@ export function useChat(
     [api, store, refresh],
   );
   useLayoutEffect(() => session.connect(), [session]);
-  const { current, view, speed, thinking, routines, retry } = useSyncExternalStore(
-    session.subscribe,
-    session.getSnapshot,
-  );
+  const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const send = useSend(session.send);
-  const replace = current !== undefined || view.starting === true;
+  const replace = snapshot.current !== undefined || snapshot.view.starting === true;
   const sendNew = useSend(session.send, { replace, startNew: session.startNew });
   const chat: ChatController = useMemo(
     () => ({
@@ -179,33 +176,16 @@ export function useChat(
       listFailure,
       refresh,
       readAgain: session.readAgain,
-      current,
-      view,
-      speed,
-      thinking,
-      routines,
+      ...snapshot,
       send,
       answer: session.answer,
       stop: session.stop,
       withdraw: session.withdraw,
-      retry,
       select: session.select,
       startNew: session.startNew,
       remove: session.remove,
     }),
-    [
-      conversations,
-      listFailure,
-      refresh,
-      session,
-      current,
-      view,
-      speed,
-      thinking,
-      routines,
-      retry,
-      send,
-    ],
+    [conversations, listFailure, refresh, session, snapshot, send],
   );
   return { chat, sendNew };
 }
