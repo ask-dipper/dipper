@@ -5,31 +5,42 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 
-type SetElement = (element: HTMLElement | null) => void;
-
-/** Whether the bar has stuck, seen by a mark just above it leaving the space under the top bar. */
-function useStuck(): [SetElement, SetElement, boolean] {
+/** Pin only while at least half the space below the top bar remains for the app. */
+function usePinning() {
   const [mark, setMark] = useState<HTMLElement | null>(null);
   const [bar, setBar] = useState<HTMLElement | null>(null);
   const [stuck, setStuck] = useState(false);
+  const [fits, setFits] = useState(false);
   useEffect(() => {
-    // A browser without the observer, such as a test's, never draws the rule.
-    if (mark === null || bar === null || typeof IntersectionObserver === "undefined") {
+    if (mark === null || bar === null) {
       return undefined;
     }
     const top = Number.parseFloat(getComputedStyle(bar).top) || 0;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setStuck(entry !== undefined && !entry.isIntersecting);
-      },
-      { rootMargin: `-${String(top + 1)}px 0px 0px 0px` },
-    );
-    observer.observe(mark);
+    const measure = () => {
+      setFits(bar.offsetHeight * 2 <= window.innerHeight - top);
+    };
+    // Filters can wrap without a window resize, for instance when chat opens.
+    const size = new ResizeObserver(measure);
+    size.observe(bar);
+    window.addEventListener("resize", measure);
+    // The mark leaves the space under the top bar when the filters stick.
+    const observer =
+      typeof IntersectionObserver === "undefined"
+        ? undefined
+        : new IntersectionObserver(
+            ([entry]) => {
+              setStuck(entry !== undefined && !entry.isIntersecting);
+            },
+            { rootMargin: `-${String(top + 1)}px 0px 0px 0px` },
+          );
+    observer?.observe(mark);
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
+      size.disconnect();
+      window.removeEventListener("resize", measure);
     };
   }, [mark, bar]);
-  return [setMark, setBar, stuck];
+  return { setMark, setBar, fits, stuck: fits && stuck };
 }
 
 interface PinnedBarProps {
@@ -39,7 +50,7 @@ interface PinnedBarProps {
 }
 
 export function PinnedBar({ on, children }: PinnedBarProps): ReactNode {
-  const [setMark, setBar, stuck] = useStuck();
+  const { setMark, setBar, fits, stuck } = usePinning();
   if (!on) {
     return children;
   }
@@ -51,7 +62,8 @@ export function PinnedBar({ on, children }: PinnedBarProps): ReactNode {
         data-pinned-bar
         data-pinned={stuck ? "" : undefined}
         className={cn(
-          "sticky top-(--chrome) z-20 -mx-6 -my-3 bg-background px-6 py-3 empty:hidden",
+          fits && "sticky",
+          "top-(--chrome) z-20 -mx-6 -my-3 bg-background px-6 py-3 empty:hidden",
           "border-b border-transparent transition-colors data-pinned:border-border",
         )}
       >
