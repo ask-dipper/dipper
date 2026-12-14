@@ -27,7 +27,7 @@ const GROUP = {
 };
 
 const VIEW_BUTTON =
-  "flex h-7 items-center rounded-chip px-3 text-[12.5px] font-medium capitalize outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
+  "flex h-7 items-center rounded-chip px-3 text-[12.5px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
 const RANGE_BUTTON =
   "h-[26px] rounded-chip px-2.5 text-[12.5px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring";
 const UNSELECTED = "text-fg-2 hover:text-foreground";

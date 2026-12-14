@@ -24,7 +24,7 @@ function Definition({ lines }: { lines: readonly (readonly [string, string])[] }
     <dl className="flex flex-col gap-2 rounded bg-sunken px-3 py-2.5">
       {lines.map(([label, text]) => (
         <div key={label} className="flex flex-col gap-0.5">
-          <dt className="text-[11.5px] font-medium text-fg-3">{label}</dt>
+          <dt className="text-[12.5px] font-medium text-fg-3">{label}</dt>
           <dd className="text-[13px] leading-snug break-words text-foreground">{text}</dd>
         </div>
       ))}

@@ -111,7 +111,7 @@ test("shows a model's columns with their types under their names, meanings, and 
   expect(pills(email)).toEqual(["Personal data"]);
   expect(pills(last)).toEqual([]);
   expect(screen.queryByText(/every column/u)).toBeNull();
-  const tab = screen.getByRole("button", { name: "columns · 6" });
+  const tab = screen.getByRole("button", { name: "Columns · 6" });
   expect(tab.getAttribute("aria-pressed")).toBe("true");
 });
 
@@ -343,9 +343,9 @@ test.each([
 test("reads a model's rows only when Rows is chosen", async () => {
   const getModelRows = vi.fn(sampleModels().getModelRows);
   render(<ModelsPage api={acme({ getModelRows })} model="fct_sales" />);
-  await screen.findByRole("button", { name: "columns · 6" });
+  await screen.findByRole("button", { name: "Columns · 6" });
   expect(getModelRows).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "rows" }));
+  fireEvent.click(screen.getByRole("button", { name: "Rows" }));
   expect(await screen.findByText("s-90412")).toBeDefined();
   expect(getModelRows).toHaveBeenCalledWith("fct_sales");
   expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(4);
@@ -358,7 +358,7 @@ test("says why a model's rows couldn't be read", async () => {
     ),
   });
   render(<ModelsPage api={api} model="fct_sales" />);
-  fireEvent.click(await screen.findByRole("button", { name: "rows" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Rows" }));
   expect(await screen.findByText(/dbt builds it on its next run/u)).toBeDefined();
 });
 
@@ -424,12 +424,12 @@ test("keeps a model's rows and SQL once read, as the person moves between the vi
   const view = async (name: string) => {
     fireEvent.click(await screen.findByRole("button", { name }));
   };
-  await view("rows");
+  await view("Rows");
   await screen.findByText("s-90412");
   await view("SQL");
   expect(await code(sql)).toBeDefined();
-  await view("columns · 6");
-  await view("rows");
+  await view("Columns · 6");
+  await view("Rows");
   expect(screen.getByText("s-90412")).toBeDefined();
   await view("SQL");
   expect(await code(sql)).toBeDefined();
@@ -441,9 +441,9 @@ test("reads another model's rows only once its Rows view opens", async () => {
   const getModelRows = vi.fn(sampleModels().getModelRows);
   const api = acme({ getModelRows });
   const { rerender } = render(<ModelsPage api={api} model="fct_sales" />);
-  fireEvent.click(await screen.findByRole("button", { name: "rows" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Rows" }));
   await screen.findByText("s-90412");
-  fireEvent.click(screen.getByRole("button", { name: "columns · 6" }));
+  fireEvent.click(screen.getByRole("button", { name: "Columns · 6" }));
   rerender(<ModelsPage api={api} model="fct_orders" />);
   await screen.findByRole("heading", { name: "fct_orders" });
   expect(getModelRows.mock.calls).toEqual([["fct_sales"]]);
@@ -459,7 +459,7 @@ test("switches a model card to lineage, hides inline lineage, and keeps rows and
   const getLineage = vi.fn(async () => Promise.resolve(SAMPLE_LINEAGE));
   render(<ModelsPage api={acme({ getModelRows, getModelSql, getLineage })} model="fct_sales" />);
   await screen.findByText("Built from");
-  fireEvent.click(screen.getByRole("button", { name: "lineage" }));
+  fireEvent.click(screen.getByRole("button", { name: "Lineage" }));
   expect(await screen.findByRole("region", { name: "Cubes" })).toBeDefined();
   expect(screen.queryByText("Built from")).toBeNull();
   expect(window.location.search).toBe("?view=lineage");

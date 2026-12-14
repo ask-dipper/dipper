@@ -32,6 +32,13 @@ function dagsterChipText(node: LineageNode, clock: Clock | undefined): string | 
   return parts.length > 0 ? parts.join(" · ") : node.dagster.key;
 }
 
+// "Cube · Cube" and "Intermediate · dbt Intermediate" say the kind twice, so the group shows only
+// when it adds something.
+function kindText(node: LineageNode): string {
+  const kind = layerShortLabel(node);
+  return node.group.toLowerCase().includes(kind.toLowerCase()) ? kind : `${kind} · ${node.group}`;
+}
+
 function HealthPill({
   node,
   showFreshness,
@@ -76,14 +83,12 @@ function InspectorDetails({
         <span
           className={cn(
             "text-[13px] font-semibold text-foreground",
-            isTechnicalName(node.layer) ? "font-mono text-[12.5px]" : "",
+            isTechnicalName(node.layer) ? "font-mono" : "",
           )}
         >
           {node.title}
         </span>
-        <span className="text-[11.5px] text-fg-3">
-          {layerShortLabel(node)} · {node.group}
-        </span>
+        <span className="text-[12.5px] text-fg-3">{kindText(node)}</span>
         {dagsterText === undefined ? null : (
           <span className="rounded-chip bg-sunken px-2 py-0.5 font-mono text-[11px] text-fg-2 tabular-nums">
             {dagsterText}
@@ -94,7 +99,7 @@ function InspectorDetails({
       {node.description === undefined ? null : (
         <p className="mt-1 truncate text-[12.5px] text-fg-2">{node.description}</p>
       )}
-      <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11.5px] text-fg-3">
+      <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[12.5px] text-fg-3">
         <span>
           Built from: <strong className="font-medium text-foreground">{upstreamCount}</strong>
         </span>
@@ -177,6 +182,7 @@ export function LineageInspector({
 
   return (
     <div
+      role="region"
       aria-label={`Selected: ${node.title}`}
       className="flex flex-wrap items-center justify-between gap-4 border-t border-border bg-card px-4 py-3"
     >

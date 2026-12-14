@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
 import type { Clock } from "../../../data/clock.ts";
 import { sinceText } from "../../../data/when.ts";
-import { isTechnicalName, LayerIcon, nodeFooterText } from "./lineage-labels.tsx";
+import { isTechnicalName, LayerIcon, layerShortLabel, nodeFooterText } from "./lineage-labels.tsx";
 
 interface LineageCardProps {
   readonly node: LineageNode;
@@ -53,27 +53,73 @@ function healthBadgeOf(
   return isDownstreamStale ? { text: "Stale input", tone: "warning" } : undefined;
 }
 
-function cardBorderClass(
+function healthBorderClass(showFreshness: boolean, node: LineageNode): string | undefined {
+  if (!showFreshness) {
+    return undefined;
+  }
+  if (node.freshness?.status === "failed") {
+    return "border-bad";
+  }
+  return node.freshness?.status === "stale" ? "border-warning" : undefined;
+}
+
+// Health keeps its border when a card is the focus or selected, so inspecting a stale source never
+// hides that it is stale. The focus and the selection are Ink, never the accent, which marks
+// keyboard focus.
+function cardStateClass(
   isFocus: boolean,
   isSelected: boolean,
   showFreshness: boolean,
   node: LineageNode,
 ): string {
+  const health = healthBorderClass(showFreshness, node);
+  const border = health ?? (isFocus || isSelected ? "border-foreground" : "border-border");
+  return cn(border, isSelected ? "bg-selected" : "bg-card");
+}
+
+/** Splits a long identifier so the end that tells similar names apart always shows. */
+function splitForTruncation(title: string): {
+  readonly head: string;
+  readonly tail: string;
+} {
+  const TAIL = 10;
+  if (title.length <= TAIL * 2) {
+    return { head: title, tail: "" };
+  }
+  return { head: title.slice(0, -TAIL), tail: title.slice(-TAIL) };
+}
+
+function cardLabel(node: LineageNode, isFocus: boolean, badge: HealthBadge | undefined): string {
+  const parts = [node.title, layerShortLabel(node).toLowerCase()];
+  if (badge !== undefined) {
+    parts.push(badge.text);
+  }
   if (isFocus) {
-    return "border-brand bg-selected/50 ring-1 ring-brand/30";
+    parts.push("focus");
   }
-  if (isSelected) {
-    return "border-line-strong bg-selected/35";
+  if (node.hasDraft === true) {
+    parts.push("has an unpublished draft");
   }
-  if (showFreshness) {
-    if (node.freshness?.status === "failed") {
-      return "border-bad";
-    }
-    if (node.freshness?.status === "stale") {
-      return "border-warning";
-    }
-  }
-  return "border-border";
+  return parts.join(", ");
+}
+
+function CardTitle({ node }: { readonly node: LineageNode }): ReactNode {
+  const technical = isTechnicalName(node.layer);
+  const { head, tail } = technical
+    ? splitForTruncation(node.title)
+    : { head: node.title, tail: "" };
+  return (
+    <span
+      title={node.title}
+      className={cn(
+        "flex min-w-0 text-[13px] font-semibold text-foreground",
+        technical ? "font-mono" : "",
+      )}
+    >
+      <span className="truncate">{head}</span>
+      {tail === "" ? null : <span className="shrink-0">{tail}</span>}
+    </span>
+  );
 }
 
 function CardFooter({
@@ -94,7 +140,7 @@ function CardFooter({
       ) : (
         <span
           className={cn(
-            "rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums",
+            "rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
             badge.tone === "bad" ? "bg-bad-bg text-bad" : "bg-warning-bg text-warning",
           )}
         >
@@ -103,7 +149,7 @@ function CardFooter({
       )}
 
       {isFocus ? (
-        <span className="shrink-0 rounded-full bg-brand-tint px-1.5 py-0.5 text-[10px] font-semibold text-brand-strong">
+        <span className="shrink-0 rounded-full bg-sunken px-1.5 py-0.5 text-[11px] font-semibold text-foreground">
           Focus
         </span>
       ) : null}
@@ -127,6 +173,9 @@ export function LineageCard({
   return (
     <button
       type="button"
+      aria-label={cardLabel(node, isFocus, badge)}
+      aria-pressed={isSelected}
+      aria-current={isFocus ? "true" : undefined}
       ref={(el) => {
         registerCard(node.id, el);
       }}
@@ -139,29 +188,22 @@ export function LineageCard({
         }
       }}
       className={cn(
-        "flex w-full flex-col rounded-md border bg-card px-2.5 py-2 text-left shadow-card outline-none transition-opacity duration-150 focus-visible:ring-[2px] focus-visible:ring-ring",
-        cardBorderClass(isFocus, isSelected, showFreshness, node),
-        isDimmed ? "opacity-35" : "opacity-100",
+        "flex w-full cursor-pointer flex-col rounded-md border px-2.5 py-2 text-left outline-none transition-opacity duration-150 focus-visible:ring-[2px] focus-visible:ring-ring",
+        cardStateClass(isFocus, isSelected, showFreshness, node),
+        isDimmed ? "opacity-55" : "opacity-100",
       )}
     >
       <div className="flex w-full min-w-0 items-center gap-1.5">
         <LayerIcon
           layer={node.layer}
           consumerKind={node.consumerKind}
-          className={isFocus ? "text-brand-strong" : "text-fg-3"}
+          className={isFocus ? "text-foreground" : "text-fg-3"}
         />
-        <span
-          className={cn(
-            "truncate text-[12px] font-semibold text-foreground",
-            isTechnicalName(node.layer) ? "font-mono text-[11.5px]" : "",
-          )}
-        >
-          {node.title}
-        </span>
+        <CardTitle node={node} />
         {node.hasDraft === true ? (
           <span
-            aria-label="Draft"
-            title="Has unpublished draft"
+            aria-hidden="true"
+            title="Has an unpublished draft"
             className="size-1.5 shrink-0 rounded-full bg-warning"
           />
         ) : null}
