@@ -16,6 +16,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Suggested notes show the wording and who can see it, followed by Save note, Edit, and Dismiss. Upgrade step: none.
 
+- Run `pnpm demo` to try Acme’s Promotion plan spreadsheet. Compare last week’s web orders with packing capacity, review a change before publishing and explore 30 Context notes across apps, charts, datasets, hubs, skills and the shared and personal libraries. Upgrade step: none.
+
 - Data health shows the frequency you choose while it saves. If saving fails, you can retry
   beside the schedule. An off schedule stays off if its new frequency fails to save.
 
