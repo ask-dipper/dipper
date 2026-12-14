@@ -5,7 +5,7 @@
 // or closes a connector's group, which stays as they left it while the page is open.
 import { ApiError } from "../../api.ts";
 import { Problem } from "../../states/problem.tsx";
-import type { ListedDraft, LoadList } from "@dipper/core/browser";
+import { runsAt, type ListedDraft, type LoadList } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { errorMessage, type Load } from "../../data/load.ts";
 import { HistoryDialog, type HistoryChanges } from "./history-dialog.tsx";
@@ -189,6 +189,18 @@ async function verifyWrite(api: LoadCommands, name: string, error: unknown): Pro
   return load;
 }
 
+function active(schedule: Schedule, cadence: string) {
+  return schedule.cadence?.current === cadence && runsAt(cadence, schedule.cron);
+}
+
+function switched(load: OneLoad, schedule: Schedule, on: boolean) {
+  return (
+    schedule.on === on &&
+    (schedule.role === undefined ||
+      load.schedules.every((each) => each.role === undefined || each.on === on))
+  );
+}
+
 /** A lost response doesn't tell us whether Dagster applied the change. */
 async function writeSchedule(
   api: LoadCommands,
@@ -196,7 +208,7 @@ async function writeSchedule(
   schedule: Schedule,
   edit: ScheduleEdit,
   keep: (load: OneLoad) => void,
-): Promise<Schedule> {
+): Promise<void> {
   let load: OneLoad;
   let failure: ApiError | undefined;
   try {
@@ -214,11 +226,18 @@ async function writeSchedule(
   if (result === undefined) {
     throw new ApiError("The schedule is no longer available.");
   }
-  const saved = "on" in edit ? result.on === edit.on : result.cadence?.current === edit.cadence;
+  const saved = "on" in edit ? switched(load, result, edit.on) : active(result, edit.cadence);
   if (!saved) {
     throw failure ?? new ApiError("The schedule didn’t change. Please try again.");
   }
-  return result;
+}
+
+function clearSchedule(key: string) {
+  return (now: LoadEdits["schedules"]) => {
+    const next = new Map(now);
+    next.delete(key);
+    return next;
+  };
 }
 
 /** Keep a successful write until a read that started after it comes back. */
@@ -239,25 +258,24 @@ function useChanged(changes: LoadChanges | undefined, beganAt: number) {
           changeSchedule: async (name, schedule, edit) => {
             const key = rowKey(name, schedule.name);
             setSchedules((now) => new Map(now).set(key, { edit }));
+            let step = edit;
             try {
-              if ("on" in edit) {
-                await writeSchedule(changes.api, name, schedule, edit, keep);
-              } else {
-                const saved =
-                  schedule.cadence?.current === edit.cadence
-                    ? schedule
-                    : await writeSchedule(changes.api, name, schedule, edit, keep);
-                if (!schedule.on && !saved.on) {
-                  await writeSchedule(changes.api, name, saved, { on: true }, keep);
+              if ("cadence" in edit) {
+                if (!active(schedule, edit.cadence)) {
+                  await writeSchedule(changes.api, name, schedule, edit, keep);
+                }
+                if (!schedule.on) {
+                  step = { on: true };
                 }
               }
-              setSchedules((now) => {
-                const next = new Map(now);
-                next.delete(key);
-                return next;
-              });
+              if ("on" in step) {
+                await writeSchedule(changes.api, name, schedule, step, keep);
+              }
+              setSchedules(clearSchedule(key));
             } catch (error) {
-              setSchedules((now) => new Map(now).set(key, { edit, error: errorMessage(error) }));
+              setSchedules((now) =>
+                new Map(now).set(key, { edit: step, error: errorMessage(error) }),
+              );
             }
           },
           start: async (name, schedule) => {

@@ -277,16 +277,20 @@ test("shows the pending cadence only on the submitted schedule until the server 
   fireEvent.click(screen.getByRole("button", { name: "Run daily" }));
   expect(screen.queryByRole("radiogroup")).toBeNull();
   const button = loads().getByRole("button", { name: `${ORDERS}: Daily` });
-  expect(button.hasAttribute("disabled")).toBe(true);
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  button.focus();
+  expect(document.activeElement).toBe(button);
+  fireEvent.click(button);
+  expect(screen.queryByRole("radiogroup")).toBeNull();
   expect(button.getAttribute("aria-busy")).toBe("true");
-  expect((await often(KLAVIYO)).hasAttribute("disabled")).toBe(false);
+  expect((await often(KLAVIYO)).getAttribute("aria-disabled")).toBe("false");
   saved.resolve(undefined);
   await eventually(() => {
     expect(
       loads()
         .getByRole("button", { name: `${ORDERS}: Daily` })
-        .hasAttribute("disabled"),
-    ).toBe(false);
+        .getAttribute("aria-disabled"),
+    ).toBe("false");
   });
 });
 
@@ -304,10 +308,43 @@ test("checks a timed out switch before undoing it", async () => {
     expect(
       loads()
         .getByRole("button", { name: `${KLAVIYO}: Daily` })
-        .hasAttribute("disabled"),
-    ).toBe(false);
+        .getAttribute("aria-disabled"),
+    ).toBe("false");
   });
   expect(loads().queryByRole("alert")).toBeNull();
+});
+
+test("waits for Dagster even if the new frequency is already in the settings", async () => {
+  const sample = sampleLoads();
+  const before = await sample.listLoads();
+  const setCadence = vi
+    .fn(sample.setCadence)
+    .mockImplementationOnce(failing("Reload timed out.", "upstream"));
+  const switchSchedule = vi.fn(sample.switchSchedule);
+  const stale = {
+    loads: before.loads.map((load) => ({
+      ...load,
+      schedules: load.schedules.map((s) =>
+        s.name === "klaviyo_refresh_schedule" && s.cadence !== undefined
+          ? { ...s, cadence: { ...s.cadence, current: "weekly" } }
+          : s,
+      ),
+    })),
+  };
+  const listLoads = vi
+    .fn(sample.listLoads)
+    .mockResolvedValueOnce(before)
+    .mockResolvedValueOnce(stale);
+  draw({ listLoads, setCadence, switchSchedule }, true);
+  fireEvent.click(await choice(KLAVIYO, "Weekly"));
+  fireEvent.click(screen.getByRole("button", { name: "Run weekly" }));
+  expect(await loads().findByText("Reload timed out.")).toBeDefined();
+  expect(switchSchedule).not.toHaveBeenCalled();
+  fireEvent.click(loads().getByRole("button", { name: "Retry" }));
+  await eventually(() => {
+    expect(switchSchedule).toHaveBeenCalledTimes(1);
+  });
+  expect(setCadence).toHaveBeenCalledTimes(2);
 });
 
 test("keeps an off schedule off when its new cadence fails", async () => {
@@ -539,7 +576,7 @@ test.each([
   expect(agoInWords(seconds)).toBe(words);
 });
 
-test("renders coupled audit schedules read-only when synced, shows visible descriptions, and offers Sync when out of sync", async () => {
+function auditOrders() {
   const orders: (typeof ACME_LOADS.loads)[number] = {
     name: "shopify_orders_dlt_load",
     title: "Shopify orders",
@@ -591,6 +628,38 @@ test("renders coupled audit schedules read-only when synced, shows visible descr
       },
     ],
   };
+  return orders;
+}
+
+test("keeps Retry when an audit stays on after switching off the refresh", async () => {
+  const orders = auditOrders();
+  const partial = {
+    ...orders,
+    schedules: orders.schedules.map((s) => ({ ...s, on: s.role === "daily_audit" })),
+  };
+  const listLoads = vi
+    .fn<Api["listLoads"]>()
+    .mockResolvedValueOnce({ loads: [orders] })
+    .mockResolvedValue({ loads: [partial] });
+  const switchSchedule = vi
+    .fn<Api["switchSchedule"]>()
+    .mockImplementationOnce(failing("Audit stayed on.", "upstream"))
+    .mockResolvedValue({
+      ...orders,
+      schedules: orders.schedules.map((s) => ({ ...s, on: false })),
+    });
+  draw({ listLoads, switchSchedule }, true);
+  fireEvent.click(await choice(ORDERS, "Off"));
+  expect(await loads().findByText("Audit stayed on.")).toBeDefined();
+  fireEvent.click(loads().getByRole("button", { name: "Retry" }));
+  expect(switchSchedule).toHaveBeenCalledTimes(2);
+  await eventually(() => {
+    expect(loads().queryByRole("alert")).toBeNull();
+  });
+});
+
+test("renders coupled audit schedules read-only when synced, shows visible descriptions, and offers Sync when out of sync", async () => {
+  const orders = auditOrders();
   const syncedOrder: (typeof ACME_LOADS.loads)[number] = {
     ...orders,
     schedules: orders.schedules.map((s) => ({ ...s, on: true })),

@@ -6,6 +6,7 @@
 import {
   cadenceAdvice,
   cadenceInWords,
+  runsAt,
   type CadenceAdvice,
   type LoadList,
 } from "@dipper/core/browser";
@@ -80,7 +81,11 @@ function usePick(schedule: OneSchedule, change: HowOftenProps["change"]) {
     if (choice === at) {
       show(false);
     } else if (choice === OFF || choice === ON || choice === schedule.cadence?.current) {
-      run({ on: choice !== OFF });
+      run(
+        choice === schedule.cadence?.current && !runsAt(choice, schedule.cron)
+          ? { cadence: choice }
+          : { on: choice !== OFF },
+      );
     } else {
       setPicked(choice);
     }
@@ -112,17 +117,24 @@ export function HowOften({
   const choice = busy ? pendingChoice(schedule, pending) : at;
   const advised = advisedOf(schedule, advise);
   return (
-    <Popover open={open} onOpenChange={show}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (!busy) {
+          show(next);
+        }
+      }}
+    >
       <PopoverTrigger
         aria-label={`${label}: ${wordOf(choice)}`}
         aria-busy={busy}
-        disabled={busy}
+        aria-disabled={busy}
         className={cn(
           "-ml-2 inline-flex h-7 items-center gap-1.5 rounded-md px-2 align-top",
           "text-[13px] font-medium whitespace-nowrap transition-colors",
           choice !== OFF ? "text-foreground" : "text-fg-3",
           open ? "bg-hover" : "hover:bg-hover",
-          "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:opacity-60",
+          "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring aria-disabled:opacity-60",
         )}
       >
         {wordOf(choice)}

@@ -257,6 +257,14 @@ describe("load.cadence.set", () => {
     );
   });
 
+  it("retries a missing Dagster reload without recommitting the saved cadence", async () => {
+    const { context, loads, repoDir } = await setUp();
+    await writeFile(join(repoDir, "client.yaml"), CLIENT_YAML.replace("hourly", "weekly"));
+    await runCommand("load.cadence.set", input("weekly"), context);
+    expect(loads.reload).toHaveBeenCalledOnce();
+    expect(await logOf(repoDir)).toHaveLength(2);
+  });
+
   it("commits and reloads nothing when the cadence is already the one asked for", async () => {
     const { context, loads, repoDir } = await setUp();
     await runCommand("load.cadence.set", input("hourly"), context);
