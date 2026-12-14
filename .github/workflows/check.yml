@@ -229,8 +229,10 @@ jobs:
     # Serialize the tag and its notes across fresh pushes and retries.
     concurrency: publish-dipper-nightly
     needs: [last-pass, checks, test, coverage]
+    # GitHub re-evaluates job and step conditions on cancellation. Only a tested push can
+    # publish, and once the tag update starts, let it finish updating the notes too.
     if: >-
-      !cancelled() && needs.last-pass.outputs.channel == 'nightly' &&
+      always() && needs.last-pass.result == 'success' && needs.last-pass.outputs.channel == 'nightly' &&
       needs.checks.result == 'success' && needs.test.result == 'success' &&
       (needs.coverage.result == 'success' || (needs.last-pass.outputs.scope == 'related' && needs.coverage.result == 'skipped'))
     runs-on: ubuntu-24.04
@@ -243,7 +245,10 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
       - *node-only
+      - id: notes
+        run: node scripts/release.ts --nightly-notes "$GITHUB_SHA" > "$RUNNER_TEMP/nightly.md"
       - name: Advance the nightly prerelease to the tested commit
+        if: always() && steps.notes.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           TESTED: ${{ github.sha }}
@@ -257,7 +262,6 @@ jobs:
             exit 0
           fi
           notes="$RUNNER_TEMP/nightly.md"
-          node scripts/release.ts --nightly-notes "$TESTED" > "$notes"
           git push --force-with-lease="$ref:$previous" origin "$TESTED:$ref"
           if gh release view nightly --json tagName > /dev/null 2>&1; then
             gh release edit nightly --notes-file "$notes" --prerelease --latest=false

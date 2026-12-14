@@ -143,7 +143,10 @@ Prefer stable for clients. Try changes on Acme first. Nightly can include breaki
 and has passed only the checks selected for each push. The Dipper and Pipelines pins are
 independent.
 
-1. In the Dipper checkout on the client's host, refresh only the moving tag and inspect it:
+1. On the client's host, make sure the Dipper checkout you run `pnpm client:restart` from
+   supports `--nightly-commit`. If it predates nightly, update that checkout to a revision
+   with nightly support first. Do not change the running checkout under `~/.dipper/releases/`.
+   In the updated launcher checkout, refresh only the moving tag and inspect it:
 
    ```sh
    git fetch --no-tags origin +refs/tags/nightly:refs/tags/nightly

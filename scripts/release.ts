@@ -95,7 +95,8 @@ export function notes(
 export function nightlyNotes(changelog: string, commit: string): string {
   return `Nightly at \`${commit}\` passed the checks selected for this push. It does not require the full stable release checks.
 
-Review any intervening stable releases first. In Dipper, run
+Use a Dipper launcher checkout that supports \`--nightly-commit\`. Update that checkout first if needed, not the running release directory.
+Review any intervening stable releases. In the launcher checkout, run
 \`git fetch --no-tags origin +refs/tags/nightly:refs/tags/nightly\` and verify the tag points to this commit.
 
 ${notes("nightly", unreleased(changelog), `pnpm client:restart <client> --nightly-commit ${commit}`)}`;

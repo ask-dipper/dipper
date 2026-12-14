@@ -43,6 +43,7 @@ describe("nightly notes", () => {
     const text = nightlyNotes(withEntries(PLAIN, "", BREAKING), commit);
     expect(text).toContain(commit);
     expect(text).toContain("DIPPER_VERSION=nightly");
+    expect(text).toContain("launcher checkout");
     expect(text).toContain("refs/tags/nightly");
     expect(text).toContain(`pnpm client:restart <client> --nightly-commit ${commit}`);
     expect(text).toContain("Upgrade: needs steps");
