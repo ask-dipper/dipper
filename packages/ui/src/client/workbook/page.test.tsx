@@ -233,7 +233,6 @@ test("the source explains restricted data and only editors can make a permitted 
   expect(screen.queryByRole("button", { name: "Make editable copy" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Warehouse source" }));
   expect(await screen.findByText("orders.count")).toBeDefined();
-  // On a phone there isn't room for the date next to the source button.
   const refreshed = screen.getByText("Last refreshed", { selector: "dt" });
   expect(refreshed.nextElementSibling?.textContent).toContain("4:00 AM");
   expect(screen.getByText(/everyone in the workspace/u)).toBeDefined();

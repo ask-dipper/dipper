@@ -4,7 +4,7 @@ The web app's frame: the top bar, search, the pages people move between, and the
 
 ## Principles
 
-- **Designed for laptops and desktops.** A layout may respond to a narrow width, as [apps](apps.md#layout) and [chat](chat.md) do, but nothing is designed around a phone. Someone on a phone is better served by the [external MCP](external-mcp.md), in an app such as Claude or ChatGPT.
+- **Designed for laptops and desktops.** Phones show a [notice](#shared-states), not a version of the workspace. Tablets and narrow desktop windows keep the regular app. Layouts respond to the space available, including when [chat](chat.md) narrows an [app](apps.md#layout).
 - **Dipper's frame is fixed.** Each person picks the accent color from tested presets ([settings](settings.md)) and clients pick the chart palette ([themes](themes.md)), but the top bar, layout, and bird mark don't change.
 - **Color only as accents.** The top bar is white. Brand red never appears in charts or number tiles, and "bad" uses a clearer red with an arrow or sign.
 - **Warm words in greetings, empty states, and loading lines.** Answers about numbers stay plain.
@@ -14,7 +14,7 @@ The web app's frame: the top bar, search, the pages people move between, and the
 
 56 px tall, with 32 px controls.
 
-- **Left:** the bird mark, which links to Home, then Home and Apps (followed by [Discover](marketplace.md) in the proposed design), then on a hub the hub's name as a plain title and a "⋯" menu ([below](#app-and-hub-pages)). An app's page names the app in its own heading instead. The current page gets accent text and a 2 px underline.
+- **Left:** the bird mark, which links to Home, then Home and Apps (followed by [Discover](marketplace.md) in the proposed design), then on a hub the hub's name as a plain title and a "⋯" menu ([below](#app-and-hub-pages)). An app's page names the app in its own heading instead. The current page gets accent text and a 2 px underline. When the names won't fit beside search, the links keep their icons, tooltips and screen-reader names.
 - **Center:** the "Ask dipper or search… ⌘K" box ([search](#search)).
 - **Right:** Ask, which opens the [chat](chat.md) and lists its conversations, and the avatar.
 - Without the chat, there is no Ask and the box only searches.
@@ -97,7 +97,7 @@ For finding and opening any app or hub, not for bulk changes.
 
 - **Hubs** show their apps as gray rounded buttons on the page, with the current app filled dark. Many apps wrap onto more lines instead of hiding in a "More" menu. An app opened on its own has no buttons.
 - **Heading:** an app opened on its own names itself at the top left of the page: its [icon and color](apps.md#icon-and-color) as a tile, its name, and its "⋯" menu, with its description underneath. A PNG of the app keeps the tile and name and leaves out the menu. For an editor whose app has a [draft](edit-lifecycle.md#app-drafts), a Draft mark follows the name, and Undo, Review, and Publish sit at the end of the same line. Publish says how many changes it sends and is the page's one filled button, so Done beside the filters is an outline. No bar sits above the app.
-- **Filter bar:** straight on the page with no card behind it. While the page scrolls, it stays pinned under the top bar, across the page's width, with a rule under it once content passes beneath; on a phone it scrolls with the page, since it would take a third of the screen. Each filter's name sits above its pill, and the filters wrap within the left side. "As of 6:00 AM" and the page's buttons stay together in their own toolbar on the right, so a long filter can't push them to another row. On a narrow screen the toolbar moves above the filters.
+- **Filter bar:** straight on the page with no card behind it. While the page scrolls, it stays pinned under the top bar, across the page's width, with a rule under it once content passes beneath. If the bar would cover more than half the space below the top bar, it scrolls away with the page. Each filter's name sits above its pill, and the filters wrap within the left side. "As of 6:00 AM" and the page's buttons stay together in their own toolbar on the right, so a long filter can't push them to another row. If there's too little room for both columns, the toolbar wraps below the filters.
 - **"⋯" menu:** one section for the app and one for the hub. The app's has Pin to Home, Copy link, Rename, Icon and color, Visibility, Owner, Lock, History, and Archive (in red), and viewers see only Pin to Home and Copy link. The hub's has Pin to Home and Copy link, and for editors Edit hub, which opens the chat with a prompt, since the agent changes hubs ([hubs](apps.md#hubs)). Visibility and History are for editors, Lock for the owner and admins, and Owner for admins ([access](access.md), [apps](apps.md#app-file), [edit lifecycle](edit-lifecycle.md#history-and-restore)). Rename, Icon and color, Visibility, Owner, Lock, and Archive each commit to the client repo like a publish.
 - **Copy link** keeps the input values, hub filters, and the open tab.
 - **Back** undoes a change to the inputs or hub filters, whether the person made it or the agent did ([chat](chat.md#three-kinds-of-agent-action)), since each one changes the URL. Typing in a search box changes the URL in place, so it adds no step for each key.
@@ -160,6 +160,7 @@ The shared drafts of the model and the data stack ([edit lifecycle](edit-lifecyc
 
 ## Shared states
 
+- **Phones:** before sign-in or opening any workspace link, show the bird at its pond above “Dipper works on bigger screens!” and “Open this link on a laptop or desktop to continue.” Keep the link intact. Turning the phone sideways doesn't open the workspace. Only the sign-in and permission pages for [external MCP](external-mcp.md) stay available.
 - **Loading:** an app's or hub's page shows the bird dipping and "Dipping into the numbers…" while it opens. Then each tile loads on its own, with a skeleton in its final shape that water rises through.
 - **Errors:** an inline error on the tile with Retry. One failing tile never blanks the page.
 - **Empty:** "No data matches these filters." An app with no components shows the bird at its pond and "Ask Dipper to add a chart" to an editor, with a button that opens the [chat](chat.md), and tells anyone else it has nothing yet.

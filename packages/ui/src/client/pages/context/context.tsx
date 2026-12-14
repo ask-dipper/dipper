@@ -161,7 +161,7 @@ export function ContextPage(): ReactNode {
   const load = useCurrent(noteApi.list);
   const homes = useCurrent(noteApi.homes);
   return (
-    <main className="mx-auto flex w-full min-w-0 max-w-[1500px] flex-col gap-5 px-4 pt-6 pb-16 sm:px-8">
+    <main className="mx-auto flex w-full min-w-0 max-w-[1500px] flex-col gap-5 px-8 pt-6 pb-16">
       <div className="flex items-center justify-between">
         <Button variant="ghost" asChild>
           <Link href={discoverPath()}>
@@ -253,7 +253,7 @@ function ActiveReader({
 }: ActiveProps) {
   const lead = working.items.find((row) => row.id === active);
   return (
-    <section className="min-w-0 rounded-card bg-card p-5 shadow-card sm:p-6">
+    <section className="min-w-0 rounded-card bg-card p-6 shadow-card">
       {lead ? (
         <WorkingReader key={lead.id} note={lead} timezone={working.timezone} done={done} />
       ) : active?.startsWith("working:") === true ? (

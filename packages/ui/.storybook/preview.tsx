@@ -62,6 +62,12 @@ const preview: Preview = {
   initialGlobals: { mode: "light", theme: DEFAULT_THEME },
   parameters: {
     backgrounds: { disable: true },
+    viewport: {
+      options: {
+        laptop: { name: "Laptop", type: "desktop", styles: { width: "1280px", height: "800px" } },
+        desktop: { name: "Desktop", type: "desktop", styles: { width: "1440px", height: "900px" } },
+      },
+    },
     controls: { expanded: true },
   },
 };

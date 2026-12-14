@@ -276,7 +276,9 @@ according to policy and rotate upstream credentials where exposure is possible.
 pnpm client:restart <client>
 ```
 
-Sign in as the first admin from `access.yaml`. The app shows the client's name.
+On a laptop or desktop, sign in as the first admin from `access.yaml`. The app shows the
+client's name. A phone shows “Dipper works on bigger screens!” instead. This is expected,
+not a sign-in failure.
 
 Later, `pnpm client:restart <client>` restarts all of it: the client's Pipelines, its Dipper
 stack, and the web app with chat, in the background, at the Dipper release `dipper.env` pins. It

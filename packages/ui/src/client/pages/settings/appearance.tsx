@@ -56,7 +56,7 @@ export function AppearanceSection(): ReactNode {
               setMode(next);
             }
           }}
-          className="grid gap-3 p-5 sm:grid-cols-3"
+          className="flex flex-wrap gap-3 p-5"
         >
           {MODES.map((choice) => (
             <ModeCard key={choice} value={choice} />
@@ -77,7 +77,7 @@ export function AppearanceSection(): ReactNode {
               setAccent(next);
             }
           }}
-          className="grid grid-cols-2 gap-3 p-5 sm:grid-cols-3"
+          className="flex flex-wrap gap-3 p-5"
         >
           {ACCENTS.map((choice) => (
             <AccentCard key={choice} value={choice} />
@@ -89,7 +89,7 @@ export function AppearanceSection(): ReactNode {
 }
 
 const CARD =
-  "flex items-center gap-2.5 rounded-control border p-3 text-left transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring data-[state=checked]:border-foreground data-[state=checked]:ring-1 data-[state=checked]:ring-foreground data-[state=checked]:focus-visible:ring-[3px] data-[state=checked]:focus-visible:ring-ring data-[state=unchecked]:hover:bg-hover";
+  "flex min-w-32 grow basis-[30%] items-center gap-2.5 rounded-control border p-3 text-left transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring data-[state=checked]:border-foreground data-[state=checked]:ring-1 data-[state=checked]:ring-foreground data-[state=checked]:focus-visible:ring-[3px] data-[state=checked]:focus-visible:ring-ring data-[state=unchecked]:hover:bg-hover";
 
 function AccentCard({ value }: { readonly value: Accent }): ReactNode {
   const swatch = SWATCHES[value];

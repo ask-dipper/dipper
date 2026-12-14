@@ -131,7 +131,7 @@ function Example() {
   };
   return (
     <div className="flex min-h-screen bg-background text-foreground" style={chromeHeight}>
-      <main className="isolate min-w-0 flex-1 px-4 py-8 sm:px-8">
+      <main className="isolate min-w-0 flex-1 p-8">
         <div className="mx-auto max-w-5xl">
           <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <div>

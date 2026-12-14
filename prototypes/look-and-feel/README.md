@@ -14,7 +14,7 @@ approved by screenshot.
 
 ## Working decisions
 
-- Laptop and desktop only. Phones are set aside for the whole product for now.
+- Design and preview laptop and desktop layouts only. Phones get the [pond notice](../../concept/interface.md#shared-states) instead of the web app. External app connections still work.
 - Dipper's shell is fixed and never white-labeled. Clients set chart palettes and pick the accent
   color (the bird and small accents) from a short list of tested presets. The bird is red by
   default.
