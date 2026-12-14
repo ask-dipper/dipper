@@ -106,6 +106,12 @@ it("shows the proposed revision first and keeps the current version available fo
   expect(screen.getByText(current.title).closest("details")).toBe(comparison);
   expect(screen.getByText("ET").closest("details")).toBe(comparison);
   expect(screen.getByRole("button", { name: "Save changes" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  const draft = screen.getByLabelText("Markdown");
+  fireEvent.change(draft, { target: { value: "Use local time." } });
+  fireEvent.click(screen.getByText("View current note"));
+  expect(screen.getByText("ET")).toBeTruthy();
+  expect(screen.getByDisplayValue("Use local time.")).toBe(draft);
 });
 
 it("allows dismissal but blocks approval of a stale proposal", async () => {

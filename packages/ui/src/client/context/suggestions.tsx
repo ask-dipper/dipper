@@ -66,6 +66,18 @@ function CurrentNote({ note }: { note: NoteInput }) {
   );
 }
 
+function SuggestionHeading({ item, editing }: { item: Suggestion; editing: boolean }) {
+  return (
+    <header className="grid gap-1">
+      <h3 className="flex items-start gap-2 font-semibold [&_svg]:mt-0.5">
+        <NoteIcon type={item.proposed.type} />
+        {editing ? "Edit suggestion" : untagged(item.proposed.title)}
+      </h3>
+      <p className="text-[12.5px] text-fg-2">{visibility(item.audience)}</p>
+    </header>
+  );
+}
+
 export function ReviewSuggestion({ item }: { item: Suggestion }): ReactNode {
   const [editing, edit] = useState(false);
   const [message, set] = useState("");
@@ -91,18 +103,14 @@ export function ReviewSuggestion({ item }: { item: Suggestion }): ReactNode {
       aria-label="Suggested note"
       className="grid w-full max-w-3xl min-w-0 grid-cols-1 gap-3 rounded-control bg-sunken p-4 text-sm wrap-anywhere"
     >
-      <header className="grid gap-1">
-        <h3 className="flex items-start gap-2 font-semibold [&_svg]:mt-0.5">
-          <NoteIcon type={proposed.type} />
-          {showEditor ? "Edit suggestion" : untagged(proposed.title)}
-        </h3>
-        <p className="text-[12.5px] text-fg-2">{visibility(audience)}</p>
-      </header>
+      <SuggestionHeading item={item} editing={showEditor} />
       {conflict && (
         <p role="alert" className="text-warning">
           This note has changed. Dismiss this suggestion and ask Dipper for a new one.
         </p>
       )}
+      {!showEditor && <AnswerMarkdown text={proposed.body} />}
+      {item.current && <CurrentNote note={item.current} />}
       {showEditor ? (
         <NoteEditor
           initial={proposed}
@@ -194,8 +202,6 @@ function Decision({
   const action = useAction();
   return (
     <>
-      <AnswerMarkdown text={item.proposed.body} />
-      {item.current && <CurrentNote note={item.current} />}
       <div className="flex flex-wrap items-center gap-1">
         {!item.conflict && (
           <>

@@ -11,7 +11,6 @@ import { useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { useAction } from "../data/action.ts";
 import { AnswerMarkdown } from "../chat/messages.tsx";
-import { MarkdownText } from "../components/markdown.tsx";
 import { Problem } from "../states/problem.tsx";
 import { ReviewDays, homeOptions } from "./controls.tsx";
 
@@ -40,15 +39,8 @@ function noteFields({ title, body, home, type, inclusion, days, onChange }: Note
   return { title, body, home, type, inclusion, days, onChange };
 }
 
-interface DraftFields {
-  draft: NoteInput;
-  patch: Patch;
-  review: boolean;
-}
-
-function MarkdownField({ draft, patch, review }: DraftFields) {
-  const Preview = review ? AnswerMarkdown : MarkdownText;
-  const [previewing, show] = useState(false);
+function MarkdownField({ draft, patch }: { draft: NoteInput; patch: Patch }) {
+  const [preview, show] = useState(false);
   const action = useAction({ again: true });
   return (
     <div className="grid min-w-0 gap-2">
@@ -82,15 +74,15 @@ function MarkdownField({ draft, patch, review }: DraftFields) {
           size="xs"
           variant="ghost"
           onClick={() => {
-            show(!previewing);
+            show(!preview);
           }}
         >
-          {previewing ? "Write" : "Preview"}
+          {preview ? "Write" : "Preview"}
         </Button>
       </div>
       <Problem text={action.problem} />
-      {previewing ? (
-        <Preview text={draft.body} />
+      {preview ? (
+        <AnswerMarkdown text={draft.body} />
       ) : (
         <textarea
           aria-label="Markdown"
@@ -107,7 +99,10 @@ function MarkdownField({ draft, patch, review }: DraftFields) {
   );
 }
 
-interface SettingsProps extends DraftFields {
+interface SettingsProps {
+  draft: NoteInput;
+  patch: Patch;
+  review: boolean;
   canShare: boolean;
   homes: NoteObject[];
   note: NoteView | undefined;
@@ -259,7 +254,7 @@ export function NoteEditor(props: EditorProps): ReactNode {
         </div>
       )}
       <Title draft={draft} patch={patch} />
-      <MarkdownField draft={draft} patch={patch} review={review} />
+      <MarkdownField draft={draft} patch={patch} />
       <Settings {...{ draft, patch, canShare, homes, note, review }} />
       {moving && (
         <label className="flex items-center gap-2">

@@ -21,7 +21,7 @@ const NONE: Metrics = new Map();
 const MetricsContext = createContext<Metrics>(NONE);
 export const MetricsProvider = MetricsContext.Provider;
 
-/** The metrics the person can query. None where the chat isn't set up. */
+/** The metrics the person can query, shared by apps, chat and Context. */
 export const useMetrics = (): Metrics => useContext(MetricsContext);
 
 /** What a metric means, as the Metrics page says it. */

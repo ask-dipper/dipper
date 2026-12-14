@@ -42,9 +42,15 @@ const ScriptCard = lazy(async () => ({ default: (await import("./script.tsx")).S
 
 const ANSWER_TEXT = "text-[14px] leading-relaxed wrap-anywhere text-foreground";
 
-/** Plain text shown in an answer bubble while the Markdown renderer loads. */
-function PendingAnswer({ text }: { readonly text: string }): ReactNode {
-  return <p className={cn(ANSWER_TEXT, "whitespace-pre-wrap")}>{untagged(text)}</p>;
+interface MarkdownProps {
+  readonly text: string;
+  readonly streaming?: boolean;
+  readonly className?: string;
+}
+
+/** Plain text shown while the Markdown renderer loads. */
+function PendingAnswer({ text, className }: MarkdownProps): ReactNode {
+  return <p className={cn(ANSWER_TEXT, "whitespace-pre-wrap", className)}>{untagged(text)}</p>;
 }
 
 interface PersonBubbleProps {
@@ -260,17 +266,11 @@ const COMPONENTS = {
   mention: AnswerMention,
 };
 
-// Answers and suggested notes share the same safe links and metric cards. Load the renderer
+// Answers and notes share the same safe links and metric cards. Load the renderer
 // and parser together on first use so even the first render leaves code spans alone.
 export const { View: AnswerMarkdown, preload: loadMarkdown } = onDemand(async () => {
   const [{ Streamdown }] = await Promise.all([import("streamdown"), loadAnswerParser()]);
-  return function AnswerText({
-    text,
-    streaming = false,
-  }: {
-    text: string;
-    streaming?: boolean;
-  }): ReactNode {
+  return function AnswerText({ text, streaming = false, className }: MarkdownProps): ReactNode {
     return (
       <Streamdown
         mode={streaming ? "streaming" : "static"}
@@ -281,6 +281,7 @@ export const { View: AnswerMarkdown, preload: loadMarkdown } = onDemand(async ()
         className={cn(
           ANSWER_TEXT,
           "[&_a]:underline [&_li]:ml-4 [&_ol]:list-decimal [&_p+p]:mt-2 [&_pre]:wrap-normal [&_strong]:font-semibold [&_table]:wrap-normal [&_ul]:list-disc",
+          className,
         )}
       >
         {tagged(text)}
