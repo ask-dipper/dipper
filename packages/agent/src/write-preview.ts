@@ -6,9 +6,10 @@ import {
   workbookEditState,
   removeSummary,
   requestSummary,
+  runCommand,
   type Context,
 } from "@dipper/core";
-import { WorkbookOps } from "@dipper/core/browser";
+import { CalendarPreview, WorkbookOps } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import { workbookSummary } from "./hooks/workbook-wording.ts";
 import { compactEdit } from "./hooks/workbook-impact.ts";
@@ -37,6 +38,30 @@ async function appNames(
   }
 }
 
+/** Rebuild the proposal for the person. Never rely on the model to quote the preview. */
+async function scheduleSummary(as: Context, input: unknown): Promise<string | undefined> {
+  const { version, ...request } = Object.fromEntries(fieldsOf(input));
+  const reply = await runCommand("load.schedule.preview", request, as);
+  if (
+    !reply.ok ||
+    !Value.Check(CalendarPreview, reply.result) ||
+    reply.result.version !== version
+  ) {
+    return undefined;
+  }
+  return reply.result.changes
+    .map(({ title, before, after, zone, next, warnings }) =>
+      [
+        title,
+        `Before: ${before}`,
+        `After: ${after}`,
+        ...(next.length ? [`Next in ${zone}: ${next.join("; ")}.`] : []),
+        ...warnings,
+      ].join("\n"),
+    )
+    .join("\n\n");
+}
+
 /**
  * Who receives a request, what a draft changes at the named version, or what a remove
  * deletes, when its question says so, such as a dbt snapshot's history. A draft that moved past
@@ -47,6 +72,9 @@ async function publishSummary(
   name: string,
   input: unknown,
 ): Promise<string | undefined> {
+  if (name === "load.schedule.apply") {
+    return scheduleSummary(as, input);
+  }
   if (name === "request.send") {
     return requestSummary(as, input);
   }

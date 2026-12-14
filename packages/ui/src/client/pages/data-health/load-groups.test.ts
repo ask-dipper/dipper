@@ -142,6 +142,15 @@ describe("summaryOf", () => {
     ...(endedAt === undefined ? {} : { endedAt }),
   });
 
+  it("does not count a waiting audit as an active load", () => {
+    const loads = [
+      shopify("orders", {
+        schedules: [schedule(false, { role: "refresh" }), schedule(true, { role: "daily_audit" })],
+      }),
+    ];
+    expect(summaryOf({ loads, id: "shopify", connector: SHOPIFY, title: "Shopify" }).on).toBe(0);
+  });
+
   it("counts the loads on, names the failed and running ones, and finds the soonest next run", () => {
     const group = {
       id: "shopify",

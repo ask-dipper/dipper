@@ -309,7 +309,7 @@ export async function watchedChat(
     ...options
   }: Pick<
     TestAgentOptions,
-    "follow" | "issues" | "judge" | "loads" | "onCommand" | "routines" | "sandbox"
+    "follow" | "issues" | "judge" | "loads" | "now" | "onCommand" | "routines" | "sandbox"
   > & { readonly repoDir?: string } = {},
 ): Promise<WatchedChat> {
   const repoDir = sharedRepo ?? (await testRepo());

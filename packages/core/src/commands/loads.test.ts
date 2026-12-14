@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "bun:test";
 import type { Load, LoadRunner } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
-import { contextIn } from "./client-repo.ts";
+import { clientRepo, contextIn } from "./client-repo.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 const ORDERS: Load = {
@@ -34,8 +34,8 @@ function runner() {
 }
 
 /** A person's context with the loads, as a surface that isn't the CLI names itself. */
-const as = (email: string, loads: LoadRunner) => ({
-  ...contextIn("/nowhere", email, CUBE),
+const as = (email: string, loads: LoadRunner, repoDir = "/nowhere") => ({
+  ...contextIn(repoDir, email, CUBE),
   loads,
 });
 
@@ -146,7 +146,9 @@ describe("load.schedule", () => {
     "switches the schedule for a developer (%s), and answers with the load",
     async (email) => {
       const loads = runner();
-      expect(await runCommand("load.schedule", input, as(email, loads))).toEqual({
+      expect(
+        await runCommand("load.schedule", input, as(email, loads, await clientRepo(false))),
+      ).toEqual({
         ok: true,
         result: { load: ORDERS },
       });
@@ -176,7 +178,7 @@ describe("load.schedule", () => {
     expect(loads.switchSchedule).not.toHaveBeenCalled();
   });
 
-  it("couples role-tagged sibling schedules on the same job while keeping untagged schedules independent", async () => {
+  it("does not turn a disabled audit back on when enabling the refresh", async () => {
     const paired: Load = {
       ...ORDERS,
       schedules: [
@@ -211,28 +213,20 @@ describe("load.schedule", () => {
         s.name === "shop_orders_refresh_schedule" ? { ...s, on: true } : s,
       ),
     };
-    const afterAudit: Load = {
-      ...paired,
-      schedules: paired.schedules.map((s) => (s.role !== undefined ? { ...s, on: true } : s)),
-    };
     const loads = runner();
-    loads.switchSchedule.mockResolvedValueOnce(afterRefresh).mockResolvedValueOnce(afterAudit);
+    loads.switchSchedule.mockResolvedValue(afterRefresh);
 
     const res = await runCommand(
       "load.schedule",
       { load: "shop_orders_load", schedule: "shop_orders_refresh_schedule", on: true },
-      as("omar@acme.com", loads),
+      as("omar@acme.com", loads, await clientRepo(false)),
     );
-    expect(res).toEqual({ ok: true, result: { load: afterAudit } });
+    expect(res).toEqual({ ok: true, result: { load: afterRefresh } });
     expect(loads.switchSchedule).toHaveBeenNthCalledWith(
       1,
       { load: "shop_orders_load", schedule: "shop_orders_refresh_schedule", on: true },
       undefined,
     );
-    expect(loads.switchSchedule).toHaveBeenNthCalledWith(
-      2,
-      { load: "shop_orders_load", schedule: "shop_orders_daily_audit_schedule", on: true },
-      undefined,
-    );
+    expect(loads.switchSchedule).toHaveBeenCalledTimes(1);
   });
 });

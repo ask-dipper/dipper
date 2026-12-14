@@ -2,6 +2,10 @@
 // Who may change a load is each command's own role: developers.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { hasCustomTiming } from "./calendar.ts";
+import { calendarPath, readCalendar } from "./calendar-file.ts";
+import { scheduleSettings, type ScheduleSettings } from "./client-yaml.ts";
+import { readClientYaml } from "./current.ts";
 import type { Drops } from "./drop-runner.ts";
 import type { LoadHistories } from "./history.ts";
 import type { Load, LoadRunner, LoadSchedule } from "./runner.ts";
@@ -72,11 +76,32 @@ export async function datasetOf(context: Context, load: string): Promise<string>
   return found.dataset;
 }
 
+/** A preset must not look successful when the calendar still controls the clock. */
+function requirePreset(
+  job: string,
+  schedule: LoadSchedule,
+  current: ScheduleSettings,
+  now: Date,
+): void {
+  const path = calendarPath(job, schedule, current);
+  const local =
+    current.text !== undefined && path !== undefined ? readCalendar(current.text, path) : undefined;
+  if (
+    hasCustomTiming(schedule.calendar?.value, now.getTime()) ||
+    hasCustomTiming(local, now.getTime())
+  ) {
+    throw new CommandError(
+      "invalid_input",
+      "This schedule uses custom timing. Use load.schedule.preview to change its calendar or reset it before choosing a preset.",
+    );
+  }
+}
+
 /** A load and one of its schedules, by name, refused with the names there are when missing. */
 export async function namedSchedule(
   context: Context,
   { load, schedule }: { readonly load: string; readonly schedule: string },
-): Promise<{ readonly found: Load; readonly named: LoadSchedule }> {
+): Promise<{ found: Load; named: LoadSchedule; current: ScheduleSettings }> {
   const found = await findLoad(loadsOf(context), load, context.signal);
   if (found === undefined) {
     throw new CommandError("not_found", `There is no load named ${load}.`);
@@ -89,5 +114,7 @@ export async function namedSchedule(
       `${load} has no schedule named ${schedule}. Its schedules are ${names || "none"}.`,
     );
   }
-  return { found, named };
+  const current = scheduleSettings(await readClientYaml(context));
+  requirePreset(load, named, current, context.now());
+  return { found, named, current };
 }

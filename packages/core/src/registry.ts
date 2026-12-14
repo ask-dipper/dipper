@@ -127,6 +127,7 @@ import { feedbackFile } from "./commands/feedback.ts";
 import { cubeList } from "./commands/cube-list.ts";
 import { freshnessList } from "./commands/freshness.ts";
 import { dagsterCommands } from "./commands/dagster.ts";
+import { loadSchedulePreview, loadScheduleApply } from "./commands/load-calendar.ts";
 import { loadCadencePreview, loadCadenceSet } from "./commands/load-cadence.ts";
 import { loadHistoryExtend } from "./commands/load-history-extend.ts";
 import {
@@ -322,6 +323,8 @@ export const commands: readonly Command[] = [
   loadList,
   loadStart,
   loadSchedule,
+  loadSchedulePreview,
+  loadScheduleApply,
   loadHistory,
   loadHistoryExtend,
   loadHistoryTrimPreview,

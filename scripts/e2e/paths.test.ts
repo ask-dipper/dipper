@@ -10,6 +10,7 @@ type Answer = (call: Call) => unknown;
 /** A stack where everything works: each command's result as the real one shapes it. */
 function workingStack(): Record<string, Answer> {
   const schedule = { name: "refresh", on: false, cadence: "daily" };
+  let calendar: unknown = {};
   const loads = new Set(["pipe_e2e_petstore_load", "shopify_orders_dlt_load", "dbt_build"]);
   const run = { id: "run-1", status: "succeeded" };
   const check = { current: true, run: { status: "succeeded" } };
@@ -18,6 +19,8 @@ function workingStack(): Record<string, Answer> {
     on: schedule.on,
     when: `Runs ${schedule.cadence}`,
     cadence: { current: schedule.cadence },
+    calendar: { value: calendar },
+    cron: listAt(calendar, "rules").length ? "17 0,4,8,12,16,20 * * 1,2,3,4,5" : "7 6 * * *",
     ...(schedule.on ? { nextRunAt: "2026-11-22T04:00:00Z" } : {}),
   });
   const load = (name: string) => ({
@@ -47,6 +50,14 @@ function workingStack(): Record<string, Answer> {
     "run.get": () => run,
     "load.schedule": ({ input }) => {
       schedule.on = at(input, "on") === true;
+      return {};
+    },
+    "load.schedule.preview": () => ({ version: "reviewed", changes: [{ next: ["Mon 00:17"] }] }),
+    "load.schedule.apply": ({ input }) => {
+      if (textAt(input, "version") !== "reviewed") {
+        throw new Error("Missing preview");
+      }
+      calendar = at(listAt(input, "changes")[0], "calendar") ?? {};
       return {};
     },
     "load.cadence.preview": () => ({}),
@@ -132,6 +143,7 @@ describe("the Petstore path", () => {
       "passed: Publish the pipe",
       "passed: Run pipe_e2e_petstore_load once",
       "passed: Switch the pipe schedule on and see its next run",
+      "passed: Verify a weekday calendar in Dagster and undo it",
       "passed: Change the pipe cadence and switch the schedule off",
       "passed: Draft the dbt model stg_e2e_petstore__pets",
       "passed: Check stg_e2e_petstore__pets in a scratch build",
@@ -161,6 +173,14 @@ describe("the Petstore path", () => {
       key: ["pet_id"],
     });
     expect(by("cube.draft")?.input).toMatchObject({ table: "DB.MARTS.fct_e2e_pets" });
+    const applied = calls.filter(({ command }) => command === "load.schedule.apply");
+    expect(applied.map(({ input }) => input)).toMatchObject([
+      {
+        version: "reviewed",
+        changes: [{ calendar: { rules: [{ everyMinutes: 240, start: "00:17" }] } }],
+      },
+      { version: "reviewed", undo: "latest" },
+    ]);
     const switches = calls.filter((each) => each.command === "load.schedule");
     expect(switches.map((each) => at(each.input, "on"))).toEqual([true, false]);
     const removes = calls.filter(({ command }) => command.endsWith(".remove"));

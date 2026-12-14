@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "bun:test";
 import { CommandError } from "../errors.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
+import { withWriteLock } from "../repo/lock.ts";
 import { clientRepoWith, contextIn, logOf } from "./client-repo.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
@@ -160,6 +161,14 @@ describe("load.cadence.set", () => {
     ];
     expect(until?.settled(moved("7 * * * *"))).toBe(false);
     expect(until?.settled(moved("7 6 * * *"))).toBe(true);
+    expect(until?.settled(moved("7 6 * * 0"))).toBe(false);
+    const custom = moved("7 6 * * *");
+    const refresh = custom[0]?.schedules[0];
+    if (!refresh) {
+      throw new Error("Missing test refresh");
+    }
+    refresh.calendar = { cron: refresh.cron, zone: "UTC", value: { rules: [{ start: "06:07" }] } };
+    expect(until?.settled(custom)).toBe(false);
     expect(until?.settled([])).toBe(false);
     const untagged = [
       {
@@ -301,6 +310,75 @@ describe("load.cadence.set", () => {
     expect(await file()).toBe(without);
   });
 
+  it("a finished pause on the daily audit does not block a new refresh preset", async () => {
+    const text = `${CLIENT_YAML}      audits: {daily: {calendar: {pauseUntil: "2021-12-19T12:00:00Z"}}}\n`;
+    const repoDir = await clientRepoWith("client.yaml", text, true);
+    const context = { ...contextIn(repoDir, "omar@acme.com", CUBE), loads: runner() };
+    expect(await runCommand("load.cadence.preview", input("daily"), context)).toMatchObject({
+      ok: true,
+    });
+    expect(await runCommand("load.cadence.set", input("daily"), context)).toMatchObject({
+      ok: true,
+    });
+    expect(await readFile(join(repoDir, "client.yaml"), "utf8")).toBe(
+      CLIENT_YAML.replace("refresh: hourly", "refresh: daily"),
+    );
+  });
+
+  it("never drops a custom audit calendar as a side effect of a preset change", async () => {
+    const text = CLIENT_YAML.replace(
+      "      refresh: hourly # orders move all day",
+      '      refresh: hourly\n      audits: {daily: {calendar: {rules: [{start: "04:00"}]}}}',
+    );
+    const repoDir = await clientRepoWith("client.yaml", text, true);
+    const loads = runner();
+    const context = { ...contextIn(repoDir, "omar@acme.com", CUBE), loads };
+    const preview = await runCommand("load.cadence.preview", input("daily"), context);
+    expect(preview).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(preview.ok ? "" : preview.error.message).toContain("daily audit");
+    expect(await runCommand("load.cadence.set", input("daily"), context)).toMatchObject({
+      ok: false,
+    });
+    expect(await readFile(join(repoDir, "client.yaml"), "utf8")).toBe(text);
+  });
+
+  it("rejects a local calendar that arrived after the Dagster listing", async () => {
+    const { context, loads, repoDir, file } = await setUp();
+    const edited = `${CLIENT_YAML}      calendar: {rules: [{start: "09:00"}]}\n`;
+    await writeFile(join(repoDir, "client.yaml"), edited);
+    expect(await runCommand("load.cadence.set", input("daily"), context)).toMatchObject({
+      ok: false,
+    });
+    expect(await file()).toBe(edited);
+    expect(loads.reload).not.toHaveBeenCalled();
+  });
+
+  it("keeps a calendar added while a preset write waits for the repo lock", async () => {
+    const text = `${CLIENT_YAML}      audits: {daily: {at: "04:00"}}\n`;
+    const repoDir = await clientRepoWith("client.yaml", text, true);
+    const loads = runner();
+    const context = contextIn(repoDir, "omar@acme.com", CUBE);
+    const path = join(repoDir, "client.yaml");
+    const changed = text.replace('at: "04:00"', 'calendar: {rules: [{start: "05:30"}]}');
+    const preparing = Promise.withResolvers<undefined>();
+    let saving: ReturnType<typeof runCommand> | undefined;
+    await withWriteLock(repoDir, async () => {
+      saving = runCommand("load.cadence.set", input("daily"), {
+        ...context,
+        loads,
+        get libraryDir() {
+          preparing.resolve(undefined);
+          return repoDir;
+        },
+      });
+      await preparing.promise;
+      await writeFile(path, changed);
+    });
+    expect(await saving).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await readFile(path, "utf8")).toBe(changed);
+    expect(loads.reload).not.toHaveBeenCalled();
+  });
+
   it("drops audits.daily when moving to daily and restores it if Dagster refuses", async () => {
     const withAudit = CLIENT_YAML.replace(
       "      refresh: hourly # orders move all day\n",
@@ -320,7 +398,7 @@ describe("load.cadence.set", () => {
     );
   });
 
-  it("switches on newly materialized stopped audit schedules when speeding an enabled load past daily", async () => {
+  it("preserves an audit stopped in Dagster when it reappears after speeding up a refresh", async () => {
     const dailyYaml = CLIENT_YAML.replace("refresh: hourly", "refresh: daily");
     const repoDir = await clientRepoWith("client.yaml", dailyYaml, true);
     const dailyOrders: Load = {
@@ -360,24 +438,12 @@ describe("load.cadence.set", () => {
         },
       ],
     };
-    const hourlyBothOn: Load = {
-      ...hourlyStoppedAudit,
-      schedules: hourlyStoppedAudit.schedules.map((s) => ({ ...s, on: true })),
-    };
     const loads = runner([{ ok: true }]);
     loads.list.mockResolvedValueOnce([dailyOrders]).mockResolvedValueOnce([hourlyStoppedAudit]);
-    loads.switchSchedule.mockResolvedValueOnce(hourlyBothOn);
     const context = { ...contextIn(repoDir, "omar@acme.com", CUBE), loads };
 
     const res = await runCommand("load.cadence.set", input("hourly"), context);
-    expect(res).toMatchObject({ ok: true, result: { load: hourlyBothOn } });
-    expect(loads.switchSchedule).toHaveBeenCalledWith(
-      {
-        load: "shopify_orders_dlt_load",
-        schedule: "shopify_orders_daily_audit_schedule",
-        on: true,
-      },
-      undefined,
-    );
+    expect(res).toMatchObject({ ok: true, result: { load: hourlyStoppedAudit } });
+    expect(loads.switchSchedule).not.toHaveBeenCalled();
   });
 });
