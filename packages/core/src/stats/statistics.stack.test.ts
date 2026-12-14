@@ -25,7 +25,18 @@ it("runs all six statistics commands against Acme's planted cases", async () => 
     "customers.first_order_channel",
     "customers.days_since_last_order",
   ];
-  const customer = { query: { dimensions: [key, ...traits] }, key, traits };
+  // Acme adds buyers throughout the day. Keep the same population through the end of
+  // the test year so new buyers don't change the seeded sample that scores the groups.
+  const customer = {
+    query: {
+      dimensions: [key, ...traits],
+      filters: [
+        { member: "customers.first_order_at", operator: "beforeDate", values: ["2026-01-01"] },
+      ],
+    },
+    key,
+    traits,
+  };
   const calls: [string, unknown][] = [
     ["stats.trend", { query, value: "orders.count", seasons: [7] }],
     ["stats.correlate", { query, value: "orders.count", other: "orders.order_value" }],
