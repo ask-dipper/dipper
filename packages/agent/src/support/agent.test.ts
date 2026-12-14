@@ -1,6 +1,7 @@
 import { rejects } from "node:assert/strict";
+import { resolve } from "node:path";
 import { expect, onTestFinished, test, vi } from "bun:test";
-import { commandsFor } from "@dipper/core";
+import { commandsFor, contextFor } from "@dipper/core";
 import type { SystemMessage } from "@earendil-works/pi-ai";
 import { createModels } from "@earendil-works/pi-ai/models";
 import {
@@ -9,7 +10,10 @@ import {
   fauxToolCall,
 } from "@earendil-works/pi-ai/providers/faux";
 import { TYPED_COMMANDS, toolName } from "../command-runtime/command-names.ts";
+import { suggest } from "../sections/discovery.ts";
 import { rulesFirst } from "../test/rules-first.ts";
+import { workspaceBackend } from "./context.ts";
+import { supportOperation } from "./operations.ts";
 import { startSupportAgent } from "./agent.ts";
 import type { Workspace } from "./commands.ts";
 
@@ -366,6 +370,45 @@ test("an account-specific provider failure stays out of the browser and never fa
   expect(JSON.stringify(events)).not.toContain("Private Pi diagnostic");
   expect(JSON.stringify(events)).toContain("Pi subscription");
 });
+
+test.each([true, false])(
+  "local discovery follows the workspace's estimate capability (%s)",
+  async (estimates) => {
+    const hosted = await contextFor(
+      {
+        repoDir: resolve("fixtures/client"),
+        cube: { apiUrl: "http://127.0.0.1:1", secret: "test" },
+        dagsterUrl: "http://127.0.0.1:1",
+        sources: { contract: "unused", settingsDir: "unused", estimates },
+      },
+      email,
+      { name: "chat" },
+    );
+    const backend = workspaceBackend({
+      check: async () => Promise.resolve(),
+      approveDraft: async () => Promise.resolve(false),
+      post: async (name, input) => supportOperation(hosted, name, input),
+    });
+    const owner = await backend.contextOf(email);
+    const command = "source.table.estimate";
+    expect(commandsFor(owner).some(({ name }) => name === command)).toBe(estimates);
+    const { report } = await suggest(
+      "ranked",
+      "How many bytes would orders scan?",
+      owner,
+      async ({ questions }) => {
+        const probabilities = Object.fromEntries(
+          Object.entries(questions).map(([key, question]) => [
+            key,
+            question.instructions.includes(`${command}:`) ? 1 : 0,
+          ]),
+        );
+        return Promise.resolve({ ok: true, probabilities });
+      },
+    );
+    expect(report.picks.map(({ name }) => name)).toEqual(estimates ? [command] : []);
+  },
+);
 
 test("local discovery sees only the opening words and preloads only allowed remote descriptions", async () => {
   const faux = fauxProvider();

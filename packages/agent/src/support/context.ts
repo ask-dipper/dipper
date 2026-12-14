@@ -16,6 +16,7 @@ interface Remote extends Pick<
   "person" | "timezone" | "origin" | "chartResult" | "signal" | "surface" | "withoutNote"
 > {
   readonly workspace: Workspace;
+  readonly workspaceEstimates: boolean;
   readonly web?: true;
 }
 
@@ -27,6 +28,7 @@ const Profile = Type.Object({
   groups: Type.Array(Type.String()),
   timezone: Type.String(),
   web: Type.Boolean(),
+  estimates: Type.Optional(Type.Boolean()),
 });
 
 export async function remoteContext(workspace: Workspace, email: string): Promise<Remote> {
@@ -41,6 +43,7 @@ export async function remoteContext(workspace: Workspace, email: string): Promis
   const { role, admin, support, groups, timezone, web } = value;
   return {
     workspace,
+    workspaceEstimates: value.estimates === true,
     surface: { name: "chat" },
     person: {
       email,

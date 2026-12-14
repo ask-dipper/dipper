@@ -180,11 +180,12 @@ async function seriesRows(
     readonly asOf: string | null;
   },
 ) {
-  // Both sides share an input cutoff, but Cube may serve only one from a summary.
-  const read = afterCoverage(context, check.asOf);
-  const data = await loadQuery(read.context.cube, requestFor(context, input.query));
-  const summary =
-    read.context.cube.freshRows?.usedRollup === true && axisOf(input.query) !== undefined;
+  // A separately built summary can contain a partial day even on a model
+  // without coverage. Check each side before applying any calendar cutoff.
+  const freshRows = { usedRollup: false };
+  const data = await loadQuery({ ...context.cube, freshRows }, requestFor(context, input.query));
+  const asOf = freshRows.usedRollup ? null : check.asOf;
+  const summary = freshRows.usedRollup && axisOf(input.query) !== undefined;
   const warning = `${check.label} used a separately built summary. Dipper cannot verify which periods are complete.`;
   if (summary && input.includeIncomplete !== true) {
     throw new CommandError(
@@ -195,7 +196,7 @@ async function seriesRows(
   const result = completeRows(
     data,
     input.query,
-    completeThrough(context, read.asOf),
+    completeThrough(context, asOf),
     input.includeIncomplete === true,
   );
   checkSpacing(result.rows, input.query, check.label);
@@ -204,7 +205,7 @@ async function seriesRows(
     rows: result.rows,
     warnings: summary ? [warning] : result.warnings,
     columns: data.columns,
-    asOf: read.asOf,
+    asOf,
   };
 }
 
