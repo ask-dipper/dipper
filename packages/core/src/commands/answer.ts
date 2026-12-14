@@ -13,7 +13,7 @@ import {
 import { findDataset, runDataset } from "../apps/run.ts";
 import { placedComponents } from "../apps/tree.ts";
 import { defineCommand, type Context } from "../command.ts";
-import { coverageOf } from "../query/coverage.ts";
+import { afterCoverage, coverageOf } from "../query/coverage.ts";
 import { openApp } from "../apps/files.ts";
 import { CommandError } from "../errors.ts";
 
@@ -31,9 +31,13 @@ export const answerShow = defineCommand({
   run: async (input, context) => {
     const app = answerApp(input, context);
     const dataset = app.datasets?.[ANSWER] ?? {};
-    const asOf = await coverageOf(context, datasetMembers(dataset));
-    const result = await runDataset(context, { app, dataset: ANSWER, inputs: {} });
-    return { result: { line: input.line, app, result }, asOf };
+    const read = afterCoverage(context, await coverageOf(context, datasetMembers(dataset)));
+    const result = await runDataset(read.context, {
+      app,
+      dataset: ANSWER,
+      inputs: {},
+    });
+    return { result: { line: input.line, app, result }, asOf: read.asOf };
   },
 });
 
@@ -59,11 +63,18 @@ export const answerFromApp = defineCommand({
       },
       context,
     );
-    const asOf = await coverageOf(context, membersRead(app.datasets ?? {}, ANSWER));
-    const result = await runDataset(context, { app, dataset: ANSWER, inputs: input.inputs ?? {} });
+    const read = afterCoverage(
+      context,
+      await coverageOf(context, membersRead(app.datasets ?? {}, ANSWER)),
+    );
+    const result = await runDataset(read.context, {
+      app,
+      dataset: ANSWER,
+      inputs: input.inputs ?? {},
+    });
     return {
       result: { line: input.line, source: { app: source.id, title: source.title }, app, result },
-      asOf,
+      asOf: read.asOf,
     };
   },
 });

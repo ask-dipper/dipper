@@ -11,6 +11,9 @@ type Parity = { readonly command: string } | { readonly exempt: string };
  * command says why it needs none.
  */
 export const KEPT = {
+  "dipper.pi-model": {
+    exempt: "The developer's personal Pi subscription on this Mac, not a workspace setting.",
+  },
   "dipper.mode": { command: "view.set" },
   "dipper.accent": { command: "view.set" },
   "dipper.chat-width": {

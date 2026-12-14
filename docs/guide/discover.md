@@ -113,8 +113,10 @@ the example leaves any live schedules alone.
 
 ### Check a connector
 
-Open **Connectors** to see the standard library for your workspace. The counts show
-what’s turned on. Check Data health for recent runs. Open a connector to see its
+Open **Connectors** to see tools with sources turned on first. The counts show how
+many sources are on, not whether the last run succeeded. Check Data health for recent
+runs. The remaining tools are grouped by key status. A saved key doesn’t mean Dipper
+has tested it. Open a connector to see its
 sources, fastest schedules, key status and what reads each source. When history
 is available, Dipper shows who turned it on. Developers can see the individual
 workspace models that use it.

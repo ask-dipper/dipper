@@ -1,14 +1,35 @@
 # Changelog
 
-Each Dipper version is one commit, tagged `v<version>` and published as a GitHub release by the
-`check` workflow once a push with entries under "## Unreleased" passes
-([docs/release-policy.md](docs/release-policy.md)). Each client pins a version in its
-`dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person
+Each passing push to `main` updates the `nightly` prerelease. Each night or on a manual run,
+the `check` workflow publishes pending entries as a stable release tagged `v<version>` after
+all checks pass ([docs/release-policy.md](docs/release-policy.md)). Each client pins a version
+in `dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person
 would notice, starting breaking ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
 
-- Alert examples in Discover describe their trigger condition with your own metric names. `example.get`, `example.create` and `example.share` return a new optional `conditionInWords` field. Upgrade step: none.
+- Data health no longer lists Lake Move and Lake Rollback as loads, so nobody starts a lake move with Run now. Upgrade step: none.
+
+- Breaking: Discover shows active connectors first, then groups the rest by key status. Connector listings now include a `connector` summary with `active`, `total` and `key`. Their `status` reports key presence instead of unused counts. Upgrade step: reload open Discover tabs, allow the new field in strict catalogue readers and use `connector.get` for source dependencies.
+
+- Data health shows the frequency you choose while it saves. If saving fails, you can retry
+  beside the schedule. An off schedule stays off if its new frequency fails to save.
+
+- Ask Dipper how much data a BigQuery read would scan, without starting a load. The estimate shows any separate deletion check. Upgrade step: use a Pipelines release with `bigquery_estimate`.
+- Data health names a failed audit even after a refresh succeeds. Upgrade step: none.
+- Reports no longer claim the time of a newer raw load. Statistics exclude separately built summaries unless you explicitly allow potentially incomplete periods. Upgrade step: set `meta.report_coverage: true` only on a [coverage cube that records successful report builds](docs/cube-conventions.md#coverage).
+
+- Hosts can opt a client into `DIPPER_VERSION=nightly` and see the running commit in Settings → Stack and at `/version`. New and existing clients keep their numbered versions by default. Upgrade step: none.
+
+- Visitors see Dipper’s pond during planned updates and restarts. Their page reopens automatically when Dipper is back. Upgrade step: none.
+
+- Context notes use Dipper’s heading, reading measure, hairline sections, bordered action buttons, and overflow menu for downloading Markdown or removing a note. App cards keep Ask about this, Context, Alert me, and Export in one hover-revealed `⋯` menu. Upgrade step: none.
+
+## 0.7.9
+
+- Discover describes trial conditions using the reader’s metric labels. `example.create`, `example.get` and `example.share` can return `conditionInWords`. <!-- repairs 9e8856bab01f1bd64d749b397e2c11934aaa611c --> Upgrade step: none.
+
+- Developers can choose a Codex model for each new chat in the Dipper Pi tab. The browser remembers the last choice. Upgrade step: update the workspace and Mac checkout, rerun `pnpm support` with your usual options, and reload the extension.
 
 - Warehouse tab approvals no longer report changed data when tied rows come back in a different order. Upgrade step: none.
 

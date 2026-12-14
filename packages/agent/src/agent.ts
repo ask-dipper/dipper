@@ -73,7 +73,13 @@ import { runStopper, throwLater, type ChatBackend, type Runtime } from "./runtim
 import type { Judge } from "./hooks/judge.ts";
 import { checkCeiling, overCeiling, type Spending } from "./usage/spending.ts";
 import { stepTelemetry } from "./usage/traces.ts";
-import type { ConversationDetail, ConversationSummary, Speed, ThinkingOptions } from "./browser.ts";
+import type {
+  ChatStatus,
+  ConversationDetail,
+  ConversationSummary,
+  Speed,
+  ThinkingOptions,
+} from "./browser.ts";
 import type {
   AgentEvent,
   AnswerOutcome,
@@ -89,6 +95,7 @@ const context = BACKGROUND_CONTEXT;
 
 /** Dipper's in-app agent. Every call names the person, whose conversations alone it reaches. */
 export interface Agent {
+  readonly modelChoices?: ChatStatus["models"];
   readonly writer?: OverviewWriter;
   create(email: string, options?: CreateConversationOptions): Promise<ConversationSummary>;
   /** The speeds the person can choose for a new conversation, slowest first. Empty for no choice. */
@@ -153,6 +160,7 @@ interface CommonSetup {
   readonly discovery?: Runtime["discovery"];
   /** The developer's local Pi sign-in is available. */
   readonly localCodex?: boolean;
+  readonly modelIds?: readonly string[] | undefined;
   /** Whether a local Codex chat offers Ultrafast on the AI models that have it. Defaults to no. */
   readonly ultrafast?: boolean;
   readonly maxTurns?: number;
@@ -273,6 +281,7 @@ export async function startAgent(setup: Setup): Promise<Agent> {
   const store: Store = {
     harness,
     ids: await knownIds(harness),
+    modelIds: setup.modelIds,
     model,
     thinking: defaultThinkingOf(setup.models, model, requestedThinking),
     now,
@@ -510,6 +519,17 @@ function chatSender(
   };
 }
 
+function modelChoices(store: Store, models: Models): ChatStatus["models"] {
+  return store.modelIds?.map((id) => {
+    const thinking = thinkingOptionsOf(
+      models,
+      { ...store.model, modelId: id },
+      DEFAULT_THINKING_LEVEL,
+    );
+    return { id, ...(thinking ? { thinking } : {}) };
+  });
+}
+
 function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
   const { spending, recorder, onError, models, seesImages, thinking, speed, beforeRun } = accounts;
   const own = async (email: string, id: string) => ownConversation(store, email, id);
@@ -524,6 +544,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
       : followFor(store, runtime.backend.follow, accounts, { afterRun, closed: isClosed });
   return {
     ...conversations,
+    modelChoices: modelChoices(store, models),
     thinking: () => thinking,
     setThinking: async (email, id, level) =>
       setConversationThinking(await own(email, id), models, level),
@@ -637,7 +658,7 @@ async function detailOf(
   const questions = await questionSnapshot(store.harness, conversation.id, context);
   const { open = [], discovery } = questions ?? {};
   const speed = await setting(email, conversation);
-  const thinking = await conversationThinking(conversation, models);
+  const thinking = await conversationThinking(conversation, models, store.modelIds !== undefined);
   const history = await historyFor(conversation, questions ?? {});
   return {
     ...summary,

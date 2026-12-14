@@ -107,6 +107,8 @@ export interface GroupSummary {
   readonly failed: readonly OneLoad[];
   readonly running: readonly OneLoad[];
   readonly queued: readonly OneLoad[];
+  /** An audit with no current success to report, even after a good refresh. */
+  readonly auditNote: string | undefined;
   /** The run that ended last, where none failed, runs, or waits. */
   readonly latest: Run | undefined;
   /** When the soonest of its schedules that are on next starts a load. */
@@ -115,7 +117,33 @@ export interface GroupSummary {
 
 const endOf = (run: Run): string => run.endedAt ?? run.startedAt ?? "";
 
-export function summaryOf({ loads }: LoadGroup): GroupSummary {
+/** Never use the job or a different schedule as evidence of an audit. */
+function auditNote(group: LoadGroup): string | undefined {
+  for (const load of group.loads) {
+    for (const schedule of load.schedules) {
+      if (schedule.role !== "daily_audit" && schedule.role !== "weekly_audit") {
+        continue;
+      }
+      if (
+        !schedule.on ||
+        schedule.lastRun === undefined ||
+        schedule.lastRun.status === "canceled"
+      ) {
+        const state = !schedule.on
+          ? "off"
+          : schedule.lastRun === undefined
+            ? "not run yet"
+            : "canceled";
+        return `${titleInGroup(load, group)} · ${schedule.title} ${state}`;
+      }
+    }
+  }
+  return undefined;
+}
+
+export function summaryOf(group: LoadGroup): GroupSummary {
+  const { loads } = group;
+  const note = auditNote(group);
   const runs = loads.flatMap(lastRuns).filter((run) => run !== undefined);
   const [latest] = runs.toSorted((a, b) => endOf(b).localeCompare(endOf(a)));
   const [nextRunAt] = loads
@@ -127,7 +155,8 @@ export function summaryOf({ loads }: LoadGroup): GroupSummary {
     failed: loadsWith(loads, "failed"),
     running: loadsWith(loads, "running"),
     queued: loadsWith(loads, "queued"),
-    latest,
+    auditNote: note,
+    latest: note === undefined ? latest : undefined,
     nextRunAt,
   };
 }

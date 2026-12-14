@@ -5,7 +5,7 @@ import { Value } from "typebox/value";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { Context } from "../command.ts";
-import { startFakeCube, type FakeCube } from "../cube/fake.ts";
+import { coverageReply, startFakeCube, type FakeCube } from "../cube/fake.ts";
 import * as native from "../cube/native-reader.ts";
 import { runCommand } from "../registry.ts";
 import * as customers from "./customers.ts";
@@ -110,6 +110,68 @@ describe("statistics commands", () => {
       result: { ...response, warnings: ["Unfinished periods were left out."] },
     });
     expect(received).toEqual([request]);
+  });
+  it("uses the published cutoff rather than today for a direct series", async () => {
+    cube.cubeMeta.set("orders", { sources: ["shopify.orders"] });
+    const asOf = "2026-11-10T05:00:00Z";
+    cube.replies.push(
+      coverageReply({ "shopify.orders": asOf }),
+      series(["2026-11-09", "2026-11-10"]),
+    );
+    const result = await runCommand("stats.trend", { query, value: "orders.count" }, context);
+    expect(result).toMatchObject({
+      ok: true,
+      asOf,
+      result: { warnings: ["Unfinished periods were left out."] },
+    });
+    expect(received).toMatchObject([{ rows: [{ "orders.count": 1 }] }]);
+  });
+  it.each([
+    ["current", "published"],
+    ["baseline", "published"],
+    ["current", "unknown"],
+    ["baseline", "unknown"],
+  ])("does not certify periods from the %s summary with %s coverage", async (side, coverage) => {
+    if (coverage === "published") {
+      cube.cubeMeta.set("orders", { sources: ["shopify.orders"] });
+    }
+    const days = ["2026-11-09", "2026-11-10"];
+    const summary = { usedPreAggregations: { totals: { lastUpdatedAt: 1 } } };
+    const queue = () =>
+      cube.replies.push(
+        ...(coverage === "published"
+          ? [coverageReply({ "shopify.orders": "2026-11-11T05:00:00Z" })]
+          : []),
+        { ...series(days), ...(side === "current" ? summary : {}) },
+        { ...series(days), ...(side === "baseline" ? summary : {}) },
+      );
+    const input = { query, baseline: { ...query, filters: [] }, value: "orders.count" };
+    queue();
+    const refused = await runCommand("stats.compare", input, context);
+    expect(refused).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    const label = `The ${side} query`;
+    expect(refused.ok ? "" : refused.error.message).toContain(label);
+    expect(refused.ok ? "" : refused.error.message).toContain("includeIncomplete");
+    expect(received).toEqual([]);
+    cube.replies.length = 0;
+    queue();
+    const result = await runCommand(
+      "stats.compare",
+      { ...input, includeIncomplete: true },
+      context,
+    );
+    expect(result).toMatchObject({ ok: true, asOf: null });
+    const warnings =
+      result.ok && Value.Check(AnalysisResult, result.result) ? result.result.warnings : [];
+    const unverified = warnings.filter((warning) => warning.includes("cannot verify"));
+    expect(unverified).toHaveLength(1);
+    expect(unverified[0]).toContain(label);
+    expect(received).toMatchObject([
+      {
+        rows: [{ "orders.count": 1 }, { "orders.count": 2 }],
+        baseline: [{ "orders.count": 1 }, { "orders.count": 2 }],
+      },
+    ]);
   });
   it("refuses model-supplied numbers and inaccessible members before calculating", async () => {
     const supplied = await runCommand(

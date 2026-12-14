@@ -13,6 +13,13 @@ export interface SpeedControl {
   readonly cycle: () => void;
 }
 
+export interface ModelControl {
+  readonly id: string;
+  readonly choices: readonly string[];
+  readonly disabled: boolean;
+  readonly select: (id: string) => void;
+}
+
 export interface ThinkingControl {
   readonly level: ThinkingLevel;
   readonly levels: readonly ThinkingLevel[];
@@ -59,6 +66,7 @@ export interface ChatController {
   readonly current: string | undefined;
   readonly view: ChatView;
   readonly speed?: SpeedControl | undefined;
+  readonly model?: ModelControl | undefined;
   readonly thinking?: ThinkingControl | undefined;
   readonly routines?: RoutineController | undefined;
   /** Sends a message. */

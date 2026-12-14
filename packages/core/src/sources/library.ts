@@ -1,6 +1,7 @@
 // Pipelines' standard library of sources, read from the contract.json of the toolkit the client
 // pins (concept/connectors.md#the-standard-library): which sources client.yaml may turn on, the
 // settings each takes there, its settings file, and the form a person fills that file in with.
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
@@ -30,6 +31,7 @@ export type Staging = Static<typeof Staging>;
 /** The parts of contract.json Dipper reads. Pipelines may add more. */
 const Contract = Type.Object({
   staging: Type.Optional(Staging),
+  bigquery_estimate: Type.Optional(Type.Unknown()),
   client_yaml: Type.Object({
     cadences: Type.Array(Type.String()),
     lanes: Type.Record(Type.String(), Type.String()),
@@ -108,6 +110,8 @@ export interface SourceSetup {
   readonly contract: string;
   /** Pipelines' settings folder, as this machine sees it. */
   readonly settingsDir: string;
+  /** The pinned toolkit advertises the full estimate job when Dipper starts. */
+  readonly estimates?: boolean;
 }
 
 /** The fastest cadence of each lane that isn't named after its cadence. */
@@ -177,6 +181,10 @@ async function readContract(setup: SourceSetup): Promise<Contract> {
   if (text === undefined) {
     throw new CommandError("not_set_up", `There is no Pipelines contract at ${setup.contract}.`);
   }
+  return parseContract(text);
+}
+
+function parseContract(text: string): Contract {
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -190,6 +198,48 @@ async function readContract(setup: SourceSetup): Promise<Contract> {
     throw new CommandError("upstream", "Pipelines' contract.json lacks the sources Dipper reads.");
   }
   return value;
+}
+
+const EstimateInput = Type.Object({ type: Type.Literal("String"), required: Type.Literal(true) });
+const EstimateJob = Type.Object({
+  name: Type.Literal("bigquery_estimate"),
+  tag: Type.Object({ "analytics/startable": Type.Literal("true") }),
+  settings: Type.Object({
+    estimate: Type.Object({
+      connection: EstimateInput,
+      table: EstimateInput,
+      start: EstimateInput,
+      end: EstimateInput,
+    }),
+  }),
+  metadata: Type.Array(Type.String()),
+  estimate: Type.Array(Type.String()),
+  scan: Type.Array(Type.String()),
+});
+
+/** Read once at startup for the synchronous catalog. An unavailable toolkit
+ * must not prevent Dipper starting. Dispatch checks the current file again. */
+export function offersEstimates(contract: string): boolean {
+  try {
+    return supportsEstimates(parseContract(readFileSync(contract, "utf8")));
+  } catch {
+    return false;
+  }
+}
+
+export async function canEstimate(setup: SourceSetup): Promise<boolean> {
+  return supportsEstimates(await readContract(setup));
+}
+
+function supportsEstimates({ bigquery_estimate: capability }: Contract): boolean {
+  return (
+    Value.Check(EstimateJob, capability) &&
+    capability.metadata.includes("estimate") &&
+    ["connection", "table", "read", "start", "end", "time_zone", "data", "keys"].every((name) =>
+      capability.estimate.includes(name),
+    ) &&
+    ["bytes", "accuracy"].every((name) => capability.scan.includes(name))
+  );
 }
 
 /** The dedicated drop jobs listed by the client's Pipelines release. */

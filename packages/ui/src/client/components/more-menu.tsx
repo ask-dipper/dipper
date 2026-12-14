@@ -1,5 +1,5 @@
 import { EllipsisIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,6 +18,8 @@ interface MoreMenuProps {
   readonly align?: "start" | "end";
   readonly className?: string;
   readonly menuClassName?: string;
+  readonly triggerRef?: RefObject<HTMLButtonElement | null>;
+  readonly onCloseAutoFocus?: (event: Event) => void;
   readonly children: ReactNode;
 }
 
@@ -27,11 +29,14 @@ export function MoreMenu({
   align = "end",
   className,
   menuClassName,
+  triggerRef,
+  onCloseAutoFocus,
   children,
 }: MoreMenuProps): ReactNode {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
+        ref={triggerRef}
         aria-label={label}
         className={cn(
           "flex size-8 shrink-0 items-center justify-center rounded-control text-fg-3 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring data-[state=open]:bg-hover data-[state=open]:text-foreground",
@@ -40,7 +45,12 @@ export function MoreMenu({
       >
         <EllipsisIcon aria-hidden="true" className="size-[18px]" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align={align} sideOffset={6} className={cn(MENU, menuClassName)}>
+      <DropdownMenuContent
+        align={align}
+        sideOffset={6}
+        className={cn(MENU, menuClassName)}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         {children}
       </DropdownMenuContent>
     </DropdownMenu>

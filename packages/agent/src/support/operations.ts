@@ -1,6 +1,6 @@
 // Server half of the local agent. Only the server touches client files or
 // constructs command contexts. Nothing here can start a run or choose a model.
-import { failure, maskContacts, skillsFor, type Context } from "@dipper/core";
+import { commandsFor, failure, maskContacts, skillsFor, type Context } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { checkFiles, keepFiles } from "../attachments/csv-files.ts";
@@ -49,6 +49,7 @@ export async function supportOperation(
         groups,
         timezone: as.timezone,
         web: as.web !== undefined,
+        estimates: commandsFor(as).some((command) => command.name === "source.table.estimate"),
       };
     }
     case "__prompt": {

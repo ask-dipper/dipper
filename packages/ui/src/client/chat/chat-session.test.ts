@@ -55,6 +55,33 @@ const flush = async (): Promise<void> => {
 };
 
 describe("ChatSession (plain Node)", () => {
+  it("uses the selected model and its reasoning choices for the first send", async () => {
+    const create = vi.fn(fakeChatApi().create);
+    const detail = Promise.withResolvers<typeof DETAIL>();
+    const session = createChatSession({
+      api: fakeChatApi({
+        create,
+        get: async () => detail.promise,
+        models: async () =>
+          Promise.resolve([
+            { id: "gpt-6.2-sol" },
+            { id: "gpt-6.3-astra", thinking: { default: "low", levels: ["low", "high"] } },
+          ]),
+      }),
+    });
+    onTestFinished(() => {
+      session.dispose();
+    });
+    await flush();
+    session.getSnapshot().model?.select("gpt-6.3-astra");
+    expect(session.getSnapshot().thinking?.level).toBe("low");
+    session.send({ text: "Hello" });
+    expect(create).toHaveBeenCalledWith({ model: "gpt-6.3-astra" });
+    await flush();
+    expect(session.getSnapshot().current).toBe(DETAIL.id);
+    expect(session.getSnapshot().model).toMatchObject({ id: "gpt-6.3-astra", disabled: true });
+    detail.resolve(DETAIL);
+  });
   it("keeps the workbook selection from Send across opening a conversation and retrying", async () => {
     const watch = vi.fn<ChatApi["watch"]>(() => () => undefined);
     const send = vi

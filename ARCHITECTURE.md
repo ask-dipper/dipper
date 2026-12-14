@@ -324,14 +324,15 @@ flowchart LR
   commit(["git commit"]) --> hook["Commit hook<br/>secret scan, data-file check,<br/>format and lint-fix"]
   hook --> push(["git push"]) --> prepush["Push hook<br/>blocked names, secrets"]
   prepush --> ci["CI on main<br/>every check, and the tests<br/>the push can affect"]
-  ci --> nightly["Nightly<br/>every test"]
+  ci --> nightly["Passing push<br/>update the nightly prerelease"]
+  stable["Scheduled or manual run<br/>with pending entries"] --> release["All checks, unit and Python tests<br/>then a numbered release"]
 
   local(["pnpm check"]) --> kinds["Format, lint, types, unused code, copied code,<br/>import rules, suppressions, docs links, tests"]
   stackt(["pnpm test:stack"]) --> real["Tests against the real local stack<br/>Cube, Postgres, the sandbox image"]
   evals(["pnpm eval"]) --> answers["The agent's answers to checked questions,<br/>on a real AI model"]
 
   classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
-  class hook,prepush,ci,nightly,kinds,real,answers work
+  class hook,prepush,ci,nightly,stable,release,kinds,real,answers work
 ```
 
 ## What the maps show

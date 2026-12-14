@@ -4,7 +4,8 @@ import { useId, type ReactNode } from "react";
 import { Sparkline } from "../../components/sparkline.tsx";
 import { discoverPath } from "../../navigation/discover.ts";
 import { Link } from "../../navigation/router.tsx";
-import { ConnectorTiles, ListingStatus, Rows, noMatches } from "./rows.tsx";
+import { ConnectorGroups } from "./connector-groups.tsx";
+import { ListingStatus, Rows, noMatches } from "./rows.tsx";
 import { sampleFor } from "./template-sample.ts";
 
 const link = "inline-flex items-center gap-1.5 text-sm font-medium text-info hover:underline";
@@ -87,9 +88,6 @@ function Chart({ id }: { id: string }): ReactNode {
 }
 
 function Shelf({ items, kind }: { items: Listing[]; kind: Category }): ReactNode {
-  if (kind === "Connectors") {
-    return <ConnectorTiles items={items} />;
-  }
   if (kind !== "App templates" && kind !== "Collections") {
     return <Rows items={items} library={false} />;
   }
@@ -188,7 +186,11 @@ export function Storefront({ items, browsing, showAll }: StorefrontProps): React
                 </button>
               )}
             </div>
-            <Shelf kind={kind} items={browsing ? group.slice(0, 3) : group} />
+            {kind === "Connectors" ? (
+              <ConnectorGroups items={group} preview={browsing} />
+            ) : (
+              <Shelf kind={kind} items={browsing ? group.slice(0, 3) : group} />
+            )}
           </section>
         );
       })}

@@ -13,7 +13,7 @@ import {
 import { findDataset, runDataset, runSparkline, runSplit } from "../apps/run.ts";
 import { listSplitDimensions } from "../apps/split.ts";
 import { checkedCall, defineCommand, type Context, type Failure } from "../command.ts";
-import { coverageOf } from "../query/coverage.ts";
+import { afterCoverage, coverageOf } from "../query/coverage.ts";
 import { Member } from "../cube/schema.ts";
 import { appToRead, FromDraft } from "../apps/drafts/draft.ts";
 import { CommandError } from "../errors.ts";
@@ -67,6 +67,7 @@ export const datasetRun = defineCommand({
       ...(input.slice ?? []).map(({ member }) => member),
     ];
     const asOf = await datasetCoverage(context, app, input.dataset, extraMembers);
+    const read = afterCoverage(context, asOf);
     const request = {
       app,
       dataset: input.dataset,
@@ -75,11 +76,11 @@ export const datasetRun = defineCommand({
     };
     const result =
       input.sparkline === true
-        ? await runSparkline(context, request)
+        ? await runSparkline(read.context, request)
         : input.splitBy !== undefined
-          ? await runSplit(context, request, input.splitBy)
-          : await runDataset(context, request);
-    return { result, asOf };
+          ? await runSplit(read.context, request, input.splitBy)
+          : await runDataset(read.context, request);
+    return { result, asOf: read.asOf };
   },
 });
 
@@ -117,12 +118,12 @@ export const exportDataset = defineCommand({
   // A file is for a person to download, and a chat answer has its own Download button.
   agent: false,
   run: async (input, context) => {
-    const { filename, pieces, asOf } = await openExport(input, context);
+    const download = await openExport(input, context);
     let csv = "";
-    for await (const piece of pieces) {
+    for await (const piece of download.pieces) {
       csv += piece;
     }
-    return { result: { filename, csv }, asOf };
+    return { result: { filename: download.filename, csv }, asOf: download.asOf };
   },
 });
 
@@ -155,8 +156,15 @@ async function openExport(
   const app = await appToRead(context, input.app, input.draft);
   const asOf = await datasetCoverage(context, app, input.dataset);
   const request = { app, dataset: input.dataset, inputs: input.inputs ?? {} };
-  const pieces = await openDatasetCsv(context, request);
-  return { filename: `${input.app}-${input.dataset}.csv`, pieces, asOf };
+  const read = afterCoverage(context, asOf);
+  const pieces = await openDatasetCsv(read.context, request);
+  return {
+    filename: `${input.app}-${input.dataset}.csv`,
+    pieces,
+    get asOf() {
+      return read.asOf;
+    },
+  };
 }
 
 /**
