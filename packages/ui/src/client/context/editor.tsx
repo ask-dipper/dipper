@@ -10,6 +10,7 @@ import { Paperclip } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { useAction } from "../data/action.ts";
+import { AnswerMarkdown } from "../chat/messages.tsx";
 import { MarkdownText } from "../components/markdown.tsx";
 import { Problem } from "../states/problem.tsx";
 import { ReviewDays, homeOptions } from "./controls.tsx";
@@ -39,8 +40,15 @@ function noteFields({ title, body, home, type, inclusion, days, onChange }: Note
   return { title, body, home, type, inclusion, days, onChange };
 }
 
-function MarkdownField({ draft, patch }: { draft: NoteInput; patch: Patch }) {
-  const [preview, show] = useState(false);
+interface DraftFields {
+  draft: NoteInput;
+  patch: Patch;
+  review: boolean;
+}
+
+function MarkdownField({ draft, patch, review }: DraftFields) {
+  const Preview = review ? AnswerMarkdown : MarkdownText;
+  const [previewing, show] = useState(false);
   const action = useAction({ again: true });
   return (
     <div className="grid min-w-0 gap-2">
@@ -74,15 +82,15 @@ function MarkdownField({ draft, patch }: { draft: NoteInput; patch: Patch }) {
           size="xs"
           variant="ghost"
           onClick={() => {
-            show(!preview);
+            show(!previewing);
           }}
         >
-          {preview ? "Write" : "Preview"}
+          {previewing ? "Write" : "Preview"}
         </Button>
       </div>
       <Problem text={action.problem} />
-      {preview ? (
-        <MarkdownText text={draft.body} />
+      {previewing ? (
+        <Preview text={draft.body} />
       ) : (
         <textarea
           aria-label="Markdown"
@@ -99,10 +107,7 @@ function MarkdownField({ draft, patch }: { draft: NoteInput; patch: Patch }) {
   );
 }
 
-interface SettingsProps {
-  review?: boolean;
-  draft: NoteInput;
-  patch: Patch;
+interface SettingsProps extends DraftFields {
   canShare: boolean;
   homes: NoteObject[];
   note: NoteView | undefined;
@@ -163,7 +168,7 @@ function Settings(props: SettingsProps) {
   const { draft, patch } = props;
   return (
     <>
-      {props.review === true ? (
+      {props.review ? (
         draft.home !== "personal" &&
         draft.home !== "standalone" && (
           <label>
@@ -213,6 +218,7 @@ function titleFor(note: NoteView | undefined): string {
 }
 export function NoteEditor(props: EditorProps): ReactNode {
   const { canShare, note: loaded, initial, onSave, cancel, homes = [] } = props;
+  const review = props.review === true;
   const [note] = useState(loaded);
   const [draft, update] = useState(() => noteFields(note ?? initial ?? blankNote()));
   const patch: Patch = (fields) => {
@@ -221,6 +227,17 @@ export function NoteEditor(props: EditorProps): ReactNode {
   const action = useAction();
   const moving = note !== undefined && note.home !== draft.home;
   const personal = privateHome(draft.home, homes, note);
+  const complete = draft.title.trim() !== "" && draft.body.trim() !== "";
+  const actions = (
+    <>
+      <Button type="button" variant="ghost" disabled={action.busy} onClick={cancel}>
+        Cancel
+      </Button>
+      <Button type="submit" disabled={action.busy || !complete}>
+        {review ? "Save edits" : personal ? "Save privately" : "Save shared note"}
+      </Button>
+    </>
+  );
   return (
     <form
       className="grid min-w-0 gap-5 text-sm"
@@ -235,27 +252,15 @@ export function NoteEditor(props: EditorProps): ReactNode {
         );
       }}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto text-lg font-semibold">
-          {props.review === true ? "Edit suggestion" : titleFor(note)}
-        </h2>
-        <Button type="button" variant="ghost" disabled={action.busy} onClick={cancel}>
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          disabled={action.busy || draft.title.trim() === "" || draft.body.trim() === ""}
-        >
-          {props.review === true
-            ? "Approve edits"
-            : personal
-              ? "Save privately"
-              : "Save shared note"}
-        </Button>
-      </div>
+      {!review && (
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="mr-auto text-lg font-semibold">{titleFor(note)}</h2>
+          {actions}
+        </div>
+      )}
       <Title draft={draft} patch={patch} />
-      <MarkdownField draft={draft} patch={patch} />
-      <Settings {...{ draft, patch, canShare, homes, note, review: props.review === true }} />
+      <MarkdownField draft={draft} patch={patch} review={review} />
+      <Settings {...{ draft, patch, canShare, homes, note, review }} />
       {moving && (
         <label className="flex items-center gap-2">
           <input key={draft.home} type="checkbox" required />
@@ -266,6 +271,7 @@ export function NoteEditor(props: EditorProps): ReactNode {
         Saving approves this wording. Verify it separately with evidence.
       </p>
       <Problem text={action.problem} />
+      {review && <div className="flex flex-wrap justify-end gap-2">{actions}</div>}
     </form>
   );
 }

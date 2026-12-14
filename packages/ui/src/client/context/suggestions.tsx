@@ -6,13 +6,17 @@ import {
   type Suggestion,
   type NoteInput,
 } from "@dipper/core/browser";
+import { ChevronRight } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { run } from "../api.ts";
+import { untagged } from "../chat/answer-tags.ts";
+import { AnswerMarkdown } from "../chat/messages.tsx";
 import { reportWrote } from "../data/change-signal.ts";
 import { useAction } from "../data/action.ts";
-import { Problem } from "../states/problem.tsx";
 import { useCurrent } from "../data/current.ts";
+import { counted } from "../data/format.ts";
+import { Problem } from "../states/problem.tsx";
 import { NoteEditor } from "./editor.tsx";
 import { NoteIcon } from "./controls.tsx";
 
@@ -28,39 +32,48 @@ export const proposalApi = {
     reportWrote();
   },
 };
-function Wording({ name, value }: { name: string; value: NoteInput }) {
+
+function visibility(audience: string): string {
+  if (audience === "Workspace") {
+    return "Everyone in the workspace can see this note once saved.";
+  }
+  return audience === "Only you" ? "Only you can see this note." : `Visible to: ${audience}`;
+}
+
+function CurrentNote({ note }: { note: NoteInput }) {
   return (
-    <div className="grid gap-1">
-      <p className="text-xs text-fg-2">
-        {name} · {value.type} · {value.inclusion}
-      </p>
-      <strong>{value.title}</strong>
-      <p className="whitespace-pre-wrap">{value.body}</p>
-      <p className="text-xs text-fg-2">
-        Review after {value.days} days once verified{value.onChange ? " or sooner on change" : ""}.
-      </p>
-    </div>
+    <details className="group/review min-w-0">
+      <summary className="flex min-h-6 cursor-pointer list-none items-center gap-1 rounded-sm text-[12.5px] text-fg-2 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none">
+        <ChevronRight aria-hidden className="size-4 shrink-0 group-open/review:rotate-90" />
+        View current note
+      </summary>
+      <div className="mt-2 grid min-w-0 gap-2">
+        <h4 className="font-semibold">{untagged(note.title)}</h4>
+        <AnswerMarkdown text={note.body} />
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-[12.5px] leading-5 [&_dt]:text-fg-2">
+          <dt>Type</dt>
+          <dd>{note.type}</dd>
+          <dt>Use in chat</dt>
+          <dd>{note.inclusion === "Reference" ? "When relevant" : note.inclusion}</dd>
+          <dt>Review</dt>
+          <dd>
+            {counted(note.days, "day")} after verification
+            {note.onChange ? " or sooner if the item changes" : ""}
+          </dd>
+        </dl>
+      </div>
+    </details>
   );
 }
 
-function Provenance({ item }: { item: Suggestion }) {
-  return (
-    <div className="grid gap-1">
-      <p>{item.reason}</p>
-      <p className="text-xs text-fg-2">Source · {item.source}</p>
-      <p className="text-xs text-fg-2">
-        {item.homeTitle} · {item.audience} · Unverified after approval
-      </p>
-    </div>
-  );
-}
 export function ReviewSuggestion({ item }: { item: Suggestion }): ReactNode {
   const [editing, edit] = useState(false);
   const [message, set] = useState("");
   const { id, proposed, audience, conflict } = item;
+  const showEditor = editing && !conflict;
   async function approve(wording: NoteInput) {
     await proposalApi.approve({ id, wording, audience });
-    set("Approved · Unverified");
+    set("Note saved · Unverified");
   }
   const dismiss = async () => {
     await proposalApi.dismiss(id);
@@ -76,18 +89,21 @@ export function ReviewSuggestion({ item }: { item: Suggestion }): ReactNode {
   return (
     <section
       aria-label="Suggested note"
-      className="grid min-w-0 gap-3 rounded-control bg-sunken p-4 text-sm wrap-anywhere"
+      className="grid w-full max-w-3xl min-w-0 grid-cols-1 gap-3 rounded-control bg-sunken p-4 text-sm wrap-anywhere"
     >
-      <h3 className="flex items-center gap-2 font-medium">
-        <NoteIcon type={proposed.type} />
-        {item.current ? "Revise this note?" : "Remember this?"}
-      </h3>
-      <Provenance item={item} />
-      {item.current && <Wording name="Current" value={item.current} />}
+      <header className="grid gap-1">
+        <h3 className="flex items-start gap-2 font-semibold [&_svg]:mt-0.5">
+          <NoteIcon type={proposed.type} />
+          {showEditor ? "Edit suggestion" : untagged(proposed.title)}
+        </h3>
+        <p className="text-[12.5px] text-fg-2">{visibility(audience)}</p>
+      </header>
       {conflict && (
-        <p role="alert">The note changed. Dismiss this version and propose a fresh revision.</p>
+        <p role="alert" className="text-warning">
+          This note has changed. Dismiss this suggestion and ask Dipper for a new one.
+        </p>
       )}
-      {editing && !conflict ? (
+      {showEditor ? (
         <NoteEditor
           initial={proposed}
           review
@@ -99,8 +115,7 @@ export function ReviewSuggestion({ item }: { item: Suggestion }): ReactNode {
         />
       ) : (
         <Decision
-          proposed={proposed}
-          conflict={conflict}
+          item={item}
           edit={() => {
             edit(true);
           }}
@@ -166,14 +181,12 @@ export function InlineSuggestion({ id }: { id: string }): ReactNode {
 }
 
 function Decision({
-  proposed,
-  conflict,
+  item,
   edit,
   approve,
   dismiss,
 }: {
-  proposed: NoteInput;
-  conflict: boolean;
+  item: Suggestion;
   edit: () => void;
   approve: () => Promise<void>;
   dismiss: () => Promise<void>;
@@ -181,27 +194,21 @@ function Decision({
   const action = useAction();
   return (
     <>
-      <Wording name="Proposed" value={proposed} />
-      <div className="flex flex-wrap items-center gap-2">
-        {!conflict && (
+      <AnswerMarkdown text={item.proposed.body} />
+      {item.current && <CurrentNote note={item.current} />}
+      <div className="flex flex-wrap items-center gap-1">
+        {!item.conflict && (
           <>
             <Button
               size="sm"
               disabled={action.busy}
               onClick={() => {
-                action.run(async () => approve());
+                action.run(approve);
               }}
             >
-              Approve
+              {item.current ? "Save changes" : "Save note"}
             </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={action.busy}
-              onClick={() => {
-                edit();
-              }}
-            >
+            <Button size="sm" variant="ghost" disabled={action.busy} onClick={edit}>
               Edit
             </Button>
           </>
