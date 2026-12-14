@@ -193,6 +193,7 @@ const DEVELOPER_WRITES = [
   "source.key.remove",
   "source.add",
   "source.table.options",
+  "source.table.estimate",
   "source.table.add",
   "source.table.remove",
   "source.table.data.remove",

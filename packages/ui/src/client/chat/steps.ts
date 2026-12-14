@@ -257,6 +257,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "source.key.remove": ["Removed a source's key", "Removing a source's key"],
   "source.add": ["Turned on a source", "Turning on a source"],
   "source.remove": ["Turned off a source", "Turning off a source"],
+  "source.table.estimate": ["Checked the BigQuery estimate", "Checking the BigQuery estimate"],
   "source.table.options": [
     "Looked up what a source could load",
     "Looking up what a source could load",

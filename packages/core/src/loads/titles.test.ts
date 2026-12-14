@@ -10,6 +10,7 @@ test.each([
   ["dbt_check", "Model check"],
   ["source_table_drop", "Delete a removed table"],
   ["google_sheets_tabs", "List a spreadsheet's tabs"],
+  ["bigquery_estimate", "Estimate a BigQuery read"],
   ["load", "Load"],
 ])("a job named %s reads %s", (job, title) => {
   expect(loadTitle(job)).toBe(title);

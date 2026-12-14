@@ -129,14 +129,23 @@ function inWords(
   if (only === undefined) {
     return undefined;
   }
-  return second === undefined
-    ? `${titleInGroup(only, group)} ${word}`
-    : `${String(loads.length)} ${word}`;
+  if (second !== undefined) {
+    return `${String(loads.length)} ${word}`;
+  }
+  const title = titleInGroup(only, group);
+  const failed = only.schedules.filter((s) => s.lastRun?.status === "failed");
+  if (
+    word === "failed" &&
+    failed.some((s) => s.role === "daily_audit" || s.role === "weekly_audit")
+  ) {
+    return `${title} · ${failed.map((s) => s.title).join(", ")} failed`;
+  }
+  return `${title} ${word}`;
 }
 
 /** Names the loads whose last run failed, runs, or waits, or else when the latest run ended. */
 function GroupLastRun({ group, clock }: { group: LoadGroup; clock: Clock }): ReactNode {
-  const { failed, running, queued, latest } = summaryOf(group);
+  const { failed, running, queued, latest, auditNote } = summaryOf(group);
   const lines = [
     { words: inWords(group, failed, "failed"), tone: "text-bad" },
     { words: inWords(group, running, "running"), tone: "text-info" },
@@ -157,6 +166,9 @@ function GroupLastRun({ group, clock }: { group: LoadGroup; clock: Clock }): Rea
         </span>
       </span>
     );
+  }
+  if (auditNote !== undefined) {
+    return <span className="text-fg-3">{auditNote}</span>;
   }
   const at = latest?.endedAt ?? latest?.startedAt;
   if (latest === undefined || at === undefined) {

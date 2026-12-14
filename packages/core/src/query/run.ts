@@ -6,7 +6,7 @@ import { CommandError } from "../errors.ts";
 import type { SqlPage } from "../cube/column-page.ts";
 import { loadForSql, openForSql, type PagedQuery } from "../cube/all-rows.ts";
 import { loadQuery, membersOf, type CubeConnection, type LoadRequest } from "../cube/client.ts";
-import { coverageOf } from "./coverage.ts";
+import { afterCoverage, coverageOf } from "./coverage.ts";
 import { requestFor } from "./request.ts";
 import {
   ROW_LIMIT,
@@ -24,15 +24,16 @@ import {
 export async function runQuery(
   input: QueryInput,
   context: Context,
+  covered?: { readonly asOf: string | null },
 ): Promise<{ readonly result: QueryResult; readonly asOf: string | null }> {
   const { sql: _sql, total: _total, ...query } = input;
-  const asOf = await coverageOf(context, membersOf(query));
-  return { result: await queryRows(input, context), asOf };
+  const asOf = covered === undefined ? await coverageOf(context, membersOf(query)) : covered.asOf;
+  const read = afterCoverage(context, asOf);
+  return { result: await queryRows(input, read.context), asOf: read.asOf };
 }
 
 /**
- * The query's rows alone, for a caller that already read the coverage of what it reads, as the
- * alert scheduler does. Read the coverage before the rows, so the rows are at least as complete.
+ * The query's rows alone. Use runQuery to pair them with their coverage.
  */
 export async function queryRows(input: QueryInput, context: Context): Promise<QueryResult> {
   const { sql, total, ...query } = input;

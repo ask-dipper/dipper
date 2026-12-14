@@ -2,7 +2,7 @@
 import type { Static } from "typebox";
 import type { Context } from "../command.ts";
 import { loadQuery, membersOf } from "../cube/client.ts";
-import { coverageOf } from "../query/coverage.ts";
+import { afterCoverage, coverageOf } from "../query/coverage.ts";
 import { requestFor } from "../query/request.ts";
 import type { CubeQuery, QueryResult } from "../cube/schema.ts";
 import { addDays, addUnits } from "../dates/calendar.ts";
@@ -38,6 +38,7 @@ type StatisticsIntent = SeriesIntent | CustomerIntent;
 type BoundedContext = Context & { readonly signal: AbortSignal; readonly sandbox: Sandbox };
 
 interface PreparedStatistics {
+  readonly asOf: string | null;
   readonly rows: QueryResult["rows"];
   readonly warnings: string[];
   readonly body: StatisticsRequest;
@@ -69,8 +70,8 @@ export async function runStatistics(
   const asOf = await coverageOf(context, queries.flatMap(membersOf));
   const prepared =
     input.method === "cluster" || input.method === "drivers"
-      ? await prepareCustomers(input, fields, context)
-      : await prepareSeries(input, fields, completeThrough(context, asOf));
+      ? await prepareCustomers(input, fields, context, asOf)
+      : await prepareSeries(input, fields, context, asOf);
   const result = await calculate(context.sandbox, prepared.body, context.signal);
   result.warnings.push(...prepared.warnings);
   if (input.query.limit !== undefined) {
@@ -79,7 +80,7 @@ export async function runStatistics(
   if (input.method === "anomaly") {
     await attachEvents(result, prepared.rows, input.query, context);
   }
-  return { result, asOf };
+  return { result, asOf: prepared.asOf };
 }
 
 function fieldsOf(input: StatisticsIntent): readonly string[] {
@@ -111,23 +112,26 @@ async function prepareCustomers(
   input: CustomerIntent,
   fields: readonly string[],
   context: Context,
+  asOf: string | null,
 ): Promise<PreparedStatistics> {
-  const loaded = await customerRows(input.query, { key: input.key, fields }, context);
+  const read = afterCoverage(context, asOf);
+  const loaded = await customerRows(input.query, { key: input.key, fields }, read.context);
   const common = { rows: loaded.rows, traits: input.traits };
   const body: StatisticsRequest =
     input.method === "drivers"
       ? { ...common, method: input.method, group: input.group, group_value: input.groupValue }
       : { ...common, method: input.method };
-  return { ...loaded, body };
+  return { ...loaded, body, asOf: read.asOf };
 }
 
 async function prepareSeries(
   input: SeriesIntent,
   fields: readonly string[],
   context: Context,
+  asOf: string | null,
 ): Promise<PreparedStatistics> {
   const label = input.method === "compare" ? "The current query" : "The query";
-  const loaded = await seriesRows(input, context, { fields, label });
+  const loaded = await seriesRows(input, context, { fields, label, asOf });
   const common = {
     rows: projectRows(loaded.rows, fields),
     value: input.value,
@@ -138,8 +142,10 @@ async function prepareSeries(
     const baseline = await seriesRows({ ...input, query: input.baseline }, context, {
       fields,
       label: "The baseline query",
+      asOf,
     });
     return {
+      asOf: loaded.asOf === null ? null : baseline.asOf,
       rows: loaded.rows,
       warnings: [...loaded.warnings, ...baseline.warnings],
       body: { ...common, method: input.method, baseline: projectRows(baseline.rows, fields) },
@@ -168,13 +174,39 @@ async function prepareSeries(
 async function seriesRows(
   input: Pick<SeriesIntent, "query" | "includeIncomplete">,
   context: Context,
-  check: { readonly fields: readonly string[]; readonly label: string },
+  check: {
+    readonly fields: readonly string[];
+    readonly label: string;
+    readonly asOf: string | null;
+  },
 ) {
-  const data = await loadQuery(context.cube, requestFor(context, input.query));
-  const result = completeRows(data, input.query, context, input.includeIncomplete === true);
+  // A separately built summary can contain a partial day even on a model
+  // without coverage. Check each side before applying any calendar cutoff.
+  const freshRows = { usedRollup: false };
+  const data = await loadQuery({ ...context.cube, freshRows }, requestFor(context, input.query));
+  const asOf = freshRows.usedRollup ? null : check.asOf;
+  const summary = freshRows.usedRollup && axisOf(input.query) !== undefined;
+  const warning = `${check.label} used a separately built summary. Dipper cannot verify which periods are complete.`;
+  if (summary && input.includeIncomplete !== true) {
+    throw new CommandError(
+      "invalid_input",
+      `${warning} Set includeIncomplete to true only if you want to include unfinished periods.`,
+    );
+  }
+  const result = completeRows(
+    data,
+    input.query,
+    completeThrough(context, asOf),
+    input.includeIncomplete === true,
+  );
   checkSpacing(result.rows, input.query, check.label);
   checkValues(result.rows, input.query, check);
-  return { ...result, columns: data.columns };
+  return {
+    rows: result.rows,
+    warnings: summary ? [warning] : result.warnings,
+    columns: data.columns,
+    asOf,
+  };
 }
 
 /** Use the person's wording in the verdict. */

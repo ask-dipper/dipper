@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from "bun:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { NoteDetail } from "@dipper/core/browser";
+import { ACME_METRICS } from "../../../../stories/sample-metrics.ts";
+import { MetricsProvider, metricsByName } from "../../components/metric-card.tsx";
 import { PageChatProvider } from "../../page-chat.ts";
 import { blankNote } from "../../context/editor.tsx";
 import { Reader } from "./reader.tsx";
@@ -39,7 +41,7 @@ const note: NoteDetail = {
     },
   ],
 };
-function open() {
+function open(body = note.body) {
   const chat = { ask: vi.fn(), open: vi.fn(), conversations: [] };
   vi.spyOn(noteApi, "references").mockResolvedValue({
     object: { id, title, kind: "Note", canEdit: true, audience: "Only you" },
@@ -52,11 +54,26 @@ function open() {
   });
   render(
     <PageChatProvider value={chat}>
-      <Reader note={note} timezone="America/New_York" edit={vi.fn()} removed={vi.fn()} />
+      <MetricsProvider value={metricsByName(ACME_METRICS.metrics)}>
+        <Reader
+          note={{ ...note, body }}
+          timezone="America/New_York"
+          edit={vi.fn()}
+          removed={vi.fn()}
+        />
+      </MetricsProvider>
     </PageChatProvider>,
   );
   return chat;
 }
+it("keeps permitted metric cards after saving and shows unknown metrics as plain words", async () => {
+  open(
+    "**Sales:** Use [net revenue](metric:sales.net_revenue), not [margin](metric:sales.secret).",
+  );
+  expect(await screen.findByRole("button", { name: "net revenue" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "margin" })).toBeNull();
+  expect(screen.getByRole("article").textContent).toContain("Use net revenue, not margin.");
+});
 it("asks about a note with its readable mention and exact ID", () => {
   const chat = open();
   fireEvent.click(screen.getByRole("button", { name: "Ask Dipper" }));

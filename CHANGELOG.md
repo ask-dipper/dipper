@@ -8,12 +8,21 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
-- Breaking: Developers can preview, change and undo load schedules in chat and Data health. `load.schedule.preview` and `load.schedule.apply` support custom times, pauses, staggering and dependencies. `load.list` shows editable calendars and eligible sources that can get a first schedule in Data health. `load.schedule` and `load.cadence.set` no longer switch companion audits. Lake Move and Lake Rollback leave the everyday Loads table, not the run history. Upgrade step: upgrade Pipelines first for advanced timing, and switch each audit explicitly in scripts that used to rely on changing the refresh.
+- Breaking: Developers can preview, change and undo load schedules in chat and Data health. `load.schedule.preview` and `load.schedule.apply` support custom times, pauses, staggering and dependencies. `load.list` shows editable calendars and eligible sources that can get a first schedule in Data health. `load.schedule` and `load.cadence.set` no longer switch companion audits. Upgrade step: upgrade Pipelines first for advanced timing, and switch each audit explicitly in scripts that used to rely on changing the refresh.
+
+- Data health no longer lists Lake Move and Lake Rollback as loads, so nobody starts a lake move with Run now. Upgrade step: none.
 
 - Breaking: Discover shows active connectors first, then groups the rest by key status. Connector listings now include a `connector` summary with `active`, `total` and `key`. Their `status` reports key presence instead of unused counts. Upgrade step: reload open Discover tabs, allow the new field in strict catalogue readers and use `connector.get` for source dependencies.
 
+- Suggested notes show the wording and who can see it, followed by Save note, Edit, and Dismiss. Upgrade step: none.
+
 - Data health shows the frequency you choose while it saves. If saving fails, you can retry
   beside the schedule. An off schedule stays off if its new frequency fails to save.
+
+- Ask Dipper how much data a BigQuery read would scan, without starting a load. The estimate shows any separate deletion check. Upgrade step: use a Pipelines release with `bigquery_estimate`.
+- Data health names a failed audit even after a refresh succeeds. Upgrade step: none.
+- Reports no longer claim the time of a newer raw load. Statistics exclude separately built summaries unless you explicitly allow potentially incomplete periods. Upgrade step: set `meta.report_coverage: true` only on a [coverage cube that records successful report builds](docs/cube-conventions.md#coverage).
+
 - Hosts can opt a client into `DIPPER_VERSION=nightly` and see the running commit in Settings → Stack and at `/version`. New and existing clients keep their numbered versions by default. Upgrade step: none.
 
 - Visitors see Dipper’s pond during planned updates and restarts. Their page reopens automatically when Dipper is back. Upgrade step: none.

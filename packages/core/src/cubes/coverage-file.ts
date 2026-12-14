@@ -50,8 +50,8 @@ function relationFor(table: string | undefined): string {
 /** The coverage cube's file. */
 export function coverageCubeText({ warehouse = "duckdb", table }: CoverageFor = {}): string {
   return `# How far each source's data is known to be complete, which Pipelines publishes. Dipper reads it
-# to say how fresh a result is, and uses the oldest time among the sources a query reads. Only
-# Dipper's own group sees this cube. Added by Dipper.
+# for source freshness only. Reports need evidence from their own successful build.
+# Only Dipper's own group sees this cube. Added by Dipper.
 cubes:
   - name: ${COVERAGE}
     sql_table: ${relationFor(table)}

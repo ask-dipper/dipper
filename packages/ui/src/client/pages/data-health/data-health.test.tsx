@@ -119,6 +119,45 @@ test("closes a connector's group where none of its loads failed, and opens it fr
   expect(loads().queryByText("Orders")).toBeNull();
 });
 
+test.each(["Weekly audit", "Daily audit"])(
+  "names a failed %s even after a refresh succeeds",
+  async (failed) => {
+    const getRun = vi.fn(getSampleRun);
+    const success = { id: "r-ok", status: "succeeded" as const, endedAt: "2026-11-15T06:15:00Z" };
+    const schedules = (["refresh", "daily_audit", "weekly_audit"] as const).map((role, i) => {
+      const title = ["Refresh", "Daily audit", "Weekly audit"][i] ?? role;
+      return {
+        name: role,
+        role,
+        title,
+        when: "Daily",
+        cron: "0 6 * * *",
+        on: true,
+        lastRun:
+          title === failed
+            ? { id: "r-2", status: "failed" as const, endedAt: "2026-11-15T03:00:00Z" }
+            : success,
+      };
+    });
+    const jobs = NONE_FAILED.loads.map((load) =>
+      load.title === "Shopify orders" ? { ...load, lastRun: success, schedules } : load,
+    );
+    draw({ listLoads: async () => Promise.resolve({ loads: jobs }), getRun });
+    const group = await loads().findByRole("button", { name: /^Shopify/u });
+    expect(group.getAttribute("aria-expanded")).toBe("true");
+    expect(loads().getByRole("row", { name: new RegExp(`${failed}.*Failed`, "u") })).toBeDefined();
+    fireEvent.pointerEnter(loads().getByRole("button", { name: /Failed/u }), {
+      pointerType: "mouse",
+    });
+    await eventually(() => {
+      expect(getRun).toHaveBeenCalledWith("r-2");
+    });
+    fireEvent.click(group);
+    expect(loads().getByText(`Orders · ${failed} failed`)).toBeDefined();
+    expect(loads().queryByText("Orders failed")).toBeNull();
+  },
+);
+
 test("marks a load from Pipelines' library, and a group, once", async () => {
   draw();
   await loads().findByRole("table");

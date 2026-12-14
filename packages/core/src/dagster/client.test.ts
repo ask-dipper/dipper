@@ -4,6 +4,8 @@ import { writeFile } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { clientRepoWith, contextIn } from "../commands/client-repo.ts";
+import { Value } from "typebox/value";
+import { LoadList } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
 import { pipelineDropJobs } from "../sources/library.ts";
 import { contractWithoutConnectors, setUp } from "../test/sources.ts";
@@ -162,6 +164,8 @@ describe("list", () => {
       "dbt_check",
       "google_sheets_tabs",
       "google_sheets_tab_drop",
+      "lake_move",
+      "lake_rollback",
       ...Object.keys(NON_LOAD_JOBS),
     ]);
     dagster.replies.push({ body: jobListing("orders_load", ...jobs) });
@@ -319,6 +323,77 @@ describe("list", () => {
       ],
     ]);
   });
+
+  it.each(["weekly_audit", "daily_audit"])(
+    "keeps %s separate from a newer refresh, history and other connections through load.list",
+    async (failed) => {
+      const base = structuredClone(scheduleRuns);
+      const location = base.data.repositoriesOrError.nodes[0];
+      const orders = location?.pipelines.find(({ name }) => name === "shopify_orders_dlt_load");
+      const template = orders?.schedules[0];
+      if (!orders || !template || !location) {
+        throw new Error("Missing run fixture");
+      }
+      const run = (runId: string, at: string, status = "SUCCESS") => {
+        const startTime = Date.parse(`2026-11-15T${at}:00Z`) / 1000;
+        return { runId, status, startTime, endTime: startTime + 10 };
+      };
+      const schedule = (role: string, at: string) => ({
+        ...template,
+        name: `shopify_orders_dlt_${role}_schedule`,
+        tags: [{ key: "analytics/schedule-role", value: role }],
+        scheduleState: {
+          id: role,
+          status: "RUNNING",
+          runs: [run(role, at, role === failed ? "FAILURE" : "SUCCESS")],
+        },
+      });
+      orders.schedules = [
+        schedule("refresh", "06:15"),
+        schedule("daily_audit", "06:00"),
+        schedule("weekly_audit", "03:00"),
+      ];
+      orders.runs = [run("history", "07:00"), run("refresh", "06:15")];
+      const other = structuredClone(orders);
+      other.name = "shopify_other_orders_load";
+      other.schedules = [schedule("refresh", "07:30")];
+      location.pipelines.push(other);
+      const ask = async () => {
+        dagster.replies.push({ body: base });
+        const answer = await runCommand(
+          "load.list",
+          {},
+          {
+            ...contextIn("/nowhere", "sam@acme.com", {
+              apiUrl: "http://127.0.0.1:1",
+              secret: "test",
+            }),
+            loads: dagsterLoads(dagster.url),
+          },
+        );
+        if (!answer.ok || !Value.Check(LoadList, answer.result)) {
+          throw new Error("No loads");
+        }
+        const { loads } = answer.result;
+        const byJob = (name: string) => loads.find((load) => load.name === name);
+        const job = byJob(orders.name);
+        expect(job?.lastRun).toMatchObject({ id: "history", status: "succeeded" });
+        expect(byJob(other.name)?.schedules[0]?.lastRun?.status).toBe("succeeded");
+        return (role: string) => job?.schedules.find((item) => item.role === role)?.lastRun;
+      };
+      const latest = await ask();
+      expect(latest(failed)).toMatchObject({ id: failed, status: "failed" });
+      const unaffected = failed === "weekly_audit" ? "daily_audit" : "weekly_audit";
+      expect(latest(unaffected)).toMatchObject({ id: unaffected, status: "succeeded" });
+      expect(latest("refresh")).toMatchObject({ id: "refresh", status: "succeeded" });
+      const retry = orders.schedules.find(({ scheduleState }) => scheduleState.id === failed);
+      if (!retry) {
+        throw new Error("Missing audit");
+      }
+      retry.scheduleState.runs.unshift(run("retry", "07:45"));
+      expect((await ask())(failed)).toMatchObject({ id: "retry", status: "succeeded" });
+    },
+  );
 
   it("gives each schedule its own last run and how long its runs take, and a job what starts it", async () => {
     dagster.replies.push({ body: scheduleRuns });
