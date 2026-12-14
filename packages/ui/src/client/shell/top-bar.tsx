@@ -27,9 +27,8 @@ interface PageLinkProps {
 }
 
 /**
- * A page's link. The current page gets accent text and a 2 px underline on the bar's edge. Below
- * 640 px it shows its icon alone, so the search and the Ask button keep their room; its name stays
- * for screen readers and as the tooltip.
+ * The current page gets accent text and a 2 px underline on the bar's edge. When there isn't
+ * room beside search, each link keeps its icon, tooltip and accessible name.
  */
 function PageLink({ href, icon: Icon, current, children }: PageLinkProps): ReactNode {
   return (
@@ -44,7 +43,7 @@ function PageLink({ href, icon: Icon, current, children }: PageLinkProps): React
       )}
     >
       <Icon />
-      <span className="max-sm:sr-only">{children}</span>
+      <span className="@max-[20rem]/nav:sr-only">{children}</span>
       {current ? (
         <Selection
           group="top-bar-current"
@@ -122,7 +121,7 @@ export function TopBar(props: TopBarProps): ReactNode {
   const { session, api, current, onOpenSearch, slotRef, chat } = props;
   return (
     <header className="sticky top-0 z-30 grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b bg-card px-4 lg:grid-cols-[1fr_18rem_1fr] xl:grid-cols-[1fr_minmax(240px,560px)_1fr]">
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="@container/nav flex min-w-0 items-center gap-2">
         <Link
           href={topPage("home").path}
           aria-label="Dipper home"

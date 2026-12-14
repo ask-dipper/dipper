@@ -249,7 +249,7 @@ function Discover({ initial }: { initial: ViewName }) {
           />
         ) : (
           <>
-            <main hidden={page !== undefined} className="mx-auto max-w-6xl px-5 pt-8 pb-28 sm:px-8">
+            <main hidden={page !== undefined} className="mx-auto max-w-6xl px-8 pt-8 pb-28">
               <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex flex-wrap items-center gap-5">
                   <h1 className="text-[28px] font-bold tracking-tight">Discover</h1>
@@ -264,9 +264,9 @@ function Discover({ initial }: { initial: ViewName }) {
                     onChange={show}
                   />
                 </div>
-                <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+                <div className="flex flex-wrap items-center gap-3">
                   <SearchBox
-                    className="min-w-40 flex-1 sm:w-72 sm:flex-none"
+                    className="w-72 max-w-full"
                     label="Search skills, templates and more"
                     size="medium"
                     words={words}

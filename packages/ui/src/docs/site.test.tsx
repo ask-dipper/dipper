@@ -85,8 +85,8 @@ it("builds navigable pages without JavaScript, with a current page, working head
     }),
   );
   for (const [url, doc] of docs) {
-    // Without the enhancement script a long mobile index must not push
-    // the article off screen. It can still be opened with the native summary.
+    // In a narrow window the index starts closed so the article stays in view.
+    // Its native summary works without JavaScript.
     expect(doc.querySelector("details:not([open]) summary"), url).not.toBeNull();
     expect(doc.querySelectorAll("main h1"), url).toHaveLength(1);
     expect(doc.querySelector('nav [aria-current="page"]')?.getAttribute("href"), url).toBe(url);

@@ -96,10 +96,7 @@ const CROWDED: App = {
   },
 };
 
-/**
- * Each filter shows its name beside its value. The buttons keep their place on the right.
- * At narrow widths, filters wrap below the buttons.
- */
+/** Long filters wrap within their column, keeping the buttons together on the right. */
 export const LongFilters: Story = {
   args: {
     app: CROWDED,

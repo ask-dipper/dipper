@@ -60,7 +60,7 @@ function Fact({ label, children }: { readonly label: string; readonly children: 
   return (
     <div className="flex flex-col gap-0.5">
       <dt className="text-[12px] font-medium text-fg-3">{label}</dt>
-      <dd className="text-[13.5px] text-foreground">{children}</dd>
+      <dd className="text-[13.5px] wrap-anywhere text-foreground">{children}</dd>
     </div>
   );
 }
@@ -72,7 +72,7 @@ function About({ alert, clock }: { readonly alert: AlertView; readonly clock: Cl
         <h1 className="text-[20px] font-bold tracking-tight text-foreground">{alert.name}</h1>
         {alert.note === null ? null : <p className="text-[13.5px] text-fg-2">{alert.note}</p>}
       </header>
-      <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-8 gap-y-4 lg:grid-cols-4">
         <Fact label="State">
           <StateOf alert={alert} />
         </Fact>

@@ -14,8 +14,11 @@ and stories.
 
 ## Web app and MCP view entry points
 
-- **Web app.** [index.html](index.html) loads [main.tsx](src/client/main.tsx). Once `Root` has
-  the session, `Page` checks [authPage](src/client/routes.tsx) for a sign-in or consent page.
+- **Web app.** [index.html](index.html) loads [main.tsx](src/client/main.tsx). On phones, `Root`
+  shows the [pond notice](src/client/states/bigger-screen.tsx) without requesting a session,
+  except at `/connect` and `/connect/allow`. This uses the browser's device identification, not
+  window width or touch input, so tablets and narrow desktop windows keep the app.
+  Once `Root` has the session, `Page` checks [authPage](src/client/routes.tsx) for a sign-in or consent page.
   Otherwise [Shell](src/client/shell/shell.tsx) matches the address against `appRoutes` and
   renders the page.
 - **MCP view.** [view.html](view.html) loads [view/main.ts](src/client/view/main.ts).

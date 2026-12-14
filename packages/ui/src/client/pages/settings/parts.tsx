@@ -60,12 +60,12 @@ export function Row({
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <div data-row className="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center sm:gap-6">
-      <dt className="flex shrink-0 flex-col gap-0.5 sm:w-[220px]">
+    <div data-row className="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3.5">
+      <dt className="flex w-[220px] flex-col gap-0.5">
         <span className="text-[13.5px] font-medium text-foreground">{label}</span>
         {hint === undefined ? null : <span className="text-[12px] text-fg-3">{hint}</span>}
       </dt>
-      <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-[13.5px] text-fg-2">
+      <dd className="flex min-w-0 grow basis-48 flex-wrap items-center gap-2 text-[13.5px] text-fg-2">
         {children}
       </dd>
     </div>

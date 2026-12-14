@@ -16,7 +16,7 @@ import { Relations } from "./references.tsx";
 export function PickObject({ homes }: { homes: NoteObject[] }): ReactNode {
   return (
     <Choice
-      className="sm:max-w-60"
+      className="max-w-60"
       label="Open object context"
       value=""
       options={homeOptions(homes)}

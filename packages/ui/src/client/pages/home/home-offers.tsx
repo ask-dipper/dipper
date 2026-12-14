@@ -294,10 +294,7 @@ function Progress({ done, of, onHide }: ProgressProps): ReactNode {
       <span>
         {done} of {of} done
       </span>
-      <span
-        aria-hidden="true"
-        className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-sunken sm:block"
-      >
+      <span aria-hidden="true" className="h-1.5 w-16 overflow-hidden rounded-full bg-sunken">
         <span
           className="block h-full rounded-full bg-good motion-safe:transition-[width] motion-safe:duration-[240ms]"
           style={{ width: `${String(pct)}%` }}

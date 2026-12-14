@@ -173,9 +173,9 @@ function Entry({
 /** A quiet label before what it names, such as the people in a group. */
 function Line({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-4">
-      <span className="shrink-0 text-[12px] font-medium text-fg-3 sm:w-16 sm:pt-1">{label}</span>
-      <div className="flex min-w-0 flex-1">{children}</div>
+    <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
+      <span className="w-16 shrink-0 pt-1 text-[12px] font-medium text-fg-3">{label}</span>
+      <div className="flex min-w-0 grow basis-56">{children}</div>
     </div>
   );
 }
@@ -188,7 +188,7 @@ function Tags({ names, none }: { readonly names: readonly string[]; readonly non
     <ul className="flex flex-wrap gap-1.5">
       {names.map((name) => (
         <li key={name}>
-          <Tag>{name}</Tag>
+          <Tag wrap>{name}</Tag>
         </li>
       ))}
     </ul>

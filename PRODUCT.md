@@ -42,8 +42,10 @@ Three claims, held equally. The combination is the position; none leads.
 - Two modalities: Apps (dashboards on a 12-column grid, optionally grouped into
   hubs) and Analyze (chat on every page) ([apps](concept/apps.md), [chat](concept/chat.md)).
 - The web app's frame, pages, and shared states are in [interface](concept/interface.md).
-- Built for laptops and desktops. A layout may respond to a narrow width, but nothing is designed
-  around a phone ([#133](https://github.com/isaaclyon/dipper/issues/133)).
+- Design for laptops and desktops. Tablets and narrow desktop windows use the same workspace.
+  Phones aren't supported for now: the [bird at the pond](concept/interface.md#shared-states)
+  asks people to open the link on a computer. They can still connect and use Dipper from
+  Claude or ChatGPT on a phone.
 - Apps are exported as PNG and PDF, so a screen is also read as a still image.
 
 ## Capabilities and Constraints

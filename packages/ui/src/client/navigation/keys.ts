@@ -7,7 +7,7 @@ import { isTyping } from "./typing.ts";
 
 /** Whether this is an Apple computer, where the shortcut key is ⌘ instead of Ctrl. */
 function isMac(): boolean {
-  return /Mac|iPhone|iPad/.test(window.navigator.userAgent);
+  return /Mac|iPad/.test(window.navigator.userAgent);
 }
 
 /** How the search shortcut is written on this computer. */

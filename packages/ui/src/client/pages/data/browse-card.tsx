@@ -71,8 +71,7 @@ interface TitleRowProps {
 
 /**
  * The card's icon, name, and badge, then its summary line or controls. The name takes the room it
- * needs before the row's end does: where both don't fit, as on a phone, the end folds under the
- * name, and only a name wider than the card is cut.
+ * needs before the row's end does. If both don't fit, the end wraps under the name.
  */
 function TitleRow({ icon, picker, badge, line, end }: TitleRowProps): ReactNode {
   return (
