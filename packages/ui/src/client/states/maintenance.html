@@ -1,0 +1,140 @@
+<!doctype html>
+<!-- Served while the web app is down. Keep the pond and its styles self-contained. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{heading}}</title>
+    <style>
+      body {
+        margin: 0;
+        display: grid;
+        min-height: 100vh;
+        min-height: 100dvh;
+        place-items: center;
+        text-align: center;
+        text-wrap: balance;
+        background: #f6f9fc;
+        color: #1f2430;
+        font:
+          14px/20px system-ui,
+          sans-serif;
+      }
+      main {
+        padding: 24px;
+      }
+      h1 {
+        font-size: 20px;
+        line-height: 28px;
+        font-weight: 600;
+        margin: 24px 0 12px;
+      }
+      p {
+        margin: 4px 0 0;
+        color: #545b69;
+      }
+      svg {
+        display: block;
+        width: 220px;
+        max-width: 100%;
+        margin: auto;
+      }
+      .ring {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: spread 3s ease-out infinite;
+      }
+      .ring + .ring {
+        animation-delay: -1.5s;
+      }
+      @keyframes spread {
+        from {
+          opacity: 0.8;
+          transform: scale(0.4);
+        }
+        to {
+          opacity: 0;
+          transform: scale(2.4);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .ring {
+          animation: none;
+        }
+      }
+      /* styles.css dark theme: --theme-page, --theme-text and --theme-text-2. */
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #0e1117;
+          color: #eceef2;
+        }
+        p {
+          color: #b0b6c1;
+        }
+      }
+    </style>
+  </head>
+  <body data-remaining="{{remaining}}">
+    <main>
+      <svg aria-hidden="true" viewBox="0 0 220 140">
+        <defs>
+          <linearGradient id="water" x2="0" y2="1">
+            <stop stop-color="#4a8fdc" stop-opacity="0.28" />
+            <stop offset="1" stop-color="#1f5fae" stop-opacity="0.08" />
+          </linearGradient>
+        </defs>
+        <ellipse cx="110" cy="118" rx="106" ry="22" fill="url(#water)" />
+        <g fill="none" stroke="#4a8fdc" stroke-width="1.5">
+          <ellipse class="ring" cx="150" cy="112" rx="14" ry="3.6" />
+          <ellipse class="ring" cx="150" cy="112" rx="14" ry="3.6" />
+        </g>
+        <path
+          d="M24 120 C22 98 26 82 20 62 M33 122 C35 102 31 92 37 76 M196 118 C198 100 194 88 200 72"
+          fill="none"
+          stroke="#5f8c50"
+          stroke-width="3"
+          stroke-linecap="round"
+        />
+        <g transform="translate(62 22) scale(.88)" fill="#d9574f">
+          <polygon points="54,28 92,50 54,72" />
+          <circle cx="42" cy="50" r="32" />
+          <circle cx="42" cy="50" r="11.5" fill="white" />
+          <circle cx="42" cy="50" r="5.2" fill="#16181d" />
+        </g>
+      </svg>
+      <div role="status">
+        <h1>{{heading}}</h1>
+        <p>{{detail}}</p>
+      </div>
+      <p>This page will reopen automatically.</p>
+    </main>
+    <script>
+      const remaining = Number(document.body.dataset.remaining);
+      function delayed() {
+        document.title = document.querySelector("h1").textContent = "Dipper isn’t back yet";
+        document.querySelector("p").textContent = "This is taking longer than expected.";
+      }
+      if (remaining <= 0) delayed();
+      else setTimeout(delayed, remaining);
+
+      async function check() {
+        try {
+          const response = await fetch("/healthz", {
+            cache: "no-store",
+            redirect: "error",
+            signal: AbortSignal.timeout(5000),
+          });
+          if (response.ok && (await response.text()) === "ok") {
+            location.reload();
+            return;
+          }
+        } catch {
+          // The address briefly has no listener as the web app takes it back.
+        }
+        setTimeout(check, 4000);
+      }
+      // Storybook embeds this document as about:srcdoc without a live service.
+      if (location.protocol !== "about:") setTimeout(check, 4000);
+    </script>
+  </body>
+</html>

@@ -371,6 +371,15 @@ machine, and `pnpm client:restart` keeps it on the pinned release too:
 3. Add `DIPPER_WEB_SERVICE=<client>-web.service` to the client's `dipper.env` and commit it.
 4. Run `pnpm client:restart <client>`.
 
+While `pnpm client:restart` replaces the stacks, a temporary page with Dipper’s pond takes
+over the running web app’s `http://127.0.0.1:<port>` address. It says Dipper is updating if
+the previous release differs from the pin, or restarting otherwise. After ten minutes it
+says the wait is longer than expected. It returns HTTP 503, so uptime checks still see
+the interruption. Open tabs showing the pond reload their original address once
+`/healthz` answers `ok`. Keep that path available through the same proxy as the web app.
+The page stops before the web app binds its port, so a new request during that handoff
+can still see a connection error. A first start or an unplanned outage has no pond.
+
 The first restart on a release builds the browser app and MCP view in its pinned checkout.
 Subsequent restarts check the build before stopping the current web process. The background
 web app started without a service uses the same build. For local hot reload use `pnpm web` or

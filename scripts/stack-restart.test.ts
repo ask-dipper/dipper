@@ -17,10 +17,12 @@ import {
   symlink,
   writeFile,
 } from "node:fs/promises";
+import { createServer } from "node:net";
 import { hostname, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
 import { eventually } from "./test/eventually.ts";
+import { NODE } from "./test/node.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const RUNNING = '{"data":{"runsOrError":{"results":[{"runId":"r1","jobName":"shopify_orders"}]}}}';
@@ -153,6 +155,10 @@ if [[ "$*" == "--filter @dipper/ui build" ]]; then
   echo mcp > packages/ui/dist/view.html
 fi
 if [[ $1 == web:chat ]]; then echo $$ >"$HOME/listener"; sleep 4; fi`,
+  );
+  await stub(
+    join(bin, "node"),
+    `if [[ -d $HOME/dipper/packages/ui ]]; then exec "${NODE}" "$@"; fi; echo ready >&3; exec sleep 20`,
   );
   await stub(join(bin, "lsof"), '[[ -s $HOME/listener ]] && cat "$HOME/listener"');
   // Dagster's answer is the file runs.json; any other address answers as if the web app is up.
@@ -339,6 +345,66 @@ describe("pnpm client:restart", () => {
         "PATH=/usr/bin\0DIPPER_WEB_URL=http://127.0.0.1:5174\0",
       );
     });
+
+    it("restores the service without replacing stacks if the pond cannot listen", async () => {
+      await stub(join(bin, "node"), "exit 1");
+      expect(failure([client])).toContain("maintenance page");
+      const ran = await ranLog();
+      expect(ran.at(-1)).toBe(`systemctl --user start ${service}`);
+      expect(ran.join("\n")).not.toContain("up --no-build");
+    });
+
+    it.each([
+      ["1.1.0", "Dipper is updating"],
+      ["1.2.0", "Dipper will be back shortly"],
+      ["nightly-0123456789ab", "Dipper is updating"],
+      ["same nightly", "Dipper will be back shortly"],
+    ])(
+      "serves the pond on the previous service address during a restart from %s",
+      async (version, heading) => {
+        let previous = version;
+        if (version === "same nightly") {
+          gitIn(dipper, ["tag", "nightly"]);
+          previous = `nightly-${gitIn(dipper, ["rev-parse", "HEAD"]).slice(0, 12)}`;
+          await writeFile(
+            join(client, "dipper.env"),
+            `DIPPER_VERSION=nightly\nDIPPER_HOST=${HOST}\nDIPPER_WEB_SERVICE=${service}\n`,
+          );
+        }
+        const socket = createServer();
+        await new Promise<void>((done) => socket.listen(0, "127.0.0.1", done));
+        const address = socket.address();
+        socket.close();
+        if (address === null || typeof address === "string") {
+          throw new Error("No test port");
+        }
+        const url = `http://127.0.0.1:${String(address.port)}`;
+        await writeFile(join(home, "proc/4242/environ"), `DIPPER_WEB_URL=${url}\0`);
+        await symlink(join(ROOT, "packages/ui"), join(dipper, "packages/ui"));
+        await stub(
+          join(bin, "curl"),
+          `if [[ $* == */version ]]; then echo ${previous}; elif [[ $* == */graphql ]]; then cat "$HOME/runs.json"; fi`,
+        );
+        const pnpm = join(bin, "pnpm");
+        await writeFile(
+          pnpm,
+          `${await readFile(pnpm, "utf8")}
+if [[ $1 == stack ]]; then
+  node --input-type=module -e '
+    const page = await fetch("${url}/apps/report?year=2025", { headers: {accept: "text/html"} });
+    const health = await fetch("${url}/healthz");
+    console.log(page.status, health.status, await page.text());' >"$HOME/visitor"
+fi`,
+        );
+        restart([client]);
+        const page = await readFile(join(home, "visitor"), "utf8");
+        expect(page).toContain("503 503");
+        expect(page).toContain(heading);
+        expect(page).toContain("<svg");
+        await new Promise<void>((done) => socket.listen(address.port, "127.0.0.1", done));
+        socket.close();
+      },
+    );
 
     it("runs the client's web service from the pinned release, instead of its own web app", async () => {
       const out = restart([client]);

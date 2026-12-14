@@ -219,6 +219,30 @@ descends_from_web() {
   return 1
 }
 ours() { [[ $1 =~ ^[0-9]+$ && -s $owner ]] && current=$(identity "$1") && [[ $current == "$(<"$owner")" ]]; }
+# Only take over a known Dipper listener, never an arbitrary host or a public interface.
+maintenance_port=
+maintenance_pid=
+maintenance_ready=
+maintenance_kind=restart
+remember_web() {
+  local previous target=$dipper_version
+  # /version reports just the first twelve digits of the nightly commit.
+  if [[ $target == nightly-* ]]; then target=nightly-${dipper_commit:0:12}; fi
+  [[ $1 =~ ^http://127\.0\.0\.1:([0-9]+)/?$ ]] || return 0
+  maintenance_port=${BASH_REMATCH[1]}
+  previous=$(curl --fail --silent --max-time 2 "${1%/}/version" || true)
+  if [[ $previous =~ ^([0-9]+\.[0-9]+\.[0-9]+|nightly-[0-9a-f]{12})$ && $previous != "$target" ]]; then
+    maintenance_kind=update
+  fi
+}
+stop_maintenance() {
+  if [[ -n $maintenance_ready ]]; then rm -f "$maintenance_ready"; fi
+  if [[ -n $maintenance_pid ]]; then
+    kill "$maintenance_pid" 2>/dev/null || true
+    wait "$maintenance_pid" 2>/dev/null || true
+    maintenance_pid=
+  fi
+}
 check_runs
 # With a web service, stop only a web app an earlier restart started here, so no older one runs.
 if pid=$(listener) && { [[ -z $web_service ]] || ours "$pid"; }; then
@@ -226,6 +250,7 @@ if pid=$(listener) && { [[ -z $web_service ]] || ours "$pid"; }; then
     echo "Another process owns port $web_port; stop it yourself before restarting." >&2
     exit 1
   fi
+  if [[ -z $web_service ]]; then remember_web "http://127.0.0.1:$web_port"; fi
   kill "$pid"
   for _ in {1..20}; do
     listener >/dev/null || break
@@ -235,7 +260,29 @@ if pid=$(listener) && { [[ -z $web_service ]] || ours "$pid"; }; then
 fi
 
 if [[ -n $web_service ]]; then
+  pid=$(systemctl --user show --property MainPID --value "$web_service")
+  if [[ $pid =~ ^[1-9][0-9]*$ ]]; then
+    current_url=$(served_url "$pid")
+    if [[ $current_url == http://127.0.0.1:* ]] && answers "$pid" "$current_url"; then
+      remember_web "$current_url"
+    fi
+  fi
   stop_web_service "$web_service"
+fi
+if [[ -n $maintenance_port ]]; then
+  if [[ -z $web_service ]]; then trap stop_maintenance EXIT; fi
+  # Only this child can signal readiness, after it owns the port.
+  maintenance_ready=$(mktemp "$data_dir/maintenance.XXXXXXXX")
+  node "$root/packages/ui/src/maintenance.ts" "$maintenance_port" "$maintenance_kind" "$$" 3>"$maintenance_ready" &
+  maintenance_pid=$!
+  for _ in {1..50}; do
+    if [[ -s $maintenance_ready ]] || ! kill -0 "$maintenance_pid" 2>/dev/null; then break; fi
+    sleep 0.1
+  done
+  if [[ $(<"$maintenance_ready") != ready ]] || ! kill -0 "$maintenance_pid" 2>/dev/null; then
+    echo "Could not start the maintenance page on port $maintenance_port; not replacing the stacks." >&2
+    exit 1
+  fi
 fi
 check_runs
 echo "Restarting Pipelines ($ANALYTICS_PROJECT, toolkit $version)."
@@ -254,6 +301,7 @@ if [[ -n $web_service ]]; then
   exit 0
 fi
 
+stop_maintenance
 log=$data_dir/web.log
 echo "Starting the web app with chat."
 # It holds none of this script's output open, so a caller reading that output stops waiting.
