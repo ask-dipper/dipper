@@ -273,7 +273,6 @@ article h3 {
   text-wrap: balance;
   font-weight: 750;
 }
-/* The Home display size, reduced to the standard display on phones. */
 article h1 {
   font-size: 2.5rem;
   letter-spacing: -0.035em;
@@ -553,10 +552,6 @@ article .diagram-tile span {
     flex: 1;
     min-width: 0;
   }
-  search input {
-    /* Avoid zooming the page when a phone focuses the search field. */
-    font-size: 1rem;
-  }
   .results {
     position: fixed;
     top: var(--bar);
@@ -597,13 +592,6 @@ article .diagram-tile span {
   main {
     margin: 0 auto;
     padding: 2rem var(--gutter) 3rem;
-  }
-  article h1 {
-    font-size: 1.75rem;
-    letter-spacing: -0.025em;
-  }
-  article h2 {
-    margin-top: 2rem;
   }
 }
 

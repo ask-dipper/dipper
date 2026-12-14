@@ -19,8 +19,11 @@ to keep it that way.
 
 ## Where to start
 
-Anyone your workspace admin has added can [sign in](sign-in.md). What you can
-do depends on your [role and access](access.md):
+If your workspace admin has added you, [sign in](sign-in.md) on a laptop or
+desktop. On a phone, you can [use Dipper in Claude or ChatGPT](external-chat.md)
+if your workspace allows it.
+
+What you can do depends on your [role and access](access.md):
 
 - **Reading dashboards and asking questions (Viewers):** Open **Home** for your
   daily numbers, [ask a question in chat](ask-a-question.md), or
