@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.7.9
+
 - Discover describes trial conditions using the reader’s metric labels. `example.create`, `example.get` and `example.share` can return `conditionInWords`. <!-- repairs 9e8856bab01f1bd64d749b397e2c11934aaa611c --> Upgrade step: none.
 
 - Developers can choose a Codex model for each new chat in the Dipper Pi tab. The browser remembers the last choice. Upgrade step: update the workspace and Mac checkout, rerun `pnpm support` with your usual options, and reload the extension.
