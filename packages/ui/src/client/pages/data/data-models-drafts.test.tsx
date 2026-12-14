@@ -71,16 +71,16 @@ test("returns to the Columns tab when the visible draft is removed", () => {
       draft={{ columns: "Draft columns", changes: "Draft changes", bar: null }}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "changes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Changes" }));
   expect(screen.getByText("Draft changes")).toBeDefined();
   rerender(<ModelBrowse {...props} />);
-  expect(screen.queryByRole("button", { name: "changes" })).toBeNull();
-  expect(screen.getByRole("button", { name: "columns" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.queryByRole("button", { name: "Changes" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Columns" }).getAttribute("aria-pressed")).toBe("true");
 });
 
 test("shows the SQL as publishing would change it", async () => {
   render(<ModelsPage api={developer()} model="fct_sales" />);
-  fireEvent.click((await card()).getByRole("button", { name: "changes" }));
+  fireEvent.click((await card()).getByRole("button", { name: "Changes" }));
   const file = await screen.findByRole("figure");
   expect(within(file).getByText("transform/models/marts/shopify/fct_sales.sql")).toBeDefined();
   expect(within(file).getByText(/orders\.discount_code,/).textContent).toContain("added: ");
@@ -189,7 +189,7 @@ test("a model with no draft shows none", async () => {
   render(<ModelsPage api={developer()} model="fct_orders" />);
   expect(await screen.findByRole("region", { name: "fct_orders" })).toBeDefined();
   expect(screen.queryByText("Draft")).toBeNull();
-  expect(screen.queryByRole("button", { name: "changes" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Changes" })).toBeNull();
 });
 
 /** The picker's row for a model, by its address, once the picker in the heading opens. */
@@ -269,7 +269,7 @@ test("renders a file-based dbt.edit draft with file diff, check status, marked c
   await waitFor(() => {
     expect(publish.hasAttribute("disabled")).toBe(false);
   });
-  fireEvent.click(shown.getByRole("button", { name: "changes" }));
+  fireEvent.click(shown.getByRole("button", { name: "Changes" }));
   const file = await screen.findByRole("figure");
   expect(within(file).getByText("transform/models/marts/shopify/fct_sales.sql")).toBeDefined();
   expect(within(file).getByText(/orders\.discount_code,/).textContent).toContain("added: ");

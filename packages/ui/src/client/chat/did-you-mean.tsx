@@ -83,7 +83,7 @@ function MenuList<T>({ label, heading, options, active, onPick }: MenuListProps<
                 {title}
               </span>
               {hint === undefined ? null : (
-                <span className="max-w-full font-mono text-[11.5px] wrap-anywhere text-fg-3">
+                <span className="max-w-full font-mono text-[12.5px] wrap-anywhere text-fg-3">
                   {hint}
                 </span>
               )}

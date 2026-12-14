@@ -9,6 +9,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 ## Unreleased
 
 - Breaking: Developers can preview, change and undo load schedules in chat and Data health. `load.schedule.preview` and `load.schedule.apply` support custom times, pauses, staggering and dependencies. `load.list` shows editable calendars and eligible sources that can get a first schedule in Data health. `load.schedule` and `load.cadence.set` no longer switch companion audits. Upgrade step: upgrade Pipelines first for advanced timing, and switch each audit explicitly in scripts that used to rely on changing the refresh.
+- Data lineage is easier to read: wires are darker and stay one colour, a selected card keeps its stale or failed border, names that start the same show their different endings, the focus card scrolls into view, and a search with no match offers to clear it or search the whole stack. When Dagster is off it says why raw tables are hidden. Small badge and caption text across the app now uses two sizes, 11px and 12.5px. Upgrade step: none.
+- An app's editing header is two rows instead of four. Edit, Done, Undo, Review and Publish end the title row, a sketch's placeholder count sits beside the Draft mark and opens its counts, Promote all and "Add page callout", and the filters keep their own row with App context. Upgrade step: none.
 
 - Ask Dipper how to do a task or what it can do for you. `docs.search` finds articles and commands available on your connection. `docs.get` reads the same articles as the docs site, which opens from Docs in the avatar menu and matches the version you run. Upgrade step: none.
 

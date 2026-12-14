@@ -2,9 +2,18 @@
 // the viewer's access. The root marks itself ready (data-ready) once every component has drawn
 // and every select has its options, for headless exports. A link to an archived app shows who
 // archived it, with Restore for editors. An editor sees the app's draft instead, with a Draft mark,
-// Review, and Publish in the heading (concept/edit-lifecycle.md#app-drafts).
+// Review, Done, and Publish in the heading (concept/edit-lifecycle.md#app-drafts). Edit and Done
+// sit at the end of the heading's row, not with the filters.
 import type { App, DraftView, LiveApp } from "@dipper/core/browser";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import type { Api, AppApi } from "../../api.ts";
 import { draftReads } from "../../drafts/draft-reads.ts";
 import { Notice } from "../../components/notice.tsx";
@@ -28,6 +37,7 @@ import type { Setting } from "../../states/opening.tsx";
 import { AppHeading } from "./app-heading.tsx";
 import { AppMenuProvider } from "../../app-menu/context.tsx";
 import { AppView } from "../../app-view/app-view.tsx";
+import { SketchStatus } from "../../app-view/sketch-status.tsx";
 import { AppMenuItems } from "../../app-menu/items.tsx";
 import { menuOf, type MenuApi, type MenuApp } from "../../app-menu/types.ts";
 
@@ -269,18 +279,6 @@ function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedPr
   );
   const [editing, setEditing] = useEditMode(editor, view !== undefined);
   const edit = editing ? actions.edit : undefined;
-  const head =
-    view === undefined ? (
-      heading
-    ) : (
-      <DraftHeading
-        view={view}
-        title={title}
-        timezone={page.timezone}
-        actions={actions}
-        heading={heading}
-      />
-    );
   const drawn = view?.app ?? undefined;
   const shown = drawn ?? app;
   // A component that fills the page has nothing to drag, but takes hand edits. Beside a draft's
@@ -291,6 +289,18 @@ function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedPr
       on={editing}
       onChange={setEditing}
       quiet={view !== undefined}
+    />
+  );
+  const head = (
+    <PageHeading
+      view={view}
+      title={title}
+      timezone={page.timezone}
+      actions={actions}
+      heading={heading}
+      // The sketch's label reads the drawn app, so only a page that draws one has it.
+      status={shown === undefined ? null : <SketchStatus edit={edit} />}
+      toggle={toggle}
     />
   );
   return (
@@ -310,13 +320,46 @@ function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedPr
           api={drawn === undefined ? api : draftApi}
           changed={changed}
           edit={edit}
-          actions={toggle}
           heading={head}
           canEdit={editor}
           {...page}
         />
       )}
     </>
+  );
+}
+
+type PageHeadingProps = Omit<ComponentProps<typeof DraftHeading>, "view"> & {
+  readonly view: DraftView | undefined;
+};
+
+/** The draft's heading, or the plain heading row while the app has no draft. */
+function PageHeading({ view, ...props }: PageHeadingProps): ReactNode {
+  return view === undefined ? (
+    <HeadingRow heading={props.heading} status={props.status} end={props.toggle} />
+  ) : (
+    <DraftHeading view={view} {...props} />
+  );
+}
+
+interface HeadingRowProps {
+  readonly heading: ReactNode;
+  readonly status: ReactNode;
+  readonly end: ReactNode;
+}
+
+/** The heading of an app with no draft: its name and a sketch's label, and Edit at the end. */
+function HeadingRow({ heading, status, end }: HeadingRowProps): ReactNode {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="flex min-w-0 items-center gap-3">
+        {heading}
+        {status}
+      </div>
+      <div data-export-hidden className="flex items-center empty:hidden">
+        {end}
+      </div>
+    </div>
   );
 }
 

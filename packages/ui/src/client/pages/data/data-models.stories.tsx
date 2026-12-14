@@ -113,7 +113,7 @@ export const PickerWithDraft: Story = {
 export const DraftChanges: Story = {
   args: { api: sampleApi(sampleModelDrafts()) },
   play: async ({ canvasElement }) => {
-    await userEvent.click(await within(canvasElement).findByRole("button", { name: "changes" }));
+    await userEvent.click(await within(canvasElement).findByRole("button", { name: "Changes" }));
   },
 };
 

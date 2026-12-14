@@ -179,7 +179,7 @@ function SlashMenu({ role }: { readonly role: Role }): ReactNode {
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="flex items-baseline justify-between gap-x-3">
                 <span className="text-[13px] font-medium text-foreground">{title}</span>
-                <span className="font-mono text-[11.5px] text-fg-3">{hint}</span>
+                <span className="font-mono text-[12.5px] text-fg-3">{hint}</span>
               </span>
               <span className="line-clamp-1 text-[12.5px] text-fg-2">{about}</span>
             </span>

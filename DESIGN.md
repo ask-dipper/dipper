@@ -74,6 +74,10 @@ typography:
     fontFamily: "Plus Jakarta Sans Variable, ui-sans-serif, system-ui, sans-serif"
     fontSize: "12.5px"
     fontWeight: 400
+  badge:
+    fontFamily: "Plus Jakarta Sans Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "11px"
+    fontWeight: 600
 rounded:
   chip: "8px"
   md: "10px"
@@ -130,7 +134,7 @@ components:
 <!-- impeccable:design-map -->
 Name: Dipper
 Colors: page #f6f9fc, card #ffffff, popover #ffffff, hover #eff3f8, selected #e3eefb, sunken #edf1f6, text #1f2430, text-2 #545b69, text-3 #636c7c, border-faint #edf1f6, border #e2e7ee, border-strong #cbd3de, accent #d9574f (+30 more in the frontmatter)
-Fonts: Plus Jakarta Sans Variable (display, headline, title, body, label, caption)
+Fonts: Plus Jakarta Sans Variable (display, headline, title, body, label, caption, badge)
 Spacing: control-gap 8px, gutter 16px, page 24px, row-unit 72px
 Radius: chip 8px, md 10px, control 12px, card 16px, full 9999px
 North Star: "The Morning Desk"
