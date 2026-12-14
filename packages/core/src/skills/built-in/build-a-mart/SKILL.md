@@ -35,6 +35,11 @@ the cube owns what people can count, split, filter, and see.
    grain: unique and not null for a single-column key, or the equivalent for a composite
    key and non-null checks on its parts. Add relationship or accepted-value checks where
    the intended contract calls for them.
+5. Sort table-materialized fact and time-series marts by their primary date or timestamp column
+   (followed by any common filter column) in the final query. DuckLake writes Parquet row groups
+   in output order and uses their min/max bounds to skip data outside a query's date filter,
+   which keeps time-range queries fast, especially over remote object storage. Small dimension
+   tables and views don't need sorting.
 
 ## Check it and make the result reviewable
 
