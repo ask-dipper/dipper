@@ -23,6 +23,26 @@ const windows = {
   rules: [{ start: "00:17", everyMinutes: 240, weekdays: [1, 2, 3, 4, 5] }],
   zone: "America/New_York",
 };
+const audit = { load: items.load, schedule: "items_audit" };
+function withAudit(): Load[] {
+  const loads = listing(initial);
+  const item = loads.find((load) => load.name === items.load);
+  if (!item) {
+    throw new Error("No items load");
+  }
+  item.schedules.push({
+    name: audit.schedule,
+    title: "Daily audit",
+    role: "daily_audit",
+    on: true,
+    when: "Daily at 4",
+    cron: "0 4 * * *",
+    timeSetting: "sources.items.schedule.audits.daily.at",
+    calendar: { cron: "0 4 * * *", zone: "UTC", value: {} },
+  });
+  return loads;
+}
+
 const batch = {
   changes: [
     { ...orders, calendar: windows },
@@ -206,6 +226,74 @@ describe("advanced schedules", () => {
       error: { code: "conflict" },
     });
     expect(await file()).toBe(later);
+  });
+
+  it("leaves local client.yaml edits out of a batch even if they predate its preview", async () => {
+    const { apply, file, loads, path } = await setup();
+    const edited = `${initial}# A local note\n`;
+    await writeFile(path, edited);
+    expect(await apply(batch)).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await file()).toBe(edited);
+    expect(loads.reload).not.toHaveBeenCalled();
+  });
+
+  it("does not promise skipped starts for an audit waiting for its refresh", async () => {
+    const { loads, preview, run } = await setup();
+    loads.list.mockResolvedValue(withAudit());
+    const result = await run("load.schedule.preview", { changes: [{ ...audit, skipNext: true }] });
+    expect(result).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    const { changes } = await preview({ changes: [{ ...audit, pauseUntil: "2026-11-20T06:00" }] });
+    expect(changes[0]?.next).toEqual([]);
+    expect(changes[0]?.warnings.join(" ")).not.toContain("Skipped starts");
+  });
+
+  it("allows an audit downstream of its own refresh but still checks audit inputs", async () => {
+    const { loads, preview, run } = await setup();
+    loads.list.mockResolvedValue(withAudit());
+    const after = (load: string) => ({ ...audit, calendar: { after: [load] } });
+    const { changes } = await preview({
+      changes: [{ ...orders, calendar: { after: [items.load] } }, after(orders.load)],
+    });
+    expect(changes[1]?.after).toContain(orders.load);
+    expect((await preview({ changes: [after(items.load)] })).changes[0]?.after).toContain(
+      items.load,
+    );
+    expect(await run("load.schedule.preview", { changes: [after("unknown_load")] })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+  });
+
+  it("refuses a skip too close to the tick to reload the scheduler", async () => {
+    const { ctx, file, loads, preview } = await setup();
+    const changes = [{ ...orders, skipNext: true as const }];
+    const { version } = await preview({ changes });
+    const late = { ...ctx, loads, now: () => new Date("2026-11-18T14:06:50Z") };
+    const reply = await runCommand("load.schedule.apply", { changes, version }, late);
+    expect(reply).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await file()).toBe(initial);
+    expect(loads.reload).not.toHaveBeenCalled();
+  });
+
+  it("restores the batch if a skip passes before the reload is verified", async () => {
+    const { ctx, file, loads, preview } = await setup();
+    const changes = [{ ...orders, skipNext: true as const }];
+    const { version } = await preview({ changes });
+    let clock = ctx.now();
+    loads.reload.mockImplementationOnce(async ({ settled }) => {
+      clock = new Date("2026-11-18T14:07:00Z");
+      expect(settled(listing(await file()))).toBe(true);
+      return { ok: true };
+    });
+    const reply = await runCommand(
+      "load.schedule.apply",
+      { changes, version },
+      { ...ctx, loads, now: () => clock },
+    );
+    expect(reply).toMatchObject({ ok: false, error: { code: "upstream" } });
+    expect(reply.ok ? "" : reply.error.message).toContain("may have started");
+    expect(await file()).toBe(initial);
+    expect(loads.reload).toHaveBeenCalledTimes(2);
   });
 
   it("detects input cycles, unknown jobs, duplicate targets and lane conflicts before writes", async () => {

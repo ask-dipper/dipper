@@ -1,12 +1,14 @@
 // A cadence or time change reloads just the load that owns the schedule. On refusal, restore
 // the previous cron and, for a tab that inherited its schedule, remove the new override.
 import type { Context } from "../command.ts";
+import { CommandError } from "../errors.ts";
 import { scheduleSettings, withoutScheduleBlock } from "./client-yaml.ts";
 import { changeLoadConfiguration } from "./configuration.ts";
 import { findLoad, loadsOf } from "./guard.ts";
 import type { Load, LoadSchedule } from "./runner.ts";
 
 interface Plan {
+  readonly before: string | undefined;
   readonly found: Load;
   readonly named: LoadSchedule;
   readonly change: { readonly from?: string; readonly to: string };
@@ -46,6 +48,12 @@ export async function changeSchedule(context: Context, plan: Plan, edit: Edit): 
   const verified = await changeLoadConfiguration(
     context,
     (before) => {
+      if (before !== plan.before) {
+        throw new CommandError(
+          "conflict",
+          "The schedule settings changed while saving. Review the current schedule and try again.",
+        );
+      }
       const hasOwn = scheduleSettings(before).scalar(edit.cadenceSetting) !== undefined;
       return {
         text: edit.write(before, hasOwn),

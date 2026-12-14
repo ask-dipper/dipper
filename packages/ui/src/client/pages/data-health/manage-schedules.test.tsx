@@ -193,6 +193,33 @@ test("custom minutes stay editable through a preset value and don't lose earlier
   });
 });
 
+test("an audit may wait for its own regular load but a refresh cannot", async () => {
+  const orders = scheduled("Orders");
+  orders.schedules.push({
+    name: "Orders_daily_audit",
+    title: "Daily audit",
+    role: "daily_audit",
+    when: "Daily at 04:00",
+    on: true,
+    cron: "0 4 * * *",
+    calendar: { cron: "0 4 * * *", zone: "UTC", value: {} },
+  });
+  const api = fakeApi({
+    ...sampleLoads(),
+    listLoads: async () => Promise.resolve({ loads: [orders] }),
+    calendar: async () => Promise.resolve(CALENDAR),
+  });
+  render(<DataHealthPage api={api} runsLoads now={HEALTH_NOW} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Manage schedules" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Manage schedules" }));
+  fireEvent.click(dialog.getByRole("checkbox", { name: /Orders · Daily audit/u }));
+  fireEvent.click(dialog.getByRole("button", { name: "After loads" }));
+  expect(dialog.queryByRole("checkbox", { name: "Orders" })).not.toBeNull();
+  fireEvent.click(dialog.getByRole("checkbox", { name: /Orders · Refresh/u }));
+  fireEvent.click(dialog.getByRole("button", { name: "After loads" }));
+  expect(dialog.queryByRole("checkbox", { name: "Orders" })).toBeNull();
+});
+
 test("a window can be changed, disabled, re-enabled and removed without turning off the source", async () => {
   const { previewSchedules } = show();
   fireEvent.click(await screen.findByRole("button", { name: "Manage schedules" }));

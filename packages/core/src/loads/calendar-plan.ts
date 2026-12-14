@@ -45,6 +45,14 @@ interface Target {
 
 export interface Planned extends Target {
   next: Calendar;
+  skipAt?: number;
+}
+
+function eligible({ load, schedule }: Target): boolean {
+  const waiting =
+    schedule.role?.endsWith("_audit") === true &&
+    load.schedules.some((s) => s.role === "refresh" && !s.on);
+  return schedule.on && !waiting;
 }
 
 function find(
@@ -105,37 +113,39 @@ function shifted(timing: CalendarTiming, minutes: number): Calendar {
   return { ...value, rules: value.rules ?? [baseWindow(cron)], offsetMinutes };
 }
 
-function edited(target: Target, input: CalendarEdit, now: Date): Calendar {
+function edited(target: Target, input: CalendarEdit, now: Date): Pick<Planned, "next" | "skipAt"> {
   const { timing, schedule } = target;
   const { value } = timing;
   if ("calendar" in input) {
-    return input.calendar;
+    return { next: input.calendar };
   }
   if ("reset" in input) {
-    return {};
+    return { next: {} };
   }
   if ("shiftMinutes" in input) {
-    return shifted(timing, input.shiftMinutes);
+    return { next: shifted(timing, input.shiftMinutes) };
   }
   if ("resume" in input) {
     const { pauseUntil: _, ...resumed } = value;
-    return resumed;
+    return { next: resumed };
   }
   if ("pauseUntil" in input) {
-    return pause(value, resumeAt(input.pauseUntil, value.zone ?? timing.zone), now);
+    return { next: pause(value, resumeAt(input.pauseUntil, value.zone ?? timing.zone), now) };
   }
   const [next] = possibleStarts(timing, now, 1);
-  if (next === undefined || !schedule.on) {
+  if (next === undefined || !eligible(target)) {
     throw invalid(`${schedule.name} has no upcoming timed start to skip.`);
   }
-  return pause(value, Date.parse(next) + 1000, now);
+  const skipAt = Date.parse(next);
+  return { next: pause(value, skipAt + 1000, now), skipAt };
 }
 
-function checkParents(loads: readonly Load[], plans: readonly Planned[]): void {
+function regularInputs(loads: readonly Load[], plans: readonly Planned[]) {
   const parents = new Map<string, Set<string>>();
   for (const load of loads.filter(canPrecede)) {
     const needs = new Set<string>();
-    for (const schedule of load.schedules) {
+    // Only regular runs can satisfy another load's dependency.
+    for (const schedule of load.schedules.filter((s) => s.role?.endsWith("_audit") !== true)) {
       const plan = plans.find((item) => item.schedule === schedule);
       const calendar = plan?.next ?? schedule.calendar?.value;
       for (const name of calendar?.after ?? []) {
@@ -144,6 +154,11 @@ function checkParents(loads: readonly Load[], plans: readonly Planned[]): void {
     }
     parents.set(load.name, needs);
   }
+  return parents;
+}
+
+function checkParents(loads: readonly Load[], plans: readonly Planned[]): void {
+  const parents = regularInputs(loads, plans);
   const seen = new Set<string>();
   function visit(job: string, path: Set<string>): void {
     if (path.has(job)) {
@@ -167,6 +182,9 @@ function checkParents(loads: readonly Load[], plans: readonly Planned[]): void {
   }
   for (const plan of plans) {
     visit(plan.load.name, new Set());
+    for (const input of plan.next.after ?? []) {
+      visit(input, new Set());
+    }
   }
 }
 
@@ -193,12 +211,12 @@ function windowWarnings({ next, schedule, timing }: Planned): string[] {
 }
 
 function missedStarts(plan: Planned, now: Date, clock: Intl.DateTimeFormat): string[] {
-  const { next, timing, schedule } = plan;
+  const { next, timing } = plan;
   if (next.pauseUntil === undefined || Date.parse(next.pauseUntil) <= now.getTime()) {
     return [];
   }
   const { pauseUntil, ...value } = next;
-  const missed = schedule.on
+  const missed = eligible(plan)
     ? possibleStarts({ ...timing, value }, now, 4).filter(
         (at) => Date.parse(at) < Date.parse(pauseUntil),
       )
@@ -259,10 +277,7 @@ function review(plan: Planned, now: Date): CalendarPreview["changes"][number] {
     hourCycle: "h23",
     timeZoneName: "shortOffset",
   });
-  const waiting =
-    schedule.role?.endsWith("_audit") === true &&
-    load.schedules.some((s) => s.role === "refresh" && !s.on);
-  const instants = schedule.on && !waiting ? possibleStarts(after, now, 5) : [];
+  const instants = eligible(plan) ? possibleStarts(after, now, 5) : [];
   return {
     load: load.name,
     schedule: schedule.name,
@@ -335,7 +350,7 @@ function changes(loads: Load[], edits: CalendarEdit[], before: string, now: Date
   const settings = scheduleSettings(before);
   const plans = edits.map((edit) => {
     const target = find(loads, settings, edit.load, edit.schedule);
-    return { ...target, next: edited(target, edit, now) };
+    return { ...target, ...edited(target, edit, now) };
   });
   const text = batch(plans, before);
   const message =

@@ -20,6 +20,7 @@ export interface Choice {
   readonly title: string;
   readonly load: string;
   readonly schedule: string;
+  readonly audit: boolean;
   readonly timing: CalendarTiming;
   readonly on: boolean;
   readonly when: string;
@@ -350,7 +351,7 @@ export function ScheduleForm({ selected, loads, review, close }: FormProps): Rea
   };
   const timed = mode === "Timing" || mode === "After loads";
   const available = loads.filter(
-    (load) => !selected.some((row) => row.load === load.name) && canPrecede(load),
+    (load) => !selected.some((row) => !row.audit && row.load === load.name) && canPrecede(load),
   );
   return (
     <>

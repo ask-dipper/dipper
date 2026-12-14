@@ -63,6 +63,23 @@ it("keeps unsupported external clocks readable without an editor that cannot ope
     expect(schedule.on).toBe(true);
   }
 });
+it("keeps a preset editable after an expired hold splits the clock for daylight saving", () => {
+  const calendar = {
+    cron: "30 23 * * *",
+    zone: "America/Santiago",
+    value: { pauseUntil: "2020-01-02T06:00:00Z" },
+  };
+  const schedule = scheduleOf(
+    {
+      ...timer,
+      cronSchedule: "['30 23 * 1-6 *', '30 23 * 7-12 *']",
+      tags: [{ key: "analytics/calendar", value: JSON.stringify(calendar) }],
+    },
+    "orders_load",
+  );
+  expect(schedule.cron).toBe(calendar.cron);
+});
+
 it("lists a paused schedule's next eligible run instead of its next daemon tick", () => {
   const calendar = {
     cron: "7 * * * *",

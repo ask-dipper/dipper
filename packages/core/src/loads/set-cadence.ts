@@ -109,6 +109,7 @@ async function planned(
 ): Promise<{
   readonly found: Load;
   readonly named: LoadSchedule;
+  readonly before: string | undefined;
   readonly change: CadenceChange;
   readonly dropped: Dropped | undefined;
 }> {
@@ -144,6 +145,7 @@ async function planned(
   return {
     found,
     named,
+    before: current.text,
     change,
     dropped: droppedTime(current, cadence, input.cadence, context.now()),
   };

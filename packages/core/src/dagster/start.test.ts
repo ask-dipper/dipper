@@ -68,6 +68,31 @@ describe("start", () => {
     });
   });
 
+  it("preserves the table selection when a schedule is started manually", async () => {
+    const assetSelection = [{ path: ["raw", "orders"] }];
+    const evaluationResult = {
+      runRequests: [
+        { ...dryRun.data.scheduleDryRun.evaluationResult.runRequests[0], assetSelection },
+      ],
+    };
+    const scheduleDryRun = { ...dryRun.data.scheduleDryRun, evaluationResult };
+    dagster.replies.push(
+      ...jobReplies(scheduleRuns, "shopify_orders_dlt_load"),
+      { body: { data: { scheduleDryRun } } },
+      { body: started },
+    );
+    await dagsterLoads(dagster.url).start({
+      load: "shopify_orders_dlt_load",
+      settings: {},
+      tags,
+      schedule: "shopify_orders_dlt_refresh_schedule",
+    });
+    expect(dagster.received[2]?.query).toContain("assetSelection");
+    expect(dagster.received[3]?.variables).toMatchObject({
+      params: { selector: { assetSelection } },
+    });
+  });
+
   it("refuses a schedule the load doesn't have, and asks Dagster to start nothing", async () => {
     dagster.replies.push(...jobReplies(scheduleRuns, "shopify_orders_dlt_load"));
     expect(

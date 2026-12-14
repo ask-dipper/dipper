@@ -86,7 +86,7 @@ async function planned(context: Context, input: TimeInput) {
     after: scheduleInWords(cron),
     ...(named.timeZone === undefined ? {} : { timeZone: named.timeZone }),
   };
-  return { found, named, settings, cron, change };
+  return { found, named, before: current.text, settings, cron, change };
 }
 
 export async function setTime(context: Context, input: TimeInput): Promise<Static<typeof TimeSet>> {

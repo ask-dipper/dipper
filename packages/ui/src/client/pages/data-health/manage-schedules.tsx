@@ -29,6 +29,7 @@ function eligible(loads: Loads): Choice[] {
               title: `${load.title} · ${schedule.title}`,
               load: load.name,
               schedule: schedule.name,
+              audit: schedule.role?.endsWith("_audit") === true,
               timing: schedule.calendar,
               on: schedule.on,
               when: schedule.when,

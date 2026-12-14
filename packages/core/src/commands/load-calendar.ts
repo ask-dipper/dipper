@@ -15,7 +15,7 @@ import { calendarPlan, settled, type Planned } from "../loads/calendar-plan.ts";
 import { CLIENT_YAML } from "../loads/client-yaml.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { loadsOf } from "../loads/guard.ts";
-import { headCommit } from "../repo/git.ts";
+import { git, headCommit } from "../repo/git.ts";
 
 export const loadSchedulePreview = defineCommand({
   name: "load.schedule.preview",
@@ -59,22 +59,52 @@ async function verify(context: Context, plans: Planned[], restore: boolean): Pro
   return failures;
 }
 
+async function prepare(
+  input: Static<typeof ApplyCalendar>,
+  context: Context,
+  before: string | undefined,
+) {
+  const proposed = await calendarPlan(context, input, before);
+  if (proposed.preview.version !== input.version) {
+    throw new CommandError(
+      "conflict",
+      "The schedules or upcoming starts changed. Preview again before applying.",
+    );
+  }
+  const deadline = Math.min(...proposed.plans.map(({ skipAt }) => skipAt ?? Infinity));
+  // Leave a full minute for Dagster to reload. Even then, verify before the tick.
+  if (deadline <= context.now().getTime() + 60_000) {
+    throw new CommandError(
+      "conflict",
+      "The start is too close to skip reliably. Allow more than a minute to reload. Check Data health for a run in progress.",
+    );
+  }
+  return {
+    text: proposed.text,
+    message: proposed.message,
+    result: { ...proposed, before, deadline },
+  };
+}
+
 async function apply(input: Static<typeof ApplyCalendar>, context: Context) {
   return withRepoChange(context, async (change, held) => {
-    const plan = await change(CLIENT_YAML, async (before) => {
-      const proposed = await calendarPlan(context, input, before);
-      if (proposed.preview.version !== input.version) {
-        throw new CommandError(
-          "conflict",
-          "The schedules or upcoming starts changed. Preview again before applying.",
-        );
-      }
-      return { text: proposed.text, message: proposed.message, result: { ...proposed, before } };
-    });
+    const check = ["--no-optional-locks", "status", "--porcelain", "--", CLIENT_YAML];
+    if (held.gitRoot && (await git(context.repoDir, check))) {
+      throw new CommandError(
+        "conflict",
+        "client.yaml has uncommitted changes. Save them separately, then preview again.",
+      );
+    }
+    const plan = await change(CLIENT_YAML, async (before) => prepare(input, context, before));
     if (plan.text === plan.before) {
       return { changed: [] };
     }
     const failures = await verify(context, plan.plans, false);
+    if (context.now().getTime() >= plan.deadline) {
+      failures.push(
+        "A start passed before verification. The load may have started. Check its run history.",
+      );
+    }
     if (!failures.length) {
       const commit = held.gitRoot ? await headCommit(context.repoDir) : undefined;
       return {

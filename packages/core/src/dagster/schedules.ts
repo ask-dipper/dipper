@@ -111,6 +111,9 @@ function timesOf(schedule: DagsterSchedule) {
     const next = isOn(schedule) ? possibleStarts(calendar, now, 1)[0] : undefined;
     return {
       calendar,
+      // A hold or exception can split Dagster's ticks across two half-years.
+      // Preset editors still need the single, underlying cron.
+      cron: calendar.value.rules || calendar.value.after ? schedule.cronSchedule : calendar.cron,
       when: calendarWords(calendar, now),
       ...(next === undefined ? {} : { nextRunAt: next }),
     };
@@ -118,6 +121,7 @@ function timesOf(schedule: DagsterSchedule) {
   const next = nextTickOf(schedule);
   return {
     ...(calendar ? { calendar } : {}),
+    cron: schedule.cronSchedule,
     when: scheduleInWords(schedule.cronSchedule),
     ...(next === undefined ? {} : { nextRunAt: instant(next) }),
   };
@@ -135,7 +139,6 @@ export function scheduleOf(schedule: DagsterSchedule, job: string): LoadSchedule
     ...(typeof description === "string" ? { description } : {}),
     ...(role === undefined ? {} : { role }),
     ...timesOf(schedule),
-    cron: schedule.cronSchedule,
     ...(typeof zone === "string" ? { timeZone: zone } : {}),
     on: isOn(schedule),
     ...(cadence === undefined ? {} : { cadence }),

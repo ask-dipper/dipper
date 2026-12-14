@@ -35,14 +35,17 @@ Developers change schedules. Everyone can see when a load runs and whether it is
   Choose a time zone and list any dates to skip. A monthly run on the 31st skips shorter
   months. The first weekday means Monday to Friday, not a holiday calendar.
 - **Pause or skip.** Select the schedules, including audits if you want everything to wait.
-  Skip the next timed start or pause until a local date and time. End a pause early if
-  needed. Off schedules stay off. Missed starts don't run again. Loads that track days
-  catch up over later runs, but a past snapshot can't be recreated.
+  Apply **Skip the next start** more than a minute before the start so the scheduler
+  has time to reload. Or pause until a local date and time and resume early if needed.
+  **Run now** still works during a pause and doesn't end it. Off schedules stay off.
+  Missed starts don't run again. Loads that track days catch up over later runs, but a
+  past snapshot can't be recreated.
 - **Coordinate loads.** Shift several schedules by the same number of minutes or stagger
   them. Or choose **After loads** instead of fixed times. Each input's latest regular run
-  must succeed that day in the receiving schedule's time zone. A retry won't start the
-  receiving schedule twice that day. If yesterday’s run started just before midnight,
-  the schedule still waits for the source’s minimum interval.
+  must succeed that day in the receiving schedule's time zone. An audit can wait for
+  its own refresh. Audits, repairs and history loads don't count as inputs. A retry
+  won't start the receiving schedule twice that day. If yesterday’s run started just
+  before midnight, the schedule still waits for the source’s minimum interval.
 - **Review and apply.** Check the changes, upcoming local starts and warnings before
   applying once. A time skipped when clocks go forward doesn't run. A repeated time
   runs once, the second time. In chat, Dipper reads `load.list`, previews the changes with
@@ -67,7 +70,7 @@ under your name. One batch makes one commit. Dipper checks each schedule after r
 - **Too frequent.** Each source has a shortest allowed gap between runs. It applies across
   all enabled windows together, even over midnight. Space the starts farther apart.
 - **A preset is unavailable.** Edit the custom timing instead, or reset it first.
-- **Someone made another edit.** Review the current settings again. Undo never replaces
-  a newer edit to the file.
+- **Someone made another edit.** Save any pending changes to `client.yaml` separately,
+  then review the current settings again. Undo never replaces a newer edit to the file.
 - **A change didn't take.** Dipper tries to restore the whole batch and tells you if it
   can't confirm the result. Check Data health before trying again.

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "bun:test";
 import { CommandError } from "../errors.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
+import { withWriteLock } from "../repo/lock.ts";
 import { clientRepoWith, contextIn, logOf } from "./client-repo.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
@@ -331,6 +332,32 @@ describe("load.cadence.set", () => {
       ok: false,
     });
     expect(await readFile(join(repoDir, "client.yaml"), "utf8")).toBe(text);
+  });
+
+  it("keeps a calendar added while a preset write waits for the repo lock", async () => {
+    const text = `${CLIENT_YAML}      audits: {daily: {at: "04:00"}}\n`;
+    const repoDir = await clientRepoWith("client.yaml", text, true);
+    const loads = runner();
+    const context = contextIn(repoDir, "omar@acme.com", CUBE);
+    const path = join(repoDir, "client.yaml");
+    const changed = text.replace('at: "04:00"', 'calendar: {rules: [{start: "05:30"}]}');
+    const preparing = Promise.withResolvers<undefined>();
+    let saving: ReturnType<typeof runCommand> | undefined;
+    await withWriteLock(repoDir, async () => {
+      saving = runCommand("load.cadence.set", input("daily"), {
+        ...context,
+        loads,
+        get libraryDir() {
+          preparing.resolve(undefined);
+          return repoDir;
+        },
+      });
+      await preparing.promise;
+      await writeFile(path, changed);
+    });
+    expect(await saving).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await readFile(path, "utf8")).toBe(changed);
+    expect(loads.reload).not.toHaveBeenCalled();
   });
 
   it("drops audits.daily when moving to daily and restores it if Dagster refuses", async () => {
