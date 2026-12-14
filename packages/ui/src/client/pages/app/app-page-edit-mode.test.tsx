@@ -1,7 +1,7 @@
 // Turning layout editing on and off on an app's page (concept/apps.md#layout): off until the
 // editor asks for it, and already on when the app has a draft.
 import type { DraftView, LiveApp } from "@dipper/core/browser";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { fakeTimers, restoreClock, currentClock } from "../../../../../../scripts/test/clock.ts";
 import type { Api } from "../../api.ts";
@@ -89,6 +89,33 @@ describe("the layout's edit mode", () => {
     await waitFor(() => {
       expect(editable()).toBe(0);
     });
+  });
+
+  it("puts Edit and Done in the heading's row, not with the filters", async () => {
+    render(<AppPage id="sales" api={pageApi()} />);
+    const edit = await screen.findByRole("button", { name: "Edit" });
+    expect(edit.closest("header")).not.toBeNull();
+    fireEvent.click(edit);
+    const done = screen.getByRole("button", { name: "Done editing" });
+    expect(done.closest("header")).not.toBeNull();
+    expect(document.querySelector("[data-tools]")?.contains(done)).not.toBe(true);
+  });
+
+  it("puts Done beside a draft's Publish", async () => {
+    const api = pageApi({
+      getApp: async () =>
+        Promise.resolve({
+          ...PUBLISHED,
+          draft: { version: 1, changes: 1, updatedAt: DRAFT.updatedAt, published: true },
+        }),
+      getDraft: async () => Promise.resolve(DRAFT),
+    });
+    render(<AppPage id="sales" api={api} />);
+    const draft = await screen.findByRole("complementary", { name: "Draft" });
+    const buttons = within(draft)
+      .getAllByRole("button")
+      .map((b) => b.textContent);
+    expect(buttons.slice(-2)).toEqual(["Done", "Publish 1 change"]);
   });
 
   it("offers a viewer no way to edit", async () => {

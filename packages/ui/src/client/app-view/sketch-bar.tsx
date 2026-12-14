@@ -1,8 +1,9 @@
-// What a sketch says under its heading (concept/apps.md#sketches): the Sketch badge while no
+// What a sketch says under its title (concept/apps.md#sketches): the Sketch badge while no
 // number on the page is real, how many placeholders are left, how many are ready and how many
 // need a metric, and the callouts pinned to the page itself, with "Promote all" for an editor
 // while any placeholder is ready. The badge goes once any component is real, and an app that
-// isn't a sketch shows none of it.
+// isn't a sketch shows none of it. On the app's own page the label moves into the heading's row
+// (sketch-status.tsx), and only the page's callouts stay here.
 import { placedComponents, placeholder, type App } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { StickyNotes } from "../components/sticky-notes.tsx";
@@ -28,7 +29,7 @@ export function sketchCounts(app: App, gaps: Gaps | undefined): { ready: number;
  */
 export function sketchLabel(app: App): { badge: boolean; says: string } | undefined {
   const placed = placedComponents(app);
-  const left = placed.filter(({ component }) => placeholder.is(component)).length;
+  const left = placeholdersLeft(app);
   if (left === 0) {
     return undefined;
   }
@@ -44,7 +45,12 @@ export function sketchLabel(app: App): { badge: boolean; says: string } | undefi
   };
 }
 
-const BADGE =
+/** How many of the app's components are still placeholders. */
+export function placeholdersLeft(app: App): number {
+  return placedComponents(app).filter(({ component }) => placeholder.is(component)).length;
+}
+
+export const BADGE =
   "rounded-full border border-dashed border-info bg-info-bg px-2.5 py-0.5 text-[11px] font-semibold tracking-wider text-info uppercase";
 
 /** The badge line: the label, the counts, and "Promote all" for an editor while any is ready. */
@@ -70,7 +76,7 @@ function Label({ app, gaps, promoteAll }: SketchBarProps): ReactNode {
 
 const DOT = "inline-block size-2 rounded-full";
 
-function Counts({ app, gaps }: { app: App; gaps: Gaps | undefined }): ReactNode {
+export function Counts({ app, gaps }: { app: App; gaps: Gaps | undefined }): ReactNode {
   if (gaps === undefined) {
     return null;
   }
@@ -97,26 +103,40 @@ interface SketchBarProps {
   /** Asks Dipper to promote every ready placeholder. Left out for a viewer. */
   readonly promoteAll?: (() => void) | undefined;
   readonly edit?: SendOp | undefined;
+  /**
+   * True where the heading's row says what the label says (sketch-status.tsx), which also adds the
+   * page's callouts. The bar then holds only the callouts already on the page.
+   */
+  readonly inHeading?: boolean | undefined;
 }
 
-export function SketchBar({ app, gaps, promoteAll, edit }: SketchBarProps): ReactNode {
+export function SketchBar(props: SketchBarProps): ReactNode {
+  const { app, gaps, promoteAll, edit, inHeading = false } = props;
   if (app.sketch !== true) {
     return null;
   }
   const notes = (app.callouts ?? []).filter(({ on }) => on === undefined);
-  if (sketchLabel(app) === undefined && notes.length === 0 && edit === undefined) {
+  const label = !inHeading && sketchLabel(app) !== undefined;
+  if (!label && notes.length === 0 && (inHeading || edit === undefined)) {
     return null;
   }
   return (
     <div data-sketch className="flex flex-col gap-3">
-      <Label app={app} gaps={gaps} promoteAll={promoteAll} />
-      <StickyNotes notes={notes} edit={edit} />
+      {inHeading ? null : <Label app={app} gaps={gaps} promoteAll={promoteAll} />}
+      <StickyNotes notes={notes} edit={edit} adds={!inHeading} />
     </div>
   );
 }
 
+interface PageSketchBarProps {
+  readonly app: App;
+  readonly edit?: SendOp | undefined;
+  readonly inHeading?: boolean | undefined;
+}
+
 /** The Sketch bar of the app on the page, with the gaps the page has loaded. */
-export function PageSketchBar({ app, edit }: { app: App; edit?: SendOp | undefined }): ReactNode {
+export function PageSketchBar({ app, edit, inHeading }: PageSketchBarProps): ReactNode {
   const promoteAll = useSketchAsks()?.promoteAll;
-  return <SketchBar app={app} gaps={usePage().gaps} promoteAll={promoteAll} edit={edit} />;
+  const { gaps } = usePage();
+  return <SketchBar {...{ app, gaps, promoteAll, edit, inHeading }} />;
 }
