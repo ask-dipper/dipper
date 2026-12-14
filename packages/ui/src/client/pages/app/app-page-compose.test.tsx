@@ -18,7 +18,11 @@ beforeEach(() => {
 it("keeps viewing actions out of edit mode and leaves section headings move-only", async () => {
   render(<AppPage id="sales" api={pageApi()} />);
   await startEditing();
-  expect(screen.queryByRole("button", { name: /^(Export|Alert me|Ask about this)$/ })).toBeNull();
+  expect(
+    screen.queryByRole("button", {
+      name: /^(Export|Alert me|Ask about this|Card actions|Actions for )/,
+    }),
+  ).toBeNull();
   const section = screen.getByRole("button", { name: "Move More" }).closest("[data-tile]");
   expect(section?.querySelector("[data-resize]")).toBeNull();
   expect(screen.getByLabelText("Resize Orders by its right edge")).toBeDefined();

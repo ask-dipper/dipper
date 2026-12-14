@@ -71,3 +71,27 @@ it("identifies the old deadline on stale evidence without promising future verif
   );
   expect(screen.queryAllByText(/Expires Nov 20/u)).toHaveLength(0);
 });
+it("expands revision history from the History toggle button", () => {
+  open();
+  const toggle = screen.getByRole("button", { name: "History" });
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByText(/Approved by sam/u)).toBeTruthy();
+});
+it("opens the verification form from the Verify button", () => {
+  open();
+  fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+  expect(screen.getByRole("button", { name: "Confirm verification" })).toBeTruthy();
+});
+it("returns focus to Note actions when Remove note is dismissed", async () => {
+  open();
+  const trigger = screen.getByRole("button", { name: "Note actions" });
+  fireEvent.keyDown(trigger, { key: "Enter" });
+  const removeItem = await screen.findByRole("menuitem", { name: "Remove note" });
+  fireEvent.click(removeItem);
+  const cancel = await screen.findByRole("button", { name: "Cancel" });
+  fireEvent.click(cancel);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(document.activeElement).toBe(trigger);
+});

@@ -2,7 +2,7 @@
 // component shows, with the page's input values copied in. Offered where the page can make
 // alerts, on a component that reads a dataset.
 import { BellIcon } from "lucide-react";
-import { lazy, Suspense, useCallback, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import {
   Dialog,
@@ -45,6 +45,64 @@ function Starting({ api, dataset }: { readonly api: StartApi; readonly dataset: 
   );
 }
 
+/** The alert commands when the component has a dataset and the page can create alerts. */
+export function useAlertApi(dataset: string | undefined): StartApi | undefined {
+  const { api } = usePage();
+  const { alertFromDataset, previewAlert, createAlert } = api;
+  if (
+    dataset === undefined ||
+    alertFromDataset === undefined ||
+    previewAlert === undefined ||
+    createAlert === undefined
+  ) {
+    return undefined;
+  }
+  return { alertFromDataset, previewAlert, createAlert };
+}
+
+export function AlertMeDialog({
+  open,
+  onOpenChange,
+  api,
+  dataset,
+  title,
+  returnFocusTo,
+}: {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly api: StartApi;
+  readonly dataset: string;
+  readonly title?: string | undefined;
+  readonly returnFocusTo?: RefObject<HTMLElement | null> | undefined;
+}): ReactNode {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        className="rounded-2xl bg-popover shadow-pop sm:max-w-lg"
+        onCloseAutoFocus={
+          returnFocusTo === undefined
+            ? undefined
+            : (event) => {
+                event.preventDefault();
+                if (returnFocusTo.current?.isConnected === true) {
+                  returnFocusTo.current.focus({ preventScroll: true });
+                }
+              }
+        }
+      >
+        <DialogHeader>
+          <DialogTitle>Alert me</DialogTitle>
+          <DialogDescription>
+            {title ?? "This"} for the dates and filters on the page now, as one number. Relative
+            dates move with time.
+          </DialogDescription>
+        </DialogHeader>
+        {open ? <Starting api={api} dataset={dataset} /> : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function AlertMe({
   dataset,
   title,
@@ -52,12 +110,9 @@ export function AlertMe({
   readonly dataset?: string | undefined;
   readonly title?: string | undefined;
 }): ReactNode {
-  const { api } = usePage();
+  const alertApi = useAlertApi(dataset);
   const [open, setOpen] = useState(false);
-  const { alertFromDataset, previewAlert, createAlert } = api;
-  const missing =
-    alertFromDataset === undefined || previewAlert === undefined || createAlert === undefined;
-  if (dataset === undefined || missing) {
+  if (dataset === undefined || alertApi === undefined) {
     return null;
   }
   return (
@@ -73,20 +128,13 @@ export function AlertMe({
       >
         <BellIcon />
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="rounded-2xl bg-popover shadow-pop sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Alert me</DialogTitle>
-            <DialogDescription>
-              {title ?? "This"} for the dates and filters on the page now, as one number. Relative
-              dates move with time.
-            </DialogDescription>
-          </DialogHeader>
-          {open ? (
-            <Starting api={{ alertFromDataset, previewAlert, createAlert }} dataset={dataset} />
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <AlertMeDialog
+        open={open}
+        onOpenChange={setOpen}
+        api={alertApi}
+        dataset={dataset}
+        title={title}
+      />
     </>
   );
 }

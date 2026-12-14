@@ -16,6 +16,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Visitors see Dipper’s pond during planned updates and restarts. Their page reopens automatically when Dipper is back. Upgrade step: none.
 
+- Context notes use Dipper’s heading, reading measure, hairline sections, bordered action buttons, and overflow menu for downloading Markdown or removing a note. App cards keep Ask about this, Context, Alert me, and Export in one hover-revealed `⋯` menu. Upgrade step: none.
+
 ## 0.7.9
 
 - Discover describes trial conditions using the reader’s metric labels. `example.create`, `example.get` and `example.share` can return `conditionInWords`. <!-- repairs 9e8856bab01f1bd64d749b397e2c11934aaa611c --> Upgrade step: none.
