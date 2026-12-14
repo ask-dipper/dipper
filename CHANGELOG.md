@@ -15,7 +15,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Ask Dipper how much data a BigQuery read would scan, without starting a load. The estimate shows any separate deletion check. Upgrade step: use a Pipelines release with `bigquery_estimate`.
 - Data health names a failed audit even after a refresh succeeds. Upgrade step: none.
-- Reports no longer claim the time of a newer raw load. Upgrade step: set `meta.report_coverage: true` only on a [coverage cube that records successful report builds](docs/cube-conventions.md#coverage).
+- Reports no longer claim the time of a newer raw load. Statistics exclude separately built summaries unless you explicitly allow potentially incomplete periods. Upgrade step: set `meta.report_coverage: true` only on a [coverage cube that records successful report builds](docs/cube-conventions.md#coverage).
 
 - Hosts can opt a client into `DIPPER_VERSION=nightly` and see the running commit in Settings → Stack and at `/version`. New and existing clients keep their numbered versions by default. Upgrade step: none.
 

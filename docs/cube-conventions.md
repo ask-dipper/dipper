@@ -334,6 +334,8 @@ cubes:
 
 **Cube rollups.** A pre-aggregation is a summary built separately from the report's tables. If Cube serves the evidence or any of the result from one, Dipper returns the rows without an “As of” time. Bypassing Cube's result cache alone cannot prove when that summary read its inputs.
 
+Statistics cannot use the report's publication time to decide which periods in a summary are complete. If either time series in a comparison uses a summary, Dipper names that query and stops before calculating. The same rule applies to a single series. Set `includeIncomplete: true` only to accept possibly unfinished periods. The result then carries a warning and no “As of” time.
+
 [Acme's dbt hooks](../fixtures/client/transform/macros/report_coverage.sql) use one writer and a full serving build. They record per-invocation inputs and replace `lake.main.report_coverage` after all models succeed. Neither hook runs in a scratch namespace. Acme serves the `lake` target's `main` schema with no `DBT_NAMESPACE`; other projects must check their own serving namespace. This is a lower bound, not an atomic swap of all marts. If a build can roll data back, publish its evidence atomically with its tables or omit the times. Don't point other projects at Acme's relation.
 
 | Two-input check (UTC) | Result | As of |

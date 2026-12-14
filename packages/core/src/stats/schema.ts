@@ -9,7 +9,8 @@ const common = {
   query: CubeQuery,
   includeIncomplete: Type.Optional(
     Type.Boolean({
-      description: "Include unfinished periods explicitly; otherwise leave them out.",
+      description:
+        "Include unfinished periods. By default Dipper leaves them out and refuses a summary whose periods it cannot verify.",
     }),
   ),
 };
