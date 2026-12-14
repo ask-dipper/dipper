@@ -382,8 +382,8 @@ nobody starts a load the restart would stop, and starts it again if it goes no f
 stack, it writes the service's drop-in,
 `~/.config/systemd/user/<service>.d/override.conf`, so the service runs `stack/web.sh` from the
 release's checkout in `~/.dipper/releases/<version>` (or `nightly-<commit>`), with the client's
-absolute folder. Its
-`ExecStart` sets this checkout's `.env`, the client's data folder, the release's sandbox image,
+absolute folder. Its `ExecStart` sets this checkout's `.env`, the client's data folder, the
+release's sandbox image,
 the pinned toolkit's contract and release notes, and `DIPPER_STACK_WAIT_SECONDS=120` itself, so
 no `EnvironmentFile=` of the unit's replaces them. It reloads systemd when the file changed or an
 earlier reload didn't take, checks that systemd now runs the release, restarts the service, and

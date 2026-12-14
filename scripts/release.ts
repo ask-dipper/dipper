@@ -77,9 +77,13 @@ export function cut(changelog: string, version: string): string {
  * The GitHub release's notes: first whether a client moves to it with a restart alone, or which
  * entries need an upgrade step, then the version's changelog section.
  */
-export function notes(version: string, section: string): string {
+export function notes(
+  version: string,
+  section: string,
+  restart = "pnpm client:restart <client>",
+): string {
   const steps = entries(section).filter(needsStep);
-  const move = `set \`DIPPER_VERSION=${version}\` in the client's \`dipper.env\` and run \`pnpm client:restart <client>\``;
+  const move = `set \`DIPPER_VERSION=${version}\` in the client's \`dipper.env\` and run \`${restart}\``;
   if (steps.length === 0) {
     return `**Upgrade: restart only.** No change needs an upgrade step: ${move}.\n\n## Changes\n\n${section || "No unreleased entries."}\n`;
   }
@@ -94,7 +98,7 @@ export function nightlyNotes(changelog: string, commit: string): string {
 Review any intervening stable releases first. In Dipper, run
 \`git fetch --no-tags origin +refs/tags/nightly:refs/tags/nightly\` and verify the tag points to this commit.
 
-${notes("nightly", unreleased(changelog))}`;
+${notes("nightly", unreleased(changelog), `pnpm client:restart <client> --nightly-commit ${commit}`)}`;
 }
 
 function release(notesPath: string): string {

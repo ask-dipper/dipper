@@ -26,9 +26,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # A newer push covers the older push's changes. Never interrupt a stable release.
-  group: check-${{ github.ref }}-${{ github.event_name == 'push' && 'push' || 'stable' }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  # New pushes cover older ones. Retrying an old push must not cancel a newer one.
+  group: check-${{ github.ref }}-${{ github.event_name != 'push' && 'stable' || github.run_attempt == '1' && 'push' || 'retry' }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.run_attempt == '1' }}
 
 permissions:
   contents: read
@@ -226,6 +226,8 @@ jobs:
         run: node scripts/checks/coverage-report.ts
 
   nightly:
+    # Serialize the tag and its notes across fresh pushes and retries.
+    concurrency: publish-dipper-nightly
     needs: [last-pass, checks, test, coverage]
     if: >-
       !cancelled() && needs.last-pass.outputs.channel == 'nightly' &&
@@ -297,7 +299,9 @@ jobs:
           else
             notes="$RUNNER_TEMP/published.md"
             git for-each-ref "refs/tags/v$version" --format='%(contents)' | tail -n +3 > "$notes"
-            gh release create "v$version" --title "Dipper $version" --notes-file "$notes" --verify-tag
+            # Another passing run can recover this same release between view and create.
+            gh release create "v$version" --title "Dipper $version" --notes-file "$notes" --verify-tag ||
+              gh release view "v$version" --json tagName > /dev/null
           fi
       - name: Release
         if: needs.last-pass.outputs.channel == 'stable'

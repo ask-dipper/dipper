@@ -14,8 +14,9 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 web_port=5173
 
-if [[ $# -ne 1 ]]; then
-  echo "Usage: pnpm client:restart <client folder, or its name in ../clients>" >&2
+reviewed=${3:-}
+if [[ $# -ne 1 && ( $# -ne 3 || ${2:-} != --nightly-commit || ! $reviewed =~ ^[0-9a-f]{40}$ ) ]]; then
+  echo "Usage: pnpm client:restart <client folder, or its name in ../clients> [--nightly-commit <full SHA>]" >&2
   exit 2
 fi
 dir=$1
@@ -55,7 +56,18 @@ if [[ $dipper_version == nightly ]]; then
     echo "This Dipper checkout has no nightly tag. Run git fetch --no-tags origin +refs/tags/nightly:refs/tags/nightly" >&2
     exit 2
   fi
+  if [[ -n $reviewed && $dipper_commit != "$reviewed" ]]; then
+    echo "The Dipper nightly tag has changed since review: expected $reviewed, found $dipper_commit. Review it again before restarting." >&2
+    exit 2
+  fi
   dipper_version=nightly-$dipper_commit
+  if [[ -n ${DIPPER_SANDBOX_IMAGE:-} && $DIPPER_SANDBOX_IMAGE != *":$dipper_version" ]]; then
+    echo "Unset DIPPER_SANDBOX_IMAGE or use the tag :$dipper_version so nightly builds cannot replace each other's sandbox." >&2
+    exit 2
+  fi
+elif [[ -n $reviewed ]]; then
+  echo "--nightly-commit requires DIPPER_VERSION=nightly in $dir/dipper.env." >&2
+  exit 2
 elif [[ $dipper_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   tag=v$dipper_version
   if ! ref=$(git -C "$root" rev-parse --quiet --verify "refs/tags/$tag"); then

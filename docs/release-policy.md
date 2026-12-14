@@ -147,19 +147,24 @@ independent.
 
    ```sh
    git fetch --no-tags origin +refs/tags/nightly:refs/tags/nightly
-   git rev-parse 'refs/tags/nightly^{commit}'
-   git show refs/tags/nightly:CHANGELOG.md
+   commit=$(git rev-parse --verify 'refs/tags/nightly^{commit}')
+   echo "$commit"
+   git show "$commit:CHANGELOG.md"
    ```
 
 2. Review every upgrade step since the running version, including any intervening stable releases
    and the fetched commit's `## Unreleased` entries. Check that the commit matches the
    [nightly prerelease](https://github.com/ask-dipper/dipper/releases/tag/nightly).
 3. Set `DIPPER_VERSION=nightly` in the client's `dipper.env` and commit the pin. Run
-   `pnpm client:restart <client>`. It uses the **local** tag, without fetching. To move to a
-   later nightly, fetch and review again, then restart. A fetch alone does not switch a client.
+   `pnpm client:restart <client> --nightly-commit "$commit"` in the same shell. If someone
+   refreshed the tag in the meantime, the restart refuses before stopping anything. Without
+   `--nightly-commit`, restart uses whichever commit the local tag names when it starts.
+   To move to a later nightly, fetch and review again, then restart. A fetch alone does not
+   switch a client.
 4. Check Settings → Stack or `/version` for `nightly-` and the first 12 characters of the commit.
    The checkout at `~/.dipper/releases/nightly-<full commit>` and the sandbox image belong to
-   that commit. Keep them while any client uses that build or needs it for recovery.
+   that commit. Leave `DIPPER_SANDBOX_IMAGE` unset or use the tag `:nightly-<full commit>`.
+   Keep the build and image while any client uses them or needs them for recovery.
 
 To leave nightly, choose a numbered release that includes the changes you use and follow the
 [upgrade steps](#pin-and-upgrade-a-client). An earlier version may require a rollback.

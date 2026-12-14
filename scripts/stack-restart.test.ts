@@ -387,7 +387,36 @@ describe("pnpm client:restart", () => {
       );
     });
 
+    it("refuses a nightly that changed since review, before stopping anything", async () => {
+      const reviewed = [client, "--nightly-commit", tagged];
+      expect(failure(reviewed)).toContain("DIPPER_VERSION=nightly");
+      gitIn(dipper, ["tag", "nightly"]);
+      await writeFile(
+        join(client, "dipper.env"),
+        `DIPPER_VERSION=nightly\nDIPPER_HOST=${HOST}\nDIPPER_WEB_SERVICE=${service}\n`,
+      );
+      expect(failure(reviewed)).toContain("nightly tag has changed");
+      expect(await ranLog()).toEqual([]);
+    });
+
+    it("refuses a shared sandbox image across nightly commits", async () => {
+      await writeFile(
+        join(client, "dipper.env"),
+        `DIPPER_VERSION=nightly\nDIPPER_HOST=${HOST}\nDIPPER_WEB_SERVICE=${service}\n`,
+      );
+      for (const ref of [tagged, "HEAD"]) {
+        gitIn(dipper, ["tag", "-f", "nightly", ref]);
+        expect(failure([client], { DIPPER_SANDBOX_IMAGE: "custom:shared" })).toContain(
+          "Unset DIPPER_SANDBOX_IMAGE",
+        );
+      }
+      expect(await ranLog()).toEqual([]);
+    });
+
     it("moves only the restarting client to the new Dipper nightly, with a separate build and image", async () => {
+      const store = join(home, "builds");
+      await mkdir(store);
+      await symlink(store, join(home, ".dipper/releases"));
       await writeFile(
         join(client, "dipper.env"),
         `DIPPER_VERSION=nightly\nDIPPER_HOST=${HOST}\nDIPPER_WEB_SERVICE=${service}\n`,
@@ -399,7 +428,7 @@ describe("pnpm client:restart", () => {
       gitIn(dipper, ["commit", "--allow-empty", "-qm", "Next build"]);
       const next = gitIn(dipper, ["rev-parse", "HEAD"]);
       const runNightly = async (commit: string) => {
-        restart([client]);
+        restart(commit === first ? [client] : [client, "--nightly-commit", commit]);
         const release = join(home, ".dipper/releases", `nightly-${commit}`);
         const unit = await readFile(dropIn(), "utf8");
         expect(unit).toContain(`WorkingDirectory=${release}`);
@@ -407,7 +436,9 @@ describe("pnpm client:restart", () => {
         expect(await ranLog()).toContainEqual<unknown>(
           expect.stringContaining(`pnpm --filter @dipper/ui build in ${release}`),
         );
-        expect(await import(join(release, "packages/core/src/version.ts"))).toMatchObject({
+        expect(
+          await import(join(await realpath(release), "packages/core/src/version.ts")),
+        ).toMatchObject({
           version: `nightly-${commit.slice(0, 12)}`,
         });
         expect(await readFile(join(release, "VERSION"), "utf8")).toBe("1.2.0\n");
