@@ -85,7 +85,7 @@ export interface ReleaseTag {
 export function pinProblem(version: string, tag: ReleaseTag | undefined): string | undefined {
   const name = `v${version}`;
   if (tag === undefined) {
-    return `This checkout has no release tag ${name} for VERSION. Run git fetch --tags, or release it first (docs/release-policy.md).`;
+    return `This checkout has no release tag ${name} for VERSION. Run git fetch origin tag ${name}, or release it first (docs/release-policy.md).`;
   }
   if (tag.kind !== "tag") {
     return `${name} is not an annotated release tag.`;
