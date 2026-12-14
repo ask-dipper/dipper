@@ -102,8 +102,8 @@ describe("warehouse.get on a lake", () => {
         name: "DuckLake",
         sql: "duckdb",
         reads: [
+          { database: "lake", schema: "main", cubes: ["coverage"] },
           { database: "lake", schema: "marts" },
-          { database: "lake", schema: "pipelines", cubes: ["coverage"] },
         ],
       },
     });
