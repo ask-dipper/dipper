@@ -94,14 +94,14 @@ export function CheckField({ note }: { note: NoteView }): ReactNode {
   }
   return (
     <div className="grid justify-items-start gap-2">
-      <p className="text-xs text-fg-2">
+      <p className="text-[12.5px] text-fg-2">
         A successful check verifies this field declaration. A missing field or disabled source
         records a dispute.
       </p>
       <Button
         disabled={action.busy}
         size="sm"
-        variant="secondary"
+        variant="outline"
         onClick={() => {
           action.run(async () => {
             await run("note.check", { id: note.id, version: note.version }, NoteDetail);

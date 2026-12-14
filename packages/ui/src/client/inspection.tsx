@@ -27,7 +27,7 @@ export interface Inspector {
 
 const Selection = createContext<Inspector | undefined>(undefined);
 export const InspectionProvider = Selection.Provider;
-function useInspector(): Inspector | undefined {
+export function useInspector(): Inspector | undefined {
   return useContext(Selection);
 }
 
@@ -116,15 +116,7 @@ export function useDockSelection(
   return { open: open === true, opened: open !== undefined, setOpen, toggle, close, inspector };
 }
 
-export function InspectButton({
-  id,
-  label,
-  iconOnly = false,
-}: {
-  id: string;
-  label: string;
-  iconOnly?: boolean;
-}): ReactNode {
+export function InspectButton({ id, label }: { id: string; label: string }): ReactNode {
   const inspector = useInspector();
   if (!inspector) {
     return null;
@@ -133,20 +125,17 @@ export function InspectButton({
     <Button
       data-export-hidden
       type="button"
-      size={iconOnly ? "icon-xs" : "sm"}
+      size="sm"
       variant="ghost"
       aria-label={label}
       title={label}
       aria-pressed={inspector.id === id && inspector.reading}
-      className={
-        iconOnly ? "text-fg-2 aria-pressed:bg-selected aria-pressed:text-brand" : undefined
-      }
       onClick={() => {
         inspector.inspect(id);
       }}
     >
       <BookOpen />
-      {!iconOnly && label}
+      {label}
     </Button>
   );
 }

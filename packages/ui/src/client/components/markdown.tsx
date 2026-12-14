@@ -3,6 +3,7 @@
 // the draft draws (concept/agent-runtime.md#untrusted-content).
 import type { ReactNode } from "react";
 import Markdown from "react-markdown";
+import { cn } from "../../vendor/shadcn/utils.ts";
 
 /** A file's first line when it is a heading in plain words, such as "# Notes", and the rest. */
 const HEADED = /^\s*#{1,6}[ \t]+([^\n*_`[\]<>]+?)[ \t]*#*[ \t]*(?:\n+|$)/;
@@ -36,11 +37,14 @@ function AltText({ alt }: { readonly alt?: string | undefined }): ReactNode {
 
 const COMPONENTS = { img: AltText };
 
-export function MarkdownText({ text }: { text: string }): ReactNode {
+export function MarkdownText({ text, className }: { text: string; className?: string }): ReactNode {
   return (
     <div
       data-fit
-      className="h-full overflow-auto text-sm leading-6 [&_a]:underline [&_h1]:text-base [&_h1]:font-semibold [&_h2]:font-semibold [&_li]:ml-4 [&_ol]:list-decimal [&_p]:mb-2 [&_ul]:list-disc"
+      className={cn(
+        "h-full overflow-auto text-sm leading-6 [&_a]:underline [&_a]:decoration-line-strong [&_a]:underline-offset-2 hover:[&_a]:decoration-current [&_h1]:text-base [&_h1]:font-semibold [&_h2]:font-semibold [&_li]:ml-4 [&_ol]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_ul]:list-disc",
+        className,
+      )}
     >
       <Markdown skipHtml components={COMPONENTS}>
         {text}
