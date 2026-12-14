@@ -360,7 +360,18 @@ export { UsageStatus } from "./usage/status.ts";
 export { PipelinesVersion, StackInfo, ToolkitRelease } from "./toolkit/schema.ts";
 export { Rated, Rating } from "./feedback/feedback.ts";
 export { Freshness } from "./sources/freshness.ts";
-export { LoadList, LoadRun, LoadStarted, SwitchedLoad } from "./loads/runner.ts";
+export {
+  baseWindow,
+  hasCustomTiming,
+  CalendarApplied,
+  CalendarPreview,
+  type CalendarRequest,
+  type CalendarEdit,
+  type CalendarWindow,
+  type Calendar,
+  type CalendarTiming,
+} from "./loads/calendar.ts";
+export { canPrecede, LoadList, LoadRun, LoadStarted, SwitchedLoad } from "./loads/runner.ts";
 export { FIRST_CADENCE, PipeCheckNow } from "./pipes/checks.ts";
 export { HistoryCanceled, HistoryLoad, HistoryStarted, LoadHistory } from "./loads/history.ts";
 export { historyGoing, type HistoryDays, type HistorySpan } from "./loads/history.ts";
@@ -392,7 +403,14 @@ export { LONGEST_TEXT } from "./warehouse/sample-rows.ts";
 export { KeptPipeDraft } from "./pipes/schema.ts";
 export { ModelView, type ModelInput } from "./discover/model-schema.ts";
 export { ConnectorView, type ConnectorSource, unused } from "./discover/connector-schema.ts";
-export { KeyForm, KeySet, KeyStatus, RemovedSource, publicHostField } from "./sources/schemas.ts";
+export {
+  AddedSchedule,
+  KeyForm,
+  KeySet,
+  KeyStatus,
+  RemovedSource,
+  publicHostField,
+} from "./sources/schemas.ts";
 export {
   ACCENTS,
   AccentSet,

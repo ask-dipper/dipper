@@ -35,7 +35,7 @@ export const loadCadencePreview = defineCommand({
 export const loadCadenceSet = defineCommand({
   name: "load.cadence.set",
   description:
-    "Changes how often a load's schedule runs, for developers: commits client.yaml as you, then has Dagster load it again. First use load.cadence.preview and warn about overlapping runs before confirmation if canOverlap is true. Only a schedule with a cadence in load.list, and only a cadence it allows. A cadence faster than daily takes out the time of day load.time.set gave it, and enables newly added audit schedules when the refresh schedule is already on. Moving to daily or weekly drops any daily audit time override. A per-tab load inherits the connection schedule until it has its own. Changing this tab leaves the other tabs alone. Whether the schedule is on stays as it was. Returns the change and the load as it now stands.",
+    "Changes how often a load's schedule runs, for developers: commits client.yaml as you, then has Dagster load it again. First use load.cadence.preview and warn about overlapping runs before confirmation if canOverlap is true. Only a schedule with a cadence in load.list, and only a cadence it allows. A cadence faster than daily takes out the time of day load.time.set gave it. Audit switches stay as Dagster has them. Moving to daily or weekly drops any daily audit time override. A per-tab load inherits the connection schedule until it has its own. Changing this tab leaves the other tabs alone. Whether the schedule is on stays as it was. Returns the change and the load as it now stands.",
   input: CadenceInput,
   output: CadenceSet,
   effects: "write",

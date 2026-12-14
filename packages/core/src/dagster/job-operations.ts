@@ -98,8 +98,10 @@ export async function launchAs(
 ): Promise<LoadRun> {
   const planned = await scheduledStart(ask, job, schedule, signal);
   const params = {
-    selector: job.selector,
-    runConfigData: planned.config,
+    selector: planned.assetSelection
+      ? { ...job.selector, assetSelection: planned.assetSelection }
+      : job.selector,
+    runConfigData: planned.runConfigYaml,
     executionMetadata: { tags: [...planned.tags, ...tagList(tags)] },
   };
   const { data } = await ask({ query: START, variables: { params }, signal }, Started);

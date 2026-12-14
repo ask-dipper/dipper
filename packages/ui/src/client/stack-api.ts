@@ -3,6 +3,7 @@
 import {
   AccessEdited,
   AccessList,
+  AddedSchedule,
   type AlertQuery,
   AlertRun,
   AlertStart,
@@ -11,6 +12,9 @@ import {
   AudiencePreviewResult,
   CubeEditPreviewResult,
   CadenceSet,
+  CalendarApplied,
+  CalendarPreview,
+  type CalendarRequest,
   CheckResult,
   CleanedTables,
   CubeDetails,
@@ -277,13 +281,14 @@ function trimHistoryCommands(run: Run) {
   };
 }
 
-function healthCommands(run: Run) {
+function scheduleCommands(run: Run) {
   return {
-    /** How far each source's data is known to be complete, for the Data health page. */
-    listFreshness: async (): Promise<Freshness> => run("freshness.list", {}, Freshness),
-    /** The loads Dagster offers, each with its last and next run, for the Data health page. */
-    listLoads: async (signal?: AbortSignal): Promise<LoadList> =>
-      run("load.list", {}, LoadList, signal),
+    addSchedule: async (input: { source: string; connection?: string; cadence: string }) =>
+      run("source.schedule.add", input, AddedSchedule),
+    previewSchedules: async (input: CalendarRequest) =>
+      run("load.schedule.preview", input, CalendarPreview),
+    applySchedules: async (input: CalendarRequest, version: string) =>
+      run("load.schedule.apply", { ...input, version }, CalendarApplied),
     /** Switches one of a load's schedules on or off, and answers with the load as it now is. */
     switchSchedule: async (
       load: string,
@@ -298,6 +303,17 @@ function healthCommands(run: Run) {
       cadence: string,
     ): Promise<LoadList["loads"][number]> =>
       (await run("load.cadence.set", { load, schedule, cadence }, CadenceSet)).load,
+  };
+}
+
+function healthCommands(run: Run) {
+  return {
+    /** How far each source's data is known to be complete, for the Data health page. */
+    listFreshness: async (): Promise<Freshness> => run("freshness.list", {}, Freshness),
+    /** The loads Dagster offers, each with its last and next run, for the Data health page. */
+    listLoads: async (signal?: AbortSignal): Promise<LoadList> =>
+      run("load.list", {}, LoadList, signal),
+    ...scheduleCommands(run),
     /** Starts one run of a load, for developers. */
     startLoad: async (load: string, schedule?: string): Promise<void> => {
       await run(

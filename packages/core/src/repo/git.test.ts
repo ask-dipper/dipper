@@ -5,7 +5,15 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import * as config from "../config.ts";
-import { commitFile, commitSpans, fileAt, git, isGitRoot } from "./git.ts";
+import {
+  commitFile,
+  commitFiles,
+  commitSpans,
+  fileAt,
+  git,
+  isGitRoot,
+  withCleanIndex,
+} from "./git.ts";
 
 /** A temporary git repo with one file, not yet committed. */
 async function tempRepo(): Promise<string> {
@@ -164,6 +172,23 @@ describe("git in the client repo", () => {
 
   it("has no spans in a repo with no commits", async () => {
     expect(await commitSpans(await tempRepo(), "apps")).toEqual(new Map());
+  });
+
+  it("protects a clean commit against concurrent staging and preserves other staged files", async () => {
+    const repoDir = await tempRepo();
+    const author = "maya@acme.com";
+    await commitFile(repoDir, FILE, { author, message: "Initial" });
+    await writeFile(join(repoDir, "other"), "keep this staged");
+    await git(repoDir, ["add", "other"]);
+    await withCleanIndex(repoDir, [FILE], async (index) => {
+      await writeFile(join(repoDir, FILE), "id: edited\n");
+      const staging = git(repoDir, ["add", "--", FILE]);
+      expect((await rejectionOf(staging)).message).toContain("index.lock");
+      await commitFiles(repoDir, [FILE], { author, message: "Reviewed edit", index });
+    });
+    expect(await fileAt(repoDir, "HEAD", FILE)).toBe("id: edited\n");
+    expect(await git(repoDir, ["status", "--porcelain"])).toBe("A  other\n");
+    expect(await git(repoDir, ["show", ":other"])).toBe("keep this staged");
   });
 
   it("tries again while someone's own git holds the index, and gives up after a few tries", async () => {

@@ -12,6 +12,7 @@ import type {
 } from "@earendil-works/pi-durable";
 import {
   asksFirst,
+  canonical,
   grantMatches,
   grantTargetOf,
   mayRun,
@@ -27,13 +28,7 @@ import { openQuestions } from "../conversations/questions-state.ts";
 import type { CommandCall, PendingGrant } from "../conversations/docs.ts";
 import { CODE_ASKS, type CommandResult } from "../command-runtime/run.ts";
 import { checkSetRules } from "./set-rules.ts";
-import {
-  batchProblem,
-  canonical,
-  chatWrite,
-  selectionProblem,
-  writeRefusal,
-} from "./write-checks.ts";
+import { batchProblem, chatWrite, selectionProblem, writeRefusal } from "./write-checks.ts";
 import {
   pendingGrantOf,
   recurringRoutineFor,
@@ -111,6 +106,12 @@ function writeOpenSpec(
   shown: WritePreview,
   routine: Routine | undefined,
 ): WriteOpenSpec | { block: string } {
+  if (key.command === "load.schedule.apply" && shown.summary === undefined) {
+    return {
+      block:
+        "Run load.schedule.preview again. The version is out of date or the schedules could not be verified. Review the current proposal before asking again.",
+    };
+  }
   if (
     key.command === "request.send" &&
     (shown.summary === undefined || shown.summary.length === 0)

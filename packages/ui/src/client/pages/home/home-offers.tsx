@@ -14,6 +14,7 @@ import {
 } from "@dipper/core/browser";
 import {
   BellIcon,
+  CalendarClockIcon,
   CheckIcon,
   CompassIcon,
   LayoutGridIcon,
@@ -65,6 +66,14 @@ type Named = "skill" | "repeat";
 
 /** The words that never change. */
 const FIXED: Readonly<Record<Exclude<HomeThingId, Named>, Words>> = {
+  schedules: {
+    title: "Choose when data loads run",
+    about: "Set weekday hours, pause a refresh or stagger several loads.",
+    icon: CalendarClockIcon,
+    action: "Open Data health",
+    press: { goes: "/data-health" },
+    doneOnPress: true,
+  },
   context: {
     title: "Keep a note in Context",
     about: "Save a private preference or look up a shared decision and its evidence.",

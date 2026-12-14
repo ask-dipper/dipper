@@ -1,6 +1,7 @@
 // Checks shared by direct writes, ask_together and the calls a script lists.
 import {
   asksFirst,
+  canonical,
   batchRefusal,
   commandsOn,
   mayRun,
@@ -19,15 +20,6 @@ import { fieldsOf } from "../conversations/write-input.ts";
 import { sourceOf, type Call } from "../command-runtime/command-names.ts";
 
 const CHAT: Surface = { name: "chat" };
-
-/** JSON with object keys sorted, so the same input always gives the same text. */
-export function canonical(value: unknown): string {
-  return JSON.stringify(value, (_key, each: unknown) =>
-    typeof each === "object" && each !== null && !Array.isArray(each)
-      ? Object.fromEntries(Object.entries(each).toSorted(([a], [b]) => a.localeCompare(b)))
-      : each,
-  );
-}
 
 /** The chat's write or external command a call runs, if it runs one. */
 export function chatWrite(call: Call): Command | undefined {

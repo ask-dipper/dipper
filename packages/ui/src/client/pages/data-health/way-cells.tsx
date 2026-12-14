@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { inFlight } from "../../data/run-status.ts";
 import type { Clock } from "../../data/clock.ts";
+import { FirstSchedule, type AddSchedule } from "./first-schedule.tsx";
 import { HowOften, HowOftenWord, type ScheduleEdit } from "./how-often.tsx";
 import { LastRun, type Run } from "./last-run.tsx";
 import { CELL, NESTED_CELL, NESTED_NUMBER, NUMBER } from "./load-columns.ts";
@@ -19,6 +20,8 @@ type OneSchedule = OneLoad["schedules"][number];
 
 /** What a developer does from a row, once they have asked to. */
 export interface LoadEdits {
+  readonly addSchedule: AddSchedule;
+  readonly manage?: ((key: string) => void) | undefined;
   readonly schedules: ReadonlyMap<string, { readonly edit: ScheduleEdit; readonly error?: string }>;
   readonly changeSchedule: (
     load: string,
@@ -168,6 +171,11 @@ function ScheduleCell({
           <Often load={load} way={way} edits={edits} />
           <ScheduleLabel show={showSchedule} way={way} />
         </div>
+        {schedule?.role?.endsWith("_audit") === true &&
+        schedule.on &&
+        load.schedules.some((other) => other.role === "refresh" && !other.on) ? (
+          <p className="text-[12.5px] text-fg-3">Waiting for the refresh to be switched on.</p>
+        ) : null}
         {visibleScheduleDescription(showSchedule, schedule) ? (
           <p className="text-[12px] leading-snug text-fg-3">{schedule?.description}</p>
         ) : null}
@@ -219,80 +227,43 @@ interface OftenProps {
   readonly edits: LoadEdits | undefined;
 }
 
-function AuditStatus({
-  load,
-  schedule,
-  refreshOn,
-  edits,
-}: {
-  readonly load: OneLoad;
-  readonly schedule: OneSchedule;
-  readonly refreshOn: boolean;
-  readonly edits: LoadEdits | undefined;
-}): ReactNode {
-  const saving = edits?.schedules.get(rowKey(load.name, schedule.name));
-  const status = (
-    <span className={schedule.on ? "text-foreground" : "text-fg-3"}>
-      {schedule.on ? schedule.when : "Off"}
-    </span>
-  );
-  if (schedule.on === refreshOn || edits === undefined) {
-    return status;
-  }
-  return (
-    <span className="inline-flex items-center gap-2">
-      {status}
-      <button
-        type="button"
-        disabled={saving !== undefined && saving.error === undefined}
-        aria-label={`Sync ${load.title} ${schedule.title}`}
-        onClick={() => {
-          void edits.changeSchedule(load.name, schedule, { on: refreshOn });
-        }}
-        className={cn(
-          "rounded border border-border-strong px-1.5 py-0.5 text-[12.5px] font-medium text-fg-2 transition-colors hover:bg-hover hover:text-foreground",
-          "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
-        )}
-      >
-        Sync
-      </button>
-    </span>
+function Unscheduled({ load, way, edits }: OftenProps): ReactNode {
+  return load.firstSchedule && edits ? (
+    <FirstSchedule title={load.title} target={load.firstSchedule} add={edits.addSchedule} />
+  ) : (
+    <span className="text-fg-2">{way.title}</span>
   );
 }
 
-function Often({ load, way, edits }: OftenProps): ReactNode {
+function Often(props: OftenProps): ReactNode {
+  const { load, way, edits } = props;
   const { schedule } = way;
   if (schedule === undefined) {
-    return <span className="text-fg-2">{way.title}</span>;
+    return <Unscheduled {...props} />;
   }
-  const pairedRefresh =
-    schedule.role === "daily_audit" || schedule.role === "weekly_audit"
-      ? load.schedules.find((each) => each.role === "refresh")
-      : undefined;
-  const state = edits?.schedules.get(rowKey(load.name, schedule.name));
-  const picker = () => {
-    if (pairedRefresh !== undefined) {
-      return (
-        <AuditStatus load={load} schedule={schedule} refreshOn={pairedRefresh.on} edits={edits} />
-      );
-    }
-    if (edits === undefined) {
-      return <HowOftenWord schedule={schedule} />;
-    }
-    return (
+  if (edits === undefined) {
+    return <HowOftenWord schedule={schedule} />;
+  }
+  const key = rowKey(load.name, schedule.name);
+  const { manage } = edits;
+  const state = edits.schedules.get(key);
+  return (
+    <>
       <HowOften
         label={`How often ${load.title} ${schedule.title} runs`}
         schedule={schedule}
         advise={load.origin === "library"}
         pending={state?.error === undefined ? state?.edit : undefined}
+        advanced={
+          schedule.calendar && manage
+            ? () => {
+                manage(key);
+              }
+            : undefined
+        }
         change={async (edit) => edits.changeSchedule(load.name, schedule, edit)}
       />
-    );
-  };
-  return (
-    <>
-      {picker()}
-      {state?.error === undefined || edits === undefined ? null : (
+      {state?.error === undefined ? null : (
         <div className="whitespace-normal wrap-anywhere text-[13px] leading-5">
           <span role="alert" className="text-bad">
             {state.error}

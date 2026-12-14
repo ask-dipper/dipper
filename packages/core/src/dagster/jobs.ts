@@ -143,7 +143,15 @@ const ROLE_ORDER: Readonly<Record<string, number>> = {
 };
 
 function orderedSchedules(schedules: readonly ReturnType<typeof scheduleOf>[]) {
+  const off = schedules.some((s) => s.role === "refresh" && !s.on);
   return schedules
+    .map((schedule) => {
+      if (off && schedule.role?.endsWith("_audit") === true) {
+        const { nextRunAt: _, ...waiting } = schedule;
+        return waiting;
+      }
+      return schedule;
+    })
     .map((schedule, index) => ({
       schedule,
       rank:
@@ -157,7 +165,10 @@ function orderedSchedules(schedules: readonly ReturnType<typeof scheduleOf>[]) {
 /** The job, kept in the repository, as a load. */
 export function startableOf(repository: Place, job: Static<typeof Job>): Startable {
   const { ops, settings } = settingsOf(job);
-  const nextRunAt = nextRunOf(job.schedules);
+  const schedules = orderedSchedules(
+    job.schedules.map((schedule) => scheduleOf(schedule, job.name)),
+  );
+  const nextRunAt = nextRunOf(schedules);
   const sensors = sensorsOf(job.sensors, job.name);
   const about = loadAbout(job.name, job.description ?? undefined);
   const dataset = datasetOf(job);
@@ -172,7 +183,7 @@ export function startableOf(repository: Place, job: Static<typeof Job>): Startab
       ...(typeof job.description === "string" ? { description: job.description } : {}),
       ...(about === undefined ? {} : { about }),
       settings,
-      schedules: orderedSchedules(job.schedules.map((schedule) => scheduleOf(schedule, job.name))),
+      schedules,
       ...(sensors.length === 0 ? {} : { sensors }),
       ...recentOf(job.runs),
       ...(nextRunAt === undefined ? {} : { nextRunAt }),

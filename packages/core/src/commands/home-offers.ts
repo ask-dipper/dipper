@@ -26,6 +26,7 @@ const FOR: Readonly<Record<HomeThingId, Gate>> = {
   spreadsheet: { role: "editor" },
   discover: EVERYONE,
   context: EVERYONE,
+  schedules: { role: "developer" },
 };
 
 /** The things Dipper itself can tell are done, from what it keeps for the person. */
@@ -56,7 +57,10 @@ async function offersOf(context: Context): Promise<HomeOffers> {
   ]);
   const marked = new Map(marks.map(({ thing, state }) => [thing, state]));
   return {
-    things: HOME_THINGS.filter(({ id }) => mayRun(context.person, FOR[id])).map((thing) => ({
+    things: HOME_THINGS.filter(
+      ({ id }) =>
+        mayRun(context.person, FOR[id]) && (id !== "schedules" || context.loads !== undefined),
+    ).map((thing) => ({
       ...thing,
       done: done.has(thing.id) || marked.get(thing.id) === "done",
       hidden: marked.get(thing.id) === "hidden",
