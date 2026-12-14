@@ -376,6 +376,134 @@ article code {
   background: var(--theme-page);
   border-radius: var(--theme-radius-chip);
 }
+article .diagram {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  background: var(--theme-page);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--theme-radius-card);
+}
+article .diagram-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: var(--theme-font);
+}
+article .diagram figcaption {
+  margin-top: 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--theme-text-2);
+  text-align: center;
+}
+article .diagram .svg-badge {
+  font-size: 9.5px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  fill: var(--theme-text-2);
+}
+article .diagram .svg-title {
+  font-size: 14.5px;
+  font-weight: 750;
+  fill: var(--theme-text);
+}
+article .diagram .svg-title-sm {
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--theme-text);
+}
+article .diagram .svg-question {
+  font-size: 11.5px;
+  font-weight: 650;
+  fill: var(--theme-text);
+}
+article .diagram .svg-role {
+  font-size: 11.5px;
+  font-weight: 700;
+  fill: var(--theme-text);
+}
+article .diagram .svg-sub {
+  font-size: 11.5px;
+  fill: var(--theme-text-2);
+}
+article .diagram .svg-sub-sm {
+  font-size: 10.5px;
+  fill: var(--theme-text-2);
+}
+article .diagram .svg-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  fill: var(--theme-text-2);
+}
+article .diagram .svg-pill-active {
+  font-size: 10.5px;
+  font-weight: 650;
+  fill: var(--theme-primary-foreground);
+}
+article .diagram .svg-badge-info {
+  fill: var(--theme-info);
+}
+article .diagram .svg-badge-warn {
+  fill: var(--theme-warning);
+}
+article .diagram .svg-badge-good {
+  fill: var(--theme-good);
+}
+article .diagram .svg-badge-accent {
+  fill: var(--theme-accent-strong);
+}
+article .diagram .svg-kpi {
+  font-size: 17px;
+  font-weight: 800;
+  fill: var(--theme-text);
+  font-variant-numeric: tabular-nums;
+}
+article .diagram .svg-kpi-delta {
+  font-size: 9.5px;
+  font-weight: 750;
+  fill: var(--theme-good);
+}
+article .diagram-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+article .diagram-tile {
+  display: flex;
+  flex-direction: column;
+  padding: 0.625rem;
+  background: var(--theme-card);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--theme-radius-control);
+}
+article .diagram-glyph {
+  background: var(--theme-page);
+  border-radius: var(--theme-radius-chip);
+  padding: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+article .diagram-glyph svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: var(--theme-font);
+}
+article .diagram-tile strong {
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  color: var(--theme-text);
+}
+article .diagram-tile span {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--theme-text-2);
+  margin-top: 0.125rem;
+}
+@media (max-width: 600px) {
+  article .diagram-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .related {
   display: flex;
   gap: 1.25rem;

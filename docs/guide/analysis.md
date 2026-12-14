@@ -34,20 +34,24 @@ where analysis is set up.
      last 12 weeks?”
    - **What’s behind the total:** “Which products explain the drop in net revenue
      last month?”
+   - **Grouping similar items:** “Group our customers by order count and total
+     spend over the last year.”
 
-3. Ask what else was going on. Try “Which dates and filters did you use, and did
-   any events overlap?” Dipper can list events your team has recorded, such as
-   a sale or a site outage. A sale on the same day is a reason to look closer.
-   It isn’t proof the sale caused the jump.
+3. Check what else was happening at the same time. Ask “Which dates and filters
+   did you use, and did any events overlap?” Dipper lists
+   [events your team has recorded](events.md), such as a flash sale or a site
+   outage. A sale on the same day is a strong clue, though it isn’t proof on
+   its own.
 
-## What happens to the result
+## Turning a finding into a dashboard chart
 
-Nothing is saved outside your conversation, and no new metric is created.
-“Show that as a chart” draws the rows Dipper already has when it can identify
-them. It doesn’t run the analysis again or fetch newer numbers.
+An analysis stays inside your chat conversation and doesn’t create a new metric.
+If you say “Show that as a chart,” Dipper charts the rows it already calculated
+without rerunning the statistics or fetching newer data.
 
-A chart drawn from an analysis stays in chat. To put the finding on a dashboard,
-ask for a chart of a defined metric instead and [add that to an app](build-an-app.md).
+Because analysis charts live only in chat, you can’t pin them directly to a
+dashboard. Once you know what you want to keep watching, ask for a chart of a
+defined metric instead and [add that to an app](build-an-app.md).
 
 ## Troubleshooting
 

@@ -17,29 +17,29 @@ local setups. Most people never see it.
 
 ## Set the thinking level
 
-1. In the **Ask** box, open the thinking level. A new conversation normally
-   starts at **High**.
-2. Choose a level toward **Faster** or **Deeper**. Your next message uses it.
-   You can change it again at any point in the conversation.
+1. At the bottom of the chat box, open the thinking level menu — it shows the
+   current level, normally **High** for a new conversation.
+2. Pick a level closer to **Faster** or **Deeper**. Your next message uses the
+   new setting, and you can switch again at any point in the chat.
 
 ## Change response speed
 
-This applies only to developers running a supported local Codex chat. Select the
-bolt at the top of the conversation. It steps through **Standard**, **Fast**
-and, where enabled, **Ultrafast**. The bolt turns orange for Fast and fills in
-for Ultrafast. Speed and thinking level are independent, so changing one leaves
-the other alone.
+Developers running a supported local Codex chat also see a bolt icon at the top
+of the conversation. Click it to cycle through **Standard**, **Fast** and, where
+enabled, **Ultrafast**. The bolt turns orange for Fast and fills in for
+Ultrafast. Speed and thinking level are independent, so changing one leaves the
+other alone.
 
-## What the setting affects
+## How far your choice reaches
 
-Your choice stays with the conversation, including when you reopen it later.
-It doesn’t affect your other chats or anyone else’s. New chats start at the
-workspace’s default thinking level and Standard speed.
+Both settings belong to the conversation you’re in, including when you reopen it
+later. They never affect your other chats or anyone else’s — new chats always
+start at the workspace’s default thinking level and Standard speed.
 
-Deeper thinking can use more of your workspace’s monthly AI allowance. Faster
-replies can use more of a Codex allowance. Neither setting raises a limit.
+Deeper thinking can use more of your workspace’s monthly AI allowance, and
+faster replies can use more of a Codex allowance. Neither setting raises a cap.
 
-## Troubleshooting
+## Good to know
 
 - **There’s no thinking level control.** The current model offers only one
   level. Choosing a level never switches models.

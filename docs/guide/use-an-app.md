@@ -18,23 +18,25 @@ to be an editor, and you can’t break anything by exploring.
 
 ## Open and filter an app
 
-1. Open **Apps**. Search by name, or choose **Recently opened** to find one you
-   used before. If you open a hub, choose the tab you want.
-2. Set the dates and filters above the charts. For example, choose last month
-   and one sales channel. Every chart on the page updates. If a number shows
-   a change, check which dates it’s compared with. The **As of** time beside the
-   filters says [how fresh the data is](freshness.md).
-3. Ask about what you see. Open **Ask** and try “Which products accounted for the
-   most orders in this view?” Dipper knows which app and filters you have open.
-   To ask about one chart, point at it and choose **Ask about this**.
-4. Went too far? Your browser’s **Back** button undoes one filter change at
-   a time. When you have a view worth sharing, [copy its link](share-an-app.md).
-   The link keeps your filters.
+1. Open **Apps** from the top bar. Search by name, or choose **Recently opened**
+   to jump back into one you used before. If you open a hub, pick the tab you
+   want along the top.
+2. Set the dates and filters above the charts — for example, last month and a
+   single sales channel. Every chart on the page updates, and the URL updates
+   along with it. If a number shows a percentage change, check which dates it’s
+   compared with. The **As of** time beside the filters tells you
+   [how fresh the data is](freshness.md).
+3. Ask about what you’re looking at. Open **Ask** and try “Which products
+   accounted for the most orders in this view?” Dipper knows which app and
+   filters you have open. To focus on a single chart, hover over it and choose
+   **Ask about this**.
+4. Changed too many filters? Your browser’s **Back** button steps back one
+   filter change at a time. When you land on a view worth showing someone,
+   [copy its link](share-an-app.md) — your filters travel with it.
 
-To find an app faster next time, open its **…** menu and choose **Pin to Home**.
-
-Filters change the view in your browser only. The published app stays as it is,
-and so does everyone else’s view of it.
+Filters change the view in your browser only, so you’ll never alter the published
+app or anyone else’s screen. To keep an app handy, open its **…** menu and
+choose **Pin to Home**.
 
 ## Troubleshooting
 

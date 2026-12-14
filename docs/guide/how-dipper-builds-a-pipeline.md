@@ -7,12 +7,14 @@ commands: []
 # How Dipper builds a pipeline
 
 When you ask “How many orders did we get last week?”, the answer comes from data
-that has already travelled a long way: out of Shopify, into your own database,
+that has already traveled a long way: out of Shopify, into your own database,
 through a clean-up step and into a definition of what “an order” means. That
 route is called a **pipeline**.
 
 You don’t need to build one to use Dipper. But knowing the stages helps you
 understand where a number comes from and what to check when one looks off.
+
+![Data moves through four stages — Connect, Load, Shape, and Define — backed by three separate homes: your workspace Git repo, your warehouse, and a separate access key store.](diagram:pipeline-stages)
 
 1. **Connect.** Dipper gets access to a tool, such as Shopify, with an access
    key.
@@ -26,14 +28,14 @@ understand where a number comes from and what to check when one looks off.
 After that, anyone can [ask about the number](ask-a-question.md) or
 [put it on a dashboard](build-an-app.md).
 
-**Who can do this:** Developers build pipelines, mostly by describing what they want in chat.
-Everyone can watch the results: which loads ran, what’s running now and how
-fresh the data is. Admins decide who sees what. An admin who also builds
-pipelines needs the developer role too.
+Developers build pipelines (mostly by describing what they want in chat), and
+admins decide who sees the resulting metrics — an admin who also builds needs
+the developer role too. Everyone can watch which loads ran, what’s running now
+and how fresh the data is.
 
 ## Build one, stage by stage
 
-Each stage has its own guide. Work through them in order for a new tool.
+Each stage has its own guide. Work through them in order for a new tool:
 
 1. [Connect a tool](connect-a-tool.md) from Dipper’s library. If yours isn’t
    there, [build a connector](build-a-connector.md).
@@ -43,7 +45,7 @@ Each stage has its own guide. Work through them in order for a new tool.
 3. [Schedule a refresh](schedules.md), unless you’d rather run loads by hand.
 4. [Shape the rows into a reporting table](shape-tables.md).
 5. [Make the table chartable](make-it-chartable.md) by defining its numbers.
-6. [Check freshness](freshness.md), so readers know how current each answer is.
+6. [Check freshness](freshness.md) and [inspect tables and lineage on the Data page](browse-data.md).
 
 For the most common case, Shopify orders and revenue, [Set up Shopify sales](shopify-sales.md)
 covers shaping and defining with ready-made definitions.

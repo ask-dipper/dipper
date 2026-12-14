@@ -38,7 +38,7 @@ change who can use the question later.
 A saved question is a single prompt. If the job takes several steps, such as
 a month-end review, [write a skill](skills.md) instead.
 
-## Troubleshooting
+## Common questions
 
 - **A colleague gets a different answer from yours.** They may have different
   data access, or the data has changed since you asked.

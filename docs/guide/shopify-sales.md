@@ -60,4 +60,5 @@ changes until you approve the new drafts.
 - **There’s no Set up in chat.** Setup takes a [developer](access.md) and needs
   chat. If you have both, ask whoever hosts your workspace to check that data
   loading is set up.
-- **A model says Coming soon.** You can read about it, but it can’t be set up yet.
+- **A model says Coming soon.** It’s on Dipper’s roadmap — you can see it listed
+  in **Data models**, though you can’t open or set it up yet.

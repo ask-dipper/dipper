@@ -26,13 +26,14 @@ handling the data you plan to ask about.
    a custom MCP connector. MCP is the standard these apps use to talk to tools
    like Dipper. For the connector’s address, use your workspace address followed
    by `/mcp`, for example `https://dipper.example/mcp`.
-3. Sign in to Dipper when asked. Dipper then shows which app is connecting and
-   what it will be able to do as you. Read it, then choose:
+3. Sign in to Dipper when asked. Dipper shows which app is connecting and what
+   it can do as you. Read the summary, then choose:
 
-   - **Allow reading only** if you’ll ask questions and read reports. This is
-     the safe choice for most people.
-   - **Allow reading and changes** only if you want the chat app to act for
-     you, such as editing a dashboard.
+   - **Allow reading only** (or **Allow**, if the app only asked to read) when
+     you just want to ask questions and read apps. This is the right default for
+     most people.
+   - **Allow reading and changes** only if you want the chat app to make changes
+     for you, such as editing a dashboard.
 
 4. Try it. In a chat with Dipper switched on, ask “Use Dipper to list the apps
    I can open.” Then ask for a number from one of them.

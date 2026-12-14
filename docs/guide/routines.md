@@ -30,27 +30,32 @@ active routines.
    straight away, which is the quickest way to find out whether the report is
    what you wanted. **Create without running now** only sets the schedule.
 3. Find the routine in your recent conversations. Each recurring routine keeps
-   its own conversation, with a new section for every run. From there you can
-   see the next run, choose **Run now** or pause it.
-4. To change a routine, reply in its conversation: “From now on, leave out
+   its own conversation, with a new dated section for every run. The bar at the
+   top of that conversation shows when it runs next and gives you the play icon
+   (**Run now**), a pause toggle and **Permissions**.
+4. To tweak a routine, just reply in its conversation: “From now on, leave out
    wholesale orders.” Dipper proposes an update to the routine’s instructions
    for you to approve.
 
-For a one-time follow-up, stay in the chat you’re in and ask “Check these same
+For a one-time follow-up, stay in your current chat and ask “Check these same
 numbers again tomorrow at noon in this conversation.”
 
 ## Where answers go and what a routine may do
 
-A routine reads your data and writes its answer in chat. It doesn’t email you.
+![A routine runs a prompt or saved skill on a schedule in its own chat thread, whereas an alert emails you only when a single number crosses a threshold.](diagram:alerts-vs-routines)
 
-If you ask a routine to stay quiet when nothing has changed, a run with nothing
-to report shows as a collapsed line marked **Nothing new**, and the conversation
-isn’t marked unread. Expand the line to read the summary anyway.
+A routine writes its answer in chat — it doesn’t email you — and it isn’t held
+back by an alert quiet period, so an early-morning briefing arrives on time.
 
-A routine that needs to do more than read, such as publishing a draft, pauses
+If you ask a routine to stay quiet when nothing has changed, a quiet run shows
+up as a collapsed line marked **Nothing new** without marking the conversation
+unread. Expand the line whenever you want to read the summary anyway.
+
+A routine that tries to do more than read — such as publishing a draft — pauses
 and asks you first. If you choose **Allow always for this routine**, it keeps
-that one permission for later runs. Review these under the routine’s permissions
-and revoke any you no longer want.
+that standing permission for that specific target on later runs. Open
+**Permissions** at the top of the conversation to review or revoke those grants
+at any time.
 
 ## Troubleshooting
 

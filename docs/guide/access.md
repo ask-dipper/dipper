@@ -11,8 +11,13 @@ things: you can’t open the app, you can’t see a particular number, or you ca
 make a change. Each has a different fix, and knowing which one you’ve hit saves
 a round of messages with your admin.
 
-**Who can do this:** Anyone can check what they can open. Admins add people and manage their access
-in **Settings**. Developers can also manage access by asking Dipper in chat.
+Anyone can check their own role and groups under **Settings → Profile**. Admins
+manage people, groups and scopes in [Settings](workspace-settings.md); developers
+can also manage them in chat, though only an admin can grant or remove the
+admin setting or change another admin, and nobody can change or remove
+themselves.
+
+![Groups decide which apps you can open, scopes decide which sensitive values appear inside them, and your role decides what you can change. Admin sits separately on top of any role.](diagram:access-gates)
 
 ## Can I open the app?
 
@@ -48,15 +53,20 @@ build data, so a viewer can be an admin.
 ## Add a colleague
 
 As an admin, open **Settings → People**. Enter the person’s email address,
-choose a role and select **Add and invite**. If your workspace can’t send
-invitations, the button says **Add person**, and you’ll need to send them the
-workspace address yourself. They [sign in](sign-in.md) with that email address.
+choose a role and select **Add and invite**. If you’d rather add someone quietly
+without emailing them, uncheck **Email them that they can sign in** (the button
+switches to **Add person**). If your workspace doesn’t send email invitations,
+the button always says **Add person**, and you’ll need to send them the
+workspace address yourself. Either way, they [sign in](sign-in.md) with that
+email address.
 
 Then give them their groups, and scopes if they need any. Check what a group
 includes before you add someone to it, because a group can carry scopes.
 
 Changes in **People** save as you make them and apply the next time the person
-loads a page. Give people the access their job needs and no more.
+loads a page. Give people the access their job needs and no more. To create,
+rename or remove groups and scopes — or update several people at once — see
+[Manage workspace settings](workspace-settings.md).
 
 Sending someone a link to an app never changes what they’re allowed to see.
 

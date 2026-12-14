@@ -21,6 +21,8 @@ a developer, who can [change its schedule](schedules.md).
 
 ## Check the As of time
 
+![When a chart combines Shopify orders complete through 9:00 AM and Meta Ads complete through 7:00 AM, the chart displays As of 7:00 AM.](diagram:freshness)
+
 1. Find **As of** beside an app’s filters or on a chat answer. Compare it with
    the end of the period you care about. If you’re looking at “today” and the
    data is as of 7 am, you’re seeing the first seven hours of the day.

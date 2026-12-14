@@ -7,12 +7,13 @@ commands: [catalogue.list, catalogue.get, catalogue.save, request.preview, reque
 # Find and save work in Discover
 
 Before you build something, check whether it already exists. Discover is the
-catalogue of things you can reuse in your workspace: dashboard templates, saved
+catalog of things you can reuse in your workspace: dashboard templates, saved
 questions, skills, example alerts and the tools your data comes from.
 
-It has two views. **Explore** is the catalogue. **Library** is your own shelf:
-what you’ve made, started or saved for later, and what colleagues have shared
-with you.
+It has two views: **Explore** is the catalog, and **Library** is your own shelf
+— what you’ve made, started or saved for later, plus anything colleagues have
+shared with you. You’ll also find the **Context** button beside the search bar
+for opening your workspace’s [Context notes](context.md).
 
 **Who can do this:** Everyone can browse and bookmark the items they have access to. Using an item
 can need more: starting a dashboard takes an editor, and connecting a source
@@ -40,7 +41,7 @@ Each kind of item has its own guide:
 - [Save a question](questions.md) so anyone can ask it again on current data.
 - [Write a skill](skills.md) for a method your team repeats.
 - [Try a routine or alert](examples.md) once before you schedule it.
-- Choose a Context template to start a [note](context.md) of that type.
+- Open **Context templates** to start a [note](context.md) with a built-in structure.
 - Open **Data models** to explore a ready-made set of metrics, such as
   [Shopify sales](shopify-sales.md).
 
@@ -51,8 +52,8 @@ A connector links Dipper to one of your tools, such as Shopify or Klaviyo. Open
 by key status. The counts show how many sources are on — not whether the last
 run succeeded — and a saved key doesn’t mean Dipper has tested it yet. Select a
 connector to see what it loads, how often it can refresh, whether its access key
-is set and which reports read each source. Where the history is available,
-Dipper shows who turned it on.
+is set and which data models or tables read each source. Where the history is
+available, Dipper also shows who turned it on.
 
 **Nothing reads it** means no report or table in Dipper depends on that source
 yet. It says nothing about whether loads are working. For that, check

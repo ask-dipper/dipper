@@ -2,35 +2,40 @@
 import type { GuidePage } from "@dipper/core";
 import { Moon, Search, Sun, TriangleAlert, Users } from "lucide-react";
 import { useId, type ReactNode } from "react";
-import Markdown, { type Components } from "react-markdown";
+import Markdown, { defaultUrlTransform, type Components, type ExtraProps } from "react-markdown";
 import { Bird } from "../client/brand/bird.tsx";
+import { DiagramFigure, diagramIdOf } from "./diagrams/index.tsx";
 
 export const navigation = [
-  { title: "Get started", names: ["welcome", "sign-in", "ask-a-question", "home"] },
+  {
+    title: "Get started",
+    names: ["welcome", "sign-in", "ask-a-question", "home", "chat-settings"],
+  },
   { title: "Explore your data", names: ["metrics", "charts", "analysis", "freshness"] },
   {
     title: "Apps and spreadsheets",
-    names: ["use-an-app", "build-an-app", "app-templates", "share-an-app", "spreadsheets"],
+    names: ["use-an-app", "build-an-app", "app-templates", "hubs", "share-an-app", "spreadsheets"],
   },
   {
-    title: "Work with Dipper",
-    names: ["alerts", "routines", "external-chat", "chat-settings"],
+    title: "Automate and connect",
+    names: ["alerts", "routines", "external-chat"],
   },
   {
     title: "Discover and reuse",
     names: ["discover", "collections", "questions", "skills", "examples", "shopify-sales"],
   },
   {
-    title: "Context and evidence",
-    names: ["context", "sources", "working-notes", "context-health"],
+    title: "Notes and lineage",
+    names: ["context", "events", "sources", "working-notes", "context-health"],
   },
   {
     title: "Your workspace",
-    names: ["access", "how-dipper-builds-a-pipeline", "runs-and-the-queue"],
+    names: ["access", "workspace-settings", "how-dipper-builds-a-pipeline", "runs-and-the-queue"],
   },
   {
     title: "For developers",
     names: [
+      "browse-data",
       "connect-a-tool",
       "google-sheets",
       "build-a-connector",
@@ -135,7 +140,25 @@ const CALLOUTS = [
   { label: "Warning:", kind: "warning", Icon: TriangleAlert },
 ];
 
+function diagramOf(node: ExtraProps["node"]) {
+  const children = node?.children ?? [];
+  const [only] = children.length === 1 ? children : [];
+  if (only?.type !== "element" || only.tagName !== "img") {
+    return undefined;
+  }
+  const id = typeof only.properties.src === "string" ? diagramIdOf(only.properties.src) : undefined;
+  if (id === undefined) {
+    return undefined;
+  }
+  const caption = typeof only.properties.alt === "string" ? only.properties.alt : "";
+  return { id, caption };
+}
+
 const paragraph: Components["p"] = ({ children, node }) => {
+  const diagram = diagramOf(node);
+  if (diagram !== undefined) {
+    return <DiagramFigure id={diagram.id} caption={diagram.caption} />;
+  }
   const [first] = node?.children ?? [];
   const [label] = first?.type === "element" && first.tagName === "strong" ? first.children : [];
   const callout = CALLOUTS.find(
@@ -209,7 +232,13 @@ export function Site({
         <Index current={name} articles={byName} />
         <main id={id} tabIndex={-1}>
           <article>
-            <Markdown skipHtml components={components(article.for)}>
+            <Markdown
+              skipHtml
+              urlTransform={(url) =>
+                diagramIdOf(url) !== undefined ? url : defaultUrlTransform(url)
+              }
+              components={components(article.for)}
+            >
               {article.text}
             </Markdown>
           </article>

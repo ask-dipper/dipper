@@ -23,6 +23,13 @@ it("puts every article in the index once and keeps command annotations out of th
   expect(html).toContain("Add to app");
 });
 
+const OVERVIEW_PAGES = new Set([
+  "welcome",
+  "how-dipper-builds-a-pipeline",
+  "access",
+  "when-something-goes-wrong",
+]);
+
 it("opens each article with a paragraph and draws callouts as cards with an icon", async () => {
   const articles = publicArticles(await guidePages());
   for (const { name } of articles) {
@@ -31,12 +38,35 @@ it("opens each article with a paragraph and draws callouts as cards with an icon
       "text/html",
     );
     expect(doc.querySelector("article h1 ~ :not(.audience)")?.tagName, name).toBe("P");
-    expect(doc.querySelector("article .callout.who")?.textContent, name).toStartWith(
-      "Who can do this:",
+    const who = doc.querySelector("article .callout.who");
+    expect(who?.textContent.startsWith("Who can do this:") ?? false, name).toBe(
+      !OVERVIEW_PAGES.has(name),
     );
   }
   const html = renderToStaticMarkup(<Site articles={articles} name="trim-history" />);
   expect(html).toMatch(/<p class="callout warning"><svg[^>]*aria-hidden="true"/u);
+  for (const [page, diagram] of [
+    ["welcome", "vocabulary"],
+    ["access", "access-gates"],
+    ["charts", "chart-types"],
+    ["freshness", "freshness"],
+    ["build-an-app", "draft-lifecycle"],
+    ["alerts", "alerts-vs-routines"],
+    ["routines", "alerts-vs-routines"],
+    ["how-dipper-builds-a-pipeline", "pipeline-stages"],
+    ["spreadsheets", "workbook-flow"],
+  ] as const) {
+    const doc = new DOMParser().parseFromString(
+      renderToStaticMarkup(<Site articles={articles} name={page} />),
+      "text/html",
+    );
+    const figure = doc.querySelector(`article figure.diagram[data-diagram="${diagram}"]`);
+    expect(
+      figure?.querySelector("figcaption")?.textContent.trim().length ?? 0,
+      page,
+    ).toBeGreaterThan(0);
+    expect(figure?.closest("p"), page).toBeNull();
+  }
 });
 
 it("builds navigable pages without JavaScript, with a current page, working headings and links", async () => {

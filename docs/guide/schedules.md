@@ -16,8 +16,9 @@ a sale, once a night for an ad platform that only reports daily. You can still
 
 ## Set a schedule
 
-1. Open **Data health → Loads** and find the source. A new source’s schedule
-   starts switched off, so that you can check a first load before it repeats.
+1. Open **Data health** from your account menu, scroll to **Loads** and find
+   the source. A new source’s schedule starts switched off so you can verify the
+   first load before it repeats.
 2. Choose how often to refresh. The options depend on the tool: you may see
    every 5 or 15 minutes, hourly, daily or weekly. A star marks the interval
    Dipper recommends. If you see a warning, the interval is short enough that
@@ -53,8 +54,9 @@ own, leaving the others alone.
 Dipper saves the interval and time, under your name, in `client.yaml`. Whether
 the schedule is on or off is remembered by the loading service.
 
-You don’t schedule the table builds that follow a load. They run automatically
-after it, which is why they show as “not scheduled.”
+You don’t schedule the table builds that follow a load — they trigger
+automatically once loads finish, which is why they show as **After loads**
+(or **Not scheduled** if that automatic trigger is off).
 
 ## Troubleshooting
 

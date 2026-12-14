@@ -23,19 +23,21 @@ open the app takes an editor who can edit it, or an admin.
 2. Open the **…** menu beside the app’s title and choose **Copy link**. On a hub,
    use the hub’s menu instead. Its link also keeps the open tab and the filters
    the tabs share.
-3. Make sure the person can open it. A link doesn’t grant access. If you can
-   change access, choose **Visibility** in the same menu:
+3. Make sure the person can open it — a link never grants access on its own. If
+   you can change access, choose **Visibility…** in the same menu:
 
    - **Restricted** shows the app only to the groups you select, plus its owner
-     and admins. A new app starts here with no groups, so at first only you and
-     the admins can open it.
-   - **Workspace** shows it to everyone who can sign in.
+     and admins. New apps start here with no groups, so only you and admins see
+     them until you add a group.
+   - **Workspace** opens the app to everyone who can sign in.
 
 ## Send a fixed copy
 
-Choose **Export** beside the filters and pick **PDF** or **PNG** for the whole
-app. For the rows behind one chart, use the chart’s own **Export** and choose
-**CSV**. In chat, open an answer’s **…** menu and choose **Download CSV**.
+Choose the **Export** (download) icon beside the filters and pick **Download
+PNG** or **Download PDF** for the whole app. To export a single chart, use that
+chart’s own **Export** icon and choose **CSV** for the underlying rows or
+**PNG** for the image. In chat, open an answer’s **…** menu and choose
+**Download CSV** or **Download PNG**.
 
 ## Before you share
 

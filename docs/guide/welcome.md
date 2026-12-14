@@ -17,16 +17,27 @@ Each number is defined once, so “net revenue” means the same thing in chat, 
 a dashboard and in an email alert. Nobody has to rebuild a spreadsheet every week
 to keep it that way.
 
-**Who can do this:** Anyone your workspace admin has added can [sign in](sign-in.md).
-Viewers read dashboards, change filters and ask questions. Editors also build
-and publish dashboards. Developers also connect the tools your numbers come from
-and define what each number counts. [Understand roles and access](access.md)
-shows how to tell which you are.
+## Where to start
+
+Anyone your workspace admin has added can [sign in](sign-in.md). What you can
+do depends on your [role and access](access.md):
+
+- **Reading dashboards and asking questions (Viewers):** Open **Home** for your
+  daily numbers, [ask a question in chat](ask-a-question.md), or
+  [open an app](use-an-app.md) and change its dates and filters.
+- **Building for your team (Editors):** [Turn a chat answer into a dashboard](build-an-app.md),
+  [group related apps into a hub](hubs.md), and [share them](share-an-app.md).
+  Everything stays in a draft until you publish.
+- **Connecting tools and defining metrics (Developers):** Follow
+  [How Dipper builds a pipeline](how-dipper-builds-a-pipeline.md) to connect
+  Shopify or other sources, shape reporting tables and define metrics.
+- **Managing people and workspace settings (Admins):** Add colleagues, organize
+  groups and scopes, and track AI usage in [Settings](workspace-settings.md).
 
 ## Get started with a question
 
-Choose **Ask** in the top right corner and type a question the way you’d ask
-a colleague:
+Choose **Ask** in the top right corner (or press **⌘J** / **Ctrl+J**) and type a
+question the way you’d ask a colleague:
 
 > How many orders did we get last week? Compare that with the week before.
 
@@ -34,21 +45,30 @@ You get a number or a chart, with the dates it covers and an **As of** time that
 tells you how current the data is. [Ask your first question](ask-a-question.md)
 walks you through checking an answer and following up.
 
+To jump anywhere quickly, click **Ask dipper or search…** in the top bar (or
+press **⌘K** / **Ctrl+K**). From one box you can open apps, hubs and metrics,
+run saved skills, or send a question straight to chat. Press **?** on any page
+to see all keyboard shortcuts.
+
 If your workspace has no **Ask** button, chat isn’t set up there. You can still
-read and filter every app shared with you.
+search, read and filter every app shared with you.
 
 ## Dipper vocabulary
 
+![One governed metric like Net revenue feeds a chart in chat, a dashboard app, and a tabbed Trading hub.](diagram:vocabulary)
+
 - A **metric** is a number your team has agreed how to count, such as orders or
-  net revenue. When two reports disagree, [check what the metric counts](metrics.md).
+  net revenue. When a dashboard and Shopify disagree,
+  [check what the metric counts](metrics.md).
 - A **chart** is one view of a metric: orders by day as a line, or revenue by
   sales channel as bars. Charts appear in chat answers and on dashboards.
   [Choose a chart](charts.md) helps you pick one.
 - An **app** is a page you come back to. Most apps are dashboards, which keep
   several charts together under one set of filters. A [spreadsheet](spreadsheets.md)
   is an app too.
-- A **hub** groups related apps into tabs, such as a Sales hub with one tab for
-  orders and another for returns.
+- A **hub** groups related apps into tabs with shared filters, such as a Sales
+  hub with one tab for orders and another for returns. See
+  [Group apps into a hub](hubs.md).
 
 In short: a metric is the definition, a chart shows it, and an app keeps charts
 together for your team.
@@ -61,25 +81,26 @@ together for your team.
 Want Dipper to do the checking? Set an [alert](alerts.md) for an email when a number
 crosses a threshold, or a [routine](routines.md) for a regular briefing in chat.
 
-## Make something for your team
+## Reuse and explain your work
 
-If you’re an editor, [turn an answer into a dashboard](build-an-app.md) and
-[share it](share-an-app.md). You work in a draft, so nothing reaches your
-colleagues until you publish.
+Before building from scratch, check [Discover](discover.md) for dashboard
+templates, saved questions and reusable skills your team already has. When a
+number needs extra explanation — like a late wholesale invoice or a flash sale —
+save it in [Context](context.md) or [record an event](events.md) so both your
+team and Dipper remember it.
 
 ## See where your data comes from
 
 [How Dipper builds a pipeline](how-dipper-builds-a-pipeline.md) explains how numbers
-get from a tool like Shopify into your charts. If you’re starting from scratch,
-it’s also the developer’s map for setting up a workspace. To see how current
-a number is, [check how fresh your data is](freshness.md).
+get from a tool like Shopify into your charts. To see how current a number is,
+[check how fresh your data is](freshness.md).
 
-## Troubleshooting
+## If you get stuck
 
 - **Can’t open your workspace?** [Check your sign-in options](sign-in.md).
   If you’re signed in but can’t see an app, ask its owner to check your access.
 - **A number looks wrong?** Start with [what the metric counts](metrics.md) and
   [how fresh the data is](freshness.md). Most surprises come from one of those two.
-- **What can Dipper do?** Ask “What can you do?” or name a task, like “How do I
-  share this chart?” Dipper can look up its own docs. What you can do depends
-  on your [access](access.md) and the tools connected to your workspace.
+- **Not sure whether Dipper can do something?** Ask in chat: “What can you do?”
+  or “How do I share this chart?” Dipper searches these same docs and answers
+  based on your [access](access.md) and the tools connected to your workspace.

@@ -21,24 +21,27 @@ page works on its own.
 2. Choose one of the options your workspace offers:
    - **Continue with Google:** choose the Google account that matches the
      email address your admin added.
-   - **Email me a link:** check the address in **Email**, then request a link.
-     Open the link in your inbox. It works **once, for five minutes**, so
-     request it when you’re ready to use it.
+   - **Email me a link:** enter your address in **Email** and choose **Email me
+     a link**. Open the link in your inbox — it works **once, for five minutes**,
+     so request it when you’re ready to sign in.
 3. You land on Home, where you can [choose the numbers you follow](home.md) or
-   [ask your first question](ask-a-question.md). If you started from a link to
-   a report, Dipper takes you to that report instead.
+   [ask your first question](ask-a-question.md). If you opened a link to a
+   specific dashboard or app, Dipper takes you straight there instead.
 
-If you’re signed out while viewing a report, sign in again and you return to
-the same report with the same filters.
+If your session expires while you’re looking at an app, signing in again brings
+you back to the same page with your filters intact.
 
 ## Troubleshooting
 
-- **“That email can’t sign in.”** Dipper doesn’t know the address. Check which
-  Google account you chose or which address you typed. A work and a personal
-  account are easy to mix up. If the address is right, ask an admin to
-  [add it](access.md#add-a-colleague).
+- **“That email can’t sign in to this Dipper. Ask an admin to add you.”** You’ll
+  see this when you choose **Continue with Google** with an account Dipper
+  doesn’t recognize — a personal Gmail and a work account are easy to mix up.
+  If the email address is right, ask an admin to [add it](access.md#add-a-colleague).
+- **No sign-in email arrived.** Check your spam folder and make sure you typed
+  your work email address. For privacy, Dipper shows the same confirmation even
+  if an address hasn’t been added yet, so ask an admin to confirm your address
+  is on the list if nothing shows up.
 - **The link expired or was already used.** Return to the sign-in page and
-  request another. If no email arrives, check your spam folder and the address
-  you typed.
-- **You’re signed in but can’t see a report.** Ask the person who shared it
-  to [check who can open the app](share-an-app.md).
+  request a fresh one.
+- **You’re signed in, but can’t see an app a colleague sent you.** Ask whoever
+  shared the link to [check who can open the app](share-an-app.md).

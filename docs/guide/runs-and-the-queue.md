@@ -16,14 +16,15 @@ detailed log and cancel a run.
 
 ## See what’s running
 
-1. Open **Data health** from your account menu, then choose **Runs**.
-2. Read the timeline. Runs take turns, and often only one or two go at once, so
-   a run that says **Queued** is waiting in line. Nothing is wrong with it. To
-   look closely at recent activity, choose **1 hour**.
-3. Open a row for details: when the run started, how long it took and what it
-   did.
-4. In the **Loads** table, look at each load’s last run. If one says **Failed**,
-   point at it, or move to it with Tab, to read why.
+1. Open **Data health** from your account menu. The **Runs** timeline sits at
+   the top of the page, with **Loads** below it.
+2. Read the timeline. Runs take turns — often only one or two go at once — so a
+   run marked **Queued** is simply waiting in line. Nothing is wrong with it.
+   To zoom in on recent activity, choose **1 hour**.
+3. Click any bar on the timeline for details: when the run started, how long it
+   took and what it did.
+4. Scroll down to **Loads** to check each source’s last run. If one says
+   **Failed**, hover over it (or focus it with Tab) to read why.
 
 A load that’s filling in past data, such as two years of old orders, works in
 batches. Its row groups the running and waiting batches together. Open the row
@@ -41,9 +42,10 @@ it finishes.
 
 ## Canceling a run
 
-Only developers can cancel a run. A waiting run that’s canceled never starts.
-A run canceled partway keeps whatever it had already loaded. Canceling
-doesn’t undo that.
+Only developers can cancel a run — open the run on the timeline, choose **Cancel
+this run…** and confirm with **Cancel run**. A waiting run that’s canceled never
+starts. A run canceled partway keeps whatever it already loaded; canceling
+doesn’t roll that back.
 
 ## Troubleshooting
 

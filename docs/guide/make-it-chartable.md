@@ -35,8 +35,8 @@ which groups should see it.
    the sample numbers, who has access and any warnings. Look closely at rules
    that include or exclude records, such as leaving out test orders.
 4. Publish. Then test it against something you trust. Ask Dipper for a number
-   you already know, such as last month’s order count, and compare it with the
-   original report. Finally, [check the freshness time](freshness.md).
+   you already know — like last month’s order count — and compare it with your
+   Shopify report. Finally, [check the freshness time](freshness.md).
 
 ## After you publish
 
@@ -53,5 +53,5 @@ the people who rely on it before you do.
   table. [Add one there](shape-tables.md) first.
 - **A colleague can’t see the numbers.** Check which groups you named and
   whether they’re in one. See [roles and access](access.md).
-- **The number doesn’t match the original report.** Compare dates, time zones
-  and exclusions before you assume the data is wrong.
+- **The number doesn’t match your source tool.** Compare dates, time zones and
+  exclusions before assuming the data is wrong.

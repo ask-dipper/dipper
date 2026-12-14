@@ -16,18 +16,21 @@ went and which past days are in.
 
 ## Start a load
 
-1. Open **Data health → Loads** and find the source. Check the refresh and each
-   audit separately — a successful refresh doesn’t fix a failed weekly audit.
-   Select any failed run to see why it stopped. Or ask: “Where do Shopify orders
-   load, and when did we last get new ones?”
+1. Open **Data health** from your account menu, scroll to **Loads** and find
+   the source. Check the refresh and each audit separately — a successful
+   refresh doesn’t fix a failed weekly audit. Select any failed run to see why
+   it stopped, or ask in chat: “Where do Shopify orders load, and when did we
+   last get new ones?”
 2. Decide whether you need history first. Some sources store their data one
-   day at a time. For those, a regular load only catches up on recent days. If
-   the source is new, or more than about a week behind, [load its history](load-history.md)
-   before you go on.
-3. Ask Dipper to run the load once, for example “Run the Shopify orders load
-   now.” It carries on from where the last run stopped, so you don’t pick dates.
-4. Stay in the conversation. Dipper tells you when the run ends and how it
-   went. Check the result in [Data health](runs-and-the-queue.md).
+   day at a time, and for those a regular load only catches up on recent days.
+   If the source is new, or more than about a week behind,
+   [load its history](load-history.md) first.
+3. Start the load. Choose **Run now** on that row in **Loads**, or ask Dipper in
+   chat: “Run the Shopify orders load now.” It picks up from where the last run
+   stopped, so you don’t need to choose dates.
+4. If you started it from chat, stay in the conversation — Dipper lets you know
+   when the run ends and how it went. You can also watch progress in
+   [Data health](runs-and-the-queue.md).
 
 With raw data in, the next steps are usually to [schedule the refresh](schedules.md)
 and [shape the tables](shape-tables.md) into something reports can use.

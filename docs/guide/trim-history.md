@@ -20,13 +20,15 @@ the removed period.
 
 ## Preview, then trim
 
-1. Open **Data health → Loads**, choose **History** under the load, then **Trim
-   older data**. Pick the first day to **keep**. To keep 2026 onwards, choose
-   January 1, 2026.
-2. Read the preview. It shows the source, the time zone, the cutoff, how many
-   rows would go and any warnings. Dipper also checks that rebuilding your
-   reports will remove their copies of those rows. Wait for both to finish. If
-   you’re trimming several sources, each gets its own preview.
+1. Open **Data health** from your account menu, scroll to **Loads** and choose
+   **History** beside the load. Under **Trim older data**, set **Keep from** to
+   the first day you want to **keep** — to keep 2026 onwards, choose January 1,
+   2026 — then choose **Preview trim**.
+2. Read the preview closely. It shows the source, the time zone, the cutoff,
+   how many rows would be removed and any warnings. Dipper also checks that
+   rebuilding your reporting tables will clear their copies of those rows. Wait
+   for both checks to finish. If you’re trimming several sources, each gets its
+   own preview.
 3. Make sure you know what the cutoff date means for this source.
 
    - **Shopify orders** are trimmed by order date, not by when they were last
@@ -58,9 +60,9 @@ Sheets can’t, even a Sheets tab that keeps daily copies.
 
 ## Troubleshooting
 
-- **The preview shows no warnings section at all.** Your loading service is too
-  old to trim safely. Ask whoever hosts your workspace to upgrade Pipelines
-  before you go further.
+- **Dipper tells you to upgrade Pipelines before trimming.** Your loading
+  service is too old to publish trim warnings for this source, so Dipper blocks
+  trimming upfront. Ask whoever hosts your workspace to upgrade Pipelines first.
 - **It says the deletion wasn’t verified.** Wait for the run to end, then choose
   **Preview trim again** for the saved cutoff. If that preview finds a receipt,
   the rows are already gone. Don’t confirm a second deletion.

@@ -53,7 +53,8 @@ the start date and row count so you know what you’re giving up.
 
 - **You need versions from before the snapshot existed.** A snapshot can’t
   rebuild them. Check whether the tool itself keeps a change log.
-- **Dipper won’t edit the snapshot.** It can change the watched columns only
-  when the snapshot has its own SQL file and lists those columns explicitly.
-  The key and the query can’t be edited. For a different key or query, create
-  a snapshot under a new name.
+- **Dipper won’t edit the snapshot.** Dipper can change watched columns on any
+  snapshot it created, and on older hand-written SQL snapshots that live in
+  their own file and list those columns explicitly. You can’t change a
+  snapshot’s unique key or source query after publishing — create a new snapshot
+  under a different name instead.

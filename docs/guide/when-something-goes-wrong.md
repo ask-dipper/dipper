@@ -8,15 +8,14 @@ commands: [run.list, run.get, run.logs, source.pipe.get, source.pipe.diagnose, s
 
 A run failed, or it’s been waiting all morning. This page takes you from the
 symptom to the likely cause and the next thing to try. You don’t have to read
-logs yourself. Dipper can read them and tell you what they say.
-
-**Who can do this:** Everyone can [see runs and their status](runs-and-the-queue.md). Reading
-detailed logs, testing connectors and fixing drafts takes a developer.
+logs yourself — Dipper can read them and explain what they say. Anyone can
+[see runs and their status](runs-and-the-queue.md); reading detailed logs,
+testing connectors and fixing drafts takes a developer.
 
 ## Find the run
 
-Start in **Data health → Runs** and find the run. Then follow the section that
-matches what you see.
+Open **Data health** from your account menu and find the run on the **Runs**
+timeline. Then jump to the section below that matches what you see.
 
 ## A load is waiting
 

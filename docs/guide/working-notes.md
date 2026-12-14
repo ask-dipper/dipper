@@ -43,7 +43,7 @@ The seven days run from when the note was made. Editing it doesn’t reset them.
 If the finding turns out to matter, save it as a proper note before the working
 note expires.
 
-## Troubleshooting
+## Common questions
 
 - **The note is gone.** It expired after seven days, or you removed the
   conversation it came from, which clears the note early.

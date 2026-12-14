@@ -19,18 +19,21 @@ earlier, load missing days and cancel a history load.
 
 ## Load the missing days
 
-1. Open **Data health → Loads** and choose **History** under the load’s name.
-   You’ll see the first and last dates, the days already loaded and any gaps.
+1. Open **Data health** from your account menu, scroll to **Loads** and choose
+   **History** beside the load’s name. You’ll see the first and last dates,
+   which days are already loaded and any gaps.
 2. If you need data from before the current start date, choose **Extend
-   history**, or ask Dipper to move the start date earlier. Check the date
-   before you save it. Saving only moves the date. It doesn’t load anything.
-3. Choose **Load history** and set the first and last days. Dipper shows how
-   many days that is and how many runs it will take. Read those numbers, then
-   confirm. Days that are already loaded are skipped unless you ask to load
-   them again.
+   history…** (or ask Dipper to move the start date earlier). Check the date
+   before you save it — saving only widens the range and doesn’t load anything
+   yet.
+3. Under **Load history**, set the first and last days you want. Dipper shows
+   how many days that covers and roughly how many runs it will take, skipping
+   days already loaded unless you ask to reload them. Check those numbers, then
+   choose the **Load** button to start.
 4. Let it work. Each run loads a few days and [waits its turn](runs-and-the-queue.md)
-   with everything else. Follow progress in **History** or in the chat that
-   started it. Choose **Cancel** if you need to stop.
+   in the queue. Follow progress in **History** or in the chat that started it.
+   If you need to stop partway, choose **Cancel this history load…** and confirm
+   with **Cancel history load**.
 5. For a brand-new source, finish with [a regular load](load-data.md). That
    brings the rest of its tables up to date.
 

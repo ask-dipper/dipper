@@ -40,21 +40,25 @@ takes an editor or developer who can edit that app.
 
    Check that the selection shown with your message is the one you meant
    before you send it.
-6. If **Review draft** appears, your edit touched a result other people rely on.
-   Review the before and after values, then choose **Publish**.
+6. If **Review draft** appears, your edit touched a **protected result** — a
+   named output range that dashboards or colleagues depend on. Check the before
+   and after values, then choose **Publish**.
 
-To work from a file instead, choose **Upload CSV**. You get an editable copy of
-the file as it is today. It has no link back to the original.
+To bring in a local file instead, open the same **+** menu beside the sheet
+tabs, choose **Upload CSV**, pick your file and choose **Import sheet**. That
+gives you an editable copy as of today, with no live link back to the original.
 
 ## Which edits need review
 
-Most edits save as you make them: formatting, scratch calculations and formulas
-nothing else depends on. An edit that changes a protected result goes into
-a shared draft instead, even when the cell you changed is on another tab. Other
-people keep seeing the published result until you publish.
+![Read-only warehouse tabs feed formulas on your editable plan sheet. Ordinary edits save right away, while edits affecting a protected result open a Review draft before publishing.](diagram:workbook-flow)
 
-Discarding that draft restores the published result. It doesn’t undo the
-ordinary edits that already saved.
+Ordinary edits — formatting, scratch calculations and formulas nothing else
+depends on — save straight away. Any edit that changes a protected result goes
+into a shared draft instead, even if the cell you changed lives on another tab.
+Everyone else keeps seeing the published numbers until you publish.
+
+Discarding that draft restores the published result without undoing the ordinary
+edits that already saved.
 
 ## Troubleshooting
 

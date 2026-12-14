@@ -26,11 +26,14 @@ write and review workspace notes that stand on their own.
 
 1. Open **Discover → Context** and choose **New note**. Write the note or import
    a Markdown file.
-2. Choose its type and its **home**, the place the note belongs, such as one
-   dashboard or the whole workspace. Check who’ll be able to read it.
-3. Decide how Dipper uses it. **Reference** means Dipper looks it up when it’s
-   relevant. **Always include** means Dipper follows it every time that home
-   applies, so keep it for firm rules. Preview the note, then save it.
+2. Choose its **type** — such as *Observation*, *Decision*, *Convention*,
+   *Preference*, *Reference*, *Instruction*, *Checklist* or *Note* — and its
+   **home**, the place it belongs (a single dashboard, the whole workspace, or
+   **Personal** for just you). Check who’ll be able to read it.
+3. Decide how Dipper uses it. **Reference** (shown as **When relevant** once
+   saved) means Dipper pulls it in when the topic comes up. **Always include**
+   means Dipper follows it every time that home applies, so save it for firm
+   rules. Preview the note, then save it.
 4. Verify it. Open the note and choose **Verify**, record what you checked and
    set a review date within the next 180 days. If you find evidence against
    a note, choose **Dispute** instead. A disputed or overdue note needs
@@ -81,17 +84,13 @@ visible only to you. An approved suggestion becomes an ordinary unverified note.
 - [Review Context health](context-health.md) to find notes that are overdue,
   disputed or pointing at something that no longer exists.
 
-## Editing, removing and storing notes
+## Editing, removing and exporting notes
 
-Editing a note’s claim creates a new version, and the new version starts
-unverified. Removing a note removes its history too, so remove one only when
-nobody needs the record. You can download a note as Markdown first. Personal
-notes are never included when shared notes are downloaded together.
-
-For whoever hosts your workspace: Dipper keeps notes, evidence and history in
-its own notes database, `library/library.sqlite` in the Dipper data directory,
-separate from your workspace’s shared files. Treat that file and its backups as
-private data.
+Editing a note’s claim creates a new version, and that new version starts
+unverified until someone checks it again. Removing a note deletes its history
+too, so remove one only when nobody needs the record. You can download any note
+as Markdown first. Personal notes stay private and are never included when
+shared notes are exported together.
 
 ## Troubleshooting
 

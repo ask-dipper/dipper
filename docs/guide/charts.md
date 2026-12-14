@@ -16,38 +16,44 @@ takes an editor or developer who can edit that app.
 
 ## Ask for the chart you need
 
+![Dipper’s eight governed chart types: KPI, Line, Bar, Stacked bar, Combo, Scatter, Driver tree, and Table.](diagram:chart-types)
+
 1. Say what you want to compare. Name the [metric](metrics.md), the period and
    how to split it. For example:
 
    > Show orders by channel for the last four complete weeks. Which channels grew?
 
-2. If the chart Dipper picks doesn’t show what you’re after, ask for another.
-   “Show that as bars” is enough. Here’s what each chart is good at:
+2. If the chart Dipper picks doesn’t make the point clear, just ask for another
+   — “Show that as bars” is enough. Here’s when each type shines:
 
-   - **Line:** how something changes over time. “Orders per week for each
-     channel” shows which channels are rising and which are falling.
+   - **KPI (single number):** one headline figure, with a period comparison and
+     optional sparkline — great for the top row of a dashboard.
+   - **Line:** how a number changes over time. “Orders per week for each
+     channel” shows at a glance which channels are growing and which are slipping.
    - **Bar:** how categories compare. “Total orders by channel last month” shows
-     your biggest channel at a glance. Ask for horizontal bars if the labels
-     are long, as product names often are.
+     your biggest channel right away. Ask for horizontal bars when labels are
+     long, like product names.
    - **Stacked bar or area:** how the parts add up to a total. Ask for
-     percentages if you care about each channel’s share more than its size.
+     percentages if you care more about each channel’s share than its raw size.
+   - **Combo (bars and lines):** two metrics with different scales on one chart,
+     such as daily order count as bars with average order value as a line.
    - **Scatter:** how two numbers relate, with a dot for each product or
-     customer. Units sold against revenue shows which products sell often but
-     earn little.
+     customer. Units sold against revenue quickly spots products that sell often
+     but earn little.
+   - **Driver tree (dashboards only):** breaks one headline metric into the
+     factors that produce it, such as revenue split into sessions, conversion
+     rate and average order value.
    - **Table:** exact values, or the rows behind a chart.
 
-3. Check the numbers behind the picture. Ask “Show that as a table” or use
-   **View as table** in the answer’s **…** menu. On an app, select a name in
-   a chart’s legend to hide that series or show it again. This helps when one
-   large channel flattens all the others.
+3. Check the numbers behind the picture. Ask “Show that as a table” or choose
+   **View as table** in the answer’s **…** menu. On an app, click a name in a
+   chart’s legend to hide or show that series — handy when one big channel
+   flattens all the others. Hiding a series only changes your view until the page
+   reloads.
 
-## When you change a chart
-
-Asking for another chart of the same answer doesn’t fetch new data. Dipper
-redraws the rows it already has when it can identify them. If you want orders
-placed since then, ask for fresh data.
-
-Hiding a series changes only your view, and only until the page reloads.
+Asking for a different chart of the same answer doesn’t re-query your warehouse
+when Dipper already has the rows it needs — it just redraws them. If you want
+orders placed since your first question, ask Dipper to pull fresh data.
 
 ## Troubleshooting
 

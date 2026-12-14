@@ -24,7 +24,8 @@ export function searchDocs<T extends { name?: string; title: string; text: strin
     if (heading === phrase || name === phrase || (overview && name === "welcome")) {
       return Infinity;
     }
-    const bonus = heading.includes(phrase) ? 4 : Number(text.toLowerCase().includes(phrase));
+    const normalized = text.toLowerCase().replace(/\s+/gu, " ");
+    const bonus = heading.includes(phrase) ? 4 : Number(normalized.includes(phrase));
     // A guide may include several tasks, each under its own heading.
     const tasks = text.match(/^## .+$/gmu) ?? [];
     return bonus + textRank([title, name, ...tasks].join(" "), text, terms);

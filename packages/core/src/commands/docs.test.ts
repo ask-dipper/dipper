@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { guidePages } from "../guide/pages.ts";
+import { searchDocs } from "../guide/search.ts";
 import { runCommand } from "../registry.ts";
 import { contextIn } from "./client-repo.ts";
 
@@ -46,6 +47,10 @@ describe("docs.search", () => {
     ["remove a source", "remove-a-source"],
     ["track changes to a row", "snapshots"],
     ["upload a CSV", "seeds"],
+    ["group apps into a hub", "hubs"],
+    ["manage workspace settings", "workspace-settings"],
+    ["record an event", "events"],
+    ["explore lineage on the Data page", "browse-data"],
   ])("finds the specific task for '%s' before a broad guide", async (query, article) => {
     expect(await runCommand("docs.search", { query }, developer)).toHaveProperty(
       "result.pages.0.name",
@@ -70,6 +75,14 @@ describe("docs.search", () => {
       ok: true,
       result: { pages: [], commands: [] },
     });
+  });
+
+  it("matches exact phrases even when wrapped across Markdown lines", () => {
+    const hits = searchDocs(
+      [{ name: "welcome", title: "Welcome", text: "Ask in chat: “What can you\n  do?”" }],
+      "What can you do?",
+    );
+    expect(hits.map(({ name }) => name)).toEqual(["welcome"]);
   });
 
   it("omits restricted pages even in a topic listing and checks the connection before ranking commands", async () => {

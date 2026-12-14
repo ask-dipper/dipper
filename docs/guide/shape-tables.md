@@ -76,8 +76,9 @@ refuses while anything else still reads it.
 - **Someone changed the file outside Dipper.** Your draft is now out of date.
   Discard it and start from the current version, or it will overwrite their
   change.
-- **A definition was removed but its table is still there.** Open **Data →
-  Models** and choose **Clean up removed model** when it’s offered. Check the
-  table name and confirm. Dipper blocks the cleanup if anything still reads the
-  table. If the cleanup run isn’t supported, ask whoever hosts your workspace to
-  update Pipelines.
+- **A definition was removed but its table is still there.** Open **Data** from
+  your account menu, switch to the **Models** tab (visible once your workspace
+  has at least one reporting table) and choose **Clean up removed model…** when
+  it’s offered. Check the table name and confirm. Dipper blocks the cleanup if
+  anything still reads the table. If the cleanup run isn’t supported, ask
+  whoever hosts your workspace to update Pipelines.

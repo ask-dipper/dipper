@@ -16,20 +16,20 @@ confirming that a field a note mentions still exists in a connected tool.
 
 ## Review the list
 
-1. Open your account menu and choose **Context health**. It sits beside **Data
-   health**.
-2. Work through the list. Each entry gives its reason: the review date has
+1. Open your account menu and choose **Context health** (right below **Data
+   health**).
+2. Work through the list. Each entry tells you why it’s flagged: the review date
    passed, someone disputed the claim, or a link is broken. Filter by reason or
    note type if the list is long.
-3. Fix what you can.
+3. Fix what you can:
 
-   - **An overdue or disputed claim:** read when it was last checked, check it
-     again against current data and [verify the note](context.md).
+   - **An overdue or disputed claim:** check when it was last verified, confirm
+     it against current data and [verify the note](context.md).
    - **A broken link:** update the note, or choose **Mark reviewed** to
-     acknowledge that the link is gone.
+     acknowledge that the linked item is gone.
 
-4. If you’d like to go through the list in chat, type `/review-context`. To get
-   a weekly reminder, choose **Schedule a digest** and confirm the
+4. Prefer to work through the list conversationally? Type `/review-context` in
+   chat. To get a weekly reminder, choose **Schedule a digest** and confirm the
    [routine](routines.md) Dipper proposes.
 
 ## What reviewing and reminders do

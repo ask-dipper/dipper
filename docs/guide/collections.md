@@ -25,14 +25,15 @@ other steps while you wait for help.
    optional step you don’t need.
 3. If a step needs data your workspace doesn’t have, [request developer help](discover.md#request-developer-help)
    and move on to the next step.
-4. Check each result yourself, then choose **Verify result** and record what you
-   saw. For a low-stock alert, that means reading which products it named, not
-   just noting that the test ran. If you change your mind about a step, **Revise
-   choice** clears its result so you can check it again.
+4. Check each result yourself, then choose **Verify result**, jot down what you
+   saw and choose **Confirm result**. For a low-stock alert, that means checking
+   which products it actually flagged, not just noting that the test ran. If you
+   change your mind about a step later, **Revise choice** clears its result so
+   you can check it again.
 
-You don’t have to finish in one sitting. Choose **Resume setup** on the
-collection, reopen the checklist from **Library**, or ask Dipper to continue it
-in a new chat.
+You don’t have to finish in one sitting. Choose **Resume setup** on the featured
+collection card, reopen the checklist from **Library**, or choose **Continue in
+chat** inside the checklist to pick back up with Dipper.
 
 To design your own, choose **New collection** and add a result for each Discover
 item you want to include.
