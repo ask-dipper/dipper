@@ -202,7 +202,7 @@ function Row({ thing, words, isNew, onPress, onHide }: RowProps): ReactNode {
             {title}
           </span>
           {isNew ? (
-            <span className="rounded-full bg-brand-tint px-2 py-px text-[11.5px] font-semibold text-brand-strong">
+            <span className="rounded-full bg-brand-tint px-2 py-px text-[11px] font-semibold text-brand-strong">
               New
             </span>
           ) : null}

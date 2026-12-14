@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Data lineage is easier to read: wires are darker and stay one colour, a selected card keeps its stale or failed border, names that start the same show their different endings, the focus card scrolls into view, and a search with no match offers to clear it or search the whole stack. When Dagster is off it says why raw tables are hidden. Small badge and caption text across the app now uses two sizes, 11px and 12.5px. Upgrade step: none.
+
 - Data health no longer lists Lake Move and Lake Rollback as loads, so nobody starts a lake move with Run now. Upgrade step: none.
 
 - Breaking: Discover shows active connectors first, then groups the rest by key status. Connector listings now include a `connector` summary with `active`, `total` and `key`. Their `status` reports key presence instead of unused counts. Upgrade step: reload open Discover tabs, allow the new field in strict catalogue readers and use `connector.get` for source dependencies.

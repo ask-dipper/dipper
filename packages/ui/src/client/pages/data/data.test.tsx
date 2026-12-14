@@ -535,14 +535,14 @@ test("shows the lineage switch on Cubes only when layers are enabled", async () 
   const { api, asked } = acme();
   const { unmount } = render(<DataPage api={api} />);
   await screen.findByRole("table");
-  expect(screen.queryByRole("button", { name: "lineage" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Lineage" })).toBeNull();
   expect(asked).toHaveLength(1);
   unmount();
 
   window.history.replaceState(null, "", "/data/orders");
   render(<DataPage api={api} layers />);
-  expect(await screen.findByRole("button", { name: "rows" })).toBeDefined();
-  expect(screen.getByRole("button", { name: "lineage" })).toBeDefined();
+  expect(await screen.findByRole("button", { name: "Rows" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Lineage" })).toBeDefined();
 });
 
 test("opens Cubes on ?view=lineage without querying rows until rows is chosen", async () => {
@@ -554,7 +554,7 @@ test("opens Cubes on ?view=lineage without querying rows until rows is chosen", 
   expect(getLineage).toHaveBeenCalledOnce();
   expect(asked).toHaveLength(0);
 
-  fireEvent.click(screen.getByRole("button", { name: "rows" }));
+  fireEvent.click(screen.getByRole("button", { name: "Rows" }));
   await screen.findByRole("table");
   expect(asked).toHaveLength(1);
   expect(window.location.search).toBe("");

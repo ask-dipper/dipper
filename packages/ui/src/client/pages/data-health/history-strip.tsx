@@ -112,7 +112,7 @@ export function DaysStrip({ days, run, label }: StripProps): ReactNode {
           <StripPiece key={piece.from} piece={piece} days={days} />
         ))}
       </div>
-      <div aria-hidden className="relative h-4 text-[11.5px] leading-4 text-fg-3 tabular-nums">
+      <div aria-hidden className="relative h-4 text-[12.5px] leading-4 text-fg-3 tabular-nums">
         <span className="absolute left-0">{monthWords(days.first)}</span>
         {years.map((day) =>
           placeOf(day, days) < 8 || placeOf(day, days) > 92 ? null : (

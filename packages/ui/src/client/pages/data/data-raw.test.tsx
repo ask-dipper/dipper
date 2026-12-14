@@ -53,7 +53,7 @@ test("reads a table's rows once, asking for that table alone", async () => {
 test("switches from the rows to the columns as the warehouse has them", async () => {
   render(<RawPage api={acme()} load="shopify_orders_dlt_load" />);
   await screen.findByText("dana@example.com");
-  fireEvent.click(screen.getByRole("button", { name: "columns" }));
+  fireEvent.click(screen.getByRole("button", { name: "Columns" }));
   const rows = within(screen.getByRole("table")).getAllByRole("row");
   expect(rows).toHaveLength(11);
   expect(rows[3]?.textContent).toBe("CREATED_ATTIMESTAMP_TZ");
@@ -67,7 +67,7 @@ test("still shows listed columns when the row sample fails", async () => {
   });
   render(<RawPage api={api} load="shopify_orders_dlt_load" />);
   expect(await screen.findByText("The warehouse could not read the sample.")).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "columns" }));
+  fireEvent.click(screen.getByRole("button", { name: "Columns" }));
   expect(screen.getByRole("rowheader", { name: /^CREATED_AT/u })).toBeDefined();
   expect(screen.getByRole("table").textContent).toContain("TIMESTAMP_TZ");
 });
@@ -117,7 +117,7 @@ test("switches a raw table to lineage", async () => {
     />,
   );
   await screen.findByText("dana@example.com");
-  fireEvent.click(screen.getByRole("button", { name: "lineage" }));
+  fireEvent.click(screen.getByRole("button", { name: "Lineage" }));
   expect(await screen.findByRole("region", { name: "Staging" })).toBeDefined();
   expect(window.location.search).toBe("?view=lineage");
 });
@@ -132,7 +132,7 @@ test("opens Raw tables on ?view=lineage without querying sample rows until rows 
   expect(await screen.findByRole("region", { name: "Staging" })).toBeDefined();
   expect(lookAtRaw.mock.calls).toEqual([["shopify_orders_dlt_load"]]);
 
-  fireEvent.click(screen.getByRole("button", { name: "rows" }));
+  fireEvent.click(screen.getByRole("button", { name: "Rows" }));
   await screen.findByText("dana@example.com");
   expect(lookAtRaw.mock.calls).toEqual([
     ["shopify_orders_dlt_load"],

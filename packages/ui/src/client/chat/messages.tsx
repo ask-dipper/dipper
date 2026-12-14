@@ -397,7 +397,7 @@ function DiscoveryLine({ activity }: { readonly activity: DiscoveryActivity }): 
       return (
         <li>
           Preloaded {counted(activity.commands.length, "command")}
-          <div className="font-mono text-[11.5px] text-fg-3">{listed(activity.commands)}</div>
+          <div className="font-mono text-[12.5px] text-fg-3">{listed(activity.commands)}</div>
         </li>
       );
     case "ranked":

@@ -38,7 +38,7 @@ export function BuildStrip({ load, clock, edits, getRun }: BuildStripProps): Rea
             <span className="text-[13.5px] font-medium text-foreground" title={load.name}>
               {load.title}
             </span>
-            <span className="rounded-chip bg-sunken px-2 py-0.5 text-[11.5px] font-medium text-fg-2">
+            <span className="rounded-chip bg-sunken px-2 py-0.5 text-[11px] font-medium text-fg-2">
               {way.title}
             </span>
           </div>

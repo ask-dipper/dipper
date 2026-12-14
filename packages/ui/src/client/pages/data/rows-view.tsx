@@ -23,11 +23,18 @@ interface ViewSwitchProps {
   readonly columns?: number;
 }
 
+const VIEW_LABELS: Readonly<Record<View, string>> = {
+  rows: "Rows",
+  columns: "Columns",
+  changes: "Changes",
+  sql: "SQL",
+  lineage: "Lineage",
+};
+
 function labelOf(view: View, columns: number): string {
-  if (view === "sql") {
-    return "SQL";
-  }
-  return view === "columns" && columns > 0 ? `columns · ${formatCount(columns)}` : view;
+  return view === "columns" && columns > 0
+    ? `Columns · ${formatCount(columns)}`
+    : VIEW_LABELS[view];
 }
 
 /** Rows or Columns, and Changes for a model with a draft. */

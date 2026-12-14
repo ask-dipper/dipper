@@ -63,7 +63,7 @@ function Metrics({ preview, metrics, all }: MetricsProps): ReactNode {
     <div className="min-w-0 overflow-x-auto">
       <table className="w-full text-[13px]">
         {total === null ? null : (
-          <thead className="text-[11.5px] text-fg-3">
+          <thead className="text-[12.5px] text-fg-3">
             <tr>
               <th scope="col" className="pb-1 text-left font-medium">
                 Metric
@@ -101,7 +101,7 @@ function Metrics({ preview, metrics, all }: MetricsProps): ReactNode {
                   </td>
                 ) : null}
                 {total === null ? null : (
-                  <td className="py-2 pl-3 text-right align-middle text-[15px] font-semibold tabular-nums">
+                  <td className="py-2 pl-3 text-right align-middle text-[14px] font-semibold tabular-nums">
                     {column === undefined || row === undefined
                       ? "–"
                       : formatCell(row[column.name] ?? null, column)}
