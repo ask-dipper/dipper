@@ -16,7 +16,6 @@ interface LineageControlsProps {
   readonly onToggleFreshness: () => void;
   readonly dagsterConnected: boolean;
   readonly dagsterWarning?: string | undefined;
-  readonly summary: string;
   readonly onRefresh?: (() => void) | undefined;
 }
 
@@ -45,16 +44,13 @@ function FreshnessToggle({
   );
 }
 
-function ControlsSummary({
-  summary,
+function RefreshButton({
   onRefresh,
 }: {
-  readonly summary: string;
   readonly onRefresh?: (() => void) | undefined;
 }): ReactNode {
   return (
     <div className="ml-auto flex items-center gap-2">
-      <span className="text-[12px] text-fg-3 tabular-nums">{summary}</span>
       {onRefresh === undefined ? null : (
         <button
           type="button"
@@ -70,6 +66,17 @@ function ControlsSummary({
   );
 }
 
+// Says in plain words why raw tables are missing, with Dagster's own reason when it gave one.
+function DagsterNote({ warning }: { readonly warning: string | undefined }): ReactNode {
+  return (
+    <p className="basis-full text-[12.5px] text-fg-2">
+      {warning === undefined
+        ? "Raw tables are hidden because Dagster isn't connected. This shows lineage from your files."
+        : `Raw tables are hidden because Dagster didn't answer: ${warning}`}
+    </p>
+  );
+}
+
 export function LineageControls({
   scope,
   onScope,
@@ -79,7 +86,6 @@ export function LineageControls({
   onToggleFreshness,
   dagsterConnected,
   dagsterWarning,
-  summary,
   onRefresh,
 }: LineageControlsProps): ReactNode {
   return (
@@ -95,19 +101,18 @@ export function LineageControls({
         ]}
       />
 
-      <SearchBox label="Filter across layers…" words={search} onWords={onSearch} className="w-56" />
+      <SearchBox
+        label={scope === "connected" ? "Filter connected items…" : "Filter the whole stack…"}
+        words={search}
+        onWords={onSearch}
+        className="w-56"
+      />
 
       <FreshnessToggle showFreshness={showFreshness} onToggleFreshness={onToggleFreshness} />
 
-      {!dagsterConnected ? (
-        <span className="text-[12px] text-fg-3">
-          {dagsterWarning === undefined
-            ? "Dagster off · raw → staging hidden"
-            : "Dagster unavailable · showing file lineage"}
-        </span>
-      ) : null}
+      <RefreshButton onRefresh={onRefresh} />
 
-      <ControlsSummary summary={summary} onRefresh={onRefresh} />
+      {dagsterConnected ? null : <DagsterNote warning={dagsterWarning} />}
     </div>
   );
 }

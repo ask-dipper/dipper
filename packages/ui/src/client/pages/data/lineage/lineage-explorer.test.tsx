@@ -81,15 +81,44 @@ describe("LineageExplorer", () => {
     expect(onFocusNode).toHaveBeenCalledTimes(2);
   });
 
-  it("filters across layers by search text and shows an empty state", () => {
+  it("filters by search text and offers a way out when nothing matches", () => {
     renderExplorer();
-    const box = screen.getByRole("searchbox", { name: "Filter across layers…" });
+    const box = screen.getByRole("searchbox", { name: "Filter connected items…" });
     fireEvent.change(box, { target: { value: "margin" } });
     expect(screen.getByRole("button", { name: /Margins/u })).toBeDefined();
     expect(screen.queryByRole("button", { name: /Orders/u })).toBeNull();
 
-    fireEvent.change(box, { target: { value: "zebra" } });
+    fireEvent.change(box, { target: { value: "sessions" } });
+    expect(screen.getByText("Nothing connected to this item matches “sessions”.")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Search the whole stack" }));
+    expect(screen.getByRole("button", { name: /Shopify sessions/u })).toBeDefined();
+
+    const wide = screen.getByRole("searchbox", { name: "Filter the whole stack…" });
+    fireEvent.change(wide, { target: { value: "zebra" } });
     expect(screen.getByText("No items match “zebra”.")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(screen.getByRole("button", { name: /Margins/u })).toBeDefined();
+  });
+
+  it("marks the selected card and keeps its stale warning", () => {
+    renderExplorer();
+    fireEvent.click(screen.getByRole("button", { name: "Freshness" }));
+    const costsCard = screen.getByRole("button", { name: /stg_shopify_costs__sale_costs/u });
+    expect(costsCard.getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.click(costsCard);
+    expect(costsCard.getAttribute("aria-pressed")).toBe("true");
+    expect(within(costsCard).getByText(/Stale/u)).toBeDefined();
+    expect(costsCard.className).toContain("border-warning");
+    expect(screen.getByRole("button", { name: /^fct_sales, model, .*focus/u })).toBeDefined();
+  });
+
+  it("names a cube's kind once in the inspector", () => {
+    renderExplorer();
+    fireEvent.click(screen.getByRole("button", { name: /^Margins/u }));
+    const inspector = screen.getByRole("region", { name: "Selected: Margins" });
+    expect(within(inspector).queryByText("Cube · Cube")).toBeNull();
+    expect(within(inspector).getByText("Cube")).toBeDefined();
   });
 
   it("toggles Freshness badges and propagates downstream stale input status", () => {
@@ -108,7 +137,7 @@ describe("LineageExplorer", () => {
 
   it("shows a fallback notice when Dagster is disconnected", () => {
     renderExplorer({ graph: SAMPLE_LINEAGE_NO_DAGSTER, focusId: "model:fct_orders" });
-    expect(screen.getByText("Dagster unavailable · showing file lineage")).toBeDefined();
+    expect(screen.getByText(/Raw tables are hidden because Dagster didn.t answer/u)).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: /fct_orders/u }));
     const inspector = screen.getByLabelText("Selected: fct_orders");
     expect(within(inspector).queryByText(/shopify_orders_dlt_load/u)).toBeNull();

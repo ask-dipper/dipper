@@ -35,7 +35,7 @@ function acme() {
 test("Models reads the models and the cleaned tables once", async () => {
   const { api, listModels, listCleanedTables } = acme();
   render(<ModelsPage api={api} model="fct_sales" />);
-  await screen.findByRole("button", { name: "columns · 6" });
+  await screen.findByRole("button", { name: "Columns · 6" });
   expect(listModels).toHaveBeenCalledOnce();
   expect(listCleanedTables).toHaveBeenCalledOnce();
 });
@@ -46,7 +46,7 @@ test("moving between the layers reads the models once", async () => {
   const { rerender } = render(layer(<DataPage api={api} layers />));
   await screen.findByRole("navigation", { name: "Layers of data" });
   rerender(layer(<ModelsPage api={api} model="fct_sales" />));
-  await screen.findByRole("button", { name: "columns · 6" });
+  await screen.findByRole("button", { name: "Columns · 6" });
   rerender(layer(<ModelsPage api={api} layer="staging" />));
   await screen.findByRole("link", { current: "page", name: /Staging/ });
   rerender(layer(<RawPage api={api} />));
@@ -73,8 +73,8 @@ test("lazily loads lineage once when opened and reuses it across layers", async 
   const { api, getLineage } = acme();
   const layer = (page: ReactNode) => <LayersKnown api={api}>{page}</LayersKnown>;
   const { rerender } = render(layer(<DataPage api={api} cube="orders" layers />));
-  fireEvent.click(await screen.findByRole("button", { name: "lineage" }));
-  expect(await screen.findByRole("region", { name: "Apps & Alerts" })).toBeDefined();
+  fireEvent.click(await screen.findByRole("button", { name: "Lineage" }));
+  expect(await screen.findByRole("region", { name: "Apps & alerts" })).toBeDefined();
   expect(getLineage).toHaveBeenCalledOnce();
 
   rerender(layer(<ModelsPage api={api} model="fct_sales" />));

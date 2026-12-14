@@ -87,7 +87,7 @@ function Trend({ preview, table }: { preview: MetricPreviewResult; table: Table 
         previous={nowByMonth(preview, table).map((v) => (typeof v === "number" ? v : null))}
         className="h-12"
       />
-      <figcaption className="flex justify-between text-[11.5px] text-fg-3 tabular-nums">
+      <figcaption className="flex justify-between text-[12.5px] text-fg-3 tabular-nums">
         <span>{monthOf(table, first)}</span>
         <span>{monthOf(table, last)}</span>
       </figcaption>

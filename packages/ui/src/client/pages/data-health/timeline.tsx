@@ -97,7 +97,7 @@ function Axis({ ticks, window }: { readonly ticks: readonly Tick[]; readonly win
       {clear.map(({ at, label }) => (
         <span
           key={at}
-          className="absolute -translate-x-1/2 text-[11.5px] whitespace-nowrap text-fg-3 tabular-nums"
+          className="absolute -translate-x-1/2 text-[12.5px] whitespace-nowrap text-fg-3 tabular-nums"
           style={{ left: `${String(placeOf(at, window))}%` }}
         >
           {label}

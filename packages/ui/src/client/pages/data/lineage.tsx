@@ -11,7 +11,7 @@ import type { Step } from "./model-view.ts";
 const NAMED = 3;
 
 const CHIP =
-  "inline-flex h-6 items-center rounded-chip bg-sunken px-2 font-mono text-[11.5px] text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring";
+  "inline-flex h-6 items-center rounded-chip bg-sunken px-2 font-mono text-[11px] text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring";
 
 function StepName({ step }: { step: Step }): ReactNode {
   return step.href === undefined ? (

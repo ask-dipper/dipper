@@ -10,7 +10,7 @@ import {
   type LineageLayer,
   type LineageNode,
 } from "@dipper/core/browser";
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
 import type { Clock } from "../../../data/clock.ts";
 import { LineageCard } from "./lineage-card.tsx";
@@ -65,24 +65,20 @@ function buildColumns(nodes: readonly LineageNode[]) {
   })).filter((col) => col.nodes.length > 0);
 }
 
+// One neutral wire colour in both scopes: a trace shows by weight and opacity, amber means stale.
 function edgeStrokeClass({
   isStale,
   inSelection,
   hasSelection,
-  scope,
 }: {
   readonly isStale: boolean;
   readonly inSelection: boolean;
   readonly hasSelection: boolean;
-  readonly scope: ExploreScope;
 }): string {
   if (isStale) {
     return "stroke-warning";
   }
-  if (hasSelection && inSelection) {
-    return "stroke-foreground";
-  }
-  return scope === "all" ? "stroke-brand" : "stroke-line-strong";
+  return hasSelection && inSelection ? "stroke-foreground" : "stroke-fg-3";
 }
 
 function EdgeLayer({
@@ -92,7 +88,6 @@ function EdgeLayer({
   staleEdgeIds,
   hasSelection,
   activeEdgeIds,
-  scope,
 }: {
   readonly paths: readonly MeasuredPath[];
   readonly clipPath: string | undefined;
@@ -100,7 +95,6 @@ function EdgeLayer({
   readonly staleEdgeIds: ReadonlySet<string>;
   readonly hasSelection: boolean;
   readonly activeEdgeIds: ReadonlySet<string>;
-  readonly scope: ExploreScope;
 }): ReactNode {
   return (
     <svg
@@ -111,8 +105,8 @@ function EdgeLayer({
       {paths.map((item) => {
         const isStale = showFreshness && staleEdgeIds.has(item.edge.id);
         const inSelection = !hasSelection || activeEdgeIds.has(item.edge.id);
-        const strokeClass = edgeStrokeClass({ isStale, inSelection, hasSelection, scope });
-        const opacity = inSelection ? (isStale ? "opacity-95" : "opacity-80") : "opacity-15";
+        const strokeClass = edgeStrokeClass({ isStale, inSelection, hasSelection });
+        const opacity = inSelection ? (isStale ? "opacity-95" : "opacity-80") : "opacity-30";
         return (
           <path
             key={item.id}
@@ -213,8 +207,8 @@ function ColumnList({
 
   return (
     <section aria-label={col.label} className="relative z-10 flex w-[212px] shrink-0 flex-col">
-      <header className="flex shrink-0 items-center justify-between px-1 pb-2 text-[11.5px] font-semibold text-fg-3">
-        <span className="inline-flex items-center gap-1.5 uppercase tracking-wide">
+      <header className="flex shrink-0 items-center justify-between px-1 pb-2 text-[12.5px] font-semibold text-fg-2">
+        <span className="inline-flex items-center gap-1.5">
           <LayerIcon layer={col.layer} />
           <span>{col.label}</span>
         </span>
@@ -242,9 +236,57 @@ function ColumnList({
   );
 }
 
+function NoMatches({
+  search,
+  scope,
+  onSearch,
+  onScope,
+}: {
+  readonly search: string;
+  readonly scope: ExploreScope;
+  readonly onSearch: (next: string) => void;
+  readonly onScope: (next: ExploreScope) => void;
+}): ReactNode {
+  const ghost =
+    "inline-flex h-8 items-center rounded-control px-3 text-[12.5px] font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring";
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-[13px] text-fg-2">
+      <p>
+        {scope === "connected"
+          ? `Nothing connected to this item matches “${search}”.`
+          : `No items match “${search}”.`}
+      </p>
+      <div className="flex items-center gap-1">
+        {scope === "connected" ? (
+          <button
+            type="button"
+            className={ghost}
+            onClick={() => {
+              onScope("all");
+            }}
+          >
+            Search the whole stack
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className={ghost}
+          onClick={() => {
+            onSearch("");
+          }}
+        >
+          Clear search
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ExplorerCanvas({
   columns,
   search,
+  onSearch,
+  onScope,
   overlay,
   innerRef,
   registerColBody,
@@ -255,6 +297,8 @@ function ExplorerCanvas({
 }: {
   readonly columns: ReturnType<typeof buildColumns>;
   readonly search: string;
+  readonly onSearch: (next: string) => void;
+  readonly onScope: (next: ExploreScope) => void;
   readonly overlay: ReturnType<typeof useConnectors>["overlay"];
   readonly innerRef: ReturnType<typeof useConnectors>["innerRef"];
   readonly registerColBody: (layer: LineageLayer, el: HTMLElement | null) => void;
@@ -264,11 +308,7 @@ function ExplorerCanvas({
   readonly render: ColumnRenderProps;
 }): ReactNode {
   if (columns.length === 0) {
-    return (
-      <div className="flex h-full items-center justify-center p-8 text-[13px] text-fg-2">
-        No items match “{search}”.
-      </div>
-    );
+    return <NoMatches search={search} scope={render.scope} onSearch={onSearch} onScope={onScope} />;
   }
   return (
     <div ref={innerRef} className="relative flex h-full min-w-max items-stretch gap-8 px-4 py-3">
@@ -279,7 +319,6 @@ function ExplorerCanvas({
         staleEdgeIds={staleEdgeIds}
         hasSelection={render.hasSelection}
         activeEdgeIds={activeEdgeIds}
-        scope={render.scope}
       />
       {columns.map((col) => (
         <ColumnList
@@ -450,13 +489,6 @@ function ExplorerToolbar({
   readonly graph: LineageGraph;
   readonly onRefresh?: (() => void) | undefined;
 }): ReactNode {
-  const summary = useMemo(
-    () =>
-      state.columns
-        .map((col) => `${String(col.nodes.length)} ${col.label.toLowerCase()}`)
-        .join(" · "),
-    [state.columns],
-  );
   return (
     <LineageControls
       scope={state.scope}
@@ -467,7 +499,6 @@ function ExplorerToolbar({
       onToggleFreshness={state.toggleFreshness}
       dagsterConnected={graph.dagsterConnected}
       dagsterWarning={graph.dagsterWarning}
-      summary={summary}
       onRefresh={onRefresh}
     />
   );
@@ -501,6 +532,27 @@ function columnRenderOf({
   };
 }
 
+// Brings the focus card into view once it mounts, so a narrow window never opens with it clipped.
+function useRevealFocus(
+  focusId: string,
+  registerCard: (id: string, el: HTMLElement | null) => void,
+): (id: string, el: HTMLElement | null) => void {
+  const revealed = useRef<string | undefined>(undefined);
+  return useCallback(
+    (id: string, el: HTMLElement | null) => {
+      registerCard(id, el);
+      if (id !== focusId || el === null || revealed.current === focusId) {
+        return;
+      }
+      revealed.current = focusId;
+      if (typeof el.scrollIntoView === "function") {
+        el.scrollIntoView({ block: "nearest", inline: "center" });
+      }
+    },
+    [focusId, registerCard],
+  );
+}
+
 export function LineageExplorer({
   graph,
   focusId,
@@ -516,7 +568,14 @@ export function LineageExplorer({
     state.drawnEdges,
     state.layoutKey,
   );
-  const columnRender = columnRenderOf({ focusId, state, clock, registerCard, onFocusNode });
+  const registerAndReveal = useRevealFocus(focusId, registerCard);
+  const columnRender = columnRenderOf({
+    focusId,
+    state,
+    clock,
+    registerCard: registerAndReveal,
+    onFocusNode,
+  });
 
   return (
     <div
@@ -525,13 +584,15 @@ export function LineageExplorer({
           state.clearSelection();
         }
       }}
-      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-control border border-border bg-sunken"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-control bg-sunken"
     >
       <ExplorerToolbar state={state} graph={graph} onRefresh={onRefresh} />
       <div className="relative min-h-[360px] flex-1 overflow-x-auto overflow-y-hidden">
         <ExplorerCanvas
           columns={state.columns}
           search={state.search}
+          onSearch={state.setSearch}
+          onScope={state.setScope}
           overlay={overlay}
           innerRef={innerRef}
           registerColBody={registerColBody}
