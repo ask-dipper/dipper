@@ -546,8 +546,8 @@ class SessionState {
     const attempt: FirstSend = {};
     this.pendingFirst = attempt;
     const settings = createOptionsOf(this.view.speed ?? "standard", this.view.thinking, fresh);
-    const createOptions =
-      this.preferred !== undefined ? { ...settings, model: this.preferred } : settings;
+    const model = this.preferred;
+    const createOptions = model !== undefined ? { ...settings, model } : settings;
     this.dispatch({ type: "sent", submission, starting: true });
     let id: string;
     try {
@@ -573,7 +573,7 @@ class SessionState {
     const opened = Promise.withResolvers<undefined>();
     attempt.opened = opened;
     this.openings.set(id, opened);
-    this.dispatch({ type: "began", conversation: id });
+    this.dispatch({ type: "began", conversation: id, model });
     await whenOpen(opened.promise);
     this.openings.delete(id);
     if (this.pendingFirst === attempt) {

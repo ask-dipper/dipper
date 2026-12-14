@@ -135,7 +135,7 @@ export type ChatAction =
     }
   | { readonly type: "first_settled"; readonly cancelled?: true }
   /** A new chat's first message made its conversation. */
-  | { readonly type: "began"; readonly conversation: string }
+  | { readonly type: "began"; readonly conversation: string; readonly model?: string | undefined }
   /** Another conversation, or a new one, opens. */
   | { readonly type: "reset"; readonly conversation: string | undefined };
 
@@ -473,7 +473,7 @@ export function chatReducer(view: ChatView, action: ChatAction): ChatView {
     case "connection":
       return streamState(view, action.connected);
     case "began":
-      return { ...view, conversation: action.conversation };
+      return { ...view, conversation: action.conversation, model: action.model };
     case "reset":
       return { ...EMPTY_VIEW, conversation: action.conversation };
   }

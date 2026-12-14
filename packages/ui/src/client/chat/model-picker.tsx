@@ -1,9 +1,10 @@
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "../../vendor/shadcn/dropdown-menu.tsx";
 import { MENU, MENU_ITEM } from "../components/more-menu.tsx";
@@ -40,23 +41,18 @@ export function ModelPicker({ id, choices, select, disabled }: ModelControl): Re
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" sideOffset={8} className={MENU}>
-        {choices.map((option) => (
-          <DropdownMenuItem
-            key={option}
-            className={MENU_ITEM}
-            onSelect={() => {
-              select(option);
-            }}
-          >
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate font-medium">{label(option)}</span>
-              {label(option) !== option && (
-                <span className="truncate text-[12px] text-fg-3">{option}</span>
-              )}
-            </span>
-            {id === option && <CheckIcon aria-label="Selected" className="size-4" />}
-          </DropdownMenuItem>
-        ))}
+        <DropdownMenuRadioGroup value={id} onValueChange={select}>
+          {choices.map((option) => (
+            <DropdownMenuRadioItem key={option} value={option} className={`${MENU_ITEM} pl-8`}>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate font-medium">{label(option)}</span>
+                {label(option) !== option && (
+                  <span className="truncate text-[12px] text-fg-3">{option}</span>
+                )}
+              </span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );

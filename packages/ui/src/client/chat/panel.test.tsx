@@ -125,7 +125,12 @@ describe("the chat panel", () => {
     fireEvent.keyDown(window, { key: "j", metaKey: true });
     const picker = await screen.findByRole("button", { name: "Model: Sol 6.2" });
     fireEvent.pointerDown(picker, { button: 0 });
-    fireEvent.click(await screen.findByText("gpt-6.3-astra"));
+    expect(
+      await screen.findByRole("menuitemradio", { name: /Sol 6.2/, checked: true }),
+    ).toBeTruthy();
+    fireEvent.click(
+      await screen.findByRole("menuitemradio", { name: /Astra 6.3/, checked: false }),
+    );
     expect(await screen.findByRole("button", { name: "Model: Astra 6.3" })).toBeTruthy();
     expect(window.localStorage.getItem("dipper.pi-model")).toBe("gpt-6.3-astra");
   });
