@@ -105,7 +105,12 @@ it("passes a release commit followed by new entries, and names a later unlogged 
 
   await writeFile(join(repo, SHAPES_FILE), '{"query.run":"changed"}\n');
   run(["commit", "--quiet", "--all", "--message=Change query shape"]);
-  const unlogged = run(["rev-parse", "--short=12", "HEAD"]).trim();
+  const original = run(["rev-parse", "HEAD"]).trim();
+  const unlogged = original.slice(0, 12);
+  const repair = (sha: string) =>
+    WITH_ENTRY.replace("- New.", `- Query now returns totals. <!-- repairs ${sha} -->`);
+  await writeFile(join(repo, "CHANGELOG.md"), repair(unlogged));
+  run(["commit", "--quiet", "--all", "--message=Short reference"]);
   await writeFile(join(repo, "VERSION"), "1.2.0\n");
   run(["commit", "--quiet", "--all", "--message=Bump VERSION by hand"]);
   const bumped = run(["rev-parse", "--short=12", "HEAD"]).trim();
@@ -116,6 +121,9 @@ it("passes a release commit followed by new entries, and names a later unlogged 
   for (const problem of later) {
     expect(problem).toContain(`${bumped}: VERSION changed, but not in a release.`);
   }
+  await writeFile(join(repo, "CHANGELOG.md"), repair(original));
+  run(["commit", "--quiet", "--all", "--message=Log the missing change"]);
+  expect(mergedChangelogProblems(run, base)).toEqual(later);
 });
 
 describe("commandShapes", () => {

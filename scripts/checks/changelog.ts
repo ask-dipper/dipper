@@ -210,6 +210,21 @@ function releaseProblems(run: Git, commit: string): string[] {
   return problems.map((problem) => `VERSION changed, but not in a release. ${problem}`);
 }
 
+// A merged commit can't be amended. Only a pending release note naming that exact
+// commit can supply its missing entry; an unrelated changelog edit doesn't count.
+function repairs(run: Git): Set<string> {
+  const [first] = sections(run(["show", "HEAD:CHANGELOG.md"]));
+  const body = first?.heading === "Unreleased" ? first.body : "";
+  const references = new Set<string>();
+  for (const line of body.split("\n")) {
+    const sha = /^- \S.+ <!-- repairs ([0-9a-f]{40}) --> Upgrade step: \S/u.exec(line)?.[1];
+    if (sha !== undefined) {
+      references.add(sha);
+    }
+  }
+  return references;
+}
+
 /**
  * Checks each first-parent change included in a push to main against that change's parent. A
  * commit that changed VERSION passes when it is a release, as the release job's commit is.
@@ -219,6 +234,7 @@ export function mergedChangelogProblems(run: Git, base: string): string[] {
     .trim()
     .split("\n")
     .filter(Boolean);
+  const repaired = repairs(run);
   return commits.flatMap((commit) => {
     const changed = run([
       "diff",
@@ -233,7 +249,9 @@ export function mergedChangelogProblems(run: Git, base: string): string[] {
       "CHANGELOG.md",
     ]).split("\0");
     const released = changed.includes("VERSION") ? releaseProblems(run, commit) : [];
-    const rules = changelogRuleProblems(changed.filter((path) => path !== "VERSION"));
+    const rules = repaired.has(commit)
+      ? []
+      : changelogRuleProblems(changed.filter((path) => path !== "VERSION"));
     return [...released, ...rules].map((problem) => `${commit.slice(0, 12)}: ${problem}`);
   });
 }
