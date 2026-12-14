@@ -213,8 +213,8 @@ function startAt(local: number, clock: Intl.DateTimeFormat, preset: boolean) {
   return undefined;
 }
 
-/** Native sub-daily presets run in both folds, in elapsed-time order.
- * Walking real minutes also handles half-hour offset changes. */
+/** Dagster advances sub-daily presets in elapsed minutes. Anchor the
+ * interval before filtering held ticks, even across a half-hour rollback. */
 function intervalStarts(
   timing: CalendarTiming,
   now: Date,
@@ -223,16 +223,11 @@ function intervalStarts(
   every: number,
 ): string[] {
   const { clock, from } = bounds(timing, now);
-  const first = Math.ceil(from / MINUTE) * MINUTE;
-  const offset = minute(start);
-  const found: string[] = [];
-  const limit = first + (count + 1) * DAY * MINUTE;
-  for (let at = first; at < limit && found.length < count; at += MINUTE) {
-    if ((wall(at, clock) / MINUTE - offset) % every === 0) {
-      found.push(new Date(at).toISOString());
-    }
-  }
-  return found;
+  const anchor = Math.floor(now.getTime() / MINUTE) * MINUTE;
+  const phase = minute(start) * MINUTE - (wall(anchor, clock) - anchor);
+  const period = every * MINUTE;
+  const first = phase + Math.ceil((from - phase) / period) * period;
+  return Array.from({ length: count }, (_, n) => new Date(first + n * period).toISOString());
 }
 
 /** Instants strictly after now. Dependency checks are not scheduled starts. */

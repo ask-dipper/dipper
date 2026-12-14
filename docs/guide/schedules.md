@@ -47,7 +47,7 @@ for weekends. Choose a time zone and list any dates to skip.
 - Custom windows skip missing times when clocks go forward and use the second
   occurrence when clocks go back. A daily or weekly preset can run at the end
   of a clock gap, including after a temporary pause. Hourly and more frequent
-  presets run in both occurrences of a repeated hour.
+  presets keep their interval, so they can run twice during a repeated hour.
 
 ## Manage audits separately
 
