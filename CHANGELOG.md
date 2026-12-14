@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Discover shows connectors with active sources first, then groups the rest by key status. Brand logos and source counts make them easier to scan. Catalogue listings now include an optional `connector` summary instead of reporting unused counts in the status. Upgrade step: none.
+
 - Hosts can opt a client into `DIPPER_VERSION=nightly` and see the running commit in Settings → Stack and at `/version`. New and existing clients keep their numbered versions by default. Upgrade step: none.
 
 ## 0.7.9

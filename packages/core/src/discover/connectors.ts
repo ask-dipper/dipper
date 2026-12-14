@@ -9,9 +9,9 @@ import { enabledBy } from "../sources/history.ts";
 import { CONNECTION, installedSources, type Preset, type Staging } from "../sources/library.ts";
 import { placementOf } from "../sources/placement.ts";
 import { subjects, usesInput, type Subject } from "../skills/delivered.ts";
-import { unused, type ConnectorSource, type ConnectorView } from "./connector-schema.ts";
+import type { ConnectorSource, ConnectorView } from "./connector-schema.ts";
 import { workspaceReaders, directReaders, type Readers } from "./readers.ts";
-import { listing, type Listing } from "./schema.ts";
+import { connectorKeyLabels, listing, type Listing } from "./schema.ts";
 
 interface Workspace {
   readonly models: Subject[];
@@ -109,14 +109,19 @@ function builder(ctx: Context, available: boolean): ConnectorView {
   };
 }
 
-async function tools(ctx: Context, models: Subject[]): Promise<ConnectorView[]> {
+async function tools(
+  ctx: Context,
+  models: Subject[],
+  mode: "catalogue" | "detail",
+): Promise<ConnectorView[]> {
   if (!ctx.sources) {
     return [builder(ctx, false)];
   }
   const [{ presets, staging }, text, readers] = await Promise.all([
     installedSources(ctx.sources),
     readClientYaml(ctx),
-    workspaceReaders(ctx),
+    // Only the source detail needs to inspect model dependencies and query Dagster for raw loads.
+    mode === "detail" ? workspaceReaders(ctx) : { feeds: new Map(), loads: [], known: false },
   ]);
   const developer = ctx.person.role === "developer";
   const ws = {
@@ -167,7 +172,7 @@ export async function connectorViews(
   mode: "catalogue" | "detail" = "catalogue",
 ): Promise<ConnectorView[]> {
   try {
-    return await tools(ctx, models);
+    return await tools(ctx, models, mode);
   } catch (error) {
     if (error instanceof CommandError && ctx.signal?.aborted !== true) {
       if (mode === "detail" && ctx.person.role === "developer" && error.code === "invalid_input") {
@@ -207,14 +212,14 @@ export async function getConnector(ctx: Context, id: string): Promise<ConnectorV
   return found;
 }
 
-function keySummary(sources: ConnectorSource[]): string {
+function keySummary(sources: ConnectorSource[]): keyof typeof connectorKeyLabels {
   if (sources.some((s) => s.key === "Unknown")) {
-    return "Key status unavailable";
+    return "Unknown";
   }
   if (sources.every((s) => s.key === "Set")) {
-    return "Key set";
+    return "Set";
   }
-  return sources.some((s) => s.key === "Set") ? "Some keys missing" : "No key";
+  return sources.some((s) => s.key === "Set") ? "Partial" : "Missing";
 }
 
 function sourceCount(active: number, total: number): string {
@@ -241,13 +246,12 @@ export function connectorListing({
       status: available ? (developer ? "Custom pipe" : "Needs a developer") : "Unavailable",
     });
   }
-  const unusedCount = sources.filter(unused).length;
-  const status = unusedCount ? `${String(unusedCount)} unused` : keySummary(sources);
-  const loads = sourceCount(active, sources.length);
+  const key = keySummary(sources);
   return listing({
     ...base,
-    description: unusedCount ? `${loads} · ${keySummary(sources)}` : loads,
-    status,
+    connector: { active, total: sources.length, key },
+    description: sourceCount(active, sources.length),
+    status: connectorKeyLabels[key],
     action: "Review sources",
     ready: active > 0 || developer,
     library: active > 0 ? ["Workspace"] : [],
