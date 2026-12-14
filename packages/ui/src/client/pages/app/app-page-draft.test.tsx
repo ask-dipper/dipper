@@ -241,7 +241,6 @@ describe("Review", () => {
   });
 
   it("publishes the whole draft, then shows the published app and any warning", async () => {
-    fakeTimers({ shouldAdvanceTime: true, toFake: ["Date", "setTimeout", "clearTimeout"] });
     const getApp = vi.fn(async () => Promise.resolve(PUBLISHED));
     const publishDraft = vi.fn(async () => {
       const { draft: _gone, ...published } = PUBLISHED;
@@ -262,14 +261,20 @@ describe("Review", () => {
     });
     render(<AppPage id="sales" api={pageApi({ getApp, publishDraft })} />);
     const dialog = await review();
+    // Only the warning's lifetime needs a fake clock. Let the dialog open on real timers.
+    const clock = fakeTimers({
+      toFake: ["setTimeout", "clearTimeout"],
+      shouldClearNativeTimers: true,
+    });
     fireEvent.click(within(dialog).getByRole("button", { name: "Publish" }));
+    await act(async () => clock.tickAsync(0));
     const said = "Published. The commit is saved here, but pushing it failed.";
-    const warning = await screen.findByText(said);
+    const warning = screen.getByText(said);
     expect(warning.closest('[role="status"]')).not.toBeNull();
     expect(publishDraft).toHaveBeenCalledWith("sales", 4);
     expect(screen.queryByRole("complementary", { name: "Draft" })).toBeNull();
     // It goes away by itself.
-    await act(async () => currentClock().tickAsync(8000));
+    await act(async () => clock.tickAsync(8000));
     expect(screen.queryByText(said)).toBeNull();
   });
 
