@@ -43,14 +43,16 @@ Developers change schedules. Everyone can see when a load runs and whether it is
   Missed starts don't run again. Loads that track days catch up over later runs, but a
   past snapshot can't be recreated.
 - **Coordinate loads.** Shift several schedules by the same number of minutes or stagger
-  them. Or choose **After loads** instead of fixed times. Each input's latest regular run
+  them. Or choose **After loads** instead of fixed times. Choose inputs from the same
+  scheduler location as the receiving load. Each input's latest regular run
   must succeed that day in the receiving schedule's time zone. An audit can wait for
   its own refresh. Audits, repairs and history loads don't count as inputs. A retry
   won't start the receiving schedule twice that day. If yesterday’s run started just
   before midnight, the schedule still waits for the source’s minimum interval.
 - **Review and apply.** Check the changes, upcoming local starts and warnings before
-  applying once. A time skipped when clocks go forward doesn't run. A repeated time
-  runs once, the second time. In chat, Dipper reads `load.list`, previews the changes with
+  applying once. Custom windows skip missing times when clocks go forward and use the
+  second occurrence when clocks go back. Without a custom schedule, a daily or weekly
+  preset can run at the end of a clock gap. In chat, Dipper reads `load.list`, previews the changes with
   `load.schedule.preview`, then uses that preview's version with `load.schedule.apply`.
 - **Change your mind.** Open **Manage schedules** with nothing selected and choose
   **Undo last change** to review reversing the last batch. Or choose **Restore regular

@@ -28,6 +28,7 @@ function eligible(loads: Loads): Choice[] {
               key: rowKey(load.name, schedule.name),
               title: `${load.title} · ${schedule.title}`,
               load: load.name,
+              location: load.location,
               schedule: schedule.name,
               audit: schedule.role?.endsWith("_audit") === true,
               timing: schedule.calendar,

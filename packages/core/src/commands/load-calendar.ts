@@ -15,7 +15,7 @@ import { calendarPlan, RESTORE, settled, type Planned } from "../loads/calendar-
 import { CLIENT_YAML } from "../loads/client-yaml.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { loadsOf } from "../loads/guard.ts";
-import { git, headCommit } from "../repo/git.ts";
+import { headCommit } from "../repo/git.ts";
 
 export const loadSchedulePreview = defineCommand({
   name: "load.schedule.preview",
@@ -59,16 +59,6 @@ async function verify(context: Context, plans: Planned[], restore: boolean): Pro
   return failures;
 }
 
-async function requireClean(context: Context, gitRoot: boolean): Promise<void> {
-  const check = ["--no-optional-locks", "status", "--porcelain", "--", CLIENT_YAML];
-  if (gitRoot && (await git(context.repoDir, check))) {
-    throw new CommandError(
-      "conflict",
-      "client.yaml has uncommitted changes. Save them separately, then preview again.",
-    );
-  }
-}
-
 async function prepare(input: Static<typeof ApplyCalendar>, context: Context) {
   const before = await readClientYaml(context);
   const proposed = await calendarPlan(context, input, before);
@@ -92,13 +82,11 @@ async function prepare(input: Static<typeof ApplyCalendar>, context: Context) {
 async function apply(input: Static<typeof ApplyCalendar>, context: Context) {
   return withRepoChange(context, async (change, held) => {
     const plan = await prepare(input, context);
-    // An editor outside Dipper can change the index or file during the Dagster read.
-    await requireClean(context, held.gitRoot);
     await change(CLIENT_YAML, (current) => {
       if (current !== plan.before) {
         throw new CommandError("conflict", "client.yaml changed. Preview the schedules again.");
       }
-      return { text: plan.text, message: plan.message, result: undefined };
+      return { text: plan.text, message: plan.message, requireClean: true, result: undefined };
     });
     if (plan.text === plan.before) {
       return { changed: [] };
@@ -118,7 +106,6 @@ async function apply(input: Static<typeof ApplyCalendar>, context: Context) {
     }
     const problem = `Could not verify the entire batch. ${failures.join("; ")}`;
     try {
-      await requireClean(context, held.gitRoot);
       await change(CLIENT_YAML, (current) => {
         if (current !== plan.text) {
           throw new CommandError("conflict", "Another edit to client.yaml must be kept.");
@@ -126,6 +113,7 @@ async function apply(input: Static<typeof ApplyCalendar>, context: Context) {
         return {
           text: plan.before,
           message: RESTORE + (commit ?? ""),
+          requireClean: true,
           result: undefined,
         };
       });

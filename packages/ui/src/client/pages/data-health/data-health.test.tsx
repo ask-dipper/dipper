@@ -348,6 +348,36 @@ test("waits for Dagster even if the new frequency is already in the settings", a
   expect(setCadence).toHaveBeenCalledTimes(2);
 });
 
+test("never enables a custom clock that looks like a rejected preset", async () => {
+  const sample = sampleLoads();
+  const before = await sample.listLoads();
+  const changed = structuredClone(before);
+  const schedule = changed.loads.find((load) => load.name === "klaviyo_load")?.schedules[0];
+  if (!schedule?.cadence) {
+    throw new Error("Missing test cadence");
+  }
+  schedule.cadence.current = "weekly";
+  schedule.cron = "0 8 * * 0";
+  schedule.calendar = {
+    cron: schedule.cron,
+    zone: "UTC",
+    value: { rules: [{ start: "08:00", weekdays: [7] }] },
+  };
+  const listLoads = vi
+    .fn(sample.listLoads)
+    .mockResolvedValueOnce(before)
+    .mockResolvedValueOnce(changed);
+  const switchSchedule = vi.fn(sample.switchSchedule);
+  draw(
+    { listLoads, setCadence: failing("Custom timing is active.", "invalid_input"), switchSchedule },
+    true,
+  );
+  fireEvent.click(await choice(KLAVIYO, "Weekly"));
+  fireEvent.click(screen.getByRole("button", { name: "Run weekly" }));
+  expect(await loads().findByText("Custom timing is active.")).toBeDefined();
+  expect(switchSchedule).not.toHaveBeenCalled();
+});
+
 test("keeps an off schedule off when its new cadence fails", async () => {
   const sample = sampleLoads();
   const switchSchedule = vi.fn(sample.switchSchedule);

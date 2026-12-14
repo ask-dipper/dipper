@@ -5,6 +5,7 @@ import { Value } from "typebox/value";
 import { Calendar, CalendarPreview, type CalendarRequest } from "../loads/calendar.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
 import { readCalendar } from "../loads/calendar-file.ts";
+import * as writes from "../repo/change.ts";
 import { git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
 import { parseClientYaml, sourceBlock } from "../sources/client-yaml.ts";
@@ -209,6 +210,26 @@ describe("advanced schedules", () => {
       expect(loads.reload).not.toHaveBeenCalled();
     },
   );
+
+  it("preserves an edit staged just before the file writer takes the index", async () => {
+    const { apply, ctx, path, file, loads } = await setup();
+    const outside = `${initial}# keep this staged\n`;
+    const write = writes.applyRepoChanges;
+    const delayed = vi.spyOn(writes, "applyRepoChanges").mockImplementationOnce(async (...args) => {
+      await writeFile(path, outside);
+      await git(ctx.repoDir, ["add", "--", "client.yaml"]);
+      await writeFile(path, initial);
+      return write(...args);
+    });
+    try {
+      expect(await apply(batch)).toMatchObject({ ok: false, error: { code: "conflict" } });
+      expect(await git(ctx.repoDir, ["show", ":client.yaml"])).toBe(outside);
+      expect(await file()).toBe(initial);
+      expect(loads.reload).not.toHaveBeenCalled();
+    } finally {
+      delayed.mockRestore();
+    }
+  });
 
   it("keeps a staged edit during recovery even when the working copy matches the batch", async () => {
     const { apply, ctx, path, file, loads } = await setup();
@@ -415,6 +436,62 @@ describe("advanced schedules", () => {
       ok: false,
       error: { code: "invalid_input" },
     });
+  });
+
+  it("refuses inputs found only in another code location before committing", async () => {
+    const { run, loads } = await setup(initial, (text) =>
+      listing(text).map((load) =>
+        load.name === items.load ? { ...load, location: "remote" } : load,
+      ),
+    );
+    const changes = [{ ...orders, calendar: { after: [items.load] } }];
+    expect(await run("load.schedule.preview", { changes })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+    expect(loads.reload).not.toHaveBeenCalled();
+  });
+
+  it("skips only Dagster's advanced preset start on a spring gap and previews the same time on reset", async () => {
+    const { ctx, loads, file } = await setup(initial, (text) =>
+      listing(text).map((load) => ({
+        ...load,
+        schedules: load.schedules.map((s) => ({
+          ...s,
+          cron: "30 2 * * *",
+          calendar: {
+            cron: "30 2 * * *",
+            zone: "America/New_York",
+            value: s.calendar?.value ?? {},
+          },
+          nextRunAt: "2026-03-08T07:00:00.000Z",
+        })),
+      })),
+    );
+    const context = { ...ctx, loads, now: () => new Date("2026-03-08T06:00:00Z") };
+    const changes = [{ ...orders, skipNext: true }];
+    const result = await runCommand("load.schedule.preview", { changes }, context);
+    if (!result.ok || !Value.Check(CalendarPreview, result.result)) {
+      throw new Error(JSON.stringify(result));
+    }
+    expect(result.result.changes[0]?.warnings.join(" ")).toContain("03:00");
+    expect(result.result.changes[0]?.next[0]).toContain("Mar 9");
+    const applied = await runCommand(
+      "load.schedule.apply",
+      { changes, version: result.result.version },
+      context,
+    );
+    expect(applied).toMatchObject({ ok: true });
+    expect(await file()).toContain("2026-03-08T07:00:01Z");
+    const reset = await runCommand(
+      "load.schedule.preview",
+      { changes: [{ ...orders, reset: true }] },
+      context,
+    );
+    if (!reset.ok || !Value.Check(CalendarPreview, reset.result)) {
+      throw new Error(JSON.stringify(reset));
+    }
+    expect(reset.result.changes[0]?.next[0]).toContain("03:00");
   });
 
   it("refuses a skip too close to the tick to reload the scheduler", async () => {

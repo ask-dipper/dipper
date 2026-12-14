@@ -191,8 +191,26 @@ function bounds(timing: CalendarTiming, now: Date) {
   return { clock, from, shift, first, excluded };
 }
 
-function scheduledWindows({ value, cron }: CalendarTiming): CalendarWindow[] {
-  return value.rules ?? [baseWindow(cron)];
+function scheduledWindows({ value, cron }: CalendarTiming) {
+  const rules = value.rules ?? [baseWindow(cron)];
+  // Resetting a daily or weekly preset restores Dagster's native behavior:
+  // a missing local start runs at the end of the gap. Calendar windows skip it.
+  const preset = Object.keys(value).length === 0 && rules[0]?.everyMinutes === undefined;
+  return { rules, preset };
+}
+
+function startAt(local: number, clock: Intl.DateTimeFormat, preset: boolean) {
+  const instant = resolve(local, clock);
+  if (instant !== undefined || !preset) {
+    return instant;
+  }
+  for (let i = 1; i <= DAY; i++) {
+    const later = resolve(local + i * MINUTE, clock);
+    if (later !== undefined) {
+      return later;
+    }
+  }
+  return undefined;
 }
 
 /** Instants strictly after now. Dependency checks are not scheduled starts. */
@@ -201,7 +219,7 @@ export function possibleStarts(timing: CalendarTiming, now: Date, count: number)
   if (value.after) {
     return [];
   }
-  const rules = scheduledWindows(timing);
+  const { rules, preset } = scheduledWindows(timing);
   if (rules.every((rule) => rule.enabled === false)) {
     return [];
   }
@@ -217,7 +235,7 @@ export function possibleStarts(timing: CalendarTiming, now: Date, count: number)
       if (excluded.has(new Date(local).toISOString().slice(0, 10))) {
         continue;
       }
-      const instant = resolve(local, clock);
+      const instant = startAt(local, clock, preset);
       if (instant === undefined || instant < from) {
         continue;
       }

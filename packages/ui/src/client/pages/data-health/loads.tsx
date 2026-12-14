@@ -5,7 +5,13 @@
 // or closes a connector's group, which stays as they left it while the page is open.
 import { ApiError } from "../../api.ts";
 import { Problem } from "../../states/problem.tsx";
-import { runsAt, STORAGE_MAINTENANCE, type ListedDraft, type LoadList } from "@dipper/core/browser";
+import {
+  hasCustomTiming,
+  runsAt,
+  STORAGE_MAINTENANCE,
+  type ListedDraft,
+  type LoadList,
+} from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { errorMessage, type Load } from "../../data/load.ts";
 import { HistoryDialog, type HistoryChanges } from "./history-dialog.tsx";
@@ -224,7 +230,11 @@ async function verifyWrite(api: LoadCommands, name: string, error: unknown): Pro
 }
 
 function active(schedule: Schedule, cadence: string) {
-  return schedule.cadence?.current === cadence && runsAt(cadence, schedule.cron);
+  return (
+    schedule.cadence?.current === cadence &&
+    !hasCustomTiming(schedule.calendar?.value, Date.now()) &&
+    runsAt(cadence, schedule.cron)
+  );
 }
 
 /** A lost response doesn't tell us whether Dagster applied the change. */

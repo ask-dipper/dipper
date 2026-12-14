@@ -19,6 +19,7 @@ export interface Choice {
   readonly key: string;
   readonly title: string;
   readonly load: string;
+  readonly location: string;
   readonly schedule: string;
   readonly audit: boolean;
   readonly timing: CalendarTiming;
@@ -351,7 +352,11 @@ export function ScheduleForm({ selected, loads, review, close }: FormProps): Rea
   };
   const timed = mode === "Timing" || mode === "After loads";
   const available = loads.filter(
-    (load) => !selected.some((row) => !row.audit && row.load === load.name) && canPrecede(load),
+    (load) =>
+      canPrecede(load) &&
+      selected.every(
+        (row) => row.location === load.location && (row.audit || row.load !== load.name),
+      ),
   );
   return (
     <>
@@ -375,7 +380,13 @@ export function ScheduleForm({ selected, loads, review, close }: FormProps): Rea
       {mode === "After loads" ? <Parents form={form} update={update} loads={available} /> : null}
       {mode === "Shift or stagger" ? <Shift form={form} update={update} /> : null}
       {timed ? <TimingFields form={form} update={update} multiple={selected.length > 1} /> : null}
-      <FormActions {...{ selected, review, close, mode, form }} />
+      <FormActions
+        {...{ selected, review, close, mode }}
+        form={{
+          ...form,
+          parents: form.parents.filter((name) => available.some((load) => load.name === name)),
+        }}
+      />
     </>
   );
 }

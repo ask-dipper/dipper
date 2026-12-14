@@ -1,7 +1,8 @@
 // Git in the client repo, for changes that commit like a publish (concept/edit-lifecycle.md).
 // Commits stay local: pushing through the client's GitHub App comes with publishing.
 import { execFile } from "node:child_process";
-import { realpath } from "node:fs/promises";
+import { copyFile, realpath, rename, unlink, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { toolEnv } from "../config.ts";
@@ -119,6 +120,48 @@ export async function revParseAtRoot(
   }
 }
 
+/** Hold Git's index lock from the final clean check through the commit. Work
+ * on its copy so unrelated staged files and the client's hooks are preserved. */
+export async function withCleanIndex(
+  repoDir: string,
+  files: readonly string[],
+  save: (index: string) => Promise<void>,
+): Promise<void> {
+  const path = (await git(repoDir, ["rev-parse", "--git-path", "index"])).trim();
+  const index = resolve(repoDir, path);
+  const lock = `${index}.lock`;
+  try {
+    await writeFile(lock, "", { flag: "wx" });
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "EEXIST") {
+      throw new CommandError("conflict", "Git is updating the index. Try again when it finishes.");
+    }
+    throw error;
+  }
+  try {
+    // Open the index only after taking the lock: another process may have replaced it.
+    await copyFile(index, lock);
+    const status = ["--no-optional-locks", "status", "--porcelain", "--", ...files];
+    if (await git(repoDir, status, { GIT_INDEX_FILE: lock })) {
+      throw new CommandError(
+        "conflict",
+        `${files.join(" and ")} has uncommitted changes. Save them separately, then preview again.`,
+      );
+    }
+    await save(lock);
+    await rename(lock, index);
+  } catch (error) {
+    await unlink(lock);
+    throw error;
+  }
+}
+
+interface Commit {
+  readonly author: string;
+  readonly message: string;
+  readonly index?: string | undefined;
+}
+
 /** How many times a commit tries while someone's own git holds the repo's index. */
 const INDEX_TRIES = 3;
 
@@ -140,7 +183,7 @@ export async function commitFile(
 export async function commitFiles(
   repoDir: string,
   files: readonly string[],
-  commit: { readonly author: string; readonly message: string },
+  commit: Commit,
   sleep: (ms: number) => Promise<void> = delay,
 ): Promise<void> {
   for (let attempt = 1; ; attempt += 1) {
@@ -159,22 +202,27 @@ export async function commitFiles(
 async function commitOnce(
   repoDir: string,
   files: readonly string[],
-  commit: { readonly author: string; readonly message: string },
+  commit: Commit,
 ): Promise<void> {
+  const env = commit.index === undefined ? {} : { GIT_INDEX_FILE: commit.index };
   // A file git has never seen can't be named in a commit until it is in the index.
-  await git(repoDir, ["add", "--intent-to-add", "--", ...files]);
-  await git(repoDir, [
-    ...COMMITTER,
-    "-c",
-    "commit.gpgsign=false",
-    "commit",
-    "--quiet",
-    `--author=${commit.author} <${commit.author}>`,
-    `--message=${commit.message}`,
-    "--only",
-    "--",
-    ...files,
-  ]);
+  await git(repoDir, ["add", "--intent-to-add", "--", ...files], env);
+  await git(
+    repoDir,
+    [
+      ...COMMITTER,
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "--quiet",
+      `--author=${commit.author} <${commit.author}>`,
+      `--message=${commit.message}`,
+      "--only",
+      "--",
+      ...files,
+    ],
+    env,
+  );
 }
 
 /** Whether git failed because another git process holds the index, as it does while it works. */

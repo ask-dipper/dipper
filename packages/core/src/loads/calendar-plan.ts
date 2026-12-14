@@ -115,7 +115,7 @@ function shifted(timing: CalendarTiming, minutes: number): Calendar {
 }
 
 function edited(target: Target, input: CalendarEdit, now: Date): Pick<Planned, "next" | "skipAt"> {
-  const { timing, schedule } = target;
+  const { timing } = target;
   const { value } = timing;
   if ("calendar" in input) {
     return { next: input.calendar };
@@ -133,7 +133,18 @@ function edited(target: Target, input: CalendarEdit, now: Date): Pick<Planned, "
   if ("pauseUntil" in input) {
     return { next: pause(value, resumeAt(input.pauseUntil, value.zone ?? timing.zone), now) };
   }
-  const [next] = possibleStarts(timing, now, 1);
+  return skipNext(target, now);
+}
+
+function skipNext(target: Target, now: Date) {
+  const { timing, schedule } = target;
+  const { value } = timing;
+  // Without a calendar Dagster owns the clock, including its spring adjustment.
+  const tick = schedule.nextRunAt;
+  const next =
+    Object.keys(value).length === 0 && tick !== undefined && Date.parse(tick) > now.getTime()
+      ? tick
+      : possibleStarts(timing, now, 1)[0];
   if (next === undefined || !eligible(target)) {
     throw invalid(`${schedule.name} has no upcoming timed start to skip.`);
   }
@@ -173,7 +184,7 @@ function checkParents(loads: readonly Load[], plans: readonly Planned[]): void {
     const upstream = parents.get(job);
     if (!upstream) {
       throw invalid(
-        `There is no upstream data source named ${job}. Choose a source load from load.list.`,
+        `There is no upstream data source named ${job} in this code location. Choose a load from the same location in load.list.`,
       );
     }
     for (const name of upstream) {
@@ -213,15 +224,20 @@ function windowWarnings({ next, schedule, timing }: Planned): string[] {
 
 function missedStarts(plan: Planned, now: Date, clock: Intl.DateTimeFormat): string[] {
   const { next, timing } = plan;
-  if (next.pauseUntil === undefined || Date.parse(next.pauseUntil) <= now.getTime()) {
+  if (
+    !eligible(plan) ||
+    next.pauseUntil === undefined ||
+    Date.parse(next.pauseUntil) <= now.getTime()
+  ) {
     return [];
   }
   const { pauseUntil, ...value } = next;
-  const missed = eligible(plan)
-    ? possibleStarts({ ...timing, value }, now, 4).filter(
-        (at) => Date.parse(at) < Date.parse(pauseUntil),
-      )
-    : [];
+  const missed =
+    plan.skipAt === undefined
+      ? possibleStarts({ ...timing, value }, now, 4).filter(
+          (at) => Date.parse(at) < Date.parse(pauseUntil),
+        )
+      : [new Date(plan.skipAt).toISOString()];
   const notes = missed.length
     ? [
         `Skipped starts: ${missed
@@ -396,7 +412,13 @@ export async function calendarPlan(
     "undo" in request
       ? await undo(context.repoDir, request.undo, loads, before)
       : changes(loads, request.changes, before, now);
-  checkParents(loads, result.plans);
+  // Pipelines validates inputs within one code location's definitions.
+  for (const location of new Set(result.plans.map((plan) => plan.load.location))) {
+    checkParents(
+      loads.filter((load) => load.location === location),
+      result.plans.filter((plan) => plan.load.location === location),
+    );
+  }
   const states = result.plans.map(({ schedule, load, timing }) => [
     load.location,
     schedule.on,

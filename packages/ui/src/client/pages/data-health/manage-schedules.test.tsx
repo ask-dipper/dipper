@@ -157,6 +157,30 @@ test("a developer can end a pause without resetting the schedule", async () => {
   });
 });
 
+test("offers only inputs from the receiving schedule's location", async () => {
+  const loads = [
+    scheduled("Orders"),
+    scheduled("Stock"),
+    { ...scheduled("Remote"), location: "elsewhere" },
+  ];
+  const api = fakeApi({
+    ...sampleLoads(),
+    listLoads: async () => Promise.resolve({ loads }),
+    calendar: async () => Promise.resolve(CALENDAR),
+  });
+  render(<DataHealthPage api={api} runsLoads now={HEALTH_NOW} />);
+  const dialog = await editOrders();
+  fireEvent.click(dialog.getByRole("button", { name: "After loads" }));
+  expect(dialog.getByRole("checkbox", { name: "Stock" })).toBeDefined();
+  expect(dialog.queryByRole("checkbox", { name: "Remote" })).toBeNull();
+  fireEvent.click(dialog.getByRole("checkbox", { name: "Stock" }));
+  fireEvent.click(dialog.getByRole("checkbox", { name: /Remote · Refresh/u }));
+  expect(dialog.queryByRole("checkbox", { name: "Stock" })).toBeNull();
+  expect(dialog.getByRole("button", { name: "Review changes" }).hasAttribute("disabled")).toBe(
+    true,
+  );
+});
+
 test("editing an existing dependency starts on its inputs instead of replacing it with preset times", async () => {
   show(true, { after: ["Stock"] });
   const dialog = await editOrders();
