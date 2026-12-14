@@ -2,7 +2,7 @@
 // and Cancel beside the button that commits it. A refusal from the command shows in the dialog,
 // such as a sign-in the change needs or groups too wide for the app's data.
 import { Problem } from "../states/problem.tsx";
-import type { ReactNode, SyntheticEvent } from "react";
+import type { ReactNode, RefObject, SyntheticEvent } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import {
   Dialog,
@@ -26,12 +26,14 @@ interface ActionDialogProps {
   /** Runs the change. The dialog closes once it succeeds. */
   readonly onSubmit: () => Promise<void>;
   readonly onClose: () => void;
+  /** Where keyboard focus returns when this dialog closes, e.g. the menu trigger that opened it. */
+  readonly returnFocusTo?: RefObject<HTMLElement | null>;
   readonly children?: ReactNode;
 }
 
 export function ActionDialog(props: ActionDialogProps): ReactNode {
   const { title, description, submit, destructive = false, disabled = false } = props;
-  const { onSubmit, onClose, children } = props;
+  const { onSubmit, onClose, returnFocusTo, children } = props;
   const { busy, problem, run } = useAction();
   const send = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -46,7 +48,19 @@ export function ActionDialog(props: ActionDialogProps): ReactNode {
         }
       }}
     >
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-card shadow-pop sm:max-w-md">
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-card shadow-pop sm:max-w-md"
+        onCloseAutoFocus={
+          returnFocusTo === undefined
+            ? undefined
+            : (event) => {
+                event.preventDefault();
+                if (returnFocusTo.current?.isConnected === true) {
+                  returnFocusTo.current.focus({ preventScroll: true });
+                }
+              }
+        }
+      >
         <form onSubmit={send} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>

@@ -2,7 +2,7 @@
 // component shows, with the page's input values copied in. Offered where the page can make
 // alerts, on a component that reads a dataset.
 import { BellIcon } from "lucide-react";
-import { lazy, Suspense, useCallback, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import {
   Dialog,
@@ -66,16 +66,30 @@ export function AlertMeDialog({
   api,
   dataset,
   title,
+  returnFocusTo,
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly api: StartApi;
   readonly dataset: string;
   readonly title?: string | undefined;
+  readonly returnFocusTo?: RefObject<HTMLElement | null> | undefined;
 }): ReactNode {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-2xl bg-popover shadow-pop sm:max-w-lg">
+      <DialogContent
+        className="rounded-2xl bg-popover shadow-pop sm:max-w-lg"
+        onCloseAutoFocus={
+          returnFocusTo === undefined
+            ? undefined
+            : (event) => {
+                event.preventDefault();
+                if (returnFocusTo.current?.isConnected === true) {
+                  returnFocusTo.current.focus({ preventScroll: true });
+                }
+              }
+        }
+      >
         <DialogHeader>
           <DialogTitle>Alert me</DialogTitle>
           <DialogDescription>

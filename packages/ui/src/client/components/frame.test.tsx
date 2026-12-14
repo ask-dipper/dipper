@@ -50,11 +50,12 @@ const whole: DatasetResult = { ...cutComparison, comparison: null };
 
 const NOTICE = "Showing the first 10,000 rows. Download the CSV for all of them.";
 
-/** Opens a card's "⋯" menu and picks an item. */
+/** Opens a card's "⋯" menu, picks an item, and lets Radix finish closing the menu. */
 async function pickAction(trigger: HTMLElement, item: string): Promise<void> {
   fireEvent.keyDown(trigger, { key: "Enter" });
   const menuItem = await screen.findByRole("menuitem", { name: item });
   fireEvent.click(menuItem);
+  await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 describe("Frame", () => {
@@ -123,6 +124,74 @@ describe("Frame", () => {
     expect(trigger.parentElement?.className).toContain("[@media(hover:hover)]:opacity-0");
     await pickAction(trigger, "Context");
     expect(inspect).toHaveBeenCalledWith("component:sales:orders");
+  });
+
+  it("keeps focus in the chat composer after Ask about this, and returns it on Escape", async () => {
+    const composer = document.createElement("textarea");
+    document.body.append(composer);
+    try {
+      const askAbout = vi.fn(() => {
+        composer.focus();
+      });
+      const api = fakeApi({ runDataset: async () => Promise.resolve(whole) });
+      const titled: App = {
+        ...app,
+        layout: { fill: { id: "orders", type: "table", dataset: "whole", title: "Orders" } },
+      };
+      const chat = { conversations: [], ask: vi.fn(), open: vi.fn(), askAbout };
+      render(
+        <PageChatProvider value={chat}>
+          <AppView
+            app={titled}
+            theme={THEME}
+            weekStart="monday"
+            timezone="America/New_York"
+            api={api}
+          />
+        </PageChatProvider>,
+      );
+      const trigger = await screen.findByRole("button", { name: "Actions for Orders" });
+      trigger.focus();
+      fireEvent.keyDown(trigger, { key: "Enter" });
+      await screen.findByRole("menuitem", { name: "Ask about this" });
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(document.activeElement).toBe(trigger);
+
+      await pickAction(trigger, "Ask about this");
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(document.activeElement).toBe(composer);
+    } finally {
+      composer.remove();
+    }
+  });
+
+  it("returns focus to the card actions button when Alert me is dismissed", async () => {
+    const api = fakeApi({
+      runDataset: async () => Promise.resolve(whole),
+      alertFromDataset: async () => new Promise(() => undefined),
+      previewAlert: async () => new Promise(() => undefined),
+      createAlert: async () => new Promise(() => undefined),
+    });
+    const titled: App = {
+      ...app,
+      layout: { fill: { id: "orders", type: "table", dataset: "whole", title: "Orders" } },
+    };
+    render(
+      <AppView
+        app={titled}
+        theme={THEME}
+        weekStart="monday"
+        timezone="America/New_York"
+        api={api}
+      />,
+    );
+    const trigger = await screen.findByRole("button", { name: "Actions for Orders" });
+    await pickAction(trigger, "Alert me");
+    const close = await screen.findByRole("button", { name: "Close" });
+    fireEvent.click(close);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.activeElement).toBe(trigger);
   });
 
   it("shows a heading for a note only when it has a title", async () => {

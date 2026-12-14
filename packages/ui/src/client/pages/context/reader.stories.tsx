@@ -22,8 +22,8 @@ const unverifiedNote: NoteDetail = {
   status: "Unverified",
   at: "2026-12-13T18:00:00.000Z",
   createdAt: "2026-12-13T18:00:00.000Z",
-  createdBy: "isaaclyon@gmail.com",
-  approvedBy: "isaaclyon@gmail.com",
+  createdBy: "maya@acme.com",
+  approvedBy: "maya@acme.com",
   version: 1,
   revision: 1,
   body: [

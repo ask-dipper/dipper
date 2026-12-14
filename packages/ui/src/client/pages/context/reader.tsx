@@ -1,7 +1,7 @@
 import { field } from "../../inputs/fields.tsx";
 import { mentionTag, type NoteDetail, type NoteView, type References } from "@dipper/core/browser";
 import { Check, ChevronRight, Download, Flag, MessageCircle, Pencil, Trash2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { DropdownMenuItem, DropdownMenuSeparator } from "../../../vendor/shadcn/dropdown-menu.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
@@ -231,6 +231,7 @@ export function Reader({
   references,
 }: Props & { edit: () => void; removed: () => void; references?: References }): ReactNode {
   const [removing, setRemoving] = useState(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
   const download = useAction({ again: true });
   return (
     <article className="grid min-w-0 gap-5 text-[14px] wrap-anywhere">
@@ -238,6 +239,7 @@ export function Reader({
         note={note}
         edit={edit}
         downloadBusy={download.busy}
+        moreRef={moreRef}
         onDownload={() => {
           download.run(async () => noteApi.download(note.id));
         }}
@@ -265,6 +267,7 @@ export function Reader({
           description={`Remove “${note.title}”? Dipper will stop using it as context.`}
           submit={{ label: "Remove note", busy: "Removing…" }}
           destructive
+          returnFocusTo={moreRef}
           onSubmit={async () => {
             await noteApi.remove(note);
             removed();
@@ -278,22 +281,72 @@ export function Reader({
   );
 }
 
+function NoteOverflowMenu({
+  canEdit,
+  downloadBusy,
+  moreRef,
+  onDownload,
+  onRequestRemove,
+}: {
+  canEdit: boolean;
+  downloadBusy: boolean;
+  moreRef: RefObject<HTMLButtonElement | null>;
+  onDownload: () => void;
+  onRequestRemove: () => void;
+}) {
+  const openingRemoveRef = useRef(false);
+  return (
+    <MoreMenu
+      label="Note actions"
+      triggerRef={moreRef}
+      onCloseAutoFocus={(event) => {
+        if (openingRemoveRef.current) {
+          openingRemoveRef.current = false;
+          event.preventDefault();
+          onRequestRemove();
+        }
+      }}
+    >
+      <DropdownMenuItem className={MENU_ITEM} disabled={downloadBusy} onSelect={onDownload}>
+        <Download aria-hidden="true" className="size-4 text-fg-2" />
+        Download Markdown
+      </DropdownMenuItem>
+      {canEdit && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            className={cn(MENU_ITEM, "text-destructive focus:text-destructive")}
+            onSelect={() => {
+              openingRemoveRef.current = true;
+            }}
+          >
+            <Trash2 aria-hidden="true" className="size-4" />
+            Remove note
+          </DropdownMenuItem>
+        </>
+      )}
+    </MoreMenu>
+  );
+}
+
 function HeadingActions({
   note,
   edit,
   downloadBusy,
+  moreRef,
   onDownload,
   onRequestRemove,
 }: {
   note: NoteDetail;
   edit: () => void;
   downloadBusy: boolean;
+  moreRef: RefObject<HTMLButtonElement | null>;
   onDownload: () => void;
   onRequestRemove: () => void;
 }) {
   const chat = usePageChat();
   return (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className="flex shrink-0 flex-wrap items-center gap-2">
       {chat && (
         <Button
           size="sm"
@@ -317,24 +370,13 @@ function HeadingActions({
           Edit
         </Button>
       )}
-      <MoreMenu label="Note actions">
-        <DropdownMenuItem className={MENU_ITEM} disabled={downloadBusy} onSelect={onDownload}>
-          <Download aria-hidden="true" className="size-4 text-fg-2" />
-          Download Markdown
-        </DropdownMenuItem>
-        {note.canEdit && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className={cn(MENU_ITEM, "text-destructive focus:text-destructive")}
-              onSelect={onRequestRemove}
-            >
-              <Trash2 aria-hidden="true" className="size-4" />
-              Remove note
-            </DropdownMenuItem>
-          </>
-        )}
-      </MoreMenu>
+      <NoteOverflowMenu
+        canEdit={note.canEdit}
+        downloadBusy={downloadBusy}
+        moreRef={moreRef}
+        onDownload={onDownload}
+        onRequestRemove={onRequestRemove}
+      />
     </div>
   );
 }
@@ -377,13 +419,14 @@ function Heading(props: {
   note: NoteDetail;
   edit: () => void;
   downloadBusy: boolean;
+  moreRef: RefObject<HTMLButtonElement | null>;
   onDownload: () => void;
   onRequestRemove: () => void;
 }) {
   return (
     <header className="grid gap-2.5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h2 className="min-w-0 flex-1 text-[20px] font-semibold leading-snug tracking-tight text-foreground">
+        <h2 className="min-w-0 grow basis-[min(100%,18rem)] text-[20px] font-semibold leading-snug tracking-tight text-foreground">
           {props.note.title}
         </h2>
         <HeadingActions {...props} />

@@ -84,3 +84,14 @@ it("opens the verification form from the Verify button", () => {
   fireEvent.click(screen.getByRole("button", { name: "Verify" }));
   expect(screen.getByRole("button", { name: "Confirm verification" })).toBeTruthy();
 });
+it("returns focus to Note actions when Remove note is dismissed", async () => {
+  open();
+  const trigger = screen.getByRole("button", { name: "Note actions" });
+  fireEvent.keyDown(trigger, { key: "Enter" });
+  const removeItem = await screen.findByRole("menuitem", { name: "Remove note" });
+  fireEvent.click(removeItem);
+  const cancel = await screen.findByRole("button", { name: "Cancel" });
+  fireEvent.click(cancel);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(document.activeElement).toBe(trigger);
+});
