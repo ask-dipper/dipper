@@ -65,6 +65,39 @@ test("lists a row for each schedule that starts a source, with Build models in a
   expect(loads().getByText("9:07 AM").getAttribute("datetime")).toBe("2026-11-18T14:07:41.000Z");
 });
 
+test("shows Build models alone above the sources table, whatever other jobs the server sends", async () => {
+  // A server older than this page may still list maintenance jobs: none may show or be startable.
+  const job = (name: string, title: string) => ({
+    name,
+    title,
+    location: "ops",
+    about: `${title} does maintenance.`,
+    settings: [],
+    schedules: [],
+  });
+  const extra = [
+    job("bigquery_estimate", "BigQuery Estimate"),
+    job("lake_move", "Lake Move"),
+    job("lake_rollback", "Lake Rollback"),
+    job("a_job_pipelines_adds_later", "Future Job"),
+  ];
+  const listLoads = async () => Promise.resolve({ loads: [...extra, ...ACME_LOADS.loads] });
+  draw({ listLoads }, true);
+  const region = await screen.findByRole("region", { name: "Loads" });
+  const sources = await within(region).findByRole("table");
+  const outside = (all: HTMLElement[]) => all.filter((each) => !sources.contains(each));
+  expect(
+    outside(within(region).getAllByRole("button")).map(
+      (button) => button.getAttribute("aria-label") ?? button.textContent,
+    ),
+  ).toEqual(["Run Build models now"]);
+  for (const { title } of extra) {
+    expect(within(region).queryByText(title)).toBeNull();
+    expect(within(region).queryByText(`${title} does maintenance.`)).toBeNull();
+    expect(within(region).queryByRole("button", { name: `Run ${title} now` })).toBeNull();
+  }
+});
+
 test("names each source once, beside all its rows, with what it does", async () => {
   draw();
   await loads().findByRole("table");

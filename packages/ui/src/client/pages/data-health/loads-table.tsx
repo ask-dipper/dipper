@@ -1,9 +1,9 @@
-// The Loads card's body: compact strips above the table for non-source unscheduled loads such as
-// Build models (build-strip.tsx), then a sources table with a row for each way each source runs
+// The Loads card's body: one compact strip above the table for Build models, and never any other
+// job (build-strip.tsx; placeOfLoad in core decides), then a sources table with a row for each way each source runs
 // (way-cells.tsx). A load kept by day carries an inline History button beside its name
 // (history-button.tsx). A connector's loads sit in a group that opens from its summary row
 // (load-group-row.tsx) onto a subtly recessed band with a left guide rail.
-import type { LoadList } from "@dipper/core/browser";
+import { placeOfLoad, type LoadList } from "@dipper/core/browser";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { EASE_CSS, MOVE_MS, isReduced } from "../../motion.ts";
 import { cn } from "../../../vendor/shadcn/utils.ts";
@@ -47,14 +47,12 @@ interface LoadsTableProps {
   readonly hasDrafts?: boolean | undefined;
 }
 
-/** Non-source unscheduled loads (such as Build models) sit in a compact strip above the table. */
-const isBuildStrip = (load: OneLoad): boolean =>
-  load.origin === undefined && load.schedules.length === 0;
-
 export function LoadsTable(props: LoadsTableProps): ReactNode {
   const { loads, clock, edits, getRun, hasDrafts = false } = props;
-  const strips = loads.filter(isBuildStrip);
-  const tableLoads = loads.filter((load) => !isBuildStrip(load));
+  // Only Build models sits above the table. A job that is neither it nor a source's load shows
+  // nowhere, even if a server that lists it is older than this page.
+  const strips = loads.filter((load) => placeOfLoad(load) === "build");
+  const tableLoads = loads.filter((load) => placeOfLoad(load) === "source");
   return (
     <div className="flex flex-col gap-5">
       {strips.map((load) => (

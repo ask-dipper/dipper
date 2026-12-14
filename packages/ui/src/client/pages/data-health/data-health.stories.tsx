@@ -5,7 +5,7 @@ import { useState } from "react";
 import { userEvent, within } from "storybook/test";
 import { failing, never } from "../../../../test/client/fake-api.ts";
 import { sampleApi } from "../../../../stories/sample.ts";
-import { HEALTH_NOW } from "../../../../stories/sample-health.ts";
+import { ACME_LOADS, HEALTH_NOW } from "../../../../stories/sample-health.ts";
 import {
   KLAVIYO_CHECK,
   KLAVIYO_DRAFT,
@@ -107,6 +107,28 @@ export const LoadsNotConnected: Story = {
     api: sampleApi({
       calendar,
       listLoads: failing("Loads aren't set up here. Set DIPPER_DAGSTER_URL.", "not_set_up"),
+    }),
+  },
+};
+
+/** Maintenance jobs a server lists beside the loads never show: only Build models sits above the table. */
+export const MaintenanceJobsHidden: Story = {
+  args: {
+    api: sampleApi({
+      calendar,
+      listLoads: async () =>
+        Promise.resolve({
+          loads: [
+            ...["bigquery_estimate", "lake_move", "lake_rollback"].map((name) => ({
+              name,
+              title: name,
+              location: "ops",
+              settings: [],
+              schedules: [],
+            })),
+            ...ACME_LOADS.loads,
+          ],
+        }),
     }),
   },
 };

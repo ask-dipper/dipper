@@ -373,6 +373,7 @@ export {
 } from "./loads/history-plan.ts";
 export { TrimPreview, TrimStatus } from "./loads/history-trim.ts";
 export { loadTitle, scheduleTitle } from "./loads/titles.ts";
+export { placeOfLoad } from "./loads/listable.ts";
 export { OneRun, RunCanceled, RunHistory } from "./loads/run-reader.ts";
 export { withinHistory } from "./dagster/run-window.ts";
 export { CadenceSet, cadenceAdvice, cadenceInWords } from "./loads/cadence.ts";

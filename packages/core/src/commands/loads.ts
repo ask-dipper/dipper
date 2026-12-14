@@ -8,6 +8,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { LoadList, LoadStarted, type Load, SettingValue, SwitchedLoad } from "../loads/runner.ts";
 import { loadsOf } from "../loads/guard.ts";
+import { listableLoads } from "../loads/listable.ts";
 import { loadShown, loadsShown } from "../loads/shown.ts";
 import { withWaiting } from "../loads/waiting.ts";
 
@@ -23,7 +24,7 @@ export const loadList = defineCommand({
   role: "viewer",
   run: async (_input, context) => ({
     result: {
-      loads: await loadsShown(context, await loadsOf(context).list(context.signal)),
+      loads: listableLoads(await loadsShown(context, await loadsOf(context).list(context.signal))),
     },
   }),
 });

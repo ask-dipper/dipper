@@ -1,6 +1,6 @@
-// A compact strip above the sources table for non-source loads with no schedule, such as Build
-// models (concept/interface.md#data-health-page). Keeps them visually distinct from scheduled data
-// sources without filling a table row with dashes.
+// The compact strip above the sources table for Build models, the only load shown there
+// (concept/interface.md#data-health-page; placeOfLoad in core). Keeps it visually distinct from
+// scheduled data sources without filling a table row with dashes.
 import type { LoadList } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import type { Clock } from "../../data/clock.ts";
