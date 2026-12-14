@@ -50,6 +50,7 @@ import { appHistory, appPublish, appRestoreVersion } from "./commands/app-publis
 import { appGet, appList } from "./commands/apps.ts";
 import { calendarGet } from "./commands/calendar.ts";
 import {
+  type CatalogContext,
   availableCommands,
   catalogCommands,
   commandGroups,
@@ -158,6 +159,7 @@ import {
   sourceTableOptions,
   sourceTableRemove,
 } from "./commands/source-table.ts";
+import { sourceTableEstimate } from "./commands/source-estimate.ts";
 import { sourceTables } from "./commands/source-tables.ts";
 import { sourceAdd, sourceKeyForm, sourceList, sourceScheduleAdd } from "./commands/sources.ts";
 import { guideCommands } from "./commands/guide.ts";
@@ -342,6 +344,7 @@ export const commands: readonly Command[] = [
   sourceKeyRemove,
   sourceAdd,
   sourceTableOptions,
+  sourceTableEstimate,
   sourceTableAdd,
   sourceTableRemove,
   sourceTableDataRemove,
@@ -370,9 +373,7 @@ export function listGroups(context: Context): { group: string; about: string }[]
 }
 
 /** Every command the person can run from the context's surface, with one line about it. */
-export function listCommands(
-  context: Pick<Context, "person" | "surface">,
-): { name: string; about: string }[] {
+export function listCommands(context: CatalogContext): { name: string; about: string }[] {
   return commandLines(commands, context);
 }
 
@@ -404,7 +405,7 @@ export function commandsOn(surface: Surface): readonly Command[] {
 }
 
 /** The catalog for a particular person and their connection. */
-export function commandsFor(context: Pick<Context, "person" | "surface">): readonly Command[] {
+export function commandsFor(context: CatalogContext): readonly Command[] {
   return availableCommands(commands, context);
 }
 

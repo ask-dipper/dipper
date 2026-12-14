@@ -10,7 +10,7 @@ Acme, the made-up client in [`fixtures/client`](../fixtures/client), is the work
 |---|---|---|
 | [Connection](#connection) | Dipper can query Cube as each person | Dipper doesn't start |
 | [Metadata](#metadata) | Clear names, good and bad colors, Home tiles, better answers | Names and descriptions as Cube reports them, and neutral colors |
-| [Coverage cube](#coverage) | Every result says how fresh its data is | Dipper shows no freshness |
+| [Coverage cube](#coverage) | Results with published evidence say how fresh their data is | Dipper shows no freshness |
 | [Personal-data flag](#personal-data) | Customer details show only to people with the `pii` scope | Only the pattern-based mask for AI models applies |
 | [Access by group](#access) | Each group sees only its measures and dimensions | Everyone sees every member |
 
@@ -298,7 +298,7 @@ For January 2026 grouped by `shift_view.day` by month, the result is 23 current 
 
 ## Coverage
 
-Each result carries `asOf`, the time up to which its data is known to be complete. Dipper reads it from a coverage cube before it reads the data.
+A result's `asOf` is the time through which its data is known to be complete. Dipper reads the coverage cube first, then the data, without using cached results for either when reporting a time. This example is the **source** coverage that Dipper generates for `freshness.list`. A reporting table needs evidence of its own build.
 
 ```yaml
 # model/cubes/coverage.yml
@@ -327,7 +327,18 @@ cubes:
 - **The oldest wins.** A result that reads several sources takes the oldest time among them. If any cube it reads names no sources, or a source has no row, the result shows no freshness.
 - **Other schedules.** Sources that build on another schedule can have their own coverage cube, with the same two dimensions. The cubes that read them name it in `meta.coverage`.
 
-[Pipelines publishes](https://github.com/ask-dipper/pipelines/blob/main/contract.json) `pipelines.coverage` alongside staging. Point the coverage cube at that relation, qualifying its name for the connection if needed (Acme uses `lake.pipelines.coverage`). `recorded_at` is not needed by Dipper. Without Pipelines, a cube exposing the same two dimensions works the same way.
+[Pipelines publishes](https://github.com/ask-dipper/pipelines/blob/main/contract.json) `pipelines.coverage` alongside staging. A raw input can advance while a report waits or fails. Dipper does not use that relation for a result's `asOf`, even when qualified with a database name. A source time does not cover weekly-only tables.
+
+**Reporting tables.** Point `coverage`, or the report's `meta.coverage`, at a relation with those same two dimensions that describes the published tables. Capture the input cutoffs **before** reading the inputs. Replace the evidence only on successful publication. Do not use build end time, a view over current source times, or a successful schedule. Missing evidence means no claim. For independent schedules use separate coverage cubes. To keep live source times in `freshness.list`, leave the generated `coverage` cube on `pipelines.coverage` and set `meta.coverage` on each report to its publication cube. With no Pipelines, the same two dimensions work.
+
+[Acme's dbt hooks](../fixtures/client/transform/macros/report_coverage.sql) use one writer and a full build. They record per-invocation inputs and replace `lake.main.report_coverage` after all models succeed. This is a lower bound, not an atomic swap of all marts. If a build can roll data back, publish its evidence atomically with its tables or omit the times. Don't point other projects at Acme's relation.
+
+| Two-input check (UTC) | Result | As of |
+| --- | --- | --- |
+| Orders through 09:00, refunds through 08:40 | 12 | 08:40 |
+| New inputs through 10:00 and 09:50, build delayed then failed before replacing orders | 12 | 08:40 |
+| Retry succeeds while another load advances both inputs by an hour | 21 | 09:50 |
+| Refund evidence missing | Allowed rows | Unknown |
 
 ## Personal data
 

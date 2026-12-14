@@ -5,7 +5,7 @@ import type { DatasetResult, App } from "@dipper/contracts";
 import { runDataset } from "../apps/run.ts";
 import type { Context } from "../command.ts";
 import { loadMeta, type Meta } from "../cube/client.ts";
-import { coverageOf } from "../query/coverage.ts";
+import { afterCoverage, coverageOf } from "../query/coverage.ts";
 import { modelGroups } from "../cube/request.ts";
 import { todayIn } from "../dates/calendar.ts";
 import type { DateRangeValue } from "../dates/expression.ts";
@@ -65,9 +65,10 @@ export async function readTile(
   // Read before the data, so the data is at least as complete.
   const asOf = await coverageOf(context, [metric, date]);
   // The days can't be added up into the number, as for a rate, so each is read on its own.
+  const current = afterCoverage(context, asOf);
   const [result, days] = await Promise.all([
-    runDataset(context, { app, dataset: METRIC, inputs: {} }),
-    runDataset(context, { app, dataset: DAILY, inputs: {} }),
+    runDataset(current, { app, dataset: METRIC, inputs: {} }),
+    runDataset(current, { app, dataset: DAILY, inputs: {} }),
   ]);
   const trend = {
     current: valuesOf(days.current.rows, metric),

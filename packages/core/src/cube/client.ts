@@ -29,6 +29,8 @@ export type Warehouse = "duckdb" | "snowflake";
 export interface CubeConnection {
   /** Cube's REST API, such as http://localhost:4000/cubejs-api/v1. */
   readonly apiUrl: string;
+  /** Bypass Cube’s result cache when reading evidence or pairing rows with it. */
+  readonly freshRows?: boolean;
   /** Cube's API secret, which signs each request's security context. */
   readonly secret: string;
   /**
@@ -204,6 +206,10 @@ export async function checkMembers(cube: CubeConnection, request: LoadRequest): 
   return facts;
 }
 
+function cachePolicy(cube: CubeConnection) {
+  return cube.freshRows === true ? { cache: "no-cache" } : {};
+}
+
 /**
  * Runs one /load, with a limit and offset that override the query's, if any. With total, Cube
  * also counts every row the query has.
@@ -216,7 +222,10 @@ export async function load<T = never>(
   direct?: DirectPage<T> | FirstPageReader<T>,
 ): Promise<Loaded | T> {
   const deadline = Date.now() + TIMEOUT_MS;
-  const body = { query: { ...request.query, ...page, timezone: request.timezone } };
+  const body = {
+    query: { ...request.query, ...page, timezone: request.timezone },
+    ...cachePolicy(cube),
+  };
   const { groups, signal } = request;
   try {
     for (;;) {

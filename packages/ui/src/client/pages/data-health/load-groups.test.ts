@@ -175,6 +175,30 @@ describe("summaryOf", () => {
     expect(startsOpen(group)).toBe(true);
   });
 
+  it("does not treat an unrun, disabled or queued audit as a successful refresh", () => {
+    const refresh = ran("succeeded", "2026-11-18T13:00:00Z");
+    const group = {
+      id: "shopify",
+      connector: SHOPIFY,
+      title: "Shopify",
+      loads: [
+        shopify("orders", {
+          lastRun: refresh,
+          schedules: [
+            schedule(true, { role: "refresh", lastRun: refresh }),
+            schedule(false, { role: "daily_audit" }),
+            schedule(true, { role: "weekly_audit" }),
+          ],
+        }),
+      ],
+    };
+    expect(summaryOf(group).latest).toBeUndefined();
+    const queued = shopify("orders", {
+      schedules: [schedule(true, { role: "weekly_audit", lastRun: { id: "q", status: "queued" } })],
+    });
+    expect(summaryOf({ ...group, loads: [queued] }).queued).toEqual([queued]);
+  });
+
   it("gives the run that ended last, and starts closed, where nothing failed", () => {
     const latest = ran("succeeded", "2026-11-18T13:05:00.000Z");
     const group = {

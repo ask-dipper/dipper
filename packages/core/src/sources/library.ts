@@ -30,6 +30,7 @@ export type Staging = Static<typeof Staging>;
 /** The parts of contract.json Dipper reads. Pipelines may add more. */
 const Contract = Type.Object({
   staging: Type.Optional(Staging),
+  bigquery_estimate: Type.Optional(Type.Unknown()),
   client_yaml: Type.Object({
     cadences: Type.Array(Type.String()),
     lanes: Type.Record(Type.String(), Type.String()),
@@ -190,6 +191,36 @@ async function readContract(setup: SourceSetup): Promise<Contract> {
     throw new CommandError("upstream", "Pipelines' contract.json lacks the sources Dipper reads.");
   }
   return value;
+}
+
+const EstimateInput = Type.Object({ type: Type.Literal("String"), required: Type.Literal(true) });
+const EstimateJob = Type.Object({
+  name: Type.Literal("bigquery_estimate"),
+  tag: Type.Object({ "analytics/startable": Type.Literal("true") }),
+  settings: Type.Object({
+    estimate: Type.Object({
+      connection: EstimateInput,
+      table: EstimateInput,
+      start: EstimateInput,
+      end: EstimateInput,
+    }),
+  }),
+  metadata: Type.Array(Type.String()),
+  estimate: Type.Array(Type.String()),
+  scan: Type.Array(Type.String()),
+});
+
+/** Do not submit a query to a toolkit without the complete dry-run contract. */
+export async function canEstimate(setup: SourceSetup): Promise<boolean> {
+  const capability = (await readContract(setup)).bigquery_estimate;
+  return (
+    Value.Check(EstimateJob, capability) &&
+    capability.metadata.includes("estimate") &&
+    ["connection", "table", "read", "start", "end", "time_zone", "data", "keys"].every((name) =>
+      capability.estimate.includes(name),
+    ) &&
+    ["bytes", "accuracy"].every((name) => capability.scan.includes(name))
+  );
 }
 
 /** The dedicated drop jobs listed by the client's Pipelines release. */

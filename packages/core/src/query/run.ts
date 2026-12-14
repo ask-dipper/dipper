@@ -6,7 +6,7 @@ import { CommandError } from "../errors.ts";
 import type { SqlPage } from "../cube/column-page.ts";
 import { loadForSql, openForSql, type PagedQuery } from "../cube/all-rows.ts";
 import { loadQuery, membersOf, type CubeConnection, type LoadRequest } from "../cube/client.ts";
-import { coverageOf } from "./coverage.ts";
+import { afterCoverage, coverageOf } from "./coverage.ts";
 import { requestFor } from "./request.ts";
 import {
   ROW_LIMIT,
@@ -27,7 +27,7 @@ export async function runQuery(
 ): Promise<{ readonly result: QueryResult; readonly asOf: string | null }> {
   const { sql: _sql, total: _total, ...query } = input;
   const asOf = await coverageOf(context, membersOf(query));
-  return { result: await queryRows(input, context), asOf };
+  return { result: await queryRows(input, afterCoverage(context, asOf)), asOf };
 }
 
 /**

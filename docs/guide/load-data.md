@@ -18,7 +18,8 @@ and which past days are loaded.
 ## Steps
 
 1. **Find the load.** `load.list` shows each load, what it does, where its rows land, and how its
-   last run went.
+   last run went. Check the refresh and each audit separately. A successful refresh
+   does not fix a failed weekly audit. Select the failed run to see why it stopped.
 2. **Start it.** `load.start` runs it once. With no settings, it brings the tool up to date from
    where the last run stopped. A load that keeps its tables by day (`byDay` in `load.list`) reads
    its whole tables and catches its days up from the last one loaded. Its first load is a history

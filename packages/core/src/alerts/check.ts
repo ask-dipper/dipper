@@ -3,6 +3,7 @@
 // the context, so their groups decide what it may read.
 import { dateParts } from "../apps/query.ts";
 import type { Context } from "../command.ts";
+import { afterCoverage } from "../query/coverage.ts";
 import { queryRows, runQuery } from "../query/run.ts";
 import type { QueryInput } from "../cube/schema.ts";
 import { todayIn } from "../dates/calendar.ts";
@@ -63,7 +64,10 @@ export async function runCheck(
   const { result, asOf } =
     covered === undefined
       ? await runQuery(input, context)
-      : { result: await queryRows(input, context), asOf: covered.asOf };
+      : {
+          result: await queryRows(input, afterCoverage(context, covered.asOf)),
+          asOf: covered.asOf,
+        };
   const [row] = result.rows;
   if (row === undefined || result.rows.length !== 1) {
     const count = result.truncated ? "more than 10,000" : String(result.rows.length);

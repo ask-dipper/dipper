@@ -13,7 +13,7 @@ import {
 import { findDataset, runDataset, runSparkline, runSplit } from "../apps/run.ts";
 import { listSplitDimensions } from "../apps/split.ts";
 import { checkedCall, defineCommand, type Context, type Failure } from "../command.ts";
-import { coverageOf } from "../query/coverage.ts";
+import { afterCoverage, coverageOf } from "../query/coverage.ts";
 import { Member } from "../cube/schema.ts";
 import { appToRead, FromDraft } from "../apps/drafts/draft.ts";
 import { CommandError } from "../errors.ts";
@@ -67,6 +67,7 @@ export const datasetRun = defineCommand({
       ...(input.slice ?? []).map(({ member }) => member),
     ];
     const asOf = await datasetCoverage(context, app, input.dataset, extraMembers);
+    const current = afterCoverage(context, asOf);
     const request = {
       app,
       dataset: input.dataset,
@@ -75,10 +76,10 @@ export const datasetRun = defineCommand({
     };
     const result =
       input.sparkline === true
-        ? await runSparkline(context, request)
+        ? await runSparkline(current, request)
         : input.splitBy !== undefined
-          ? await runSplit(context, request, input.splitBy)
-          : await runDataset(context, request);
+          ? await runSplit(current, request, input.splitBy)
+          : await runDataset(current, request);
     return { result, asOf };
   },
 });
@@ -155,7 +156,7 @@ async function openExport(
   const app = await appToRead(context, input.app, input.draft);
   const asOf = await datasetCoverage(context, app, input.dataset);
   const request = { app, dataset: input.dataset, inputs: input.inputs ?? {} };
-  const pieces = await openDatasetCsv(context, request);
+  const pieces = await openDatasetCsv(afterCoverage(context, asOf), request);
   return { filename: `${input.app}-${input.dataset}.csv`, pieces, asOf };
 }
 

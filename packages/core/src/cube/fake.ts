@@ -53,7 +53,11 @@ export interface FakeCubeOptions {
    * Answers each /load itself, in place of the queued replies: at once, later, or never, as a Cube
    * that holds a query does.
    */
-  readonly load?: (query: unknown, response: ServerResponse) => void;
+  readonly load?: (query: unknown, response: ServerResponse, cache: unknown) => void;
+}
+
+function cacheOf(body: unknown): unknown {
+  return typeof body === "object" && body !== null && "cache" in body ? body.cache : undefined;
 }
 
 export async function startFakeCube(options: FakeCubeOptions = {}): Promise<FakeCube> {
@@ -92,7 +96,7 @@ export async function startFakeCube(options: FakeCubeOptions = {}): Promise<Fake
       const body: unknown = text === "" ? undefined : JSON.parse(text);
       const isMeta = request.url?.endsWith("/meta") === true;
       if (!isMeta && options.load !== undefined) {
-        options.load(received(body), response);
+        options.load(received(body), response, cacheOf(body));
         return;
       }
       const listed = drafted && draftMembers.size > 0 ? draftMembers : members;

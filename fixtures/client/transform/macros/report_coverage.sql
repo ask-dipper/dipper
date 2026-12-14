@@ -1,0 +1,31 @@
+{# Acme builds every reporting table in one dbt build, with one writer. A load
+   can finish during the build: never read the live source times on success. #}
+{% macro capture_inputs() %}
+    {% if execute and flags.WHICH == 'build' %}
+        create or replace table lake.main.build_inputs as
+        select source, complete_until, '{{ invocation_id }}' as build_id
+        from lake.pipelines.coverage
+    {% endif %}
+{% endmacro %}
+
+{% macro publish_inputs(results) %}
+    {% if execute and flags.WHICH == 'build' %}
+        {% set built = [] %}
+        {% for result in results %}
+            {% if result.status not in ['success', 'pass'] %}
+                {{ return('') }}
+            {% endif %}
+            {% do built.append(result.node.unique_id) %}
+        {% endfor %}
+        {# A selection or a skipped table is not a publication of the whole project. #}
+        {% for node in graph.nodes.values() %}
+            {% if node.resource_type == 'model' and node.config.materialized != 'ephemeral'
+                  and node.unique_id not in built %}
+                {{ return('') }}
+            {% endif %}
+        {% endfor %}
+        create or replace table lake.main.report_coverage as
+        select source, complete_until from lake.main.build_inputs
+        where build_id = '{{ invocation_id }}'
+    {% endif %}
+{% endmacro %}

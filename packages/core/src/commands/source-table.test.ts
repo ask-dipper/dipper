@@ -11,8 +11,7 @@ import { parse } from "yaml";
 import { locationRunner } from "../test/location-runner.ts";
 import { runsWith } from "../test/active-runs.ts";
 import type { Load } from "../loads/runner.ts";
-import { runCommand } from "../registry.ts";
-import { commands } from "../registry.ts";
+import { commands, commandsFor, runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
 import type { Looked, Lookups } from "../sources/table-option.ts";
 import { fakeCube } from "../test/fake-cube.ts";
@@ -137,6 +136,162 @@ const VENDOR = { source: "bigquery", connection: "vendor" };
 const PRICES = { ...CATALOG, table: "prices", settings: { spreadsheet_id: SHEET, tab_id: 77 } };
 const LOOKUP = { ...CATALOG, from: SHEET };
 const TARGETS_TAB = { ...CATALOG, table: "targets" };
+
+const ESTIMATE = {
+  connection: "vendor",
+  table: "orders",
+  start: "2026-11-01T00:00:00-04:00",
+  end: "2026-11-02T00:00:00-05:00",
+};
+const ESTIMATED = {
+  ...ESTIMATE,
+  start: "2026-11-01",
+  end: "2026-11-02",
+  time_zone: "America/New_York",
+  read: "window",
+  data: { bytes: 12884901888, accuracy: "UPPER_BOUND" },
+  keys: { bytes: null, accuracy: null },
+};
+
+async function estimating(lookup: Options["lookup"] = { found: ESTIMATED }) {
+  const setup = await client({ lookup });
+  const { sources } = setup.context;
+  if (!sources) {
+    throw new Error("Missing sources");
+  }
+  const text = await readFile(sources.contract, "utf8");
+  const contract: unknown = JSON.parse(text);
+  if (typeof contract !== "object" || !contract) {
+    throw new Error("Missing contract");
+  }
+  const input = { type: "String", required: true };
+  await writeFile(
+    sources.contract,
+    JSON.stringify({
+      ...contract,
+      bigquery_estimate: {
+        name: "bigquery_estimate",
+        tag: { "analytics/startable": "true" },
+        settings: { estimate: { connection: input, table: input, start: input, end: input } },
+        metadata: ["estimate"],
+        estimate: Object.keys(ESTIMATED),
+        scan: ["bytes", "accuracy"],
+      },
+    }),
+  );
+  return setup;
+}
+
+describe("source.table.estimate", () => {
+  it("reports separate dry scans and effective dates without changing a table or starting its load", async () => {
+    const { context, lookups, clientYaml } = await estimating();
+    expect(await runCommand("source.table.estimate", ESTIMATE, context)).toMatchObject({
+      ok: true,
+      result: { estimate: ESTIMATED, run: { id: "r-tabs", status: "succeeded" } },
+    });
+    expect(lookups.start).toHaveBeenCalledWith(
+      "bigquery_estimate",
+      ESTIMATE,
+      { "dipper/started-by": "omar@acme.com", "dipper/surface": "web" },
+      undefined,
+    );
+    expect(await clientYaml()).toBe(CLIENT_YAML);
+    expect(lookups.start).toHaveBeenCalledTimes(1);
+  });
+  it("follows the original run without submitting another query", async () => {
+    const { context, lookups } = await estimating();
+    const stop = new AbortController();
+    lookups.read.mockImplementationOnce(async () => {
+      stop.abort();
+      return Promise.resolve({ run: { id: "r-tabs", status: "queued" } });
+    });
+    expect(
+      await runCommand("source.table.estimate", ESTIMATE, { ...context, signal: stop.signal }),
+    ).toMatchObject({
+      ok: true,
+      result: {
+        run: { id: "r-tabs", status: "queued" },
+        next: "Follow this estimate with source.table.estimate and run r-tabs. Do not start another.",
+      },
+    });
+    expect(await runCommand("source.table.estimate", { run: "r-tabs" }, context)).toMatchObject({
+      ok: true,
+      result: { estimate: ESTIMATED },
+    });
+    expect(lookups.start).toHaveBeenCalledTimes(1);
+  });
+  it("refuses an absent capability, unknown target and invalid interval before launch", async () => {
+    const old = await client();
+    expect(messageOf(await runCommand("source.table.estimate", ESTIMATE, old.context))).toContain(
+      "Upgrade Pipelines",
+    );
+    const { context, lookups } = await estimating();
+    for (const override of [
+      { connection: "missing" },
+      { table: "orders_keys" },
+      { start: ESTIMATE.end },
+      { end: "2026-11-02" },
+      { table: "SELECT *" },
+    ]) {
+      expect(
+        await runCommand("source.table.estimate", { ...ESTIMATE, ...override }, context),
+      ).toMatchObject({ ok: false });
+    }
+    expect(lookups.start).not.toHaveBeenCalled();
+  });
+  it("offers a scan estimate to developers only with Pipelines and Dagster set up", async () => {
+    const { context } = await estimating();
+    const { sources, lookups, ...local } = context;
+    const names = (caller: Context) => commandsFor(caller).map(({ name }) => name);
+    expect(names(context)).toContain("source.table.estimate");
+    for (const offline of [local, { ...local, sources }, { ...local, lookups }]) {
+      expect(names(offline)).not.toContain("source.table.estimate");
+      expect(
+        await runCommand("command.describe", { name: "source.table.estimate" }, offline),
+      ).toMatchObject({
+        ok: false,
+        error: { code: "not_found" },
+      });
+    }
+  });
+  it("does not offer a partial contract as a dry run or submit without Dagster", async () => {
+    const { context, lookups } = await estimating();
+    const { sources, lookups: _port, ...local } = context;
+    if (!sources) {
+      throw new Error("Missing setup");
+    }
+    for (const offline of [local, { ...local, sources }]) {
+      expect(await runCommand("source.table.estimate", ESTIMATE, offline)).toMatchObject({
+        ok: false,
+        error: { code: "not_set_up" },
+      });
+    }
+    const text = await readFile(sources.contract, "utf8");
+    await writeFile(
+      sources.contract,
+      text.replace('"scan":["bytes","accuracy"]', '"scan":["bytes"]'),
+    );
+    expect(await runCommand("source.table.estimate", ESTIMATE, context)).toMatchObject({
+      ok: false,
+      error: { code: "not_set_up" },
+    });
+    expect(lookups.start).not.toHaveBeenCalled();
+  });
+  it("does not pass through provider messages, unexpected fields or another table's estimate", async () => {
+    const secret = "SELECT private_records";
+    for (const response of [
+      { status: "failed" as const, reason: secret },
+      { found: { ...ESTIMATED, sql: secret } },
+      { found: { ...ESTIMATED, table: "wrong", data: { bytes: -1, accuracy: secret } } },
+      { found: { ...ESTIMATED, table: "inventory" } },
+    ]) {
+      const { context } = await estimating(response);
+      const answer = await runCommand("source.table.estimate", ESTIMATE, context);
+      expect(answer).toMatchObject({ ok: false, error: { code: "upstream" } });
+      expect(JSON.stringify(answer)).not.toContain(secret);
+    }
+  });
+});
 
 describe("source.table.options", () => {
   it("lists a pasted URL's tabs through Pipelines' job, started as the person", async () => {
@@ -657,6 +812,7 @@ describe("the source.table commands", () => {
   it("are for developers, and not for Claude or ChatGPT", async () => {
     const { context } = await client({ email: "sam@acme.com" });
     for (const [name, input] of [
+      ["source.table.estimate", ESTIMATE],
       ["source.table.options", LOOKUP],
       ["source.table.add", PRICES],
       ["source.table.remove", TARGETS_TAB],

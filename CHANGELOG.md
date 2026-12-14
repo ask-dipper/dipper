@@ -12,6 +12,11 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Data health shows the frequency you choose while it saves. If saving fails, you can retry
   beside the schedule. An off schedule stays off if its new frequency fails to save.
+
+- Ask Dipper how much data a BigQuery read would scan, without starting a load. The estimate shows any separate deletion check. Upgrade step: use a Pipelines release with `bigquery_estimate`.
+- Data health names a failed audit even after a refresh succeeds. Upgrade step: none.
+- Reports no longer claim the time of a newer raw load. Upgrade step: to show “As of” on reports, use [coverage from their successful build](docs/cube-conventions.md#coverage).
+
 - Hosts can opt a client into `DIPPER_VERSION=nightly` and see the running commit in Settings → Stack and at `/version`. New and existing clients keep their numbered versions by default. Upgrade step: none.
 
 - Visitors see Dipper’s pond during planned updates and restarts. Their page reopens automatically when Dipper is back. Upgrade step: none.

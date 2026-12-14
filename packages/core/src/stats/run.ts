@@ -2,7 +2,7 @@
 import type { Static } from "typebox";
 import type { Context } from "../command.ts";
 import { loadQuery, membersOf } from "../cube/client.ts";
-import { coverageOf } from "../query/coverage.ts";
+import { afterCoverage, coverageOf } from "../query/coverage.ts";
 import { requestFor } from "../query/request.ts";
 import type { CubeQuery, QueryResult } from "../cube/schema.ts";
 import { addDays, addUnits } from "../dates/calendar.ts";
@@ -67,10 +67,11 @@ export async function runStatistics(
   checkTimeAxis(input.method, input.query);
   const queries = input.method === "compare" ? [input.query, input.baseline] : [input.query];
   const asOf = await coverageOf(context, queries.flatMap(membersOf));
+  const current = afterCoverage(context, asOf);
   const prepared =
     input.method === "cluster" || input.method === "drivers"
-      ? await prepareCustomers(input, fields, context)
-      : await prepareSeries(input, fields, completeThrough(context, asOf));
+      ? await prepareCustomers(input, fields, current)
+      : await prepareSeries(input, fields, completeThrough(current, asOf));
   const result = await calculate(context.sandbox, prepared.body, context.signal);
   result.warnings.push(...prepared.warnings);
   if (input.query.limit !== undefined) {

@@ -142,8 +142,8 @@ export function dagsterLookups(url: string): Lookups {
       }
       return launch(ask, job, { settings, tags }, signal);
     },
-    read: async (run, entry, signal) =>
-      lookedUp(await readCheck(ask, runFilter(run), signal), entry),
+    read: async (run, entry, signal, job) =>
+      lookedUp(await readCheck(ask, runFilter(run, job), signal), entry),
   };
 }
 
@@ -220,7 +220,7 @@ export interface DagsterPorts {
   readonly dbtChecks: DbtChecks | undefined;
   /** Starts and reads pipe drafts' checks for draft.check. Unset where there is no Dagster. */
   readonly pipeChecks: PipeChecks | undefined;
-  /** Runs Pipelines' lookup jobs for source.table.options. Unset where there is no Dagster. */
+  /** Runs Pipelines' lookup jobs for table options and read estimates. Unset where there is no Dagster. */
   readonly lookups: Lookups | undefined;
   /** Starts Pipelines' jobs that delete by name. Unset where there is no Dagster. */
   readonly drops: Drops | undefined;

@@ -1,13 +1,14 @@
 // Each result's asOf: the time up to which the data it reads is known to be complete. Each cube
-// names the sources it reads in its meta, and the coverage cube holds each source's time, which
-// dbt builds from the loads' run records (concept/data-stack.md#freshness). A cube whose sources
-// build on another schedule names its own coverage cube, as landing pages do.
+// names the sources it reads. A report's coverage cube must describe the published data,
+// not a more recent load into raw tables (docs/cube-conventions.md#coverage).
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { DIPPER_GROUP } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { cubeCouldNotRun, loadMeta, loadQuery } from "../cube/client.ts";
 import { modelGroups, visibleMeta } from "../cube/request.ts";
+import { readModel } from "../model/model.ts";
+import { CommandError } from "../errors.ts";
 import { ManagedView, viewCoverageMeta } from "./view-coverage.ts";
 
 const COVERAGE = "coverage";
@@ -29,6 +30,10 @@ export async function coverageOf(
   if (reads === null) {
     return null;
   }
+  const raw = await rawCoverageCubes(context.repoDir);
+  if (raw === undefined || raw.some((name) => reads.has(name))) {
+    return null;
+  }
   const times = await coverageTimes(context, reads.keys());
   let oldest: string | null = null;
   for (const [cube, sources] of reads) {
@@ -45,6 +50,30 @@ export async function coverageOf(
     }
   }
   return oldest;
+}
+
+/** Older generated cubes also point straight at this relation. It is evidence
+ * for freshness.list, not for any reporting table built from those sources. */
+async function rawCoverageCubes(repoDir: string): Promise<string[] | undefined> {
+  try {
+    const model = await readModel(repoDir);
+    return model
+      .filter(({ cube }) =>
+        /(?:^|\.)\s*"?pipelines"?\s*\.\s*"?coverage"?$/iu.test(cube.sql_table?.trim() ?? ""),
+      )
+      .map(({ cube }) => cube.name);
+  } catch (error) {
+    if (error instanceof CommandError && error.code === "invalid_file") {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/** Only rows read after the evidence may carry its time. A cached result may
+ * have been computed before publication, even with up-to-date refresh keys. */
+export function afterCoverage<T extends Context>(context: T, asOf: string | null): T {
+  return asOf === null ? context : { ...context, cube: { ...context.cube, freshRows: true } };
 }
 
 /** Read independent schedules together, bounding the work even for a whole model. */
@@ -94,13 +123,16 @@ async function timesIn(
   const source = `${cube}.source`;
   const completeUntil = `${cube}.complete_until`;
   try {
-    const { rows } = await loadQuery(context.cube, {
-      query: { dimensions: [source, completeUntil] },
-      groups: [DIPPER_GROUP],
-      timezone: "UTC",
-      signal: context.signal,
-      modelGroups: async () => modelGroups(context.repoDir),
-    });
+    const { rows } = await loadQuery(
+      { ...context.cube, freshRows: true },
+      {
+        query: { dimensions: [source, completeUntil] },
+        groups: [DIPPER_GROUP],
+        timezone: "UTC",
+        signal: context.signal,
+        modelGroups: async () => modelGroups(context.repoDir),
+      },
+    );
     return new Map(rows.map((row) => [row[source], row[completeUntil]]));
   } catch (error) {
     if (cubeCouldNotRun(error)) {
@@ -156,12 +188,15 @@ export interface SourceCoverage {
  */
 export async function freshnessOf(context: Context): Promise<SourceCoverage[]> {
   const meta = await visibleMeta(context);
+  // Keep using the generated source cube even when every visible report
+  // has opted into a separate, potentially older publication.
+  const live = (await rawCoverageCubes(context.repoDir))?.includes(COVERAGE) === true;
   const readers = new Map<string, { coverage: string; cubes: string[] }>();
   for (const { name, meta: { sources = [], coverage = COVERAGE } = {} } of meta.cubes) {
     for (const source of sources) {
       const cubes = readers.get(source)?.cubes ?? [];
       cubes.push(name);
-      readers.set(source, { coverage, cubes });
+      readers.set(source, { coverage: live ? COVERAGE : coverage, cubes });
     }
   }
   const times = await coverageTimes(
