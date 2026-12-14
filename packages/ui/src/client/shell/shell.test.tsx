@@ -79,12 +79,12 @@ afterEach(() => {
   showHostMode("light");
 });
 
-test("keeps each page link's name in a narrow window, where only its icon shows", () => {
+test("keeps each page link's name when only its icon fits beside search", () => {
   show("/");
-  for (const name of ["Home", "Apps"]) {
+  for (const name of ["Home", "Apps", "Discover"]) {
     const link = pages().getByRole("link", { name });
     expect(link.getAttribute("title")).toBe(name);
-    expect(within(link).getByText(name).className).toContain("max-sm:sr-only");
+    expect(within(link).getByText(name).className).toContain("@max-[20rem]/nav:sr-only");
   }
 });
 

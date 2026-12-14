@@ -20,6 +20,10 @@ handling the data you plan to ask about.
 
 ## Connect the chat app
 
+You can sign in and approve the connection on a phone. Once connected, use
+Dipper there in Claude or ChatGPT. To open the Dipper web app itself, use
+a laptop or desktop.
+
 1. Get your Dipper workspace address from your admin. It’s the address you use
    to sign in.
 2. In Claude or ChatGPT, add a custom connector. The setting may be called

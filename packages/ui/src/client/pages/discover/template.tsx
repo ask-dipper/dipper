@@ -198,7 +198,7 @@ function Actions({ template, days, children }: PanelProps & { days: TemplateDays
 }
 function cardPlacement(card: Component) {
   const start = (card.at?.x ?? 0) + 1;
-  return { minWidth: 0, "--placement": `${String(start)} / span ${String(card.at?.w ?? 12)}` };
+  return { gridColumn: `${String(start)} / span ${String(card.at?.w ?? 12)}` };
 }
 function Dashboard({ template, children }: PanelProps) {
   const [days, set] = useState<TemplateDays>(28);
@@ -210,7 +210,7 @@ function Dashboard({ template, children }: PanelProps) {
     : [template.layout.fill];
   return (
     <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
-      <section className="grid min-w-0 gap-4 rounded-card bg-sunken/60 p-4 tabular-nums">
+      <section className="@container/preview grid min-w-0 gap-4 rounded-card bg-sunken/60 p-4 tabular-nums">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Preview · sample data</h2>
           <Segmented
@@ -223,11 +223,11 @@ function Dashboard({ template, children }: PanelProps) {
             }}
           />
         </div>
-        <div className="grid min-w-0 grid-cols-12 gap-3">
+        <div className="flex min-w-0 flex-col gap-3 @sm/preview:grid @sm/preview:grid-cols-12">
           {cards.map((card, index) => (
             <div
               key={card.id}
-              className={`${CARD} @container/sample col-span-12 min-w-0 [overflow-wrap:anywhere] p-4 sm:col-(--placement)`}
+              className={`${CARD} @container/sample min-w-0 [overflow-wrap:anywhere] p-4`}
               style={cardPlacement(card)}
             >
               <Example card={card} index={index} data={data} />

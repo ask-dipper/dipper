@@ -576,7 +576,7 @@ export function Detail(props: DetailProps): ReactNode {
     return (
       <main
         className={cn(
-          "mx-auto w-full px-5 py-6 sm:px-8",
+          "mx-auto w-full px-8 py-6",
           item.steps && "pb-28",
           template ? "max-w-6xl" : "max-w-3xl",
         )}

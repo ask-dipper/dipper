@@ -1,4 +1,4 @@
-// The picture of an empty page or chat (DESIGN.md, "Bird and water"): the bird at the
+// The picture on an empty page, an empty chat or the bigger-screen notice: the bird at the
 // edge of a small pond, with reeds at either side and rings spreading slowly across the water. It
 // is the one bird of its area, and decoration beside the words under it, so a screen reader skips
 // it. For someone who asked for less motion the water is still.

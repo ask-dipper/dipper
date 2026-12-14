@@ -18,6 +18,8 @@ export interface Edited<T> {
   readonly text: string | undefined;
   readonly message: string;
   readonly result: T;
+  /** Reject pending edits to the affected files, including edits staged during planning. */
+  readonly requireClean?: boolean;
   /**
    * Other files the change writes in the same commit, each with its new text, or undefined to
    * remove it: a metric's publish removes the term the metric replaces.
@@ -63,7 +65,7 @@ export async function withRepoChange<T>(
         const read = async (each: string): Promise<string | undefined> =>
           readFile(join(context.repoDir, each), "utf8").catch(ifMissing(undefined));
         const before = await read(file);
-        const { text, message, result, also = [] } = await edit(before);
+        const { text, message, result, also = [], requireClean = false } = await edit(before);
         const others = await Promise.all(
           also.map(async (other) => ({ ...other, before: await read(other.file) })),
         );
@@ -77,7 +79,7 @@ export async function withRepoChange<T>(
           context.repoDir,
           new Map(changes.map((change) => [change.file, change.text])),
         );
-        await applyRepoChanges(context, changes, message, held.gitRoot);
+        await applyRepoChanges(context, changes, message, held.gitRoot, requireClean);
         return result;
       }, held),
     { signal: context.signal },

@@ -92,7 +92,7 @@ export function AppsPage(props: AppsPageProps): ReactNode {
   usePageTitle("Apps");
   const load = useApps(api, person);
   return (
-    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 pt-8 pb-16 sm:px-8">
+    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-8 pt-8 pb-16">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[28px] font-bold tracking-tight text-foreground">Apps</h1>
         {load.state === "loaded" && load.value[0].editor ? (

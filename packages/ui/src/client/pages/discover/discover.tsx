@@ -113,7 +113,7 @@ function Browse({ items, library }: ViewProps) {
           label="Search skills, templates and more"
           words={words}
           onWords={search}
-          className="w-full sm:ml-auto sm:w-72"
+          className="ml-auto w-72 max-w-full"
         />
         <Button variant="ghost" asChild>
           <Link href={contextPath()}>
@@ -157,7 +157,7 @@ export function DiscoverPage(): ReactNode {
   const library = query.get("view") === "library";
   const page = <PageContent library={library} />;
   return (
-    <main className="mx-auto flex w-full min-w-0 max-w-[1152px] flex-col gap-6 px-4 pt-8 pb-16 sm:px-8">
+    <main className="mx-auto flex w-full min-w-0 max-w-[1152px] flex-col gap-6 px-8 pt-8 pb-16">
       {id === null ? (
         page
       ) : (

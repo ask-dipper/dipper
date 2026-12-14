@@ -22,7 +22,7 @@ export function TemplatePreview({
   const alternate = value === options[2];
   const sample = dashboard(id, alternate);
   return (
-    <section className="min-w-0 space-y-4 rounded-card bg-sunken/50 p-4 tabular-nums sm:p-5">
+    <section className="min-w-0 space-y-4 rounded-card bg-sunken/50 p-5 tabular-nums">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-sm font-semibold">Preview · sample data</h3>
         <div className="flex flex-wrap items-center gap-2 text-xs text-fg-2">
@@ -36,11 +36,11 @@ export function TemplatePreview({
           />
         </div>
       </div>
-      <dl className="grid grid-cols-3 gap-2 sm:gap-4">
+      <dl className="grid grid-cols-3 gap-4">
         {sample.metrics.map(([label, amount]) => (
-          <div className={cn(CARD, "p-3 sm:p-4")} key={label}>
+          <div className={cn(CARD, "p-4")} key={label}>
             <dt className="text-xs text-fg-2">{label}</dt>
-            <dd className="mt-2 text-base font-semibold tracking-tight sm:text-xl">{amount}</dd>
+            <dd className="mt-2 text-xl font-semibold tracking-tight">{amount}</dd>
           </div>
         ))}
       </dl>

@@ -10,15 +10,15 @@ import type { CadenceChange, CadenceSet } from "./cadence.ts";
 import { withOrigin } from "./origin.ts";
 import { cadenceAdvice, cadenceInWords } from "./cadence.ts";
 import {
-  scheduleSettings,
   type ScheduleSettings,
   withCadence,
   withoutAuditSlot,
   withoutTime,
   withTime,
 } from "./client-yaml.ts";
+import { hasCustomTiming } from "./calendar.ts";
+import { readCalendar } from "./calendar-file.ts";
 import { changeSchedule } from "./change-schedule.ts";
-import { readClientYaml } from "./current.ts";
 import { loadShown } from "./shown.ts";
 import { runsAt } from "../sources/schedule-observation.ts";
 import { findLoad, loadsOf, namedSchedule } from "./guard.ts";
@@ -32,22 +32,21 @@ interface CadenceInput {
 type CadenceChange = Static<typeof CadenceChange>;
 
 /** The schedule, by name among the load's, when client.yaml sets its cadence. */
-async function timedSchedule(
-  context: Context,
-  { load, schedule }: CadenceInput,
-): Promise<{
-  readonly found: Load;
-  readonly named: LoadSchedule;
-  readonly cadence: NonNullable<LoadSchedule["cadence"]>;
-}> {
-  const { found, named } = await namedSchedule(context, { load, schedule });
+async function timedSchedule(context: Context, { load, schedule }: CadenceInput) {
+  const { found, named, current } = await namedSchedule(context, { load, schedule });
   if (named.cadence === undefined) {
     throw new CommandError(
       "invalid_input",
       `${schedule} runs at times Pipelines sets, so its cadence can't change here.`,
     );
   }
-  return { found, named, cadence: named.cadence };
+  const { setting, timeSetting } = named.cadence;
+  const cadence = {
+    ...named.cadence,
+    setting: current.writable(load, setting),
+    ...(timeSetting === undefined ? {} : { timeSetting: current.writable(load, timeSetting) }),
+  };
+  return { found, named, cadence, current };
 }
 
 /** A time of day or audit slot client.yaml gives a schedule that becomes invalid at the new cadence. */
@@ -69,6 +68,7 @@ function droppedTime(
   current: ScheduleSettings,
   { setting, timeSetting }: NonNullable<LoadSchedule["cadence"]>,
   to: string,
+  now: Date,
 ): Dropped | undefined {
   if (!TIMED_CADENCES.includes(to)) {
     const at = current.time(timeSetting);
@@ -80,8 +80,15 @@ function droppedTime(
   const auditAt = `${schedulePath}.audits.daily.at`;
   const at = current.time(auditAt);
   const removed = withoutAuditSlot(current.text, schedulePath, "daily");
-  if (removed === current.text) {
+  if (removed === current.text || current.text === undefined) {
     return undefined;
+  }
+  const calendar = readCalendar(current.text, `${schedulePath}.audits.daily.calendar`);
+  if (hasCustomTiming(calendar, now.getTime())) {
+    throw new CommandError(
+      "invalid_input",
+      "This preset removes the daily audit and its custom settings. Use load.schedule.preview to change the refresh timing alone, or reset the daily audit calendar first.",
+    );
   }
   return {
     kind: "audit",
@@ -98,10 +105,11 @@ async function planned(
 ): Promise<{
   readonly found: Load;
   readonly named: LoadSchedule;
+  readonly before: string | undefined;
   readonly change: CadenceChange;
   readonly dropped: Dropped | undefined;
 }> {
-  const { found, named, cadence } = await timedSchedule(context, input);
+  const { found, named, cadence, current } = await timedSchedule(context, input);
   const { setting, allowed } = cadence;
   if (!allowed.includes(input.cadence)) {
     throw new CommandError(
@@ -109,7 +117,6 @@ async function planned(
       `${input.load} can run ${cadenceInWords(allowed[0] ?? "").toLowerCase()} at the fastest. Its schedule takes ${allowed.join(", ")}.`,
     );
   }
-  const current = scheduleSettings(await readClientYaml(context));
   const from = current.cadence(setting);
   if (from === undefined) {
     throw new CommandError("not_found", `client.yaml in the client repo doesn't set ${setting}.`);
@@ -130,21 +137,13 @@ async function planned(
         }
       : {}),
   };
-  return { found, named, change, dropped: droppedTime(current, cadence, input.cadence) };
-}
-
-async function enableNewAudits(context: Context, load: Load): Promise<Load> {
-  const audits = load.schedules.filter(
-    (audit) => (audit.role === "daily_audit" || audit.role === "weekly_audit") && !audit.on,
-  );
-  let current = load;
-  for (const audit of audits) {
-    current = await loadsOf(context).switchSchedule(
-      { load: load.name, schedule: audit.name, on: true },
-      context.signal,
-    );
-  }
-  return current;
+  return {
+    found,
+    named,
+    before: current.text,
+    change,
+    dropped: droppedTime(current, cadence, input.cadence, context.now()),
+  };
 }
 
 export async function previewCadence(
@@ -164,7 +163,12 @@ async function retryReload(context: Context, found: Load, schedule: string, cade
       settled: (loads) =>
         loads
           .find((load) => load.name === found.name)
-          ?.schedules.some((each) => each.name === schedule && runsAt(cadence, each.cron)) === true,
+          ?.schedules.some(
+            (each) =>
+              each.name === schedule &&
+              !hasCustomTiming(each.calendar?.value, context.now().getTime()) &&
+              runsAt(cadence, each.cron),
+          ) === true,
     },
     context.signal,
   );
@@ -207,9 +211,5 @@ export async function setCadence(
       return dropped?.at === undefined ? cadence : withTime(cadence, dropped.settings, dropped.at);
     },
   });
-  const now =
-    named.on && !TIMED_CADENCES.includes(change.to)
-      ? await enableNewAudits(context, listed)
-      : listed;
-  return { change, load: await loadShown(context, now) };
+  return { change, load: await loadShown(context, listed) };
 }

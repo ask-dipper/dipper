@@ -18,12 +18,12 @@ it.each([
   [
     true,
     "Switch on the schedule shop_orders_refresh_schedule of shop_orders_load?",
-    "Dagster then starts the load on its own at the schedule's times. Takes effect straight away.",
+    "Only this switch changes. Pauses and exceptions still apply. Audits wait while the refresh is off. Takes effect straight away.",
   ],
   [
     false,
     "Switch off the schedule shop_orders_refresh_schedule of shop_orders_load?",
-    "Dagster then stops starting the load at the schedule's times. Takes effect straight away.",
+    "This stops future starts, not queued or running work. Audits wait while the refresh is off. Disabling an audit can leave older data uncorrected. Takes effect straight away.",
   ],
 ])(
   "asks before it switches a schedule (on %s), naming the schedule and the load",
@@ -45,6 +45,20 @@ it("asks before it changes how often a load runs, naming the load, the cadence, 
       "Dipper commits the change to client.yaml as you, then Dagster loads it again. Whether the schedule is on stays as it was. Takes effect straight away.",
     ],
   ]);
+});
+
+it("asks once for the exact schedules in a reviewed batch, including its effect", async () => {
+  const changes = [
+    { load: "orders_load", schedule: "orders_refresh", skipNext: true },
+    { load: "items_load", schedule: "items_refresh", shiftMinutes: 30 },
+  ];
+  const [[question, allowing] = []] = await askedFor("load.schedule.apply", {
+    changes,
+    version: "review",
+  });
+  expect(question).toContain("orders_refresh");
+  expect(question).toContain("items_refresh");
+  expect(allowing).toContain("one commit");
 });
 
 it("confirms an earlier history start separately from starting a backfill", async () => {

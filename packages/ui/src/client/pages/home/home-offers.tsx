@@ -14,6 +14,7 @@ import {
 } from "@dipper/core/browser";
 import {
   BellIcon,
+  CalendarClockIcon,
   CheckIcon,
   CompassIcon,
   LayoutGridIcon,
@@ -65,6 +66,14 @@ type Named = "skill" | "repeat";
 
 /** The words that never change. */
 const FIXED: Readonly<Record<Exclude<HomeThingId, Named>, Words>> = {
+  schedules: {
+    title: "Choose when data loads run",
+    about: "Set weekday hours, pause a refresh or stagger several loads.",
+    icon: CalendarClockIcon,
+    action: "Open Data health",
+    press: { goes: "/data-health" },
+    doneOnPress: true,
+  },
   context: {
     title: "Keep a note in Context",
     about: "Save a private preference or look up a shared decision and its evidence.",
@@ -202,7 +211,7 @@ function Row({ thing, words, isNew, onPress, onHide }: RowProps): ReactNode {
             {title}
           </span>
           {isNew ? (
-            <span className="rounded-full bg-brand-tint px-2 py-px text-[11.5px] font-semibold text-brand-strong">
+            <span className="rounded-full bg-brand-tint px-2 py-px text-[12.5px] font-semibold text-brand-strong">
               New
             </span>
           ) : null}
@@ -285,10 +294,7 @@ function Progress({ done, of, onHide }: ProgressProps): ReactNode {
       <span>
         {done} of {of} done
       </span>
-      <span
-        aria-hidden="true"
-        className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-sunken sm:block"
-      >
+      <span aria-hidden="true" className="h-1.5 w-16 overflow-hidden rounded-full bg-sunken">
         <span
           className="block h-full rounded-full bg-good motion-safe:transition-[width] motion-safe:duration-[240ms]"
           style={{ width: `${String(pct)}%` }}

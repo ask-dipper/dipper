@@ -16,14 +16,14 @@ page works on its own.
 
 ## Sign in
 
-1. Open your workspace in a browser. If you don’t have the address, ask your
-   admin for it.
+1. Open your workspace in a browser on a laptop or desktop. If you don’t have
+   the address, ask your admin for it.
 2. Choose one of the options your workspace offers:
    - **Continue with Google:** choose the Google account that matches the
      email address your admin added.
    - **Email me a link:** enter your address in **Email** and choose **Email me
-     a link**. Open the link in your inbox — it works **once, for five minutes**,
-     so request it when you’re ready to sign in.
+     a link**. Open the email on your computer. The link works **once, for
+     five minutes**, so request it when you’re ready to sign in.
 3. You land on Home, where you can [choose the numbers you follow](home.md) or
    [ask your first question](ask-a-question.md). If you opened a link to a
    specific dashboard or app, Dipper takes you straight there instead.
@@ -33,6 +33,9 @@ you back to the same page with your filters intact.
 
 ## Troubleshooting
 
+- **“Dipper works on bigger screens!”** You opened the web app on a phone.
+  Open the same workspace link on a laptop or desktop. On a phone, you can
+  [connect Dipper to Claude or ChatGPT](external-chat.md).
 - **“That email can’t sign in to this Dipper. Ask an admin to add you.”** You’ll
   see this when you choose **Continue with Google** with an account Dipper
   doesn’t recognize — a personal Gmail and a work account are easy to mix up.

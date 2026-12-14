@@ -5,7 +5,7 @@ import { useState } from "react";
 import { userEvent, within } from "storybook/test";
 import { failing, never } from "../../../../test/client/fake-api.ts";
 import { sampleApi } from "../../../../stories/sample.ts";
-import { HEALTH_NOW } from "../../../../stories/sample-health.ts";
+import { ACME_LOADS, HEALTH_NOW } from "../../../../stories/sample-health.ts";
 import {
   KLAVIYO_CHECK,
   KLAVIYO_DRAFT,
@@ -51,6 +51,37 @@ export const RunsAndLoads: Story = {};
 /** A developer, who picks how often each schedule runs, or Off to stop it, and starts a run. */
 export const ChangingSchedules: Story = {
   args: { runsLoads: true },
+};
+
+/** A connected scheduler advertises a preset or an existing calendar on each editable row. */
+export const ManageSchedules: Story = {
+  args: {
+    runsLoads: true,
+    api: sampleApi({
+      calendar,
+      listLoads: async () =>
+        Promise.resolve({
+          loads: ACME_LOADS.loads.map((load) => ({
+            ...load,
+            schedules: load.schedules.map((row) => ({
+              ...row,
+              calendar: { cron: row.cron, zone: row.timeZone ?? "America/New_York", value: {} },
+            })),
+          })),
+        }),
+      previewSchedules: failing("This sample has no live scheduler. No changes were made."),
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      await within(canvasElement).findByRole("button", { name: "Manage schedules" }),
+    );
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await body.findByRole("checkbox", { name: /Shopify orders · Keep up to date/u }),
+    );
+    await userEvent.click(body.getByRole("button", { name: "Done" }));
+  },
 };
 
 /** A pipe's draft as a developer sees it, given its latest check. */

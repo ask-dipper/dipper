@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { ifMissing } from "./files.ts";
-import { commitFiles, git } from "./git.ts";
+import { commitFiles, git, withCleanIndex } from "./git.ts";
 
 /** The file's previous and next contents, relative to the repo. */
 export interface FileChange {
@@ -19,10 +19,22 @@ export async function applyRepoChanges(
   changes: readonly FileChange[],
   message: string,
   gitRoot: boolean,
+  requireClean: boolean,
 ): Promise<void> {
-  await writeAllOrUndo(context.repoDir, changes);
-  if (gitRoot) {
-    await commitAllOrUndo(context, changes, message);
+  async function save(index?: string) {
+    await writeAllOrUndo(context.repoDir, changes);
+    if (gitRoot) {
+      await commitAllOrUndo(context, changes, message, index);
+    }
+  }
+  if (gitRoot && requireClean) {
+    await withCleanIndex(
+      context.repoDir,
+      changes.map((each) => each.file),
+      save,
+    );
+  } else {
+    await save();
   }
   for (const change of changes.filter((each) => each.text === undefined)) {
     await removeEmptyFolder(context.repoDir, change.file);
@@ -126,16 +138,20 @@ async function commitAllOrUndo(
   context: Pick<Context, "repoDir" | "person">,
   changes: readonly FileChange[],
   message: string,
+  index?: string,
 ): Promise<void> {
   const { repoDir, person } = context;
   const files = changes.map((change) => change.file);
   try {
-    await commitFiles(repoDir, files, { author: person.email, message });
+    await commitFiles(repoDir, files, { author: person.email, message, index });
   } catch (error) {
     for (const { file, before } of changes) {
       await restoreFile(join(repoDir, file), before);
       if (before === undefined) {
         await removeEmptyFolder(repoDir, file);
+        if (index !== undefined) {
+          continue; // The temporary index, including its intent-to-add, will be discarded.
+        }
         // The commit marked the new file as to be added. Nothing is left to add.
         await git(repoDir, ["rm", "--cached", "--quiet", "--ignore-unmatch", "--", file]);
       }

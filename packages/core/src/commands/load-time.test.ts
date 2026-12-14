@@ -122,7 +122,7 @@ describe("load.time.set", () => {
       });
       await writeFile(join(repoDir, "client.yaml"), JSON.stringify(config(original)));
       const name = "google_sheets_catalog_first_load";
-      const path = "sources.google_sheets.catalog.tables.first.schedule";
+      const path = "sources.google_sheets.catalog.schedule";
       const schedule = {
         name: "refresh",
         title: "Refresh",
@@ -152,6 +152,18 @@ describe("load.time.set", () => {
       expect(parse(await file())).toEqual(config(accepted ? changed : original));
     },
   );
+
+  it("refuses a time when the local calendar already overrides the listed preset", async () => {
+    const { context, loads, repoDir, file } = await setUp();
+    const edited = CLIENT_YAML.replace(
+      "      refresh: daily",
+      "      calendar: {zone: UTC}\n      refresh: daily",
+    );
+    await writeFile(join(repoDir, "client.yaml"), edited);
+    expect(await runCommand("load.time.set", input("06:15"), context)).toMatchObject({ ok: false });
+    expect(await file()).toBe(edited);
+    expect(loads.reload).not.toHaveBeenCalled();
+  });
 
   it("adds the time under the cadence, commits it as the person, and reloads until Dagster shows it", async () => {
     const { context, file, loads, repoDir } = await setUp();
