@@ -124,6 +124,14 @@ it("passes a release commit followed by new entries, and names a later unlogged 
   await writeFile(join(repo, "CHANGELOG.md"), repair(original));
   run(["commit", "--quiet", "--all", "--message=Log the missing change"]);
   expect(mergedChangelogProblems(run, base)).toEqual(later);
+
+  // A manual release does not advance the last successful push.
+  const shipped = repair(original).replace("## Unreleased", "## Unreleased\n\n## 1.3.0");
+  await writeFile(join(repo, "CHANGELOG.md"), shipped);
+  await writeFile(join(repo, "VERSION"), "1.3.0\n");
+  run(["commit", "--quiet", "--all", "--message=Release v1.3.0"]);
+  run(["tag", "--annotate", "v1.3.0", "--message=Dipper 1.3.0"]);
+  expect(mergedChangelogProblems(run, base)).toEqual(later);
 });
 
 describe("commandShapes", () => {
