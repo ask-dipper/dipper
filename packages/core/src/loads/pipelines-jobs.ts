@@ -12,6 +12,7 @@ export const NON_LOAD_JOBS = {
   dbt_rules: "Model rules check",
   source_check: "Source check",
   raw_look: "Inspect raw table",
+  bigquery_estimate: "Estimate a BigQuery read",
   google_sheets_tabs: "List a spreadsheet's tabs",
   source_drop: "Delete a source's data",
   source_table_drop: "Delete a removed table",

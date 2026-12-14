@@ -1,7 +1,7 @@
 ---
 title: Connect a tool
 for: developers
-commands: [source.list, source.tables, source.key.form, source.add, source.table.options, source.table.add, source.table.remove, source.table.data.remove, source.remove, source.pipe.remove, source.data.remove, source.declare, source.key.remove, draft.discard, cube.remove, dbt.remove, run.wait, run.cancel, load.history.extend, load.history.start]
+commands: [source.list, source.tables, source.key.form, source.add, source.table.options, source.table.estimate, source.table.add, source.table.remove, source.table.data.remove, source.remove, source.pipe.remove, source.data.remove, source.declare, source.key.remove, draft.discard, cube.remove, dbt.remove, run.wait, run.cancel, load.history.extend, load.history.start]
 ---
 
 # Connect a tool
@@ -28,6 +28,12 @@ Developers.
    settings, such as a shop's id. Dipper asks for each one. It never guesses them.
 
 Then [load the data](load-data.md).
+
+**For BigQuery,** ask “How much data would reading orders from retail last week scan?”
+For a table already on that connection, `source.table.estimate` asks BigQuery to estimate
+one read without loading rows. The separate deletion check, if used, reads keys across
+all dates. A shorter period can scan just as much data. An upper bound is not a bill.
+If the estimate is waiting, give Dipper its run ID to check it rather than starting another.
 
 **For Google Sheets,** you set up one connection at a time. Each connection has a name you
 choose, such as catalog, its own Google key, and its own group of tabs. Give Dipper the

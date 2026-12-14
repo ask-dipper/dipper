@@ -19,19 +19,27 @@ export interface Lookup {
 }
 
 /** Starts the lookup and reads it until it ends, the wait runs out, or the caller stops waiting. */
-async function looked(context: Context, lookup: TableLookup, asked: Asked): Promise<Looked> {
+export async function readLookup(
+  context: Context,
+  lookup: Pick<TableLookup, "job" | "entry">,
+  asked: Asked["settings"] | string,
+): Promise<Looked> {
   const port = context.lookups;
   if (port === undefined) {
-    throw new CommandError(
-      "not_set_up",
-      "Listing what a connection could load needs Dagster, which runs the lookup. Set DIPPER_DAGSTER_URL.",
-    );
+    throw new CommandError("not_set_up", "This lookup needs Dagster. Set DIPPER_DAGSTER_URL.");
+  }
+  if (typeof asked === "string") {
+    const existing = await port.read(asked, lookup.entry, context.signal, lookup.job);
+    if (existing === undefined) {
+      throw new CommandError("not_found", "No matching lookup run. Check its run ID.");
+    }
+    return existing;
   }
   const tags = {
     "dipper/started-by": context.person.email,
     "dipper/surface": context.surface.name,
   };
-  const started = await port.start(lookup.job, asked.settings, tags, context.signal);
+  const started = await port.start(lookup.job, asked, tags, context.signal);
   const until = Date.now() + WAIT.ms;
   let latest: Looked = { run: started };
   for (;;) {
@@ -49,7 +57,7 @@ async function looked(context: Context, lookup: TableLookup, asked: Asked): Prom
  * alone while it is still queued or running.
  */
 export async function lookUp(context: Context, lookup: TableLookup, asked: Asked): Promise<Lookup> {
-  const { run, found, reason } = await looked(context, lookup, asked);
+  const { run, found, reason } = await readLookup(context, lookup, asked.settings);
   if (!runEnded(run)) {
     return { run };
   }

@@ -8,16 +8,17 @@ commands: [freshness.list]
 
 ## What you get
 
-Every answer and app says how up to date its data is, as "As of" with a time.
+An answer or app shows "As of" when Dipper knows how current its results are.
 
 ## Who can do it
 
-Everyone can read it, with `freshness.list` or on the Data health page.
+Everyone can see the time on a result. Use `freshness.list` to check individual sources.
 
 ## Steps
 
-Nothing to do when it works. Each load records the time up to which its data is complete, and
-Dipper shows the oldest of those among the tools an answer reads.
+Read the time beside the answer. When a report combines sources, Dipper shows the
+earliest time its inputs cover. A source can have newer data that a report does not
+include yet. A successful refresh does not mean a weekly check ran.
 
 ## What changes and where
 
@@ -25,9 +26,8 @@ Nothing.
 
 ## If it goes wrong
 
-- **No "As of" anywhere.** Freshness shows only after a scheduled refresh has read rows. A first
-  load of history doesn't record it. Switch the schedule on and let it run once.
-- **Still nothing.** The table or chart you asked about may not say which tool its data comes
-  from. A developer can ask Dipper to set the sources of that cube, such as `shopify.orders`.
-  Dipper then adds the small piece that exposes freshness by itself.
+- **No "As of".** A developer can check which sources the report names and whether
+  the last successful build recorded their times. A load time on its own cannot date
+  a report. A saved summary can also have a different build time. Dipper still
+  shows the numbers you have permission to see.
 - **Data from a connector you built.** It doesn't report freshness yet.

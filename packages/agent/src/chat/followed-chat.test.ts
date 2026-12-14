@@ -17,8 +17,15 @@ import { eventually } from "../../../../scripts/test/eventually.ts";
 import * as follow from "../follow/follow.ts";
 import { carriesOn, QUIET_TURNS } from "../follow/follow.ts";
 import { GO_ON } from "../follow/followed-entry.ts";
-import { answerAfter, calls, testAgent, testRepo } from "../test/fixtures.ts";
-import { closeAfterTest, sharedRepoAndCube } from "../test/fixture-hooks.ts";
+import {
+  answerAfter,
+  calls,
+  runs as runStep,
+  testAgent,
+  testRepo,
+  toolTexts,
+} from "../test/fixtures.ts";
+import { closeAfterTest, openChat, sharedRepoAndCube } from "../test/fixture-hooks.ts";
 import { rulesFirst } from "../test/rules-first.ts";
 import type { AgentEvent } from "../types.ts";
 
@@ -130,6 +137,58 @@ const lastUserText = (messages: readonly Message[]): string => {
   const said = messages.findLast((message) => message.role === "user");
   return typeof said?.content === "string" ? said.content : JSON.stringify(said?.content);
 };
+
+it("keeps a failed audit in the chat evidence after a good refresh", async () => {
+  const seen: Message[][] = [];
+  const loads = madeUpLoads();
+  const refresh = { id: "refresh-0615", status: "succeeded" } as const;
+  const schedule = { on: true, when: "Daily", cron: "0 6 * * *" };
+  const list = vi.fn<typeof loads.list>().mockResolvedValue([
+    {
+      name: "orders_load",
+      title: "Orders",
+      location: "ingestion",
+      settings: [],
+      lastRun: refresh,
+      schedules: [
+        {
+          ...schedule,
+          role: "weekly_audit",
+          name: "inventory",
+          title: "Weekly audit",
+          cron: "0 3 * * 0",
+          when: "Sunday",
+          lastRun: { id: "audit-0300", status: "failed" },
+        },
+        {
+          ...schedule,
+          role: "daily_audit",
+          name: "daily",
+          title: "Daily audit",
+          lastRun: { id: "audit-0600", status: "succeeded" },
+        },
+        { ...schedule, role: "refresh", name: "refresh", title: "Refresh", lastRun: refresh },
+      ],
+    },
+  ]);
+  const { agent, id } = await openChat(
+    shared.cube,
+    DEV,
+    [runStep("load.list", {}, "inspect"), answerAfter(seen)],
+    { repoDir: shared.repoDir, loads: { ...loads, list } },
+  );
+  await agent.send(DEV, id, { text: "Did all the order checks pass?" });
+  await agent.idle(DEV, id);
+  const messages = seen.at(-1) ?? [];
+  const evidence = toolTexts(messages).at(-1);
+  expect(evidence).toContain("weekly_audit");
+  expect(evidence).toContain("audit-0300");
+  expect(evidence).toContain("failed");
+  expect(evidence).toContain("audit-0600");
+  expect(evidence).toContain("refresh-0615");
+  expect(JSON.stringify(messages)).toContain("each schedule's own lastRun");
+  expect(loads.start).not.toHaveBeenCalled();
+});
 
 describe("a run the agent started", () => {
   it("can investigate a failed load while an earlier question stays open", async () => {

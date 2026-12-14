@@ -183,15 +183,22 @@ function shortDescription(
   return { ...metadata(command), input: shortInput(all, command, op) };
 }
 
+export type CatalogContext = Pick<Context, "person" | "surface" | "sources" | "lookups"> & {
+  /** Developer chat has the signed-in workspace's offer, not its local adapters. */
+  readonly workspaceEstimates?: boolean;
+};
+
 /** The commands this person may run from this surface. */
 export function availableCommands(
   all: readonly Command[],
-  { surface, person }: Pick<Context, "person" | "surface">,
+  { surface, person, sources, lookups, workspaceEstimates }: CatalogContext,
 ): Command[] {
+  const estimates = workspaceEstimates ?? (sources?.estimates === true && lookups !== undefined);
   return all.filter(
     (command) =>
       browsableOn(surface, command) &&
       mayRun(person, command) &&
+      (command.name !== "source.table.estimate" || estimates) &&
       (command.effects === "read" || credentialAllowsWrite(surface)),
   );
 }
@@ -210,7 +217,7 @@ export function commandGroups(
 /** Every command the person may run from this surface, each with the first sentence about it. */
 export function commandLines(
   all: readonly Command[],
-  context: Pick<Context, "person" | "surface">,
+  context: CatalogContext,
 ): { name: string; about: string }[] {
   return availableCommands(all, context).map((command) => ({
     name: command.name,

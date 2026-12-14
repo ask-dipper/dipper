@@ -8,6 +8,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
+import { clientRepo, contextIn, SALES } from "../commands/client-repo.ts";
+import { coverageCubeText } from "../cubes/coverage-file.ts";
 import { runCommand } from "../registry.ts";
 import * as client from "../cube/client.ts";
 import { coverageReply, startFakeCube, type FakeCube } from "../cube/fake.ts";
@@ -79,6 +81,167 @@ function scheduleReplies(
       : coverageReply(general);
   return [answer, answer];
 }
+
+describe("published data", () => {
+  it.each([
+    "sql_table: lake.pipelines.coverage",
+    'sql_table: LAKE."PIPELINES"."COVERAGE"',
+    "sql: SELECT source, complete_until FROM lake.pipelines.coverage",
+  ])("does not date an older report from live source coverage at %s", async (relation) => {
+    const repoDir = await mkdtemp(join(tmpdir(), "report-proof-"));
+    try {
+      await mkdir(join(repoDir, "model/cubes"), { recursive: true });
+      fake.cubeMeta.set("coverage", {});
+      await writeFile(
+        join(repoDir, "model/cubes/coverage.yml"),
+        coverageCubeText({ table: "lake.marts.orders" }).replace(
+          "sql_table: lake.pipelines.coverage",
+          relation,
+        ),
+      );
+      const context = { ...sam(), repoDir };
+      fake.replies.push(coverageReply(COVERAGE));
+      const listed = await runCommand("freshness.list", {}, context);
+      expect(listed).toMatchObject({
+        ok: true,
+        result: {
+          sources: [
+            { source: "sheets.costs", completeUntil: COVERAGE["sheets.costs"] },
+            { source: "shopify.orders", completeUntil: COVERAGE["shopify.orders"] },
+          ],
+        },
+      });
+      fake.replies.push(
+        (query) =>
+          JSON.stringify(query).includes("coverage.source") ? coverageReply(COVERAGE) : count("12"),
+        count("12"),
+      );
+      expect(await runCommand("query.run", { measures: ["orders.count"] }, context)).toMatchObject({
+        ok: true,
+        result: { rows: [{ "orders.count": 12 }] },
+        asOf: null,
+      });
+    } finally {
+      await rm(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  it.each(["rows", "evidence"])(
+    "withholds a publication time when Cube serves %s from an older rollup",
+    async (served) => {
+      const rollup = { usedPreAggregations: { totals: { lastUpdatedAt: 1 } } };
+      fake.replies.push(
+        { ...coverageReply(COVERAGE), ...(served === "evidence" ? rollup : {}) },
+        { ...count("12"), ...(served === "rows" ? rollup : {}) },
+        coverageReply(COVERAGE),
+        count("21"),
+      );
+      const context = sam();
+      const query = { measures: ["orders.count"] };
+      expect(await runCommand("query.run", query, context)).toMatchObject({
+        ok: true,
+        asOf: null,
+        result: { rows: [{ "orders.count": 12 }] },
+      });
+      expect(await runCommand("query.run", query, context)).toMatchObject({
+        ok: true,
+        asOf: COVERAGE["shopify.orders"],
+        result: { rows: [{ "orders.count": 21 }] },
+      });
+    },
+  );
+
+  it("keeps the source cutoff separate when all reports use an older publication", async () => {
+    const repoDir = await mkdtemp(join(tmpdir(), "report-proof-"));
+    try {
+      await mkdir(join(repoDir, "model/cubes"), { recursive: true });
+      await writeFile(join(repoDir, "model/cubes/coverage.yml"), coverageCubeText());
+      const context = { ...sam(), repoDir };
+      const source = "shopify.orders";
+      const lastBuild = "2026-11-17T09:00:00Z";
+      fake.members.set("everyone", [{ name: "orders.count", kind: "measure" }]);
+      fake.cubeMeta.set("orders", { sources: [source], coverage: "landing_page_coverage" });
+      fake.replies.push(...scheduleReplies(COVERAGE, { [source]: lastBuild }), count("12"));
+      expect(await runCommand("freshness.list", {}, context)).toMatchObject({
+        ok: true,
+        result: { sources: [{ source, completeUntil: COVERAGE[source], cubes: ["orders"] }] },
+      });
+      expect(await runCommand("query.run", { measures: ["orders.count"] }, context)).toMatchObject({
+        ok: true,
+        asOf: lastBuild,
+        result: { rows: [{ "orders.count": 12 }] },
+      });
+    } finally {
+      await rm(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  it("returns the published value and the oldest captured input together, never mixing cache generations", async () => {
+    const at = (time: string) => `2026-11-15T${time}:00Z`;
+    let inputs = { orders: at("09:00"), refunds: at("08:40") };
+    let published: { orders: string; refunds: string | null; total: string } = {
+      ...inputs,
+      total: "12",
+    };
+    const repoDir = await clientRepo(false, SALES.replace(", orders.cogs", ""));
+    let cached: string | undefined = "12";
+    const serving = await startFakeCube({
+      load: (query, response, cache) => {
+        const reading = JSON.stringify(query).includes("landing_page_coverage.source");
+        const reply = reading
+          ? coverageReply(
+              { orders: published.orders, refunds: published.refunds },
+              "landing_page_coverage",
+            )
+          : count(cache === "no-cache" ? published.total : (cached ?? published.total));
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify(reply));
+      },
+    });
+    try {
+      serving.members.set("everyone", [{ name: "orders.count", kind: "measure" }]);
+      serving.cubeMeta.set("orders", {
+        sources: ["orders", "refunds"],
+        coverage: "landing_page_coverage",
+      });
+      const context = contextIn(repoDir, "sam@acme.com", serving.cube);
+      const see = async (value: number, asOf: string | null) => {
+        const current = { rows: [{ "orders.count": value }] };
+        expect(
+          await runCommand("query.run", { measures: ["orders.count"] }, context),
+        ).toMatchObject({ ok: true, result: current, asOf });
+        expect(
+          await runCommand("dataset.run", { app: "sales", dataset: "totals" }, context),
+        ).toMatchObject({ ok: true, result: { current }, asOf });
+        expect(
+          await runCommand(
+            "answer.from_app",
+            { line: "Orders", app: "sales", component: "orders" },
+            { ...context, surface: { name: "chat" } },
+          ),
+        ).toMatchObject({
+          ok: true,
+          result: { result: { current } },
+          asOf,
+        });
+      };
+      await see(12, at("08:40"));
+      inputs = { orders: at("10:00"), refunds: at("09:50") };
+      await see(12, at("08:40")); // delayed and then failed
+      const retry = { ...inputs, total: "21" };
+      inputs = { orders: at("11:00"), refunds: at("10:50") };
+      await see(12, at("08:40"));
+      published = retry;
+      await see(21, at("09:50"));
+      cached = undefined;
+      published = { orders: inputs.orders, refunds: null, total: "22" };
+      await see(22, null);
+    } finally {
+      serving.close();
+      await rm(repoDir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("asOf", () => {
   it("is the oldest coverage among the sources the query's cubes read", async () => {
@@ -290,6 +453,25 @@ describe("a native Cube view's freshness", () => {
     expect(await runCommand("query.run", query, { ...sam(), repoDir })).toMatchObject({
       ok: true,
       asOf: "2026-11-18T09:00:00Z",
+    });
+  });
+
+  it("does not promote live raw coverage on any path of a managed view", async () => {
+    await writeFile(join(repoDir, "model/cubes/coverage.yml"), coverageCubeText());
+    const reply = (q: unknown) =>
+      JSON.stringify(q).includes("order_analysis.")
+        ? viewRows
+        : JSON.stringify(q).includes("landing_page_coverage")
+          ? coverageReply(
+              { "shopify.products": COVERAGE["shopify.orders"] },
+              "landing_page_coverage",
+            )
+          : coverageReply({ ...COVERAGE, "sheets.suppliers": COVERAGE["shopify.orders"] });
+    fake.replies.push(reply, reply, reply);
+    expect(await runCommand("query.run", query, { ...sam(), repoDir })).toMatchObject({
+      ok: true,
+      result: { rows: [{ "order_analysis.order_count": 12 }] },
+      asOf: null,
     });
   });
 
