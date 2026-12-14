@@ -17,10 +17,12 @@ import {
   symlink,
   writeFile,
 } from "node:fs/promises";
+import { createServer } from "node:net";
 import { hostname, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
 import { eventually } from "./test/eventually.ts";
+import { NODE } from "./test/node.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const RUNNING = '{"data":{"runsOrError":{"results":[{"runId":"r1","jobName":"shopify_orders"}]}}}';
@@ -56,6 +58,11 @@ async function dipperRepo(): Promise<void> {
   ]) {
     await copyFile(join(ROOT, "stack", file), join(dipper, "stack", file));
   }
+  await mkdir(join(dipper, "packages/core/src"), { recursive: true });
+  await copyFile(
+    join(ROOT, "packages/core/src/version.ts"),
+    join(dipper, "packages/core/src/version.ts"),
+  );
   await writeFile(join(dipper, ".gitignore"), "dist/\n");
   await writeFile(join(dipper, "VERSION"), "1.2.0\n");
   execFileSync("git", ["init", "--quiet", dipper]);
@@ -148,6 +155,10 @@ if [[ "$*" == "--filter @dipper/ui build" ]]; then
   echo mcp > packages/ui/dist/view.html
 fi
 if [[ $1 == web:chat ]]; then echo $$ >"$HOME/listener"; sleep 4; fi`,
+  );
+  await stub(
+    join(bin, "node"),
+    `if [[ -d $HOME/dipper/packages/ui ]]; then exec "${NODE}" "$@"; fi; echo ready >&3; exec sleep 20`,
   );
   await stub(join(bin, "lsof"), '[[ -s $HOME/listener ]] && cat "$HOME/listener"');
   // Dagster's answer is the file runs.json; any other address answers as if the web app is up.
@@ -257,6 +268,11 @@ describe("pnpm client:restart", () => {
   it.each([
     ["no pin", undefined, /DIPPER_VERSION=MAJOR\.MINOR\.PATCH in .*dipper\.env/],
     ["a pin that isn't a version", "DIPPER_VERSION=main\n", /DIPPER_VERSION=MAJOR\.MINOR\.PATCH/],
+    [
+      "no Dipper nightly tag",
+      "DIPPER_VERSION=nightly\n",
+      /no nightly tag.*fetch.*refs\/tags\/nightly/s,
+    ],
     ["a version with no release tag", "DIPPER_VERSION=1.3.0\n", /no release tag v1\.3\.0.*fetch/s],
   ])("refuses a client with %s, before anything stops", async (_, pin, problem) => {
     await rm(join(client, "dipper.env"));
@@ -330,6 +346,66 @@ describe("pnpm client:restart", () => {
       );
     });
 
+    it("restores the service without replacing stacks if the pond cannot listen", async () => {
+      await stub(join(bin, "node"), "exit 1");
+      expect(failure([client])).toContain("maintenance page");
+      const ran = await ranLog();
+      expect(ran.at(-1)).toBe(`systemctl --user start ${service}`);
+      expect(ran.join("\n")).not.toContain("up --no-build");
+    });
+
+    it.each([
+      ["1.1.0", "Dipper is updating"],
+      ["1.2.0", "Dipper will be back shortly"],
+      ["nightly-0123456789ab", "Dipper is updating"],
+      ["same nightly", "Dipper will be back shortly"],
+    ])(
+      "serves the pond on the previous service address during a restart from %s",
+      async (version, heading) => {
+        let previous = version;
+        if (version === "same nightly") {
+          gitIn(dipper, ["tag", "nightly"]);
+          previous = `nightly-${gitIn(dipper, ["rev-parse", "HEAD"]).slice(0, 12)}`;
+          await writeFile(
+            join(client, "dipper.env"),
+            `DIPPER_VERSION=nightly\nDIPPER_HOST=${HOST}\nDIPPER_WEB_SERVICE=${service}\n`,
+          );
+        }
+        const socket = createServer();
+        await new Promise<void>((done) => socket.listen(0, "127.0.0.1", done));
+        const address = socket.address();
+        socket.close();
+        if (address === null || typeof address === "string") {
+          throw new Error("No test port");
+        }
+        const url = `http://127.0.0.1:${String(address.port)}`;
+        await writeFile(join(home, "proc/4242/environ"), `DIPPER_WEB_URL=${url}\0`);
+        await symlink(join(ROOT, "packages/ui"), join(dipper, "packages/ui"));
+        await stub(
+          join(bin, "curl"),
+          `if [[ $* == */version ]]; then echo ${previous}; elif [[ $* == */graphql ]]; then cat "$HOME/runs.json"; fi`,
+        );
+        const pnpm = join(bin, "pnpm");
+        await writeFile(
+          pnpm,
+          `${await readFile(pnpm, "utf8")}
+if [[ $1 == stack ]]; then
+  node --input-type=module -e '
+    const page = await fetch("${url}/apps/report?year=2025", { headers: {accept: "text/html"} });
+    const health = await fetch("${url}/healthz");
+    console.log(page.status, health.status, await page.text());' >"$HOME/visitor"
+fi`,
+        );
+        restart([client]);
+        const page = await readFile(join(home, "visitor"), "utf8");
+        expect(page).toContain("503 503");
+        expect(page).toContain(heading);
+        expect(page).toContain("<svg");
+        await new Promise<void>((done) => socket.listen(address.port, "127.0.0.1", done));
+        socket.close();
+      },
+    );
+
     it("runs the client's web service from the pinned release, instead of its own web app", async () => {
       const out = restart([client]);
       const release = join(home, ".dipper/releases/1.2.0");
@@ -375,6 +451,69 @@ describe("pnpm client:restart", () => {
       expect(out).toContain(
         `Dipper 1.2.0 for Beta Dipper is at http://127.0.0.1:5174 (${service})`,
       );
+    });
+
+    it("refuses a nightly that changed since review, before stopping anything", async () => {
+      const reviewed = [client, "--nightly-commit", tagged];
+      expect(failure(reviewed)).toContain("DIPPER_VERSION=nightly");
+      gitIn(dipper, ["tag", "nightly"]);
+      await writeFile(
+        join(client, "dipper.env"),
+        `DIPPER_VERSION=nightly\nDIPPER_HOST=${HOST}\nDIPPER_WEB_SERVICE=${service}\n`,
+      );
+      expect(failure(reviewed)).toContain("nightly tag has changed");
+      expect(await ranLog()).toEqual([]);
+    });
+
+    it("refuses a shared sandbox image across nightly commits", async () => {
+      await writeFile(
+        join(client, "dipper.env"),
+        `DIPPER_VERSION=nightly\nDIPPER_HOST=${HOST}\nDIPPER_WEB_SERVICE=${service}\n`,
+      );
+      for (const ref of [tagged, "HEAD"]) {
+        gitIn(dipper, ["tag", "-f", "nightly", ref]);
+        expect(failure([client], { DIPPER_SANDBOX_IMAGE: "custom:shared" })).toContain(
+          "Unset DIPPER_SANDBOX_IMAGE",
+        );
+      }
+      expect(await ranLog()).toEqual([]);
+    });
+
+    it("moves only the restarting client to the new Dipper nightly, with a separate build and image", async () => {
+      const store = join(home, "builds");
+      await mkdir(store);
+      await symlink(store, join(home, ".dipper/releases"));
+      await writeFile(
+        join(client, "dipper.env"),
+        `DIPPER_VERSION=nightly\nDIPPER_HOST=${HOST}\nDIPPER_WEB_SERVICE=${service}\n`,
+      );
+      // Neither a branch called nightly nor newer work in the checkout is the tested tag.
+      gitIn(dipper, ["branch", "nightly", tagged]);
+      gitIn(dipper, ["tag", "nightly"]);
+      const first = gitIn(dipper, ["rev-parse", "HEAD"]);
+      gitIn(dipper, ["commit", "--allow-empty", "-qm", "Next build"]);
+      const next = gitIn(dipper, ["rev-parse", "HEAD"]);
+      const runNightly = async (commit: string) => {
+        restart(commit === first ? [client] : [client, "--nightly-commit", commit]);
+        const release = join(home, ".dipper/releases", `nightly-${commit}`);
+        const unit = await readFile(dropIn(), "utf8");
+        expect(unit).toContain(`WorkingDirectory=${release}`);
+        expect(unit).toContain(`DIPPER_SANDBOX_IMAGE=dipper-sandbox:nightly-${commit}`);
+        expect(await ranLog()).toContainEqual<unknown>(
+          expect.stringContaining(`pnpm --filter @dipper/ui build in ${release}`),
+        );
+        expect(
+          await import(join(await realpath(release), "packages/core/src/version.ts")),
+        ).toMatchObject({
+          version: `nightly-${commit.slice(0, 12)}`,
+        });
+        expect(await readFile(join(release, "VERSION"), "utf8")).toBe("1.2.0\n");
+        return release;
+      };
+      const original = await runNightly(first);
+      gitIn(dipper, ["tag", "-f", "nightly", next]);
+      await runNightly(next);
+      expect(gitIn(original, ["rev-parse", "HEAD"])).toBe(first);
     });
 
     it.each(["index.js", "data.js"])(

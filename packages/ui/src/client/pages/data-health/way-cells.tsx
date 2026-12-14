@@ -22,6 +22,7 @@ type OneSchedule = OneLoad["schedules"][number];
 export interface LoadEdits {
   readonly addSchedule: AddSchedule;
   readonly manage?: ((key: string) => void) | undefined;
+  readonly schedules: ReadonlyMap<string, { readonly edit: ScheduleEdit; readonly error?: string }>;
   readonly changeSchedule: (
     load: string,
     schedule: OneSchedule,
@@ -226,30 +227,57 @@ interface OftenProps {
   readonly edits: LoadEdits | undefined;
 }
 
-function Often({ load, way, edits }: OftenProps): ReactNode {
+function Unscheduled({ load, way, edits }: OftenProps): ReactNode {
+  return load.firstSchedule && edits ? (
+    <FirstSchedule title={load.title} target={load.firstSchedule} add={edits.addSchedule} />
+  ) : (
+    <span className="text-fg-2">{way.title}</span>
+  );
+}
+
+function Often(props: OftenProps): ReactNode {
+  const { load, way, edits } = props;
   const { schedule } = way;
   if (schedule === undefined) {
-    return edits && load.firstSchedule ? (
-      <FirstSchedule title={load.title} target={load.firstSchedule} add={edits.addSchedule} />
-    ) : (
-      <span className="text-fg-2">{way.title}</span>
-    );
+    return <Unscheduled {...props} />;
   }
   if (edits === undefined) {
     return <HowOftenWord schedule={schedule} />;
   }
+  const key = rowKey(load.name, schedule.name);
+  const { manage } = edits;
+  const state = edits.schedules.get(key);
   return (
-    <HowOften
-      label={`How often ${load.title} ${schedule.title} runs`}
-      schedule={schedule}
-      advise={load.origin === "library"}
-      advanced={
-        schedule.calendar && edits.manage
-          ? () => edits.manage?.(rowKey(load.name, schedule.name))
-          : undefined
-      }
-      change={async (edit) => edits.changeSchedule(load.name, schedule, edit)}
-    />
+    <>
+      <HowOften
+        label={`How often ${load.title} ${schedule.title} runs`}
+        schedule={schedule}
+        advise={load.origin === "library"}
+        pending={state?.error === undefined ? state?.edit : undefined}
+        advanced={
+          schedule.calendar && manage
+            ? () => {
+                manage(key);
+              }
+            : undefined
+        }
+        change={async (edit) => edits.changeSchedule(load.name, schedule, edit)}
+      />
+      {state?.error === undefined ? null : (
+        <div className="whitespace-normal wrap-anywhere text-[13px] leading-5">
+          <span role="alert" className="text-bad">
+            {state.error}
+          </span>{" "}
+          <button
+            type="button"
+            className="font-medium underline underline-offset-2"
+            onClick={() => void edits.changeSchedule(load.name, schedule, state.edit)}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 

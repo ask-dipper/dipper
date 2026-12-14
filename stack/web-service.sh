@@ -101,7 +101,7 @@ answers() {
 stop_web_service() {
   web_service_stopped=$1
   systemctl --user stop "$web_service_stopped"
-  trap 'systemctl --user start "$web_service_stopped" || true' EXIT
+  trap 'stop_maintenance; systemctl --user start "$web_service_stopped" || true' EXIT
 }
 
 # Points the service at the release, restarts it, and waits until its own process answers.
@@ -131,6 +131,7 @@ ExecStart=/usr/bin/env \"DIPPER_ENV_FILE=$4\" \"DIPPER_DATA_DIR=$8\" \"DIPPER_SA
     echo "$service still runs $runs, not $release/stack/web.sh. See systemctl --user cat $service." >&2
     exit 1
   fi
+  stop_maintenance
   trap - EXIT
   echo "Restarting $service from $release."
   systemctl --user restart "$service"

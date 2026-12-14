@@ -67,7 +67,9 @@ describe("clientFrom", () => {
 describe("pinProblem", () => {
   it("passes a version with its annotated release tag, and refuses one without", () => {
     expect(pinProblem("0.0.1", { kind: "tag", version: "0.0.1" })).toBeUndefined();
-    expect(pinProblem("0.0.1", undefined)).toMatch(/no release tag v0\.0\.1.*fetch --tags/su);
+    expect(pinProblem("0.0.1", undefined)).toMatch(
+      /no release tag v0\.0\.1.*fetch origin tag v0\.0\.1/su,
+    );
     expect(pinProblem("0.0.1", { kind: "commit", version: "0.0.1" })).toMatch(
       /v0\.0\.1 is not an annotated release tag/u,
     );

@@ -1,10 +1,11 @@
 # Release Dipper
 
-Each client runs one released version of Dipper, and moves to a newer one only when we choose,
-one client at a time. A release is a tagged commit with notes in [CHANGELOG.md](../CHANGELOG.md)
-that say what changed and what an upgrade needs, published as a
-[GitHub release](https://github.com/ask-dipper/dipper/releases). There are no Dipper images yet:
-a release is the source at its tag.
+Dipper ships two ways. **Stable** is a numbered release that passed the full release checks.
+**Nightly** is the latest push to `main` that passed the checks for its changes. New clients
+start on stable. Neither channel updates a running client: a host chooses when to restart it.
+
+Dipper runs from the source at a Git tag. [GitHub releases](https://github.com/ask-dipper/dipper/releases)
+and [CHANGELOG.md](../CHANGELOG.md) say what changed and what an upgrade needs.
 
 ## Versions
 
@@ -51,24 +52,30 @@ your call, and decides the next version.
 
 ## How a release happens
 
-Every push to `main` whose `## Unreleased` has entries becomes a release once it passes, as
-Lightdash and other tools that ship from `main` do. Nobody cuts one by hand. The `check` workflow
-([check.yml](../.github/workflows/check.yml)):
+The [check workflow](../.github/workflows/check.yml) runs after merge, not on pull requests.
 
-1. Runs every unit test and every Python test, not only the ones the push can affect, beside the
-   other checks.
+**Nightly, on each push to main.** The workflow runs checks and selects tests for everything
+since the last passing push. A newer push cancels an older one and includes its changes. After
+the checks pass, the workflow advances the `nightly` tag and updates one GitHub prerelease with
+the tested commit and its `## Unreleased` entries, even if there are none. It never moves the tag
+backwards, changes `VERSION`, clears the changelog or replaces the latest stable release.
+
+**Stable, at 09:47 UTC daily or by starting the workflow on main.** When `## Unreleased` has
+entries, even if the last push was days ago, the workflow:
+
+1. Runs all checks, every unit test with coverage, and every Python test.
 2. Once all of them pass, `scripts/release.ts` picks the next version from the entries, with the
    rules above, and moves them under `## <version>`, below a new, empty `## Unreleased`.
 3. Commits `VERSION` and `CHANGELOG.md` to `main` as "Release v<version>", tags that commit
    `v<version>` with an annotated tag, and publishes a GitHub release with the notes.
 
-A push with an empty `## Unreleased`, such as one that changes only tests or docs, makes no
-release. When `main` moved on while a release's checks ran, that run releases nothing, and the run
-for the newer push releases both. To release without a new push, such as after a failed run, start
-the `check` workflow by hand on `main`. When the version `VERSION` names has a tag but no GitHub
-release, as when publishing failed after the push, the next push or manual run on `main`
-publishes it from the tag. Only the release job changes `VERSION`: `pnpm check:changelog` refuses
-any other change to it.
+A push does not cancel a stable run. If `main` moves during its checks, the next scheduled or
+manual run releases the changes together. With no pending entries there is no new version. The
+schedule still runs all unit tests with coverage if `main` changed in the past 25 hours.
+
+If a publishing job fails, re-run the failed jobs. When `VERSION` has a tag but no GitHub release,
+the next passing run on `main` also recovers the release from the tag's notes. Only the stable
+release job changes `VERSION`: `pnpm check:changelog` refuses any other change to it.
 
 Each GitHub release starts with what the upgrade takes: **restart only**, when every entry says
 "Upgrade step: none." and none is breaking, or **needs steps**, with the entries whose steps to do
@@ -76,8 +83,6 @@ first. The changes follow.
 
 The release commit lands on `main` after your PR merges. Update your branch from `main` before
 opening the next PR.
-
-To try unreleased code, run it on Acme. No client runs code newer than its pin.
 
 ## Pin and upgrade a client
 
@@ -94,9 +99,10 @@ checkout of that tag with the release's locked dependencies. `pnpm client:restar
 runs the pinned release. It checks out the tag
 `v<version>` once into `~/.dipper/releases/<version>`, installs its dependencies there, and starts
 the client's Dipper stack and web app from it, with this checkout's `.env`. It refuses before
-stopping anything when the pin is missing, the tag isn't in this checkout (run `git fetch
---tags`), the tag isn't an annotated tag of that version, or the release checkout has moved or has
-edits or new files. Acme, `pnpm stack`, and `pnpm web` still run this checkout as it is.
+stopping anything when the pin is missing, the tag isn't in this checkout (run `git fetch origin
+tag v<version>`), the stable tag isn't an annotated tag of that version, or the release checkout
+has moved or has edits or new files. Acme, `pnpm stack`, and `pnpm web` still run this checkout
+as it is.
 
 Move each client to the latest release at least once a month, so no client falls far behind and
 an upgrade never piles up many steps. To see what a client runs, open `/version` on its web app,
@@ -130,6 +136,41 @@ For [encrypted source settings](new-client.md#share-source-credentials-with-dags
 the previous versions, contract and mounts together only before the first new save. After that,
 keep the new directory and key and roll forward. Once no client pins a version or needs it for
 recovery, remove its checkout with `git worktree remove ~/.dipper/releases/<version>`.
+
+### Run a nightly build
+
+Prefer stable for clients. Try changes on Acme first. Nightly can include breaking changes
+and has passed only the checks selected for each push. The Dipper and Pipelines pins are
+independent.
+
+1. On the client's host, make sure the Dipper checkout you run `pnpm client:restart` from
+   supports `--nightly-commit`. If it predates nightly, update that checkout to a revision
+   with nightly support first. Do not change the running checkout under `~/.dipper/releases/`.
+   In the updated launcher checkout, refresh only the moving tag and inspect it:
+
+   ```sh
+   git fetch --no-tags origin +refs/tags/nightly:refs/tags/nightly
+   commit=$(git rev-parse --verify 'refs/tags/nightly^{commit}')
+   echo "$commit"
+   git show "$commit:CHANGELOG.md"
+   ```
+
+2. Review every upgrade step since the running version, including any intervening stable releases
+   and the fetched commit's `## Unreleased` entries. Check that the commit matches the
+   [nightly prerelease](https://github.com/ask-dipper/dipper/releases/tag/nightly).
+3. Set `DIPPER_VERSION=nightly` in the client's `dipper.env` and commit the pin. Run
+   `pnpm client:restart <client> --nightly-commit "$commit"` in the same shell. If someone
+   refreshed the tag in the meantime, the restart refuses before stopping anything. Without
+   `--nightly-commit`, restart uses whichever commit the local tag names when it starts.
+   To move to a later nightly, fetch and review again, then restart. A fetch alone does not
+   switch a client.
+4. Check Settings → Stack or `/version` for `nightly-` and the first 12 characters of the commit.
+   The checkout at `~/.dipper/releases/nightly-<full commit>` and the sandbox image belong to
+   that commit. Leave `DIPPER_SANDBOX_IMAGE` unset or use the tag `:nightly-<full commit>`.
+   Keep the build and image while any client uses them or needs them for recovery.
+
+To leave nightly, choose a numbered release that includes the changes you use and follow the
+[upgrade steps](#pin-and-upgrade-a-client). An earlier version may require a rollback.
 
 ## Pin a client to its machine
 

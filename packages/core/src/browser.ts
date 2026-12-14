@@ -73,6 +73,7 @@ export {
 } from "./notes/schema.ts";
 export {
   categories,
+  connectorKeyLabels,
   libraryFilters,
   Catalogue,
   Listing,
@@ -387,6 +388,7 @@ export { OneRun, RunCanceled, RunHistory } from "./loads/run-reader.ts";
 export { withinHistory } from "./dagster/run-window.ts";
 export { CadenceSet, cadenceAdvice, cadenceInWords } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";
+export { runsAt } from "./sources/schedule-observation.ts";
 export {
   ModelDetail,
   ModelRows,

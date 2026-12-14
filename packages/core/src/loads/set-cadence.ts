@@ -22,7 +22,8 @@ import { readCalendar } from "./calendar-file.ts";
 import { changeSchedule } from "./change-schedule.ts";
 import { readClientYaml } from "./current.ts";
 import { loadShown } from "./shown.ts";
-import { namedSchedule, requirePreset } from "./guard.ts";
+import { runsAt } from "../sources/schedule-observation.ts";
+import { findLoad, loadsOf, namedSchedule, requirePreset } from "./guard.ts";
 import { TIMED_CADENCES } from "./time.ts";
 
 interface CadenceInput {
@@ -155,14 +156,40 @@ export async function previewCadence(
   return (await planned(context, input)).change;
 }
 
+/** A previous write may have committed the setting but lost the reload. */
+async function retryReload(context: Context, found: Load, schedule: string, cadence: string) {
+  const runner = loadsOf(context);
+  const outcome = await runner.reload(
+    {
+      location: found.location,
+      only: found.name,
+      settled: (loads) =>
+        loads
+          .find((load) => load.name === found.name)
+          ?.schedules.some((each) => each.name === schedule && runsAt(cadence, each.cron)) === true,
+    },
+    context.signal,
+  );
+  if (!outcome.ok) {
+    throw new CommandError(
+      "upstream",
+      `Dagster couldn't load ${found.name} at ${cadence}. ${outcome.reason}`,
+    );
+  }
+  return outcome.load ?? (await findLoad(runner, found.name, context.signal)) ?? found;
+}
+
 export async function setCadence(
   context: Context,
   input: CadenceInput,
 ): Promise<Static<typeof CadenceSet>> {
   const plan = await planned(context, input);
-  const { found, change, dropped } = plan;
+  const { found, named, change, dropped } = plan;
   if (change.from === change.to) {
-    return { change, load: await loadShown(context, found) };
+    const active = runsAt(change.to, named.cron)
+      ? found
+      : await retryReload(context, found, named.name, change.to);
+    return { change, load: await loadShown(context, active) };
   }
   const { setting, from, to } = change;
   const listed = await changeSchedule(context, plan, {

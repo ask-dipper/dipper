@@ -43,6 +43,20 @@ const ChecklistPreview = Type.Object(
   },
   strict,
 );
+const ConnectorSummary = Type.Object(
+  {
+    active: Type.Integer({ minimum: 0 }),
+    total: Type.Integer({ minimum: 1 }),
+    key: Type.Enum(["Set", "Missing", "Partial", "Unknown"] as const),
+  },
+  strict,
+);
+export const connectorKeyLabels = {
+  Set: "Key set",
+  Missing: "No key",
+  Partial: "Some keys missing",
+  Unknown: "Key status unavailable",
+} satisfies Record<Static<typeof ConnectorSummary>["key"], string>;
 export const Listing = Type.Object(
   {
     id: ListingId,
@@ -59,6 +73,7 @@ export const Listing = Type.Object(
     library: Type.Array(LibraryFilter),
     libraryOnly: Type.Optional(Type.Boolean()),
     checklist: Type.Optional(ChecklistPreview),
+    connector: Type.Optional(ConnectorSummary),
     collections: Type.Optional(
       Type.Array(
         Type.Object({ id: ListingId, title: Type.String(), started: Type.Boolean() }, strict),
@@ -85,7 +100,14 @@ export const Browse = Type.Object(
 export type Browse = Static<typeof Browse>;
 
 export function matches(item: Listing, { text = "", category, library, ready }: Browse): boolean {
-  const words = [item.title, item.description, item.category, item.author, ...item.requirements]
+  const words = [
+    item.title,
+    item.description,
+    item.category,
+    item.author,
+    item.connector ? item.status : "",
+    ...item.requirements,
+  ]
     .join(" ")
     .toLowerCase();
   return (

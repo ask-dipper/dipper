@@ -3,14 +3,16 @@
 // how often a schedule runs and starts a row's run here, and loads a load's past days from its
 // History dialog; the agent and the CLI do too. Anyone reads why a row's last run failed, and opens
 // or closes a connector's group, which stays as they left it while the page is open.
+import { ApiError } from "../../api.ts";
 import { Problem } from "../../states/problem.tsx";
-import { STORAGE_MAINTENANCE, type ListedDraft, type LoadList } from "@dipper/core/browser";
+import { runsAt, STORAGE_MAINTENANCE, type ListedDraft, type LoadList } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { errorMessage, type Load } from "../../data/load.ts";
 import { HistoryDialog, type HistoryChanges } from "./history-dialog.tsx";
 import { useOpenHistory, type HistoryReads } from "./open-history.ts";
 import { startsOpen } from "./load-groups.ts";
 import { LoadsTable, type GroupToggles } from "./loads-table.tsx";
+import type { ScheduleEdit } from "./how-often.tsx";
 import { rowKey, type LoadEdits } from "./way-cells.tsx";
 import type { HealthCommands } from "../../stack-api.ts";
 import type { Clock } from "../../data/clock.ts";
@@ -32,6 +34,7 @@ export function loadStamp(): number {
 export type LoadCommands = HistoryChanges["api"] &
   Pick<
     HealthCommands,
+    | "listLoads"
     | "switchSchedule"
     | "addSchedule"
     | "setCadence"
@@ -201,46 +204,120 @@ function addFirst(changes: LoadChanges, say: (text: string) => void): LoadEdits[
   };
 }
 
+type Schedule = OneLoad["schedules"][number];
+
+async function verifyWrite(api: LoadCommands, name: string, error: unknown): Promise<OneLoad> {
+  let list: LoadList;
+  try {
+    list = await api.listLoads();
+  } catch (readError) {
+    throw new ApiError(
+      `${errorMessage(error)} Couldn’t verify the schedule: ${errorMessage(readError)}`,
+      { cause: readError },
+    );
+  }
+  const load = list.loads.find((each) => each.name === name);
+  if (load === undefined) {
+    throw error;
+  }
+  return load;
+}
+
+function active(schedule: Schedule, cadence: string) {
+  return schedule.cadence?.current === cadence && runsAt(cadence, schedule.cron);
+}
+
+/** A lost response doesn't tell us whether Dagster applied the change. */
+async function writeSchedule(
+  api: LoadCommands,
+  name: string,
+  schedule: Schedule,
+  edit: ScheduleEdit,
+  keep: (load: OneLoad) => void,
+): Promise<void> {
+  let load: OneLoad;
+  let failure: ApiError | undefined;
+  try {
+    load =
+      "on" in edit
+        ? await api.switchSchedule(name, schedule.name, edit.on)
+        : await api.setCadence(name, schedule.name, edit.cadence);
+  } catch (error) {
+    failure =
+      error instanceof ApiError ? error : new ApiError(errorMessage(error), { cause: error });
+    load = await verifyWrite(api, name, error);
+  }
+  keep(load);
+  const result = load.schedules.find((each) => each.name === schedule.name);
+  if (result === undefined) {
+    throw new ApiError("The schedule is no longer available.");
+  }
+  const saved = "on" in edit ? result.on === edit.on : active(result, edit.cadence);
+  if (!saved) {
+    throw failure ?? new ApiError("The schedule didn’t change. Please try again.");
+  }
+}
+
+function clearSchedule(key: string) {
+  return (now: LoadEdits["schedules"]) => {
+    const next = new Map(now);
+    next.delete(key);
+    return next;
+  };
+}
+
 /** Keep a successful write until a read that started after it comes back. */
+function useSavedLoads(beganAt: number) {
+  const [changed, setChanged] = useState<ReadonlyMap<string, ChangedLoad>>(new Map());
+  const keep = (load: OneLoad) => {
+    const changedAt = loadStamp();
+    setChanged((now) => new Map([...now, [load.name, { load, changedAt }]]));
+  };
+  const shown = (loads: readonly OneLoad[]) =>
+    loads.map((each) => {
+      const saved = changed.get(each.name);
+      return saved !== undefined && saved.changedAt >= beganAt ? saved.load : each;
+    });
+  return { keep, shown };
+}
+
 function useChanged(
   changes: LoadChanges | undefined,
   beganAt: number,
   say: (text: string) => void,
 ) {
-  const [changed, setChanged] = useState<ReadonlyMap<string, ChangedLoad>>(new Map());
+  const { keep, shown } = useSavedLoads(beganAt);
   const [problem, setProblem] = useState<string>();
   const [starting, setStarting] = useState<string>();
-  const keep = async (
-    name: string,
-    change: () => Promise<OneLoad>,
-  ): Promise<string | undefined> => {
-    try {
-      const load = await change();
-      const changedAt = loadStamp();
-      setChanged((now) => new Map([...now, [name, { load, changedAt }]]));
-    } catch (error) {
-      return errorMessage(error);
-    }
-    return undefined;
-  };
+  const [schedules, setSchedules] = useState<LoadEdits["schedules"]>(new Map());
   const edits: LoadEdits | undefined =
     changes === undefined
       ? undefined
       : {
           addSchedule: addFirst(changes, say),
+          schedules,
           changeSchedule: async (name, schedule, edit) => {
-            const switchTo = async (on: boolean) =>
-              keep(name, async () => changes.api.switchSchedule(name, schedule.name, on));
-            setProblem(undefined);
-            if ("on" in edit) {
-              setProblem(await switchTo(edit.on));
-              return;
+            const key = rowKey(name, schedule.name);
+            setSchedules((now) => new Map(now).set(key, { edit }));
+            let step = edit;
+            try {
+              if ("cadence" in edit) {
+                if (!active(schedule, edit.cadence)) {
+                  await writeSchedule(changes.api, name, schedule, edit, keep);
+                }
+                if (!schedule.on) {
+                  step = { on: true };
+                }
+              }
+              if ("on" in step) {
+                await writeSchedule(changes.api, name, schedule, step, keep);
+              }
+              setSchedules(clearSchedule(key));
+            } catch (error) {
+              setSchedules((now) =>
+                new Map(now).set(key, { edit: step, error: errorMessage(error) }),
+              );
             }
-            const cadence = await keep(name, async () =>
-              changes.api.setCadence(name, schedule.name, edit.cadence),
-            );
-            // Don't accidentally start the old frequency when a requested edit failed.
-            setProblem(cadence ?? (schedule.on ? undefined : await switchTo(true)));
           },
           start: async (name, schedule) => {
             setProblem(undefined);
@@ -256,10 +333,5 @@ function useChanged(
           },
           starting,
         };
-  const shown = (loads: readonly OneLoad[]) =>
-    loads.map((each) => {
-      const saved = changed.get(each.name);
-      return saved !== undefined && saved.changedAt >= beganAt ? saved.load : each;
-    });
   return { edits, problem, shown };
 }

@@ -1,14 +1,22 @@
 # Changelog
 
-Each Dipper version is one commit, tagged `v<version>` and published as a GitHub release by the
-`check` workflow once a push with entries under "## Unreleased" passes
-([docs/release-policy.md](docs/release-policy.md)). Each client pins a version in its
-`dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person
+Each passing push to `main` updates the `nightly` prerelease. Each night or on a manual run,
+the `check` workflow publishes pending entries as a stable release tagged `v<version>` after
+all checks pass ([docs/release-policy.md](docs/release-policy.md)). Each client pins a version
+in `dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person
 would notice, starting breaking ones with "Breaking:", and the steps a client upgrade needs.
 
 ## Unreleased
 
 - Breaking: Developers can preview, change and undo load schedules in chat and Data health. `load.schedule.preview` and `load.schedule.apply` support custom times, pauses, staggering and dependencies. `load.list` shows editable calendars and eligible sources that can get a first schedule in Data health. `load.schedule` and `load.cadence.set` no longer switch companion audits. Lake Move and Lake Rollback leave the everyday Loads table, not the run history. Upgrade step: upgrade Pipelines first for advanced timing, and switch each audit explicitly in scripts that used to rely on changing the refresh.
+
+- Breaking: Discover shows active connectors first, then groups the rest by key status. Connector listings now include a `connector` summary with `active`, `total` and `key`. Their `status` reports key presence instead of unused counts. Upgrade step: reload open Discover tabs, allow the new field in strict catalogue readers and use `connector.get` for source dependencies.
+
+- Data health shows the frequency you choose while it saves. If saving fails, you can retry
+  beside the schedule. An off schedule stays off if its new frequency fails to save.
+- Hosts can opt a client into `DIPPER_VERSION=nightly` and see the running commit in Settings → Stack and at `/version`. New and existing clients keep their numbered versions by default. Upgrade step: none.
+
+- Visitors see Dipper’s pond during planned updates and restarts. Their page reopens automatically when Dipper is back. Upgrade step: none.
 
 ## 0.7.9
 
