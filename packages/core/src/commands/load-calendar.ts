@@ -11,7 +11,7 @@ import {
   CalendarPreview,
   CalendarRequest,
 } from "../loads/calendar.ts";
-import { calendarPlan, settled, type Planned } from "../loads/calendar-plan.ts";
+import { calendarPlan, RESTORE, settled, type Planned } from "../loads/calendar-plan.ts";
 import { CLIENT_YAML } from "../loads/client-yaml.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { loadsOf } from "../loads/guard.ts";
@@ -59,11 +59,18 @@ async function verify(context: Context, plans: Planned[], restore: boolean): Pro
   return failures;
 }
 
-async function prepare(
-  input: Static<typeof ApplyCalendar>,
-  context: Context,
-  before: string | undefined,
-) {
+async function requireClean(context: Context, gitRoot: boolean): Promise<void> {
+  const check = ["--no-optional-locks", "status", "--porcelain", "--", CLIENT_YAML];
+  if (gitRoot && (await git(context.repoDir, check))) {
+    throw new CommandError(
+      "conflict",
+      "client.yaml has uncommitted changes. Save them separately, then preview again.",
+    );
+  }
+}
+
+async function prepare(input: Static<typeof ApplyCalendar>, context: Context) {
+  const before = await readClientYaml(context);
   const proposed = await calendarPlan(context, input, before);
   if (proposed.preview.version !== input.version) {
     throw new CommandError(
@@ -79,26 +86,24 @@ async function prepare(
       "The start is too close to skip reliably. Allow more than a minute to reload. Check Data health for a run in progress.",
     );
   }
-  return {
-    text: proposed.text,
-    message: proposed.message,
-    result: { ...proposed, before, deadline },
-  };
+  return { ...proposed, before, deadline };
 }
 
 async function apply(input: Static<typeof ApplyCalendar>, context: Context) {
   return withRepoChange(context, async (change, held) => {
-    const check = ["--no-optional-locks", "status", "--porcelain", "--", CLIENT_YAML];
-    if (held.gitRoot && (await git(context.repoDir, check))) {
-      throw new CommandError(
-        "conflict",
-        "client.yaml has uncommitted changes. Save them separately, then preview again.",
-      );
-    }
-    const plan = await change(CLIENT_YAML, async (before) => prepare(input, context, before));
+    const plan = await prepare(input, context);
+    // An editor outside Dipper can change the index or file during the Dagster read.
+    await requireClean(context, held.gitRoot);
+    await change(CLIENT_YAML, (current) => {
+      if (current !== plan.before) {
+        throw new CommandError("conflict", "client.yaml changed. Preview the schedules again.");
+      }
+      return { text: plan.text, message: plan.message, result: undefined };
+    });
     if (plan.text === plan.before) {
       return { changed: [] };
     }
+    const commit = held.gitRoot ? await headCommit(context.repoDir) : undefined;
     const failures = await verify(context, plan.plans, false);
     if (context.now().getTime() >= plan.deadline) {
       failures.push(
@@ -106,7 +111,6 @@ async function apply(input: Static<typeof ApplyCalendar>, context: Context) {
       );
     }
     if (!failures.length) {
-      const commit = held.gitRoot ? await headCommit(context.repoDir) : undefined;
       return {
         changed: plan.plans.map((item) => item.schedule.name),
         ...(commit === undefined ? {} : { commit }),
@@ -114,13 +118,14 @@ async function apply(input: Static<typeof ApplyCalendar>, context: Context) {
     }
     const problem = `Could not verify the entire batch. ${failures.join("; ")}`;
     try {
+      await requireClean(context, held.gitRoot);
       await change(CLIENT_YAML, (current) => {
         if (current !== plan.text) {
           throw new CommandError("conflict", "Another edit to client.yaml must be kept.");
         }
         return {
           text: plan.before,
-          message: "Restore schedules after failed verification",
+          message: RESTORE + (commit ?? ""),
           result: undefined,
         };
       });

@@ -93,6 +93,25 @@ describe("start", () => {
     });
   });
 
+  it("never silently starts only the first of several manual requests", async () => {
+    const request = dryRun.data.scheduleDryRun.evaluationResult.runRequests[0];
+    const evaluationResult = { runRequests: [request, request] };
+    const scheduleDryRun = { ...dryRun.data.scheduleDryRun, evaluationResult };
+    dagster.replies.push(
+      ...jobReplies(scheduleRuns, "shopify_orders_dlt_load"),
+      { body: { data: { scheduleDryRun } } },
+      { body: started },
+    );
+    const run = dagsterLoads(dagster.url).start({
+      load: "shopify_orders_dlt_load",
+      settings: {},
+      tags,
+      schedule: "shopify_orders_dlt_refresh_schedule",
+    });
+    expect(await rejectionOf(run)).toMatchObject({ code: "conflict" });
+    expect(dagster.received).toHaveLength(3);
+  });
+
   it("refuses a schedule the load doesn't have, and asks Dagster to start nothing", async () => {
     dagster.replies.push(...jobReplies(scheduleRuns, "shopify_orders_dlt_load"));
     expect(

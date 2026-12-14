@@ -10,7 +10,6 @@ import type { CadenceChange, CadenceSet } from "./cadence.ts";
 import { withOrigin } from "./origin.ts";
 import { cadenceAdvice, cadenceInWords } from "./cadence.ts";
 import {
-  scheduleSettings,
   type ScheduleSettings,
   withCadence,
   withoutAuditSlot,
@@ -20,10 +19,9 @@ import {
 import { hasCustomTiming } from "./calendar.ts";
 import { readCalendar } from "./calendar-file.ts";
 import { changeSchedule } from "./change-schedule.ts";
-import { readClientYaml } from "./current.ts";
 import { loadShown } from "./shown.ts";
 import { runsAt } from "../sources/schedule-observation.ts";
-import { findLoad, loadsOf, namedSchedule, requirePreset } from "./guard.ts";
+import { findLoad, loadsOf, namedSchedule } from "./guard.ts";
 import { TIMED_CADENCES } from "./time.ts";
 
 interface CadenceInput {
@@ -34,23 +32,21 @@ interface CadenceInput {
 type CadenceChange = Static<typeof CadenceChange>;
 
 /** The schedule, by name among the load's, when client.yaml sets its cadence. */
-async function timedSchedule(
-  context: Context,
-  { load, schedule }: CadenceInput,
-): Promise<{
-  readonly found: Load;
-  readonly named: LoadSchedule;
-  readonly cadence: NonNullable<LoadSchedule["cadence"]>;
-}> {
-  const { found, named } = await namedSchedule(context, { load, schedule });
-  requirePreset(named, context.now());
+async function timedSchedule(context: Context, { load, schedule }: CadenceInput) {
+  const { found, named, current } = await namedSchedule(context, { load, schedule });
   if (named.cadence === undefined) {
     throw new CommandError(
       "invalid_input",
       `${schedule} runs at times Pipelines sets, so its cadence can't change here.`,
     );
   }
-  return { found, named, cadence: named.cadence };
+  const { setting, timeSetting } = named.cadence;
+  const cadence = {
+    ...named.cadence,
+    setting: current.writable(load, setting),
+    ...(timeSetting === undefined ? {} : { timeSetting: current.writable(load, timeSetting) }),
+  };
+  return { found, named, cadence, current };
 }
 
 /** A time of day or audit slot client.yaml gives a schedule that becomes invalid at the new cadence. */
@@ -113,7 +109,7 @@ async function planned(
   readonly change: CadenceChange;
   readonly dropped: Dropped | undefined;
 }> {
-  const { found, named, cadence } = await timedSchedule(context, input);
+  const { found, named, cadence, current } = await timedSchedule(context, input);
   const { setting, allowed } = cadence;
   if (!allowed.includes(input.cadence)) {
     throw new CommandError(
@@ -121,7 +117,6 @@ async function planned(
       `${input.load} can run ${cadenceInWords(allowed[0] ?? "").toLowerCase()} at the fastest. Its schedule takes ${allowed.join(", ")}.`,
     );
   }
-  const current = scheduleSettings(await readClientYaml(context));
   const from = current.cadence(setting);
   if (from === undefined) {
     throw new CommandError("not_found", `client.yaml in the client repo doesn't set ${setting}.`);
@@ -168,7 +163,12 @@ async function retryReload(context: Context, found: Load, schedule: string, cade
       settled: (loads) =>
         loads
           .find((load) => load.name === found.name)
-          ?.schedules.some((each) => each.name === schedule && runsAt(cadence, each.cron)) === true,
+          ?.schedules.some(
+            (each) =>
+              each.name === schedule &&
+              !hasCustomTiming(each.calendar?.value, context.now().getTime()) &&
+              runsAt(cadence, each.cron),
+          ) === true,
     },
     context.signal,
   );

@@ -161,6 +161,14 @@ describe("load.cadence.set", () => {
     ];
     expect(until?.settled(moved("7 * * * *"))).toBe(false);
     expect(until?.settled(moved("7 6 * * *"))).toBe(true);
+    expect(until?.settled(moved("7 6 * * 0"))).toBe(false);
+    const custom = moved("7 6 * * *");
+    const refresh = custom[0]?.schedules[0];
+    if (!refresh) {
+      throw new Error("Missing test refresh");
+    }
+    refresh.calendar = { cron: refresh.cron, zone: "UTC", value: { rules: [{ start: "06:07" }] } };
+    expect(until?.settled(custom)).toBe(false);
     expect(until?.settled([])).toBe(false);
     const untagged = [
       {
@@ -332,6 +340,17 @@ describe("load.cadence.set", () => {
       ok: false,
     });
     expect(await readFile(join(repoDir, "client.yaml"), "utf8")).toBe(text);
+  });
+
+  it("rejects a local calendar that arrived after the Dagster listing", async () => {
+    const { context, loads, repoDir, file } = await setUp();
+    const edited = `${CLIENT_YAML}      calendar: {rules: [{start: "09:00"}]}\n`;
+    await writeFile(join(repoDir, "client.yaml"), edited);
+    expect(await runCommand("load.cadence.set", input("daily"), context)).toMatchObject({
+      ok: false,
+    });
+    expect(await file()).toBe(edited);
+    expect(loads.reload).not.toHaveBeenCalled();
   });
 
   it("keeps a calendar added while a preset write waits for the repo lock", async () => {

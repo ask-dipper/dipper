@@ -6,10 +6,9 @@ import type { Static } from "typebox";
 import { scheduleInWords } from "../schedule/words.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { scheduleSettings, withoutTime, withTime } from "./client-yaml.ts";
+import { withoutTime, withTime } from "./client-yaml.ts";
 import { changeSchedule } from "./change-schedule.ts";
-import { readClientYaml } from "./current.ts";
-import { namedSchedule, requirePreset } from "./guard.ts";
+import { namedSchedule } from "./guard.ts";
 import { loadShown } from "./shown.ts";
 import type { TimeSet } from "./time.ts";
 import { TIMED_CADENCES, type TimeChange } from "./time.ts";
@@ -29,14 +28,15 @@ export function cronAt(cron: string, at: string): string {
 
 /** The schedule, by name among the load's, when client.yaml sets its time of day. */
 async function timedSchedule(context: Context, input: TimeInput) {
-  const { found, named } = await namedSchedule(context, input);
-  requirePreset(named, context.now());
+  const { found, named, current } = await namedSchedule(context, input);
+  const path = (setting: string) => current.writable(found.name, setting);
   if (named.cadence !== undefined && named.cadence.timeSetting !== undefined) {
     return {
       found,
       named,
+      current,
       audit: false,
-      settings: { cadence: named.cadence.setting, time: named.cadence.timeSetting },
+      settings: { cadence: path(named.cadence.setting), time: path(named.cadence.timeSetting) },
     };
   }
   if (named.cadence === undefined && named.timeSetting !== undefined) {
@@ -49,8 +49,9 @@ async function timedSchedule(context: Context, input: TimeInput) {
     return {
       found,
       named,
+      current,
       audit: true,
-      settings: { cadence: parentCadence, time: named.timeSetting },
+      settings: { cadence: path(parentCadence), time: path(named.timeSetting) },
     };
   }
   throw new CommandError(
@@ -61,8 +62,7 @@ async function timedSchedule(context: Context, input: TimeInput) {
 
 /** What the change would be, refused before anything is written when it can't be made. */
 async function planned(context: Context, input: TimeInput) {
-  const { found, named, audit, settings } = await timedSchedule(context, input);
-  const current = scheduleSettings(await readClientYaml(context));
+  const { found, named, audit, settings, current } = await timedSchedule(context, input);
   const cadence = current.cadence(settings.cadence);
   if (cadence === undefined) {
     throw new CommandError(

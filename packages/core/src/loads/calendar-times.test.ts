@@ -33,6 +33,14 @@ describe("wall-clock load times", () => {
     ]);
   });
 
+  it("finds the later folded start even when its unshifted rule was yesterday", () => {
+    const shifted = { rules: [{ start: "23:40" }], offsetMinutes: 90 };
+    expect(next(shifted, "2026-11-01T05:50:00Z", 2)).toEqual([
+      "2026-11-01T06:10:00.000Z",
+      "2026-11-02T06:10:00.000Z",
+    ]);
+  });
+
   it("shifts a monthly start through midnight, skipping months with no 31st", () => {
     expect(
       next(

@@ -37,7 +37,9 @@ Developers change schedules. Everyone can see when a load runs and whether it is
 - **Pause or skip.** Select the schedules, including audits if you want everything to wait.
   Apply **Skip the next start** more than a minute before the start so the scheduler
   has time to reload. Or pause until a local date and time and resume early if needed.
-  **Run now** still works during a pause and doesn't end it. Off schedules stay off.
+  **Run now** starts the current refresh, not a separate repair of older data. You
+  can also run an audit while its refresh is off. Neither action ends a pause or
+  turns a schedule on.
   Missed starts don't run again. Loads that track days catch up over later runs, but a
   past snapshot can't be recreated.
 - **Coordinate loads.** Shift several schedules by the same number of minutes or stagger

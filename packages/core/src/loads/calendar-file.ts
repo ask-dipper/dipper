@@ -14,10 +14,11 @@ const PATH =
 
 /** A tag describes the clock, but only a matching local schedule permits an edit. */
 export function calendarPath(
+  job: string,
   schedule: LoadSchedule,
   settings: ScheduleSettings,
 ): string | undefined {
-  const setting = schedule.cadence?.setting ?? schedule.timeSetting ?? "";
+  const setting = settings.writable(job, schedule.cadence?.setting ?? schedule.timeSetting ?? "");
   const base = PATH.exec(setting)?.[1];
   if (base === undefined || settings.cadence(`${base}.refresh`) === undefined) {
     return undefined;

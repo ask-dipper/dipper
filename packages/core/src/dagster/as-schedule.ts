@@ -74,7 +74,13 @@ export async function scheduledStart(
       `Dagster couldn't work out what ${schedule} would start (${dry.__typename}).`,
     );
   }
-  const [request] = result.runRequests ?? [];
+  const [request, another] = result.runRequests ?? [];
+  if (another !== undefined) {
+    throw new CommandError(
+      "conflict",
+      `${schedule} returned multiple runs. Run now needs one regular run. Nothing started.`,
+    );
+  }
   if (request === undefined) {
     const why = typeof result.skipReason === "string" ? `: ${result.skipReason}` : ".";
     throw new CommandError("conflict", `${schedule} would start no run now${why}`);

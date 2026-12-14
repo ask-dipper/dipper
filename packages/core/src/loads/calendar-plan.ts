@@ -21,6 +21,7 @@ import { loadsOf } from "./guard.ts";
 import { canPrecede, type Load, type LoadSchedule } from "./runner.ts";
 
 const PREFIX = "Change load schedules: ";
+export const RESTORE = "Restore schedules after failed verification: ";
 const MINUTES: Readonly<Record<string, number>> = {
   every_5_minutes: 5,
   every_15_minutes: 15,
@@ -66,7 +67,7 @@ function find(
   if (!load || !schedule) {
     throw new CommandError("not_found", `There is no ${name} on ${job}. Check load.list.`);
   }
-  const path = calendarPath(schedule, settings);
+  const path = calendarPath(job, schedule, settings);
   if (!schedule.calendar || path === undefined) {
     throw new CommandError(
       "not_set_up",
@@ -305,8 +306,31 @@ function batch(plans: Planned[], text: string): string {
   return result;
 }
 
+/** Skip only a recorded, exact reversal of a failed calendar operation. */
+async function lastBatch(repoDir: string) {
+  const history = await fileLog(repoDir, CLIENT_YAML);
+  for (let i = 0; i < history.length; i += 2) {
+    const restored = history[i];
+    const failed = history[i + 1];
+    if (!failed || restored?.message !== RESTORE + failed.commit) {
+      return restored;
+    }
+    if (!failed.message.startsWith(PREFIX) && !failed.message.startsWith(`Undo ${PREFIX}`)) {
+      throw conflict();
+    }
+    const [after, before] = await Promise.all([
+      fileAt(repoDir, restored.commit, CLIENT_YAML),
+      fileAt(repoDir, `${failed.commit}^`, CLIENT_YAML),
+    ]);
+    if (after === undefined || before !== after) {
+      throw conflict();
+    }
+  }
+  return undefined;
+}
+
 async function undo(repoDir: string, commit: string, loads: Load[], before: string) {
-  const [last] = await fileLog(repoDir, CLIENT_YAML);
+  const last = await lastBatch(repoDir);
   if (
     last === undefined ||
     !last.message.startsWith(PREFIX) ||
@@ -395,9 +419,11 @@ export function settled(
     const current = loads
       .find((item) => item.name === load.name && item.location === load.location)
       ?.schedules.find((s) => s.name === schedule.name);
-    return (
-      current?.on === schedule.on &&
-      isDeepStrictEqual(current.calendar, { ...timing, value: restore ? timing.value : next })
-    );
+    // A switch may change independently outside Dipper. Never roll back
+    // a verified clock because someone switched its schedule.
+    return isDeepStrictEqual(current?.calendar, {
+      ...timing,
+      value: restore ? timing.value : next,
+    });
   });
 }

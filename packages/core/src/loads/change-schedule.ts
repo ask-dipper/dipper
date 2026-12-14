@@ -2,6 +2,8 @@
 // the previous cron and, for a tab that inherited its schedule, remove the new override.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { runsAt } from "../sources/schedule-observation.ts";
+import { hasCustomTiming } from "./calendar.ts";
 import { scheduleSettings, withoutScheduleBlock } from "./client-yaml.ts";
 import { changeLoadConfiguration } from "./configuration.ts";
 import { findLoad, loadsOf } from "./guard.ts";
@@ -21,18 +23,23 @@ type Edit = {
   readonly undo: (text: string | undefined) => string | undefined;
 } & ({ readonly kind: "cadence" } | { readonly kind: "time"; readonly cron: string });
 
-/** A cadence needs its tag and a changed cron. A time of day needs the exact requested cron. */
-function reloadChecks({ found, named }: Plan, edit: Edit) {
+/** Verify the requested preset, not just any change in the cron. */
+function reloadChecks({ found, named, change }: Plan, edit: Edit, now: Date) {
   function current(loads: readonly Load[]) {
     const schedule = loads
       .find((each) => each.name === found.name)
       ?.schedules.find((each) => each.name === named.name);
+    if (hasCustomTiming(schedule?.calendar?.value, now.getTime())) {
+      return undefined;
+    }
     return edit.kind === "cadence" && schedule?.cadence === undefined ? undefined : schedule?.cron;
   }
   return {
     applied: (loads: readonly Load[]) => {
       const cron = current(loads);
-      return edit.kind === "time" ? cron === edit.cron : cron !== undefined && cron !== named.cron;
+      return edit.kind === "time"
+        ? cron === edit.cron
+        : cron !== undefined && runsAt(change.to, cron);
     },
     restored: (loads: readonly Load[]) => current(loads) === named.cron,
   };
@@ -42,7 +49,7 @@ function reloadChecks({ found, named }: Plan, edit: Edit) {
 export async function changeSchedule(context: Context, plan: Plan, edit: Edit): Promise<Load> {
   const { found, change } = plan;
   const { name, location } = found;
-  const { applied, restored } = reloadChecks(plan, edit);
+  const { applied, restored } = reloadChecks(plan, edit, context.now());
   const from = change.from ?? "the time Pipelines picks";
   const when = edit.kind === "time" ? `at ${change.to}` : change.to.replaceAll("_", " ");
   const verified = await changeLoadConfiguration(

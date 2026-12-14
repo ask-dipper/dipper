@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "bun:test";
 import { Value } from "typebox/value";
 import { Calendar, CalendarPreview, type CalendarRequest } from "../loads/calendar.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
+import { readCalendar } from "../loads/calendar-file.ts";
+import { git } from "../repo/git.ts";
 import { runCommand } from "../registry.ts";
 import { parseClientYaml, sourceBlock } from "../sources/client-yaml.ts";
 import { clientRepoWith, contextIn } from "./client-repo.ts";
@@ -82,11 +84,11 @@ function listing(yaml: string): Load[] {
   });
 }
 
-async function setup() {
-  const repoDir = await clientRepoWith("client.yaml", initial, true);
+async function setup(yaml = initial, read = listing) {
+  const repoDir = await clientRepoWith("client.yaml", yaml, true);
   const path = join(repoDir, "client.yaml");
   const file = async () => readFile(path, "utf8");
-  const list = async () => listing(await file());
+  const list = async () => read(await file());
   const reload = vi.fn<LoadRunner["reload"]>(async ({ settled }) =>
     settled(await list()) ? { ok: true } : { ok: false, reason: "Stale schedule tags" },
   );
@@ -127,6 +129,157 @@ describe("advanced schedules", () => {
     expect(listing(await file())[0]?.schedules[0]?.calendar?.value).toEqual(windows);
     expect(await apply({ undo: "latest" })).toMatchObject({ ok: true });
     expect(await file()).toBe(initial);
+    expect(loads.switchSchedule).not.toHaveBeenCalled();
+  });
+
+  it("edits and undoes only the chosen tab when both tags name the connection", async () => {
+    const yaml = `sources:
+  google_sheets:
+    team_budget:
+      schedule: {refresh: hourly}
+      tables:
+        east_sales: {tab_id: 0}
+        west: {tab_id: 1}
+`;
+    const connection = "sources.google_sheets.team_budget";
+    const tabs = (text: string): Load[] =>
+      ["east_sales", "west"].map((tab) => {
+        const name = `google_sheets_team_budget_${tab}`;
+        const own = `${connection}.tables.${tab}.schedule`;
+        const path = parseClientYaml(text).hasIn(own.split(".")) ? own : `${connection}.schedule`;
+        return {
+          name: `${name}_load`,
+          title: tab,
+          location: "ingestion",
+          settings: [],
+          schedules: [
+            {
+              name: `${name}_refresh_schedule`,
+              title: "Refresh",
+              when: "Hourly",
+              cron: "7 * * * *",
+              on: true,
+              role: "refresh",
+              cadence: { setting: `${path}.refresh`, allowed: ["hourly", "daily"] },
+              calendar: {
+                cron: "7 * * * *",
+                zone: "UTC",
+                value: readCalendar(text, `${path}.calendar`),
+              },
+            },
+          ],
+        };
+      });
+    const { apply, file } = await setup(yaml, tabs);
+    const change = {
+      load: "google_sheets_team_budget_east_sales_load",
+      schedule: "google_sheets_team_budget_east_sales_refresh_schedule",
+      calendar: windows,
+    };
+    expect(await apply({ changes: [change] })).toMatchObject({ ok: true });
+    const updated = tabs(await file());
+    expect(updated[0]?.schedules[0]?.calendar?.value).toEqual(windows);
+    expect(updated[1]?.schedules[0]?.calendar?.value).toEqual({});
+    expect(await apply({ undo: "latest" })).toMatchObject({ ok: true });
+    expect(await file()).toBe(yaml);
+  });
+
+  it.each(["edited", "staged"])(
+    "preserves changes %s while Dagster is being read",
+    async (kind) => {
+      const { preview, file, loads, path, ctx, run } = await setup();
+      const { version } = await preview(batch);
+      const outside = `${initial}# external\n`;
+      loads.list.mockImplementationOnce(async () => {
+        await writeFile(path, outside);
+        if (kind === "staged") {
+          await git(ctx.repoDir, ["add", "--", "client.yaml"]);
+          await writeFile(path, initial);
+        }
+        return listing(initial);
+      });
+      expect(await run("load.schedule.apply", { ...batch, version })).toMatchObject({
+        ok: false,
+        error: { code: "conflict" },
+      });
+      expect(await file()).toBe(kind === "staged" ? initial : outside);
+      expect(await git(ctx.repoDir, ["show", ":client.yaml"])).toBe(
+        kind === "staged" ? outside : initial,
+      );
+      expect(loads.reload).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps a staged edit during recovery even when the working copy matches the batch", async () => {
+    const { apply, ctx, path, file, loads } = await setup();
+    loads.reload.mockImplementationOnce(async () => {
+      const written = await file();
+      await writeFile(path, `${initial}# staged\n`);
+      await git(ctx.repoDir, ["add", "--", "client.yaml"]);
+      await writeFile(path, written);
+      return { ok: false, reason: "reload failed" };
+    });
+    const result = await apply(batch);
+    expect(result.ok ? "" : result.error.message).toContain("Could not restore");
+    expect(await git(ctx.repoDir, ["show", ":client.yaml"])).toBe(`${initial}# staged\n`);
+    expect(await file()).not.toBe(initial);
+  });
+
+  it("can still undo the last successful batch after a verified recovery", async () => {
+    const { apply, loads, file } = await setup();
+    expect(await apply(batch)).toMatchObject({ ok: true });
+    const saved = await file();
+    loads.reload.mockResolvedValueOnce({ ok: false, reason: "rejected" });
+    expect(await apply({ changes: [{ ...orders, shiftMinutes: 60 }] })).toMatchObject({
+      ok: false,
+    });
+    expect(await file()).toBe(saved);
+    expect(await apply({ undo: "latest" })).toMatchObject({ ok: true });
+    expect(await file()).toBe(initial);
+  });
+
+  it("waits until batch verification finishes to switch the schedule", async () => {
+    const { apply, loads, file, run } = await setup();
+    const started = Promise.withResolvers<undefined>();
+    const release = Promise.withResolvers<undefined>();
+    const actions: string[] = [];
+    loads.reload.mockImplementationOnce(async () => {
+      started.resolve(undefined);
+      await release.promise;
+      actions.push("verified");
+      return { ok: true };
+    });
+    loads.switchSchedule.mockImplementationOnce(async () => {
+      actions.push("switched");
+      const [load] = listing(await file());
+      if (!load) {
+        throw new Error("No load");
+      }
+      return load;
+    });
+    const saved = apply(batch);
+    await started.promise;
+    const switched = run("load.schedule", { ...orders, on: false });
+    await Promise.resolve();
+    release.resolve(undefined);
+    expect(await saved).toMatchObject({ ok: true });
+    expect(await switched).toMatchObject({ ok: true });
+    expect(actions).toEqual(["verified", "switched"]);
+  });
+
+  it("does not roll back verified timing when a switch changes outside Dipper", async () => {
+    const { apply, loads, file } = await setup();
+    loads.reload.mockImplementationOnce(async ({ settled }) => {
+      const updated = listing(await file());
+      for (const load of updated) {
+        for (const schedule of load.schedules) {
+          schedule.on = false;
+        }
+      }
+      return settled(updated) ? { ok: true } : { ok: false, reason: "did not settle" };
+    });
+    expect(await apply(batch)).toMatchObject({ ok: true });
+    expect(loads.reload).toHaveBeenCalledTimes(1);
     expect(loads.switchSchedule).not.toHaveBeenCalled();
   });
 

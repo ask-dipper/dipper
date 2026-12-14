@@ -9,6 +9,7 @@ import { LoadList, LoadStarted, SettingValue, SwitchedLoad } from "../loads/runn
 import { loadsOf } from "../loads/guard.ts";
 import { loadShown, loadsShown } from "../loads/shown.ts";
 import { withWaiting } from "../loads/waiting.ts";
+import { withWriteLock } from "../repo/lock.ts";
 
 export const loadList = defineCommand({
   name: "load.list",
@@ -84,7 +85,12 @@ export const loadSchedule = defineCommand({
   effects: "write",
   role: "developer",
   run: async (change, context) => {
-    const load = await loadsOf(context).switchSchedule(change, context.signal);
+    const runner = loadsOf(context);
+    const load = await withWriteLock(
+      context.repoDir,
+      async () => runner.switchSchedule(change, context.signal),
+      { signal: context.signal },
+    );
     return { result: { load: await loadShown(context, load) } };
   },
 });

@@ -184,7 +184,9 @@ function bounds(timing: CalendarTiming, now: Date) {
   const clock = formatter(value.zone ?? timing.zone);
   const from = Math.max(now.getTime() + 1, Date.parse(value.pauseUntil ?? "") || 0);
   const shift = (value.offsetMinutes ?? 0) * MINUTE;
-  const first = Math.floor((wall(from, clock) - shift) / (DAY * MINUTE));
+  // During a fold, a later instant can have an earlier local clock. A shift
+  // across midnight can put its original window on the preceding rule day.
+  const first = Math.floor((wall(from, clock) - shift) / (DAY * MINUTE)) - 1;
   const excluded = new Set(value.except);
   return { clock, from, shift, first, excluded };
 }

@@ -4,7 +4,7 @@
 import { isMap, isNode, isScalar, type Pair, parseDocument, Scalar, type YAMLMap } from "yaml";
 import { canonical } from "../canonical.ts";
 import { CommandError } from "../errors.ts";
-import { parseClientYaml } from "../sources/client-yaml.ts";
+import { clientBlocks, parseClientYaml } from "../sources/client-yaml.ts";
 
 /** The file's path in the client repo. */
 export const CLIENT_YAML = "client.yaml";
@@ -23,6 +23,7 @@ function fallbackSetting(setting: string): string | undefined {
 export interface ScheduleSettings {
   readonly text: string | undefined;
   readonly scalar: (setting: string) => Scalar | undefined;
+  readonly writable: (job: string, setting: string) => string;
   readonly cadence: (setting: string) => string | undefined;
   readonly time: (setting: string | undefined) => string | undefined;
 }
@@ -30,6 +31,24 @@ export interface ScheduleSettings {
 /** Each lookup, including per-tab fallbacks, reads the same copy of client.yaml. */
 export function scheduleSettings(text: string | undefined): ScheduleSettings {
   const doc = text === undefined ? undefined : parseClientYaml(text);
+
+  const blocks = clientBlocks(doc);
+
+  // Inherited tags name the connection. Match the whole configured job,
+  // since an underscore can be part of either the connection or table name.
+  function writable(job: string, setting: string): string {
+    const match = /^sources\.([a-z0-9_]+)\.([a-z0-9_]+)\.schedule\./u.exec(setting);
+    if (!match) {
+      return setting;
+    }
+    const [, source = "", connection = ""] = match;
+    const table = blocks
+      .namesUnder(["sources", source, connection, "tables"])
+      .find((name) => job === `${source}_${connection}_${name}_load`);
+    return table === undefined
+      ? setting
+      : setting.replace(".schedule.", `.tables.${table}.schedule.`);
+  }
 
   function scalar(setting: string) {
     const node: unknown = doc?.getIn(setting.split("."), true);
@@ -62,7 +81,7 @@ export function scheduleSettings(text: string | undefined): ScheduleSettings {
       : timeAt(fallback);
   }
 
-  return { text, scalar, cadence, time };
+  return { text, scalar, cadence, time, writable };
 }
 
 /** The value as written in the file, in the quotes the old one had. */

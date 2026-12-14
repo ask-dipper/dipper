@@ -15,8 +15,8 @@ export async function readClientYaml(
   return readFile(join(context.repoDir, CLIENT_YAML), "utf8").catch(ifMissing(undefined));
 }
 
-function editable(schedule: LoadSchedule, settings: ScheduleSettings): LoadSchedule {
-  if (!schedule.calendar || calendarPath(schedule, settings) !== undefined) {
+function editable(job: string, schedule: LoadSchedule, settings: ScheduleSettings): LoadSchedule {
+  if (!schedule.calendar || calendarPath(job, schedule, settings) !== undefined) {
     return schedule;
   }
   const { calendar: _, ...external } = schedule;
@@ -25,7 +25,7 @@ function editable(schedule: LoadSchedule, settings: ScheduleSettings): LoadSched
 
 function withCurrent(load: Load, settings: ScheduleSettings): Load {
   const schedules = load.schedules.map((raw) => {
-    const schedule = editable(raw, settings);
+    const schedule = editable(load.name, raw, settings);
     const { cadence } = schedule;
     if (cadence === undefined) {
       const at = settings.time(schedule.timeSetting);
