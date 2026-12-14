@@ -198,6 +198,7 @@ export { ANSWER, Answer, type ChartResult } from "./apps/answer.ts";
 export { KIND_HINTS } from "@dipper/contracts";
 export { PLAIN_WORDS, plainWordLines } from "./chat/plain-words.ts";
 export { DEFAULT_HOME_DAYS } from "./home/range.ts";
+export { canonical } from "./canonical.ts";
 export { listed } from "./listed.ts";
 export { CubeQuery, QueryInput, QueryResult } from "./cube/schema.ts";
 export { says, saysQuoted, VALUE_TAG, type QuotedNumber } from "./chat/number-tags.ts";

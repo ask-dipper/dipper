@@ -1,6 +1,6 @@
 // home.offer.list and home.offer.mark: which things a person's role gets, what counts as done, and
 // what a mark changes.
-import { beforeAll, describe, expect, it } from "bun:test";
+import { beforeAll, describe, expect, it, vi } from "bun:test";
 import type { Context } from "../command.ts";
 import { memoryPins } from "../home/pins.ts";
 import { memoryHomeOffers } from "../home/offer-store.ts";
@@ -52,6 +52,20 @@ async function run(name: string, input: unknown, ctx: Context): Promise<HomeOffe
 const ids = (offers: HomeOffers): string[] => offers.things.map(({ id }) => id);
 
 describe("home.offer.list", () => {
+  it("only offers load scheduling to developers on a connected stack", async () => {
+    const loads = {
+      list: vi.fn(),
+      switchSchedule: vi.fn(),
+      start: vi.fn(),
+      locations: vi.fn(),
+      reload: vi.fn(),
+    };
+    const available = async (who: Who, parts: Partial<Context> = {}) =>
+      ids(await run("home.offer.list", {}, context(who, parts)));
+    expect(await available({ role: "developer" }, { loads })).toContain("schedules");
+    expect(await available({ role: "developer" })).not.toContain("schedules");
+    expect(await available({ role: "editor" }, { loads })).not.toContain("schedules");
+  });
   it("gives a viewer the things anyone can do", async () => {
     const offers = await run("home.offer.list", {}, context({ role: "viewer" }));
     expect(ids(offers)).toEqual(["ask", "pin", "skill", "alert", "repeat", "discover", "context"]);

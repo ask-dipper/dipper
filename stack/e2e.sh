@@ -192,8 +192,8 @@ platform up --detach --wait --wait-timeout 240
 platform exec -T ingestion python -c '
 import os
 import dlt
-from analytics_ingestion.kit.runtime import target
-snapshot = target(os.environ, "trim_fixture").source_pipeline("raw_trim_fixture")
+from analytics_ingestion.kit.windowed import pipeline
+snapshot = pipeline("trim_fixture", os.environ)
 snapshot.run(dlt.resource([{"value": 71}, {"value": 84}], name="current_snapshot"))
 '
 cube_started=true

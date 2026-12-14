@@ -9,7 +9,7 @@ import { CommandError } from "../errors.ts";
 import { scheduleSettings, withoutTime, withTime } from "./client-yaml.ts";
 import { changeSchedule } from "./change-schedule.ts";
 import { readClientYaml } from "./current.ts";
-import { namedSchedule } from "./guard.ts";
+import { namedSchedule, requirePreset } from "./guard.ts";
 import { loadShown } from "./shown.ts";
 import type { TimeSet } from "./time.ts";
 import { TIMED_CADENCES, type TimeChange } from "./time.ts";
@@ -30,6 +30,7 @@ export function cronAt(cron: string, at: string): string {
 /** The schedule, by name among the load's, when client.yaml sets its time of day. */
 async function timedSchedule(context: Context, input: TimeInput) {
   const { found, named } = await namedSchedule(context, input);
+  requirePreset(named, context.now());
   if (named.cadence !== undefined && named.cadence.timeSetting !== undefined) {
     return {
       found,

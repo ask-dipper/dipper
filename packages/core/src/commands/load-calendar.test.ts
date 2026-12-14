@@ -1,0 +1,339 @@
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "bun:test";
+import { Value } from "typebox/value";
+import { Calendar, CalendarPreview, type CalendarRequest } from "../loads/calendar.ts";
+import type { Load, LoadRunner } from "../loads/runner.ts";
+import { runCommand } from "../registry.ts";
+import { parseClientYaml, sourceBlock } from "../sources/client-yaml.ts";
+import { clientRepoWith, contextIn } from "./client-repo.ts";
+
+const initial = `version: 1
+client: acme
+sources:
+  orders:
+    schedule:
+      refresh: hourly # keep my note
+  items:
+    schedule: {refresh: hourly}
+`;
+const orders = { load: "orders_load", schedule: "orders_refresh" };
+const items = { load: "items_load", schedule: "items_refresh" };
+const windows = {
+  rules: [{ start: "00:17", everyMinutes: 240, weekdays: [1, 2, 3, 4, 5] }],
+  zone: "America/New_York",
+};
+const batch = {
+  changes: [
+    { ...orders, calendar: windows },
+    { ...items, shiftMinutes: 10 },
+  ],
+};
+
+function listing(yaml: string): Load[] {
+  const doc = parseClientYaml(yaml);
+  return ["orders", "items"].map((name) => {
+    const block = sourceBlock(doc, ["sources", name, "schedule", "calendar"]) ?? {};
+    if (!Value.Check(Calendar, block)) {
+      throw new Error("invalid calendar on disk");
+    }
+    return {
+      name: `${name}_load`,
+      title: name,
+      location: "ingestion",
+      settings: [],
+      schedules: [
+        {
+          name: `${name}_refresh`,
+          title: "Refresh",
+          role: "refresh",
+          when: "Hourly",
+          cron: "7 * * * *",
+          calendar: { cron: "7 * * * *", zone: "UTC", value: block },
+          timeZone: "UTC",
+          on: name === "orders",
+          cadence: {
+            setting: `sources.${name}.schedule.refresh`,
+            allowed: ["hourly", "daily", "weekly"],
+          },
+        },
+      ],
+    };
+  });
+}
+
+async function setup() {
+  const repoDir = await clientRepoWith("client.yaml", initial, true);
+  const path = join(repoDir, "client.yaml");
+  const file = async () => readFile(path, "utf8");
+  const list = async () => listing(await file());
+  const reload = vi.fn<LoadRunner["reload"]>(async ({ settled }) =>
+    settled(await list()) ? { ok: true } : { ok: false, reason: "Stale schedule tags" },
+  );
+  const loads = {
+    list: vi.fn<LoadRunner["list"]>(list),
+    locations: vi.fn<LoadRunner["locations"]>(),
+    start: vi.fn<LoadRunner["start"]>(),
+    switchSchedule: vi.fn<LoadRunner["switchSchedule"]>(),
+    reload,
+  };
+  const ctx = contextIn(repoDir, "omar@acme.com", { apiUrl: "http://127.0.0.1:1", secret: "test" });
+  const run = async (name: string, input: unknown) => runCommand(name, input, { ...ctx, loads });
+  const preview = async (input: CalendarRequest) => {
+    const result = await run("load.schedule.preview", input);
+    if (!result.ok || !Value.Check(CalendarPreview, result.result)) {
+      throw new Error(JSON.stringify(result));
+    }
+    return result.result;
+  };
+  const apply = async (input: CalendarRequest) =>
+    run("load.schedule.apply", { ...input, version: (await preview(input)).version });
+  return { path, file, loads, run, preview, apply, ctx };
+}
+
+describe("advanced schedules", () => {
+  it("previews local starts, commits and verifies a batch in one reload, and undoes it without switching anything", async () => {
+    const { preview, apply, file, loads } = await setup();
+    const plan = await preview(batch);
+    expect(plan.changes[0]?.next[0]).toContain("12:17");
+    expect(plan.changes[1]).toMatchObject({ on: false, next: [] });
+    expect(await file()).toBe(initial);
+    expect(await apply(batch)).toMatchObject({
+      ok: true,
+      result: { changed: ["orders_refresh", "items_refresh"] },
+    });
+    expect(loads.reload).toHaveBeenCalledTimes(1);
+    expect(await file()).toContain("# keep my note");
+    expect(listing(await file())[0]?.schedules[0]?.calendar?.value).toEqual(windows);
+    expect(await apply({ undo: "latest" })).toMatchObject({ ok: true });
+    expect(await file()).toBe(initial);
+    expect(loads.switchSchedule).not.toHaveBeenCalled();
+  });
+
+  it("keeps an external clock readable without offering an edit for a missing setting", async () => {
+    const { loads, run, file } = await setup();
+    const outside = listing(initial).map((load) => ({
+      ...load,
+      schedules: load.schedules.map((schedule) => ({
+        ...schedule,
+        cadence: { setting: "sources.other.schedule.refresh", allowed: ["hourly", "daily"] },
+      })),
+    }));
+    loads.list.mockResolvedValue(outside);
+    const shown = await run("load.list", {});
+    const readable = outside.map((load) => ({
+      ...load,
+      schedules: load.schedules.map(({ calendar: _, ...schedule }) => schedule),
+    }));
+    expect(shown).toEqual({ ok: true, result: { loads: readable } });
+    expect(await run("load.schedule.preview", batch)).toMatchObject({
+      ok: false,
+      error: { code: "not_set_up" },
+    });
+    expect(await file()).toBe(initial);
+  });
+
+  it("accepts the same change when chat approval sorts its JSON keys", async () => {
+    const { preview, run } = await setup();
+    const { version } = await preview(batch);
+    const reordered = {
+      zone: windows.zone,
+      rules: [{ everyMinutes: 240, start: "00:17", weekdays: [1, 2, 3, 4, 5] }],
+    };
+    const changes = [
+      { ...orders, calendar: reordered },
+      { ...items, shiftMinutes: 10 },
+    ];
+    expect(await run("load.schedule.apply", { changes, version })).toMatchObject({ ok: true });
+  });
+  it("undo works when Pipelines sorts the keys in its calendar tag", async () => {
+    const { apply, file, loads } = await setup();
+    expect(await apply(batch)).toMatchObject({ ok: true });
+    const read = listing(await file());
+    const tag = read[0]?.schedules[0]?.calendar;
+    if (!tag) {
+      throw new Error("missing tag");
+    }
+    tag.value = {
+      rules: [{ everyMinutes: 240, start: "00:17", weekdays: [1, 2, 3, 4, 5] }],
+      zone: "America/New_York",
+    };
+    loads.list.mockResolvedValue(read);
+    expect(await apply({ undo: "latest" })).toMatchObject({ ok: true });
+    expect(await file()).toBe(initial);
+  });
+
+  it("makes preset changes available again when a temporary hold expires", async () => {
+    const { apply, ctx, loads } = await setup();
+    expect(await apply({ changes: [{ ...orders, skipNext: true }] })).toMatchObject({ ok: true });
+    const later = { ...ctx, loads, now: () => new Date("2026-11-18T15:00:00Z") };
+    expect(
+      await runCommand("load.cadence.preview", { ...orders, cadence: "daily" }, later),
+    ).toMatchObject({ ok: true });
+  });
+
+  it("doesn't let a preset pretend to override a custom calendar", async () => {
+    const { apply, run, file } = await setup();
+    expect(await apply(batch)).toMatchObject({ ok: true });
+    const before = await file();
+    const changes: [string, unknown][] = [
+      ["load.cadence.preview", { ...orders, cadence: "weekly" }],
+      ["load.cadence.set", { ...orders, cadence: "weekly" }],
+      ["load.time.set", { ...orders, at: "05:00" }],
+    ];
+    for (const [name, input] of changes) {
+      const reply = await run(name, input);
+      expect(reply.ok).toBe(false);
+      expect(reply.ok ? "" : reply.error.message).toContain("load.schedule.preview");
+    }
+    expect(await file()).toBe(before);
+  });
+
+  it("won't silently include a newer edit or restore over a later change", async () => {
+    const { run, preview, apply, path, file } = await setup();
+    const plan = await preview(batch);
+    await writeFile(path, `${initial}# changed\n`);
+    expect(await run("load.schedule.apply", { ...batch, version: plan.version })).toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
+    await writeFile(path, initial);
+    expect(await apply(batch)).toMatchObject({ ok: true });
+    const later = `${await file()}# another change\n`;
+    await writeFile(path, later);
+    expect(await run("load.schedule.preview", { undo: "latest" })).toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
+    expect(await file()).toBe(later);
+  });
+
+  it("detects input cycles, unknown jobs, duplicate targets and lane conflicts before writes", async () => {
+    const { run, file, loads } = await setup();
+    for (const changes of [
+      [
+        { ...orders, calendar: { after: [items.load] } },
+        { ...items, calendar: { after: [orders.load] } },
+      ],
+      [{ ...orders, calendar: { after: ["unknown_load"] } }],
+      [
+        { ...orders, shiftMinutes: 5 },
+        { ...orders, shiftMinutes: 10 },
+      ],
+      [{ ...items, calendar: { rules: [{ start: "01:20" }, { start: "01:45" }] } }],
+    ]) {
+      expect(await run("load.schedule.preview", { changes })).toMatchObject({
+        ok: false,
+        error: { code: "invalid_input" },
+      });
+    }
+    expect(await file()).toBe(initial);
+    expect(loads.reload).not.toHaveBeenCalled();
+  });
+
+  it("refuses a maintenance job as an input before reloading and accepts a manual source", async () => {
+    const { run, preview, loads } = await setup();
+    const manual = {
+      name: "manual_load",
+      title: "Manual",
+      location: "ingestion",
+      settings: [],
+      schedules: [],
+    };
+    loads.list.mockResolvedValue([
+      ...listing(initial),
+      { ...manual, dataset: "raw_manual" },
+      { ...manual, name: "lake_move" },
+    ]);
+    const input = (name: string) => ({ changes: [{ ...orders, calendar: { after: [name] } }] });
+    expect(await run("load.schedule.preview", input("lake_move"))).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+    expect((await preview(input("manual_load"))).changes[0]?.after).toContain("manual_load");
+    expect(loads.reload).not.toHaveBeenCalled();
+  });
+
+  it("a hold skips one exact tick, covers no other schedule, and can be ended early", async () => {
+    const { apply, file, loads } = await setup();
+    expect(await apply({ changes: [{ ...orders, skipNext: true }] })).toMatchObject({ ok: true });
+    expect(listing(await file())[0]?.schedules[0]?.calendar?.value.pauseUntil).toBe(
+      "2026-11-18T14:07:01Z",
+    );
+    expect(await apply({ changes: [{ ...orders, resume: true }] })).toMatchObject({ ok: true });
+    expect(await file()).toBe(initial);
+    expect(loads.switchSchedule).not.toHaveBeenCalled();
+  });
+
+  it("identifies the skipped start, and distinguishes monthly timing from no windows", async () => {
+    const { preview, apply, loads } = await setup();
+    const skip = await preview({ changes: [{ ...orders, skipNext: true }] });
+    expect(skip.changes[0]?.warnings.join(" ")).toContain("14:07");
+    const monthly = await preview({
+      changes: [{ ...orders, calendar: { rules: [{ monthDay: 31, start: "06:17" }] } }],
+    });
+    expect(monthly.changes[0]?.warnings.join(" ")).not.toContain("disabled");
+    expect(monthly.changes[0]?.warnings.join(" ")).toContain("Reports may be out of date");
+    const empty = { changes: [{ ...orders, calendar: { rules: [] } }] };
+    const plan = await preview(empty);
+    expect(plan.changes[0]).toMatchObject({ on: true, next: [], after: "No time windows" });
+    expect(await apply(empty)).toMatchObject({ ok: true });
+    expect(loads.switchSchedule).not.toHaveBeenCalled();
+  });
+
+  it("requires fresh approval if a reviewed start passes before the calendar is saved", async () => {
+    const { preview, ctx, loads } = await setup();
+    const request = { changes: [{ ...orders, calendar: { rules: [{ start: "14:01" }] } }] };
+    const { version } = await preview(request);
+    const later = { ...ctx, loads, now: () => new Date("2026-11-18T14:02:00Z") };
+    expect(await runCommand("load.schedule.apply", { ...request, version }, later)).toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
+    expect(loads.reload).not.toHaveBeenCalled();
+  });
+
+  it("rolls back every entry and verifies recovery when one schedule doesn't settle", async () => {
+    const { apply, file, loads } = await setup();
+    loads.reload.mockImplementationOnce(async ({ settled }) => {
+      const [first] = listing(await file());
+      const [, second] = listing(initial);
+      if (first && second && settled([first, second])) {
+        throw new Error("accepted partial reload");
+      }
+      return { ok: false, reason: "Only one changed" };
+    });
+    expect(await apply(batch)).toMatchObject({ ok: false, error: { code: "upstream" } });
+    expect(await file()).toBe(initial);
+    expect(loads.reload).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects a stale preview after the tick passed, and doesn't offer the feature to a viewer or old Dagster", async () => {
+    const { ctx, loads, run, preview } = await setup();
+    const request: CalendarRequest = { changes: [{ ...orders, skipNext: true }] };
+    const { version } = await preview(request);
+    const later = { ...ctx, loads, now: () => new Date("2026-11-18T14:08:00Z") };
+    expect(await runCommand("load.schedule.apply", { ...request, version }, later)).toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
+    const viewer = contextIn(ctx.repoDir, "sam@acme.com", {
+      apiUrl: "http://127.0.0.1:1",
+      secret: "test",
+    });
+    expect(await runCommand("load.schedule.preview", batch, { ...viewer, loads })).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+    loads.list.mockResolvedValueOnce(
+      listing(initial).map((load) => ({
+        ...load,
+        schedules: load.schedules.map(({ calendar: _, ...schedule }) => schedule),
+      })),
+    );
+    expect(await run("load.schedule.preview", batch)).toMatchObject({
+      ok: false,
+      error: { code: "not_set_up" },
+    });
+  });
+});

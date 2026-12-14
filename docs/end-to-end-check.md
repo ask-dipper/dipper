@@ -4,7 +4,7 @@
 
 ## What it checks
 
-- **A custom pipe.** Draft a pipe for the local Petstore fixture, enter its made-up key, test and publish the pipe, and load two synthetic records. Turn on its schedule, change its cadence, and turn it off. Check and publish a staging model and a mart in dbt, publish a cube, and confirm that Cube counts exactly two pets. Then remove it all, in the order the agent follows: the cube, both models, with Pipelines' `dbt_model_drop` deleting their tables, the pipe, whose load leaves Dagster, the data it loaded, which Pipelines' `source_drop` deletes, and its key.
+- **A custom pipe.** Draft a pipe for the local Petstore fixture, enter its made-up key, test and publish the pipe, and load two synthetic records. Turn on its schedule, preview and apply a four-hour weekday calendar at :17, verify the cron in Dagster, undo it, change its regular cadence, and turn it off. Check and publish a staging model and a mart in dbt, publish a cube, and confirm that Cube counts exactly two pets. Then remove it all, in the order the agent follows: the cube, both models, with Pipelines' `dbt_model_drop` deleting their tables, the pipe, whose load leaves Dagster, the data it loaded, which Pipelines' `source_drop` deletes, and its key.
 - **The source library.** Confirm Dipper lists Shopify orders without credentials and with no Shopify load enabled. It does not contact Shopify.
 - **Trim Shopify order history.** Load three made-up orders from a Shopify HTTPS fixture on the private Docker network. An order placed in 2025 but updated in 2026 must disappear. The two 2026 days keep their exact Cube counts. Check that the trim logs the removed order and its detail, links a reporting build, and does not change dbt or Cube definitions.
 

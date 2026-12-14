@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Breaking: Developers can preview, change and undo load schedules in chat and Data health. `load.schedule.preview` and `load.schedule.apply` support custom times, pauses, staggering and dependencies. `load.list` shows editable calendars and eligible sources that can get a first schedule in Data health. `load.schedule` and `load.cadence.set` no longer switch companion audits. Lake Move and Lake Rollback leave the everyday Loads table, not the run history. Upgrade step: upgrade Pipelines first for advanced timing, and switch each audit explicitly in scripts that used to rely on changing the refresh.
+
 ## 0.7.9
 
 - Discover describes trial conditions using the reader’s metric labels. `example.create`, `example.get` and `example.share` can return `conditionInWords`. <!-- repairs 9e8856bab01f1bd64d749b397e2c11934aaa611c --> Upgrade step: none.

@@ -52,6 +52,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   // Loads and sources, where nothing in the warehouse is deleted.
   "load.start": JUDGE,
   "load.schedule": JUDGE,
+  "load.schedule.apply": NEVER,
   "load.history.extend": JUDGE,
   "load.history.start": JUDGE,
   "load.history.cancel": JUDGE,

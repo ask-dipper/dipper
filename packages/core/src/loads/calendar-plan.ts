@@ -1,0 +1,388 @@
+// Plan the complete batch against one snapshot, including dependencies that
+// already exist but aren't changing. No write or Dagster mutation in this file.
+import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
+import type { Context } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import { fileAt, fileLog } from "../repo/git.ts";
+import { CLIENT_YAML, scheduleSettings, type ScheduleSettings } from "./client-yaml.ts";
+import { calendarPath, readCalendar, writeCalendar } from "./calendar-file.ts";
+import { baseWindow } from "./calendar.ts";
+import { resumeAt, possibleStarts, shortestGap, validateCalendar } from "./calendar-times.ts";
+import { calendarWords } from "./calendar-words.ts";
+import type {
+  Calendar,
+  CalendarEdit,
+  CalendarPreview,
+  CalendarRequest,
+  CalendarTiming,
+} from "./calendar.ts";
+import { loadsOf } from "./guard.ts";
+import { canPrecede, type Load, type LoadSchedule } from "./runner.ts";
+
+const PREFIX = "Change load schedules: ";
+const MINUTES: Readonly<Record<string, number>> = {
+  every_5_minutes: 5,
+  every_15_minutes: 15,
+  every_30_minutes: 30,
+  hourly: 60,
+  daily: 1440,
+  weekly: 10080,
+};
+const invalid = (message: string) => new CommandError("invalid_input", message);
+const conflict = () =>
+  new CommandError(
+    "conflict",
+    "The schedule settings changed. Preview the current schedules before trying again.",
+  );
+
+interface Target {
+  load: Load;
+  schedule: LoadSchedule;
+  path: string;
+  timing: CalendarTiming;
+}
+
+export interface Planned extends Target {
+  next: Calendar;
+}
+
+function find(
+  loads: readonly Load[],
+  settings: ScheduleSettings,
+  job: string,
+  name: string,
+): Target {
+  const load = loads.find((item) => item.name === job);
+  const schedule = load?.schedules.find((item) => item.name === name);
+  if (!load || !schedule) {
+    throw new CommandError("not_found", `There is no ${name} on ${job}. Check load.list.`);
+  }
+  const path = calendarPath(schedule, settings);
+  if (!schedule.calendar || path === undefined) {
+    throw new CommandError(
+      "not_set_up",
+      `${schedule.name} has no editable calendar here. Check the connected Pipelines version and the schedule in client.yaml.`,
+    );
+  }
+  return { load, schedule, path, timing: schedule.calendar };
+}
+
+function minimum(schedule: LoadSchedule): number {
+  const key = schedule.cadence?.allowed[0];
+  const interval = key === undefined ? undefined : MINUTES[key];
+  if (interval !== undefined) {
+    return interval;
+  }
+  if (schedule.role === "daily_audit") {
+    return 1440;
+  }
+  if (schedule.role === "weekly_audit") {
+    return 10080;
+  }
+  throw invalid(`Pipelines doesn't give a frequency limit for ${schedule.name}.`);
+}
+
+function pause(value: Calendar, at: number, now: Date): Calendar {
+  if (at <= now.getTime()) {
+    throw invalid("Pick a time in the future to resume.");
+  }
+  return {
+    ...value,
+    pauseUntil: new Date(Math.ceil(at / 1000) * 1000).toISOString().replace(".000Z", "Z"),
+  };
+}
+
+function shifted(timing: CalendarTiming, minutes: number): Calendar {
+  const { value, cron } = timing;
+  if (value.after) {
+    throw invalid("A dependency has no fixed start time to shift.");
+  }
+  const offsetMinutes = (value.offsetMinutes ?? 0) + minutes;
+  if (Math.abs(offsetMinutes) > 10080) {
+    throw invalid("Shift a schedule by at most a week.");
+  }
+  return { ...value, rules: value.rules ?? [baseWindow(cron)], offsetMinutes };
+}
+
+function edited(target: Target, input: CalendarEdit, now: Date): Calendar {
+  const { timing, schedule } = target;
+  const { value } = timing;
+  if ("calendar" in input) {
+    return input.calendar;
+  }
+  if ("reset" in input) {
+    return {};
+  }
+  if ("shiftMinutes" in input) {
+    return shifted(timing, input.shiftMinutes);
+  }
+  if ("resume" in input) {
+    const { pauseUntil: _, ...resumed } = value;
+    return resumed;
+  }
+  if ("pauseUntil" in input) {
+    return pause(value, resumeAt(input.pauseUntil, value.zone ?? timing.zone), now);
+  }
+  const [next] = possibleStarts(timing, now, 1);
+  if (next === undefined || !schedule.on) {
+    throw invalid(`${schedule.name} has no upcoming timed start to skip.`);
+  }
+  return pause(value, Date.parse(next) + 1000, now);
+}
+
+function checkParents(loads: readonly Load[], plans: readonly Planned[]): void {
+  const parents = new Map<string, Set<string>>();
+  for (const load of loads.filter(canPrecede)) {
+    const needs = new Set<string>();
+    for (const schedule of load.schedules) {
+      const plan = plans.find((item) => item.schedule === schedule);
+      const calendar = plan?.next ?? schedule.calendar?.value;
+      for (const name of calendar?.after ?? []) {
+        needs.add(name);
+      }
+    }
+    parents.set(load.name, needs);
+  }
+  const seen = new Set<string>();
+  function visit(job: string, path: Set<string>): void {
+    if (path.has(job)) {
+      throw invalid(
+        `This would create a dependency cycle through ${job}. Remove one of the links.`,
+      );
+    }
+    if (seen.has(job)) {
+      return;
+    }
+    const upstream = parents.get(job);
+    if (!upstream) {
+      throw invalid(
+        `There is no upstream data source named ${job}. Choose a source load from load.list.`,
+      );
+    }
+    for (const name of upstream) {
+      visit(name, new Set([...path, job]));
+    }
+    seen.add(job);
+  }
+  for (const plan of plans) {
+    visit(plan.load.name, new Set());
+  }
+}
+
+function windowWarnings({ next, schedule, timing }: Planned): string[] {
+  const warnings: string[] = [];
+  if (next.rules) {
+    const gap = shortestGap(next.rules);
+    if (gap * 60 < (schedule.usualSeconds ?? 0)) {
+      warnings.push("Runs usually take longer than this gap. Busy refreshes can skip a start.");
+    }
+    if (gap < 60) {
+      warnings.push("Frequent starts may increase API use and cost.");
+    }
+    if (next.rules.every((rule) => rule.enabled === false)) {
+      warnings.push("No windows are enabled. Data may go stale.");
+    } else if (
+      !timing.value.after &&
+      gap > shortestGap(timing.value.rules ?? [baseWindow(timing.cron)])
+    ) {
+      warnings.push("Reports may be out of date for longer between starts.");
+    }
+  }
+  return warnings;
+}
+
+function missedStarts(plan: Planned, now: Date, clock: Intl.DateTimeFormat): string[] {
+  const { next, timing, schedule } = plan;
+  if (next.pauseUntil === undefined || Date.parse(next.pauseUntil) <= now.getTime()) {
+    return [];
+  }
+  const { pauseUntil, ...value } = next;
+  const missed = schedule.on
+    ? possibleStarts({ ...timing, value }, now, 4).filter(
+        (at) => Date.parse(at) < Date.parse(pauseUntil),
+      )
+    : [];
+  const notes = missed.length
+    ? [
+        `Skipped starts: ${missed
+          .slice(0, 3)
+          .map((at) => clock.format(new Date(at)))
+          .join("; ")}${missed.length > 3 ? "; …" : ""}.`,
+      ]
+    : [];
+  return [
+    ...notes,
+    "Queued and running work continues. Missed starts are not replayed. Later refreshes catch up tracked days, not past snapshots.",
+  ];
+}
+
+function warn(plan: Planned): string[] {
+  const { load, schedule, next } = plan;
+  const warnings: string[] = [];
+  if (!schedule.on) {
+    warnings.push("This schedule stays off. Turning it on is a separate step.");
+  }
+  if (next.after) {
+    warnings.push(
+      "Wait for all inputs to succeed on the same local day and for the minimum interval since the previous start. Run once that day, even after a retry.",
+    );
+  }
+  warnings.push(...windowWarnings(plan));
+  if (schedule.role !== undefined && schedule.role !== "refresh") {
+    warnings.push(
+      "An audit waits while its refresh is off. Less frequent checks can delay corrections.",
+    );
+  }
+  if (
+    schedule.role === "refresh" &&
+    load.schedules.some((s) => s.role?.endsWith("_audit") === true && s.on)
+  ) {
+    warnings.push(
+      "Audit schedules keep their own timing. Select those too to pause the whole load.",
+    );
+  }
+  return warnings;
+}
+
+function review(plan: Planned, now: Date): CalendarPreview["changes"][number] {
+  const { load, schedule, timing, next } = plan;
+  const after = { ...timing, value: next };
+  const zone = next.zone ?? timing.zone;
+  const clock = new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZoneName: "shortOffset",
+  });
+  const waiting =
+    schedule.role?.endsWith("_audit") === true &&
+    load.schedules.some((s) => s.role === "refresh" && !s.on);
+  const instants = schedule.on && !waiting ? possibleStarts(after, now, 5) : [];
+  return {
+    load: load.name,
+    schedule: schedule.name,
+    title: `${load.title} · ${schedule.title}`,
+    on: schedule.on,
+    before: calendarWords(timing, now),
+    after: calendarWords(after, now),
+    zone,
+    next: instants.map((at) => clock.format(new Date(at))),
+    warnings: [...warn(plan), ...missedStarts(plan, now, clock)],
+  };
+}
+
+function batch(plans: Planned[], text: string): string {
+  const seen = new Set<string>();
+  let result = text;
+  for (const plan of plans) {
+    if (seen.has(plan.path)) {
+      throw invalid("Include each schedule only once in a batch.");
+    }
+    seen.add(plan.path);
+    validateCalendar(plan.next, minimum(plan.schedule));
+    result = writeCalendar(result, plan.path, plan.timing.value, plan.next);
+  }
+  return result;
+}
+
+async function undo(repoDir: string, commit: string, loads: Load[], before: string) {
+  const [last] = await fileLog(repoDir, CLIENT_YAML);
+  if (
+    last === undefined ||
+    !last.message.startsWith(PREFIX) ||
+    (commit !== "latest" && commit !== last.commit)
+  ) {
+    throw conflict();
+  }
+  const [current, prior] = await Promise.all([
+    fileAt(repoDir, last.commit, CLIENT_YAML),
+    fileAt(repoDir, `${last.commit}^`, CLIENT_YAML),
+  ]);
+  if (prior === undefined || current !== before) {
+    throw conflict();
+  }
+  const settings = scheduleSettings(before);
+  const plans = last.message
+    .slice(PREFIX.length)
+    .split(", ")
+    .map((pair) => {
+      const [job = "", name = ""] = pair.split("/");
+      const target = find(loads, settings, job, name);
+      if (!isDeepStrictEqual(readCalendar(before, target.path), target.timing.value)) {
+        throw conflict();
+      }
+      return { ...target, next: readCalendar(prior, target.path) };
+    });
+  // Don't trust a commit subject to authorize a whole-file restore. Only the
+  // exact output of replaying the named calendar changes may be reversed.
+  const replay = plans.map((plan) => ({
+    ...plan,
+    timing: { ...plan.timing, value: plan.next },
+    next: readCalendar(before, plan.path),
+  }));
+  if (batch(replay, prior) !== before) {
+    throw conflict();
+  }
+  return { plans, text: prior, message: `Undo ${last.message}` };
+}
+
+function changes(loads: Load[], edits: CalendarEdit[], before: string, now: Date) {
+  const settings = scheduleSettings(before);
+  const plans = edits.map((edit) => {
+    const target = find(loads, settings, edit.load, edit.schedule);
+    return { ...target, next: edited(target, edit, now) };
+  });
+  const text = batch(plans, before);
+  const message =
+    PREFIX + plans.map(({ load, schedule }) => `${load.name}/${schedule.name}`).join(", ");
+  return { plans, text, message };
+}
+
+export async function calendarPlan(
+  context: Context,
+  request: CalendarRequest,
+  before: string | undefined,
+): Promise<{ plans: Planned[]; text: string; message: string; preview: CalendarPreview }> {
+  if (before === undefined) {
+    throw new CommandError("not_found", "The client repo has no client.yaml.");
+  }
+  const loads = await loadsOf(context).list(context.signal);
+  const now = context.now();
+  const result =
+    "undo" in request
+      ? await undo(context.repoDir, request.undo, loads, before)
+      : changes(loads, request.changes, before, now);
+  checkParents(loads, result.plans);
+  const states = result.plans.map(({ schedule, load, timing }) => [
+    load.location,
+    schedule.on,
+    timing,
+  ]);
+  const reviewed = result.plans.map((plan) => review(plan, now));
+  const version = createHash("sha256")
+    .update(JSON.stringify([before, result.text, result.message, states, reviewed]))
+    .digest("hex");
+  const preview = { version, changes: reviewed };
+  return { ...result, preview };
+}
+
+export function settled(
+  plans: readonly Planned[],
+  loads: readonly Load[],
+  restore: boolean,
+): boolean {
+  return plans.every(({ load, schedule, timing, next }) => {
+    const current = loads
+      .find((item) => item.name === load.name && item.location === load.location)
+      ?.schedules.find((s) => s.name === schedule.name);
+    return (
+      current?.on === schedule.on &&
+      isDeepStrictEqual(current.calendar, { ...timing, value: restore ? timing.value : next })
+    );
+  });
+}

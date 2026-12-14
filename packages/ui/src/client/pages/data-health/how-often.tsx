@@ -6,6 +6,7 @@
 import {
   cadenceAdvice,
   cadenceInWords,
+  hasCustomTiming,
   type CadenceAdvice,
   type LoadList,
 } from "@dipper/core/browser";
@@ -32,18 +33,27 @@ function choicesOf(schedule: OneSchedule): {
   readonly at: string;
 } {
   const current = schedule.cadence?.current;
-  if (schedule.cadence === undefined || current === undefined) {
+  if (schedule.cadence === undefined || current === undefined || custom(schedule)) {
     return { all: [OFF, ON], at: schedule.on ? ON : OFF };
   }
   return { all: [OFF, ...schedule.cadence.allowed], at: schedule.on ? current : OFF };
 }
 
+function custom(schedule: OneSchedule): boolean {
+  return hasCustomTiming(schedule.calendar?.value, Date.now());
+}
+
+function currentWords(schedule: OneSchedule): string {
+  if (schedule.on && (custom(schedule) || schedule.role?.endsWith("_audit") === true)) {
+    return schedule.when;
+  }
+  return wordOf(choicesOf(schedule).at);
+}
+
 /** How often the schedule runs now, in a word, for someone who may not change it. */
 export function HowOftenWord({ schedule }: { readonly schedule: OneSchedule }): ReactNode {
   return (
-    <span className={schedule.on ? "text-foreground" : "text-fg-3"}>
-      {wordOf(choicesOf(schedule).at)}
-    </span>
+    <span className={schedule.on ? "text-foreground" : "text-fg-3"}>{currentWords(schedule)}</span>
   );
 }
 
@@ -53,6 +63,7 @@ interface HowOftenProps {
   readonly schedule: OneSchedule;
   /** Whether to say which cadence Dipper recommends: only for a standard-library source. */
   readonly advise?: boolean;
+  readonly advanced?: (() => void) | undefined;
   readonly change: (edit: ScheduleEdit) => Promise<void>;
 }
 
@@ -91,24 +102,27 @@ function usePick(schedule: OneSchedule, change: HowOftenProps["change"]) {
 const advisedOf = (schedule: OneSchedule, advise: boolean): readonly string[] =>
   advise ? (schedule.cadence?.allowed ?? []) : [];
 
-export function HowOften({ label, schedule, advise = false, change }: HowOftenProps): ReactNode {
+export function HowOften(props: HowOftenProps): ReactNode {
+  const { label, schedule, advise = false, change, advanced } = props;
   const { open, show, picked, busy, pick, run } = usePick(schedule, change);
   const { all, at } = choicesOf(schedule);
-  const advised = advisedOf(schedule, advise);
+  const advised = advisedOf(schedule, advise && !custom(schedule));
   return (
     <Popover open={open} onOpenChange={show}>
       <PopoverTrigger
-        aria-label={`${label}: ${wordOf(at)}`}
+        aria-label={`${label}: ${currentWords(schedule)}`}
         disabled={busy}
         className={cn(
-          "-ml-2 inline-flex h-7 items-center gap-1.5 rounded-md px-2 align-top",
-          "text-[13px] font-medium whitespace-nowrap transition-colors",
+          "-ml-2 inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-md px-2 text-left align-top",
+          "text-[13px] font-medium transition-colors",
           schedule.on ? "text-foreground" : "text-fg-3",
           open ? "bg-hover" : "hover:bg-hover",
           "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:opacity-60",
         )}
       >
-        {busy ? "Changing…" : wordOf(at)}
+        <span className="line-clamp-3 wrap-anywhere" title={schedule.when}>
+          {busy ? "Changing…" : currentWords(schedule)}
+        </span>
         <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-fg-3" />
       </PopoverTrigger>
       <PopoverContent align="start" className="flex w-[220px] flex-col gap-0.5 p-1">
@@ -120,8 +134,19 @@ export function HowOften({ label, schedule, advise = false, change }: HowOftenPr
           busy={busy}
           pick={pick}
         />
+        {advanced ? (
+          <Advanced
+            busy={busy}
+            open={() => {
+              show(false);
+              advanced();
+            }}
+          />
+        ) : null}
         <Advice advised={advised} at={picked ?? at} />
-        {picked === undefined ? null : (
+        {picked === undefined ? (
+          <SwitchNote schedule={schedule} />
+        ) : (
           <Confirm
             cadence={picked}
             busy={busy}
@@ -133,6 +158,35 @@ export function HowOften({ label, schedule, advise = false, change }: HowOftenPr
         )}
       </PopoverContent>
     </Popover>
+  );
+}
+
+function SwitchNote({ schedule }: { readonly schedule: OneSchedule }): ReactNode {
+  const audit = schedule.role?.endsWith("_audit") === true;
+  if (!schedule.on && !audit) {
+    return null;
+  }
+  return (
+    <p className="mt-1 border-t px-2 pt-2 pb-1 text-xs text-fg-2">
+      {audit ? "If this audit is off, older data may stay incorrect. " : null}
+      {schedule.on
+        ? "Off stops future starts. Queued and running work continues."
+        : "Audits wait while the refresh is off."}
+    </p>
+  );
+}
+
+function Advanced({
+  busy,
+  open,
+}: {
+  readonly busy: boolean;
+  readonly open: () => void;
+}): ReactNode {
+  return (
+    <Button disabled={busy} variant="ghost" size="sm" className="justify-start" onClick={open}>
+      Advanced schedule
+    </Button>
   );
 }
 

@@ -3,6 +3,7 @@
 // concept/data-stack.md#history).
 import { cadenceInWords, listed } from "@dipper/core";
 import { fieldsOf, isPipeDraft } from "../conversations/write-input.ts";
+import type { WritePreview } from "../runtime.ts";
 import type { Worded, Wording } from "./approval.ts";
 
 /** Switching a load's schedule on or off. */
@@ -13,8 +14,28 @@ function switchWording(input: unknown): Wording {
     question: `Switch ${on === true ? "on" : "off"} the schedule ${String(schedule)} of ${String(load)}?`,
     allowing:
       on === true
-        ? "Dagster then starts the load on its own at the schedule's times. Takes effect straight away."
-        : "Dagster then stops starting the load at the schedule's times. Takes effect straight away.",
+        ? "Only this switch changes. Pauses and exceptions still apply. Audits wait while the refresh is off. Takes effect straight away."
+        : "This stops future starts, not queued or running work. Audits wait while the refresh is off. Disabling an audit can leave older data uncorrected. Takes effect straight away.",
+  };
+}
+
+function calendarWording(input: unknown, shown?: WritePreview): Wording {
+  const fields = fieldsOf(input);
+  const edits = fields.get("changes");
+  const names = Array.isArray(edits)
+    ? edits.map((edit: unknown) => String(fieldsOf(edit).get("schedule")))
+    : [];
+  const question = fields.has("undo")
+    ? "Undo the last reviewed schedule changes?"
+    : `Apply the reviewed changes to ${listed(names)}?`;
+  return {
+    question,
+    allowing: [
+      shown?.summary,
+      "Dipper saves these schedules together in one commit and verifies them in Dagster. Queued and running work continues.",
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
   };
 }
 
@@ -229,6 +250,7 @@ function tableDataRemoveWording(input: unknown): Wording {
 /** The wording of each command that changes a load or a source, by its name. */
 export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
   "load.schedule": switchWording,
+  "load.schedule.apply": calendarWording,
   "load.history.extend": historyExtendWording,
   "load.history.start": historyWording,
   "load.history.cancel": historyCancelWording,

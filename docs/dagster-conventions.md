@@ -75,9 +75,9 @@ Dipper lists each schedule of a load's job with its name, description, cron line
 - **Describe each schedule.** People read the description to tell a refresh from a daily or weekly audit before they switch or inspect one.
 - **Stopped schedules show as Off.** A schedule shipped stopped is switched on from the Data health page or the chat when the client is ready.
 - **A run started by hand ends now.** `load.start` with a schedule starts the run that schedule would start. Dagster works its settings out for the schedule's next tick, a time still to come, and Dipper starts it at once. A schedule that hands its tick to the run as the end of a window must use now when the tick is later than now, or the run saves progress past rows that don't exist yet.
-- **Next run.** A load's next run is the earliest next tick among the job's schedules that are running. A stopped schedule counts for nothing, so a load whose schedules are all stopped reads "Not scheduled" on the Data health page.
+- **Next run.** A load's next run is its earliest eligible start. Never count a skipped date, a pause, an audit waiting for its refresh, or a dependency check as a start. A stopped schedule counts for nothing, so a load whose schedules are all stopped reads "Not scheduled" on the Data health page.
 
-Dipper reads `analytics/schedule-role` (`refresh`, `daily_audit`, `weekly_audit`) to order schedules on a load and keep paired audits on and off with their refresh schedule (`load.schedule`, and turning on newly materialized audit schedules when `load.cadence.set` speeds an enabled load past `daily`). It changes how often a schedule runs ([data stack](../concept/data-stack.md#changing-how-often-a-load-runs)) only where `analytics/cadence-setting` and `analytics/cadences` say `client.yaml` sets it, and its time of day ([data stack](../concept/data-stack.md#changing-when-a-load-runs)) where `analytics/time-setting` names either a timed refresh's `at` or an audit schedule's `audits.<slot>.at`:
+Dipper reads `analytics/schedule-role` to order schedules. Each switch stands alone. An enabled audit waits while its refresh is off. Changing a frequency never writes a switch. It changes how often a schedule runs ([data stack](../concept/data-stack.md#changing-how-often-a-load-runs)) only where `analytics/cadence-setting` and `analytics/cadences` say `client.yaml` sets it, and its time of day ([data stack](../concept/data-stack.md#changing-when-a-load-runs)) where `analytics/time-setting` names either a timed refresh's `at` or an audit schedule's `audits.<slot>.at`:
 
 | Tag | Value |
 | --- | --- |
@@ -85,7 +85,9 @@ Dipper reads `analytics/schedule-role` (`refresh`, `daily_audit`, `weekly_audit`
 | `analytics/cadence-setting` | The setting's path, such as `sources.shopify_orders.schedule.refresh` |
 | `analytics/cadences` | The cadences the client may name, fastest first, separated by spaces |
 | `analytics/time-setting` | Where the time of day goes, such as `sources.shopify_orders.schedule.at` or `sources.shopify_orders.schedule.audits.daily.at` (`HH:MM`, quoted, in the reporting time zone) |
+| `analytics/calendar` | Optional. `{}` enables advanced controls on a preset. Otherwise JSON with the original preset cron (`cron`), reporting zone (`zone`) and the applied calendar (`value`). |
 
+- **Custom timing.** Only a schedule with the calendar tag and a supported settings path can take a calendar. Replace the final `refresh` or `at` with `calendar`, including under `audits.daily` and `audits.weekly`. The schema is `client_yaml.calendar` in Pipelines’ contract. Pipelines keeps the schedule name and switch, compiles the windows into cron times, and checks exclusions, pauses and dependencies at execution. A dependency schedule checks every minute and tags dispatched runs with `analytics/dependency-day` (schedule name and local date). Never present that interval as the load's frequency.
 - **Reload reads the file.** Dipper commits `client.yaml` and reloads the schedule's code location. Run the location with `dagster code-server start`: `dagster api grpc` reloads without reading its definitions again, and Dipper then puts the old cadence back.
 
 ## What Dipper adds to a run

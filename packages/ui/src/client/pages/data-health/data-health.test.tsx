@@ -193,6 +193,7 @@ test("lets a developer switch a schedule off, and shows the load as Dagster now 
   draw({ switchSchedule }, true);
   const hourly = await choice(ORDERS, "Hourly");
   expect(hourly.getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByText(/queued and running work continues/iu)).toBeDefined();
   fireEvent.click(await choice(ORDERS, "Off"));
   expect(switchSchedule).toHaveBeenCalledWith(
     "shopify_orders_dlt_load",
@@ -264,7 +265,7 @@ test("switches a schedule on at the new cadence picked while it was off", async 
   expect(await loads().findByRole("button", { name: `${KLAVIYO}: Weekly` })).toBeDefined();
 });
 
-test("still tries to enable an off schedule when its new cadence fails", async () => {
+test("leaves an off schedule off when its new cadence fails", async () => {
   const sample = sampleLoads();
   const switchSchedule = vi.fn(sample.switchSchedule);
   draw(
@@ -273,9 +274,9 @@ test("still tries to enable an off schedule when its new cadence fails", async (
   );
   fireEvent.click(await choice(KLAVIYO, "Weekly"));
   fireEvent.click(screen.getByRole("button", { name: "Run weekly" }));
-  expect(await loads().findByRole("button", { name: `${KLAVIYO}: Daily` })).toBeDefined();
-  expect(switchSchedule).toHaveBeenCalledWith("klaviyo_load", "klaviyo_refresh_schedule", true);
-  expect(loads().getByRole("alert").textContent).toBe("Could not change cadence.");
+  expect((await loads().findByRole("alert")).textContent).toBe("Could not change cadence.");
+  expect(switchSchedule).not.toHaveBeenCalled();
+  expect(loads().getByRole("button", { name: `${KLAVIYO}: Off` })).toBeDefined();
 });
 
 test("reports an enable failure after changing the cadence of an off schedule", async () => {
@@ -489,7 +490,7 @@ test.each([
   expect(agoInWords(seconds)).toBe(words);
 });
 
-test("renders coupled audit schedules read-only when synced, shows visible descriptions, and offers Sync when out of sync", async () => {
+test("keeps audit switches independent of the refresh and shows each description", async () => {
   const orders: (typeof ACME_LOADS.loads)[number] = {
     name: "shopify_orders_dlt_load",
     title: "Shopify orders",
@@ -556,18 +557,23 @@ test("renders coupled audit schedules read-only when synced, shows visible descr
   expect(loads().getByText("Reread weekly history every Sunday.")).toBeDefined();
   expect(loads().getByText("Daily at 4:00 AM")).toBeDefined();
   expect(
-    loads().queryByRole("button", { name: /How often Shopify orders Daily audit/u }),
-  ).toBeNull();
-  const syncButton = loads().getByRole("button", {
-    name: "Sync Shopify orders Weekly audit",
-  });
-  fireEvent.click(syncButton);
+    loads().getByRole("button", { name: /How often Shopify orders Daily audit/u }),
+  ).toBeDefined();
+  fireEvent.click(
+    loads().getByRole("button", { name: "How often Shopify orders Weekly audit runs: Off" }),
+  );
+  expect(screen.getByText(/older data may stay incorrect/iu)).toBeDefined();
+  fireEvent.click(screen.getByRole("radio", { name: "On" }));
   expect(switchSchedule).toHaveBeenCalledWith(
     "shopify_orders_dlt_load",
     "shopify_orders_weekly_audit_schedule",
     true,
   );
   await eventually(() => {
-    expect(loads().queryByRole("button", { name: "Sync Shopify orders Weekly audit" })).toBeNull();
+    expect(
+      loads().getByRole("button", {
+        name: "How often Shopify orders Weekly audit runs: Weekly on Sunday at 1:00 AM",
+      }),
+    ).toBeDefined();
   });
 });

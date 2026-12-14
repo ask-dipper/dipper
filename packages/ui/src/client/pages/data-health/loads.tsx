@@ -4,7 +4,7 @@
 // History dialog; the agent and the CLI do too. Anyone reads why a row's last run failed, and opens
 // or closes a connector's group, which stays as they left it while the page is open.
 import { Problem } from "../../states/problem.tsx";
-import type { ListedDraft, LoadList } from "@dipper/core/browser";
+import { STORAGE_MAINTENANCE, type ListedDraft, type LoadList } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { errorMessage, type Load } from "../../data/load.ts";
 import { HistoryDialog, type HistoryChanges } from "./history-dialog.tsx";
@@ -14,6 +14,7 @@ import { LoadsTable, type GroupToggles } from "./loads-table.tsx";
 import { rowKey, type LoadEdits } from "./way-cells.tsx";
 import type { HealthCommands } from "../../stack-api.ts";
 import type { Clock } from "../../data/clock.ts";
+import { useScheduleManager } from "./manage-schedules.tsx";
 import { HealthCard, Quiet, Ready } from "./parts.tsx";
 import { PipeDraftRow, usePipeDrafts, type PipeDraftApi } from "./pipe-draft-row.tsx";
 import type { RunActions } from "./run-details.tsx";
@@ -29,7 +30,15 @@ export function loadStamp(): number {
 
 /** The commands available on the Loads card when the person can make changes. */
 export type LoadCommands = HistoryChanges["api"] &
-  Pick<HealthCommands, "switchSchedule" | "setCadence" | "startLoad"> &
+  Pick<
+    HealthCommands,
+    | "switchSchedule"
+    | "addSchedule"
+    | "setCadence"
+    | "startLoad"
+    | "previewSchedules"
+    | "applySchedules"
+  > &
   PipeDraftApi;
 
 interface LoadChanges extends HistoryChanges {
@@ -54,23 +63,21 @@ interface LoadsCardProps {
 export function LoadsCard(props: LoadsCardProps): ReactNode {
   const { load, clock, changes, history, getRun } = props;
   const beganAt = load.state === "loaded" ? load.value.beganAt : 0;
-  const { edits, problem, shown } = useChanged(changes, beganAt);
+  const [said, say] = useState<string>();
+  const { edits, problem, shown } = useChanged(changes, beganAt, say);
   const { open, setOpen, opened, reads } = useHistoryOpen(history);
   const drafts = usePipeDrafts(changes?.api);
   const listed = drafts.state === "loaded" ? drafts.value : [];
-  const [said, say] = useState<string>();
   const groups = useGroupToggles();
-  const draftsFor = (zone: Clock) =>
-    changes === undefined
-      ? undefined
-      : (span: number) => (
-          <DraftRows
-            {...{ listed, span, notify: say, api: changes.api, clock: zone, ticks: history.ticks }}
-          />
-        );
+  const everyday =
+    load.state === "loaded"
+      ? shown(load.value.loads.filter((each) => !STORAGE_MAINTENANCE.has(each.name)))
+      : [];
+  const manager = useScheduleManager(everyday, changes, say);
   return (
     <HealthCard
       title="Loads"
+      aside={manager.button}
       about="What brings data in, and each way it runs. Averages are over the last 20 runs."
     >
       <Notes
@@ -78,23 +85,24 @@ export function LoadsCard(props: LoadsCardProps): ReactNode {
         said={said}
       />
       <Ready load={load} clock={clock} what="the loads" instead={notConnected}>
-        {({ loads }, zone) =>
-          loads.length === 0 && listed.length === 0 ? (
+        {(_, zone) =>
+          everyday.length === 0 && listed.length === 0 ? (
             <Quiet>No loads can be started here yet.</Quiet>
           ) : (
             <LoadsTable
-              loads={shown(loads)}
+              loads={everyday}
               clock={zone}
-              edits={edits}
+              edits={edits ? { ...edits, manage: manager.open } : undefined}
               history={{ reads, open: setOpen }}
               getRun={getRun}
               groups={groups}
               hasDrafts={listed.length > 0}
-              drafts={draftsFor(zone)}
+              drafts={draftsFor(zone, changes, { listed, notify: say, ticks: history.ticks })}
             />
           )
         }
       </Ready>
+      {manager.dialog}
       {open === undefined || opened === undefined || clock === undefined ? null : (
         <HistoryDialog
           load={open}
@@ -143,6 +151,16 @@ interface DraftRowsProps {
   readonly notify: (text: string) => void;
 }
 
+function draftsFor(
+  clock: Clock,
+  changes: LoadChanges | undefined,
+  rows: Pick<DraftRowsProps, "listed" | "notify" | "ticks">,
+) {
+  return changes === undefined
+    ? undefined
+    : (span: number) => <DraftRows {...rows} span={span} api={changes.api} clock={clock} />;
+}
+
 function DraftRows({ listed, ...rest }: DraftRowsProps): ReactNode {
   return listed.map((draft) => <PipeDraftRow key={draft.name} draft={draft} {...rest} />);
 }
@@ -168,8 +186,27 @@ interface ChangedLoad {
   readonly changedAt: number;
 }
 
+function addFirst(changes: LoadChanges, say: (text: string) => void): LoadEdits["addSchedule"] {
+  return async (input) => {
+    const { load, next } = await changes.api.addSchedule(input);
+    const refresh = load?.schedules.find((s) => s.role === undefined || s.role === "refresh");
+    say(
+      refresh === undefined
+        ? next
+        : refresh.on
+          ? "Schedule added. It’s on."
+          : "Schedule added. It’s off until you switch it on.",
+    );
+    changes.started();
+  };
+}
+
 /** Keep a successful write until a read that started after it comes back. */
-function useChanged(changes: LoadChanges | undefined, beganAt: number) {
+function useChanged(
+  changes: LoadChanges | undefined,
+  beganAt: number,
+  say: (text: string) => void,
+) {
   const [changed, setChanged] = useState<ReadonlyMap<string, ChangedLoad>>(new Map());
   const [problem, setProblem] = useState<string>();
   const [starting, setStarting] = useState<string>();
@@ -190,6 +227,7 @@ function useChanged(changes: LoadChanges | undefined, beganAt: number) {
     changes === undefined
       ? undefined
       : {
+          addSchedule: addFirst(changes, say),
           changeSchedule: async (name, schedule, edit) => {
             const switchTo = async (on: boolean) =>
               keep(name, async () => changes.api.switchSchedule(name, schedule.name, on));
@@ -201,9 +239,8 @@ function useChanged(changes: LoadChanges | undefined, beganAt: number) {
             const cadence = await keep(name, async () =>
               changes.api.setCadence(name, schedule.name, edit.cadence),
             );
-            // Where the schedule was off, still try to enable it and report either failure.
-            const enabling = schedule.on ? undefined : await switchTo(true);
-            setProblem([cadence, enabling].filter(Boolean).join(" ") || undefined);
+            // Don't accidentally start the old frequency when a requested edit failed.
+            setProblem(cadence ?? (schedule.on ? undefined : await switchTo(true)));
           },
           start: async (name, schedule) => {
             setProblem(undefined);

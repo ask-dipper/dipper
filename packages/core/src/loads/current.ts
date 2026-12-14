@@ -4,7 +4,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Context } from "../command.ts";
 import { ifMissing } from "../repo/files.ts";
-import type { Load } from "./runner.ts";
+import type { Load, LoadSchedule } from "./runner.ts";
+import { calendarPath } from "./calendar-file.ts";
 import { CLIENT_YAML, scheduleSettings, type ScheduleSettings } from "./client-yaml.ts";
 
 /** client.yaml as it is in the client repo, or undefined when it has none. */
@@ -14,8 +15,17 @@ export async function readClientYaml(
   return readFile(join(context.repoDir, CLIENT_YAML), "utf8").catch(ifMissing(undefined));
 }
 
+function editable(schedule: LoadSchedule, settings: ScheduleSettings): LoadSchedule {
+  if (!schedule.calendar || calendarPath(schedule, settings) !== undefined) {
+    return schedule;
+  }
+  const { calendar: _, ...external } = schedule;
+  return external;
+}
+
 function withCurrent(load: Load, settings: ScheduleSettings): Load {
-  const schedules = load.schedules.map((schedule) => {
+  const schedules = load.schedules.map((raw) => {
+    const schedule = editable(raw, settings);
     const { cadence } = schedule;
     if (cadence === undefined) {
       const at = settings.time(schedule.timeSetting);

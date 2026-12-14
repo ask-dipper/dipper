@@ -293,6 +293,38 @@ describe("load.cadence.set", () => {
     expect(await file()).toBe(without);
   });
 
+  it("a finished pause on the daily audit does not block a new refresh preset", async () => {
+    const text = `${CLIENT_YAML}      audits: {daily: {calendar: {pauseUntil: "2021-12-19T12:00:00Z"}}}\n`;
+    const repoDir = await clientRepoWith("client.yaml", text, true);
+    const context = { ...contextIn(repoDir, "omar@acme.com", CUBE), loads: runner() };
+    expect(await runCommand("load.cadence.preview", input("daily"), context)).toMatchObject({
+      ok: true,
+    });
+    expect(await runCommand("load.cadence.set", input("daily"), context)).toMatchObject({
+      ok: true,
+    });
+    expect(await readFile(join(repoDir, "client.yaml"), "utf8")).toBe(
+      CLIENT_YAML.replace("refresh: hourly", "refresh: daily"),
+    );
+  });
+
+  it("never drops a custom audit calendar as a side effect of a preset change", async () => {
+    const text = CLIENT_YAML.replace(
+      "      refresh: hourly # orders move all day",
+      '      refresh: hourly\n      audits: {daily: {calendar: {rules: [{start: "04:00"}]}}}',
+    );
+    const repoDir = await clientRepoWith("client.yaml", text, true);
+    const loads = runner();
+    const context = { ...contextIn(repoDir, "omar@acme.com", CUBE), loads };
+    const preview = await runCommand("load.cadence.preview", input("daily"), context);
+    expect(preview).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(preview.ok ? "" : preview.error.message).toContain("daily audit");
+    expect(await runCommand("load.cadence.set", input("daily"), context)).toMatchObject({
+      ok: false,
+    });
+    expect(await readFile(join(repoDir, "client.yaml"), "utf8")).toBe(text);
+  });
+
   it("drops audits.daily when moving to daily and restores it if Dagster refuses", async () => {
     const withAudit = CLIENT_YAML.replace(
       "      refresh: hourly # orders move all day\n",
@@ -312,7 +344,7 @@ describe("load.cadence.set", () => {
     );
   });
 
-  it("switches on newly materialized stopped audit schedules when speeding an enabled load past daily", async () => {
+  it("preserves an audit stopped in Dagster when it reappears after speeding up a refresh", async () => {
     const dailyYaml = CLIENT_YAML.replace("refresh: hourly", "refresh: daily");
     const repoDir = await clientRepoWith("client.yaml", dailyYaml, true);
     const dailyOrders: Load = {
@@ -352,24 +384,12 @@ describe("load.cadence.set", () => {
         },
       ],
     };
-    const hourlyBothOn: Load = {
-      ...hourlyStoppedAudit,
-      schedules: hourlyStoppedAudit.schedules.map((s) => ({ ...s, on: true })),
-    };
     const loads = runner([{ ok: true }]);
     loads.list.mockResolvedValueOnce([dailyOrders]).mockResolvedValueOnce([hourlyStoppedAudit]);
-    loads.switchSchedule.mockResolvedValueOnce(hourlyBothOn);
     const context = { ...contextIn(repoDir, "omar@acme.com", CUBE), loads };
 
     const res = await runCommand("load.cadence.set", input("hourly"), context);
-    expect(res).toMatchObject({ ok: true, result: { load: hourlyBothOn } });
-    expect(loads.switchSchedule).toHaveBeenCalledWith(
-      {
-        load: "shopify_orders_dlt_load",
-        schedule: "shopify_orders_daily_audit_schedule",
-        on: true,
-      },
-      undefined,
-    );
+    expect(res).toMatchObject({ ok: true, result: { load: hourlyStoppedAudit } });
+    expect(loads.switchSchedule).not.toHaveBeenCalled();
   });
 });

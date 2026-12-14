@@ -2,6 +2,7 @@
 // Who may change a load is each command's own role: developers.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { hasCustomTiming } from "./calendar.ts";
 import type { Drops } from "./drop-runner.ts";
 import type { LoadHistories } from "./history.ts";
 import type { Load, LoadRunner, LoadSchedule } from "./runner.ts";
@@ -70,6 +71,16 @@ export async function datasetOf(context: Context, load: string): Promise<string>
     );
   }
   return found.dataset;
+}
+
+/** A preset must not look successful when the calendar still controls the clock. */
+export function requirePreset(schedule: LoadSchedule, now: Date): void {
+  if (hasCustomTiming(schedule.calendar?.value, now.getTime())) {
+    throw new CommandError(
+      "invalid_input",
+      "This schedule uses custom timing. Use load.schedule.preview to change its calendar or reset it before choosing a preset.",
+    );
+  }
 }
 
 /** A load and one of its schedules, by name, refused with the names there are when missing. */

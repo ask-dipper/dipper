@@ -3,10 +3,10 @@
 // page groups a connector's loads and marks the library's.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { clientBlocks } from "../sources/client-yaml.ts";
+import { clientBlocks, type ClientBlocks } from "../sources/client-yaml.ts";
 import { connectionsIn, type ConnectionOfLoad } from "../sources/load-owner.ts";
 import { presetOfLoad, readLibrary, type Preset } from "../sources/library.ts";
-import { hasPerTableLoads } from "../sources/placement.ts";
+import { hasPerTableLoads, placementOf } from "../sources/placement.ts";
 import { readClientYaml } from "./current.ts";
 import type { Load } from "./runner.ts";
 import { connectorTitle } from "./titles.ts";
@@ -26,7 +26,38 @@ async function libraryOf(context: Pick<Context, "sources">): Promise<readonly Pr
   }
 }
 
-function withPreset(load: Load, presets: readonly Preset[], connectionOf: ConnectionOfLoad): Load {
+function firstSchedule(
+  load: Load,
+  preset: Preset,
+  connection: string | undefined,
+  blocks: ClientBlocks,
+): Load["firstSchedule"] {
+  if (
+    load.schedules.length ||
+    !preset.cadences.length ||
+    !preset.settings.includes("schedule") ||
+    (preset.connections && connection === undefined)
+  ) {
+    return undefined;
+  }
+  const { path } = placementOf(preset, connection);
+  if (!blocks.has(path) || blocks.has([...path, "schedule"])) {
+    return undefined;
+  }
+  return {
+    source: preset.source,
+    ...(connection === undefined ? {} : { connection }),
+    ...(hasPerTableLoads(preset) ? { perTable: true } : {}),
+    cadences: [...preset.cadences],
+  };
+}
+
+function withPreset(
+  load: Load,
+  presets: readonly Preset[],
+  connectionOf: ConnectionOfLoad,
+  blocks: ClientBlocks,
+): Load {
   if (load.name.startsWith("pipe_")) {
     return { ...load, origin: "pipe" };
   }
@@ -35,10 +66,13 @@ function withPreset(load: Load, presets: readonly Preset[], connectionOf: Connec
     return load;
   }
   const { connector } = preset;
-  const conn = hasPerTableLoads(preset) ? connectionOf(preset, load.name) : undefined;
+  const connection = connectionOf(preset, load.name);
+  const conn = hasPerTableLoads(preset) ? connection : undefined;
+  const first = firstSchedule(load, preset, connection, blocks);
   return {
     ...load,
     origin: "library",
+    ...(first === undefined ? {} : { firstSchedule: first }),
     ...(connector === undefined
       ? {}
       : { connector: { name: connector, title: connectorTitle(connector) } }),
@@ -52,10 +86,14 @@ export async function withOrigins(
   loads: readonly Load[],
 ): Promise<Load[]> {
   const presets = await libraryOf(context);
-  const needsYaml = context.repoDir !== undefined && presets.some(hasPerTableLoads);
+  const needsYaml =
+    context.repoDir !== undefined &&
+    presets.length > 0 &&
+    (presets.some(hasPerTableLoads) || loads.some((load) => !load.schedules.length));
   const clientYaml = needsYaml ? await readClientYaml({ repoDir: context.repoDir }) : undefined;
-  const connectionOf = connectionsIn(clientBlocks(clientYaml));
-  return loads.map((load) => withPreset(load, presets, connectionOf));
+  const blocks = clientBlocks(clientYaml);
+  const connectionOf = connectionsIn(blocks);
+  return loads.map((load) => withPreset(load, presets, connectionOf, blocks));
 }
 
 /** One load, as withOrigins gives it. */

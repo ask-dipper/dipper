@@ -2,6 +2,7 @@
 // (concept/data-stack.md#changing-how-often-a-load-runs). Dipper changes one value and leaves
 // every other character, comments included, as it was.
 import { isMap, isNode, isScalar, type Pair, parseDocument, Scalar, type YAMLMap } from "yaml";
+import { canonical } from "../canonical.ts";
 import { CommandError } from "../errors.ts";
 import { parseClientYaml } from "../sources/client-yaml.ts";
 
@@ -213,6 +214,7 @@ function withInheritedTime(text: string, cadenceSetting: string, time: string): 
 
 /** Matches a nested audit time setting and yields its parent schedule block and slot. */
 const AUDIT_TIME = /^(.+\.schedule)\.audits\.(daily|weekly)\.at$/u;
+const AUDIT_FIELD = /^(.+\.schedule)\.audits\.(daily|weekly)\.(?:at|calendar)$/u;
 
 /** Whether client.yaml holds an empty mapping or null value at a dotted path. */
 function isEmptyContainer(text: string, path: string): boolean {
@@ -401,6 +403,28 @@ function flowRemoved(text: string, gone: Found): string {
   return `${text.slice(0, gone.key[0])}${text.slice(after?.[0] ?? gone.value[1])}`;
 }
 
+/** Write just one value, leaving surrounding comments, quoting and map styles alone.
+ * A JSON value is also a YAML flow value, with clock times and dates safely quoted. */
+export function withScheduleValue(text: string, setting: string, value: unknown): string {
+  if (value === undefined) {
+    return withoutField(text, setting);
+  }
+  const existing = placed(text, setting);
+  const encoded = canonical(value);
+  if (existing) {
+    const [start, end] = existing.value;
+    return text.slice(0, start) + encoded + text.slice(trimNewlineEnd(text, start, end));
+  }
+  const parts = setting.split(".");
+  const key = parts.pop();
+  const path = parts.join(".");
+  const target = mapInsertion(text, path);
+  if (key === undefined || !target) {
+    throw new CommandError("not_found", `No mapping for ${setting} in client.yaml.`);
+  }
+  return insertInMap(text, target, `${key}: ${encoded}`, path);
+}
+
 function stripPair(text: string, setting: string): string {
   const found = pairAt(text, setting);
   const key = spanOf(found?.pair?.key);
@@ -447,11 +471,15 @@ export function withoutTime(text: string | undefined, setting: string): string |
   if (text === undefined) {
     return text;
   }
+  return withoutField(text, setting);
+}
+
+function withoutField(text: string, setting: string): string {
   const updated = stripPair(text, setting);
   if (updated === text) {
     return text;
   }
-  const match = AUDIT_TIME.exec(setting);
+  const match = AUDIT_FIELD.exec(setting);
   const slot = match?.[2] === undefined ? undefined : auditSlotOf(match[2]);
   if (match?.[1] === undefined || slot === undefined) {
     return updated;
@@ -459,6 +487,6 @@ export function withoutTime(text: string | undefined, setting: string): string |
   const [, schedulePath] = match;
   const slotPath = `${schedulePath}.audits.${slot}`;
   return isEmptyContainer(updated, slotPath)
-    ? withoutAuditSlot(updated, schedulePath, slot)
+    ? (withoutAuditSlot(updated, schedulePath, slot) ?? updated)
     : updated;
 }

@@ -22,7 +22,13 @@ export type Entry =
   | { readonly kind: "group"; readonly group: LoadGroup };
 
 /** Whether any of the load's schedules starts it. */
-const scheduled = (load: OneLoad): boolean => load.schedules.some(({ on }) => on);
+function scheduled({ schedules }: OneLoad): boolean {
+  const refresh = schedules.find((schedule) => schedule.role === "refresh");
+  return schedules.some(
+    (schedule) =>
+      schedule.on && !(refresh?.on === false && schedule.role?.endsWith("_audit") === true),
+  );
+}
 
 const titleOf = (entry: Entry): string =>
   entry.kind === "load" ? entry.load.title : entry.group.title;
