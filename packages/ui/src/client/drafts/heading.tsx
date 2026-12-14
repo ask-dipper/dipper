@@ -1,6 +1,6 @@
 // An app's draft, in the app's own heading (concept/edit-lifecycle.md#app-drafts): a
-// Draft mark after the app's name, and at the end of the same line Undo, Review, and a Publish
-// that says how many changes it sends. Editors see the draft drawn with its changed components
+// Draft mark after the app's name, and at the end of the same line Undo, Review, Done, and a
+// Publish that says how many changes it sends. Editors see the draft drawn with its changed components
 // marked. Viewers never see any of it.
 import { Problem } from "../states/problem.tsx";
 import type { DraftView } from "@dipper/core/browser";
@@ -21,6 +21,10 @@ interface DraftHeadingProps {
   readonly actions: DraftActions;
   /** The app's heading, with its icon, name, and menu, which the Draft mark follows. */
   readonly heading: ReactNode;
+  /** What follows the Draft mark, such as a sketch's label (sketch-status.tsx). */
+  readonly status?: ReactNode;
+  /** The button that turns editing on and off (mode.tsx), just before Publish. */
+  readonly toggle?: ReactNode;
 }
 
 /** What stands between the draft and Publish, or nothing when it is ready. */
@@ -79,13 +83,14 @@ function Publish({ view, actions }: Pick<DraftHeadingProps, "view" | "actions">)
 }
 
 export function DraftHeading(props: DraftHeadingProps): ReactNode {
-  const { view, title, timezone, actions, heading } = props;
+  const { view, title, timezone, actions, heading, status, toggle } = props;
   const [reviewing, setReviewing] = useState(false);
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className="flex min-w-0 items-center gap-3">
         {heading}
         <DraftMark data-export-hidden title={whoSees(view)} />
+        {status}
       </div>
       <aside
         aria-label="Draft"
@@ -107,6 +112,7 @@ export function DraftHeading(props: DraftHeadingProps): ReactNode {
         >
           Review
         </Button>
+        {toggle}
         {view.can.edit ? <Publish view={view} actions={actions} /> : null}
         {reviewing ? (
           <Review

@@ -31,6 +31,8 @@ interface StickyNotesProps {
   readonly edit?: SendOp | undefined;
   readonly on?: string | undefined;
   readonly pinTitle?: string | undefined;
+  /** False where "+ Callout" sits elsewhere, such as in the heading's sketch menu. */
+  readonly adds?: boolean;
 }
 
 export function StickyNotes({
@@ -39,16 +41,18 @@ export function StickyNotes({
   edit,
   on,
   pinTitle,
+  adds = true,
 }: StickyNotesProps): ReactNode {
   const [change, setChange] = useState<CalloutChange>();
-  if (notes.length === 0 && edit === undefined) {
+  const canAdd = adds && edit !== undefined;
+  if (notes.length === 0 && !canAdd) {
     return null;
   }
   const place = pinned ? PINNED : "flex flex-wrap items-start gap-3";
   return (
     <div className={place}>
       <NoteList notes={notes} pinned={pinned} choose={edit === undefined ? undefined : setChange} />
-      {edit === undefined ? null : (
+      {canAdd ? (
         <AddNote
           pinned={pinned}
           pinTitle={pinTitle}
@@ -56,18 +60,30 @@ export function StickyNotes({
             setChange({ kind: "add" });
           }}
         />
-      )}
-      {change === undefined || edit === undefined ? null : (
-        <CalloutDialog
-          change={change}
-          on={on}
-          edit={edit}
-          close={() => {
-            setChange(undefined);
-          }}
-        />
-      )}
+      ) : null}
+      <ChangeDialog
+        change={change}
+        on={on}
+        edit={edit}
+        close={() => {
+          setChange(undefined);
+        }}
+      />
     </div>
+  );
+}
+
+interface ChangeDialogProps {
+  readonly change: CalloutChange | undefined;
+  readonly on: string | undefined;
+  readonly edit: SendOp | undefined;
+  readonly close: () => void;
+}
+
+/** The dialog for the callout being added, changed, or removed, if any. */
+function ChangeDialog({ change, on, edit, close }: ChangeDialogProps): ReactNode {
+  return change === undefined || edit === undefined ? null : (
+    <CalloutDialog change={change} on={on} edit={edit} close={close} />
   );
 }
 

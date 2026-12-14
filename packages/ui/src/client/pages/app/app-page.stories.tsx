@@ -6,6 +6,11 @@ import { resultOf, sampleApi, WEEKLY_SALES } from "../../../../stories/sample.ts
 import { storyTheme } from "../../../../stories/theme.ts";
 import { AppHeading } from "./app-heading.tsx";
 import { AppView } from "../../app-view/app-view.tsx";
+import { SketchStatus } from "../../app-view/sketch-status.tsx";
+import { DraftHeading } from "../../drafts/heading.tsx";
+import type { DraftActions } from "../../drafts/use-draft.ts";
+import { EditToggle } from "../../layout/edit/mode.tsx";
+import { draftView } from "../../../../test/client/fake-api.ts";
 
 /** Keeps the inputs out of Storybook's own URL, as a view in a chat does. */
 const keepInputs = (): void => undefined;
@@ -121,35 +126,37 @@ export const UntitledNote: Story = {
 
 const wants = (...members: string[]) => ({ wants: members });
 
-/** A sketch with all but one component promoted: no Sketch badge, only the placeholder count. */
-export const MostlyRealSketch: Story = {
-  args: {
-    api: sampleApi({ listGaps: async () => Promise.resolve({ mix: ["customers.is_new"] }) }),
-    app: {
-      ...WEEKLY_SALES,
-      id: "weekly-sales-part-sketch",
-      sketch: true,
-      callouts: [
-        {
-          id: "mix",
-          on: "mix",
-          text: "Needs a way to tell new customers from returning ones.",
-          by: "Dipper",
-        },
-      ],
-      layout: [
-        ...(Array.isArray(WEEKLY_SALES.layout) ? WEEKLY_SALES.layout : []),
-        {
-          id: "mix",
-          type: "kpi",
-          title: "New customer mix",
-          at: { x: 0, y: 52, w: 4, h: 8 },
-          placeholder: wants("customers.is_new"),
-        },
-      ],
+const MOSTLY_REAL_API = sampleApi({
+  listGaps: async () => Promise.resolve({ mix: ["customers.is_new"] }),
+});
+
+/** A sketch with all but one component promoted. */
+const MOSTLY_REAL: App = {
+  ...WEEKLY_SALES,
+  id: "weekly-sales-part-sketch",
+  sketch: true,
+  callouts: [
+    {
+      id: "mix",
+      on: "mix",
+      text: "Needs a way to tell new customers from returning ones.",
+      by: "Dipper",
     },
-  },
+  ],
+  layout: [
+    ...(Array.isArray(WEEKLY_SALES.layout) ? WEEKLY_SALES.layout : []),
+    {
+      id: "mix",
+      type: "kpi",
+      title: "New customer mix",
+      at: { x: 0, y: 52, w: 4, h: 8 },
+      placeholder: wants("customers.is_new"),
+    },
+  ],
 };
+
+/** A sketch with all but one component promoted: no Sketch badge, only the placeholder count. */
+export const MostlyRealSketch: Story = { args: { api: MOSTLY_REAL_API, app: MOSTLY_REAL } };
 
 /** The sketch's app: every component a placeholder, with callouts on the page and on two cards. */
 const SKETCH_APP: App = {
@@ -411,5 +418,50 @@ export const KpisWithOneValue: Story = {
           ),
         ),
     }),
+  },
+};
+
+/** Asks for nothing: a story's draft buttons change nothing. */
+const doNothing = (): void => undefined;
+
+const DRAFT_ACTIONS: DraftActions = {
+  busy: false,
+  problem: undefined,
+  undo: doNothing,
+  undoLast: doNothing,
+  edit: sendNowhere,
+  publish: doNothing,
+  discard: doNothing,
+};
+
+const CHANGE = { by: "maya@acme.com", at: "2026-11-10T17:30:00.000Z" };
+
+/**
+ * An editor on the web page, editing a sketch's draft: Undo, Review, Done, and Publish end the
+ * heading's row, the sketch's label follows the Draft mark, and the filters have a row of their own.
+ */
+export const EditingADraft: Story = {
+  args: {
+    api: MOSTLY_REAL_API,
+    app: MOSTLY_REAL,
+    edit: sendNowhere,
+    canEdit: true,
+    heading: (
+      <DraftHeading
+        view={draftView(MOSTLY_REAL, {
+          changes: ["c1", "c2", "c3", "c4"].map((id) => ({
+            id,
+            summary: "move a card",
+            ...CHANGE,
+          })),
+        })}
+        title={WEEKLY_SALES.title}
+        timezone="America/New_York"
+        actions={DRAFT_ACTIONS}
+        heading={<AppHeading title={WEEKLY_SALES.title} look={{ icon: "globe", color: "sky" }} />}
+        status={<SketchStatus edit={sendNowhere} />}
+        toggle={<EditToggle show on onChange={doNothing} quiet />}
+      />
+    ),
   },
 };

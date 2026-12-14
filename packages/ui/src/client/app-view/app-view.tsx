@@ -160,12 +160,15 @@ type HeaderProps = Pick<AppViewProps, "app" | "heading" | "headingDescription" |
   readonly titleInTopBar: boolean;
 };
 
-/** The app's title, with a sketch's bar under it (sketch-bar.tsx). */
+/**
+ * The app's title, with a sketch's bar under it (sketch-bar.tsx). A heading of the app's own page
+ * says the sketch's label in its row (sketch-status.tsx), so the bar keeps only the page's callouts.
+ */
 function Header(props: HeaderProps): ReactNode {
   return (
     <>
       <Title {...props} />
-      <PageSketchBar app={props.app} edit={props.edit} />
+      <PageSketchBar app={props.app} edit={props.edit} inHeading={props.heading !== undefined} />
     </>
   );
 }
@@ -229,7 +232,8 @@ export function AppBody(props: AppViewProps & { readonly state: InputState }): R
   // The series colors, which CSS can't pick by mode since theme.get sends them.
   const dark = useDark();
   const colors: CSSProperties = dark ? theme.chart.dark : theme.chart.light;
-  const tools = edit === undefined ? pageTools(page.api, actions) : actions;
+  // While editing, the exports go, and App context stays.
+  const tools = edit === undefined ? pageTools(page.api, actions) : (actions ?? null);
   return (
     <PageProvider value={page}>
       <ReadyProvider value={report}>
