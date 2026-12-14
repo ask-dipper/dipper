@@ -1,5 +1,5 @@
 as: sam@acme.com
 ask: "Show me the topics available in Dipper’s built-in user guide."
 expect:
-  command: { name: guide.list }
+  command: { name: docs.search }
   reply: true

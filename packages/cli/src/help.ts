@@ -42,7 +42,7 @@ const TASKS = [
   ["connect", "Connect and load data", "Start with source.list or load.list."],
   ["monitor", "Monitor runs and freshness", "See why a load is waiting with run.list or run.get."],
   ["access", "Manage access and usage", "Start with access.list or usage.status."],
-  ["guide", "Find instructions", "Read a walkthrough with guide.get."],
+  ["guide", "Find instructions", "Find a task with docs.search and read its steps with docs.get."],
 ] satisfies [CliTaskId, string, string][];
 
 function namespacesOf(task: CliTaskId): string[] {

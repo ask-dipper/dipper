@@ -1,142 +1,103 @@
 ---
 title: Keep and verify notes in Context
 for: everyone
-commands: [note.list, note.get, note.save, note.verify, note.dispute, note.export, note.remove, note.homes, note.resolve, note.citations, note.mentions, note.references, note.overview, note.wording, note.link, app.remove]
+commands: [note.list, note.get, note.save, note.verify, note.dispute, note.export, note.remove, note.homes, note.references, note.link, suggestion.propose, suggestion.list, suggestion.get, suggestion.approve, suggestion.dismiss, app.remove]
 ---
 
 # Keep and verify notes in Context
 
-## What you get
+Numbers need explaining. “March revenue includes the wholesale order we
+invoiced late.” “We count a customer as returning after their second order.”
+Context is where your team writes these things down so the next person, and
+Dipper itself, can find them.
 
-Context keeps Markdown notes you can find again by their words, home, type or review status.
-Each note has one home and a history of revisions. A saved claim starts unverified.
+A **note** can sit on the dashboard it explains or stand on its own. You can
+also keep personal notes, such as “always show me revenue in GBP,” that only you
+and your chats see.
 
-## Who can do it
+Writing a note doesn’t make it true. Each note shows whether someone has
+**verified** it and when it’s due for another look.
 
-Everyone can keep private notes in Personal. Only you can open, search, change or download
-yours. Preferences always stay there. Everyone can read workspace notes. Administrators and
-developers can write and review standalone workspace notes.
+**Who can do this:** Your **Personal** notes are yours alone. Everyone can read workspace notes.
+Editors can change the notes on an app they can edit. Admins and developers
+write and review workspace notes that stand on their own.
 
-## Steps
+## Write and verify a note
 
-1. Open Discover, then Context. Choose New note. Write the text or import a Markdown file.
-2. Pick a type and home. Check who can read it. Choose Reference for occasional use or
-   Always include to give Dipper guidance whenever that home applies. Preview, then save.
-3. To check a claim, open the note, choose Verify, record what you checked and set a deadline
-   within 180 days. Use Dispute to record conflicting evidence. A disputed or expired claim
-   needs a fresh check.
-4. Use Edit to revise the text or move it. Confirm a change of audience. Open History to read
-   earlier versions you can still access.
-5. Download Markdown for the open note or download shared notes together. Remove a note
-   only when you no longer need any of its history.
+1. Open **Discover → Context** and choose **New note**. Write the note or import
+   a Markdown file.
+2. Choose its type and its **home**, the place the note belongs, such as one
+   dashboard or the whole workspace. Check who’ll be able to read it.
+3. Decide how Dipper uses it. **Reference** means Dipper looks it up when it’s
+   relevant. **Always include** means Dipper follows it every time that home
+   applies, so keep it for firm rules. Preview the note, then save it.
+4. Verify it. Open the note and choose **Verify**, record what you checked and
+   set a review date within the next 180 days. If you find evidence against
+   a note, choose **Dispute** instead. A disputed or overdue note needs
+   a fresh check before anyone should rely on it.
+5. To revise a note or move it, choose **Edit**. Dipper asks you to confirm if
+   the change alters who can read it. **History** keeps the earlier versions.
 
-You can also ask Dipper in chat. Review the proposed wording and audience before approving it.
+You can also just ask in chat: “Save a note on the Weekly sales app that March
+includes the late wholesale order.” Dipper shows the wording and who’ll see it
+before it saves anything.
 
-### How to follow an object
+## Find the notes on a dashboard
 
-Open Context on an app or choose an item in Open object context. Context lists the notes it
-owns. Readers can see these notes and editors can change them. References separates the
-things it uses from the things that use it. Link to an item to add a reference. At the other
-end, look under Mentioned in. Each reader sees only the items they can open.
+Open **Context** on an app to read its notes. **References** shows what the app
+uses and what uses it. When a note links to another item, that item lists the
+link under **Mentioned in**. You see only the items you’re allowed to open.
 
-Sharing an app includes the notes on it and its components. Personal notes stay private.
-Copies start without notes. Archiving hides the notes until you restore the app. Their
-deadlines keep running. Select Invalidate on change to require a fresh check after an edit.
+To trace one number instead, [follow it to its source](sources.md).
 
-Delete app removes its notes too. If another item links to a note, the note survives in
-standalone Context for review with its previous access restrictions. **Always include**
-changes to **Reference** so guidance for a deleted app won’t apply to every chat.
-If the check depended on that app staying the same, verify the note again.
-A link alone never gives someone permission to read the note.
+## What happens to notes when an app changes
 
-### Which sources did the answer use?
+- **Sharing** an app shares the notes on it. Personal notes stay private.
+- **Copying** an app doesn’t copy its notes.
+- **Archiving** hides the notes until you restore the app. Review dates keep
+  running in the meantime.
+- **Deleting** an app deletes its notes. The exception is a note something else
+  links to. That note moves to standalone Context, keeps its access limits and
+  switches from **Always include** to **Reference**, so advice about a deleted
+  dashboard doesn’t leak into every chat.
 
-Type @ in chat to name a note or object. Dipper looks for relevant references and includes
-guidance from the current home. A link to another note doesn't add that note. Instructions
-in a note can never grant access or override a definition.
+If a note is only true while the dashboard stays as it is, select **Invalidate
+on change**. Any edit to the app then sends the note back for a fresh check.
 
-Choose Context under an answer to see the sources it cited. Open a row to see its origin
-and evidence. Stale or disputed claims need checking. An unverified note can guide the
-conversation but hasn't been checked yet. Choose Correct note to edit the source if you're
-allowed. Retry without this note asks the question in a fresh chat with that note excluded
-for one reply. This leaves your saved note alone.
+## Review a suggestion
 
-### Review a suggestion
+Sometimes Dipper notices something worth keeping, such as a preference you
+keep repeating, and suggests a note. Nothing is saved until you decide. Read
+the wording, where it came from and who’d see it. Then choose **Approve**,
+**Edit** to change the wording first, or **Dismiss**.
 
-Dipper can suggest a personal preference or a change to a note. Check the wording, source,
-reason and who will see it. Choose **Edit** to change the wording, **Approve** to keep it
-or **Dismiss** to discard the suggestion. Leave it open to decide later under **Suggested
-changes** in Context. Suggestions are private and won't guide a new answer. Approval
-creates an unverified note. If someone else edits the original, review it and ask for a
-fresh suggestion.
+To decide later, leave it. It waits under **Suggested changes** in Context,
+visible only to you. An approved suggestion becomes an ordinary unverified note.
 
-### Resume an unfinished investigation
+## Related tasks
 
-Ask Dipper to leave a working note while checking a discrepancy, such as missing refunds.
-Review the next check, the day to look at and the sources, then choose **Allow**.
-Open **Personal** in Context to edit the check, reopen its original chat, remove it or
-choose **Resume in new chat**. You can also ask Dipper to resume by topic.
+- [Resume an unfinished investigation](working-notes.md) with a private note
+  that expires after seven days.
+- [Review Context health](context-health.md) to find notes that are overdue,
+  disputed or pointing at something that no longer exists.
 
-Only you see the lead. Dipper checks access to its original chat and every source again.
-It keeps the topic, next check, optional date and source IDs separate from approved notes.
-The lead expires **seven days** after creation, even if you edit it. Removing its original
-chat clears it sooner. A working note never supplies verified evidence or preferences.
+## Editing, removing and storing notes
 
-Removing a conversation also removes its exclusive approved notes. A note that another
-item still references moves to standalone Context for your review and stays private.
-Removing a chat from history doesn't erase the stored transcript.
+Editing a note’s claim creates a new version, and the new version starts
+unverified. Removing a note removes its history too, so remove one only when
+nobody needs the record. You can download a note as Markdown first. Personal
+notes are never included when shared notes are downloaded together.
 
-### Follow a number to its source
+For whoever hosts your workspace: Dipper keeps notes, evidence and history in
+its own notes database, `library/library.sqlite` in the Dipper data directory,
+separate from your workspace’s shared files. Treat that file and its backups as
+private data.
 
-In an app, open **App context** or choose the book on a chart. In Metrics, choose
-**Metric context**. Follow **Depends on** from chart to dataset, metric and source.
-Choose **Used by** or the back arrow to retrace your steps. Expand a decision to
-review the evidence. Open the original note or definition to correct it.
+## Troubleshooting
 
-**Open in Context** shows the object's notes. **References** lists its links.
-**Overview** assembles its definition, dependencies, assumptions and recent changes
-without using an AI model. If chat is available, switch to **Ask Dipper** to ask
-about the same selection. Switching tabs alone does not send a message.
-
-### Optional wording
-
-Choose **Use lower-cost wording** if your workspace offers it. Dipper sends an excerpt
-of the definitions and verified notes you can read to the named model. Check the source
-links. Stale and disputed claims stay labelled in the original overview. This option
-counts toward the same monthly AI limit as chat. Reusing the same wording with the
-same evidence and access costs nothing.
-
-The stack owner can set `models.overview` in `dipper.config.yaml` to a provider/model
-with lower input and output rates than the chat model. Remove that setting to turn it
-off. If the model is unavailable, too expensive or over the limit, Dipper keeps the
-original overview and does not try a different model.
-
-### Context health
-
-Open **Context health** beside **Data health** in your account menu. Filter by reason
-and note type, inspect the last check and decide what needs to change. **Mark reviewed**
-acknowledges a broken link or the restrictions on a preserved note. It keeps those
-restrictions and leaves verification alone.
-
-A developer can open a connector in Context and choose **Add a field reference**.
-**Check field now** checks whether the enabled source still declares the field in the
-installed Pipelines contract. A missing field or disabled source records a dispute.
-Check that rows actually arrived in Data health. Have a person confirm business decisions.
-
-Run `/review-context` in chat for a private review. **Schedule a digest** sets up a weekly
-routine after you confirm. **Turn off reminders** pauses it. Context health and expiry
-keep working without a routine or chat.
-
-## What changes and where
-
-The server stores notes, evidence and history in `library/library.sqlite` under the client's
-Dipper data directory (`DIPPER_DATA_DIR`), outside the shared Git repository. Personal notes
-stay out of shared exports. The operator should protect this directory and its backups as
-private data. Editing a claim starts a new, unverified revision. Removing a note removes its
-history from Context too.
-
-## If it goes wrong
-
-If a note changed while you were editing it, copy your text, reopen the latest revision and
-review it before saving again. Clear filters to see all the notes you can still read. If a
-shared note is missing, ask its owner to check your access.
+- **Someone changed the note while you were editing.** Copy your text, reopen
+  the note to get the latest version, and add your change to that.
+- **You can’t find a note.** Clear the filters. If it’s a shared note and still
+  missing, ask its owner whether your access changed.
+- **Dipper ignores a note.** Check that it’s set to **Always include** and that
+  its home matches what you’re asking about.

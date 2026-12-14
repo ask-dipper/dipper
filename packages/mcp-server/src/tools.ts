@@ -218,6 +218,7 @@ function registerCommandTools(
 const RUN_DESCRIPTIONS = {
   read: [
     "Runs one Dipper read command by name with its input. Read commands change nothing.",
+    'For questions about Dipper, use docs.search with {"query": "your task"}, then docs.get with the article name. Check command.describe for what you can do here.',
     'To find commands, run command.list with this tool: with no input it lists the command groups, and with a group, such as {"group": "app"}, that group\'s commands.',
     'command.describe, such as {"name": "app.get"}, gives one command\'s input schema and whether it reads or writes.',
     "Run write commands with run_write_command.",

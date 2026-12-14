@@ -219,13 +219,35 @@ browser test `*.test.tsx` to give it a fresh happy-dom window. Other unit tests 
 Tests run offline in New York time. CI combines three Istanbul reports before checking
 coverage, including files the tests never import.
 
+## Read and build the docs
+
+Start with [Welcome to Dipper](docs/guide/welcome.md). After `pnpm install`, run
+`pnpm docs:preview` to build and preview the standalone site at the local address it prints.
+You don't need a client, a sign-in or a running stack. Run `pnpm docs:build` to
+generate just the static files in `packages/ui/docs/dist/`. Each article has an
+HTML address. Search runs in the browser.
+
+`pnpm --filter @dipper/ui build` builds the docs too, and the Dipper server serves
+them at `/docs`. The Docs link in the avatar menu opens that copy, which matches
+the version the client runs. In development, run `pnpm docs:build` once first.
+
+The site and Dipper read the same Markdown files in [docs/guide](docs/guide/).
+Write the instructions for a person using Dipper. Put the related command names
+in the file's `commands` list, not in the instructions. Add the file name to
+`navigation` in [site.tsx](packages/ui/src/docs/site.tsx), then rebuild. All pages,
+including those labeled **For developers**, are public on the site. Never put client
+information or private setup details there.
+
+In chat, ask “How do I share a dashboard?” or “What can you do?” Dipper uses
+[docs.search and docs.get](docs/command-conventions.md#find-a-command-from-a-task)
+to find readable articles and check the commands available to you on this connection.
+
 ## Read more
 
 - [CONCEPT.md](CONCEPT.md) and [concept/](concept/): the spec. What Dipper does and why.
 - [GLOSSARY.md](GLOSSARY.md): the words the spec, the code, and the UI share.
 - [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md): who it is for, and how it looks.
-- [docs/guide](docs/guide/how-dipper-builds-a-pipeline.md): how a person takes a tool's data to a
-  chart, step by step, with Dipper's commands.
+- [How Dipper builds a pipeline](docs/guide/how-dipper-builds-a-pipeline.md): from a connected tool to a chart.
 - [docs/new-client.md](docs/new-client.md): how to set up and smoke test a new client, step by
   step.
 - [docs/release-policy.md](docs/release-policy.md): how each passing push to `main` updates

@@ -60,6 +60,10 @@ it("offers each of a viewer's commands once, with guidance for the typed tools",
   const typed = toolsAdded.flatMap((tool) =>
     commands.filter(({ name }) => toolName(name) === tool.name),
   );
+  expect(names).toContain("docs.search");
+  expect(names).toContain("docs.get");
+  expect(sections["rules"]).toContain("docs.search");
+  expect(sections["rules"]).toContain("docs.get");
   expect(names).toContain("alert.create");
   expect(names).not.toContain("app.set");
   expect(typed.map(({ name }) => name).toSorted()).toEqual(["discover", "query.run"]);

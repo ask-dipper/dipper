@@ -31,7 +31,7 @@ One box both asks and jumps, opened by clicking or ⌘K.
 
 ## Avatar menu
 
-Data, Metrics, Data health, Alerts, Settings, Light/Dark/System, and Sign out. The proposed [Context library](context.md#notes-and-the-library) opens here, with [Context health](context.md#context-health) beside Data health. Discover opens from the top bar instead. The agent switches Light/Dark/System too, when asked in the chat ([commands](commands.md)).
+Data, Metrics, Data health, Alerts, Settings, Docs, Light/Dark/System, and Sign out. Docs opens [the docs site](guide.md) this server ships, in a new tab. The proposed [Context library](context.md#notes-and-the-library) opens here, with [Context health](context.md#context-health) beside Data health. Discover opens from the top bar instead. The agent switches Light/Dark/System too, when asked in the chat ([commands](commands.md)).
 
 ## Home
 

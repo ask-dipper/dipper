@@ -142,6 +142,8 @@ describe("the MCP endpoint", () => {
     const { tools } = Value.Parse(ToolList, reply.body).result;
     const describedAs = (name: string) =>
       Value.Parse(Type.String(), tools.find((each) => each["name"] === name)?.["description"]);
+    expect(describedAs("run_read_command")).toContain("docs.search");
+    expect(describedAs("run_read_command")).toContain("docs.get");
     for (const name of ["run_read_command", "run_write_command"]) {
       const description = describedAs(name);
       expect(description).toContain("command.list");

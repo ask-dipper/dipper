@@ -1,0 +1,60 @@
+---
+title: Connect Dipper to Claude or ChatGPT
+for: everyone
+commands: [discover, query.run, app.list, app.get, dataset.run, command.list, command.describe, docs.search, docs.get]
+---
+
+# Connect Dipper to Claude or ChatGPT
+
+If you already spend your day in Claude or ChatGPT, you can ask about your store
+there. Connect Dipper once, and the chat app can look up your numbers and open
+your dashboards. It uses the same metric definitions and the same access you
+have when you sign in to Dipper, so the answers match.
+
+**Who can do this:** You need three things: a Dipper account, a workspace that allows outside
+connections, and a Claude or ChatGPT plan that supports custom connectors. Not
+every plan does, and on some team plans only an owner can add one.
+
+Before you connect, check that your company is comfortable with that service
+handling the data you plan to ask about.
+
+## Connect the chat app
+
+1. Get your Dipper workspace address from your admin. It’s the address you use
+   to sign in.
+2. In Claude or ChatGPT, add a custom connector. The setting may be called
+   a custom MCP connector. MCP is the standard these apps use to talk to tools
+   like Dipper. For the connector’s address, use your workspace address followed
+   by `/mcp`, for example `https://dipper.example/mcp`.
+3. Sign in to Dipper when asked. Dipper then shows which app is connecting and
+   what it will be able to do as you. Read it, then choose:
+
+   - **Allow reading only** if you’ll ask questions and read reports. This is
+     the safe choice for most people.
+   - **Allow reading and changes** only if you want the chat app to act for
+     you, such as editing a dashboard.
+
+4. Try it. In a chat with Dipper switched on, ask “Use Dipper to list the apps
+   I can open.” Then ask for a number from one of them.
+
+## What the chat app can see and do
+
+Connecting doesn’t change your role in Dipper. The chat app can do what you can
+do and no more.
+
+Two things are worth knowing before you start. Whatever Dipper returns to the
+chat app goes to that app’s AI provider, including customer details if you’re
+allowed to see them. And if you allowed changes, the app can make them within
+your access. For an editor, that includes publishing a draft.
+
+## Troubleshooting
+
+- **The app can read but can’t change anything.** You probably chose **Allow
+  reading only**. Connect again and choose differently. You don’t need a new role.
+- **You can’t find where to add a connector.** Your plan may not include custom
+  connectors, or your team’s owner has to add it for everyone.
+- **Something works in Dipper but not here.** Not every action is offered
+  outside Dipper. Downloads are one example, since Claude and ChatGPT make their
+  own files. Open Dipper for those.
+- **You’re asked for a password or key for a data source.** Never paste one into
+  any chat. Enter source keys only in Dipper’s own secure form.

@@ -1,6 +1,5 @@
 // The guide: Dipper's own pages for the people who use it, in docs/guide (concept/guide.md). Each
-// page says what a step gives, who can do it, its steps, what changes, and what to do when it goes
-// wrong. They ship with Dipper, so every client has them, and the agent reads the same pages people
+// page opens with what the reader gets, then uses the headings its own tasks need. They ship with Dipper, so every client has them, and the agent reads the same pages people
 // do. A page for developers is shown only to the people who build.
 import { readdir, readFile } from "node:fs/promises";
 import Type, { type Static } from "typebox";
@@ -32,15 +31,6 @@ export interface GuidePage {
   /** The page without its front matter, as Markdown. */
   readonly text: string;
 }
-
-/** The headings every page has, in order. */
-export const GUIDE_HEADINGS: readonly string[] = [
-  "What you get",
-  "Who can do it",
-  "Steps",
-  "What changes and where",
-  "If it goes wrong",
-];
 
 const SPLIT = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\S]*)$/;
 

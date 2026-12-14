@@ -1,47 +1,66 @@
 ---
-title: Schedules
+title: Schedule a data refresh
 for: developers
 commands: [load.schedule, load.cadence.preview, load.cadence.set, load.time.set, source.schedule.add]
 ---
 
-# Schedules
+# Schedule a data refresh
 
-## What you get
+A schedule keeps your numbers current without anyone starting a load. You
+choose how often each source refreshes: every few minutes for orders during
+a sale, once a night for an ad platform that only reports daily. You can still
+[start a load by hand](load-data.md) whenever you need one.
 
-Data that refreshes by itself.
+**Who can do this:** Anyone can see whether a schedule is on. Developers change schedules, from
+**Data health** or by asking in chat.
 
-## Who can do it
+## Set a schedule
 
-Developers, from the chat or the Data health page. Everyone can see whether a schedule is on.
+1. Open **Data health → Loads** and find the source. A new source’s schedule
+   starts switched off, so that you can check a first load before it repeats.
+2. Choose how often to refresh. The options depend on the tool: you may see
+   every 5 or 15 minutes, hourly, daily or weekly. A star marks the interval
+   Dipper recommends. If you see a warning, the interval is short enough that
+   a refresh could come due before the previous one finishes.
+3. For a daily or weekly refresh, set the time and check the time zone. Asking
+   is often easier than converting in your head:
 
-## Steps
+   > Refresh orders at 6 am New York time every day. What time is that on our schedule?
 
-- **Switch it on or off** with `load.schedule`. Every schedule starts off, so nothing runs by
-  itself until someone switches it on. Paired daily or weekly audit schedules switch on and off
-  alongside their refresh schedule.
-- **Change how often** with `load.cadence.preview`, then `load.cadence.set`: every 5 or 15
-  minutes, hourly, daily, or weekly. Each tool has a fastest speed it allows. On the Data health
-  page a star marks the speed Dipper recommends for a standard connector, and an alert marks
-  faster ones, where a run may still be going when the next is due. Moving an enabled
-  source faster than daily also switches on any companion daily or weekly audit schedule once
-  loaded.
-- **Change the time of day** a daily or weekly schedule (including daily or weekly audits) runs
-  with `load.time.set`, such as `00:00` for midnight. The time is in the schedule's time zone;
-  Dipper converts one you give in another. Moving a load faster than daily drops its refresh time
-  setting; moving back to `daily` or `weekly` drops any `audits.daily` time override.
-- **Give a load its first schedule** with `source.schedule.add`, when it has none.
+4. Review the change and switch the schedule on. Then [check when the next run is due](runs-and-the-queue.md).
 
-If Data health lists a separate load for each spreadsheet tab, each tab starts with its connection’s schedule. Change a tab’s time or cadence to give just that tab its own schedule. Its other tabs keep theirs. If all tabs already have schedules of their own, a first connection schedule sets the default for future tabs.
+To pause refreshes, switch the schedule off. Your data and settings stay.
 
-## What changes and where
+## Audits
 
-- On and off is remembered by the service that runs the loads. No file changes.
-- How often, and the time of day, are values in `client.yaml` in your brand's repo, saved under
-  your name.
+Some sources also have an **audit**: a slower, scheduled recheck that rereads
+recent data to catch late changes, such as an order edited the day after it
+was placed. An audit switches on and off with its refresh. You can set the
+time of a daily or weekly one.
 
-## If it goes wrong
+Changing the interval has side effects here. Going faster than daily removes
+the fixed refresh time and can switch on extra audits. Going back to daily or
+weekly removes a custom daily audit time.
 
-- **"Not scheduled" beside the table build.** The build has no schedule of its own. It runs after
-  each load.
-- **The change didn't take.** If the new setting can't be loaded, Dipper puts the old one back and
-  says why.
+## Google Sheets tabs
+
+For [Google Sheets](google-sheets.md), every tab starts on its connection’s
+schedule. Change one tab’s time or interval and that tab gets a schedule of its
+own, leaving the others alone.
+
+## Where the schedule is saved
+
+Dipper saves the interval and time, under your name, in `client.yaml`. Whether
+the schedule is on or off is remembered by the loading service.
+
+You don’t schedule the table builds that follow a load. They run automatically
+after it, which is why they show as “not scheduled.”
+
+## Troubleshooting
+
+- **Your change didn’t take effect.** If the loading service can’t read the new
+  setting, Dipper puts the old one back and tells you why.
+- **A refresh was skipped.** Scheduled refreshes pause for a source while its
+  [history load](load-history.md) runs.
+- **There’s no schedule to switch on.** Ask Dipper whether the source supports
+  one. A few are loaded only by hand.

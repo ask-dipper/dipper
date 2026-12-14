@@ -43,7 +43,7 @@ the cube owns what people can count, split, filter, and see.
 
 ## Check it and make the result reviewable
 
-1. Read the shape-tables guide with `guide.get` and the input with `command.describe`.
+1. Read the shape-tables guide with `docs.get` and the input with `command.describe`.
    Use the exact dbt references from `mart.get` or `source.tables`; for a raw table, use
    the expression from `source.declare` only in staging. Draft dependencies first: a draft reads the
    open drafts below it, so check and publish only the top one, which carries them in one commit.
