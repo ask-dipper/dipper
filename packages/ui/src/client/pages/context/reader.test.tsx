@@ -71,3 +71,16 @@ it("identifies the old deadline on stale evidence without promising future verif
   );
   expect(screen.queryAllByText(/Expires Nov 20/u)).toHaveLength(0);
 });
+it("expands revision history from the History toggle button", () => {
+  open();
+  const toggle = screen.getByRole("button", { name: "History" });
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByText(/Approved by sam/u)).toBeTruthy();
+});
+it("opens the verification form from the Verify button", () => {
+  open();
+  fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+  expect(screen.getByRole("button", { name: "Confirm verification" })).toBeTruthy();
+});

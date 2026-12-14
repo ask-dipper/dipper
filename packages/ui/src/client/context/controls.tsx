@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
+import { StatusChip } from "../components/status-chip.tsx";
 import { formatDay } from "../data/format.ts";
 
 const icons: Record<NoteType, LucideIcon> = {
@@ -49,11 +50,7 @@ const tones: Record<NoteView["status"], string> = {
   Verified: "bg-good-bg text-good",
 };
 export function Freshness({ status }: { status: NoteView["status"] }): ReactNode {
-  return (
-    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${tones[status]}`}>
-      {status}
-    </span>
-  );
+  return <StatusChip tone={tones[status]}>{status}</StatusChip>;
 }
 export function ReviewDays({
   days,
