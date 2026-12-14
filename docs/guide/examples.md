@@ -30,7 +30,7 @@ a schedule. You approve that separately.
    starts its schedule. For a routine, you choose whether to test it first.
 
 To keep a variation of your own, such as the same warning with a different
-threshold, use **Customise in chat**. You can also choose **New routine** or
+threshold, use **Customize in chat**. You can also choose **New routine** or
 **New alert** to write an example from scratch. It’s private until you share it.
 
 ## Examples and live schedules are separate
