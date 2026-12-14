@@ -158,7 +158,7 @@ if [[ $1 == web:chat ]]; then echo $$ >"$HOME/listener"; sleep 4; fi`,
   );
   await stub(
     join(bin, "node"),
-    `if [[ -d $HOME/dipper/packages/ui ]]; then exec "${NODE}" "$@"; fi`,
+    `if [[ -d $HOME/dipper/packages/ui ]]; then exec "${NODE}" "$@"; fi; echo ready >&3; exec sleep 20`,
   );
   await stub(join(bin, "lsof"), '[[ -s $HOME/listener ]] && cat "$HOME/listener"');
   // Dagster's answer is the file runs.json; any other address answers as if the web app is up.
@@ -346,6 +346,14 @@ describe("pnpm client:restart", () => {
       );
     });
 
+    it("restores the service without replacing stacks if the pond cannot listen", async () => {
+      await stub(join(bin, "node"), "exit 1");
+      expect(failure([client])).toContain("maintenance page");
+      const ran = await ranLog();
+      expect(ran.at(-1)).toBe(`systemctl --user start ${service}`);
+      expect(ran.join("\n")).not.toContain("up --no-build");
+    });
+
     it.each([
       ["1.1.0", "Dipper is updating"],
       ["1.2.0", "Dipper will be back shortly"],
@@ -383,17 +391,7 @@ describe("pnpm client:restart", () => {
           `${await readFile(pnpm, "utf8")}
 if [[ $1 == stack ]]; then
   node --input-type=module -e '
-    import { setTimeout } from "node:timers/promises";
-    async function visit(attempts) {
-      try {
-        return await fetch("${url}/apps/report?year=2025", { headers: {accept: "text/html"} });
-      } catch (error) {
-        if (attempts === 0) throw error;
-        await setTimeout(50);
-        return visit(attempts - 1);
-      }
-    }
-    const page = await visit(20);
+    const page = await fetch("${url}/apps/report?year=2025", { headers: {accept: "text/html"} });
     const health = await fetch("${url}/healthz");
     console.log(page.status, health.status, await page.text());' >"$HOME/visitor"
 fi`,

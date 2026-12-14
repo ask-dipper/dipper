@@ -17,6 +17,7 @@ it("counts the wait from shutdown, never caches the pond and keeps health checks
       return new Promise((resolve, reject) => {
         get({ host: "127.0.0.1", port, path, headers: { accept: "text/html" } }, (response) => {
           expect(response.statusCode).toBe(503);
+          expect(response.headers["referrer-policy"]).toBe("no-referrer");
           expect(response.headers["cache-control"]).toBe("no-store");
           let body = "";
           response.setEncoding("utf8");

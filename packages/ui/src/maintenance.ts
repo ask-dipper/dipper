@@ -1,5 +1,5 @@
 // Temporary loopback listener for stack/restart.sh. No web app, client files or database needed.
-import { readFileSync } from "node:fs";
+import { readFileSync, writeSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { maintenancePage } from "./client/states/maintenance.ts";
 
@@ -16,6 +16,7 @@ export function maintenanceServer(updating: boolean): Server {
     response.writeHead(503, {
       "Cache-Control": "no-store",
       "Retry-After": "4",
+      "Referrer-Policy": "no-referrer",
       "Content-Type": page ? "text/html; charset=utf-8" : "text/plain; charset=utf-8",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy":
@@ -26,9 +27,14 @@ export function maintenanceServer(updating: boolean): Server {
 }
 
 if (import.meta.main) {
-  const parent = process.ppid;
+  const parent = Number(process.argv[4]);
+  if (parent !== process.ppid) {
+    process.exit(1);
+  }
   const server = maintenanceServer(process.argv[3] === "update");
-  server.listen(Number(process.argv[2]), "127.0.0.1");
+  server.listen(Number(process.argv[2]), "127.0.0.1", () => {
+    writeSync(3, "ready\n");
+  });
   // Don't hold the port if the restart shell was killed without running its exit trap.
   setInterval(() => {
     if (process.ppid !== parent) {

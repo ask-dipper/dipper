@@ -222,6 +222,7 @@ ours() { [[ $1 =~ ^[0-9]+$ && -s $owner ]] && current=$(identity "$1") && [[ $cu
 # Only take over a known Dipper listener, never an arbitrary host or a public interface.
 maintenance_port=
 maintenance_pid=
+maintenance_ready=
 maintenance_kind=restart
 remember_web() {
   local previous target=$dipper_version
@@ -235,6 +236,7 @@ remember_web() {
   fi
 }
 stop_maintenance() {
+  if [[ -n $maintenance_ready ]]; then rm -f "$maintenance_ready"; fi
   if [[ -n $maintenance_pid ]]; then
     kill "$maintenance_pid" 2>/dev/null || true
     wait "$maintenance_pid" 2>/dev/null || true
@@ -268,9 +270,19 @@ if [[ -n $web_service ]]; then
   stop_web_service "$web_service"
 fi
 if [[ -n $maintenance_port ]]; then
-  node "$root/packages/ui/src/maintenance.ts" "$maintenance_port" "$maintenance_kind" &
-  maintenance_pid=$!
   if [[ -z $web_service ]]; then trap stop_maintenance EXIT; fi
+  # Only this child can signal readiness, after it owns the port.
+  maintenance_ready=$(mktemp "$data_dir/maintenance.XXXXXXXX")
+  node "$root/packages/ui/src/maintenance.ts" "$maintenance_port" "$maintenance_kind" "$$" 3>"$maintenance_ready" &
+  maintenance_pid=$!
+  for _ in {1..50}; do
+    if [[ -s $maintenance_ready ]] || ! kill -0 "$maintenance_pid" 2>/dev/null; then break; fi
+    sleep 0.1
+  done
+  if [[ $(<"$maintenance_ready") != ready ]] || ! kill -0 "$maintenance_pid" 2>/dev/null; then
+    echo "Could not start the maintenance page on port $maintenance_port; not replacing the stacks." >&2
+    exit 1
+  fi
 fi
 check_runs
 echo "Restarting Pipelines ($ANALYTICS_PROJECT, toolkit $version)."
