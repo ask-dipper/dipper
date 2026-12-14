@@ -46,27 +46,35 @@ fi
 source "$root/stack/private-settings.sh"
 require_private_settings "$env_file" || exit 2
 
-# The Dipper release the client pins: an annotated tag v<version> whose VERSION matches, checked
-# out once, unchanged, in ~/.dipper/releases/<version>. Every check here runs before anything stops.
+# Resolve the tag once, before stopping anything. A new nightly gets its own checkout, build
+# lock and sandbox image: another client may still be running the previous commit.
 dipper_version=$(sed -n 's/^DIPPER_VERSION=//p' "$dir/dipper.env" 2>/dev/null || true)
-if [[ ! $dipper_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "Expected DIPPER_VERSION=MAJOR.MINOR.PATCH in $dir/dipper.env (docs/new-client.md)." >&2
+if [[ $dipper_version == nightly ]]; then
+  tag=nightly
+  if ! dipper_commit=$(git -C "$root" rev-parse --quiet --verify 'refs/tags/nightly^{commit}'); then
+    echo "This Dipper checkout has no nightly tag. Run git fetch --no-tags origin +refs/tags/nightly:refs/tags/nightly" >&2
+    exit 2
+  fi
+  dipper_version=nightly-$dipper_commit
+elif [[ $dipper_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  tag=v$dipper_version
+  if ! ref=$(git -C "$root" rev-parse --quiet --verify "refs/tags/$tag"); then
+    echo "This checkout has no release tag $tag. Run git fetch origin tag $tag, or release it first (docs/release-policy.md)." >&2
+    exit 2
+  fi
+  if [[ $(git -C "$root" cat-file -t "$ref") != tag ]]; then
+    echo "$tag is not an annotated release tag (docs/release-policy.md)." >&2
+    exit 2
+  fi
+  if [[ $(git -C "$root" show "$ref:VERSION" 2>/dev/null) != "$dipper_version" ]]; then
+    echo "VERSION at $tag is not $dipper_version, so it is not that release." >&2
+    exit 2
+  fi
+  dipper_commit=$(git -C "$root" rev-parse "$ref^{commit}")
+else
+  echo "Expected DIPPER_VERSION=MAJOR.MINOR.PATCH in $dir/dipper.env or DIPPER_VERSION=nightly (docs/new-client.md)." >&2
   exit 2
 fi
-tag=v$dipper_version
-if ! git -C "$root" rev-parse --quiet --verify "refs/tags/$tag" >/dev/null; then
-  echo "This checkout has no release tag $tag. Run git fetch --tags, or release it first (docs/release-policy.md)." >&2
-  exit 2
-fi
-if [[ $(git -C "$root" cat-file -t "refs/tags/$tag") != tag ]]; then
-  echo "$tag is not an annotated release tag (docs/release-policy.md)." >&2
-  exit 2
-fi
-if [[ $(git -C "$root" show "$tag:VERSION" 2>/dev/null) != "$dipper_version" ]]; then
-  echo "VERSION at $tag is not $dipper_version, so it is not that release." >&2
-  exit 2
-fi
-dipper_commit=$(git -C "$root" rev-parse "$tag^{commit}")
 dipper_release=$HOME/.dipper/releases/$dipper_version
 # The release runs this checkout's .env, or the one DIPPER_ENV_FILE names from where this started.
 if [[ -n ${DIPPER_ENV_FILE:-} && $DIPPER_ENV_FILE != /* ]]; then

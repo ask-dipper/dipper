@@ -56,9 +56,12 @@ repo pins this checkout's `VERSION`, the latest release, and `pnpm client:new` r
 checkout has its tag. The generator comes from that same release. `pnpm client:restart` runs it
 from a checkout of its tag
 `v<version>` in `~/.dipper/releases/<version>`, never from this checkout, and refuses when the
-client has no pin or this checkout lacks the tag (run `git fetch --tags`). To run Dipper code
-newer than the latest release on a client, release it first
-([release-policy.md](release-policy.md)). Try unreleased code on Acme instead.
+client has no pin or this checkout lacks the tag (run `git fetch origin tag v<version>`).
+
+Prefer a numbered release for clients. To try a change before the next stable release, use
+Acme first. A host can opt a client into `DIPPER_VERSION=nightly`, independently of Pipelines.
+Follow [the nightly instructions](release-policy.md#run-a-nightly-build) to fetch and review
+the tested commit before each restart. A push does not update a running client.
 
 To upgrade, read Dipper's `CHANGELOG.md` between the old and new versions and do each upgrade
 step, most of all the "Breaking:" ones. Then set `DIPPER_VERSION` in `dipper.env`, commit it in
@@ -378,7 +381,8 @@ an earlier restart started there. It stops the service before its last look at D
 nobody starts a load the restart would stop, and starts it again if it goes no further. After the
 stack, it writes the service's drop-in,
 `~/.config/systemd/user/<service>.d/override.conf`, so the service runs `stack/web.sh` from the
-release's checkout in `~/.dipper/releases/<version>`, with the client's absolute folder. Its
+release's checkout in `~/.dipper/releases/<version>` (or `nightly-<commit>`), with the client's
+absolute folder. Its
 `ExecStart` sets this checkout's `.env`, the client's data folder, the release's sandbox image,
 the pinned toolkit's contract and release notes, and `DIPPER_STACK_WAIT_SECONDS=120` itself, so
 no `EnvironmentFile=` of the unit's replaces them. It reloads systemd when the file changed or an

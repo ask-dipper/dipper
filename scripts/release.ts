@@ -1,7 +1,5 @@
-// The release a push to main makes once it passes (docs/release-policy.md). check.yml runs it:
-// `--pending` prints whether "## Unreleased" in CHANGELOG.md has entries, and `--cut <notes>`
-// raises VERSION, moves the entries under the new version, writes the GitHub release's notes to
-// <notes>, and prints the version. The workflow commits, tags, pushes, and publishes.
+// check.yml chooses a channel and publishes its notes (docs/release-policy.md). Only --cut
+// changes VERSION and CHANGELOG.md. The workflow commits, tags, pushes, and publishes.
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { readVersion, sections, versionProblems } from "./checks/changelog.ts";
@@ -17,9 +15,15 @@ function unreleased(changelog: string): string {
   return first.body;
 }
 
-/** Whether "## Unreleased" has entries, so a passing push makes a release. */
-export function pending(changelog: string): boolean {
-  return unreleased(changelog) !== "";
+/** Pushes never cut a version, even when entries are waiting for the scheduled run. */
+export function channel(changelog: string, event: string): "nightly" | "stable" | "none" {
+  const section = unreleased(changelog);
+  if (event === "push") {
+    return "nightly";
+  }
+  return (event === "schedule" || event === "workflow_dispatch") && section !== ""
+    ? "stable"
+    : "none";
 }
 
 /** The bullets of a changelog section, without their "- ", each with its wrapped lines. */
@@ -77,10 +81,20 @@ export function notes(version: string, section: string): string {
   const steps = entries(section).filter(needsStep);
   const move = `set \`DIPPER_VERSION=${version}\` in the client's \`dipper.env\` and run \`pnpm client:restart <client>\``;
   if (steps.length === 0) {
-    return `**Upgrade: restart only.** No change needs an upgrade step: ${move}.\n\n## Changes\n\n${section}\n`;
+    return `**Upgrade: restart only.** No change needs an upgrade step: ${move}.\n\n## Changes\n\n${section || "No unreleased entries."}\n`;
   }
   const list = steps.map((entry) => `- ${entry}`).join("\n");
   return `**Upgrade: needs steps.** Do each of these steps before the restart, unless it says to do it after. Then ${move}:\n\n${list}\n\n## Changes\n\n${section}\n`;
+}
+
+/** A moving tag needs both the tested revision and instructions to refresh just that tag. */
+export function nightlyNotes(changelog: string, commit: string): string {
+  return `Nightly at \`${commit}\` passed the checks selected for this push. It does not require the full stable release checks.
+
+Review any intervening stable releases first. In Dipper, run
+\`git fetch --no-tags origin +refs/tags/nightly:refs/tags/nightly\` and verify the tag points to this commit.
+
+${notes("nightly", unreleased(changelog))}`;
 }
 
 function release(notesPath: string): string {
@@ -100,13 +114,15 @@ function release(notesPath: string): string {
 }
 
 if (import.meta.main) {
-  const [mode, notesPath] = process.argv.slice(2);
-  if (mode === "--pending") {
-    console.log(String(pending(readFileSync(resolve(ROOT, "CHANGELOG.md"), "utf8"))));
-  } else if (mode === "--cut" && notesPath !== undefined) {
-    console.log(release(resolve(notesPath)));
+  const [mode, argument] = process.argv.slice(2);
+  const changelog = () => readFileSync(resolve(ROOT, "CHANGELOG.md"), "utf8");
+  if (mode === "--channel" && argument !== undefined) {
+    console.log(channel(changelog(), argument));
+  } else if (mode === "--nightly-notes" && argument !== undefined) {
+    console.log(nightlyNotes(changelog(), argument));
+  } else if (mode === "--cut" && argument !== undefined) {
+    console.log(release(resolve(argument)));
   } else {
-    console.error("Use --pending, or --cut <notes file>.");
-    process.exitCode = 1;
+    throw new Error("Use --channel <event>, --nightly-notes <commit>, or --cut <notes file>.");
   }
 }

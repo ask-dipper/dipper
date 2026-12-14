@@ -1,8 +1,7 @@
-// The release check.yml cuts after a push to main passes: what the next version is, how the
-// changelog moves under it, and what the GitHub release says.
+// What check.yml publishes for each trigger, and how only a stable release moves the changelog.
 import { describe, expect, it } from "bun:test";
 import { versionProblems } from "./checks/changelog.ts";
-import { cut, entries, nextVersion, notes, pending } from "./release.ts";
+import { channel, cut, entries, nextVersion, nightlyNotes, notes } from "./release.ts";
 
 const RELEASED = `# Changelog
 
@@ -22,10 +21,39 @@ const PLAIN = "- Charts load faster.\n  Upgrade step: none.";
 const STEP = "- Settings move to `access.yaml`. Upgrade step: move them.";
 const BREAKING = "- Breaking: `query.run` takes `measures` only. Upgrade step: rename `metrics`.";
 
-describe("pending", () => {
-  it("is true only when Unreleased has entries", () => {
-    expect(pending(RELEASED)).toBe(false);
-    expect(pending(withEntries(PLAIN))).toBe(true);
+describe("release channels", () => {
+  it("moves nightly on every passing push, even with entries waiting for stable", () => {
+    expect(channel(RELEASED, "push")).toBe("nightly");
+    expect(channel(withEntries(BREAKING), "push")).toBe("nightly");
+  });
+
+  it.each(["schedule", "workflow_dispatch"])("cuts stable on %s only with entries", (event) => {
+    expect(channel(RELEASED, event)).toBe("none");
+    expect(channel(withEntries(PLAIN), event)).toBe("stable");
+  });
+
+  it("does not publish on an unknown event", () => {
+    expect(channel(withEntries(PLAIN), "pull_request")).toBe("none");
+  });
+});
+
+describe("nightly notes", () => {
+  it("identifies the tested commit and shows only pending changes and upgrade steps", () => {
+    const commit = "abcd1234".repeat(5);
+    const text = nightlyNotes(withEntries(PLAIN, "", BREAKING), commit);
+    expect(text).toContain(commit);
+    expect(text).toContain("DIPPER_VERSION=nightly");
+    expect(text).toContain("refs/tags/nightly");
+    expect(text).toContain("Upgrade: needs steps");
+    expect(text).toContain(PLAIN);
+    expect(text).toContain(BREAKING);
+    expect(text).not.toContain("Older.");
+  });
+
+  it("still describes a nightly with no pending entries", () => {
+    const text = nightlyNotes(RELEASED, "abcd1234".repeat(5));
+    expect(text).toContain("No unreleased entries");
+    expect(text).toContain("Upgrade: restart only");
   });
 });
 
