@@ -118,6 +118,7 @@ search input {
   flex: 1;
   min-width: 0;
   height: 2.25rem;
+  font-size: var(--text-base);
   outline: none;
   color: var(--theme-text);
 }
