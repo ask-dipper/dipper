@@ -12,6 +12,7 @@ import { agoInWords } from "./updated.tsx";
 function acme(commands: Partial<Api> = {}): Api {
   return fakeApi({
     ...sampleLoads(),
+    listKeptDrafts: async () => Promise.resolve([]),
     calendar: async () => Promise.resolve(CALENDAR),
     ...commands,
   });
@@ -264,7 +265,89 @@ test("switches a schedule on at the new cadence picked while it was off", async 
   expect(await loads().findByRole("button", { name: `${KLAVIYO}: Weekly` })).toBeDefined();
 });
 
-test("still tries to enable an off schedule when its new cadence fails", async () => {
+test("shows the pending cadence only on the submitted schedule until the server responds", async () => {
+  const sample = sampleLoads();
+  const saved = Promise.withResolvers<undefined>();
+  const setCadence: Api["setCadence"] = async (...args) => {
+    await saved.promise;
+    return sample.setCadence(...args);
+  };
+  draw({ ...sample, setCadence }, true);
+  fireEvent.click(await choice(ORDERS, "Daily"));
+  fireEvent.click(screen.getByRole("button", { name: "Run daily" }));
+  expect(screen.queryByRole("radiogroup")).toBeNull();
+  const button = loads().getByRole("button", { name: `${ORDERS}: Daily` });
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  button.focus();
+  expect(document.activeElement).toBe(button);
+  fireEvent.click(button);
+  expect(screen.queryByRole("radiogroup")).toBeNull();
+  expect(button.getAttribute("aria-busy")).toBe("true");
+  expect((await often(KLAVIYO)).getAttribute("aria-disabled")).toBe("false");
+  saved.resolve(undefined);
+  await eventually(() => {
+    expect(
+      loads()
+        .getByRole("button", { name: `${ORDERS}: Daily` })
+        .getAttribute("aria-disabled"),
+    ).toBe("false");
+  });
+});
+
+test("checks a timed out switch before undoing it", async () => {
+  const sample = sampleLoads();
+  const listLoads = vi.fn(sample.listLoads);
+  const switchSchedule: Api["switchSchedule"] = async (...args) => {
+    await sample.switchSchedule(...args);
+    throw new Error("Timed out");
+  };
+  draw({ ...sample, listLoads, switchSchedule }, true);
+  fireEvent.click(await choice(KLAVIYO, "Daily"));
+  await eventually(() => {
+    expect(listLoads).toHaveBeenCalledTimes(2);
+    expect(
+      loads()
+        .getByRole("button", { name: `${KLAVIYO}: Daily` })
+        .getAttribute("aria-disabled"),
+    ).toBe("false");
+  });
+  expect(loads().queryByRole("alert")).toBeNull();
+});
+
+test("waits for Dagster even if the new frequency is already in the settings", async () => {
+  const sample = sampleLoads();
+  const before = await sample.listLoads();
+  const setCadence = vi
+    .fn(sample.setCadence)
+    .mockImplementationOnce(failing("Reload timed out.", "upstream"));
+  const switchSchedule = vi.fn(sample.switchSchedule);
+  const stale = {
+    loads: before.loads.map((load) => ({
+      ...load,
+      schedules: load.schedules.map((s) =>
+        s.name === "klaviyo_refresh_schedule" && s.cadence !== undefined
+          ? { ...s, cadence: { ...s.cadence, current: "weekly" } }
+          : s,
+      ),
+    })),
+  };
+  const listLoads = vi
+    .fn(sample.listLoads)
+    .mockResolvedValueOnce(before)
+    .mockResolvedValueOnce(stale);
+  draw({ listLoads, setCadence, switchSchedule }, true);
+  fireEvent.click(await choice(KLAVIYO, "Weekly"));
+  fireEvent.click(screen.getByRole("button", { name: "Run weekly" }));
+  expect(await loads().findByText("Reload timed out.")).toBeDefined();
+  expect(switchSchedule).not.toHaveBeenCalled();
+  fireEvent.click(loads().getByRole("button", { name: "Retry" }));
+  await eventually(() => {
+    expect(switchSchedule).toHaveBeenCalledTimes(1);
+  });
+  expect(setCadence).toHaveBeenCalledTimes(2);
+});
+
+test("keeps an off schedule off when its new cadence fails", async () => {
   const sample = sampleLoads();
   const switchSchedule = vi.fn(sample.switchSchedule);
   draw(
@@ -273,9 +356,9 @@ test("still tries to enable an off schedule when its new cadence fails", async (
   );
   fireEvent.click(await choice(KLAVIYO, "Weekly"));
   fireEvent.click(screen.getByRole("button", { name: "Run weekly" }));
-  expect(await loads().findByRole("button", { name: `${KLAVIYO}: Daily` })).toBeDefined();
-  expect(switchSchedule).toHaveBeenCalledWith("klaviyo_load", "klaviyo_refresh_schedule", true);
-  expect(loads().getByRole("alert").textContent).toBe("Could not change cadence.");
+  expect((await loads().findByRole("alert")).textContent).toBe("Could not change cadence.");
+  expect(loads().getByRole("button", { name: `${KLAVIYO}: Off` })).toBeDefined();
+  expect(switchSchedule).not.toHaveBeenCalled();
 });
 
 test("reports an enable failure after changing the cadence of an off schedule", async () => {
@@ -283,13 +366,17 @@ test("reports an enable failure after changing the cadence of an off schedule", 
   const switchSchedule = vi
     .fn(sample.switchSchedule)
     .mockImplementationOnce(failing("Could not enable.", "upstream"));
-  draw({ ...sample, switchSchedule }, true);
+  const setCadence = vi.fn(sample.setCadence);
+  draw({ ...sample, switchSchedule, setCadence }, true);
   fireEvent.click(await choice(KLAVIYO, "Weekly"));
   fireEvent.click(screen.getByRole("button", { name: "Run weekly" }));
   expect((await loads().findByRole("alert")).textContent).toBe("Could not enable.");
   expect(await loads().findByRole("button", { name: `${KLAVIYO}: Off` })).toBeDefined();
-  fireEvent.click(await choice(KLAVIYO, "Weekly"));
-  expect(screen.queryByRole("button", { name: "Run weekly" })).toBeNull();
+  fireEvent.click(loads().getByRole("button", { name: "Retry" }));
+  await eventually(() => {
+    expect(switchSchedule).toHaveBeenCalledTimes(2);
+  });
+  expect(setCadence).toHaveBeenCalledTimes(1);
   expect(await loads().findByRole("button", { name: `${KLAVIYO}: Weekly` })).toBeDefined();
 });
 
@@ -489,7 +576,7 @@ test.each([
   expect(agoInWords(seconds)).toBe(words);
 });
 
-test("renders coupled audit schedules read-only when synced, shows visible descriptions, and offers Sync when out of sync", async () => {
+function auditOrders() {
   const orders: (typeof ACME_LOADS.loads)[number] = {
     name: "shopify_orders_dlt_load",
     title: "Shopify orders",
@@ -541,6 +628,38 @@ test("renders coupled audit schedules read-only when synced, shows visible descr
       },
     ],
   };
+  return orders;
+}
+
+test("keeps Retry when an audit stays on after switching off the refresh", async () => {
+  const orders = auditOrders();
+  const partial = {
+    ...orders,
+    schedules: orders.schedules.map((s) => ({ ...s, on: s.role === "daily_audit" })),
+  };
+  const listLoads = vi
+    .fn<Api["listLoads"]>()
+    .mockResolvedValueOnce({ loads: [orders] })
+    .mockResolvedValue({ loads: [partial] });
+  const switchSchedule = vi
+    .fn<Api["switchSchedule"]>()
+    .mockImplementationOnce(failing("Audit stayed on.", "upstream"))
+    .mockResolvedValue({
+      ...orders,
+      schedules: orders.schedules.map((s) => ({ ...s, on: false })),
+    });
+  draw({ listLoads, switchSchedule }, true);
+  fireEvent.click(await choice(ORDERS, "Off"));
+  expect(await loads().findByText("Audit stayed on.")).toBeDefined();
+  fireEvent.click(loads().getByRole("button", { name: "Retry" }));
+  expect(switchSchedule).toHaveBeenCalledTimes(2);
+  await eventually(() => {
+    expect(loads().queryByRole("alert")).toBeNull();
+  });
+});
+
+test("renders coupled audit schedules read-only when synced, shows visible descriptions, and offers Sync when out of sync", async () => {
+  const orders = auditOrders();
   const syncedOrder: (typeof ACME_LOADS.loads)[number] = {
     ...orders,
     schedules: orders.schedules.map((s) => ({ ...s, on: true })),

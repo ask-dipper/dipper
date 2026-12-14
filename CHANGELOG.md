@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Data health shows the frequency you choose while it saves. If saving fails, you can retry
+  beside the schedule. An off schedule stays off if its new frequency fails to save.
 - Hosts can opt a client into `DIPPER_VERSION=nightly` and see the running commit in Settings → Stack and at `/version`. New and existing clients keep their numbered versions by default. Upgrade step: none.
 
 ## 0.7.9
