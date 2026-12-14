@@ -816,6 +816,7 @@ function Controls({ page, grid }: { readonly page: GridProps; readonly grid: Gri
         <ReviewDraft
           app={app}
           api={api}
+          timezone={page.timezone}
           disabled={state.status !== "saved"}
           version={version}
           reopen={() => {

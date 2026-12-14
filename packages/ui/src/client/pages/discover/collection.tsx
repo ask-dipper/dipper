@@ -2,7 +2,10 @@ import { mentionTag, type Checklist } from "@dipper/core/browser";
 import { ArrowRight, Download, MessageCircle } from "lucide-react";
 import { useCallback, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
+import { api } from "../../api.ts";
 import { useAction } from "../../data/action.ts";
+import { formatAsOf } from "../../data/as-of.ts";
+import { useClock } from "../../data/clock.ts";
 import { reportWrote } from "../../data/change-signal.ts";
 import { Link, navigate } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
@@ -24,6 +27,7 @@ function resume(list: Checklist) {
 function ListLinks({ list }: { list: Checklist }) {
   const chat = usePageChat();
   const action = useAction();
+  const clock = useClock(api);
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -71,7 +75,7 @@ function ListLinks({ list }: { list: Checklist }) {
               href={discoverPath(copy.id, true)}
             >
               Open checklist {list.copies.length - i} · {copy.progress} ·{" "}
-              {new Date(copy.at).toLocaleString()}
+              {clock && formatAsOf(copy.at, clock.timezone, clock.now)}
             </Link>
           ))}
         </div>

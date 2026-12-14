@@ -8,7 +8,10 @@ import { KeyRound, ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { ConfirmRemove } from "../../components/confirm-remove.tsx";
+import { api } from "../../api.ts";
 import { reportWrote } from "../../data/change-signal.ts";
+import { useClock, type Clock } from "../../data/clock.ts";
+import { dayOf } from "../../data/when.ts";
 import { useAction } from "../../data/action.ts";
 import { usePageChat } from "../../page-chat.ts";
 import { Link } from "../../navigation/router.tsx";
@@ -67,7 +70,7 @@ function Configure({ id, row }: { id: string; row?: ConnectorSource }) {
   );
 }
 
-function Usage({ row }: { row: ConnectorSource }) {
+function Usage({ row, clock }: { row: ConnectorSource; clock: Clock | undefined }) {
   const installed = row.uses.filter((x) => x.installed);
   const other = row.uses.filter((x) => !x.installed);
   return (
@@ -84,7 +87,8 @@ function Usage({ row }: { row: ConnectorSource }) {
           ))}
           {row.enabled && (
             <p className="text-xs text-fg-2">
-              Turned on by {row.enabled.by} on {new Date(row.enabled.at).toLocaleDateString()}
+              Turned on by {row.enabled.by} on{" "}
+              {clock && dayOf(row.enabled.at, clock.now, clock.timezone)}
             </p>
           )}
         </div>
@@ -163,14 +167,19 @@ function KeyStatus({ row, developer }: { row: ConnectorSource; developer: boolea
     </div>
   );
 }
-function Card({ row, view }: { row: ConnectorSource; view: ConnectorView }) {
+interface CardProps {
+  readonly row: ConnectorSource;
+  readonly view: ConnectorView;
+  readonly clock: Clock | undefined;
+}
+function Card({ row, view, clock }: CardProps) {
   return (
     <section
       aria-label={sourceTitle(row)}
       className="grid min-w-0 gap-3 rounded-card bg-card p-5 shadow-card"
     >
       <Status row={row} />
-      <Usage row={row} />
+      <Usage row={row} clock={clock} />
       {row.tables.length > 0 && (
         <details className="text-xs text-fg-2">
           <summary className="cursor-pointer py-1 hover:text-foreground">
@@ -192,6 +201,7 @@ function Card({ row, view }: { row: ConnectorSource; view: ConnectorView }) {
 function SourceList({ view }: { view: ConnectorView }) {
   const first = view.sources[0];
   const missing = view.sources.filter((s) => !s.active).map((s) => s.title);
+  const clock = useClock(api);
   return (
     <>
       {view.sharedKey && first && <KeyStatus developer={view.developer} row={first} />}
@@ -204,7 +214,12 @@ function SourceList({ view }: { view: ConnectorView }) {
       {!view.developer && <DependencyHelp requirements={missing} />}
       <div className="grid min-w-0 gap-3">
         {view.sources.map((row, i) => (
-          <Card key={`${row.source}:${row.connection ?? String(i)}`} row={row} view={view} />
+          <Card
+            key={`${row.source}:${row.connection ?? String(i)}`}
+            row={row}
+            view={view}
+            clock={clock}
+          />
         ))}
       </div>
     </>

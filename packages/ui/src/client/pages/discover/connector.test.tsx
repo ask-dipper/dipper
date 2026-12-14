@@ -1,12 +1,17 @@
 import { fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
-import { it, expect, afterEach, vi } from "bun:test";
+import { it, expect, afterEach, vi, beforeEach } from "bun:test";
 import { sampleSession } from "../../../../stories/sample.ts";
 import { api, ApiError } from "../../api.ts";
 import type { ConnectorView } from "@dipper/core/browser";
 import { AddKey } from "./source-key.tsx";
 import { ConnectorPage } from "./connector.tsx";
 import { connectorApi } from "./connector-api.ts";
+import { CALENDAR } from "../../../../test/client/fake-api.ts";
 
+// Times are written in the client's time zone, which the page reads with calendar.get.
+beforeEach(() => {
+  vi.spyOn(api, "calendar").mockResolvedValue(CALENDAR);
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -71,4 +76,34 @@ it("requires the developer's own session before displaying any key fields", asyn
 it("keeps an unavailable key separate from a missing key", () => {
   render(<AddKey row={{ source: "shopify_orders", form: true, key: "Unknown", named: false }} />);
   expect(screen.queryByRole("button", { name: "Add key" })).toBeNull();
+});
+it("writes the day a source was turned on in the client's time zone, not the browser's", async () => {
+  // 3 AM in London on Dec 13 is still Dec 12 in New York, where the tests' browser runs.
+  vi.spyOn(api, "calendar").mockResolvedValue({ weekStart: "monday", timezone: "Europe/London" });
+  vi.spyOn(connectorApi, "get").mockResolvedValue({
+    id: "connector:shopify",
+    title: "Shopify",
+    available: true,
+    sharedKey: true,
+    developer: false,
+    active: 1,
+    sources: [
+      {
+        title: "Shopify Orders",
+        source: "shopify_orders",
+        active: true,
+        form: true,
+        key: "Missing",
+        named: false,
+        readers: [],
+        readersKnown: true,
+        uses: [],
+        tables: [],
+        fastest: "daily",
+        enabled: { by: "sam@acme.com", at: "2025-12-13T03:00:00Z" },
+      },
+    ],
+  });
+  render(<ConnectorPage id="connector:shopify">Save</ConnectorPage>);
+  expect(await screen.findByText("Turned on by sam@acme.com on Dec 13, 2025")).toBeDefined();
 });

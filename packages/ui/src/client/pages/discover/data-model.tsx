@@ -2,7 +2,10 @@ import { pathOf, type ModelInput, type ModelView } from "@dipper/core/browser";
 import { ArrowUpRight, FileCode2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
+import { api } from "../../api.ts";
 import { useAction } from "../../data/action.ts";
+import { useClock } from "../../data/clock.ts";
+import { dayOf } from "../../data/when.ts";
 import { reportWrote } from "../../data/change-signal.ts";
 import { Link } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
@@ -239,12 +242,13 @@ function Choices({ model }: Props) {
   );
 }
 function Preview({ model }: Props) {
+  const clock = useClock(api);
   return (
     <>
       {model.published && (
         <p className="text-xs text-fg-2">
           First published by {model.published.by} on{" "}
-          {new Date(model.published.at).toLocaleDateString()}
+          {clock && dayOf(model.published.at, clock.now, clock.timezone)}
         </p>
       )}
       <Different model={model} />
