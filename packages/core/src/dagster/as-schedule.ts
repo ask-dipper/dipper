@@ -2,12 +2,20 @@
 // load's schedules differ in what their runs do, such as a refresh and a nightly catch-up, and
 // only Pipelines knows each one's settings. Dagster works them out without starting anything, and
 // the run then starts with them, tagged with the schedule as its own runs are.
-import Type from "typebox";
+import Type, { type Static } from "typebox";
 import { CommandError } from "../errors.ts";
 import type { Ask } from "./ask.ts";
 import type { Startable } from "./jobs.ts";
 import { DRY_RUN } from "./queries.ts";
 import { Tags } from "./schedules.ts";
+
+const Request = Type.Object({
+  runConfigYaml: Type.String(),
+  tags: Tags,
+  assetSelection: Type.Optional(
+    Type.Union([Type.Null(), Type.Array(Type.Object({ path: Type.Array(Type.String()) }))]),
+  ),
+});
 
 const DryRun = Type.Object({
   data: Type.Object({
@@ -22,12 +30,7 @@ const DryRun = Type.Object({
             error: Type.Optional(
               Type.Union([Type.Null(), Type.Object({ message: Type.String() })]),
             ),
-            runRequests: Type.Optional(
-              Type.Union([
-                Type.Null(),
-                Type.Array(Type.Object({ runConfigYaml: Type.String(), tags: Tags })),
-              ]),
-            ),
+            runRequests: Type.Optional(Type.Union([Type.Null(), Type.Array(Request)])),
           }),
         ]),
       ),
@@ -50,19 +53,13 @@ export function scheduleIdOf({ load, scheduleIds }: Startable, schedule: string)
   );
 }
 
-/** What the run starts with: its config as Dagster wrote it, and the tags a scheduled run carries. */
-export interface ScheduledStart {
-  readonly config: string;
-  readonly tags: readonly { readonly key: string; readonly value: string }[];
-}
-
 /** The run the load's schedule would start now, worked out by Dagster with nothing started. */
 export async function scheduledStart(
   ask: Ask,
   job: Startable,
   schedule: string,
   signal: AbortSignal | undefined,
-): Promise<ScheduledStart> {
+): Promise<Static<typeof Request>> {
   scheduleIdOf(job, schedule);
   const { repositoryLocationName, repositoryName } = job.selector;
   const variables = {
@@ -77,10 +74,16 @@ export async function scheduledStart(
       `Dagster couldn't work out what ${schedule} would start (${dry.__typename}).`,
     );
   }
-  const [request] = result.runRequests ?? [];
+  const [request, another] = result.runRequests ?? [];
+  if (another !== undefined) {
+    throw new CommandError(
+      "conflict",
+      `${schedule} returned multiple runs. Run now needs one regular run. Nothing started.`,
+    );
+  }
   if (request === undefined) {
     const why = typeof result.skipReason === "string" ? `: ${result.skipReason}` : ".";
     throw new CommandError("conflict", `${schedule} would start no run now${why}`);
   }
-  return { config: request.runConfigYaml, tags: request.tags };
+  return request;
 }

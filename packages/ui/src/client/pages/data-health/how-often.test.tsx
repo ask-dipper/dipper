@@ -30,6 +30,17 @@ const press = (key: string): void => {
 
 const focused = (): string | null => document.activeElement?.textContent ?? null;
 
+test("the usual choices return after a temporary pause", () => {
+  const calendar = {
+    zone: SCHEDULE.timeZone,
+    cron: SCHEDULE.cron,
+    value: { pauseUntil: "2020-01-01T00:00:00Z" },
+  };
+  render(<HowOften label={LABEL} schedule={{ ...SCHEDULE, calendar }} change={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(LABEL, "u") }));
+  expect(screen.getByRole("radio", { name: "Weekly" })).toBeDefined();
+});
+
 test("makes the choices one tab stop, at the one the schedule stands at", () => {
   const { radios } = open();
   expect(radios.map((radio) => radio.tabIndex)).toEqual([-1, 0, -1]);

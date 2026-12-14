@@ -42,6 +42,29 @@ describe("load.list", () => {
     });
   });
 
+  it("offers a first schedule only for a configured source with no schedule yet", async () => {
+    const { context, loads, repoDir } = await setUp("omar@acme.com");
+    await writeFile(
+      join(repoDir, "client.yaml"),
+      "sources:\n  klaviyo:\n  shopify_orders:\n    schedule: {refresh: hourly}\n",
+    );
+    loads.list.mockReset().mockResolvedValue([KLAVIYO, ORDERS, BUILD, VENDOR]);
+    const result = await runCommand("load.list", {}, context);
+    expect(result.ok && result.result).toEqual({
+      loads: [
+        {
+          ...KLAVIYO,
+          origin: "library",
+          connector: { name: "klaviyo", title: "Klaviyo" },
+          firstSchedule: { source: "klaviyo", cadences: ["daily", "weekly"] },
+        },
+        { ...ORDERS, origin: "library", connector: { name: "shopify", title: "Shopify" } },
+        BUILD,
+        { ...VENDOR, origin: "library", connector: { name: "bigquery", title: "BigQuery" } },
+      ],
+    });
+  });
+
   it.each([false, true])(
     "lists the connection only for per-table Sheets contracts (per-tab: %s)",
     async (perTab) => {
@@ -73,6 +96,12 @@ describe("load.list", () => {
             ...tab,
             origin: "library",
             connector: { name: "google_sheets", title: "Google Sheets" },
+            firstSchedule: {
+              source: "google_sheets",
+              connection: "company_inputs",
+              cadences: ["every_5_minutes", "every_15_minutes", "hourly", "daily", "weekly"],
+              ...(perTab ? { perTable: true } : {}),
+            },
             ...(perTab ? { connection: { name: "company_inputs", title: "Company Inputs" } } : {}),
           },
         ],

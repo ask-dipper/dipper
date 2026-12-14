@@ -2,6 +2,11 @@
 // Pipelines defines the schedules; Dipper reads them, switches them on and off, and finds where
 // client.yaml sets a schedule's cadence and time of day.
 import Type, { type Static } from "typebox";
+import { Value } from "typebox/value";
+import { baseWindow, CalendarTiming } from "../loads/calendar.ts";
+import { calendarWords } from "../loads/calendar-words.ts";
+import { possibleStarts, validateCalendar } from "../loads/calendar-times.ts";
+import { CommandError } from "../errors.ts";
 import { scheduleInWords } from "../schedule/words.ts";
 import type { LoadSchedule } from "../loads/runner.ts";
 import { scheduleTitle, sensorTitle } from "../loads/titles.ts";
@@ -74,9 +79,56 @@ function cadenceOf({ tags }: DagsterSchedule): LoadSchedule["cadence"] {
   return { setting, allowed, ...(timeSetting === undefined ? {} : { timeSetting }) };
 }
 
+/** Only a schedule advertising the calendar contract can be edited. */
+function timingOf(schedule: DagsterSchedule): CalendarTiming | undefined {
+  const raw = tagValue(schedule.tags, "analytics/calendar");
+  if (raw === undefined) {
+    return undefined;
+  }
+  try {
+    const data: unknown =
+      raw === "{}"
+        ? { cron: schedule.cronSchedule, zone: schedule.executionTimezone ?? "UTC", value: {} }
+        : JSON.parse(raw);
+    if (!Value.Check(CalendarTiming, data)) {
+      return undefined;
+    }
+    baseWindow(data.cron);
+    validateCalendar({ zone: data.zone, ...data.value }, 1);
+    return data;
+  } catch (error) {
+    if (error instanceof SyntaxError || error instanceof CommandError) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+function timesOf(schedule: DagsterSchedule) {
+  const calendar = timingOf(schedule);
+  if (calendar && Object.keys(calendar.value).length > 0) {
+    const now = new Date();
+    const next = isOn(schedule) ? possibleStarts(calendar, now, 1)[0] : undefined;
+    return {
+      calendar,
+      // A hold or exception can split Dagster's ticks across two half-years.
+      // Preset editors still need the single, underlying cron.
+      cron: calendar.value.rules || calendar.value.after ? schedule.cronSchedule : calendar.cron,
+      when: calendarWords(calendar, now),
+      ...(next === undefined ? {} : { nextRunAt: next }),
+    };
+  }
+  const next = nextTickOf(schedule);
+  return {
+    ...(calendar ? { calendar } : {}),
+    cron: schedule.cronSchedule,
+    when: scheduleInWords(schedule.cronSchedule),
+    ...(next === undefined ? {} : { nextRunAt: instant(next) }),
+  };
+}
+
 /** One of a job's schedules in Dipper's words. */
 export function scheduleOf(schedule: DagsterSchedule, job: string): LoadSchedule {
-  const next = nextTickOf(schedule);
   const cadence = cadenceOf(schedule);
   const role = roleOf(schedule);
   const timeSetting = cadence === undefined ? tagValue(schedule.tags, TIME_SETTING) : undefined;
@@ -86,11 +138,9 @@ export function scheduleOf(schedule: DagsterSchedule, job: string): LoadSchedule
     title: scheduleTitle(schedule.name, job),
     ...(typeof description === "string" ? { description } : {}),
     ...(role === undefined ? {} : { role }),
-    when: scheduleInWords(schedule.cronSchedule),
-    cron: schedule.cronSchedule,
+    ...timesOf(schedule),
     ...(typeof zone === "string" ? { timeZone: zone } : {}),
     on: isOn(schedule),
-    ...(next === undefined ? {} : { nextRunAt: instant(next) }),
     ...(cadence === undefined ? {} : { cadence }),
     ...(timeSetting === undefined ? {} : { timeSetting }),
     ...recentOf(schedule.scheduleState.runs),
@@ -110,7 +160,6 @@ export function sensorsOf(
 }
 
 /** When the job next runs on a schedule: the earliest tick among its schedules that are on. */
-export function nextRunOf(schedules: readonly DagsterSchedule[]): string | undefined {
-  const ticks = schedules.flatMap((schedule) => nextTickOf(schedule) ?? []);
-  return ticks.length === 0 ? undefined : instant(Math.min(...ticks));
+export function nextRunOf(schedules: readonly LoadSchedule[]): string | undefined {
+  return schedules.flatMap((schedule) => schedule.nextRunAt ?? []).toSorted()[0];
 }

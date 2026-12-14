@@ -2,10 +2,20 @@ version: 2
 models:
   - name: fct_trim_orders
     description: Orders used to check which days remain after a history trim.
+    config:
+      meta:
+        grain: One row per synthetic order.
+        key: [order_id]
     columns:
       - name: order_id
         data_type: varchar
         description: The Shopify order ID.
+        config:
+          meta:
+            pii: false
+            identity: { kind: analytical, meaning: Identifies a synthetic order. }
+        data_tests: [unique, not_null]
       - name: order_date
         data_type: date
         description: The day the order was placed in the reporting time zone.
+        config: { meta: { pii: false, temporal: { kind: source_date } } }

@@ -143,6 +143,16 @@ async function refreshSchedule(kit: Kit): Promise<unknown> {
   return found;
 }
 
+async function applySchedule(kit: Kit, input: Record<string, unknown>): Promise<void> {
+  const as = kit.people.developer;
+  const plan = await kit.ok({ as, command: "load.schedule.preview", input });
+  const version = textAt(plan, "version");
+  if (version === undefined || !listAt(listAt(plan, "changes")[0], "next").length) {
+    throw new StepFailed("No version or upcoming starts in the schedule preview.");
+  }
+  await kit.ok({ as, command: "load.schedule.apply", input: { ...input, version } });
+}
+
 const scheduleSteps: Step[] = [
   {
     name: "Switch the pipe schedule on and see its next run",
@@ -155,6 +165,33 @@ const scheduleSteps: Step[] = [
         throw new StepFailed(`${schedule} isn't on with a next run.`);
       }
       return `${schedule} is on: ${textAt(now, "when") ?? "?"}.`;
+    },
+  },
+  {
+    name: "Verify a weekday calendar in Dagster and undo it",
+    run: async (kit) => {
+      const before = await refreshSchedule(kit);
+      const schedule = textAt(before, "name");
+      const rules = [{ start: "00:17", everyMinutes: 240, weekdays: [1, 2, 3, 4, 5] }];
+      await applySchedule(kit, {
+        changes: [{ load: LOAD, schedule, calendar: { rules, zone: "America/New_York" } }],
+      });
+      const active = await refreshSchedule(kit);
+      if (
+        at(active, "on") !== true ||
+        textAt(active, "cron") !== "17 0,4,8,12,16,20 * * 1,2,3,4,5" ||
+        textAt(active, "nextRunAt") === undefined
+      ) {
+        throw new StepFailed(
+          "Dagster did not switch the running pipe to four-hourly weekday starts at :17.",
+        );
+      }
+      await applySchedule(kit, { undo: "latest" });
+      const restored = await refreshSchedule(kit);
+      if (at(restored, "on") !== true || textAt(restored, "cron") !== textAt(before, "cron")) {
+        throw new StepFailed("Undo did not restore the original schedule.");
+      }
+      return "A running pipe switched to :17 every four hours on weekdays and back to its original timing.";
     },
   },
   {

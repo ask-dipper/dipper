@@ -4,19 +4,19 @@
 import { NOTHING } from "../strict.ts";
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
-import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { LoadList, LoadStarted, type Load, SettingValue, SwitchedLoad } from "../loads/runner.ts";
+import { LoadList, LoadStarted, SettingValue, SwitchedLoad } from "../loads/runner.ts";
 import { loadsOf } from "../loads/guard.ts";
 import { loadShown, loadsShown } from "../loads/shown.ts";
 import { withWaiting } from "../loads/waiting.ts";
+import { withWriteLock } from "../repo/lock.ts";
 
 export const loadList = defineCommand({
   name: "load.list",
   description:
     "Lists the loads that can be started: each one's name, what it does, the settings a run may be given, and how its last run went. A load brings one source's data into the lake, and names the dataset its rows land in where Dagster says.",
   guidance:
-    "Use for which loads there are, their schedules and settings, and how each last ran. Report each schedule from its own lastRun. A newer refresh, manual run or history load cannot clear a failed audit. Never use it for what is running or queued now: that is run.list.",
+    "Use for which loads there are, their schedules and settings, and how each last ran. A calendar on a schedule means load.schedule.preview can change its timing. Without a calendar, use only the advertised controls. Report each schedule from its own lastRun. A newer refresh, manual run or history load cannot clear a failed audit. Never use it for what is running or queued now: that is run.list.",
   input: NOTHING,
   output: LoadList,
   effects: "read",
@@ -69,32 +69,10 @@ export const loadStart = defineCommand({
   },
 });
 
-async function syncSiblings(
-  context: Context,
-  initial: Load,
-  change: { readonly load: string; readonly schedule: string; readonly on: boolean },
-): Promise<Load> {
-  const toggled = initial.schedules.find((each) => each.name === change.schedule);
-  if (toggled?.role === undefined) {
-    return initial;
-  }
-  const siblings = initial.schedules.filter(
-    (other) => other.name !== toggled.name && other.role !== undefined && other.on !== change.on,
-  );
-  let current = initial;
-  for (const sibling of siblings) {
-    current = await loadsOf(context).switchSchedule(
-      { load: change.load, schedule: sibling.name, on: change.on },
-      context.signal,
-    );
-  }
-  return current;
-}
-
 export const loadSchedule = defineCommand({
   name: "load.schedule",
   description:
-    "Switches one of a load's schedules on or off, for developers. A schedule that is on starts the load on its own at the times load.list gives; off, it never does. Changes only whether it runs, not when. Paired audit schedules switch with their refresh schedule. Returns the load as it now stands.",
+    "Switches one of a load's schedules on or off, for developers. A schedule that is on starts the load on its own at the times load.list gives; off, it never does. Changes only whether it runs, not when. Other switches stay as they are. An audit waits while its refresh is off. Switching off does not cancel a run already in progress. Returns the load as it now stands.",
   input: Type.Object(
     {
       load: Type.String({ description: "The load's name, as load.list gives it." }),
@@ -107,8 +85,12 @@ export const loadSchedule = defineCommand({
   effects: "write",
   role: "developer",
   run: async (change, context) => {
-    const initial = await loadsOf(context).switchSchedule(change, context.signal);
-    const load = await syncSiblings(context, initial, change);
+    const runner = loadsOf(context);
+    const load = await withWriteLock(
+      context.repoDir,
+      async () => runner.switchSchedule(change, context.signal),
+      { signal: context.signal },
+    );
     return { result: { load: await loadShown(context, load) } };
   },
 });

@@ -2,6 +2,7 @@
 // Whoever builds a command's context hands one to commands, as with the issue filer. The loads are
 // the Dagster jobs the stack marks as safe to start by hand (docs/dagster-conventions.md).
 import Type, { type Static } from "typebox";
+import { CalendarTiming } from "./calendar.ts";
 import { LoadRun } from "./run.ts";
 
 export { LoadRun } from "./run.ts";
@@ -36,6 +37,7 @@ export const LoadSchedule = Type.Object({
     Type.String({ description: "What the schedule's runs do, from Dagster." }),
   ),
   role: Type.Optional(ScheduleRole),
+  calendar: Type.Optional(CalendarTiming),
   when: Type.String({ description: "When it runs, in words, such as Daily at 6:00 AM." }),
   cron: Type.String({ description: "When it runs, as Dagster's cron line." }),
   timeZone: Type.Optional(Type.String({ description: "The time zone the cron line is read in." })),
@@ -145,6 +147,20 @@ export const Load = Type.Object({
         "The dataset its rows land in: the schema's name in the warehouse, such as raw_klaviyo. Unset when Dagster doesn't say.",
     }),
   ),
+  firstSchedule: Type.Optional(
+    Type.Object(
+      {
+        source: Type.String(),
+        connection: Type.Optional(Type.String()),
+        perTable: Type.Optional(Type.Literal(true)),
+        cadences: Type.Array(Type.String(), { minItems: 1 }),
+      },
+      {
+        description:
+          "This configured source can take its first schedule with source.schedule.add. For a per-table source this sets the connection default.",
+      },
+    ),
+  ),
   byDay: Type.Optional(
     Type.Boolean({
       description:
@@ -187,6 +203,13 @@ export const SwitchedLoad = Type.Object({ load: Load });
 export type Load = Static<typeof Load>;
 export type LoadList = Static<typeof LoadList>;
 export type LoadSchedule = Static<typeof LoadSchedule>;
+
+/** A raw-data load may supply a dependency even if it only runs by hand. */
+export function canPrecede(load: Load): boolean {
+  return (
+    load.dataset !== undefined || load.schedules.some((schedule) => schedule.calendar !== undefined)
+  );
+}
 export type SettingValue = Static<typeof SettingValue>;
 
 /** What starts one run. */

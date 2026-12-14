@@ -100,7 +100,7 @@ export const DRY_RUN = `mutation DryRun($selector: ScheduleSelector!, $at: Float
       evaluationResult {
         skipReason
         error { message }
-        runRequests { runConfigYaml tags { key value } }
+        runRequests { runConfigYaml assetSelection { path } tags { key value } }
       }
     }
     ... on ScheduleNotFoundError { message }
