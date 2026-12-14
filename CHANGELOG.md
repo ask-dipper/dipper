@@ -10,9 +10,13 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - An app's editing header is two rows instead of four. Edit, Done, Undo, Review and Publish end the title row, a sketch's placeholder count sits beside the Draft mark and opens its counts, Promote all and "Add page callout", and the filters keep their own row with App context. Upgrade step: none.
 
+- Ask Dipper how to do a task or what it can do for you. `docs.search` finds articles and commands available on your connection. `docs.get` reads the same articles as the docs site, which opens from Docs in the avatar menu and matches the version you run. Upgrade step: none.
+
 - Data health no longer lists Lake Move and Lake Rollback as loads, so nobody starts a lake move with Run now. Upgrade step: none.
 
 - Breaking: Discover shows active connectors first, then groups the rest by key status. Connector listings now include a `connector` summary with `active`, `total` and `key`. Their `status` reports key presence instead of unused counts. Upgrade step: reload open Discover tabs, allow the new field in strict catalogue readers and use `connector.get` for source dependencies.
+
+- Suggested notes show the wording and who can see it, followed by Save note, Edit, and Dismiss. Upgrade step: none.
 
 - Data health shows the frequency you choose while it saves. If saving fails, you can retry
   beside the schedule. An off schedule stays off if its new frequency fails to save.

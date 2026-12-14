@@ -47,11 +47,16 @@ test("shows who is viewing, the pages that exist, the modes, and Sign out", asyn
     "Context health",
     "Alerts",
     "Settings",
+    "Docs",
     "Light",
     "Dark",
     "System",
     "Sign out",
   ]);
+  // The docs this server ships open beside the app, so the person keeps their place.
+  const docs = screen.getByRole("menuitem", { name: "Docs" });
+  expect(docs.getAttribute("href")).toBe("/docs/");
+  expect(docs.getAttribute("target")).toBe("_blank");
 });
 
 test("shows the name above the email, and initials from the name", async () => {
@@ -133,6 +138,7 @@ test("someone who didn't sign in, on a developer's machine, has no Sign out", as
     "Context health",
     "Alerts",
     "Settings",
+    "Docs",
     "Light",
     "Dark",
     "System",

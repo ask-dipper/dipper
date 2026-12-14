@@ -33,6 +33,8 @@
     "web:chat": "stack/web.sh --chat",
     "workbook:verify": "node scripts/workbook/verify.ts",
     "storybook": "pnpm --filter @dipper/ui run storybook",
+    "docs:build": "pnpm --filter @dipper/ui run docs:build",
+    "docs:preview": "pnpm --filter @dipper/ui run docs:preview",
     "tunnel": "scripts/tunnel.sh",
     "acme": "L=\"$HOME/.dipper/acme\" && mkdir -p \"$L\" && (cd fixtures/client/generator && uv run --locked --group acme python -m acme_seed.load \"$L\") && export DIPPER_DUCKLAKE_CATALOG=\"$L/catalog.duckdb\" DIPPER_LAKE_DATA_PATH=\"$L/data\" && cd fixtures/client/transform && uv run --locked --group acme dbt build --quiet --target-path \"$L/dbt\"",
     "acme:repo": "node scripts/acme-repo.ts \"$HOME/.dipper/acme/repo\"",

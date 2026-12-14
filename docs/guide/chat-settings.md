@@ -1,29 +1,49 @@
 ---
-title: Choosing how much Dipper thinks
+title: Choose how much Dipper thinks
 for: everyone
 commands: []
 ---
 
-# Choosing how much Dipper thinks
+# Choose how much Dipper thinks
 
-## What you get
+You can trade speed for care. For “How many orders yesterday?” a quick reply is
+fine. For “Why did our refund rate double in March?” it’s worth letting Dipper
+think longer and check more before it answers. The thinking level sets that
+balance for each conversation.
 
-Choose a quicker reply for a simple question or give Dipper more time to check a difficult one.
+**Who can do this:** Anyone using chat can choose a thinking level when the AI model your workspace
+uses offers a choice. A separate speed control exists for developers on some
+local setups. Most people never see it.
 
-## Who can do it
+## Set the thinking level
 
-Anyone using chat can choose a thinking level when the AI model offers a choice.
+1. At the bottom of the chat box, open the thinking level menu — it shows the
+   current level, normally **High** for a new conversation.
+2. Pick a level closer to **Faster** or **Deeper**. Your next message uses the
+   new setting, and you can switch again at any point in the chat.
 
-## Steps
+## Change response speed
 
-1. Open the thinking level in the ask box. A new conversation normally starts at High.
-2. Pick a level toward Faster or Deeper. Your next message uses that level.
-3. On supported local Codex chats, a Developer can also click the bolt at the top of the chat to step through the speeds the AI model offers: Standard, Fast, and Ultrafast on some models where your workspace has turned it on. The bolt turns orange at Fast and fills in at Ultrafast. A new conversation starts at Standard, and the speed does not change the thinking level. Faster speeds can use more of your Codex allowance, and a Codex plan without Ultrafast answers at Standard.
+Developers running a supported local Codex chat also see a bolt icon at the top
+of the conversation. Click it to cycle through **Standard**, **Fast** and, where
+enabled, **Ultrafast**. The bolt turns orange for Fast and fills in for
+Ultrafast. Speed and thinking level are independent, so changing one leaves the
+other alone.
 
-## What changes and where
+## How far your choice reaches
 
-The choice stays with this conversation when you reopen it. A new conversation starts with the workspace default. Deeper thinking can use more of the monthly allowance; neither setting raises the limit.
+Both settings belong to the conversation you’re in, including when you reopen it
+later. They never affect your other chats or anyone else’s — new chats always
+start at the workspace’s default thinking level and Standard speed.
 
-## If it goes wrong
+Deeper thinking can use more of your workspace’s monthly AI allowance, and
+faster replies can use more of a Codex allowance. Neither setting raises a cap.
 
-If there is no thinking picker, the current model offers no choice. Choosing a level does not switch models.
+## Good to know
+
+- **There’s no thinking level control.** The current model offers only one
+  level. Choosing a level never switches models.
+- **Deeper answers aren’t better.** Thinking longer doesn’t fix a vague
+  question. Name the metric, the period and the comparison you want.
+- **Ultrafast isn’t offered or doesn’t speed things up.** Your Codex plan may
+  not support it. Replies then come at Standard speed.

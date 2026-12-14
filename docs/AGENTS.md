@@ -5,9 +5,12 @@ Docs for people who run or use Dipper. The spec lives in `concept/`, not here. T
 
 - `guide/` is the guide people read and the agent reads through `guide.list` and `guide.get`
   ([concept/guide.md](../concept/guide.md)). Every page has front matter (`title`, `for:
-  everyone` or `developers`, `commands`) and the same five headings in order: What you get, Who
-  can do it, Steps, What changes and where, If it goes wrong. A test fails a page that breaks
-  this, or that names a command it doesn't list.
+  everyone` or `developers`, `commands`), then its title and an opening paragraph with no heading.
+  After that, use `##` headings that name the page's own tasks, and end with Troubleshooting only
+  when there are genuine failures or fixes to offer. A paragraph that starts `**Who can do this:**`
+  or `**Warning:**` becomes a callout card on the website (task guides include `**Who can do this:**`
+  after their opening; overview and triage pages may omit it). A test fails a page that breaks this,
+  or that names a command it doesn't list.
 - Guide pages are in plain words for someone who has never built a data pipeline, and cover only
   what a person does in Dipper; running Pipelines by hand belongs in Pipelines' docs. Only
   guide pages go in `guide/`: every `.md` there becomes one.

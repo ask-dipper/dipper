@@ -6,7 +6,7 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { DropdownMenuItem, DropdownMenuSeparator } from "../../../vendor/shadcn/dropdown-menu.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { ActionDialog } from "../../components/action-dialog.tsx";
-import { MarkdownText } from "../../components/markdown.tsx";
+import { AnswerMarkdown } from "../../chat/messages.tsx";
 import { MENU_ITEM, MoreMenu } from "../../components/more-menu.tsx";
 import { useAction } from "../../data/action.ts";
 import { reportWrote } from "../../data/change-signal.ts";
@@ -79,7 +79,7 @@ function History({ note, timezone }: Props) {
                 </span>
               </div>
               {rev.revision !== note.revision && (
-                <MarkdownText text={rev.body} className="max-w-[68ch] text-[13px] text-fg-2" />
+                <AnswerMarkdown text={rev.body} className="max-w-[68ch] text-[13px] text-fg-2" />
               )}
               <RevisionChecks checks={rev.checks} timezone={timezone} />
             </div>
@@ -254,7 +254,7 @@ export function Reader({
         </p>
       )}
       <div className="border-t border-line-faint pt-5">
-        <MarkdownText text={note.body} className={PROSE} />
+        <AnswerMarkdown text={note.body} className={PROSE} />
       </div>
       <Evidence note={note} timezone={timezone} />
       <div className="border-t border-line-faint pt-4">

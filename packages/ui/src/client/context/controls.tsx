@@ -76,7 +76,7 @@ export function ReviewDays({
           {n} days
         </Button>
       ))}
-      <label className="inline-flex items-center gap-2">
+      <label className="inline-flex items-center gap-2 whitespace-nowrap">
         Days
         <input
           type="number"

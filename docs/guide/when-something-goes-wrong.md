@@ -1,38 +1,64 @@
 ---
-title: When something goes wrong
+title: Troubleshoot a run
 for: developers
 commands: [run.list, run.get, run.logs, source.pipe.get, source.pipe.diagnose, source.pipe.diagnose.get, draft.check.get, warehouse.query]
 ---
 
-# When something goes wrong
+# Troubleshoot a run
 
-## What you get
+A run failed, or it’s been waiting all morning. This page takes you from the
+symptom to the likely cause and the next thing to try. You don’t have to read
+logs yourself — Dipper can read them and explain what they say. Anyone can
+[see runs and their status](runs-and-the-queue.md); reading detailed logs,
+testing connectors and fixing drafts takes a developer.
 
-A place to start from what you see.
+## Find the run
 
-## Who can do it
+Open **Data health** from your account menu and find the run on the **Runs**
+timeline. Then jump to the section below that matches what you see.
 
-Developers. Everyone can see what is running.
+## A load is waiting
 
-## Steps
+It’s probably in line. Check which run is ahead of it. If that run has been
+going far longer than usual, ask Dipper about that one instead.
 
-| What you see | Likely cause | What to do |
-| --- | --- | --- |
-| "Loads aren't set up" or "Sources aren't set up" | This workspace has no loading service connected | Ask whoever hosts your Dipper |
-| A run stays queued | A longer run is ahead of it | `run.list` names it. Wait, or cancel what is ahead |
-| A load finished at once with no rows | The schedule's start is in the future, or nothing was new | `run.logs` shows what it read |
-| A load failed | The tool answered with an error, refused the key, or the connector asks for the wrong thing | `run.get` gives the reason: the step that failed and, for a refused request, the status code and what the tool said. `run.logs` has the rest |
-| A connector you built keeps failing | The tool is down, or it changed | `source.pipe.get` shows how the connector is set up. `source.pipe.diagnose` tries it now into a test area, without touching the load or its schedule, and `source.pipe.diagnose.get` says what came back |
-| A test load failed | The tool refused the key, or an address isn't on the connector's list | `run.logs`, then fix the draft and test again |
-| A table's check failed | Something the table must say is missing, or the SQL is wrong | `draft.check.get`, then `run.logs`. For a failed test, a developer asks which rows fail it, and `warehouse.query` reads them |
-| A new load doesn't appear | The loading service didn't pick up the change | Dipper undoes the change and says why. Try again once that is fixed |
-| No "As of" | See [Freshness](freshness.md) | |
-| You are told a developer does this | Building takes the developer role | Ask an admin to give you the role, or a developer to do the step |
+## A load finished but brought nothing in
 
-## What changes and where
+Ask “What did the last Shopify orders load read?” There are two ordinary
+explanations. There may have been nothing new since the last load. Or the
+load’s start date may be in the future, so there’s nothing for it to fetch yet.
 
-Nothing.
+## A load failed
 
-## If it goes wrong
+1. Open the failed run and see which step stopped.
+2. Ask Dipper for the error, including what the tool itself replied. A refusal
+   from the tool usually means an expired or wrong access key, or a key without
+   permission for that data.
+3. If the key is the problem, replace it in the [connection form](connect-a-tool.md).
+   Never paste a key into chat.
 
-If none of this fits, tell Dipper what you see. It reads the run's log and says what it shows.
+For a [connector you built](build-a-connector.md), ask Dipper to check its
+published settings and run a test load. The test writes to a separate test
+area, so your live data and schedule aren’t touched. If a draft connector’s
+test fails, check that the tool’s address is on the approved list and that the
+key works, then fix the draft and test again.
+
+## A table check failed
+
+When you [reshape a table](shape-tables.md), Dipper checks the draft before you
+can publish it. Ask for the check’s results. The usual causes are a missing
+description, a mistake in the SQL or a test that some rows failed. For a failed
+test, ask which rows failed. A few examples usually point straight at the
+problem. Fix the draft and check it again.
+
+## Other problems
+
+- **Dipper says loads or sources aren’t set up.** Data loading isn’t connected
+  for your workspace. Ask whoever hosts it.
+- **A source you just added disappeared.** If the loading service can’t read
+  a new source, Dipper undoes the addition. Fix the problem it reported, then
+  add the source again.
+- **The run succeeded but a chart has no As of time.** [Check freshness](freshness.md)
+  separately.
+- **You’re told a developer is required.** Ask a developer to make the change,
+  or ask an admin to review [your role](access.md).

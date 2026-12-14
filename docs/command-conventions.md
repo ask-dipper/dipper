@@ -24,6 +24,21 @@ namespace, put it in one task in `packages/cli/src/help.ts` so people can find i
 
 ## Find a command from a task
 
+Search Dipper's own docs first if you know the task but not the command. For example:
+
+```sh
+dipper docs.search '{"query":"publish a dashboard"}'
+dipper docs.get '{"name":"build-an-app"}'
+```
+
+`docs.search` returns up to six articles and six matching commands. Omit the query
+to list readable articles. `docs.get` returns the same Markdown a person reads
+on the site, with related commands listed separately. Developer articles in these
+commands require a developer or support account. The command hints respect the
+person's role and connection, including a read-only connection. Check setup,
+access to the particular item and the command's input before acting.
+`guide.list` and `guide.get` still work for callers using the original guide format.
+
 - **Query revenue.** Start under Query and analyze data. `dipper help discover` shows how to find
   the measure by its name. Pass the measure that comes back to `query.run`; `dipper help query.run`
   shows an example.

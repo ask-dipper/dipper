@@ -4,7 +4,7 @@
 import { InspectButton } from "../inspection.tsx";
 import { pathOf, type Metric } from "@dipper/core/browser";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
-import { createContext, useContext, type ReactElement, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactElement, type ReactNode } from "react";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "../../vendor/shadcn/hover-card.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
 import { Link } from "../navigation/location.tsx";
@@ -21,8 +21,17 @@ const NONE: Metrics = new Map();
 const MetricsContext = createContext<Metrics>(NONE);
 export const MetricsProvider = MetricsContext.Provider;
 
-/** The metrics the person can query. None where the chat isn't set up. */
+/** The metrics the person can query, shared by apps, chat and Context. */
 export const useMetrics = (): Metrics => useContext(MetricsContext);
+
+/** Unlisted metrics can be linked directly, but never suggested as questions or mentions. */
+export function useListedMetrics(): Metrics {
+  const metrics = useMetrics();
+  return useMemo(
+    () => new Map([...metrics].filter(([, metric]) => metric.unlisted !== true)),
+    [metrics],
+  );
+}
 
 /** What a metric means, as the Metrics page says it. */
 export function MetricCard({ metric }: { readonly metric: Metric }): ReactNode {
