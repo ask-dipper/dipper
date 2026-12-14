@@ -47,6 +47,24 @@ describe("load.list", () => {
       result: { loads: [ORDERS] },
     });
   });
+
+  it("lists only the dbt build and source loads, never another job Dagster marks startable", async () => {
+    const loads = runner();
+    const job = (name: string): Load => ({ ...ORDERS, name, title: name, schedules: [] });
+    loads.list.mockResolvedValue([
+      job("bigquery_estimate"),
+      job("dbt_build"),
+      job("lake_move"),
+      job("lake_rollback"),
+      ORDERS,
+      job("a_maintenance_job_pipelines_adds_later"),
+    ]);
+    // toMatchObject holds arrays to their length, so a third load fails it.
+    expect(await runCommand("load.list", {}, as("sam@acme.com", loads))).toMatchObject({
+      ok: true,
+      result: { loads: [{ name: "dbt_build" }, { name: "shop_orders_load" }] },
+    });
+  });
 });
 
 describe("load.start", () => {

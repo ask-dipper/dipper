@@ -16,6 +16,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Data health no longer lists Lake Move and Lake Rollback as loads, so nobody starts a lake move with Run now. Upgrade step: none.
 
+- The Loads card shows only Build models above the sources table. `load.list` now lists only the dbt build and loads of a source, so BigQuery Estimate and any other maintenance job, including ones Pipelines adds later, never show as a load or offer Run now. Upgrade step: none.
+
 - Breaking: Discover shows active connectors first, then groups the rest by key status. Connector listings now include a `connector` summary with `active`, `total` and `key`. Their `status` reports key presence instead of unused counts. Upgrade step: reload open Discover tabs, allow the new field in strict catalogue readers and use `connector.get` for source dependencies.
 
 - Suggested notes show the wording and who can see it, followed by Save note, Edit, and Dismiss. Upgrade step: none.

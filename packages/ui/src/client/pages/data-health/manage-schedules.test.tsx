@@ -88,10 +88,11 @@ function show(developer = true, value: Calendar = {}) {
   return { previewSchedules, applySchedules, addSchedule };
 }
 
-test("maintenance actions are not everyday loads; manual reporting jobs remain", async () => {
+test("only Build models and source loads show: maintenance and other manual jobs never do", async () => {
   show(false);
   const card = within(screen.getByRole("region", { name: "Loads" }));
-  expect(await card.findByText("weekly_report")).toBeDefined();
+  await card.findByRole("table");
+  expect(card.queryByText("weekly_report")).toBeNull();
   expect(card.queryByText("lake_move")).toBeNull();
   expect(card.queryByText("lake_rollback")).toBeNull();
   expect(card.queryByRole("button", { name: "Manage schedules" })).toBeNull();

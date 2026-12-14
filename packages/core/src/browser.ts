@@ -360,7 +360,6 @@ export { UsageStatus } from "./usage/status.ts";
 export { PipelinesVersion, StackInfo, ToolkitRelease } from "./toolkit/schema.ts";
 export { Rated, Rating } from "./feedback/feedback.ts";
 export { Freshness } from "./sources/freshness.ts";
-export { STORAGE_MAINTENANCE } from "./loads/pipelines-jobs.ts";
 export {
   baseWindow,
   hasCustomTiming,
@@ -385,6 +384,7 @@ export {
 } from "./loads/history-plan.ts";
 export { TrimPreview, TrimStatus } from "./loads/history-trim.ts";
 export { loadTitle, scheduleTitle } from "./loads/titles.ts";
+export { placeOfLoad } from "./loads/listable.ts";
 export { OneRun, RunCanceled, RunHistory } from "./loads/run-reader.ts";
 export { withinHistory } from "./dagster/run-window.ts";
 export { CadenceSet, cadenceAdvice, cadenceInWords } from "./loads/cadence.ts";

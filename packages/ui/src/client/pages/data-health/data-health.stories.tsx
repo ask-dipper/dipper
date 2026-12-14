@@ -142,6 +142,28 @@ export const LoadsNotConnected: Story = {
   },
 };
 
+/** Maintenance jobs a server lists beside the loads never show: only Build models sits above the table. */
+export const MaintenanceJobsHidden: Story = {
+  args: {
+    api: sampleApi({
+      calendar,
+      listLoads: async () =>
+        Promise.resolve({
+          loads: [
+            ...["bigquery_estimate", "lake_move", "lake_rollback"].map((name) => ({
+              name,
+              title: name,
+              location: "ops",
+              settings: [],
+              schedules: [],
+            })),
+            ...ACME_LOADS.loads,
+          ],
+        }),
+    }),
+  },
+};
+
 /** A Dagster with nothing to start. */
 export const NothingToList: Story = {
   args: {

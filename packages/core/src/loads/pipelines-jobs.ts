@@ -6,9 +6,6 @@
 /** Pipelines' build of the client's dbt project. */
 export const DBT_BUILD_JOB = "dbt_build";
 
-/** Keep storage operations out of Data health even on older servers that still list them. */
-export const STORAGE_MAINTENANCE: ReadonlySet<string> = new Set(["lake_move", "lake_rollback"]);
-
 /** Each Pipelines non-load job and its plain-English title. */
 export const NON_LOAD_JOBS = {
   dbt_check: "Model check",

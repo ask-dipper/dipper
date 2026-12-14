@@ -7,8 +7,8 @@ import { ApiError } from "../../api.ts";
 import { Problem } from "../../states/problem.tsx";
 import {
   hasCustomTiming,
+  placeOfLoad,
   runsAt,
-  STORAGE_MAINTENANCE,
   type ListedDraft,
   type LoadList,
 } from "@dipper/core/browser";
@@ -80,7 +80,7 @@ export function LoadsCard(props: LoadsCardProps): ReactNode {
   const groups = useGroupToggles();
   const everyday =
     load.state === "loaded"
-      ? shown(load.value.loads.filter((each) => !STORAGE_MAINTENANCE.has(each.name)))
+      ? shown(load.value.loads.filter((each) => placeOfLoad(each) !== undefined))
       : [];
   const manager = useScheduleManager(everyday, changes, say);
   return (
