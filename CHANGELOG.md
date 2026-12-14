@@ -12,6 +12,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Breaking: Discover shows active connectors first, then groups the rest by key status. Connector listings now include a `connector` summary with `active`, `total` and `key`. Their `status` reports key presence instead of unused counts. Upgrade step: reload open Discover tabs, allow the new field in strict catalogue readers and use `connector.get` for source dependencies.
 
+- Suggested notes show the wording and who can see it, followed by Save note, Edit, and Dismiss. Upgrade step: none.
+
 - Data health shows the frequency you choose while it saves. If saving fails, you can retry
   beside the schedule. An off schedule stays off if its new frequency fails to save.
 

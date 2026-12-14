@@ -1,10 +1,12 @@
 // What the shell reads as it opens: each list once, shared by everything that shows it.
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "bun:test";
-import type { Session } from "../api.ts";
+import { ACME_METRICS } from "../../../stories/sample-metrics.ts";
+import { api, type Session } from "../api.ts";
+import { MetricTag } from "../chat/metric-tag.tsx";
 import { fakeChatApi, NO_CHAT } from "../../../test/client/chat/fake-chat-api.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";
-import type { ChatApi } from "../chat/chat-api.ts";
+import { chatApi, type ChatApi } from "../chat/chat-api.ts";
 import type { Route } from "../navigation/router.tsx";
 import { Shell } from "./shell.tsx";
 
@@ -23,6 +25,10 @@ const SAM: Session = {
 const ROUTES: readonly Route[] = [
   { path: "/", page: () => <main>Home page</main> },
   { path: "/apps/:id", page: () => <main>Sales</main> },
+  ...["/context", "/context-health"].map((path) => ({
+    path,
+    page: () => <MetricTag member="sales.net_revenue">Net revenue</MetricTag>,
+  })),
 ];
 
 function show(chat: ChatApi, path = "/") {
@@ -77,6 +83,46 @@ test("the chat's starters name the apps its @ menu read, without reading app.lis
   });
   expect(places).toHaveBeenCalledTimes(1);
   expect(listApps).not.toHaveBeenCalled();
+});
+
+test.each(["/context", "/context-health", "/context/?note=example", "/context-health/"])(
+  "shows metric cards on %s without enabling chat",
+  async (path) => {
+    const metrics = vi.fn(async () => Promise.resolve(ACME_METRICS.metrics));
+    const skills = vi.fn(NO_CHAT.skills);
+    show({ ...NO_CHAT, metrics, skills }, path);
+    expect(await screen.findByRole("button", { name: "Net revenue" })).toBeTruthy();
+    expect(metrics).toHaveBeenCalledOnce();
+    expect(skills).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Ask" })).toBeNull();
+  },
+);
+
+test("returning to a note removes the metric card when access has changed", async () => {
+  const metrics = vi.fn(async () => Promise.resolve(ACME_METRICS.metrics));
+  show({ ...NO_CHAT, metrics }, "/context");
+  expect(await screen.findByRole("button", { name: "Net revenue" })).toBeTruthy();
+  metrics.mockResolvedValue([]);
+  fireEvent.focus(window);
+  await waitFor(() => {
+    expect(screen.queryByRole("button", { name: "Net revenue" })).toBeNull();
+  });
+  expect(screen.getByText("Net revenue")).toBeTruthy();
+});
+
+test("an explicit note link can open a permitted unlisted metric", async () => {
+  const unlisted: typeof ACME_METRICS.metrics = ACME_METRICS.metrics.map((metric) => ({
+    ...metric,
+    unlisted: true,
+  }));
+  vi.spyOn(api, "listMetrics").mockImplementation(async (options) =>
+    Promise.resolve({
+      ...ACME_METRICS,
+      metrics: options?.include_unlisted === true ? unlisted : [],
+    }),
+  );
+  show({ ...NO_CHAT, metrics: chatApi.metrics }, "/context");
+  expect(await screen.findByRole("button", { name: "Net revenue" })).toBeTruthy();
 });
 
 test("without the chat, the shell reads no apps", async () => {
