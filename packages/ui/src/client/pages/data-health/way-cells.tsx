@@ -19,6 +19,7 @@ type OneSchedule = OneLoad["schedules"][number];
 
 /** What a developer does from a row, once they have asked to. */
 export interface LoadEdits {
+  readonly schedules: ReadonlyMap<string, { readonly edit: ScheduleEdit; readonly error?: string }>;
   readonly changeSchedule: (
     load: string,
     schedule: OneSchedule,
@@ -229,6 +230,7 @@ function AuditStatus({
   readonly refreshOn: boolean;
   readonly edits: LoadEdits | undefined;
 }): ReactNode {
+  const saving = edits?.schedules.get(rowKey(load.name, schedule.name));
   const status = (
     <span className={schedule.on ? "text-foreground" : "text-fg-3"}>
       {schedule.on ? schedule.when : "Off"}
@@ -242,12 +244,13 @@ function AuditStatus({
       {status}
       <button
         type="button"
+        disabled={saving !== undefined && saving.error === undefined}
         aria-label={`Sync ${load.title} ${schedule.title}`}
         onClick={() => {
           void edits.changeSchedule(load.name, schedule, { on: refreshOn });
         }}
         className={cn(
-          "rounded border border-border-strong px-1.5 py-0.5 text-[11px] font-medium text-fg-2 transition-colors hover:bg-hover hover:text-foreground",
+          "rounded border border-border-strong px-1.5 py-0.5 text-[12.5px] font-medium text-fg-2 transition-colors hover:bg-hover hover:text-foreground",
           "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
         )}
       >
@@ -266,21 +269,44 @@ function Often({ load, way, edits }: OftenProps): ReactNode {
     schedule.role === "daily_audit" || schedule.role === "weekly_audit"
       ? load.schedules.find((each) => each.role === "refresh")
       : undefined;
-  if (pairedRefresh !== undefined) {
+  const state = edits?.schedules.get(rowKey(load.name, schedule.name));
+  const picker = () => {
+    if (pairedRefresh !== undefined) {
+      return (
+        <AuditStatus load={load} schedule={schedule} refreshOn={pairedRefresh.on} edits={edits} />
+      );
+    }
+    if (edits === undefined) {
+      return <HowOftenWord schedule={schedule} />;
+    }
     return (
-      <AuditStatus load={load} schedule={schedule} refreshOn={pairedRefresh.on} edits={edits} />
+      <HowOften
+        label={`How often ${load.title} ${schedule.title} runs`}
+        schedule={schedule}
+        advise={load.origin === "library"}
+        pending={state?.error === undefined ? state?.edit : undefined}
+        change={async (edit) => edits.changeSchedule(load.name, schedule, edit)}
+      />
     );
-  }
-  if (edits === undefined) {
-    return <HowOftenWord schedule={schedule} />;
-  }
+  };
   return (
-    <HowOften
-      label={`How often ${load.title} ${schedule.title} runs`}
-      schedule={schedule}
-      advise={load.origin === "library"}
-      change={async (edit) => edits.changeSchedule(load.name, schedule, edit)}
-    />
+    <>
+      {picker()}
+      {state?.error === undefined || edits === undefined ? null : (
+        <div className="whitespace-normal wrap-anywhere text-[13px] leading-5">
+          <span role="alert" className="text-bad">
+            {state.error}
+          </span>{" "}
+          <button
+            type="button"
+            className="font-medium underline underline-offset-2"
+            onClick={() => void edits.changeSchedule(load.name, schedule, state.edit)}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 

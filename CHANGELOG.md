@@ -8,6 +8,9 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Data health shows the frequency you choose while it saves. If saving fails, you can retry
+  beside the schedule. An off schedule stays off if its new frequency fails to save.
+
 ## 0.7.9
 
 - Discover describes trial conditions using the reader’s metric labels. `example.create`, `example.get` and `example.share` can return `conditionInWords`. <!-- repairs 9e8856bab01f1bd64d749b397e2c11934aaa611c --> Upgrade step: none.
