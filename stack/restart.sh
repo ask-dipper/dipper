@@ -224,11 +224,13 @@ maintenance_port=
 maintenance_pid=
 maintenance_kind=restart
 remember_web() {
-  local previous
+  local previous target=$dipper_version
+  # /version reports just the first twelve digits of the nightly commit.
+  if [[ $target == nightly-* ]]; then target=nightly-${dipper_commit:0:12}; fi
   [[ $1 =~ ^http://127\.0\.0\.1:([0-9]+)/?$ ]] || return 0
   maintenance_port=${BASH_REMATCH[1]}
   previous=$(curl --fail --silent --max-time 2 "${1%/}/version" || true)
-  if [[ $previous =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $previous != "$dipper_version" ]]; then
+  if [[ $previous =~ ^([0-9]+\.[0-9]+\.[0-9]+|nightly-[0-9a-f]{12})$ && $previous != "$target" ]]; then
     maintenance_kind=update
   fi
 }

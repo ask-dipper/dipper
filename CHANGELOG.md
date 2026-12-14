@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Visitors see Dipper’s pond during planned updates and restarts. Their page reopens automatically when Dipper is back. Upgrade step: none.
+
 - Hosts can opt a client into `DIPPER_VERSION=nightly` and see the running commit in Settings → Stack and at `/version`. New and existing clients keep their numbered versions by default. Upgrade step: none.
 
 ## 0.7.9

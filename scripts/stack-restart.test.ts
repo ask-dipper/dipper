@@ -156,7 +156,10 @@ if [[ "$*" == "--filter @dipper/ui build" ]]; then
 fi
 if [[ $1 == web:chat ]]; then echo $$ >"$HOME/listener"; sleep 4; fi`,
   );
-  await stub(join(bin, "node"), `if [[ -d $HOME/dipper/packages ]]; then exec "${NODE}" "$@"; fi`);
+  await stub(
+    join(bin, "node"),
+    `if [[ -d $HOME/dipper/packages/ui ]]; then exec "${NODE}" "$@"; fi`,
+  );
   await stub(join(bin, "lsof"), '[[ -s $HOME/listener ]] && cat "$HOME/listener"');
   // Dagster's answer is the file runs.json; any other address answers as if the web app is up.
   await stub(
@@ -346,9 +349,20 @@ describe("pnpm client:restart", () => {
     it.each([
       ["1.1.0", "Dipper is updating"],
       ["1.2.0", "Dipper will be back shortly"],
+      ["nightly-0123456789ab", "Dipper is updating"],
+      ["same nightly", "Dipper will be back shortly"],
     ])(
       "serves the pond on the previous service address during a restart from %s",
       async (version, heading) => {
+        let previous = version;
+        if (version === "same nightly") {
+          gitIn(dipper, ["tag", "nightly"]);
+          previous = `nightly-${gitIn(dipper, ["rev-parse", "HEAD"]).slice(0, 12)}`;
+          await writeFile(
+            join(client, "dipper.env"),
+            `DIPPER_VERSION=nightly\nDIPPER_HOST=${HOST}\nDIPPER_WEB_SERVICE=${service}\n`,
+          );
+        }
         const socket = createServer();
         await new Promise<void>((done) => socket.listen(0, "127.0.0.1", done));
         const address = socket.address();
@@ -358,10 +372,10 @@ describe("pnpm client:restart", () => {
         }
         const url = `http://127.0.0.1:${String(address.port)}`;
         await writeFile(join(home, "proc/4242/environ"), `DIPPER_WEB_URL=${url}\0`);
-        await symlink(join(ROOT, "packages"), join(dipper, "packages"));
+        await symlink(join(ROOT, "packages/ui"), join(dipper, "packages/ui"));
         await stub(
           join(bin, "curl"),
-          `if [[ $* == */version ]]; then echo ${version}; elif [[ $* == */graphql ]]; then cat "$HOME/runs.json"; fi`,
+          `if [[ $* == */version ]]; then echo ${previous}; elif [[ $* == */graphql ]]; then cat "$HOME/runs.json"; fi`,
         );
         const pnpm = join(bin, "pnpm");
         await writeFile(
@@ -369,7 +383,17 @@ describe("pnpm client:restart", () => {
           `${await readFile(pnpm, "utf8")}
 if [[ $1 == stack ]]; then
   node --input-type=module -e '
-    const page = await fetch("${url}/apps/report?year=2025", { headers: {accept: "text/html"} });
+    import { setTimeout } from "node:timers/promises";
+    async function visit(attempts) {
+      try {
+        return await fetch("${url}/apps/report?year=2025", { headers: {accept: "text/html"} });
+      } catch (error) {
+        if (attempts === 0) throw error;
+        await setTimeout(50);
+        return visit(attempts - 1);
+      }
+    }
+    const page = await visit(20);
     const health = await fetch("${url}/healthz");
     console.log(page.status, health.status, await page.text());' >"$HOME/visitor"
 fi`,
