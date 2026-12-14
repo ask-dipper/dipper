@@ -195,8 +195,7 @@ function scheduledWindows({ value, cron }: CalendarTiming) {
   const rules = value.rules ?? [baseWindow(cron)];
   // Resetting a daily or weekly preset restores Dagster's native behavior:
   // a missing local start runs at the end of the gap. Calendar windows skip it.
-  const preset =
-    Object.keys(value).every((key) => key === "pauseUntil") && rules[0]?.everyMinutes === undefined;
+  const preset = Object.keys(value).every((key) => key === "pauseUntil");
   return { rules, preset };
 }
 
@@ -214,6 +213,28 @@ function startAt(local: number, clock: Intl.DateTimeFormat, preset: boolean) {
   return undefined;
 }
 
+/** Native sub-daily presets run in both folds, in elapsed-time order.
+ * Walking real minutes also handles half-hour offset changes. */
+function intervalStarts(
+  timing: CalendarTiming,
+  now: Date,
+  count: number,
+  start: string,
+  every: number,
+): string[] {
+  const { clock, from } = bounds(timing, now);
+  const first = Math.ceil(from / MINUTE) * MINUTE;
+  const offset = minute(start);
+  const found: string[] = [];
+  const limit = first + (count + 1) * DAY * MINUTE;
+  for (let at = first; at < limit && found.length < count; at += MINUTE) {
+    if ((wall(at, clock) / MINUTE - offset) % every === 0) {
+      found.push(new Date(at).toISOString());
+    }
+  }
+  return found;
+}
+
 /** Instants strictly after now. Dependency checks are not scheduled starts. */
 export function possibleStarts(timing: CalendarTiming, now: Date, count: number): string[] {
   const { value } = timing;
@@ -221,10 +242,22 @@ export function possibleStarts(timing: CalendarTiming, now: Date, count: number)
     return [];
   }
   const { rules, preset } = scheduledWindows(timing);
+  const [base] = rules;
+  if (preset && base?.everyMinutes !== undefined) {
+    return intervalStarts(timing, now, count, base.start, base.everyMinutes);
+  }
   if (rules.every((rule) => rule.enabled === false)) {
     return [];
   }
-  const { clock, from, shift, first, excluded } = bounds(timing, now);
+  return windowStarts(bounds(timing, now), count, rules, preset);
+}
+
+function windowStarts(
+  { clock, from, shift, first, excluded }: ReturnType<typeof bounds>,
+  count: number,
+  rules: readonly CalendarWindow[],
+  preset: boolean,
+) {
   const starts = dayTimes(rules);
   const found: string[] = [];
   // Even a rule for the 31st recurs within 62 days.

@@ -80,7 +80,8 @@ function Review({ plan }: { readonly plan: CalendarPreview }): ReactNode {
       ))}
       <p className="pt-3 text-xs text-fg-2">
         Custom windows skip missing times and use the later occurrence of a repeated time. A daily
-        or weekly preset can run at the end of a clock gap.
+        or weekly preset can run at the end of a clock gap. Hourly and more frequent presets run in
+        both occurrences of a repeated hour.
       </p>
     </div>
   );

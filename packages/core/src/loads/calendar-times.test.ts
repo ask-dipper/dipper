@@ -43,6 +43,14 @@ describe("wall-clock load times", () => {
     }
   });
 
+  it("keeps both hourly preset ticks through a fall clock change after a hold", () => {
+    expect(next({ pauseUntil: "2026-11-01T05:00:00Z" }, "2026-11-01T04:59:00Z", 3)).toEqual([
+      "2026-11-01T05:07:00.000Z",
+      "2026-11-01T06:07:00.000Z",
+      "2026-11-01T07:07:00.000Z",
+    ]);
+  });
+
   it("finds the later folded start even when its unshifted rule was yesterday", () => {
     const shifted = { rules: [{ start: "23:40" }], offsetMinutes: 90 };
     expect(next(shifted, "2026-11-01T05:50:00Z", 2)).toEqual([
