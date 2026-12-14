@@ -1,8 +1,6 @@
-// The row under the top bar, straight on the page (concept/interface.md#app-and-hub-pages): the app's inputs on the
-// left, and on the right a toolbar of "As of 6:00 AM" and the page's buttons, such as its exports.
-// The inputs wrap within their own column, so long filters never push the toolbar onto another
-// row; on a phone the toolbar sits above the inputs. "As of" opens the Data health page, which says
-// how fresh each source is.
+// The row under the top bar (concept/interface.md#app-and-hub-pages). Inputs wrap on the
+// left. "As of" and the page's buttons stay together on the right and wrap below the inputs
+// only when the two columns can't fit. "As of" opens Data health.
 import { InspectButton } from "../inspection.tsx";
 import { pathOf, type App } from "@dipper/core/browser";
 import type { ReactNode } from "react";
@@ -41,8 +39,8 @@ export function FilterBar(props: FilterBarProps): ReactNode {
     );
   }
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-      <div className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-2 max-sm:w-full">
+    <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+      <div className="flex min-w-0 grow basis-48 flex-wrap items-start gap-x-4 gap-y-2 empty:hidden">
         <InputBar app={app} onChange={onChange} />
         {children}
       </div>
@@ -76,7 +74,7 @@ interface ToolbarProps {
 /** "As of" and the page's buttons, in a column of their own that long filters can't move. */
 function Toolbar({ asOf, timezone, children }: ToolbarProps) {
   return (
-    <div className="flex min-h-8 shrink-0 items-center justify-end gap-3 max-sm:order-first">
+    <div className="ml-auto flex min-h-8 shrink-0 items-center gap-3">
       {asOf === undefined ? null : <AsOf asOf={asOf} timezone={timezone} />}
       {children === null ? null : (
         <div className="flex items-center border-l pl-2.5 has-[[data-tools]:empty]:hidden">

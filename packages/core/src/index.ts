@@ -31,7 +31,7 @@ export {
   type Role,
 } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
-export { builds } from "./guide/pages.ts";
+export { builds, guidePages, type GuidePage } from "./guide/pages.ts";
 export { readAccessFile } from "./access/file.ts";
 export { calendarCubeText } from "./cubes/calendar-file.ts";
 export { coverageCubeText } from "./cubes/coverage-file.ts";

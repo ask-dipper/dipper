@@ -6,6 +6,9 @@ in its own git repo as YAML and Markdown. [Pipelines](https://github.com/ask-dip
 loads the raw data and stages it; Dipper builds everything on top and can drive Pipelines' loads,
 schedules, and checks through Dagster.
 
+Open the web app on a laptop or desktop. Phones show a [notice](concept/interface.md#shared-states)
+instead of the workspace. You can still connect and use Dipper in Claude or ChatGPT on a phone.
+
 This page is the map. The rules for changing code are in [AGENTS.md](AGENTS.md), and the design is
 in the spec, [CONCEPT.md](CONCEPT.md). [ARCHITECTURE.md](ARCHITECTURE.md) draws how the parts connect and
 how the main flows run.
@@ -211,7 +214,7 @@ Before pushing, follow the [public repo safety setup](docs/publish-safely.md).
 | `pnpm e2e`        | Runs Dipper and Pipelines together on disposable local DuckLake with synthetic data ([how](docs/end-to-end-check.md)) |
 | `pnpm eval:experiment` | Compare agent configurations on Acme ([guide](docs/eval-experiments.md)) |
 | `pnpm eval`       | When you want to check the agent's answers ([how](concept/evals.md))                      |
-| `pnpm storybook`  | To look at screens without the stack                                                       |
+| `pnpm storybook`  | To preview laptop and desktop layouts without the stack                                     |
 
 Use `pnpm test <path>` for focused runs. It starts Bun with file isolation, at most three
 workers, and CI mode so a focused test (`.only`) or missing snapshot fails the run. Name a
@@ -219,13 +222,35 @@ browser test `*.test.tsx` to give it a fresh happy-dom window. Other unit tests 
 Tests run offline in New York time. CI combines three Istanbul reports before checking
 coverage, including files the tests never import.
 
+## Read and build the docs
+
+Start with [Welcome to Dipper](docs/guide/welcome.md). After `pnpm install`, run
+`pnpm docs:preview` to build and preview the standalone site at the local address it prints.
+You don't need a client, a sign-in or a running stack. Run `pnpm docs:build` to
+generate just the static files in `packages/ui/docs/dist/`. Each article has an
+HTML address. Search runs in the browser.
+
+`pnpm --filter @dipper/ui build` builds the docs too, and the Dipper server serves
+them at `/docs`. The Docs link in the avatar menu opens that copy, which matches
+the version the client runs. In development, run `pnpm docs:build` once first.
+
+The site and Dipper read the same Markdown files in [docs/guide](docs/guide/).
+Write the instructions for a person using Dipper. Put the related command names
+in the file's `commands` list, not in the instructions. Add the file name to
+`navigation` in [site.tsx](packages/ui/src/docs/site.tsx), then rebuild. All pages,
+including those labeled **For developers**, are public on the site. Never put client
+information or private setup details there.
+
+In chat, ask “How do I share a dashboard?” or “What can you do?” Dipper uses
+[docs.search and docs.get](docs/command-conventions.md#find-a-command-from-a-task)
+to find readable articles and check the commands available to you on this connection.
+
 ## Read more
 
 - [CONCEPT.md](CONCEPT.md) and [concept/](concept/): the spec. What Dipper does and why.
 - [GLOSSARY.md](GLOSSARY.md): the words the spec, the code, and the UI share.
 - [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md): who it is for, and how it looks.
-- [docs/guide](docs/guide/how-dipper-builds-a-pipeline.md): how a person takes a tool's data to a
-  chart, step by step, with Dipper's commands.
+- [How Dipper builds a pipeline](docs/guide/how-dipper-builds-a-pipeline.md): from a connected tool to a chart.
 - [docs/new-client.md](docs/new-client.md): how to set up and smoke test a new client, step by
   step.
 - [docs/release-policy.md](docs/release-policy.md): how each passing push to `main` updates

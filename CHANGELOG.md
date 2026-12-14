@@ -10,9 +10,13 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Data lineage is easier to read: wires are darker and stay one colour, a selected card keeps its stale or failed border, names that start the same show their different endings, the focus card scrolls into view, and a search with no match offers to clear it or search the whole stack. When Dagster is off it says why raw tables are hidden. Small badge and caption text across the app now uses two sizes, 11px and 12.5px. Upgrade step: none.
 
+- Ask Dipper how to do a task or what it can do for you. `docs.search` finds articles and commands available on your connection. `docs.get` reads the same articles as the docs site, which opens from Docs in the avatar menu and matches the version you run. Upgrade step: none.
+
 - Data health no longer lists Lake Move and Lake Rollback as loads, so nobody starts a lake move with Run now. Upgrade step: none.
 
 - Breaking: Discover shows active connectors first, then groups the rest by key status. Connector listings now include a `connector` summary with `active`, `total` and `key`. Their `status` reports key presence instead of unused counts. Upgrade step: reload open Discover tabs, allow the new field in strict catalogue readers and use `connector.get` for source dependencies.
+
+- Suggested notes show the wording and who can see it, followed by Save note, Edit, and Dismiss. Upgrade step: none.
 
 - Data health shows the frequency you choose while it saves. If saving fails, you can retry
   beside the schedule. An off schedule stays off if its new frequency fails to save.
@@ -22,6 +26,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - Reports no longer claim the time of a newer raw load. Statistics exclude separately built summaries unless you explicitly allow potentially incomplete periods. Upgrade step: set `meta.report_coverage: true` only on a [coverage cube that records successful report builds](docs/cube-conventions.md#coverage).
 
 - Hosts can opt a client into `DIPPER_VERSION=nightly` and see the running commit in Settings → Stack and at `/version`. New and existing clients keep their numbered versions by default. Upgrade step: none.
+
+- On phones, Dipper now shows the bird at its pond and asks you to open the link on a laptop or desktop. You can still connect and use Dipper in Claude or ChatGPT on your phone. Upgrade step: none.
 
 - Visitors see Dipper’s pond during planned updates and restarts. Their page reopens automatically when Dipper is back. Upgrade step: none.
 

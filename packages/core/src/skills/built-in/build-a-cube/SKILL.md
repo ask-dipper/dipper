@@ -60,7 +60,7 @@ are obvious from the sample, and accept the decision to have none.
 
 ## Draft and publish
 
-1. Read the make-it-chartable guide with `guide.get` and inspect the input with
+1. Read the make-it-chartable guide with `docs.get` and inspect the input with
    `command.describe`. Use `cube.draft` for the agreed metrics, dimensions, date, lookups,
    and audience, then `draft.preview` for that version. Check its key and meaningful example
    metrics. The preview card already shows the cube's metrics, dimensions, key check, and

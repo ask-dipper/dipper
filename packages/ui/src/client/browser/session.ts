@@ -41,13 +41,16 @@ function restored(event: PageTransitionEvent): void {
   }
 }
 
+/** Only these two pages sign in and authorize an external MCP client. */
+export function isConnectPath(pathname: string): boolean {
+  return pathname === "/connect" || pathname === "/connect/allow";
+}
+
 function followsSignIn({ signedIn, current, methods }: Session): boolean {
-  const path = window.location.pathname;
   // A one-use MCP request resumes in the tab that followed the link. Pickers and headless
   // renders have a current person without a browser sign-in.
   return (
-    signedIn ||
-    (current === null && methods.length > 0 && path !== "/connect" && path !== "/connect/allow")
+    signedIn || (current === null && methods.length > 0 && !isConnectPath(window.location.pathname))
   );
 }
 

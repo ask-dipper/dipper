@@ -202,7 +202,7 @@ function Row({ thing, words, isNew, onPress, onHide }: RowProps): ReactNode {
             {title}
           </span>
           {isNew ? (
-            <span className="rounded-full bg-brand-tint px-2 py-px text-[11px] font-semibold text-brand-strong">
+            <span className="rounded-full bg-brand-tint px-2 py-px text-[12.5px] font-semibold text-brand-strong">
               New
             </span>
           ) : null}
@@ -285,10 +285,7 @@ function Progress({ done, of, onHide }: ProgressProps): ReactNode {
       <span>
         {done} of {of} done
       </span>
-      <span
-        aria-hidden="true"
-        className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-sunken sm:block"
-      >
+      <span aria-hidden="true" className="h-1.5 w-16 overflow-hidden rounded-full bg-sunken">
         <span
           className="block h-full rounded-full bg-good motion-safe:transition-[width] motion-safe:duration-[240ms]"
           style={{ width: `${String(pct)}%` }}

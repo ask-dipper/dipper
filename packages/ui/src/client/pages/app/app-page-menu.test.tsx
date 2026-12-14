@@ -3,6 +3,7 @@ import type { ArchivedApp, LiveApp } from "@dipper/core/browser";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { fakeTimers, restoreClock, currentClock } from "../../../../../../scripts/test/clock.ts";
+import { spyOnGetter, stubGlobal } from "../../../../../../scripts/test/stubs.ts";
 import type { Api, DatasetAnswer } from "../../api.ts";
 import { reportWrote } from "../../data/change-signal.ts";
 import { pinIds, usePins, type PinsApi } from "../../data/pins.ts";
@@ -114,10 +115,20 @@ describe("the heading", () => {
     expect(slot.textContent).toBe("");
   });
 
-  it("pins the filter bar on the page, but not in a view in a chat", async () => {
+  it("lets tall filters scroll away until the window has room to pin them again", async () => {
     show(pageApi());
     const asOf = await screen.findByText(/^As of/);
-    expect(asOf.closest("[data-pinned-bar]")).not.toBeNull();
+    const bar = asOf.closest<HTMLElement>("[data-pinned-bar]");
+    if (bar === null) {
+      throw new Error("Missing page filter bar");
+    }
+    spyOnGetter(bar, "offsetHeight").mockReturnValue(240);
+    stubGlobal("innerHeight", 320);
+    fireEvent(window, new Event("resize"));
+    expect(bar.classList.contains("sticky")).toBe(false);
+    stubGlobal("innerHeight", 800);
+    fireEvent(window, new Event("resize"));
+    expect(bar.classList.contains("sticky")).toBe(true);
   });
 
   it("pins the app in the store that search and Home read, so they show it at once", async () => {

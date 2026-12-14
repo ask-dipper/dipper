@@ -7,7 +7,7 @@ import { brotliCompressSync, gzipSync } from "node:zlib";
 import express from "express";
 import { expect, it } from "bun:test";
 import { call, portOf } from "../test/http-harness.ts";
-import { mountBuild } from "./client.ts";
+import { mountBuild, mountDocs } from "./client.ts";
 
 it("negotiates the built scripts and styles, including HEAD, identity and byte ranges", async () => {
   await using dist = await mkdtempDisposable(join(tmpdir(), "dipper-client-"));
@@ -122,4 +122,27 @@ it("allows only the shipped scripts and same-origin connections on every route i
     expect(policy).toContain("font-src 'self' data:");
     expect(policy).toContain("img-src 'self' https: data: blob:");
   }
+});
+
+it("serves the docs site at /docs without scripts from elsewhere, and never the app in its place", async () => {
+  await using dist = await mkdtempDisposable(join(tmpdir(), "dipper-client-"));
+  await using docs = await mkdtempDisposable(join(tmpdir(), "dipper-docs-"));
+  await writeFile(join(dist.path, "index.html"), "the app");
+  await writeFile(join(docs.path, "index.html"), "welcome");
+  await writeFile(join(docs.path, "access.html"), "access");
+  const app = express();
+  mountDocs(app, docs.path);
+  mountBuild(app, dist.path);
+  await using server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const pages = { "/docs/": "welcome", "/docs/access.html": "access" };
+  for (const [path, body] of Object.entries(pages)) {
+    const reply = await call(portOf(server), path);
+    expect(reply.status).toBe(200);
+    expect(reply.body).toBe(body);
+    expect(reply.headers["content-security-policy"]).toContain("script-src 'self';");
+  }
+  expect((await call(portOf(server), "/docs")).status).toBe(301);
+  expect((await call(portOf(server), "/docs/missing.html")).status).toBe(404);
+  expect((await call(portOf(server), "/apps")).body).toBe("the app");
 });

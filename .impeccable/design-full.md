@@ -244,8 +244,9 @@ semibold and the label `text-3` at normal weight. Don't make it bigger.
 ## Layout
 
 - **Frame:** a sticky top bar 56px tall with 32px controls, then the page with 24px padding.
-  Built for laptops and desktops. A layout may wrap at a narrow width, but nothing is designed
-  around a phone.
+  Design for laptops and desktops. Tablets and narrow computer windows use the same app.
+  Let controls wrap when space runs out, including beside chat. Don't design phone layouts or
+  add phone presets to Storybook.
 - **Apps:** a 12-column grid of 20px rows with a 16px gutter. A component's height is a count of rows, less the gutter.
   Components fill their cell. A section has no card: its title in Title type sits on one
   `border` hairline at the bottom of its place.
@@ -411,13 +412,18 @@ It stays quiet: the numbers are still the loudest thing on the page.
   calendar. Home uses `text-2` in place of `text-3` for contrast against the sky.
 - **Loading:** an app's or hub's page shows the working bird and "Dipping into the numbers…"
   while it opens, and every skeleton block fills with water from the bottom and clears again.
-- **The pond:** on an empty app and in an empty chat, the bird at the edge of a small pond, with
-  reeds and slow rings. In the chat, a water-blue arrow marks the starter under the pointer or
-  the keyboard.
+- **The pond:** on an empty app, in an empty chat, and on the phone notice, the bird sits at the
+  edge of a small pond with reeds and slow rings. In the chat, a water-blue arrow marks the
+  starter under the pointer or the keyboard.
 
 With reduced motion on, water elsewhere stays still: no rising water or rings.
 
 ### Shared states
+
+**Phones:** show just the 220px pond centered above “Dipper works on bigger screens!” (28px
+display) and “Open this link on a laptop or desktop to continue.” (14px body, `text-2`). Use the
+page background, no card, buttons or top bar. The [connection flow](../concept/external-mcp.md)
+keeps its sign-in and permission pages.
 
 Each tile loads on its own with a skeleton in its final shape. An error is inline on the tile
 with Retry. Empty says "No data matches these filters." Busy actions show a spinner and a
@@ -431,7 +437,7 @@ with Retry. Empty says "No data matches these filters." Busy actions show a spin
 - **Do** make secondary actions ghost or icon-only, and fold related ones into a menu.
 - **Do** put a control's name inside it, quiet, before the value.
 - **Do** use tabular figures for numbers, dates, and times that line up.
-- **Do** check light and dark mode, and a narrow window, for every change.
+- **Do** check light and dark mode, and a narrow desktop window, for every change.
 - **Do** check every piece of motion with reduced motion on.
 - **Do** give every icon-only control an accessible name, and keep the focus ring visible.
 - **Do** mark in-app controls that shouldn't appear in a PNG export with `data-export-hidden`.

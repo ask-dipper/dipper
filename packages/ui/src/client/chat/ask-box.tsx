@@ -43,7 +43,7 @@ import type { BarSelection, DriverNodeSelection } from "@dipper/agent/browser";
 import { AtMenu, DidYouMean, SlashMenu } from "./did-you-mean.tsx";
 import { atOptions, type AtOption } from "./at-menu.ts";
 import { useMentionables, type Mentionable } from "./mentions.ts";
-import { useMetrics } from "../components/metric-card.tsx";
+import { useListedMetrics } from "../components/metric-card.tsx";
 import { choicesIn, vocabularyOf, type Choices, type Meaning } from "./names.ts";
 import { runSkill, slashOptions, slashTyped, startsNew, type SlashOption } from "./skills.ts";
 import { useAttachments } from "./use-attachments.ts";
@@ -131,7 +131,7 @@ function useAskEditor(reading: Reading, { onKey, onFiles }: Handlers): Editor {
 
 /** What the box reads words against: the client's names, and what the person chose so far. */
 function useReading(placeholder: string, said: readonly string[]) {
-  const metrics = useMetrics();
+  const metrics = useListedMetrics();
   const vocabulary = useMemo(() => vocabularyOf(metrics.values()), [metrics]);
   const [picks, setPicks] = useState(NO_CHOICES);
   const reading = useMemo(
@@ -215,7 +215,7 @@ function useFocus(editor: Editor, on: string | undefined): void {
 function useMentions(editor: Editor) {
   const components = useMentionables();
   const { places: known, mentions } = useChatCatalog();
-  const metrics = useMetrics();
+  const metrics = useListedMetrics();
   const at = mentionAt(editor.state);
   const open = at !== undefined;
   // A fresh read for each opening. Never show a past title while its access is being rechecked.

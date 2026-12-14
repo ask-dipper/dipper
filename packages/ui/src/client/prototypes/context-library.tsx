@@ -615,7 +615,7 @@ export function ContextLibrary({
     update({ notebook });
   }
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-5 pt-6 pb-28 text-sm sm:px-8">
+    <main className="mx-auto w-full max-w-[1440px] px-8 pt-6 pb-28 text-sm">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <button type="button" className={cn(link, "text-fg-2")} onClick={close}>
           <ArrowLeft className="size-4" />
@@ -911,7 +911,7 @@ export function ContextLibrary({
             <div
               ref={detail}
               className={cn(
-                "min-w-0 scroll-mt-20 rounded-card bg-card p-5 shadow-card sm:p-6 @3xl:sticky @3xl:top-20",
+                "min-w-0 scroll-mt-20 rounded-card bg-card p-6 shadow-card @3xl:sticky @3xl:top-20",
                 !reading && "@max-3xl:hidden",
               )}
             >

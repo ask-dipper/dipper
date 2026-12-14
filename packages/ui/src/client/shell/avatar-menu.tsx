@@ -1,8 +1,9 @@
 // The avatar and its menu (concept/interface.md, "Avatar menu"): who is viewing, with their name
-// above the email when they signed in with one, the pages that aren't apps, Light, Dark, or
+// above the email when they signed in with one, the pages that aren't apps, Docs, Light, Dark, or
 // System, and Sign out. Routines joins the menu when its page ships. Tokens are under Settings.
 import { topPage, type TopPageId } from "@dipper/core/browser";
 import {
+  CircleHelpIcon,
   DatabaseIcon,
   LogOutIcon,
   MonitorIcon,
@@ -162,6 +163,13 @@ export function AvatarMenu({ session, api }: AvatarMenuProps): ReactNode {
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <Pages session={session} />
+          {/* The docs site this server ships (concept/guide.md), outside the app's own pages. */}
+          <DropdownMenuItem asChild className={MENU_ITEM}>
+            <a href="/docs/" target="_blank" rel="noreferrer">
+              <CircleHelpIcon />
+              Docs
+            </a>
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <ModeChoice />
           {signedIn ? (

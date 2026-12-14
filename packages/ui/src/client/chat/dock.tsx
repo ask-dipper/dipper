@@ -2,7 +2,7 @@
 // page's right as pages change under it, and ⌘⇧J opens it on a new conversation. Search's "Ask dipper:" row opens it on a new conversation
 // with the question sent, and so does Home's ask box. Home's recent conversations open here too.
 // Without chat set up, there is no button and no panel.
-import { useCurrent } from "../data/current.ts";
+import { useCurrent, useFocusCount } from "../data/current.ts";
 import { useChatCatalog, ChatCatalogProvider, NO_PLACES } from "./chat-catalog.ts";
 import { pathOf, type SkillSummary } from "@dipper/core/browser";
 import {
@@ -34,7 +34,7 @@ import { DrawnProvider } from "../components/draw-in.tsx";
 import {
   MetricsProvider,
   metricsByName,
-  useMetrics,
+  useListedMetrics,
   type Metrics,
 } from "../components/metric-card.tsx";
 import { PageChatProvider, type PageChat } from "../page-chat.ts";
@@ -143,14 +143,15 @@ function useSkillList(api: ChatApi | undefined): readonly SkillSummary[] {
 
 interface ChatListsProps {
   readonly api: ChatApi | undefined;
+  readonly listMetrics: ChatApi["metrics"] | undefined;
   readonly home: boolean;
   readonly opened: boolean;
   readonly children: ReactNode;
 }
 
-/** Metric cards appear on apps too. Only an ask box needs the @ menu, / menu and attachments. */
-function ChatLists({ api, home, opened, children }: ChatListsProps) {
-  const load = useLoad(api?.metrics);
+/** Context can show metric cards without chat. Only an ask box needs menus and attachments. */
+function ChatLists({ api, listMetrics, home, opened, children }: ChatListsProps) {
+  const load = useLoad(listMetrics, { again: useFocusCount() });
   const metrics: Metrics = useMemo(
     () => metricsByName(load.state === "loaded" ? load.value : []),
     [load],
@@ -185,7 +186,7 @@ interface StarterParts {
 function useStarters(store: OpenAppStore, { editor, apps }: StarterParts): Starters {
   const app = useOpenApp(store);
   const dark = useDark();
-  const loaded = useMetrics();
+  const loaded = useListedMetrics();
   const metrics = useMemo(() => metricsToAsk([...loaded.values()]), [loaded]);
   const all = useChatCatalog().skills;
   const skills = useMemo(() => all.map(({ name }) => name), [all]);
@@ -288,8 +289,7 @@ export interface Dock {
   readonly panel: DockProps | undefined;
   /** The page beside the panel, which takes the keyboard when Escape leaves the chat. */
   readonly setPage: (page: HTMLElement | null) => void;
-  /** Where the metrics load from. Left out while chat isn't set up. */
-  readonly api?: ChatApi;
+  readonly listMetrics: ChatApi["metrics"];
 }
 
 /** What pages and search ask of the chat, each of which opens the panel, until the chat takes it. */
@@ -424,7 +424,7 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
     [conversations, list.failure, ask, pick, askAbout, askAboutBar, askAboutNode],
   );
   if (!available) {
-    return { ...UNAVAILABLE, store, setPage, inspector };
+    return { ...UNAVAILABLE, store, setPage, inspector, listMetrics: api.metrics };
   }
   return {
     store,
@@ -435,7 +435,7 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
     unread: conversations?.some(({ unread }) => unread) ?? false,
     ask: askText,
     page,
-    api,
+    listMetrics: api.metrics,
     setPage,
     panel: {
       api,
@@ -454,29 +454,43 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
   };
 }
 
+/** Notes need the same permission-filtered metrics even in a workspace with no chat. */
+function metricSource(dock: Dock, path: string | undefined): ChatApi["metrics"] | undefined {
+  const context =
+    dock.inspector?.reading === true ||
+    path === pathOf({ page: "context" }) ||
+    path === pathOf({ page: "context-health" });
+  return dock.panel !== undefined || context ? dock.listMetrics : undefined;
+}
+
 /** The page, narrowed to make room for the chat docked on its right. */
 export function WithChat({
   dock,
-  home,
+  path,
   children,
 }: {
   dock: Dock;
-  home: boolean;
+  path: string | undefined;
   children: ReactNode;
 }): ReactNode {
-  const { setPage, inspector } = dock;
+  const { setPage, inspector, panel } = dock;
   return (
     <InspectionProvider value={inspector}>
       <PageChatProvider value={dock.page}>
-        <ChatLists api={dock.api} home={home} opened={dock.panel?.opened === true}>
+        <ChatLists
+          api={panel?.api}
+          listMetrics={metricSource(dock, path)}
+          home={path === "/"}
+          opened={panel?.opened === true}
+        >
           <div className="flex flex-1">
             {/* Takes the keyboard from the chat on Escape, with no ring around the whole page. */}
             <div ref={setPage} tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
               <OpenAppProvider value={dock.store}>{children}</OpenAppProvider>
             </div>
-            {dock.panel === undefined ? null : (
+            {panel === undefined ? null : (
               <div className={inspector?.reading === true ? "hidden" : "contents"}>
-                <ChatDock {...dock.panel} />
+                <ChatDock {...panel} />
               </div>
             )}
             {inspector?.reading === true && inspector.id !== undefined && (

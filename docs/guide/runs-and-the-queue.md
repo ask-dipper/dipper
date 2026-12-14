@@ -6,43 +6,54 @@ commands: [run.list, run.get, run.wait, run.history, run.logs, run.cancel, dagst
 
 # Runs and the queue
 
-## What you get
+Behind every number, Dipper is doing work on a schedule: fetching new orders
+from Shopify, rebuilding the tables your charts read, testing a change. Each
+piece of that work is a **run**. Data health shows which runs are going, which
+are waiting and which failed, so when a dashboard looks behind you can see why.
 
-A clear answer to "what is running?" and "why is mine waiting?".
+**Who can do this:** Everyone can see runs and how each one ended. Developers can also read a run’s
+detailed log and cancel a run.
 
-## Who can do it
+## See what’s running
 
-Everyone can see runs. Developers read a run's log and cancel a run.
+1. Open **Data health** from your account menu. The **Runs** timeline sits at
+   the top of the page, with **Loads** below it.
+2. Read the timeline. Runs take turns — often only one or two go at once — so a
+   run marked **Queued** is simply waiting in line. Nothing is wrong with it.
+   To zoom in on recent activity, choose **1 hour**.
+3. Click any bar on the timeline for details: when the run started, how long it
+   took and what it did.
+4. Scroll down to **Loads** to check each source’s last run. If one says
+   **Failed**, hover over it (or focus it with Tab) to read why.
 
-## Steps
+A load that’s filling in past data, such as two years of old orders, works in
+batches. Its row groups the running and waiting batches together. Open the row
+to pick out one batch, or choose **History** under the load to see how many
+days have arrived so far.
 
-A load, a test load, a table build, and a check of a draft table are each a **run**. Runs wait
-their turn, and often only one or two go at once.
+You can also ask. Open **Ask** and try:
 
-On **Data health → Runs**, choose **1 hour** for a closer look at recent runs.
-Each history load lists its running and queued batches together.
-Open the row to select an individual batch and see its details. To see how many days have
-loaded, open **History** under the load in the **Loads** table. In that table, point at a last
-run marked **Failed**, or move to it with Tab, to see why it failed.
+- “What’s ahead of the Shopify orders load, and how long might it take?”
+- “Which runs failed in the last day, and what went wrong?”
+- “How many rows did that load bring in?”
 
-- `run.list` shows what is running and what is waiting, in order, with why each waits.
-- `run.wait` waits for one run to end. Dipper's chat doesn't need it: Dipper says in the
-  conversation when a run the agent started ends.
-- `run.history` shows the last day's runs.
-- `run.logs` shows what a run did, or the error it stopped on.
-- `run.get` shows why a run failed and what it reported, such as how many rows it loaded.
-- `dagster.job.list`, `dagster.sensor.list`, and `dagster.asset.list` show developers every job, what
-  starts it, and what it builds, so nobody has to open the loading service to look.
-- `run.cancel` stops a run. A waiting run never starts. A running one stops where it is, and what
-  it had loaded stays.
+If you start a run from chat, Dipper tells you in the same conversation when
+it finishes.
 
-## What changes and where
+## Canceling a run
 
-Nothing, unless a run is cancelled.
+Only developers can cancel a run — open the run on the timeline, choose **Cancel
+this run…** and confirm with **Cancel run**. A waiting run that’s canceled never
+starts. A run canceled partway keeps whatever it already loaded; canceling
+doesn’t roll that back.
 
-## If it goes wrong
+## Troubleshooting
 
-- **Queued for a long time.** A long load is probably ahead of it. `run.list` names it and gives a
-  rough wait. A queued run is healthy.
-- **The wait can't be guessed.** Dipper guesses from how long each job took last time. A job that
-  has never finished has no guess.
+- **A run has been queued for a long time.** See which run is ahead of it before
+  you start another. Starting a second one only lengthens the line.
+- **There’s no time estimate.** Dipper estimates from how long the job took last
+  time. A job that has never finished has no estimate.
+- **A run failed.** Ask Dipper what went wrong. A developer can
+  [troubleshoot the run](when-something-goes-wrong.md).
+- **Runs succeed but a dashboard still looks old.** [Check how fresh the data is](freshness.md).
+  A successful run doesn’t always mean the newest data has arrived.

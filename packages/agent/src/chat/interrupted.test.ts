@@ -20,7 +20,7 @@ import type { AgentEvent } from "../types.ts";
 const shared = sharedRepoAndCube();
 
 const SUPPORT = "support@dipper.dev";
-const BODY = "Open Weekly sales on a phone.";
+const BODY = "Open Weekly sales with chat docked.";
 
 const issue = (id: string, title: string) =>
   fauxToolCall("run_command", { command: "feedback.file", input: { title, body: BODY } }, { id });

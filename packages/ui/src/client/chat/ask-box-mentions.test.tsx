@@ -22,10 +22,10 @@ const PLACES: Places = {
   notes: [{ id: "example", title: "Refund dates" }],
 };
 
-function show() {
+function show(metrics = METRICS) {
   const onSend = vi.fn();
   render(
-    <MetricsProvider value={METRICS}>
+    <MetricsProvider value={metrics}>
       <ChatCatalogProvider value={{ ...EMPTY_CATALOG, places: PLACES }}>
         <MentionablesProvider value={[{ id: "by_week", title: "Sales by week" }]}>
           <AskBox placeholder="Ask a question…" onSend={onSend} />
@@ -68,6 +68,20 @@ describe("the @ menu", () => {
     ]);
     typeIn(box, "Go to @data");
     expect(rows()).toEqual(["Data healthPage"]);
+  });
+
+  it("does not offer or automatically tag unlisted metrics", () => {
+    const { box, rows } = show(
+      metricsByName(
+        ACME_METRICS.metrics.map((metric) =>
+          metric.name === "sales.net_revenue" ? { ...metric, unlisted: true } : metric,
+        ),
+      ),
+    );
+    typeIn(box, "Show @rev");
+    expect(rows()).toEqual(["Gross revenueMetric in Sales", "Revenue targetMetric in Budget"]);
+    typeIn(box, "Show net revenue this month");
+    expect(box.querySelector('[data-metric="sales.net_revenue"]')).toBeNull();
   });
 
   it("says which area a metric is from, which tells two with one title apart", () => {

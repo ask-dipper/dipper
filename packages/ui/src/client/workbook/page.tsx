@@ -7,15 +7,7 @@ import type {
   OutputInfo,
   WorkbookSheet,
 } from "@dipper/core/browser";
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  Columns3Icon,
-  Rows3Icon,
-  EyeIcon,
-  LockKeyholeIcon,
-  Undo2Icon,
-} from "lucide-react";
+import { CheckIcon, ChevronDownIcon, EyeIcon, LockKeyholeIcon, Undo2Icon } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { ApiError } from "../response.ts";
@@ -762,7 +754,7 @@ function UndoEditButton({
         onClick={undo}
       >
         <Undo2Icon />
-        <span className="hidden md:inline">Undo</span>
+        Undo
       </Button>
       {toast}
     </>
@@ -786,13 +778,8 @@ function LineButton({ grid }: { readonly grid: Grid }) {
         grid.menu({ ...lines, x: rect.left, y: rect.bottom });
       }}
     >
-      {lines.axis === "row" ? (
-        <Rows3Icon aria-hidden="true" className="sm:hidden" />
-      ) : (
-        <Columns3Icon aria-hidden="true" className="sm:hidden" />
-      )}
-      <span className="sr-only sm:not-sr-only">{lines.axis === "row" ? "Rows" : "Columns"}</span>
-      <ChevronDownIcon className="hidden sm:inline" />
+      {lines.axis === "row" ? "Rows" : "Columns"}
+      <ChevronDownIcon />
     </Button>
   );
 }
@@ -813,11 +800,8 @@ function Controls({ page, grid }: { readonly page: GridProps; readonly grid: Gri
   const { editor, tabs, highlighted, state, version, outputs } = grid;
   const change = async (op: WorkbookOp) => commit(page, grid, [op]);
   return (
-    <div className="flex shrink-0 items-center sm:gap-1 md:gap-2">
-      <span
-        className="hidden shrink-0 items-center gap-1.5 text-sm text-fg-2 sm:flex"
-        role="status"
-      >
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="flex shrink-0 items-center gap-1.5 text-sm text-fg-2" role="status">
         <SaveStatus editable={editable} state={page.refreshing ? { status: "saving" } : state} />
       </span>
       {editable && editor ? <StructureButtons page={page} grid={grid} /> : null}
@@ -882,9 +866,7 @@ function Source({ page, grid }: { readonly page: GridProps; readonly grid: Grid 
       <LockKeyholeIcon className="size-3.5 shrink-0" aria-hidden="true" />
       <span className="font-medium">Read-only</span>
       <span className="truncate">Linked to {sheet.label ?? sheet.name}</span>
-      <span className="ml-auto hidden sm:block">
-        Edit the source workbook to change these values.
-      </span>
+      <span className="ml-auto">Edit the source workbook to change these values.</span>
     </div>
   );
 }
@@ -983,7 +965,7 @@ function SheetSurface(props: GridProps): ReactNode {
       aria-busy={props.refreshing || state.status === "saving"}
       className="flex h-[calc(100dvh-var(--chrome,0px))] min-w-0 flex-col overflow-hidden bg-card"
     >
-      <div className="flex shrink-0 items-center justify-between gap-1.5 border-b px-3 py-3 sm:gap-3 sm:px-6">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-6 py-3">
         {heading}
         <Controls page={props} grid={grid} />
       </div>

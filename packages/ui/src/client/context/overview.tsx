@@ -14,7 +14,7 @@ import { Button } from "../../vendor/shadcn/button.tsx";
 import { reportWrote } from "../data/change-signal.ts";
 import { Link } from "../navigation/router.tsx";
 import { CardError } from "../states/tile-states.tsx";
-import { MarkdownText } from "../components/markdown.tsx";
+import { AnswerMarkdown } from "../chat/messages.tsx";
 import { Freshness, NoteIcon } from "./controls.tsx";
 import { blankNote, NoteEditor } from "./editor.tsx";
 import { OptionalWording } from "./wording.tsx";
@@ -48,7 +48,7 @@ function NoteRow({ note }: { note: NoteView }) {
             Check this assumption before relying on it.
           </p>
         )}
-        <MarkdownText text={note.body} />
+        <AnswerMarkdown text={note.body} />
         {last && (
           <p className="text-xs text-fg-2">
             {last.kind} by {last.by} · {last.evidence}

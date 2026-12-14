@@ -37,16 +37,20 @@ import type {
   Script,
 } from "@dipper/agent/browser";
 
-// The Markdown renderer is a large part of the app's code and only an answer draws with it, so it
-// loads with the first answer and not with the page. Once loaded, an answer draws with it at once.
 const AnalysisCard = lazy(async () => ({ default: (await import("./analysis.tsx")).AnalysisCard }));
 const ScriptCard = lazy(async () => ({ default: (await import("./script.tsx")).ScriptCard }));
 
 const ANSWER_TEXT = "text-[14px] leading-relaxed wrap-anywhere text-foreground";
 
-/** Plain text shown in an answer bubble while the Markdown renderer loads. */
-function PendingAnswer({ text }: { readonly text: string }): ReactNode {
-  return <p className={cn(ANSWER_TEXT, "whitespace-pre-wrap")}>{untagged(text)}</p>;
+interface MarkdownProps {
+  readonly text: string;
+  readonly streaming?: boolean;
+  readonly className?: string;
+}
+
+/** Plain text shown while the Markdown renderer loads. */
+function PendingAnswer({ text, className }: MarkdownProps): ReactNode {
+  return <p className={cn(ANSWER_TEXT, "whitespace-pre-wrap", className)}>{untagged(text)}</p>;
 }
 
 interface PersonBubbleProps {
@@ -262,10 +266,11 @@ const COMPONENTS = {
   mention: AnswerMention,
 };
 
-// Transform links only once the parser can tell prose from code, including on the first load.
-const { View: Markdown, preload } = onDemand(async () => {
+// Answers and notes share the same safe links and metric cards. Load the renderer
+// and parser together on first use so even the first render leaves code spans alone.
+export const { View: AnswerMarkdown, preload: loadMarkdown } = onDemand(async () => {
   const [{ Streamdown }] = await Promise.all([import("streamdown"), loadAnswerParser()]);
-  return function AnswerText({ text, streaming }: { text: string; streaming: boolean }): ReactNode {
+  return function AnswerText({ text, streaming = false, className }: MarkdownProps): ReactNode {
     return (
       <Streamdown
         mode={streaming ? "streaming" : "static"}
@@ -276,6 +281,7 @@ const { View: Markdown, preload } = onDemand(async () => {
         className={cn(
           ANSWER_TEXT,
           "[&_a]:underline [&_li]:ml-4 [&_ol]:list-decimal [&_p+p]:mt-2 [&_pre]:wrap-normal [&_strong]:font-semibold [&_table]:wrap-normal [&_ul]:list-disc",
+          className,
         )}
       >
         {tagged(text)}
@@ -283,9 +289,6 @@ const { View: Markdown, preload } = onDemand(async () => {
     );
   };
 }, PendingAnswer);
-
-/** Load the Markdown renderer ahead of the first answer. */
-export const loadMarkdown = preload;
 
 interface AnswerProps {
   readonly children?: ReactNode;
@@ -306,7 +309,7 @@ export function AgentAnswer(props: AnswerProps): ReactNode {
     <div className="flex min-w-0 max-w-3xl flex-col">
       <article className="relative min-w-0 rounded-[20px] border bg-card p-4 shadow-card">
         <AnswerPlaceProvider value={place}>
-          <Markdown text={text} streaming={streaming} />
+          <AnswerMarkdown text={text} streaming={streaming} />
         </AnswerPlaceProvider>
         {props.children}
         {newest ? <Tail /> : null}
@@ -397,7 +400,7 @@ function DiscoveryLine({ activity }: { readonly activity: DiscoveryActivity }): 
       return (
         <li>
           Preloaded {counted(activity.commands.length, "command")}
-          <div className="font-mono text-[12.5px] text-fg-3">{listed(activity.commands)}</div>
+          <div className="font-mono text-fg-3">{listed(activity.commands)}</div>
         </li>
       );
     case "ranked":

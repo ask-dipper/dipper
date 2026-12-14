@@ -67,7 +67,7 @@ export const examplePresets: Preset[] = [
   },
   {
     id: "example:brief",
-    description: "Summarise last week’s sales and the biggest changes.",
+    description: "Summarize last week’s sales and the biggest changes.",
     requirements: ["Sales by channel"],
     draft: {
       title: "Monday briefing",

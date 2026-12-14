@@ -139,6 +139,7 @@ Spacing: control-gap 8px, gutter 16px, page 24px, row-unit 72px
 Radius: chip 8px, md 10px, control 12px, card 16px, full 9999px
 North Star: "The Morning Desk"
 Rules:
+- Design for laptops and desktops, not phones. Keep narrow windows usable. On phones, show the bird at its pond and “Dipper works on bigger screens!” instead of the workspace. Keep external app sign-in and consent available.
 - The Tokens Only Rule. `styles.css` is the only file that writes a color.
 - The No Coral in Data Rule. The accent never appears in a chart or a number tile.
 - The One Ink Rule. At most one filled Ink button is visible in a view.
@@ -173,4 +174,5 @@ Map: concept/themes.md
 Map: PRODUCT.md
 Map: packages/ui/src/client/data/depth.ts
 Map: packages/ui/src/client/brand/home-sky.tsx
+Map: packages/ui/src/client/states/bigger-screen.tsx
 Full: .impeccable/design-full.md (read a section when you need its detail)

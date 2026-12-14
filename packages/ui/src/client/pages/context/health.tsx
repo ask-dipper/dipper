@@ -194,7 +194,7 @@ export function ContextHealthPage(): ReactNode {
   usePageTitle("Context health");
   const read = useCurrent(checkHealth);
   return (
-    <main className="mx-auto flex w-full min-w-0 max-w-[1500px] flex-col gap-5 px-4 pt-6 pb-16 sm:px-8">
+    <main className="mx-auto flex w-full min-w-0 max-w-[1500px] flex-col gap-5 px-8 pt-6 pb-16">
       <nav aria-label="Context" className="flex flex-wrap justify-between gap-2">
         <Button variant="ghost" asChild>
           <Link href={pathOf({ page: "discover" })}>

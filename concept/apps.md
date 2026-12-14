@@ -69,7 +69,7 @@ A flat list of components on a grid of 12 columns and 20-pixel rows. Each compon
 - A double-click on the bottom handle of a table or a note sets its height to just show its content, up to about a screen.
 - Dipper handles the pointer itself and places components with its own code. It uses no drag-and-drop or grid library.
 - Cmd/Ctrl+Z, and Undo in the app's heading beside Review, undo the person's own most recent change. Review still undoes any one change ([edit lifecycle](edit-lifecycle.md)).
-- On a narrow screen the components stack in one column, in the file's order, at their own heights.
+- When the grid is narrow, for example beside the chat panel, the components stack in one column, in the file's order, at their own heights.
 - A move or a resize always applies on top of someone else's edit, since placing can't fail, so edits made at the same time compose, and undo works through the op log.
 - Ops and Pi Durable already handle edits made at the same time, so there is no shared-editing library such as Yjs or Automerge.
 - An app can instead fill the page with one component, which has no `at`. It has nothing to drag or resize, but editing turns on all the same for its [hand edits](#hand-edits).
