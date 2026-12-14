@@ -19,7 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { SourceIcon } from "../../components/source-icon.tsx";
+import { ConnectorLogo } from "./connector-logo.tsx";
 import { Link } from "../../navigation/router.tsx";
 import { discoverPath } from "../../navigation/discover.ts";
 
@@ -60,32 +60,6 @@ interface RowsProps {
   items: readonly Listing[];
   library: boolean;
 }
-export function ConnectorTiles({ items }: { items: Listing[] }): ReactNode {
-  return (
-    <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {items.map((item) => (
-        <Link
-          key={item.id}
-          href={discoverPath(item.id)}
-          className="grid min-w-0 content-start gap-3 rounded-card bg-card p-5 text-sm shadow-card hover:shadow-pop"
-        >
-          <div className="flex items-center gap-3">
-            <SourceIcon
-              kind={item.id === "builder:pipe" ? "pipe" : "library"}
-              name={item.id.slice("connector:".length)}
-            />
-            <span className="min-w-0 flex-1 font-semibold wrap-anywhere">{item.title}</span>
-            {item.saved && <span className="text-xs text-info">Saved</span>}
-          </div>
-          <span className="text-xs text-fg-2">
-            {item.description} · <ListingStatus item={item} />
-          </span>
-        </Link>
-      ))}
-    </div>
-  );
-}
-
 export function Rows({ items, library }: RowsProps): ReactNode {
   return (
     <div className="@container overflow-hidden rounded-card bg-card shadow-card">
@@ -105,7 +79,11 @@ export function Rows({ items, library }: RowsProps): ReactNode {
             key={item.id}
             className="flex min-w-0 items-center gap-3 border-b border-line-faint px-4 py-4 text-left text-sm last:border-0 hover:bg-hover focus-visible:outline-offset-[-3px]"
           >
-            <ItemIcon category={item.category} />
+            {item.category === "Connectors" ? (
+              <ConnectorLogo id={item.id} />
+            ) : (
+              <ItemIcon category={item.category} />
+            )}
             <span className="min-w-0 flex-1 wrap-anywhere">
               <span className="block font-semibold">{item.title}</span>
               <span className="mt-1 block text-xs text-fg-2">
@@ -113,9 +91,9 @@ export function Rows({ items, library }: RowsProps): ReactNode {
                 {item.saved && <span className="text-info"> · Saved</span>}
               </span>
             </span>
-            <span className="hidden w-28 text-fg-2 @3xl:block">{item.category}</span>
+            {library && <span className="hidden w-28 text-fg-2 @3xl:block">{item.category}</span>}
             <span className="hidden w-32 truncate text-fg-2 @xl:block">{item.author}</span>
-            <span className="max-w-28 text-right text-xs text-fg-2 tabular-nums">
+            <span className="w-28 shrink-0 text-xs text-fg-2 tabular-nums">
               <ListingStatus item={item} />
             </span>
           </Link>

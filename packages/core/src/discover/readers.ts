@@ -13,6 +13,14 @@ export interface Readers {
   readonly known: boolean;
 }
 
+export function unavailable(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    ["EACCES", "EPERM", "ENOTDIR"].includes(String(error.code))
+  );
+}
+
 export async function workspaceReaders(ctx: Context): Promise<Readers> {
   try {
     const feeds = await readFeeds(ctx.repoDir);
@@ -22,7 +30,7 @@ export async function workspaceReaders(ctx: Context): Promise<Readers> {
     const loads = raw && ctx.loads ? await ctx.loads.list(ctx.signal) : [];
     return { feeds, loads, known: true };
   } catch (error) {
-    if (error instanceof CommandError && ctx.signal?.aborted !== true) {
+    if ((error instanceof CommandError || unavailable(error)) && ctx.signal?.aborted !== true) {
       return { feeds: new Map(), loads: [], known: false };
     }
     throw error;

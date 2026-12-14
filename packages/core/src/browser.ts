@@ -73,6 +73,7 @@ export {
 } from "./notes/schema.ts";
 export {
   categories,
+  connectorKeyLabels,
   libraryFilters,
   Catalogue,
   Listing,

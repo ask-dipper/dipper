@@ -2,7 +2,7 @@ import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, it, expect } from "bun:test";
 import { answer } from "../test/result.ts";
-import { Catalogue } from "../discover/schema.ts";
+import { Catalogue, matches } from "../discover/schema.ts";
 import { ConnectorView } from "../discover/connector-schema.ts";
 import { messageOf } from "../test/sources.ts";
 import { runCommand } from "../registry.ts";
@@ -47,7 +47,11 @@ describe("Discover connectors", () => {
     const list = await call("omar", "catalogue.list", about, options);
     const tile = answer(Catalogue, list).find((item) => item.id === shopify.id);
     expect(tile?.description).toContain("1 of 1");
-    expect(tile?.status).toContain("unused");
+    expect(tile && matches(tile, { text: "Shopify key set" })).toBe(true);
+    expect(tile).toMatchObject({
+      status: "Key set",
+      connector: { active: 1, total: 1, key: "Set" },
+    });
     const web = answer(ConnectorView, await runCommand("connector.get", shopify, context));
     expect(web.sources[0]?.enabled?.by).toBe("setup@acme.com");
     expect(web.sources[0]?.enabled?.at).toBeTruthy();
@@ -82,6 +86,26 @@ describe("Discover connectors", () => {
     const view = answer(ConnectorView, await runCommand("connector.get", shopify, context));
     expect(view.sources[0]?.key).toBe("Unknown");
     expect(JSON.stringify(view)).not.toContain(repoDir);
+  });
+  it("defers checking raw model readers in Dagster until a connector opens", async () => {
+    const { context, repoDir, loads } = await setUp();
+    await model(
+      repoDir,
+      "transform/models/raw_orders.sql",
+      "select * from {{ source('shopify_orders','orders') }}",
+    );
+    const { call } = await libraryFixture();
+    const items = answer(Catalogue, await call("omar", "catalogue.list", about, context));
+    expect(items.some((item) => item.id === shopify.id)).toBe(true);
+    expect(loads.list).not.toHaveBeenCalled();
+    const view = answer(ConnectorView, await runCommand("connector.get", shopify, context));
+    expect(loads.list).toHaveBeenCalledTimes(1);
+    expect(view.sources[0]?.readers).toContain("raw_orders");
+    loads.list.mockRejectedValueOnce(
+      Object.assign(new Error("Permission denied"), { code: "EACCES" }),
+    );
+    const limited = answer(ConnectorView, await runCommand("connector.get", shopify, context));
+    expect(limited.sources[0]).toMatchObject({ active: true, readersKnown: false });
   });
   it("counts actual reporting readers, not a staging table’s own same-name adapter", async () => {
     const { context, repoDir } = await setUp();

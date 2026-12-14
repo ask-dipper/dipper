@@ -1,4 +1,9 @@
-import { unused, type ConnectorSource, type ConnectorView } from "@dipper/core/browser";
+import {
+  connectorKeyLabels,
+  unused,
+  type ConnectorSource,
+  type ConnectorView,
+} from "@dipper/core/browser";
 import { KeyRound, ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -148,12 +153,11 @@ function Settings({ row, view }: { row: ConnectorSource; view: ConnectorView }) 
   );
 }
 function KeyStatus({ row, developer }: { row: ConnectorSource; developer: boolean }) {
-  const text = { Set: "Key set", Missing: "No key", Unknown: "Key status unavailable" };
   return (
     <div className="grid gap-2">
       <span className="inline-flex items-center gap-2 text-sm">
         <KeyRound className="size-4 text-fg-2" />
-        {text[row.key]}
+        {connectorKeyLabels[row.key]}
       </span>
       {developer && <AddKey row={row} />}
     </div>
