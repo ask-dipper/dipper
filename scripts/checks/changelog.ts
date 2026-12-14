@@ -201,13 +201,28 @@ export function shapesProblems(
 type Git = (args: readonly string[]) => string;
 
 /** Why a commit that changed VERSION isn't a release: the release job's commit, with its tag. */
-function releaseProblems(run: Git, commit: string): string[] {
+function releaseProblems(run: Git, commit: string, repaired: Set<string>): string[] {
   const version = readVersion(run(["show", `${commit}:VERSION`]));
-  const problems = versionProblems(version, run(["show", `${commit}:CHANGELOG.md`]));
+  const changelog = run(["show", `${commit}:CHANGELOG.md`]);
+  const problems = versionProblems(version, changelog);
   if (run(["tag", "--points-at", commit, "--list", `v${version}`]).trim() === "") {
     problems.push(`No tag v${version} points at it.`);
   }
+  // A manual release can ship a repair before the next successful push.
+  if (problems.length === 0) {
+    collectRepairs(sections(changelog)[1]?.body ?? "", repaired);
+  }
   return problems.map((problem) => `VERSION changed, but not in a release. ${problem}`);
+}
+
+// Only a release note naming the exact commit supplies its missing entry.
+function collectRepairs(body: string, references: Set<string>): void {
+  for (const line of body.split("\n")) {
+    const sha = /^- \S.+ <!-- repairs ([0-9a-f]{40}) --> Upgrade step: \S/u.exec(line)?.[1];
+    if (sha !== undefined) {
+      references.add(sha);
+    }
+  }
 }
 
 /**
@@ -215,27 +230,38 @@ function releaseProblems(run: Git, commit: string): string[] {
  * commit that changed VERSION passes when it is a release, as the release job's commit is.
  */
 export function mergedChangelogProblems(run: Git, base: string): string[] {
-  const commits = run(["rev-list", "--first-parent", "--reverse", `${base}..HEAD`])
+  const commits = run(["rev-list", "--first-parent", `${base}..HEAD`])
     .trim()
     .split("\n")
     .filter(Boolean);
-  return commits.flatMap((commit) => {
-    const changed = run([
-      "diff",
-      "--name-only",
-      "--no-renames",
-      "-z",
-      `${commit}^1`,
-      commit,
-      "--",
-      ...WATCHED,
-      "VERSION",
-      "CHANGELOG.md",
-    ]).split("\0");
-    const released = changed.includes("VERSION") ? releaseProblems(run, commit) : [];
-    const rules = changelogRuleProblems(changed.filter((path) => path !== "VERSION"));
-    return [...released, ...rules].map((problem) => `${commit.slice(0, 12)}: ${problem}`);
-  });
+  const repaired = new Set<string>();
+  const [first] = sections(run(["show", "HEAD:CHANGELOG.md"]));
+  if (first?.heading === "Unreleased") {
+    collectRepairs(first.body, repaired);
+  }
+  // Read newest first so a tagged release can cover an earlier missing note.
+  return commits
+    .map((commit) => {
+      const changed = run([
+        "diff",
+        "--name-only",
+        "--no-renames",
+        "-z",
+        `${commit}^1`,
+        commit,
+        "--",
+        ...WATCHED,
+        "VERSION",
+        "CHANGELOG.md",
+      ]).split("\0");
+      const released = changed.includes("VERSION") ? releaseProblems(run, commit, repaired) : [];
+      const rules = repaired.has(commit)
+        ? []
+        : changelogRuleProblems(changed.filter((path) => path !== "VERSION"));
+      return [...released, ...rules].map((problem) => `${commit.slice(0, 12)}: ${problem}`);
+    })
+    .reverse()
+    .flat();
 }
 
 async function main(write: boolean): Promise<void> {

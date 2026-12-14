@@ -62,7 +62,7 @@ function refused(message: RegExp) {
 
 it("renames quoted cross-sheet references without rewriting text, reorders by ID and undoes both", async () => {
   const formula = '=IF(Sheet1!$B2>0,"Sheet1!B2",SUM(Sheet1!B2:B4))';
-  await edit(1, set(costs), other, set({ A1: { formula } }, "sales"), rates);
+  await edit(1, set(costs), other, set({ A1: { formula } }, "sales"));
   const changed = await edit(
     2,
     { op: "renameSheet", sheetId, name: "Sam's plan" },
@@ -157,25 +157,47 @@ it("keeps a tab its named ranges or another sheet still need", async () => {
   );
 });
 
-it("moves a block of rows and a column with sizes, names and relative and absolute formula references", async () => {
-  const initial = { ...costs, A6: { formula: "=SUM($B$2:B4)" } };
-  await edit(
-    1,
-    set(initial),
-    resized,
-    rates,
-    other,
-    set({ A4: { formula: "=Sheet1!B$2" } }, "sales"),
-  );
-  const saved = await edit(
-    2,
-    { ...lines("moveLines", "row", 2, 3), to: 5 },
-    { ...lines("moveLines", "column", 2), to: 1 },
-  );
+const moveBlock = [
+  { ...lines("moveLines", "row", 2, 3), to: 5 },
+  { ...lines("moveLines", "column", 2), to: 1 },
+];
+const insertRows = lines("insertLines", "row", 3, 2);
+
+// Reading a named output recalculates every formula in an isolated worker. Test
+// range geometry separately from formula rewriting so neither needs that work.
+it("moves and expands a named range with its cells and restores both on undo", async () => {
+  await edit(1, set(costs), resized, rates);
+  const moved = await edit(2, ...moveBlock);
   expect(await read()).toMatchObject({
     result: {
       workbook: {
         ranges: [{ range: "A5:A7" }],
+        sheets: [{ cells: { A5: costs.B2, A7: costs.B4 } }],
+      },
+    },
+  });
+  await undo(moved);
+  expect(await read()).toMatchObject({
+    result: { workbook: { ranges: [{ range: "B2:B4" }], sheets: [{ cells: costs, sizes }] } },
+  });
+  const inserted = await edit(4, insertRows);
+  expect(await read()).toMatchObject({
+    result: { workbook: { ranges: [{ range: "B2:B6" }], sheets: [{ cells: { B5: costs.B3 } }] } },
+  });
+  await undo(inserted);
+  expect(await read()).toMatchObject({
+    result: { workbook: { ranges: [{ range: "B2:B4" }], sheets: [{ cells: costs, sizes }] } },
+  });
+  await edit(6, { op: "removeRange", sheetId, id: "rates" });
+});
+
+it("moves a block of rows and a column with sizes and relative and absolute formula references", async () => {
+  const initial = { ...costs, A6: { formula: "=SUM($B$2:B4)" } };
+  await edit(1, set(initial), resized, other, set({ A4: { formula: "=Sheet1!B$2" } }, "sales"));
+  const saved = await edit(2, ...moveBlock);
+  expect(await read()).toMatchObject({
+    result: {
+      workbook: {
         sheets: [
           {
             cells: { A5: costs.B2, A6: costs.B3, A7: costs.B4, B3: { formula: "=SUM($A$5:A7)" } },
@@ -190,7 +212,6 @@ it("moves a block of rows and a column with sizes, names and relative and absolu
   expect(await read()).toMatchObject({
     result: {
       workbook: {
-        ranges: [{ range: "B2:B4" }],
         sheets: [{ cells: initial, sizes }, { id: "sales" }],
       },
     },
@@ -199,18 +220,20 @@ it("moves a block of rows and a column with sizes, names and relative and absolu
 
 it("inserts within rectangular references, closes the gap on delete and undoes lost values and sizes", async () => {
   const initial = { ...costs, D5: { formula: "=SUM(B2:B4)" } };
-  await edit(1, set(initial), resized, rates);
-  const saved = await edit(2, lines("insertLines", "row", 3, 2));
+  await edit(1, set(initial), resized);
+  const saved = await edit(2, insertRows);
   expect(await read()).toMatchObject({
     result: {
       workbook: {
-        ranges: [{ range: "B2:B6" }],
         sheets: [{ cells: { B5: costs.B3, D7: { formula: "=SUM(B2:B6)" } } }],
       },
     },
   });
   await undo(saved);
-  await edit(4, { op: "removeRange", sheetId, id: "rates" }, set({ D5: null }));
+  expect(await read()).toMatchObject({
+    result: { workbook: { sheets: [{ cells: initial, sizes }] } },
+  });
+  await edit(4, set({ D5: null }));
   const deleted = await edit(5, rows);
   expect(await read()).toMatchObject({
     result: {

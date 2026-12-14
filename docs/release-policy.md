@@ -26,6 +26,11 @@ middle one (1.4.2 to 1.5.0).
 
 ## The changelog
 
+If a merged change missed its required entry, add the missing bullet under `## Unreleased`.
+On the same line, put `<!-- repairs FULL_SHA -->` immediately before `Upgrade step:`, replacing
+`FULL_SHA` with the original main-branch commit’s full 40-character hash. This only repairs
+that commit’s missing note. It cannot authorize a manual version change.
+
 A change a person would notice adds an entry under `## Unreleased` in `CHANGELOG.md`, in the same
 pull request. The entry says what changed and ends with its upgrade step, or "Upgrade step: none."
 An entry for a breaking change starts with "Breaking:". Make breaking changes directly and write
