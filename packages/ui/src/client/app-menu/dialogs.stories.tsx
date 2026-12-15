@@ -59,7 +59,13 @@ const callbacks = { onChanged: ignore, onPinned: ignore, onArchived: ignore };
 const meta = {
   title: "Shell/App menu/Dialogs",
   component: MenuDialog,
-  args: { dialog: { kind: "rename", app: SALES, callbacks }, api, notify: ignore, onClose: ignore },
+  args: {
+    dialog: { kind: "rename", app: SALES, callbacks },
+    api,
+    notify: ignore,
+    onClose: ignore,
+    returnFocusTo: { current: null },
+  },
 } satisfies Meta<typeof MenuDialog>;
 export default meta;
 

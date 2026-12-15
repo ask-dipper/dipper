@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../vendor/shadcn/dialog.tsx";
+import { focusBack } from "../components/action-dialog.tsx";
 import { Loaded } from "../states/loaded.tsx";
 import { counted } from "../data/format.ts";
 import { dayOf } from "../data/when.ts";
@@ -134,7 +135,7 @@ function Replace({ busy, changes, onReplace, onKeep }: ReplaceProps): ReactNode 
 }
 
 export function HistoryDialog(props: DialogProps): ReactNode {
-  const { app, api, onClose } = props;
+  const { app, api, onClose, returnFocusTo } = props;
   const clock = useClock(api);
   const load = useLoad(useCallback(async () => api.appHistory(app.id), [api, app.id]));
   const { busy, problem, replacing, setReplacing, restore } = useRestore(props);
@@ -147,7 +148,10 @@ export function HistoryDialog(props: DialogProps): ReactNode {
         }
       }}
     >
-      <DialogContent className="rounded-card shadow-pop sm:max-w-lg">
+      <DialogContent
+        className="rounded-card shadow-pop sm:max-w-lg"
+        onCloseAutoFocus={focusBack(returnFocusTo)}
+      >
         <DialogHeader>
           <DialogTitle>History of {app.title}</DialogTitle>
           <DialogDescription>

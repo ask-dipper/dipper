@@ -40,7 +40,14 @@ function show(commands: Partial<Api>) {
   const onClose = vi.fn();
   const notify = vi.fn();
   render(
-    <HistoryDialog app={SALES} api={api} callbacks={callbacks} notify={notify} onClose={onClose} />,
+    <HistoryDialog
+      app={SALES}
+      api={api}
+      callbacks={callbacks}
+      notify={notify}
+      onClose={onClose}
+      returnFocusTo={{ current: null }}
+    />,
   );
   return { callbacks, notify, onClose };
 }

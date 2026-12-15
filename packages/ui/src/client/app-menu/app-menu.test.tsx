@@ -129,6 +129,28 @@ describe("the items each person sees", () => {
   });
 });
 
+describe("closing a dialog", () => {
+  it.each(["Cancel", "Escape"])(
+    "gives focus back to the menu's button after %s, as its items are gone",
+    async (how) => {
+      await open({ can: EDITOR });
+      const item = screen.getByRole("menuitem", { name: "Rename…" });
+      item.focus();
+      choose("Rename…");
+      const dialog = await screen.findByRole("dialog", { name: "Rename Weekly sales" });
+      if (how === "Escape") {
+        fireEvent.keyDown(dialog, { key: "Escape" });
+      } else {
+        fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      }
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(document.activeElement).toBe(screen.getByRole("button", { name: "Settings" }));
+      });
+    },
+  );
+});
+
 describe("Pin to Home", () => {
   it("unpins a pinned app", async () => {
     const unpinApp = vi.fn(async () => Promise.resolve([]));
