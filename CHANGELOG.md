@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Developers can unlist a dimension from chat, as they can a metric: `dimension.draft` takes `unlisted: true`. An unlisted dimension still works in apps and queries, but discover, a metric's split-by list, and Split by dimension stop offering it. Upgrade step: none.
+
 ## 0.8.0
 
 - Dates on Discover's connector, data model and collection pages, a chat answer's note sources, and a sheet's change history are written in the workspace's time zone like the rest of the app, instead of the browser's, so a source turned on late in the evening no longer shows the day before. Upgrade step: none.

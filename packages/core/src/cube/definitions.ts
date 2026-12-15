@@ -55,7 +55,7 @@ export const Definition = Type.Object({
 export type Definition = Static<typeof Definition>;
 
 interface DefinitionsOptions {
-  /** Include measures marked meta.unlisted: true. False by default. */
+  /** Include measures and dimensions marked meta.unlisted: true. False by default. */
   readonly includeUnlisted?: boolean;
   /** View reachability, used to annotate one-fact dimensions on multi-fact views. */
   readonly reach?: { readonly views: ReadonlyMap<string, ViewReach> };
@@ -81,13 +81,15 @@ export function definitionsOf(
   { includeUnlisted = false, reach }: DefinitionsOptions = {},
 ): Definition[] {
   const copies = copiesOf(meta);
+  const shown = (member: MetaMember): boolean =>
+    includeUnlisted || wordingOf(member.meta).unlisted !== true;
   return meta.cubes.flatMap((cube) => {
     const view = reach?.views.get(cube.name);
     return [
       ...cube.measures
-        .filter((member) => includeUnlisted || wordingOf(member.meta).unlisted !== true)
+        .filter(shown)
         .map((member) => withCopies(toDefinition(member, "measure"), copies.get(member.name))),
-      ...cube.dimensions.map((member) => dimensionDefinition(member, cube, view)),
+      ...cube.dimensions.filter(shown).map((member) => dimensionDefinition(member, cube, view)),
       ...(cube.segments ?? []).map((member) => toDefinition(member, "segment")),
     ];
   });
