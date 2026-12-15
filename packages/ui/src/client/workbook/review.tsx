@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "../../vendor/shadcn/dialog.tsx";
 import type { Api } from "../api.ts";
+import { formatAsOf } from "../data/as-of.ts";
 import { useLoad } from "../data/load.ts";
 import { useAction } from "../data/action.ts";
 import { Problem } from "../states/problem.tsx";
@@ -21,6 +22,8 @@ interface ReviewProps {
   readonly disabled: boolean;
   readonly version: number;
   readonly reopen: () => void;
+  /** The client's time zone, which the change history's times are written in. */
+  readonly timezone: string;
 }
 
 type Delta = NonNullable<DraftView["review"]>["changes"][number];
@@ -68,7 +71,7 @@ export function Consumers({ output }: { readonly output: OutputInfo }): ReactNod
   );
 }
 
-function Changes({ view }: { readonly view: DraftView }) {
+function Changes({ view, timezone }: { readonly view: DraftView; readonly timezone: string }) {
   const { review } = view;
   if (!review) {
     return null;
@@ -111,7 +114,7 @@ function Changes({ view }: { readonly view: DraftView }) {
             {view.changes.map((line) => (
               <div key={line.id} className="mt-2">
                 <p className="font-medium">{line.summary}</p>
-                {line.by} · {new Date(line.at).toLocaleString()}
+                {line.by} · {formatAsOf(line.at, timezone, new Date())}
               </div>
             ))}
           </details>
@@ -177,6 +180,7 @@ function Review({
   app,
   version,
   reopen,
+  timezone,
   close,
 }: ReviewProps & { readonly close: () => void }) {
   const current = useLoad(useCallback(async () => api.getDraft(app), [api, app]));
@@ -208,7 +212,7 @@ function Review({
         <Message discard={discard} />
         {current.state === "failed" ? <p role="alert">{current.message}</p> : null}
         {current.state === "loading" ? <p role="status">Checking changes…</p> : null}
-        {view ? <Changes view={view} /> : null}
+        {view ? <Changes view={view} timezone={timezone} /> : null}
         <Problem text={problem} className="text-sm text-destructive" />
         {stale ? <Button onClick={reopen}>Reload newer draft</Button> : null}
         {view && !stale ? <Actions {...{ busy, discard, finish, view, setDiscard }} /> : null}

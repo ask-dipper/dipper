@@ -2,7 +2,9 @@ import { Sources, type Source } from "@dipper/core/browser";
 import { BookOpen, ChevronRight, FileText } from "lucide-react";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
-import { run } from "../api.ts";
+import { api, run } from "../api.ts";
+import { useClock } from "../data/clock.ts";
+import { dayOf } from "../data/when.ts";
 import { Link } from "../navigation/router.tsx";
 import { usePageChat } from "../page-chat.ts";
 import { contextPath, objectPath } from "../context/notes-api.ts";
@@ -74,6 +76,8 @@ function Actions({ source, question }: { source: Source } & Question) {
   );
 }
 function SourceDetail({ source, question }: { source: Source } & Question) {
+  const clock = useClock(api);
+  const day = (at: string) => clock && dayOf(at, clock.now, clock.timezone);
   return (
     <div className="grid min-w-0 gap-1.5 pb-3 pl-6 text-xs text-fg-2 wrap-anywhere">
       <p>
@@ -84,13 +88,11 @@ function SourceDetail({ source, question }: { source: Source } & Question) {
       )}
       {source.by !== undefined && (
         <p>
-          {source.by} {source.at !== undefined && ` · ${new Date(source.at).toLocaleDateString()}`}
+          {source.by} {source.at !== undefined && <> · {day(source.at)}</>}
         </p>
       )}
       {source.evidence !== undefined && <p>Evidence · {source.evidence}</p>}
-      {source.expiresAt !== undefined && (
-        <p>Expires {new Date(source.expiresAt).toLocaleDateString()}</p>
-      )}
+      {source.expiresAt !== undefined && <p>Expires {day(source.expiresAt)}</p>}
       <Actions source={source} question={question} />
     </div>
   );

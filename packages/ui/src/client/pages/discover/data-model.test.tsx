@@ -1,11 +1,16 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { it, expect, vi, afterEach } from "bun:test";
+import { it, expect, vi, afterEach, beforeEach } from "bun:test";
 import type { ModelView } from "@dipper/core/browser";
 import { sampleSession } from "../../../../stories/sample.ts";
 import { api } from "../../api.ts";
 import { ModelPage } from "./data-model.tsx";
 import { modelApi } from "./model-api.ts";
+import { CALENDAR } from "../../../../test/client/fake-api.ts";
 
+// Times are written in the client's time zone, which the page reads with calendar.get.
+beforeEach(() => {
+  vi.spyOn(api, "calendar").mockResolvedValue(CALENDAR);
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -66,4 +71,14 @@ it("opens the secure form only on a developer’s explicit request", async () =>
     expect(form).toHaveBeenCalledOnce();
   });
   expect(screen.queryByRole("button", { name: "Set up in chat" })).toBeNull();
+});
+it("writes the day a model was first published in the client's time zone", async () => {
+  // 3 AM in London on Dec 13 is still Dec 12 in New York, where the tests' browser runs.
+  vi.spyOn(api, "calendar").mockResolvedValue({ weekStart: "monday", timezone: "Europe/London" });
+  vi.spyOn(modelApi, "get").mockResolvedValue({
+    ...view,
+    published: { by: "sam@acme.com", at: "2025-12-13T03:00:00Z" },
+  });
+  render(<ModelPage id={view.id}>Save</ModelPage>);
+  expect(await screen.findByText("First published by sam@acme.com on Dec 13, 2025")).toBeDefined();
 });

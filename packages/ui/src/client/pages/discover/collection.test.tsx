@@ -1,12 +1,18 @@
 import type { Checklist } from "@dipper/core/browser";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "bun:test";
+import { afterEach, expect, it, vi, beforeEach } from "bun:test";
 import { PageChatProvider } from "../../page-chat.ts";
 import { Result } from "./result.tsx";
 import { CollectionPage } from "./collection.tsx";
 import { noteApi } from "../../context/notes-api.ts";
 import { collectionApi } from "./collection-api.ts";
+import { CALENDAR } from "../../../../test/client/fake-api.ts";
+import { api } from "../../api.ts";
 
+// Times are written in the client's time zone, which the page reads with calendar.get.
+beforeEach(() => {
+  vi.spyOn(api, "calendar").mockResolvedValue(CALENDAR);
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
