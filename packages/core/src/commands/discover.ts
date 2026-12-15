@@ -46,7 +46,7 @@ export const discover = defineCommand({
       ),
       include_unlisted: Type.Optional(
         Type.Boolean({
-          description: "Include unlisted metrics.",
+          description: "Include unlisted metrics and dimensions.",
         }),
       ),
     },

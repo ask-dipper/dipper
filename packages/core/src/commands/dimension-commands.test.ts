@@ -223,6 +223,18 @@ describe("draft.publish of a dimension", () => {
     expect(after).toContain("title: Order date");
     expect((await logOf(repoDir))[0]).toBe('omar@acme.com: Change dimension "Order date"');
   });
+
+  it("unlists a dimension, and lists it again when drafted without unlisted", async () => {
+    const repoDir = await repoWithMarts();
+    const omar = as("omar@acme.com", repoDir);
+    const drafted = await runCommand("dimension.draft", { ...ORDERED, unlisted: true }, omar);
+    expect(drafted).toMatchObject({ ok: true, result: { name: "orders.ordered_at" } });
+    expect(text(drafted)).toContain("unlisted: true");
+    expect((await publishDrafted({ ...ORDERED, unlisted: true }, omar)).ok).toBe(true);
+    expect(await ordersIn(repoDir)).toContain("unlisted: true");
+    expect((await publishDrafted(ORDERED, omar)).ok).toBe(true);
+    expect(await ordersIn(repoDir)).not.toContain("unlisted");
+  });
 });
 
 describe("a dimension written in the model by hand", () => {
@@ -257,5 +269,16 @@ describe("a dimension written in the model by hand", () => {
         "      - name: email\n        title: Customer email\n",
       ).replace("meta: { pii: true }", "meta: { pii: true, aliases: [contact] }"),
     );
+  });
+
+  it("is unlisted in place, keeping its flag", async () => {
+    const repoDir = await repoWithMarts();
+    const email = { cube: "orders", column: "customer_email", name: "email", type: "string" };
+    const published = await publishDrafted(
+      { ...email, title: "Customer email", unlisted: true },
+      as("omar@acme.com", repoDir),
+    );
+    expect(published).toMatchObject({ ok: true, result: { changes: true } });
+    expect(await ordersIn(repoDir)).toContain("meta: { pii: true, unlisted: true }");
   });
 });

@@ -58,6 +58,12 @@ export const DimensionDraft = Type.Object(
         description: "Other words people use for it.",
       }),
     ),
+    unlisted: Type.Optional(
+      Type.Boolean({
+        description:
+          "Hide by default from discover, the dimensions a metric is split by, and split pickers. Apps and queries can still read it. Left out, a dimension that was unlisted is listed again.",
+      }),
+    ),
     groups: Type.Optional(
       Type.Array(Type.String({ minLength: 1 }), {
         minItems: 1,
