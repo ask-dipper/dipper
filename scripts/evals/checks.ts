@@ -112,7 +112,7 @@ function numbersIn(answer: string): string[] {
 }
 
 /** The commands whose result the chat draws as an answer. */
-const SHOWS = new Set(["answer.show", "answer.from_app", "answer.chart"]);
+const SHOWS = new Set(["answer.show", "answer.chart"]);
 
 const shown = (record: RunRecord) => results(record).filter(({ command }) => SHOWS.has(command));
 

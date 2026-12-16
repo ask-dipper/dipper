@@ -59,6 +59,15 @@ it("reads the answer answer.show returned, with its as-of time", () => {
   });
 });
 
+it("still draws a saved chart with its original dashboard link", () => {
+  const command = "answer.from_app";
+  const called = calledOf({ name: "run_command", arguments: { command } });
+  const result = { ...answer, source: { app: "weekly-sales", title: "Weekly sales" } };
+  expect(shownOf(called, labeled(command, { result }))).toEqual({
+    answer: { ...result, asOf: null },
+  });
+});
+
 it("draws nothing for another command's result, or one that isn't an answer", () => {
   expect(shownOf({ tool: "query.run" }, shown({ result: answer }))).toEqual({});
   expect(shownOf({ tool: "answer.show" }, shown({ result: { line: "No app." } }))).toEqual({});

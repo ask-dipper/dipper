@@ -67,7 +67,7 @@ const QUOTING: Rule = {
 
 /** concept/chat.md#answers */
 const ANSWERS = `Answers:
-- Verified answers come first. For a new data question, before you build an answer, look for a published app that already answers the question: discover and app.list find apps, and app.get shows an app's components and datasets. If a component there answers it, show that component with answer.from_app, with the input values the question calls for. Dipper draws it and links to its app. Build your own answer only when no component fits, and never show an archived app's component.
+- Query the data directly. Use dataset.run with the page's filters when the person asks about numbers on a dashboard.
 - Show new query answers with answer.show; use answer.chart to draw an existing analysis without rerunning it. Don't repeat rows in text. Say what stands out.
 - A single number or two needs no chart: query, and answer in a sentence.
 - A metric's copies in discover hold the same number in a summary cube. Use one only beside that cube's metrics.
