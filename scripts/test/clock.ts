@@ -1,6 +1,7 @@
 // Some tests advance timers between promise callbacks, or fake only selected timers.
 import { jest, spyOn, vi } from "bun:test";
 import { install, type Clock, type Config } from "@sinonjs/fake-timers";
+import { stubGlobal } from "./stubs.ts";
 
 let active: Clock | undefined;
 
@@ -17,6 +18,8 @@ export function fakeTimers(options: Config = {}): Clock {
     ...options,
   });
   // Testing Library sees the clock on setTimeout and asks Jest to advance it.
+  // Its CommonJS waitFor reads jest from the global scope, outside Bun's module bindings.
+  stubGlobal("jest", jest);
   const timer = active;
   spyOn(jest, "advanceTimersByTime").mockImplementation((ms) => {
     timer.tick(ms);

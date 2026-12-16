@@ -181,7 +181,7 @@ it("serializes simultaneous confirmations and never starts through the load runn
   const { context, start, active, loads } = await lake();
   active.mockResolvedValue({ runs: [flight("bigquery_estimate")] });
   const plan = await review(context);
-  start.mockImplementation( async () => {
+  start.mockImplementation(async () => {
     active.mockResolvedValue({ runs: [flight("lake_move", "queued")] });
     return Promise.resolve({ id: "copy", status: "queued" });
   });

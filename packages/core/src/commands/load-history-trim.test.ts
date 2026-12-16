@@ -304,18 +304,16 @@ it.each(["sam@acme.com", "li@acme.com", "maya@acme.com"])(
 
 it("refuses a whole-source snapshot without starting maintenance jobs", async () => {
   const { ctx, read, startTrim, loads } = await setup();
-  loads.list
-    .mockReset()
-    .mockResolvedValue([
-      {
-        name: "shopify_products_load",
-        title: "Products",
-        dataset: "raw_products",
-        location: "ingestion",
-        settings: [],
-        schedules: [],
-      },
-    ]);
+  loads.list.mockReset().mockResolvedValue([
+    {
+      name: "shopify_products_load",
+      title: "Products",
+      dataset: "raw_products",
+      location: "ingestion",
+      settings: [],
+      schedules: [],
+    },
+  ]);
   read.mockResolvedValue({ load: "shopify_products_load", historyLoads: [] });
   const refused = await runCommand(
     "load.history.trim.preview",

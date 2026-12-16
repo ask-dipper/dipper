@@ -28,7 +28,7 @@ export function connectedChat({ repoDir, cube }: SharedRepoAndCube): {
 } {
   return {
     repoDir,
-    captureContext:  async (email: string): Promise<Context> =>
+    captureContext: async (email: string): Promise<Context> =>
       contextFor(
         {
           repoDir,

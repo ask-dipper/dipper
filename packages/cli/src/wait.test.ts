@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { contextFor, readConfig, type Context } from "@dipper/core";
 import { describe, expect, test, vi } from "bun:test";
+import { listedSource } from "../../../scripts/test/source-load.ts";
 import { allSucceeded, waitOnRuns, WAIT_EVERY_MS } from "./wait.ts";
 
 type Runs = NonNullable<Context["runs"]>;
@@ -79,7 +80,7 @@ describe("--wait", () => {
     const pause = vi.fn<() => Promise<void>>().mockResolvedValue();
     const ended = await waitOnRuns(
       { input: { load }, result: { historyLoad: { id: historyLoad.id } } },
-      { ...context, histories },
+      { ...context, histories, loads: listedSource(load) },
       { pause, say: vi.fn() },
     );
     expect(get).toHaveBeenCalledTimes(2);

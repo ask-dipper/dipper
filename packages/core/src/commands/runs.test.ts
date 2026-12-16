@@ -266,18 +266,16 @@ describe("run.cancel", () => {
 describe("a run that comes back queued", () => {
   it("says why it waits, from load.start", async () => {
     const loads = {
-      list: vi
-        .fn<LoadRunner["list"]>()
-        .mockResolvedValue([
-          {
-            name: "orders",
-            title: "Orders",
-            location: "shop",
-            dataset: "orders",
-            settings: [],
-            schedules: [],
-          },
-        ]),
+      list: vi.fn<LoadRunner["list"]>().mockResolvedValue([
+        {
+          name: "orders",
+          title: "Orders",
+          location: "shop",
+          dataset: "orders",
+          settings: [],
+          schedules: [],
+        },
+      ]),
       start: vi.fn<LoadRunner["start"]>().mockResolvedValue({ id: "r-check", status: "queued" }),
       switchSchedule: vi.fn<LoadRunner["switchSchedule"]>(),
       reload: vi.fn<LoadRunner["reload"]>(),

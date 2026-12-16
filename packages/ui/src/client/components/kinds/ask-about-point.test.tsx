@@ -135,7 +135,7 @@ it("returns focus to the chart after dismissing with the shared button", async (
   const chart = screen.getByRole("group", { name: /Line chart/ });
   fireEvent.keyDown(chart, { key: "Home" });
   const dismiss = await screen.findByRole("button", { name: "Dismiss selection" });
-  expect(dismiss.dataset.slot).toBe("button");
+  expect(dismiss.dataset["slot"]).toBe("button");
   dismiss.focus();
   fireEvent.click(dismiss);
   expect(document.activeElement === chart).toBe(true);
