@@ -184,21 +184,46 @@ function shortDescription(
   return { ...metadata(command), input: shortInput(all, command, op) };
 }
 
-export type CatalogContext = Pick<Context, "person" | "surface" | "sources" | "lookups"> & {
+export type CatalogContext = Pick<
+  Context,
+  "person" | "surface" | "sources" | "lookups" | "loads" | "runs" | "histories" | "dagster"
+> & {
   /** Developer chat has the signed-in workspace's offer, not its local adapters. */
   readonly workspaceEstimates?: boolean;
+  readonly workspaceDagster?: boolean;
 };
 
+/** Chat advertises configured adapters. A startable tag says nothing about permissions. */
+function connected(name: string, context: CatalogContext): boolean {
+  if (context.surface.name !== "chat") {
+    return true;
+  }
+  const { workspaceDagster } = context;
+  switch (commandGroup(name)) {
+    case "load":
+      return (
+        workspaceDagster ??
+        (context.loads !== undefined &&
+          (!name.startsWith("load.history") || context.histories !== undefined))
+      );
+    case "run":
+      return workspaceDagster ?? context.runs !== undefined;
+    case "dagster":
+      return workspaceDagster ?? context.dagster !== undefined;
+    default:
+      return true;
+  }
+}
+
 /** The commands this person may run from this surface. */
-export function availableCommands(
-  all: readonly Command[],
-  { surface, person, sources, lookups, workspaceEstimates }: CatalogContext,
-): Command[] {
+export function availableCommands(all: readonly Command[], context: CatalogContext): Command[] {
+  const { surface, person, sources, lookups, workspaceEstimates } = context;
   const estimates = workspaceEstimates ?? (sources?.estimates === true && lookups !== undefined);
   return all.filter(
     (command) =>
       browsableOn(surface, command) &&
       mayRun(person, command) &&
+      connected(command.name, context) &&
       (command.name !== "source.table.estimate" || estimates) &&
       (command.effects === "read" || credentialAllowsWrite(surface)),
   );

@@ -8,7 +8,7 @@ import { toolName } from "../command-runtime/command-names.ts";
 import { ASK_DESCRIPTION } from "../tools/ask.ts";
 import { GAP_DESCRIPTION } from "../tools/gap.ts";
 import { PLAN_DESCRIPTION } from "../tools/plan.ts";
-import { testAgent } from "../test/fixtures.ts";
+import { testAgent, type TestAgentOptions } from "../test/fixtures.ts";
 import { sharedRepoAndCube } from "../test/fixture-hooks.ts";
 
 const MOST_TOKENS = 10_000;
@@ -21,11 +21,12 @@ const Prompt = Type.Object({
   toolsAdded: Type.Array(Type.Object({ name: Type.String(), description: Type.String() })),
 });
 
-async function promptOf(email: string) {
+async function promptOf(email: string, options: Pick<TestAgentOptions, "captureContext"> = {}) {
   let sent: unknown;
   const { agent } = await testAgent({
     repoDir: shared.repoDir,
     apiUrl: shared.cube.apiUrl,
+    ...options,
     feedback: memoryFeedback(),
     responses: [
       (context) => {
@@ -89,3 +90,33 @@ it("keeps the editor's first prompt under 10,000 tokens, tools included", async 
   const characters = text.length + JSON.stringify(toolsAdded).length;
   expect(Math.ceil(characters / CHARACTERS_PER_TOKEN)).toBeLessThan(MOST_TOKENS);
 });
+
+for (const setup of ["client-run", "tagged Dagster", "Pipelines"]) {
+  it.each(["dev@acme.com", "sam@acme.com"])(
+    `offers only connected load controls in ${setup} chat to %s`,
+    async (email) => {
+      const connected = setup !== "client-run";
+      const config = {
+        repoDir: shared.repoDir,
+        cube: { apiUrl: shared.cube.apiUrl, secret: "test" },
+        ...(connected ? { dagsterUrl: "http://127.0.0.1:1" } : {}),
+        ...(setup === "Pipelines"
+          ? { sources: { contract: "synthetic-contract.json", settingsDir: "synthetic-settings" } }
+          : {}),
+      };
+      // Rendering the first prompt must not contact Dagster or need credentials.
+      const { sections } = await promptOf(email, {
+        captureContext: async (owner) => contextFor(config, owner, { name: "chat" }),
+      });
+      const offered =
+        sections["commands-loads"]?.match(/^Commands: (.+)$/mu)?.[1]?.split(", ") ?? [];
+      expect(offered.includes("load.list")).toBe(connected);
+      expect(offered.includes("run.list")).toBe(connected);
+      for (const action of ["load.start", "load.schedule", "run.cancel"]) {
+        expect(offered.includes(action), action).toBe(connected && email === "dev@acme.com");
+      }
+      expect(offered.some((name) => /^(load|run|dagster)\./u.test(name))).toBe(connected);
+      expect(sections["commands-loads"]).not.toContain("DIPPER_DAGSTER_URL");
+    },
+  );
+}

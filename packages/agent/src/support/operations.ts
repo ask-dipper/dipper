@@ -49,6 +49,7 @@ export async function supportOperation(
         groups,
         timezone: as.timezone,
         web: as.web !== undefined,
+        dagster: as.loads !== undefined,
         estimates: commandsFor(as).some((command) => command.name === "source.table.estimate"),
       };
     }

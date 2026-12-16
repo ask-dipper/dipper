@@ -7,7 +7,7 @@ import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import * as yaml from "./parse.ts";
 import { KINDS } from "./commands/draft.ts";
 import { memoryStores } from "./stores.ts";
-import { runCommand } from "./registry.ts";
+import { commandsFor, runCommand } from "./registry.ts";
 import type { Config } from "./config.ts";
 import { contextFor, readClientConfig } from "./context.ts";
 import { jobReplies, startFakeDagster } from "./dagster/fake.ts";
@@ -155,6 +155,36 @@ describe("contextFor", () => {
         ok: true,
         result: { load: "whole_load", historyLoads: [] },
       });
+    } finally {
+      dagster.close();
+    }
+  });
+
+  it("keeps a configured chat connection discoverable after an outage, but omits disconnected controls", async () => {
+    const dagster = await startFakeDagster();
+    const config = { repoDir: fixtureRepo, cube };
+    const command = { name: "load.start" };
+    try {
+      const disconnected = await contextFor(config, "dev@acme.com", { name: "chat" });
+      expect(await runCommand("command.describe", command, disconnected)).toMatchObject({
+        ok: false,
+        error: { code: "not_found" },
+      });
+      const developer = await contextFor({ ...config, dagsterUrl: dagster.url }, "dev@acme.com", {
+        name: "chat",
+      });
+      dagster.replies.push({ status: 503, body: {} }, { body: listing });
+      expect(await runCommand("load.list", {}, developer)).toMatchObject({
+        ok: false,
+        error: { code: "upstream", message: "Dagster failed (503)." },
+      });
+      expect(commandsFor(developer).map(({ name }) => name)).toContain("run.cancel");
+      expect(await runCommand("command.describe", command, developer)).toMatchObject({ ok: true });
+      expect(await runCommand("load.list", {}, developer)).toMatchObject({
+        ok: true,
+        result: { loads: [{ name: "solo_load" }, { name: "toy_load" }, { name: "whole_load" }] },
+      });
+      expect(dagster.received).toHaveLength(2);
     } finally {
       dagster.close();
     }

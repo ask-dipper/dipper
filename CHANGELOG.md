@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Chat leaves load and run commands out of its suggestions when Dagster is disconnected. Upgrade step: none.
 - Load commands now refuse jobs missing from `load.list`, including maintenance jobs called by name. Upgrade step: none.
 - Data lineage marks an overdue source as stale when its refresh is off, even if an audit is still on. Upgrade step: none.
 
