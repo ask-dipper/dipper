@@ -31,8 +31,8 @@ import {
   type ToolDisplay,
 } from "../browser.ts";
 
-/** The commands whose result the chat draws. */
-const SHOWS = new Set(["answer.show", "answer.from_app", "answer.chart"]);
+/** Includes the retired command so old conversations keep their charts and links. */
+const SHOWS = new Set(["answer.show", "answer.chart", "answer.from_app"]);
 
 /** The most rows kept for the chat. A tag for a later row shows as plain text. */
 const SAVED_ROWS = 500;

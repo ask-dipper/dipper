@@ -215,8 +215,12 @@ describe("published data", () => {
         ).toMatchObject({ ok: true, result: { current }, asOf });
         expect(
           await runCommand(
-            "answer.from_app",
-            { line: "Orders", app: "sales", component: "orders" },
+            "answer.show",
+            {
+              line: "Orders",
+              dataset: { measures: ["orders.count"] },
+              component: { type: "kpi", field: "orders.count" },
+            },
             { ...context, surface: { name: "chat" } },
           ),
         ).toMatchObject({

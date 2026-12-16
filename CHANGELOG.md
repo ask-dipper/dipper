@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Breaking: Chat answers data questions directly instead of looking for a dashboard chart first. Upgrade step: replace `answer.from_app` with `dataset.run` to read a dashboard’s data or `answer.show` to draw a new chart.
+
 - Developers can use `warehouse.query` for a read-only Snowflake SELECT through Cube, including quoted names, CTEs and `QUALIFY`. Upgrade step: none.
 
 - Developers can preview and confirm a DuckLake copy to a bucket or back to disk in chat with `lake.move.preview` and `lake.move.start`. The host still activates the copy. Upgrade step: to enable moves, use a Pipelines version with `ducklake_relocation` and configure its move jobs.

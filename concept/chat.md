@@ -75,7 +75,7 @@ Under the newest reply, once it has ended and has shown a chart, a table, or a n
 
 ## Answers
 
-A Sankey answer needs a modeled dataset of observed adjacent transitions, not just stage totals. Chat can also show a published app’s Sankey on a derived dataset.
+A Sankey answer needs a modeled dataset of observed adjacent transitions, not just stage totals.
 
 - Each answer shows the chart, an "as of" time, and a "…" menu. The menu starts with one plain-language line describing the query, such as "Net revenue by week, last 8 weeks, all channels."
 - A table in an answer, or a chart viewed as a table, is as tall as its rows, up to 320 pixels, and its rows scroll past that, so a table of two rows leaves no empty space under them.
@@ -83,7 +83,7 @@ A Sankey answer needs a modeled dataset of observed adjacent transitions, not ju
 - Answers from a [statistics command](statistics.md#result) carry an Analysis label.
 - “Show that as a chart” can draw the rows from an earlier query, statistics table, script result, or calculated table in the same conversation. A calculated chart is labeled Analysis. It keeps the numbers, dates, filters, and level of detail as they were; it does not run the analysis again. If the exact rows are not known or a chart would hide values, the agent says so. The selected group and the broader population remain separate and named, with distinct lines or side-by-side bars. These charts stay in the chat and cannot be added to an app.
 - "Add to app" asks which app (or a new one), adds the dataset and component to that app's draft, and opens the draft with the new component highlighted. It is named differently from pinning on the home page so the two don't get confused.
-- **Verified answers.** If a component on a published app already answers the question, the agent shows that component first and links to its app. Published apps work as verified answers with no extra setup, so chat answers match the apps.
+- **Questions about the data.** The agent answers directly without searching dashboards first. When the person asks about a dashboard or one of its charts, the agent can read the underlying dataset with the page’s filters.
 
 ## How the agent answers
 

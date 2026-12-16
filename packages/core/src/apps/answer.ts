@@ -10,14 +10,12 @@ import {
   Field,
   Title,
   AnswerComponent,
-  DATA_KINDS,
   App,
   AppId,
   CubeDataset,
   Input,
   Name,
 } from "@dipper/contracts";
-import { InputValues } from "./inputs.ts";
 
 /** The name of an answer's dataset and of its component, in the app that holds them. */
 export const ANSWER = "answer";
@@ -50,20 +48,6 @@ export type AnswerParts = Static<typeof AnswerParts>;
 export const AnswerRequest = Type.Object({ line, ...parts }, strict);
 export type AnswerRequest = Static<typeof AnswerRequest>;
 
-/** A component of a published app to show as the answer (concept/chat.md, "Verified answers"). */
-export const VerifiedRequest = Type.Object(
-  {
-    line,
-    app: AppId,
-    component: Type.Intersect([Name], {
-      description: `The ID of a ${DATA_KINDS} component in the app's layout.`,
-    }),
-    inputs: Type.Optional(InputValues),
-  },
-  strict,
-);
-export type VerifiedRequest = Static<typeof VerifiedRequest>;
-
 const ChartAnalysis = Type.Object(
   { grouping: Type.Array(Field, { minItems: 1, maxItems: 2 }) },
   strict,
@@ -73,12 +57,8 @@ const ChartAnalysis = Type.Object(
 export const Answer = Type.Object({
   line: Type.String(),
   analysis: Type.Optional(ChartAnalysis),
-  source: Type.Optional(
-    Type.Object(
-      { app: AppId, title: Type.String() },
-      { description: "The published app the answer's component is from, which the chat links to." },
-    ),
-  ),
+  // Older conversations link the saved answer back to its dashboard.
+  source: Type.Optional(Type.Object({ app: AppId, title: Type.String() })),
   app: Type.Intersect([App], {
     description: "The answer as a one-component app: its inputs, its dataset, and its component.",
   }),

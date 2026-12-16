@@ -1,7 +1,7 @@
 ---
 title: Read and filter an app
 for: everyone
-commands: [app.list, app.get, hub.list, hub.get, input.options, view.open, pin.add, dataset.run, answer.from_app]
+commands: [app.list, app.get, hub.list, hub.get, input.options, view.open, pin.add, dataset.run]
 ---
 
 # Read and filter an app
