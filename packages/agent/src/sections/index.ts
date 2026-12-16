@@ -62,7 +62,8 @@ export function sections(runtime: Runtime): PromptSection[] {
   // The time the person last wrote, so it changes once a message, after everything else.
   const now: Render = async (input, context) => {
     const clock = await input.read.snapshot(ClockDoc, input.conversationId, context);
-    return clockText(clock?.at ?? "", (await prompt(input, context)).owner.timezone);
+    const { timezone, weekStart } = (await prompt(input, context)).owner;
+    return clockText(clock?.at ?? "", timezone, weekStart);
   };
   return [
     section("rules", sharedRules, { tag: false }),

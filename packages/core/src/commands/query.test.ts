@@ -195,6 +195,28 @@ scopes:
     });
   });
 
+  for (const sql of [undefined, "SELECT * FROM result"]) {
+    it(`checks the first chat period before loading the others (${sql ?? "plain"})`, async () => {
+      cube.replies.push({ error: "No join path", status: 400 });
+      const result = await runCommand(
+        "query.run",
+        {
+          ...byChannel,
+          timeDimensions: [
+            {
+              dimension: "orders.ordered_at",
+              compareDateRange: ["today", "yesterday", "last week"],
+            },
+          ],
+          ...(sql === undefined ? {} : { sql }),
+        },
+        { ...context, surface: { name: "chat" } },
+      );
+      expect(result.ok).toBe(false);
+      expect(cube.queries).toHaveLength(1);
+    });
+  }
+
   it("runs each compared date range at once and stacks them with the range on each row", async () => {
     const query = {
       ...byChannel,

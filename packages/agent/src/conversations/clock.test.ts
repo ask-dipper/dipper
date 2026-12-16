@@ -48,6 +48,18 @@ describe("the clock text", () => {
     expect(text).toContain("Today is 2026-11-18");
   });
 
+  it("compares only completed local weekdays across a year boundary", () => {
+    const text = clockText("2027-01-02T02:00:00Z", "America/New_York", "sunday");
+    expect(text).toContain("2026-12-27 to 2026-12-31");
+    expect(text).toContain("2026-12-20 to 2026-12-24");
+  });
+
+  it("does not substitute last week on the first day of a week", () => {
+    const text = clockText("2027-01-04T09:00:00Z", "UTC", "monday");
+    expect(text).toContain("2027-01-04");
+    expect(text).toContain("no complete days");
+  });
+
   it("is left out before anyone has written", () => {
     expect(clockText("", "America/New_York")).toBeUndefined();
   });
