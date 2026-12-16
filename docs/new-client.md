@@ -22,6 +22,12 @@ Pick an `--offset` that no other client's stack on this machine uses. The repo s
 source, mart, or cube of its own, only the coverage cube and the calendar cube
 ([client-zero.md](../concept/client-zero.md#a-new-client)).
 
+For Snowflake, use `--warehouse snowflake`. Set up a dedicated read-only Cube user and role.
+Fill in the Snowflake account, warehouse, role, database, user and key in the generated
+`.env.example` copy. Skip the DuckLake catalog, volume, network and bucket settings.
+The [Snowflake drill](snowflake-check.md) shows the modeled query, group restrictions and
+developer SQL on a separate synthetic development database, with expected results and cleanup.
+
 ### Pin a toolkit version
 
 `toolkit.env` pins the Pipelines toolkit version the client runs, and `./check` needs that
@@ -120,7 +126,7 @@ Protect archived logs and the systemd journal separately.
 
 Copy `.env.example` to `.env` in the client's repo and fill in every value:
 
-- `DIPPER_LAKE_VOLUME`, `DIPPER_LAKE_NETWORK`, and `PGHOST` name the client's Pipelines stack:
+- For DuckLake, `DIPPER_LAKE_VOLUME`, `DIPPER_LAKE_NETWORK`, and `PGHOST` name the client's Pipelines stack:
   `analytics-<client>_lake`, `analytics-<client>_network`, and `analytics-<client>-postgres-1`.
   The defaults in `.env.example` name a different stack.
 - `DIPPER_DAGSTER_URL` uses the `DAGSTER_PORT` from `pipelines.env`, such as
@@ -128,7 +134,7 @@ Copy `.env.example` to `.env` in the client's repo and fill in every value:
 - `DIPPER_PIPELINES_CONTRACT` points at the `contract.json` of the pinned toolkit version, such
   as the one in the Pipelines checkout you built it from.
 - `DIPPER_SOURCE_SETTINGS_DIR` is the same source settings folder Pipelines mounts.
-- `PGPASSWORD` is the reader password, from the reader password file.
+- For DuckLake, `PGPASSWORD` is the reader password, from the reader password file.
 
 ### Check the settings Cube reads
 
