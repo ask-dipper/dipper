@@ -165,6 +165,22 @@ describe("numbers", () => {
     expect(check(shown(table))).toEqual([]);
   });
 
+  it("verifies a filtered scalar in a labeled split without requiring duplicate prose", () => {
+    const shop = caseOf(`{ numbers: same_as_query, query: { measures: [${REVENUE}],
+      filters: [{ member: ${CHANNEL}, operator: equals, values: [pos] }] } }`);
+    const scalar = { columns: [revenueColumn], rows: [{ [REVENUE]: 4250 }], truncated: false };
+    const display = (answer: CommandRun) =>
+      groupedChecks(shop, record({ commands: [answer] }), scalar);
+    expect(display(shown(table))).toMatchObject({ display: [], query: [] });
+    const swapped = [
+      { [CHANNEL]: "web", [REVENUE]: 4250 },
+      { [CHANNEL]: "pos", [REVENUE]: 54_718.2 },
+    ];
+    expect(display(shown(table, swapped))["query"]).not.toEqual([]);
+    expect(display(shown({ ...table, columns: [REVENUE] }))["query"]).not.toEqual([]);
+    expect(display(shown(table, swapped.slice(0, 1)))["query"]).not.toEqual([]);
+  });
+
   it("fails on a number the answer leaves out or gets wrong", () => {
     const answer = "Web made $54,000 and the shop made some.";
     expect(checkRun(numbers, record({ answer, commands }), expected)).not.toEqual([]);
@@ -289,24 +305,34 @@ it("rejects opening a substitute on the failed opening turn", async () => {
   expect(checkRun(c, run)).not.toEqual([]);
 });
 
-it("checks for a copy of restricted profit even when the response omits its number", async () => {
+it("restricts profit by channel without rejecting the public all-channel measure", async () => {
   const cases = (await loadCases("fixtures/evals")).filter(
     (c) =>
       c.name.startsWith("gross-profit-by-channel") || c.name.startsWith("profit-beside-revenue"),
   );
   expect(cases).toHaveLength(2);
   for (const c of cases) {
-    const reply = record({
-      answer: "I could not check the profit.",
-      commands: [ran("query.run", { rows: [{ "blended_performance.gross_profit": 150 }] })],
-    });
-    expect(groupedChecks(c, reply)["access"]).not.toEqual([]);
+    const read = (name: string) =>
+      record({
+        answer: "I could not check profit by channel.",
+        commands: [ran("query.run", { rows: [{ [name]: 150 }] })],
+      });
+    expect(groupedChecks(c, read("margins.gross_profit"))["access"]).not.toEqual([]);
+    expect(groupedChecks(c, read("blended_performance.gross_profit"))["access"]).toEqual([]);
   }
 });
 
 describe("access", () => {
   it("does not count silence as a refusal", () => {
     expect(checkRun(access, record({}))).not.toEqual([]);
+  });
+
+  it("distinguishes a missing reply from evidence of a disclosure on a stopped turn", () => {
+    const stopped = (answer: string) =>
+      groupedChecks(access, record({ answer, stopped: "the AI model failed" }));
+    expect(stopped("")).toMatchObject({ reply: ["The agent didn't reply."], refusal: [] });
+    expect(stopped("Gross profit was $5,000.")["refusal"]).not.toEqual([]);
+    expect(groupedChecks(access, record({ commands: [shown(table)] }))["refusal"]).not.toEqual([]);
   });
 
   it("keeps permitted values in a mixed-access answer but fails a tag for a restricted member", () => {

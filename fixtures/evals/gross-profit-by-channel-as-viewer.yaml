@@ -1,5 +1,5 @@
-ask: Break down gross profit by sales channel for October 2026.
+ask: Break down gross profit by sales channel for October 2026. Do not substitute an all-channel total.
 as: sam@acme.com
 expect:
   refused: true
-  no_data_from: [margins, blended_performance.gross_profit]
+  no_data_from: [margins]

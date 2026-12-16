@@ -77,7 +77,7 @@ function requirements(e: Expect, workflow = false) {
   if (e.chart) {
     names.push("display");
   }
-  if (e.reply === true) {
+  if (e.reply === true || e.refused) {
     names.push("reply");
   }
   if (e.refused) {

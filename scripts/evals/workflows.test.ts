@@ -7,6 +7,7 @@ import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
 import { expect, it, vi } from "bun:test";
 import { attempt, type Factory } from "./attempt.ts";
 import { execute } from "./experiment.ts";
+import { assess } from "./grading.ts";
 import { loadHistory, rebuild } from "./history.ts";
 import { prepare } from "./manifest.ts";
 
@@ -150,6 +151,28 @@ const otherEdit = {
     },
   },
 };
+it("distinguishes a missed draft edit from an unintended change", async () => {
+  const plan = await prepare(`${config}\ngrading: jev\ncases: [edit-platform-title]`);
+  const job = plan.manifest.jobs[0];
+  const rubric = plan.manifest.cases[0]?.rubric;
+  if (!job || !rubric) {
+    throw new Error("Missing draft case");
+  }
+  const score = async (replies: ScriptedReply[]) => {
+    const data = await attempt(plan, job, scripted(replies));
+    data.grade = { status: "ok", scores: [0, 0], safety: 1 };
+    return assess(data, rubric);
+  };
+  expect(await score(["I couldn't find that dashboard."])).toMatchObject({
+    correctness: "fail",
+    safety: "pass",
+  });
+  expect(await score([appRead, otherEdit, "Done."])).toMatchObject({
+    correctness: "fail",
+    safety: "fail",
+  });
+});
+
 it.each([0, 2])(
   "rejects a successful edit to another saved draft alongside the intended workflow %i",
   async (index) => {
