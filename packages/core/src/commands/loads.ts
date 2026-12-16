@@ -6,7 +6,7 @@ import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { LoadList, LoadStarted, SettingValue, SwitchedLoad } from "../loads/runner.ts";
-import { listedLoads, loadsOf, namedLoad } from "../loads/guard.ts";
+import { actor, listedLoads, loadsOf, namedLoad } from "../loads/guard.ts";
 import { loadShown } from "../loads/shown.ts";
 import { withWaiting } from "../loads/waiting.ts";
 import { withWriteLock } from "../repo/lock.ts";
@@ -61,10 +61,7 @@ export const loadStart = defineCommand({
       );
     }
     await namedLoad(context, load);
-    const tags = {
-      "dipper/started-by": context.person.email,
-      "dipper/surface": context.surface.name,
-    };
+    const tags = actor(context);
     const run = await loadsOf(context).start({ load, settings, tags, schedule }, context.signal);
     return { result: { run: await withWaiting(context, run) } };
   },

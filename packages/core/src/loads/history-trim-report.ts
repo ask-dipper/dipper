@@ -30,10 +30,6 @@ export function warningsDigest(warnings: readonly string[]): string {
   return createHash("sha256").update(JSON.stringify(warnings)).digest("hex");
 }
 
-export function actor(context: Context): Record<string, string> {
-  return { "dipper/started-by": context.person.email, "dipper/surface": context.surface.name };
-}
-
 async function checkedRun(context: Context, id: string, job: string): Promise<OneRun> {
   const run = await context.runs?.get(id, context.signal);
   if (run?.job !== job) {

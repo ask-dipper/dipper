@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Developers can preview and confirm a DuckLake copy to a bucket or back to disk in chat with `lake.move.preview` and `lake.move.start`. The host still activates the copy. Upgrade step: to enable moves, use a Pipelines version with `ducklake_relocation` and configure its move jobs.
+
 - Select a bar or a dated line point and choose **Ask about this value**. When several series share a date, choose the series to attach. The dismiss button now shows keyboard focus like the action beside it. Upgrade step: none.
 
 - Breaking: The CLI, chat and MCP now use one pair of commands to find and read guide pages. Upgrade step: replace `guide.list` with `docs.search {}` and read `pages` from the result. Replace `guide.get` with `docs.get` and read each available command's `name` from its hint.

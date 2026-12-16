@@ -91,25 +91,40 @@ it("keeps the editor's first prompt under 10,000 tokens, tools included", async 
   expect(Math.ceil(characters / CHARACTERS_PER_TOKEN)).toBeLessThan(MOST_TOKENS);
 });
 
+function stackConfig(setup: string) {
+  return {
+    repoDir: shared.repoDir,
+    cube: { apiUrl: shared.cube.apiUrl, secret: "test" },
+    ...(setup !== "client-run" ? { dagsterUrl: "http://127.0.0.1:1" } : {}),
+    ...(setup === "Pipelines"
+      ? {
+          warehouse: { kind: "ducklake" },
+          sources: {
+            contract: "synthetic-contract.json",
+            settingsDir: "synthetic-settings",
+            lakeMoves: true,
+          },
+        }
+      : {}),
+  };
+}
+
 for (const setup of ["client-run", "tagged Dagster", "Pipelines"]) {
   it.each(["dev@acme.com", "sam@acme.com"])(
     `offers only connected load controls in ${setup} chat to %s`,
     async (email) => {
       const connected = setup !== "client-run";
-      const config = {
-        repoDir: shared.repoDir,
-        cube: { apiUrl: shared.cube.apiUrl, secret: "test" },
-        ...(connected ? { dagsterUrl: "http://127.0.0.1:1" } : {}),
-        ...(setup === "Pipelines"
-          ? { sources: { contract: "synthetic-contract.json", settingsDir: "synthetic-settings" } }
-          : {}),
-      };
       // Rendering the first prompt must not contact Dagster or need credentials.
       const { sections } = await promptOf(email, {
-        captureContext: async (owner) => contextFor(config, owner, { name: "chat" }),
+        captureContext: async (owner) => contextFor(stackConfig(setup), owner, { name: "chat" }),
       });
       const offered =
         sections["commands-loads"]?.match(/^Commands: (.+)$/mu)?.[1]?.split(", ") ?? [];
+      for (const action of ["lake.move.preview", "lake.move.start"]) {
+        expect(offered.includes(action), action).toBe(
+          setup === "Pipelines" && email === "dev@acme.com",
+        );
+      }
       expect(offered.includes("load.list")).toBe(connected);
       expect(offered.includes("run.list")).toBe(connected);
       for (const action of ["load.start", "load.schedule", "run.cancel"]) {

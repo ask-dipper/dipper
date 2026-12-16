@@ -10,11 +10,10 @@ import {
   TRIM_JOB,
   trimApplyKey,
 } from "../loads/drop-runner.ts";
-import { historiesOf, namedLoad, trimJobsOf } from "../loads/guard.ts";
+import { actor, historiesOf, namedLoad, trimJobsOf } from "../loads/guard.ts";
 import { Day, historyGoing } from "../loads/history.ts";
 import { rebuildAfterTrim } from "../loads/history-trim-build.ts";
 import {
-  actor,
   ready,
   reviewedRevisions,
   warningsDigest,

@@ -221,6 +221,8 @@ const WORDS: Readonly<Record<string, Words>> = {
   "stack.get": ["Checked the stack versions", "Checking the stack versions"],
   "toolkit.get": ["Checked the toolkit version", "Checking the toolkit version"],
   "load.list": ["Listed the loads", "Listing the loads"],
+  "lake.move.preview": ["Reviewed the lake copy", "Reviewing the lake copy"],
+  "lake.move.start": ["Started preparing the lake copy", "Starting to prepare the lake copy"],
   "load.start": ["Started a load", "Starting a load"],
   "load.schedule": ["Switched a load's schedule", "Switching a load's schedule"],
   "load.schedule.preview": ["Reviewed load schedules", "Reviewing load schedules"],

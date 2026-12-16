@@ -12,6 +12,11 @@ import { listableLoads } from "./listable.ts";
 import { loadsShown } from "./shown.ts";
 import type { Load, LoadRunner, LoadSchedule } from "./runner.ts";
 
+/** Tags sent to Dagster for a run started by a person. */
+export function actor(context: Context): Record<string, string> {
+  return { "dipper/started-by": context.person.email, "dipper/surface": context.surface.name };
+}
+
 const notSetUp = () =>
   new CommandError("not_set_up", "Loads aren't set up here. Set DIPPER_DAGSTER_URL.");
 

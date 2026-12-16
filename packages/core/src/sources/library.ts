@@ -32,6 +32,7 @@ export type Staging = Static<typeof Staging>;
 const Contract = Type.Object({
   staging: Type.Optional(Staging),
   bigquery_estimate: Type.Optional(Type.Unknown()),
+  ducklake_relocation: Type.Optional(Type.Unknown()),
   client_yaml: Type.Object({
     cadences: Type.Array(Type.String()),
     lanes: Type.Record(Type.String(), Type.String()),
@@ -112,6 +113,8 @@ export interface SourceSetup {
   readonly settingsDir: string;
   /** The pinned toolkit advertises the full estimate job when Dipper starts. */
   readonly estimates?: boolean;
+  /** Pipelines advertises its two confirmed lake preparation jobs. */
+  readonly lakeMoves?: boolean;
 }
 
 /** The fastest cadence of each lane that isn't named after its cadence. */
@@ -217,13 +220,31 @@ const EstimateJob = Type.Object({
   scan: Type.Array(Type.String()),
 });
 
+const Relocation = Type.Object({
+  move_job: Type.Literal("lake_move"),
+  rollback_job: Type.Literal("lake_rollback"),
+  confirmation_setting: Type.Literal("confirm"),
+  bucket_env: Type.Literal("DUCKLAKE_MOVE_BUCKET"),
+  host_command: Type.Literal("lake-cutover"),
+});
+
+export async function canMoveLake(setup: SourceSetup): Promise<boolean> {
+  return Value.Check(Relocation, (await readContract(setup)).ducklake_relocation);
+}
+
 /** Read once at startup for the synchronous catalog. An unavailable toolkit
  * must not prevent Dipper starting. Dispatch checks the current file again. */
-export function offersEstimates(contract: string): boolean {
+export function toolkitFeatures(
+  path: string,
+): Required<Pick<SourceSetup, "estimates" | "lakeMoves">> {
   try {
-    return supportsEstimates(parseContract(readFileSync(contract, "utf8")));
+    const contract = parseContract(readFileSync(path, "utf8"));
+    return {
+      estimates: supportsEstimates(contract),
+      lakeMoves: Value.Check(Relocation, contract.ducklake_relocation),
+    };
   } catch {
-    return false;
+    return { estimates: false, lakeMoves: false };
   }
 }
 

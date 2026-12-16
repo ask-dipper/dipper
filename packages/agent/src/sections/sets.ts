@@ -53,7 +53,7 @@ export const COMMAND_SETS: readonly CommandSet[] = [
   },
   {
     name: "loads",
-    groups: ["load", "run", "source", "dagster", "toolkit"],
+    groups: ["load", "lake", "run", "source", "dagster", "toolkit"],
   },
   {
     name: "code",

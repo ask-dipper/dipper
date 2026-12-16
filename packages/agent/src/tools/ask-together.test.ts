@@ -9,7 +9,7 @@ import type { Message } from "@earendil-works/pi-ai";
 import { expect, it, vi } from "bun:test";
 import { eventually } from "../../../../scripts/test/eventually.ts";
 import { answerAfter, calls, questionsIn, runs, toolTexts } from "../test/fixtures.ts";
-import { openChat, sharedRepoAndCube } from "../test/fixture-hooks.ts";
+import { connectedChat, openChat, sharedRepoAndCube } from "../test/fixture-hooks.ts";
 
 const testStack = sharedRepoAndCube();
 
@@ -270,19 +270,24 @@ it("refuses to move a load's history start back and load those days under one ye
 });
 
 it("says on each line what its own question would, and once what every line shares", async () => {
-  const t = await openChat(testStack.cube, DEV, [
-    describing("load.history.start", "rules"),
-    calls(
-      "ask_together",
-      {
-        calls: [
-          history("start", "shopify_costs_dlt_load", { reload: true }),
-          history("start", "shopify_customers_dlt_load"),
-        ],
-      },
-      "loads",
-    ),
-  ]);
+  const t = await openChat(
+    testStack.cube,
+    DEV,
+    [
+      describing("load.history.start", "rules"),
+      calls(
+        "ask_together",
+        {
+          calls: [
+            history("start", "shopify_costs_dlt_load", { reload: true }),
+            history("start", "shopify_customers_dlt_load"),
+          ],
+        },
+        "loads",
+      ),
+    ],
+    connectedChat(testStack),
+  );
   await t.agent.send(DEV, t.id, { text: "Load both." });
   await t.agent.idle(DEV, t.id);
   await eventually(() => {
