@@ -371,7 +371,14 @@ export {
   type Calendar,
   type CalendarTiming,
 } from "./loads/calendar.ts";
-export { canPrecede, LoadList, LoadRun, LoadStarted, SwitchedLoad } from "./loads/runner.ts";
+export {
+  canPrecede,
+  isScheduled,
+  LoadList,
+  LoadRun,
+  LoadStarted,
+  SwitchedLoad,
+} from "./loads/runner.ts";
 export { FIRST_CADENCE, PipeCheckNow } from "./pipes/checks.ts";
 export { HistoryCanceled, HistoryLoad, HistoryStarted, LoadHistory } from "./loads/history.ts";
 export { historyGoing, type HistoryDays, type HistorySpan } from "./loads/history.ts";

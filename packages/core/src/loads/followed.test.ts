@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "bun:test";
+import { listedSource } from "../../../../scripts/test/source-load.ts";
 import { contextIn } from "../commands/client-repo.ts";
 import { followedNow, notFoundLine, startedRuns } from "./followed.ts";
 import type { LoadHistories } from "./history.ts";
@@ -97,7 +98,11 @@ describe("followedNow", () => {
       .mockResolvedValueOnce({ ...older, status: "running", loaded: 20 })
       .mockResolvedValue(older);
     const histories = { read, get, start: vi.fn(), cancel: vi.fn() };
-    const context = { ...contextIn("/nowhere", "sam@acme.com", CUBE), histories };
+    const context = {
+      ...contextIn("/nowhere", "sam@acme.com", CUBE),
+      histories,
+      loads: listedSource("shopify_orders"),
+    };
     const followed = { kind: "history", id: "h-old", load: "shopify_orders" } as const;
     expect(await followedNow(followed, context)).toEqual({ ended: false });
     const now = await followedNow(followed, context);

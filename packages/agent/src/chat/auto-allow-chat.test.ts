@@ -1,6 +1,7 @@
 // A write the person's own message asked for runs without Dipper's "Allow?", and the chat says so
 // (concept/commands.md). The judge here is a stand-in for the decision model, and says yes unless
 // a test says otherwise.
+import { madeUpLoads } from "../test/loads.ts";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -8,7 +9,6 @@ import {
   doneLine,
   fakeSandbox,
   memoryRoutines,
-  type Context,
   type FollowedNow,
   type IssueFiler,
   type Routine,
@@ -99,17 +99,6 @@ const LOADED: FollowedNow = {
     status: "succeeded",
   },
 };
-
-/** Loads in place of Dagster's, whose start answers with run-1, queued. */
-function madeUpLoads(): NonNullable<Context["loads"]> {
-  return {
-    list: vi.fn(),
-    locations: vi.fn(),
-    start: vi.fn().mockResolvedValue({ id: "run-1", status: "queued" }),
-    switchSchedule: vi.fn(),
-    reload: vi.fn(),
-  };
-}
 
 const startLoad = (id: string) => runs("load.start", { load: "shop_orders_load" }, id);
 

@@ -21,6 +21,7 @@ import type { Lookups } from "../sources/table-option.ts";
 import { lookedUp, runFilter } from "./lookups.ts";
 import type { Ask, Question } from "./ask.ts";
 import { findJob, launch } from "./job-operations.ts";
+import { lakeMovesThrough, type LakeMoves } from "./lake-moves.ts";
 import { loadsThrough, startableLoad } from "./load-jobs.ts";
 import { readsThrough } from "./overview.ts";
 import type { DagsterReads } from "./reads.ts";
@@ -208,6 +209,8 @@ export function dagsterReads(url: string): DagsterReads {
 
 /** What the load, run, and check commands reach Dagster through, where the stack has one. */
 export interface DagsterPorts {
+  /** Prepares a verified lake copy. Host activation is a separate operation. */
+  readonly lakeMoves: LakeMoves | undefined;
   /** Lists and starts loads for load.*. Unset where there is no Dagster, and load.* says so. */
   readonly loads: LoadRunner | undefined;
   /** Reads, starts, and stops loads' history loads for load.history.*. Unset where there is no Dagster. */
@@ -232,6 +235,7 @@ export function dagsterPorts(
   readDropJobs?: () => Promise<ReadonlySet<string>>,
 ): DagsterPorts {
   return {
+    lakeMoves: lakeMovesThrough(askAt(url)),
     loads: dagsterLoads(url, readDropJobs),
     histories: dagsterHistory(url, readDropJobs),
     runs: dagsterRuns(url),

@@ -204,6 +204,14 @@ export type Load = Static<typeof Load>;
 export type LoadList = Static<typeof LoadList>;
 export type LoadSchedule = Static<typeof LoadSchedule>;
 
+/** An enabled audit waits while its refresh is off. Other schedules run independently. */
+export function isScheduled({ schedules }: Load): boolean {
+  const refreshOff = schedules.some((schedule) => schedule.role === "refresh" && !schedule.on);
+  return schedules.some(
+    (schedule) => schedule.on && !(refreshOff && schedule.role?.endsWith("_audit") === true),
+  );
+}
+
 /** A raw-data load may supply a dependency even if it only runs by hand. */
 export function canPrecede(load: Load): boolean {
   return (

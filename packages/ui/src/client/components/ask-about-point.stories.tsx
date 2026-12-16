@@ -4,7 +4,7 @@ import type { DatasetResult, SeriesComponent } from "@dipper/core/browser";
 import { fakeApi } from "../../../test/client/fake-api.ts";
 import { PageProvider, type Page } from "../page.ts";
 import { PageChatProvider } from "../page-chat.ts";
-import { drawSeries } from "../components/kinds/series.tsx";
+import { drawSeries } from "./kinds/series.tsx";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
@@ -85,22 +85,9 @@ function answer(bar: BarSelection | undefined) {
   return `**${bar.label}**.${comparison} This sample shows daily totals, so it can’t tell us what caused the change.`;
 }
 const noop = () => undefined;
-function Example() {
-  const [channel, filter] = useState(0);
-  const [open, show] = useState(false);
-  const [about, attach] = useState<About>();
+function useSampleChat(): ChatController {
   const [history, update] = useState<HistoryItem[]>([]);
-  const page = pages[channel];
-  const ask = (bar: BarSelection) => {
-    show(true);
-    attach({
-      bar,
-      taken: () => {
-        attach(undefined);
-      },
-    });
-  };
-  const chat: ChatController = {
+  return {
     listed: true,
     listFailure: undefined,
     current: undefined,
@@ -129,31 +116,60 @@ function Example() {
     answer: async () => Promise.resolve(),
     remove: async () => Promise.resolve(),
   };
+}
+
+function StoreHeader({
+  channel,
+  filter,
+}: {
+  readonly channel: number;
+  readonly filter: (index: number) => void;
+}) {
+  return (
+    <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-semibold">Store performance</h1>
+        <p className="mt-1 text-sm text-fg-2">September 15–28, 2026</p>
+      </div>
+      <div role="group" aria-label="Channel" className="flex rounded-control bg-sunken p-1">
+        {channels.map((name, i) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={channel === i}
+            className="rounded-control px-3 py-1.5 text-sm text-fg-2 aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-card"
+            onClick={() => {
+              filter(i);
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+    </header>
+  );
+}
+
+function Example() {
+  const [channel, filter] = useState(0);
+  const [open, show] = useState(false);
+  const [about, attach] = useState<About>();
+  const chat = useSampleChat();
+  const page = pages[channel];
+  const ask = (bar: BarSelection) => {
+    show(true);
+    attach({
+      bar,
+      taken: () => {
+        attach(undefined);
+      },
+    });
+  };
   return (
     <div className="flex min-h-screen bg-background text-foreground" style={chromeHeight}>
       <main className="isolate min-w-0 flex-1 p-8">
         <div className="mx-auto max-w-5xl">
-          <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="text-2xl font-semibold">Store performance</h1>
-              <p className="mt-1 text-sm text-fg-2">September 15–28, 2026</p>
-            </div>
-            <div role="group" aria-label="Channel" className="flex rounded-control bg-sunken p-1">
-              {channels.map((name, i) => (
-                <button
-                  key={name}
-                  type="button"
-                  aria-pressed={channel === i}
-                  className="rounded-control px-3 py-1.5 text-sm text-fg-2 aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-card"
-                  onClick={() => {
-                    filter(i);
-                  }}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
-          </header>
+          <StoreHeader channel={channel} filter={filter} />
           <div className="h-96">
             <PageChatProvider
               value={{ askAboutBar: ask, conversations: undefined, ask: noop, open: noop }}
@@ -162,7 +178,7 @@ function Example() {
             </PageChatProvider>
           </div>
           <p className="mt-4 text-sm text-fg-2">
-            Select a day, then choose “Ask Dipper about this”. Try the September 24 spike.
+            Select a day, then choose “Ask about this value”. Try the September 24 spike.
           </p>
           <p className="mt-2 text-xs text-fg-3">
             Sample store · Replies compare daily totals locally. No live AI or customer data.
@@ -184,7 +200,7 @@ function Example() {
   );
 }
 const meta = {
-  title: "Prototypes/Ask about a point",
+  title: "Components/Ask about a point",
   component: Example,
   parameters: { layout: "fullscreen" },
 } satisfies Meta<typeof Example>;

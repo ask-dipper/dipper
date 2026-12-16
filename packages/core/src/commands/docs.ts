@@ -6,7 +6,24 @@ import { CommandError } from "../errors.ts";
 import { guideFile, guidePages, reads, type GuidePage } from "../guide/pages.ts";
 import { searchDocs } from "../guide/search.ts";
 import { commandSummary } from "./catalog.ts";
-import { PageInfo, PageInput, pageInfo } from "./guide.ts";
+
+const PageInfo = {
+  name: Type.String({ description: "The page's name, used to read it." }),
+  title: Type.String(),
+  for: Type.Enum(["everyone", "developers"], { description: "Who the page is written for." }),
+};
+const PageInput = Type.Object(
+  { name: Type.String({ pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength: 64 }) },
+  { additionalProperties: false },
+);
+
+function pageInfo({
+  name,
+  title,
+  for: reader,
+}: GuidePage): Pick<GuidePage, "name" | "title" | "for"> {
+  return { name, title, for: reader };
+}
 
 const Hints = Type.Array(
   Type.Object({

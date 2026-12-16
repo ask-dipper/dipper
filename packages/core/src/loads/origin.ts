@@ -95,12 +95,3 @@ export async function withOrigins(
   const connectionOf = connectionsIn(blocks);
   return loads.map((load) => withPreset(load, presets, connectionOf, blocks));
 }
-
-/** One load, as withOrigins gives it. */
-export async function withOrigin(
-  context: Pick<Context, "sources"> & Partial<Pick<Context, "repoDir">>,
-  load: Load,
-): Promise<Load> {
-  const [found] = await withOrigins(context, [load]);
-  return found ?? load;
-}

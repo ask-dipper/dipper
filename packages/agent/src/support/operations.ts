@@ -41,6 +41,7 @@ export async function supportOperation(
   switch (name) {
     case "__profile": {
       const { email, role, support, admin, groups } = as.person;
+      const commands = commandsFor(as);
       return {
         email,
         role,
@@ -49,7 +50,9 @@ export async function supportOperation(
         groups,
         timezone: as.timezone,
         web: as.web !== undefined,
-        estimates: commandsFor(as).some((command) => command.name === "source.table.estimate"),
+        dagster: as.loads !== undefined,
+        lakeMoves: commands.some((command) => command.name === "lake.move.preview"),
+        estimates: commands.some((command) => command.name === "source.table.estimate"),
       };
     }
     case "__prompt": {

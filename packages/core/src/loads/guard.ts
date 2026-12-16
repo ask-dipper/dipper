@@ -8,7 +8,14 @@ import { scheduleSettings, type ScheduleSettings } from "./client-yaml.ts";
 import { readClientYaml } from "./current.ts";
 import type { Drops } from "./drop-runner.ts";
 import type { LoadHistories } from "./history.ts";
+import { listableLoads } from "./listable.ts";
+import { loadsShown } from "./shown.ts";
 import type { Load, LoadRunner, LoadSchedule } from "./runner.ts";
+
+/** Tags sent to Dagster for a run started by a person. */
+export function actor(context: Context): Record<string, string> {
+  return { "dipper/started-by": context.person.email, "dipper/surface": context.surface.name };
+}
 
 const notSetUp = () =>
   new CommandError("not_set_up", "Loads aren't set up here. Set DIPPER_DAGSTER_URL.");
@@ -49,24 +56,35 @@ export function trimJobsOf(context: Context): TrimJobs {
   return support;
 }
 
-/** Ask for one job's details. Runners can still return other loads, so check the name. */
-export async function findLoad(
-  runner: LoadRunner,
-  name: string,
-  signal: AbortSignal | undefined,
-): Promise<Load | undefined> {
-  return (await runner.list(signal, name)).find((load) => load.name === name);
+/** Use the same source origins and inclusion rule for discovery, single jobs and batches. */
+export async function listedLoads(context: Context, only?: string): Promise<Load[]> {
+  const runner = loadsOf(context);
+  const loads =
+    only === undefined
+      ? await runner.list(context.signal)
+      : await runner.list(context.signal, only);
+  return listableLoads(await loadsShown(context, loads));
+}
+
+/** A runner may return other jobs even when asked for one. */
+export async function findLoad(context: Context, name: string): Promise<Load | undefined> {
+  return (await listedLoads(context, name)).find((load) => load.name === name);
+}
+
+export async function namedLoad(context: Context, name: string): Promise<Load> {
+  const found = await findLoad(context, name);
+  if (found === undefined) {
+    throw new CommandError(
+      "not_found",
+      `There is no load named ${name}. load.list gives the loads' names.`,
+    );
+  }
+  return found;
 }
 
 /** The dataset the load writes, as Dagster names it. */
 export async function datasetOf(context: Context, load: string): Promise<string> {
-  const found = await findLoad(loadsOf(context), load, context.signal);
-  if (found === undefined) {
-    throw new CommandError(
-      "not_found",
-      `There is no load named ${load}. load.list gives the loads' names.`,
-    );
-  }
+  const found = await namedLoad(context, load);
   if (found.dataset === undefined) {
     throw new CommandError(
       "not_set_up",
@@ -102,10 +120,7 @@ export async function namedSchedule(
   context: Context,
   { load, schedule }: { readonly load: string; readonly schedule: string },
 ): Promise<{ found: Load; named: LoadSchedule; current: ScheduleSettings }> {
-  const found = await findLoad(loadsOf(context), load, context.signal);
-  if (found === undefined) {
-    throw new CommandError("not_found", `There is no load named ${load}.`);
-  }
+  const found = await namedLoad(context, load);
   const named = found.schedules.find((each) => each.name === schedule);
   if (named === undefined) {
     const names = found.schedules.map((each) => each.name).join(", ");

@@ -161,7 +161,7 @@ it.each(CONTRACTS)(
 it.each([[], ["Earlier adjustments are removed."]].map((warnings) => ({ warnings })))(
   "shows exactly the extra warnings published for another source: $warnings",
   async ({ warnings }) => {
-    const { ctx, clientYaml, read, startTrim } = await setup();
+    const { ctx, clientYaml, read, startTrim, loads } = await setup();
     if (ctx.sources === undefined) {
       throw new Error("Expected a Pipelines contract.");
     }
@@ -172,6 +172,11 @@ it.each([[], ["Earlier adjustments are removed."]].map((warnings) => ({ warnings
     const contract = await readFile(ctx.sources.contract, "utf8");
     await writeFile(ctx.sources.contract, renamed(contract));
     await writeFile(join(ctx.repoDir, "client.yaml"), renamed(await clientYaml()));
+    loads.list
+      .mockReset()
+      .mockResolvedValue([
+        { name: load, title: "Other orders", location: "ingestion", settings: [], schedules: [] },
+      ]);
     read.mockResolvedValue({ ...(await read(LOAD)), load });
     startTrim.mockImplementation(async ({ job }) => {
       await Promise.resolve();
@@ -298,7 +303,17 @@ it.each(["sam@acme.com", "li@acme.com", "maya@acme.com"])(
 );
 
 it("refuses a whole-source snapshot without starting maintenance jobs", async () => {
-  const { ctx, read, startTrim } = await setup();
+  const { ctx, read, startTrim, loads } = await setup();
+  loads.list.mockReset().mockResolvedValue([
+    {
+      name: "shopify_products_load",
+      title: "Products",
+      dataset: "raw_products",
+      location: "ingestion",
+      settings: [],
+      schedules: [],
+    },
+  ]);
   read.mockResolvedValue({ load: "shopify_products_load", historyLoads: [] });
   const refused = await runCommand(
     "load.history.trim.preview",
@@ -529,16 +544,16 @@ async function laterHistoryStart() {
 }
 
 it.each(["before review", "after review"])("will not lower a cutoff saved %s", async (when) => {
-  const { ctx, clientYaml, get, loads, startTrim } = await laterHistoryStart();
+  const { ctx, clientYaml, get, loads, startTrim, preview } = await laterHistoryStart();
   const changed = `${await clientYaml()}    retain_from: "2026-02-01"\n`;
   const save = async () => writeFile(join(ctx.repoDir, "client.yaml"), changed);
   if (when === "before review") {
     await save();
   } else {
-    const available = await loads.list();
-    loads.list.mockImplementationOnce(async () => {
+    // Simulate a concurrent edit while the reviewed runs are being verified.
+    get.mockImplementationOnce(async () => {
       await save();
-      return available;
+      return preview;
     });
   }
   const confirmed = { ...PREVIEW, preview: "preview", projectCheck: "check" };

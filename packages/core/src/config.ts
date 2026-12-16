@@ -18,7 +18,7 @@
 // Dipper writes into the model, and is DuckDB's when unset. With CUBEJS_DB_NAME and
 // CUBEJS_DB_DUCKDB_EXTENSIONS, also Cube's own, it is what warehouse.get says of the warehouse.
 import type { CubeConnection, Warehouse } from "./cube/client.ts";
-import { offersEstimates, type SourceSetup } from "./sources/library.ts";
+import { toolkitFeatures, type SourceSetup } from "./sources/library.ts";
 import { databaseConnection } from "./stack-database.ts";
 import { warehouseSettings, type WarehouseFacts } from "./warehouse/settings.ts";
 
@@ -293,7 +293,7 @@ function sourceSettings(env: Env): Pick<Config, "sources"> {
     return {};
   }
   const [contract, settingsDir] = found;
-  return { sources: { contract, settingsDir, estimates: offersEstimates(contract) } };
+  return { sources: { contract, settingsDir, ...toolkitFeatures(contract) } };
 }
 
 /** Pipelines' release notes, left out when unset. */

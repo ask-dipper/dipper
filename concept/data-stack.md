@@ -20,6 +20,12 @@ A client can point Cube at its own warehouse: DuckLake, or Snowflake when the cl
 
 A DuckLake client can keep its data on a shared volume or in S3-compatible object storage. Both modes use the same Postgres catalog reader. In bucket mode Cube mounts a separate reader settings file and attaches the catalog with the exact data prefix recorded by Pipelines. Readiness requires a one-row query that reads a known value from a lake data file. Modeled queries, developer SQL and the Data page all use this connection. [Client setup](../docs/new-client.md#bucket-backed-ducklake)
 
+### Prepare a lake move
+
+On a DuckLake workspace configured for moves, a developer uses `lake.move.preview` with direction `bucket` to prepare a copy in the configured bucket, or `disk` to prepare a rollback including retained bucket writes. The preview checks the Pipelines contract, the startable job and the queue. It starts nothing. A developer confirms the direction and uses `lake.move.start` with that preview's version within 15 minutes. Dipper rechecks the job and refuses while a move, rollback, load or build is running or queued. The start always needs its own confirmation in chat. No routine grant can cover it. Only the developer profile offers these commands on MCP.
+
+Pipelines receives only its named job, the confirmation and who started it. It copies and verifies retained files while the current lake stays live. Follow the job in **Runs**. Preparation leaves the catalog and old files in place. During the separate host cutover, new launches pause, runs drain and writes stay on hold until readers including Cube have been switched and checked and the host finishes. To return to disk, prepare the disk copy and coordinate the same host steps. [Dagster conventions](../docs/dagster-conventions.md) links to the operator procedure.
+
 ### What Dipper knows of the warehouse
 
 Dipper knows the warehouse by name, never by a way in. `warehouse.get` answers "what warehouse do we use?" and tells the agent which SQL a dbt model is written in.

@@ -1,0 +1,32 @@
+cubes:
+  - name: portable_shipments
+    sql_table: lake.marts.join_shipments
+    joins:
+      - name: portable_regions
+        relationship: many_to_one
+        sql: "{CUBE}.region_code = {portable_regions}.region_code"
+    dimensions:
+      - { name: id, sql: id, type: number, primary_key: true }
+      - { name: region_code, sql: region_code, type: string }
+    measures:
+      - { name: count, type: count }
+      - { name: amount, type: sum, sql: amount }
+    access_policy:
+      - group: everyone
+        member_level: { includes: [id, count, region_code] }
+      - group: finance
+        member_level: { includes: [amount] }
+  - name: portable_regions
+    sql_table: lake.marts.join_regions
+    dimensions:
+      - { name: id, sql: id, type: number, primary_key: true }
+      - { name: name, sql: region_name, type: string }
+      - name: contact
+        type: string
+        sql: "lower({CUBE}.region_name) || '@example.invalid'"
+        meta: { pii: true }
+    access_policy:
+      - group: everyone
+        member_level: { includes: [id, name] }
+      - group: pii
+        member_level: { includes: [contact] }

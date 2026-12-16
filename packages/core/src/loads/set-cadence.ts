@@ -7,7 +7,6 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { Load, LoadSchedule } from "./runner.ts";
 import type { CadenceChange, CadenceSet } from "./cadence.ts";
-import { withOrigin } from "./origin.ts";
 import { cadenceAdvice, cadenceInWords } from "./cadence.ts";
 import {
   type ScheduleSettings,
@@ -122,7 +121,7 @@ async function planned(
     throw new CommandError("not_found", `client.yaml in the client repo doesn't set ${setting}.`);
   }
   const inWords = `${cadenceInWords(from)} to ${cadenceInWords(input.cadence).toLowerCase()}`;
-  const { origin } = await withOrigin(context, found);
+  const { origin } = found;
   const recommended = allowed.find((value) => cadenceAdvice(allowed, value) === "recommended");
   const change = {
     setting,
@@ -178,7 +177,7 @@ async function retryReload(context: Context, found: Load, schedule: string, cade
       `Dagster couldn't load ${found.name} at ${cadence}. ${outcome.reason}`,
     );
   }
-  return outcome.load ?? (await findLoad(runner, found.name, context.signal)) ?? found;
+  return outcome.load ?? (await findLoad(context, found.name)) ?? found;
 }
 
 export async function setCadence(

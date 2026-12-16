@@ -186,6 +186,9 @@ export function loadsThrough(
   return {
     list: async (signal, only) => {
       const dropJobs = await readDropJobs?.();
+      if (only !== undefined && nonLoad(only, dropJobs)) {
+        return [];
+      }
       return (await readLoads(ask, signal, only)).filter(({ name }) => !nonLoad(name, dropJobs));
     },
     locations: async (signal) => listLocations(ask, signal),

@@ -301,6 +301,7 @@ export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> 
   "token.revoke": NEVER,
   "feedback.file": NEVER,
   "load.start": singlePolicy("load", "load:", "Start load"),
+  "lake.move.start": NEVER,
   "load.schedule.apply": NEVER,
   "load.schedule": loadSchedulePolicy(
     (load, schedule) => `Switch schedule ${schedule} for load ${load}`,

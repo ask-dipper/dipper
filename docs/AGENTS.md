@@ -3,7 +3,7 @@
 Docs for people who run or use Dipper. The spec lives in `concept/`, not here. The repo's
 [AGENTS.md](../AGENTS.md) rules apply here too.
 
-- `guide/` is the guide people read and the agent reads through `guide.list` and `guide.get`
+- `guide/` is the guide people read and the agent reads through `docs.search` and `docs.get`
   ([concept/guide.md](../concept/guide.md)). Every page has front matter (`title`, `for:
   everyone` or `developers`, `commands`), then its title and an opening paragraph with no heading.
   After that, use `##` headings that name the page's own tasks, and end with Troubleshooting only

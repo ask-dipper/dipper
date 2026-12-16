@@ -382,6 +382,38 @@ access_policy:
 - **No policy means open.** A cube without an access policy is visible to everyone.
 - **Apps follow the model.** An app can't be shared with a group that can't query its members, and an app open to the whole workspace may use only members `everyone` can query.
 
+## Check a model on a second Cube
+
+Run `pnpm test:stack cube-portability.stack.test.ts` from the repo root with Docker running.
+The [test](../packages/core/src/commands/cube-portability.stack.test.ts) puts the same
+[model](../fixtures/portability/model/cubes/shipments.yml) in an Acme draft and a separate
+[Cube deployment](../stack/portability.compose.yaml) with its own compiler and cache. Both
+read the disposable DuckLake catalog. The test removes both deployments and the fixture.
+It needs no client folder or warehouse login.
+
+- **Tables.** [Synthetic reporting tables](../stack/cube-join-fixture.sql) supply
+  `lake.marts.join_shipments` (`id`, `region_code`, `amount`) and
+  `lake.marts.join_regions` (`id`, unique `region_code`, `region_name`). Keep the
+  many-to-one join on region code. The SQL uses equality, sum, count, `lower` and
+  `||` for a made-up email address.
+- **Connection.** Both use the Cube version pinned in [Compose](../compose.yaml), the DuckDB
+  driver with the DuckLake extension, a read-only catalog attached as `lake` and
+  `America/New_York`. The destination reads only the copied
+  model. Its `contextToGroups` reads the signed caller's `groups`. Supply a signing key to
+  Cube and the trusted caller on each deployment. Never put it in the model.
+- **Expected results.** Everyone can count seven shipments. Filtering to `east` and `west`
+  gives finance 47, split into East 34 and West 13 by the joined name. A viewer outside
+  finance cannot read the amount. Include the underlying ID in each policy for aggregates.
+- **Personal data.** The East contact is `east@example.invalid`. The `pii` policy grants
+  that dimension. The test also calls the destination's `/load` with no Dipper metadata
+  or masking and changes just one group at a time. Removing `pii` must make Cube refuse
+  the contact, even for finance. Removing finance must make it refuse the amount.
+  A `meta.pii` flag alone would leave other readers of Cube unprotected.
+
+This checks [portability](../concept/metrics.md#portability) between two deployments on
+the same warehouse engine. Repeat the comparison when changing SQL dialects, table names
+or identity providers.
+
 ## What Dipper would like from the layer below
 
 Dipper reads none of this directly. These habits make the conventions above easy to provide.

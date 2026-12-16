@@ -16,13 +16,16 @@ Anyone using chat can choose how much thinking the AI model uses for their conve
 
 **Speed** is separate: on a supported local Codex model a Developer can ask the provider to answer sooner. Every such model offers Fast, the provider’s priority service, and where the stack’s `DIPPER_ULTRAFAST` setting turns it on, the models the provider serves at Ultrafast offer that as well; a bolt in the chat steps through the speeds the model offers. A new conversation starts at Standard, and its speed persists when that conversation reopens. Neither setting overrides [usage limits](models-and-usage.md#caps).
 
-## Ask about a bar
+## Ask about a bar or a line point
 
-Select a bar on a published app to reveal **Ask about this value** beside it. With a keyboard, focus the chart, move between bars with the arrow keys, and select with Enter. Choosing the action opens the chat and adds a removable chip to the ask box. It does not send a message or change the app's filters. The existing **Ask about this** action still asks about the whole component. The ask box can hold a bar's chip and a component's chip together: the bar says what the question is about, and the component says where to look.
+On a published app, select a bar or a dated point on a line. Choose **Ask about this value** to open chat with a removable chip in the ask box. When several lines have values at the selected position, choose **Ask about** followed by the series, date and value. Nothing is sent and the app's filters stay as they were. **Ask about this** still adds the whole component. A question can carry both chips.
 
-The first version works on Cube-backed bars that identify one metric and a category or date bucket. The chip names the selection and its period. The question uses the bar's metric, its category or date bucket, and the filters and dates that produced it, even if the person changes the app before sending. For example, a question about an April Paid Search bar stays about April Paid Search after the app moves to May. Queries still run with the person's current data access.
+- **Bars.** Select one metric and a category or date bucket. With a keyboard, focus the chart, move between bars with the arrow keys and press Enter. The chip names the selection and its period. Bars that overlap under one label can't be selected.
+- **Lines.** Select a visible numeric point in a date bucket on the current or comparison line. With a keyboard, use Left and Right to inspect dates, Home and End for the first and last, and Escape to return to the chart. The chip names the metric, any split, the date and the displayed value. The question carries that point's bucket and period, and the matching value, bucket and dates on the other line when present. Use the selected bucket for the question. Verify displayed values with a query before explaining a change.
 
-The action is unavailable when bars overlap under the same label or when the dataset uses date input bounds in filters without reporting the resolved dates. This does not add chart-to-app filtering, access to underlying records, line-point or table-cell selection, or support for derived datasets.
+The question keeps the app, component, dataset, metric, categories, inputs and resolved dates behind the selection. An April Paid Search bar stays about April Paid Search after the app moves to May. Queries run with the person's current data access. A selection grants no access to underlying records.
+
+Only Cube-backed bars and dated line charts qualify. The action is unavailable in draft previews and edit mode, on area charts, undated lines, table cells and derived datasets, or where a filter uses a date input bound without reporting its resolved date. Skip missing, clipped and ambiguous points.
 
 ## Ask about a driver-tree node
 
