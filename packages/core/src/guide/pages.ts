@@ -71,7 +71,7 @@ export function reads(page: GuidePage, person: Person): boolean {
   return page.for === "everyone" || builds(person);
 }
 
-/** Where a page's file is in Dipper's code, as guide.get names it. */
+/** Where a page's file is in Dipper's code, as docs.get names it. */
 export function guideFile(name: string): string {
   return `dipper:docs/guide/${name}.md`;
 }

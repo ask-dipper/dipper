@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { guidePages } from "../guide/pages.ts";
 import { searchDocs } from "../guide/search.ts";
 import { runCommand } from "../registry.ts";
-import { contextIn } from "./client-repo.ts";
+import { contextIn, supportContext } from "./client-repo.ts";
 
 const as = (email: string) =>
   contextIn("/nowhere", email, { apiUrl: "http://127.0.0.1:1", secret: "test" });
@@ -11,7 +11,51 @@ const editor = as("li@acme.com");
 const developer = as("omar@acme.com");
 const readOnly = { ...developer, surface: { name: "mcp", scope: "read" } } as const;
 
+it.each(["guide.list", "guide.get"])("retires %s from the catalog and dispatcher", async (name) => {
+  expect(await runCommand("command.describe", { name }, developer)).toMatchObject({
+    ok: false,
+    error: { code: "not_found" },
+  });
+  expect(await runCommand(name, {}, developer)).toMatchObject({
+    ok: false,
+    error: { code: "unknown_command" },
+  });
+});
+
 describe("docs.search", () => {
+  it("lists all readable articles without a search, including developer pages for support", async () => {
+    const support = supportContext("/nowhere", developer.cube);
+    const viewerSupport = { ...support, person: { ...support.person, role: "viewer" as const } };
+    const publicPage: unknown = expect.objectContaining({
+      name: "how-dipper-builds-a-pipeline",
+      for: "everyone",
+    });
+    const developerPage: unknown = expect.objectContaining({
+      name: "build-a-connector",
+      for: "developers",
+    });
+    const visible: unknown = expect.arrayContaining([developerPage]);
+    const hidden: unknown = expect.not.arrayContaining([
+      expect.objectContaining({ for: "developers" }),
+    ]);
+    for (const person of [
+      viewer,
+      editor,
+      as("nia@acme.com"),
+      as("maya@acme.com"),
+      developer,
+      viewerSupport,
+    ]) {
+      const listed = await runCommand("docs.search", {}, person);
+      expect(listed).toMatchObject({ ok: true, result: { commands: [] } });
+      expect(listed).toHaveProperty("result.pages", expect.arrayContaining([publicPage]));
+      expect(listed).toHaveProperty(
+        "result.pages",
+        person === developer || person === viewerSupport ? visible : hidden,
+      );
+    }
+  });
+
   it("finds a walkthrough from a question and looks up a command by its exact name", async () => {
     const result = await runCommand(
       "docs.search",
@@ -105,6 +149,23 @@ describe("docs.search", () => {
 });
 
 describe("docs.get", () => {
+  it("loads a developer article with its steps and available actions", async () => {
+    const got = await runCommand("docs.get", { name: "load-data" }, developer);
+    expect(got).toMatchObject({
+      ok: true,
+      result: {
+        title: "Load data",
+        file: "dipper:docs/guide/load-data.md",
+        for: "developers",
+      },
+    });
+    expect(got).toHaveProperty("result.text", expect.stringContaining("## Start a load"));
+    expect(got).toHaveProperty(
+      "result.commands",
+      expect.arrayContaining([expect.objectContaining({ name: "load.start" })]),
+    );
+  });
+
   it("returns the actual Markdown with separate command hints for this person and surface", async () => {
     const text = (await guidePages()).find((page) => page.name === "build-an-app")?.text;
     expect(text).toContain("## Build a dashboard from a chart");

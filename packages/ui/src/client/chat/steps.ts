@@ -206,8 +206,6 @@ const WORDS: Readonly<Record<string, Words>> = {
   "context.publish": ["Saved the brand context", "Saving the brand context"],
   "docs.search": ["Searched Dipper’s docs", "Searching Dipper’s docs"],
   "docs.get": ["Read Dipper’s docs", "Reading Dipper’s docs"],
-  "guide.list": ["Listed the guide's pages", "Listing the guide's pages"],
-  "guide.get": ["Read the guide", "Reading the guide"],
   "skill.list": ["Listed the skills", "Listing the skills"],
   "skill.get": ["Read a skill's steps", "Reading a skill's steps"],
   "skill.reference": ["Read a plugin's standard files", "Reading a plugin's standard files"],

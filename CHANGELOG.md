@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Breaking: The CLI, chat and MCP now use one pair of commands to find and read guide pages. Upgrade step: replace `guide.list` with `docs.search {}` and read `pages` from the result. Replace `guide.get` with `docs.get` and read each available command's `name` from its hint.
+
 - Chat leaves load and run commands out of its suggestions when Dagster is disconnected. Upgrade step: none.
 - Load commands now refuse jobs missing from `load.list`, including maintenance jobs called by name. Upgrade step: none.
 - Data lineage marks an overdue source as stale when its refresh is off, even if an audit is still on. Upgrade step: none.
