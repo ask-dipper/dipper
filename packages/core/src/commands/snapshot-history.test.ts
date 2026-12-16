@@ -42,6 +42,21 @@ describe("what removing a dbt snapshot deletes", () => {
     );
   });
 
+  it("keeps both result keys lowercase when Snowflake folds unquoted names to uppercase", async () => {
+    vi.spyOn(warehouse, "queryWarehouse").mockResolvedValue({
+      rows: [{ since: null, rows: 0 }],
+      truncated: false,
+    });
+    const context = {
+      ...contextIn(repoDir, "omar@acme.com", CUBE),
+      warehouse: { kind: "snowflake" },
+    };
+    await removeSummary(context, "dbt.snapshot.remove", REMOVE);
+    const sql = mocked(warehouse.queryWarehouse).mock.calls[0]?.[1];
+    expect(sql).toContain('as "since"');
+    expect(sql).toContain('as "rows"');
+  });
+
   it("says when it holds no rows yet", async () => {
     vi.spyOn(warehouse, "queryWarehouse").mockResolvedValue({
       rows: [{ since: null, rows: 0 }],

@@ -1,8 +1,12 @@
 // warehouse.get over made-up client repos: what everyone learns, and what only authors do. And
 // warehouse.query on a fake Cube: what a developer's SELECT returns, and who may run one.
+import { readFileSync, readdirSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { parse } from "yaml";
+import Type from "typebox";
+import { Value } from "typebox/value";
 import { beforeAll, describe, expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { Context } from "../command.ts";
@@ -150,6 +154,152 @@ describe("warehouse.query", () => {
   const SQL =
     "select sku, count(*) as n from development_check_dim_products_marts.dim_products group by sku having count(*) > 1";
 
+  const duplicates = `with orders as (
+    select "Order ID" from "DEV_DB"."Staging"."Orders"
+  )
+  select "Order ID", count(*) over (partition by "Order ID") as "Copies"
+  from orders
+  qualify "Copies" > 1 and row_number() over (partition by "Order ID" order by "Order ID") = 1
+  order by "Order ID" desc nulls last; -- preserve the requested order`;
+
+  it("runs a checked Snowflake CTE with QUALIFY in a private draft using the Cube reader", async () => {
+    let sql = "";
+    cube.replies.push(() => {
+      const [draft] = readdirSync(drafts);
+      const file = join(drafts, draft ?? "", "cubes", "dipper_warehouse_query.yml");
+      const model: unknown = parse(readFileSync(file, "utf8"));
+      const checked = Value.Parse(
+        Type.Object({ cubes: Type.Array(Type.Object({ sql: Type.String() })) }),
+        model,
+      );
+      sql = checked.cubes[0]?.sql ?? "";
+      return reply(['{"Order ID":9007199254740993,"Copies":3}', '{"Order ID":42,"Copies":2}']);
+    });
+    expect(
+      await runCommand("warehouse.query", { sql: duplicates }, as("omar@acme.com", "snowflake")),
+    ).toEqual({
+      ok: true,
+      result: {
+        rows: [
+          { "Order ID": "9007199254740993", Copies: 3 },
+          { "Order ID": 42, Copies: 2 },
+        ],
+        truncated: false,
+      },
+    });
+    expect(cube.queries).toEqual([
+      expect.objectContaining({ dimensions: [N, ROW], order: [[N, "asc"]], limit: 201 }),
+    ]);
+    expect(sql).toContain('"DEV_DB"."Staging"."Orders"');
+    expect(sql).toContain("QUALIFY");
+    expect(sql).toMatch(
+      /ROW_NUMBER\(\) OVER \(ORDER BY (?:dipper_result\.)?"Order ID" DESC NULLS LAST\) AS dipper_n/iu,
+    );
+    expect(sql).toMatch(/TO_JSON\(OBJECT_CONSTRUCT_KEEP_NULL\(dipper_result\.\*\)\)/iu);
+    expect(sql).toMatch(/ORDER BY dipper_n LIMIT 201$/iu);
+    expect(sql).not.toContain("--");
+    expect(await readdir(drafts)).toEqual([]);
+  });
+
+  it.each([200, 201])(
+    "keeps Snowflake nulls, column spelling and the text limit at %i rows",
+    async (count) => {
+      const long = "a".repeat(205);
+      cube.replies.push(
+        reply(
+          Array.from({ length: count }, (_, i) =>
+            JSON.stringify({ ID: i, "a note": i === 0 ? null : long }),
+          ),
+        ),
+      );
+      const sql = 'SELECT ID, "a note" FROM DEV.STAGING.ORDERS ORDER BY ID';
+      const answer = await runCommand("warehouse.query", { sql }, as("omar@acme.com", "snowflake"));
+      expect(answer).toMatchObject({ ok: true, result: { truncated: count > 200 } });
+      expect(answer).toHaveProperty("result.rows.length", 200);
+      expect(answer).toHaveProperty("result.rows.0", { ID: 0, "a note": null });
+      expect(answer).toHaveProperty("result.rows.199", {
+        ID: 199,
+        "a note": `${"a".repeat(200)}…`,
+      });
+    },
+  );
+
+  it("keeps Snowflake SQL away from Cube for viewers, editors and non-developer admins", async () => {
+    for (const email of ["sam@acme.com", "li@acme.com", "maya@acme.com"]) {
+      expect(
+        await runCommand("warehouse.query", { sql: duplicates }, as(email, "snowflake")),
+      ).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    }
+    expect(cube.metaReads).toEqual([]);
+    expect(cube.queries).toEqual([]);
+  });
+
+  it.each([
+    "UPDATE dev.stg.orders SET i = 2",
+    "SELECT 1; DELETE FROM dev.stg.orders",
+    "WITH q AS (SELECT 1) DELETE FROM dev.stg.orders",
+    "WITH q AS (SELECT * FROM @my_stage/raw) SELECT * FROM q",
+    "SELECT * FROM dev.stg.orders WHERE id IN (SELECT id FROM TABLE(RESULT_SCAN('x')))",
+    "SELECT * FROM dev.stg.orders JOIN TABLE(FLATTEN(INPUT => payload)) t ON TRUE",
+    "SELECT * FROM @~/input",
+    "SELECT * FROM @%orders",
+    "SELECT * FROM 'file.csv'",
+    "SELECT * FROM db.stg.my_function(1)",
+    "SELECT * FROM identifier('DEV.STG.ORDERS')",
+    "SELECT * FROM information_schema.sessions",
+    "SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY",
+    'SELECT * FROM "snowflake"."account_usage"."users"',
+    "SELECT SYSTEM$GET_PRIVATELINK_CONFIG()",
+    "SELECT current_account(), current_role()",
+    "SELECT current_warehouse",
+    "SELECT cookie.nextval",
+    "SELECT $session_name",
+    "SELECT 1 INTO :x",
+    "SELECT * FROM dev.stg.orders FOR UPDATE",
+    "SELECT '{CUBE}'",
+    "SHOW PARAMETERS",
+    "CALL db.stg.proc()",
+    "SELECT FROM",
+  ])("rejects Snowflake SQL before it reaches Cube — %s", async (sql) => {
+    expect(
+      await runCommand("warehouse.query", { sql }, as("omar@acme.com", "snowflake")),
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(cube.queries).toEqual([]);
+    expect(cube.metaReads).toEqual([]);
+    expect(await readdir(drafts)).toEqual([]);
+  });
+
+  it("reads Snowflake table and column metadata and still runs both DuckDB dialects", async () => {
+    for (const [kind, sql] of [
+      ["snowflake", "select table_name from information_schema.tables order by 1"],
+      ["snowflake", "select column_name from DEV.information_schema.columns"],
+      ["ducklake", SQL],
+      ["duckdb", SQL],
+    ] as const) {
+      cube.replies.push(reply([]));
+      expect(await runCommand("warehouse.query", { sql }, as("omar@acme.com", kind))).toEqual({
+        ok: true,
+        result: { rows: [], truncated: false },
+      });
+    }
+    expect(cube.queries).toHaveLength(4);
+  });
+
+  it("refuses to check SQL in a dialect different from the Cube connection", async () => {
+    const context = as("omar@acme.com", "snowflake");
+    const answer = await runCommand(
+      "warehouse.query",
+      { sql: duplicates },
+      {
+        ...context,
+        cube: { ...context.cube, warehouse: "duckdb" },
+      },
+    );
+    expect(answer).toMatchObject({ ok: false, error: { code: "not_set_up" } });
+    expect(cube.metaReads).toEqual([]);
+    expect(cube.queries).toEqual([]);
+  });
+
   it("returns a developer's rows in the query's order, as the warehouse has them", async () => {
     cube.replies.push(
       reply([
@@ -204,7 +354,7 @@ describe("warehouse.query", () => {
       });
     }
     expect(
-      await runCommand("warehouse.query", { sql: SQL }, as("omar@acme.com", "snowflake")),
+      await runCommand("warehouse.query", { sql: SQL }, as("omar@acme.com", "postgres")),
     ).toMatchObject({ error: { code: "not_set_up" } });
     expect(cube.queries).toEqual([]);
   });
