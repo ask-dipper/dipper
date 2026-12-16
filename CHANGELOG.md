@@ -8,7 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
-- Breaking: Chat answers data questions directly instead of looking for a dashboard chart first. Upgrade step: replace `answer.from_app` with `dataset.run` to read a dashboard’s data or `answer.show` to draw a new chart.
+- Breaking: Chat answers data questions directly and no longer copies dashboard charts into replies. Upgrade step: replace `answer.from_app` with `view.open` to open the original dashboard. To read the rows, use `app.get` to find the chart’s dataset ID and pass that ID and the filters to `dataset.run`. Use `answer.show` for a new chart.
 
 - Developers can use `warehouse.query` for a read-only Snowflake SELECT through Cube, including quoted names, CTEs and `QUALIFY`. Upgrade step: none.
 
