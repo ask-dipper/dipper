@@ -22,6 +22,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - Load commands now refuse jobs missing from `load.list`, including maintenance jobs called by name. Upgrade step: none.
 - Data lineage marks an overdue source as stale when its refresh is off, even if an audit is still on. Upgrade step: none.
 
+- Chat distinguishes this week from last week, finds dates alongside metrics, and checks the first period of a comparison before requesting the rest. Upgrade step: none.
+
 ## 0.8.1
 
 - Developers can unlist a dimension from chat, as they can a metric: `dimension.draft` takes `unlisted: true`. An unlisted dimension still works in apps and queries, but discover, a metric's split-by list, and Split by dimension stop offering it. Upgrade step: none.

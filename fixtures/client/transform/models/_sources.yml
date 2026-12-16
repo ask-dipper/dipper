@@ -1193,6 +1193,8 @@ sources:
             data_type: varchar
           - name: inventory_level_id
             data_type: varchar
+          - name: snapshot_at
+            data_type: timestamp
           - name: updated_at
             data_type: timestamp
           - name: inventory_item_id

@@ -37,6 +37,7 @@ export type CallContext = Pick<
 /** The fields shared by both chats. Command and prompt readers are bound to this person. */
 export type AgentContext = Pick<Context, "person" | "timezone" | "surface" | "routines"> &
   CallContext & {
+    readonly weekStart?: Context["weekStart"];
     readonly web?: Context["web"] | true;
     /** A signed-in workspace only returns notes the person asks for explicitly. */
     readonly notes?: "automatic" | "explicit";

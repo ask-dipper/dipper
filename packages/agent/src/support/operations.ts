@@ -49,6 +49,7 @@ export async function supportOperation(
         admin,
         groups,
         timezone: as.timezone,
+        weekStart: as.weekStart,
         web: as.web !== undefined,
         dagster: as.loads !== undefined,
         lakeMoves: commands.some((command) => command.name === "lake.move.preview"),

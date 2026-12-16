@@ -12,7 +12,10 @@ import type { Workspace } from "./commands.ts";
 import { remoteContext } from "./context.ts";
 import { supportOperation } from "./operations.ts";
 
-async function agents(connected = false) {
+async function agents({
+  weekStart,
+  connected = false,
+}: { weekStart?: "sunday"; connected?: boolean } = {}) {
   const repoDir = await fixtureRepo();
   onTestFinished(async () => rm(repoDir, { recursive: true }));
   const dataDir = await mkdtemp(join(tmpdir(), "dipper-write-preview-"));
@@ -28,10 +31,16 @@ async function agents(connected = false) {
   const workspace: Workspace = {
     check: async () => Promise.resolve(),
     approveDraft: async () => Promise.resolve(false),
-    post: async (name, input) => supportOperation(hosted, name, input),
+    post: async (name, input) =>
+      supportOperation({ ...hosted, weekStart: weekStart ?? hosted.weekStart }, name, input),
   };
   return { config, hosted, remote: await remoteContext(workspace, email) };
 }
+
+it("passes a Sunday week start to developer chat", async () => {
+  const { remote } = await agents({ weekStart: "sunday" });
+  expect(remote.weekStart).toBe("sunday");
+});
 
 it("shows the same workbook title and sheet names in hosted and workspace questions", async () => {
   const { hosted, remote } = await agents();
@@ -170,7 +179,7 @@ it("summarizes replacements and clears from the saved revision without sending o
 it.each([true, false])(
   "advertises the workspace load connection in developer chat (connected %s)",
   async (connected) => {
-    const { hosted, remote } = await agents(connected);
+    const { hosted, remote } = await agents({ connected });
     for (const context of [hosted, remote]) {
       const actions = commandsFor(context).map(({ name }) => name);
       for (const action of ["load.start", "load.schedule", "run.cancel"]) {

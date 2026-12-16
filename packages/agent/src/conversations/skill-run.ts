@@ -32,7 +32,7 @@ export function skillsSection(skills: readonly Skill[]): string | undefined {
     return `- ${name}: ${escapeClosingTag(about, "skills")}`;
   });
   return [
-    'Skills the person can run, each with a line about it. When one fits the question, load its inputs and steps with skill.get through run_command, such as {"command":"skill.get","input":{"name":"weekly-review"}}.',
+    'Skills the person can run, each with a line about it. Only when the task and requested period both fit, load its inputs and steps with skill.get through run_command, such as {"command":"skill.get","input":{"name":"weekly-review"}}.',
     ...lines,
   ].join("\n");
 }
