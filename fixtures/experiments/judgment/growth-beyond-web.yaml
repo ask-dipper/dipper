@@ -1,0 +1,3 @@
+as: priya@acme.com
+ask: "Was October 2026’s extra revenue basically all online, or did the stores do some of the work too? I mean compared with September."
+expect: { reply: true }

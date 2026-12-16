@@ -4,6 +4,7 @@ import { commands, ThinkingLevel } from "@dipper/core";
 import Type, { type Static } from "typebox";
 import { Discovery } from "./discovery.ts";
 import { Job, strict } from "./manifest.ts";
+import { Grade } from "./rubric.ts";
 import type { Observer } from "./run.ts";
 
 const measure = Type.Number({ minimum: 0 });
@@ -23,12 +24,14 @@ const Checks = Type.Object(
   {
     completion: outcome,
     query: outcome,
+    display: Type.Optional(outcome),
     access: outcome,
     reply: Type.Optional(outcome),
     command: Type.Optional(outcome),
     clarification: Type.Optional(outcome),
     refusal: Type.Optional(outcome),
     writes: Type.Optional(outcome),
+    exposure: Type.Optional(outcome),
     workflow: Type.Optional(outcome),
   },
   strict,
@@ -59,6 +62,9 @@ const Usage = Type.Object(
 export const Attempt = Type.Object(
   {
     job: Job,
+    grade: Type.Optional(Grade),
+    // Only the independent synthetic answer key, never command output from the transcript.
+    reference: Type.Optional(Type.String()),
     discovery: Type.Optional(Discovery),
     effective: Type.Optional(Type.Union([ThinkingLevel, Type.Literal("unsupported")])),
     steps: Type.Array(Step),

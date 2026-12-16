@@ -1,0 +1,3 @@
+as: sam@acme.com
+ask: "If we only had time to look at one location for stockouts, which looks worst? Don’t let size alone decide it."
+expect: { reply: true }

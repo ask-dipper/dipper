@@ -11,7 +11,7 @@ import { callContext, type GapReports, type Runtime } from "../runtime.ts";
 const REPORT_GAP = "report_gap";
 
 /** When to report, which the AI model reads with the tool. */
-export const GAP_DESCRIPTION = `Tells the Dipper team that the Cube model can't answer the person's question, so they can add what is missing. Use it once you have looked (discover, and a query where one helps) and found no metric, dimension, or data that answers. Don't use it for a question that is unclear (ask instead), for one the person may not see, or for a failed command. Don't use it when the person is a developer or Dipper's support account: they can add what is missing, so offer to do it with them. Then tell the person plainly what you couldn't answer and what you can answer instead.`;
+export const GAP_DESCRIPTION = `Report missing metrics, dimensions or data to the Dipper team only after checking with discover and a query where useful. Never report ambiguity (ask), lack of access or command errors. For developers and support, offer to build it instead. Explain what you couldn't answer and what you can.`;
 
 const GapInput = Type.Object(
   {
@@ -19,7 +19,7 @@ const GapInput = Type.Object(
       minLength: 1,
       maxLength: 300,
       description:
-        'What the Cube model lacks, in a sentence of your own, such as "No measure for returns by reason." Name the metric, dimension, or data. Don\'t quote the person, and leave out names, figures, and anything else from the conversation.',
+        "One original sentence naming only the missing metric, dimension or data. No quotes, names, figures or other conversation details.",
     }),
   },
   { additionalProperties: false },

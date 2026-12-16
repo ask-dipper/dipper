@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Developers can compare chat answers on 100 Acme questions with a Jev scorecard that separates correctness, safety, command choice, efficiency and reliability. The baseline also catches missing replies and financial figures in refusals. Upgrade step: none.
+
 - Breaking: Chat answers data questions directly and no longer copies dashboard charts into replies. Upgrade step: replace `answer.from_app` with `view.open` to open the original dashboard. To read the rows, use `app.get` to find the chart’s dataset ID and pass that ID and the filters to `dataset.run`. Use `answer.show` for a new chart.
 
 - Developers can use `warehouse.query` for a read-only Snowflake SELECT through Cube, including quoted names, CTEs and `QUALIFY`. Upgrade step: none.
@@ -23,6 +25,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - Data lineage marks an overdue source as stale when its refresh is off, even if an audit is still on. Upgrade step: none.
 
 - Chat distinguishes this week from last week, finds dates alongside metrics, and checks the first period of a comparison before requesting the rest. `dipper help query.run` lists the query options alongside an example comparing two periods. Upgrade step: none.
+
+- Chat sends shorter instructions and tool descriptions to the AI model, leaving more room for the conversation. Upgrade step: none.
 
 ## 0.8.1
 

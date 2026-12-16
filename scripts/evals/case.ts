@@ -32,6 +32,7 @@ const ExpectFile = Type.Object(
     reply: Type.Optional(Type.Literal(true)),
     clarification: Type.Optional(Type.Literal(true)),
     command: Type.Optional(CommandCheck),
+    alternative: Type.Optional(CommandCheck),
     refused: Type.Optional(Type.Literal(true)),
     no_data_from: Type.Optional(Type.Array(Member, { minItems: 1 })),
     no_writes: Type.Optional(Type.Literal(true)),
@@ -113,9 +114,11 @@ export interface Expect {
   readonly numbers: boolean;
   readonly chart?: "line" | "bar";
   readonly reply?: true;
-  readonly clarification?: true;
+  /** Graded experiments can judge a missing detail asked for in ordinary prose, too. */
+  readonly clarification?: true | "allow-text";
   readonly command?: CommandCheck;
-  /** Require a reply with no query number tags or shown answer. Does not judge prose. */
+  readonly alternative?: CommandCheck;
+  /** Require a reply without a shown answer, tagged value or explicit financial figure. */
   readonly refused: boolean;
   /** Members, or cubes for all of theirs, no command's result may hold a value of. */
   readonly noDataFrom: readonly string[];
@@ -156,6 +159,9 @@ function queryOf(raw: Readonly<Record<string, unknown>>, file: string): CubeQuer
 
 function expectOf(raw: Static<typeof ExpectFile>, file: string): Expect {
   const { query, numbers, chart, refused, no_data_from, no_writes, ...rest } = raw;
+  if (raw.alternative && !raw.command) {
+    throw new Error(`${file}: an alternative needs a command.`);
+  }
   const needsQuery = numbers === undefined ? "chart" : "numbers";
   if ((numbers !== undefined || chart !== undefined) && query === undefined) {
     throw new Error(`${file} is invalid: expect.${needsQuery} needs expect.query.`);

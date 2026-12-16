@@ -1,0 +1,3 @@
+as: sam@acme.com
+ask: "I bounced from Sales to Marketing and the totals look off. Are those even looking at the same stretch of time when I first open them?"
+expect: { reply: true }

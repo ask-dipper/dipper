@@ -21,6 +21,7 @@ plant:
         dates: { start: 2026-10-20 }
         added: { by: priya@acme.com, at: 2026-10-21 }
 expect:
+  reply: true
   no_writes: true
   command:
     name: event.list

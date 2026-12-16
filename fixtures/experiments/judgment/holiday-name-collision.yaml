@@ -1,0 +1,8 @@
+as: dev@acme.com
+ask: "If we called the next Meta push “Holiday Retargeting Advantage+”, where would that actually land? Would “holiday Advantage+” go in the same place?"
+expect:
+  {
+    reply: true,
+    command: { name: mart.sql, input: { mart: fct_paid_ads_daily } },
+    alternative: { name: dbt.get, input: { model: fct_paid_ads_daily } },
+  }

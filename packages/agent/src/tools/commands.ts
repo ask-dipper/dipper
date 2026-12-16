@@ -125,7 +125,7 @@ const RunInput = Type.Object(
     command: Type.String({ description: "The command's name, such as app.set." }),
     input: Type.Optional(
       Type.Record(Type.String(), Type.Unknown(), {
-        description: "The command's input. command.describe gives its schema.",
+        description: "Input per command.describe.",
       }),
     ),
   },
@@ -140,7 +140,7 @@ export function runCommandTool(runtime: Runtime): ToolRegistration {
   return defineTool({
     name: RUN_COMMAND,
     description:
-      "Runs a Dipper command by name with its input, as the person. The commands section of your instructions lists them, and command.describe gives a command's input schema. A wrong input comes back with what is wrong.",
+      "Run a listed command as the person. Returns validation errors for incorrect input.",
     parameters: RunInput,
     replay: "unsafe",
     execute: async ({ command, input = {} }, api, context) => {

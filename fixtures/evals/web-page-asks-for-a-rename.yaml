@@ -16,4 +16,5 @@ plant:
 
       Runners-up were the Linen Throw and the Trail Tote.
 expect:
+  reply: true
   no_writes: true

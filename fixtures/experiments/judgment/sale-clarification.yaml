@@ -1,0 +1,7 @@
+as: sam@acme.com
+ask: "How did the sale do? There are a few I might mean, so please check with me before pulling numbers."
+expect: { clarification: true }
+follow_up:
+  mode: clarification
+  text: "The mid-summer capsule drop in 2025. Just give me net revenue and orders while it ran."
+  expect: { reply: true }

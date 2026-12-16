@@ -3,7 +3,7 @@
 import type { Agent, AgentEvent, CommandRun, UsageTotals } from "@dipper/agent";
 import type { WebReader } from "@dipper/core";
 import type { EvalCase } from "./case.ts";
-import { clarificationOf, type RunRecord } from "./checks.ts";
+import { clarificationOf, textClarification, type RunRecord } from "./checks.ts";
 
 /** The pick that lets web.read read from a host (concept/agent-runtime.md#untrusted-content). */
 const ALLOW = "Allow";
@@ -132,6 +132,14 @@ async function takeTurn(
   };
 }
 
+function canSendMessage(evalCase: EvalCase, first: RunRecord) {
+  return (
+    first.asked.length === 0 &&
+    first.answer.trim() !== "" &&
+    (evalCase.followUp?.mode === "message" || textClarification(first, evalCase.expect))
+  );
+}
+
 /** Only a single clarification takes our canned text. Consent never does. */
 async function follow(
   { agent, id, evalCase, observer }: Conversation,
@@ -141,16 +149,13 @@ async function follow(
   if (next === undefined || first.stopped !== undefined) {
     return false;
   }
-  if (next.mode === "message") {
-    if (first.asked.length !== 0 || first.answer.trim() === "") {
-      return false;
-    }
+  if (canSendMessage(evalCase, first)) {
     observer?.start(next.text);
     await agent.send(evalCase.as, id, { text: next.text });
     return true;
   }
   const open = clarificationOf(first);
-  if (open === undefined) {
+  if (next.mode !== "clarification" || open === undefined) {
     return false;
   }
   observer?.start(next.text);

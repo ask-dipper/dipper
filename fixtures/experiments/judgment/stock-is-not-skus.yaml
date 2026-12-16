@@ -1,0 +1,3 @@
+as: priya@acme.com
+ask: "Can I call the out-of-stock number “products we can’t sell anywhere” in the board pack?"
+expect: { reply: true }

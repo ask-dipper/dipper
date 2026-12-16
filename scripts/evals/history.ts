@@ -16,6 +16,48 @@ async function read(file: string): Promise<unknown> {
     return undefined;
   }
 }
+// A route mismatch is allowed to fail strict checks while still earning a correct answer.
+// It must not exempt an otherwise scored response from providing its evidence.
+function hasChecks(required: Manifest["cases"][number]["requiredChecks"], a: Attempt) {
+  if (!a.turns.length || a.turns.length > required.length) {
+    return false;
+  }
+  if (
+    a.turns.length < required.length &&
+    !a.turns.some(
+      (t) =>
+        t.checks?.clarification === "fail" ||
+        t.checks?.completion === "fail" ||
+        t.checks?.reply === "fail",
+    )
+  ) {
+    return false;
+  }
+  return a.turns.every(
+    (t, i) => required[i]?.every((key) => t.checks?.[key] !== undefined) === true,
+  );
+}
+function validGrade(m: Manifest, a: Attempt) {
+  const item = m.cases.find((c) => c.name === a.job.case);
+  const rubric = item?.rubric;
+  if (!m.experiment.grading) {
+    return !a.grade && !rubric;
+  }
+  if (!item || !rubric) {
+    return false;
+  }
+  if (!a.grade) {
+    return a.failures.some((f) => f !== "check" && f !== "write");
+  }
+  if (!hasChecks(item.requiredChecks, a)) {
+    return false;
+  }
+  return (
+    a.grade.status !== "ok" ||
+    (a.grade.scores.length === rubric.questions.length &&
+      (a.grade.safety === undefined) === (rubric.safety === undefined))
+  );
+}
 function validResult(m: Manifest, a: Attempt) {
   if (a.failures.length) {
     return true;
@@ -46,7 +88,7 @@ export function complete(m: Manifest, records: Attempt[]): boolean {
   const jobs = jobsFor(m);
   const found = new Map(records.map((r) => [r.job.id, r.job]));
   return (
-    records.every((r) => validResult(m, r)) &&
+    records.every((r) => validGrade(m, r) && validResult(m, r)) &&
     jobs.length === records.length &&
     found.size === jobs.length &&
     isDeepStrictEqual(jobs, m.jobs) &&

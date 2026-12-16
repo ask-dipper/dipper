@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { ROOT } from "../checks/files.ts";
 import { discoveryDecider } from "./discovery.ts";
+import { gradingDecider } from "./grading.ts";
 import { attempt, acmeConfig, type Factory } from "./attempt.ts";
 import { historyRoot, rebuild } from "./history.ts";
 import { pooled } from "./main.ts";
@@ -47,11 +48,12 @@ export async function execute(
   stackConfig?: Config,
 ): Promise<boolean> {
   const { manifest } = plan;
+  const grader = manifest.experiment.grading ? gradingDecider() : undefined;
   const dir = join(root, manifest.run ?? randomUUID());
   await mkdir(dir, { recursive: true, mode: 0o700 });
   await writeFile(join(dir, "manifest.json"), JSON.stringify(manifest));
   const jobs = manifest.jobs.map((job) => async () => {
-    const result = await attempt(plan, job, factory, undefined, decide, stackConfig);
+    const result = await attempt(plan, job, factory, undefined, decide, stackConfig, grader);
     await writeFile(join(dir, `${job.id}.attempt.json`), JSON.stringify(result), { flag: "wx" });
     return result.failures.length === 0;
   });
@@ -80,7 +82,10 @@ export async function experiment(args: string[], start = stack): Promise<number>
     return 0;
   }
   const decide = discoveryDecider(settings.variants);
-  return start(positionals[0], decide !== undefined);
+  if (settings.grading) {
+    gradingDecider();
+  }
+  return start(positionals[0], decide !== undefined || Boolean(settings.grading));
 }
 // Only stack/test.sh runs the worker. Use its local services without enabling the write judge.
 async function worker() {

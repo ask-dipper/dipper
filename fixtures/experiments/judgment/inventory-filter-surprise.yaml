@@ -1,0 +1,3 @@
+as: sam@acme.com
+ask: "On Inventory health I picked SoHo and still see the warehouse in one table. Is that a bug?"
+expect: { reply: true }
