@@ -1,0 +1,25 @@
+# Only for the isolated stack test, layered over compose.yaml and stack/acme.compose.yaml.
+# Use the same synthetic catalog but compile only the copied model in another Cube process.
+services:
+  cube:
+    environment:
+      CUBEJS_SCHEMA_PATH: model
+      DIPPER_READY_QUERY: '{"measures":["portable_shipments.count"]}'
+    volumes: !override
+      - ${DIPPER_DATA_DIR:?Use the isolated test stack}/catalog.duckdb:/lake/catalog.duckdb:ro
+      - ${DIPPER_DATA_DIR:?Use the isolated test stack}/data:/lake/data:ro
+      - ./fixtures/portability/model:/cube/conf/model:ro
+    configs:
+      - source: standalone
+        target: /cube/conf/cube.js
+
+configs:
+  standalone:
+    content: |
+      module.exports = {
+        contextToGroups: ({ securityContext }) => securityContext.groups ?? [],
+        driverFactory: () => ({
+          type: "duckdb",
+          initSql: "ATTACH 'ducklake:/lake/catalog.duckdb' AS lake (DATA_PATH '/lake/data/', OVERRIDE_DATA_PATH TRUE, READ_ONLY)",
+        }),
+      };
