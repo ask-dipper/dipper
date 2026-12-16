@@ -19,5 +19,5 @@ export function AppActions(): ReactNode {
       download(file.filename, file.type, fromBase64(file.base64));
     },
   });
-  return <DownloadMenu whole items={[item("png", "PNG"), item("pdf", "PDF")]} />;
+  return <DownloadMenu items={[item("png", "PNG"), item("pdf", "PDF")]} />;
 }
