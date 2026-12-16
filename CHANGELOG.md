@@ -24,6 +24,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Chat distinguishes this week from last week, finds dates alongside metrics, and checks the first period of a comparison before requesting the rest. `dipper help query.run` lists the query options alongside an example comparing two periods. Upgrade step: none.
 
+- Chat sends shorter instructions and tool descriptions to the AI model, leaving more room for the conversation. Upgrade step: none.
+
 ## 0.8.1
 
 - Developers can unlist a dimension from chat, as they can a metric: `dimension.draft` takes `unlisted: true`. An unlisted dimension still works in apps and queries, but discover, a metric's split-by list, and Split by dimension stop offering it. Upgrade step: none.
