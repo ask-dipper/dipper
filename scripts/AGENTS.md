@@ -11,7 +11,10 @@ helpers. The repo's [AGENTS.md](../AGENTS.md) rules apply here too.
   don't run or suggest them unless the user asks.
 - `e2e/` drives the end-to-end check's two paths through `dipper` commands (`pnpm e2e`,
   [docs/end-to-end-check.md](../docs/end-to-end-check.md)). `steps.ts` runs a path and stops at
-  its first failed step; `petstore.ts` and `shopify.ts` are the two paths.
+  its first failed step; `petstore.ts` and `shopify.ts` are the two paths. `snowflake.ts` is the
+  separate, opt-in `pnpm e2e:snowflake` drill ([docs/snowflake-check.md](../docs/snowflake-check.md)).
+- `demo.sh` (`pnpm demo`) seeds Acme and starts the stack in demo mode; `demo.ts` and
+  `demo-notes.ts` add the demo's workbook and Context examples, which ordinary Acme tests never see.
 - `client-new.ts` (`pnpm client:new`) makes a new client repo; `acme-repo.ts` makes Acme's copy.
 - `checks/changelog.ts` (`pnpm check:changelog`) checks that `CHANGELOG.md` keeps up with
   command shapes and new client repos.
