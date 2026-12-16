@@ -6,6 +6,20 @@ import { WORDED, wordingOf, writeQuestion } from "./wordings.ts";
 const NONE = { title: undefined, summary: undefined };
 
 describe("a write's own words", () => {
+  it.each(["bucket", "disk"])(
+    "explains preparation, the host hold and rollback for %s",
+    (direction) => {
+      const wording = wordingOf("lake.move.start", {
+        direction,
+        confirm: true,
+        version: `1795000000000.${"a".repeat(64)}`,
+      });
+      expect(wording?.question).toContain(direction);
+      expect(wording?.allowing).toContain("verify");
+      expect(wording?.allowing).toContain("pauses");
+      expect(wording?.allowing).toContain("disk");
+    },
+  );
   it("summarizes the whole edit and calls out clears without sampling cells", () => {
     const cells = {
       A1: { value: 1 },

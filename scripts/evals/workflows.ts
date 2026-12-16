@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { commands, findApp, runCommand, type Context } from "@dipper/core";
+import { listedSource } from "../test/source-load.ts";
 import type { RunRecord } from "./checks.ts";
 
 const load = "shop_orders_load";
@@ -8,6 +9,7 @@ const span = { from: "2026-01-01", to: "2026-03-31" };
 const writes = new Set(commands.filter((c) => c.effects !== "read").map((c) => c.name));
 export function historyFixture(): {
   histories: NonNullable<Context["histories"]>;
+  loads: NonNullable<Context["loads"]>;
   started: () => boolean;
 } {
   let started = false;
@@ -39,7 +41,7 @@ export function historyFixture(): {
       return Promise.reject(new Error("A simulated load must stop at confirmation"));
     },
   };
-  return { histories, started: () => started };
+  return { histories, loads: listedSource(load), started: () => started };
 }
 
 function correctConfirmation(record: RunRecord): boolean {

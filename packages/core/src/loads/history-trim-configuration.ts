@@ -4,7 +4,7 @@ import { CommandError } from "../errors.ts";
 import { trimRule, type TrimRule } from "../sources/library.ts";
 import { changeLoadConfiguration } from "./configuration.ts";
 import { TRIM_JOB } from "./drop-runner.ts";
-import { findLoad, loadsOf } from "./guard.ts";
+import type { Load } from "./runner.ts";
 import { historyReload } from "./history-reload.ts";
 import type { LoadHistory } from "./history.ts";
 import type { TrimEdit } from "./history-settings.ts";
@@ -35,12 +35,7 @@ export async function trimSupport(
     : { rule: { ...rule, warnings: rule.warnings } };
 }
 
-export async function configureTrim(context: Context, load: string, edit: TrimEdit): Promise<void> {
-  const runner = loadsOf(context);
-  const found = await findLoad(runner, load, context.signal);
-  if (found === undefined) {
-    throw new CommandError("not_found", `Dagster has no load named ${load}.`);
-  }
+export async function configureTrim(context: Context, found: Load, edit: TrimEdit): Promise<void> {
   const { reload, verify } = historyReload(context, found);
   await changeLoadConfiguration(
     context,

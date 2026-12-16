@@ -23,6 +23,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { Button } from "../../vendor/shadcn/button.tsx";
 import { Popover, PopoverAnchor, PopoverContent } from "../../vendor/shadcn/popover.tsx";
 
 interface Props {
@@ -252,9 +253,11 @@ function Choices({
             {marks.length === 1 && detail !== undefined ? (
               <TooltipContent title={title} rows={[detail]} />
             ) : null}
-            <button
+            <Button
               type="button"
-              className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-[13px] font-medium hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              variant="ghost"
+              size="sm"
+              className="h-auto w-full justify-start py-2 text-left whitespace-normal"
               onClick={() => {
                 close();
                 actions.choose(selection);
@@ -263,7 +266,7 @@ function Choices({
               {marks.length === 1 ? (
                 <>
                   <MessageCircleIcon className="size-4" />
-                  Ask Dipper about this
+                  Ask about this value
                 </>
               ) : (
                 <>
@@ -274,21 +277,22 @@ function Choices({
                   Ask about {selection.label}
                 </>
               )}
-            </button>
+            </Button>
           </div>
         ))}
       </div>
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="icon-sm"
         aria-label="Dismiss selection"
-        className="rounded-control p-2 hover:bg-hover"
         onClick={() => {
           close();
           actions.restore();
         }}
       >
         <XIcon className="size-4" />
-      </button>
+      </Button>
     </div>
   );
 }

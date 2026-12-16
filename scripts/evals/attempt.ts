@@ -190,6 +190,7 @@ export async function attempt(
       ...mountedDrafts(base),
       web: plantedWeb(c.plant.web),
       histories: history.histories,
+      loads: history.loads,
     });
     const context = await contextOf(c.as);
     const verify = await workflow(c.name, context);

@@ -12,6 +12,8 @@ import { withCubeDraft, type DraftFile } from "../model/cube-draft.ts";
 import { loadAsEveryGroup } from "../model/publish.ts";
 import { MOST_TEXT } from "./sample-rows.ts";
 import { checkSelect } from "./select.ts";
+import { dbtSqlOf } from "./settings.ts";
+import { snowflakeSelect } from "./snowflake-select.ts";
 
 /** The draft cube's name, which no client's model uses. */
 const CUBE = "dipper_warehouse_query";
@@ -30,8 +32,29 @@ export interface Queried {
  * The draft cube over a checked SELECT (warehouse/select.ts): one more row than the most, so a
  * query that had more says so, each as its number and its JSON.
  */
-function queryCube(select: string): DraftFile {
-  const sql = `select row_number() over () as dipper_n, to_json(dipper_result)::varchar as dipper_row from (${select}) as dipper_result limit ${String(MOST_ROWS + 1)}`;
+async function checkedSql(context: Context, input: string): Promise<string> {
+  const kind = context.warehouse?.kind ?? context.cube.warehouse ?? "duckdb";
+  if (context.cube.warehouse !== undefined && dbtSqlOf(kind) !== context.cube.warehouse) {
+    throw new CommandError(
+      "not_set_up",
+      "The configured warehouse and Cube use different SQL dialects.",
+    );
+  }
+  if (kind === "snowflake") {
+    const { select, order } = await snowflakeSelect(input);
+    return `SELECT ROW_NUMBER() OVER (ORDER BY ${order}) AS dipper_n, TO_JSON(OBJECT_CONSTRUCT_KEEP_NULL(dipper_result.*)) AS dipper_row FROM (${select}) AS dipper_result ORDER BY dipper_n LIMIT ${String(MOST_ROWS + 1)}`;
+  }
+  if (kind !== "duckdb" && kind !== "ducklake") {
+    throw new CommandError(
+      "not_set_up",
+      `Dipper can't check ${kind} SQL. warehouse.query supports DuckDB, DuckLake and Snowflake.`,
+    );
+  }
+  const select = await checkSelect(input);
+  return `select row_number() over () as dipper_n, to_json(dipper_result)::varchar as dipper_row from (${select}) as dipper_result limit ${String(MOST_ROWS + 1)}`;
+}
+
+function queryCube(sql: string): DraftFile {
   const dimensions = [
     { name: "dipper_n", sql: "dipper_n", type: "number" },
     { name: "dipper_row", sql: "dipper_row", type: "string" },
@@ -80,9 +103,9 @@ function cut(value: unknown): unknown {
 
 /** Check every SELECT before creating a draft. Cube runs it as Dipper with every group. */
 export async function queryWarehouse(context: Context, sql: string): Promise<Queried> {
-  const select = await checkSelect(sql);
+  const checked = await checkedSql(context, sql);
   const n = `${CUBE}.dipper_n`;
-  const found = await withCubeDraft(context, queryCube(select), async (cube) =>
+  const found = await withCubeDraft(context, queryCube(checked), async (cube) =>
     loadAsEveryGroup(
       context,
       cube,

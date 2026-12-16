@@ -14,8 +14,9 @@ Dipper ships a guide for the people who use it: how Dipper builds a pipeline, an
 
 ## Reading them
 
-- **`guide.list`** lists the pages the person may read: each one's name, title, who it is for, and its commands.
-- **`guide.get`** loads one page as Markdown.
+- **`docs.search`** finds up to six readable pages and six commands by task or name. Without a query it lists all readable pages, with each page's name, title and audience.
+- **`docs.get`** loads one page as Markdown and lists its related commands separately. It answers a missing page and one the person can't read the same way.
+- Both show commands the person's role and connection allow. Check workspace setup and access to the particular item before acting.
 - Both are read commands for everyone, on every surface: the in-app agent, the CLI, and external MCP.
 - **The agent reads before it explains.** Its rules tell it to load a step's page before it says how the step is done or who can do it, so its account of the path is the one written down.
 - **The docs site** draws the same files as a website. Each Dipper server serves the copy built with its own version at `/docs`, so the articles describe the Dipper that client runs. The [avatar menu](interface.md#avatar-menu) opens it. It holds no client data and needs no sign-in.
@@ -23,4 +24,4 @@ Dipper ships a guide for the people who use it: how Dipper builds a pipeline, an
 
 ## The skill
 
-`build-a-pipeline` is a [built-in skill](skills.md#built-in-skills) for developers and the support account. It holds the order of the steps, how to find where a workspace already is, the choices that are always the person's, and what Dipper can't do yet. It loads each step's page with `guide.get` as it reaches the step, so the detail lives in one place. When the tool doesn't support a schedule, or the person prefers to refresh by hand, the skill continues once the first load succeeds.
+`build-a-pipeline` is a [built-in skill](skills.md#built-in-skills) for developers and the support account. It holds the order of the steps, how to find where a workspace already is, the choices that are always the person's, and what Dipper can't do yet. It loads each step's page with `docs.get` as it reaches the step, so the detail lives in one place. When the tool doesn't support a schedule, or the person prefers to refresh by hand, the skill continues once the first load succeeds.

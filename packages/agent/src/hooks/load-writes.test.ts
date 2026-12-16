@@ -6,19 +6,24 @@ import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
 import { expect, it } from "bun:test";
 import { eventually } from "../../../../scripts/test/eventually.ts";
 import { calls } from "../test/fixtures.ts";
-import { openChat, sharedCube } from "../test/fixture-hooks.ts";
+import { connectedChat, openChat, sharedRepoAndCube } from "../test/fixture-hooks.ts";
 
-const cube = sharedCube();
+const shared = sharedRepoAndCube();
 
 const DEV = "dev@acme.com"; // a developer, who runs loads
 
-/** What the agent asks Maya when the AI model makes this one call. */
+/** What the agent asks the developer when the AI model makes this one call. */
 async function askedFor(
   command: string,
   input: JsonObject,
 ): Promise<[string, string | undefined][]> {
   const responses: FauxResponseStep[] = [calls("run_command", { command, input }, "call-1")];
-  const { agent, id, events, close } = await openChat(cube, DEV, responses);
+  const { agent, id, events, close } = await openChat(
+    shared.cube,
+    DEV,
+    responses,
+    connectedChat(shared),
+  );
   try {
     await agent.send(DEV, id, { text: "Go ahead." });
     await agent.idle(DEV, id);
@@ -42,4 +47,15 @@ it("asks before it starts a load, naming the load and its settings", async () =>
       'With settings {"workers":2}. Takes effect straight away.',
     ],
   ]);
+});
+
+it("asks separately for preparation even when the developer has already said go ahead", async () => {
+  const questions = await askedFor("lake.move.start", {
+    direction: "disk",
+    confirm: true,
+    version: `1795000000000.${"a".repeat(64)}`,
+  });
+  expect(questions).toHaveLength(1);
+  expect(questions[0]?.[0]).toBe("Prepare a lake rollback to disk?");
+  expect(questions[0]?.[1]).toContain("holds writes");
 });

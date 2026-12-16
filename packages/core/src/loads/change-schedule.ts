@@ -6,7 +6,7 @@ import { runsAt } from "../sources/schedule-observation.ts";
 import { hasCustomTiming } from "./calendar.ts";
 import { scheduleSettings, withoutScheduleBlock } from "./client-yaml.ts";
 import { changeLoadConfiguration } from "./configuration.ts";
-import { findLoad, loadsOf } from "./guard.ts";
+import { findLoad } from "./guard.ts";
 import type { Load, LoadSchedule } from "./runner.ts";
 
 interface Plan {
@@ -83,5 +83,5 @@ export async function changeSchedule(context: Context, plan: Plan, edit: Edit): 
     },
     `Dagster couldn't load ${name} at ${change.to}`,
   );
-  return verified ?? (await findLoad(loadsOf(context), name, context.signal)) ?? found;
+  return verified ?? (await findLoad(context, name)) ?? found;
 }

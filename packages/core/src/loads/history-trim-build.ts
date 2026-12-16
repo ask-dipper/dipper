@@ -3,8 +3,8 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { withRepoOperationLock } from "../repo/lock.ts";
 import { AFTER_TRIM } from "./drop-runner.ts";
-import { loadsOf, trimJobsOf } from "./guard.ts";
-import { actor, ready, readTrimRun, reviewedRevisions } from "./history-trim-report.ts";
+import { actor, loadsOf, trimJobsOf } from "./guard.ts";
+import { ready, readTrimRun, reviewedRevisions } from "./history-trim-report.ts";
 import { DBT_BUILD_JOB } from "./pipelines-jobs.ts";
 import type { LoadRun } from "./run.ts";
 

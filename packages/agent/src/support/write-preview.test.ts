@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { contextFor, fixtureRepo, runCommand } from "@dipper/core";
+import { commandsFor, contextFor, fixtureRepo, runCommand } from "@dipper/core";
 import { expect, it, onTestFinished } from "bun:test";
 import { RequestPreview } from "@dipper/core/browser";
 import { Value } from "typebox/value";
@@ -12,13 +12,21 @@ import type { Workspace } from "./commands.ts";
 import { remoteContext } from "./context.ts";
 import { supportOperation } from "./operations.ts";
 
-async function agents(weekStart?: "sunday") {
+async function agents({
+  weekStart,
+  connected = false,
+}: { weekStart?: "sunday"; connected?: boolean } = {}) {
   const repoDir = await fixtureRepo();
   onTestFinished(async () => rm(repoDir, { recursive: true }));
   const dataDir = await mkdtemp(join(tmpdir(), "dipper-write-preview-"));
   onTestFinished(async () => rm(dataDir, { recursive: true }));
   const email = "support@dipper.dev";
-  const config = { repoDir, dataDir, cube: { apiUrl: "http://127.0.0.1:1", secret: "test" } };
+  const config = {
+    repoDir,
+    dataDir,
+    ...(connected ? { dagsterUrl: "http://127.0.0.1:1" } : {}),
+    cube: { apiUrl: "http://127.0.0.1:1", secret: "test" },
+  };
   const hosted = await contextFor(config, email, { name: "chat" });
   const workspace: Workspace = {
     check: async () => Promise.resolve(),
@@ -30,7 +38,7 @@ async function agents(weekStart?: "sunday") {
 }
 
 it("passes a Sunday week start to developer chat", async () => {
-  const { remote } = await agents("sunday");
+  const { remote } = await agents({ weekStart: "sunday" });
   expect(remote.weekStart).toBe("sunday");
 });
 
@@ -167,3 +175,16 @@ it("summarizes replacements and clears from the saved revision without sending o
     expect(description?.length).toBeLessThan(230);
   }
 });
+
+it.each([true, false])(
+  "advertises the workspace load connection in developer chat (connected %s)",
+  async (connected) => {
+    const { hosted, remote } = await agents({ connected });
+    for (const context of [hosted, remote]) {
+      const actions = commandsFor(context).map(({ name }) => name);
+      for (const action of ["load.start", "load.schedule", "run.cancel"]) {
+        expect(actions.includes(action), action).toBe(connected);
+      }
+    }
+  },
+);

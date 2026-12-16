@@ -1,6 +1,7 @@
 // For this package's tests: one Acme repo and one test Cube that every test in a file shares. It is
 // kept out of fixtures.ts because scripted.ts gives that file to other packages' tests through
 // @dipper/agent/testing, and Bun's test hooks are this package's own.
+import { contextFor, type Context } from "@dipper/core";
 import type { Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
 import { afterAll, beforeAll, onTestFinished } from "bun:test";
@@ -17,6 +18,29 @@ import {
 export interface SharedRepoAndCube {
   readonly repoDir: string;
   readonly cube: TestCube;
+}
+
+/** Advertise a synthetic Dagster and its lake jobs for chat approval tests.
+ * No connection is needed before the person allows the change. */
+export function connectedChat({ repoDir, cube }: SharedRepoAndCube): {
+  repoDir: string;
+  captureContext: (email: string) => Promise<Context>;
+} {
+  return {
+    repoDir,
+    captureContext: async (email: string): Promise<Context> =>
+      contextFor(
+        {
+          repoDir,
+          cube: { apiUrl: cube.apiUrl, secret: "test" },
+          dagsterUrl: "http://127.0.0.1:1",
+          warehouse: { kind: "ducklake" },
+          sources: { contract: "unused", settingsDir: "unused", lakeMoves: true },
+        },
+        email,
+        { name: "chat" },
+      ),
+  };
 }
 
 /**

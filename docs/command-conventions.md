@@ -37,7 +37,6 @@ on the site, with related commands listed separately. Developer articles in thes
 commands require a developer or support account. The command hints respect the
 person's role and connection, including a read-only connection. Check setup,
 access to the particular item and the command's input before acting.
-`guide.list` and `guide.get` still work for callers using the original guide format.
 
 - **Query revenue.** Start under Query and analyze data. `dipper help discover` shows how to find
   the measure by its name. Pass the measure that comes back to `query.run`; `dipper help query.run`

@@ -1,11 +1,13 @@
 // A new client's repo, made in a temporary folder.
 import { NODE } from "./test/node.ts";
+import { contextFor, readConfig, runCommand } from "@dipper/core";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
 import { rejectionOf } from "./test/rejection.ts";
+import { prepareSnowflake } from "./e2e/snowflake.ts";
 import { clientFrom, makeClientRepo, pinProblem } from "./client-new.ts";
 
 /** The Dipper release this checkout is, or follows: the one a new client pins. */
@@ -128,6 +130,35 @@ describe("makeClientRepo", () => {
     expect(await read("dipper.env")).toMatch(new RegExp(`^DIPPER_VERSION=${DIPPER}$`, "mu"));
     // Every stack command for the client refuses to run on another machine.
     expect(await read("dipper.env")).toMatch(new RegExp(`^DIPPER_HOST=${HOST}$`, "mu"));
+  });
+
+  it("builds a Snowflake drill from the normal client, with scoped people and a table in its own schema", async () => {
+    await prepareSnowflake(target, "DEV.DIPPER_CHECK_0123456789ABCDEF");
+    const read = async (file: string) => readFile(join(target, file), "utf8");
+    expect(await read("client.yaml")).toContain("warehouse: snowflake");
+    expect(await read("cube.js")).toContain("CUBEJS_DB_SNOWFLAKE_PRIVATE_KEY");
+    expect(await read("cube.js")).not.toContain("lakeDriver");
+    expect(await read(".env.example")).not.toMatch(/DUCKLAKE|DUCKDB|S3_|BUCKET/u);
+    expect(await read("model/cubes/orders.yml")).toContain("includes: [amount]");
+    const config = readConfig({
+      DIPPER_REPO: target,
+      DIPPER_CUBE_URL: "http://127.0.0.1:1/cubejs-api/v1",
+      DIPPER_CUBE_SECRET: "synthetic",
+      CUBEJS_DB_TYPE: "snowflake",
+      CUBEJS_DB_NAME: "DEV",
+    });
+    const developer = await contextFor(config, "dev@acme.com", { name: "cli" });
+    const viewer = await contextFor(config, "sam@acme.com", { name: "cli" });
+    expect(developer.person.groups).toEqual(["everyone", "finance"]);
+    expect(viewer.person.groups).toEqual(["everyone"]);
+    const warehouse = await runCommand("warehouse.get", {}, developer);
+    expect(warehouse).toMatchObject({ ok: true, result: { kind: "snowflake" } });
+    expect(warehouse).toHaveProperty(
+      "result.reads",
+      expect.arrayContaining([
+        { database: "DEV", schema: "DIPPER_CHECK_0123456789ABCDEF", cubes: ["orders"] },
+      ]),
+    );
   });
 
   it("starts with the coverage cube, so freshness shows once a load has run", async () => {

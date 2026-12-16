@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "bun:test";
 import type { Load, LoadRunner } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
-import { clientRepo, contextIn } from "./client-repo.ts";
+import { clientRepo, clientRepoWith, contextIn } from "./client-repo.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 const ORDERS: Load = {
@@ -246,5 +246,74 @@ describe("load.schedule", () => {
       undefined,
     );
     expect(loads.switchSchedule).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the load.list boundary", () => {
+  it("never starts a tagged maintenance job by name, even when the runner returns it", async () => {
+    const loads = runner();
+    const load = "warehouse_compact";
+    loads.list.mockResolvedValue([ORDERS, { ...ORDERS, name: load, schedules: [] }]);
+    const context = as("omar@acme.com", loads);
+    expect(await runCommand("load.list", {}, context)).toEqual({
+      ok: true,
+      result: { loads: [ORDERS] },
+    });
+    expect(await runCommand("load.start", { load }, context)).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+    expect(loads.start).not.toHaveBeenCalled();
+  });
+
+  it("recognizes a manual pipe by its origin after enrichment", async () => {
+    const loads = runner();
+    const load = "pipe_issues_load";
+    loads.list.mockResolvedValue([{ ...ORDERS, name: load, schedules: [] }]);
+    expect(await runCommand("load.start", { load }, as("omar@acme.com", loads))).toMatchObject({
+      ok: true,
+    });
+    expect(loads.start).toHaveBeenCalledOnce();
+  });
+
+  it("refuses even a scheduled non-load before reading history, switching, or editing", async () => {
+    const repo = await clientRepoWith(
+      "client.yaml",
+      "sources: {orders: {schedule: {refresh: hourly}}}\n",
+      false,
+    );
+    const loads = runner();
+    const load = "lake_move";
+    const schedule = "shop_orders_refresh_schedule";
+    loads.list.mockResolvedValue([{ ...ORDERS, name: load, dataset: "raw_orders" }]);
+    const histories = { read: vi.fn(), get: vi.fn(), start: vi.fn(), cancel: vi.fn() };
+    const context = { ...as("omar@acme.com", loads, repo), histories };
+    const changes = [{ load, schedule, reset: true }];
+    const cutoff = "2026-01-01";
+    const cases: Record<string, unknown> = {
+      "load.start": { load, schedule },
+      "load.schedule": { load, schedule, on: true },
+      "load.cadence.preview": { load, schedule, cadence: "daily" },
+      "load.cadence.set": { load, schedule, cadence: "daily" },
+      "load.time.set": { load, schedule, at: "10:00" },
+      "load.history": { load },
+      "load.history.start": { load },
+      "load.history.extend": { load, from: cutoff },
+      "load.history.trim.preview": { load, cutoff },
+      "load.history.trim.apply": { load, cutoff, preview: "preview", projectCheck: "check" },
+      "load.schedule.preview": { changes },
+      "load.schedule.apply": { changes, version: "old" },
+    };
+    for (const [command, input] of Object.entries(cases)) {
+      expect(await runCommand(command, input, context), command).toMatchObject({
+        ok: false,
+        error: { code: "not_found" },
+      });
+    }
+    expect(histories.read).not.toHaveBeenCalled();
+    expect(histories.start).not.toHaveBeenCalled();
+    expect(loads.start).not.toHaveBeenCalled();
+    expect(loads.switchSchedule).not.toHaveBeenCalled();
+    expect(loads.reload).not.toHaveBeenCalled();
   });
 });
