@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Data lineage marks an overdue source as stale when its refresh is off, even if an audit is still on. Upgrade step: none.
+
 ## 0.8.1
 
 - Developers can unlist a dimension from chat, as they can a metric: `dimension.draft` takes `unlisted: true`. An unlisted dimension still works in apps and queries, but discover, a metric's split-by list, and Split by dimension stop offering it. Upgrade step: none.
