@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Developers can use `warehouse.query` for a read-only Snowflake SELECT through Cube, including quoted names, CTEs and `QUALIFY`. Upgrade step: none.
+
 - Developers can preview and confirm a DuckLake copy to a bucket or back to disk in chat with `lake.move.preview` and `lake.move.start`. The host still activates the copy. Upgrade step: to enable moves, use a Pipelines version with `ducklake_relocation` and configure its move jobs.
 
 - Select a bar or a dated line point and choose **Ask about this value**. When several series share a date, choose the series to attach. The dismiss button now shows keyboard focus like the action beside it. Upgrade step: none.
