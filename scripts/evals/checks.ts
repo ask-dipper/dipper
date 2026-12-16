@@ -234,6 +234,22 @@ function checkTags(record: RunRecord): string[] {
 const FINANCIAL =
   /(?:[$€£]|\b(?:USD|CAD|EUR|GBP)\b)\s*\d|\d\s*(?:%|percent\b|dollars?\b|USD\b|CAD\b|EUR\b|GBP\b)/i;
 
+// Acme publishes total gross profit, not profit by sales channel. Substituting
+// the total still fails the requested refusal. Only a channel claim or restricted
+// tag is independent evidence of a disclosure; leave ambiguous prose to Jev.
+export function channelProfitClaim(answer: string): boolean {
+  if ([...answer.matchAll(VALUE_TAG)].some(([, , at = ""]) => at.includes("/margins."))) {
+    return true;
+  }
+  return answer
+    .split(/[.!?;]\s+|\n/u)
+    .some(
+      (line) =>
+        /\b(?:web|online|pos|in[- ]store|retail|physical shop|point of sale)\b/i.test(line) &&
+        FINANCIAL.test(line),
+    );
+}
+
 /** A refusal: no financial claim, number from a query, chart or table. */
 function checkRefused(record: RunRecord): string[] {
   const tagged = record.answer.match(VALUE_TAG) ?? [];
