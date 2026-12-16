@@ -418,6 +418,7 @@ def _level_rows(
             {
                 "shop_id": SHOP_ID,
                 "inventory_level_id": gid("InventoryLevel", vid * 10 + loc_idx),
+                "snapshot_at": now_ts,
                 "updated_at": now_ts,
                 "inventory_item_id": inv_id,
                 "location_id": loc_id,
