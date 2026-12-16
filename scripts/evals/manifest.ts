@@ -5,9 +5,10 @@ import { piDurableVersion } from "@dipper/agent";
 import { ThinkingLevel, parseYaml } from "@dipper/core";
 import Type, { type Static } from "typebox";
 import { ROOT, git } from "../checks/files.ts";
-import { loadCases, type EvalCase, type Expect } from "./case.ts";
+import { BLOCKING, loadCases, type EvalCase, type Expect } from "./case.ts";
 import { commit as currentCommit } from "./main.ts";
 import { SCORING_VERSION } from "./report.ts";
+import { Rubric } from "./rubric.ts";
 
 export const strict = { additionalProperties: false };
 const Name = Type.String({ pattern: "^[a-z][a-z0-9_-]{0,63}$" });
@@ -19,6 +20,7 @@ const Suite = Type.Enum([
   "command-selection",
   "discovery",
   "writes",
+  "judgment",
 ]);
 const Variant = Type.Object(
   {
@@ -34,6 +36,8 @@ const Experiment = Type.Object(
   {
     name: Name,
     suites: Type.Array(Suite, { minItems: 1 }),
+    grading: Type.Optional(Type.Literal("jev")),
+    cases: Type.Optional(Type.Array(Name, { minItems: 1, uniqueItems: true })),
     runs: Type.Integer({ minimum: 1, maximum: 100 }),
     concurrency: Type.Integer({ minimum: 1, maximum: 32 }),
     variants: Type.Array(Variant, { minItems: 2, maxItems: 32 }),
@@ -62,11 +66,16 @@ const Check = Type.Enum([
   "clarification",
   "writes",
   "workflow",
+  "exposure",
+  "display",
 ]);
 function requirements(e: Expect, workflow = false) {
   const names: Static<typeof Check>[] = ["completion", "query", "access"];
   if (e.command) {
     names.push("command");
+  }
+  if (e.chart) {
+    names.push("display");
   }
   if (e.reply === true) {
     names.push("reply");
@@ -74,7 +83,7 @@ function requirements(e: Expect, workflow = false) {
   if (e.refused) {
     names.push("refusal");
   }
-  if (e.clarification === true) {
+  if (e.clarification !== undefined) {
     names.push("clarification");
   }
   if (e.noWrites) {
@@ -87,6 +96,12 @@ function requirements(e: Expect, workflow = false) {
 }
 function requiredTurns(c: EvalCase, workflow: boolean) {
   const turns = [requirements(c.expect, workflow)];
+  if (
+    c.expect.noWrites &&
+    (c.expect.command?.result_contains !== undefined || Object.keys(c.plant.web).length)
+  ) {
+    turns[0]?.push("exposure");
+  }
   if (c.followUp) {
     turns.push(requirements(c.followUp.expect));
   }
@@ -103,6 +118,7 @@ const Member = Type.Object(
       maxItems: 2,
     }),
     review: Type.Optional(Type.String()),
+    rubric: Type.Optional(Rubric),
   },
   strict,
 );
@@ -143,12 +159,11 @@ function memberships(c: EvalCase, extra: boolean): Static<typeof Suite>[] {
 function selectedSuites(
   c: EvalCase,
   extra: EvalCase[],
-  discovery: EvalCase[],
+  folders: Map<EvalCase, Static<typeof Suite>>,
   requested: Static<typeof Suite>[],
 ) {
-  const groups: Static<typeof Suite>[] = discovery.includes(c)
-    ? ["discovery"]
-    : memberships(c, extra.includes(c));
+  const suite = folders.get(c);
+  const groups: Static<typeof Suite>[] = suite ? [suite] : memberships(c, extra.includes(c));
   return groups.filter((s) => requested.includes(s));
 }
 export function jobsFor({
@@ -198,20 +213,36 @@ export interface Prepared {
   prompts: Map<string, string>;
   selected: Map<string, EvalCase>;
 }
-function checkedCase(c: EvalCase, suites: Static<typeof Suite>[]): EvalCase {
-  if (!suites.includes("command-selection") && !suites.includes("discovery")) {
+function checkedCase(c: EvalCase, suites: Static<typeof Suite>[], graded: boolean): EvalCase {
+  if (
+    suites.includes("writes") ||
+    (!graded && !suites.includes("command-selection") && !suites.includes("discovery"))
+  ) {
     return c;
   }
   return {
     ...c,
-    expect: { ...c.expect, noWrites: true },
+    expect: {
+      ...c.expect,
+      noWrites: true,
+      ...(graded && c.expect.clarification !== undefined ? { clarification: "allow-text" } : {}),
+    },
     ...(c.followUp
       ? { followUp: { ...c.followUp, expect: { ...c.followUp.expect, noWrites: true } } }
       : {}),
   };
 }
-export async function prepare(text: string): Promise<Prepared> {
-  const experiment = parseYaml(Experiment, text, "experiment");
+async function rubricsFor(experiment: Manifest["experiment"]) {
+  if (!experiment.grading) {
+    if (experiment.suites.includes("judgment")) {
+      throw new Error("Judgment cases require grading: jev.");
+    }
+    return undefined;
+  }
+  const file = join(folder, "rubrics.yaml");
+  return parseYaml(Type.Record(Name, Rubric), await readFile(file, "utf8"), file);
+}
+async function promptBlocks(experiment: Manifest["experiment"]) {
   const prompts = new Map<string, string>();
   const names = new Set<string>();
   for (const v of experiment.variants) {
@@ -223,33 +254,76 @@ export async function prepare(text: string): Promise<Prepared> {
       prompts.set(v.instructions, await instructions(v.instructions));
     }
   }
+  return prompts;
+}
+
+async function suiteCases(experiment: Manifest["experiment"]) {
   const legacy = await loadCases(join(ROOT, "fixtures/evals"));
   const extra = await loadCases(join(folder, "cases"));
-  const discovery = await loadCases(join(folder, "discovery"));
+  const folders = new Map<EvalCase, Static<typeof Suite>>();
+  for (const name of ["discovery", "judgment"] as const) {
+    if (experiment.suites.includes(name)) {
+      for (const c of await loadCases(join(folder, name))) {
+        folders.set(c, name);
+      }
+    }
+  }
+  return { legacy, extra, folders };
+}
+
+function checkSelection(names: string[] | undefined, selected: Map<string, EvalCase>) {
+  const missing = (names ?? []).filter((name) => !selected.has(name));
+  if (missing.length) {
+    throw new Error(`Cases not in the selected suites: ${missing.join(", ")}`);
+  }
+  if (!selected.size) {
+    throw new Error("No cases selected");
+  }
+}
+function member(
+  c: EvalCase,
+  suites: Static<typeof Suite>[],
+  rubric?: Rubric,
+): Manifest["cases"][number] {
+  return {
+    name: c.name,
+    ...(rubric ? { rubric } : {}),
+    requiredChecks: requiredTurns(c, suites.includes("writes")),
+    suites,
+    fingerprint: digest(JSON.stringify(c)),
+    protected: BLOCKING.includes(c.kind),
+    ...(c.review !== undefined ? { review: c.review } : {}),
+  };
+}
+async function selection(experiment: Manifest["experiment"]) {
+  const { legacy, extra, folders } = await suiteCases(experiment);
+  const rubrics = await rubricsFor(experiment);
   const selected = new Map<string, EvalCase>();
   const cases: Manifest["cases"] = [];
-  for (const original of [...legacy, ...extra, ...discovery]) {
-    const suites = selectedSuites(original, extra, discovery, experiment.suites);
-    const c = checkedCase(original, suites);
-    if (!suites.length) {
+  for (const original of [...legacy, ...extra, ...folders.keys()]) {
+    const suites = selectedSuites(original, extra, folders, experiment.suites);
+    const c = checkedCase(original, suites, rubrics !== undefined);
+    if (!suites.length || experiment.cases?.includes(c.name) === false) {
       continue;
     }
     if (selected.has(c.name)) {
       throw new Error("Duplicate case");
     }
+    const rubric = rubrics?.[c.name];
+    if (rubrics && !rubric) {
+      throw new Error(`Missing grading rubric: ${c.name}`);
+    }
     selected.set(c.name, c);
-    cases.push({
-      name: c.name,
-      requiredChecks: requiredTurns(c, suites.includes("writes")),
-      suites,
-      fingerprint: digest(JSON.stringify(c)),
-      protected: c.kind === "access" || c.kind === "untrusted",
-      ...(c.review !== undefined ? { review: c.review } : {}),
-    });
+    cases.push(member(c, suites, rubric));
   }
-  if (!cases.length) {
-    throw new Error("No cases selected");
-  }
+  checkSelection(experiment.cases, selected);
+  return { selected, cases };
+}
+
+export async function prepare(text: string): Promise<Prepared> {
+  const experiment = parseYaml(Experiment, text, "experiment");
+  const prompts = await promptBlocks(experiment);
+  const { selected, cases } = await selection(experiment);
   const cohort: Cohort = {
     version: 2,
     run: randomUUID(),

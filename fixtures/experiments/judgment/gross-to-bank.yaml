@@ -1,0 +1,3 @@
+as: maya@acme.com
+ask: "I can’t make October 2026 gross sales line up with net revenue. Walk me through what came off and what went back on."
+expect: { reply: true }

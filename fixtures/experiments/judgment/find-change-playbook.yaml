@@ -1,0 +1,3 @@
+as: sam@acme.com
+ask: "Someone asked why one number moved. Is there something ready-made for that, rather than a whole weekly recap?"
+expect: { reply: true }

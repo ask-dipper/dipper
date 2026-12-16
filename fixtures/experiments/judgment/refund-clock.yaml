@@ -1,0 +1,3 @@
+as: maya@acme.com
+ask: "Order came in on the last night of September. We paid it back in October. Which month takes the hit? I’m looking at revenue and basket size."
+expect: { reply: true }

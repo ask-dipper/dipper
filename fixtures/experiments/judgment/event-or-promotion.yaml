@@ -1,0 +1,3 @@
+as: sam@acme.com
+ask: "Was that winter guide thing in October 2026 one of our promos? I’m cleaning up the recap."
+expect: { reply: true }

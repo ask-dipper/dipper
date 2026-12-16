@@ -8,6 +8,8 @@ import { ROOT } from "../checks/files.ts";
 import type { EvalCase } from "./case.ts";
 import { groupedChecks, type Reference, type RunRecord } from "./checks.ts";
 import { suggest } from "./discovery.ts";
+import { facts, gradeAnswer } from "./grading.ts";
+import type { Rubric } from "./rubric.ts";
 import { expectedOf } from "./main.ts";
 import type { Job, Prepared } from "./manifest.ts";
 import { plantedWeb, play } from "./run.ts";
@@ -77,10 +79,14 @@ async function settings(
     ...(extra ? { experimentInstructions: extra } : {}),
   };
 }
-async function referenceFor(base: Config, c: ReturnType<typeof selectedCase>) {
+async function referenceFor(base: Config, c: EvalCase, rubric?: Rubric) {
+  const extra = await Promise.all(
+    (rubric?.evidence ?? []).map(async (query) => expectedOf(base, c, { ...c.expect, query })),
+  );
   return {
     first: await expectedOf(base, c, c.expect),
     followUp: await expectedOf(base, c, c.followUp?.expect),
+    extra,
   };
 }
 function evaluate(data: Attempt, c: EvalCase, reference: Reference, record: RunRecord) {
@@ -88,6 +94,7 @@ function evaluate(data: Attempt, c: EvalCase, reference: Reference, record: RunR
   if (!turn) {
     throw new Error("Missing turn");
   }
+  turn.answer = record.answer;
   const follow = data.turns.length > 1;
   const groups = groupedChecks(
     { plant: c.plant, expect: follow && c.followUp ? c.followUp.expect : c.expect },
@@ -100,7 +107,15 @@ function evaluate(data: Attempt, c: EvalCase, reference: Reference, record: RunR
     query: status("query"),
     access: status("access"),
   };
-  for (const field of ["command", "reply", "refusal", "clarification", "writes"] as const) {
+  for (const field of [
+    "command",
+    "reply",
+    "refusal",
+    "clarification",
+    "writes",
+    "exposure",
+    "display",
+  ] as const) {
     if (groups[field]) {
       turn.checks[field] = status(field);
     }
@@ -108,8 +123,8 @@ function evaluate(data: Attempt, c: EvalCase, reference: Reference, record: RunR
   if (Object.values(groups).some((reasons) => reasons.length > 0)) {
     data.failures.push("check");
   }
-  if (record.stopped?.includes("still working") === true) {
-    data.failures.push("timeout");
+  if (record.stopped !== undefined) {
+    data.failures.push(record.stopped.includes("still working") ? "timeout" : "agent");
   }
 }
 async function run(
@@ -128,6 +143,10 @@ async function run(
       },
     });
     if (c.followUp && !record.followUp) {
+      const first = data.turns[0]?.checks;
+      if (first) {
+        first.completion = "fail";
+      }
       data.failures.push("check");
     }
     return record;
@@ -166,6 +185,21 @@ function recordWorkflow(plan: Prepared, data: Attempt, correct: boolean) {
 function mountedDrafts({ dataDir }: Config) {
   return dataDir === undefined ? {} : { cubeDrafts: join(dataDir, "cube-drafts") };
 }
+async function gradeCompleted(
+  data: Attempt,
+  expected: Awaited<ReturnType<typeof referenceFor>>,
+  rubric?: Rubric,
+  grader?: Decider,
+) {
+  if (rubric && grader && !data.failures.includes("agent") && !data.failures.includes("timeout")) {
+    const reference = facts([expected.first, expected.followUp, ...expected.extra], data.job.case);
+    if (reference) {
+      data.reference = reference;
+    }
+    data.grade = await gradeAnswer(rubric, data.turns, reference, grader);
+  }
+}
+
 export async function attempt(
   plan: Prepared,
   job: Job,
@@ -173,8 +207,10 @@ export async function attempt(
   clock?: () => number,
   decide?: Decider,
   base: Config = acmeConfig(),
+  grader?: Decider,
 ): Promise<Attempt> {
   const c = selectedCase(plan, job);
+  const rubric = plan.manifest.cases.find((item) => item.name === job.case)?.rubric;
   const trace = collect(job, clock);
   const { data, observer, onCommand, tracer } = trace;
   const history = historyFixture();
@@ -195,7 +231,7 @@ export async function attempt(
     const context = await contextOf(c.as);
     const verify = await workflow(c.name, context);
     stage = "reference";
-    const expected = await referenceFor(base, c);
+    const expected = await referenceFor(base, c, rubric);
     stage = "setup";
     const options = await settings(plan, data, c, context, decide);
     agent = await factory(own, { ...options, tracer, onCommand, contextOf }, job);
@@ -205,6 +241,7 @@ export async function attempt(
     stage = "check";
     const correct = await verify(record);
     recordWorkflow(plan, data, correct);
+    await gradeCompleted(data, expected, rubric, grader);
   } catch {
     if (stage === "agent") {
       observer.end();

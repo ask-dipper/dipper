@@ -1,0 +1,3 @@
+as: sam@acme.com
+ask: "I want to say how many times the hoodie page was viewed. Could I just grab page views from our landing page report?"
+expect: { reply: true }

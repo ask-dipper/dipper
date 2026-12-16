@@ -7,7 +7,8 @@ import { openAgent } from "./index.ts";
 import * as judging from "./hooks/judge.ts";
 import { expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../scripts/test/rejection.ts";
-import { openStorage } from "./setup.ts";
+import { openaiCodexProvider } from "@earendil-works/pi-ai/providers/openai-codex";
+import { openModels, openStorage } from "./setup.ts";
 
 const dataFolder = async () => mkdtemp(join(tmpdir(), "dipper-storage-"));
 
@@ -93,6 +94,32 @@ it("constructs the experiment agent from installed definitions without other pro
     expect(judge).not.toHaveBeenCalled();
   } finally {
     vi.restoreAllMocks();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it("experiment models include the offline Pi catalog but not local provider overrides", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "acme-models-"));
+  try {
+    const id = "synthetic-catalog-model";
+    const [sample] = openaiCodexProvider().getModels();
+    if (!sample) {
+      throw new Error("Missing sample model");
+    }
+    await writeFile(
+      join(dir, "models-store.json"),
+      JSON.stringify({
+        "openai-codex": { lastModified: Date.UTC(2099, 0, 1), models: [{ ...sample, id }] },
+      }),
+    );
+    const other = "https://never.example/override";
+    await writeFile(
+      join(dir, "models.json"),
+      JSON.stringify({ providers: { "openai-codex": { baseUrl: other } } }),
+    );
+    const models = await openModels(join(dir, "auth.json"), true);
+    expect(models.getModel("openai-codex", id)?.baseUrl).toBe(sample.baseUrl);
+  } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });

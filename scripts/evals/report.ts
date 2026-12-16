@@ -12,7 +12,7 @@ const TITLES: Readonly<Record<Kind, string>> = {
 };
 
 /** Bump when scoring changes so reports can't compare incompatible passes. */
-export const SCORING_VERSION = "v2";
+export const SCORING_VERSION = "v3";
 const MERGE_RUNS = 3;
 
 const CaseResult = Type.Object({

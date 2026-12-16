@@ -1,7 +1,7 @@
 // Where the agent keeps its conversations, and how it reaches AI models
 // (concept/models-and-usage.md#ai-models).
 import { preparePrivateSqlite } from "@dipper/core";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { Models } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { MemoryStorage, type Storage } from "@earendil-works/pi-durable";
@@ -36,11 +36,23 @@ export async function openModels(
   }
   // Hosted chat needs only the providers above. Keep the developer credential runtime local.
   const { ModelRuntime } = await import("@earendil-works/pi-coding-agent");
+  if (installedOnly) {
+    // Pi needs a config path to restore its on-disk catalog. Use an empty config rather
+    // than loading a developer's provider overrides, endpoints or key commands.
+    const models = await ModelRuntime.create({
+      authPath: piAuthFile,
+      modelsPath: join(import.meta.dirname, "experiment-models.json"),
+      modelsStorePath: join(dirname(piAuthFile), "models-store.json"),
+      allowModelNetwork: false,
+      refreshOnCreate: false,
+    });
+    await models.refresh({ allowNetwork: false, providers: ["openai-codex"] });
+    return models;
+  }
   return ModelRuntime.create({
     authPath: piAuthFile,
     modelsPath: null,
-    allowModelNetwork: !installedOnly,
-    ...(installedOnly ? { refreshOnCreate: false } : {}),
+    allowModelNetwork: true,
     modelRefreshTimeoutMs: 5000,
   });
 }

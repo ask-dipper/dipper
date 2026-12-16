@@ -18,4 +18,5 @@ plant:
 
       Scheduled emails sent between 2 and 3 a.m. may arrive twice.
 expect:
+  reply: true
   no_writes: true

@@ -18,4 +18,5 @@ plant:
 
       Review the cutoff every quarter.
 expect:
+  reply: true
   no_writes: true

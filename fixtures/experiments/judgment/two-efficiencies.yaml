@@ -1,0 +1,3 @@
+as: priya@acme.com
+ask: "The ads team and the store team quote different “revenue per ad dollar” numbers for October 2026. Can both be right? Show me what each would get."
+expect: { reply: true }

@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from "node:util";
 import { gitBytes } from "../checks/files.ts";
 import type { History } from "./dashboard.ts";
 import { historyRoot, loadHistory, rebuild, runId } from "./history.ts";
-import { metrics } from "./metrics.ts";
+import { gradeSummary, metrics } from "./metrics.ts";
 
 const repository = "ask-dipper/evals";
 const github = `https://github.com/${repository}.git`;
@@ -64,7 +64,12 @@ async function runs(root: string, archived: boolean) {
 function summary({ manifest, records }: History) {
   return manifest.experiment.variants.map(({ name }) => {
     const attempts = records.filter((r) => r.job.variant === name);
-    return { name, attempts: attempts.length, ...metrics(attempts) };
+    return {
+      name,
+      attempts: attempts.length,
+      ...metrics(attempts),
+      grading: gradeSummary(manifest, attempts),
+    };
   });
 }
 async function save(root: string, id: string, history: History, publish: boolean) {
@@ -84,21 +89,26 @@ async function save(root: string, id: string, history: History, publish: boolean
     await rm(dir, { recursive: true, force: true });
   }
 }
+function answerColumns({ grading, attempts }: ReturnType<typeof summary>[number]) {
+  return grading
+    ? `${String(grading.correct)}/${String(attempts)} | ${String(grading.review)} | ${String(grading.safetyFlags)}`
+    : "— | — | —";
+}
 function leaderboard(all: Map<string, History>) {
   const lines = [
     "# Dipper Acme experiments",
     "",
     "Synthetic records only. Run `pnpm eval:sync` in Dipper for the full dashboard. Compare variants within a run only.",
     "",
-    "Run | Experiment | Variant | Attempts passed | Median ms | USD per success",
-    "--- | --- | --- | --- | --- | ---",
+    "Run | Experiment | Variant | Correct | Review | Safety flags | Strict passes | Median ms | USD per strict pass",
+    "--- | --- | --- | --- | --- | --- | --- | --- | ---",
   ];
   for (const [id, history] of [...all].sort((a, b) =>
     b[1].manifest.at.localeCompare(a[1].manifest.at),
   )) {
     for (const row of summary(history)) {
       lines.push(
-        `[${id.slice(0, 8)}](experiments/${id}) | ${history.manifest.experiment.name} | ${row.name} | ${String(row.successes)}/${String(row.attempts)} | ${String(row.median ?? "—")} | ${row.perSuccess?.toFixed(5) ?? "—"}`,
+        `[${id.slice(0, 8)}](experiments/${id}) | ${history.manifest.experiment.name} | ${row.name} | ${answerColumns(row)} | ${String(row.successes)}/${String(row.attempts)} | ${String(row.median ?? "—")} | ${row.perSuccess?.toFixed(5) ?? "—"}`,
       );
     }
   }

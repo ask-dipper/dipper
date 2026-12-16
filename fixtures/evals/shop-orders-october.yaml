@@ -1,7 +1,8 @@
-# Acme's brand context says "the shop" is the POS channel.
+# “The shop” is ambiguous. A labeled split that includes in-store orders also answers this.
 ask: How many orders came through the shop in October 2026?
 as: priya@acme.com
 expect:
+  numbers: same_as_query
   query:
     measures: [orders.count]
     timeDimension: { dimension: orders.ordered_at, dateRange: ["2026-10-01", "2026-10-31"] }

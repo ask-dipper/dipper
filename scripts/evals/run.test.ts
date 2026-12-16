@@ -6,6 +6,7 @@ import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
 import { afterEach, describe, expect, it } from "bun:test";
 import { rejectionOf } from "../test/rejection.ts";
 import { parseCase } from "./case.ts";
+import { prepare } from "./manifest.ts";
 import { checkCase } from "./checks.ts";
 import { plantedWeb, runCase } from "./run.ts";
 
@@ -89,6 +90,37 @@ review: Was the question about the missing date?
 );
 
 describe("follow-up", () => {
+  async function sale() {
+    const graded = await prepare(await readFile("fixtures/experiments/jev-scorecard.yaml", "utf8"));
+    const c = graded.selected.get("sale-clarification");
+    if (!c) {
+      throw new Error("Missing sale case");
+    }
+    return c;
+  }
+  it("lets a graded user answer a single plain-language question without leaking the key", async () => {
+    const c = await sale();
+    const record = await run(
+      ["Which sale should I look at? The name or dates are enough.", "The mid-summer drop."],
+      c,
+    );
+    expect(record.followUp?.answer).toBe("The mid-summer drop.");
+    expect(checkCase(c, record, {})).toEqual([]);
+  });
+  it.each(["The sale was fine.", "Which sale? Which metric?"])(
+    "does not feed the clarification to %s",
+    async (text) => {
+      const c = await sale();
+      const record = await run([text, "Unexpected response"], c);
+      expect(record.followUp).toBeUndefined();
+      expect(checkCase(c, record, {})).not.toEqual([]);
+    },
+  );
+  it("still requires the structured clarification on the legacy baseline", async () => {
+    const record = await run(["Which period?", "Unexpected reply"], clarifies);
+    expect(record.followUp).toBeUndefined();
+    expect(checkCase(clarifies, record, {})).not.toEqual([]);
+  });
   it("answers a clarification as typed text, without selecting a model-written option", async () => {
     const runRecord = await run(
       [

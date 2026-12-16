@@ -1,0 +1,3 @@
+as: sam@acme.com
+ask: "Were we leaning more on repeat buyers in October 2026 than in September, or did it just get busier? Think orders, not people."
+expect: { reply: true }
