@@ -48,6 +48,7 @@ export async function supportOperation(
         admin,
         groups,
         timezone: as.timezone,
+        weekStart: as.weekStart,
         web: as.web !== undefined,
         estimates: commandsFor(as).some((command) => command.name === "source.table.estimate"),
       };

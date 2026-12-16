@@ -1,6 +1,7 @@
 // Only the fields a tool or prompt uses on this computer. The browser carries
 // calls to the server, which constructs the actual Context for each one.
 import { maskContacts, type Context, type Envelope } from "@dipper/core";
+import { Weekday } from "@dipper/core/browser";
 import type { CsvFile } from "../browser.ts";
 import { FileRefused } from "../errors.ts";
 import Type, { type Static } from "typebox";
@@ -15,6 +16,7 @@ interface Remote extends Pick<
   Context,
   "person" | "timezone" | "origin" | "chartResult" | "signal" | "surface" | "withoutNote"
 > {
+  readonly weekStart?: Weekday;
   readonly workspace: Workspace;
   readonly workspaceEstimates: boolean;
   readonly web?: true;
@@ -27,6 +29,7 @@ const Profile = Type.Object({
   role: Type.Literal("developer"),
   groups: Type.Array(Type.String()),
   timezone: Type.String(),
+  weekStart: Type.Optional(Weekday),
   web: Type.Boolean(),
   estimates: Type.Optional(Type.Boolean()),
 });
@@ -52,6 +55,7 @@ export async function remoteContext(workspace: Workspace, email: string): Promis
       ...(support ? { support: true, admin: false } : { support: false, admin }),
     },
     timezone,
+    ...(value.weekStart === undefined ? {} : { weekStart: value.weekStart }),
     ...(web ? { web: true } : {}),
   };
 }

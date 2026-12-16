@@ -46,6 +46,18 @@ async function traced(
   return result;
 }
 
+/** Only skip errors shared by the query itself, not a bad range, timeout or row limit. */
+function sharedQueryFailure(result: ToolExecutionResult): boolean {
+  const block = result.output?.[0];
+  return (
+    result.isError === true &&
+    block?.type === "text" &&
+    /^invalid_input: (?:Binder Error: Referenced column|Can't (?:filter|group|find join path)|[\w.]+ (?:isn't in the Cube model|not found for path)|'[^']+' not found for path)/i.test(
+      block.text,
+    )
+  );
+}
+
 /** Parallel single-period calls can repeat the same bad member, join or SQL across dates.
  * Wait for the first such read in this conversation, never reuse its data or cache a failure. */
 function periodReads() {
@@ -64,7 +76,7 @@ function periodReads() {
     ]);
     const first = pending.get(key);
     if (first !== undefined) {
-      if ((await first).isError === true) {
+      if (sharedQueryFailure(await first)) {
         return toolResult(
           failure(
             "invalid_input",

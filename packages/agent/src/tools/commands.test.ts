@@ -1,5 +1,5 @@
 // The query tool's compact declaration still has to accept nested filters.
-import { commands } from "@dipper/core";
+import { commands, startFakeCube } from "@dipper/core";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { Value } from "typebox/value";
 import { describe, expect, it } from "bun:test";
@@ -65,6 +65,52 @@ describe("the query tool", () => {
       }
     } finally {
       await agent.close();
+    }
+  });
+
+  it("still reads the other period when only one date is invalid", async () => {
+    const cube = await startFakeCube();
+    cube.members.set("everyone", [
+      { name: "sales.net_revenue", kind: "measure" },
+      { name: "sales.happened_at", kind: "dimension", type: "time" },
+    ]);
+    cube.replies.push(
+      { status: 400, error: "Invalid date range" },
+      {
+        annotation: {
+          measures: { "sales.net_revenue": { type: "number" } },
+          dimensions: {},
+          timeDimensions: {},
+        },
+        data: [{ "sales.net_revenue": "12" }],
+      },
+    );
+    const batch = ["invalid", "today"].map((dateRange) =>
+      fauxToolCall(
+        "query_run",
+        {
+          measures: ["sales.net_revenue"],
+          timeDimensions: [{ dimension: "sales.happened_at", dateRange }],
+        },
+        { id: dateRange },
+      ),
+    );
+    const { agent } = await testAgent({
+      repoDir: shared.repoDir,
+      apiUrl: cube.cube.apiUrl,
+      responses: [
+        fauxAssistantMessage(batch, { stopReason: "toolUse" }),
+        fauxAssistantMessage("Done."),
+      ],
+    });
+    try {
+      const { id } = await agent.create(SAM);
+      await agent.send(SAM, id, { text: "Compare dates" });
+      await agent.idle(SAM, id);
+      expect(cube.queries).toHaveLength(2);
+    } finally {
+      await agent.close();
+      cube.close();
     }
   });
 

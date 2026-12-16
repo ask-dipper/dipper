@@ -12,7 +12,7 @@ import type { Workspace } from "./commands.ts";
 import { remoteContext } from "./context.ts";
 import { supportOperation } from "./operations.ts";
 
-async function agents() {
+async function agents(weekStart?: "sunday") {
   const repoDir = await fixtureRepo();
   onTestFinished(async () => rm(repoDir, { recursive: true }));
   const dataDir = await mkdtemp(join(tmpdir(), "dipper-write-preview-"));
@@ -23,10 +23,16 @@ async function agents() {
   const workspace: Workspace = {
     check: async () => Promise.resolve(),
     approveDraft: async () => Promise.resolve(false),
-    post: async (name, input) => supportOperation(hosted, name, input),
+    post: async (name, input) =>
+      supportOperation({ ...hosted, weekStart: weekStart ?? hosted.weekStart }, name, input),
   };
   return { config, hosted, remote: await remoteContext(workspace, email) };
 }
+
+it("passes a Sunday week start to developer chat", async () => {
+  const { remote } = await agents("sunday");
+  expect(remote.weekStart).toBe("sunday");
+});
 
 it("shows the same workbook title and sheet names in hosted and workspace questions", async () => {
   const { hosted, remote } = await agents();
