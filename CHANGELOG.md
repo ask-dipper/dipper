@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Select a bar or a dated line point and choose **Ask about this value**. When several series share a date, choose the series to attach. The dismiss button now shows keyboard focus like the action beside it. Upgrade step: none.
+
 - Breaking: The CLI, chat and MCP now use one pair of commands to find and read guide pages. Upgrade step: replace `guide.list` with `docs.search {}` and read `pages` from the result. Replace `guide.get` with `docs.get` and read each available command's `name` from its hint.
 
 - Chat leaves load and run commands out of its suggestions when Dagster is disconnected. Upgrade step: none.

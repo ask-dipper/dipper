@@ -73,7 +73,7 @@ it("pins a day without opening chat until the person asks", async () => {
     throw new Error("Missing plot");
   }
   fireEvent.click(plot, { clientX: 1 });
-  const ask = await screen.findByRole("button", { name: "Ask Dipper about this" });
+  const ask = await screen.findByRole("button", { name: "Ask about this value" });
   expect(choose).not.toHaveBeenCalled();
   fireEvent.click(ask);
   expect(choose.mock.calls[0]?.[0].label).toContain("$36,200");
@@ -95,7 +95,9 @@ it("keeps the comparison dates and matching current value when asking about the 
   const { choose } = draw(true);
   const chart = screen.getByRole("group", { name: /Line chart/ });
   fireEvent.keyDown(chart, { key: "ArrowRight" });
-  const previous = await screen.findByRole("button", { name: /Ask.*35,100/ });
+  const previous = await screen.findByRole("button", { name: /Ask about .*35,100/ });
+  expect(screen.getByRole("button", { name: /Ask about .*36,200/ })).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Ask about this value" })).toBeNull();
   fireEvent.click(previous);
   expect(choose).toHaveBeenCalledTimes(1);
   expect(choose.mock.calls[0]?.[0]).toMatchObject({
@@ -109,7 +111,7 @@ it("keeps keyboard navigation on the chart across a clipped value", async () => 
   const chart = screen.getByRole("group", { name: /Line chart/ });
   fireEvent.keyDown(chart, { key: "ArrowRight" });
   fireEvent.keyDown(chart, { key: "ArrowRight" });
-  const ask = await screen.findByRole("button", { name: "Ask Dipper about this" });
+  const ask = await screen.findByRole("button", { name: "Ask about this value" });
   ask.focus();
   fireEvent.keyDown(ask, { key: "ArrowLeft" });
   await waitFor(() => {
@@ -121,9 +123,22 @@ it("dismisses a pinned point without asking", async () => {
   const { choose } = draw(false);
   const chart = screen.getByRole("group", { name: /Line chart/ });
   fireEvent.keyDown(chart, { key: "Enter" });
-  fireEvent.keyDown(await screen.findByRole("button", { name: "Ask Dipper about this" }), {
+  fireEvent.keyDown(await screen.findByRole("button", { name: "Ask about this value" }), {
     key: "Escape",
   });
   expect(choose).not.toHaveBeenCalled();
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("returns focus to the chart after dismissing with the shared button", async () => {
+  const { choose } = draw(false);
+  const chart = screen.getByRole("group", { name: /Line chart/ });
+  fireEvent.keyDown(chart, { key: "Home" });
+  const dismiss = await screen.findByRole("button", { name: "Dismiss selection" });
+  expect(dismiss.dataset.slot).toBe("button");
+  dismiss.focus();
+  fireEvent.click(dismiss);
+  expect(document.activeElement === chart).toBe(true);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(choose).not.toHaveBeenCalled();
 });
