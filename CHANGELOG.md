@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.9.0
+
 - Developers can compare chat answers on 100 Acme questions with a Jev scorecard that separates correctness, safety, command choice, efficiency and reliability. The baseline also catches missing replies and financial figures in refusals. Upgrade step: none.
 
 - Breaking: Chat answers data questions directly and no longer copies dashboard charts into replies. Upgrade step: replace `answer.from_app` with `view.open` to open the original dashboard. To read the rows, use `app.get` to find the chart’s dataset ID and pass that ID and the filters to `dataset.run`. Use `answer.show` for a new chart.
