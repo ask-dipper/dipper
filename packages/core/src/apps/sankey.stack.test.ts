@@ -4,7 +4,7 @@ import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { clientRepo } from "../commands/client-repo.ts";
 import { runCommand } from "../registry.ts";
-it("checks a derived Sankey over Acme and opens it in chat from its saved app", async () => {
+it("checks a saved Sankey over Acme and reads its derived rows in chat", async () => {
   const context = await contextFor(readTestStack(), "sam@acme.com", { name: "cli" });
   const component = {
     id: "flow",
@@ -45,15 +45,12 @@ it("checks a derived Sankey over Acme and opens it in chat from its saved app", 
   });
   expect(
     await runCommand(
-      "answer.from_app",
-      { app: "sales", component: "flow", line: "Basket paths" },
-      ctx,
+      "dataset.run",
+      { app: "sales", dataset: "edges" },
+      { ...ctx, surface: { name: "chat" } },
     ),
   ).toMatchObject({
     ok: true,
-    result: {
-      app: { layout: { fill: { type: "sankey", unit: "observations" } } },
-      result: { current: { rows: [{ b: "Blue", d: "Rust" }] } },
-    },
+    result: { current: { rows: [{ a: "First", b: "Blue", c: "Second", d: "Rust" }] } },
   });
 });

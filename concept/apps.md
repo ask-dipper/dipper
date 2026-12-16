@@ -422,7 +422,7 @@ Archiving hides an app from everyone without deleting it, so a mistake is easy t
 
 - **Who.** Editors archive and restore, from the app's settings menu or by asking the agent (`app.set` with `archived`). Viewers can't.
 - **How it's stored.** Archiving sets `archived: { by, at }` in the file and commits it, like a publish ([edit lifecycle](edit-lifecycle.md)). Restoring removes the field. The file and its history stay.
-- **Where it shows.** Archived apps leave the Apps page (the list of every app and hub), search, the home page, and hub tabs. They don't count as verified answers in chat. Editors see them under Archived on the Apps page, with Restore.
+- **Where it shows.** Archived apps leave the Apps page (the list of every app and hub), search, the home page, and hub tabs. Editors see them under Archived on the Apps page, with Restore.
 - **Links.** A link to an archived app opens a page that says "This app was archived," with who archived it and when. Editors also get Restore there.
 - **Pins.** Pins to an archived app are kept but hidden. Restoring brings them back.
 - **Hubs.** An archived app drops out of every hub's tabs, and comes back in the same place when restored.

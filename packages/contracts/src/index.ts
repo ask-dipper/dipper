@@ -70,14 +70,7 @@ export type {
 } from "./apps/kinds/driver-tree.ts";
 export { Highlight, highlightCells, highlightFields, highlightOf } from "./apps/kinds/highlight.ts";
 export type { HighlightColor } from "./apps/kinds/highlight.ts";
-export {
-  AnswerComponent,
-  Component,
-  DATA_KINDS,
-  KINDS,
-  KIND_HINTS,
-  boundOf,
-} from "./apps/kinds/index.ts";
+export { AnswerComponent, Component, KINDS, KIND_HINTS, boundOf } from "./apps/kinds/index.ts";
 export {
   TRENDED_KPI,
   compareDataset,

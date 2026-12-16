@@ -1,6 +1,4 @@
-// answer.show and answer.from_app over a fake Cube: a chat answer as a one-component app with its
-// rows, made from parts the agent gives or from a component of a published app.
-import { fileURLToPath } from "node:url";
+// answer.show runs a one-component app over a fake Cube and returns its rows.
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { coverageReply } from "../cube/fake.ts";
@@ -196,114 +194,12 @@ describe("answer.show", () => {
   });
 });
 
-/** Acme's repo, whose weekly-sales app everyone can see. */
-const acme = (): Context => ({
-  ...context(),
-  repoDir: fileURLToPath(new URL("../../../../fixtures/client", import.meta.url)),
-});
-
-const byWeek = {
-  annotation: {
-    measures: { "sales.net_revenue": { title: "Net revenue", type: "number" } },
-    dimensions: {},
-    timeDimensions: { "sales.happened_at.week": { title: "Happened at", type: "time" } },
-  },
-  data: [{ "sales.happened_at.week": "2026-11-09T00:00:00.000", "sales.net_revenue": "41200" }],
-};
-
-describe("answer.from_app", () => {
-  const request = { line: "Net revenue by week, on the web.", app: "weekly-sales" };
-
-  it("shows a published app's component with its dataset, the person's inputs, and its app", async () => {
-    fake.replies.push(byWeek, byWeek);
-    const answered = await runCommand(
-      "answer.from_app",
-      { ...request, component: "rev_trend", inputs: { channel: "web" } },
-      acme(),
-    );
-    expect(answered).toMatchObject({
-      ok: true,
-      result: {
-        line: request.line,
-        source: { app: "weekly-sales", title: "Weekly sales" },
-        app: {
-          id: "answer",
-          title: request.line,
-          inputs: { channel: { type: "select" }, range: { type: "date_range" } },
-          datasets: { answer: { measures: ["sales.net_revenue"], compare: true } },
-          layout: {
-            fill: {
-              id: "answer",
-              type: "line",
-              dataset: "answer",
-              x: "sales.happened_at",
-              y: ["sales.net_revenue"],
-            },
-          },
-        },
-        result: { comparison: { compare: "previous_period" } },
-      },
+it("refuses old requests to copy a dashboard component into an answer", async () => {
+  const input = { line: "Revenue", app: "weekly-sales", component: "rev_trend" };
+  for (const caller of [context(), context({ name: "cli" })]) {
+    expect(await runCommand("answer.from_app", input, caller)).toMatchObject({
+      ok: false,
+      error: { code: "unknown_command" },
     });
-    // The component's place in the app's layout stays behind.
-    expect(answered).not.toHaveProperty("result.app.layout.fill.span");
-    expect(fake.queries).toHaveLength(2);
-    expect(JSON.stringify(fake.queries[0])).toContain('"values":["web"]');
-  });
-
-  it("refuses a component that draws no dataset, and one the app doesn't have", async () => {
-    for (const component of ["notes", "nope"]) {
-      expect(await runCommand("answer.from_app", { ...request, component }, acme())).toMatchObject({
-        ok: false,
-        error: { code: "not_found" },
-      });
-    }
-    expect(fake.queries).toEqual([]);
-  });
-
-  it("shows a component on a derived dataset, with the datasets its SQL reads", async () => {
-    fake.members.set("finance", [
-      { name: "margins.net_sales_with_cost", kind: "measure", aggType: "sum" },
-      { name: "margins.cost_of_goods_sold", kind: "measure", aggType: "sum" },
-      { name: "margins.happened_at", kind: "dimension" },
-    ]);
-    fake.cubeMeta.set("margins", { sources: ["shopify.costs"] });
-    const finance = acme();
-    const person = { ...finance.person, groups: ["finance"] };
-    fake.replies.push(coverageReply({ "shopify.costs": "2026-11-17T13:00:00Z" }), {
-      annotation: {
-        measures: {
-          "margins.net_sales_with_cost": { title: "Net sales", type: "number" },
-          "margins.cost_of_goods_sold": { title: "Cost of goods sold", type: "number" },
-        },
-        dimensions: {},
-        timeDimensions: {
-          "margins.happened_at.day": { title: "Day", type: "time", granularity: "day" },
-        },
-      },
-      data: [
-        {
-          "margins.happened_at.day": "2026-11-01T00:00:00.000",
-          "margins.net_sales_with_cost": "200",
-          "margins.cost_of_goods_sold": "50",
-        },
-      ],
-    });
-    const answered = await runCommand(
-      "answer.from_app",
-      { line: "Margin by day.", app: "margins", component: "margin_by_day" },
-      { ...finance, person },
-    );
-    expect(answered).toMatchObject({
-      ok: true,
-      asOf: "2026-11-17T13:00:00Z",
-      result: {
-        app: { datasets: { totals: {}, answer: { source: "derived" } } },
-      },
-    });
-    expect(answered).toHaveProperty("result.result.current.rows.0", {
-      "margins.happened_at.day": "2026-11-01T00:00:00.000",
-      gross_margin: 150,
-      margin_percent: 75,
-    });
-  });
+  }
 });

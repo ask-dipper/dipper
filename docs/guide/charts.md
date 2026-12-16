@@ -1,7 +1,7 @@
 ---
 title: Choose a chart
 for: everyone
-commands: [query.run, answer.show, answer.chart, answer.from_app, app.edit, app.check]
+commands: [query.run, answer.show, answer.chart, app.edit, app.check]
 ---
 
 # Choose a chart
