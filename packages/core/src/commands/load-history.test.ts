@@ -43,6 +43,24 @@ function histories() {
 const as = (email: string, loads: LoadHistories) => ({
   ...contextIn("/nowhere", email, CUBE),
   histories: loads,
+  loads: {
+    list: vi
+      .fn()
+      .mockResolvedValue([
+        {
+          name: HISTORY.load,
+          title: "Orders",
+          location: "shop",
+          byDay: true,
+          settings: [],
+          schedules: [],
+        },
+      ]),
+    locations: vi.fn(),
+    start: vi.fn(),
+    switchSchedule: vi.fn(),
+    reload: vi.fn(),
+  },
 });
 
 const DEVELOPER = "omar@acme.com";

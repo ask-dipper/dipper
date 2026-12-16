@@ -6,9 +6,8 @@ import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { LoadList, LoadStarted, SettingValue, SwitchedLoad } from "../loads/runner.ts";
-import { loadsOf } from "../loads/guard.ts";
-import { listableLoads } from "../loads/listable.ts";
-import { loadShown, loadsShown } from "../loads/shown.ts";
+import { listedLoads, loadsOf, namedLoad } from "../loads/guard.ts";
+import { loadShown } from "../loads/shown.ts";
 import { withWaiting } from "../loads/waiting.ts";
 import { withWriteLock } from "../repo/lock.ts";
 
@@ -24,7 +23,7 @@ export const loadList = defineCommand({
   role: "viewer",
   run: async (_input, context) => ({
     result: {
-      loads: listableLoads(await loadsShown(context, await loadsOf(context).list(context.signal))),
+      loads: await listedLoads(context),
     },
   }),
 });
@@ -61,6 +60,7 @@ export const loadStart = defineCommand({
         "Give settings or a schedule, not both: a schedule's run brings its own settings.",
       );
     }
+    await namedLoad(context, load);
     const tags = {
       "dipper/started-by": context.person.email,
       "dipper/surface": context.surface.name,
@@ -89,7 +89,10 @@ export const loadSchedule = defineCommand({
     const runner = loadsOf(context);
     const load = await withWriteLock(
       context.repoDir,
-      async () => runner.switchSchedule(change, context.signal),
+      async () => {
+        await namedLoad(context, change.load);
+        return runner.switchSchedule(change, context.signal);
+      },
       { signal: context.signal },
     );
     return { result: { load: await loadShown(context, load) } };

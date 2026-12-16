@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Load commands now refuse jobs missing from `load.list`, including maintenance jobs called by name. Upgrade step: none.
 - Data lineage marks an overdue source as stale when its refresh is off, even if an audit is still on. Upgrade step: none.
 
 ## 0.8.1

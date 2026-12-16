@@ -136,9 +136,14 @@ describe("contextFor", () => {
     try {
       const config = { repoDir: fixtureRepo, cube, dagsterUrl: dagster.url };
       const viewer = await contextFor(config, "sam@acme.com", { name: "cli" });
-      dagster.replies.push({ body: listing }, ...jobReplies(listing, "whole_load"), {
-        body: whole,
-      });
+      dagster.replies.push(
+        { body: listing },
+        ...jobReplies(listing, "whole_load"),
+        ...jobReplies(listing, "whole_load"),
+        {
+          body: whole,
+        },
+      );
       expect(await runCommand("load.list", {}, viewer)).toMatchObject({
         ok: true,
         result: {
