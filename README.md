@@ -154,12 +154,6 @@ Use `app.edit` with one or more operations to change an app draft. Read back the
 another client, set `DIPPER_CLIENT_DIR` to its folder; settings come from its own `.env`
 ([.env.example](.env.example)).
 
-To preload up to three relevant command descriptions on the first chat request, set
-`DIPPER_JEV_DISCOVERY=1` alongside `DIPPER_TYPESAFE_API_KEY` and restart the chat server. This
-sends TypeSafe the person's opening text and names and summaries of commands they can use.
-The key alone already enables [write checks](concept/commands.md); it does not enable discovery.
-Check the [privacy requirements](concept/privacy-and-retention.md#agreements) before enabling TypeSafe for a client.
-
 To use Dipper from a coding agent on this machine, such as Claude Code or Cursor, add a stdio MCP
 server that runs `pnpm --silent dipper mcp --as dev@acme.com` from this folder. It offers every
 command an agent can run, including the data stack's
@@ -221,15 +215,6 @@ results. A CSV goes to the workspace for use in this conversation. The model rec
 the file name, header and a sample of its rows. Images in chat history stay on the Mac.
 For a PNG download, the workspace draws only the selected chart and drops its copy after
 rendering. Ratings and comments go to the workspace without the conversation text.
-
-Jev is off by default. With the workspace owner's permission, put only your
-`DIPPER_TYPESAFE_API_KEY` and `DIPPER_JEV_DISCOVERY=1` in
-`~/.config/dipper/support-jev.env` on your Mac with mode `0600`. Add `--jev` to the
-install command, then close and reopen the developer tab. The Mac prompt shows the exact
-opening text before it and standard command summaries go directly to TypeSafe on your
-account. Jev can suggest up to three commands. It cannot approve drafts. A timeout leaves
-normal command discovery available. Older workspaces that omit the original typed text
-skip Jev. To turn it off, reinstall without `--jev` and reopen the tab.
 
 To uninstall, close the tab, remove Dipper Pi from Chrome, and remove the native host
 registration printed by the command and the corresponding local support directory.

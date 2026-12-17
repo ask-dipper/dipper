@@ -10,7 +10,6 @@ import {
   fauxToolCall,
 } from "@earendil-works/pi-ai/providers/faux";
 import { TYPED_COMMANDS, toolName } from "../command-runtime/command-names.ts";
-import { suggest } from "../sections/discovery.ts";
 import { rulesFirst } from "../test/rules-first.ts";
 import { workspaceBackend } from "./context.ts";
 import { supportOperation } from "./operations.ts";
@@ -372,7 +371,7 @@ test("an account-specific provider failure stays out of the browser and never fa
 });
 
 test.each([true, false])(
-  "local discovery follows the workspace's lake and estimate capabilities (estimates %s)",
+  "workspace backend follows the workspace's lake and estimate capabilities (estimates %s)",
   async (estimates) => {
     const hosted = await contextFor(
       {
@@ -394,78 +393,5 @@ test.each([true, false])(
     expect(commandsFor(owner).some(({ name }) => name === "lake.move.start")).toBe(!estimates);
     const command = "source.table.estimate";
     expect(commandsFor(owner).some(({ name }) => name === command)).toBe(estimates);
-    const { report } = await suggest(
-      "ranked",
-      "How many bytes would orders scan?",
-      owner,
-      async ({ questions }) => {
-        const probabilities = Object.fromEntries(
-          Object.entries(questions).map(([key, question]) => [
-            key,
-            question.instructions.includes(`${command}:`) ? 1 : 0,
-          ]),
-        );
-        return Promise.resolve({ ok: true, probabilities });
-      },
-    );
-    expect(report.picks.map(({ name }) => name)).toEqual(estimates ? [command] : []);
   },
 );
-
-test("local discovery sees only the opening words and preloads only allowed remote descriptions", async () => {
-  const faux = fauxProvider();
-  const models = createModels();
-  models.setProvider(faux.provider);
-  const prompts: string[] = [];
-  const decisions: unknown[] = [];
-  const calls: string[] = [];
-  const reply = (input: unknown) => {
-    prompts.push(JSON.stringify(input));
-    return fauxAssistantMessage("Done");
-  };
-  faux.setResponses([reply, reply]);
-  const agent = await startSupportAgent({
-    model: "faux/faux-1",
-    models,
-    workspace: {
-      check: async () => Promise.resolve(),
-      approveDraft: async () => Promise.resolve(false),
-      discovery: async (request) => {
-        decisions.push(request);
-        const probabilities = Object.fromEntries(
-          Object.entries(request.questions).map(([key, question]) => [
-            key,
-            / (app\.list|hub\.list):/.test(question.instructions) ? 0.95 : 0,
-          ]),
-        );
-        return Promise.resolve({ ok: true, probabilities });
-      },
-      post: fixtureSite(async (name, input) => {
-        calls.push(name);
-        return Promise.resolve(
-          JSON.stringify(input).includes("app.list")
-            ? { ok: true, result: { description: "Preloaded sample", buyer: "guest@example.org" } }
-            : { ok: false, error: { code: "forbidden", message: "Private restriction" } },
-        );
-      }),
-    },
-  });
-  onTestFinished(async () => agent.close());
-  const { id } = await agent.create(email);
-  for (const typed of ["Which apps?", "Follow up"]) {
-    await agent.send(email, id, { text: "Expanded text", typed, page: { title: "Private page" } });
-    await agent.idle(email, id);
-  }
-  expect(decisions).toHaveLength(1);
-  expect(decisions[0]).toMatchObject({ state: "Which apps?" });
-  expect(JSON.stringify(decisions)).not.toMatch(
-    /Expanded text|Private page|Follow up|token\.create:|query\.run:|Preloaded sample/,
-  );
-  expect(calls).toEqual(["command.describe", "command.describe"]);
-  expect((await agent.get(email, id))?.discovery).toEqual({
-    status: "preloaded",
-    commands: ["app.list"],
-  });
-  expect(prompts[0]).toContain("Preloaded sample");
-  expect(prompts[0]).not.toMatch(/guest@example.org|Private restriction|hub\.list: 95%/);
-});

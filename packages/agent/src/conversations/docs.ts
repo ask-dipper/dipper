@@ -4,7 +4,7 @@ import { defineDoc, defineDocFamily } from "@earendil-works/pi-durable";
 import { WorkingKey } from "@dipper/core";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { FollowedRun, DiscoveryActivity, Speed } from "../browser.ts";
+import { FollowedRun, Speed } from "../browser.ts";
 import { AnswerSchema, AskInput } from "./questions.ts";
 
 const Listing = Type.Object({
@@ -178,8 +178,6 @@ export const Questions = Type.Object({
   deliveries: Type.Optional(
     Type.Array(Type.Object({ id: Type.String(), text: Type.String(), sets: Type.Array(Answered) })),
   ),
-  /** Opening command discovery, kept with the other activity the chat watches. */
-  discovery: Type.Optional(DiscoveryActivity),
   /** Unanswered sets in the order asked, including ones from earlier runs. */
   open: Type.Array(Open),
   /** Who settled each set, by its ID, so a later answer is refused by name. */

@@ -157,7 +157,6 @@ interface CommonSetup {
   readonly thinking?: ThinkingLevel;
   /** An extra prompt section for controlled Acme experiments only. */
   readonly experimentInstructions?: string;
-  readonly discovery?: Runtime["discovery"];
   /** The developer's local Pi sign-in is available. */
   readonly localCodex?: boolean;
   readonly modelIds?: readonly string[] | undefined;
@@ -258,7 +257,6 @@ function runtimeOf(
     onCommand: setup.onCommand,
     experimentInstructions: setup.experimentInstructions,
     judge: setup.judge,
-    discovery: setup.discovery,
   };
 }
 
@@ -656,13 +654,12 @@ async function detailOf(
     return undefined;
   }
   const questions = await questionSnapshot(store.harness, conversation.id, context);
-  const { open = [], discovery } = questions ?? {};
+  const { open = [] } = questions ?? {};
   const speed = await setting(email, conversation);
   const thinking = await conversationThinking(conversation, models, store.modelIds !== undefined);
   const history = await historyFor(conversation, questions ?? {});
   return {
     ...summary,
-    ...(discovery === undefined ? {} : { discovery }),
     ...speed,
     ...thinking,
     history: await refreshKeyForms(history, async () => runtime.backend.contextOf(email)),

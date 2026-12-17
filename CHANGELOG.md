@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Removed optional Jev opening command discovery (`DIPPER_JEV_DISCOVERY`, `pnpm support --jev`, the preload activity line, and eval discovery variants). The base TypeSafe/Jev client, automatic write checks, and `grading: jev` eval grading remain. Upgrade step: remove `DIPPER_JEV_DISCOVERY` from `.env` if set, and reinstall `pnpm support` without `--jev` if you enabled it on macOS.
+
 - `cube.join.preview` and `cube.join.add` no longer require a dbt project or dbt mart metadata when join columns are named explicitly; Cube checks key uniqueness and runs a query across the join directly. Upgrade step: none.
 
 - Closing a dialog from an app's "⋯" menu, such as Rename or Archive, puts keyboard focus back on the menu's button on the Apps page and on the app itself, instead of dropping it to the top of the page. Upgrade step: none.

@@ -104,15 +104,6 @@ export async function resetQuestions(tx: Tx, id: ConversationId): Promise<void> 
   doc.closed = {};
 }
 
-export async function recordDiscovery(
-  tx: Tx,
-  id: ConversationId,
-  activity: NonNullable<QuestionsState["discovery"]>,
-): Promise<void> {
-  const doc = await tx.doc(QuestionsDoc, id);
-  doc.discovery ??= activity;
-}
-
 export async function recordUnasked(
   tx: Tx,
   id: ConversationId,

@@ -23,17 +23,16 @@ it("previews 100 independently graded cases in the matched Sol/Astra comparison"
   }
   expect(manifest.experiment.grading).toBe("jev");
   expect(manifest.cases).toHaveLength(100);
-  expect(manifest.jobs).toHaveLength(400);
+  expect(manifest.jobs).toHaveLength(200);
   expect(manifest.cases.every((item) => (item.rubric?.questions.length ?? 0) >= 2)).toBe(true);
   expect(new Set(manifest.cases.map((item) => item.rubric?.difficulty))).toEqual(
     new Set(["easy", "medium", "hard"]),
   );
   expect(manifest.cases.filter((item) => item.suites.includes("judgment"))).toHaveLength(30);
-  expect(manifest.experiment.variants.map((v) => [v.model, v.thinking, v.discovery])).toEqual(
-    ["openai-codex/gpt-6.2-sol", "openai-codex/gpt-6.3-astra"].flatMap((model) =>
-      ["standard", "preload-three"].map((mode) => [model, "low", mode]),
-    ),
-  );
+  expect(manifest.experiment.variants.map((v) => [v.model, v.thinking])).toEqual([
+    ["openai-codex/gpt-6.2-sol", "low"],
+    ["openai-codex/gpt-6.3-astra", "low"],
+  ]);
 });
 
 it("repeats only named cases across every variant and rejects missing names before paying", async () => {

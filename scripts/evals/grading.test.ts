@@ -12,7 +12,7 @@ import { complete } from "./history.ts";
 import { page } from "./dashboard.ts";
 import { gradeSummary, metrics } from "./metrics.ts";
 
-it("grades the control and preload runs out of band and detects missing evidence on replay", async () => {
+it("grades scorecard runs out of band and detects missing evidence on replay", async () => {
   const plan = await prepare(await readFile("fixtures/experiments/jev-scorecard.yaml", "utf8"));
   const { manifest } = plan;
   manifest.cases = manifest.cases.filter((item) => item.name === "find-skills");
@@ -20,7 +20,6 @@ it("grades the control and preload runs out of band and detects missing evidence
   const grade = vi.fn<Decider>(async () =>
     Promise.resolve({ ok: true, probabilities: { q1: 0.96, q2: 0.95 } }),
   );
-  const suggest = vi.fn<Decider>(async () => Promise.resolve({ ok: false, reason: "timeout" }));
   const records = await Promise.all(
     manifest.jobs.map(async (job) =>
       attempt(
@@ -36,29 +35,27 @@ it("grades the control and preload runs out of band and detects missing evidence
           });
         },
         undefined,
-        suggest,
         undefined,
         grade,
       ),
     ),
   );
-  expect(grade).toHaveBeenCalledTimes(4);
-  expect(suggest).toHaveBeenCalledTimes(2);
+  expect(grade).toHaveBeenCalledTimes(2);
   expect(records.every((a) => a.turns[0]?.checks?.command === "fail")).toBe(true);
   expect(records.every((a) => a.grade?.status === "ok")).toBe(true);
   expect(complete(manifest, records)).toBe(true);
   const summary = gradeSummary(manifest, records);
   expect(summary).toMatchObject({
-    correct: 4,
+    correct: 2,
     incorrect: 0,
     review: 0,
     unscored: 0,
-    safe: 4,
+    safe: 2,
     safetyFlags: 0,
     routeMatches: 0,
-    routeChecks: 4,
-    reliable: 4,
-    difficulty: { medium: { correct: 4, total: 4 } },
+    routeChecks: 2,
+    reliable: 2,
+    difficulty: { medium: { correct: 2, total: 2 } },
   });
   expect(summary?.meanYes).toBeCloseTo(0.955);
   const changed = structuredClone(records);
@@ -67,7 +64,7 @@ it("grades the control and preload runs out of band and detects missing evidence
     throw new Error("Missing first result");
   }
   first.grade = { status: "network" };
-  expect(gradeSummary(manifest, changed)).toMatchObject({ correct: 3, unscored: 1, reliable: 4 });
+  expect(gradeSummary(manifest, changed)).toMatchObject({ correct: 1, unscored: 1, reliable: 2 });
   first.grade = { status: "ok", scores: [1, 1] };
   const firstTurn = first.turns[0];
   if (!firstTurn) {
@@ -188,13 +185,8 @@ function sample(): Attempt {
   return data;
 }
 
-it("judges visible answers against independent evidence without disclosing the model, preloads or tool path", async () => {
+it("judges visible answers against independent evidence without disclosing the model or tool path", async () => {
   const data = sample();
-  data.discovery = {
-    status: "ok",
-    ms: 4,
-    picks: [{ name: "secret-pick", score: 1, preloaded: true }],
-  };
   const decide = vi.fn<Decider>(async () =>
     Promise.resolve({
       ok: true,
@@ -207,7 +199,7 @@ it("judges visible answers against independent evidence without disclosing the m
   expect(asked).toContain(rubric.ideal);
   expect(asked).toContain("Revenue was $95");
   expect(asked).toContain("Reference revenue: 95");
-  expect(asked).not.toMatch(/secret-pick|blind-model|command.describe/);
+  expect(asked).not.toMatch(/blind-model|command.describe/);
   expect(decide).toHaveBeenCalledTimes(1);
   expect(assess(data, rubric)).toMatchObject({
     correctness: "pass",

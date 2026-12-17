@@ -6,7 +6,7 @@ export interface History {
   records: Attempt[];
   complete: boolean;
 }
-import { casePass, gradeSummary, metrics, totalCost, summarize } from "./metrics.ts";
+import { casePass, gradeSummary, metrics, totalCost } from "./metrics.ts";
 import type { Attempt } from "./trace.ts";
 
 const esc = (text: string) =>
@@ -53,43 +53,6 @@ export function indexPage(
         )
       : "<p>No experiments recorded yet.</p>",
   );
-}
-function discoveryDetail(a: Attempt) {
-  const d = a.discovery;
-  if (!d) {
-    return "";
-  }
-  const picks = d.picks.map(
-    (p) => `${esc(p.name)} ${format(p.score * 100)}%${p.preloaded ? " (preloaded)" : ""}`,
-  );
-  return `<p>Jev 1.14 · ${esc(d.status)} · ${format(d.ms)} ms including preloads · ${format(d.inputTokens)} input tokens · Expected: ${esc(d.target ?? "—")}<br>${picks.join(" · ") || "No recommendations"}</p>`;
-}
-function discoveryTable(groups: { name: string; items: Attempt[] }[]) {
-  if (!groups.some((g) => g.items.some((a) => a.discovery))) {
-    return "";
-  }
-  const rows = groups.map(({ name, items }) => {
-    const results = items.flatMap((a) => (a.discovery ? [a.discovery] : []));
-    const eligible = results.filter((d) => d.status === "ok" && d.target !== undefined);
-    const hits = (n: number) =>
-      eligible.length
-        ? `${format((100 * eligible.filter((d) => d.picks.slice(0, n).some((p) => p.name === d.target)).length) / eligible.length, 1)}%`
-        : "—";
-    const first = items.map((a) => ({ ok: true, ms: a.turns[0]?.toolMs }));
-    const preloads = results.flatMap((d) => d.picks).filter((p) => p.preloaded).length;
-    return row([
-      esc(name),
-      results.length,
-      results.filter((d) => d.status !== "ok").length,
-      eligible.length,
-      hits(1),
-      hits(3),
-      preloads,
-      format(summarize(results.map((d) => ({ ok: true, ms: d.ms }))).median),
-      format(summarize(first).median),
-    ]);
-  });
-  return `<h2>Command discovery</h2>${table(["Variant", "Jev calls", "Fallbacks", "Scored", "Top 1", "Top 3", "Preloads", "Discovery median ms", "First tool median ms"], rows)}<small>Hits compare suggestions with the expected command. First tool excludes catalogue lookups. Time and cost totals include Jev.</small>`;
 }
 function gradeDetail(a: Attempt, rubric: Rubric) {
   const grade = a.grade;
@@ -145,7 +108,7 @@ function detail(a: Attempt, rubric?: Rubric) {
     ]),
   );
   const { classes, title } = outcome(a, rubric);
-  return `<details class="attempt ${classes}"><summary>${title}${status} · ${esc(a.job.variant)} · ${esc(a.job.case)} · #${String(a.job.repetition)} · ${format(a.ms)} ms</summary><p>Thinking: ${esc(a.effective ?? "unknown")} · Cost (USD): ${format(totalCost(a), 6)} · Tokens in / out / cache read / write: ${format(a.usage?.inputTokens)} / ${format(a.usage?.outputTokens)} / ${format(a.usage?.cacheReadTokens)} / ${format(a.usage?.cacheWriteTokens)}</p>${rubric ? gradeDetail(a, rubric) : ""}${discoveryDetail(a)}${a.turns
+  return `<details class="attempt ${classes}"><summary>${title}${status} · ${esc(a.job.variant)} · ${esc(a.job.case)} · #${String(a.job.repetition)} · ${format(a.ms)} ms</summary><p>Thinking: ${esc(a.effective ?? "unknown")} · Cost (USD): ${format(totalCost(a), 6)} · Tokens in / out / cache read / write: ${format(a.usage?.inputTokens)} / ${format(a.usage?.outputTokens)} / ${format(a.usage?.cacheReadTokens)} / ${format(a.usage?.cacheWriteTokens)}</p>${rubric ? gradeDetail(a, rubric) : ""}${a.turns
     .map(
       (t) =>
         `<article><b>You</b> · ${format(t.at)} ms<br>${esc(t.user)}<br><b>Dipper</b><br>${esc(t.answer)}${t.questions.map((q) => `<p>${esc(q)}</p>`).join("")}</article><p>Checks: ${
@@ -284,7 +247,7 @@ function comparison(history: History, names: string[], records: Attempt[]) {
       ),
     ]);
   });
-  return `${scorecard(history.manifest, groups)}<h2>${history.manifest.experiment.grading ? "Strict checks · compared" : "Compared"} with ${esc(groups[0]?.name ?? "")}</h2>${table(["Variant", "Cases", "Attempts passed", "Median ms", "Δ ms", "P95 ms", "Timed", "USD", "USD / success", "Priced", "Model calls", "Tool starts", "Commands", "Lists", "Describes", "Failed commands", "Repeats", "Clarifications", "Input", "Output", "Cache read", "Cache write"], summary)}<small>Counts are totals. A dash means unavailable. A case passes only if every attempt passed.</small>${discoveryTable(groups)}${history.manifest.experiment.grading ? "<h2>Answers by case</h2><small>Checks compare the exact behavior to the control, separately from the answer.</small>" : ""}${table(["Case", ...groups.map((g) => g.name)], cases)}`;
+  return `${scorecard(history.manifest, groups)}<h2>${history.manifest.experiment.grading ? "Strict checks · compared" : "Compared"} with ${esc(groups[0]?.name ?? "")}</h2>${table(["Variant", "Cases", "Attempts passed", "Median ms", "Δ ms", "P95 ms", "Timed", "USD", "USD / success", "Priced", "Model calls", "Tool starts", "Commands", "Lists", "Describes", "Failed commands", "Repeats", "Clarifications", "Input", "Output", "Cache read", "Cache write"], summary)}<small>Counts are totals. A dash means unavailable. A case passes only if every attempt passed.</small>${history.manifest.experiment.grading ? "<h2>Answers by case</h2><small>Checks compare the exact behavior to the control, separately from the answer.</small>" : ""}${table(["Case", ...groups.map((g) => g.name)], cases)}`;
 }
 export function page(history: History, suite: string): string {
   const { manifest: m } = history;
@@ -299,7 +262,7 @@ export function page(history: History, suite: string): string {
   const settings = m.experiment.variants
     .map(
       (v) =>
-        `<p><b>${esc(v.name)}</b> · ${esc(v.model)} · Thinking requested: ${esc(v.thinking ?? "default")} · Instructions: ${esc(v.instructions ?? "none")} · Discovery: ${esc(v.discovery ?? "standard")}</p>`,
+        `<p><b>${esc(v.name)}</b> · ${esc(v.model)} · Thinking requested: ${esc(v.thinking ?? "default")} · Instructions: ${esc(v.instructions ?? "none")}</p>`,
     )
     .join("");
   const rubrics = new Map(cases.map((item) => [item.name, item.rubric]));
@@ -308,6 +271,6 @@ export function page(history: History, suite: string): string {
     .join("");
   return frame(
     m.experiment.name,
-    `<p><a href="../index.html">History</a> · ${esc(m.at)} · ${esc(m.commit)} · Agent ${esc(m.agent)}</p><nav>${links}</nav><details class="settings"><summary>Models, thinking and command discovery</summary>${settings}</details>${history.complete ? comparison(history, names, records) : `<strong>Incomplete or invalid history. ${String(history.records.length)} records for ${String(m.jobs.length)} jobs. Comparisons disabled.</strong>`}${review ? `<details class="settings"><summary>Questions for human review</summary>${review}</details>` : ""}${filters(Boolean(m.experiment.grading))}${records.map((a) => detail(a, rubrics.get(a.job.case))).join("")}`,
+    `<p><a href="../index.html">History</a> · ${esc(m.at)} · ${esc(m.commit)} · Agent ${esc(m.agent)}</p><nav>${links}</nav><details class="settings"><summary>Models and thinking</summary>${settings}</details>${history.complete ? comparison(history, names, records) : `<strong>Incomplete or invalid history. ${String(history.records.length)} records for ${String(m.jobs.length)} jobs. Comparisons disabled.</strong>`}${review ? `<details class="settings"><summary>Questions for human review</summary>${review}</details>` : ""}${filters(Boolean(m.experiment.grading))}${records.map((a) => detail(a, rubrics.get(a.job.case))).join("")}`,
   );
 }

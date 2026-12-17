@@ -20,7 +20,6 @@ import { jevJudge } from "./hooks/judge.ts";
 export type { Agent } from "./agent.ts";
 export { supportOperation } from "./support/operations.ts";
 export { offered as supportCommandFor } from "./support/commands.ts";
-export { Discovery, suggest } from "./sections/discovery.ts";
 export { jevJudge } from "./hooks/judge.ts";
 export {
   ConversationNotFound,
@@ -92,18 +91,13 @@ export interface AgentOptions {
 /** A judge that couldn't decide has the write ask, which handles the failure: nothing to raise. */
 const asksInstead = (): void => undefined;
 
-/**
- * The TypeSafe key enables write checks. Sharing opening requests needs a separate opt-in.
- */
+/** The TypeSafe key enables write checks. */
 function decisionsFor({ decisions }: Config, onError: AgentOptions["onError"] = asksInstead) {
   if (decisions === undefined) {
     return {};
   }
   return {
     judge: jevJudge(typesafeDecider(decisions), onError),
-    ...(decisions.discovery === true
-      ? { discovery: typesafeDecider(decisions, { timeoutMs: 1000 }) }
-      : {}),
   };
 }
 

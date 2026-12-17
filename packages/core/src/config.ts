@@ -98,9 +98,8 @@ export interface Config {
   /**
    * TypeSafe's decision model, which says whether the person's own message asked for a write, so
    * the chat runs it without asking again (concept/commands.md). Unset, the chat always asks.
-   * DIPPER_JEV_DISCOVERY=1 separately opts in to ranking commands for opening requests.
    */
-  readonly decisions?: { readonly key: string; readonly model: string; readonly discovery?: true };
+  readonly decisions?: { readonly key: string; readonly model: string };
   /**
    * Pipelines' library and settings folder (concept/connectors.md#adding-an-api-source): the
    * contract.json of the toolkit the client pins, and the folder its loaders read keys from. Unset,
@@ -397,7 +396,6 @@ export function decisionSettings(env: Env = process.env): Pick<Config, "decision
     decisions: {
       key,
       model: model === "" ? JEV_MODEL : model,
-      ...(env["DIPPER_JEV_DISCOVERY"] === "1" ? { discovery: true } : {}),
     },
   };
 }

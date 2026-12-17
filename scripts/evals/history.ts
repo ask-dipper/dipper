@@ -62,10 +62,6 @@ function validResult(m: Manifest, a: Attempt) {
   if (a.failures.length) {
     return true;
   }
-  const mode = m.experiment.variants.find((v) => v.name === a.job.variant)?.discovery ?? "standard";
-  if ((mode === "standard") !== (a.discovery === undefined)) {
-    return false;
-  }
   const c = m.cases.find((item) => item.name === a.job.case);
   if (
     !c ||

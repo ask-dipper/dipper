@@ -44,8 +44,7 @@ interface Chat {
   readonly post: SupportWorkspace["post"];
   readonly email: string;
   readonly check: () => Promise<void>;
-  readonly jev?: boolean;
-  readonly approve: (message: string, jev?: boolean, model?: string) => Promise<boolean>;
+  readonly approve: (message: string, model?: string) => Promise<boolean>;
 }
 
 function pageOf(page: PageContext = {}): PageContext {
@@ -56,19 +55,13 @@ function pageOf(page: PageContext = {}): PageContext {
   return Value.Check(PageContext, safe) ? safe : {};
 }
 
-function opening(jev?: boolean, typed?: string) {
-  return jev === true && typed !== undefined && typed.length <= 4000 && typed.trim() !== ""
-    ? typed.trim()
-    : undefined;
-}
-
 // The first successful send grants this conversation only, in this native host.
 // Requests from a different page cannot grant themselves the next turn.
 type Approvals = Map<string, Map<string, string>>;
 
-function requestOf(body: Ask, jev?: boolean) {
-  const { typed, page, ...rest } = body;
-  return { ...rest, page: pageOf(page), original: opening(jev, typed) };
+function requestOf(body: Ask) {
+  const { typed: _typed, page, ...rest } = body;
+  return { ...rest, page: pageOf(page) };
 }
 
 type Submission = ReturnType<typeof requestOf>;
@@ -95,13 +88,11 @@ async function selectedLead(chat: Chat, id: string, selection: NonNullable<Ask["
 function previewOf(
   { images, files, text, page, node, bar, preview, withoutNote }: Submission,
   working: Awaited<ReturnType<typeof selectedLead>>,
-  typed?: string,
 ): string {
   const attachments = images?.map(({ mimeType }) => mimeType);
   const names = files?.map(({ name }) => name);
   return JSON.stringify(
     {
-      typeSafeOpeningText: typed,
       text,
       page,
       node,
@@ -122,15 +113,14 @@ async function confirmMessage(chat: Chat, id: string, submission: Submission) {
   if (!detail) {
     return failure("not_found", "Start a new conversation on this Mac.");
   }
-  const { working, original } = submission;
-  const typed = detail.history.length === 0 ? original : undefined;
+  const { working } = submission;
   const lead = working && (await selectedLead(chat, id, working));
   if (working && !lead) {
     return failure("not_found", "Reopen the working note in your workspace chat to check access.");
   }
-  const preview = previewOf(submission, lead, typed);
-  return (await chat.approve(preview, typed !== undefined, detail.model))
-    ? ({ ok: true, typed } as const)
+  const preview = previewOf(submission, lead);
+  return (await chat.approve(preview, detail.model))
+    ? ({ ok: true } as const)
     : failure("forbidden", "You cancelled this chat on your Mac.");
 }
 
@@ -138,21 +128,18 @@ async function submit(
   chat: Chat,
   approvals: Approvals,
   id: string,
-  submission: Submission,
+  message: Submission,
   fingerprint: string,
 ): Promise<Envelope> {
-  const { original: _original, ...message } = submission;
   const accepted = approvals.get(id);
-  let typed: string | undefined;
   if (!accepted || message.working) {
-    const confirmation = await confirmMessage(chat, id, submission);
+    const confirmation = await confirmMessage(chat, id, message);
     if (!confirmation.ok) {
       return confirmation;
     }
-    typed = confirmation.typed;
   }
   await chat.check();
-  await chat.agent.send(chat.email, id, { ...message, ...(typed === undefined ? {} : { typed }) });
+  await chat.agent.send(chat.email, id, message);
   const receipts = accepted ?? new Map<string, string>();
   receipts.set(message.requestId, fingerprint);
   approvals.set(id, receipts);
@@ -173,7 +160,7 @@ function sender(chat: Chat, approvals: Approvals) {
       return failure("invalid_input", "A message needs text, an image or a CSV file.");
     }
     const { requestId } = body;
-    const submission = requestOf(body, chat.jev);
+    const submission = requestOf(body);
     const accepted = approvals.get(id);
     const fingerprint = createHash("sha256").update(JSON.stringify(submission)).digest("hex");
     const previous = accepted?.get(requestId);

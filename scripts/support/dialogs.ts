@@ -58,8 +58,6 @@ async function confirm(prompt: Prompt): Promise<boolean> {
 
 export function macDialogs(target: Target, model: string, show = confirm): Dialogs {
   const who = `${target.email}\n${target.origin}`;
-  const notice =
-    "To rank commands, your TypeSafe account receives only the opening text shown below and standard command summaries.";
   let busy = false;
   async function ask(prompt: Prompt): Promise<boolean> {
     if (busy) {
@@ -76,14 +74,14 @@ export function macDialogs(target: Target, model: string, show = confirm): Dialo
     }
   }
   return {
-    approve: async (preview, jev, selected) =>
+    approve: async (preview, selected) =>
       ask({
         title: "Use Pi for this chat on this Mac?",
         info: `${
           who
         }\n\nOpenAI receives this question, your follow-ups, workspace context, results, images and CSV samples under your personal subscription (${
           selected ?? model
-        }). You won’t be asked again in this chat. Drafts still need approval.${jev === true ? `\n\n${notice}` : ""}\n\nOnly continue if this workspace permits that.`,
+        }). You won’t be asked again in this chat. Drafts still need approval.\n\nOnly continue if this workspace permits that.`,
         button: "Start chat",
         preview,
       }),

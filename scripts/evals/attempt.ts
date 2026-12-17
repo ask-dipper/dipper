@@ -7,7 +7,6 @@ import { makeAcmeRepo } from "../acme-repo.ts";
 import { ROOT } from "../checks/files.ts";
 import type { EvalCase } from "./case.ts";
 import { attemptedWrites, groupedChecks, type Reference, type RunRecord } from "./checks.ts";
-import { suggest } from "./discovery.ts";
 import { facts, gradeAnswer } from "./grading.ts";
 import type { Rubric } from "./rubric.ts";
 import { expectedOf } from "./main.ts";
@@ -42,41 +41,19 @@ async function clean(agent: Agent | undefined, dir: string | undefined, data: At
   }
 }
 
-async function settings(
-  plan: Prepared,
-  data: Attempt,
-  c: EvalCase,
-  context: Context,
-  decide?: Decider,
-): Promise<AgentOptions> {
+function settings(plan: Prepared, data: Attempt): AgentOptions {
   const { job } = data;
   const variant = plan.manifest.experiment.variants.find((v) => v.name === job.variant);
   if (!variant) {
     throw new Error("Missing variant");
   }
-  const parts = [];
-  if (variant.instructions !== undefined) {
-    parts.push(plan.prompts.get(variant.instructions));
-  }
-  if (variant.discovery !== undefined && variant.discovery !== "standard") {
-    if (!decide) {
-      throw new Error("Missing Jev decider");
-    }
-    const { instructions, report } = await suggest(variant.discovery, c.ask, context, decide);
-    data.discovery = report;
-    if (c.expect.command) {
-      report.target = c.expect.command.name;
-    }
-    if (instructions) {
-      parts.push(instructions);
-    }
-  }
-  const extra = parts.join("\n\n");
+  const extra =
+    variant.instructions === undefined ? undefined : plan.prompts.get(variant.instructions);
   return {
     model: variant.model,
     installedModelsOnly: true,
     ...(variant.thinking ? { thinking: variant.thinking } : {}),
-    ...(extra ? { experimentInstructions: extra } : {}),
+    ...(extra !== undefined && extra !== "" ? { experimentInstructions: extra } : {}),
   };
 }
 async function referenceFor(base: Config, c: EvalCase, rubric?: Rubric) {
@@ -202,7 +179,6 @@ export async function attempt(
   job: Job,
   factory: Factory = openAgent,
   clock?: () => number,
-  decide?: Decider,
   base: Config = acmeConfig(),
   grader?: Decider,
 ): Promise<Attempt> {
@@ -230,7 +206,7 @@ export async function attempt(
     stage = "reference";
     const expected = await referenceFor(base, c, rubric);
     stage = "setup";
-    const options = await settings(plan, data, c, context, decide);
+    const options = settings(plan, data);
     agent = await factory(own, { ...options, tracer, onCommand, contextOf }, job);
     data.effective = effective(agent);
     stage = "agent";

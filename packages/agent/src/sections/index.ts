@@ -5,8 +5,6 @@ import { commandsFor } from "@dipper/core";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import { section, type PromptInput, type PromptSection } from "@earendil-works/pi-durable";
 
-import { suggest } from "./discovery.ts";
-import { openingCommands } from "./opening-activity.ts";
 import { clockText } from "../conversations/clock.ts";
 import { ClockDoc, PageDoc } from "../conversations/docs.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
@@ -46,15 +44,6 @@ export function sections(runtime: Runtime): PromptSection[] {
   // The person's role, so the agent offers what they may do without looking it up first.
   const who: Render = async (input, context) =>
     personSection((await prompt(input, context)).owner.person);
-  const { discovery } = runtime;
-  const opening =
-    discovery === undefined
-      ? []
-      : [
-          openingCommands(runtime, async (ask, input, context) =>
-            suggest("preload-three", ask, (await prompt(input, context)).owner, discovery),
-          ),
-        ];
   const page: Render = async (input, context) => {
     const state = await input.read.snapshot(PageDoc, input.conversationId, context);
     return state === undefined || state.text === "" ? undefined : state.text;
@@ -78,7 +67,6 @@ export function sections(runtime: Runtime): PromptSection[] {
     ...(runtime.experimentInstructions === undefined
       ? []
       : [section("experiment", async () => Promise.resolve(runtime.experimentInstructions))]),
-    ...opening,
     section("page", page),
     section("now", now),
   ];

@@ -28,7 +28,6 @@ const Variant = Type.Object(
     model: Type.String({ pattern: "^[a-zA-Z0-9_-]+/[-a-zA-Z0-9_./:]+$" }),
     thinking: Type.Optional(ThinkingLevel),
     instructions: Type.Optional(Name),
-    discovery: Type.Optional(Type.Enum(["standard", "ranked", "preload-one", "preload-three"])),
   },
   strict,
 );
