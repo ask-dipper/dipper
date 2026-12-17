@@ -1,7 +1,7 @@
 // Explicit Cube-to-Cube joins (concept/metrics.md#joining-cubes): planning a many-to-one or
-// one-to-one join between dbt marts, checking warehouse column types on composite keys, counting
-// untested keys and running crossing queries in a private Cube draft, and previewing, adding, or
-// removing joins (including joins declared on a drafted cube).
+// one-to-one join between cubes (using dbt marts and tests when present), checking warehouse
+// column types on composite keys, counting untested keys and running crossing queries in a private
+// Cube draft, and previewing, adding, or removing joins (including joins declared on a drafted cube).
 import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError, invalidInput } from "../errors.ts";
@@ -21,7 +21,7 @@ import { readTablesNamed } from "../warehouse/tables.ts";
 import { calendarJoinIsDippers, isCalendar } from "./calendar-file.ts";
 import { countKey, withKeyCounts, type KeyCheck } from "./key-count.ts";
 import { keySql, testsKey } from "./key-sql.ts";
-import { columnsOf, martNameOf, tablesOf, unnamedMart } from "../model/reads.ts";
+import { columnsOf, tablesOf } from "../model/reads.ts";
 
 interface ColumnPair {
   readonly column: string;
@@ -86,9 +86,10 @@ export interface JoinPreview extends Joined {
   };
 }
 
-/** What one side of a join reads: its columns, its lookups' among them, and its table. */
+/** What one side of a join reads: its cube name, dbt mart (when described), and table. */
 interface Side {
-  readonly mart: Mart;
+  readonly cube: string;
+  readonly mart: Mart | undefined;
   /** Undefined for SQL written by hand, which reads no one table. */
   readonly table: string | undefined;
 }
@@ -152,22 +153,10 @@ async function checkJoinTypes(context: Context, { from, to, pairs }: JoinTypes):
   }
 }
 
-/**
- * The columns a cube reads, its lookups' among them, and its own mart's table. Throws for a cube
- * with SQL of its own that names no mart, or on a mart the dbt project doesn't describe.
- */
-function martOf({ cube }: Located, marts: readonly Mart[]): Side {
+/** The cube's dbt mart (when present) and its own table. */
+function sideOf({ cube }: Located, marts: readonly Mart[]): Side {
   const [table] = tablesOf(cube);
-  const mart = columnsOf(cube, marts);
-  if (mart === undefined) {
-    throw new CommandError(
-      "conflict",
-      martNameOf(cube) === undefined
-        ? unnamedMart(cube.name)
-        : `The ${cube.name} cube doesn't read a dbt mart Dipper knows, so its joins are written in the client repo.`,
-    );
-  }
-  return { mart, table };
+  return { cube: cube.name, mart: columnsOf(cube, marts), table };
 }
 
 /**
@@ -199,15 +188,28 @@ function mustHave(mart: Mart, column: string): void {
   }
 }
 
+function checkDistinct(owner: string, columns: readonly string[]): void {
+  const repeated = columns.find((column, index) => columns.indexOf(column) !== index);
+  if (repeated !== undefined) {
+    throw invalidInput(`${owner}.${repeated} is named more than once in the join key.`);
+  }
+}
+
 /** Throws when dbt describes no such column, or the join key names it twice. */
 export function checkColumns(mart: Mart, columns: readonly string[]): void {
   for (const column of columns) {
     mustHave(mart, column);
   }
-  const repeated = columns.find((column, index) => columns.indexOf(column) !== index);
-  if (repeated !== undefined) {
-    throw invalidInput(`${mart.name}.${repeated} is named more than once in the join key.`);
+  checkDistinct(mart.name, columns);
+}
+
+/** Checks columns against dbt when the side has a mart, and always rejects duplicates. */
+function checkSideColumns(side: Side, columns: readonly string[]): void {
+  if (side.mart !== undefined) {
+    checkColumns(side.mart, columns);
+    return;
   }
+  checkDistinct(side.cube, columns);
 }
 
 /** The column dbt relates to the joined mart: the one asked for, or the only one there is. */
@@ -231,22 +233,37 @@ function relatedOf(ask: JoinAsk, from: Mart, to: Mart): MartColumn | undefined {
   return only;
 }
 
-/** A single pair: the columns asked for, or the ones dbt's relationships test names. */
+function explicitPair(ask: JoinAsk, from: Side, to: Side): Columns {
+  if (ask.column === undefined) {
+    throw invalidInput(
+      `Name the columns to join ${from.cube} to ${to.cube} with column and to_column.`,
+    );
+  }
+  if (ask.to_column === undefined) {
+    throw invalidInput(`Name ${to.cube}'s column with to_column.`);
+  }
+  return { column: ask.column, toColumn: ask.to_column, related: false };
+}
+
 function singlePair(ask: JoinAsk, from: Mart, to: Mart): Columns {
   const related = relatedOf(ask, from, to);
   const column = ask.column ?? related?.name ?? "";
-  const toColumn = ask.to_column ?? related?.references?.column;
+  const refColumn = related?.references?.column;
+  const toColumn = ask.to_column ?? refColumn;
   if (toColumn === undefined) {
     throw invalidInput(
       `dbt doesn't relate ${from.name}.${column} to ${to.name}, so name ${to.name}'s column with to_column.`,
     );
   }
-  return { column, toColumn, related: related?.references?.column === toColumn };
+  return { column, toColumn, related: refColumn === toColumn };
 }
 
-function pairsOf(ask: JoinAsk, from: Mart, to: Mart): Columns[] {
+function pairsOf(ask: JoinAsk, from: Side, to: Side): Columns[] {
   if (ask.columns === undefined) {
-    return [singlePair(ask, from, to)];
+    if (from.mart === undefined || to.mart === undefined) {
+      return [explicitPair(ask, from, to)];
+    }
+    return [singlePair(ask, from.mart, to.mart)];
   }
   if (ask.column !== undefined || ask.to_column !== undefined) {
     throw invalidInput("Give columns or column and to_column, not both.");
@@ -303,8 +320,31 @@ function crossingQuery(home: ModelCube, other: ModelCube): CubeQuery | undefined
   return { measures: [measure, ...theirs], limit: 1 };
 }
 
+function isUniqueTested(mart: Mart | undefined, columns: readonly string[]): boolean {
+  if (mart === undefined) {
+    return false;
+  }
+  return columns.length === 1
+    ? mart.columns.some(({ name, unique }) => name === columns[0] && unique)
+    : testsKey(mart, columns);
+}
+
+function unmatchedWarning(from: Side, to: Side, column: string, toColumn: string): string {
+  if (from.mart !== undefined && to.mart !== undefined) {
+    return `dbt doesn't test that every ${column} of ${from.mart.name} is found in ${to.mart.name}.${toColumn}, so rows with no match show under an empty value.`;
+  }
+  return `Rows of ${from.cube} whose ${column} isn't found in ${to.cube}.${toColumn} show under an empty value.`;
+}
+
+function untestedWarning(to: Side, toColumn: string): string {
+  if (to.mart !== undefined) {
+    return `dbt doesn't test ${to.mart.name}.${toColumn} as unique, so Cube counts it before the join is added. A unique test in dbt would keep it so.`;
+  }
+  return `Cube counts ${to.cube}.${toColumn} for uniqueness before the join is added.`;
+}
+
 /** What the person should know before the join is there. */
-function warningsOf(from: Mart, to: Mart, pairs: readonly Columns[], tested: boolean): string[] {
+function warningsOf(from: Side, to: Side, pairs: readonly Columns[], tested: boolean): string[] {
   const [first, ...rest] = pairs;
   if (first === undefined || rest.length > 0) {
     return [
@@ -313,16 +353,8 @@ function warningsOf(from: Mart, to: Mart, pairs: readonly Columns[], tested: boo
   }
   const { column, toColumn, related } = first;
   return [
-    ...(related
-      ? []
-      : [
-          `dbt doesn't test that every ${column} of ${from.name} is found in ${to.name}.${toColumn}, so rows with no match show under an empty value.`,
-        ]),
-    ...(tested
-      ? []
-      : [
-          `dbt doesn't test ${to.name}.${toColumn} as unique, so Cube counts it before the join is added. A unique test in dbt would keep it so.`,
-        ]),
+    ...(related ? [] : [unmatchedWarning(from, to, column, toColumn)]),
+    ...(tested ? [] : [untestedWarning(to, toColumn)]),
   ];
 }
 
@@ -330,17 +362,13 @@ function warningsOf(from: Mart, to: Mart, pairs: readonly Columns[], tested: boo
  * Throws unless dbt tests the cube's own join columns as unique, which a one-to-one join needs:
  * otherwise two of its rows could meet the same row and count it twice.
  */
-function mustBeUniqueHere(from: Mart, pairs: readonly Columns[]): void {
+function mustBeUniqueHere(from: Side, pairs: readonly Columns[]): void {
   const columns = pairs.map(({ column }) => column);
-  const [only] = columns;
-  const unique =
-    columns.length === 1
-      ? from.columns.some(({ name, unique: tested }) => name === only && tested)
-      : testsKey(from, columns);
-  if (!unique) {
+  if (!isUniqueTested(from.mart, columns)) {
+    const owner = from.mart?.name ?? from.cube;
     throw new CommandError(
       "conflict",
-      `dbt doesn't test ${columns.join(", ")} of ${from.name} as unique, so the join can't be one-to-one. Add the test in dbt, or join many-to-one.`,
+      `dbt doesn't test ${columns.join(", ")} of ${owner} as unique, so the join can't be one-to-one. Add the test in dbt, or join many-to-one.`,
     );
   }
 }
@@ -354,20 +382,17 @@ export function planJoinIn(
   const home = findCube(model, ask.cube);
   const other = findCube(model, ask.to);
   mustBeJoinable(home.cube, other.cube);
-  const sides = { from: martOf(home, marts), to: martOf(other, marts) };
-  const [from, to] = [sides.from.mart, sides.to.mart];
+  const sides = { from: sideOf(home, marts), to: sideOf(other, marts) };
+  const { from, to } = sides;
   const pairs = pairsOf(ask, from, to);
   const types = pairs.length > 1 ? typesOfSides(sides, ask, pairs) : undefined;
   const toColumns = pairs.map(({ toColumn }) => toColumn);
-  checkColumns(
+  checkSideColumns(
     from,
     pairs.map(({ column }) => column),
   );
-  checkColumns(to, toColumns);
-  const tested =
-    toColumns.length === 1
-      ? to.columns.some(({ name, unique }) => name === toColumns[0] && unique)
-      : testsKey(to, toColumns);
+  checkSideColumns(to, toColumns);
+  const tested = isUniqueTested(to.mart, toColumns);
   const sql = pairs
     .map(({ column, toColumn }) => `{CUBE}.${column} = {${ask.to}}.${toColumn}`)
     .join(" AND ");
@@ -393,11 +418,20 @@ export function planJoinIn(
   };
 }
 
+async function optionalMarts(repoDir: string): Promise<Mart[]> {
+  return readRelations(repoDir).catch((error: unknown) => {
+    if (error instanceof CommandError && error.code === "not_found") {
+      return [];
+    }
+    throw error;
+  });
+}
+
 /** The join as planned from the client repo. Throws when it can't be made. */
 async function planJoin(context: Context, ask: JoinAsk): Promise<JoinPlan> {
   const [model, marts] = await Promise.all([
     readModel(context.repoDir),
-    readRelations(context.repoDir),
+    optionalMarts(context.repoDir),
   ]);
   return planJoinIn(context, { model, marts }, ask);
 }

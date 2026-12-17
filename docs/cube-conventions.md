@@ -140,7 +140,7 @@ The same people can add a cube on a dbt mart from Dipper ([metrics](../concept/m
 
 ## Joins added from Dipper
 
-Dipper adds many-to-one joins between cubes on dbt marts. For a single pair of columns, it can use dbt's `relationships` test. For a composite key, name each pair explicitly:
+Dipper adds many-to-one joins between cubes. When both cubes read dbt marts, a single pair of columns can come from dbt's `relationships` test. For a composite key, name each pair explicitly:
 
 ```sh
 dipper cube.join.preview '{"cube":"shipments","to":"shipping_services","columns":[{"column":"region_code","to_column":"region_code"},{"column":"service_code","to_column":"service_code"}]}'

@@ -1,5 +1,5 @@
 // cube.join.preview, cube.join.add, and cube.join.remove (concept/metrics.md#joining-cubes): a
-// many-to-one or one-to-one join between columns of two dbt marts.
+// many-to-one or one-to-one join between columns of two cubes.
 import Type from "typebox";
 import { defineCommand, type Command } from "../command.ts";
 import { JoinRelationship } from "../cubes/draft.ts";
@@ -19,20 +19,20 @@ export const JoinInput = Type.Object(
     to: CubeName("The cube it joins, with one row for each, such as customers."),
     column: Type.Optional(
       Column(
-        "The column of the cube's mart to join on. Defaults to the one dbt's relationships test names.",
+        "The column of the cube to join on. Defaults to the one dbt's relationships test names when both cubes read dbt marts.",
       ),
     ),
     to_column: Type.Optional(
       Column(
-        "The unique column of the joined cube's mart. Defaults to the one dbt's relationships test names.",
+        "The unique column of the joined cube to join on. Defaults to the one dbt's relationships test names when both cubes read dbt marts.",
       ),
     ),
     columns: Type.Optional(
       Type.Array(
         Type.Object(
           {
-            column: Column("A column in the cube's mart."),
-            to_column: Column("The matching column in the joined cube's mart."),
+            column: Column("A column in the cube."),
+            to_column: Column("The matching column in the joined cube."),
           },
           { additionalProperties: false },
         ),
@@ -62,7 +62,7 @@ const Joined = {
 };
 
 const HOW =
-  "The join is many rows of cube to one row of to, or one to one with relationship one_to_one, on columns of their dbt marts. A single pair can come from a dbt relationships test. For a composite join, give every pair in columns. Cube checks that the joined key is unique unless dbt already tests the single joined column for uniqueness.";
+  "The join is many rows of cube to one row of to, or one to one with relationship one_to_one, on matching columns of the two cubes. A single pair can come from a dbt relationships test when both cubes read dbt marts; otherwise name column and to_column. For a composite join, give every pair in columns. Cube checks that the joined key is unique unless dbt already tests the single joined column for uniqueness.";
 
 const preview: Command = defineCommand({
   name: "cube.join.preview",
@@ -93,7 +93,7 @@ const preview: Command = defineCommand({
 
 const add: Command = defineCommand({
   name: "cube.join.add",
-  description: `Joins one cube to another in the model, so a metric of the first can be split by the second's dimensions, and commits the change as the person. ${HOW} Cube must run a query across the join first; if it can't, or the joined key repeats, nothing is written. Refused when either cube already joins the other, or a cube doesn't read a dbt mart: a cube with SQL of its own written by hand reads the mart cube.change named with mart, and joins on one column. Also refused for the calendar cube, which Dipper joins itself when cube.change sets the cube's date. ${ONLY} Run cube.join.preview first and show the person what it found.`,
+  description: `Joins one cube to another in the model, so a metric of the first can be split by the second's dimensions, and commits the change as the person. ${HOW} Cube must run a query across the join first; if it can't, or the joined key repeats, nothing is written. Refused when either cube already joins the other, or for a composite join on a cube with SQL of its own written by hand. Also refused for the calendar cube, which Dipper joins itself when cube.change sets the cube's date. ${ONLY} Run cube.join.preview first and show the person what it found.`,
   input: JoinInput,
   output: Type.Object(Joined),
   effects: "write",
