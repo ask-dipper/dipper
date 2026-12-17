@@ -5,7 +5,7 @@ import { localChat } from "./chat.ts";
 const email = "support@dipper.dev";
 const base = "/api/chat/conversations";
 
-async function fixture(jev = false, lead?: object) {
+async function fixture(lead?: object) {
   const agent = await scriptedAgent({
     repoDir: "fixtures/client",
     apiUrl: "http://127.0.0.1:1",
@@ -32,7 +32,6 @@ async function fixture(jev = false, lead?: object) {
     agent,
     email,
     check,
-    jev,
     approve: async (text) => {
       prompts.push(text);
       return Promise.resolve(control.approved);
@@ -81,7 +80,7 @@ test("shows the selected next step at local approval without sending a hosted tr
     createdAt: "2026-12-10T12:00:00Z",
     expiresAt: "2026-12-17T12:00:00Z",
   };
-  const { chat, path, agent, id, prompts, posts } = await fixture(false, lead);
+  const { chat, path, agent, id, prompts, posts } = await fixture(lead);
   const reply = await chat("POST", `${path}/messages`, {
     text: "Resume",
     requestId: "lead",
@@ -176,29 +175,6 @@ test("other routes, attachments, unapproved messages, and an ended session canno
   expect((await chat("POST", `${path}/messages`, { text: "Hi", requestId: "e" })).ok).toBe(false);
   expect((await agent.get(email, id))?.history).toHaveLength(0);
   expect(prompts).toEqual([]);
-});
-
-test("only explicitly enabled, original opening words go in the Mac Jev preview", async () => {
-  const ask = { text: "Expanded", requestId: "review", typed: "What changed?" };
-  const off = await fixture();
-  await off.chat("POST", `${off.path}/messages`, ask);
-  expect(off.prompts[0]).not.toContain(ask.typed);
-  const { chat, path, control, agent, id, prompts } = await fixture(true);
-  const send = async (input: object) => chat("POST", `${path}/messages`, input);
-  await send({ text: "Generated", requestId: "generated" });
-  await send({ ...ask, typed: "x".repeat(4001) });
-  expect(prompts.join(" ")).not.toContain("typeSafeOpeningText");
-  control.approved = true;
-  expect((await send(ask)).ok).toBe(true);
-  await agent.idle(email, id);
-  expect(prompts[2]).toContain('"typeSafeOpeningText": "What changed?"');
-  expect((await send({ ...ask, typed: "Replacement" })).ok).toBe(false);
-  control.approved = false;
-  expect(
-    (await chat("POST", `${path}/messages`, { ...ask, requestId: "follow-up" }, true)).ok,
-  ).toBe(true);
-  await agent.idle(email, id);
-  expect(prompts).toHaveLength(3);
 });
 
 test("uses the model's image support and keeps an uploaded image in the local chat", async () => {

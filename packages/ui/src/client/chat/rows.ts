@@ -15,7 +15,6 @@ import { workingText } from "./steps.ts";
 import type {
   AnsweredSet,
   BarSelection,
-  DiscoveryActivity,
   DriverNodeSelection,
   FileRef,
   FollowedRun,
@@ -75,7 +74,6 @@ export type Row =
   | {
       readonly kind: "steps";
       readonly steps: readonly Step[];
-      readonly discovery?: DiscoveryActivity;
       /** What the statistics commands among the steps found. The answer says it in words. */
       readonly analyses?: readonly AnalysisResult[];
       /** The code runs among the steps: each script and what it returned. */
@@ -101,7 +99,6 @@ export type Row =
 interface Activity {
   kind: "steps";
   steps: Step[];
-  discovery?: DiscoveryActivity;
   analyses?: AnalysisResult[];
   scripts?: Script[];
 }
@@ -380,10 +377,9 @@ function mergeActivity(
   }
 }
 
-/** Keep one activity row per reply. Only the opening reply can have discovery. */
-function withActivityOnce(rows: readonly Row[], discovery?: DiscoveryActivity): Row[] {
+/** Keep one activity row per reply. */
+function withActivityOnce(rows: readonly Row[]): Row[] {
   const out: Row[] = [];
-  let opening = discovery;
   const indexes = new Map<string, number>();
   let activity: Activity | undefined;
   for (const row of rows) {
@@ -399,12 +395,6 @@ function withActivityOnce(rows: readonly Row[], discovery?: DiscoveryActivity): 
         activity = undefined;
       }
       out.push(row);
-      if (opening && isSaid(row)) {
-        activity = { kind: "steps", steps: [], discovery: opening };
-        indexes.clear();
-        out.push(activity);
-        opening = undefined;
-      }
     }
   }
   return out;
@@ -469,7 +459,7 @@ export function rowsOf(
       : row,
   );
   rows.push(...shown.filter((row) => row.kind !== "steps" || row.steps.length > 0));
-  const settled = withActionableWait(withActivityOnce(withPlansOnce(rows), view.discovery), view);
+  const settled = withActionableWait(withActivityOnce(withPlansOnce(rows)), view);
   const waiting = view.waiting.map(({ message, requestId }): PersonRow => ({
     ...sentRow(message, requestId),
     waiting: requestId,
@@ -493,9 +483,8 @@ function lastLine(view: ChatView, live: readonly Row[]): Row | undefined {
 const personIdentity = (row: PersonRow): string =>
   JSON.stringify([row.kind, row.requestId ?? [row.text, row.images, row.files, row.bar, row.node]]);
 
-// The expanded list stays open as the first completed tool arrives after discovery.
 const activityIdentity = (row: Extract<Row, { kind: "steps" }>): string =>
-  row.discovery ? "discovery" : JSON.stringify([row.kind, row.steps[0]?.callId]);
+  JSON.stringify([row.kind, row.steps[0]?.callId]);
 
 const identityKey = (row: Exclude<Row, { readonly callId: string }>, reply: string): string => {
   switch (row.kind) {

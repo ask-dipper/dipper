@@ -2,7 +2,6 @@ import { isDeepStrictEqual } from "node:util";
 import type { AgentOptions, CommandRun } from "@dipper/agent";
 import { commands, ThinkingLevel } from "@dipper/core";
 import Type, { type Static } from "typebox";
-import { Discovery } from "./discovery.ts";
 import { Job, strict } from "./manifest.ts";
 import { Grade } from "./rubric.ts";
 import type { Observer } from "./run.ts";
@@ -65,7 +64,6 @@ export const Attempt = Type.Object(
     grade: Type.Optional(Grade),
     // Only the independent synthetic answer key, never command output from the transcript.
     reference: Type.Optional(Type.String()),
-    discovery: Type.Optional(Discovery),
     effective: Type.Optional(Type.Union([ThinkingLevel, Type.Literal("unsupported")])),
     steps: Type.Array(Step),
     turns: Type.Array(Turn),
@@ -229,7 +227,7 @@ export function collect(
   let zero = clock();
   const at = () => clock() - zero;
   const observer = observe(data, at, () => {
-    zero = clock() - (data.discovery?.ms ?? 0);
+    zero = clock();
   });
   function onCommand(run: CommandRun) {
     const repeat = commandsSeen.some(

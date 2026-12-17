@@ -62,22 +62,15 @@ async function attachChat(
   target: Parameters<typeof supportSession>[0],
   open: Parameters<typeof supportSession>[1],
   dialogs: Parameters<typeof supportSession>[2],
-  discovery?: Parameters<typeof supportSession>[4],
 ) {
   const { origin } = target;
-  const session = await supportSession(
-    target,
-    open,
-    dialogs,
-    (message) => {
-      if ("type" in message && message.type === "end") {
-        void page.close();
-      } else if (!page.isClosed()) {
-        void deliver(page, message);
-      }
-    },
-    discovery,
-  );
+  const session = await supportSession(target, open, dialogs, (message) => {
+    if ("type" in message && message.type === "end") {
+      void page.close();
+    } else if (!page.isClosed()) {
+      void deliver(page, message);
+    }
+  });
   // A document reload disconnects the port. An in-app history.pushState doesn't.
   page.on("request", (request) => {
     if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
@@ -272,7 +265,6 @@ test("the same chat accepts Enter and Send, but a web page cannot initiate follo
 test("Ask stays in the original tab, uses a workspace command with the session, and ends on sign-out", async () => {
   const { page, origin, paths, context } = await acme();
   const approved: string[] = [];
-  const ranked: unknown[] = [];
   const close = await attachChat(
     page,
     { email, origin },
@@ -282,23 +274,11 @@ test("Ask stays in the original tab, uses a workspace command with the session, 
       "From this Mac.",
     ]),
     {
-      approve: async (text, jev) => {
-        if (jev === true) {
-          approved.push(text);
-        }
+      approve: async (text) => {
+        approved.push(text);
         return Promise.resolve(true);
       },
       approveDraft: async () => Promise.resolve(false),
-    },
-    async ({ state, questions }) => {
-      ranked.push(state);
-      const probabilities = Object.fromEntries(
-        Object.entries(questions).map(([key, item]) => [
-          key,
-          item.instructions.includes(" app.list:") ? 0.98 : 0,
-        ]),
-      );
-      return Promise.resolve({ ok: true, probabilities });
     },
   );
   onTestFinished(close);
@@ -306,20 +286,8 @@ test("Ask stays in the original tab, uses a workspace command with the session, 
   await ask(page);
   expect(approved).toHaveLength(1);
   expect(approved[0]).toContain("What commands can I use?");
-  expect(ranked).toEqual(["What commands can I use?"]);
-  const activity = page.getByRole("button", { name: /View activity/ });
-  expect(await activity.innerText()).not.toMatch(/preload|Jev|TypeSafe/i);
-  await activity.click();
-  const discovery = page.getByRole("listitem").filter({ hasText: "Preloaded 1 command" });
-  await discovery.waitFor({ timeout: 5000 });
-  expect(await discovery.innerText()).toContain("app.list");
-  expect(paths.filter((path) => path === "/api/support/command.describe")).toHaveLength(2);
+  expect(paths.filter((path) => path === "/api/support/command.describe")).toHaveLength(1);
   expect(paths).not.toContain("/api/support/token.create");
-  await page.reload();
-  await page.getByText("What commands can I use?", { exact: false }).first().click();
-  await activity.click();
-  await discovery.waitFor({ timeout: 5000 });
-  expect(await discovery.count()).toBe(1);
   expect(
     await page.evaluate(async () => {
       const response = await window.fetch("/api/chat/unsupported");

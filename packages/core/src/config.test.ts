@@ -274,17 +274,6 @@ describe("readConfig", () => {
   });
 
   describe("decisions", () => {
-    it("only opts in to opening command discovery with both a key and the explicit switch", () => {
-      const optIn = { ...ENV, DIPPER_JEV_DISCOVERY: "1" };
-      expect(readConfig(optIn).decisions).toBeUndefined();
-      expect(readConfig({ ...optIn, DIPPER_TYPESAFE_API_KEY: "mock" }).decisions).toMatchObject({
-        discovery: true,
-      });
-      expect(
-        readConfig({ ...ENV, DIPPER_TYPESAFE_API_KEY: "mock", DIPPER_JEV_DISCOVERY: "0" })
-          .decisions,
-      ).not.toHaveProperty("discovery");
-    });
     it("reads TypeSafe's key with the pinned Jev release, and leaves both out when unset", () => {
       expect(readConfig({ ...ENV, DIPPER_TYPESAFE_API_KEY: " made-up-key\n" }).decisions).toEqual({
         key: "made-up-key",

@@ -8,7 +8,6 @@ import {
   failure,
   maskContacts,
   type Command,
-  type Decider,
   type Envelope,
 } from "@dipper/core";
 import { fieldsOf } from "../conversations/write-input.ts";
@@ -24,8 +23,6 @@ export interface CommandOptions {
 }
 
 export interface Workspace {
-  /** Only the Mac can opt in to opening command discovery. Never used to approve writes. */
-  readonly discovery?: Decider;
   /** Verify the signed-in browser is still on the expected support account. */
   readonly check: () => Promise<void>;
   readonly post: (name: string, input: object, options?: CommandOptions) => Promise<unknown>;

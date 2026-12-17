@@ -6,7 +6,6 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { ROOT } from "../checks/files.ts";
-import { discoveryDecider } from "./discovery.ts";
 import { gradingDecider } from "./grading.ts";
 import { attempt, acmeConfig, type Factory } from "./attempt.ts";
 import { historyRoot, rebuild } from "./history.ts";
@@ -44,7 +43,6 @@ export async function execute(
   plan: Prepared,
   root: string,
   factory?: Factory,
-  decide?: ReturnType<typeof discoveryDecider>,
   stackConfig?: Config,
 ): Promise<boolean> {
   const { manifest } = plan;
@@ -53,7 +51,7 @@ export async function execute(
   await mkdir(dir, { recursive: true, mode: 0o700 });
   await writeFile(join(dir, "manifest.json"), JSON.stringify(manifest));
   const jobs = manifest.jobs.map((job) => async () => {
-    const result = await attempt(plan, job, factory, undefined, decide, stackConfig, grader);
+    const result = await attempt(plan, job, factory, undefined, stackConfig, grader);
     await writeFile(join(dir, `${job.id}.attempt.json`), JSON.stringify(result), { flag: "wx" });
     return result.failures.length === 0;
   });
@@ -81,11 +79,10 @@ export async function experiment(args: string[], start = stack): Promise<number>
     }
     return 0;
   }
-  const decide = discoveryDecider(settings.variants);
   if (settings.grading) {
     gradingDecider();
   }
-  return start(positionals[0], decide !== undefined || Boolean(settings.grading));
+  return start(positionals[0], Boolean(settings.grading));
 }
 // Only stack/test.sh runs the worker. Use its local services without enabling the write judge.
 async function worker() {
@@ -95,8 +92,7 @@ async function worker() {
   }
   const plan = await prepare(await readFile(file, "utf8"));
   const { cube, sandbox, dataDir, repoDir } = readTestStack();
-  const decide = discoveryDecider(plan.manifest.experiment.variants);
-  const passed = await execute(plan, historyRoot, undefined, decide, {
+  const passed = await execute(plan, historyRoot, undefined, {
     ...acmeConfig(),
     cube,
     sandbox,

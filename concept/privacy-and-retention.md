@@ -43,7 +43,7 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 | A routine's runs and summaries | 365 days | Deleted |
 | Usage events with names | 90 days | Rolled into daily totals with no names, kept for the contract term |
 | AI model requests | Fireworks: not stored. Anthropic API: up to 30 days | Deleted by the provider |
-| Decision requests to TypeSafe, only with its key set: the person's last message, the agent's message before it, and the proposed call ([commands](commands.md)); with the separate [discovery opt-in](agent-runtime.md#how-the-agent-sees-commands), opening text and permitted command names and summaries | No fixed period: TypeSafe keeps them as long as it needs to provide the service, and deletes them as soon as it answers once zero data retention is on for the account. It doesn't train on them | Deleted by TypeSafe, or on request |
+| Decision requests to TypeSafe, only with its key set: the person's last message, the agent's message before it, and the proposed call ([commands](commands.md)) | No fixed period: TypeSafe keeps them as long as it needs to provide the service, and deletes them as soon as it answers once zero data retention is on for the account. It doesn't train on them | Deleted by TypeSafe, or on request |
 | Emails and attachments at Postmark | 7 days, set below Postmark's 45-day default | Deleted by Postmark |
 
 ### Trimmed source history

@@ -103,16 +103,7 @@ export function casePass(records: Attempt[], name: string): boolean {
   return group.length > 0 && group.every((r) => !r.failures.length);
 }
 export function totalCost(r: Attempt): number | undefined {
-  if (!r.usage) {
-    return undefined;
-  }
-  if (!r.discovery) {
-    return r.usage.costUsd;
-  }
-  if (r.discovery.inputTokens === undefined) {
-    return undefined;
-  }
-  return r.usage.costUsd + (r.discovery.inputTokens * 0.042) / 1000000;
+  return r.usage?.costUsd;
 }
 export function metrics(
   records: Attempt[],

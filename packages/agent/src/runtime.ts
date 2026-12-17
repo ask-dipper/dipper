@@ -1,5 +1,5 @@
 // What the dipper extension's tools, sections, and hooks need from the open agent.
-import type { Context, Envelope, Decider, FeedbackStore } from "@dipper/core";
+import type { Context, Envelope, FeedbackStore } from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
 import type { TextContent } from "@earendil-works/pi-ai";
@@ -81,8 +81,6 @@ export interface ChatBackend {
 export interface Runtime {
   readonly backend: ChatBackend;
   readonly experimentInstructions?: string | undefined;
-  /** Optional ranking for a person's first request, separate from the write judge. */
-  readonly discovery?: Decider | undefined;
   /** The open Harness. Throws before it opens. */
   readonly harness: () => Harness;
   /** Whether the AI model reads images, which view.screenshot sends it. */

@@ -28,7 +28,7 @@ async function publicId(dir: string) {
   return { id, key: key.toString("base64") };
 }
 
-function script(target: Target, model: string, id: string, jev: boolean): string {
+function script(target: Target, model: string, id: string): string {
   const root = fileURLToPath(new URL("../../", import.meta.url));
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
   const args = [
@@ -39,7 +39,6 @@ function script(target: Target, model: string, id: string, jev: boolean): string
     target.email,
     "--model",
     model,
-    ...(jev ? ["--jev"] : []),
     "--host",
     id,
   ];
@@ -58,7 +57,6 @@ export async function install(
   home: string,
   target: Target,
   model: string,
-  jev = false,
 ): Promise<{ id: string; registration: string; extension: string; wrapper: string }> {
   const library = join(home, "Library", "Application Support");
   const parent = join(library, "Dipper", "Support", hash(JSON.stringify(target)).slice(0, 16));
@@ -81,7 +79,7 @@ export async function install(
   for (const [filename, content] of Object.entries(files)) {
     await writeFile(join(extension, filename), content, { mode: 0o600 });
   }
-  await writeFile(wrapper, script(target, model, id, jev), { mode: 0o700 });
+  await writeFile(wrapper, script(target, model, id), { mode: 0o700 });
   await writeFile(registration, JSON.stringify(manifest, null, 2), { mode: 0o600 });
   return { id, extension, registration, wrapper };
 }
