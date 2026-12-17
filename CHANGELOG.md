@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.9.1
+
 - Apps now has one **New app** menu for editors with **Dashboard**, **Spreadsheet**, and **Driver tree** (as a full-page driver tree app), replacing the separate **New spreadsheet** and **New app** buttons. Upgrade step: none.
 
 ## 0.9.0
