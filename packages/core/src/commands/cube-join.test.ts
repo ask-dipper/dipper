@@ -1,6 +1,6 @@
 // cube.join.preview, cube.join.add, and cube.join.remove (concept/metrics.md#joining-cubes), over
 // a made-up client repo with a small dbt project and a fake Cube.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "bun:test";
 import { parse } from "yaml";
@@ -275,14 +275,32 @@ describe("cube.join.add", () => {
     expect(fake.queries).toHaveLength(0);
   });
 
-  it("joins a cube with SQL written by hand by the mart its meta names, and refuses one with none", async () => {
+  it("joins a cube with SQL written by hand when columns are named, or by its meta.mart", async () => {
     const { repoDir, who } = await omar();
     const hand = (meta: string): string =>
       `cubes:\n  - name: visits\n    sql: SELECT * FROM lake.marts.fct_visits WHERE NOT is_bot\n${meta}    measures:\n      - name: sessions\n        type: count\n`;
     await writeFile(fileOf(repoDir, "visits"), hand(""));
     expect(await runCommand("cube.join.add", TO_ORDERS, who).then(text)).toBe(
-      "The visits cube reads SQL of its own, so Dipper can't tell what columns it has. Name the dbt mart whose columns its SQL returns with cube.change and mart first.",
+      "Name the columns to join visits to orders with column and to_column.",
     );
+    cubeRuns(fake, "visits.sessions");
+    expect(
+      await runCommand(
+        "cube.join.add",
+        { ...TO_ORDERS, column: "order_id", to_column: "order_id" },
+        who,
+      ),
+    ).toEqual({
+      ok: true,
+      result: {
+        ...JOINED,
+        warnings: [
+          "Rows of visits whose order_id isn't found in orders.order_id show under an empty value.",
+        ],
+      },
+    });
+    cubeRuns(fake, "visits.sessions");
+    expect(await runCommand("cube.join.remove", TO_ORDERS, who)).toMatchObject({ ok: true });
     await writeFile(fileOf(repoDir, "visits"), hand("    meta: { mart: fct_visits }\n"));
     cubeRuns(fake, "visits.sessions");
     expect(await runCommand("cube.join.add", TO_ORDERS, who)).toEqual({
@@ -394,5 +412,134 @@ describe("cube.join.remove", () => {
     );
     expect(await remove({ cube: "visits", to: "orders" })).toBe("visits has no join to orders.");
     expect(await ordersIn(repoDir)).toBe(built);
+  });
+});
+
+describe("without a dbt project", () => {
+  async function omarWithoutDbt(): Promise<{ repoDir: string; who: Context }> {
+    const { repoDir, who } = await omar();
+    await rm(join(repoDir, "transform"), { recursive: true, force: true });
+    await git(repoDir, [...SETUP, "commit", "--quiet", "--all", "--message=Remove transform"]);
+    return { repoDir, who };
+  }
+
+  it("previews and adds a join with explicit columns, counting the key in Cube", async () => {
+    const { repoDir, who } = await omarWithoutDbt();
+    const visits = await readFile(fileOf(repoDir, "visits"), "utf8");
+    const ask = { ...TO_ORDERS, column: "order_id", to_column: "order_id" };
+    cubeAnswers(fake, "everyone", { "orders.dipper_rows": 20, "orders.dipper_keys": 19 });
+    cubeRuns(fake, "visits.sessions");
+    expect(await runCommand("cube.join.preview", ask, who)).toMatchObject({
+      ok: true,
+      result: {
+        sql: "{CUBE}.order_id = {orders}.order_id",
+        key: { column: "order_id", tested: false, rows: 20, values: 19 },
+        warnings: [expect.stringContaining("its 20 rows hold 19 values")],
+      },
+    });
+    cubeAnswers(fake, "everyone", { "orders.dipper_rows": 20, "orders.dipper_keys": 19 });
+    expect(text(await runCommand("cube.join.add", ask, who))).toContain(
+      "its 20 rows hold 19 values",
+    );
+    expect(await readFile(fileOf(repoDir, "visits"), "utf8")).toBe(visits);
+    cubeAnswers(fake, "everyone", { "orders.dipper_rows": 20, "orders.dipper_keys": 20 });
+    cubeRuns(fake, "visits.sessions");
+    expect(await runCommand("cube.join.add", ask, who)).toEqual({
+      ok: true,
+      result: {
+        ...JOINED,
+        warnings: [
+          "Rows of visits whose order_id isn't found in orders.order_id show under an empty value.",
+          "Cube counts orders.order_id for uniqueness before the join is added.",
+        ],
+      },
+    });
+  });
+
+  it("requires explicit columns, refuses duplicate composite keys, and refuses one-to-one", async () => {
+    const { who } = await omarWithoutDbt();
+    expect(text(await runCommand("cube.join.preview", TO_ORDERS, who))).toBe(
+      "Name the columns to join visits to orders with column and to_column.",
+    );
+    expect(
+      text(await runCommand("cube.join.preview", { ...TO_ORDERS, column: "order_id" }, who)),
+    ).toBe("Name orders's column with to_column.");
+    expect(
+      text(
+        await runCommand(
+          "cube.join.add",
+          {
+            ...COMPOSITE,
+            columns: [COMPOSITE.columns[0], { column: "store_id", to_column: "variant_id" }],
+          },
+          who,
+        ),
+      ),
+    ).toBe("products.variant_id is named more than once in the join key.");
+    expect(
+      text(
+        await runCommand(
+          "cube.join.preview",
+          { ...TO_ORDERS, column: "order_id", to_column: "order_id", relationship: "one_to_one" },
+          who,
+        ),
+      ),
+    ).toBe(
+      "dbt doesn't test order_id of visits as unique, so the join can't be one-to-one. Add the test in dbt, or join many-to-one.",
+    );
+    expect(fake.queries).toHaveLength(0);
+  });
+
+  it("supports composite joins without dbt using warehouse column types", async () => {
+    const { who } = await omarWithoutDbt();
+    const columns = { variant_id: "VARCHAR", store_id: "INTEGER", shop_id: "INTEGER" };
+    vi.spyOn(warehouse, "readTablesNamed").mockResolvedValue([
+      { catalog: "lake", schema: "marts", name: "fct_visits", columns },
+      { catalog: "lake", schema: "marts", name: "dim_products", columns },
+    ]);
+    cubeAnswers(fake, "everyone", { "products.dipper_rows": 40, "products.dipper_keys": 40 });
+    cubeRuns(fake, "visits.sessions");
+    expect(await runCommand("cube.join.add", COMPOSITE, who)).toMatchObject({
+      ok: true,
+      result: {
+        sql: "{CUBE}.variant_id = {products}.variant_id AND {CUBE}.store_id = {products}.shop_id",
+      },
+    });
+  });
+
+  it("joins a cube whose table isn't in dbt even when a dbt project exists", async () => {
+    const { repoDir, who } = await omar();
+    const visits = (await readFile(fileOf(repoDir, "visits"), "utf8")).replace(
+      "fct_visits",
+      "raw_visits",
+    );
+    await writeFile(fileOf(repoDir, "visits"), visits);
+    cubeRuns(fake, "visits.sessions");
+    expect(
+      await runCommand(
+        "cube.join.add",
+        { ...TO_ORDERS, column: "order_id", to_column: "order_id" },
+        who,
+      ),
+    ).toEqual({
+      ok: true,
+      result: {
+        ...JOINED,
+        warnings: [
+          "Rows of visits whose order_id isn't found in orders.order_id show under an empty value.",
+        ],
+      },
+    });
+  });
+
+  it("still surfaces invalid dbt YAML instead of ignoring dbt", async () => {
+    const { repoDir, who } = await omar();
+    await writeFile(join(repoDir, "transform", "models", "marts.yml"), "models: [unclosed\n");
+    const result = await runCommand(
+      "cube.join.preview",
+      { ...TO_ORDERS, column: "order_id", to_column: "order_id" },
+      who,
+    );
+    expect(result.ok).toBe(false);
   });
 });
