@@ -5,7 +5,7 @@ import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import type { DagsterAsset } from "../dagster/reads.ts";
 import { CommandError } from "../errors.ts";
-import type { Load } from "../loads/runner.ts";
+import { isScheduled, type Load } from "../loads/runner.ts";
 import { loadsShown } from "../loads/shown.ts";
 import type { LineageDagsterMeta, LineageFreshness, LineageLayer, LineageNode } from "./schema.ts";
 
@@ -141,9 +141,7 @@ function isBuiltStale(at: string | undefined, now: Date): boolean {
 }
 
 function scheduleIsOff(load: Load | undefined): boolean {
-  return (
-    load !== undefined && load.schedules.length > 0 && load.schedules.every((each) => !each.on)
-  );
+  return load !== undefined && load.schedules.length > 0 && !isScheduled(load);
 }
 
 /** Derives source freshness and schedule health from a Dagster load and latest asset build. */

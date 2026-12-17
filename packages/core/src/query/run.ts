@@ -5,7 +5,7 @@ import { runSql } from "../derived/run-sql.ts";
 import { CommandError } from "../errors.ts";
 import type { SqlPage } from "../cube/column-page.ts";
 import { loadForSql, openForSql, type PagedQuery } from "../cube/all-rows.ts";
-import { loadQuery, membersOf, type CubeConnection, type LoadRequest } from "../cube/client.ts";
+import { loadQuery, membersOf, type LoadRequest } from "../cube/client.ts";
 import { afterCoverage, coverageOf } from "./coverage.ts";
 import { requestFor } from "./request.ts";
 import {
@@ -51,7 +51,7 @@ export async function queryRows(input: QueryInput, context: Context): Promise<Qu
     request: requestFor(context, withoutCompare(query, range)),
   }));
   return sql === undefined
-    ? compared(ranges, context.cube, counted)
+    ? compared(ranges, context, counted)
     : comparedSql(ranges, context, sql, counted);
 }
 
@@ -101,15 +101,18 @@ function combinedTotal(totals: readonly (number | undefined)[]): { total?: numbe
 /** A plain comparison keeps the first page across the ranges, in the order requested. */
 async function compared(
   ranges: readonly RangeRequest[],
-  cube: CubeConnection,
+  context: Context,
   counted: { total?: boolean },
 ): Promise<QueryResult> {
-  const results = await Promise.all(
-    ranges.map(async ({ label, request }) => ({
-      label,
-      result: await loadQuery(cube, request, counted),
-    })),
-  );
+  const load = async ({ label, request }: RangeRequest) => ({
+    label,
+    result: await loadQuery(context.cube, request, counted),
+  });
+  const [first, ...rest] = ranges;
+  const results =
+    context.surface.name === "chat" && first !== undefined
+      ? [await load(first), ...(await Promise.all(rest.map(load)))]
+      : await Promise.all(ranges.map(load));
   const rows: QueryResult["rows"] = [];
   for (const { label, result } of results) {
     for (const row of result.rows) {
@@ -160,8 +163,8 @@ async function* inOrder(
 }
 
 /**
- * Start every range together. Append the first directly to DuckDB while the others load,
- * then append the rest in order. A slow first range mustn't delay asking for the others.
+ * Chat validates the first Cube read before starting more. Other callers start every range
+ * together. Stream the first into DuckDB while the rest load, then append them in order.
  */
 async function comparedSql(
   ranges: readonly RangeRequest[],
@@ -179,6 +182,9 @@ async function comparedSql(
     context.signal === undefined ? stop.signal : AbortSignal.any([context.signal, stop.signal]);
   const options = { ...counted, budget: { remaining: SQL_ROW_LIMIT } };
   const opened = openForSql(cube, { ...first.request, signal }, options);
+  if (context.surface.name === "chat") {
+    await opened;
+  }
   const others = Promise.all(
     rest.map(async ({ label, request }) => ({
       label,

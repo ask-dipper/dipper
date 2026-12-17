@@ -46,7 +46,7 @@ export const discover = defineCommand({
       ),
       include_unlisted: Type.Optional(
         Type.Boolean({
-          description: "Include unlisted metrics.",
+          description: "Include unlisted metrics and dimensions.",
         }),
       ),
     },
@@ -72,7 +72,7 @@ export const discover = defineCommand({
     ),
   }),
   guidance:
-    "Call it first when a question names a metric, a dimension, or an app in the person's own words. It gives the member names and app ids the other tools take. For an untracked term, say it isn't tracked yet rather than answering from a similar metric. When ambiguous lists more than one match, take the one the page and the conversation point to and say which you used; ask only when nothing points to one. To list every metric or read one's whole definition, use metric.list instead.",
+    "Call it first when a question names a metric, a dimension, or an app in the person's own words. It gives member names, dates for matching metrics in chat, and app ids. Use a date from the metric's cube and respect splitsOnly. For an untracked term, say it isn't tracked yet rather than answering from a similar metric. When ambiguous lists more than one match, take the one the page and the conversation point to and say which you used; ask only when nothing points to one. To list every metric or read one's whole definition, use metric.list instead.",
   effects: "read",
   role: "viewer",
   run: async ({ text, query, include_unlisted }, context) => {
@@ -100,12 +100,16 @@ export const discover = defineCommand({
     const marked = definitions.map((definition): Definition =>
       exact.has(definition.name) ? { ...definition, exact: true } : definition,
     );
+    const matches = ranked(marked, words, (definition) => definition.name);
+    if (context.surface.name === "chat") {
+      includeDates(matches, definitions);
+    }
     const markedTerms = terms.map((term): FoundTerm =>
       exact.has(term.id) ? { ...term, exact: true } : term,
     );
     return {
       result: {
-        definitions: ranked(marked, words, (definition) => definition.name),
+        definitions: matches,
         terms: ranked(markedTerms, words, (term) => term.id),
         apps: ranked(apps, words, (app) => app.id),
         ambiguous,
@@ -113,6 +117,26 @@ export const discover = defineCommand({
     };
   },
 });
+
+/** In chat, keep date choices beside the metrics they filter, including summary copies. */
+function includeDates(matches: Definition[], definitions: readonly Definition[]): void {
+  const found = new Set(matches.map(({ name }) => name));
+  const measures = matches.flatMap(({ kind, name, copies }) =>
+    kind === "measure" ? [name, ...(copies ?? [])] : [],
+  );
+  const cubes = new Set(measures.map((name) => name.split(".")[0]));
+  for (const date of definitions) {
+    if (date.granularities === undefined || found.has(date.name)) {
+      continue;
+    }
+    if (
+      cubes.has(date.name.split(".")[0]) &&
+      (date.splitsOnly === undefined || date.splitsOnly.some((name) => measures.includes(name)))
+    ) {
+      matches.push(date);
+    }
+  }
+}
 
 /**
  * The entries that match a word, or every entry when there are none. Exact matches come first,

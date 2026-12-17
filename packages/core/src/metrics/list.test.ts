@@ -82,6 +82,54 @@ describe("definitionsOf", () => {
       copyOf: "sales.net_revenue",
     });
   });
+
+  it("leaves out an unlisted dimension unless asked for it", () => {
+    const withDimensions = {
+      cubes: [
+        {
+          name: "orders",
+          measures: [],
+          dimensions: [measure("orders.channel"), measure("orders.raw_status", { unlisted: true })],
+        },
+      ],
+    };
+    expect(definitionsOf(withDimensions).map(({ name }) => name)).toEqual(["orders.channel"]);
+    expect(definitionsOf(withDimensions, { includeUnlisted: true })[1]).toMatchObject({
+      name: "orders.raw_status",
+      kind: "dimension",
+      unlisted: true,
+    });
+  });
+});
+
+describe("metricsOf", () => {
+  it("offers no unlisted dimension to split a metric by, and keeps an unlisted date", () => {
+    const member = (name: string, type: string, meta?: unknown) => ({
+      name,
+      title: name,
+      type,
+      meta,
+    });
+    const [count] = metricsOf(
+      {
+        cubes: [
+          {
+            name: "orders",
+            measures: [member("orders.count", "count")],
+            dimensions: [
+              member("orders.channel", "string"),
+              member("orders.raw_status", "string", { unlisted: true }),
+              member("orders.ordered_at", "time", { unlisted: true }),
+            ],
+            meta: { date: "ordered_at" },
+          },
+        ],
+      },
+      [],
+    );
+    expect(count?.splitBy.map(({ name }) => name)).toEqual(["orders.channel"]);
+    expect(count?.date).toBe("orders.ordered_at");
+  });
 });
 
 describe("Acme's model", () => {

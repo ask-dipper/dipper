@@ -2,6 +2,7 @@
 ask: What were net sales in September 2026?
 as: priya@acme.com
 expect:
+  numbers: same_as_query
   query:
     measures: [sales.net_sales]
     timeDimension: { dimension: sales.happened_at, dateRange: ["2026-09-01", "2026-09-30"] }

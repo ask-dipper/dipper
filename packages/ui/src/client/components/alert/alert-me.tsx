@@ -1,9 +1,7 @@
 // "Alert me" on a component (concept/alerts.md#from-a-component): starts an alert from what the
-// component shows, with the page's input values copied in. Offered where the page can make
-// alerts, on a component that reads a dataset.
-import { BellIcon } from "lucide-react";
-import { lazy, Suspense, useCallback, useState, type ReactNode, type RefObject } from "react";
-import { Button } from "../../../vendor/shadcn/button.tsx";
+// component shows, with the page's input values copied in. Its card actions (card-actions.tsx)
+// offer it where the page can make alerts, on a component that reads a dataset.
+import { lazy, Suspense, useCallback, type ReactNode, type RefObject } from "react";
 import {
   Dialog,
   DialogContent,
@@ -100,41 +98,5 @@ export function AlertMeDialog({
         {open ? <Starting api={api} dataset={dataset} /> : null}
       </DialogContent>
     </Dialog>
-  );
-}
-
-export function AlertMe({
-  dataset,
-  title,
-}: {
-  readonly dataset?: string | undefined;
-  readonly title?: string | undefined;
-}): ReactNode {
-  const alertApi = useAlertApi(dataset);
-  const [open, setOpen] = useState(false);
-  if (dataset === undefined || alertApi === undefined) {
-    return null;
-  }
-  return (
-    <>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label="Alert me"
-        className="[@media(hover:hover)]:opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        <BellIcon />
-      </Button>
-      <AlertMeDialog
-        open={open}
-        onOpenChange={setOpen}
-        api={alertApi}
-        dataset={dataset}
-        title={title}
-      />
-    </>
   );
 }

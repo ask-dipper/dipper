@@ -20,6 +20,36 @@ async function query(email: string, input: unknown) {
 }
 
 describe("query.run against Cube", () => {
+  it("finds the order date in chat and compares days in one labelled result", async () => {
+    const context = await contextFor(config, "sam@acme.com", { name: "chat" });
+    const found = await runCommand("discover", { text: "orders" }, context);
+    const definitions: unknown = expect.arrayContaining([
+      expect.objectContaining({ name: "orders.ordered_at" }),
+    ]);
+    expect(found).toMatchObject({ ok: true, result: { definitions } });
+    const input = {
+      measures: ["orders.count"],
+      timeDimensions: [
+        {
+          dimension: "orders.ordered_at",
+          compareDateRange: [
+            ["2025-03-02", "2025-03-02"],
+            ["2025-03-01", "2025-03-01"],
+          ],
+        },
+      ],
+    };
+    expect(await runCommand("query.run", input, context)).toMatchObject({
+      ok: true,
+      result: {
+        rows: [
+          { compareDateRange: "2025-03-02 to 2025-03-02", "orders.count": 26 },
+          { compareDateRange: "2025-03-01 to 2025-03-01", "orders.count": 19 },
+        ],
+      },
+    });
+  });
+
   it("groups days by the client's time zone, not UTC", async () => {
     const input = {
       measures: ["orders.count"],

@@ -44,7 +44,7 @@ const DRAFTED: Record<MemberList, { readonly own: string[]; readonly meta: strin
   segments: { own: ["title", "description", "sql"], meta: ["aliases", "agent_note"] },
   // A dimension's pii flag isn't here: a change takes it off only when the draft says so, by
   // giving the key with no value (dimensions/draft.ts).
-  dimensions: { own: ["title", "description", "sql", "type"], meta: ["aliases"] },
+  dimensions: { own: ["title", "description", "sql", "type"], meta: ["aliases", "unlisted"] },
 };
 
 const Keys = Type.Record(Type.String(), Type.Unknown());

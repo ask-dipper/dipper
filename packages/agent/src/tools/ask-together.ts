@@ -13,7 +13,7 @@ import { ASK_TOGETHER } from "../command-runtime/command-names.ts";
 const failed = (text: string) => ({ isError: true, output: [{ type: "text" as const, text }] });
 
 const DESCRIPTION =
-  "Asks the person once about 2 to 50 changes that one request means, such as several schedule times, discarded drafts, removed metrics, renames, or history loads. Give each exact call: the command and its input, in the order to make them. Use it whenever two or more changes that ask first come from the same request, in place of one question each. On Allow, Dipper makes each itself, one by one in that order, and reports each result. It refuses a change that deletes warehouse data, changes who gets in or who sees something, such as an event's or a skill's publish or an app's visibility, or reaches outside Dipper: run that one by itself. Ask about warehouse tabs separately so the person sees a sample. It also refuses load.history.extend with load.history.start for the same load, which need separate answers. Publish several model drafts or joins with publish_cube_drafts.";
+  "Request one approval for related changes. List exact commands and inputs in order. On Allow, Dipper runs them in sequence and reports each result. Get separate approvals for warehouse data deletion, access or visibility changes, external actions, warehouse tabs (show samples), and load.history.extend and load.history.start for the same load. Use publish_cube_drafts for multiple model drafts or joins.";
 
 export function askTogetherTool(runtime: Runtime): ToolRegistration {
   return defineTool({

@@ -1,7 +1,6 @@
-// The export menus. A component's has a CSV of its dataset and a PNG of the component. It shows on
-// hover, so screenshots leave it out, and not at all in a chat, where Dipper has no exports. While
-// an export runs, the menu stays in view, says so, and won't start the same export again. The
-// app's own menu (app-view/app-actions.tsx) is the same one, always in view.
+// Exports. A component's are a CSV of its dataset and a PNG of the component, offered in its card
+// actions (card-actions.tsx); the app's own download menu (app-view/app-actions.tsx) is here. While
+// an export runs, the menu says so and won't start the same export again. A chat has no exports.
 import { DownloadIcon, LoaderCircleIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
@@ -48,60 +47,36 @@ export function useExports(): {
   return { problem, working, run };
 }
 
-/** A component's menu, which shows on hover or while an export runs. */
-const hovered = (busy: boolean): string =>
-  `flex items-center gap-2 transition-opacity group-hover:opacity-100 focus-within:opacity-100 ${busy ? "opacity-100" : "[@media(hover:hover)]:opacity-0"}`;
-
-/** How the app's menu looks, and a component's. */
-const LOOKS = {
-  whole: { problem: "text-[12.5px] text-destructive", status: "text-[12.5px] text-fg-3" },
-  part: { problem: "text-xs text-fg-2", status: "text-xs text-fg-2" },
-};
-
-interface DownloadMenuProps {
-  readonly items: readonly Download[];
-  /** The app's own menu: always in view, and it runs one export at a time. */
-  readonly whole?: boolean;
-}
-
-/** A download button that opens the exports, with what the running ones say beside it. */
-export function DownloadMenu({ items, whole = false }: DownloadMenuProps): ReactNode {
+/** The app's download button that opens its exports, with what a running one says beside it. */
+export function DownloadMenu({ items }: { readonly items: readonly Download[] }): ReactNode {
   const { problem, working, run } = useExports();
   const busy = working.size > 0;
-  const look = whole ? LOOKS.whole : LOOKS.part;
-  const icon = busy ? <LoaderCircleIcon className="animate-spin" /> : <DownloadIcon />;
   return (
-    <div className={whole ? "flex items-center gap-2" : hovered(busy)}>
+    <div className="flex items-center gap-2">
       {problem === undefined ? null : (
-        <span role="alert" className={look.problem}>
+        <span role="alert" className="text-[12.5px] text-destructive">
           {problem}
         </span>
       )}
       {busy ? (
-        <span role="status" className={look.status}>
+        <span role="status" className="text-[12.5px] text-fg-3">
           {[...working].join(" ")}
         </span>
       ) : null}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          {whole ? (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Export"
-              title="Export"
-              disabled={busy}
-              className="text-fg-2 hover:text-foreground"
-            >
-              {icon}
-            </Button>
-          ) : (
-            <Button variant="ghost" size="icon-xs" aria-label="Export">
-              {icon}
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Export"
+            title="Export"
+            disabled={busy}
+            className="text-fg-2 hover:text-foreground"
+          >
+            {busy ? <LoaderCircleIcon className="animate-spin" /> : <DownloadIcon />}
+          </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" sideOffset={whole ? 6 : 4}>
+        <DropdownMenuContent align="end" sideOffset={6}>
           {items.map((item) => (
             <DropdownMenuItem
               key={item.label}
@@ -141,15 +116,4 @@ export function useComponentDownloads(id: string, dataset?: string): readonly Do
     },
   };
   return dataset === undefined ? [png] : [csv(dataset), png];
-}
-
-export function ExportMenu({
-  id,
-  dataset,
-}: {
-  id: string;
-  dataset?: string | undefined;
-}): ReactNode {
-  const items = useComponentDownloads(id, dataset);
-  return items.length === 0 ? null : <DownloadMenu items={items} />;
 }

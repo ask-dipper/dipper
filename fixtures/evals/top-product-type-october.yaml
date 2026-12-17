@@ -2,6 +2,7 @@
 ask: Which product type sold the most units in October 2026?
 as: priya@acme.com
 expect:
+  reply: true
   query:
     measures: [sales.units]
     dimensions: [products.product_type]

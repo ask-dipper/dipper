@@ -1,0 +1,6 @@
+# The template client mounts only cube.js, the model and drafts from compose.yaml.
+services:
+  cube:
+    environment:
+      CUBEJS_API_SECRET:
+      DIPPER_READY_QUERY: '{"measures":["orders.count"]}'

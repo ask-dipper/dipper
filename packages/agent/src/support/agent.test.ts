@@ -372,14 +372,15 @@ test("an account-specific provider failure stays out of the browser and never fa
 });
 
 test.each([true, false])(
-  "local discovery follows the workspace's estimate capability (%s)",
+  "local discovery follows the workspace's lake and estimate capabilities (estimates %s)",
   async (estimates) => {
     const hosted = await contextFor(
       {
         repoDir: resolve("fixtures/client"),
         cube: { apiUrl: "http://127.0.0.1:1", secret: "test" },
         dagsterUrl: "http://127.0.0.1:1",
-        sources: { contract: "unused", settingsDir: "unused", estimates },
+        warehouse: { kind: "ducklake" },
+        sources: { contract: "unused", settingsDir: "unused", estimates, lakeMoves: !estimates },
       },
       email,
       { name: "chat" },
@@ -390,6 +391,7 @@ test.each([true, false])(
       post: async (name, input) => supportOperation(hosted, name, input),
     });
     const owner = await backend.contextOf(email);
+    expect(commandsFor(owner).some(({ name }) => name === "lake.move.start")).toBe(!estimates);
     const command = "source.table.estimate";
     expect(commandsFor(owner).some(({ name }) => name === command)).toBe(estimates);
     const { report } = await suggest(

@@ -1,7 +1,7 @@
 // How the Loads table orders and groups the loads (concept/interface.md#data-health-page): jobs that
 // load no source first, such as the dbt build, then the sources' loads by name, with a connector's
 // loads in one group where it has two or more. A group's summary row says how its loads stand.
-import type { LoadList } from "@dipper/core/browser";
+import { isScheduled, type LoadList } from "@dipper/core/browser";
 
 type OneLoad = LoadList["loads"][number];
 type Run = NonNullable<OneLoad["lastRun"]>;
@@ -21,15 +21,6 @@ export type Entry =
   | { readonly kind: "load"; readonly load: OneLoad }
   | { readonly kind: "group"; readonly group: LoadGroup };
 
-/** Whether any of the load's schedules starts it. */
-function scheduled({ schedules }: OneLoad): boolean {
-  const refresh = schedules.find((schedule) => schedule.role === "refresh");
-  return schedules.some(
-    (schedule) =>
-      schedule.on && !(refresh?.on === false && schedule.role?.endsWith("_audit") === true),
-  );
-}
-
 const titleOf = (entry: Entry): string =>
   entry.kind === "load" ? entry.load.title : entry.group.title;
 
@@ -44,8 +35,8 @@ function entryOf(loads: readonly OneLoad[]): Entry | undefined {
   const id = connection === undefined ? connector.name : `${connector.name}.${connection.name}`;
   const title =
     connection === undefined ? connector.title : `${connector.title} — ${connection.title}`;
-  const on = loads.filter(scheduled);
-  const off = loads.filter((load) => !scheduled(load));
+  const on = loads.filter(isScheduled);
+  const off = loads.filter((load) => !isScheduled(load));
   return {
     kind: "group",
     group: {
@@ -157,7 +148,7 @@ export function summaryOf(group: LoadGroup): GroupSummary {
     .flatMap(({ on, nextRunAt: at }) => (on && at !== undefined ? [at] : []))
     .toSorted((a, b) => Date.parse(a) - Date.parse(b));
   return {
-    on: loads.filter(scheduled).length,
+    on: loads.filter(isScheduled).length,
     failed: loadsWith(loads, "failed"),
     running: loadsWith(loads, "running"),
     queued: loadsWith(loads, "queued"),

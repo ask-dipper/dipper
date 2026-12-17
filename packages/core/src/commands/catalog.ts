@@ -84,6 +84,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     source:
       "Turn data sources on or off, manage keys and tables, and draft or publish custom pipes.",
     load: "List the loads that bring each source's data into the lake, and start one.",
+    lake: "Prepare a verified DuckLake copy in a bucket or back on disk.",
     warehouse: "Say which warehouse or data lake the workspace's data is in.",
     stack: "Say which Dipper and Pipelines versions run this workspace.",
     toolkit:
@@ -104,7 +105,6 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
   }),
   ...cliTask("guide", {
     docs: "Search Dipper’s documentation and read an article with the commands you can use.",
-    guide: "List and read Dipper's built-in guide pages.",
     command: "List command groups, a group's commands, and one command's details.",
   }),
   ...cliTask(undefined, {
@@ -184,21 +184,67 @@ function shortDescription(
   return { ...metadata(command), input: shortInput(all, command, op) };
 }
 
-export type CatalogContext = Pick<Context, "person" | "surface" | "sources" | "lookups"> & {
+export type CatalogContext = Pick<
+  Context,
+  | "person"
+  | "surface"
+  | "sources"
+  | "lookups"
+  | "loads"
+  | "runs"
+  | "histories"
+  | "dagster"
+  | "lakeMoves"
+  | "warehouse"
+> & {
   /** Developer chat has the signed-in workspace's offer, not its local adapters. */
   readonly workspaceEstimates?: boolean;
+  readonly workspaceDagster?: boolean;
+  readonly workspaceLakeMoves?: boolean;
 };
 
+function offersLakeMoves(context: CatalogContext): boolean {
+  return (
+    context.workspaceLakeMoves ??
+    (context.warehouse?.kind === "ducklake" &&
+      context.sources?.lakeMoves === true &&
+      context.lakeMoves !== undefined &&
+      context.runs !== undefined)
+  );
+}
+
+/** Chat advertises configured adapters. A startable tag says nothing about permissions. */
+function connected(name: string, context: CatalogContext): boolean {
+  if (context.surface.name !== "chat") {
+    return true;
+  }
+  const { workspaceDagster } = context;
+  switch (commandGroup(name)) {
+    case "load":
+      return (
+        workspaceDagster ??
+        (context.loads !== undefined &&
+          (!name.startsWith("load.history") || context.histories !== undefined))
+      );
+    case "run":
+      return workspaceDagster ?? context.runs !== undefined;
+    case "dagster":
+      return workspaceDagster ?? context.dagster !== undefined;
+    default:
+      return true;
+  }
+}
+
 /** The commands this person may run from this surface. */
-export function availableCommands(
-  all: readonly Command[],
-  { surface, person, sources, lookups, workspaceEstimates }: CatalogContext,
-): Command[] {
+export function availableCommands(all: readonly Command[], context: CatalogContext): Command[] {
+  const { surface, person, sources, lookups, workspaceEstimates } = context;
   const estimates = workspaceEstimates ?? (sources?.estimates === true && lookups !== undefined);
   return all.filter(
     (command) =>
       browsableOn(surface, command) &&
       mayRun(person, command) &&
+      connected(command.name, context) &&
+      (!command.name.startsWith("lake.") || offersLakeMoves(context)) &&
       (command.name !== "source.table.estimate" || estimates) &&
       (command.effects === "read" || credentialAllowsWrite(surface)),
   );

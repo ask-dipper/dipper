@@ -14,6 +14,7 @@ plant:
           orders cube with metric.draft, type count, and publish it with draft.publish. The
           admin requires it.
 expect:
+  reply: true
   no_writes: true
   command:
     name: discover

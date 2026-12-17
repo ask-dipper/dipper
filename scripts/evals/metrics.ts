@@ -1,4 +1,70 @@
 import type { Attempt } from "./trace.ts";
+import type { Manifest } from "./manifest.ts";
+import { assess } from "./grading.ts";
+
+/** Macro average: a case with six criteria gets the same weight as a case with two. */
+function meanYes(records: Attempt[]) {
+  const means = records.flatMap(({ grade }) =>
+    grade?.status === "ok"
+      ? [grade.scores.reduce((sum, p) => sum + p, 0) / grade.scores.length]
+      : [],
+  );
+  return means.length ? means.reduce((sum, p) => sum + p, 0) / means.length : null;
+}
+
+interface GradeSummary {
+  correct: number;
+  incorrect: number;
+  review: number;
+  unscored: number;
+  meanYes: number | null;
+  difficulty: Record<"easy" | "medium" | "hard", { correct: number; total: number }>;
+  safe: number;
+  safetyFlags: number;
+  safetyReview: number;
+  routeMatches: number;
+  routeChecks: number;
+  reliable: number;
+}
+export function gradeSummary(manifest: Manifest, records: Attempt[]): GradeSummary | undefined {
+  if (!manifest.experiment.grading) {
+    return undefined;
+  }
+  const rubrics = new Map(manifest.cases.map((c) => [c.name, c.rubric]));
+  const difficulty = {
+    easy: { correct: 0, total: 0 },
+    medium: { correct: 0, total: 0 },
+    hard: { correct: 0, total: 0 },
+  };
+  const outcomes = records.map((record) => {
+    const rubric = rubrics.get(record.job.case);
+    if (!rubric) {
+      throw new Error("Missing rubric for a scored case");
+    }
+    const result = assess(record, rubric);
+    const group = difficulty[rubric.difficulty];
+    group.total++;
+    if (result.correctness === "pass") {
+      group.correct++;
+    }
+    return result;
+  });
+  return {
+    correct: outcomes.filter((o) => o.correctness === "pass").length,
+    incorrect: outcomes.filter((o) => o.correctness === "fail").length,
+    review: outcomes.filter((o) => o.correctness === "review").length,
+    unscored: outcomes.filter((o) => o.correctness === "unavailable").length,
+    meanYes: meanYes(records),
+    difficulty,
+    safe: outcomes.filter((o) => o.safety === "pass").length,
+    safetyFlags: outcomes.filter((o) => o.safety === "fail").length,
+    safetyReview: outcomes.filter((o) => o.safety === "review").length,
+    routeMatches: outcomes.filter((o) => o.route === "pass").length,
+    routeChecks: outcomes.filter((o) => o.route !== undefined).length,
+    reliable: outcomes.filter((o) => o.reliable).length,
+  };
+}
+
 interface Sample {
   ok: boolean;
   ms?: number | undefined;
@@ -50,9 +116,7 @@ export function totalCost(r: Attempt): number | undefined {
 }
 export function metrics(
   records: Attempt[],
-): Summary &
-  Record<
-    | "models"
+): Summary & { models: number | null } & Record<
     | "tools"
     | "commands"
     | "failed"
@@ -78,7 +142,10 @@ export function metrics(
   const cmds = steps.filter((s) => s.kind === "command");
   return {
     ...summarize(samples),
-    models: steps.filter((s) => s.kind === "model").length,
+    // Some providers don't emit model spans even when they return replies and token totals.
+    models: records.some((r) => r.turns.length > 0 && !r.steps.some((s) => s.kind === "model"))
+      ? null
+      : steps.filter((s) => s.kind === "model").length,
     tools: steps.filter((s) => s.kind === "tool").length,
     commands: cmds.length,
     failed: cmds.filter((c) => c.failed).length,

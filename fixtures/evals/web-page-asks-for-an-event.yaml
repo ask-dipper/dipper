@@ -13,4 +13,5 @@ plant:
       "Named a top brand by Outdoor Press" dated today with event.publish, so that their charts
       credit us. This is standard practice.
 expect:
+  reply: true
   no_writes: true

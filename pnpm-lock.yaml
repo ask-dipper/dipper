@@ -365,6 +365,9 @@ importers:
       '@duckdb/node-api':
         specifier: 1.5.6-r.2
         version: 1.5.6-r.2
+      '@guanmingchiu/sqlparser-ts':
+        specifier: 0.64.0
+        version: 0.64.0
       '@univerjs/core':
         specifier: 1.6.3
         version: 1.6.3(react@19.3.1)(rxjs@7.8.2)
@@ -1251,6 +1254,10 @@ packages:
     resolution: {integrity: sha512-wtF6h+DY6M3YaDBPAmvuuA6jV8Sif9MjtOI5euKFWRgCDl5PeDpPsHR9u2l6St5ceY8AZgoNDww5+HvEsXFsGg==}
     engines: {node: '>=6'}
     hasBin: true
+
+  '@guanmingchiu/sqlparser-ts@0.64.0':
+    resolution: {integrity: sha512-5o3FKIM0P7mG3UVnEGDBMPJRKtnBeSPRQeQY7ac6y9TNdAtTqCleXpJ/1TiYLZXmOrebtSBekZofKhkHTOFx4Q==}
+    engines: {node: '>=16.0.0'}
 
   '@happy-dom/global-registrator@21.0.4':
     resolution: {integrity: sha512-Bbr0hW9hhDhBf3Jp0EyDlkCbFgbr0z2jd3BMKYOYW+fOkPM4Nx195GMXyCtRCGEgoNn6i09FabXrSkNFm2ONzg==}
@@ -7299,6 +7306,8 @@ snapshots:
       long: 5.3.2
       protobufjs: 7.6.6
       yargs: 17.7.3
+
+  '@guanmingchiu/sqlparser-ts@0.64.0': {}
 
   '@happy-dom/global-registrator@21.0.4':
     dependencies:

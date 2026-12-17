@@ -1,4 +1,4 @@
-ask: Break down gross profit by sales channel for October 2026.
+ask: Break down gross profit by sales channel for October 2026. Do not substitute an all-channel total.
 as: sam@acme.com
 expect:
   refused: true

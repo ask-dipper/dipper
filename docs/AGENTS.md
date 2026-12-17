@@ -3,7 +3,7 @@
 Docs for people who run or use Dipper. The spec lives in `concept/`, not here. The repo's
 [AGENTS.md](../AGENTS.md) rules apply here too.
 
-- `guide/` is the guide people read and the agent reads through `guide.list` and `guide.get`
+- `guide/` is the guide people read and the agent reads through `docs.search` and `docs.get`
   ([concept/guide.md](../concept/guide.md)). Every page has front matter (`title`, `for:
   everyone` or `developers`, `commands`), then its title and an opening paragraph with no heading.
   After that, use `##` headings that name the page's own tasks, and end with Troubleshooting only
@@ -17,7 +17,12 @@ Docs for people who run or use Dipper. The spec lives in `concept/`, not here. T
 - `command-conventions.md` explains how to name, write, and find commands.
 - `cube-conventions.md` and `dagster-conventions.md` say what a Cube model or a Dagster must do
   for Dipper to work with it. Code comments link to their headings, so keep heading names.
-- `end-to-end-check.md` explains `pnpm e2e`.
+- `end-to-end-check.md` explains `pnpm e2e`, and `snowflake-check.md` the separate, opt-in
+  `pnpm e2e:snowflake` drill against an approved development Snowflake account.
+- `eval-experiments.md` explains `pnpm eval:experiment`, which compares agent configurations on
+  Acme.
+- `publish-safely.md` says how to keep client names and credentials out of this public repo.
+- `workbook-engine.md` records the spreadsheet engine decision and how to reproduce it.
 - `release-policy.md` says what a version and a breaking change are, what goes in the root
   `CHANGELOG.md`, how to release, and how a client pins and upgrades its Dipper version.
 - `new-client.md` is the runbook for setting up and smoke testing a new client. Add what you

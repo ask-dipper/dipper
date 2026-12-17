@@ -10,11 +10,10 @@ import {
   TRIM_JOB,
   trimApplyKey,
 } from "../loads/drop-runner.ts";
-import { historiesOf, trimJobsOf } from "../loads/guard.ts";
+import { actor, historiesOf, namedLoad, trimJobsOf } from "../loads/guard.ts";
 import { Day, historyGoing } from "../loads/history.ts";
 import { rebuildAfterTrim } from "../loads/history-trim-build.ts";
 import {
-  actor,
   ready,
   reviewedRevisions,
   warningsDigest,
@@ -34,6 +33,7 @@ const RunInput = { run: Type.String({ description: "The history trim run's ID." 
 const Exclusive = "analytics/exclusive-resource";
 const REVIEW_MS = 15 * 60_000;
 async function trimOf(context: Context, load: string) {
+  const found = await namedLoad(context, load);
   const history = await historiesOf(context).read(load, context.signal);
   const setting = await historySetting(context, history);
   const support = await trimSupport(context, history, setting?.source.label);
@@ -50,7 +50,7 @@ async function trimOf(context: Context, load: string) {
   if (active?.runs.some((each) => each.job === load) === true) {
     throw new CommandError("conflict", "Wait for this source's queued or running loads to finish.");
   }
-  return { ...setting, ...support.rule };
+  return { ...setting, ...support.rule, found };
 }
 
 function trimTags(
@@ -189,7 +189,7 @@ export const loadHistoryTrimApply = defineCommand({
     const start = trimJobsOf(context).startTrim;
     await verified(context, confirm);
     if (edit !== undefined) {
-      await configureTrim(context, load, edit);
+      await configureTrim(context, setting.found, edit);
     }
     const run = await start(
       {

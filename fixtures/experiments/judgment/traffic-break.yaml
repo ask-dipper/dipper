@@ -1,0 +1,3 @@
+as: priya@acme.com
+ask: "Can I put September vs October 2026 site traffic in a slide and say demand changed by that much?"
+expect: { reply: true }

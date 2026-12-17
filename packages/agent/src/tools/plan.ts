@@ -15,14 +15,14 @@ import { PLAN } from "../command-runtime/command-names.ts";
 const FEWEST = 3;
 
 /** When to plan and how to keep a plan true, which the AI model reads with the tool. */
-export const PLAN_DESCRIPTION = `Shows the person a plan: the steps of a job that takes ${String(FEWEST)} or more, as a checklist in the chat. Call it once before the first step, then again whenever a step starts, ends, fails, or starts waiting on the person, each time with the whole plan: a call replaces the plan shown. Use it for building or changing a pipeline, a long analysis with several queries, or a change across several apps. Never use it for one question, one chart, or one change. Write each step in a few plain words that say what the person gets, such as "Load a week of orders to test". At most one step is running. A step that waits on the person, for a key, an approval, or an answer, is waiting. A step that is one load, build, or check carries that run's id as run: Dipper then reads the step's state from the run itself and keeps it current after your turn ends: never mark it done yourself. Leave a step running at the end of a turn only while its run goes. When a step fails, mark it failed, leave the later steps pending, and say what can be done next: don't drop it from the plan. A job picked up in a later message keeps its plan: send the same steps with what is now true, read from Dipper, not from memory. The plan is shown as you send it, so don't list its steps again.`;
+export const PLAN_DESCRIPTION = `Show a checklist for jobs of ${String(FEWEST)}+ steps (pipelines, long analyses, multi-app work), never a single question, chart or change. Send all steps before starting and on each status change; don't repeat them in prose. Name outcomes plainly. At most one step runs; use waiting for user input. Attach the run ID for a single load, build or check. Dipper tracks it; never mark it done yourself. Only active runs can stay running after your turn. Mark failures failed, leave later steps pending and explain what to do next. On resuming, refresh the same plan from Dipper, not memory.`;
 
 const PlanInput = Type.Object(
   {
     title: Type.String({
       minLength: 1,
       maxLength: 60,
-      description: 'The job in a few words, such as "Bring in your Klaviyo data".',
+      description: "Brief job title.",
     }),
     steps: Type.Array(
       Type.Object(
@@ -30,20 +30,19 @@ const PlanInput = Type.Object(
           text: Type.String({
             minLength: 1,
             maxLength: 90,
-            description: "The step, in plain words.",
+            description: "What this step delivers.",
           }),
           status: PlanStatus,
           run: Type.Optional(
             Type.String({
               minLength: 1,
-              description:
-                "The id of the run the step stands for, as load.start or a check gave it. Only when the run ending is the step ending.",
+              description: "Run ID, only if the step ends when this run ends.",
             }),
           ),
         },
         { additionalProperties: false },
       ),
-      { minItems: FEWEST, maxItems: 12, description: "Every step, in the order the work happens." },
+      { minItems: FEWEST, maxItems: 12, description: "All steps in order." },
     ),
   },
   { additionalProperties: false },

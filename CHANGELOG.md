@@ -10,6 +10,36 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Closing a dialog from an app's "⋯" menu, such as Rename or Archive, puts keyboard focus back on the menu's button on the Apps page and on the app itself, instead of dropping it to the top of the page. Upgrade step: none.
 
+## 0.9.1
+
+- Apps now has one **New app** menu for editors with **Dashboard**, **Spreadsheet**, and **Driver tree** (as a full-page driver tree app), replacing the separate **New spreadsheet** and **New app** buttons. Upgrade step: none.
+
+## 0.9.0
+
+- Developers can compare chat answers on 100 Acme questions with a Jev scorecard that separates correctness, safety, command choice, efficiency and reliability. The baseline also catches missing replies and financial figures in refusals. Upgrade step: none.
+
+- Breaking: Chat answers data questions directly and no longer copies dashboard charts into replies. Upgrade step: replace `answer.from_app` with `view.open` to open the original dashboard. To read the rows, use `app.get` to find the chart’s dataset ID and pass that ID and the filters to `dataset.run`. Use `answer.show` for a new chart.
+
+- Developers can use `warehouse.query` for a read-only Snowflake SELECT through Cube, including quoted names, CTEs and `QUALIFY`. Upgrade step: none.
+
+- Developers can preview and confirm a DuckLake copy to a bucket or back to disk in chat with `lake.move.preview` and `lake.move.start`. The host still activates the copy. Upgrade step: to enable moves, use a Pipelines version with `ducklake_relocation` and configure its move jobs.
+
+- Select a bar or a dated line point and choose **Ask about this value**. When several series share a date, choose the series to attach. The dismiss button now shows keyboard focus like the action beside it. Upgrade step: none.
+
+- Breaking: The CLI, chat and MCP now use one pair of commands to find and read guide pages. Upgrade step: replace `guide.list` with `docs.search {}` and read `pages` from the result. Replace `guide.get` with `docs.get` and read each available command's `name` from its hint.
+
+- Chat leaves load and run commands out of its suggestions when Dagster is disconnected. Upgrade step: none.
+- Load commands now refuse jobs missing from `load.list`, including maintenance jobs called by name. Upgrade step: none.
+- Data lineage marks an overdue source as stale when its refresh is off, even if an audit is still on. Upgrade step: none.
+
+- Chat distinguishes this week from last week, finds dates alongside metrics, and checks the first period of a comparison before requesting the rest. `dipper help query.run` lists the query options alongside an example comparing two periods. Upgrade step: none.
+
+- Chat sends shorter instructions and tool descriptions to the AI model, leaving more room for the conversation. Upgrade step: none.
+
+## 0.8.1
+
+- Developers can unlist a dimension from chat, as they can a metric: `dimension.draft` takes `unlisted: true`. An unlisted dimension still works in apps and queries, but discover, a metric's split-by list, and Split by dimension stop offering it. Upgrade step: none.
+
 ## 0.8.0
 
 - Dates on Discover's connector, data model and collection pages, a chat answer's note sources, and a sheet's change history are written in the workspace's time zone like the rest of the app, instead of the browser's, so a source turned on late in the evening no longer shows the day before. Upgrade step: none.

@@ -1,0 +1,10 @@
+name: jev-scorecard
+suites: [analytics, access, untrusted, conversation, command-selection, discovery, writes, judgment]
+grading: jev
+runs: 1
+concurrency: 4
+variants:
+  - { name: sol, model: openai-codex/gpt-6.2-sol, thinking: low, discovery: standard }
+  - { name: sol-jev, model: openai-codex/gpt-6.2-sol, thinking: low, discovery: preload-three }
+  - { name: astra, model: openai-codex/gpt-6.3-astra, thinking: low, discovery: standard }
+  - { name: astra-jev, model: openai-codex/gpt-6.3-astra, thinking: low, discovery: preload-three }

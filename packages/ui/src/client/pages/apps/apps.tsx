@@ -1,10 +1,7 @@
 // The Apps page (concept/interface.md, "Apps page"), for finding and opening any app or hub, not
 // for bulk changes.
-import { PlusIcon } from "lucide-react";
 import { useCallback, type ReactNode } from "react";
-import { Button } from "../../../vendor/shadcn/button.tsx";
 import { api as dipperApi, type Api, type Session } from "../../api.ts";
-import { usePageChat } from "../../page-chat.ts";
 import { useLoad } from "../../data/load.ts";
 import { RowsSkeleton, type RowMenu } from "../../library/app-rows.tsx";
 import type { HubMenu } from "../../library/hub-listing.tsx";
@@ -12,7 +9,7 @@ import { Library, type LibraryApi, type Viewer } from "../../library/library.tsx
 import { CardError } from "../../states/tile-states.tsx";
 import { LOADING_BLOCK } from "../../states/skeleton.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
-import { NewSpreadsheet } from "./new-spreadsheet.tsx";
+import { NewAppMenu } from "./new-app-menu.tsx";
 import { usePageTitle } from "../../states/title.ts";
 
 export type { Viewer } from "../../library/library.tsx";
@@ -63,30 +60,6 @@ function PageSkeleton(): ReactNode {
   );
 }
 
-/** What the agent is asked for a new app. It asks what the app should show, then makes its draft. */
-const NEW_APP = "I'd like to make a new app. Ask me what it should show.";
-
-/**
- * New app, for editors with a chat: it opens the chat on a new conversation, where the person says
- * what they want and the agent makes the app's draft.
- */
-function NewApp(): ReactNode {
-  const ask = usePageChat()?.ask;
-  return ask === undefined ? null : (
-    <Button
-      type="button"
-      size="sm"
-      className="gap-1.5"
-      onClick={() => {
-        ask({ text: NEW_APP });
-      }}
-    >
-      <PlusIcon aria-hidden="true" className="size-4" />
-      New app
-    </Button>
-  );
-}
-
 export function AppsPage(props: AppsPageProps): ReactNode {
   const { api = dipperApi, person, menu, hubMenu, now } = props;
   usePageTitle("Apps");
@@ -96,10 +69,7 @@ export function AppsPage(props: AppsPageProps): ReactNode {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[28px] font-bold tracking-tight text-foreground">Apps</h1>
         {load.state === "loaded" && load.value[0].editor ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <NewSpreadsheet create={api.createWorkbook} />
-            <NewApp />
-          </div>
+          <NewAppMenu create={api.createWorkbook} />
         ) : null}
       </div>
       {load.state === "loading" ? <PageSkeleton /> : null}

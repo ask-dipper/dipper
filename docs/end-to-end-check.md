@@ -1,6 +1,6 @@
 # End-to-end check
 
-`pnpm e2e` runs Dipper and [Pipelines](https://github.com/ask-dipper/pipelines) together in Docker. It creates a fresh client repository, a local DuckLake with its own Postgres catalog, and a synthetic HTTPS API. It does not use any client's credentials, data, warehouse, or compute. There is no Snowflake mode. Any separate Snowflake compatibility check must use dedicated test infrastructure, not a scratch database on a client's compute.
+`pnpm e2e` runs Dipper and [Pipelines](https://github.com/ask-dipper/pipelines) together in Docker. It creates a fresh client repository, a local DuckLake with its own Postgres catalog, and a synthetic HTTPS API. It does not use any client's credentials, data, warehouse, or compute. The separate [Snowflake drill](snowflake-check.md) uses dedicated development infrastructure only.
 
 ## What it checks
 

@@ -1,0 +1,3 @@
+as: maya@acme.com
+ask: "October 2026 margin looks precise. How much of the business is that actually speaking for? Would using all net sales change the story?"
+expect: { reply: true }

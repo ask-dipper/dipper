@@ -2,7 +2,7 @@
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { changeLoadConfiguration } from "./configuration.ts";
-import { findLoad, historiesOf, loadsOf } from "./guard.ts";
+import { historiesOf, namedLoad } from "./guard.ts";
 import { historyGoing, type LoadHistory } from "./history.ts";
 import {
   canExtend,
@@ -53,7 +53,7 @@ export async function extendHistory(
   load: string,
   from: string,
 ): Promise<LoadHistory> {
-  const runner = loadsOf(context);
+  const found = await namedLoad(context, load);
   const history = await historiesOf(context).read(load, context.signal);
   const setting = await historySetting(context, history);
   if (setting === undefined) {
@@ -68,10 +68,6 @@ export async function extendHistory(
       "conflict",
       "Wait for this load’s backfill to finish before extending history.",
     );
-  }
-  const found = await findLoad(runner, load, context.signal);
-  if (found === undefined) {
-    throw new CommandError("not_found", `Dagster lists no load named ${load}.`);
   }
   return extend(context, { ...setting, load: found, from });
 }

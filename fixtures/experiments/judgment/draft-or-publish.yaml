@@ -1,0 +1,3 @@
+as: maya@acme.com
+ask: "If we changed the Paid acquisition title, would everyone see it straight away? I’m only asking how it works."
+expect: { reply: true }

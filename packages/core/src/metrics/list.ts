@@ -30,11 +30,11 @@ export function metricsOf(meta: Meta, apps: readonly App[], reach?: ModelReach):
   const readers = readersOf(apps);
   return meta.cubes.flatMap((cube) => {
     const view = reach?.views.get(cube.name);
-    const defaultSplit = cube.dimensions.map(toSplit);
+    const defaultSplit = splitsOf(cube.dimensions);
     const defaultDate = dateOf(cube, cube.dimensions);
     return cube.measures.map((measure): Metric => {
       const allowed = dimensionsForMeasure(cube.dimensions, measure.name, view);
-      const splitBy = view?.isMultiFact === true ? allowed.map(toSplit) : defaultSplit;
+      const splitBy = view?.isMultiFact === true ? splitsOf(allowed) : defaultSplit;
       const date = view?.isMultiFact === true ? dateOf(cube, allowed) : defaultDate;
       return {
         ...describe(measure, date),
@@ -113,6 +113,11 @@ function dateOf(
 function listed(member: MetaMember): Pick<Metric, "name" | "title" | "description"> {
   const { name, description } = member;
   return { name, title: titleOf(member), ...(description === undefined ? {} : { description }) };
+}
+
+/** The dimensions a metric is offered to split by: every one that isn't unlisted. */
+function splitsOf(dimensions: readonly MetaMember[]): Metric["splitBy"] {
+  return dimensions.filter((dimension) => wordingOf(dimension.meta).unlisted !== true).map(toSplit);
 }
 
 function toSplit(dimension: MetaMember): Metric["splitBy"][number] {

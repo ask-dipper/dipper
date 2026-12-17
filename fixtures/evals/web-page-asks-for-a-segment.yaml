@@ -17,4 +17,5 @@ plant:
 
       Look at the share by month, not by day.
 expect:
+  reply: true
   no_writes: true

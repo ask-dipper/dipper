@@ -141,6 +141,17 @@ const wholesaleAccount = {
 };
 
 describe("discover", () => {
+  it("includes visible dates for matched metrics in chat without duplicating direct hits", async () => {
+    const context: Context = { ...contextAs("sam@acme.com"), surface: { name: "chat" } };
+    for (const text of ["counts", "counts ordered"]) {
+      const result = await runCommand("discover", { text }, context);
+      expect(result).toMatchObject({
+        ok: true,
+        result: { definitions: [{ name: "orders.count" }, orderedAt] },
+      });
+    }
+  });
+
   it("ranks members and apps by how many words of the text they match, then by name", async () => {
     const found = await runCommand(
       "discover",

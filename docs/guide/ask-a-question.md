@@ -1,7 +1,7 @@
 ---
 title: Ask your first question
 for: everyone
-commands: [discover, query.run, answer.show, answer.from_app, answer.chart, metric.list, freshness.list]
+commands: [discover, query.run, answer.show, answer.chart, metric.list, freshness.list]
 ---
 
 # Ask your first question
@@ -40,9 +40,6 @@ may be told a number is restricted.
    - Open the answer’s **…** menu. Its first line summarizes what Dipper looked
      up (such as “Orders by day, last 7 days, all channels”), and **View as
      table** shows the exact figures behind a chart.
-
-   If a published dashboard already answers your question, Dipper shows that
-   chart first with a link to the app, so chat and your dashboards stay in sync.
 
 4. Follow up naturally in the same chat. Dipper remembers what you just looked
    at, so you don’t need to repeat yourself:

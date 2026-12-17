@@ -46,7 +46,7 @@ admins can edit it.
    only to you and your workspace’s admins until you share it.
 
 Starting without a chart? [Use an app template](app-templates.md), or choose
-**Apps → New app** and describe the dashboard you want in chat.
+**Apps → New app → Dashboard** and describe the dashboard you want in chat.
 
 ## How drafts and publishing work
 

@@ -6,7 +6,7 @@ import { hasRole } from "../access/access.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { Day, HistoryCanceled, HistoryStarted, LoadHistory } from "../loads/history.ts";
-import { historiesOf, trimJobSupport } from "../loads/guard.ts";
+import { historiesOf, namedLoad, trimJobSupport } from "../loads/guard.ts";
 import { canExtend, historySetting, type HistorySetting } from "../loads/history-settings.ts";
 import { trimSupport } from "../loads/history-trim-configuration.ts";
 import { trimActivity } from "../loads/history-trim-report.ts";
@@ -88,6 +88,7 @@ export const loadHistory = defineCommand({
   effects: "read",
   role: "viewer",
   run: async ({ load, id }, context) => {
+    await namedLoad(context, load);
     if (id !== undefined) {
       return {
         result: { load, historyLoads: [await historiesOf(context).get(id, context.signal)] },
@@ -124,6 +125,7 @@ export const loadHistoryStart = defineCommand({
   role: "developer",
   mcp: "developer",
   run: async ({ load, from, to, reload = false }, context) => {
+    await namedLoad(context, load);
     const tags = {
       "dipper/started-by": context.person.email,
       "dipper/surface": context.surface.name,

@@ -17,7 +17,7 @@ import type {
   CalendarRequest,
   CalendarTiming,
 } from "./calendar.ts";
-import { loadsOf } from "./guard.ts";
+import { listedLoads } from "./guard.ts";
 import { canPrecede, type Load, type LoadSchedule } from "./runner.ts";
 
 const PREFIX = "Change load schedules: ";
@@ -406,7 +406,7 @@ export async function calendarPlan(
   if (before === undefined) {
     throw new CommandError("not_found", "The client repo has no client.yaml.");
   }
-  const loads = await loadsOf(context).list(context.signal);
+  const loads = await listedLoads(context);
   const now = context.now();
   const result =
     "undo" in request

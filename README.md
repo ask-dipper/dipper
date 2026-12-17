@@ -81,6 +81,7 @@ TypeScript when the matching library is absent or a page needs special handling.
 ### Try Acme’s promotion plan
 
 Run `pnpm demo` for the interactive demo, or `pnpm demo --chat` to use a real model too.
+For invited guests, see the [hosted demo handoff](docs/hosted-demo.md). Do not expose the local demo.
 The demo adds a shared spreadsheet and 30 Context notes to local Acme, not to client stacks.
 Run it again to add missing examples without resetting the plan or renewing expired notes.
 Archived dashboards are skipped. Use `pnpm demo --reset` only to replace Acme’s local repo and

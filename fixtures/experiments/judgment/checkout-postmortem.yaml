@@ -1,0 +1,3 @@
+as: sam@acme.com
+ask: "That checkout wobble around June 10, 2026: fewer people arriving, or more getting stuck at the end? Use the days either side as a sanity check."
+expect: { reply: true }

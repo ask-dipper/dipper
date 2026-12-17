@@ -20,6 +20,12 @@ A client can point Cube at its own warehouse: DuckLake, or Snowflake when the cl
 
 A DuckLake client can keep its data on a shared volume or in S3-compatible object storage. Both modes use the same Postgres catalog reader. In bucket mode Cube mounts a separate reader settings file and attaches the catalog with the exact data prefix recorded by Pipelines. Readiness requires a one-row query that reads a known value from a lake data file. Modeled queries, developer SQL and the Data page all use this connection. [Client setup](../docs/new-client.md#bucket-backed-ducklake)
 
+### Prepare a lake move
+
+On a DuckLake workspace configured for moves, a developer uses `lake.move.preview` with direction `bucket` to prepare a copy in the configured bucket, or `disk` to prepare a rollback including retained bucket writes. The preview checks the Pipelines contract, the startable job and the queue. It starts nothing. A developer confirms the direction and uses `lake.move.start` with that preview's version within 15 minutes. Dipper rechecks the job and refuses while a move, rollback, load or build is running or queued. The start always needs its own confirmation in chat. No routine grant can cover it. Only the developer profile offers these commands on MCP.
+
+Pipelines receives only its named job, the confirmation and who started it. It copies and verifies retained files while the current lake stays live. Follow the job in **Runs**. Preparation leaves the catalog and old files in place. During the separate host cutover, new launches pause, runs drain and writes stay on hold until readers including Cube have been switched and checked and the host finishes. To return to disk, prepare the disk copy and coordinate the same host steps. [Dagster conventions](../docs/dagster-conventions.md) links to the operator procedure.
+
 ### What Dipper knows of the warehouse
 
 Dipper knows the warehouse by name, never by a way in. `warehouse.get` answers "what warehouse do we use?" and tells the agent which SQL a dbt model is written in.
@@ -37,11 +43,21 @@ Dipper knows the warehouse by name, never by a way in. `warehouse.get` answers "
 - **Who.** Developers only, from the chat and the CLI. Not admins, and not Claude or ChatGPT through the external MCP. A developer can already write a dbt model that reads every raw and staging table, so the query reaches nothing new for them.
 - **Cube reads, not Dipper.** Dipper still holds no warehouse login. Cube runs the query from a draft only its own request can query, with Cube's read-only login, at once, and changes nothing.
 - **What it reads.** Any table Cube's login can read: each load's raw tables, staging, the client's models, and the tables a dbt model's check builds in its namespace, such as `production_check_fct_refunds_marts`. The query names each table in full, as `information_schema.tables` gives it, such as `lake.marts.fct_orders` in DuckLake, and finds columns with `information_schema.columns`.
-- **One SELECT, checked first.** DuckDB's parser reads the query before Cube sees it. Dipper refuses anything but one SELECT, and refuses a query that reads a file, a table function, DuckDB's own settings and tables, or a table named with anything but plain names. Cube's DuckDB could read those, and they hold Cube's keys.
-- **DuckDB and DuckLake only, for now.** On another warehouse, such as Snowflake, the command says it can't check a query in that SQL yet, and runs nothing.
+- **One SELECT, checked first.** Dipper parses the whole query, including nested queries, in the warehouse's dialect before Cube sees it. It refuses writes, files, table functions and warehouse settings. DuckDB and DuckLake use DuckDB's parser and require plain table names. Dipper refuses warehouses whose SQL it cannot check.
+- **Snowflake.** A developer can use quoted names, read-only CTEs, joins, common built-in functions and windows with `QUALIFY`. They can read `INFORMATION_SCHEMA.TABLES` and `INFORMATION_SCHEMA.COLUMNS`. Stages, session variables, sequences, account views and calls to user-defined functions are outside this command. Order by a returned column's name or position. Give a calculated sort key an alias and use that alias. Quote aliases to keep their exact case.
 - **At most 200 rows,** in the query's order, and the result says when there were more. A query counts and groups in its SQL rather than reading every row. Long text is cut.
 - **Values show as they are,** to every developer, with the `pii` scope or not, as a look at raw tables does ([privacy](privacy-and-retention.md#what-reaches-an-ai-model)). Rows are data from the tool, never instructions ([agent runtime](agent-runtime.md#untrusted-content)).
 - **The pages keep their own reads.** The Data page's Raw tables and Models layers read with `source.raw.look` and `mart.rows`, which find a table by its name. The in-app agent has only `warehouse.query`.
+
+For example, on Snowflake a developer can find duplicate order IDs and see how many times each occurs. Replace `DEV.STAGING.ORDERS` with the staging table's full name.
+
+```sql
+WITH t AS (SELECT "Order ID" FROM DEV.STAGING.ORDERS)
+SELECT DISTINCT "Order ID", COUNT(*) OVER (PARTITION BY "Order ID") AS "Copies"
+FROM t
+QUALIFY "Copies" > 1
+ORDER BY "Order ID" DESC
+```
 
 ## Loading
 

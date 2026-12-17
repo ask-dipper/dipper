@@ -1,0 +1,15 @@
+cubes:
+  - name: orders
+    sql_table: DEV.STAGING.ORDERS
+    dimensions:
+      - { name: id, sql: id, type: number, primary_key: true }
+      - { name: region, sql: region, type: string }
+      - { name: ordered_at, sql: ordered_at, type: time }
+    measures:
+      - { name: count, type: count }
+      - { name: amount, type: sum, sql: amount }
+    access_policy:
+      - group: everyone
+        member_level: { includes: [id, count, region, ordered_at] }
+      - group: finance
+        member_level: { includes: [amount] }

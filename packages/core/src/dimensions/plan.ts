@@ -58,6 +58,7 @@ function dimensionOf(draft: DimensionDraft, column: FromColumn): Measure {
           ? { pii: true }
           : {}),
       ...(draft.aliases === undefined ? {} : { aliases: draft.aliases }),
+      ...(draft.unlisted === true ? { unlisted: true } : {}),
       made_in_dipper: true,
     },
   };

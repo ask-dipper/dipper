@@ -1,7 +1,8 @@
 # packages/charts
 
 Browser-only chart primitives for the web app. The repo's [AGENTS.md](../../AGENTS.md)
-rules apply here too.
+rules apply here too. For visual changes or chart prototyping, follow
+[.agents/skills/visual-demo/SKILL.md](../../.agents/skills/visual-demo/SKILL.md).
 
 ## Where things are
 

@@ -1,0 +1,3 @@
+as: sam@acme.com
+ask: "Finance wants to add up the three ad networks’ “sales” and call that our actual revenue. Can I sign off on that?"
+expect: { reply: true }

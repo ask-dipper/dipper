@@ -1,0 +1,3 @@
+as: sam@acme.com
+ask: "Can we credit that October 2026 winter feature with a bump in web revenue? Compare the week starting the day it ran with the seven days before it."
+expect: { reply: true }

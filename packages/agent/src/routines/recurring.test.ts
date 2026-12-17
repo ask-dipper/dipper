@@ -1,10 +1,10 @@
 // Recurring routine execution tests: resets, hygiene, rolling summaries, quiet runs, skips, and failure pause notes.
+import { madeUpLoads } from "../test/loads.ts";
 import {
   contextFor,
   memoryLedger,
   memoryRoutines,
   runDueRoutines,
-  type Context,
   type FollowedNow,
   type Routine,
 } from "@dipper/core";
@@ -58,16 +58,6 @@ function recurring(overrides: Partial<Routine> = {}): Routine {
 
 function textOf(message: Message): string {
   return typeof message.content === "string" ? message.content : messageText(message.content);
-}
-
-function madeUpLoads(id: string): NonNullable<Context["loads"]> {
-  return {
-    list: vi.fn(),
-    locations: vi.fn(),
-    start: vi.fn().mockResolvedValue({ id, status: "queued" }),
-    switchSchedule: vi.fn(),
-    reload: vi.fn(),
-  };
 }
 
 describe("recurring routines", () => {

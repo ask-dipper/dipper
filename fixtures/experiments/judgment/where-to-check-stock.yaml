@@ -1,0 +1,3 @@
+as: sam@acme.com
+ask: "Before I ping the warehouse, where can I see what’s left in Brooklyn?"
+expect: { reply: true }
