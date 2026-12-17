@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Closing a dialog from an app's "⋯" menu, such as Rename or Archive, puts keyboard focus back on the menu's button on the Apps page and on the app itself, instead of dropping it to the top of the page. Upgrade step: none.
+
 ## 0.9.1
 
 - Apps now has one **New app** menu for editors with **Dashboard**, **Spreadsheet**, and **Driver tree** (as a full-page driver tree app), replacing the separate **New spreadsheet** and **New app** buttons. Upgrade step: none.

@@ -31,6 +31,16 @@ interface ActionDialogProps {
   readonly children?: ReactNode;
 }
 
+/** A dialog's onCloseAutoFocus that sends focus to `to`, such as the button behind a menu. */
+export function focusBack(to: RefObject<HTMLElement | null>): (event: Event) => void {
+  return (event) => {
+    event.preventDefault();
+    if (to.current?.isConnected === true) {
+      to.current.focus({ preventScroll: true });
+    }
+  };
+}
+
 export function ActionDialog(props: ActionDialogProps): ReactNode {
   const { title, description, submit, destructive = false, disabled = false } = props;
   const { onSubmit, onClose, returnFocusTo, children } = props;
@@ -50,16 +60,7 @@ export function ActionDialog(props: ActionDialogProps): ReactNode {
     >
       <DialogContent
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-card shadow-pop sm:max-w-md"
-        onCloseAutoFocus={
-          returnFocusTo === undefined
-            ? undefined
-            : (event) => {
-                event.preventDefault();
-                if (returnFocusTo.current?.isConnected === true) {
-                  returnFocusTo.current.focus({ preventScroll: true });
-                }
-              }
-        }
+        onCloseAutoFocus={returnFocusTo === undefined ? undefined : focusBack(returnFocusTo)}
       >
         <form onSubmit={send} className="flex flex-col gap-4">
           <DialogHeader>

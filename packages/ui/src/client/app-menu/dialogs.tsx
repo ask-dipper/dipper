@@ -36,7 +36,7 @@ type Visibility = "restricted" | "workspace";
 const nameOf = (name: string): string =>
   `${name.charAt(0).toUpperCase()}${name.slice(1)}`.replaceAll("-", " ");
 
-function LockDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode {
+function LockDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps): ReactNode {
   return (
     <ActionDialog
       title={`Lock ${app.title}?`}
@@ -46,11 +46,12 @@ function LockDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode {
         callbacks.onChanged(await api.lockApp(app.id));
       }}
       onClose={onClose}
+      returnFocusTo={returnFocusTo}
     />
   );
 }
 
-function UnlockDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode {
+function UnlockDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps): ReactNode {
   return (
     <ActionDialog
       title={`Unlock ${app.title}?`}
@@ -60,11 +61,12 @@ function UnlockDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode 
         callbacks.onChanged(await api.unlockApp(app.id));
       }}
       onClose={onClose}
+      returnFocusTo={returnFocusTo}
     />
   );
 }
 
-function RemoveDialog({ app, onClose }: DialogProps): ReactNode {
+function RemoveDialog({ app, onClose, returnFocusTo }: DialogProps): ReactNode {
   return (
     <ActionDialog
       title={`Delete ${app.title}?`}
@@ -81,11 +83,12 @@ function RemoveDialog({ app, onClose }: DialogProps): ReactNode {
         navigate("/apps");
       }}
       onClose={onClose}
+      returnFocusTo={returnFocusTo}
     />
   );
 }
 
-function ArchiveDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode {
+function ArchiveDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps): ReactNode {
   return (
     <ActionDialog
       title={`Archive ${app.title}?`}
@@ -96,11 +99,12 @@ function ArchiveDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode
         callbacks.onArchived(await api.archiveApp(app.id));
       }}
       onClose={onClose}
+      returnFocusTo={returnFocusTo}
     />
   );
 }
 
-function RenameDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode {
+function RenameDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps): ReactNode {
   const titleId = useId();
   const [title, setTitle] = useState(app.title);
   // app.set takes a title with no space at either end, so the ends are trimmed for it.
@@ -115,6 +119,7 @@ function RenameDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode 
         callbacks.onChanged(await api.renameApp(app.id, next));
       }}
       onClose={onClose}
+      returnFocusTo={returnFocusTo}
     >
       <div className="flex flex-col gap-2">
         <Label htmlFor={titleId}>Title</Label>
@@ -133,7 +138,13 @@ function RenameDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode 
   );
 }
 
-function DescriptionDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode {
+function DescriptionDialog({
+  app,
+  api,
+  callbacks,
+  onClose,
+  returnFocusTo,
+}: DialogProps): ReactNode {
   const id = useId();
   const before = app.description ?? "";
   const [description, setDescription] = useState(before);
@@ -148,6 +159,7 @@ function DescriptionDialog({ app, api, callbacks, onClose }: DialogProps): React
         callbacks.onChanged(await api.setAppDescription(app.id, next === "" ? null : next));
       }}
       onClose={onClose}
+      returnFocusTo={returnFocusTo}
     >
       <div className="flex flex-col gap-2">
         <Label htmlFor={id}>Description</Label>
@@ -166,7 +178,7 @@ function DescriptionDialog({ app, api, callbacks, onClose }: DialogProps): React
   );
 }
 
-function OwnerDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode {
+function OwnerDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps): ReactNode {
   const ownerId = useId();
   const [owner, setOwner] = useState(app.owner ?? NOBODY);
   const access = useLoad(useCallback(async () => api.getAccess(), [api]));
@@ -186,6 +198,7 @@ function OwnerDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode {
         callbacks.onChanged(await api.setAppOwner(app.id, owner));
       }}
       onClose={onClose}
+      returnFocusTo={returnFocusTo}
     >
       <div className="flex flex-col gap-2">
         <Label htmlFor={ownerId}>Owner</Label>
@@ -246,7 +259,7 @@ function Colors({ color, onPick }: ColorsProps): ReactNode {
   );
 }
 
-function IconDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode {
+function IconDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps): ReactNode {
   const [icon, setIcon] = useState(app.icon);
   const [color, setColor] = useState(app.color);
   return (
@@ -259,6 +272,7 @@ function IconDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode {
         callbacks.onChanged(await api.setAppIcon(app.id, { icon, color }));
       }}
       onClose={onClose}
+      returnFocusTo={returnFocusTo}
     >
       <div className="flex items-center gap-3">
         <Tile look={{ icon, color }} />
@@ -269,7 +283,7 @@ function IconDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode {
   );
 }
 
-function VisibilityDialog({ app, api, callbacks, onClose }: DialogProps): ReactNode {
+function VisibilityDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps): ReactNode {
   const [visibility, setVisibility] = useState<Visibility>(app.visibility);
   const [groups, setGroups] = useState<ReadonlySet<string>>(new Set(app.groups));
   const access = useLoad(useCallback(async () => api.getAccess(), [api]));
@@ -288,6 +302,7 @@ function VisibilityDialog({ app, api, callbacks, onClose }: DialogProps): ReactN
         reportWrote();
       }}
       onClose={onClose}
+      returnFocusTo={returnFocusTo}
     >
       <p className="text-sm leading-6 text-fg-2">
         Shared notes on this app, its charts and datasets follow the new audience. Personal notes
@@ -425,9 +440,11 @@ interface MenuDialogProps {
   readonly api: MenuApi;
   readonly notify: (text: string) => void;
   readonly onClose: () => void;
+  readonly returnFocusTo: DialogProps["returnFocusTo"];
 }
 
-export function MenuDialog({ dialog, api, notify, onClose }: MenuDialogProps): ReactNode {
+export function MenuDialog(props: MenuDialogProps): ReactNode {
+  const { dialog, api, notify, onClose, returnFocusTo } = props;
   const Shown = DIALOGS[dialog.kind];
   return (
     <Shown
@@ -436,6 +453,7 @@ export function MenuDialog({ dialog, api, notify, onClose }: MenuDialogProps): R
       callbacks={dialog.callbacks}
       notify={notify}
       onClose={onClose}
+      returnFocusTo={returnFocusTo}
     />
   );
 }

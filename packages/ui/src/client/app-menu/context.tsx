@@ -1,7 +1,16 @@
 // What the app's "⋯" menu items share: the commands they run, and one place outside the menu for
 // their dialogs and short notices. A menu's items unmount when it closes, so a dialog opened from
-// one lives here instead. The page that shows a menu renders <AppMenuProvider> once, around it.
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+// one lives here instead, and gives focus back to the menu's button when it closes. The page that
+// shows a menu renders <AppMenuProvider> once, around it.
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { api as dipperApi } from "../api.ts";
 import { useToast, type ShowToast } from "../components/toast.tsx";
 import { MenuDialog, type OpenDialog } from "./dialogs.tsx";
@@ -32,8 +41,13 @@ interface AppMenuProviderProps {
 export function AppMenuProvider(props: AppMenuProviderProps): ReactNode {
   const { api = dipperApi, children } = props;
   const [dialog, setDialog] = useState<OpenDialog>();
+  const opener = useRef<HTMLElement>(null);
   const [toast, notify] = useToast();
-  const context = useMemo(() => ({ api, open: setDialog, notify }), [api, notify]);
+  const open = useCallback((next: OpenDialog) => {
+    opener.current = openerOf(document.activeElement);
+    setDialog(next);
+  }, []);
+  const context = useMemo(() => ({ api, open, notify }), [api, open, notify]);
   const close = useCallback(() => {
     setDialog(undefined);
   }, []);
@@ -41,9 +55,27 @@ export function AppMenuProvider(props: AppMenuProviderProps): ReactNode {
     <Context.Provider value={context}>
       {children}
       {dialog === undefined ? null : (
-        <MenuDialog dialog={dialog} api={api} notify={notify} onClose={close} />
+        <MenuDialog
+          dialog={dialog}
+          api={api}
+          notify={notify}
+          onClose={close}
+          returnFocusTo={opener}
+        />
       )}
       {toast}
     </Context.Provider>
   );
+}
+
+/**
+ * The button behind the menu an item sits in, which names the menu (WAI-ARIA menu button), or the
+ * focused element itself when it is in no menu.
+ */
+function openerOf(focused: Element | null): HTMLElement | null {
+  const menu = focused?.closest("[role=menu]");
+  const button = menu
+    ? document.getElementById(menu.getAttribute("aria-labelledby") ?? "")
+    : focused;
+  return button instanceof HTMLElement ? button : null;
 }

@@ -8,6 +8,7 @@ import {
   type Look,
   type PinnedApp,
 } from "@dipper/core/browser";
+import type { RefObject } from "react";
 import type { Api } from "../api.ts";
 
 /** Who sees it: a restricted one's groups, or the whole workspace. */
@@ -105,4 +106,6 @@ export interface DialogProps {
   /** Shows a short line at the foot of the screen once the dialog has closed. */
   readonly notify: (text: string) => void;
   readonly onClose: () => void;
+  /** Where keyboard focus returns once the dialog closes: the button that opened its menu. */
+  readonly returnFocusTo: RefObject<HTMLElement | null>;
 }
