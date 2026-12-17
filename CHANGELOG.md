@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Apps now has one **New app** menu for editors with **Dashboard**, **Spreadsheet**, and **Driver tree** (as a full-page driver tree app), replacing the separate **New spreadsheet** and **New app** buttons. Upgrade step: none.
+
 ## 0.9.0
 
 - Developers can compare chat answers on 100 Acme questions with a Jev scorecard that separates correctness, safety, command choice, efficiency and reliability. The baseline also catches missing replies and financial figures in refusals. Upgrade step: none.

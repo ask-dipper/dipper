@@ -20,8 +20,8 @@ takes an editor or developer who can edit that app.
 
 ## Build a workbook
 
-1. In **Apps**, choose **New spreadsheet**. Give it a name, such as *Revenue
-   plan*, and choose **Create spreadsheet**.
+1. In **Apps**, choose **New app → Spreadsheet**. Give it a name, such as
+   *Revenue plan*, and choose **Create spreadsheet**.
 2. Bring in your numbers. Choose **+** beside the sheet tabs, then **Warehouse
    data**, and describe what you need:
 

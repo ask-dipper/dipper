@@ -167,7 +167,8 @@ async function add(page: Page, name: string) {
 }
 
 async function create(page: Page) {
-  await button(page, "New spreadsheet").click();
+  await button(page, "New app").click();
+  await page.getByRole("menuitem", { name: /^Spreadsheet\b/ }).click();
   await page.getByLabel("Name", { exact: true }).fill(title);
   const created = await execute(page, "app.workbook.create", async () =>
     button(page, "Create spreadsheet").click(),
