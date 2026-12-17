@@ -17,14 +17,15 @@ Use this track when changing how an existing page, component, chart, or style lo
 Start the dev server **before** (or as soon as you begin) editing, so the user has a live
 hot-reloading view while you work:
 
-1. Target local **Acme** only (never a real client unless the user explicitly asks). Make sure
-   `DIPPER_CLIENT_DIR` is unset.
+1. Target local **Acme** only (never a real client unless the user explicitly asks). Pin Acme by
+   passing an empty `DIPPER_CLIENT_DIR=` (do not `unset` it, since `stack/env.sh` fills unset
+   variables from `.env`).
 2. Start the Vite dev server in the background as a daemon process:
-   - If the local Acme stack (Docker Postgres + Cube) is already running, start `pnpm web`
-     (add `DIPPER_SAMPLE_DATA_HEALTH=1` if working on Data health).
+   - If the local Acme stack (Docker Postgres + Cube) is already running, start
+     `DIPPER_CLIENT_DIR= pnpm web` (add `DIPPER_SAMPLE_DATA_HEALTH=1` if working on Data health).
    - If the stack is not running yet or you need Acme's demo fixtures (Promotion plan, 30 Context
-     notes, sample Data health runs), start `pnpm demo`. It brings up the stack, seeds missing demo
-     examples without resetting, and launches `pnpm web` with Vite HMR.
+     notes, sample Data health runs), start `DIPPER_CLIENT_DIR= pnpm demo`. It brings up the stack,
+     seeds missing demo examples without resetting, and launches `pnpm web` with Vite HMR.
 3. Read the actual listening URL from the server output before sharing it. In dev mode
    (`packages/server/src/main.ts --dev`), Dipper picks the first free port starting at
    `http://127.0.0.1:5173`, so multiple worktrees do not collide.
@@ -89,5 +90,5 @@ interaction, comparing layout directions, or mocking up a visual redesign before
    - Explain what each story demonstrates and how the options differ.
    - Call out interactive controls, state toggles, and Storybook's Light/Dark Mode toolbar switch
      to try.
-   - Highlight the key trade-offs or design questions you want the user's call on before building
-     for real.
+   - Highlight the key trade-offs or design questions you want the user's call on, and wait for the
+     user to choose or approve a direction before implementing the real screen or redesign.

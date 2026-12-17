@@ -23,7 +23,8 @@ for arg in "$@"; do
 done
 
 # Demo mode always targets Acme's fixture repository in ~/.dipper/acme.
-unset DIPPER_CLIENT_DIR
+# Keep it set to empty so stack/env.sh does not restore DIPPER_CLIENT_DIR from .env.
+export DIPPER_CLIENT_DIR=
 
 if pnpm acme:sync-contract --check >/dev/null 2>&1; then
   echo "Verified Acme staging contract matches sibling Pipelines."

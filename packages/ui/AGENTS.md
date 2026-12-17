@@ -14,7 +14,8 @@ commands, hosts chat, and serves external MCP is [packages/server](../server/AGE
     and what states to check.
   - **Prototyping or exploration**: always build a prototype in Storybook under
     `src/client/prototypes/`, start `pnpm storybook`, and walk the user through the stories and
-    options before building for real.
+    options. Wait for the user to choose or approve a direction before building a new screen or
+    redesign.
 - Use the `--theme-*` tokens in `src/client/styles.css` and the components in `src/client/components/`
   before writing new ones. Table cells align to the top.
 
