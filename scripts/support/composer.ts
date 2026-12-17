@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 interface Composer {
   readonly takeAnswer: (data: unknown) => string | undefined;
-  readonly take: (data: unknown) => boolean;
+  readonly take: (data: unknown) => boolean | "opening";
   readonly close: () => void;
 }
 
@@ -37,7 +37,7 @@ export function composerText(editor: Element): string {
 }
 
 interface Input {
-  readonly text: string;
+  readonly text: string | undefined;
   readonly editor?: Element;
   readonly images: string[];
   readonly files: string[];
@@ -45,10 +45,25 @@ interface Input {
 type Action = { readonly questionsId: string; readonly option: string } | Input;
 type Valid = (value: unknown) => value is Record<string, unknown>;
 
-export function clickAction(target: Element): Action | undefined {
-  const button = target.closest("button:enabled");
+export function clickAction(
+  target: Element,
+  event: MouseEvent | KeyboardEvent,
+): Action | undefined {
+  const selected = () =>
+    target.closest("[cmdk-root]")?.querySelector("[role=option][aria-selected=true]") ??
+    target.closest("[role=menuitem],input[data-dipper-launch]");
+  const button =
+    event instanceof MouseEvent
+      ? target.closest("button:enabled,[role=menuitem],[role=option]")
+      : event.key === "Enter" && !event.isComposing
+        ? selected()
+        : undefined;
   if (!button) {
     return undefined;
+  }
+  if (button.hasAttribute("data-dipper-launch")) {
+    // Page shortcuts can generate the opening text after a workspace read.
+    return { text: undefined, images: [], files: [] };
   }
   const questionsId = button
     .closest("[data-dipper-questions]")
@@ -114,7 +129,8 @@ export function attached(action: Input, body: Record<string, unknown>, valid: Va
 }
 
 interface Gesture {
-  readonly path: string;
+  readonly matches: (path: unknown) => boolean;
+  readonly opening: boolean;
   readonly action: Action;
   readonly until: number;
 }
@@ -127,18 +143,26 @@ export function gesture(
   edit: typeof editorAction,
 ): Gesture | undefined {
   const panel = target.closest("[data-dipper-chat]");
-  const id = panel?.getAttribute("data-dipper-chat");
-  if (typeof id !== "string" || !panel) {
-    return undefined;
-  }
-  const button = event instanceof MouseEvent ? click(target) : undefined;
-  const action = button ?? edit(event, target, panel, textOf);
+  const box = panel ?? target.closest("[data-dipper-composer]");
+  const button = click(target, event);
+  const action = button ?? (box ? edit(event, target, box, textOf) : undefined);
   if (!action) {
     return undefined;
   }
+  const id = panel?.getAttribute("data-dipper-chat") ?? "";
+  if (id === "" || target.closest("[data-dipper-launch]")) {
+    return {
+      opening: true,
+      matches: (path) =>
+        typeof path === "string" && /^\/api\/chat\/conversations\/[^/]+\/messages$/.test(path),
+      action,
+      until: performance.now() + 5000,
+    };
+  }
   const route = "questionsId" in action ? "answers" : "messages";
   return {
-    path: `/api/chat/conversations/${encodeURIComponent(id)}/${route}`,
+    opening: false,
+    matches: (path) => path === `/api/chat/conversations/${encodeURIComponent(id)}/${route}`,
     action,
     until: performance.now() + 1500,
   };
@@ -162,16 +186,20 @@ export function composerSends(
   };
   window.addEventListener("keydown", capture, true);
   window.addEventListener("click", capture, true);
+  const matches = (action: Input, body: Record<string, unknown>) => {
+    if (action.text === undefined) {
+      return body["typed"] === undefined;
+    }
+    return action.text === body["text"] && (!action.editor || textOf(action.editor) === "");
+  };
   const take = (data: unknown) => {
-    if (!pending || !valid(data) || data["method"] !== "POST" || data["path"] !== pending.path) {
+    if (!pending || !valid(data) || data["method"] !== "POST" || !pending.matches(data["path"])) {
       return undefined;
     }
     const proof = pending;
     pending = undefined;
     const body = data["body"];
-    return performance.now() <= proof.until && valid(body)
-      ? { action: proof.action, body }
-      : undefined;
+    return performance.now() <= proof.until && valid(body) ? body : undefined;
   };
   return {
     takeAnswer(data) {
@@ -179,19 +207,18 @@ export function composerSends(
         return undefined;
       }
       const { questionsId, option } = pending.action;
-      return take(data)?.body["questionsId"] === questionsId ? option : undefined;
+      return take(data)?.["questionsId"] === questionsId ? option : undefined;
     },
     take(data) {
       if (!pending || "questionsId" in pending.action) {
         return false;
       }
-      const action = pending.action;
-      const body = take(data)?.body;
-      return (
-        body?.["text"] === action.text &&
-        (!action.editor || textOf(action.editor) === "") &&
-        sameAttachments(action, body, valid)
-      );
+      const { action, opening } = pending;
+      const body = take(data);
+      if (!body || !matches(action, body) || !sameAttachments(action, body, valid)) {
+        return false;
+      }
+      return opening ? "opening" : true;
     },
     close() {
       pending = undefined;

@@ -5,7 +5,6 @@ import type { Readable } from "node:stream";
 import { runSupportPi } from "@dipper/agent";
 import type { Target } from "./site.ts";
 import { frames } from "./frames.ts";
-import { macDialogs } from "./dialogs.ts";
 import { supportSession } from "./window.ts";
 
 const LIMIT = 1024 * 1024;
@@ -63,7 +62,7 @@ export async function runNative(target: Target, model: string): Promise<void> {
   toChrome.once("error", disconnected);
   const wire = frames();
   await runSupportPi(model, async (open) => {
-    const session = await supportSession(target, open, macDialogs(target, model), (response) => {
+    const session = await supportSession(target, open, (response) => {
       wire.send(response, (part) => {
         toChrome.write(packet(part));
       });

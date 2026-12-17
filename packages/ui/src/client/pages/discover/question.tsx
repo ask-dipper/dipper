@@ -34,6 +34,7 @@ export function AskOnce({
     <div className="grid justify-items-start gap-2">
       <Button
         disabled={action.busy}
+        data-dipper-launch=""
         onClick={() => {
           action.run(async () => {
             const { id, version, text } = await launch({

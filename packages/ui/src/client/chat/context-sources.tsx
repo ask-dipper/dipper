@@ -65,6 +65,7 @@ function Actions({ source, question }: { source: Source } & Question) {
         <Button
           size="sm"
           variant="secondary"
+          data-dipper-launch=""
           onClick={() => {
             chat.ask({ text: question, withoutNote: source.id });
           }}

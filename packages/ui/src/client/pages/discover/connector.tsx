@@ -59,6 +59,7 @@ function Configure({ id, row }: { id: string; row?: ConnectorSource }) {
       <Button
         size="sm"
         disabled={action.busy}
+        data-dipper-launch=""
         onClick={() => {
           action.run(ask);
         }}

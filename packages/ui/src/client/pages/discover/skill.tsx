@@ -34,6 +34,7 @@ function RunMethod({ skill, close }: Omit<Props, "children">) {
     <div className="grid justify-items-start gap-2">
       <Button
         disabled={action.busy}
+        data-dipper-launch=""
         onClick={() => {
           action.run(async () => {
             const live = await skillApi.get(skill.id);

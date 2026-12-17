@@ -131,6 +131,7 @@ function Review({ request }: { request: RequestView }) {
         <Button
           className="justify-self-start"
           variant="secondary"
+          data-dipper-launch=""
           onClick={() => {
             chat.ask({
               text: `Check the workspace setup needed for request ${

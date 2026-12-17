@@ -109,6 +109,7 @@ export function ReviewDigest(): ReactNode {
       <Button
         size="sm"
         variant="secondary"
+        data-dipper-launch=""
         onClick={() => {
           chat.ask({ text: "/review-context" });
         }}

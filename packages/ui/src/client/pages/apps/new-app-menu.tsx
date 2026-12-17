@@ -27,15 +27,26 @@ const NEW_DRIVER_TREE =
   "I'd like to make a new driver tree app as a single full-page driver tree. Ask me which metric to break down and how.";
 
 interface MenuChoiceProps {
+  readonly prompt?: string;
   readonly icon: LucideIcon;
   readonly label: string;
   readonly description: string;
   readonly onSelect: () => void;
 }
 
-function MenuChoice({ icon: Icon, label, description, onSelect }: MenuChoiceProps): ReactNode {
+function MenuChoice({
+  prompt,
+  icon: Icon,
+  label,
+  description,
+  onSelect,
+}: MenuChoiceProps): ReactNode {
   return (
-    <DropdownMenuItem className={cn(MENU_ITEM, "items-start py-2")} onSelect={onSelect}>
+    <DropdownMenuItem
+      data-dipper-next={prompt}
+      className={cn(MENU_ITEM, "items-start py-2")}
+      onSelect={onSelect}
+    >
       <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-fg-3" />
       <span className="flex flex-col gap-0.5">
         <span className="font-medium leading-tight text-foreground">{label}</span>
@@ -72,6 +83,7 @@ export function NewAppMenu({ create }: { readonly create: Api["createWorkbook"] 
           <MenuChoice
             icon={LayoutGridIcon}
             label="Dashboard"
+            prompt={NEW_DASHBOARD}
             description="Charts and KPIs on a grid"
             onSelect={() => {
               ask({ text: NEW_DASHBOARD });
@@ -88,6 +100,7 @@ export function NewAppMenu({ create }: { readonly create: Api["createWorkbook"] 
           <MenuChoice
             icon={GitForkIcon}
             label="Driver tree"
+            prompt={NEW_DRIVER_TREE}
             description="Break down a metric by its drivers"
             onSelect={() => {
               ask({ text: NEW_DRIVER_TREE });

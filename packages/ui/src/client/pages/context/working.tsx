@@ -205,6 +205,7 @@ function Resume({ note }: Pick<Props, "note">) {
     <div className="flex flex-wrap gap-2">
       <Button
         disabled={action.busy}
+        data-dipper-launch=""
         onClick={() => {
           action.run(async () => {
             const working = keyOf(note);

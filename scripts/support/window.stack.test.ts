@@ -61,10 +61,9 @@ async function attachChat(
   page: Page,
   target: Parameters<typeof supportSession>[0],
   open: Parameters<typeof supportSession>[1],
-  dialogs: Parameters<typeof supportSession>[2],
 ) {
   const { origin } = target;
-  const session = await supportSession(target, open, dialogs, (message) => {
+  const session = await supportSession(target, open, (message) => {
     if ("type" in message && message.type === "end") {
       void page.close();
     } else if (!page.isClosed()) {
@@ -113,7 +112,7 @@ async function ask(page: Page) {
   await page.getByText("From this Mac.", { exact: false }).first().waitFor();
 }
 
-test("Discover tries a question through the signed-in workspace after the Mac approves it", async () => {
+test("Discover tries a question through the signed-in workspace without a Mac prompt", async () => {
   const dataDir = await mkdtemp(join(tmpdir(), "dipper-pi-discover-"));
   onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
   const fake = await startFakeCube();
@@ -130,18 +129,10 @@ test("Discover tries a question through the signed-in workspace after the Mac ap
     repoDir: "fixtures/client",
     webUrl: "http://127.0.0.1:0",
   });
-  const approvals: string[] = [];
   const close = await attachChat(
     page,
     { email, origin },
     scriptedSupport(["I checked this week once."]),
-    {
-      approve: async (preview) => {
-        approvals.push(preview);
-        return Promise.resolve(true);
-      },
-      approveDraft: async () => Promise.resolve(false),
-    },
   );
   onTestFinished(close);
   await page.goto(`${origin}/discover#dipper-pi`);
@@ -157,16 +148,12 @@ test("Discover tries a question through the signed-in workspace after the Mac ap
     .getByRole("button", { name: "Ask in chat" })
     .click({ timeout: 5000 });
   await page.getByText("I checked this week once.").first().waitFor({ timeout: 10000 });
-  expect(approvals).toHaveLength(1);
-  expect(approvals[0]).toContain(question);
-  expect(approvals[0]).toContain("question:orders");
   expect(paths).toContain("/api/support/question.ask");
   expect(paths.filter((path) => path.startsWith("/api/chat"))).toEqual([]);
 }, 60_000);
 
 test("Ask switches the theme from a starter and opens the tagged app in the same Pi chat", async () => {
   const { page, origin, paths } = await acme();
-  const approvals: string[] = [];
   const close = await attachChat(
     page,
     { email, origin },
@@ -179,13 +166,6 @@ test("Ask switches the theme from a starter and opens the tagged app in the same
       },
       "Opened the app.",
     ]),
-    {
-      approve: async (preview) => {
-        approvals.push(preview);
-        return Promise.resolve(true);
-      },
-      approveDraft: async () => Promise.resolve(false),
-    },
   );
   onTestFinished(close);
   await page.emulateMedia({ colorScheme: "dark" });
@@ -207,24 +187,15 @@ test("Ask switches the theme from a starter and opens the tagged app in the same
   await panel.getByText("Opened the app.").waitFor({ timeout: 5000 });
   expect(paths).toContain("/api/support/view.set");
   expect(paths).toContain("/api/support/view.open");
-  expect(approvals).toHaveLength(1);
   expect(paths.filter((path) => path.startsWith("/api/chat"))).toEqual([]);
 }, 60_000);
 
 test("the same chat accepts Enter and Send, but a web page cannot initiate follow-ups", async () => {
   const { page, origin, paths } = await acme();
-  const approved: string[] = [];
   const close = await attachChat(
     page,
     { email, origin },
     scriptedSupport(["From this Mac.", "Keyboard follow-up.", "Button follow-up."]),
-    {
-      approve: async (preview) => {
-        approved.push(preview);
-        return Promise.resolve(true);
-      },
-      approveDraft: async () => Promise.resolve(false),
-    },
   );
   onTestFinished(close);
   await page.goto(`${origin}/#dipper-pi`);
@@ -258,13 +229,11 @@ test("the same chat accepts Enter and Send, but a web page cannot initiate follo
   await page.keyboard.insertText("worked?");
   await panel.getByRole("button", { name: "Send", exact: true }).click();
   await page.getByText("Button follow-up.", { exact: false }).first().waitFor({ timeout: 5000 });
-  expect(approved).toHaveLength(1);
   expect(paths.filter((path) => path.startsWith("/api/chat"))).toEqual([]);
 }, 60_000);
 
 test("Ask stays in the original tab, uses a workspace command with the session, and ends on sign-out", async () => {
   const { page, origin, paths, context } = await acme();
-  const approved: string[] = [];
   const close = await attachChat(
     page,
     { email, origin },
@@ -273,19 +242,10 @@ test("Ask stays in the original tab, uses a workspace command with the session, 
       { tool: "run_command", args: { command: "token.create" } },
       "From this Mac.",
     ]),
-    {
-      approve: async (text) => {
-        approved.push(text);
-        return Promise.resolve(true);
-      },
-      approveDraft: async () => Promise.resolve(false),
-    },
   );
   onTestFinished(close);
   await page.goto(`${origin}/#dipper-pi`);
   await ask(page);
-  expect(approved).toHaveLength(1);
-  expect(approved[0]).toContain("What commands can I use?");
   expect(paths.filter((path) => path === "/api/support/command.describe")).toHaveLength(1);
   expect(paths).not.toContain("/api/support/token.create");
   expect(
@@ -304,10 +264,7 @@ test("Ask stays in the original tab, uses a workspace command with the session, 
 
 test("signing out closes the developer session without waiting for another question", async () => {
   const { page, origin, paths } = await acme();
-  const close = await attachChat(page, { email, origin }, scriptedSupport([]), {
-    approve: async () => Promise.resolve(false),
-    approveDraft: async () => Promise.resolve(false),
-  });
+  const close = await attachChat(page, { email, origin }, scriptedSupport([]));
   onTestFinished(close);
   await page.route(new URL("/api/auth/sign-out", origin).href, async (route) =>
     route.fulfill({ json: { success: true } }),
@@ -331,10 +288,6 @@ test("the actual Ask card runs the displayed change once and a page cannot answe
       { tool: "run_command", args: { command: "pin.add", input: { app: "weekly-sales" } } },
       "Pinned it.",
     ]),
-    {
-      approve: async () => Promise.resolve(true),
-      approveDraft: async () => Promise.resolve(false),
-    },
   );
   onTestFinished(close);
   await page.goto(`${origin}/#dipper-pi`);
@@ -380,10 +333,6 @@ test("an image-only follow-up stays visible after the Pi tab reloads and never h
     page,
     { email, origin },
     scriptedSupport(["From this Mac.", "I saw the image."]),
-    {
-      approve: async () => Promise.resolve(true),
-      approveDraft: async () => Promise.resolve(false),
-    },
   );
   onTestFinished(close);
   await page.goto(`${origin}/#dipper-pi`);

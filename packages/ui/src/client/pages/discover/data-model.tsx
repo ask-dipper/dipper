@@ -55,6 +55,7 @@ function Setup({ model }: Props) {
     <div className="grid justify-items-start gap-2">
       <Button
         disabled={action.busy}
+        data-dipper-launch=""
         onClick={() => {
           action.run(launch);
         }}

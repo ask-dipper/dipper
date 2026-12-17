@@ -295,6 +295,7 @@ function TemplateButtons({
           type="button"
           variant="secondary"
           disabled={disabled}
+          data-dipper-launch=""
           onClick={() => {
             close();
             chat.ask({

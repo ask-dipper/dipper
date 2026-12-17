@@ -351,6 +351,7 @@ function HeadingActions({
         <Button
           size="sm"
           variant="outline"
+          data-dipper-launch=""
           onClick={() => {
             const link = mentionTag({
               kind: "note",

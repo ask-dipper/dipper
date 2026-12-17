@@ -70,5 +70,8 @@ if (native) {
 const files = await install(homedir(), target, model);
 console.log("In Chrome, open chrome://extensions, enable Developer mode and choose Load unpacked.");
 console.log(files.extension);
+console.log(
+  "Only use trusted workspaces. The PI tab can send data to OpenAI on your subscription and save drafts without Mac confirmation.",
+);
 console.log("Use the Dipper Pi extension to open Ask. Only send from the tab marked PI.");
 console.log(`To remove native access, delete ${files.registration}`);

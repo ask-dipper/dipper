@@ -58,7 +58,6 @@ test("each Mac chat keeps its own model and refuses unlisted models", async () =
     },
     workspace: {
       check: async () => Promise.resolve(),
-      approveDraft: async () => Promise.resolve(false),
       post: async () =>
         Promise.resolve({
           email,

@@ -16,7 +16,6 @@ it("reopens an explicit support read as the signed-in person and keeps it out of
       }
       return Promise.resolve();
     },
-    approveDraft: async () => Promise.resolve(false),
     post: async (name: string) => {
       sent.push(name);
       return Promise.resolve(

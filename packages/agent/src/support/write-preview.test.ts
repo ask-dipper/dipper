@@ -30,7 +30,6 @@ async function agents({
   const hosted = await contextFor(config, email, { name: "chat" });
   const workspace: Workspace = {
     check: async () => Promise.resolve(),
-    approveDraft: async () => Promise.resolve(false),
     post: async (name, input) =>
       supportOperation({ ...hosted, weekStart: weekStart ?? hosted.weekStart }, name, input),
   };

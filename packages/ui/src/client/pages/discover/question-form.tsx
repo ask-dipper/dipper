@@ -161,6 +161,7 @@ function QuestionActions({
         chat && (
           <Button
             variant="secondary"
+            data-dipper-launch=""
             onClick={() => {
               close();
               chat.ask({

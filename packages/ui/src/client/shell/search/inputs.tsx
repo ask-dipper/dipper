@@ -95,6 +95,11 @@ export function ActionInputs({ action, inputs, onDone }: ActionInputsProps): Rea
         <input
           // A fresh box for each question, which takes the keyboard as it appears.
           key={at}
+          data-dipper-launch={
+            last && action.id.startsWith("skill:") && (!input.required || text.trim() !== "")
+              ? ""
+              : undefined
+          }
           autoFocus
           value={text}
           onChange={(event) => {

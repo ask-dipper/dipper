@@ -9,11 +9,6 @@ import { localChat } from "./chat.ts";
 import { subscriptions } from "./events.ts";
 import { sessionGuard, type Target } from "./site.ts";
 
-export interface Dialogs {
-  readonly approve: (message: string, model?: string) => Promise<boolean>;
-  readonly approveDraft: (name: string, input: string) => Promise<boolean>;
-}
-
 const Review = Type.Object({ review: Type.String() }, { additionalProperties: false });
 const Paused = Type.Object({ type: Type.Literal("pause") });
 const Connected = Type.Object({ type: Type.Literal("connect") });
@@ -21,7 +16,7 @@ const Request = Type.Object({
   type: Type.Literal("page"),
   id: Type.String({ maxLength: 64 }),
   // Set only by the isolated content script, outside the page-supplied data.
-  fromComposer: Type.Optional(Type.Boolean()),
+  fromComposer: Type.Optional(Type.Union([Type.Boolean(), Type.Literal("opening")])),
   choice: Type.Optional(Type.String()),
   data: Type.Union([
     Type.Object({
@@ -164,11 +159,9 @@ function workspace(
   target: Target,
   site: ReturnType<typeof workspaceRequests>,
   check: () => Promise<void>,
-  dialogs: Dialogs,
 ): SupportWorkspace {
   return {
     check,
-    approveDraft: dialogs.approveDraft,
     post: async (name, input, options) => {
       const { confirmed, ...details } = options ?? {};
       const body = { expected: target.email, input, ...details };
@@ -185,20 +178,18 @@ function workspace(
 export async function supportSession(
   target: Target,
   open: Parameters<SupportWindow>[0],
-  dialogs: Dialogs,
   send: Send,
 ): Promise<Session> {
   const site = workspaceRequests(send);
   const connection = access(target, site, send);
   const { check } = connection;
-  const remote = workspace(target, site, check, dialogs);
+  const remote = workspace(target, site, check);
   const agent = await open(remote);
   const chat = localChat({
     agent,
     post: remote.post,
     email: target.email,
     check,
-    approve: dialogs.approve,
   });
   const events = subscriptions(agent, target.email, check);
   const reply = respond(chat, events, connection, send);

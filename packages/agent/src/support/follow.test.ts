@@ -30,7 +30,6 @@ test("developer chat does not mark a conversation as waiting for a run it cannot
     models,
     workspace: {
       check: async () => Promise.resolve(),
-      approveDraft: async () => Promise.resolve(false),
       post: async (name) => {
         if (name === "__profile") {
           return Promise.resolve({

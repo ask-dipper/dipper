@@ -44,20 +44,18 @@ interface Chat {
   readonly post: SupportWorkspace["post"];
   readonly email: string;
   readonly check: () => Promise<void>;
-  readonly approve: (message: string, model?: string) => Promise<boolean>;
 }
 
 function pageOf(page: PageContext = {}): PageContext {
   // Keep the selected app controls and workbook context. Query strings and
-  // unrelated form fields never belong in an approved developer prompt.
+  // unrelated form fields never belong in a developer prompt.
   const { title, app, hub, selected, inputs, workbook } = page;
   const safe = maskContacts({ title, app, hub, ...(app ? { selected, inputs, workbook } : {}) });
   return Value.Check(PageContext, safe) ? safe : {};
 }
 
-// The first successful send grants this conversation only, in this native host.
-// Requests from a different page cannot grant themselves the next turn.
-type Approvals = Map<string, Map<string, string>>;
+// Successful sends are idempotent within this native host.
+type Receipts = Map<string, Map<string, string>>;
 
 function requestOf(body: Ask) {
   const { typed: _typed, page, ...rest } = body;
@@ -66,8 +64,6 @@ function requestOf(body: Ask) {
 
 type Submission = ReturnType<typeof requestOf>;
 
-// Ask the signed-in workspace only for the selected version. The native prompt
-// shows the next check. The agent validates access again after approval.
 async function selectedLead(chat: Chat, id: string, selection: NonNullable<Ask["working"]>) {
   const reply = await chat.post("working.resume", selection, { conversation: id });
   if (
@@ -81,68 +77,28 @@ async function selectedLead(chat: Chat, id: string, selection: NonNullable<Ask["
   if (selection.id !== result.id || selection.version !== result.version) {
     return undefined;
   }
-  const { topic, next, date, expiresAt } = result;
-  return { topic, next, date, expiresAt };
-}
-
-function previewOf(
-  { images, files, text, page, node, bar, preview, withoutNote }: Submission,
-  working: Awaited<ReturnType<typeof selectedLead>>,
-): string {
-  const attachments = images?.map(({ mimeType }) => mimeType);
-  const names = files?.map(({ name }) => name);
-  return JSON.stringify(
-    {
-      text,
-      page,
-      node,
-      bar,
-      preview,
-      withoutNote,
-      working,
-      images: attachments,
-      files: names,
-    },
-    null,
-    2,
-  );
-}
-
-async function confirmMessage(chat: Chat, id: string, submission: Submission) {
-  const detail = await chat.agent.get(chat.email, id);
-  if (!detail) {
-    return failure("not_found", "Start a new conversation on this Mac.");
-  }
-  const { working } = submission;
-  const lead = working && (await selectedLead(chat, id, working));
-  if (working && !lead) {
-    return failure("not_found", "Reopen the working note in your workspace chat to check access.");
-  }
-  const preview = previewOf(submission, lead);
-  return (await chat.approve(preview, detail.model))
-    ? ({ ok: true } as const)
-    : failure("forbidden", "You cancelled this chat on your Mac.");
+  return result;
 }
 
 async function submit(
   chat: Chat,
-  approvals: Approvals,
+  receiptsByChat: Receipts,
   id: string,
   message: Submission,
   fingerprint: string,
 ): Promise<Envelope> {
-  const accepted = approvals.get(id);
-  if (!accepted || message.working) {
-    const confirmation = await confirmMessage(chat, id, message);
-    if (!confirmation.ok) {
-      return confirmation;
-    }
+  const accepted = receiptsByChat.get(id);
+  if (!accepted && !(await chat.agent.get(chat.email, id))) {
+    return failure("not_found", "Start a new conversation on this Mac.");
+  }
+  if (message.working && !(await selectedLead(chat, id, message.working))) {
+    return failure("not_found", "Reopen the working note in your workspace chat to check access.");
   }
   await chat.check();
   await chat.agent.send(chat.email, id, message);
   const receipts = accepted ?? new Map<string, string>();
   receipts.set(message.requestId, fingerprint);
-  approvals.set(id, receipts);
+  receiptsByChat.set(id, receipts);
   return done();
 }
 
@@ -153,29 +109,33 @@ function isMessage(body: unknown): body is Ask {
   );
 }
 
-function sender(chat: Chat, approvals: Approvals) {
+function sender(chat: Chat, receiptsByChat: Receipts) {
   let pending = false;
-  return async (id: string, body: unknown, fromComposer: boolean): Promise<Envelope> => {
+  return async (
+    id: string,
+    body: unknown,
+    fromComposer: boolean | "opening",
+  ): Promise<Envelope> => {
     if (!isMessage(body)) {
       return failure("invalid_input", "A message needs text, an image or a CSV file.");
     }
     const { requestId } = body;
     const submission = requestOf(body);
-    const accepted = approvals.get(id);
+    const accepted = receiptsByChat.get(id);
     const fingerprint = createHash("sha256").update(JSON.stringify(submission)).digest("hex");
     const previous = accepted?.get(requestId);
     if (previous !== undefined) {
       return previous === fingerprint ? done() : unsupported;
     }
-    if (accepted && !fromComposer) {
-      return failure("forbidden", "Use Enter or Send in the Ask box to continue this Pi chat.");
+    if (fromComposer === false || (accepted && fromComposer === "opening")) {
+      return failure("forbidden", "Send this message from the PI tab.");
     }
     if (pending) {
-      return failure("conflict", "Finish the open Mac confirmation first.");
+      return failure("conflict", "Wait for the previous message to send.");
     }
     pending = true;
     try {
-      return await submit(chat, approvals, id, submission, fingerprint);
+      return await submit(chat, receiptsByChat, id, submission, fingerprint);
     } finally {
       pending = false;
     }
@@ -184,7 +144,7 @@ function sender(chat: Chat, approvals: Approvals) {
 
 async function conversation(
   { agent, email }: Chat,
-  approvals: Approvals,
+  receiptsByChat: Receipts,
   id: string,
   method: string,
   body: unknown,
@@ -199,7 +159,7 @@ async function conversation(
     if (!(await agent.remove(email, id))) {
       return unsupported;
     }
-    approvals.delete(id);
+    receiptsByChat.delete(id);
     return done();
   }
   if (method === "PATCH" && Value.Check(Update, body)) {
@@ -338,18 +298,18 @@ async function control(chat: Chat, id: string, action: string): Promise<Envelope
 }
 
 function actions(chat: Chat) {
-  const approvals: Approvals = new Map();
-  const send = sender(chat, approvals);
+  const receiptsByChat: Receipts = new Map();
+  const send = sender(chat, receiptsByChat);
   return async (
     id: string,
     action: string,
     method: string,
     body: unknown,
-    fromComposer: boolean,
+    fromComposer: boolean | "opening",
     choice?: string,
   ): Promise<Envelope> => {
     if (action === "") {
-      return conversation(chat, approvals, id, method, body);
+      return conversation(chat, receiptsByChat, id, method, body);
     }
     if (method === "GET") {
       return readAction(chat, id, action);
@@ -357,7 +317,7 @@ function actions(chat: Chat) {
     if (method !== "POST") {
       return unsupported;
     }
-    if (action === "answers" && approvals.has(id)) {
+    if (action === "answers" && receiptsByChat.has(id)) {
       return answerCard(chat, id, body, choice);
     }
     if (action === "messages") {
@@ -422,7 +382,7 @@ export function localChat(chat: Chat) {
     method: string,
     path: string,
     body: unknown = {},
-    fromComposer = false,
+    fromComposer: boolean | "opening" = false,
     choice?: string,
   ): Promise<Envelope> => {
     try {

@@ -92,7 +92,6 @@ async function open(replies?: Workspace["post"]) {
         }
         return Promise.resolve();
       },
-      approveDraft: async (name) => Promise.resolve(name === "draft.check"),
       post,
     },
   });
@@ -353,7 +352,6 @@ test("an account-specific provider failure stays out of the browser and never fa
     workspace: {
       check: async () => Promise.resolve(),
       post: fixtureSite(async () => Promise.reject(new Error("Unexpected command"))),
-      approveDraft: async () => Promise.resolve(false),
     },
   });
   onTestFinished(async () => agent.close());
@@ -386,7 +384,6 @@ test.each([true, false])(
     );
     const backend = workspaceBackend({
       check: async () => Promise.resolve(),
-      approveDraft: async () => Promise.resolve(false),
       post: async (name, input) => supportOperation(hosted, name, input),
     });
     const owner = await backend.contextOf(email);

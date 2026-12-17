@@ -66,7 +66,13 @@ function Label({ app, gaps, promoteAll }: SketchBarProps): ReactNode {
       <span>{label.says}</span>
       <Counts app={app} gaps={gaps} />
       {promoteAll === undefined || !ready ? null : (
-        <Button type="button" variant="outline" size="xs" onClick={promoteAll}>
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          data-dipper-launch=""
+          onClick={promoteAll}
+        >
           Promote all
         </Button>
       )}

@@ -59,6 +59,7 @@ export function NewExample({ category, close }: Props): ReactNode {
           Write it here
         </Button>
         <Button
+          data-dipper-launch=""
           onClick={() => {
             close();
             chat.ask({

@@ -18,20 +18,12 @@ const page = { type: "page", id: "1", data: { method: "GET", path: "/api/chat" }
 test("only the verified isolated-world session can start developer chat", async () => {
   const replies: object[] = [];
   let ready = Promise.withResolvers<object>();
-  const session = await supportSession(
-    target,
-    scriptedSupport([]),
-    {
-      approve: async () => Promise.resolve(false),
-      approveDraft: async () => Promise.resolve(false),
-    },
-    (message) => {
-      replies.push(message);
-      if (!("type" in message && message.type === "ready")) {
-        ready.resolve(message);
-      }
-    },
-  );
+  const session = await supportSession(target, scriptedSupport([]), (message) => {
+    replies.push(message);
+    if (!("type" in message && message.type === "ready")) {
+      ready.resolve(message);
+    }
+  });
   onTestFinished(session.close);
   const reply = async (facts: unknown) => {
     const read = await ready.promise;

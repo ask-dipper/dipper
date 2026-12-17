@@ -511,6 +511,7 @@ export function AskBox(props: AskBoxProps): ReactNode {
   });
   return (
     <div
+      data-dipper-composer=""
       {...dropOn(attached.add)}
       className={cn(
         "relative flex min-w-0 flex-col rounded-[22px] border bg-card p-1.5 pl-4 shadow-card focus-within:border-line-strong",

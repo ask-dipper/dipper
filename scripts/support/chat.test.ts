@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from "bun:test";
+import { expect, onTestFinished, spyOn, test } from "bun:test";
 import { scriptedAgent } from "@dipper/agent/testing";
 import { localChat } from "./chat.ts";
 
@@ -12,8 +12,8 @@ async function fixture(lead?: object) {
     replies: ["From this Mac.", "A follow-up.", "Another answer."],
   });
   onTestFinished(async () => agent.close());
-  const control = { approved: false, active: true };
-  const prompts: string[] = [];
+  const control = { active: true };
+  const sent = spyOn(agent, "send");
   const check = async () => {
     if (!control.active) {
       throw new Error("signed out");
@@ -32,25 +32,25 @@ async function fixture(lead?: object) {
     agent,
     email,
     check,
-    approve: async (text) => {
-      prompts.push(text);
-      return Promise.resolve(control.approved);
-    },
   });
   const { id } = await agent.create(email);
   const path = `${base}/${id}`;
-  return { chat, path, agent, id, control, prompts, posts };
+  return { chat, path, agent, id, control, sent, posts };
 }
 
 test("a temporary Pi chat refuses to import an unavailable investigation", async () => {
-  const { chat, path, control, prompts } = await fixture();
-  control.approved = true;
+  const { chat, path, sent } = await fixture();
   const working = { id: "working:00000000-1234-1234-1234-123456789abc", version: 1 };
-  const reply = await chat("POST", `${path}/messages`, {
-    text: "Resume",
-    requestId: "lead",
-    working,
-  });
+  const reply = await chat(
+    "POST",
+    `${path}/messages`,
+    {
+      text: "Resume",
+      requestId: "lead",
+      working,
+    },
+    "opening",
+  );
   expect(reply).toMatchObject({
     ok: false,
     error: {
@@ -58,10 +58,10 @@ test("a temporary Pi chat refuses to import an unavailable investigation", async
       message: "Reopen the working note in your workspace chat to check access.",
     },
   });
-  expect(prompts).toHaveLength(0);
+  expect(sent).not.toHaveBeenCalled();
 });
 
-test("shows the selected next step at local approval without sending a hosted transcript", async () => {
+test("submits only the selected working reference, not a hosted transcript", async () => {
   const working = { id: "working:00000000-1234-1234-1234-123456789abc", version: 1 };
   const lead = {
     ...working,
@@ -80,21 +80,25 @@ test("shows the selected next step at local approval without sending a hosted tr
     createdAt: "2026-12-10T12:00:00Z",
     expiresAt: "2026-12-17T12:00:00Z",
   };
-  const { chat, path, agent, id, prompts, posts } = await fixture(lead);
-  const reply = await chat("POST", `${path}/messages`, {
-    text: "Resume",
-    requestId: "lead",
-    working,
-  });
-  expect(reply.ok).toBe(false);
-  expect(prompts[0]).toContain("Compare processing dates");
-  expect(prompts[0]).not.toContain("private-id");
+  const { chat, path, sent, posts } = await fixture(lead);
+  sent.mockResolvedValueOnce(undefined);
+  const reply = await chat(
+    "POST",
+    `${path}/messages`,
+    {
+      text: "Resume",
+      requestId: "lead",
+      working,
+    },
+    "opening",
+  );
+  expect(reply.ok).toBe(true);
   expect(posts).toMatchObject([{ name: "working.resume", input: working }]);
-  expect((await agent.get(email, id))?.history).toHaveLength(0);
+  expect(sent.mock.calls[0]?.[2]).toEqual({ text: "Resume", requestId: "lead", page: {}, working });
 });
 
-test("local developer chat confirms the opening message, deduplicates replays and keeps answers in memory", async () => {
-  const { chat, path, agent, id, control, prompts } = await fixture();
+test("local developer chat deduplicates replays and keeps answers in memory", async () => {
+  const { chat, path, agent, id, sent } = await fixture();
   expect(await chat("GET", "/api/chat")).toMatchObject({
     ok: true,
     result: { available: true, images: true },
@@ -106,51 +110,32 @@ test("local developer chat confirms the opening message, deduplicates replays an
   };
   expect((await chat("POST", `${path}/messages`, ask)).ok).toBe(false);
   expect((await agent.get(email, id))?.history).toHaveLength(0);
-  control.approved = true;
   const second = { ...ask, requestId: "second" };
-  expect((await chat("POST", `${path}/messages`, second)).ok).toBe(true);
+  expect((await chat("POST", `${path}/messages`, second, "opening")).ok).toBe(true);
   await agent.idle(email, id);
   await chat("POST", `${path}/messages`, second);
-  expect(prompts).toHaveLength(2);
-  expect(prompts[0]).toContain("What changed?");
-  expect(prompts[0]).toContain("Orders");
-  expect(prompts[0]).not.toContain("private");
-  expect(prompts[0]).not.toContain("hidden");
+  expect(sent.mock.calls[0]?.[2].page).toEqual({ title: "Orders" });
   expect(JSON.stringify(await chat("GET", path))).toContain("From this Mac.");
   expect(
     (await agent.get(email, id))?.history.filter((item) => item.type === "person"),
   ).toHaveLength(1);
 });
 
-test("only an approved chat accepts a follow-up from the composer without asking again", async () => {
-  const { chat, path, agent, id, control, prompts } = await fixture();
+test("opening messages and follow-ups require a user action, not a Mac prompt", async () => {
+  const { chat, path, agent, id, control } = await fixture();
   const send = async (text: string, fromComposer = true) =>
     chat("POST", `${path}/messages`, { text, requestId: text }, fromComposer);
-  expect((await send("Cancelled")).ok).toBe(false);
-  control.approved = true;
+  expect((await send("Unattended opening", false)).ok).toBe(false);
   expect((await send("First")).ok).toBe(true);
   await agent.idle(email, id);
-  control.approved = false;
   expect((await send("Unattended", false)).ok).toBe(false);
   expect((await send("Follow up")).ok).toBe(true);
   await agent.idle(email, id);
   expect((await send("Follow up", false)).ok).toBe(true);
-  expect(prompts).toHaveLength(2);
-  const other = await agent.create(email);
   expect(
-    (
-      await chat(
-        "POST",
-        `${base}/${other.id}/messages`,
-        {
-          text: "First in another chat",
-          requestId: "First",
-        },
-        true,
-      )
-    ).ok,
+    (await chat("POST", `${path}/messages`, { text: "Wrong chat", requestId: "new" }, "opening"))
+      .ok,
   ).toBe(false);
-  expect(prompts).toHaveLength(3);
   control.active = false;
   expect((await send("After sign-out")).ok).toBe(false);
   expect(
@@ -159,7 +144,7 @@ test("only an approved chat accepts a follow-up from the composer without asking
 });
 
 test("other routes, attachments, unapproved messages, and an ended session cannot start a turn", async () => {
-  const { chat, path, control, prompts, agent, id } = await fixture();
+  const { chat, path, control, agent, id } = await fixture();
   for (const input of [
     { text: "What?" },
     { text: "", requestId: "a" },
@@ -174,15 +159,13 @@ test("other routes, attachments, unapproved messages, and an ended session canno
   control.active = false;
   expect((await chat("POST", `${path}/messages`, { text: "Hi", requestId: "e" })).ok).toBe(false);
   expect((await agent.get(email, id))?.history).toHaveLength(0);
-  expect(prompts).toEqual([]);
 });
 
 test("uses the model's image support and keeps an uploaded image in the local chat", async () => {
-  const { chat, path, control, agent, id, prompts } = await fixture();
-  control.approved = true;
+  const { chat, path, agent, id } = await fixture();
   const images = [{ mimeType: "image/png", base64: "iVBORw0KGgoAAAANSUhEUg==" }];
   expect(
-    (await chat("POST", `${path}/messages`, { text: "", requestId: "image", images })).ok,
+    (await chat("POST", `${path}/messages`, { text: "", requestId: "image", images }, true)).ok,
   ).toBe(true);
   await agent.idle(email, id);
   const detail = await agent.get(email, id);
@@ -193,16 +176,13 @@ test("uses the model's image support and keeps an uploaded image in the local ch
     ok: true,
     result: images[0],
   });
-  expect(prompts[0]).toContain("image/png");
-  expect(prompts[0]).not.toContain("iVBOR");
 });
 
 test("only the selected local answer can be rated and the transcript stays on the Mac", async () => {
-  const { chat, path, agent, id, control, posts } = await fixture();
-  control.approved = true;
+  const { chat, path, agent, id, posts } = await fixture();
   const rating = { rating: "up", comment: "Helpful." };
   expect((await chat("POST", `${path}/feedback/0`, rating)).ok).toBe(false);
-  await chat("POST", `${path}/messages`, { text: "Private question", requestId: "one" });
+  await chat("POST", `${path}/messages`, { text: "Private question", requestId: "one" }, true);
   await agent.idle(email, id);
   expect((await chat("GET", `${path}/answers/unknown/png`)).ok).toBe(false);
   expect((await chat("POST", `${path}/feedback/1`, rating)).ok).toBe(false);
