@@ -7,8 +7,14 @@ commands, hosts chat, and serves external MCP is [packages/server](../server/AGE
 
 ## Before you build
 
-- Show the user a mockup before you build a new screen or change how one looks: a Storybook story
-  or screenshots of two or three options. Build once they pick one.
+- Follow [.agents/skills/visual-demo/SKILL.md](../../.agents/skills/visual-demo/SKILL.md) for visual
+  work:
+  - **Visual changes to existing UI**: spin up a hot-reload dev UI demo (`pnpm web` or `pnpm demo`)
+    first, share its live URL, and finish with a visual review guide telling the user where to look
+    and what states to check.
+  - **Prototyping or exploration**: always build a prototype in Storybook under
+    `src/client/prototypes/`, start `pnpm storybook`, and walk the user through the stories and
+    options before building for real.
 - Use the `--theme-*` tokens in `src/client/styles.css` and the components in `src/client/components/`
   before writing new ones. Table cells align to the top.
 
