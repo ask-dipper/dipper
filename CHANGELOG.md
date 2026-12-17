@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Chat keeps the dotted underline on metric names, not numbers. Hover over a number to see its source. New replies use currency symbols and fewer decimals. Upgrade step: none.
+
 - Chat no longer asks who a new app is for before building it. It starts from what you asked to see, and offers sharing at the end. Upgrade step: none.
 
 - Removed optional Jev opening command discovery (`DIPPER_JEV_DISCOVERY`, `pnpm support --jev`, the preload activity line, and eval discovery variants). The base TypeSafe/Jev client, automatic write checks, and `grading: jev` eval grading remain. Upgrade step: remove `DIPPER_JEV_DISCOVERY` from `.env` if set, and reinstall `pnpm support` without `--jev` if you enabled it on macOS.

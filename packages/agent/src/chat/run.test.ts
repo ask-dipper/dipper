@@ -66,6 +66,7 @@ describe("a run", () => {
     expect(result).toMatch(
       /<\/tool-result>\s*<set-rules set="query">\nQuoting numbers:.*value:q3f9a1/s,
     );
+    expect(result).toContain("20,610.10 → $20,610");
     expect(sharedRules()).not.toContain("value:q3f9a1");
     // The chat keeps the rows under that name, to check the numbers the answer quotes.
     const query = { name, rows: [{ "sales.net_revenue": 41_200 }], asOf: null };

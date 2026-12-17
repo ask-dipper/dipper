@@ -1,4 +1,4 @@
-// A number the agent quotes from a query (concept/chat.md#numbers): highlighted words that open a
+// A number the agent quotes from a query (concept/chat.md#numbers): numbers that open a
 // card saying where the number is from, and plain words when it isn't the stored value.
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "bun:test";
@@ -55,6 +55,16 @@ function answer(text: string): void {
 beforeAll(loadMarkdown);
 
 describe("a number tag", () => {
+  it("underlines the metric definition but not its linked value", () => {
+    answer(`[Net revenue](metric:${REVENUE}) was [$41,250](value:q3f9a1/0/${REVENUE}).`);
+    expect(
+      screen.getByRole("button", { name: "Net revenue" }).classList.contains("underline"),
+    ).toBe(true);
+    expect(screen.getByRole("button", { name: "$41,250" }).classList.contains("underline")).toBe(
+      false,
+    );
+  });
+
   it("leaves a number that isn't the stored value, or points at nothing, as plain words", () => {
     answer(
       `Online made [$52,000](value:q3f9a1/0/${REVENUE}), retail [$9,800](value:q3f9a1/7/${REVENUE}), wholesale [$3](value:q0/0/${REVENUE}).`,

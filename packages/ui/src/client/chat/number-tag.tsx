@@ -1,4 +1,4 @@
-// A number the agent quoted from a query (concept/chat.md#numbers): its words, highlighted, with a
+// A number the agent quoted from a query (concept/chat.md#numbers): its words, with a
 // card that says which metric it is, the row it is from, the query, and the "as of" time. A tag
 // whose words aren't the stored value, or that points at nothing, shows as its words alone.
 import { createContext, useContext, type ReactNode } from "react";
@@ -6,7 +6,7 @@ import { AsOfTime } from "../components/as-of-time.tsx";
 import { columnLabel, formatCell } from "../data/format.ts";
 import { PLAIN_LOOK, useAnswerTools } from "./answer-tools.ts";
 import { TagCard, useMetrics } from "../components/metric-card.tsx";
-import { CARD_WORDS } from "./metric-tag.tsx";
+import { NUMBER_WORDS } from "./metric-tag.tsx";
 import { quotedAt, saysQuoted, splitsOf, type Queries, type Quoted } from "./numbers.ts";
 
 const NONE: Queries = new Map();
@@ -79,7 +79,7 @@ export function NumberTag({ at, says: words, children }: NumberTagProps): ReactN
     return children;
   }
   const button = (
-    <button type="button" data-quoted={at} className={CARD_WORDS}>
+    <button type="button" data-quoted={at} className={NUMBER_WORDS}>
       {children}
     </button>
   );
