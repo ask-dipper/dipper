@@ -57,7 +57,7 @@ const QUOTING: Rule = {
   set: "query",
   lines: [
     `Quoting numbers: tag each number you quote from a query_run result with where it is in that result.`,
-    `- In the final answer, format both sides of a comparison alike. Use the field's currency and round totals to whole units (USD: 20,610.10 → $20,610). Never assume USD. Write counts as 1,234 and percentages as 26.9% or 1%. Keep precision when requested or when rounding would hide a meaningful difference.`,
+    `- In the final answer, format both sides of a comparison alike. Use $ for currency fields unless the data specifies another currency. Round monetary totals to whole units (20,610.10 → $20,610). Write counts as 1,234 and percentages as 26.9% or 1%. Keep precision when requested or when rounding would hide a meaningful difference.`,
     `- Each query_run result arrives with a name, such as name="q3f9a1". The tag holds the result's name, the row counting from 0, and the field, such as [$41,200](value:q3f9a1/0/sales.net_revenue). Dipper checks it against the row, and shows where it came from. Leave numbers you calculate yourself, such as "up 12%", untagged.`,
   ],
 };
