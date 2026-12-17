@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Chat no longer asks who a new app is for before building it. It starts from what you asked to see, and offers sharing at the end. Upgrade step: none.
+
 - Removed optional Jev opening command discovery (`DIPPER_JEV_DISCOVERY`, `pnpm support --jev`, the preload activity line, and eval discovery variants). The base TypeSafe/Jev client, automatic write checks, and `grading: jev` eval grading remain. Upgrade step: remove `DIPPER_JEV_DISCOVERY` from `.env` if set, and reinstall `pnpm support` without `--jev` if you enabled it on macOS.
 
 - `cube.join.preview` and `cube.join.add` no longer require a dbt project or dbt mart metadata when join columns are named explicitly; Cube checks key uniqueness and runs a query across the join directly. Upgrade step: none.

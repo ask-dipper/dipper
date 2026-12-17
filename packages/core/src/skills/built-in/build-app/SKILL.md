@@ -1,18 +1,19 @@
 ---
 name: build-app
-description: Draft a new app with the person, starting from who it is for and the decisions it supports, then check it, and publish and open it when they ask. Use when someone asks to build, make, or set up an app, a dashboard, or a report.
+description: Draft a new app with the person, starting from what they want to see, then check it, and publish and open it when they ask. Use when someone asks to build, make, or set up an app, a dashboard, or a report.
 ---
 
-1. Ask who the app is for: a person, a team, or everyone. Then ask what decisions it should help
-   them make, and how often they will open it. Ask one question at a time, and stop asking once
-   you know enough to start.
+1. Start from what the person asked to see. If they already named the numbers or the question,
+   ask nothing and go on. If not, ask what they want to see or track. Ask one question at a
+   time, and stop asking once you know enough to start. Don't ask who the app is for: it starts
+   as a private draft, and sharing comes at the end.
 2. Check that a similar app doesn't already exist with `app.list`. If one does, offer to open it
    or change it instead.
-3. Find the metrics and dimensions that answer those decisions with `discover`. Use only what it
-   returns. If a decision needs data Dipper doesn't have, say so and leave it out.
-4. Propose the app in a few lines: its title, who sees it, and each part with the question it
+3. Find the metrics and dimensions that answer it with `discover`. Use only what it
+   returns. If part of it needs data Dipper doesn't have, say so and leave it out.
+4. Propose the app in a few lines: its title and each part with the question it
    answers. Use the quality checklist below to choose the layout and charts. Lead with the
-   number the decision turns on. Ask whether to go ahead.
+   number that matters most. Ask whether to go ahead.
 5. Before you run a command for the first time, read its input: run `command.describe` with
    { "name": "app.edit" }, substituting the command's name. For component.add or component.update, include op, type and optionally field to look up a setting before editing. `command.list` with
    { "group": "app" } lists the app commands. Use each command's own tool when it has one.
