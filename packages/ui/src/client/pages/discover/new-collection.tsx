@@ -113,6 +113,7 @@ export function NewCollection({
           <Button
             type="button"
             variant="ghost"
+            data-dipper-launch=""
             onClick={() => {
               close();
               chat.ask({

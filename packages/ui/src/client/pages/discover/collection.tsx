@@ -40,6 +40,7 @@ function ListLinks({ list }: { list: Checklist }) {
           <Button
             size="sm"
             variant="ghost"
+            data-dipper-launch=""
             onClick={() => {
               chat.ask(resume(list));
             }}

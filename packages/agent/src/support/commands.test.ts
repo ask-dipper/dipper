@@ -1,13 +1,11 @@
-// Only the local developer can approve a draft. Even a tool call crafted by the model
-// cannot reach unrelated commands via the signed-in browser.
+// A tool call crafted by the model cannot reach unrelated commands via the signed-in browser.
 import { expect, test } from "bun:test";
 import { commandsOn } from "@dipper/core";
 import { supportCommand, supportCommands, type Workspace } from "./commands.ts";
 
 function fixture() {
-  const changes: string[] = [];
   const sent: string[] = [];
-  const control = { allowed: false, active: true, result: { ok: true, result: {} } };
+  const control = { active: true, result: { ok: true, result: {} } };
   const workspace: Workspace = {
     check: async () => {
       if (!control.active) {
@@ -15,16 +13,12 @@ function fixture() {
       }
       return Promise.resolve();
     },
-    approveDraft: async (name, input) => {
-      changes.push(`${name} ${input}`);
-      return Promise.resolve(control.allowed);
-    },
     post: async (name, input) => {
       sent.push(`${name} ${JSON.stringify(input)}`);
       return Promise.resolve(control.result);
     },
   };
-  return { workspace, control, changes, sent };
+  return { workspace, control, sent };
 }
 
 const draft = { app: "sales", title: "Sales" };
@@ -36,7 +30,7 @@ test("developer chat takes its entire catalog from Ask, including browser and ch
 });
 
 test("the signed-in browser can describe and run view actions without changing external MCP", async () => {
-  const { workspace, changes, sent } = fixture();
+  const { workspace, sent } = fixture();
   const profile = commandsOn({ name: "mcp", profile: "developer", scope: "write" });
   expect(profile.some(({ name }) => name === "view.set")).toBe(false);
   for (const name of ["view.set", "view.open"]) {
@@ -58,7 +52,6 @@ test("the signed-in browser can describe and run view actions without changing e
     'view.set {"mode":"light","accent":"ocean"}',
     'view.open {"page":"app","app":"weekly-sales"}',
   ]);
-  expect(changes).toEqual([]);
 });
 
 test("even an approved routine can only start in a new workspace chat", async () => {
@@ -78,7 +71,7 @@ test("even an approved routine can only start in a new workspace chat", async ()
 });
 
 test("refuses credentials, non-chat surfaces and unconfirmed changes locally", async () => {
-  const { workspace, changes, sent } = fixture();
+  const { workspace, sent } = fixture();
   for (const name of [
     "token.create",
     "source.key.set",
@@ -99,29 +92,19 @@ test("refuses credentials, non-chat surfaces and unconfirmed changes locally", a
   }
   expect((await supportCommand(workspace, "app.create", { ...draft, extra: 1 })).ok).toBe(false);
   expect(sent).toEqual([]);
-  expect(changes).toEqual([]);
 });
 
-test("only submits the exact draft after local approval and a fresh identity check", async () => {
-  const { workspace, control, changes, sent } = fixture();
+test("submits a draft without a Mac prompt only while signed in", async () => {
+  const { workspace, control, sent } = fixture();
+  expect((await supportCommand(workspace, "app.create", draft)).ok).toBe(true);
+  expect(sent).toEqual(['app.create {"app":"sales","title":"Sales"}']);
+  control.active = false;
   expect((await supportCommand(workspace, "app.create", draft)).ok).toBe(false);
-  expect(changes).toEqual(['app.create {"app":"sales","title":"Sales"}']);
-  expect(sent).toEqual([]);
-  control.allowed = true;
-  await supportCommand(workspace, "app.create", draft);
-  expect(sent).toEqual(changes.slice(0, 1));
-  const signOut = async () => {
-    control.active = false;
-    return Promise.resolve(true);
-  };
-  expect(
-    (await supportCommand({ ...workspace, approveDraft: signOut }, "app.create", draft)).ok,
-  ).toBe(false);
   expect(sent).toHaveLength(1);
 });
 
 test("returns server denials and masks contact details in both answers and errors", async () => {
-  const { workspace, control, changes, sent } = fixture();
+  const { workspace, control, sent } = fixture();
   control.result = { ok: true, result: { apps: [{ title: "Look up guest@example.org" }] } };
   const answer = await supportCommand(workspace, "app.list", {});
   expect(JSON.stringify(answer)).toContain("Look up [email]");
@@ -141,7 +124,6 @@ test("returns server denials and masks contact details in both answers and error
     ok: false,
     error: { code: "forbidden", message: "No access for [email]" },
   });
-  expect(changes).toEqual([]);
   expect(sent).toEqual(["app.list {}"]);
 });
 

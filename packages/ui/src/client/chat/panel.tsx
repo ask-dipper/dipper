@@ -108,6 +108,7 @@ function Empty({ starters: startersFor, onPick }: EmptyProps): ReactNode {
           {starters.map((starter) => (
             <button
               key={starter}
+              data-dipper-next={starter}
               type="button"
               onClick={() => {
                 onPick(starter);
@@ -698,7 +699,7 @@ export function ChatPanel({
     <aside
       ref={panel}
       aria-label="Ask Dipper"
-      data-dipper-chat={chat.current}
+      data-dipper-chat={chat.current ?? ""}
       style={edges.style}
       // Takes the keyboard out of the ask box, so letters are G keys again.
       tabIndex={-1}

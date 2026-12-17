@@ -261,6 +261,7 @@ function AskWhy({ title, onAsk }: AskWhyProps): ReactNode {
   return (
     <button
       type="button"
+      data-dipper-next={`Why did ${title} change?`}
       onClick={() => {
         onAsk({ text: `Why did ${title} change?` });
       }}

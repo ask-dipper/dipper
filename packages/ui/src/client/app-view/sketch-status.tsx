@@ -126,7 +126,13 @@ function Actions({ promoteAll, add, close }: ActionsProps): ReactNode {
   return (
     <div className="flex flex-wrap gap-2">
       {promoteAll === undefined ? null : (
-        <Button type="button" variant="outline" size="xs" onClick={then(promoteAll)}>
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          data-dipper-launch=""
+          onClick={then(promoteAll)}
+        >
           Promote all
         </Button>
       )}

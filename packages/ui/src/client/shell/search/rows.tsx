@@ -60,6 +60,13 @@ export function SearchRow({ row, onPick, selected }: SearchRowProps): ReactNode 
   const { icon, title, note, keys } = partsOf(row);
   return (
     <CommandItem
+      data-dipper-launch={
+        row.kind === "action" &&
+        row.action.id.startsWith("skill:") &&
+        (row.action.inputs?.length ?? 0) === 0
+          ? ""
+          : undefined
+      }
       value={rowKey(row)}
       onSelect={() => {
         onPick(row);
@@ -95,6 +102,7 @@ interface AskRowProps {
 export function AskRow({ value, question, onPick, selected }: AskRowProps): ReactNode {
   return (
     <CommandItem
+      data-dipper-next={question}
       value={value}
       onSelect={onPick}
       className="group relative isolate gap-3 rounded-lg px-3 py-2 text-[13.5px] data-[selected=true]:bg-transparent"

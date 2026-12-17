@@ -31,6 +31,7 @@ export function AskButton({
       variant={variant}
       size="sm"
       className={cn("mt-1", className)}
+      data-dipper-next={request}
       onClick={() => {
         ask({ text: request });
       }}

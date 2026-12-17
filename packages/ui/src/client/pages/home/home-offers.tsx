@@ -219,7 +219,14 @@ function Row({ thing, words, isNew, onPress, onHide }: RowProps): ReactNode {
         {done ? null : <span className="text-[13px] text-fg-2">{about}</span>}
       </span>
       {done ? null : (
-        <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={onPress}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="shrink-0"
+          data-dipper-next={"sends" in words.press ? words.press.sends : undefined}
+          onClick={onPress}
+        >
           {action}
         </Button>
       )}

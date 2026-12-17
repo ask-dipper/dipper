@@ -129,6 +129,7 @@ function SettingsItems(props: { app: MenuApp; show: (kind: DialogKind) => () => 
 }
 
 interface ItemProps {
+  readonly startsChat?: boolean;
   readonly icon: LucideIcon;
   readonly onSelect: () => void;
   readonly destructive?: boolean;
@@ -137,6 +138,7 @@ interface ItemProps {
 }
 
 export function Item({
+  startsChat = false,
   icon: Icon,
   onSelect,
   destructive = false,
@@ -146,6 +148,7 @@ export function Item({
   return (
     <DropdownMenuItem
       className={MENU_ITEM}
+      data-dipper-launch={startsChat ? "" : undefined}
       variant={destructive ? "destructive" : "default"}
       onSelect={onSelect}
       disabled={disabled}

@@ -52,6 +52,7 @@ function Manage({ example, close }: Props) {
         <Button
           size="sm"
           variant="ghost"
+          data-dipper-launch=""
           onClick={() => {
             close();
             chat.ask({

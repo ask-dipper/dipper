@@ -93,6 +93,7 @@ function DraftActions({ draft, skill, close, review }: Draft & Props & { review:
         chat && (
           <Button
             variant="secondary"
+            data-dipper-launch=""
             onClick={() => {
               close();
               chat.ask({

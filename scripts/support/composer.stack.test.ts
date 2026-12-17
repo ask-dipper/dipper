@@ -39,7 +39,7 @@ test("reads metric decorations, mentions, skills and paragraph breaks without ch
   expect(await editor.innerHTML()).toBe(unchanged);
 });
 
-test("only a matching, one-time, trusted send can continue the approved chat", async () => {
+test("only a matching, one-time, trusted send can open or continue a chat", async () => {
   const { page, editor } = await composer();
   const capture = await page.evaluateHandle<ReturnType<typeof composerSends>>(
     `(${composerSends.toString()})(${record.toString()},${composerText.toString()},${clickAction.toString()},${editorAction.toString()},${attached.toString()},${gesture.toString()})`,
@@ -79,4 +79,24 @@ test("only a matching, one-time, trusted send can continue the approved chat", a
   expect(await take("two", "Visible")).toBe(false);
   expect(await take("one", "Visible")).toBe(true);
   expect(await take("one", "Visible")).toBe(false);
+  await page.evaluate(() => {
+    document.body.innerHTML =
+      '<button>Unrelated</button><button data-dipper-launch>Ask in chat</button><button data-dipper-next="Orders">Starter</button>';
+  });
+  await page.getByText("Unrelated").click();
+  expect(await take("new", "Unattended")).toBe(false);
+  await page.getByText("Starter").click();
+  expect(await take("new", "Substituted")).toBe(false);
+  await page.getByText("Ask in chat").click();
+  expect(await take("new", "Question")).toBe("opening");
+  expect(await take("new", "Question")).toBe(false);
+  await page.evaluate(() => {
+    document.body.innerHTML = "<input data-dipper-launch>";
+  });
+  const answer = page.getByRole("textbox");
+  await answer.fill("Sales");
+  await answer.click();
+  expect(await take("skill", "Unattended")).toBe(false);
+  await answer.press("Enter");
+  expect(await take("skill", "/why-did-this-change Sales")).toBe("opening");
 });

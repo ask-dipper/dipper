@@ -26,7 +26,6 @@ export interface Workspace {
   /** Verify the signed-in browser is still on the expected support account. */
   readonly check: () => Promise<void>;
   readonly post: (name: string, input: object, options?: CommandOptions) => Promise<unknown>;
-  readonly approveDraft: (name: string, json: string) => Promise<boolean>;
 }
 
 export const supportCommands = commandsOn({ name: "chat" });
@@ -148,14 +147,9 @@ async function sendCommand(
   try {
     const copy = structuredClone(input);
     await workspace.check();
-    if (command.draft === true && !asks) {
-      if (!(await workspace.approveDraft(name, JSON.stringify(copy)))) {
-        return failure("forbidden", "The person declined this draft. Do not retry it.");
-      }
-      await workspace.check();
-    }
-    const approved = command.draft === true || asks;
-    const result = await workspace.post(name, copy, { ...options, confirmed: approved });
+    // The Mac redeems draft tickets automatically. Only Ask permissions need a person.
+    const needsTicket = command.draft === true || asks;
+    const result = await workspace.post(name, copy, { ...options, confirmed: needsTicket });
     await workspace.check();
     return answer(name, result, keep);
   } catch {

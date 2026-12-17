@@ -66,6 +66,7 @@ function Setup({ example, close }: Props) {
     <>
       <Button
         disabled={action.busy}
+        data-dipper-launch=""
         onClick={() => {
           action.run(async () => {
             const current = await exampleApi.get(example.id);

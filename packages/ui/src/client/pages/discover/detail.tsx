@@ -73,6 +73,7 @@ function Primary({ item, close }: { item: Listing; close: () => void }) {
     <div className="grid justify-items-start gap-2">
       <Button
         disabled={!item.ready || !chat || action.busy}
+        data-dipper-launch=""
         onClick={() => {
           action.run(async () => {
             const fresh = await catalogueApi.get(item.id);
