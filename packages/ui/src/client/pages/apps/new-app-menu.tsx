@@ -1,0 +1,107 @@
+// The New app menu on the Apps page (concept/interface.md, "Apps page"): one menu for editors to
+// start a dashboard, a spreadsheet, or a full-page driver tree.
+import {
+  ChevronDownIcon,
+  GitForkIcon,
+  LayoutGridIcon,
+  PlusIcon,
+  SheetIcon,
+  type LucideIcon,
+} from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Button } from "../../../vendor/shadcn/button.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../../vendor/shadcn/dropdown-menu.tsx";
+import { cn } from "../../../vendor/shadcn/utils.ts";
+import type { Api } from "../../api.ts";
+import { MENU, MENU_ITEM } from "../../components/more-menu.tsx";
+import { usePageChat } from "../../page-chat.ts";
+import { NewSpreadsheet, NewSpreadsheetDialog } from "./new-spreadsheet.tsx";
+
+const NEW_DASHBOARD = "I'd like to make a new dashboard. Ask me what it should show.";
+const NEW_DRIVER_TREE =
+  "I'd like to make a new driver tree app as a single full-page driver tree. Ask me which metric to break down and how.";
+
+interface MenuChoiceProps {
+  readonly icon: LucideIcon;
+  readonly label: string;
+  readonly description: string;
+  readonly onSelect: () => void;
+}
+
+function MenuChoice({ icon: Icon, label, description, onSelect }: MenuChoiceProps): ReactNode {
+  return (
+    <DropdownMenuItem className={cn(MENU_ITEM, "items-start py-2")} onSelect={onSelect}>
+      <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-fg-3" />
+      <span className="flex flex-col gap-0.5">
+        <span className="font-medium leading-tight text-foreground">{label}</span>
+        <span className="text-[12px] leading-snug text-fg-3">{description}</span>
+      </span>
+    </DropdownMenuItem>
+  );
+}
+
+/**
+ * Single New app menu for editors. Dashboard and Driver tree start a conversation with the agent;
+ * Spreadsheet opens the dialog to create a blank workbook directly. Without a chat, falls back to
+ * the plain New spreadsheet button.
+ */
+export function NewAppMenu({ create }: { readonly create: Api["createWorkbook"] }): ReactNode {
+  const ask = usePageChat()?.ask;
+  const [spreadsheetOpen, setSpreadsheetOpen] = useState(false);
+
+  if (ask === undefined) {
+    return <NewSpreadsheet create={create} />;
+  }
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" size="sm" className="gap-1.5">
+            <PlusIcon aria-hidden="true" className="size-4" />
+            New app
+            <ChevronDownIcon aria-hidden="true" className="size-3.5 opacity-75" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" sideOffset={6} className={cn(MENU, "w-72")}>
+          <MenuChoice
+            icon={LayoutGridIcon}
+            label="Dashboard"
+            description="Charts and KPIs on a grid"
+            onSelect={() => {
+              ask({ text: NEW_DASHBOARD });
+            }}
+          />
+          <MenuChoice
+            icon={SheetIcon}
+            label="Spreadsheet"
+            description="Formulas and live warehouse tabs"
+            onSelect={() => {
+              setSpreadsheetOpen(true);
+            }}
+          />
+          <MenuChoice
+            icon={GitForkIcon}
+            label="Driver tree"
+            description="Break down a metric by its drivers"
+            onSelect={() => {
+              ask({ text: NEW_DRIVER_TREE });
+            }}
+          />
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <NewSpreadsheetDialog
+        open={spreadsheetOpen}
+        onClose={() => {
+          setSpreadsheetOpen(false);
+        }}
+        create={create}
+      />
+    </>
+  );
+}
