@@ -31,6 +31,8 @@ describe("formatNumber", () => {
     expect(formatNumber(-1234.567)).toBe("-1,235");
     expect(formatNumber(123.456)).toBe("123.46");
     expect(decimalsOf(undefined, {}, 4156.32)).toBe(0);
+    expect(formatNumber(999.996)).toBe("1,000");
+    expect(decimalsOf(undefined, {}, 999.996)).toBe(0);
     expect(formatTick(1_234_000, "currency")).toBe("$1.2M");
   });
 

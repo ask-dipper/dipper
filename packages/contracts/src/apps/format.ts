@@ -100,24 +100,19 @@ function defaultDigits(style: Style, compact: boolean): number {
   return style === "percent" ? 1 : 2;
 }
 
-/** Amounts of money from this size up are written in whole dollars unless a component sets decimals. */
+/** Thresholds for whole units when the component sets no decimal places. */
 const WHOLE_DOLLARS_FROM = 100;
+const WHOLE_NUMBERS_FROM = 1000;
 
 /** Round large numbers to units and currency from $100 to dollars. */
 function useWholeUnits(style: Style, compact: boolean, value: number): boolean {
-  if (style === "number") {
-    return !compact && Math.abs(value) >= 1000;
-  }
-  return (
-    style === "currency" &&
-    !compact &&
-    Math.round(Math.abs(value) * 100) >= WHOLE_DOLLARS_FROM * 100
-  );
+  const threshold = style === "currency" ? WHOLE_DOLLARS_FROM : WHOLE_NUMBERS_FROM;
+  return !compact && style !== "percent" && Math.round(Math.abs(value) * 100) >= threshold * 100;
 }
 
 /**
  * How many digits after the point a format writes at most: its own, or its style's usual. Given
- * the value, it says so for that value, since an amount of $100 or more has no cents.
+ * the value, account for whole units from $100 for currency and 1,000 for plain numbers.
  */
 export function decimalsOf(format?: string, set: NumberFormat = {}, value?: number): number {
   const style = set.style ?? styleOf(format);
@@ -139,7 +134,7 @@ const FORMATTERS = new Map<string, Intl.NumberFormat>();
 /**
  * Writes numbers in the model's format: currency, percent (a fraction such as 0.25), or plain.
  * What a component sets replaces that part of it. Unless it sets decimals, an amount of $100 or
- * more is written in whole dollars, such as $41,280, and a smaller one with cents, such as $12.50.
+ * more is written in whole dollars, and plain numbers from 1,000 in whole units.
  */
 export function numberFormatter(
   format?: string,
