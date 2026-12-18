@@ -52,14 +52,15 @@ export function useInsertFocus(
 ): SendOp | undefined {
   const added = useRef<string | undefined>(undefined);
   const send = useCallback<SendOp>(
-    async (op) => {
+    async (...args) => {
+      const [op] = args;
       if (
         op.op === "component.add" &&
         (op.component.type === "markdown" || op.component.type === "section")
       ) {
         added.current = op.component.id;
       }
-      await edit?.(op);
+      await edit?.(...args);
     },
     [edit],
   );

@@ -3,24 +3,17 @@
 import { randomUUID } from "node:crypto";
 import { personOf } from "../access/person.ts";
 import type { Context } from "../command.ts";
+import { inTurn } from "../in-turn.ts";
 import type { OverviewWriter } from "../notes/writer.ts";
 import { alertsCrossed, ceilingCheck } from "./caps.ts";
 import { monthIn, type LedgerTotals, type UsageLedger } from "./ledger.ts";
 
-const queues = new Map<string, Promise<undefined>>();
-export async function withWriter<T>(libraryDir: string, run: () => Promise<T>): Promise<T> {
-  const previous = queues.get(libraryDir);
-  const ready = Promise.withResolvers<undefined>();
-  queues.set(libraryDir, ready.promise);
-  try {
-    await previous;
-    return await run();
-  } finally {
-    ready.resolve(undefined);
-    if (queues.get(libraryDir) === ready.promise) {
-      queues.delete(libraryDir);
-    }
-  }
+export async function withWriter<T>(
+  libraryDir: string,
+  run: () => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  return inTurn(`writer:${libraryDir}`, signal, run);
 }
 
 export async function atLimit(ctx: Context, ledger: UsageLedger): Promise<boolean> {

@@ -63,11 +63,12 @@ function dependencies(app: App, sources: DataComponent[]) {
 
 async function audience(ctx: Context, members: string[]) {
   const policies = policyNamesOf(ctx.person).toSorted();
+  const meta = await visibleMeta(ctx);
   const allowed = await loadMembers(ctx.cube, policies);
   if (members.some((name) => !allowed.has(name))) {
     throw new CommandError("forbidden", "You don't have access to all the data in this summary.");
   }
-  const hidden = maskedMembers(await visibleMeta(ctx), ctx.person.scopes);
+  const hidden = maskedMembers(meta, ctx.person.scopes);
   return { policies, masked: members.filter((member) => hidden.has(member)) };
 }
 

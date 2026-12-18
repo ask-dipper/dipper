@@ -133,6 +133,7 @@ it("summarizes Acme's chart in a private draft with real rows and a Chromium cap
     const calls: Parameters<SummaryWriter["generate"]>[0][] = [];
     const summaryWriter: SummaryWriter = {
       model: "test/fast",
+      supportsImages: true,
       generate: async (input) => {
         calls.push(input);
         return Promise.resolve({

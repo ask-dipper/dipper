@@ -12,15 +12,17 @@ export function summaryWriter(
   name: string,
   alert?: SummaryWriter["alert"],
 ): SummaryWriter {
+  const model = writerModel(models, name);
+  const supportsImages = model?.input.includes("image") ?? false;
   return {
     model: name,
+    supportsImages,
     ...(alert === undefined ? {} : { alert }),
     generate: async ({ prompt, data, images }) => {
-      const model = writerModel(models, name);
       if (!model || !model.input.includes("text")) {
         throw new Error("The fast model is unavailable for app summaries.");
       }
-      const screenshots = model.input.includes("image")
+      const screenshots = supportsImages
         ? images.map((image): ImageContent => ({
             type: "image",
             mimeType: "image/jpeg",

@@ -121,9 +121,10 @@ export function commandRoutes(
     if (refuseRenderCommand(person, name, input, response)) {
       return;
     }
-    // A write can have a committed change to finish or restore after its caller leaves.
-    const running =
-      commandDefinition(name)?.effects === "read" ? stopOnClose(context, response) : context;
+    // A normal write may have a committed change to finish. Summaries can stop until
+    // generation starts, then finish booking and saving the paid result.
+    const canStop = name === "app.summary" || commandDefinition(name)?.effects === "read";
+    const running = canStop ? stopOnClose(context, response) : context;
     const answer = await runCommand(name, input, running);
     if (!response.closed) {
       await sendReply(request, response, name, answer);

@@ -31,6 +31,7 @@ const input = {
 it("sends the brief and labeled evidence to the fast model once, without tools or retries", async () => {
   const { models, provider } = setup();
   const writer = summaryWriter(models, "faux/fast/vision");
+  expect(writer.supportsImages).toBe(true);
   provider.setResponses([
     ({ messages }, options, _state, model) => {
       expect(model.id).toBe("fast/vision");
@@ -69,7 +70,9 @@ it("omits screenshots for a text model and still accounts for a failed reply", a
       return fauxAssistantMessage("Private provider error", { stopReason: "error" });
     },
   ]);
-  const { text, usage } = await summaryWriter(models, "faux/text").generate(input);
+  const writer = summaryWriter(models, "faux/text");
+  expect(writer.supportsImages).toBe(false);
+  const { text, usage } = await writer.generate(input);
   expect(text).toBe("");
   expect(usage.inputTokens).toBeGreaterThan(0);
   expect(usage.costUsd).toBeGreaterThan(0);
@@ -78,8 +81,8 @@ it("omits screenshots for a text model and still accounts for a failed reply", a
 
 it("does not fall back to another model if the fast model is unavailable", async () => {
   const { models, provider } = setup();
-  expect(await rejectionOf(summaryWriter(models, "faux/missing").generate(input))).toBeInstanceOf(
-    Error,
-  );
+  const writer = summaryWriter(models, "faux/missing");
+  expect(writer.supportsImages).toBe(false);
+  expect(await rejectionOf(writer.generate(input))).toBeInstanceOf(Error);
   expect(provider.state.callCount).toBe(0);
 });

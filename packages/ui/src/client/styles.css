@@ -759,6 +759,16 @@
   }
 }
 
+/* In an export the saved briefing sets its own height. Let its grid rows grow too, so the
+   next card moves down and both the app and component capture include the final paragraph. */
+[data-layout]:has([data-summary-export]) {
+  grid-auto-rows: minmax(var(--row), auto);
+}
+[data-tile]:has([data-summary-export]) {
+  height: auto;
+  min-height: var(--tile-height);
+}
+
 /*
  * What a sketch's placeholder fills its shapes with (concept/apps.md#sketches): the faintest
  * hatch, so a shape reads as a stand-in and never as a value or as a page still loading.

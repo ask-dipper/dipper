@@ -59,7 +59,9 @@ orders with the previous period and flag one change I should investigate.”
 2. Choose **Entire app**, **This section** or **Selected components**. The list
    comes from the dashboard’s data cards, not notes or other summaries. Dipper
    uses their figures, including comparisons. You can also include up to three
-   screenshots to help an AI model that reads images see patterns.
+   screenshots to help an AI model that reads images see patterns. Dipper uses
+   data alone if it can’t take screenshots, the model reads only text, or
+   the viewer doesn’t have permission to see customer contact details.
 3. Choose **When data changes**, **At intervals**, **Daily**, **Weekly** or
    **Manual only**. For example, choose every two days at 08:00 or Fridays at
    15:30. Times follow the workspace clock. For each filter, follow the app

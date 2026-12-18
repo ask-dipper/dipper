@@ -152,7 +152,13 @@ function SummaryCard(props: CardProps): ReactNode {
   );
   return (
     <Frame briefing id={component.id} title={title} status={status}>
-      <SummaryBody component={component} busy={busy} result={result} failed={failed} />
+      <SummaryBody
+        component={component}
+        busy={busy}
+        result={result}
+        failed={failed}
+        cachedOnly={cachedOnly}
+      />
     </Frame>
   );
 }
@@ -202,9 +208,19 @@ function SummaryBody({
   busy,
   result,
   failed,
-}: Props & { busy: boolean; result: DynamicSummaryResult; failed: boolean }): ReactNode {
+  cachedOnly,
+}: Props & {
+  busy: boolean;
+  result: DynamicSummaryResult;
+  failed: boolean;
+  cachedOnly: boolean;
+}): ReactNode {
   return (
-    <div data-fit className="flex h-full flex-col gap-2 overflow-auto wrap-anywhere">
+    <div
+      data-fit
+      data-summary-export={cachedOnly || undefined}
+      className="flex h-full flex-col gap-2 overflow-auto wrap-anywhere"
+    >
       <FixedLabels component={component} />
       {failed ? (
         <p role="alert" className="text-xs text-bad">

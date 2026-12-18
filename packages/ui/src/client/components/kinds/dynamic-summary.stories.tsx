@@ -46,12 +46,13 @@ function Sales({
   ...props
 }: Pick<AppViewProps, "api" | "theme"> & { editing: boolean }): ReactNode {
   const [app, setApp] = useState(sales);
-  const edit: SendOp = async (op) => {
+  const edit: SendOp = async (op, onSaved) => {
     if (op.op === "component.update" && Array.isArray(app.layout)) {
       setApp({
         ...app,
         layout: app.layout.map((card) => (card.id === op.id ? updated(card, op.set) : card)),
       });
+      onSaved?.();
     }
     return Promise.resolve();
   };

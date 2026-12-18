@@ -19,17 +19,17 @@ export function useOptimisticEdits<T extends object>(
     latest.current = { saved, edit };
   });
   const send = useCallback<SendOp>(
-    async (op) => {
+    async (...args) => {
       const { saved: current, edit: write } = latest.current;
       if (write === undefined) {
         return;
       }
-      const next = preview(now.current ?? current, op);
+      const next = preview(now.current ?? current, args[0]);
       if (next === undefined) {
         return;
       }
       if (next === "send directly") {
-        await write(op);
+        await write(...args);
         return;
       }
       const push = (value: T | undefined): void => {
@@ -46,7 +46,7 @@ export function useOptimisticEdits<T extends object>(
         }
       };
       // The caller reports failures. A failed write must not leave later edits waiting.
-      const sent = idle ? write(op) : tail.current.then(async () => write(op));
+      const sent = idle ? write(...args) : tail.current.then(async () => write(...args));
       tail.current = sent.then(settled, settled);
       await tail.current;
     },

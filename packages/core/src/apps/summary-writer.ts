@@ -4,6 +4,7 @@ import type { LedgerTotals } from "../usage/ledger.ts";
 /** One app briefing on the workspace's fast model. The caller books its usage. */
 export interface SummaryWriter extends Pick<OverviewWriter, "alert"> {
   readonly model: string;
+  readonly supportsImages: boolean;
   generate(input: {
     readonly prompt: string;
     readonly data: string;

@@ -3,9 +3,11 @@ import type { Context } from "../command.ts";
 import { cubeForRequest } from "../cube/request.ts";
 import { todayIn } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
+import { callerStopped } from "../in-turn.ts";
 import { changeLibrary, records } from "../library/db.ts";
 import { maskContacts, seesContacts } from "../privacy/mask.ts";
 import { reportCoverage } from "../query/coverage.ts";
+import { within } from "../upstream.ts";
 import { atLimit, bookGeneration, withWriter } from "../usage/generation.ts";
 import type { UsageLedger } from "../usage/ledger.ts";
 import { hashOf } from "./drafts/replay.ts";
@@ -33,6 +35,8 @@ type Entry = Static<typeof Entry>;
 const summaries = records("app-summary", Type.Array(Entry));
 const RETRY_MS = 5 * 60_000;
 const FAILED = "The summary couldn't refresh. Try again.";
+// Leave room for the 30s model call, booking, and the final access check before a web request times out.
+const PREPARE_MS = 105_000;
 
 function saved(ctx: Context, { slot, key }: SummaryView) {
   return summaries.find(ctx, slot)?.find((row) => row.key === key);
@@ -64,8 +68,13 @@ interface Generation {
 
 async function compose(job: Generation, data: string): Promise<string> {
   const { ctx, view, target, writer, ledger } = job;
-  const images = await summaryImages(ctx, view);
+  const images = writer.supportsImages ? await summaryImages(ctx, view) : [];
   await checkSummaryView(ctx, target, view);
+  // Chat may have used up the remaining budget while the browser drew the charts.
+  await checkBudget(job);
+  if (ctx.signal?.aborted === true) {
+    throw callerStopped(ctx.signal.reason);
+  }
   const contacts = seesContacts(ctx.person.scopes);
   const prompt = contacts ? view.summary.prompt : maskContacts(view.summary.prompt);
   const answer = await writer.generate({ prompt, data, images });
@@ -109,12 +118,18 @@ function currentCoverage(ctx: Context, prior: Entry, revision: string | null) {
   );
 }
 
+async function checkBudget({ ctx, ledger }: Generation) {
+  if (await atLimit(ctx, ledger)) {
+    throw new CommandError("not_set_up", "This month's AI limit has been reached.");
+  }
+}
+
 async function update(
   job: Generation,
   previous: Entry | undefined,
   force: boolean,
 ): Promise<Entry> {
-  const { ctx, view, ledger } = job;
+  const { ctx, view } = job;
   const checkedAt = ctx.now().toISOString();
   const { key } = view;
   const { asOf, revision, prior } = await freshness(job, previous, force);
@@ -129,9 +144,7 @@ async function update(
   if (prior?.fingerprint === fingerprint && prior.revision === observed) {
     return { ...prior, checkedAt };
   }
-  if (await atLimit(ctx, ledger)) {
-    throw new CommandError("not_set_up", "This month's AI limit has been reached.");
-  }
+  await checkBudget(job);
   const text = await compose(job, data);
   if (!text) {
     throw new CommandError("upstream", FAILED);
@@ -146,16 +159,19 @@ async function update(
   };
 }
 
-async function generate(job: Generation, force: boolean): Promise<DynamicSummaryResult> {
+async function generate(
+  job: Generation,
+  previous: Entry | undefined,
+  force: boolean,
+): Promise<DynamicSummaryResult> {
   const { ctx, view, target } = job;
-  const previous = saved(ctx, view);
-  if (previous && !force && !due(ctx, view, previous)) {
-    return display(previous);
-  }
   let next: Entry;
   try {
     next = await update(job, previous, force);
   } catch (error) {
+    if (ctx.signal?.aborted === true) {
+      throw callerStopped(ctx.signal.reason);
+    }
     if (
       error instanceof CommandError &&
       !["upstream", "not_set_up", "invalid_input"].includes(error.code)
@@ -174,8 +190,22 @@ async function generate(job: Generation, force: boolean): Promise<DynamicSummary
       problem,
     };
   }
-  await checkSummaryView(ctx, target, view);
+  // Once the call is paid, save its result even if the viewer left in the meantime.
+  const { signal: _signal, ...finish } = ctx;
+  await checkSummaryView(finish, target, view);
   return next === previous ? display(next) : save(ctx, view, next);
+}
+
+/** A refresh that finished while we waited already satisfies a retry, even a forced one. */
+async function whenReady(job: Generation, seen: Entry | undefined, force: boolean) {
+  const { ctx, view, target } = job;
+  const latest = saved(ctx, view);
+  const refreshed = latest?.updatedAt !== seen?.updatedAt && latest?.problem === undefined;
+  if (latest && (refreshed || (!force && !due(ctx, view, latest)))) {
+    await checkSummaryView(ctx, target, view);
+    return display(latest);
+  }
+  return generate(job, latest, force);
 }
 
 /** Opening an app and the background timer take the same path. A render only reads, so
@@ -185,7 +215,11 @@ export async function dynamicResult(
   target: SummaryTarget,
   mode: "saved" | "open" | "refresh",
 ): Promise<DynamicSummaryResult> {
-  const ctx = { ...context, cube: cubeForRequest(context.cube) };
+  const ctx = {
+    ...context,
+    signal: within(PREPARE_MS, context.signal),
+    cube: cubeForRequest(context.cube),
+  };
   const view = await summaryView(ctx, target);
   const previous = saved(ctx, view);
   if (mode === "saved" || (mode === "open" && previous && !due(ctx, view, previous))) {
@@ -198,7 +232,10 @@ export async function dynamicResult(
   if (!writer || libraryDir === undefined || !ledger) {
     return display(previous, "A fast AI model isn't available for this summary.");
   }
-  return withWriter(libraryDir, async () =>
-    generate({ ctx, view, target, ledger, writer }, mode === "refresh"),
+  const job = { ctx, view, target, ledger, writer };
+  return withWriter(
+    libraryDir,
+    async () => whenReady(job, previous, mode === "refresh"),
+    ctx.signal,
   );
 }

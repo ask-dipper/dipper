@@ -40,7 +40,7 @@ beforeEach(() => {
 
 it("configures a new full-width summary before asking for any data or writing a draft", async () => {
   const before: App = { ...app, layout: [orders] };
-  const editApp = sentOps(app);
+  const editApp = sentOps(app).mockRejectedValueOnce(new ApiError("Could not add this summary."));
   const load = read();
   render(<AppPage id="sales" api={pageApi({ editApp, summary: load }, before)} />);
   await startEditing();
@@ -65,8 +65,45 @@ it("configures a new full-width summary before asking for any data or writing a 
       context: ["orders"],
     },
   });
+  await screen.findByText("Could not add this summary.");
+  expect(screen.getByLabelText("Prompt")).toHaveProperty("value", "Explain the change.");
+  expect(screen.getByRole("checkbox", { name: "Orders" })).toHaveProperty("checked", true);
+  expect(load).not.toHaveBeenCalled();
+  fireEvent.click(apply);
   await screen.findByText("Three orders");
+  expect(screen.queryByLabelText("Prompt")).toBeNull();
+  expect(load).toHaveBeenCalledTimes(1);
   expect(load.mock.calls[0]?.[0]).toMatchObject({ app: "sales", component: "brief", draft: true });
+});
+
+it("keeps staged settings after a refused edit and closes only after a successful retry", async () => {
+  const pending = Promise.withResolvers<ReturnType<typeof draftView>>();
+  const editApp = sentOps(app).mockImplementationOnce(async () => pending.promise);
+  const load = read();
+  render(<AppPage id="sales" api={pageApi({ summary: load, editApp }, app)} />);
+  await screen.findByText("Three orders");
+  await startEditing();
+  const menu = within(await menuOf("Highlights"));
+  fireEvent.change(menu.getByLabelText("Prompt"), { target: { value: "Explain orders." } });
+  fireEvent.click(menu.getByLabelText("Include chart screenshots with data"));
+  const apply = menu.getByRole("button", { name: "Apply and refresh" });
+  fireEvent.click(apply);
+  expect(apply).toHaveProperty("disabled", true);
+  pending.reject(new ApiError("The selected source is no longer available."));
+  await screen.findByText("The selected source is no longer available.");
+  expect(screen.getByLabelText("Prompt")).toHaveProperty("value", "Explain orders.");
+  expect(menu.getByLabelText("Include chart screenshots with data")).toHaveProperty(
+    "checked",
+    true,
+  );
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(apply).toHaveProperty("disabled", false);
+  fireEvent.click(apply);
+  await waitFor(() => {
+    expect(screen.queryByLabelText("Prompt")).toBeNull();
+  });
+  expect(editApp).toHaveBeenCalledTimes(2);
+  expect(editApp.mock.calls[1]?.[1]).toEqual(editApp.mock.calls[0]?.[1]);
 });
 
 it("lists the same automatic titles as the cards and tells duplicate names apart", async () => {
@@ -117,7 +154,8 @@ it("keeps the answer while refreshing, marks it stale, and clears it on lost acc
     .mockImplementationOnce(async () => next.promise)
     .mockRejectedValueOnce(new ApiError("No access.", { code: "restricted" }));
   render(<AppPage id="sales" api={pageApi({ summary: load }, app)} />);
-  await screen.findByText("Three orders");
+  const answer = await screen.findByText("Three orders");
+  expect(answer.closest("[data-summary-export]")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
   expect(load.mock.calls[1]?.[0]).toMatchObject({ refresh: true });
   expect(screen.getByText("Updating…")).toBeDefined();
@@ -191,6 +229,21 @@ it("keeps fixed inputs stable and drops the previous answer when its prompt chan
   rerender(show("Second", "UK"));
   expect(screen.queryByText(/Order change/)).toBeNull();
   expect(load).toHaveBeenCalledTimes(2);
+});
+
+it("lays out the last paragraph of a saved briefing for export without a refresh", async () => {
+  window.history.replaceState(null, "", "/apps/sales?summaryCached=1");
+  const text = `${"Orders rose in the North.\n\n".repeat(30)}Check the South next.`;
+  const load = read().mockResolvedValue({ ...result, text });
+  const { container } = render(<AppPage id="sales" api={pageApi({ summary: load }, app)} />);
+  const end = await screen.findByText("Check the South next.");
+  expect(end.closest("[data-summary-export]")).not.toBeNull();
+  expect(end.closest('[data-component="brief"]')).not.toBeNull();
+  await waitFor(() => {
+    expect(container.querySelector("[data-app][data-ready]")).not.toBeNull();
+  });
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(load.mock.calls[0]?.[0]).toMatchObject({ cachedOnly: true });
 });
 
 it("exports only a cached answer and marks an empty cache as drawn", async () => {

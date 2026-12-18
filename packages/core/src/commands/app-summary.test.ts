@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { findPerson } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { coverageReply } from "../cube/fake.ts";
 import { runDueSummaries } from "../apps/summary-pass.ts";
@@ -68,6 +69,7 @@ async function setup(settings = "    refresh: { kind: manual }\n") {
     ledger,
     summaryWriter: {
       model: "example/fast",
+      supportsImages: true,
       generate: async (input) => {
         calls.push(input);
         return Promise.resolve({ text: "**123 orders**", usage });
@@ -75,6 +77,19 @@ async function setup(settings = "    refresh: { kind: manual }\n") {
     },
   };
   return { ctx, ledger, calls, repo };
+}
+
+async function withImages() {
+  const { ctx, ...setupResult } = await setup("    screenshots: true\n");
+  const access = ACCESS.replace(
+    "role: viewer, groups: [finance]",
+    "role: viewer, groups: [finance], scopes: [pii]",
+  );
+  await writeFile(join(setupResult.repo, "access.yaml"), access);
+  return {
+    ...setupResult,
+    ctx: { ...ctx, person: findPerson(access, ctx.person.email), webUrl: "http://127.0.0.1:5173" },
+  };
 }
 
 describe("dynamic summaries", () => {
@@ -131,6 +146,7 @@ describe("dynamic summaries", () => {
       ...ctx,
       summaryWriter: {
         model: "example/fast",
+        supportsImages: false,
         generate: async () => {
           await writeFile(
             join(repo, "access.yaml"),
@@ -225,6 +241,7 @@ describe("dynamic summaries", () => {
       ...ctx,
       summaryWriter: {
         model: "example/fast",
+        supportsImages: false,
         generate: async () => Promise.reject(new Error("private provider details")),
       },
     };
@@ -239,8 +256,133 @@ describe("dynamic summaries", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it("captures only selected components as the viewer and never generates inside a render", async () => {
+  it("doesn't send unmasked screenshots without contact access", async () => {
     const { ctx, calls } = await setup("    screenshots: true\n");
+    cube.replies.push({
+      ...rows,
+      annotation: {
+        ...rows.annotation,
+        measures: { "orders.count": { title: "Ask someone@example.com", type: "number" } },
+      },
+    });
+    const response = await runCommand("app.summary", request, {
+      ...ctx,
+      webUrl: "http://localhost:5173",
+      capture: async () => Promise.resolve(Buffer.from("someone@example.com")),
+    });
+    expect(response).toEqual(ready);
+    expect(calls[0]?.data).not.toContain("someone@example.com");
+    expect(calls[0]?.images).toEqual([]);
+  });
+
+  it("skips capture for a text-only model and uses rows when Chromium fails", async () => {
+    const { ctx, calls } = await withImages();
+    cube.replies.push(rows, rows);
+    let attempts = 0;
+    const capture = async () => {
+      attempts++;
+      return Promise.reject(new Error("Chromium is missing"));
+    };
+    const summaryWriter = ctx.summaryWriter;
+    if (!summaryWriter) {
+      throw new Error("Expected a writer");
+    }
+    expect(
+      await runCommand("app.summary", request, {
+        ...ctx,
+        capture,
+        summaryWriter: { ...summaryWriter, supportsImages: false },
+      }),
+    ).toEqual(ready);
+    expect(attempts).toBe(0);
+    expect(
+      await runCommand("app.summary", { ...request, refresh: true }, { ...ctx, capture }),
+    ).toEqual(ready);
+    expect(attempts).toBe(1);
+    expect(calls[1]).toMatchObject({ images: [] });
+    expect(calls[1]?.data).toContain("123");
+  });
+
+  it("rechecks the spending ceiling after screenshot capture", async () => {
+    const { ctx, calls, ledger } = await withImages();
+    cube.replies.push(rows);
+    const capture = async () => {
+      await ledger.add({
+        ...usage,
+        person: ctx.person.email,
+        surface: "chat",
+        conversation: "separate",
+        month: "2026-11",
+        at: NOW,
+        model: "test/chat",
+      });
+      return Buffer.from("image");
+    };
+    const response = await runCommand("app.summary", request, {
+      ...ctx,
+      capture,
+      caps: { fairUseUsd: 0.05, ceilingUsd: 0.1 },
+    });
+    expect(response).toHaveProperty("result.problem", "This month's AI limit has been reached.");
+    expect(calls).toHaveLength(0);
+  });
+
+  it("does not generate or cache a failure for a browser that leaves during capture", async () => {
+    const { ctx, calls } = await withImages();
+    cube.replies.push(rows, rows);
+    const stop = new AbortController();
+    const capture = async () => {
+      stop.abort();
+      return Promise.resolve(Buffer.from("image"));
+    };
+    await runCommand("app.summary", request, { ...ctx, capture, signal: stop.signal });
+    expect(calls).toHaveLength(0);
+    expect(await runCommand("app.summary", request, { ...ctx, capture })).toEqual(ready);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("charges simultaneous forced refreshes for the same view only once", async () => {
+    const { ctx, calls } = await setup();
+    cube.replies.push(rows, rows);
+    const retry = async () => runCommand("app.summary", { ...request, refresh: true }, ctx);
+    expect(await Promise.all([retry(), retry()])).toEqual([ready, ready]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("refreshes a KPI when its plotted points change without a change to the total", async () => {
+    const { ctx, calls, repo } = await setup("");
+    cube.members
+      .get("finance")
+      ?.push({ name: "orders.ordered_at", kind: "dimension", type: "time" });
+    await writeFile(
+      join(repo, "apps/sales/app.yaml"),
+      app
+        .replace("  totals:", "  totals:\n    timeDimension: { dimension: orders.ordered_at }")
+        .replace("field: orders.count }", "field: orders.count, sparkline: true }"),
+    );
+    const trend = (values: string[]) => ({
+      annotation: {
+        ...rows.annotation,
+        timeDimensions: { "orders.ordered_at.month": { title: "Month", type: "time" } },
+      },
+      data: values.map((value, index) => ({
+        "orders.ordered_at.month": `2026-${String(index + 10)}-01T00:00:00.000`,
+        "orders.count": value,
+      })),
+    });
+    cube.replies.push(rows, trend(["40", "83"]), rows, trend(["83", "40"]));
+    expect(await runCommand("app.summary", request, ctx)).toEqual(ready);
+    await runCommand("app.summary", request, {
+      ...ctx,
+      now: () => new Date("2026-11-18T14:05:00Z"),
+    });
+    expect(calls[0]?.data).toContain("40");
+    expect(calls[1]?.data).toContain("83");
+    expect(calls[1]?.data).not.toEqual(calls[0]?.data);
+  });
+
+  it("captures only selected components as the viewer and never generates inside a render", async () => {
+    const { ctx, calls } = await withImages();
     const render: Context = { ...ctx, surface: { name: "web", via: "render" } };
     expect(await runCommand("app.summary.get", request, render)).toEqual({
       ok: true,

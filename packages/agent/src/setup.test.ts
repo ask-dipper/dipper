@@ -62,7 +62,19 @@ it("checks recovery files before handing the database to SQLite", async () => {
   expect((await stat(other)).mode & 0o777).toBe(0o644);
 });
 
-it("uses the workspace fast model for app summaries even when chat routing is off", async () => {
+it("defaults hosted app summaries to the OpenAI fast model", async () => {
+  const agent = await openAgent({
+    repoDir: "fixtures/client",
+    cube: { apiUrl: "http://localhost", secret: "test" },
+  });
+  try {
+    expect(agent.summaryWriter?.model).toBe("openai/gpt-6.2-sol");
+  } finally {
+    await agent.close();
+  }
+});
+
+it("honors the workspace fast model for app summaries even with local Codex chat", async () => {
   const repoDir = await dataFolder();
   const config = { repoDir, cube: { apiUrl: "http://localhost", secret: "test" } };
   try {
@@ -71,7 +83,10 @@ it("uses the workspace fast model for app summaries even when chat routing is of
       "timezone: UTC\nmodels: { fast: faux/brief }\n",
     );
     const onAlert = vi.fn();
-    const agent = await openAgent(config, { model: "faux/primary", onAlert });
+    const agent = await openAgent(
+      { ...config, piAuthFile: join(repoDir, "empty.json") },
+      { model: "openai-codex/gpt-6.1-sol", installedModelsOnly: true, onAlert },
+    );
     try {
       expect(agent.summaryWriter?.model).toBe("faux/brief");
       expect(agent.summaryWriter?.alert).toBe(onAlert);
@@ -80,6 +95,42 @@ it("uses the workspace fast model for app summaries even when chat routing is of
     }
   } finally {
     await rm(repoDir, { recursive: true, force: true });
+  }
+});
+
+async function cacheCodexModel(dir: string, id: string) {
+  const [sample] = openaiCodexProvider().getModels();
+  if (!sample) {
+    throw new Error("Missing sample model");
+  }
+  const model = { ...sample, id };
+  await writeFile(
+    join(dir, "models-store.json"),
+    JSON.stringify({ "openai-codex": { lastModified: Date.UTC(2099, 0, 1), models: [model] } }),
+  );
+  return model;
+}
+
+it("defaults app summaries to the fast Codex model in the local web:chat catalog", async () => {
+  const dir = await dataFolder();
+  try {
+    await cacheCodexModel(dir, "gpt-6.2-sol");
+    const agent = await openAgent(
+      {
+        repoDir: "fixtures/client",
+        cube: { apiUrl: "http://localhost", secret: "test" },
+        piAuthFile: join(dir, "empty.json"),
+      },
+      { model: "openai-codex/gpt-6.2-sol", installedModelsOnly: true },
+    );
+    try {
+      expect(agent.summaryWriter?.model).toBe("openai-codex/gpt-6.2-sol");
+      expect(agent.summaryWriter?.supportsImages).toBe(true);
+    } finally {
+      await agent.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });
 
@@ -97,11 +148,11 @@ it("constructs the experiment agent from installed definitions without other pro
         cube: { apiUrl: "http://localhost:4000/cubejs-api/v1", secret: "test" },
         piAuthFile: join(dir, "empty.json"),
       },
-      { model: "openai-codex/gpt-6.1-sol", installedModelsOnly: true },
+      { model: "openai-codex/gpt-6-astra", installedModelsOnly: true },
     );
     try {
       expect(agent.thinking()?.levels).toContain("low");
-      expect(agent.summaryWriter?.model).toBe("openai/gpt-6.2-sol");
+      expect(agent.summaryWriter?.model).toBe("openai-codex/gpt-6.1-sol");
     } finally {
       await agent.close();
     }
@@ -124,16 +175,7 @@ it("experiment models include the offline Pi catalog but not local provider over
   const dir = await mkdtemp(join(tmpdir(), "acme-models-"));
   try {
     const id = "synthetic-catalog-model";
-    const [sample] = openaiCodexProvider().getModels();
-    if (!sample) {
-      throw new Error("Missing sample model");
-    }
-    await writeFile(
-      join(dir, "models-store.json"),
-      JSON.stringify({
-        "openai-codex": { lastModified: Date.UTC(2099, 0, 1), models: [{ ...sample, id }] },
-      }),
-    );
+    const sample = await cacheCodexModel(dir, id);
     const other = "https://never.example/override";
     await writeFile(
       join(dir, "models.json"),

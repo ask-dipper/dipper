@@ -1,10 +1,11 @@
 import {
   dynamicSummary,
   LONGEST_TITLE,
+  type AppOp,
   type DynamicSummary,
   type Input,
 } from "@dipper/core/browser";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Value } from "typebox/value";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { update, type SendOp } from "../../data/app-edit.ts";
@@ -160,10 +161,31 @@ function Instructions({ value, change }: Settings): ReactNode {
   );
 }
 
+function summaryOperation(
+  props: Props,
+  value: DynamicSummary,
+  changes: Partial<DynamicSummary>,
+): AppOp {
+  const title = changes.title?.trim();
+  if ("component" in props) {
+    return update(props.component.id, {
+      ...changes,
+      ...(title === undefined ? {} : { title: title || null }),
+    });
+  }
+  const { title: _title, ...rest } = value;
+  const id = `dynamic_summary_${crypto.randomUUID().replaceAll("-", "")}`;
+  const component = { ...rest, id, ...(title === undefined || title === "" ? {} : { title }) };
+  const at = { x: 0, y: props.y, ...dynamicSummary.types.dynamic_summary.usual };
+  return { op: "component.add", component, at };
+}
+
 /** Stage the settings together: a keystroke must never start a model call or an empty draft. */
 export function SummaryForm(props: Props): ReactNode {
   const { app } = usePage();
   const [changes, set] = useState<Partial<DynamicSummary>>({});
+  const [saving, setSaving] = useState(false);
+  const form = useRef<HTMLFieldSetElement>(null);
   const original: DynamicSummary =
     "component" in props ? props.component : { id: "summary", type: "dynamic_summary", prompt: "" };
   const value = { ...original, ...changes };
@@ -174,26 +196,22 @@ export function SummaryForm(props: Props): ReactNode {
     },
   };
   const valid = Value.Check(dynamicSummary.schema, value) && !Value.Equal(value, original);
-  const save = (): void => {
-    const title = changes.title?.trim();
-    if ("component" in props) {
-      void props.edit(
-        update(original.id, {
-          ...changes,
-          ...(title === undefined ? {} : { title: title || null }),
-        }),
-      );
-    } else {
-      const { title: _title, ...rest } = value;
-      const id = `dynamic_summary_${crypto.randomUUID().replaceAll("-", "")}`;
-      const component = { ...rest, id, ...(title === undefined || title === "" ? {} : { title }) };
-      const at = { x: 0, y: props.y, ...dynamicSummary.types.dynamic_summary.usual };
-      void props.edit({ op: "component.add", component, at });
-    }
-    props.close();
+  const save = async (): Promise<void> => {
+    setSaving(true);
+    await props.edit(summaryOperation(props, value, changes), () => {
+      // A late reply must not dismiss a different menu opened while the save was pending.
+      if (form.current !== null) {
+        props.close();
+      }
+    });
+    setSaving(false);
   };
   return (
-    <div className="flex flex-col gap-4 text-sm [&_input[type=checkbox]]:size-4 [&_input]:shrink-0 [&_input]:accent-(--theme-accent)">
+    <fieldset
+      ref={form}
+      disabled={saving}
+      className="flex min-w-0 flex-col gap-4 text-sm [&_input[type=checkbox]]:size-4 [&_input]:shrink-0 [&_input]:accent-(--theme-accent)"
+    >
       <Instructions {...settings} />
       <Context {...settings} />
       <SummaryRefresh
@@ -209,10 +227,10 @@ export function SummaryForm(props: Props): ReactNode {
         <Button type="button" variant="ghost" onClick={props.close}>
           Cancel
         </Button>
-        <Button type="button" disabled={!valid} onClick={save}>
+        <Button type="button" disabled={!valid || saving} onClick={() => void save()}>
           Apply and refresh
         </Button>
       </div>
-    </div>
+    </fieldset>
   );
 }
