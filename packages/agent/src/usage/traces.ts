@@ -14,6 +14,7 @@ import type {
   TelemetrySpan,
 } from "@earendil-works/pi-telemetry";
 import type { Step, StepAttributes, StepCarrier, StepTracer } from "../types.ts";
+import type { RoutingRecord } from "../conversations/docs.ts";
 
 type Kind = "agent" | "chat" | "tool";
 
@@ -75,15 +76,35 @@ function toolAttributes(pi: SpanAttributes): StepAttributes {
   };
 }
 
-function attributesOf(kind: Kind, pi: SpanAttributes): StepAttributes {
+function routingAttributes(routing: RoutingRecord | undefined): StepAttributes {
+  if (routing === undefined) {
+    return {};
+  }
+  return {
+    "dipper.router.cohort": routing.cohort,
+    "dipper.router.tier": routing.tier,
+    "dipper.router.model": routing.model,
+    "dipper.router.baseline_model": routing.baselineModel,
+    ...(routing.probability === undefined
+      ? {}
+      : { "dipper.router.probability": routing.probability }),
+    ...(routing.fallback === true ? { "dipper.router.fallback": true } : {}),
+  };
+}
+
+function attributesOf(
+  kind: Kind,
+  pi: SpanAttributes,
+  routingOf?: (conversationId: string) => RoutingRecord | undefined,
+): StepAttributes {
   if (kind === "agent") {
     const conversation = pi["conversation.id"];
+    const id = typeof conversation === "number" ? String(conversation) : undefined;
     return {
       "gen_ai.operation.name": "invoke_agent",
       "gen_ai.agent.name": "dipper",
-      ...(typeof conversation === "number"
-        ? { "dipper.conversation_id": String(conversation) }
-        : {}),
+      ...(id === undefined ? {} : { "dipper.conversation_id": id }),
+      ...routingAttributes(id === undefined ? undefined : routingOf?.(id)),
     };
   }
   return kind === "chat" ? chatAttributes(pi) : toolAttributes(pi);
@@ -145,6 +166,7 @@ function keptSpan(
   kind: Kind,
   step: Step,
   pi: SpanAttributes,
+  routingOf?: (conversationId: string) => RoutingRecord | undefined,
 ): { readonly span: TelemetrySpan; readonly settle: () => void } {
   const state = { settled: false, failed: false };
   const fail = (code: string): void => {
@@ -163,7 +185,7 @@ function keptSpan(
         return;
       }
       Object.assign(pi, attributes);
-      step.set(attributesOf(kind, pi));
+      step.set(attributesOf(kind, pi, routingOf));
       step.rename(nameOf(kind, pi));
       const code = pi["dipper.error_code"];
       if (pi["dipper.ok"] === false && typeof code === "string") {
@@ -181,7 +203,10 @@ function keptSpan(
 }
 
 /** Pi's telemetry, sending an agent run's steps to the host's tracer. */
-export function stepTelemetry(tracer: StepTracer): TelemetryContext {
+export function stepTelemetry(
+  tracer: StepTracer,
+  routingOf?: (conversationId: string) => RoutingRecord | undefined,
+): TelemetryContext {
   const carriers = new WeakMap<TelemetryContext, StepCarrier>();
   const tracing: Tracing = {
     carriers,
@@ -199,9 +224,13 @@ export function stepTelemetry(tracer: StepTracer): TelemetryContext {
         return callback(passedSpan(tracing, parent));
       }
       const pi = { ...options.attributes };
-      const start = { name: nameOf(kind, pi), op: OPS[kind], attributes: attributesOf(kind, pi) };
+      const start = {
+        name: nameOf(kind, pi),
+        op: OPS[kind],
+        attributes: attributesOf(kind, pi, routingOf),
+      };
       return tracer.step(start, parent, async (step) => {
-        const kept = keptSpan(tracing, kind, step, pi);
+        const kept = keptSpan(tracing, kind, step, pi, routingOf);
         try {
           return await callback(kept.span);
         } finally {

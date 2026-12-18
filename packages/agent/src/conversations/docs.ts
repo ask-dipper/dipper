@@ -15,6 +15,18 @@ const Listing = Type.Object({
   unread: Type.Optional(Type.Boolean()),
 });
 
+const Routing = Type.Object({
+  cohort: Type.Union([Type.Literal("routed"), Type.Literal("control")]),
+  tier: Type.Union([Type.Literal("fast"), Type.Literal("primary")]),
+  model: Type.String(),
+  baselineModel: Type.String(),
+  probability: Type.Optional(Type.Number()),
+  fallback: Type.Optional(Type.Boolean()),
+  thinkingChanges: Type.Optional(Type.Integer({ minimum: 0 })),
+});
+
+export type RoutingRecord = Static<typeof Routing>;
+
 const Info = Type.Object({
   owner: Type.String(),
   ...Listing.properties,
@@ -22,6 +34,10 @@ const Info = Type.Object({
   speed: Type.Optional(Speed),
   /** How a conversation saved before Ultrafast existed says it is Fast. */
   fast: Type.Optional(Type.Boolean()),
+  /** Turn-1 model routing record, when a fast model and Jev router are configured. */
+  routing: Type.Optional(Routing),
+  /** True when the person explicitly chose a thinking level in the UI, so the agent won't override or auto-reset it. */
+  thinkingPinned: Type.Optional(Type.Boolean()),
 });
 
 export type ConversationInfo = Static<typeof Info>;

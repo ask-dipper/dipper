@@ -88,16 +88,37 @@ export interface AgentOptions {
   readonly routines?: RoutineStore | undefined;
 }
 
+/** Default frontier (primary) and fast models when dipper.config.yaml leaves them unset. */
+const DEFAULT_PRIMARY_MODEL = "openai/gpt-6.3-astra";
+const DEFAULT_FAST_MODEL = "openai/gpt-6.2-sol";
+
 /** A judge that couldn't decide has the write ask, which handles the failure: nothing to raise. */
 const asksInstead = (): void => undefined;
 
-/** The TypeSafe key enables write checks. */
-function decisionsFor({ decisions }: Config, onError: AgentOptions["onError"] = asksInstead) {
+/** The TypeSafe key enables write checks and Turn-1 model routing (unless --model overrides it). */
+function decisionsFor(
+  { decisions }: Config,
+  models: Awaited<ReturnType<typeof readClientConfig>>["models"],
+  explicitModel: string | undefined,
+  onError: AgentOptions["onError"] = asksInstead,
+) {
   if (decisions === undefined) {
     return {};
   }
+  const decide = typesafeDecider(decisions);
+  const judge = jevJudge(decide, onError);
+  if (explicitModel !== undefined) {
+    return { judge };
+  }
+  const router = models?.router;
   return {
-    judge: jevJudge(typesafeDecider(decisions), onError),
+    judge,
+    router: {
+      fast: models?.fast ?? DEFAULT_FAST_MODEL,
+      sampleRate: router?.sampleRate,
+      threshold: router?.threshold,
+      decide,
+    },
   };
 }
 
@@ -107,10 +128,7 @@ function decisionsFor({ decisions }: Config, onError: AgentOptions["onError"] = 
  */
 export async function openAgent(config: Config, options: AgentOptions = {}): Promise<Agent> {
   const client = await readClientConfig(config.repoDir);
-  const model = options.model ?? client.models?.primary;
-  if (model === undefined) {
-    throw new Error("Name the agent's AI model in dipper.config.yaml as models.primary.");
-  }
+  const model = options.model ?? client.models?.primary ?? DEFAULT_PRIMARY_MODEL;
   const [{ startAgent }, { openModels, openStorage }] = await Promise.all([
     import("./agent.ts"),
     import("./setup.ts"),
@@ -137,7 +155,7 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     contextOf: contextOf ?? (async (email) => contextFor(config, email, { name: "chat" })),
     // Read each time, as contextFor reads it, so a raised ceiling counts at once.
     clientOf: async () => readClientConfig(config.repoDir),
-    ...decisionsFor(config, options.onError),
+    ...decisionsFor(config, client.models, options.model, options.onError),
     ...rest,
   });
 }

@@ -59,7 +59,7 @@ async function openChat(settings: Config, kept: Stores, tokens: TokenStore | und
   return model === undefined
     ? undefined
     : openAgent(settings, {
-        model,
+        ...(values.model === undefined ? {} : { model: values.model }),
         ...(thinking === undefined ? {} : { thinking }),
         ...chatAgentOptions(settings, kept, tokens),
       });

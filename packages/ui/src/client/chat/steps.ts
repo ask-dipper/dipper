@@ -16,6 +16,7 @@ const COMMANDS: Words = ["Checked which commands it can use", "Checking which co
 
 const WORDS: Readonly<Record<string, Words>> = {
   discover: ["Looked for matching metrics and apps", "Looking for matching metrics and apps"],
+  set_thinking: ["Adjusted thinking depth", "Adjusting thinking depth"],
   "app.remove": ["Deleted an app", "Deleting an app"],
   "catalogue.fields": ["Checked which fields you can use", "Checking which fields you can use"],
   "catalogue.get": ["Read a Discover item", "Reading a Discover item"],

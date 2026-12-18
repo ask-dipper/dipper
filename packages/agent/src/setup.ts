@@ -2,7 +2,8 @@
 // (concept/models-and-usage.md#ai-models).
 import { preparePrivateSqlite } from "@dipper/core";
 import { dirname, join } from "node:path";
-import type { Models } from "@earendil-works/pi-ai";
+import type { Api, Model, Models } from "@earendil-works/pi-ai";
+import type { Provider } from "@earendil-works/pi-ai/models";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { MemoryStorage, type Storage } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
@@ -27,12 +28,54 @@ export async function openStorage(dataDir: string | undefined): Promise<Storage>
  * or takes over five seconds, the installed list applies. Without, the providers' API keys, which
  * hosted stacks set.
  */
+const EXTRA_OPENAI_MODELS: readonly {
+  readonly id: string;
+  readonly name: string;
+  readonly templateId: string;
+}[] = [
+  { id: "gpt-6.2-sol", name: "GPT-6.2 Sol", templateId: "gpt-6.1-sol" },
+  { id: "gpt-6.3-astra", name: "GPT-6.3 Astra", templateId: "gpt-6-astra" },
+];
+
+/**
+ * Adds default OpenAI models newer than the installed pi-ai catalog snapshot by cloning their
+ * closest built-in predecessor. Once a newer pi-ai ships them natively, this is a no-op.
+ */
+function withDefaultOpenAIModels(models: ReturnType<typeof builtinModels>): Models {
+  const provider: Provider | undefined =
+    typeof models.getProvider === "function" ? models.getProvider("openai") : undefined;
+  if (provider === undefined) {
+    return models;
+  }
+  const existing = provider.getModels();
+  const added: Model<Api>[] = [];
+  for (const spec of EXTRA_OPENAI_MODELS) {
+    if (existing.some((each) => each.id === spec.id)) {
+      continue;
+    }
+    const template = existing.find((each) => each.id === spec.templateId);
+    if (template !== undefined) {
+      added.push({ ...template, id: spec.id, name: spec.name });
+    }
+  }
+  if (added.length === 0) {
+    return models;
+  }
+  const getAll = provider.getAllModels?.bind(provider);
+  models.setProvider({
+    ...provider,
+    getModels: () => [...provider.getModels(), ...added],
+    ...(getAll === undefined ? {} : { getAllModels: () => [...getAll(), ...added] }),
+  });
+  return models;
+}
+
 export async function openModels(
   piAuthFile: string | undefined,
   installedOnly = false,
 ): Promise<Models> {
   if (piAuthFile === undefined) {
-    return builtinModels();
+    return withDefaultOpenAIModels(builtinModels());
   }
   // Hosted chat needs only the providers above. Keep the developer credential runtime local.
   const { ModelRuntime } = await import("@earendil-works/pi-coding-agent");

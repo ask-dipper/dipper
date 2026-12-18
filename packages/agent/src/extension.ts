@@ -22,6 +22,7 @@ import { askTogetherTool } from "./tools/ask-together.ts";
 import { gapTool } from "./tools/gap.ts";
 import { publishCubeDraftsTool } from "./tools/publish-cube-drafts.ts";
 import { planTool } from "./tools/plan.ts";
+import { thinkingTool } from "./tools/thinking.ts";
 import { runCommandTool, typedTools } from "./tools/commands.ts";
 
 export function dipperExtension(runtime: Runtime): Extension {
@@ -34,6 +35,7 @@ export function dipperExtension(runtime: Runtime): Extension {
       askTogetherTool(runtime),
       askTool(),
       planTool(runtime),
+      thinkingTool(runtime),
       ...(runtime.gaps === undefined && !runtime.backend.offerGapTool
         ? []
         : [gapTool(runtime, runtime.gaps)]),

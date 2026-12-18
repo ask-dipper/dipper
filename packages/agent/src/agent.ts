@@ -4,6 +4,7 @@ import {
   DEFAULT_THINKING_LEVEL,
   CommandError,
   type Context,
+  type Decider,
   type FeedbackStore,
   type OverviewWriter,
   type RoutineRunner,
@@ -28,6 +29,7 @@ import {
   summaryWithRuns,
   type Store,
 } from "./conversations/conversations.ts";
+import type { RoutingRecord } from "./conversations/docs.ts";
 import { questionSnapshot } from "./conversations/questions-state.ts";
 import { previewMessage } from "./conversations/preview.ts";
 import { watchConversation } from "./chat/events.ts";
@@ -39,9 +41,16 @@ import {
 import {
   conversationThinking,
   defaultThinkingOf,
+  resetUnpinnedThinking,
   setConversationThinking,
   thinkingOptionsOf,
 } from "./conversations/thinking.ts";
+import {
+  applyTurnOneRouting,
+  DEFAULT_ROUTER_SAMPLE_RATE,
+  DEFAULT_ROUTER_THRESHOLD,
+  type ModelRouterConfig,
+} from "./conversations/router.ts";
 import { startFollowing, type Following } from "./follow/follower.ts";
 import { dipperExtension } from "./extension.ts";
 import { historyFor } from "./chat/history.ts";
@@ -186,6 +195,16 @@ interface CommonSetup {
    * the agent asks before every write.
    */
   readonly judge?: Judge | undefined;
+  /** Optional Turn-1 binary model router (fast vs. primary) backed by TypeSafe's Jev. */
+  readonly router?:
+    | {
+        readonly fast: string;
+        readonly sampleRate?: number | undefined;
+        readonly threshold?: number | undefined;
+        readonly decide: Decider;
+        readonly random?: (() => number) | undefined;
+      }
+    | undefined;
 }
 
 export interface AgentSetup extends CommonSetup {
@@ -209,7 +228,11 @@ function modelRef(model: string): { provider: string; modelId: string } {
   return { provider: model.slice(0, slash), modelId: model.slice(slash + 1) };
 }
 
-async function openHarness(setup: Setup, runtime: Runtime): Promise<Harness> {
+async function openHarness(
+  setup: Setup,
+  runtime: Runtime,
+  routingOf: (conversationId: string) => RoutingRecord | undefined,
+): Promise<Harness> {
   const registry = createRegistry();
   registry.install(dipperExtension(runtime));
   const priority =
@@ -219,7 +242,8 @@ async function openHarness(setup: Setup, runtime: Runtime): Promise<Harness> {
   if (priority !== undefined) {
     registry.install(priority.extension);
   }
-  const telemetry = setup.tracer === undefined ? {} : { telemetry: stepTelemetry(setup.tracer) };
+  const telemetry =
+    setup.tracer === undefined ? {} : { telemetry: stepTelemetry(setup.tracer, routingOf) };
   return Harness.open(
     setup.storage,
     { models: priority?.models ?? setup.models, registry, ...telemetry },
@@ -271,10 +295,11 @@ export async function startAgent(setup: Setup): Promise<Agent> {
     setup.models.getModel(model.provider, model.modelId)?.input.includes("image") ?? false;
   // A phrase that could write stops Dipper here, before any message is settled.
   checkPhrases();
+  const routingByConversation = new Map<string, RoutingRecord>();
   const late: { runner?: RoutineRunner } = {};
   const writer = overviewWriter(setup.models, setup.model, setup.onAlert);
   const runtime = runtimeOf(setup, harnessOf, seesImages, { now, late, writer });
-  const harness = await openHarness(setup, runtime);
+  const harness = await openHarness(setup, runtime, (id) => routingByConversation.get(id));
   opened.harness = harness;
   const store: Store = {
     harness,
@@ -287,21 +312,10 @@ export async function startAgent(setup: Setup): Promise<Agent> {
   // Before the Harness resumes a run, so a resumed run's use counts as from before.
   const before = baselinesFor(setup.ledger, harness, store.ids);
   harness.resume();
-  const spending: Spending | undefined =
-    setup.ledger === undefined
-      ? undefined
-      : {
-          ledger: setup.ledger,
-          contextOf: setup.contextOf,
-          clientOf: setup.clientOf,
-          now: store.now,
-          onAlert: setup.onAlert,
-          baseline: before.of,
-        };
+  const spending = spendingOf(setup, store.now, before.of);
   const onError = setup.onError ?? throwLater;
   const recorder = runRecorder(spending, harness, onError);
   if (setup.ledger !== undefined) {
-    // In the background, so the conversations to record don't hold up the first message.
     recordMissed(store, recorder).catch(onError);
   }
   const agent = agentOver(store, runtime, {
@@ -310,7 +324,10 @@ export async function startAgent(setup: Setup): Promise<Agent> {
     onError,
     models: setup.models,
     seesImages,
+    requestedThinking,
     thinking: thinkingOptionsOf(setup.models, model, requestedThinking),
+    router: routerConfigOf(setup, onError),
+    routingByConversation,
     speed: speedConversations(store, setup.models, runtime.backend.contextOf, {
       enabled: setup.localCodex === true,
       ultrafast: setup.ultrafast === true,
@@ -321,6 +338,44 @@ export async function startAgent(setup: Setup): Promise<Agent> {
     late,
   });
   return { ...agent, writer };
+}
+
+function spendingOf(
+  setup: Setup,
+  now: () => Date,
+  baseline: NonNullable<Spending["baseline"]>,
+): Spending | undefined {
+  if (setup.ledger === undefined) {
+    return undefined;
+  }
+  return {
+    ledger: setup.ledger,
+    contextOf: setup.contextOf,
+    clientOf: setup.clientOf,
+    now,
+    onAlert: setup.onAlert,
+    baseline,
+  };
+}
+
+function routerConfigOf(
+  setup: Setup,
+  report: (error: unknown) => void,
+): ModelRouterConfig | undefined {
+  const { router } = setup;
+  if (router === undefined) {
+    return undefined;
+  }
+  return {
+    fast: modelRef(router.fast),
+    fastName: router.fast,
+    primaryName: setup.model,
+    sampleRate: router.sampleRate ?? DEFAULT_ROUTER_SAMPLE_RATE,
+    threshold: router.threshold ?? DEFAULT_ROUTER_THRESHOLD,
+    decide: router.decide,
+    report,
+    ...(router.random === undefined ? {} : { random: router.random }),
+  };
 }
 
 /** Queues a record for each conversation whose use the last process may never have written down. */
@@ -338,8 +393,14 @@ interface Accounts {
   readonly models: Models;
   /** Whether the AI model reads images. */
   readonly seesImages: boolean;
+  /** The requested default thinking level for unpinned conversations. */
+  readonly requestedThinking: ThinkingLevel;
   /** The default thinking level and choices for new conversations, if the model has any. */
   readonly thinking: ThinkingOptions | undefined;
+  /** Optional Turn-1 binary model router. */
+  readonly router: ModelRouterConfig | undefined;
+  /** Cached Turn-1 routing records by conversation ID for synchronous trace attribution. */
+  readonly routingByConversation: Map<string, RoutingRecord>;
   readonly speed: SpeedConversations;
   /** Called with a conversation's ID before a message starts a run in it. */
   readonly beforeRun: (id: string) => Promise<void>;
@@ -450,6 +511,38 @@ function openRoutineRunner(
   return runner;
 }
 
+async function prepareTurn(
+  store: Store,
+  runtime: Runtime,
+  accounts: Accounts,
+  args: { readonly email: string; readonly id: string; readonly message: Message },
+): Promise<void> {
+  const conversation = await ownConversation(store, args.email, args.id);
+  await resetUnpinnedThinking(
+    store.harness,
+    conversation,
+    accounts.models,
+    accounts.requestedThinking,
+  );
+  if (accounts.router === undefined) {
+    return;
+  }
+  const person = await runtime.backend.contextOf(args.email);
+  const hasAttachments =
+    (args.message.images?.length ?? 0) > 0 || (args.message.files?.length ?? 0) > 0;
+  const record = await applyTurnOneRouting(
+    store.harness,
+    conversation,
+    accounts.models,
+    accounts.requestedThinking,
+    accounts.router,
+    { text: args.message.text, hasAttachments, role: person.person.role },
+  );
+  if (record !== undefined) {
+    accounts.routingByConversation.set(args.id, record);
+  }
+}
+
 async function sendChatMessage(
   store: Store,
   runtime: Runtime,
@@ -483,6 +576,7 @@ async function sendChatMessage(
       message: args.message,
       files,
     });
+    await prepareTurn(store, runtime, accounts, args);
     await sendMessage(store, args.email, args.id, sending);
   }
   await args.afterRun(args.email, args.id);
