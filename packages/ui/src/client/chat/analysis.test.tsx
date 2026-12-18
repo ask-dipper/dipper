@@ -35,7 +35,7 @@ it("says the verdict and how sure it is, and keeps the method for whoever opens 
   fireEvent.click(how);
   expect(how.getAttribute("aria-expanded")).toBe("true");
   expect(screen.getByText(`${result.method.name} · 16 observations`)).toBeTruthy();
-  expect(screen.getByText("Difference in averages: 1,148.91 · p = 0.38")).toBeTruthy();
+  expect(screen.getByText("Difference in averages: 1,149 · p = 0.38")).toBeTruthy();
   expect(screen.getByText("This treats each row as independent of the others.")).toBeTruthy();
   expect(screen.getByText("Baseline points")).toBeTruthy();
   expect(screen.getByText("2,000")).toBeTruthy();
