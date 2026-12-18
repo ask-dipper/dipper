@@ -62,7 +62,7 @@ describe("the check after an app edit", () => {
       ops: [{ op: "component.update", id: "rev", set: { field: "revenue" } }],
     });
     expect(text).toContain(
-      '"check":[{"id":"rev","type":"kpi","state":"drawn","rows":1,"shows":[["revenue"],["41,200"]]}]',
+      '"check":[{"id":"rev","type":"kpi","state":"drawn","rows":1,"shows":[["revenue"],["41,200"]],"warnings":["revenue: no unit declared. Check the source and set currency if the value is money."]}]',
     );
   });
 
@@ -91,7 +91,7 @@ describe("the check after an app edit", () => {
     });
     expect(text).toContain(JSON.stringify(cells));
     expect(text).toContain(
-      '{"id":"channels","type":"table","state":"drawn","rows":1,"shows":[["Net revenue"],["41,200"]]}',
+      '{"id":"channels","type":"table","state":"drawn","rows":1,"shows":[["Net revenue"],["41,200"]],"warnings":["sales.net_revenue: no unit declared. Check the source and set currency if the value is money."]}',
     );
   });
 
