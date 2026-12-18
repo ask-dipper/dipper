@@ -1,13 +1,8 @@
 // A table on the page: its dataset's rows in the columns it names, or all of them. While editing
 // is on, a column resized by hand keeps its width (concept/apps.md#column-widths-and-wrapping).
-import {
-  datasetGrouping,
-  withLabels,
-  type Component,
-  type DatasetResult,
-} from "@dipper/core/browser";
+import { datasetGrouping, withLabels, type Component } from "@dipper/core/browser";
 import { useMemo, type ReactNode } from "react";
-import { titleOf } from "../../data/format.ts";
+import { tableTitle } from "../../data/format.ts";
 import { useReportDrawn } from "../../data/ready.tsx";
 import { update, useEdit } from "../../data/app-edit.ts";
 import { usePage } from "../../page.ts";
@@ -23,24 +18,6 @@ type TableComponent = Extract<Component, { type: "table" }>;
 
 const TILE = { skeleton: <TableSkeleton /> };
 
-/**
- * A table's measures, the number columns it shows that the rows aren't grouped by, as a chart's
- * title names its measures.
- */
-function tableTitle(
-  shown: readonly string[] | undefined,
-  grouping: readonly string[],
-  result: DatasetResult | undefined,
-): string | undefined {
-  const columns = result?.columns.filter(
-    (c) =>
-      c.type === "number" &&
-      !grouping.includes(c.name) &&
-      (shown === undefined || shown.includes(c.name)),
-  );
-  return titleOf(columns ?? []);
-}
-
 export function TableView({ component }: { component: TableComponent }): ReactNode {
   const read = useDataset(component.dataset);
   const { labels } = component;
@@ -55,7 +32,8 @@ export function TableView({ component }: { component: TableComponent }): ReactNo
   const dataset = usePage().app.datasets?.[component.dataset];
   useReportDrawn(component.id, load.state !== "loading");
   const grouping = dataset === undefined ? [] : datasetGrouping(dataset);
-  const title = component.title ?? tableTitle(component.columns, grouping, loadedValue(load));
+  const title =
+    component.title ?? tableTitle(component.columns, grouping, loadedValue(load)?.columns ?? []);
   const edit = useEdit();
   const onWidth =
     edit === undefined

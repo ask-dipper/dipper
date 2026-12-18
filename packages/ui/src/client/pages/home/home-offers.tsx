@@ -23,6 +23,7 @@ import {
   PinIcon,
   RepeatIcon,
   SheetIcon,
+  TextQuoteIcon,
   SparklesIcon,
   XIcon,
   type LucideIcon,
@@ -66,6 +67,17 @@ type Named = "skill" | "repeat";
 
 /** The words that never change. */
 const FIXED: Readonly<Record<Exclude<HomeThingId, Named>, Words>> = {
+  "dynamic-summary": {
+    title: "Add a dynamic summary to an app",
+    about: "See what changed in your charts and numbers, in words that update with the data.",
+    icon: TextQuoteIcon,
+    action: "Add a summary",
+    press: {
+      sends:
+        "Help me choose an app, then add a dynamic summary to its draft. Ask me what it should explain.",
+    },
+    doneOnPress: true,
+  },
   schedules: {
     title: "Choose when data loads run",
     about: "Set weekday hours, pause a refresh or stagger several loads.",

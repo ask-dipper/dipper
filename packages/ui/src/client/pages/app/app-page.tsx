@@ -3,6 +3,8 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { api as dipperApi } from "../../api.ts";
 import { useToast } from "../../components/toast.tsx";
+import { draftReads } from "../../drafts/draft-reads.ts";
+import { useSearch } from "../../navigation/location.tsx";
 import { openWithDraft } from "../../drafts/open.ts";
 import { Opening } from "../../states/opening.tsx";
 import type { PageApi, Reopen } from "./opened-app.tsx";
@@ -13,6 +15,7 @@ interface AppPageProps {
 }
 
 export function AppPage({ id, api = dipperApi }: AppPageProps): ReactNode {
+  const search = new URLSearchParams(useSearch());
   // Restoring an archived app, and publishing or discarding a draft, open it afresh.
   const [opened, setOpened] = useState(0);
   // The toast sits outside the opened page, so it stays while the page opens again.
@@ -26,11 +29,44 @@ export function AppPage({ id, api = dipperApi }: AppPageProps): ReactNode {
     },
     [showToast],
   );
+  if (search.get("summaryCapture") === "1" || search.get("summaryCached") === "1") {
+    return <SummaryCapture id={id} api={api} draft={search.get("summaryDraft") === "1"} />;
+  }
   return (
     <>
       <OpenedPage key={`${id}:${String(opened)}`} id={id} api={api} reopen={reopen} />
       {toast}
     </>
+  );
+}
+
+/** Headless reads must use the requested version, never an unrelated draft the editor sees. */
+function SummaryCapture({
+  id,
+  api,
+  draft,
+}: Required<AppPageProps> & { draft: boolean }): ReactNode {
+  const open = useCallback(async () => {
+    const [app, { AppView }, { AppHeading }] = await Promise.all([
+      draft ? api.getDraft(id).then((view) => view.app) : api.getApp(id),
+      import("../../app-view/app-view.tsx"),
+      import("./app-heading.tsx"),
+    ]);
+    return { app, AppView, AppHeading, reads: draft ? draftReads(api) : api };
+  }, [id, api, draft]);
+  return (
+    <Opening api={api} open={open}>
+      {({ app, AppView, AppHeading, reads }, setting) =>
+        app !== null && "layout" in app ? (
+          <AppView
+            app={app}
+            api={reads}
+            heading={<AppHeading title={app.title} look={app} />}
+            {...setting}
+          />
+        ) : null
+      }
+    </Opening>
   );
 }
 

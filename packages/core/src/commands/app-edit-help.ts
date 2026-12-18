@@ -48,6 +48,8 @@ const COMPONENT_SUMMARIES: Readonly<Record<string, string>> = {
   driver_tree: `KPI decomposed into driver nodes whose contributions add up to their parent (sum, signed_sum, product, quotient, formula), or related directional ones that show no amount (up to ${String(MAX_TREE_DEPTH)} levels).`,
   table: "Tabular rows with formatting, highlights, and optional totals.",
   markdown: "Formatted text and notes.",
+  dynamic_summary:
+    "Markdown written by the fast AI model from a prompt and the app's data, refreshed when data changes, on a schedule, or by hand.",
   section: "Visual section heading grouping components below it.",
 };
 

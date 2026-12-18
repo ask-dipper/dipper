@@ -95,8 +95,14 @@ const DEFAULT_FAST_MODEL = "openai/gpt-6.2-sol";
 /** A judge that couldn't decide has the write ask, which handles the failure: nothing to raise. */
 const asksInstead = (): void => undefined;
 
+type ClientModels = Awaited<ReturnType<typeof readClientConfig>>["models"];
+
+function fastModel(models: ClientModels): string {
+  return models?.fast ?? DEFAULT_FAST_MODEL;
+}
+
 function routerOption(
-  models: Awaited<ReturnType<typeof readClientConfig>>["models"],
+  models: ClientModels,
   explicitModel: string | undefined,
   decide: ReturnType<typeof typesafeDecider>,
 ) {
@@ -107,7 +113,7 @@ function routerOption(
     return undefined;
   }
   return {
-    fast: models.fast ?? DEFAULT_FAST_MODEL,
+    fast: fastModel(models),
     sampleRate: models.router?.sampleRate,
     threshold: models.router?.threshold,
     decide,
@@ -117,7 +123,7 @@ function routerOption(
 /** The TypeSafe key enables write checks, and Turn-1 model routing when models.fast or models.router is set. */
 function decisionsFor(
   { decisions }: Config,
-  models: Awaited<ReturnType<typeof readClientConfig>>["models"],
+  models: ClientModels,
   explicitModel: string | undefined,
   onError: AgentOptions["onError"] = asksInstead,
 ) {
@@ -159,6 +165,7 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     storage,
     models,
     model,
+    summaryModel: fastModel(client.models),
     ...(thinking === undefined ? {} : { thinking }),
     localCodex: config.piAuthFile !== undefined,
     ultrafast: config.ultrafast === true,

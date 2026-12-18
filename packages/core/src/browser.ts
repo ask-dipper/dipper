@@ -1,6 +1,7 @@
 // What browser code may import from core: schemas, types, and pure functions that never reach
 // Node's built-in modules. The app contracts live in @dipper/contracts, and this entry point
 // keeps the same browser API. dependency-cruiser.config.js enforces the Node-free boundary.
+export { DynamicSummaryResult } from "./apps/summary-result.ts";
 export { CommandEnvelope } from "./command-envelope.ts";
 export { searchDocs } from "./guide/search.ts";
 export {
@@ -168,6 +169,7 @@ export {
   type DriverNodeSplitState,
 } from "./apps/kinds/driver-tree-split.ts";
 export { placeholder } from "@dipper/contracts";
+export { dynamicSummary, type DynamicSummary } from "@dipper/contracts";
 export { markdown } from "@dipper/contracts";
 export { combo, type ComboComponent } from "@dipper/contracts";
 export { sankey, prepareSankey, type SankeyComponent, type SankeyLink } from "@dipper/contracts";
@@ -266,6 +268,7 @@ export {
   sparklineSource,
   type SparklineSource,
 } from "@dipper/contracts";
+export { summarySources } from "./apps/dynamic-sources.ts";
 export { blocksOf, placedComponents, withBlocks } from "./apps/tree.ts";
 export { inputsFromSearch, inputsToSearch } from "./apps/url.ts";
 export {

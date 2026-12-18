@@ -412,7 +412,8 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
   };
   const draw = async (component: Component): Promise<Drawn> => {
     const { id, type } = component;
-    if (section.is(component)) {
+    // Checking a draft never spends AI tokens or starts a render.
+    if (section.is(component) || type === "dynamic_summary") {
       return { id, type, state: "drawn" };
     }
     if (placeholder.is(component)) {

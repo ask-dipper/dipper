@@ -75,6 +75,9 @@ describe("home.offer.list", () => {
   it("adds building an app for an editor, and writing a skill for an admin or a developer", async () => {
     expect(ids(await run("home.offer.list", {}, context({ role: "editor" })))).toContain("build");
     expect(ids(await run("home.offer.list", {}, context({ role: "editor" })))).toContain(
+      "dynamic-summary",
+    );
+    expect(ids(await run("home.offer.list", {}, context({ role: "editor" })))).toContain(
       "spreadsheet",
     );
     expect(ids(await run("home.offer.list", {}, context({ role: "editor" })))).not.toContain(

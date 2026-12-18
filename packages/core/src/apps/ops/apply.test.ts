@@ -92,6 +92,32 @@ describe("applyOp", () => {
     );
   });
 
+  it("adds a full-width summary, edits its sources and keeps fixed nulls", () => {
+    const added: AppOp = {
+      op: "component.add",
+      component: { id: "brief", type: "dynamic_summary", prompt: "Explain orders." },
+    };
+    expect(shape(edit(added))).toEqual([...START, "brief 0,30 12x10"]);
+    const set = {
+      prompt: "What changed?\nStart with orders.",
+      context: ["a", "c"],
+      refresh: { kind: "daily", time: "08:15" },
+      fixed: { range: null, floor: 10 },
+    };
+    const updated: AppOp = { op: "component.update", id: "brief", set };
+    const doc = parseDocument(String(edit(added, updated)));
+    const brief = doc.getIn(["layout", START.length], true);
+    expect(isMap(brief) ? brief.toJS(doc) : undefined).toMatchObject(set);
+    expect(() =>
+      edit(added, { ...updated, set: { refresh: { kind: "daily", time: "25:00" } } }),
+    ).toThrow(/refresh/);
+    expect(() => edit(added, updated, { op: "component.remove", id: "a" })).toThrow(
+      "Summary brief: a isn't a component that reads a dataset.",
+    );
+    expect(() => edit(added, { op: "layout.resize", id: "brief", w: 2 })).toThrow("at least 3");
+    expect(() => edit(added, { op: "layout.resize", id: "brief", h: 5 })).toThrow("at least 6");
+  });
+
   it("uses the displayed row when inserting below a taller legacy section", () => {
     const doc = parseDocument(
       "id: sales\ntitle: Sales\nlayout:\n  - {id: top, type: section, title: Sales, at: {x: 0, y: 0, w: 12, h: 8}}\n  - {id: notes, type: markdown, text: Details, at: {x: 0, y: 8, w: 12, h: 8}}",

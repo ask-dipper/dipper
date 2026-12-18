@@ -28,9 +28,15 @@ const EVERY = [
   { value: "week", label: "Every week" },
 ];
 
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map(
-  (label, index) => ({ value: String(index), label }),
-);
+export const WEEKDAYS = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+].map((label, index) => ({ value: String(index), label }));
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => ({
   value: String(hour),

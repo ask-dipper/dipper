@@ -19,6 +19,7 @@ export const HomeThingId = Type.Union([
   Type.Literal("discover"),
   Type.Literal("context"),
   Type.Literal("schedules"),
+  Type.Literal("dynamic-summary"),
 ]);
 export type HomeThingId = Static<typeof HomeThingId>;
 
@@ -64,6 +65,7 @@ export const HOME_THINGS: readonly CatalogThing[] = [
   { id: "discover", tier: "more", added: "2026-12-13" },
   { id: "context", tier: "more", added: "2026-12-13" },
   { id: "schedules", tier: "more", added: "2026-12-13" },
+  { id: "dynamic-summary", tier: "more", added: "2026-12-18" },
 ];
 
 /** One thing as it stands for a person. */

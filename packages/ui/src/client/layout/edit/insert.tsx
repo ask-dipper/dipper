@@ -1,8 +1,9 @@
 import { smallestSize, type Component } from "@dipper/core/browser";
-import { FileText, Heading, Plus } from "lucide-react";
+import { FileText, Heading, Plus, TextQuote } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
+import { SummaryForm } from "../../components/edit/summary-form.tsx";
 import type { SendOp } from "../../data/app-edit.ts";
 
 /** Only insert across an unbroken gutter. Narrow layouts use the same breaks in reading order. */
@@ -98,7 +99,13 @@ export function useInsertFocus(
   return edit === undefined ? undefined : send;
 }
 
-function Choices({ add }: { add: (type: "markdown" | "section") => Promise<void> }): ReactNode {
+function Choices({
+  add,
+  summary,
+}: {
+  add: (type: "markdown" | "section") => Promise<void>;
+  summary: () => void;
+}): ReactNode {
   return (
     <>
       <Button
@@ -109,6 +116,10 @@ function Choices({ add }: { add: (type: "markdown" | "section") => Promise<void>
       >
         <FileText />
         Markdown
+      </Button>
+      <Button variant="ghost" className="justify-start" size="sm" onClick={summary}>
+        <TextQuote />
+        Dynamic summary
       </Button>
       <Button
         variant="ghost"
@@ -122,41 +133,53 @@ function Choices({ add }: { add: (type: "markdown" | "section") => Promise<void>
     </>
   );
 }
-export function Insert({
-  edit,
-  y,
-  empty = false,
-}: {
-  edit: SendOp;
-  y: number;
-  empty?: boolean;
-}): ReactNode {
-  const [open, setOpen] = useState(false);
+interface InsertProps {
+  readonly edit: SendOp;
+  readonly y: number;
+  readonly empty?: boolean;
+}
+function InsertTrigger({ y, empty = false }: Omit<InsertProps, "edit">): ReactNode {
+  return (
+    <PopoverTrigger asChild>
+      <button
+        type="button"
+        data-no-drag
+        aria-label={`Insert at row ${String(y)}`}
+        className={`flex items-center justify-center text-fg-2 transition-opacity hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 ${empty ? "mx-auto" : "absolute inset-x-0 h-2 -translate-y-1/2 [@media(hover:hover)]:opacity-0"}`}
+      >
+        <span className="h-px flex-1 bg-line-strong" />
+        <span className="flex size-6 items-center justify-center rounded-full border bg-card shadow-card">
+          <Plus className="size-4" />
+        </span>
+        <span className="h-px flex-1 bg-line-strong" />
+      </button>
+    </PopoverTrigger>
+  );
+}
+
+export function Insert({ edit, y, empty = false }: InsertProps): ReactNode {
+  const [menu, setMenu] = useState<"choices" | "summary">();
   const inserting = useRef(false);
   const add = async (type: "markdown" | "section"): Promise<void> => {
-    setOpen(false);
+    setMenu(undefined);
     inserting.current = true;
     await insert(edit, y, type);
   };
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          data-no-drag
-          aria-label={`Insert at row ${String(y)}`}
-          className={`flex items-center justify-center text-fg-2 transition-opacity hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 ${empty ? "mx-auto" : "absolute inset-x-0 h-2 -translate-y-1/2 [@media(hover:hover)]:opacity-0"}`}
-        >
-          <span className="h-px flex-1 bg-line-strong" />
-          <span className="flex size-6 items-center justify-center rounded-full border bg-card shadow-card">
-            <Plus className="size-4" />
-          </span>
-          <span className="h-px flex-1 bg-line-strong" />
-        </button>
-      </PopoverTrigger>
+    <Popover
+      open={menu !== undefined}
+      onOpenChange={(open) => {
+        setMenu(open ? "choices" : undefined);
+      }}
+    >
+      <InsertTrigger y={y} empty={empty} />
       <PopoverContent
-        aria-label="Insert component"
-        className="grid w-44 gap-1 p-1"
+        aria-label={menu === "summary" ? "Add dynamic summary" : "Insert component"}
+        className={
+          menu === "summary"
+            ? "max-h-[min(80vh,var(--radix-popover-content-available-height))] w-96 overflow-y-auto"
+            : "grid w-48 gap-1 p-1"
+        }
         sideOffset={10}
         onCloseAutoFocus={(e) => {
           if (inserting.current) {
@@ -165,7 +188,25 @@ export function Insert({
           }
         }}
       >
-        <Choices add={add} />
+        {menu === "summary" ? (
+          <>
+            <p className="mb-3 text-sm font-semibold">Add dynamic summary</p>
+            <SummaryForm
+              y={y}
+              edit={edit}
+              close={() => {
+                setMenu(undefined);
+              }}
+            />
+          </>
+        ) : (
+          <Choices
+            add={add}
+            summary={() => {
+              setMenu("summary");
+            }}
+          />
+        )}
       </PopoverContent>
     </Popover>
   );

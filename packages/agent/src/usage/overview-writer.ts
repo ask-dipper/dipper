@@ -1,13 +1,8 @@
-import { escapeClosingTag, type OverviewWriter } from "@dipper/core";
+import type { OverviewWriter } from "@dipper/core";
 import type { Model, Models, ModelCostRates } from "@earendil-works/pi-ai";
-import { calculateCost } from "@earendil-works/pi-ai/models";
-import { totalsOf } from "./spending.ts";
+import { labeledText } from "../command-runtime/result-label.ts";
 import type { UsageAlert } from "../types.ts";
-
-function priced(models: Models, name: string) {
-  const slash = name.indexOf("/");
-  return slash < 1 ? undefined : models.getModel(name.slice(0, slash), name.slice(slash + 1));
-}
+import { writeOnce, writerModel } from "./writer-call.ts";
 
 function cheaper(candidate: ModelCostRates, primary: ModelCostRates) {
   return (
@@ -20,8 +15,8 @@ function cheaper(candidate: ModelCostRates, primary: ModelCostRates) {
   );
 }
 function allowed(models: Models, primary: string, name: string): Model<string> | undefined {
-  const original = priced(models, primary);
-  const candidate = priced(models, name);
+  const original = writerModel(models, primary);
+  const candidate = writerModel(models, name);
   if (!original || !candidate || !candidate.input.includes("text")) {
     return undefined;
   }
@@ -48,27 +43,11 @@ export function overviewWriter(
       if (!model) {
         throw new Error("No lower-cost model is available for this overview.");
       }
-      const content = `<tool-result source="note.overview">\n${escapeClosingTag(facts, "tool-result")}\n</tool-result>`;
-      const message = await models.completeSimple(
-        model,
-        {
-          systemPrompt: prompt,
-          messages: [{ role: "user", content, timestamp: Date.now() }],
-        },
-        {
-          maxTokens: 420,
-          maxRetries: 0,
-          cacheRetention: "none",
-          signal: AbortSignal.timeout(30000),
-        },
-      );
-      const text =
-        message.stopReason === "stop"
-          ? message.content.flatMap((item) => (item.type === "text" ? [item.text] : [])).join("\n")
-          : "";
-      const { usage } = message;
-      const cost = calculateCost(model, usage);
-      return { text, usage: totalsOf({ ...usage, cost }) };
+      return writeOnce(models, model, {
+        systemPrompt: prompt,
+        content: labeledText("note.overview", facts),
+        maxTokens: 420,
+      });
     },
   };
 }

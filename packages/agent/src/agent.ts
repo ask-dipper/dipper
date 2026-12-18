@@ -9,6 +9,7 @@ import {
   type OverviewWriter,
   type RoutineRunner,
   type RoutineStore,
+  type SummaryWriter,
   type ThinkingLevel,
   type UsageLedger,
 } from "@dipper/core";
@@ -57,6 +58,7 @@ import { historyFor } from "./chat/history.ts";
 import { refreshKeyForms } from "./chat/key-forms.ts";
 import { usageOf } from "./usage/conversation.ts";
 import { overviewWriter } from "./usage/overview-writer.ts";
+import { summaryWriter } from "./usage/summary-writer.ts";
 import { baselinesFor } from "./usage/baselines.ts";
 import { allowedRunner } from "./hooks/allowed.ts";
 import { hostedBackend } from "./hosted.ts";
@@ -106,6 +108,7 @@ const context = BACKGROUND_CONTEXT;
 export interface Agent {
   readonly modelChoices?: ChatStatus["models"];
   readonly writer?: OverviewWriter;
+  readonly summaryWriter?: SummaryWriter;
   create(email: string, options?: CreateConversationOptions): Promise<ConversationSummary>;
   /** The speeds the person can choose for a new conversation, slowest first. Empty for no choice. */
   speeds(email: string): Promise<readonly Speed[]>;
@@ -162,6 +165,8 @@ interface CommonSetup {
   readonly models: Models;
   /** The AI model new conversations run on, as provider/model. */
   readonly model: string;
+  /** The workspace's fast model for app summaries, independent of chat routing. */
+  readonly summaryModel?: string;
   /** The default thinking level for new conversations, clamped to the model. Defaults to high. */
   readonly thinking?: ThinkingLevel;
   /** An extra prompt section for controlled Acme experiments only. */
@@ -256,7 +261,7 @@ function runtimeOf(
   harnessOf: () => Harness,
   seesImages: boolean,
   deps: {
-    readonly writer: OverviewWriter;
+    readonly writers: Pick<Agent, "writer" | "summaryWriter">;
     readonly now: () => Date;
     readonly late: { runner?: RoutineRunner };
   },
@@ -269,7 +274,7 @@ function runtimeOf(
         : hostedBackend(
             async (email) => ({
               ...(await setup.contextOf(email)),
-              writer: deps.writer,
+              ...deps.writers,
               conversations: async () => conversationHomes(harnessOf(), email),
             }),
             deps.late,
@@ -297,8 +302,13 @@ export async function startAgent(setup: Setup): Promise<Agent> {
   checkPhrases();
   const routingByConversation = new Map<string, RoutingRecord>();
   const late: { runner?: RoutineRunner } = {};
-  const writer = overviewWriter(setup.models, setup.model, setup.onAlert);
-  const runtime = runtimeOf(setup, harnessOf, seesImages, { now, late, writer });
+  const writers = {
+    writer: overviewWriter(setup.models, setup.model, setup.onAlert),
+    ...(setup.summaryModel === undefined
+      ? {}
+      : { summaryWriter: summaryWriter(setup.models, setup.summaryModel, setup.onAlert) }),
+  };
+  const runtime = runtimeOf(setup, harnessOf, seesImages, { now, late, writers });
   const harness = await openHarness(setup, runtime, (id) => routingByConversation.get(id));
   opened.harness = harness;
   const store: Store = {
@@ -337,7 +347,7 @@ export async function startAgent(setup: Setup): Promise<Agent> {
     routines: setup.routines,
     late,
   });
-  return { ...agent, writer };
+  return { ...agent, ...writers };
 }
 
 function spendingOf(

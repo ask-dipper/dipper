@@ -4,6 +4,7 @@
 import Type, { type Static } from "typebox";
 import { combo } from "./combo.ts";
 import { driverTree } from "./driver-tree.ts";
+import { dynamicSummary } from "./dynamic-summary.ts";
 import { kpi } from "./kpi.ts";
 import { markdown } from "./markdown.ts";
 import { placeholder } from "./placeholder.ts";
@@ -23,6 +24,7 @@ export const Component = Type.Union([
   driverTree.schema,
   table.schema,
   markdown.schema,
+  dynamicSummary.schema,
   section.schema,
   placeholder.schema,
 ]);
@@ -52,6 +54,7 @@ export const KINDS: Readonly<Record<Component["type"], KindFacts>> = {
   ...driverTree.types,
   ...table.types,
   ...markdown.types,
+  ...dynamicSummary.types,
   ...section.types,
 };
 

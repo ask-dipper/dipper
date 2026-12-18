@@ -13,6 +13,9 @@ const DRAW_TIMEOUT_MS = 150_000;
 /** A laptop screen, the only size Dipper lays apps out for. */
 const VIEWPORT = { width: 1280, height: 800 };
 
+/** The largest picture the AI model is sent, in bytes, as for an image a person pastes. */
+export const MAX_SCREENSHOT_BYTES = 1_500_000;
+
 /** The tallest picture the agent's AI model is sent, in pixels. Providers refuse taller ones. */
 const MAX_SCREENSHOT_HEIGHT = 8000;
 

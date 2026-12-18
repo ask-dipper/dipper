@@ -105,6 +105,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "routine.grant.revoke": NEVER,
   // Commands the agent doesn't run.
   "app.add_answer": NEVER,
+  "app.summary": NEVER,
   "metric.set_wording": NEVER,
 };
 

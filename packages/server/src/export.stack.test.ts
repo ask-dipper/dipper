@@ -1,7 +1,17 @@
 // export.app and view.screenshot end to end: the web server draws the fixture app over the local
 // Cube, and Chromium captures it once the page marks itself ready.
+import { mkdtempDisposable } from "node:fs/promises";
 import type { Server } from "node:http";
-import { contextFor, readTestStack, runCommand, type Config } from "@dipper/core";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  contextFor,
+  memoryLedger,
+  readTestStack,
+  runCommand,
+  type Config,
+  type SummaryWriter,
+} from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
@@ -94,6 +104,66 @@ describe("view.screenshot", () => {
     expect(sizes[1]).toBeLessThan(sizes[0] ?? 0);
   }, 120_000);
 });
+
+it("summarizes Acme's chart in a private draft with real rows and a Chromium capture", async () => {
+  await using privateData = await mkdtempDisposable(join(tmpdir(), "summary-draft-"));
+  const local = { ...settings, dataDir: privateData.path, webUrl: "http://127.0.0.1:0" };
+  const preview = await startServer(local, { dev: true });
+  try {
+    const ctx = await contextFor(
+      { ...local, webUrl: `http://127.0.0.1:${String(portOf(preview))}` },
+      "maya@acme.com",
+      { name: "web", via: "picker" },
+    );
+    const app = "weekly-sales";
+    const component = {
+      id: "briefing",
+      type: "dynamic_summary",
+      prompt: "Describe the weekly trend.",
+      context: ["rev_trend"],
+      screenshots: true,
+      refresh: { kind: "manual" },
+    };
+    const edited = await runCommand(
+      "app.edit",
+      { app, ops: [{ op: "component.add", component }] },
+      ctx,
+    );
+    expect(edited).toMatchObject({ ok: true, result: { problems: [] } });
+    const calls: Parameters<SummaryWriter["generate"]>[0][] = [];
+    const summaryWriter: SummaryWriter = {
+      model: "test/fast",
+      generate: async (input) => {
+        calls.push(input);
+        return Promise.resolve({
+          text: "**Weekly sales**",
+          usage: {
+            costUsd: 0,
+            inputTokens: 1,
+            outputTokens: 1,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+          },
+        });
+      },
+    };
+    const target = { app, component: component.id, inputs, draft: true };
+    const result = await runCommand("app.summary", target, {
+      ...ctx,
+      summaryWriter,
+      ledger: memoryLedger(),
+    });
+    expect(result).toMatchObject({ ok: true, result: { text: "**Weekly sales**" } });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.data).toContain("sales.net_revenue");
+    expect(calls[0]?.data).not.toContain("orders.average_order_value");
+    expect(calls[0]?.images).toHaveLength(1);
+    expect(calls[0]?.images[0]).toStartWith("/9j/");
+    expect(await runCommand("app.summary.get", target, ctx)).toEqual(result);
+  } finally {
+    preview.close();
+  }
+}, 120_000);
 
 describe("hosted mode (render tokens)", () => {
   let hostedServer: Server;

@@ -11,6 +11,9 @@ function label(component: Component): string {
   if (component.type === "markdown") {
     return "Delete note";
   }
+  if (component.type === "dynamic_summary") {
+    return "Delete dynamic summary";
+  }
   if (component.type === "kpi") {
     return "Delete KPI";
   }

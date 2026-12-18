@@ -111,7 +111,7 @@ function webApp() {
 
 /** Starts the server on the port in config.webUrl. */
 export async function startServer(config: Config, options: ServerOptions): Promise<Server> {
-  const { signIn, stores = memoryOnly() } = options;
+  const { agent, signIn, stores = memoryOnly() } = options;
   const picker = pickerIsOn(config);
   const webUrl = verifiedWebUrl(config, signIn, picker);
   warnIfUnsandboxed(config.sandbox);
@@ -138,26 +138,26 @@ export async function startServer(config: Config, options: ServerOptions): Promi
     ...answerRendering(config, picker),
     capture: options.capture,
   };
+  const shared = { conversations: agent?.list.bind(agent), routineRunner: agent?.routineRunner };
   app.use(
     supportRoutes({
       ...answers,
       contextOf: chatAgentOptions(config, stores, signIn?.tokens).contextOf,
-      conversations: options.agent?.list.bind(options.agent),
-      routineRunner: options.agent?.routineRunner,
+      ...shared,
     }),
   );
   app.use(
     commandRoutes(config, whoIs, {
       signIn,
       stores,
-      routineRunner: options.agent?.routineRunner,
-      writer: options.agent?.writer,
-      conversations: options.agent?.list.bind(options.agent),
+      ...shared,
+      writer: agent?.writer,
+      summaryWriter: agent?.summaryWriter,
     }),
   );
   app.use(
     chatRoutes({
-      agent: options.agent,
+      agent,
       ...answers,
       signsIn: signIn !== undefined,
       shutdown: options.shutdown,

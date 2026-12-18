@@ -1,7 +1,7 @@
 ---
 title: Create and publish a dashboard
 for: everyone
-commands: [app.list, app.get, app.create, app.add_answer, app.edit, app.check, app.draft.get, app.draft.undo, app.publish, app.discard, app.history, app.restore_version, app.set, app.remove]
+commands: [app.list, app.get, app.create, app.add_answer, app.edit, app.summary, app.check, app.draft.get, app.draft.undo, app.publish, app.discard, app.history, app.restore_version, app.set, app.remove]
 ---
 
 # Create and publish a dashboard
@@ -47,6 +47,30 @@ admins can edit it.
 
 Starting without a chart? [Use an app template](app-templates.md), or choose
 **Apps → New app → Dashboard** and describe the dashboard you want in chat.
+
+## Add a dynamic summary
+
+Choose **Edit**, then the **+** between dashboard rows and **Dynamic summary**.
+Or ask Dipper, “Add a weekly summary above the sales charts. Compare revenue and
+orders with the previous period and flag one change I should investigate.”
+
+1. Write a prompt. Give a length or format if you have one in mind, such as
+   “two short paragraphs with the main numbers in bold.”
+2. Choose **Entire app**, **This section** or **Selected components**. The list
+   comes from the dashboard’s data cards, not notes or other summaries. Dipper
+   uses their figures, including comparisons. You can also include up to three
+   screenshots to help an AI model that reads images see patterns.
+3. Choose **When data changes**, **At intervals**, **Daily**, **Weekly** or
+   **Manual only**. For example, choose every two days at 08:00 or Fridays at
+   15:30. Times follow the workspace clock. For each filter, follow the app
+   or choose a fixed value.
+4. Choose **Apply and refresh** to preview the text. Review and publish the
+   draft as usual. Refreshing the text doesn’t change the draft.
+
+Dipper sends the prompt, a sample of the selected data and any included
+screenshots to the workspace’s fast AI model. Generation counts toward the
+monthly AI limit. Don’t put private values in the prompt: anyone who can open
+the app can read its settings.
 
 ## How drafts and publishing work
 

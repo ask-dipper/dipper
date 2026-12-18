@@ -62,6 +62,27 @@ it("checks recovery files before handing the database to SQLite", async () => {
   expect((await stat(other)).mode & 0o777).toBe(0o644);
 });
 
+it("uses the workspace fast model for app summaries even when chat routing is off", async () => {
+  const repoDir = await dataFolder();
+  const config = { repoDir, cube: { apiUrl: "http://localhost", secret: "test" } };
+  try {
+    await writeFile(
+      join(repoDir, "dipper.config.yaml"),
+      "timezone: UTC\nmodels: { fast: faux/brief }\n",
+    );
+    const onAlert = vi.fn();
+    const agent = await openAgent(config, { model: "faux/primary", onAlert });
+    try {
+      expect(agent.summaryWriter?.model).toBe("faux/brief");
+      expect(agent.summaryWriter?.alert).toBe(onAlert);
+    } finally {
+      await agent.close();
+    }
+  } finally {
+    await rm(repoDir, { recursive: true, force: true });
+  }
+});
+
 it("constructs the experiment agent from installed definitions without other providers or a write judge", async () => {
   const dir = await mkdtemp(join(tmpdir(), "offline-models-"));
   const catalog = vi.spyOn(ModelRuntime, "create");
@@ -80,6 +101,7 @@ it("constructs the experiment agent from installed definitions without other pro
     );
     try {
       expect(agent.thinking()?.levels).toContain("low");
+      expect(agent.summaryWriter?.model).toBe("openai/gpt-6.2-sol");
     } finally {
       await agent.close();
     }

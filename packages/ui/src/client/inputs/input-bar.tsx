@@ -27,7 +27,7 @@ export function InputBar({ app, onChange }: InputBarProps): ReactNode {
       {entries.map(([name, input]) => {
         const value = Object.hasOwn(inputs, name) ? inputs[name] : input.default;
         return (
-          <Control
+          <InputControl
             key={name}
             name={name}
             input={input}
@@ -49,7 +49,7 @@ interface ControlProps {
   readonly onChange: (value: unknown) => void;
 }
 
-function Control({ name, input, value, onChange }: ControlProps) {
+export function InputControl({ name, input, value, onChange }: ControlProps): ReactNode {
   const { weekStart, timezone } = usePage();
   const label = inputLabel(name, input);
   switch (input.type) {

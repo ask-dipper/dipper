@@ -76,6 +76,15 @@ test("running a skill names one the client wrote, sends it, and marks the thing 
   expect(markHomeThing).toHaveBeenCalledWith("skill", "done");
 });
 
+test("the dynamic summary offer starts by choosing an app in chat", async () => {
+  const { chat, markHomeThing } = show(offersOf([thing("dynamic-summary", { tier: "more" })]));
+  fireEvent.click(await screen.findByRole("button", { name: "Add a summary" }));
+  expect(chat.ask).toHaveBeenCalledWith({
+    text: "Help me choose an app, then add a dynamic summary to its draft. Ask me what it should explain.",
+  });
+  expect(markHomeThing).toHaveBeenCalledWith("dynamic-summary", "done");
+});
+
 test("a thing Dipper can see done isn't marked by its button", async () => {
   const { chat, markHomeThing } = show(offersOf([thing("alert")]));
   fireEvent.click(await screen.findByRole("button", { name: "Set an alert" }));

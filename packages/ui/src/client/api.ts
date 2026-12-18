@@ -18,6 +18,7 @@ import {
   DiscardedApp,
   DOWNLOAD_TIME_LIMIT_MS,
   DraftView,
+  DynamicSummaryResult,
   EditedApp,
   Event,
   ExportedFile,
@@ -362,6 +363,15 @@ async function auth(path: string, body: object): Promise<unknown> {
   });
 }
 
+interface SummaryRequest {
+  readonly app: string;
+  readonly component: string;
+  readonly inputs: Inputs;
+  readonly draft?: boolean;
+  readonly refresh?: boolean;
+  readonly cachedOnly?: boolean;
+}
+
 /** The app a chat answer is added to: one that exists, or a new one with this title. */
 export type AddTo = { readonly app: string } | { readonly title: string };
 
@@ -377,7 +387,7 @@ const setApp = async (app: string, settings: object): Promise<AppSummary> =>
 const PINS = Type.Array(PinnedApp);
 
 /**
- * Every command the page runs. Tests pass their own. The three that draw an app take `draft`: true
+ * Every command the page runs. Tests pass their own. The calls that draw an app take `draft`: true
  * reads the app as its draft would publish it, which only its editors may.
  */
 export const api = {
@@ -441,6 +451,16 @@ export const api = {
   recentApps: async (): Promise<RecentApp[]> => run("app.recent", {}, Type.Array(RecentApp)),
   /** The app, or who archived it and when. Either says what the person may do with it. */
   getApp: async (app: string): Promise<OpenedApp> => run("app.get", { app }, OpenedApp),
+  summary: async (
+    { cachedOnly, ...request }: SummaryRequest,
+    signal?: AbortSignal,
+  ): Promise<DynamicSummaryResult> =>
+    run(
+      cachedOnly === true ? "app.summary.get" : "app.summary",
+      request,
+      DynamicSummaryResult,
+      signal,
+    ),
   createWorkbook: async (app: string, title: string): Promise<Static<typeof WorkbookCreated>> =>
     run("app.workbook.create", { app, title }, WorkbookCreated),
   previewWorkbook: async (
@@ -560,7 +580,10 @@ export type Api = Readonly<typeof api>;
  */
 export type AppApi = Pick<Api, "runDataset" | "options"> &
   Partial<
-    Pick<Api, "exportDataset" | "exportApp" | "listEvents" | "listGaps" | "listSplitDimensions"> &
+    Pick<
+      Api,
+      "summary" | "exportDataset" | "exportApp" | "listEvents" | "listGaps" | "listSplitDimensions"
+    > &
       AlertStartCommands
   > & {
     /** The underlying API when a draft wraps published reads on the same app page. */

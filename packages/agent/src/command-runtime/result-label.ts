@@ -93,7 +93,7 @@ interface Label {
 }
 
 /** Wrap the output in its source label and escape closing tags in the data. */
-function labeledOutput(
+export function labeledOutput(
   { source, url, name }: Label,
   output: NonNullable<ToolExecutionResult["output"]>,
 ): NonNullable<ToolExecutionResult["output"]> {

@@ -17,6 +17,8 @@ import type { Context } from "../command.ts";
  */
 const DRAW_COMMANDS: ReadonlySet<string> = new Set([
   "app.draft.get",
+  "app.summary",
+  "app.summary.get",
   "dataset.run",
   "dataset.dimensions",
   "input.options",

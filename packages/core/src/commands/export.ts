@@ -2,9 +2,8 @@ import Type from "typebox";
 import { openApp } from "../apps/files.ts";
 import { InputValues, inputValues } from "../apps/inputs.ts";
 import { ExportedFile, AppId, Name, type App } from "@dipper/contracts";
-import { placedComponents } from "../apps/tree.ts";
-import { inputsToSearch } from "../apps/url.ts";
-import { defineCommand, type Context } from "../command.ts";
+import { appCaptureTarget, checkPlaced } from "../apps/capture-target.ts";
+import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { capturePage } from "../apps/render.ts";
 
@@ -66,43 +65,5 @@ function checkComponent(app: App, format: "pdf" | "png", component: string | und
   checkPlaced(app, component);
 }
 
-/** Throws not_found when the app has no component with the id. */
-export function checkPlaced(app: App, component: string): void {
-  if (!placedComponents(app).some((placed) => placed.component.id === component)) {
-    throw new CommandError("not_found", `App ${app.id} has no component ${component}.`);
-  }
-}
-
 const NO_DOWNLOADS =
   "PDF and PNG downloads need Dipper's web server on this machine (DIPPER_WEB_URL), so they don't work here yet.";
-
-/**
- * The app's page as the caller sees it, with a short-lived render token where sign-in is on, or
- * `?as=` on a local server using only the picker.
- */
-export function appCaptureTarget(
-  app: App,
-  inputs: Readonly<Record<string, unknown>>,
-  context: Context,
-  missing: string,
-): { readonly url: string; readonly renderToken?: string } {
-  if (app.workbook !== undefined) {
-    throw new CommandError(
-      "invalid_input",
-      "Spreadsheet screenshots and exports aren’t available. Use app.get to read the workbook.",
-    );
-  }
-  if (context.webUrl === undefined) {
-    throw new CommandError("upstream", missing);
-  }
-  const search = inputsToSearch(app, inputs);
-  if (context.renderToken !== undefined) {
-    const query = search.toString();
-    return {
-      url: `${context.webUrl}/apps/${app.id}${query === "" ? "" : `?${query}`}`,
-      renderToken: context.renderToken({ kind: "app", app: app.id }),
-    };
-  }
-  search.set("as", context.person.email);
-  return { url: `${context.webUrl}/apps/${app.id}?${search.toString()}` };
-}

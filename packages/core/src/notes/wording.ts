@@ -1,13 +1,12 @@
-import { randomUUID } from "node:crypto";
+import { personOf } from "../access/person.ts";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { personOf } from "../access/person.ts";
 import { changeLibrary } from "../library/db.ts";
 import { maskContacts, seesContacts } from "../privacy/mask.ts";
-import { alertsCrossed, ceilingCheck } from "../usage/caps.ts";
-import { monthIn, type LedgerTotals, type UsageLedger } from "../usage/ledger.ts";
+import { atLimit, bookGeneration, withWriter } from "../usage/generation.ts";
+import type { UsageLedger } from "../usage/ledger.ts";
 import { noteContext } from "./objects.ts";
 import { overview } from "./overview.ts";
 import { wordings } from "./records.ts";
@@ -46,26 +45,6 @@ function excerpts(view: Overview) {
   return { facts, sources };
 }
 
-async function charge({ ctx, ledger, writer, model }: Enabled, usage: LedgerTotals) {
-  const at = ctx.now();
-  const month = monthIn(ctx.timezone, at);
-  const { before, after } = await ledger.book([
-    {
-      ...usage,
-      model,
-      month,
-      person: personOf(ctx),
-      at: at.toISOString(),
-      surface: "chat",
-      conversation: `overview:${randomUUID()}`,
-    },
-  ]);
-  if (ctx.caps) {
-    for (const alert of alertsCrossed(before, after, ctx.caps)) {
-      writer.alert?.({ alert, month, spentUsd: after, ...ctx.caps });
-    }
-  }
-}
 async function write(
   enabled: Enabled,
   facts: ReturnType<typeof excerpts>["facts"],
@@ -74,7 +53,7 @@ async function write(
   const contacts = seesContacts(ctx.person.scopes);
   const data = JSON.stringify(contacts ? facts : maskContacts(facts));
   const answer = await writer.generate(model, data);
-  await charge(enabled, answer.usage);
+  await bookGeneration(enabled, "overview", answer.usage);
   return (contacts ? answer.text : maskContacts(answer.text)).trim().slice(0, 4000);
 }
 
@@ -87,12 +66,6 @@ async function current(ctx: Context, id: string) {
   }
   const refreshed = { ...ctx, person, cube: { ...ctx.cube, metas: new Map() } };
   return overview(await noteContext(refreshed, true), id);
-}
-async function atLimit(ctx: Context, ledger: UsageLedger) {
-  if (ctx.caps === undefined) {
-    return false;
-  }
-  return (await ceilingCheck(ledger, ctx.caps, monthIn(ctx.timezone, ctx.now()))).reached;
 }
 async function compose(enabled: Enabled, facts: ReturnType<typeof excerpts>["facts"]) {
   try {
@@ -136,9 +109,6 @@ async function reword(
   return { state: "Ready", model, text, sources, cached: false, evidenceKey: key };
 }
 
-// Deduplicate across tabs, then test the ledger again for the next request.
-// The server that owns this workspace also owns its Pi storage.
-const queues = new Map<string, Promise<undefined>>();
 export async function wording(ctx: Context, input: Reword): Promise<Wording> {
   const { writer, ledger, libraryDir } = ctx;
   const model = ctx.models?.overview;
@@ -148,16 +118,5 @@ export async function wording(ctx: Context, input: Reword): Promise<Wording> {
   if (!writer || !ledger || libraryDir === undefined) {
     return { state: "Unavailable" };
   }
-  const previous = queues.get(libraryDir);
-  const ready = Promise.withResolvers<undefined>();
-  queues.set(libraryDir, ready.promise);
-  try {
-    await previous;
-    return await reword({ ctx, writer, model, ledger }, input);
-  } finally {
-    ready.resolve(undefined);
-    if (queues.get(libraryDir) === ready.promise) {
-      queues.delete(libraryDir);
-    }
-  }
+  return withWriter(libraryDir, async () => reword({ ctx, writer, model, ledger }, input));
 }

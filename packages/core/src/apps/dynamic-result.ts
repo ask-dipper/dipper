@@ -1,0 +1,204 @@
+import Type, { type Static } from "typebox";
+import type { Context } from "../command.ts";
+import { cubeForRequest } from "../cube/request.ts";
+import { todayIn } from "../dates/calendar.ts";
+import { CommandError } from "../errors.ts";
+import { changeLibrary, records } from "../library/db.ts";
+import { maskContacts, seesContacts } from "../privacy/mask.ts";
+import { reportCoverage } from "../query/coverage.ts";
+import { atLimit, bookGeneration, withWriter } from "../usage/generation.ts";
+import type { UsageLedger } from "../usage/ledger.ts";
+import { hashOf } from "./drafts/replay.ts";
+import { summaryData, summaryImages } from "./summary-evidence.ts";
+import { DynamicSummaryResult } from "./summary-result.ts";
+import { summaryDue } from "./summary-schedule.ts";
+import {
+  checkSummaryView,
+  summaryView,
+  type SummaryTarget,
+  type SummaryView,
+} from "./summary-view.ts";
+import type { SummaryWriter } from "./summary-writer.ts";
+
+// Keep only the last few filter combinations for each audience. Neither data rows nor images
+// go into the library, the draft, or the app's Git history.
+const Entry = Type.Object({
+  ...DynamicSummaryResult.properties,
+  key: Type.String(),
+  checkedAt: Type.String(),
+  revision: Type.Union([Type.String(), Type.Null()]),
+  fingerprint: Type.Optional(Type.String()),
+});
+type Entry = Static<typeof Entry>;
+const summaries = records("app-summary", Type.Array(Entry));
+const RETRY_MS = 5 * 60_000;
+const FAILED = "The summary couldn't refresh. Try again.";
+
+function saved(ctx: Context, { slot, key }: SummaryView) {
+  return summaries.find(ctx, slot)?.find((row) => row.key === key);
+}
+
+function display(row?: DynamicSummaryResult, problem = row?.problem): DynamicSummaryResult {
+  return {
+    text: row?.text ?? null,
+    updatedAt: row?.updatedAt ?? null,
+    ...(problem === undefined ? {} : { problem }),
+  };
+}
+
+function save(ctx: Context, view: SummaryView, entry: Entry) {
+  changeLibrary(ctx, (db) => {
+    const others = summaries.get(db, view.slot)?.filter((item) => item.key !== entry.key) ?? [];
+    summaries.put(db, view.slot, [entry, ...others.slice(0, 31)]);
+  });
+  return display(entry);
+}
+
+interface Generation {
+  ctx: Context;
+  target: SummaryTarget;
+  view: SummaryView;
+  ledger: UsageLedger;
+  writer: SummaryWriter;
+}
+
+async function compose(job: Generation, data: string): Promise<string> {
+  const { ctx, view, target, writer, ledger } = job;
+  const images = await summaryImages(ctx, view);
+  await checkSummaryView(ctx, target, view);
+  const contacts = seesContacts(ctx.person.scopes);
+  const prompt = contacts ? view.summary.prompt : maskContacts(view.summary.prompt);
+  const answer = await writer.generate({ prompt, data, images });
+  await bookGeneration({ ctx, ledger, writer, model: writer.model }, "summary", answer.usage);
+  return (contacts ? answer.text : maskContacts(answer.text)).trim().slice(0, 6000);
+}
+
+function due(ctx: Context, view: SummaryView, previous: Entry) {
+  const { refresh } = view.summary;
+  const now = ctx.now();
+  const elapsed = now.getTime() - Date.parse(previous.checkedAt);
+  if (refresh?.kind === "manual") {
+    return false;
+  }
+  if (previous.problem !== undefined) {
+    return elapsed >= RETRY_MS;
+  }
+  if (!refresh || refresh.kind === "freshness") {
+    // Without Cube coverage we compare the actual query results, at most every five minutes.
+    return previous.revision !== null || elapsed >= RETRY_MS;
+  }
+  return previous.updatedAt === null || summaryDue(refresh, previous.updatedAt, ctx.timezone, now);
+}
+
+async function freshness(job: Generation, previous: Entry | undefined, force: boolean) {
+  const { ctx, view } = job;
+  if ((view.summary.refresh?.kind ?? "freshness") !== "freshness") {
+    return { asOf: null, revision: null };
+  }
+  const coverage = await reportCoverage(ctx, view.members);
+  const revision = coverage && hashOf(JSON.stringify(coverage.publications));
+  const prior = force || previous?.problem !== undefined ? undefined : previous;
+  return { asOf: coverage?.asOf ?? null, revision, prior };
+}
+
+function currentCoverage(ctx: Context, prior: Entry, revision: string | null) {
+  return (
+    revision !== null &&
+    prior.revision === revision &&
+    todayIn(ctx.timezone, new Date(prior.checkedAt)) === todayIn(ctx.timezone, ctx.now())
+  );
+}
+
+async function update(
+  job: Generation,
+  previous: Entry | undefined,
+  force: boolean,
+): Promise<Entry> {
+  const { ctx, view, ledger } = job;
+  const checkedAt = ctx.now().toISOString();
+  const { key } = view;
+  const { asOf, revision, prior } = await freshness(job, previous, force);
+  if (prior && currentCoverage(ctx, prior, revision)) {
+    return prior;
+  }
+  const evidence = await summaryData(ctx, view, asOf);
+  const { data } = evidence;
+  const fingerprint = hashOf(data);
+  // A rollup can lag behind publication. In that case compare actual rows again next time.
+  const observed = evidence.covered ? revision : null;
+  if (prior?.fingerprint === fingerprint && prior.revision === observed) {
+    return { ...prior, checkedAt };
+  }
+  if (await atLimit(ctx, ledger)) {
+    throw new CommandError("not_set_up", "This month's AI limit has been reached.");
+  }
+  const text = await compose(job, data);
+  if (!text) {
+    throw new CommandError("upstream", FAILED);
+  }
+  return {
+    key,
+    text,
+    revision: observed,
+    fingerprint,
+    checkedAt,
+    updatedAt: ctx.now().toISOString(),
+  };
+}
+
+async function generate(job: Generation, force: boolean): Promise<DynamicSummaryResult> {
+  const { ctx, view, target } = job;
+  const previous = saved(ctx, view);
+  if (previous && !force && !due(ctx, view, previous)) {
+    return display(previous);
+  }
+  let next: Entry;
+  try {
+    next = await update(job, previous, force);
+  } catch (error) {
+    if (
+      error instanceof CommandError &&
+      !["upstream", "not_set_up", "invalid_input"].includes(error.code)
+    ) {
+      throw error;
+    }
+    const problem =
+      error instanceof CommandError && error.code !== "upstream" ? error.message : FAILED;
+    next = {
+      key: view.key,
+      text: null,
+      updatedAt: null,
+      revision: null,
+      ...previous,
+      checkedAt: ctx.now().toISOString(),
+      problem,
+    };
+  }
+  await checkSummaryView(ctx, target, view);
+  return next === previous ? display(next) : save(ctx, view, next);
+}
+
+/** Opening an app and the background timer take the same path. A render only reads, so
+ * exporting an app (or taking a screenshot to write a summary) can never spend tokens. */
+export async function dynamicResult(
+  context: Context,
+  target: SummaryTarget,
+  mode: "saved" | "open" | "refresh",
+): Promise<DynamicSummaryResult> {
+  const ctx = { ...context, cube: cubeForRequest(context.cube) };
+  const view = await summaryView(ctx, target);
+  const previous = saved(ctx, view);
+  if (mode === "saved" || (mode === "open" && previous && !due(ctx, view, previous))) {
+    return display(previous);
+  }
+  if (view.sources.length === 0) {
+    return display(undefined, "Add a data component to summarize.");
+  }
+  const { summaryWriter: writer, libraryDir, ledger } = ctx;
+  if (!writer || libraryDir === undefined || !ledger) {
+    return display(previous, "A fast AI model isn't available for this summary.");
+  }
+  return withWriter(libraryDir, async () =>
+    generate({ ctx, view, target, ledger, writer }, mode === "refresh"),
+  );
+}

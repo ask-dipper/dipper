@@ -59,6 +59,25 @@ description: Draft a new app with the person, starting from what they want to se
 13. In Dipper chat and external assistants, once the person is happy with the result, offer
     to share the app with `app.set`.
 
+## Dynamic summaries
+
+For commentary that stays current, add a dynamic_summary component with a short
+prompt in the person's words, not a Markdown note with today's numbers. For example:
+
+    {"id":"highlights","type":"dynamic_summary","prompt":"Compare the headline numbers with the previous period. Flag one change to check.","context":["headline","trend"],"refresh":{"kind":"weekly","weekday":1,"time":"08:00"}}
+
+Use real data component ids from the app, or set context to "section" or "app"
+(the default). Notes and summaries are never sources. Leave filters live unless
+asked to pin input values in fixed. Set screenshots to true only if wanted.
+
+Default refresh follows data freshness. Other kinds are manual, daily with a
+workspace time, weekly with weekday 0 (Sunday) to 6, or interval with every
+and unit (hours or days, with a time for days). Use HH:mm.
+Explain that the fast model reads a sample, uses the viewer's permissions, and
+counts toward monthly AI use. Checks validate the settings, not the generated
+answer. Have the person review the draft in the app. Never insert secrets or
+private values into the prompt; app readers see it.
+
 ## App quality checklist
 
 - **Can the reader see what matters first?** For an overview, start with a row of key numbers

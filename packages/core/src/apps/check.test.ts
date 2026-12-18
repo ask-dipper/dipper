@@ -68,6 +68,50 @@ describe("checkApp", () => {
     expect(problems(titled(", title: Sales, dataset: totals"))).not.toEqual([]);
   });
 
+  describe("dynamic summaries", () => {
+    const withSummary = (settings: string) =>
+      `${WEEKLY_SALES}  - { id: brief, type: dynamic_summary, at: { x: 0, y: 30, w: 12, h: 10 }, prompt: Explain changes, ${settings} }\n`;
+
+    it("accepts several summaries without using one as another's source", () => {
+      const app = withSummary("context: [rev, ord], fixed: { channel: Store, range: null }");
+      expect(
+        problems(
+          `${app}  - { id: recap, type: dynamic_summary, at: { x: 0, y: 40, w: 12, h: 10 }, prompt: Explain trends }\n`,
+        ),
+      ).toEqual([]);
+    });
+
+    it.each(["unknown", "notes", "brief"])("refuses a selection that includes %s", (id) => {
+      expect(problems(withSummary(`context: [ord, ${id}]`))).toEqual([
+        `Summary brief: ${id} isn't a component that reads a dataset.`,
+      ]);
+    });
+
+    it("doesn't treat a fixed input named type as a component", () => {
+      const app = withSummary("fixed: { type: custom }").replace(
+        "inputs:\n",
+        "inputs:\n  type: { type: select, options: [custom] }\n",
+      );
+      expect(problems(app)).toEqual([]);
+    });
+
+    it("checks fixed values against the app's inputs and week start", () => {
+      expect(problems(withSummary("fixed: { missing: null }"))).toEqual([
+        "Summary brief: App weekly-sales has no input named missing.",
+      ]);
+      expect(problems(withSummary("fixed: { channel: 3 }"))).toEqual([
+        "Summary brief: Input channel: choose one option, as text.",
+      ]);
+      const app = withSummary(
+        "fixed: { range: { operator: is, unit: week, values: [2026-01-04] } }",
+      );
+      expect(problems(app, "sunday")).toEqual([]);
+      expect(problems(app, "monday")).toEqual([
+        "Summary brief: Input range: 2026-01-04 isn't the first day of a week.",
+      ]);
+    });
+  });
+
   it("refuses a component that reaches past the 12th column", () => {
     expect(problems(variant("x: 0, y: 8, w: 8", "x: 6, y: 30, w: 8"))).toEqual([
       "rev_trend reaches past the 12th column: x 6 + w 8 is more than 12.",
@@ -314,7 +358,7 @@ describe("checkApp", () => {
         "id: book\ntitle: Book\nlayout: { fill: { id: book, type: custom, component: workbook } }\n",
       ),
     ).toEqual([
-      "Custom components aren't supported yet. Use kpi, line, bar, stacked_bar, area, stacked_area, combo, scatter, sankey, driver_tree, table, markdown, or section.",
+      "Custom components aren't supported yet. Use kpi, line, bar, stacked_bar, area, stacked_area, combo, scatter, sankey, driver_tree, table, markdown, dynamic_summary, or section.",
     ]);
   });
 

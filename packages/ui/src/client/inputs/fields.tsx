@@ -1,5 +1,5 @@
 // Small form parts the input controls share: a Radix select and a shadcn input.
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, type LucideIcon } from "lucide-react";
 import { Select } from "radix-ui";
 import { useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import { Input } from "../../vendor/shadcn/input.tsx";
@@ -21,6 +21,7 @@ export interface ChoiceOption {
   readonly value: string;
   readonly label: string;
   readonly disabled?: boolean;
+  readonly icon?: LucideIcon;
 }
 
 interface ChoiceProps {
@@ -41,6 +42,17 @@ interface SelectProps extends Omit<ChoiceProps, "options"> {
 // Application choices can use the empty string. Radix reserves it for an unselected field.
 const choiceKey = (value: string): string => `:${value}`;
 
+function choiceLabel({ icon: Icon, label }: ChoiceOption): ReactNode {
+  return Icon === undefined ? (
+    label
+  ) : (
+    <span className="flex items-center gap-2">
+      <Icon aria-hidden className="size-4" />
+      {label}
+    </span>
+  );
+}
+
 function choiceItem(option: ChoiceOption): ReactElement {
   return (
     <Select.Item
@@ -49,7 +61,7 @@ function choiceItem(option: ChoiceOption): ReactElement {
       disabled={option.disabled}
       className="flex cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-[13px] outline-none select-none focus:bg-hover data-disabled:cursor-default data-disabled:opacity-50"
     >
-      <Select.ItemText>{option.label}</Select.ItemText>
+      <Select.ItemText>{choiceLabel(option)}</Select.ItemText>
       <Select.ItemIndicator>
         <CheckIcon aria-hidden="true" className="size-3.5" />
       </Select.ItemIndicator>
@@ -81,7 +93,7 @@ function ChoiceField(props: SelectProps & { readonly pill?: boolean }): ReactNod
   } = props;
   const shown = options
     .flatMap((option) => ("options" in option ? option.options : [option]))
-    .find((option) => option.value === value)?.label;
+    .find((option) => option.value === value);
   return (
     <Select.Root
       value={shown === undefined ? "" : choiceKey(value)}
@@ -102,7 +114,9 @@ function ChoiceField(props: SelectProps & { readonly pill?: boolean }): ReactNod
       >
         {pill ? <PillName>{label}</PillName> : null}
         <span className={pill ? "max-w-56 min-w-0 truncate" : "min-w-0 wrap-anywhere"}>
-          <Select.Value placeholder={placeholder ?? label}>{shown}</Select.Value>
+          <Select.Value placeholder={placeholder ?? label}>
+            {shown === undefined ? undefined : choiceLabel(shown)}
+          </Select.Value>
         </span>
         <Select.Icon asChild>
           <ChevronDownIcon aria-hidden="true" className="size-3.5 shrink-0 text-fg-3" />

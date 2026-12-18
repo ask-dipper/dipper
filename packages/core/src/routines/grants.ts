@@ -245,6 +245,7 @@ function sourceTableAddTarget(input: unknown): RoutineGrantTarget | undefined {
 export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> = {
   "web.read": { allow: "target", derive: webReadTarget, match: webReadMatches },
   "app.add_answer": NEVER,
+  "app.summary": NEVER,
   "draft.publish": { allow: "target", derive: draftPublishTarget },
   "draft.discard": NEVER,
   "cube.remove": NEVER,
