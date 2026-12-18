@@ -7,7 +7,7 @@ import { clampThinkingLevel, getSupportedThinkingLevels } from "@earendil-works/
 import type { Conversation, Harness, ModelRef } from "@earendil-works/pi-durable";
 import type { ThinkingOptions } from "../browser.ts";
 import { ThinkingLevelRefused } from "../errors.ts";
-import { InfoDoc } from "./docs.ts";
+import { InfoDoc, type RoutingRecord } from "./docs.ts";
 
 export { ThinkingLevelRefused };
 
@@ -75,7 +75,7 @@ export async function resetUnpinnedThinking(
   harness: Harness,
   conversation: Conversation,
   models: Models,
-  defaultLevel: ThinkingLevel,
+  defaults: Record<RoutingRecord["tier"], ThinkingLevel>,
 ): Promise<void> {
   const info = await harness.snapshot(InfoDoc, conversation.id, context);
   // Pre-deploy conversations have thinkingPinned === undefined; leave them untouched.
@@ -86,7 +86,7 @@ export async function resetUnpinnedThinking(
   if (model === undefined) {
     return;
   }
-  const target = defaultThinkingOf(models, model, defaultLevel);
+  const target = defaultThinkingOf(models, model, defaults[info.routing?.tier ?? "primary"]);
   if (thinkingLevel !== target) {
     await conversation.configure({ thinkingLevel: target }, context);
   }

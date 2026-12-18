@@ -83,6 +83,7 @@ const ClientConfigFile = Type.Object({
         fallback: Type.Optional(ModelName),
         overview: Type.Optional(Type.String()),
         thinking: Type.Optional(ThinkingLevel),
+        fast_thinking: Type.Optional(ThinkingLevel),
         router: Type.Optional(
           Type.Object(
             {
@@ -99,7 +100,7 @@ const ClientConfigFile = Type.Object({
       },
       {
         description:
-          "The AI models the in-app agent runs on: the primary, an optional fast model for Turn-1 routing, one for failures, and the default thinking level.",
+          "The AI models the in-app agent runs on: the primary, an optional fast model for Turn-1 routing, one for failures, and their default thinking levels.",
       },
     ),
   ),
@@ -167,6 +168,7 @@ export interface ClientConfig {
         readonly fallback?: string;
         readonly overview?: string;
         readonly thinking?: ThinkingLevel;
+        readonly fastThinking?: ThinkingLevel;
         readonly router?: {
           readonly sampleRate?: number;
           readonly threshold?: number;
@@ -265,21 +267,21 @@ function alertSettingsOf(alerts: Static<typeof ClientConfigFile>["alerts"]): Ale
   return { quiet: alerts?.quiet, failures: { intraday, daily, pauseAfterDays } };
 }
 
-/** Default primary model when `models:` is present in dipper.config.yaml without `primary`. */
-const DEFAULT_PRIMARY_MODEL = "openai/gpt-6.3-astra";
+/** Default chat model when the workspace leaves `models.primary` unset. */
+export const DEFAULT_PRIMARY_MODEL = "openai/gpt-6.2-sol";
 
 /** Maps `models` from dipper.config.yaml, normalizing snake_case router keys. */
 function modelsOf(models: Static<typeof ClientConfigFile>["models"]): ClientConfig["models"] {
   if (models === undefined) {
     return undefined;
   }
-  const { router, primary = DEFAULT_PRIMARY_MODEL, ...rest } = models;
+  const { router, primary = DEFAULT_PRIMARY_MODEL, fast_thinking: fastThinking, ...rest } = models;
+  const settings = { primary, ...rest, ...(fastThinking === undefined ? {} : { fastThinking }) };
   if (router === undefined) {
-    return { primary, ...rest };
+    return settings;
   }
   return {
-    primary,
-    ...rest,
+    ...settings,
     router: {
       ...(router.sample_rate === undefined ? {} : { sampleRate: router.sample_rate }),
       ...(router.threshold === undefined ? {} : { threshold: router.threshold }),

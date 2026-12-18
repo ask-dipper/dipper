@@ -169,6 +169,8 @@ interface CommonSetup {
   readonly summaryModel?: string;
   /** The default thinking level for new conversations, clamped to the model. Defaults to high. */
   readonly thinking?: ThinkingLevel;
+  /** Fast chats inherit the primary level unless the workspace overrides it. */
+  readonly fastThinking?: ThinkingLevel;
   /** An extra prompt section for controlled Acme experiments only. */
   readonly experimentInstructions?: string;
   /** The developer's local Pi sign-in is available. */
@@ -334,7 +336,10 @@ export async function startAgent(setup: Setup): Promise<Agent> {
     onError,
     models: setup.models,
     seesImages,
-    requestedThinking,
+    requestedThinking: {
+      primary: requestedThinking,
+      fast: setup.fastThinking ?? requestedThinking,
+    },
     thinking: thinkingOptionsOf(setup.models, model, requestedThinking),
     router: routerConfigOf(setup, onError),
     routingByConversation,
@@ -404,7 +409,7 @@ interface Accounts {
   /** Whether the AI model reads images. */
   readonly seesImages: boolean;
   /** The requested default thinking level for unpinned conversations. */
-  readonly requestedThinking: ThinkingLevel;
+  readonly requestedThinking: Record<RoutingRecord["tier"], ThinkingLevel>;
   /** The default thinking level and choices for new conversations, if the model has any. */
   readonly thinking: ThinkingOptions | undefined;
   /** Optional Turn-1 binary model router. */
@@ -544,7 +549,7 @@ async function prepareTurn(
     store.harness,
     conversation,
     accounts.models,
-    accounts.requestedThinking,
+    accounts.requestedThinking.fast,
     accounts.router,
     { text: args.message.text, hasAttachments, hasImages, role: person.person.role },
   );

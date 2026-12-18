@@ -33,8 +33,9 @@ other alone.
 ## How far your choice reaches
 
 Both settings belong to the conversation you’re in, including when you reopen it
-later. They never affect your other chats or anyone else’s — new chats always
-start at the workspace’s default thinking level and Standard speed.
+later. They never affect your other chats or anyone else’s. New chats start at
+Standard speed. Your workspace can set different thinking levels for the primary
+and fast models. Both default to high.
 
 Deeper thinking can use more of your workspace’s monthly AI allowance, and
 faster replies can use more of a Codex allowance. Neither setting raises a cap.

@@ -46,7 +46,13 @@ export {
   type AuthConfig,
   type Config,
 } from "./config.ts";
-export { contextFor, isTimeZone, pagesUrlOf, readClientConfig } from "./context.ts";
+export {
+  DEFAULT_PRIMARY_MODEL,
+  contextFor,
+  isTimeZone,
+  pagesUrlOf,
+  readClientConfig,
+} from "./context.ts";
 export { ownerContext } from "./schedule/owner.ts";
 export { historyTrimBuildPass } from "./history-trim-builds.ts";
 export {
