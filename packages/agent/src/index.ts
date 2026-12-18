@@ -2,6 +2,7 @@
 // import stays inside this package, and nothing it exports names a Pi type.
 import {
   contextFor,
+  DEFAULT_PRIMARY_MODEL,
   readClientConfig,
   type Config,
   type Context,
@@ -89,9 +90,8 @@ export interface AgentOptions {
   readonly routines?: RoutineStore | undefined;
 }
 
-/** Default frontier (primary) and fast models when dipper.config.yaml leaves them unset. */
-const DEFAULT_PRIMARY_MODEL = "openai/gpt-6.3-astra";
-const FAST_MODEL_ID = "gpt-6.2-sol";
+/** Default fast model for routing and dashboard summaries. */
+const FAST_MODEL_ID = "gpt-6-luna";
 const DEFAULT_FAST_MODEL = `openai/${FAST_MODEL_ID}`;
 
 /** A judge that couldn't decide has the write ask, which handles the failure: nothing to raise. */
@@ -112,7 +112,7 @@ function summaryModel(
     return DEFAULT_FAST_MODEL;
   }
   // Pi's local login doesn't supply an OpenAI API key. Its offline catalog can lag web:chat.
-  const fast = [FAST_MODEL_ID, "gpt-6.1-sol"].find(
+  const fast = [FAST_MODEL_ID, "gpt-6.2-sol", "gpt-6.1-sol"].find(
     (id) => models.getModel("openai-codex", id)?.input.includes("text") === true,
   );
   return fast === undefined ? primary : `openai-codex/${fast}`;
@@ -155,6 +155,15 @@ function decisionsFor(
   };
 }
 
+function thinkingDefaults(models: ClientModels, override: AgentOptions["thinking"]) {
+  const thinking = override ?? models?.thinking;
+  const fastThinking = override ?? models?.fastThinking;
+  return {
+    ...(thinking === undefined ? {} : { thinking }),
+    ...(fastThinking === undefined ? {} : { fastThinking }),
+  };
+}
+
 /**
  * Opens the agent: its conversations in DIPPER_DATA_DIR, or in memory without it, and the AI
  * model the options or the client's config name. Resumes any run a last process left unfinished.
@@ -166,7 +175,6 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     import("./agent.ts"),
     import("./setup.ts"),
   ]);
-  const thinking = options.thinking ?? client.models?.thinking;
   const [storage, models] = await Promise.all([
     openStorage(config.dataDir),
     openModels(config.piAuthFile, options.installedModelsOnly),
@@ -184,7 +192,7 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     models,
     model,
     summaryModel: summaryModel(models, client.models, model, localCodex),
-    ...(thinking === undefined ? {} : { thinking }),
+    ...thinkingDefaults(client.models, options.thinking),
     localCodex,
     ultrafast: config.ultrafast === true,
     contextOf: contextOf ?? (async (email) => contextFor(config, email, { name: "chat" })),

@@ -37,6 +37,7 @@ function recordingTracer() {
 async function openHarnessForTest(options: {
   readonly responses: ReturnType<typeof fauxAssistantMessage>[];
   readonly thinking?: ThinkingLevel;
+  readonly fastThinking?: ThinkingLevel;
   readonly decide?: Decider;
   readonly sampleRate?: number;
   readonly random?: () => number;
@@ -67,6 +68,7 @@ async function openHarnessForTest(options: {
     models,
     model: `openai-codex/${primaryModel.id}`,
     ...(options.thinking === undefined ? {} : { thinking: options.thinking }),
+    ...(options.fastThinking === undefined ? {} : { fastThinking: options.fastThinking }),
     ...(options.decide === undefined
       ? {}
       : {
@@ -92,8 +94,12 @@ describe("OpenRouter and default OpenAI catalog resolution", () => {
     expect(models.getModel("openrouter", "auto")).toBeDefined();
   });
 
-  it("resolves default OpenAI gpt-6.3-astra and gpt-6.2-sol models in hosted openModels()", async () => {
+  it("resolves OpenAI Astra, Sol and Luna in hosted openModels()", async () => {
     const models = await openModels(undefined);
+    expect(models.getModel("openai", "gpt-6-luna")).toMatchObject({
+      id: "gpt-6-luna",
+      reasoning: true,
+    });
     const astra = models.getModel("openai", "gpt-6.3-astra");
     const sol = models.getModel("openai", "gpt-6.2-sol");
     expect(astra).toMatchObject({ provider: "openai", id: "gpt-6.3-astra", reasoning: true });
@@ -110,6 +116,7 @@ describe("Turn-1 Jev binary model router integration", () => {
     const { agent, calls, steps, primaryId, fastId } = await openHarnessForTest({
       responses: [fauxAssistantMessage("Revenue was $10k."), fauxAssistantMessage("Orders: 120.")],
       thinking: "low",
+      fastThinking: "medium",
       decide,
     });
     try {
@@ -122,6 +129,8 @@ describe("Turn-1 Jev binary model router integration", () => {
       expect(decide).toHaveBeenCalledTimes(1);
       expect(calls.mock.calls[0]?.[0].id).toBe(fastId);
       expect(calls.mock.calls[1]?.[0].id).toBe(fastId);
+      expect(calls.mock.calls[0]?.[2]).toMatchObject({ reasoning: "medium" });
+      expect(calls.mock.calls[1]?.[2]).toMatchObject({ reasoning: "medium" });
 
       const agentSteps = steps.filter((step) => step.op === "gen_ai.invoke_agent");
       expect(agentSteps.length).toBeGreaterThanOrEqual(1);
@@ -146,6 +155,7 @@ describe("Turn-1 Jev binary model router integration", () => {
       responses: [fauxAssistantMessage("Revenue was $10k.")],
       thinking: "low",
       decide,
+      fastThinking: "medium",
       sampleRate: 0.5,
       random: () => 0.9,
     });
@@ -156,6 +166,7 @@ describe("Turn-1 Jev binary model router integration", () => {
 
       expect(decide).not.toHaveBeenCalled();
       expect(calls.mock.calls[0]?.[0].id).toBe(primaryId);
+      expect(calls.mock.calls[0]?.[2]).toMatchObject({ reasoning: "low" });
       const agentStep = steps.find((step) => step.op === "gen_ai.invoke_agent");
       expect(agentStep?.attributes).toMatchObject({
         "dipper.router.cohort": "control",

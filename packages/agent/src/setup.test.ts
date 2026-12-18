@@ -68,7 +68,7 @@ it("defaults hosted app summaries to the OpenAI fast model", async () => {
     cube: { apiUrl: "http://localhost", secret: "test" },
   });
   try {
-    expect(agent.summaryWriter?.model).toBe("openai/gpt-6.2-sol");
+    expect(agent.summaryWriter?.model).toBe("openai/gpt-6-luna");
   } finally {
     await agent.close();
   }
@@ -124,7 +124,7 @@ it("defaults app summaries to the fast Codex model in the local web:chat catalog
       { model: "openai-codex/gpt-6.2-sol", installedModelsOnly: true },
     );
     try {
-      expect(agent.summaryWriter?.model).toBe("openai-codex/gpt-6.2-sol");
+      expect(agent.summaryWriter?.model).toBe("openai-codex/gpt-6-luna");
       expect(agent.summaryWriter?.supportsImages).toBe(true);
     } finally {
       await agent.close();
@@ -152,7 +152,7 @@ it("constructs the experiment agent from installed definitions without other pro
     );
     try {
       expect(agent.thinking()?.levels).toContain("low");
-      expect(agent.summaryWriter?.model).toBe("openai-codex/gpt-6.1-sol");
+      expect(agent.summaryWriter?.model).toBe("openai-codex/gpt-6-luna");
     } finally {
       await agent.close();
     }
