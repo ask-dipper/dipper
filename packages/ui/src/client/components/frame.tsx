@@ -92,8 +92,7 @@ function Bar({ id, title, dataset, metric, status, look }: BarProps): ReactNode 
   const editing = useEdit() !== undefined;
   return (
     <header
-      // An editor drags the component by its title bar (layout/edit/handle.ts), but not by the
-      // actions in it. The cursor says so only in an editable tile, side by side.
+      // Editors drag titled cards by the bar, not its actions. Untitled notes move by the grip.
       data-drag-handle
       className={`${look.bar} @3xl:group-data-[editable]/tile:cursor-grab @3xl:group-data-[editable]/tile:select-none @3xl:group-data-[editable]/tile:active:cursor-grabbing`}
     >
