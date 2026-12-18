@@ -92,6 +92,30 @@ async function withImages() {
   };
 }
 
+async function trendedKpi() {
+  const test = await setup("");
+  const { repo } = test;
+  cube.members.get("finance")?.push({ name: "orders.ordered_at", kind: "dimension", type: "time" });
+  await writeFile(
+    join(repo, "apps/sales/app.yaml"),
+    app
+      .replace("  totals:", "  totals:\n    timeDimension: { dimension: orders.ordered_at }")
+      .replace("field: orders.count }", "field: orders.count, sparkline: true }"),
+  );
+  return test;
+}
+
+const trend = (values: string[]) => ({
+  annotation: {
+    ...rows.annotation,
+    timeDimensions: { "orders.ordered_at.month": { title: "Month", type: "time" } },
+  },
+  data: values.map((value, index) => ({
+    "orders.ordered_at.month": new Date(Date.UTC(2010, index, 1)).toISOString().slice(0, -1),
+    "orders.count": value,
+  })),
+});
+
 describe("dynamic summaries", () => {
   it("reads only fields shown by selected cards, coalesces opens, and books the fast model once", async () => {
     const { ctx, calls, ledger, repo } = await setup();
@@ -350,26 +374,7 @@ describe("dynamic summaries", () => {
   });
 
   it("refreshes a KPI when its plotted points change without a change to the total", async () => {
-    const { ctx, calls, repo } = await setup("");
-    cube.members
-      .get("finance")
-      ?.push({ name: "orders.ordered_at", kind: "dimension", type: "time" });
-    await writeFile(
-      join(repo, "apps/sales/app.yaml"),
-      app
-        .replace("  totals:", "  totals:\n    timeDimension: { dimension: orders.ordered_at }")
-        .replace("field: orders.count }", "field: orders.count, sparkline: true }"),
-    );
-    const trend = (values: string[]) => ({
-      annotation: {
-        ...rows.annotation,
-        timeDimensions: { "orders.ordered_at.month": { title: "Month", type: "time" } },
-      },
-      data: values.map((value, index) => ({
-        "orders.ordered_at.month": `2026-${String(index + 10)}-01T00:00:00.000`,
-        "orders.count": value,
-      })),
-    });
+    const { ctx, calls } = await trendedKpi();
     cube.replies.push(rows, trend(["40", "83"]), rows, trend(["83", "40"]));
     expect(await runCommand("app.summary", request, ctx)).toEqual(ready);
     await runCommand("app.summary", request, {
@@ -379,6 +384,62 @@ describe("dynamic summaries", () => {
     expect(calls[0]?.data).toContain("40");
     expect(calls[1]?.data).toContain("83");
     expect(calls[1]?.data).not.toEqual(calls[0]?.data);
+  });
+
+  it("shares a paid failure with waiting refreshes, not a new retry", async () => {
+    const { ctx, ledger } = await setup();
+    cube.replies.push(rows, rows, rows);
+    const failed = {
+      ...ctx,
+      summaryWriter: {
+        model: "example/fast",
+        supportsImages: false,
+        generate: async () => Promise.resolve({ text: "", usage }),
+      },
+    };
+    const refresh = async () => runCommand("app.summary", { ...request, refresh: true }, failed);
+    const [first, second] = await Promise.all([refresh(), refresh()]);
+    expect(first).toHaveProperty("result.problem");
+    expect(second).toEqual(first);
+    expect(ledger.runs()).toHaveLength(1);
+    await refresh();
+    expect(ledger.runs()).toHaveLength(2);
+  });
+
+  it("retries a missing trend even without a new publication and keeps the scalar", async () => {
+    const { ctx, calls } = await trendedKpi();
+    cube.cubeMeta.set("orders", { sources: ["orders"] });
+    const fresh = coverageReply({ orders: "2026-11-16T00:00:00Z" });
+    cube.replies.push(
+      fresh,
+      rows,
+      { error: "Temporary error loading trend" },
+      fresh,
+      rows,
+      trend(["40", "83"]),
+    );
+    expect(await runCommand("app.summary", request, ctx)).toEqual(ready);
+    expect(calls[0]?.data).toContain("123");
+    expect(calls[0]?.data).not.toContain("Temporary error");
+    await runCommand("app.summary", request, {
+      ...ctx,
+      now: () => new Date("2026-11-18T14:05:00Z"),
+    });
+    expect(calls[1]?.data).toContain("83");
+  });
+
+  it("tracks plotted values beyond the bounded sample sent to the writer", async () => {
+    const { ctx, calls } = await trendedKpi();
+    const first = Array.from({ length: 200 }, () => "0");
+    cube.replies.push(rows, trend([...first, "40", "83"]), rows, trend([...first, "83", "40"]));
+    expect(await runCommand("app.summary", request, ctx)).toEqual(ready);
+    await runCommand("app.summary", request, {
+      ...ctx,
+      now: () => new Date("2026-11-18T14:05:00Z"),
+    });
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.data).toContain('"truncated":true');
+    expect(calls[1]?.data).toEqual(calls[0]?.data);
   });
 
   it("captures only selected components as the viewer and never generates inside a render", async () => {

@@ -27,6 +27,7 @@ import type { SummaryWriter } from "./summary-writer.ts";
 const Entry = Type.Object({
   ...DynamicSummaryResult.properties,
   key: Type.String(),
+  attempt: Type.Integer(),
   checkedAt: Type.String(),
   revision: Type.Union([Type.String(), Type.Null()]),
   fingerprint: Type.Optional(Type.String()),
@@ -124,6 +125,11 @@ async function checkBudget({ ctx, ledger }: Generation) {
   }
 }
 
+/** A failure can incur usage too. Only a new attempt, not a freshness check, advances this. */
+function nextAttempt(previous: Entry | undefined) {
+  return (previous?.attempt ?? 0) + 1;
+}
+
 async function update(
   job: Generation,
   previous: Entry | undefined,
@@ -137,8 +143,7 @@ async function update(
     return prior;
   }
   const evidence = await summaryData(ctx, view, asOf);
-  const { data } = evidence;
-  const fingerprint = hashOf(data);
+  const { data, fingerprint } = evidence;
   // A rollup can lag behind publication. In that case compare actual rows again next time.
   const observed = evidence.covered ? revision : null;
   if (prior?.fingerprint === fingerprint && prior.revision === observed) {
@@ -152,6 +157,7 @@ async function update(
   return {
     key,
     text,
+    attempt: nextAttempt(previous),
     revision: observed,
     fingerprint,
     checkedAt,
@@ -186,6 +192,7 @@ async function generate(
       updatedAt: null,
       revision: null,
       ...previous,
+      attempt: nextAttempt(previous),
       checkedAt: ctx.now().toISOString(),
       problem,
     };
@@ -200,8 +207,7 @@ async function generate(
 async function whenReady(job: Generation, seen: Entry | undefined, force: boolean) {
   const { ctx, view, target } = job;
   const latest = saved(ctx, view);
-  const refreshed = latest?.updatedAt !== seen?.updatedAt && latest?.problem === undefined;
-  if (latest && (refreshed || (!force && !due(ctx, view, latest)))) {
+  if (latest && (latest.attempt !== seen?.attempt || (!force && !due(ctx, view, latest)))) {
     await checkSummaryView(ctx, target, view);
     return display(latest);
   }

@@ -1,5 +1,6 @@
 // Send the columns the chosen cards actually show, not the app file or every field in their
 // datasets. Within a view each dataset runs once, using the same path as dataset.run.
+import { createHash, type Hash } from "node:crypto";
 import {
   boundOf,
   compareSource,
@@ -24,7 +25,18 @@ import type { SummaryView } from "./summary-view.ts";
 const MAX_DATA = 48_000;
 const MAX_IMAGES = 3;
 
-function period(data: DatasetResult["current"], fields: string[], limit: number) {
+function period(
+  data: DatasetResult["current"],
+  fields: string[],
+  { limit, overflow }: { limit: number; overflow?: Hash },
+) {
+  // A plot may draw more rows than we can send. Track the rest without copying the dataset
+  // into the model prompt or persisting the points themselves.
+  if (overflow && data.rows.length > limit) {
+    for (const row of data.rows.slice(limit)) {
+      overflow.update(JSON.stringify(fields.map((name) => row[name])));
+    }
+  }
   return {
     dates: data.dates,
     truncated: data.truncated || data.rows.length > limit,
@@ -36,26 +48,41 @@ interface Reads {
   run: ReturnType<typeof datasetRunner>;
   split: (dataset: string) => Promise<DatasetResult>;
   limit: number;
+  overflow: Hash;
+  signal: AbortSignal | undefined;
 }
 
 /** A KPI's number can stay put even as its trend changes. Include the values the line plots. */
-async function trend(card: DataComponent, { run, split, limit }: Reads) {
+async function trend(card: DataComponent, reads: Reads) {
   const source = sparklineSource(card);
   if (!source || !kpi.is(card)) {
     return undefined;
   }
-  const result = await (source.split ? split : run)(source.dataset);
+  const load = source.split ? reads.split : reads.run;
+  const result = await load(source.dataset).catch((error: unknown) => {
+    if (
+      error instanceof CommandError &&
+      error.code === "upstream" &&
+      reads.signal?.aborted !== true
+    ) {
+      return null;
+    }
+    throw error;
+  });
+  if (!result) {
+    return null;
+  }
   const date = result.columns.find((column) => column.type === "time");
   const fields = date ? [date.name, card.field] : [card.field];
   return {
     fields,
-    current: period(result.current, fields, limit),
-    comparison: result.comparison && period(result.comparison, fields, limit),
+    current: period(result.current, fields, reads),
+    comparison: result.comparison && period(result.comparison, fields, reads),
   };
 }
 
 async function cardData(card: DataComponent, reads: Reads) {
-  const { run, limit } = reads;
+  const { run } = reads;
   const result = await run(card.dataset);
   const shown = boundOf(card).shown(result.columns);
   const columns = withLabels(result.columns, "labels" in card ? card.labels : undefined).filter(
@@ -65,7 +92,7 @@ async function cardData(card: DataComponent, reads: Reads) {
   const compare = compareSource(card);
   const prior = compare && "dataset" in compare ? await run(compare.dataset) : undefined;
   const baseline = compare ? comparedValue(compare, prior?.current.rows ?? []) : undefined;
-  const count = kpi.is(card) ? 1 : limit;
+  const sample = kpi.is(card) ? { limit: 1 } : reads;
   return {
     id: card.id,
     type: card.type,
@@ -75,11 +102,11 @@ async function cardData(card: DataComponent, reads: Reads) {
       title,
       format: numberFormatOf(card, name) ?? format,
     })),
-    current: period(result.current, fields, count),
+    current: period(result.current, fields, sample),
     baseline,
     trend: await trend(card, reads),
     comparison:
-      compare || !result.comparison ? undefined : period(result.comparison, fields, count),
+      compare || !result.comparison ? undefined : period(result.comparison, fields, sample),
     note: result.note,
   };
 }
@@ -88,13 +115,15 @@ export async function summaryData(
   ctx: Context,
   view: SummaryView,
   asOf: string | null,
-): Promise<{ data: string; covered: boolean }> {
+): Promise<{ data: string; fingerprint: string; covered: boolean }> {
   const { app, inputs, sources } = view;
   const read = afterCoverage(ctx, asOf);
   const reads: Reads = {
     run: datasetRunner(read.context, { app, inputs }),
     split: async (dataset) => runSparkline(read.context, { app, inputs, dataset }),
     limit: Math.max(1, Math.floor(200 / sources.length)),
+    overflow: createHash("sha256"),
+    signal: ctx.signal,
   };
   const cards = [];
   for (const source of sources) {
@@ -108,7 +137,10 @@ export async function summaryData(
       "This summary has too much data. Select fewer components or narrow the filters.",
     );
   }
-  return { data, covered: read.asOf !== null };
+  // When a supplementary trend was unavailable, check for its recovery even if the
+  // publication time hasn't advanced. The headline number is still usable.
+  const covered = read.asOf !== null && cards.every((card) => card.trend !== null);
+  return { data, covered, fingerprint: reads.overflow.update(data).digest("hex") };
 }
 
 /** Screenshots are supplementary. Never include another summary, a full page, or an unrelated
