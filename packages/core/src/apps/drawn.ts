@@ -8,6 +8,7 @@ import { loadMembers, type Members } from "../cube/client.ts";
 import type { Column } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import {
+  columnLabel,
   formatCell,
   formatSingle,
   numberFormatOf,
@@ -47,6 +48,7 @@ import {
 } from "./kinds/driver-tree-math.ts";
 import { driverTreeNote } from "./kinds/driver-tree-hints.ts";
 import { datasetRunner, runSparkline } from "./run.ts";
+import { checkPresentation } from "./presentation.ts";
 import type { Drawn } from "./check-result.ts";
 import { placedComponents } from "./tree.ts";
 
@@ -225,7 +227,7 @@ function sampleDrawn(
         write(row[column.name], column, numberFormatOf(component, column.name)),
       ),
     );
-  const labels = columns.map((column) => column.shortTitle ?? column.title);
+  const labels = columns.map(columnLabel);
   const totals = totalsRow(component, columns, result);
   const note = stackNote(component, result, dataset);
   return {
@@ -330,7 +332,7 @@ function driverTreeRows(nodes: readonly ResolvedDriverNode[]): { shows: string[]
   const showDelta = sample.some((item) => item.delta !== null);
   const header = showDelta ? ["Node", "Value", "Change"] : ["Node", "Value"];
   const rows = sample.map((item) => {
-    const label = item.node.label ?? item.column?.shortTitle ?? item.column?.title ?? item.id;
+    const label = item.node.label ?? (item.column ? columnLabel(item.column) : item.id);
     const val = formatDriverNumber(item, item.current);
     if (!showDelta) {
       return [label, val];
@@ -393,6 +395,7 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
   const load = async (dataset: string): Promise<Loaded> =>
     problemOr(async () => ({ result: await run(dataset) }));
   const gaps = gapsFor(context);
+  const displays = new Map<string, { component: DataComponent; columns: readonly Column[] }>();
   const drawData = async (component: DataComponent): Promise<Drawn> => {
     const { id, type } = component;
     const [loaded, sparkline, compare] = await Promise.all([
@@ -403,6 +406,7 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
     if ("problem" in loaded) {
       return { id, type, state: "failed", problem: loaded.problem };
     }
+    displays.set(id, { component, columns: loaded.result.columns });
     const drawn = drawnFrom(component, loaded.result, app.datasets?.[component.dataset]);
     return { id, type, ...withProblem(drawn, sparkline ?? compare) };
   };
@@ -423,5 +427,5 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
     }
     return drawData(component);
   };
-  return Promise.all(chosen(app, request.components).map(draw));
+  return checkPresentation(await Promise.all(chosen(app, request.components).map(draw)), displays);
 }

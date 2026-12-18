@@ -41,6 +41,34 @@ const pointAt = (field: string) => ({
 });
 
 describe("app.check", () => {
+  it("warns about missing units without guessing currency", async () => {
+    fake.replies.push(totals, totals);
+    const derived = {
+      ...rounded,
+      dataset: { source: "derived", sql: "SELECT 4156.32 AS net_revenue FROM totals" },
+    };
+    await repo.run("li@acme.com", "app.edit", {
+      app: "sales",
+      ops: [derived, pointAt("net_revenue")],
+    });
+    const checked = await repo.run("li@acme.com", "app.check", {
+      app: "sales",
+      draft: true,
+      components: ["margin"],
+    });
+    expect(checked).toMatchObject({
+      ok: true,
+      result: {
+        components: [
+          {
+            state: "drawn",
+            shows: [["Net revenue"], ["4,156"]],
+            warnings: [expect.stringContaining("currency")],
+          },
+        ],
+      },
+    });
+  });
   it.each([
     ["orders_count", "drawn"],
     ["-orders_count", "failed"],
@@ -98,6 +126,45 @@ describe("app.check", () => {
       },
     });
   });
+  it("keeps explicit labels and precision but flags inconsistencies across cards", async () => {
+    const component = {
+      id: "costs",
+      type: "table",
+      dataset: "totals",
+      labels: { "orders.cogs": "order_cost" },
+      formats: { "orders.cogs": { decimals: 4 } },
+    };
+    await repo.run("li@acme.com", "app.edit", {
+      app: "sales",
+      ops: [{ op: "component.add", component }],
+    });
+    fake.replies.push(totals);
+    const checked = await repo.run("li@acme.com", "app.check", {
+      app: "sales",
+      draft: true,
+      components: ["margin", "costs"],
+    });
+    expect(checked).toMatchObject({
+      ok: true,
+      result: {
+        components: [
+          { id: "margin" },
+          {
+            shows: [
+              ["Count", "order_cost"],
+              ["6", "$1,234.5000"],
+            ],
+            warnings: [
+              expect.stringContaining("raw label"),
+              expect.stringContaining("decimal places"),
+              expect.stringContaining("margin"),
+            ],
+          },
+        ],
+      },
+    });
+  });
+
   it("writes what each component shows as the page formats it", async () => {
     fake.replies.push(totals);
     expect(await repo.run("li@acme.com", "app.check", { app: "sales" })).toEqual({
@@ -309,12 +376,12 @@ describe("app.check", () => {
     });
   });
 
-  it("shows a column the SQL renamed without the measure's format", async () => {
+  it("keeps the format through rounding and renaming", async () => {
     await repo.run("li@acme.com", "app.edit", { app: "sales", ops: [rounded, pointAt("cogs")] });
     fake.replies.push(totals);
     const input = { app: "sales", draft: true, components: ["margin"] };
     expect(await repo.run("li@acme.com", "app.check", input)).toMatchObject({
-      result: { components: [{ id: "margin", state: "drawn", shows: [["cogs"], ["1,235"]] }] },
+      result: { components: [{ id: "margin", state: "drawn", shows: [["cogs"], ["$1,235"]] }] },
     });
   });
 

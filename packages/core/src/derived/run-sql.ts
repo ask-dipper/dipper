@@ -106,10 +106,7 @@ async function select(
       throw new CommandError("invalid_input", `The SQL must be one SELECT over ${named(tables)}.`);
     }
     bindParameters(statement, parameters);
-    return await readResult(
-      await statement.stream(),
-      tables.map((table) => table.columns),
-    );
+    return await readResult(await statement.stream(), tables, sql);
   } catch (error) {
     throw failure(error, timeLimitMs);
   } finally {

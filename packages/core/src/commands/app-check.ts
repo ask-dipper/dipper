@@ -11,7 +11,7 @@ import { appToRead, FromDraft } from "../apps/drafts/draft.ts";
 export const appCheck = defineCommand({
   name: "app.check",
   description:
-    "Says what each component of an app shows, without opening the page: whether it drew, came back empty, or failed and why, with its first rows written as the page writes them. Run it with draft: true after changing an app, and fix a component that failed before telling the person the change is made.",
+    "Says what each component of an app shows, without opening the page: whether it drew, came back empty, or failed and why, with its first rows written as the page writes them. Run it with draft: true after changing an app, review presentation warnings, and fix a component that failed before telling the person the change is made.",
   input: Type.Object(
     {
       app: AppId,

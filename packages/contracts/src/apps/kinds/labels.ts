@@ -7,7 +7,7 @@ import { Field, Title } from "./parts.ts";
 
 export const Labels = Type.Record(Field, Title, {
   description:
-    "Headers for single columns, by field name, in place of the dataset's, such as { share: Share of revenue }. A derived dataset's column is otherwise headed by its SQL name: label it here instead of quoting a name with spaces in the SQL. Each field must be one the table shows.",
+    "Headers for single columns, by field name, in place of the dataset's, such as { share: Share of revenue }. SQL names like period_name display as Period name by default: label it here instead of quoting a name with spaces in the SQL. Each field must be one the table shows.",
 });
 export type Labels = Static<typeof Labels>;
 

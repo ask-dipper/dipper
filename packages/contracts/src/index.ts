@@ -3,6 +3,7 @@ export {
   MOST_DECIMALS,
   NumberFormat,
   decimalsOf,
+  columnLabel,
   formatCell,
   formatDateTime,
   formatDay,

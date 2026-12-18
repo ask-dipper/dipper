@@ -54,6 +54,20 @@ export function numberFormatOf(component: Formats, field: string): NumberFormat 
   return own === undefined ? component.format : { ...component.format, ...own };
 }
 
+/** Only prettify a raw field name. A chosen label or model title wins. */
+export function columnLabel(column: Column): string {
+  const { shortTitle, title, name } = column;
+  if (
+    shortTitle !== undefined ||
+    title !== name ||
+    !/^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/u.test(title)
+  ) {
+    return shortTitle ?? title;
+  }
+  const words = title.replaceAll("_", " ").replace(/\bid\b/gu, "ID");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** A cell as a label: numbers in the column's format or the one set, times as dates. */
 export function formatCell(
   value: FormatCell | undefined,
@@ -89,8 +103,11 @@ function defaultDigits(style: Style, compact: boolean): number {
 /** Amounts of money from this size up are written in whole dollars unless a component sets decimals. */
 const WHOLE_DOLLARS_FROM = 100;
 
-/** Whether an amount is written without cents: money of $100 or more, once rounded to cents. */
-function isWholeDollars(style: Style, compact: boolean, value: number): boolean {
+/** Round large numbers to units and currency from $100 to dollars. */
+function useWholeUnits(style: Style, compact: boolean, value: number): boolean {
+  if (style === "number") {
+    return !compact && Math.abs(value) >= 1000;
+  }
   return (
     style === "currency" &&
     !compact &&
@@ -108,7 +125,7 @@ export function decimalsOf(format?: string, set: NumberFormat = {}, value?: numb
   if (set.decimals !== undefined) {
     return set.decimals;
   }
-  return value !== undefined && isWholeDollars(style, compact, value)
+  return value !== undefined && useWholeUnits(style, compact, value)
     ? 0
     : defaultDigits(style, compact);
 }
@@ -132,11 +149,11 @@ export function numberFormatter(
   // A percent is never in the thousands, so it has nothing to shorten.
   const compact = set.compact === true && style !== "percent";
   const formatter = formatterFor(style, compact, set.decimals);
-  if (set.decimals !== undefined || style !== "currency" || compact) {
+  if (set.decimals !== undefined || style === "percent" || compact) {
     return (value) => formatter.format(value);
   }
   const whole = formatterFor(style, compact, 0);
-  return (value) => (isWholeDollars(style, compact, value) ? whole : formatter).format(value);
+  return (value) => (useWholeUnits(style, compact, value) ? whole : formatter).format(value);
 }
 
 /** The format for these settings, made once. */

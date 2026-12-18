@@ -3,7 +3,9 @@
 import { JsonDuckDBValueConverter as toJson, type DuckDBResult } from "@duckdb/node-api";
 import { CommandError } from "../errors.ts";
 import { ROW_LIMIT, type Column, type QueryResult } from "../cube/schema.ts";
-import { keptColumns, type Flat } from "./columns.ts";
+import { keptColumns } from "./columns.ts";
+import type { LoadedTable } from "./tables.ts";
+import { projectedUnits } from "./units.ts";
 import { cell, outputColumn } from "./output.ts";
 
 /** The most text a result holds, in characters. The row limit alone doesn't bound long cells. */
@@ -14,9 +16,10 @@ type Row = QueryResult["rows"][number];
 /** At most ROW_LIMIT rows of the result, and whether it left any out. */
 export async function readResult(
   result: DuckDBResult,
-  tables: readonly (readonly Flat[])[],
+  tables: readonly LoadedTable[],
+  sql: string,
 ): Promise<QueryResult> {
-  const columns = outputColumns(result, tables);
+  const columns = outputColumns(result, tables, await projectedUnits(sql, tables));
   // Define every alias once as an own property, including names like "__proto__".
   const empty = Object.fromEntries<Row[string]>(columns.map(({ name }) => [name, null]));
   const rows: Row[] = [];
@@ -54,12 +57,20 @@ export async function readResult(
 }
 
 /** A row holds one value under a name, so two columns can't share one. */
-function outputColumns(result: DuckDBResult, tables: readonly (readonly Flat[])[]): Column[] {
-  const kept = keptColumns(tables);
+function outputColumns(
+  result: DuckDBResult,
+  tables: readonly LoadedTable[],
+  units: Awaited<ReturnType<typeof projectedUnits>>,
+): Column[] {
+  const kept = keptColumns(tables.map((table) => table.columns));
   const types = result.columnTypes();
-  const columns = result
-    .columnNames()
-    .map((name, index) => outputColumn(name, types[index], kept.get(name)));
+  const columns = result.columnNames().map((name, index) => {
+    const column = outputColumn(name, types[index], kept.get(name));
+    const unit = units.get(index);
+    return column.type === "number" && unit?.alias === name && !kept.has(name)
+      ? { ...column, format: unit.format }
+      : column;
+  });
   const seen = new Set<string>();
   for (const { name } of columns) {
     if (seen.has(name)) {

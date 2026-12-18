@@ -6,7 +6,7 @@ import {
   type NumberFormat,
   type ResolvedDriverNode,
 } from "@dipper/core/browser";
-import { formatNumber, formatSingle } from "../../../data/format.ts";
+import { columnLabel, formatNumber, formatSingle } from "../../../data/format.ts";
 
 const NODE_AUTO_COMPACT_FROM = 10_000;
 const EDGE_AUTO_COMPACT_FROM = 1_000;
@@ -20,7 +20,7 @@ const COUNT_AGG_TYPES = new Set([
 ]);
 
 export function nodeTitle(node: ResolvedDriverNode): string {
-  return node.node.label ?? node.column?.shortTitle ?? node.column?.title ?? node.id;
+  return node.node.label ?? (node.column ? columnLabel(node.column) : node.id);
 }
 
 function formatWithFormat(value: number, column?: Column, set?: NumberFormat): string {

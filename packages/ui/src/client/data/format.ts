@@ -6,6 +6,7 @@ import {
   formatSingle,
   formatTick,
   listed,
+  columnLabel,
   type Column,
   type DatasetResult,
 } from "@dipper/core/browser";
@@ -66,10 +67,7 @@ export function spanWords({ from, to }: Span): string {
   return `${monthDayWords(from)} – ${end}, ${to.slice(0, 4)}`;
 }
 
-/** A column's label: the short title, without the cube's name, when Cube gives one. */
-export function columnLabel(column: Column): string {
-  return column.shortTitle ?? column.title;
-}
+export { columnLabel };
 
 /**
  * The columns' labels as one title, such as "Cost of goods sold and net sales with a cost", or
