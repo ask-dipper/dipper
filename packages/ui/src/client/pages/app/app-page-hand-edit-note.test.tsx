@@ -55,6 +55,15 @@ it("draws the note's text as Markdown on its card", async () => {
   expect(strong.closest("[data-tile]")?.getAttribute("data-tile")).toBe("notes");
 });
 
+it("keeps an untitled note free of a heading while editing and offers a title in the menu", async () => {
+  const note = { id: "notes", type: "markdown", text: "Read me." };
+  const app = Value.Parse(App, { id: "sales", title: "Sales", layout: { fill: note } });
+  await editing(pageApi({}, app));
+  const card = screen.getByText("Read me.").closest("[data-component]");
+  expect(card?.querySelector("h2")).toBeNull();
+  expect(within(await menuOf("note")).getByPlaceholderText("Add a title (optional)")).toBeDefined();
+});
+
 it("edits a note that fills the page", async () => {
   const note = { id: "notes", type: "markdown", title: "Notes", text: "Read me." } as const;
   const app = Value.Parse(App, { id: "sales", title: "Weekly sales", layout: { fill: note } });

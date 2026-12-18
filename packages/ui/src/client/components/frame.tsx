@@ -23,10 +23,7 @@ interface FrameProps {
   readonly status?: ReactNode;
   /** A sketch's placeholder whose metric doesn't exist yet, which a dashed border marks. */
   readonly gap?: boolean | undefined;
-  /**
-   * A card with no title that keeps no room for one, such as a note: outside editing its body
-   * starts at the top, and its actions sit over the top right corner.
-   */
+  /** Untitled notes keep no title row, even while editing. Add a title in the Edit menu. */
   readonly bare?: boolean | undefined;
   readonly children: ReactNode;
 }
@@ -86,15 +83,6 @@ const LOOK = {
   },
 };
 
-/**
- * The card's look. While editing, a bare card's title bar stays: it drags the card and holds the
- * box that adds a title.
- */
-function useLook(bare: boolean | undefined): (typeof LOOK)["bare"] {
-  const editing = useEdit() !== undefined;
-  return bare === true && !editing ? LOOK.bare : LOOK.titled;
-}
-
 type BarProps = Pick<FrameProps, "id" | "title" | "dataset" | "metric" | "status"> & {
   readonly look: (typeof LOOK)["bare"];
 };
@@ -124,7 +112,7 @@ function menuTitle({ title, bare, id }: FrameProps): string {
 export function Frame(props: FrameProps): ReactNode {
   const { id, title, dataset, metric, status, gap, children } = props;
   const { datasets, changed } = usePage();
-  const look = useLook(props.bare);
+  const look = props.bare === true ? LOOK.bare : LOOK.titled;
   const load = dataset === undefined ? undefined : datasets.get(dataset);
   const card = (
     <section
