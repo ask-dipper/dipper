@@ -528,15 +528,15 @@ async function prepareTurn(
     return;
   }
   const person = await runtime.backend.contextOf(args.email);
-  const hasAttachments =
-    (args.message.images?.length ?? 0) > 0 || (args.message.files?.length ?? 0) > 0;
+  const hasImages = (args.message.images?.length ?? 0) > 0;
+  const hasAttachments = hasImages || (args.message.files?.length ?? 0) > 0;
   const record = await applyTurnOneRouting(
     store.harness,
     conversation,
     accounts.models,
     accounts.requestedThinking,
     accounts.router,
-    { text: args.message.text, hasAttachments, role: person.person.role },
+    { text: args.message.text, hasAttachments, hasImages, role: person.person.role },
   );
   if (record !== undefined) {
     accounts.routingByConversation.set(args.id, record);
@@ -780,6 +780,7 @@ function removeFor(store: Store, runtime: Runtime, accounts: Accounts) {
   return async (email: string, id: string) => {
     const removed = await deleteConversation(store, email, id);
     if (removed) {
+      accounts.routingByConversation.delete(id);
       await runtime.backend.conversationRemoved?.(email, id);
       await pauseConversationRoutines(accounts.routines, email, id, store.now());
     }

@@ -26,6 +26,8 @@ export interface ModelRouterConfig {
 export interface RouteInput {
   readonly text: string;
   readonly hasAttachments?: boolean;
+  readonly hasImages?: boolean;
+  readonly fastSeesImages?: boolean;
   readonly role?: string;
 }
 
@@ -55,6 +57,14 @@ function primaryRecord(
   };
 }
 
+function shouldFallbackToPrimary(trimmed: string, input: RouteInput): boolean {
+  return (
+    trimmed === "" ||
+    trimmed.length > MOST_CHARACTERS ||
+    (input.hasImages === true && input.fastSeesImages === false)
+  );
+}
+
 /** Decides whether Turn 1 stays on the primary model or routes to the fast model. Never throws. */
 export async function routeTurnOne(
   config: ModelRouterConfig,
@@ -66,7 +76,7 @@ export async function routeTurnOne(
     return { record: primaryRecord(config, { cohort: "control" }) };
   }
   const trimmed = input.text.trim();
-  if (trimmed === "" || trimmed.length > MOST_CHARACTERS) {
+  if (shouldFallbackToPrimary(trimmed, input)) {
     return { record: primaryRecord(config, { cohort: "routed", fallback: true }) };
   }
   const state = {
@@ -101,6 +111,34 @@ export async function routeTurnOne(
 
 const context = BACKGROUND_CONTEXT;
 
+async function saveRouting(conversation: Conversation, record: RoutingRecord): Promise<void> {
+  await conversation.commit(async (tx) => {
+    const info = await tx.doc(InfoDoc, conversation.id);
+    info.routing ??= record;
+  }, context);
+}
+
+async function hasPriorEntries(harness: Harness, conversation: Conversation): Promise<boolean> {
+  return harness.commit(
+    async (tx) => (await tx.scanEntries({ conversationId: conversation.id }, 1)).items.length > 0,
+    context,
+  );
+}
+
+async function configureRoutedModel(
+  conversation: Conversation,
+  models: Models,
+  model: ModelRef,
+  pinned: boolean,
+  defaultThinking: ThinkingLevel,
+): Promise<void> {
+  const thinkingLevel = pinned ? undefined : defaultThinkingOf(models, model, defaultThinking);
+  await conversation.configure(
+    { model, ...(thinkingLevel === undefined ? {} : { thinkingLevel }) },
+    context,
+  );
+}
+
 /**
  * Routes a conversation on its first message if routing is configured and hasn't run yet.
  * Commits the routing record onto InfoDoc so later turns skip routing and traces can read it.
@@ -120,23 +158,23 @@ export async function applyTurnOneRouting(
   if (existing?.routing !== undefined) {
     return existing.routing;
   }
-  const decision = await routeTurnOne(router, input);
+  if (await hasPriorEntries(harness, conversation)) {
+    const control = primaryRecord(router, { cohort: "control" });
+    await saveRouting(conversation, control);
+    return control;
+  }
+  const fastSeesImages =
+    models.getModel(router.fast.provider, router.fast.modelId)?.input.includes("image") ?? false;
+  const decision = await routeTurnOne(router, { ...input, fastSeesImages });
   if (decision.model !== undefined) {
-    const pinned = existing?.thinkingPinned === true;
-    const thinkingLevel = pinned
-      ? undefined
-      : defaultThinkingOf(models, decision.model, defaultThinking);
-    await conversation.configure(
-      {
-        model: decision.model,
-        ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
-      },
-      context,
+    await configureRoutedModel(
+      conversation,
+      models,
+      decision.model,
+      existing?.thinkingPinned === true,
+      defaultThinking,
     );
   }
-  await conversation.commit(async (tx) => {
-    const info = await tx.doc(InfoDoc, conversation.id);
-    info.routing ??= decision.record;
-  }, context);
+  await saveRouting(conversation, decision.record);
   return decision.record;
 }

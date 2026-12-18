@@ -78,7 +78,8 @@ export async function resetUnpinnedThinking(
   defaultLevel: ThinkingLevel,
 ): Promise<void> {
   const info = await harness.snapshot(InfoDoc, conversation.id, context);
-  if (info?.thinkingPinned === true) {
+  // Pre-deploy conversations have thinkingPinned === undefined; leave them untouched.
+  if (info?.thinkingPinned !== false) {
     return;
   }
   const { model, thinkingLevel } = await conversation.agent(context);

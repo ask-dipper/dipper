@@ -98,7 +98,7 @@ describe("routeTurnOne", () => {
     expect(report).toHaveBeenCalledTimes(1);
   });
 
-  it("stays on the primary model without calling Jev for empty or oversized messages", async () => {
+  it("stays on the primary model without calling Jev for empty, oversized, or unsupported-image messages", async () => {
     const decide = deciderReturning(0.1);
     const report = vi.fn();
     const empty = await routeTurnOne({ ...BASE, decide, report }, { text: "   " });
@@ -107,6 +107,12 @@ describe("routeTurnOne", () => {
     const huge = await routeTurnOne({ ...BASE, decide, report }, { text: "x".repeat(4001) });
     expect(huge.record.tier).toBe("primary");
     expect(huge.record.fallback).toBe(true);
+    const image = await routeTurnOne(
+      { ...BASE, decide, report },
+      { text: "What is in this screenshot?", hasImages: true, fastSeesImages: false },
+    );
+    expect(image.record.tier).toBe("primary");
+    expect(image.record.fallback).toBe(true);
     expect(decide).not.toHaveBeenCalled();
   });
 });

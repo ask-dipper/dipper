@@ -95,7 +95,26 @@ const DEFAULT_FAST_MODEL = "openai/gpt-6.2-sol";
 /** A judge that couldn't decide has the write ask, which handles the failure: nothing to raise. */
 const asksInstead = (): void => undefined;
 
-/** The TypeSafe key enables write checks and Turn-1 model routing (unless --model overrides it). */
+function routerOption(
+  models: Awaited<ReturnType<typeof readClientConfig>>["models"],
+  explicitModel: string | undefined,
+  decide: ReturnType<typeof typesafeDecider>,
+) {
+  if (explicitModel !== undefined || models === undefined) {
+    return undefined;
+  }
+  if (models.fast === undefined && models.router === undefined) {
+    return undefined;
+  }
+  return {
+    fast: models.fast ?? DEFAULT_FAST_MODEL,
+    sampleRate: models.router?.sampleRate,
+    threshold: models.router?.threshold,
+    decide,
+  };
+}
+
+/** The TypeSafe key enables write checks, and Turn-1 model routing when models.fast or models.router is set. */
 function decisionsFor(
   { decisions }: Config,
   models: Awaited<ReturnType<typeof readClientConfig>>["models"],
@@ -106,19 +125,10 @@ function decisionsFor(
     return {};
   }
   const decide = typesafeDecider(decisions);
-  const judge = jevJudge(decide, onError);
-  if (explicitModel !== undefined) {
-    return { judge };
-  }
-  const router = models?.router;
+  const router = routerOption(models, explicitModel, decide);
   return {
-    judge,
-    router: {
-      fast: models?.fast ?? DEFAULT_FAST_MODEL,
-      sampleRate: router?.sampleRate,
-      threshold: router?.threshold,
-      decide,
-    },
+    judge: jevJudge(decide, onError),
+    ...(router === undefined ? {} : { router }),
   };
 }
 

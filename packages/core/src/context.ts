@@ -78,7 +78,7 @@ const ClientConfigFile = Type.Object({
   models: Type.Optional(
     Type.Object(
       {
-        primary: ModelName,
+        primary: Type.Optional(ModelName),
         fast: Type.Optional(ModelName),
         fallback: Type.Optional(ModelName),
         overview: Type.Optional(Type.String()),
@@ -265,16 +265,20 @@ function alertSettingsOf(alerts: Static<typeof ClientConfigFile>["alerts"]): Ale
   return { quiet: alerts?.quiet, failures: { intraday, daily, pauseAfterDays } };
 }
 
+/** Default primary model when `models:` is present in dipper.config.yaml without `primary`. */
+const DEFAULT_PRIMARY_MODEL = "openai/gpt-6.3-astra";
+
 /** Maps `models` from dipper.config.yaml, normalizing snake_case router keys. */
 function modelsOf(models: Static<typeof ClientConfigFile>["models"]): ClientConfig["models"] {
   if (models === undefined) {
     return undefined;
   }
-  const { router, ...rest } = models;
+  const { router, primary = DEFAULT_PRIMARY_MODEL, ...rest } = models;
   if (router === undefined) {
-    return rest;
+    return { primary, ...rest };
   }
   return {
+    primary,
     ...rest,
     router: {
       ...(router.sample_rate === undefined ? {} : { sampleRate: router.sample_rate }),
