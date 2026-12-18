@@ -30,6 +30,7 @@ SQL over upstream datasets, run in DuckDB, so every surface computes the same nu
 
 - Inputs bind as typed query parameters, never string interpolation.
 - Cube member names are flattened to plain columns or explicit aliases before SQL sees them.
+- In a simple select from one table, a numeric column renamed with `AS` keeps its source format. So do renamed results of `ROUND`, `ABS`, `MIN`, `MAX`, `SUM`, and `AVG` on that column, including window aggregates. A new name for a ratio or other calculation does not imply a unit. Set its format on the component.
 - A derived dataset can only reference datasets declared above it, which keeps the graph acyclic.
 - Their calculations are app-local.
 - Native DuckDB (`@duckdb/node-api`) runs each derived query in its own in-memory database with no storage keys, `enable_external_access = false`, and `lock_configuration = true`. The SQL can't read files on the server, fetch URLs, or turn those settings back off. It stops after 30 seconds and returns at most 10,000 rows.

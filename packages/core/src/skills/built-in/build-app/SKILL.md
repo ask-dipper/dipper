@@ -32,7 +32,10 @@ description: Draft a new app with the person, starting from what they want to se
    alongside component. Count columns and rows from zero.
 8. Read what came back. Each change returns check, with each component's state. Fix a failed
    component with a component.update op, or take the change back with `app.draft.undo`, and
-   check again with `app.check`: { "app": "the-app-id", "draft": true }. Then read the draft with
+   check again with `app.check`: { "app": "the-app-id", "draft": true }. Review each component's
+   warnings. Fix raw labels, excessive precision and inconsistent formats. Verify missing units
+   against the metric or SQL before setting formats: a ratio isn't always a percent. Keep deliberate
+   differences the person requested. Then read the draft with
    `app.draft.get`: { "app": "the-app-id" }. Its problems must be empty, and keep its version.
 9. Review the draft against the quality checklist. Fix any misses and repeat step 8 after edits.
    Show the person the draft and explain who can see it. For a visual review before publishing,

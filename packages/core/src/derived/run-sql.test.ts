@@ -38,6 +38,15 @@ const weeks: QueryResult & { columns: [Column, Column, Column] } = {
 };
 
 describe("runSql", () => {
+  it("inherits units for aliases but not ratios or unrelated expressions", async () => {
+    const result = await runSql(
+      weeks,
+      `SELECT sales_net_revenue AS net_amount,
+      sales_net_revenue / 100 AS share, COUNT(sales_net_revenue) AS n FROM result GROUP BY ALL`,
+    );
+    expect(result.columns.map((c) => c.format)).toEqual(["currency", undefined, undefined]);
+    expect(result.rows[0]).toHaveProperty("net_amount");
+  });
   it("keeps a column's title and format when the SQL keeps its name", async () => {
     const result = await runSql(
       weeks,
@@ -64,7 +73,7 @@ describe("runSql", () => {
     expect(result.columns).toEqual([
       weeks.columns[1],
       { name: "revenue_rank", title: "revenue_rank", type: "number" },
-      { name: "running", title: "running", type: "number" },
+      { name: "running", title: "running", type: "number", format: "currency" },
       { name: "big", title: "big", type: "boolean" },
     ]);
     expect(result.rows[0]).toEqual({

@@ -10,6 +10,12 @@ const Drawn = Type.Object(
       description:
         "drawn: it shows data. empty: its dataset has no rows, so it says there is no data, or it is a note with no text. failed: it shows an error instead, and problem says why. placeholder: a sketch's component, which draws its shape with no data until it is promoted.",
     }),
+    warnings: Type.Optional(
+      Type.Array(Type.String(), {
+        description:
+          "Presentation issues to review before sharing. They do not stop the component drawing.",
+      }),
+    ),
     problem: Type.Optional(Type.String({ description: "Why it failed, and what would fix it." })),
     note: Type.Optional(
       Type.String({

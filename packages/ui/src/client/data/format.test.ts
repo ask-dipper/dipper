@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { decimalsOf } from "@dipper/core/browser";
 import {
+  columnLabel,
   counted,
   formatCell,
   formatCount,
@@ -15,11 +16,23 @@ import { datesLabel } from "./periods.ts";
 
 const column = { name: "orders.net_revenue", title: "Orders Net Revenue", type: "number" as const };
 
+it("makes readable headers without changing chosen labels", () => {
+  const period = { ...column, name: "period_name", title: "period_name" };
+  expect(columnLabel(period)).toBe("Period name");
+  expect(columnLabel({ ...period, name: "customer_id", title: "customer_id" })).toBe("Customer ID");
+  expect(columnLabel({ ...period, shortTitle: "Fiscal_period" })).toBe("Fiscal_period");
+});
+
 describe("formatNumber", () => {
   it("follows the model's format", () => {
     expect(formatNumber(12.5, "currency")).toBe("$12.50");
     expect(formatNumber(0.256, "percent")).toBe("25.6%");
-    expect(formatNumber(1234.567)).toBe("1,234.57");
+    expect(formatNumber(4156.32)).toBe("4,156");
+    expect(formatNumber(-1234.567)).toBe("-1,235");
+    expect(formatNumber(123.456)).toBe("123.46");
+    expect(decimalsOf(undefined, {}, 4156.32)).toBe(0);
+    expect(formatNumber(999.996)).toBe("1,000");
+    expect(decimalsOf(undefined, {}, 999.996)).toBe(0);
     expect(formatTick(1_234_000, "currency")).toBe("$1.2M");
   });
 

@@ -14,7 +14,7 @@ import { useState, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { useTouch } from "../../components/use-touch.ts";
-import { formatCell } from "../../data/format.ts";
+import { columnLabel, formatCell } from "../../data/format.ts";
 import { CellPeek } from "./cell-peek.tsx";
 import { ColumnPeek } from "./column-peek.tsx";
 import { iconOf, TypeIcon } from "./type-icon.tsx";
@@ -79,7 +79,7 @@ function HeadingLabel({ title, direction }: { title: string; direction?: Sort["d
 /** A column's heading, which opens what the column means and the ways to sort by it. */
 function Heading({ column, about, sort, onSort }: HeadingProps): ReactNode {
   const [open, setOpen] = useState(false);
-  const title = about?.title ?? column.shortTitle ?? column.title;
+  const title = about?.title ?? columnLabel(column);
   const sorted = sort?.member === column.name ? { direction: sort.direction } : {};
   return (
     <th

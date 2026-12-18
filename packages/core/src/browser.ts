@@ -444,6 +444,7 @@ export { AnalysisResult } from "./stats/schema.ts";
 export { CodeResult } from "./sandbox/protocol.ts";
 export {
   decimalsOf,
+  columnLabel,
   formatCell,
   formatDateTime,
   formatDay,
