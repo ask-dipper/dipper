@@ -2,11 +2,14 @@ import { contextFor, type ThinkingLevel } from "@dipper/core";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { openaiCodexProvider } from "@earendil-works/pi-ai/providers/openai-codex";
 import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai/providers/faux";
-import { MemoryStorage, type Storage } from "@earendil-works/pi-durable";
-import { expect, it, vi } from "bun:test";
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { createRegistry, Harness, MemoryStorage, type Storage } from "@earendil-works/pi-durable";
+import { expect, it, onTestFinished, vi } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { startAgent } from "../agent.ts";
-import { ThinkingLevelRefused } from "./thinking.ts";
+import { createConversation, ownConversation, type Store } from "./conversations.ts";
+import { InfoDoc } from "./docs.ts";
+import { adjustConversationThinking, ThinkingLevelRefused } from "./thinking.ts";
 
 const SAM = "sam@acme.com";
 const MAYA = "maya@acme.com";
@@ -124,4 +127,40 @@ it("hides thinking choices and refuses non-off levels for a non-reasoning model"
   } finally {
     await agent.close();
   }
+});
+
+it("leaves a conversation from before pinning was recorded at its level when the agent asks to change it", async () => {
+  const context = BACKGROUND_CONTEXT;
+  const models = createModels();
+  models.setProvider(openaiCodexProvider());
+  const codex = models.getModels("openai-codex")[0];
+  if (codex === undefined) {
+    throw new Error("The test model catalog is empty.");
+  }
+  const harness = await Harness.open(
+    new MemoryStorage(),
+    { models, registry: createRegistry() },
+    context,
+  );
+  onTestFinished(async () => harness.close(context));
+  const store: Store = {
+    harness,
+    ids: new Map(),
+    model: { provider: "openai-codex", modelId: codex.id },
+    thinking: "low",
+    now: () => new Date("2026-11-18T14:00:00.000Z"),
+  };
+  // The person may have picked this level before pinning was recorded, so the record has no answer.
+  const { id } = await createConversation(store, SAM, { thinking: "medium" });
+  const conversation = await ownConversation(store, SAM, id);
+  await harness.commit(async (tx) => {
+    const info = await tx.doc(InfoDoc, conversation.id);
+    delete info.thinkingPinned;
+  }, context);
+
+  expect(await adjustConversationThinking(harness, conversation, models, "high")).toEqual({
+    ok: false,
+    reason: "pinned",
+  });
+  expect((await conversation.agent(context)).thinkingLevel).toBe("medium");
 });
