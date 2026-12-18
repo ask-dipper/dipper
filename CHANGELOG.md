@@ -14,6 +14,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Chat no longer asks who a new app is for before building it. It starts from what you asked to see, and offers sharing at the end. Upgrade step: none.
 
+- Untitled notes no longer shift down when you edit an app. You can still add a title in the note’s Edit menu. Upgrade step: none.
+
 - Tables and charts show readable SQL column names and round large numbers by default. Simple SQL aliases keep their units. App checks flag unclear labels and formats before sharing. Upgrade step: none.
 
 - Removed optional Jev opening command discovery (`DIPPER_JEV_DISCOVERY`, `pnpm support --jev`, the preload activity line, and eval discovery variants). The base TypeSafe/Jev client, automatic write checks, and `grading: jev` eval grading remain. Upgrade step: remove `DIPPER_JEV_DISCOVERY` from `.env` if set, and reinstall `pnpm support` without `--jev` if you enabled it on macOS.
