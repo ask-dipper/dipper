@@ -1,5 +1,5 @@
 // Nothing Dipper does makes the chat a full page (concept/chat.md): a skill that builds something
-// and a wide answer both leave it docked, for the person to expand.
+// and a wide answer both leave it floating, for the person to expand.
 import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeAll, beforeEach, expect, it, vi } from "bun:test";
 import { eventually } from "../../../../../scripts/test/eventually.ts";
@@ -25,10 +25,9 @@ beforeEach(() => {
   reduceMotion();
 });
 
-const fillsPage = (): boolean =>
-  document.querySelector('aside[aria-label="Ask Dipper"]')?.className.includes("fixed") === true;
+const fillsPage = (): boolean => document.documentElement.hasAttribute("data-chat-page");
 
-/** An answer drawn as a table of eight columns, too wide for the docked panel. */
+/** An answer drawn as a table of eight columns, too wide for the popup. */
 function wideAnswer(): ShownAnswer {
   const names = Array.from({ length: 8 }, (_, index) => `sales.column_${String(index)}`);
   const [x = "", ...y] = names;
@@ -50,12 +49,12 @@ function wideAnswer(): ShownAnswer {
   };
 }
 
-it("stays docked when the person runs a skill that builds something", async () => {
+it("stays in the popup when the person runs a skill that builds something", async () => {
   await ask(fakeChat(true, skills), "/build-app about returns");
   expect(fillsPage()).toBe(false);
 });
 
-it("opens docked when such a skill is run from the page with the chat closed", async () => {
+it("opens as a popup when such a skill is run from the page with the chat closed", async () => {
   show(fakeChat(true, skills));
   await screen.findByRole("button", { name: "Ask" });
   await eventually(() => {
@@ -67,7 +66,7 @@ it("opens docked when such a skill is run from the page with the chat closed", a
   expect(fillsPage()).toBe(false);
 });
 
-it("stays docked when the agent shows a wide table and a second answer in one reply", async () => {
+it("stays in the popup when the agent shows a wide table and a second answer in one reply", async () => {
   const chat = fakeChat();
   await ask(chat, "Sales by channel");
   chat.open();

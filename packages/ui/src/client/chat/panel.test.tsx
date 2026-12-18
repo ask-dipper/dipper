@@ -210,7 +210,7 @@ describe("the chat panel", () => {
       });
     };
     await press("Expand chat");
-    await press("Dock chat");
+    await press("Restore chat popup");
   });
 
   it("sends a message once its stream is open, with the open app and its inputs", async () => {

@@ -1,4 +1,4 @@
-// The chat panel's states, docked beside a page: a new chat, an answer streaming in, a command
+// The chat panel's states, floating over a page: a new chat, an answer streaming in, a command
 // running, a message waiting for the agent to read it, the agent's questions, a failure, and a width
 // the browser remembered. Made-up Acme data.
 import type { Meta, StoryObj } from "@storybook/react-vite";

@@ -332,7 +332,7 @@ export function ChatHeader({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={expanded ? "Dock chat" : "Expand chat"}
+            aria-label={expanded ? "Restore chat popup" : "Expand chat"}
             onClick={onExpand}
           >
             {expanded ? <Minimize2Icon /> : <Maximize2Icon />}

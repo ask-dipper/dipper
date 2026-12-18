@@ -1,4 +1,3 @@
-// The chat panel slides in from the right and back out (slide.tsx), in the shell.
 import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "bun:test";
 import { eventually } from "../../../../../scripts/test/eventually.ts";
@@ -17,8 +16,8 @@ const toggle = (): void => {
 /** The panel, whether or not a reader can reach it. */
 const panel = (): HTMLElement | null => document.querySelector('aside[aria-label="Ask Dipper"]');
 
-/** The strip of the page the panel slides in. */
-function strip(): HTMLElement {
+/** The popup’s animation wrapper. */
+function wrapper(): HTMLElement {
   const parent = panel()?.parentElement;
   if (parent === null || parent === undefined) {
     throw new Error("The panel isn't on the page.");
@@ -30,31 +29,31 @@ async function openChat(): Promise<void> {
   show(fakeChat());
   await screen.findByRole("button", { name: "Ask" });
   toggle();
-  expect(strip().style.width).toBe("0px");
+  expect(wrapper().style.getPropertyValue("--chat-opacity")).toBe("0");
   await eventually(() => {
-    expect(strip().style.width).toBe("auto");
+    expect(wrapper().style.getPropertyValue("--chat-opacity")).toBe("1");
   });
 }
 
-describe("the chat panel's slide", () => {
-  it("slides in and becomes unreachable as soon as it starts to slide out", async () => {
+describe("the chat popup", () => {
+  it("becomes unreachable as soon as it starts to fade out", async () => {
     await openChat();
     expect(screen.getByRole("complementary", { name: "Ask Dipper" })).toBeTruthy();
     toggle();
-    expect(strip().inert).toBe(true);
+    expect(wrapper().inert).toBe(true);
     expect(screen.queryByRole("complementary", { name: "Ask Dipper" })).toBeNull();
     await eventually(() => {
       expect(panel()).toBeNull();
     });
   });
 
-  it("keeps the unsent question when reopened mid-slide", async () => {
+  it("keeps the unsent question when reopened while closing", async () => {
     await openChat();
     const box = () => screen.getByRole("textbox", { name: "Ask a question…" });
     typeIn(box(), "And last week?");
     toggle();
     toggle();
-    expect(strip().inert).toBe(false);
+    expect(wrapper().inert).toBe(false);
     expect(box().textContent).toBe("And last week?");
   });
 });

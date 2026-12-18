@@ -16,9 +16,13 @@ may be told a number is restricted.
 
 ## Ask, check and follow up
 
-1. Choose **Ask** in the top right corner (or press **⌘J** / **Ctrl+J**). The
-   chat panel opens beside the page you’re on, so you can keep a dashboard in
-   view while you ask. Type a question the way you’d ask a colleague — naming the
+1. Choose **Ask** in the top right corner (or press **⌘J** / **Ctrl+J**). Chat
+   opens over the dashboard without resizing the charts. Drag the grip at the
+   top to uncover a chart, or select it and press Enter to switch sides.
+   Drag the top or left edge to resize the popup.
+   On a narrow screen, chat fills the page.
+
+   Type a question the way you’d ask a colleague — naming the
    number and the time period gives Dipper the clearest starting point:
 
    > How many orders did we get each day last week?

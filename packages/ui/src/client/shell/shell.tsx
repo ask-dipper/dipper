@@ -1,5 +1,5 @@
 // The app's frame (concept/interface.md): the top bar, which stays while pages change under it,
-// the search box, the list of shortcuts, and the chat docked on the right (concept/chat.md). The
+// the search box, the list of shortcuts, and the chat popup (concept/chat.md). The
 // page comes from the route that fits the address.
 import { topPage, type TopPageId } from "@dipper/core/browser";
 import { KeyboardIcon, MoonIcon, SunIcon } from "lucide-react";

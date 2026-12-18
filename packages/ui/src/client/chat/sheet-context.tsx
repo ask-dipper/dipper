@@ -40,6 +40,15 @@ export function SheetWelcome(): ReactNode {
   );
 }
 
+function swapSides(node: HTMLElement | null) {
+  if (node) {
+    const { left, width } = node.getBoundingClientRect();
+    const space = window.innerWidth - width;
+    const right = left > space / 2 ? space - 16 : 16;
+    node.style.setProperty("--chat-right", `${String(right)}px`);
+  }
+}
+
 /** Keep the grab handle on screen even after resizing the window. */
 export function MoveChat({
   panel,
@@ -49,35 +58,41 @@ export function MoveChat({
   readonly onMoved: () => void;
 }): ReactNode {
   const start = useRef<{ left: number; top: number } | undefined>(undefined);
-  function begin(event: PointerEvent<HTMLDivElement>) {
+  const dragged = useRef(false);
+  function begin(event: PointerEvent<HTMLButtonElement>) {
     const box = panel.current?.getBoundingClientRect();
     if (!box) {
       return;
     }
+    dragged.current = false;
     start.current = { left: event.clientX - box.left, top: event.clientY - box.top };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
-  function drag(event: PointerEvent<HTMLDivElement>) {
+  function drag(event: PointerEvent<HTMLButtonElement>) {
     const node = panel.current;
     if (!start.current || !node) {
       return;
     }
-    const { width, height } = node.getBoundingClientRect();
-    const x = Math.max(
-      10,
-      Math.min(window.innerWidth - width - 10, event.clientX - start.current.left),
-    );
-    const y = Math.max(
-      10,
-      Math.min(window.innerHeight - height - 10, event.clientY - start.current.top),
-    );
-    node.style.setProperty("--chat-right", `${String(window.innerWidth - x - width)}px`);
-    node.style.setProperty("--chat-bottom", `${String(window.innerHeight - y - height)}px`);
+    const { left, top, width, height } = node.getBoundingClientRect();
+    const dx = event.clientX - start.current.left - left;
+    const dy = event.clientY - start.current.top - top;
+    if (!dragged.current && Math.hypot(dx, dy) < 4) {
+      return;
+    }
+    dragged.current = true;
+    node.style.setProperty("--chat-right", `${String(window.innerWidth - width - left - dx)}px`);
+    node.style.setProperty("--chat-bottom", `${String(window.innerHeight - height - top - dy)}px`);
   }
   return (
-    <div
-      aria-hidden="true"
-      className="absolute inset-x-12 top-0 flex h-5 cursor-grab touch-none select-none items-start justify-center text-fg-3 active:cursor-grabbing"
+    <button
+      type="button"
+      aria-label="Move chat to the other side"
+      onClick={(event) => {
+        if (event.detail === 0 || !dragged.current) {
+          swapSides(panel.current);
+        }
+      }}
+      className="absolute inset-x-12 top-0 flex h-5 cursor-grab touch-none select-none items-start justify-center text-fg-3 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
       title="Drag to move Ask Dipper"
       onPointerDown={begin}
       onPointerMove={drag}
@@ -87,6 +102,6 @@ export function MoveChat({
       }}
     >
       <GripHorizontalIcon className="size-4" />
-    </div>
+    </button>
   );
 }

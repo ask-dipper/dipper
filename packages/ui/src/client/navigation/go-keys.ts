@@ -211,7 +211,7 @@ const GO_DESTINATIONS = [
     after: "gj",
     key: "e",
     name: "Expand chat",
-    does: "Expand the chat to a full page, or dock it",
+    does: "Expand the chat to a full page, or restore the popup",
     gate: "chat",
   },
   {

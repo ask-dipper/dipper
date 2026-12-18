@@ -1,5 +1,5 @@
 // G then J opens the chat, G then J then N starts a new conversation in it, G then J then E
-// expands it to a full page or docks it, G then J then C closes it, and G then R reopens the person's last conversation.
+// expands it to a full page or restores the popup, G then J then C closes it, and G then R reopens the person's last conversation.
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it } from "bun:test";
 import { spyOnGetter, mocked } from "../../../../../scripts/test/stubs.ts";
@@ -71,10 +71,9 @@ it("G then J then N still starts a new conversation outside the ask box", async 
   expect(screen.getByRole("textbox").textContent).toBe("");
 });
 
-const fillsPage = (): boolean =>
-  screen.getByRole("complementary", { name: "Ask Dipper" }).className.includes("fixed");
+const fillsPage = (): boolean => document.documentElement.hasAttribute("data-chat-page");
 
-it("G then J then E expands the closed chat to a full page, and docks it the next time", async () => {
+it("G then J then E expands the closed chat to a full page, and restores the popup the next time", async () => {
   reduceMotion();
   const chat = fakeChat();
   await ask(chat, QUESTION);
@@ -121,7 +120,7 @@ it("the shortcuts list names the chat's G keys", async () => {
   fireEvent.keyDown(document.body, { key: "?", shiftKey: true });
   const list = await screen.findByRole("dialog", { name: "Keyboard shortcuts" });
   expect(list.textContent).toContain("Open the chat on a new conversationGJN");
-  expect(list.textContent).toContain("Expand the chat to a full page, or dock itGJE");
+  expect(list.textContent).toContain("Expand the chat to a full page, or restore the popupGJE");
   expect(list.textContent).toContain("Close the chatGJC");
   expect(list.textContent).toContain("Reopen your last conversationGR");
 });

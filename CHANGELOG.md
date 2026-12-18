@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Ask Dipper now opens in a movable, resizable popup so dashboards keep their full width. Upgrade step: none.
+
 - Chat keeps the dotted underline on metric names, not numbers. Hover over a number to see its source. New replies use currency symbols and fewer decimals. Upgrade step: none.
 
 - Chat no longer asks who a new app is for before building it. It starts from what you asked to see, and offers sharing at the end. Upgrade step: none.

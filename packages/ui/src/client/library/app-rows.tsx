@@ -78,7 +78,7 @@ function MenuButton({ title, children }: { title: string; children: ReactNode })
 
 /**
  * A narrow list puts the date under the description. From 48rem of the list's own width, which
- * the rail and the docked chat take from, it gets a column and the name keeps the rest.
+ * the rail takes from, it gets a column and the name keeps the rest.
  */
 const GRID = "grid-cols-[2.25rem_minmax(0,1fr)] @3xl:grid-cols-[2.25rem_minmax(0,1fr)_17rem]";
 const GRID_WITH_MENU =

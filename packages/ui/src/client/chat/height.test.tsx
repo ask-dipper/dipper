@@ -1,4 +1,4 @@
-// A workbook floats above the grid. Only that panel has a top edge to move.
+// Chat floats over the page, including spreadsheets.
 import { act, fireEvent, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "bun:test";
 import { stubGlobal } from "../../../../../scripts/test/stubs.ts";
@@ -84,16 +84,25 @@ it("fits a smaller window without overwriting the chosen height and hides the ed
   expect(current()).toBe(720);
   fireEvent.click(screen.getByRole("button", { name: "Expand chat" }));
   expect(screen.queryByRole("separator", { name: "Chat height" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Dock chat" }));
+  fireEvent.click(screen.getByRole("button", { name: "Restore chat popup" }));
   expect(current()).toBe(720);
 });
 
-it("leaves ordinary docked chat alone", async () => {
+it("opens over the page with move and resize controls outside spreadsheets too", async () => {
   show(fakeChat());
   await screen.findByRole("button", { name: "Ask" });
   toggle();
   expect(screen.getByRole("separator", { name: "Chat width" })).toBeTruthy();
-  expect(screen.queryByRole("separator", { name: "Chat height" })).toBeNull();
+  const panel = screen.getByRole("complementary", { name: "Ask Dipper" });
+  expect(panel.classList.contains("fixed")).toBe(true);
+  const grip = screen.getByRole("button", { name: "Move chat to the other side" });
+  panel.getBoundingClientRect = () => new DOMRect(924, 100, 460, 660);
+  fireEvent.click(grip);
+  expect(panel.style.getPropertyValue("--chat-right")).toBe("924px");
+  panel.getBoundingClientRect = () => new DOMRect(16, 100, 460, 660);
+  fireEvent.click(grip);
+  expect(panel.style.getPropertyValue("--chat-right")).toBe("16px");
+  expect(current()).toBe(660);
 });
 
 it("returns to automatic warehouse preview sizing after a reset", () => {

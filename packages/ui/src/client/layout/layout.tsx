@@ -1,6 +1,6 @@
 // The app's layout (concept/apps.md#layout): components on a grid of 12 columns and 20-pixel rows,
 // each at its own column, row, width and height, or one component filling the page. Below 48rem
-// of content width, which the docked chat takes from too, the components stack in one column, in
+// of content width, the components stack in one column, in
 // the file's order, at their own heights. With `edit`, an editor drags a component by its title
 // bar or grip and resizes it by its edges (layout/edit): it follows the pointer, the others make
 // room as it goes, and components glide to their new places when the layout changes.

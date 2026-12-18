@@ -212,7 +212,7 @@ function Days({ home, asOf, refresh }: DaysProps): ReactNode {
   );
 }
 
-/** Four tiles across, and two when the chat narrows the page. */
+/** Four tiles across, and two on narrow pages. */
 function TileGrid({ children }: { readonly children: ReactNode }): ReactNode {
   return (
     <div className="@container">

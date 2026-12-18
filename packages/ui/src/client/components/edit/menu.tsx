@@ -192,7 +192,7 @@ export function DockedMenu(): ReactNode {
   const component = useComponent(opened?.id ?? "");
   // A column with no width at the layout's right edge, which stays on screen as the page scrolls.
   return opened?.place === "dock" && component !== undefined ? (
-    <div className="sticky top-[calc(var(--chrome,0rem)+1rem)] z-20 w-0 self-start">
+    <div className="sticky top-[calc(var(--chrome,0rem)+1rem)] z-30 w-0 self-start">
       <Docked key={opened.id} menu={opened} component={component} />
     </div>
   ) : null;

@@ -1,6 +1,4 @@
-// The chat panel (concept/chat.md): docked on the right, so the app narrows instead of being
-// covered, with its width set by dragging its edge. Expand turns it into a full-page view of the
-// same conversation. The look is prototypes/look-and-feel/src/chat/ChatPanel.tsx.
+// Ask Dipper floats over the page or expands to fill it below the top bar.
 import {
   memo,
   useLayoutEffect,
@@ -534,7 +532,7 @@ interface ChatPanelProps {
   /** What an empty chat offers to ask. None lists nothing. */
   readonly starters?: Starters | undefined;
   /**
-   * Escape in the docked panel, which leaves it open and hands the keyboard to the page. In the
+   * Escape in the popup, which leaves it open and hands the keyboard to the page. In the
    * expanded panel, which covers the page, Escape gives the keyboard to the panel itself.
    */
   readonly onLeave?: (() => void) | undefined;
@@ -581,15 +579,12 @@ export type Starters = (roll: number) => readonly string[];
 
 const NO_STARTERS: Starters = () => [];
 
-/**
- * Whether the panel fills the page, and the way to change that. A window too narrow to dock in
- * shows the chat as a full page, with no way to dock it.
- */
-function useSize(panel: RefObject<HTMLElement | null>): {
+/** Narrow windows always show the conversation as a full page. */
+function useSize(): {
   readonly expanded: boolean;
   readonly onExpand: (() => void) | undefined;
 } {
-  const { expanded, toggle } = useExpand(panel);
+  const { expanded, toggle } = useExpand();
   const room = useDocks();
   const full = expanded || !room;
   useStillPage(full);
@@ -604,15 +599,7 @@ const column = (expanded: boolean): string =>
   );
 
 const FLOATING =
-  "fixed z-30 flex h-(--chat-height) max-h-[calc(100dvh-var(--chrome,0px)-4.5rem)] max-w-[calc(100vw-1.5rem)] flex-col rounded-card border bg-background shadow-panel outline-none right-[clamp(10px,var(--chat-right,16px),calc(100vw_-_var(--panel-width,400px)_-_10px))] bottom-[clamp(10px,var(--chat-bottom,52px),calc(100dvh_-_var(--chat-height,32rem)_-_10px))]";
-
-const panelClass = (expanded: boolean): string =>
-  cn(
-    "flex shrink-0 flex-col border-l bg-background outline-none",
-    expanded
-      ? "fixed inset-x-0 top-(--chrome) bottom-0 z-20"
-      : "sticky top-(--chrome) h-[calc(100dvh-var(--chrome))] shadow-panel",
-  );
+  "fixed z-25 flex h-(--chat-height) max-h-[calc(100dvh-var(--chrome,0px)-4.5rem)] max-w-[calc(100vw-1.5rem)] flex-col rounded-card border bg-background shadow-panel outline-none right-[clamp(10px,var(--chat-right,16px),calc(100vw_-_var(--panel-width)_-_10px))] bottom-[clamp(var(--chat-inset),var(--chat-bottom,var(--chat-inset)),calc(100dvh_-_var(--chat-height,32rem)_-_10px))]";
 
 function useTranscript(view: ChatController["view"]) {
   const { history, live, conversation } = view;
@@ -652,19 +639,20 @@ function useEdges(
   chat: ChatController,
 ) {
   const { width, handle } = useWidth(panel, workbook);
-  const floating = workbook && !expanded;
-  const height = useHeight(panel, floating, floating && hasWarehousePreview(chat));
-  if (!floating) {
+  const height = useHeight(panel, !expanded, !expanded && hasWarehousePreview(chat));
+  if (expanded) {
     return {
-      className: panelClass(expanded),
-      style: expanded ? undefined : { width },
-      handles: expanded ? null : <ResizeHandle {...handle} />,
+      className:
+        "fixed inset-x-0 top-(--chrome) bottom-0 z-30 flex flex-col bg-background outline-none",
+      style: undefined,
+      handles: null,
     };
   }
   return {
     className: FLOATING,
     style: {
       width,
+      "--chat-inset": workbook ? "52px" : "16px",
       "--chat-height": `${String(height.handle.size)}px`,
       "--panel-width": `${String(width)}px`,
     },
@@ -691,7 +679,7 @@ export function ChatPanel({
   now,
 }: ChatPanelProps): ReactNode {
   const panel = useRef<HTMLElement>(null);
-  const { expanded, onExpand } = useSize(panel);
+  const { expanded, onExpand } = useSize();
   const edges = useEdges(panel, expanded, workbook !== undefined, chat);
   const { rows, empty, queries } = useTranscript(chat.view);
   const { leave, onKeyDown } = useLeave(panel, expanded, onLeave);
@@ -704,7 +692,7 @@ export function ChatPanel({
       // Takes the keyboard out of the ask box, so letters are G keys again.
       tabIndex={-1}
       onKeyDown={onKeyDown}
-      className={edges.className}
+      className={cn(edges.className, "opacity-[var(--chat-opacity,1)]")}
     >
       {edges.handles}
       <ChatHeader

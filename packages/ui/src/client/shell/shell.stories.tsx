@@ -135,8 +135,8 @@ export const RenameOnProfile: Story = {
 };
 
 /**
- * With the chat set up, the Ask button and ⌘J slide its panel in from the right as the page
- * narrows, and back out. With reduced motion on, it is there or gone without moving.
+ * With the chat set up, the Ask button and ⌘J toggle a movable popup without resizing
+ * the page. With reduced motion on, it opens and closes without fading.
  */
 export const ChatOpen: Story = {
   // Set up, and never answers.
