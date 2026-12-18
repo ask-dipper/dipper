@@ -25,8 +25,7 @@ beforeEach(() => {
   reduceMotion();
 });
 
-const fillsPage = (): boolean =>
-  document.querySelector('aside[aria-label="Ask Dipper"]')?.className.includes("fixed") === true;
+const fillsPage = (): boolean => document.documentElement.hasAttribute("data-chat-page");
 
 /** An answer drawn as a table of eight columns, too wide for the docked panel. */
 function wideAnswer(): ShownAnswer {

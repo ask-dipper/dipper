@@ -1,11 +1,11 @@
-// The chat panel's width as numbers (concept/chat.md): 400 pixels docked or 520 above a sheet, between 320 and 720,
+// The chat panel's width as numbers (concept/chat.md): 460 pixels by default or 520 above a sheet, between 320 and 720,
 // and never more than 60% of the window. Each browser remembers the width a person set. A window
 // too narrow to leave the page 320 pixels beside the panel has no docked panel: the chat is a full
 // page there.
 import type { KeptKey } from "../browser/stored.ts";
 
 /** The width of a panel nobody has resized. */
-export const START_WIDTH = 400;
+export const START_WIDTH = 460;
 /** The narrowest the panel gets, even in a window where that is over 60%. */
 export const MIN_WIDTH = 320;
 const MAX_WIDTH = 720;

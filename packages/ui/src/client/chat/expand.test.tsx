@@ -1,6 +1,6 @@
-// The chat panel grows to a full page from where it is docked, and docks the same way (expand.ts).
+// The popup and full-page view share one conversation.
 import { act, fireEvent, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "bun:test";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { eventually } from "../../../../../scripts/test/eventually.ts";
 import { spyOnGetter, stubGlobal, restoreStubs } from "../../../../../scripts/test/stubs.ts";
 import { reduceMotion } from "../../../test/client/components/reduced-motion.ts";
@@ -23,55 +23,48 @@ const press = (name: string): void => {
   fireEvent.click(screen.getByRole("button", { name }));
 };
 
-/** Opens the panel, docked with its left edge 700 pixels from the page's. */
-async function docked(): Promise<void> {
+async function openPopup(): Promise<void> {
   show(fakeChat());
   await screen.findByRole("button", { name: "Ask" });
   fireEvent.keyDown(window, { key: "j", metaKey: true });
-  vi.spyOn(panel(), "getBoundingClientRect").mockReturnValue(new DOMRect(700, 56, 400, 600));
 }
-
-/** The panel with none of it covered. */
-const WHOLE = "inset(0px 0px 0px 0px)";
 
 const fillsPage = (): boolean =>
   within(panel()).queryByRole("separator", { name: "Chat width" }) === null;
 
 describe("the chat panel's expand", () => {
-  it("expands from the docked edge and stays full page until it docks again", async () => {
-    await docked();
+  it("restores the same popup after expanding without clipping it to the old screen edge", async () => {
+    await openPopup();
+    const popup = panel();
+    popup.style.setProperty("--chat-right", "380px");
     press("Expand chat");
     expect(fillsPage()).toBe(true);
-    expect(panel().style.clipPath).toBe("inset(0px 0px 0px 700px)");
-    await eventually(() => {
-      expect(panel().style.clipPath).toBe(WHOLE);
-    });
-    press("Dock chat");
-    expect(fillsPage()).toBe(true);
-    await within(panel()).findByRole("separator", { name: "Chat width" });
+    expect(panel().style.clipPath).toBe("");
+    press("Restore chat popup");
+    expect(fillsPage()).toBe(false);
+    expect(panel()).toBe(popup);
+    expect(panel().style.getPropertyValue("--chat-right")).toBe("380px");
     expect(panel().style.clipPath).toBe("");
   });
 
-  it("holds the page still when expanded and docks immediately with reduced motion", async () => {
+  it("holds the page still when expanded and restores the popup immediately with reduced motion", async () => {
     reduceMotion();
-    await docked();
+    await openPopup();
     const still = (): boolean => document.documentElement.hasAttribute("data-chat-page");
     expect(still()).toBe(false);
     press("Expand chat");
     expect(fillsPage()).toBe(true);
     expect(still()).toBe(true);
     expect(panel().style.clipPath).toBe("");
-    press("Dock chat");
+    press("Restore chat popup");
     expect(fillsPage()).toBe(false);
     expect(still()).toBe(false);
   });
 
-  it("leaves to the right when closed as a full page, out of reach while it goes", async () => {
-    await docked();
+  it("is unreachable while closing from a full page", async () => {
+    await openPopup();
     press("Expand chat");
-    await eventually(() => {
-      expect(panel().style.clipPath).toBe(WHOLE);
-    });
+    expect(fillsPage()).toBe(true);
     fireEvent.keyDown(window, { key: "j", metaKey: true });
     expect(panel().closest("[inert]")).not.toBeNull();
     await eventually(() => {
@@ -79,7 +72,7 @@ describe("the chat panel's expand", () => {
     });
   });
 
-  it("docks when the agent opens a page, such as a new app's draft, so the page is in view", async () => {
+  it("restores the popup when the agent opens a page, such as a new app's draft, so the page is in view", async () => {
     reduceMotion();
     const chat = fakeChat();
     await ask(chat, "Make an app about returns");
@@ -91,9 +84,9 @@ describe("the chat panel's expand", () => {
     expect(window.location.pathname).toBe("/apps/returns");
   });
 
-  it("docks when the person goes to another page, so the page is in view", async () => {
+  it("restores the popup when the person goes to another page, so the page is in view", async () => {
     reduceMotion();
-    await docked();
+    await openPopup();
     press("Expand chat");
     expect(fillsPage()).toBe(true);
     act(() => {
@@ -104,7 +97,7 @@ describe("the chat panel's expand", () => {
 
   it("stays a full page when only the query or the hash changes", async () => {
     reduceMotion();
-    await docked();
+    await openPopup();
     press("Expand chat");
     act(() => {
       navigate(`${window.location.pathname}?tab=two#here`);
@@ -112,7 +105,7 @@ describe("the chat panel's expand", () => {
     expect(fillsPage()).toBe(true);
   });
 
-  it("uses the whole page at 639 pixels and docks as soon as the window reaches 640", async () => {
+  it("uses the whole page at 639 pixels and floats as soon as the window reaches 640", async () => {
     stubGlobal("innerWidth", 639);
     try {
       show(fakeChat());
@@ -121,11 +114,11 @@ describe("the chat panel's expand", () => {
       expect(fillsPage()).toBe(true);
       expect(panel().style.width).toBe("");
       expect(panel().style.clipPath).toBe("");
-      expect(screen.queryByRole("button", { name: "Dock chat" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Restore chat popup" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Expand chat" })).toBeNull();
       expect(screen.getByRole("button", { name: "Close chat" })).toBeTruthy();
 
-      // Widened, it docks, and can expand again.
+      // Widened, it floats, and can expand again.
       stubGlobal("innerWidth", 640);
       act(() => {
         window.dispatchEvent(new Event("resize"));

@@ -1,5 +1,5 @@
-// The chat in the shell: the top bar's button and ⌘J open and close the panel, which stays on the
-// page's right as pages change under it, and ⌘⇧J opens it on a new conversation. Search's "Ask dipper:" row opens it on a new conversation
+// The chat in the shell: the top bar's button and ⌘J open and close the popup, which stays
+// open as pages change under it, and ⌘⇧J opens it on a new conversation. Search's "Ask dipper:" row opens it on a new conversation
 // with the question sent, and so does Home's ask box. Home's recent conversations open here too.
 // Without chat set up, there is no button and no panel.
 import { useCurrent, useFocusCount } from "../data/current.ts";
@@ -463,7 +463,7 @@ function metricSource(dock: Dock, path: string | undefined): ChatApi["metrics"] 
   return dock.panel !== undefined || context ? dock.listMetrics : undefined;
 }
 
-/** The page, narrowed to make room for the chat docked on its right. */
+/** The page and its chat popup share the same app context. */
 export function WithChat({
   dock,
   path,

@@ -50,10 +50,10 @@ afterEach(() => {
 });
 
 describe("the chat width handle", () => {
-  it("starts at 400 pixels and stores nothing until the width changes", () => {
+  it("starts at 460 pixels and stores nothing until the width changes", () => {
     render(<Panel />);
-    expect(panelWidth()).toBe("400px");
-    expect(aria("aria-valuenow")).toBe(400);
+    expect(panelWidth()).toBe("460px");
+    expect(aria("aria-valuenow")).toBe(460);
     expect(aria("aria-valuemin")).toBe(320);
     expect(aria("aria-valuemax")).toBe(720);
     expect(stored()).toBeNull();
@@ -63,9 +63,9 @@ describe("the chat width handle", () => {
     ["320", 320],
     ["720", 720],
     ["412.6", 413],
-    ["319", 400],
-    ["721", 400],
-    ["invalid", 400],
+    ["319", 460],
+    ["721", 460],
+    ["invalid", 460],
   ] as const)("reads a saved width of %s and opens at %d pixels", (saved, width) => {
     window.localStorage.setItem(WIDTH_KEY, saved);
     render(<Panel />);
@@ -77,13 +77,13 @@ describe("the chat width handle", () => {
     render(<Panel />);
     // The panel is on the right, so the left arrow widens it.
     fireEvent.keyDown(handle(), { key: "ArrowLeft" });
-    expect(panelWidth()).toBe("424px");
-    expect(stored()).toBe("424");
+    expect(panelWidth()).toBe("484px");
+    expect(stored()).toBe("484");
     fireEvent.keyDown(handle(), { key: "ArrowRight" });
     fireEvent.keyDown(handle(), { key: "ArrowRight" });
-    expect(panelWidth()).toBe("376px");
-    expect(aria("aria-valuenow")).toBe(376);
-    expect(stored()).toBe("376");
+    expect(panelWidth()).toBe("436px");
+    expect(aria("aria-valuenow")).toBe(436);
+    expect(stored()).toBe("436");
   });
 
   it.each([
@@ -102,22 +102,22 @@ describe("the chat width handle", () => {
     const drawn = draws;
     fireEvent.pointerDown(handle(), { pointerId: 1, clientX: 1200 });
     fireEvent.pointerMove(handle(), { pointerId: 1, clientX: 1150 });
-    expect(panelWidth()).toBe("450px");
-    expect(aria("aria-valuenow")).toBe(450);
+    expect(panelWidth()).toBe("510px");
+    expect(aria("aria-valuenow")).toBe(510);
     fireEvent.pointerMove(handle(), { pointerId: 1, clientX: 1100 });
-    expect(panelWidth()).toBe("500px");
+    expect(panelWidth()).toBe("560px");
     expect(draws).toBe(drawn);
     expect(stored()).toBeNull();
 
     fireEvent.pointerUp(handle(), { pointerId: 1, clientX: 1100 });
-    expect(panelWidth()).toBe("500px");
-    expect(aria("aria-valuenow")).toBe(500);
-    expect(stored()).toBe("500");
+    expect(panelWidth()).toBe("560px");
+    expect(aria("aria-valuenow")).toBe(560);
+    expect(stored()).toBe("560");
     expect(draws).toBe(drawn + 1);
 
     // The drag is over: the pointer no longer moves the edge.
     fireEvent.pointerMove(handle(), { pointerId: 1, clientX: 900 });
-    expect(panelWidth()).toBe("500px");
+    expect(panelWidth()).toBe("560px");
   });
 
   it("keeps a live resize across other renders and a change in viewport width", () => {
@@ -125,7 +125,7 @@ describe("the chat width handle", () => {
     fireEvent.pointerDown(handle(), { pointerId: 1, clientX: 1200 });
     fireEvent.pointerMove(handle(), { pointerId: 1, clientX: 1000 });
     rerender(<Panel />);
-    expect(panelWidth()).toBe("600px");
+    expect(panelWidth()).toBe("660px");
     resizeWindow(900);
     expect(panelWidth()).toBe("540px");
     expect(aria("aria-valuenow")).toBe(540);
@@ -148,14 +148,14 @@ describe("the chat width handle", () => {
     render(<Panel />);
     fireEvent.pointerDown(handle(), { pointerId: 1, clientX: 1200 });
     fireEvent.pointerMove(handle(), { pointerId: 1, clientX: 1000 });
-    expect(panelWidth()).toBe("600px");
+    expect(panelWidth()).toBe("660px");
     fireEvent.keyDown(handle(), { key: "Escape" });
-    expect(panelWidth()).toBe("400px");
-    expect(aria("aria-valuenow")).toBe(400);
+    expect(panelWidth()).toBe("460px");
+    expect(aria("aria-valuenow")).toBe(460);
 
     fireEvent.pointerMove(handle(), { pointerId: 1, clientX: 900 });
     fireEvent.pointerUp(handle(), { pointerId: 1, clientX: 900 });
-    expect(panelWidth()).toBe("400px");
+    expect(panelWidth()).toBe("460px");
     expect(stored()).toBeNull();
   });
 
@@ -164,8 +164,8 @@ describe("the chat width handle", () => {
     fireEvent.pointerDown(handle(), { pointerId: 1, clientX: 1200 });
     fireEvent.pointerMove(handle(), { pointerId: 1, clientX: 1000 });
     fireEvent.pointerCancel(handle(), { pointerId: 1 });
-    expect(panelWidth()).toBe("400px");
-    expect(aria("aria-valuenow")).toBe(400);
+    expect(panelWidth()).toBe("460px");
+    expect(aria("aria-valuenow")).toBe(460);
     expect(stored()).toBeNull();
   });
 
@@ -176,12 +176,12 @@ describe("the chat width handle", () => {
     expect(stored()).toBeNull();
   });
 
-  it("goes back to 400 pixels on a double-click", () => {
+  it("goes back to 460 pixels on a double-click", () => {
     window.localStorage.setItem(WIDTH_KEY, "560");
     render(<Panel />);
     fireEvent.doubleClick(handle());
-    expect(panelWidth()).toBe("400px");
-    expect(stored()).toBe("400");
+    expect(panelWidth()).toBe("460px");
+    expect(stored()).toBe("460");
   });
 
   it("follows the window as it narrows and widens, keeping the chosen width", () => {

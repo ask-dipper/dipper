@@ -1,4 +1,4 @@
-// Only a workbook floats. Its top edge resizes the conversation above the composer.
+// The popup's top edge resizes the conversation above the composer.
 import { useCallback, useLayoutEffect, useState, type RefObject } from "react";
 import { readKept, writeKept } from "../browser/stored.ts";
 import type { ResizeProps } from "./resize-handle.tsx";

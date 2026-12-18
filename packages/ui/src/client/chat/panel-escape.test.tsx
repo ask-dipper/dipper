@@ -71,8 +71,8 @@ describe("Escape in the chat panel", () => {
     fireEvent.keyDown(box, { key: "Escape" });
     const panel = screen.getByRole("complementary", { name: "Ask Dipper" });
     expect(document.activeElement).toBe(panel);
-    // The chat still fills the page: it offers to dock, not to expand.
-    expect(screen.getByRole("button", { name: "Dock chat" })).toBeDefined();
+    // The chat still fills the page: it offers to restore the popup, not to expand.
+    expect(screen.getByRole("button", { name: "Restore chat popup" })).toBeDefined();
     fireEvent.keyDown(panel, { key: "g" });
     expect(screen.getByRole("status")).toBeDefined();
   });

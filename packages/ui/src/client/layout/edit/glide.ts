@@ -145,7 +145,7 @@ function lookAgain(
 
 /**
  * Glides the components in `container` (each a `[data-tile]`) whenever `layout` changes where they
- * sit. A change in the container's width, as from the chat panel or the window, moves them with no
+ * sit. A change in the container's width, as when resizing the window, moves them with no
  * glide. The component a gesture holds (`held`) is left with the pointer.
  */
 export function useGlide(
