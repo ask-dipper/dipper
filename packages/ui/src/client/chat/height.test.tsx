@@ -95,7 +95,13 @@ it("opens over the page with move and resize controls outside spreadsheets too",
   expect(screen.getByRole("separator", { name: "Chat width" })).toBeTruthy();
   const panel = screen.getByRole("complementary", { name: "Ask Dipper" });
   expect(panel.classList.contains("fixed")).toBe(true);
-  expect(screen.getByTitle("Drag to move Ask Dipper")).toBeTruthy();
+  const grip = screen.getByRole("button", { name: "Move chat to the other side" });
+  panel.getBoundingClientRect = () => new DOMRect(924, 100, 460, 660);
+  fireEvent.click(grip);
+  expect(panel.style.getPropertyValue("--chat-right")).toBe("924px");
+  panel.getBoundingClientRect = () => new DOMRect(16, 100, 460, 660);
+  fireEvent.click(grip);
+  expect(panel.style.getPropertyValue("--chat-right")).toBe("16px");
   expect(current()).toBe(660);
 });
 

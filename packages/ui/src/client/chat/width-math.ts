@@ -1,6 +1,6 @@
 // The chat panel's width as numbers (concept/chat.md): 460 pixels by default or 520 above a sheet, between 320 and 720,
 // and never more than 60% of the window. Each browser remembers the width a person set. A window
-// too narrow to leave the page 320 pixels beside the panel has no docked panel: the chat is a full
+// too narrow to leave the page 320 pixels beside the panel has no popup: the chat is a full
 // page there.
 import type { KeptKey } from "../browser/stored.ts";
 
@@ -12,7 +12,7 @@ const MAX_WIDTH = 720;
 /** The most of the window the panel takes. */
 const SHARE = 0.6;
 
-/** The least of the page that stays in view beside the docked panel. */
+/** The least of the page that stays in view beside the popup. */
 const PAGE_MIN = 320;
 
 /** Whether a window `viewport` pixels wide has room for the panel beside the page. */

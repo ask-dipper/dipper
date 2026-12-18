@@ -599,7 +599,7 @@ const column = (expanded: boolean): string =>
   );
 
 const FLOATING =
-  "fixed z-30 flex h-(--chat-height) max-h-[calc(100dvh-var(--chrome,0px)-4.5rem)] max-w-[calc(100vw-1.5rem)] flex-col rounded-card border bg-background shadow-panel outline-none right-[clamp(10px,var(--chat-right,16px),calc(100vw_-_var(--panel-width)_-_10px))] bottom-[clamp(10px,var(--chat-bottom,var(--chat-inset)),calc(100dvh_-_var(--chat-height,32rem)_-_10px))]";
+  "fixed z-25 flex h-(--chat-height) max-h-[calc(100dvh-var(--chrome,0px)-4.5rem)] max-w-[calc(100vw-1.5rem)] flex-col rounded-card border bg-background shadow-panel outline-none right-[clamp(10px,var(--chat-right,16px),calc(100vw_-_var(--panel-width)_-_10px))] bottom-[clamp(var(--chat-inset),var(--chat-bottom,var(--chat-inset)),calc(100dvh_-_var(--chat-height,32rem)_-_10px))]";
 
 function useTranscript(view: ChatController["view"]) {
   const { history, live, conversation } = view;
@@ -643,7 +643,7 @@ function useEdges(
   if (expanded) {
     return {
       className:
-        "fixed inset-x-0 top-(--chrome) bottom-0 z-20 flex flex-col bg-background outline-none",
+        "fixed inset-x-0 top-(--chrome) bottom-0 z-30 flex flex-col bg-background outline-none",
       style: undefined,
       handles: null,
     };
