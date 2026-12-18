@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.9.2
+
 - Editors can add dynamic summaries to dashboards. The workspace’s fast AI model writes Markdown from selected data and optional chart screenshots. Summaries can update with the data, on a schedule, or by hand, and count toward the monthly AI limit. Upgrade step: none.
 
 - Chat now supports opt-in Turn-1 binary model routing with Jev (`models.fast` or `models.router` in `dipper.config.yaml`), defaults `models.primary` to `openai/gpt-6.3-astra` and `models.fast` to `openai/gpt-6.2-sol` when `models` is configured, supports OpenRouter models via `OPENROUTER_API_KEY`, lets the agent adjust its own thinking depth mid-run via `set_thinking` (auto-resetting on the next user turn unless pinned in the UI), and records routing cohort and tier attributes on traces. Upgrade step: none.
