@@ -3,6 +3,7 @@
 import {
   combo,
   driverTree,
+  dynamicSummary,
   kpi,
   markdown,
   placeholder,
@@ -15,7 +16,7 @@ import {
 import { drawCombo } from "./combo.tsx";
 import type { Drawing } from "./drawing.ts";
 import { drawKpi } from "./kpi.tsx";
-import { drawDriverTree, drawMarkdown, drawTable } from "./deferred.tsx";
+import { drawDriverTree, drawMarkdown, drawSummary, drawTable } from "./deferred.tsx";
 import { drawPlaceholder } from "./placeholder.tsx";
 import { drawSankey } from "./sankey.tsx";
 import { drawScatter } from "./scatter.tsx";
@@ -48,8 +49,14 @@ export function drawingOf(component: Component): Drawing {
   if (driverTree.is(component)) {
     return drawDriverTree(component);
   }
+  return drawText(component);
+}
+
+function drawText(
+  component: Extract<Component, { type: "markdown" | "dynamic_summary" | "section" }>,
+): Drawing {
   if (markdown.is(component)) {
     return drawMarkdown(component);
   }
-  return drawSection(component);
+  return dynamicSummary.is(component) ? drawSummary(component) : drawSection(component);
 }

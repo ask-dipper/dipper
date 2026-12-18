@@ -27,8 +27,13 @@ export function drawKey(app: App): string {
   const { layout: _layout, callouts: _callouts, ...rest } = app;
   const components = placedComponents(app)
     .map(({ component }) => component)
-    // New notes and headings need no fresh data and keep the editor mounted.
-    .filter((component) => component.type !== "markdown" && component.type !== "section")
+    // Summaries, notes and headings need no fresh data and keep the editor mounted.
+    .filter(
+      (component) =>
+        component.type !== "markdown" &&
+        component.type !== "section" &&
+        component.type !== "dynamic_summary",
+    )
     .sort((a, b) => a.id.localeCompare(b.id))
     .map((component) =>
       Object.entries(component).filter(([key]) => key !== "at" && !HAND_EDITED.has(key)),

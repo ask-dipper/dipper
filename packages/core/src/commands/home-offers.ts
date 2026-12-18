@@ -24,6 +24,7 @@ const FOR: Readonly<Record<HomeThingId, Gate>> = {
   "write-skill": SKILL_WRITERS,
   repeat: EVERYONE,
   spreadsheet: { role: "editor" },
+  "dynamic-summary": { role: "editor" },
   discover: EVERYONE,
   context: EVERYONE,
   schedules: { role: "developer" },

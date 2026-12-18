@@ -76,6 +76,10 @@ export const dashboards = [
 function visibleLabel(card: Component): string | undefined {
   return (card.requires?.length ?? 0) > 0 ? undefined : card.title;
 }
+// A template never copies authored notes, prompts or fixed filter values.
+function isTextCard(card: Component) {
+  return card.type === "markdown" || card.type === "dynamic_summary";
+}
 function shape(card: Component, index: number): Component {
   const base = {
     id: `card${String(index + 1)}`,
@@ -85,7 +89,7 @@ function shape(card: Component, index: number): Component {
   if (card.type === "section") {
     return { ...base, type: "section", title: label ?? "Section" };
   }
-  if (card.type === "markdown") {
+  if (isTextCard(card)) {
     return { ...base, type: "markdown", text: "Add text here." };
   }
   const type = card.type === "driver_tree" ? "table" : card.type;

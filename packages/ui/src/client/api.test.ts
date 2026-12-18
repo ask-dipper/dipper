@@ -38,6 +38,22 @@ const dataset: DatasetResult = {
 const theme: ThemeResult = { chart: { light: {}, dark: {} }, colors: {} };
 
 describe("api", () => {
+  it("uses the read-only summary command for exports, without generation flags", async () => {
+    const result = { text: null, updatedAt: null };
+    const fetch = vi.fn(async () => Promise.resolve(Response.json({ ok: true, result })));
+    stubGlobal("fetch", fetch);
+    const input = { app: "sales", component: "brief", inputs: { market: "US" } };
+    expect(await pageApi.summary({ ...input, cachedOnly: true })).toEqual(result);
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/commands/app.summary.get",
+      expect.objectContaining({ body: JSON.stringify(input) }),
+    );
+    await pageApi.summary({ ...input, refresh: true });
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/commands/app.summary",
+      expect.objectContaining({ body: JSON.stringify({ ...input, refresh: true }) }),
+    );
+  });
   it("accepts the access notes that app.set returns after sharing a workbook", async () => {
     const result = {
       ...appSummary("forecast", "Forecast", { workbookRevision: 2 }),

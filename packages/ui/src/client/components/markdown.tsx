@@ -37,7 +37,15 @@ function AltText({ alt }: { readonly alt?: string | undefined }): ReactNode {
 
 const COMPONENTS = { img: AltText };
 
-export function MarkdownText({ text, className }: { text: string; className?: string }): ReactNode {
+export function MarkdownText({
+  text,
+  className,
+  links = true,
+}: {
+  text: string;
+  className?: string;
+  links?: boolean;
+}): ReactNode {
   return (
     <div
       data-fit
@@ -46,7 +54,12 @@ export function MarkdownText({ text, className }: { text: string; className?: st
         className,
       )}
     >
-      <Markdown skipHtml components={COMPONENTS}>
+      <Markdown
+        skipHtml
+        components={COMPONENTS}
+        disallowedElements={links ? [] : ["a"]}
+        unwrapDisallowed
+      >
         {text}
       </Markdown>
     </div>

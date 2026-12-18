@@ -254,6 +254,7 @@ export async function testAgent(options: TestAgentOptions): Promise<TestAgent> {
     storage,
     models,
     model: "faux/faux-1",
+    summaryModel: "faux/faux-1",
     contextOf:
       captureContext ??
       (async (email): Promise<Context> => ({

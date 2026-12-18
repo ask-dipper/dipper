@@ -209,6 +209,16 @@ it("mints a scoped render token on hosted servers and restricts render cookies t
     headers: { cookie: `${RENDER_COOKIE}=${appToken}` },
   });
   expect(ownApp.status).toBe(200);
+  const summary = async (name: string, app: string) =>
+    callJson(port, `/api/commands/${name}`, {
+      method: "POST",
+      body: { app, component: "highlights" },
+      headers: { cookie: `${RENDER_COOKIE}=${appToken}` },
+    });
+  // Drawing may read this app's cached text, never start a model call.
+  expect((await summary("app.summary.get", "weekly-sales")).status).toBe(200);
+  expect((await summary("app.summary.get", "margins")).status).toBe(403);
+  expect((await summary("app.summary", "weekly-sales")).status).toBe(403);
 
   const otherApp = await callJson(port, "/api/commands/app.get", {
     method: "POST",

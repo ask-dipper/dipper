@@ -25,6 +25,8 @@ interface FrameProps {
   readonly gap?: boolean | undefined;
   /** Untitled notes keep no title row, even while editing. Add a title in the Edit menu. */
   readonly bare?: boolean | undefined;
+  /** A summary has a stronger title and a visible refresh action, even at rest. */
+  readonly briefing?: boolean;
   readonly children: ReactNode;
 }
 
@@ -71,6 +73,11 @@ const LOOK = {
     bar: "flex min-h-6 min-w-0 flex-wrap items-start justify-between gap-x-2",
     actions: "flex cursor-default items-center gap-1",
   },
+  briefing: {
+    rows: "@container/briefing grid-rows-[auto_minmax(0,1fr)]",
+    bar: "flex min-w-0 items-center gap-2 [&>h2]:truncate [&>h2]:text-base [&>h2]:font-semibold [&>h2]:text-foreground",
+    actions: "flex cursor-default items-center gap-2",
+  },
   /**
    * One row, with the title bar lifted out of the flow into the corner. Over the body's text, the
    * actions take the card's color while they show.
@@ -108,10 +115,13 @@ function Bar({ id, title, dataset, metric, status, look }: BarProps): ReactNode 
 function menuTitle({ title, bare, id }: FrameProps): string {
   return title ?? (bare === true ? "note" : id);
 }
+function lookOf({ bare, briefing }: FrameProps): typeof LOOK.titled {
+  return bare === true ? LOOK.bare : briefing === true ? LOOK.briefing : LOOK.titled;
+}
 export function Frame(props: FrameProps): ReactNode {
   const { id, title, dataset, metric, status, gap, children } = props;
   const { datasets, changed } = usePage();
-  const look = props.bare === true ? LOOK.bare : LOOK.titled;
+  const look = lookOf(props);
   const load = dataset === undefined ? undefined : datasets.get(dataset);
   const card = (
     <section

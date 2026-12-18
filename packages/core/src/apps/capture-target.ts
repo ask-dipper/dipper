@@ -1,0 +1,44 @@
+import type { App } from "@dipper/contracts";
+import type { Context } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import { placedComponents } from "./tree.ts";
+import { inputsToSearch } from "./url.ts";
+
+/** Throws not_found when the app has no component with the id. */
+export function checkPlaced(app: App, component: string): void {
+  if (!placedComponents(app).some((placed) => placed.component.id === component)) {
+    throw new CommandError("not_found", `App ${app.id} has no component ${component}.`);
+  }
+}
+
+/**
+ * The app's page as the caller sees it, with a short-lived render token where sign-in is on, or
+ * `?as=` on a local server using only the picker.
+ */
+export function appCaptureTarget(
+  app: App,
+  inputs: Readonly<Record<string, unknown>>,
+  context: Context,
+  missing: string,
+): { readonly url: string; readonly renderToken?: string } {
+  if (app.workbook !== undefined) {
+    throw new CommandError(
+      "invalid_input",
+      "Spreadsheet screenshots and exports aren’t available. Use app.get to read the workbook.",
+    );
+  }
+  if (context.webUrl === undefined) {
+    throw new CommandError("upstream", missing);
+  }
+  const search = inputsToSearch(app, inputs);
+  // Even the local picker must only draw saved results, never generate or open the editor's draft.
+  search.set("summaryCached", "1");
+  if (context.renderToken !== undefined) {
+    return {
+      url: `${context.webUrl}/apps/${app.id}?${search.toString()}`,
+      renderToken: context.renderToken({ kind: "app", app: app.id }),
+    };
+  }
+  search.set("as", context.person.email);
+  return { url: `${context.webUrl}/apps/${app.id}?${search.toString()}` };
+}

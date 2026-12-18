@@ -4,6 +4,7 @@ import type { Caps } from "./usage/caps.ts";
 export type { Caps } from "./usage/caps.ts";
 import type { OverviewWriter } from "./notes/writer.ts";
 import type { ChartResult } from "./apps/answer.ts";
+import type { SummaryWriter } from "./apps/summary-writer.ts";
 import type { AttachedFiles } from "./chat/attached-files.ts";
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
@@ -90,6 +91,7 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly withoutNote?: string;
   readonly models?: { readonly primary: string; readonly overview?: string } | undefined;
   readonly writer?: OverviewWriter | undefined;
+  readonly summaryWriter?: SummaryWriter | undefined;
   /** Dipper's web server, which export.app opens pages on. Unset where nothing serves pages. */
   readonly webUrl?: string;
   /**

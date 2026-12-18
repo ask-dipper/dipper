@@ -81,6 +81,24 @@ export function titleOf(columns: readonly Column[]): string | undefined {
   return labels.length === 0 ? undefined : listed(labels);
 }
 
+/**
+ * A table's measures, the number columns it shows that the rows aren't grouped by, as a chart's
+ * title names its measures.
+ */
+export function tableTitle(
+  shown: readonly string[] | undefined,
+  grouping: readonly string[],
+  fields: readonly Column[],
+): string | undefined {
+  const columns = fields.filter(
+    (c) =>
+      c.type === "number" &&
+      !grouping.includes(c.name) &&
+      (shown === undefined || shown.includes(c.name)),
+  );
+  return titleOf(columns);
+}
+
 /** Lowercases a first word such as "Net", unless the next word starts in capitals too. */
 const lowerFirst = (label: string): string =>
   /^\p{Lu}\p{Ll}+(?:$|\s+[^\p{Lu}\s])/u.test(label)

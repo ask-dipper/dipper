@@ -2,10 +2,20 @@
 // and the references between inputs, datasets, and components.
 import { Value } from "typebox/value";
 import type { Weekday } from "../dates/calendar.ts";
+import { CommandError } from "../errors.ts";
 import { describeErrors } from "../schema/describe.ts";
 import { bindingProblems } from "./bindings.ts";
+import { summarySources } from "./dynamic-sources.ts";
+import { inputValues } from "./inputs.ts";
 import type { Shared } from "./permissions.ts";
-import { App, placementProblems, series, scaleProblems } from "@dipper/contracts";
+import {
+  App,
+  dynamicSummary,
+  placementProblems,
+  series,
+  scaleProblems,
+  type DynamicSummary,
+} from "@dipper/contracts";
 import { blocksOf, placedComponents } from "./tree.ts";
 import { unsupportedParts } from "./unsupported.ts";
 import { workbookProblems } from "./workbook.ts";
@@ -16,24 +26,49 @@ export type Checked =
 
 /** Parses an app file's value. Problems are sentences a person can act on. */
 export function checkApp(value: unknown, weekStart: Weekday): Checked {
-  const unsupported = unsupportedParts(value);
-  if (unsupported.length > 0) {
-    return { ok: false, problems: unsupported };
-  }
   if (!Value.Check(App, value)) {
-    return { ok: false, problems: [describeErrors(App, value)] };
+    const unsupported = unsupportedParts(value);
+    return {
+      ok: false,
+      problems: unsupported.length > 0 ? unsupported : [describeErrors(App, value)],
+    };
   }
+  const components = placedComponents(value).map(({ component }) => component);
   const problems = [
     ...accessProblems(value, "app"),
     ...workbookProblems(value),
     ...layoutProblems(value),
     ...calloutProblems(value),
     ...bindingProblems(value, weekStart),
-    ...scaleProblems(
-      placedComponents(value).flatMap(({ component }) => (series.is(component) ? [component] : [])),
-    ),
+    ...components
+      .filter(dynamicSummary.is)
+      .flatMap((summary) => summaryProblems(value, summary, weekStart)),
+    ...scaleProblems(components.filter(series.is)),
   ];
   return problems.length === 0 ? { ok: true, app: value } : { ok: false, problems };
+}
+
+function summaryProblems(app: App, summary: DynamicSummary, weekStart: Weekday): string[] {
+  const problems: string[] = [];
+  if (Array.isArray(summary.context)) {
+    const sources = new Set(summarySources(app, summary).map(({ id }) => id));
+    for (const id of summary.context) {
+      if (!sources.has(id)) {
+        problems.push(`Summary ${summary.id}: ${id} isn't a component that reads a dataset.`);
+      }
+    }
+  }
+  if (summary.fixed !== undefined) {
+    try {
+      inputValues(app, summary.fixed, weekStart);
+    } catch (error) {
+      if (!(error instanceof CommandError && error.code === "invalid_input")) {
+        throw error;
+      }
+      problems.push(`Summary ${summary.id}: ${error.message}`);
+    }
+  }
+  return problems;
 }
 
 /** A workspace app or hub is for everyone, so groups only belong on a restricted one. */

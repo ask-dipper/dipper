@@ -30,7 +30,7 @@ import { errorName, log } from "./telemetry/log.ts";
 async function contextOf(
   config: Config,
   person: RequestPerson,
-  { signIn, stores, routineRunner, writer, conversations }: Kept,
+  { signIn, stores, routineRunner, writer, summaryWriter, conversations }: Kept,
 ) {
   const surface: Surface = { name: "web", via: person.via };
   const context = await contextFor(config, person.email, surface, {
@@ -46,6 +46,7 @@ async function contextOf(
   return {
     ...context,
     writer,
+    summaryWriter,
     ...(conversations === undefined
       ? {}
       : {
@@ -65,6 +66,7 @@ interface Kept {
   readonly conversations?:
     ((email: string) => Promise<readonly { id: string; createdAt: string }[]>) | undefined;
   readonly writer?: Context["writer"];
+  readonly summaryWriter?: Context["summaryWriter"];
   readonly signIn: SignIn | undefined;
   /** Usage events, pins, alerts, and routines. */
   readonly stores: Stores;
@@ -119,9 +121,10 @@ export function commandRoutes(
     if (refuseRenderCommand(person, name, input, response)) {
       return;
     }
-    // A write can have a committed change to finish or restore after its caller leaves.
-    const running =
-      commandDefinition(name)?.effects === "read" ? stopOnClose(context, response) : context;
+    // A normal write may have a committed change to finish. Summaries can stop until
+    // generation starts, then finish booking and saving the paid result.
+    const canStop = name === "app.summary" || commandDefinition(name)?.effects === "read";
+    const running = canStop ? stopOnClose(context, response) : context;
     const answer = await runCommand(name, input, running);
     if (!response.closed) {
       await sendReply(request, response, name, answer);
@@ -209,6 +212,7 @@ const RENDER_APP_COMMANDS = new Set([
   "app.get",
   "app.draft.get",
   "app.check",
+  "app.summary.get",
   "dataset.run",
   "dataset.dimensions",
   "input.options",

@@ -1,7 +1,7 @@
 ---
 title: Read and filter an app
 for: everyone
-commands: [app.list, app.get, hub.list, hub.get, input.options, view.open, pin.add, dataset.run]
+commands: [app.list, app.get, app.summary, app.summary.get, hub.list, hub.get, input.options, view.open, pin.add, dataset.run]
 ---
 
 # Read and filter an app
@@ -37,6 +37,23 @@ to be an editor, and you can’t break anything by exploring.
 Filters change the view in your browser only, so you’ll never alter the published
 app or anyone else’s screen. To keep an app handy, open its **…** menu and
 choose **Pin to Home**.
+
+## Read a dynamic summary
+
+A colored line marks a summary written by AI. Check important numbers against
+the cards. A summary can follow your filters or keep a fixed value, such as
+one sales channel. It can only use data you’re allowed to see.
+
+Dipper reuses the last answer for the same filters and access. The published
+app’s default view refreshes in the background with the owner’s access.
+Other views update as needed when you open them or while they’re on screen.
+**Manual only** generates the first answer and then waits for **Refresh**.
+When Dipper doesn’t know when the data last changed, it checks the figures
+every five minutes instead.
+
+Choose **Refresh** for a new answer now. If it fails, check the time on the
+last result and choose **Retry**. Downloads use an existing answer and never
+ask the AI model for a new one.
 
 ## Troubleshooting
 

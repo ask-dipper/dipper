@@ -36,8 +36,9 @@ export const PageProvider = PageContext.Provider;
 const TileContext = createContext<Page | undefined>(undefined);
 export const TilePageProvider = TileContext.Provider;
 
-export function usePage(): Page {
-  const page = use(TileContext) ?? use(PageContext);
+/** The summary editor also needs other cards' column labels when opened beside a tile. */
+export function usePage(scope: "tile" | "app" = "tile"): Page {
+  const page = (scope === "tile" ? use(TileContext) : undefined) ?? use(PageContext);
   if (page === undefined) {
     throw new Error("usePage needs a PageProvider.");
   }

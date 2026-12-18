@@ -29,6 +29,7 @@ import { answerChart } from "./commands/answer-chart.ts";
 import { answerShow } from "./commands/answer.ts";
 import { appAddAnswer } from "./commands/answer-add.ts";
 import { appRemove } from "./commands/app-remove.ts";
+import { appSummary, appSummaryGet } from "./commands/app-summary.ts";
 import { appSet } from "./commands/app-settings.ts";
 import {
   appWorkbookCreate,
@@ -243,6 +244,8 @@ export const commands: readonly Command[] = [
   skillRemove,
   appList,
   appGet,
+  appSummary,
+  appSummaryGet,
   appSet,
   appWorkbookCreate,
   appWorkbookEdit,

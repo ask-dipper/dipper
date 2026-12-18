@@ -150,7 +150,7 @@ describe("export.app", () => {
       result: { filename: "weekly-sales-rev.png", type: "image/png" },
     });
     expect(seen).toHaveLength(1);
-    expect(seen[0]?.url).toBe("http://127.0.0.1:5173/apps/weekly-sales");
+    expect(seen[0]?.url).toBe("http://127.0.0.1:5173/apps/weekly-sales?summaryCached=1");
     expect(verifyRenderToken(secret, seen[0]?.renderToken ?? "")).toEqual({
       email: "sam@acme.com",
       scope: { kind: "app", app: "weekly-sales" },

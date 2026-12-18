@@ -11,6 +11,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
+import { callerStopped, inTurn } from "../in-turn.ts";
 import { ifMissing } from "./files.ts";
 import { revParseAtRoot } from "./git.ts";
 
@@ -64,9 +65,6 @@ export interface Held {
   /** Whether the client repo is the root of its own git repo, where changes commit. */
   readonly gitRoot: boolean;
 }
-
-/** The tail of each repo's queue in this process, by the repo's real path. */
-const queues = new Map<string, Promise<unknown>>();
 
 type RepoOperation = "write" | "history-rebuild";
 
@@ -125,52 +123,6 @@ export async function withRepoOperationLock<T>(
       await release(path, mine);
     }
   });
-}
-
-/** Runs the work after every change to the same repo that came before it in this process. */
-async function inTurn<T>(
-  key: string,
-  signal: AbortSignal | undefined,
-  work: () => Promise<T>,
-): Promise<T> {
-  const before = queues.get(key) ?? Promise.resolve();
-  const done = Promise.withResolvers<undefined>();
-  // The next change waits for this one and every one before it, even one whose caller gave up.
-  const tail = before.then(async () => done.promise);
-  queues.set(key, tail);
-  try {
-    await untilAborted(before, signal);
-    return await work();
-  } finally {
-    done.resolve(undefined);
-    if (queues.get(key) === tail) {
-      queues.delete(key);
-    }
-  }
-}
-
-/** Waits for the promise, or rejects as soon as the caller stops waiting. */
-async function untilAborted(
-  promise: Promise<unknown>,
-  signal: AbortSignal | undefined,
-): Promise<void> {
-  if (signal === undefined) {
-    await promise;
-    return;
-  }
-  const stopped = Promise.withResolvers<never>();
-  const onAbort = () => {
-    stopped.reject(callerStopped(signal.reason));
-  };
-  if (signal.aborted) {
-    onAbort();
-  }
-  signal.addEventListener("abort", onAbort, { once: true });
-  try {
-    await Promise.race([promise, stopped.promise]);
-  } finally {
-    signal.removeEventListener("abort", onAbort);
-  }
 }
 
 /** Takes the lock file, waiting while another live process holds it. Returns what it wrote. */
@@ -363,10 +315,4 @@ function isRunning(pid: number): boolean {
 
 async function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
   await delay(ms, undefined, signal === undefined ? {} : { signal });
-}
-
-function callerStopped(cause: unknown): CommandError {
-  return new CommandError("upstream", "The caller stopped waiting, so Dipper made no change.", {
-    cause,
-  });
 }

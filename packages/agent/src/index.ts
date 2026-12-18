@@ -11,6 +11,7 @@ import {
   typesafeDecider,
   type UsageLedger,
 } from "@dipper/core";
+import type { Models } from "@earendil-works/pi-ai";
 import type { Agent } from "./agent.ts";
 import type { SupportWindow } from "./support/pi.ts";
 import agentPackage from "../package.json" with { type: "json" };
@@ -90,13 +91,35 @@ export interface AgentOptions {
 
 /** Default frontier (primary) and fast models when dipper.config.yaml leaves them unset. */
 const DEFAULT_PRIMARY_MODEL = "openai/gpt-6.3-astra";
-const DEFAULT_FAST_MODEL = "openai/gpt-6.2-sol";
+const FAST_MODEL_ID = "gpt-6.2-sol";
+const DEFAULT_FAST_MODEL = `openai/${FAST_MODEL_ID}`;
 
 /** A judge that couldn't decide has the write ask, which handles the failure: nothing to raise. */
 const asksInstead = (): void => undefined;
 
+type ClientModels = Awaited<ReturnType<typeof readClientConfig>>["models"];
+
+function summaryModel(
+  models: Models,
+  configured: ClientModels,
+  primary: string,
+  localCodex: boolean,
+): string {
+  if (configured?.fast !== undefined) {
+    return configured.fast;
+  }
+  if (!localCodex || !primary.startsWith("openai-codex/")) {
+    return DEFAULT_FAST_MODEL;
+  }
+  // Pi's local login doesn't supply an OpenAI API key. Its offline catalog can lag web:chat.
+  const fast = [FAST_MODEL_ID, "gpt-6.1-sol"].find(
+    (id) => models.getModel("openai-codex", id)?.input.includes("text") === true,
+  );
+  return fast === undefined ? primary : `openai-codex/${fast}`;
+}
+
 function routerOption(
-  models: Awaited<ReturnType<typeof readClientConfig>>["models"],
+  models: ClientModels,
   explicitModel: string | undefined,
   decide: ReturnType<typeof typesafeDecider>,
 ) {
@@ -117,7 +140,7 @@ function routerOption(
 /** The TypeSafe key enables write checks, and Turn-1 model routing when models.fast or models.router is set. */
 function decisionsFor(
   { decisions }: Config,
-  models: Awaited<ReturnType<typeof readClientConfig>>["models"],
+  models: ClientModels,
   explicitModel: string | undefined,
   onError: AgentOptions["onError"] = asksInstead,
 ) {
@@ -155,12 +178,14 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     contextOf,
     ...rest
   } = options;
+  const localCodex = config.piAuthFile !== undefined;
   return startAgent({
     storage,
     models,
     model,
+    summaryModel: summaryModel(models, client.models, model, localCodex),
     ...(thinking === undefined ? {} : { thinking }),
-    localCodex: config.piAuthFile !== undefined,
+    localCodex,
     ultrafast: config.ultrafast === true,
     contextOf: contextOf ?? (async (email) => contextFor(config, email, { name: "chat" })),
     // Read each time, as contextFor reads it, so a raised ceiling counts at once.

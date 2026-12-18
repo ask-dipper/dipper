@@ -17,6 +17,8 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Popover, PopoverAnchor, PopoverContent } from "../../../vendor/shadcn/popover.tsx";
 import { useEdit } from "../../data/app-edit.ts";
 import { usePage } from "../../page.ts";
+import { SummaryForm } from "./summary-form.tsx";
+import { CardActions } from "./card-actions.tsx";
 import { ComponentForm } from "./form.tsx";
 
 /** Where the open menu sits: beside its card, or docked over the page's right edge. */
@@ -73,7 +75,9 @@ function useComponent(id: string): Component | undefined {
   return placedComponents(app).find(({ component }) => component.id === id)?.component;
 }
 
-function focusNote(event: Event): void {
+const textFirst = (type: Component["type"]): boolean =>
+  type === "markdown" || type === "dynamic_summary";
+function focusText(event: Event): void {
   if (event.currentTarget instanceof HTMLElement) {
     event.preventDefault();
     event.currentTarget.querySelector("textarea")?.focus();
@@ -129,7 +133,7 @@ export function CardMenu({ id, title, children }: CardMenuProps): ReactNode {
         collisionPadding={16}
         aria-label={`Edit ${title}`}
         className="flex max-h-[min(80vh,44rem)] w-96 flex-col gap-3 overflow-y-auto"
-        onOpenAutoFocus={component.type === "markdown" ? focusNote : undefined}
+        onOpenAutoFocus={textFirst(component.type) ? focusText : undefined}
         onInteractOutside={(event) => {
           if (event.target instanceof Element && event.target.closest(BUTTONS) !== null) {
             event.preventDefault();
@@ -181,6 +185,19 @@ function useScaleEnds(component: Component): AxisEnds | undefined {
 function MenuBody({ component, title }: { component: Component; title: string }): ReactNode {
   const edit = useEdit();
   const scaleEnds = useScaleEnds(component);
+  const open = useContext(Menu)?.open;
+  if (component.type === "dynamic_summary" && edit !== undefined) {
+    const close = (): void => {
+      open?.(undefined);
+      buttonOf(component.id)?.focus({ preventScroll: true });
+    };
+    return (
+      <>
+        <SummaryForm component={component} edit={edit} close={close} />
+        <CardActions component={component} edit={edit} send={edit} />
+      </>
+    );
+  }
   return edit === undefined ? null : (
     <ComponentForm component={component} shown={title} scaleEnds={scaleEnds} edit={edit} />
   );
@@ -232,7 +249,11 @@ function useDismiss(own: RefObject<HTMLElement | null>, id: string): void {
     const onDown = (event: PointerEvent): void => {
       const target = event.target instanceof Element ? event.target : null;
       // A portaled choice owns the first outside press, even when Radix targets the root.
-      if (own.current?.querySelector('[role="combobox"][aria-expanded="true"]')) {
+      if (
+        own.current?.querySelector(
+          '[role="combobox"][aria-expanded="true"], [aria-haspopup="dialog"][aria-expanded="true"]',
+        )
+      ) {
         return;
       }
       if (
@@ -261,7 +282,7 @@ function Docked({ menu, component }: { menu: OpenMenu; component: Component }): 
   useEffect(() => {
     // The menu comes after every card on the page, so it takes focus to be reached at once.
     own.current
-      ?.querySelector<HTMLElement>(component.type === "markdown" ? "textarea" : FIELDS)
+      ?.querySelector<HTMLElement>(textFirst(component.type) ? "textarea" : FIELDS)
       ?.focus();
     // The card can be out of view, or under the menu at the bottom of a narrow window.
     const frame = requestAnimationFrame(() => {
@@ -277,10 +298,17 @@ function Docked({ menu, component }: { menu: OpenMenu; component: Component }): 
     <aside
       ref={own}
       aria-label={`Edit ${title}`}
-      className="absolute top-0 right-0 flex max-h-[calc(100dvh-var(--chrome,0rem)-2rem)] w-96 flex-col gap-3 overflow-y-auto rounded-card border bg-card p-4 shadow-pop max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-h-[70dvh] max-md:w-auto max-md:rounded-b-none"
+      data-summary={component.type === "dynamic_summary" ? "" : undefined}
+      className="absolute top-0 right-0 flex max-h-[calc(100dvh-var(--chrome,0rem)-2rem)] md:data-[summary]:max-h-[max(16rem,calc(100dvh-var(--chrome,0rem)-12rem))] w-96 flex-col gap-3 overflow-y-auto rounded-card border bg-card p-4 shadow-pop max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:max-h-[70dvh] max-md:w-auto max-md:rounded-b-none"
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-medium">{component.type === "markdown" ? "Edit note" : title}</p>
+        <p className="text-sm font-medium">
+          {component.type === "markdown"
+            ? "Edit note"
+            : component.type === "dynamic_summary"
+              ? "Edit dynamic summary"
+              : title}
+        </p>
         <Button
           variant="ghost"
           size="icon-xs"

@@ -9,6 +9,7 @@ export {
 export { requestSummary } from "./discover/requests.ts";
 export { Launch, Versioned as DiscoverSelection } from "./discover/share-schema.ts";
 export type { OverviewWriter } from "./notes/writer.ts";
+export type { SummaryWriter } from "./apps/summary-writer.ts";
 export { Sources, Source, Lookup as NoteLookup } from "./notes/evidence-schema.ts";
 export { version } from "./version.ts";
 export { maskContacts } from "./privacy/mask.ts";
@@ -77,6 +78,7 @@ export type {
 export { duckdbMirror, privateHomeMirror } from "./usage/home-mirror.ts";
 export { refreshHomeMirror, refreshIsDue } from "./home/mirror/refresh.ts";
 export type { HomeMirror } from "./home/mirror/store.ts";
+export { runDueSummaries } from "./apps/summary-pass.ts";
 export { runDueAlerts, type AlertMessage } from "./alerts/scheduler.ts";
 export { writeMessage } from "./alerts/message.ts";
 export { DRAFT_KINDS, KINDS } from "./commands/draft.ts";

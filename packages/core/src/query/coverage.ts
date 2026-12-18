@@ -26,6 +26,14 @@ export async function coverageOf(
   context: Context,
   members: readonly string[],
 ): Promise<string | null> {
+  return (await reportCoverage(context, members))?.asOf ?? null;
+}
+
+/** A summary tracks every contributing publication, even when the oldest one stays put. */
+export async function reportCoverage(
+  context: Context,
+  members: readonly string[],
+): Promise<{ asOf: string; publications: string[] } | null> {
   const reads = await sourcesOf(context, members);
   if (reads === null) {
     return null;
@@ -35,7 +43,7 @@ export async function coverageOf(
     return null;
   }
   const times = await coverageTimes(context, reads.keys(), "report");
-  let oldest: string | null = null;
+  const publications: string[] = [];
   for (const [cube, sources] of reads) {
     const bySource = times.get(cube);
     for (const source of sources) {
@@ -43,13 +51,12 @@ export async function coverageOf(
       if (typeof until !== "string") {
         return null;
       }
-      // The times share one format, so the earliest sorts first.
-      if (oldest === null || until < oldest) {
-        oldest = until;
-      }
+      publications.push(until);
     }
   }
-  return oldest;
+  // The times share one format, so the earliest sorts first.
+  const asOf = publications.toSorted()[0];
+  return asOf === undefined ? null : { asOf, publications };
 }
 
 /** Older generated cubes also point straight at this relation. It is evidence

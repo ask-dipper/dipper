@@ -308,9 +308,10 @@ function useChanges({ active, update, show }: DraftStateWork & Pick<DraftOnPage,
     [active, update],
   );
   const changed = useCallback(
-    async (change: () => Promise<DraftView>, turn: Turn) =>
+    async (change: () => Promise<DraftView>, turn: Turn, onSaved?: () => void) =>
       run(async () => {
         show(await change());
+        onSaved?.();
       }, turn),
     [run, show],
   );
@@ -337,7 +338,7 @@ export function useDraft(options: DraftOptions): DraftOnPage {
   }, [changed, api, app]);
   useUndoKey(undoLast, editor && view !== undefined && view.changes.length > 0, canUndo);
   const edit = useCallback<SendOp>(
-    async (op) => changed(async () => api.editApp(app, op), "wait"),
+    async (op, onSaved) => changed(async () => api.editApp(app, op), "wait", onSaved),
     [changed, api, app],
   );
   const seen: Seen = { api, app, version: view?.version, show };

@@ -218,6 +218,21 @@ export const COMPONENT_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
       },
     ],
   },
+  dynamic_summary: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "component.add",
+        component: {
+          id: "weekly_highlights",
+          type: "dynamic_summary",
+          title: "Weekly highlights",
+          prompt: "Summarize the largest changes in revenue and orders in three sentences.",
+          refresh: { kind: "weekly", weekday: 1, time: "08:00" },
+        },
+      },
+    ],
+  },
   markdown: {
     app: "weekly-sales",
     ops: [

@@ -1,4 +1,4 @@
-import type { Component, DriverTreeComponent } from "@dipper/core/browser";
+import type { Component, DriverTreeComponent, DynamicSummary } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { onDemand } from "../../states/on-demand.ts";
 import { KpiSkeleton, TableSkeleton } from "../../states/skeleton.tsx";
@@ -7,7 +7,11 @@ import type { Drawing } from "./drawing.ts";
 export function PendingTile({ component }: { component: Component }): ReactNode {
   return (
     <div data-component={component.id} aria-busy="true" className="h-full rounded-card bg-card p-4">
-      {component.type === "markdown" ? <KpiSkeleton /> : <TableSkeleton />}
+      {component.type === "markdown" || component.type === "dynamic_summary" ? (
+        <KpiSkeleton />
+      ) : (
+        <TableSkeleton />
+      )}
     </div>
   );
 }
@@ -20,6 +24,15 @@ const { View: MarkdownView } = onDemand(
   async () => (await import("./markdown.tsx")).MarkdownView,
   PendingTile,
 );
+const { View: SummaryView } = onDemand(
+  async () => (await import("./dynamic-summary.tsx")).SummaryView,
+  PendingTile,
+);
+
+export const drawSummary = (component: DynamicSummary): Drawing => ({
+  view: <SummaryView component={component} />,
+});
+
 const { View: DriverTreeView } = onDemand(
   async () => (await import("./driver-tree.tsx")).DriverTreeView,
   PendingTile,

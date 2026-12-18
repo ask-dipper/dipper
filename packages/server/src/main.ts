@@ -24,6 +24,7 @@ import { mirrorPass, openHomeMirror, startHomeMirror } from "./home-mirror.ts";
 import { routinePass, startRoutines } from "./routines.ts";
 import { chatAgentOptions } from "./chat-agent.ts";
 import { onFreePort } from "./free-port.ts";
+import { startSummaries } from "./summaries.ts";
 import { startServer } from "./server.ts";
 import { closeServer, runUntilShutdown } from "./shutdown.ts";
 import { log } from "./telemetry/log.ts";
@@ -116,6 +117,9 @@ await runUntilShutdown(async (resources, shutdown) => {
   }
   if (agent !== undefined) {
     stops.push(startRoutines(routinePass(config, stores, agent.routineRunner), config));
+    if (agent.summaryWriter !== undefined) {
+      stops.push(startSummaries(config, stores, agent.summaryWriter));
+    }
   }
   if (homeMirror !== undefined) {
     stops.push(startHomeMirror(mirrorPass(config, stores, homeMirror)));

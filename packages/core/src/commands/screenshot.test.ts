@@ -4,10 +4,9 @@ import { beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";
-import type { Capture } from "../apps/render.ts";
+import { MAX_SCREENSHOT_BYTES, type Capture } from "../apps/render.ts";
 import { verifyRenderToken } from "../apps/render-token.ts";
 import { fixtureRepo } from "./client-repo.ts";
-import { MAX_SCREENSHOT_BYTES } from "./screenshot.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 
 const WEB = "http://127.0.0.1:5173";
@@ -57,7 +56,10 @@ describe("view.screenshot", () => {
       },
     });
     expect(captures).toEqual([
-      { url: `${WEB}/apps/weekly-sales?channel=web&as=sam%40acme.com`, format: "jpeg" },
+      {
+        url: `${WEB}/apps/weekly-sales?channel=web&summaryCached=1&as=sam%40acme.com`,
+        format: "jpeg",
+      },
     ]);
   });
 
@@ -67,7 +69,11 @@ describe("view.screenshot", () => {
       result: { app: "weekly-sales", component: "rev", inputs: {} },
     });
     expect(captures).toEqual([
-      { url: `${WEB}/apps/weekly-sales?as=sam%40acme.com`, format: "jpeg", component: "rev" },
+      {
+        url: `${WEB}/apps/weekly-sales?summaryCached=1&as=sam%40acme.com`,
+        format: "jpeg",
+        component: "rev",
+      },
     ]);
   });
 
@@ -139,7 +145,7 @@ describe("view.screenshot", () => {
       ),
     ).toMatchObject({ ok: true, result: { app: "weekly-sales", mimeType: "image/jpeg" } });
     expect(captures).toHaveLength(1);
-    expect(captures[0]?.url).toBe(`${WEB}/apps/weekly-sales?channel=web`);
+    expect(captures[0]?.url).toBe(`${WEB}/apps/weekly-sales?channel=web&summaryCached=1`);
     expect(captures[0]?.renderToken).toBeDefined();
     expect(verifyRenderToken(secret, captures[0]?.renderToken ?? "")).toEqual({
       email: "sam@acme.com",

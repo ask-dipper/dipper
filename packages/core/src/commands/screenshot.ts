@@ -7,11 +7,8 @@ import { InputValues, inputValues } from "../apps/inputs.ts";
 import { Screenshot, AppId, Name } from "@dipper/contracts";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { capturePage } from "../apps/render.ts";
-import { appCaptureTarget, checkPlaced } from "./export.ts";
-
-/** The largest picture the AI model is sent, in bytes, as for an image a person pastes. */
-export const MAX_SCREENSHOT_BYTES = 1_500_000;
+import { capturePage, MAX_SCREENSHOT_BYTES } from "../apps/render.ts";
+import { appCaptureTarget, checkPlaced } from "../apps/capture-target.ts";
 
 const JPEG: Static<typeof Screenshot>["mimeType"] = "image/jpeg";
 

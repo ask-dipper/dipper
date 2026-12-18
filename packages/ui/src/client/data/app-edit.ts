@@ -5,8 +5,9 @@ import { createContext, useContext } from "react";
 /**
  * Sends one op to the app's draft, and settles once the page shows the result. Every gesture goes
  * through it, so a new kind of gesture needs no call of its own between the page and the server.
+ * A refused op also settles, but only an accepted one calls onSaved.
  */
-export type SendOp = (op: AppOp) => Promise<void>;
+export type SendOp = (op: AppOp, onSaved?: () => void) => Promise<void>;
 
 /** The op that sets a component's fields, as a hand edit sends it. Null removes a field. */
 export const update = (id: string, set: Readonly<Record<string, unknown>>): AppOp => ({
