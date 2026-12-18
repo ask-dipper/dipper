@@ -4,9 +4,10 @@ import type { ThinkingLevel } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Models } from "@earendil-works/pi-ai";
 import { clampThinkingLevel, getSupportedThinkingLevels } from "@earendil-works/pi-ai/models";
-import type { Conversation, ModelRef } from "@earendil-works/pi-durable";
+import type { Conversation, Harness, ModelRef } from "@earendil-works/pi-durable";
 import type { ThinkingOptions } from "../browser.ts";
 import { ThinkingLevelRefused } from "../errors.ts";
+import { InfoDoc } from "./docs.ts";
 
 export { ThinkingLevelRefused };
 
@@ -54,7 +55,7 @@ export function checkThinkingLevel(
   return level;
 }
 
-/** Changes a conversation's thinking level, refusing levels its model doesn't support. */
+/** Changes a conversation's thinking level, refusing levels its model doesn't support, and pins it. */
 export async function setConversationThinking(
   conversation: Conversation,
   models: Models,
@@ -63,6 +64,63 @@ export async function setConversationThinking(
   const { model } = await conversation.agent(context);
   const checked = checkThinkingLevel(models, model, level);
   await conversation.configure({ thinkingLevel: checked }, context);
+  await conversation.commit(async (tx) => {
+    const info = await tx.doc(InfoDoc, conversation.id);
+    info.thinkingPinned = true;
+  }, context);
+}
+
+/** Resets an unpinned conversation's thinking level back to the default before a new user turn. */
+export async function resetUnpinnedThinking(
+  harness: Harness,
+  conversation: Conversation,
+  models: Models,
+  defaultLevel: ThinkingLevel,
+): Promise<void> {
+  const info = await harness.snapshot(InfoDoc, conversation.id, context);
+  // Pre-deploy conversations have thinkingPinned === undefined; leave them untouched.
+  if (info?.thinkingPinned !== false) {
+    return;
+  }
+  const { model, thinkingLevel } = await conversation.agent(context);
+  if (model === undefined) {
+    return;
+  }
+  const target = defaultThinkingOf(models, model, defaultLevel);
+  if (thinkingLevel !== target) {
+    await conversation.configure({ thinkingLevel: target }, context);
+  }
+}
+
+export type AdjustThinkingResult =
+  | { readonly ok: true; readonly level: ThinkingLevel }
+  | { readonly ok: false; readonly reason: "pinned" | "unsupported" };
+
+/** Adjusts thinking for the next steps of this run, unless the person pinned a level in the UI. */
+export async function adjustConversationThinking(
+  harness: Harness,
+  conversation: Conversation,
+  models: Models,
+  level: ThinkingLevel,
+): Promise<AdjustThinkingResult> {
+  const info = await harness.snapshot(InfoDoc, conversation.id, context);
+  if (info?.thinkingPinned === true) {
+    return { ok: false, reason: "pinned" };
+  }
+  const { model } = await conversation.agent(context);
+  const levels = thinkingLevelsOf(models, model);
+  if (model === undefined || levels.length <= 1) {
+    return { ok: false, reason: "unsupported" };
+  }
+  const clamped = defaultThinkingOf(models, model, level);
+  await conversation.configure({ thinkingLevel: clamped }, context);
+  await conversation.commit(async (tx) => {
+    const doc = await tx.doc(InfoDoc, conversation.id);
+    if (doc.routing !== undefined) {
+      doc.routing.thinkingChanges = (doc.routing.thinkingChanges ?? 0) + 1;
+    }
+  }, context);
+  return { ok: true, level: clamped };
 }
 
 /** A conversation's thinking level and supported levels, when its model supports more than one. */

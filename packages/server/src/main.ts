@@ -54,15 +54,16 @@ function thinkingArg(value: string | undefined): ThinkingLevel | undefined {
  * are written to the usage ledger, and its commands reach the drafts and stores as the web's do.
  */
 async function openChat(settings: Config, kept: Stores, tokens: TokenStore | undefined) {
-  const model = values.model ?? (await readClientConfig(settings.repoDir)).models?.primary;
+  const configured =
+    values.model !== undefined || (await readClientConfig(settings.repoDir)).models !== undefined;
   const thinking = thinkingArg(values.thinking);
-  return model === undefined
-    ? undefined
-    : openAgent(settings, {
-        model,
+  return configured
+    ? openAgent(settings, {
+        ...(values.model === undefined ? {} : { model: values.model }),
         ...(thinking === undefined ? {} : { thinking }),
         ...chatAgentOptions(settings, kept, tokens),
-      });
+      })
+    : undefined;
 }
 
 /** A local server using the person picker needs none of the sign-in providers. */

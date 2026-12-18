@@ -411,4 +411,41 @@ describe("contextFor", () => {
       (await rejectionOf(contextFor({ repoDir, cube }, "sam@acme.com", { name: "cli" }))).message,
     ).toMatch("unknown time zone: America/Gotham");
   });
+
+  it("reads OpenRouter model names, models.fast, and models.router settings", async () => {
+    const repoDir = await repoWith(
+      [
+        "timezone: UTC",
+        "models:",
+        "  primary: openrouter/anthropic/claude-sonnet-4-5",
+        "  fast: openrouter/google/gemini-2.5-flash",
+        "  thinking: low",
+        "  router:",
+        "    sample_rate: 0.5",
+        "    threshold: 0.6",
+        "",
+      ].join("\n"),
+    );
+    expect((await readClientConfig(repoDir)).models).toEqual({
+      primary: "openrouter/anthropic/claude-sonnet-4-5",
+      fast: "openrouter/google/gemini-2.5-flash",
+      thinking: "low",
+      router: { sampleRate: 0.5, threshold: 0.6 },
+    });
+  });
+
+  it("refuses out-of-range router sample_rate or threshold", async () => {
+    const badRate = await repoWith(
+      "timezone: UTC\nmodels:\n  primary: openrouter/anthropic/claude-sonnet-4-5\n  router: { sample_rate: 1.5 }\n",
+    );
+    expect((await rejectionOf(readClientConfig(badRate))).message).toMatch(
+      "dipper.config.yaml is invalid",
+    );
+    const badThreshold = await repoWith(
+      "timezone: UTC\nmodels:\n  primary: openrouter/anthropic/claude-sonnet-4-5\n  router: { threshold: -0.1 }\n",
+    );
+    expect((await rejectionOf(readClientConfig(badThreshold))).message).toMatch(
+      "dipper.config.yaml is invalid",
+    );
+  });
 });

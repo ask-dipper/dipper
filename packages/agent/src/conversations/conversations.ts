@@ -109,7 +109,13 @@ export async function createConversation(
       agent: { model: store.model, thinkingLevel },
       init: async (tx, id) => {
         const info = await tx.doc(InfoDoc, id);
-        Object.assign(info, { owner, title, createdAt: at, updatedAt: at });
+        Object.assign(info, {
+          owner,
+          title,
+          createdAt: at,
+          updatedAt: at,
+          thinkingPinned: options.thinking !== undefined,
+        });
         if (speed !== "standard") {
           info.speed = speed;
           await openProviderSession(tx, id);

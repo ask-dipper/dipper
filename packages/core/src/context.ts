@@ -78,14 +78,28 @@ const ClientConfigFile = Type.Object({
   models: Type.Optional(
     Type.Object(
       {
-        primary: ModelName,
+        primary: Type.Optional(ModelName),
+        fast: Type.Optional(ModelName),
         fallback: Type.Optional(ModelName),
         overview: Type.Optional(Type.String()),
         thinking: Type.Optional(ThinkingLevel),
+        router: Type.Optional(
+          Type.Object(
+            {
+              sample_rate: Type.Optional(Type.Number({ minimum: 0, maximum: 1 })),
+              threshold: Type.Optional(Type.Number({ minimum: 0, maximum: 1 })),
+            },
+            {
+              additionalProperties: false,
+              description:
+                "Turn-1 binary model routing settings: fraction of conversations routed (0..1) and Jev probability threshold for routing to the primary model (0..1).",
+            },
+          ),
+        ),
       },
       {
         description:
-          "The AI models the in-app agent runs on: the primary, one for failures, and the default thinking level.",
+          "The AI models the in-app agent runs on: the primary, an optional fast model for Turn-1 routing, one for failures, and the default thinking level.",
       },
     ),
   ),
@@ -149,9 +163,14 @@ export interface ClientConfig {
   readonly models:
     | {
         readonly primary: string;
+        readonly fast?: string;
         readonly fallback?: string;
         readonly overview?: string;
         readonly thinking?: ThinkingLevel;
+        readonly router?: {
+          readonly sampleRate?: number;
+          readonly threshold?: number;
+        };
       }
     | undefined;
   /** The monthly AI model amounts, from `usage` in the file. Unset, nothing is capped. */
@@ -208,7 +227,7 @@ function settingsOf(text: string, clientYaml?: string): ClientConfig {
     timezone: timeZoneOf(clientYaml, file.timezone),
     weekStart: file.week_start ?? "monday",
     theme: file.theme,
-    models: file.models,
+    models: modelsOf(file.models),
     caps: capsOf(file.usage),
     homeMetrics: file.home?.metrics ?? [],
     homeRefresh: homeRefreshOf(file.home?.refresh),
@@ -244,6 +263,28 @@ function alertSettingsOf(alerts: Static<typeof ClientConfigFile>["alerts"]): Ale
     pause_after_days: pauseAfterDays = DEFAULT_FAILURES.pauseAfterDays,
   } = alerts?.failures ?? {};
   return { quiet: alerts?.quiet, failures: { intraday, daily, pauseAfterDays } };
+}
+
+/** Default primary model when `models:` is present in dipper.config.yaml without `primary`. */
+const DEFAULT_PRIMARY_MODEL = "openai/gpt-6.3-astra";
+
+/** Maps `models` from dipper.config.yaml, normalizing snake_case router keys. */
+function modelsOf(models: Static<typeof ClientConfigFile>["models"]): ClientConfig["models"] {
+  if (models === undefined) {
+    return undefined;
+  }
+  const { router, primary = DEFAULT_PRIMARY_MODEL, ...rest } = models;
+  if (router === undefined) {
+    return { primary, ...rest };
+  }
+  return {
+    primary,
+    ...rest,
+    router: {
+      ...(router.sample_rate === undefined ? {} : { sampleRate: router.sample_rate }),
+      ...(router.threshold === undefined ? {} : { threshold: router.threshold }),
+    },
+  };
 }
 
 /** The caps from the file's `usage`, read under another name, since a context's `usage` is its log. */

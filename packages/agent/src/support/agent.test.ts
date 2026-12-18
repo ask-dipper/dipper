@@ -239,6 +239,7 @@ test("Pi Durable uses the remote query tool, native history and page context wit
       "ask",
       "ask_together",
       "plan",
+      "set_thinking",
       "report_gap",
     ]),
   );
