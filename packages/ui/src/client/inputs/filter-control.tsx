@@ -16,7 +16,7 @@ import { useLoad } from "../data/load.ts";
 import { inputId, useReportDrawn } from "../data/ready.tsx";
 import { usePage } from "../page.ts";
 import { inputLabel } from "./label.ts";
-import { PILL, PillName } from "./fields.tsx";
+import { Choice, PILL, PillName } from "./fields.tsx";
 import { sourcesFor, useCoverage, type Target } from "./coverage.tsx";
 import { countOf } from "./card-mapping.tsx";
 import { Gear, Values } from "./filter-fields.tsx";
@@ -185,38 +185,28 @@ function Operator({
   const { app } = usePage();
   const blocked = operatorProtected(app, name);
   const list = blocked ? [] : operatorOptions(input, savedOperators(app, name));
-  if (!list.length) {
+  const first = list[0];
+  if (!first) {
     return null;
   }
   const many = input.type === "select" && current.values.length > 1;
   return (
-    <div className="relative min-w-0">
-      <select
-        aria-label="Filter operator"
-        className="h-7 max-w-full cursor-pointer appearance-none rounded-chip bg-hover pr-7 pl-2.5 text-[13px] font-medium outline-none [field-sizing:content] focus-visible:ring-[3px] focus-visible:ring-ring"
-        value={current.op === "saved" ? list[0]?.op : current.op}
-        onChange={(event) => {
-          const op = list.find((item) => item.op === event.currentTarget.value)?.op;
-          if (op) {
-            change({
-              ...current,
-              op,
-              values: operatorValues(input, op, current),
-            });
-          }
-        }}
-      >
-        {list.map(({ op, label }) => (
-          <option key={op} value={op} disabled={many && !usesChoices(op)}>
-            {label}
-          </option>
-        ))}
-      </select>
-      <ChevronDownIcon
-        aria-hidden="true"
-        className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-fg-3"
-      />
-    </div>
+    <Choice
+      label="Filter operator"
+      className="h-7 min-h-7 max-w-full rounded-chip border-transparent bg-hover px-2.5 text-[13px] font-medium"
+      value={current.op === "saved" ? first.op : current.op}
+      options={list.map(({ op, label }) => ({
+        label,
+        value: op,
+        disabled: many && !usesChoices(op),
+      }))}
+      onChange={(value) => {
+        const op = list.find((item) => item.op === value)?.op;
+        if (op) {
+          change({ ...current, op, values: operatorValues(input, op, current) });
+        }
+      }}
+    />
   );
 }
 function usePanel({ input, name, value, onChange, close }: PanelProps) {

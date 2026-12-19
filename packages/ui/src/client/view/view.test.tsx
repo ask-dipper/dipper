@@ -94,8 +94,9 @@ describe("the view", () => {
     expect(await screen.findByText("3")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
     expect(host.updateModelContext).not.toHaveBeenCalled();
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Channel" }), { key: "Enter" });
-    fireEvent.click(screen.getByRole("option", { name: "online" }));
+    fireEvent.click(screen.getByRole("button", { name: "Channel, All" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "online" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     const inputs = { channel: "online" };
     expect(host.updateModelContext).toHaveBeenCalledOnce();
     const [context] = host.updateModelContext.mock.calls[0] ?? [];
@@ -316,8 +317,9 @@ describe("the view when the host doesn't answer", () => {
     expect(await screen.findByText("3")).toBeDefined();
     const unseen = /The assistant may not see the values on screen/u;
     expect(screen.queryByText(unseen)).toBeNull();
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Channel" }), { key: "Enter" });
-    fireEvent.click(screen.getByRole("option", { name: "online" }));
+    fireEvent.click(screen.getByRole("button", { name: "Channel, All" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "online" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect((await screen.findByText(unseen)).getAttribute("role")).toBe("status");
   });
 

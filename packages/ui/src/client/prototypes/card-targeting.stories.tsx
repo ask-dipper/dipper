@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
-import { PILL, PillName } from "../inputs/fields.tsx";
+import { Choice, PILL, PillName } from "../inputs/fields.tsx";
 
 const keys = ["geography", "segments"] as const;
 type Key = (typeof keys)[number];
@@ -435,26 +435,19 @@ function Mapping({
           </button>
         ) : null}
       </div>
-      <div className="relative rounded-control border bg-card px-2 py-1.5">
-        <span className="block pr-4 font-medium">{value}</span>
-        <span className={quiet}>{source}</span>
+      <div className="rounded-control border bg-card px-2 py-1.5">
         {editor && available.length > 1 ? (
-          <>
-            <ChevronDown size={15} className="absolute top-3 right-2" />
-            <select
-              aria-label={`Field for ${card?.title ?? "card"}`}
-              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-              value={value}
-              onChange={(e) => {
-                update(e.target.value);
-              }}
-            >
-              {available.map((f) => (
-                <option key={f}>{f}</option>
-              ))}
-            </select>
-          </>
-        ) : null}
+          <Choice
+            label={`Field for ${card?.title ?? "card"}`}
+            className="w-full border-transparent bg-transparent px-0"
+            value={value}
+            options={available.map((field) => ({ label: field, value: field }))}
+            onChange={update}
+          />
+        ) : (
+          <span className="block font-medium">{value}</span>
+        )}
+        <span className={quiet}>{source}</span>
       </div>
       {warning ? <p className="text-xs text-warning">{warning}</p> : null}
     </div>

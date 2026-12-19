@@ -125,8 +125,11 @@ it("keeps all multiple selections between compatible operators and resets both o
   };
   render(<AppView {...props} app={page} onInputsChange={report} />);
   fireEvent.click(screen.getByRole("button", { name: "Market, US, CA" }));
-  fireEvent.change(screen.getByLabelText("Filter operator"), { target: { value: "notEquals" } });
-  expect(screen.getByRole("option", { name: "starts with" })).toHaveProperty("disabled", true);
+  fireEvent.keyDown(screen.getByLabelText("Filter operator"), { key: "ArrowDown" });
+  expect(screen.getByRole("option", { name: "starts with" }).getAttribute("aria-disabled")).toBe(
+    "true",
+  );
+  fireEvent.click(screen.getByRole("option", { name: "is not" }));
   fireEvent.click(screen.getByText("Apply"));
   expect(report).toHaveBeenLastCalledWith({ market: { op: "notEquals", args: ["US", "CA"] } });
   const pill = await screen.findByRole("button", { name: "Market, is not US CA" });
@@ -135,7 +138,7 @@ it("keeps all multiple selections between compatible operators and resets both o
   });
   fireEvent.click(pill);
   fireEvent.click(await screen.findByText("Reset to default"));
-  expect(screen.getByLabelText("Filter operator")).toHaveProperty("value", "equals");
+  expect(screen.getByLabelText("Filter operator").textContent).toBe("is");
   expect(screen.getByLabelText("CA")).toHaveProperty("checked", true);
   fireEvent.click(screen.getByText("Apply"));
   expect(report).toHaveBeenLastCalledWith({});
@@ -159,17 +162,16 @@ it.each([false, true])(
       fireEvent.click(await screen.findByRole("button", { name: /^Minimum,/ }));
       return screen.getByLabelText("Filter operator");
     };
-    await open();
-    expect(screen.getByRole("option", { selected: true }).textContent).toBe(saved);
+    expect((await open()).textContent).toBe(saved);
     fireEvent.change(screen.getByLabelText("Minimum"), { target: { value: "20" } });
     fireEvent.click(screen.getByText("Apply"));
     expect(report).toHaveBeenLastCalledWith({ minimum: 20 });
-    fireEvent.change(await open(), { target: { value: "equals" } });
+    pickChoice(await open(), "is");
     fireEvent.click(screen.getByText("Apply"));
     expect(report).toHaveBeenLastCalledWith({ minimum: { op: "equals", args: [20] } });
-    expect(await open()).toHaveProperty("value", "equals");
+    expect((await open()).textContent).toBe("is");
     fireEvent.click(screen.getByText("Reset to default"));
-    expect(screen.getByRole("option", { selected: true }).textContent).toBe(saved);
+    expect(screen.getByLabelText("Filter operator").textContent).toBe(saved);
     expect(screen.getByLabelText("Minimum")).toHaveProperty("value", "10");
     fireEvent.click(screen.getByText("Apply"));
     expect(report).toHaveBeenLastCalledWith({});
@@ -217,9 +219,9 @@ it("requires a real option after changing a text pattern to static equality", as
   render(<AppView {...props} app={page} edit={edit} onInputsChange={report} />);
   fireEvent.click(screen.getByRole("button", { name: "Market, CA" }));
   const operator = screen.getByLabelText("Filter operator");
-  fireEvent.change(operator, { target: { value: "contains" } });
+  pickChoice(operator, "includes");
   fireEvent.change(screen.getByLabelText("Market"), { target: { value: "U" } });
-  fireEvent.change(operator, { target: { value: "equals" } });
+  pickChoice(operator, "is");
   await screen.findByRole("radio", { name: "US" });
   expect(screen.queryByRole("radio", { name: "U" })).toBeNull();
   expect(screen.getByText("Apply")).toHaveProperty("disabled", true);
@@ -329,7 +331,7 @@ it("applies number rules and date controls", async () => {
   };
   render(<AppView {...props} app={defined} onInputsChange={report} />);
   fireEvent.click(screen.getByRole("button", { name: "Amount, All" }));
-  fireEvent.change(screen.getByLabelText("Filter operator"), { target: { value: "between" } });
+  pickChoice(screen.getByLabelText("Filter operator"), "between");
   fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "0" } });
   fireEvent.change(screen.getByLabelText("Upper bound"), { target: { value: "30" } });
   fireEvent.click(screen.getByText("Apply"));
