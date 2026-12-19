@@ -11,7 +11,7 @@ import { pipelineJobs } from "../sources/library.ts";
 import { contractWithoutConnectors, setUp } from "../test/sources.ts";
 import { DROPS } from "../loads/drop-runner.ts";
 import { NON_LOAD_JOBS } from "../loads/pipelines-jobs.ts";
-import { dagsterDrops, dagsterHistory, dagsterLoads } from "./client.ts";
+import { dagsterDrops, dagsterHistory, dagsterLoads, dagsterPorts } from "./client.ts";
 import { jobReplies, startFakeDagster, type FakeDagster } from "./fake.ts";
 import historyListing from "./fixtures/history-listing.json" with { type: "json" };
 import listing from "./fixtures/listing.json" with { type: "json" };
@@ -160,7 +160,7 @@ describe("list", () => {
     expect(loads[2]).not.toHaveProperty("byDay");
   });
 
-  it.each(["maintenance", "lookup", "unrecognized"])(
+  it.each(["maintenance", "lookup", "check", "unrecognized"])(
     "never offers a scheduled %s job for loading, scheduling or history",
     async (role) => {
       const body = structuredClone(listing);
@@ -272,6 +272,53 @@ describe("list", () => {
     expect(error).toMatchObject({ code: "not_found" });
     expect(error.message).toContain(load);
     expect(dagster.received).toHaveLength(0);
+  });
+
+  it("requires roles on a stack that declares them, even for a scheduled source", async () => {
+    const { context } = await setUp();
+    const { sources } = context;
+    if (sources === undefined) {
+      throw new Error("Expected a Pipelines contract.");
+    }
+    const name = "shop_orders_load";
+    await writeFile(
+      sources.contract,
+      JSON.stringify({
+        ...contractWithoutConnectors(),
+        startable_jobs: {
+          role_tag: "analytics/job-role",
+          by_source: { shop_orders: { [name]: {} } },
+        },
+      }),
+    );
+    const body = structuredClone(listing);
+    for (const repo of body.data.repositoriesOrError.nodes) {
+      for (const job of repo.pipelines) {
+        if (job.name === "mail_profiles_load") {
+          job.tags = [...job.tags, { key: "analytics/job-role", value: "load" }];
+        }
+      }
+    }
+    const { loads, histories } = dagsterPorts(dagster.url, async () => pipelineJobs(sources));
+    if (!loads || !histories) {
+      throw new Error("Expected the Dagster load and history adapters.");
+    }
+    dagster.replies.push({ body }, ...jobReplies(body, name), ...jobReplies(body, name));
+    expect((await loads.list()).map((item) => item.name)).toEqual(["mail_profiles_load"]);
+    expect(await loads.list(undefined, name)).toEqual([]);
+    expect(await rejectionOf(loads.start({ load: name, settings: {}, tags }))).toMatchObject({
+      code: "not_found",
+    });
+    dagster.replies.push(...jobReplies(body, name), ...jobReplies(historyListing, "toy_load"));
+    expect(
+      await rejectionOf(
+        loads.switchSchedule({ load: name, schedule: "shop_orders_refresh_schedule", on: false }),
+      ),
+    ).toMatchObject({ code: "not_found", message: `There is no load named ${name}.` });
+    expect(
+      await rejectionOf(histories.start({ load: "toy_load", reload: false, tags })),
+    ).toMatchObject({ code: "not_found", message: "There is no load named toy_load." });
+    expect(dagster.received.some(({ query }) => query.includes("mutation"))).toBe(false);
   });
 
   it("keeps older unscheduled sources, named connections and custom pipes without role tags", async () => {

@@ -1,7 +1,8 @@
 // Turns Dagster's list of jobs into Dipper's loads, and a load's settings into the run config
-// Dagster takes (docs/dagster-conventions.md). A load is a job tagged as safe to start by hand.
+// Dagster takes (docs/dagster-conventions.md). Loads are a subset of startable jobs.
 import Type, { type Static } from "typebox";
 import { CommandError } from "../errors.ts";
+import { JOB_ROLE_TAG } from "../loads/pipelines-jobs.ts";
 import type { Load, SettingValue } from "../loads/runner.ts";
 import { loadAbout, loadTitle } from "../loads/titles.ts";
 import { recentOf, Run } from "./job-runs.ts";
@@ -12,7 +13,7 @@ const STARTABLE = { key: "analytics/startable", value: "true" };
 
 /** Don't turn an unfamiliar or conflicting role into an untagged job. */
 function roleOf(tags: Static<typeof Tags>): Load["jobRole"] {
-  const roles = tags.filter(({ key }) => key === "analytics/job-role");
+  const roles = tags.filter(({ key }) => key === JOB_ROLE_TAG);
   if (roles.length === 0) {
     return undefined;
   }
