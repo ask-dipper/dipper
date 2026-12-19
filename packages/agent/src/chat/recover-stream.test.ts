@@ -118,7 +118,9 @@ it.each(["missing", "saved"])(
       await resumed.agent.idle(sam, id);
       const stop = await resumed.agent.watch(sam, id, () => undefined);
       await stop();
-      expect((await resumed.agent.get(sam, id))?.history).toContainEqual({
+      const history = (await resumed.agent.get(sam, id))?.history;
+      expect(history?.at(-1)).toMatchObject({ type: "agent", text: "Shoes." });
+      expect(history).toContainEqual({
         type: "person",
         text: "What sold best?",
       });

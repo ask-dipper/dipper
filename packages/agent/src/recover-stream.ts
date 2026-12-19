@@ -53,7 +53,7 @@ function orphanedAfter(db: DatabaseSync, id: number): number | undefined {
 /** Only the latest, temporary pi.live state is affected. Leave the run and its
  * checkpoint to Pi's normal restart handling, and never change conversation entries. */
 export function recoverStreams(file: string): void {
-  const db = new DatabaseSync(file);
+  const db = new DatabaseSync(file, { timeout: 5000 });
   try {
     db.exec("BEGIN IMMEDIATE");
     const live = db.prepare(`SELECT id FROM documents WHERE kind = ? AND retired_at IS NULL
