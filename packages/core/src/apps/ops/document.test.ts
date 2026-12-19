@@ -175,4 +175,19 @@ describe("document apps and block ops", () => {
       }),
     ).toThrow(/not a document|isn't a document/i);
   });
+
+  it("rejects an app that declares both document and custom", () => {
+    const result = checkApp(
+      {
+        id: "mixed",
+        title: "Mixed",
+        layout: [],
+        document: { blocks: [{ id: "b1", type: "text", text: "Hi" }] },
+        custom: { version: 1, runtime: "v1", entry: "src/index.tsx", capabilities: {} },
+      },
+      "monday",
+    );
+    expect(result.ok).toBe(false);
+    expect(result.ok ? "" : result.problems.join(" ")).toMatch(/cannot also be a custom app/i);
+  });
 });

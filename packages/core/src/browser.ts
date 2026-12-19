@@ -197,6 +197,7 @@ export {
 export { smallestSize, type Size } from "@dipper/contracts";
 export {
   AddedAnswer,
+  CreatedApp,
   DiscardedApp,
   DraftChange,
   DraftView,

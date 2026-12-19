@@ -27,6 +27,7 @@ const KIND_LABELS: Readonly<Record<Component["type"], string>> = {
   bar: "Bar chart",
   combo: "Combo chart",
   driver_tree: "Driver tree",
+  dynamic_summary: "Summary",
   kpi: "KPI",
   line: "Line chart",
   markdown: "Note",
@@ -44,6 +45,7 @@ export function isCopyableComponent(component: Component): boolean {
     component.type !== "section" &&
     component.type !== "markdown" &&
     component.type !== "driver_tree" &&
+    component.type !== "dynamic_summary" &&
     !placeholder.is(component)
   );
 }

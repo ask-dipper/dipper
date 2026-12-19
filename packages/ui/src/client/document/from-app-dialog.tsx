@@ -1,5 +1,5 @@
-// Searchable "From another app" browser for Document apps: lists copyable charts, tables, KPIs,
-// and driver trees from apps the person can open, with a live preview before inserting.
+// Searchable "From another app" browser for Document apps: lists copyable charts, tables, and
+// KPIs from apps the person can open, with a live preview before inserting.
 import { placedComponents, type App, type Component, type LiveApp } from "@dipper/core/browser";
 import {
   AreaChartIcon,
@@ -9,6 +9,7 @@ import {
   HashIcon,
   ScatterChartIcon,
   SearchIcon,
+  SparklesIcon,
   Table2Icon,
   type LucideIcon,
 } from "lucide-react";
@@ -47,6 +48,7 @@ const KIND_ICONS: Readonly<Record<Component["type"], LucideIcon>> = {
   bar: BarChart3Icon,
   combo: BarChart3Icon,
   driver_tree: GitForkIcon,
+  dynamic_summary: SparklesIcon,
   kpi: HashIcon,
   line: ChartLineIcon,
   markdown: Table2Icon,

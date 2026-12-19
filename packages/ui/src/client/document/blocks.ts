@@ -180,6 +180,7 @@ export function outlineOf(blocks: readonly DocumentBlock[]): OutlineEntry[] {
 
 const BASE_HEIGHTS: Readonly<Record<Component["type"], number | undefined>> = {
   markdown: undefined,
+  dynamic_summary: undefined,
   kpi: 156,
   driver_tree: 480,
   section: 56,

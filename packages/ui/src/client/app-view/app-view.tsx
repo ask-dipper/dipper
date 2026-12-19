@@ -14,19 +14,14 @@ import { useDatasets } from "../data/use-datasets.ts";
 import { useEvents } from "../data/use-events.ts";
 import { useGaps } from "../data/use-gaps.ts";
 import { useInputs } from "../data/use-inputs.ts";
-<<<<<<< HEAD
 import { CoverageProvider } from "../inputs/coverage.tsx";
 import { EditProvider, type SendBatch, type SendOp } from "../data/app-edit.ts";
-import { DocumentView } from "../document/document-view.tsx";
-=======
-import type { SendBatch, SendOp } from "../data/app-edit.ts";
 import {
   DocumentModeToggle,
   DocumentView,
   useDocumentMode,
   type DocumentViewMode,
 } from "../document/document-view.tsx";
->>>>>>> 1b841a2cb (Polish Document layout, mode toggle, keyboard navigation, and editor guards)
 import { Layout } from "../layout/layout.tsx";
 import { PageProvider, type Page } from "../page.ts";
 import { useDark } from "../theme/mode.ts";
@@ -266,6 +261,27 @@ function useReportedApp(app: App, state: InputState): (focus: DocumentFocus | un
   return setDocumentFocus;
 }
 
+function filterBarTools(
+  app: App,
+  api: AppApi,
+  actions: ReactNode,
+  editable: boolean,
+  docMode: DocumentViewMode,
+  onDocModeChange: (next: DocumentViewMode) => void,
+): ReactNode {
+  // While editing, the exports go, and App context stays.
+  const baseTools = editable ? (actions ?? null) : pageTools(api, actions);
+  if (app.document === undefined) {
+    return baseTools;
+  }
+  return (
+    <>
+      <DocumentModeToggle mode={docMode} editable={editable} onSelect={onDocModeChange} />
+      {baseTools}
+    </>
+  );
+}
+
 /** The app drawn with input values kept by whoever draws it. */
 export function AppBody(props: AppViewProps & { readonly state: InputState }): ReactNode {
   const { app, theme, timezone, edit, actions, titleInTopBar = false, heading, state } = props;
@@ -281,17 +297,7 @@ export function AppBody(props: AppViewProps & { readonly state: InputState }): R
   const dark = useDark();
   const colors: CSSProperties = dark ? theme.chart.dark : theme.chart.light;
   const [docMode, setDocMode] = useDocumentMode(edit !== undefined);
-  // While editing, the exports go, and App context stays.
-  const baseTools = edit === undefined ? pageTools(page.api, actions) : (actions ?? null);
-  const tools =
-    app.document === undefined ? (
-      baseTools
-    ) : (
-      <>
-        <DocumentModeToggle mode={docMode} editable={edit !== undefined} onSelect={setDocMode} />
-        {baseTools}
-      </>
-    );
+  const tools = filterBarTools(app, page.api, actions, edit !== undefined, docMode, setDocMode);
   return (
     <PageProvider value={page}>
       <ReadyProvider value={report}>

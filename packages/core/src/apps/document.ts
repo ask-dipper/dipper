@@ -49,6 +49,9 @@ export function documentProblems(app: App): string[] {
   if (app.workbook !== undefined) {
     return ["A document cannot also be a spreadsheet."];
   }
+  if (app.custom !== undefined) {
+    return ["A document cannot also be a custom app."];
+  }
   if (hasGridConflict(app)) {
     return ["A document needs an empty layout and no sketches or callouts."];
   }
