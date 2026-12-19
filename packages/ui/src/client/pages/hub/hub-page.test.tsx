@@ -192,7 +192,7 @@ describe("a hub's page", () => {
       pageApi(unboundHub, { runDataset, getApp: async () => Promise.resolve(liveApp(marketApp)) }),
     );
     fireEvent.click(await screen.findByRole("button", { name: "Market, is not North" }));
-    expect(screen.getByLabelText("Filter operator")).toHaveProperty("value", "notEquals");
+    expect(screen.getByLabelText("Filter operator").textContent).toBe("is not");
     expect(screen.queryByText(/Applies to 0/)).toBeNull();
     fireEvent.click(screen.getByText("Clear"));
     fireEvent.click(screen.getByText("Apply"));

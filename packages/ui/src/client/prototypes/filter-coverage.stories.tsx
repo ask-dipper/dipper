@@ -43,7 +43,7 @@ function FilterCoverage({ editor }: { editor: boolean }) {
           <button className={action} disabled={summary(selected) === summary(defaults)} onClick={() =>{  setSelected(defaults); }}>Reset to default</button>
         </div>
         <div className="mt-3 flex flex-col items-start gap-5 md:flex-row">
-          {open && <section className="w-full rounded-xl border bg-popover p-4 text-sm shadow-sm md:w-72 md:shrink-0">
+          {open && <section className="w-full rounded-xl border bg-popover p-4 text-sm shadow-pop md:w-72 md:shrink-0">
             <h2 className="font-medium">Orders</h2>
             <p className="mb-2 text-xs text-fg-3">Match all selected segments.</p>
             {segments.map((segment) => <label key={segment} className="flex items-center gap-2 py-2"><input type="checkbox" checked={selected.includes(segment)} onChange={() =>{  setSelected(toggle(selected,segment)); }}/>{segment}</label>)}

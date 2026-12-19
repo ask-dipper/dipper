@@ -359,13 +359,18 @@ describe("DriverTree live split by dimension", () => {
     const splitReads = () =>
       runDataset.mock.calls.filter(([, , , opts]) => opts?.splitBy !== undefined).length;
     expect(splitReads()).toBe(1);
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Team" }), { key: "Enter" });
-    fireEvent.click(screen.getByRole("option", { name: "Wholesale" }));
+    fireEvent.click(screen.getByRole("button", { name: "Team, All" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Wholesale" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Team, Wholesale" }));
+    });
     expect(screen.getByText("All Channel 8")).toBeTruthy();
     expect(splitReads()).toBe(1);
 
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Region" }), { key: "Enter" });
-    fireEvent.click(screen.getByRole("option", { name: "West" }));
+    fireEvent.click(screen.getByRole("button", { name: "Region, All" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "West" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(await screen.findByText("West Channel 8")).toBeTruthy();
   });
 });
