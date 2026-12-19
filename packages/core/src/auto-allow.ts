@@ -23,6 +23,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "cube.remove": JUDGE,
   "cube.join.add": JUDGE,
   "cube.join.remove": JUDGE,
+  "cube.organize": JUDGE,
   "cube.change": JUDGE,
   "model.rename": JUDGE,
   "cube.view.remove": JUDGE,

@@ -86,7 +86,12 @@ function dataRoutes(session: Session): Route[] {
     return [];
   }
   const layers = isDeveloper(session);
-  const cubes = { changesIcons: layers, layers, drafts: cubeDraftKinds(session) };
+  const cubes = {
+    viewer: session.current ?? "",
+    changesIcons: layers,
+    layers,
+    drafts: cubeDraftKinds(session),
+  };
   const routes = [
     ...(layers
       ? [

@@ -64,8 +64,13 @@ function Choices({ app, load, edit, close }: Props) {
   if (cubes.length === 0) {
     return <p>No segments are available for this app’s datasets.</p>;
   }
-  return cubes.map((cube) => (
-    <SegmentChoices key={cube.name} cube={cube} app={app} edit={edit} close={close} />
+  return cubes.map((cube, index) => (
+    <div key={cube.name}>
+      {cube.section !== cubes[index - 1]?.section ? (
+        <h3 className="mb-1 text-xs font-medium text-fg-3">{cube.section}</h3>
+      ) : null}
+      <SegmentChoices cube={cube} app={app} edit={edit} close={close} />
+    </div>
   ));
 }
 

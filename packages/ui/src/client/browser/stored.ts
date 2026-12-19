@@ -14,6 +14,9 @@ export const KEPT = {
   "dipper.pi-model": {
     exempt: "The developer's personal Pi subscription on this Mac, not a workspace setting.",
   },
+  "dipper.collapsed-cube-sections": {
+    exempt: "The sections folded away on this device, not the workspace order.",
+  },
   "dipper.mode": { command: "view.set" },
   "dipper.accent": { command: "view.set" },
   "dipper.chat-width": {

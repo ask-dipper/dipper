@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { Link } from "../../navigation/router.tsx";
+import { readKept, writeKept } from "../../browser/stored.ts";
 import { SearchBox } from "../../components/search-box.tsx";
 
 /** One thing to pick. */
@@ -47,6 +48,8 @@ interface ListProps {
   readonly words: PickerWords;
   /** Optional content beneath the list, such as restricted item counts. */
   readonly footer?: ReactNode;
+  readonly viewer?: string;
+  readonly organize?: (() => void) | undefined;
 }
 
 function PickLink({
@@ -111,31 +114,94 @@ function PickItems({
   );
 }
 
-function PickList({ groups, current, words, footer }: ListProps): ReactNode {
+const COLLAPSED = "dipper.collapsed-cube-sections";
+
+function PickSection({
+  label,
+  viewer,
+  searching,
+  children,
+}: {
+  label: string;
+  viewer: string | undefined;
+  searching: boolean;
+  children: ReactNode;
+}): ReactNode {
+  const key = JSON.stringify([viewer, label]);
+  const stored = () => new Set(readKept(COLLAPSED)?.split("\n") ?? []);
+  const [closed, setClosed] = useState(() => stored().has(key));
+  const fixed = viewer === undefined || searching;
+  const open = fixed || !closed;
+  function toggle() {
+    const keys = stored();
+    if (closed) {
+      keys.delete(key);
+    } else {
+      keys.add(key);
+    }
+    writeKept(COLLAPSED, [...keys].join("\n"));
+    setClosed(!closed);
+  }
+  return (
+    <section aria-label={label} className="flex flex-col gap-0.5">
+      <h2 className="px-2.5 pt-1.5 pb-1 text-[12px] font-medium text-fg-3">
+        {fixed ? (
+          label
+        ) : (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={toggle}
+            className="flex w-full items-center justify-between text-left hover:text-foreground"
+          >
+            <span className="truncate">{label}</span>
+            <span aria-hidden="true">{open ? "−" : "+"}</span>
+          </button>
+        )}
+      </h2>
+      {open ? children : null}
+    </section>
+  );
+}
+
+function PickList({ groups, current, words, footer, viewer, organize }: ListProps): ReactNode {
   const [sought, setSought] = useState("");
   const shown = groups(sought);
   return (
-    // The padding leaves the search box's focus ring room inside the list, which clips what it scrolls.
-    <nav
-      aria-label={words.list}
-      className="flex max-h-[min(60dvh,28rem)] flex-col gap-2 overflow-y-auto p-1"
-    >
-      <SearchBox label={words.find} words={sought} onWords={setSought} />
-      {shown.length === 0 ? (
-        <p className="px-2 text-[13px] text-fg-2">Nothing matches “{sought.trim()}”.</p>
-      ) : (
-        shown.map(({ label, items }, index) =>
-          label === undefined ? (
-            <PickItems key={index} items={items} current={current} Icon={words.Icon} />
-          ) : (
-            <section key={label} aria-label={label} className="flex flex-col gap-0.5">
-              <h2 className="px-2.5 pt-1.5 pb-1 text-[12px] font-medium text-fg-3">{label}</h2>
-              <PickItems items={items} current={current} Icon={words.Icon} />
-            </section>
-          ),
-        )
-      )}
-      {footer}
+    <nav aria-label={words.list} className="flex max-h-[min(60dvh,28rem)] flex-col gap-2 p-1">
+      <div className="shrink-0">
+        <SearchBox label={words.find} words={sought} onWords={setSought} />
+      </div>
+      <div className="flex min-h-0 flex-col gap-2 overflow-y-auto">
+        {shown.length === 0 ? (
+          <p className="px-2 text-[13px] text-fg-2">Nothing matches “{sought.trim()}”.</p>
+        ) : (
+          shown.map(({ label, items }, index) =>
+            label === undefined ? (
+              <PickItems key={index} items={items} current={current} Icon={words.Icon} />
+            ) : (
+              <PickSection
+                key={label}
+                label={label}
+                viewer={viewer}
+                searching={sought.trim() !== ""}
+              >
+                <PickItems items={items} current={current} Icon={words.Icon} />
+              </PickSection>
+            ),
+          )
+        )}
+        {footer}
+      </div>
+      {organize ? (
+        <button
+          type="button"
+          className="shrink-0 border-t px-2.5 py-2 text-left text-[13px] font-medium text-fg-2 hover:text-foreground"
+          onClick={organize}
+        >
+          Organize cubes…
+        </button>
+      ) : null}
     </nav>
   );
 }
@@ -146,8 +212,9 @@ interface GroupedPickerProps extends ListProps {
 }
 
 export function GroupedPicker({ title, ...list }: GroupedPickerProps): ReactNode {
+  const [open, setOpen] = useState(false);
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <h1 className="-mx-2 min-w-0 text-[18px] font-semibold text-foreground">
         <PopoverTrigger
           title={list.words.choose}
@@ -158,7 +225,16 @@ export function GroupedPicker({ title, ...list }: GroupedPickerProps): ReactNode
         </PopoverTrigger>
       </h1>
       <PopoverContent align="start" className="w-[22rem] p-1">
-        <PickList {...list} />
+        <PickList
+          {...list}
+          organize={
+            list.organize &&
+            (() => {
+              setOpen(false);
+              list.organize?.();
+            })
+          }
+        />
       </PopoverContent>
     </Popover>
   );

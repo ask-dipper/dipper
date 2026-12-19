@@ -65,6 +65,10 @@ function matchesMetric(metric: Metric, query: string): boolean {
   );
 }
 
+function metricLabel(metric: Metric): string {
+  return metric.section === undefined ? metric.name : `${metric.section} · ${metric.name}`;
+}
+
 function MetricPickerList({
   listId,
   choices,
@@ -112,7 +116,7 @@ function MetricPickerList({
         >
           <HashIcon aria-hidden="true" className="size-3.5 shrink-0 text-fg-3" />
           <span className="min-w-0 flex-1 truncate">{metric.title}</span>
-          <span className="doc-metric-id">{metric.name}</span>
+          <span className="doc-metric-id">{metricLabel(metric)}</span>
         </button>
       ))}
       {totalMatches > choices.length ? (

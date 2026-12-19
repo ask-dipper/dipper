@@ -132,6 +132,7 @@ import { viewScreenshot } from "./commands/screenshot.ts";
 import { viewOpen, viewSet } from "./commands/view.ts";
 import { webRead } from "./commands/web.ts";
 import { feedbackFile } from "./commands/feedback.ts";
+import { cubeOrganize } from "./commands/cube-organize.ts";
 import { cubeList } from "./commands/cube-list.ts";
 import { freshnessList } from "./commands/freshness.ts";
 import { dagsterCommands } from "./commands/dagster.ts";
@@ -335,6 +336,7 @@ export const commands: readonly Command[] = [
   feedbackFile,
   freshnessList,
   cubeList,
+  cubeOrganize,
   stackGet,
   toolkitGet,
   warehouseCatalog,

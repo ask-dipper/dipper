@@ -133,10 +133,14 @@ export function MetricRows({ byArea, scrollTo, ...props }: MetricRowsProps): Rea
       {groups === undefined || groups.size < 2 ? (
         <MetricList {...props} />
       ) : (
-        [...groups].map(([area, group]) => {
+        [...groups].map(([area, group], index, all) => {
+          const section = group.metrics[0]?.section;
+          const first =
+            section !== undefined && section !== all[index - 1]?.[1].metrics[0]?.section;
           const title = areaTitle(area);
           return (
             <div key={area} className="flex flex-col gap-2">
+              {first ? <p className="text-xs font-medium text-fg-3">{section}</p> : null}
               <h2 className="text-sm font-semibold text-fg-2">{title}</h2>
               <MetricList {...props} {...group} title={title} />
             </div>

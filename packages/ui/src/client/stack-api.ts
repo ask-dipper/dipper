@@ -19,6 +19,7 @@ import {
   CleanedTables,
   CubeDetails,
   CubeList,
+  CubeOrganization,
   DbtModelName,
   DbtModelPreview,
   DEFAULT_CUBE_ICON,
@@ -171,6 +172,8 @@ function dataCommands(run: Run) {
   return {
     /** Every cube the person's groups can query, with its columns. */
     listCubes: async (): Promise<CubeList> => run("cube.list", {}, CubeList),
+    organizeCubes: async (input: CubeOrganization): Promise<CubeOrganization> =>
+      run("cube.organize", input, CubeOrganization),
     /** Sets a cube's icon in the Cube model, by its Lucide name, and gives the icon it has now. */
     setCubeIcon: async (cube: string, icon: string): Promise<string> =>
       (await run("cube.change", { cube, icon }, CubeDetails)).icon ?? DEFAULT_CUBE_ICON,

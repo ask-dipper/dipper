@@ -18,7 +18,12 @@ export const FilterPicker = Type.Object(
   {
     inputs: Type.Record(Type.String(), Input),
     targets: Type.Array(Target),
-    cubes: Type.Array(Type.Object({ ...Field.properties, segments: Type.Array(Field) }, strict)),
+    cubes: Type.Array(
+      Type.Object(
+        { ...Field.properties, section: Type.Optional(Type.String()), segments: Type.Array(Field) },
+        strict,
+      ),
+    ),
   },
   strict,
 );
