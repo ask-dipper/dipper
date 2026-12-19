@@ -29,6 +29,3 @@ export const NON_LOAD_JOBS = {
 
 /** A startable Pipelines job that is never listed as a load. */
 export type NonLoadJob = keyof typeof NON_LOAD_JOBS;
-
-/** Every Pipelines non-load job name, for keeping them out of load.list. */
-export const NON_LOAD_JOB_NAMES: ReadonlySet<string> = new Set(Object.keys(NON_LOAD_JOBS));

@@ -2,7 +2,7 @@
 // job operations. History reads use the same job lookup as load starts.
 import Type from "typebox";
 import { CommandError } from "../errors.ts";
-import { NON_LOAD_JOB_NAMES } from "../loads/pipelines-jobs.ts";
+import { listableLoads, placeOfLoad, reservedJob, type PipelineJobs } from "../loads/listable.ts";
 import type {
   Load,
   LoadRunner,
@@ -42,19 +42,29 @@ const Reloaded = Type.Object({
   }),
 });
 
-/** Whether only a dedicated command may start this job. */
-function nonLoad(job: string, dropJobs: ReadonlySet<string> | undefined): boolean {
-  return NON_LOAD_JOB_NAMES.has(job) || dropJobs?.has(job) === true;
+export type ReadJobs = () => Promise<PipelineJobs>;
+
+async function findLoadJob(
+  ask: Ask,
+  load: string,
+  jobs: PipelineJobs | undefined,
+  signal: AbortSignal | undefined,
+): Promise<Startable | undefined> {
+  if (reservedJob(load, jobs)) {
+    return undefined;
+  }
+  const job = await findJob(ask, load, signal);
+  return job !== undefined && placeOfLoad(job.load, jobs) !== undefined ? job : undefined;
 }
 
 /** The load by its name, as Dagster has it now. */
 export async function startableLoad(
   ask: Ask,
   load: string,
-  dropJobs: ReadonlySet<string> | undefined,
+  jobs: PipelineJobs | undefined,
   signal: AbortSignal | undefined,
 ): Promise<Startable> {
-  const job = nonLoad(load, dropJobs) ? undefined : await findJob(ask, load, signal);
+  const job = await findLoadJob(ask, load, jobs, signal);
   if (job === undefined) {
     throw noLoad(load);
   }
@@ -65,10 +75,10 @@ export async function startableLoad(
 async function switchSchedule(
   ask: Ask,
   { load, schedule, on }: ScheduleSwitch,
-  dropJobs: ReadonlySet<string> | undefined,
+  jobs: PipelineJobs | undefined,
   signal: AbortSignal | undefined,
 ): Promise<Load> {
-  const job = await startableLoad(ask, load, dropJobs, signal);
+  const job = await startableLoad(ask, load, jobs, signal);
   const id = scheduleIdOf(job, schedule);
   if (job.load.schedules.some((current) => current.name === schedule && current.on === on)) {
     return job.load;
@@ -90,7 +100,7 @@ async function switchSchedule(
       `Dagster didn't switch ${schedule} (${switched.__typename}).`,
     );
   }
-  return (await startableLoad(ask, load, dropJobs, signal)).load;
+  return (await startableLoad(ask, load, jobs, signal)).load;
 }
 
 /**
@@ -146,13 +156,14 @@ async function reload(
 async function reloadUntil(
   ask: Ask,
   { location, settled, only }: ReloadUntil,
+  jobs: PipelineJobs | undefined,
   signal: AbortSignal | undefined,
 ): Promise<ReloadOutcome> {
   const outcome = await reload(ask, location, signal);
   if (!outcome.ok) {
     return outcome;
   }
-  const loads = await readLoads(ask, signal, only);
+  const loads = await readLoads(ask, jobs, signal, only);
   if (settled(loads)) {
     return only === undefined || !loads[0] ? outcome : { ok: true, load: loads[0] };
   }
@@ -165,13 +176,17 @@ async function reloadUntil(
 
 async function readLoads(
   ask: Ask,
+  jobs: PipelineJobs | undefined,
   signal: AbortSignal | undefined,
   only: string | undefined,
 ): Promise<Load[]> {
   if (only === undefined) {
-    return (await listJobs(ask, signal)).map(({ load }) => load);
+    return listableLoads(
+      (await listJobs(ask, signal)).map(({ load }) => load),
+      jobs,
+    );
   }
-  const job = await findJob(ask, only, signal);
+  const job = await findLoadJob(ask, only, jobs, signal);
   return job === undefined ? [] : [job.load];
 }
 
@@ -179,27 +194,18 @@ async function readLoads(
  * The loads of the Dagster reached by `ask`. Failures name the load and the setting,
  * never a setting's value.
  */
-export function loadsThrough(
-  ask: Ask,
-  readDropJobs?: () => Promise<ReadonlySet<string>>,
-): LoadRunner {
+export function loadsThrough(ask: Ask, readJobs?: ReadJobs): LoadRunner {
   return {
-    list: async (signal, only) => {
-      const dropJobs = await readDropJobs?.();
-      if (only !== undefined && nonLoad(only, dropJobs)) {
-        return [];
-      }
-      return (await readLoads(ask, signal, only)).filter(({ name }) => !nonLoad(name, dropJobs));
-    },
+    list: async (signal, only) => readLoads(ask, await readJobs?.(), signal, only),
     locations: async (signal) => listLocations(ask, signal),
     start: async ({ load, settings, tags, schedule }: LoadStart, signal) => {
-      const job = await startableLoad(ask, load, await readDropJobs?.(), signal);
+      const job = await startableLoad(ask, load, await readJobs?.(), signal);
       return schedule === undefined
         ? launch(ask, job, { settings, tags }, signal)
         : launchAs(ask, job, { schedule, tags }, signal);
     },
     switchSchedule: async (change, signal) =>
-      switchSchedule(ask, change, await readDropJobs?.(), signal),
-    reload: async (until, signal) => reloadUntil(ask, until, signal),
+      switchSchedule(ask, change, await readJobs?.(), signal),
+    reload: async (until, signal) => reloadUntil(ask, until, await readJobs?.(), signal),
   };
 }

@@ -22,7 +22,7 @@ import { lookedUp, runFilter } from "./lookups.ts";
 import type { Ask, Question } from "./ask.ts";
 import { findJob, launch } from "./job-operations.ts";
 import { lakeMovesThrough, type LakeMoves } from "./lake-moves.ts";
-import { loadsThrough, startableLoad } from "./load-jobs.ts";
+import { loadsThrough, startableLoad, type ReadJobs } from "./load-jobs.ts";
 import { readsThrough } from "./overview.ts";
 import type { DagsterReads } from "./reads.ts";
 import { finishedTrimApplies, latestTaggedRun, runsThrough, trimRevisions } from "./runs.ts";
@@ -72,11 +72,8 @@ function askAt(url: string): Ask {
 }
 
 /** Lists and starts the loads at `url`, such as http://127.0.0.1:3000. */
-export function dagsterLoads(
-  url: string,
-  readDropJobs?: () => Promise<ReadonlySet<string>>,
-): LoadRunner {
-  return loadsThrough(askAt(url), readDropJobs);
+export function dagsterLoads(url: string, readJobs?: ReadJobs): LoadRunner {
+  return loadsThrough(askAt(url), readJobs);
 }
 
 /** The checks of dbt drafts that Pipelines' `name` job runs on the Dagster at `url`. */
@@ -192,13 +189,10 @@ export function dagsterRuns(url: string): Runs {
 }
 
 /** The history loads of the loads of the Dagster at `url`: its backfills of their days. */
-export function dagsterHistory(
-  url: string,
-  readDropJobs?: () => Promise<ReadonlySet<string>>,
-): LoadHistories {
+export function dagsterHistory(url: string, readJobs?: ReadJobs): LoadHistories {
   const ask = askAt(url);
   return historiesThrough(url, ask, async (load, signal) =>
-    startableLoad(ask, load, await readDropJobs?.(), signal),
+    startableLoad(ask, load, await readJobs?.(), signal),
   );
 }
 
@@ -230,14 +224,11 @@ export interface DagsterPorts {
 }
 
 /** Every Dagster port for a stack whose Dagster webserver is at `url`. */
-export function dagsterPorts(
-  url: string,
-  readDropJobs?: () => Promise<ReadonlySet<string>>,
-): DagsterPorts {
+export function dagsterPorts(url: string, readJobs?: ReadJobs): DagsterPorts {
   return {
     lakeMoves: lakeMovesThrough(askAt(url)),
-    loads: dagsterLoads(url, readDropJobs),
-    histories: dagsterHistory(url, readDropJobs),
+    loads: dagsterLoads(url, readJobs),
+    histories: dagsterHistory(url, readJobs),
     runs: dagsterRuns(url),
     dagster: dagsterReads(url),
     dbtChecks: dagsterChecks(url),
