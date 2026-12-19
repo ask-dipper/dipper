@@ -30,7 +30,8 @@ import { CustomPreviewCard, CustomPreviewPane, CustomPreviewProvider } from "./c
 import { navigate } from "../navigation/router.tsx";
 import type { SandboxApi } from "../custom-app/sandbox-frame.tsx";
 import { KeyFormCard } from "./key-form.tsx";
-import { PlanCard } from "./plan.tsx";
+import type { Plan } from "@dipper/agent/browser";
+import { DockedPlan, PlanCard } from "./plan.tsx";
 import { MetricPreviewCard } from "./metric-preview.tsx";
 import { SegmentPreviewCard } from "./segment-preview.tsx";
 import type { About } from "./ask-box.tsx";
@@ -63,6 +64,7 @@ import {
   ratedRows,
   replyPlaces,
   rowsOf,
+  splitActivePlan,
   type Row,
   type TranscriptEntry,
 } from "./rows.ts";
@@ -462,6 +464,8 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
 interface ComposerProps {
   readonly context: ReactNode;
   readonly chat: ChatController;
+  readonly activePlan: Plan | undefined;
+  readonly getRun: CardApi["getRun"];
   readonly empty: boolean;
   readonly about: About | undefined;
   readonly expanded: boolean;
@@ -481,22 +485,22 @@ function composerPlaceholder(running: boolean, empty: boolean, hasRoutine: boole
   return hasRoutine ? "Steer this routine…" : "Ask a follow-up…";
 }
 
-function Composer({ chat, empty, about, expanded, fresh, now, onEscape, context }: ComposerProps) {
-  const { running, history, sent, waiting, starting } = chat.view;
-  const chord = useChatChord();
+function ComposerDock({
+  chat,
+  activePlan,
+  getRun,
+  now,
+}: Pick<ComposerProps, "chat" | "activePlan" | "getRun" | "now">): ReactNode {
   const { routines } = chat;
-  // The person's questions so far, whose tags say what they chose each word to mean.
-  const said = useMemo(
-    () => [
-      ...history.flatMap((item) => (item.type === "person" ? [item.text] : [])),
-      ...(sent === undefined ? [] : [sent.message.text]),
-      ...waiting.map(({ message }) => message.text),
-    ],
-    [history, sent, waiting],
-  );
-  const placeholder = composerPlaceholder(running, empty, routines?.current !== undefined);
   return (
-    <div className={cn("min-w-0 shrink-0 px-4 pb-5", context !== null ? "pt-3" : "pt-1")}>
+    <>
+      {activePlan === undefined ? null : (
+        <DockedPlan
+          key={`${chat.current ?? ""}:${activePlan.title}`}
+          plan={activePlan}
+          getRun={getRun}
+        />
+      )}
       {routines === undefined ? null : (
         <PendingFollowUpList
           followUps={routines.pendingFollowUps}
@@ -506,6 +510,37 @@ function Composer({ chat, empty, about, expanded, fresh, now, onEscape, context 
           onCancel={routines.remove}
         />
       )}
+    </>
+  );
+}
+
+function Composer({
+  chat,
+  activePlan,
+  getRun,
+  empty,
+  about,
+  expanded,
+  fresh,
+  now,
+  onEscape,
+  context,
+}: ComposerProps) {
+  const { running, history, sent, waiting, starting } = chat.view;
+  const chord = useChatChord();
+  // The person's questions so far, whose tags say what they chose each word to mean.
+  const said = useMemo(
+    () => [
+      ...history.flatMap((item) => (item.type === "person" ? [item.text] : [])),
+      ...(sent === undefined ? [] : [sent.message.text]),
+      ...waiting.map(({ message }) => message.text),
+    ],
+    [history, sent, waiting],
+  );
+  const placeholder = composerPlaceholder(running, empty, chat.routines?.current !== undefined);
+  return (
+    <div className={cn("min-w-0 shrink-0 px-4 pb-5", context !== null ? "pt-3" : "pt-1")}>
+      <ComposerDock chat={chat} activePlan={activePlan} getRun={getRun} now={now} />
       <AskBox
         context={context}
         placeholder={placeholder}
@@ -733,6 +768,7 @@ function ConversationColumn({
   readonly rows: Row[];
   readonly onEscape: () => void;
 }): ReactNode {
+  const { rows: transcriptRows, activePlan } = useMemo(() => splitActivePlan(rows), [rows]);
   return (
     <div
       className={
@@ -745,12 +781,14 @@ function ConversationColumn({
         <Greeting workbook={workbook} chat={chat} starters={starters} />
       ) : (
         <QueriesProvider value={queries}>
-          <ContextTranscript api={api} chat={chat} rows={rows} />
+          <ContextTranscript api={api} chat={chat} rows={transcriptRows} />
         </QueriesProvider>
       )}
       <Composer
         context={workbook ? <SheetContext workbook={workbook} /> : null}
         chat={chat}
+        activePlan={activePlan}
+        getRun={api.getRun}
         empty={empty}
         about={about}
         expanded={expanded}

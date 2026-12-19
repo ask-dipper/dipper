@@ -5,12 +5,15 @@
 import { pathOf, type OneRun } from "@dipper/core/browser";
 import {
   CheckIcon,
+  ChevronDownIcon,
   ChevronRightIcon,
+  ChevronUpIcon,
   CircleAlertIcon,
   CircleCheckIcon,
   CircleDashedIcon,
   HandIcon,
   LoaderCircleIcon,
+  XIcon,
   type LucideIcon,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -189,13 +192,17 @@ interface PlanCardProps {
   readonly getRun: GetRun;
 }
 
-export function PlanCard({ plan: written, getRun }: PlanCardProps): ReactNode {
+function useLivePlan(written: Plan, getRun: GetRun) {
   // Only a step the plan left running may have moved since: an ended run stays as it ended.
   const watched = written.steps.flatMap(({ run, status }) =>
     run !== undefined && status === "running" ? [run] : [],
   );
   const runs = useRuns(watched, getRun);
-  const plan = withRuns(written, runs);
+  return { plan: withRuns(written, runs), runs };
+}
+
+export function PlanCard({ plan: written, getRun }: PlanCardProps): ReactNode {
+  const { plan, runs } = useLivePlan(written, getRun);
   if (isFinished(plan)) {
     return <Finished plan={plan} runs={runs} />;
   }
@@ -216,4 +223,187 @@ export function PlanCard({ plan: written, getRun }: PlanCardProps): ReactNode {
       <Steps plan={plan} runs={runs} />
     </section>
   );
+}
+
+const DOT_CLASS: Readonly<Record<PlanStatus, string>> = {
+  pending: "bg-border-strong",
+  running: "animate-pulse bg-foreground motion-reduce:animate-none",
+  done: "bg-good",
+  failed: "bg-bad",
+  waiting: "bg-warning",
+};
+
+function activeStepOf(plan: Plan): PlanStep | undefined {
+  return (
+    plan.steps.find((step) => step.status === "running") ??
+    plan.steps.find((step) => step.status === "waiting") ??
+    plan.steps.find((step) => step.status === "failed") ??
+    plan.steps.find((step) => step.status === "pending")
+  );
+}
+
+function progressTone(plan: Plan): string {
+  if (plan.steps.some((step) => step.status === "failed")) {
+    return "bg-bad";
+  }
+  return plan.steps.some((step) => step.status === "waiting") ? "bg-warning" : "bg-good";
+}
+
+function SegmentedBar({ plan }: { readonly plan: Plan }): ReactNode {
+  return (
+    <div aria-hidden className="flex shrink-0 items-center gap-1">
+      {plan.steps.map((step, index) => (
+        <span
+          key={`${String(index)} ${step.text}`}
+          className={cn("h-[3px] w-3.5 rounded-full transition-colors", DOT_CLASS[step.status])}
+        />
+      ))}
+    </div>
+  );
+}
+
+function ProgressTrack({ plan, done }: { readonly plan: Plan; readonly done: number }): ReactNode {
+  const total = plan.steps.length;
+  const percent = total === 0 ? 0 : Math.round((done / total) * 100);
+  return (
+    <div aria-hidden className="h-[2px] w-full overflow-hidden bg-border-faint">
+      <div
+        className={cn(
+          "h-full transition-all duration-300 motion-reduce:transition-none",
+          progressTone(plan),
+        )}
+        style={{ width: `${String(percent)}%` }}
+      />
+    </div>
+  );
+}
+
+function PlanLeadIcon({
+  allDone,
+  active,
+}: {
+  readonly allDone: boolean;
+  readonly active: PlanStep | undefined;
+}): ReactNode {
+  if (allDone) {
+    return <CircleCheckIcon aria-hidden className="size-3.5 shrink-0 text-good" />;
+  }
+  const look = LOOKS[active?.status ?? "pending"];
+  const Icon = look.icon;
+  return <Icon aria-hidden className={cn("size-3.5 shrink-0", look.iconClass)} />;
+}
+
+function DismissButton({ onDismiss }: { readonly onDismiss: () => void }): ReactNode {
+  return (
+    <button
+      type="button"
+      aria-label="Dismiss completed plan"
+      onClick={onDismiss}
+      className="flex size-6 shrink-0 items-center justify-center rounded-full text-fg-3 hover:bg-hover hover:text-foreground"
+    >
+      <XIcon aria-hidden className="size-3.5" />
+    </button>
+  );
+}
+
+interface DockedViewProps {
+  readonly plan: Plan;
+  readonly runs: Runs;
+  readonly done: number;
+  readonly allDone: boolean;
+  readonly active: PlanStep | undefined;
+  readonly onToggle: () => void;
+  readonly onDismiss: () => void;
+}
+
+function DockedCollapsed(props: DockedViewProps): ReactNode {
+  const { plan, done, allDone, active, onToggle, onDismiss } = props;
+  const total = plan.steps.length;
+  const label = allDone
+    ? `${plan.title} · all ${String(total)} steps done`
+    : (active?.text ?? plan.title);
+  return (
+    <div className="mb-2 flex items-center gap-1.5 rounded-full border bg-card pr-1.5 transition-colors hover:bg-hover">
+      <button
+        type="button"
+        aria-expanded={false}
+        aria-label={`Expand plan: ${plan.title}`}
+        onClick={onToggle}
+        className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-3 text-left"
+      >
+        <PlanLeadIcon allDone={allDone} active={active} />
+        <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground">
+          {label}
+        </span>
+        <SegmentedBar plan={plan} />
+        <span className="shrink-0 text-[12px] text-fg-3 tabular-nums">
+          {done}/{total}
+        </span>
+        <ChevronUpIcon aria-hidden className="size-3.5 shrink-0 text-fg-3" />
+      </button>
+      {allDone ? <DismissButton onDismiss={onDismiss} /> : null}
+    </div>
+  );
+}
+
+function DockedExpanded(props: DockedViewProps): ReactNode {
+  const { plan, runs, done, allDone, active, onToggle, onDismiss } = props;
+  return (
+    <section
+      aria-label={`Plan: ${plan.title}`}
+      className="mb-2 flex min-w-0 flex-col overflow-hidden rounded-card border bg-card shadow-card"
+    >
+      <div className="flex items-center gap-2 px-3.5 py-2.5">
+        <button
+          type="button"
+          aria-expanded
+          aria-label={`Collapse plan: ${plan.title}`}
+          onClick={onToggle}
+          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+        >
+          <PlanLeadIcon allDone={allDone} active={active} />
+          <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground">
+            {plan.title}
+          </span>
+          <span className="shrink-0 text-[12px] text-fg-3 tabular-nums">
+            {done} of {plan.steps.length} done
+          </span>
+          <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-fg-3" />
+        </button>
+        {allDone ? <DismissButton onDismiss={onDismiss} /> : null}
+      </div>
+      <div className="max-h-[min(12rem,32vh)] overflow-y-auto px-3.5 pb-3">
+        <Steps plan={plan} runs={runs} />
+      </div>
+      {allDone ? null : <ProgressTrack plan={plan} done={done} />}
+    </section>
+  );
+}
+
+/**
+ * The active plan docked right above the composer: a compact chip that expands in place into the
+ * full checklist card with a capped scroll height and a down arrow to collapse it back down.
+ */
+export function DockedPlan({ plan: written, getRun }: PlanCardProps): ReactNode {
+  const [open, setOpen] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const { plan, runs } = useLivePlan(written, getRun);
+  if (dismissed) {
+    return null;
+  }
+  const done = plan.steps.filter((step) => step.status === "done").length;
+  const props: DockedViewProps = {
+    plan,
+    runs,
+    done,
+    allDone: isFinished(plan),
+    active: activeStepOf(plan),
+    onToggle: () => {
+      setOpen(!open);
+    },
+    onDismiss: () => {
+      setDismissed(true);
+    },
+  };
+  return open ? <DockedExpanded {...props} /> : <DockedCollapsed {...props} />;
 }

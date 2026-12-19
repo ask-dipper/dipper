@@ -327,6 +327,28 @@ export const isFinished = (plan: Plan): boolean =>
   plan.steps.every((step) => step.status === "done");
 
 /**
+ * Separates the newest unfinished plan to dock above the composer, leaving finished plans in the
+ * transcript as folded summaries.
+ */
+export function splitActivePlan(rows: readonly Row[]): {
+  readonly rows: Row[];
+  readonly activePlan: Plan | undefined;
+} {
+  const index = rows.findLastIndex((row) => row.kind === "plan" && !isFinished(row.plan));
+  if (index === -1) {
+    return { rows: [...rows], activePlan: undefined };
+  }
+  const active = rows[index];
+  if (active === undefined || active.kind !== "plan") {
+    return { rows: [...rows], activePlan: undefined };
+  }
+  return {
+    rows: rows.filter((_, at) => at !== index),
+    activePlan: active.plan,
+  };
+}
+
+/**
  * The rows with each plan shown once (concept/chat.md#plans). Every `plan` call replaces the plan
  * before it: in place while the agent is still on the same reply, and further down once the person
  * has written since, so the plan sits in the newest reply that changed it. A plan whose steps are

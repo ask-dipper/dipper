@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Active chat plans now dock above the message box as a compact expanding chip so they stay visible while replies stream, expanding in place into a height-capped checklist card. Upgrade step: none.
+
 - Developers can organize cubes into shared sections in Data or chat with `cube.organize`. Data and Metrics follow that order. Each section can sort alphabetically or manually. External MCP connections need the developer profile to organize cubes. Upgrade step: none.
 
 - Document edits now save related changes together. Undo discards pending typing, clearing and restoring large documents works in one edit, and document shortcuts release focus when you move to another control. `app.edit` accepts `document.block.replace` with the expected block IDs. Chat retries keep the original request when follow-ups overlap. Custom apps handle punctuation in titles and share the interface's theme stylesheet. Upgrade step: none.
