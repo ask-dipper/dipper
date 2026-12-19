@@ -1,6 +1,7 @@
 ---
-name: build-a-pipeline
-description: Bring data into Dipper or make a table queryable and chartable, starting from what already exists. Use when someone asks to add, connect, or load a tool or API, build a pipeline across layers, or pick up a pipeline where it stopped.
+description: Connect a source or continue a pipeline from loading through modeling to freshness.
+for: developers
+commands: [source.add, source.pipe.draft, source.schedule.add]
 ---
 
 Work through the pipeline in this order. Scheduling is optional: a successful first load lets
@@ -17,20 +18,21 @@ you shape the data even if the person wants to refresh it by hand.
    supports scheduling, ask whether they want it scheduled or manual. Ask how often only if
    they want a schedule and the source lets them choose. For manual refresh, explain they can
    start another load with `load.start` and mark the plan step done as "Refresh the data by hand".
-   If a schedule is already on, don't turn it off unless the person asks.
+   If a schedule is already on, don't turn it off unless the person asks. When changing
+   timing, use `guide.get` with name schedule-loads if listed.
 4. Shape the raw rows into a table.
 5. Make the table chartable.
 6. Check that freshness shows.
 
-Dipper's guide has a page for each. Before you start a step, load its page with `docs.get` and
+Dipper's documentation has a page for each. Before you start a step, load its page with `docs.get` and
 follow it. The pages are named connect-a-tool, build-a-connector, load-data, schedules,
 shape-tables, make-it-chartable, and freshness. For a particular task, read google-sheets
 for tabs, load-history for missing days, trim-history for removing older data, snapshots
 for row history, or seeds for CSV tables. For waiting and failures, use runs-and-the-queue
 and when-something-goes-wrong. Read a command's input with `command.describe` before you
-run it for the first time. For step 4, load the build-a-mart skill with `skill.get` for table design and checks.
-For step 5, load the build-a-cube skill for evidence and modeling decisions. If a skill is not
-available, use the step's guide. Don't run earlier steps just to use either skill.
+run it for the first time. Load the specialist instructions with `guide.get` only when
+you reach the step: name build-a-mart for step 4 and name build-a-cube for step 5. Don't
+repeat earlier work. If a step isn't available here, explain what's missing.
 
 How to work:
 
@@ -55,8 +57,9 @@ How to work:
 4. For step 1, look in `source.list` first. Build a connector only for a tool it doesn't have.
    The person enters the key in the form `source.key.form` shows. Never ask for a key, a token,
    or a password in the chat.
-5. After starting a run, say what it is for and end your turn, with the run on the plan. Dipper
-   says when it ends, and you carry on from there. Never wait on it or read it again and again.
+5. After starting a run, say what it is for and end your turn, with the run on the plan.
+   In hosted chat, resume when Dipper reports the result. In developer chat on the Mac,
+   check once when asked for an update. Never poll or promise automatic follow-up there.
    If the draft is still pending, use `draft.list`, `draft.get`, and `draft.check.get` to
    recover the draft and its check, and verify the version. After a dbt publish, wait for the
    build from the publish result to succeed before using that table in another model or a cube
@@ -70,7 +73,7 @@ How to work:
    A raw table that no library tool cleans, such as a Google Sheets tab, needs a declared
    source and a staging model before the mart. If needed, `source.declare` returns the exact
    expression, staging name, and folder. Use that expression in staging, not in the mart.
-   Follow the shape-tables guide to check and publish each new model in order.
+   Follow the shape-tables article to check and publish each new model in order.
    For a table a person names, such as a Google Sheets tab or a BigQuery table, ask which
    connection. `source.table.options` lists what the connection could load, with each option's
    settings, such as a spreadsheet's tabs with their IDs: never guess an ID. `source.table.add`

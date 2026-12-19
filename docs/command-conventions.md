@@ -38,6 +38,11 @@ commands require a developer or support account. The command hints respect the
 person's role and connection, including a read-only connection. Check setup,
 access to the particular item and the command's input before acting.
 
+For agents doing the work, `guide.list` gives task names and summaries and `guide.get`
+reads the workflow, for example `dipper guide.get '{"name":"build-a-dashboard"}'`.
+A guide covers decisions and checks across commands. `command.describe` gives
+one command's current input and may suggest related guides in `guides`.
+
 - **Query revenue.** Start under Query and analyze data. `dipper help discover` shows how to find
   the measure by its name. Pass the measure that comes back to `query.run`; `dipper help query.run`
   shows an example.

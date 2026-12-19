@@ -156,7 +156,7 @@ const NEXT = (folder: string) => `Made ${folder} and committed it. What is left:
      pnpm client:restart ${folder} (or start Pipelines directly with
      CLIENT_DIR=${folder} CLIENT_REPO_HOST_DIR=${folder}, and Dipper with
      DIPPER_CLIENT_DIR=${folder} pnpm stack).
-  3. Have a developer ask Dipper's chat to set up a plugin, such as /shopify-sales.`;
+  3. Have a developer ask Dipper to build a reporting table and define its metrics.`;
 
 async function main(args: readonly string[]): Promise<void> {
   const { values, positionals, tokens } = parseArgs({

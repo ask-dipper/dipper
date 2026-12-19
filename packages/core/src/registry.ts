@@ -179,6 +179,7 @@ import { sourceTableEstimate } from "./commands/source-estimate.ts";
 import { sourceTables } from "./commands/source-tables.ts";
 import { sourceAdd, sourceKeyForm, sourceList, sourceScheduleAdd } from "./commands/sources.ts";
 import { docsCommands } from "./commands/docs.ts";
+import { guideGet, guideList } from "./commands/guides.ts";
 import { runCommands } from "./commands/runs.ts";
 import { stackGet } from "./commands/stack.ts";
 import { toolkitGet } from "./commands/toolkit.ts";
@@ -381,6 +382,8 @@ export const commands: readonly Command[] = [
   sourceDataRemove,
   sourceScheduleAdd,
   ...docsCommands(commandsFor),
+  guideList,
+  guideGet,
   sourcePipeDraft,
   sourcePipeTest,
   sourcePipeList,

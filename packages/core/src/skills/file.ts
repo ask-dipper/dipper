@@ -1,7 +1,7 @@
 // One skill's file, skills/<name>/SKILL.md, in the Agent Skills format: YAML front matter with a
 // name and a description, then the steps in Markdown (concept/skills.md#the-skill-file).
 import Type, { type Static } from "typebox";
-import { checkYaml } from "../parse.ts";
+import { checkYaml, MARKDOWN_PARTS } from "../parse.ts";
 import type { SkillInput } from "./summary.ts";
 
 /** The longest the steps may be, since the agent reads them whole (concept/skills.md). */
@@ -66,7 +66,7 @@ export interface Skill {
   readonly builds?: true;
   /**
    * Its path in the client repo, such as skills/weekly-review/SKILL.md, or in Dipper's code for a
-   * built-in skill, such as dipper:skills/my-data/SKILL.md.
+   * built-in skill, such as dipper:skills/review-context/SKILL.md.
    */
   readonly file: string;
   /** The whole file. */
@@ -87,11 +87,9 @@ export function skillFile(name: string): string {
   return `skills/${name}/SKILL.md`;
 }
 
-export const SKILL_PARTS = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\S]*)$/;
-
 /** Checks the text of the SKILL.md in the folder of that name. */
 export function checkSkill(folder: string, text: string): CheckedSkill {
-  const parts = SKILL_PARTS.exec(text);
+  const parts = MARKDOWN_PARTS.exec(text);
   if (parts === null) {
     return {
       problems: ["The skill needs front matter between --- lines, with a name and a description."],

@@ -4,7 +4,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import Type, { type Static } from "typebox";
 import { hasRole, type Person } from "../access/access.ts";
-import { checkYaml } from "../parse.ts";
+import { checkYaml, MARKDOWN_PARTS } from "../parse.ts";
 
 const FOLDER = new URL("../../../../docs/guide/", import.meta.url);
 
@@ -32,11 +32,9 @@ export interface GuidePage {
   readonly text: string;
 }
 
-const SPLIT = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\S]*)$/;
-
 /** A page from its file's text. Throws for a file that isn't a page, which the tests prevent. */
 export function guidePage(name: string, file: string): GuidePage {
-  const [, yaml = "", body = ""] = SPLIT.exec(file) ?? [];
+  const [, yaml = "", body = ""] = MARKDOWN_PARTS.exec(file) ?? [];
   const checked = checkYaml(FrontMatter, yaml);
   if ("problems" in checked) {
     throw new Error(`docs/guide/${name}.md: ${checked.problems.join(" ")}`);

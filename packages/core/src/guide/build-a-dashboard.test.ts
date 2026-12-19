@@ -1,4 +1,4 @@
-// The build-app skill's recipe works as written (#404): every command input it shows passes that
+// The dashboard guide's recipe works as written (#404): every command input it shows passes that
 // command's schema, and its minimal app goes from a new draft through publish to opening, with no
 // input corrected along the way.
 import { readFile } from "node:fs/promises";
@@ -9,9 +9,9 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import { commands } from "../registry.ts";
 import { draftsRepo, salesCube } from "../test/drafts-repo.ts";
 
-const SKILL = fileURLToPath(new URL("built-in/build-app/SKILL.md", import.meta.url));
+const GUIDE = fileURLToPath(new URL("agents/build-a-dashboard.md", import.meta.url));
 
-/** The inputs the skill writes as `command`: { ... }, by command, in order. */
+/** The inputs the guide writes as `command`: { ... }, by command, in order. */
 function inlineInputs(text: string): [string, unknown][] {
   const flat = text.replaceAll(/\s+/g, " ");
   return [...flat.matchAll(/`([a-z_.]+)`(?:, whose input is exactly| with|:) (\{[^{}]*\})/g)].map(
@@ -21,7 +21,7 @@ function inlineInputs(text: string): [string, unknown][] {
 
 /** The minimal app's app.edit input, the indented block, with Acme's members in place. */
 function exampleEdit(text: string): unknown {
-  // The example is the skill's last paragraph.
+  // The example is the guide's last paragraph.
   const block = text
     .trimEnd()
     .slice(text.trimEnd().lastIndexOf("\n\n"))
@@ -39,9 +39,9 @@ beforeEach(() => {
   ]);
 });
 
-describe("the build-app skill", () => {
+describe("the dashboard guide", () => {
   it("writes each command's input as its schema takes it", async () => {
-    const shown = inlineInputs(await readFile(SKILL, "utf8"));
+    const shown = inlineInputs(await readFile(GUIDE, "utf8"));
     expect(shown.map(([name]) => name)).toEqual([
       "command.describe",
       "command.list",
@@ -60,7 +60,7 @@ describe("the build-app skill", () => {
   });
 
   it("builds, publishes, and opens its minimal app as written", async () => {
-    const text = await readFile(SKILL, "utf8");
+    const text = await readFile(GUIDE, "utf8");
     const repo = await draftsRepo(fake.cube);
     const run = async (name: string, input: unknown) => repo.run("li@acme.com", name, input);
     const app = "the-app-id";

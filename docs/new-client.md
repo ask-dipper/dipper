@@ -448,7 +448,7 @@ on and change how often it runs. After a scheduled run, answers show "As of" wit
 
 ## 6. Models and cubes
 
-Run the plugin for the client's subject, such as `/shopify-sales`, then follow
+Ask Dipper to [shape the loaded rows into a reporting table](guide/shape-tables.md), then follow
 [Make it chartable](guide/make-it-chartable.md) for one cube by hand. Ask for a number and check
 it against the source tool.
 

@@ -22,6 +22,16 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Breaking: Driver trees now reject grouped or incomplete results instead of showing the first row as a period total. Upgrade step: for affected trees, keep the date filter and comparison but remove dimensions and time granularity. Calculate rates from period totals.
 
+- Dipper and external assistants can consult the same guidance on investigating changes, comparing periods, verifying numbers and choosing charts. Upgrade step: none.
+
+- Breaking: Ask Dipper directly for a tour, available data or help explaining a change. The `dipper-101`, `my-data` and `why-did-this-change` skills are now agent guidance. Existing routines keep their questions. Upgrade step: replace those slash commands and external prompts with plain questions.
+
+- Breaking: Dipper no longer ships the `shopify-sales` plugin or its templates. Existing models and Shopify connections stay in place. Upgrade step: reverify Context notes on the Shopify sales model once, even if the model hasn't changed. Replace any Shopify setup routine with a request to build or update the reporting tables and metrics you need.
+
+- Dipper now consults dedicated instructions for driver trees, dashboard filters, load schedules, settings and access changes. Upgrade step: none.
+
+- Breaking: Ask Dipper directly to build dashboards, spreadsheets, cubes, dbt models and pipelines. Dipper now consults agent guides rather than offering the built-in skills `build-app`, `build-a-cube`, `build-a-mart` and `build-a-pipeline`. Upgrade step: replace those built-in slash commands and MCP prompts with requests in plain words. Existing routines and client skills keep working. The old `guide.list` and `guide.get` names now return agent instructions, not public articles. For articles, use `docs.search` and `docs.get`.
+
 - Chat can compare a draft’s KPI and driver values with independent totals without publishing. `app.check` accepts `expected` values and reports mismatches before display rounding. Upgrade step: none.
 
 - Ask about a bar or dated line point on charts built from derived datasets. Chat keeps the selected series, date or category, and filters. Upgrade step: none.

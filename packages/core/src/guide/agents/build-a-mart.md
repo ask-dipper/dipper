@@ -1,6 +1,7 @@
 ---
-name: build-a-mart
-description: Design, check, and publish a dbt mart or the staging and intermediate models it needs. Use for new or changed transformation logic, even when no new source or cube is needed.
+description: Design or change a dbt transformation, check the result and review it for publication.
+for: developers
+commands: [dbt.draft, dbt.edit]
 ---
 
 Start from the business questions and the table people need. A mart is a stable table that a
@@ -43,19 +44,17 @@ the cube owns what people can count, split, filter, and see.
 
 ## Check it and make the result reviewable
 
-1. Read the shape-tables guide with `docs.get` and the input with `command.describe`.
+1. Read the shape-tables article with `docs.get` and the input with `command.describe`.
    Use the exact dbt references from `mart.get` or `source.tables`; for a raw table, use
    the expression from `source.declare` only in staging. Draft dependencies first: a draft reads the
    open drafts below it, so check and publish only the top one, which carries them in one commit.
 2. Use `dbt.draft` to save a new model (its SQL and descriptions for all output columns), or
    `dbt.edit` to change an existing model or open draft (naming the version from `dbt.get` when
-   editing an open draft). Use `draft.check` with the dbt kind for that version, then wait for its
-   run: in Dipper's chat, end
-   your turn, and Dipper says when it ends; elsewhere, call `run.wait` once. Then read
-   `draft.check.get` for the
-   outcome. Keep the original run ID if it is still going and use `run.get` to resume. If the check
-   fails, explain where it
-   failed and fix the draft before starting a new check. If a check or warehouse read
+   editing an open draft). Use `draft.check` with the dbt kind for that version. End the
+   turn in chat. Hosted chat reports completion; in developer chat on the Mac use
+   `draft.check.get` once when asked. Outside chat use `run.wait` once if available.
+   Keep the run ID and inspect the outcome with `draft.check.get`. If a check fails,
+   explain where and fix the draft before retrying. If a check or warehouse read
    isn't available, say what's missing rather than going around the tools.
 3. On the checked draft, reconcile a few meaningful slices against a trusted upstream
    count or total at the same grain, period, currency, and filters. Check for unexpected

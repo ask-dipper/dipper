@@ -26,13 +26,7 @@ export const navigation = [
   },
   {
     title: "Your workspace",
-    names: [
-      "access",
-      "workspace-settings",
-      "shopify-sales",
-      "how-dipper-builds-a-pipeline",
-      "runs-and-the-queue",
-    ],
+    names: ["access", "workspace-settings", "how-dipper-builds-a-pipeline", "runs-and-the-queue"],
   },
   {
     title: "For developers",
