@@ -8,7 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
-- The Pi chat picker now offers only GPT 6.2 Sol and GPT 6.3 Astra. Selecting Sol starts thinking at High and Astra at Low. Upgrade step: update the workspace and reload the Pi tab.
+- The Pi chat picker now offers only GPT 6.2 Sol and GPT 6.3 Astra. Sol starts at High thinking and Astra at Low when supported. Other `--model` choices apply only when neither is available and compatible. Upgrade step: update the workspace and reload the Pi tab.
 
 - Chat now recovers after a restart when an interrupted reply left updates for a missing draft. Saved messages stay intact. Upgrade step: restart Dipper on this version.
 

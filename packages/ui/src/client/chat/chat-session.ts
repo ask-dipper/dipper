@@ -357,7 +357,7 @@ class SessionState {
     }
     return {
       id,
-      choices: this.models.map((item) => item.id),
+      choices: this.models,
       disabled: locked,
       select: (next) => {
         const choice = this.models?.find((item) => item.id === next);

@@ -179,7 +179,7 @@ Codex subscription you control. From this checkout on your Mac, run
 `pnpm support https://workspace.example.org --as dev@example.org`. This installs a local
 Chrome native messaging host for that workspace and writes an unpacked extension. It uses
 your existing Pi login. The default model is `gpt-6.2-sol`. Check `pi --list-models` for availability.
-Use `--model` to set a different initial model. In the PI tab, choose a model beside the thinking level before sending the first message. The menu offers GPT 6.2 Sol (High thinking) and GPT 6.3 Astra (Low thinking) when available and compatible with the initial model’s image support. Selecting a model resets thinking to its default. You can change it before sending. Your plan may limit access. The browser remembers your choice for new chats on this workspace. Each chat keeps its original model; you can still change its thinking level.
+Use `--model` to start with Astra instead. If you specify another model, Pi uses it only when neither Sol nor Astra is compatible and available. In the PI tab, choose a model beside the thinking level before sending the first message. The menu offers GPT 6.2 Sol (High thinking) and GPT 6.3 Astra (Low thinking) when available and compatible with the initial model’s image support. Selecting a model resets thinking to the listed level when supported, or the model’s own default otherwise. You can change it before sending. Your plan may limit access. The browser remembers your choice for new chats on this workspace. Each chat keeps its original model; you can still change its thinking level.
 
 1. In regular Google Chrome, open `chrome://extensions`, turn on Developer mode and choose
    **Load unpacked**. Select the **Dipper Pi** folder printed by the command. Pin Dipper Pi.

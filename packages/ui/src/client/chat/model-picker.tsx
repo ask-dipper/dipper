@@ -38,7 +38,7 @@ export function ModelPicker({ id, choices, select, disabled }: ModelControl): Re
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" sideOffset={8} className={MENU}>
         <DropdownMenuRadioGroup value={id} onValueChange={select}>
-          {choices.map((option) => {
+          {choices.map(({ id: option, thinking }) => {
             const model = PI_MODELS.get(option);
             if (!model) {
               return null;
@@ -47,9 +47,11 @@ export function ModelPicker({ id, choices, select, disabled }: ModelControl): Re
               <DropdownMenuRadioItem key={option} value={option} className={`${MENU_ITEM} pl-8`}>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-medium">{model.name}</span>
-                  <span className="truncate text-[12px] text-fg-3">
-                    {thinkingLabel(model.thinking)}
-                  </span>
+                  {thinking && (
+                    <span className="truncate text-[12px] text-fg-3">
+                      {thinkingLabel(thinking.default)}
+                    </span>
+                  )}
                 </span>
               </DropdownMenuRadioItem>
             );

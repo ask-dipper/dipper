@@ -1,4 +1,10 @@
-import type { Answer, ConversationSummary, Speed, ThinkingLevel } from "@dipper/agent/browser";
+import type {
+  Answer,
+  ChatStatus,
+  ConversationSummary,
+  Speed,
+  ThinkingLevel,
+} from "@dipper/agent/browser";
 import type { RoutineView } from "@dipper/core/browser";
 import type { ListFailure } from "../page-chat.ts";
 import type { Message } from "./chat-api.ts";
@@ -15,7 +21,7 @@ export interface SpeedControl {
 
 export interface ModelControl {
   readonly id: string;
-  readonly choices: readonly string[];
+  readonly choices: NonNullable<ChatStatus["models"]>;
   readonly disabled: boolean;
   readonly select: (id: string) => void;
 }
