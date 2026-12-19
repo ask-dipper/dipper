@@ -3,6 +3,7 @@
 // /connect/allow asks them, the first time, to allow the app. Each page reads the app's request
 // from its own address.
 import { Problem } from "../../states/problem.tsx";
+import { Dipping } from "../../states/dipping.tsx";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import type { Api, McpClient } from "../../api.ts";
@@ -57,10 +58,13 @@ export function ResumeConnectPage({
       live = false;
     };
   }, [api, request]);
+  if (problem === undefined) {
+    return <Dipping standalone label="Connecting Dipper…" />;
+  }
   return (
     <Card>
       <h1 className="text-xl font-semibold">Connecting Dipper</h1>
-      {problem === undefined ? <p role="status">One moment…</p> : <Problem text={problem} />}
+      <Problem text={problem} />
     </Card>
   );
 }
@@ -216,6 +220,9 @@ export function ConsentPage({
       },
     );
   };
+  if (load.state === "loading") {
+    return <Dipping standalone label="Opening connection request…" />;
+  }
   return (
     <Card>
       <Loaded load={load}>

@@ -1,6 +1,7 @@
 // One answer from a conversation, alone on a page. The server opens it in a headless browser to
 // draw the answer's PNG (packages/server/src/chat.ts), and waits for [data-ready].
 import { ANSWER } from "@dipper/core/browser";
+import { Dipping } from "../states/dipping.tsx";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { Loaded } from "../states/loaded.tsx";
 import { orNone, useLoad } from "../data/load.ts";
@@ -33,7 +34,7 @@ export function AnswerPage({ api, conversation, callId }: AnswerPageProps): Reac
     ),
   );
   return (
-    <Loaded load={load}>
+    <Loaded load={load} skeleton={<Dipping label="Opening answer…" />}>
       {({ answer, look }) =>
         answer === undefined ? (
           <NotFoundPage />

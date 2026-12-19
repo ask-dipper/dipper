@@ -2,6 +2,7 @@
 // the search box, the list of shortcuts, and the chat popup (concept/chat.md). The
 // page comes from the route that fits the address.
 import { topPage, type TopPageId } from "@dipper/core/browser";
+import { Dipping } from "../states/dipping.tsx";
 import { KeyboardIcon, MoonIcon, SunIcon } from "lucide-react";
 import { Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
 import type { Api, Session } from "../api.ts";
@@ -154,10 +155,10 @@ function useOverlays() {
   return { open, toggleSearch, toggleShortcuts, showShortcuts, close, giveBack };
 }
 
-/** The page the address names. It loads the first time it opens (routes.tsx), drawing nothing meanwhile. */
+/** The page the address names. It loads the first time it opens (routes.tsx). */
 function CurrentPage({ match }: { readonly match: Match | undefined }): ReactNode {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<Dipping />}>
       <DrawnProvider>
         {match === undefined ? <NotFoundPage /> : match.route.page(match.params)}
       </DrawnProvider>

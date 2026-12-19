@@ -12,7 +12,6 @@ import { useLoad } from "../../data/load.ts";
 import { useOverlay } from "../../data/overlay.ts";
 import { useToast } from "../../components/toast.tsx";
 import { Loaded } from "../../states/loaded.tsx";
-import { LoadingLine } from "../../states/skeleton.tsx";
 import { CardError } from "../../states/tile-states.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -20,7 +19,7 @@ import { Browse } from "./browse.tsx";
 import { useCubeDrafts } from "./cube-draft-list.tsx";
 import type { CubeDraftApi } from "./cube-draft-panel.tsx";
 import type { CubeDraftKind } from "../../drafts/cube-kinds.ts";
-import { LayerLine, LayerOf, LayersKnown, type LayersApi } from "./layers.tsx";
+import { LayerLoading, LayerLine, LayerOf, LayersKnown, type LayersApi } from "./layers.tsx";
 import { joinedTo } from "./view.ts";
 
 /** The commands the page reads. Tests and stories pass their own. */
@@ -157,11 +156,7 @@ function CubesPage(props: DataPageProps): ReactNode {
   return (
     <Loaded
       load={cubes}
-      skeleton={
-        <LayerLine layer={layer}>
-          <LoadingLine />
-        </LayerLine>
-      }
+      skeleton={<LayerLoading layer={layer} />}
       failed={({ message, retry }) => (
         <LayerLine layer={layer}>
           <CardError heading="Couldn’t load the data." message={message} onRetry={retry} />

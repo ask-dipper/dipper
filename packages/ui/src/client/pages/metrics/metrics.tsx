@@ -3,6 +3,7 @@
 // data yet. It reads definitions only, so it loads without running a query. Search opens a metric
 // at /metrics#<name>, which the page shows in full and scrolls to.
 import type { Metric, MetricList, MetricWording } from "@dipper/core/browser";
+import { Dipping } from "../../states/dipping.tsx";
 import { useCallback, useState, type ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { api as dipperApi, type Api } from "../../api.ts";
@@ -22,7 +23,6 @@ import { useDrafting, type Drafting } from "./drafts.tsx";
 import { CARD } from "../../components/card-style.ts";
 import { areasOf } from "../../data/metric-area.ts";
 import { isUnlistedMetric, listedMetrics, unlistedCount } from "./shown.ts";
-import { DetailSkeleton, ListSkeleton } from "./skeletons.tsx";
 
 /** The commands the page reads. Tests and stories pass their own. */
 type MetricsApi = Pick<Api, "listMetrics" | "listTerms" | "listKeptDrafts"> &
@@ -53,21 +53,13 @@ export function MetricsPage({ api = dipperApi }: MetricsPageProps): ReactNode {
   const areas =
     shown.state === "loaded" ? areasOf(listedMetrics(shown.value.metrics, showingUnlisted)) : [];
   const drafting = useDrafting({ api, load: shown, browse, notify: showToast });
+  if (shown.state === "loading") {
+    return <Dipping />;
+  }
   const { list, detail } = partsOf(shown, browse, setEditing, drafting);
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-6 pt-8 pb-16">
-      <header className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-[28px] font-bold tracking-tight text-foreground">Metrics</h1>
-          <p className="text-[13.5px] text-fg-2">
-            What each number means, what it can be split by, and where it’s used.
-          </p>
-        </div>
-        <div className="flex shrink-0 gap-2">
-          <NewCube allowed={shown.state === "loaded" && shown.value.can.addMetric} />
-          <NewMetric allowed={shown.state === "loaded" && shown.value.can.addMetric} />
-        </div>
-      </header>
+      <MetricsHeader canAdd={shown.state === "loaded" && shown.value.can.addMetric} />
       <Toolbar
         browse={browse}
         areas={areas}
@@ -92,6 +84,23 @@ export function MetricsPage({ api = dipperApi }: MetricsPageProps): ReactNode {
       )}
       {toast}
     </main>
+  );
+}
+
+function MetricsHeader({ canAdd }: { canAdd: boolean }): ReactNode {
+  return (
+    <header className="flex items-start justify-between gap-4">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-[28px] font-bold tracking-tight text-foreground">Metrics</h1>
+        <p className="text-[13.5px] text-fg-2">
+          What each number means, what it can be split by, and where it’s used.
+        </p>
+      </div>
+      <div className="flex shrink-0 gap-2">
+        <NewCube allowed={canAdd} />
+        <NewMetric allowed={canAdd} />
+      </div>
+    </header>
   );
 }
 
@@ -184,14 +193,12 @@ interface Parts {
 }
 
 function partsOf(
-  load: Load<MetricList>,
+  load: Exclude<Load<MetricList>, { state: "loading" }>,
   browse: Browse,
   onEdit: (metric: Metric) => void,
   drafting: Drafting,
 ): Parts {
   switch (load.state) {
-    case "loading":
-      return { list: <ListSkeleton />, detail: <DetailSkeleton /> };
     case "failed":
       return {
         list: (
