@@ -1,12 +1,22 @@
 // An MCP client signing in as a person, through Better Auth's OAuth provider, from the request that
 // starts it to the token /mcp reads. The app's client file is served without the network.
-import { createHash } from "node:crypto";
 import { exportJWK, generateKeyPair, SignJWT, type JSONWebKeySet } from "jose";
 import { afterEach, describe, expect, it, vi, setSystemTime } from "bun:test";
 import { rejectionOf } from "../../../scripts/test/rejection.ts";
-import type { Reply } from "../test/http-harness.ts";
 import { tokenReader } from "./oauth.ts";
-import { call, closeServers, signInAs, start, type Started } from "../test/sign-in-harness.ts";
+import {
+  approve,
+  authorizePath,
+  CALLBACK,
+  CLIENT_ID,
+  connect,
+  exchangeCode,
+  field,
+  next,
+  refreshToken,
+  startWithApp,
+} from "../test/oauth-harness.ts";
+import { call, closeServers, signInAs } from "../test/sign-in-harness.ts";
 
 afterEach(() => {
   closeServers();
@@ -118,117 +128,6 @@ describe("signing key cache", () => {
   });
 });
 
-const CLIENT_ID = "https://app.example/oauth/client.json";
-const CALLBACK = "https://app.example/callback";
-const VERIFIER = "a-code-verifier-that-is-long-enough-for-pkce-0123456789";
-
-/** Serves the app's client file, as the app publishes it at its client ID. */
-async function clientFile(input: string | URL | Request): Promise<Response> {
-  const url = input instanceof Request ? input.url : String(input);
-  if (url !== CLIENT_ID) {
-    return Promise.resolve(new Response(null, { status: 404 }));
-  }
-  const file = {
-    client_id: CLIENT_ID,
-    client_name: "Test App",
-    redirect_uris: [CALLBACK],
-    token_endpoint_auth_method: "none",
-    grant_types: ["authorization_code", "refresh_token"],
-    response_types: ["code"],
-  };
-  return Promise.resolve(Response.json(file, { headers: { "cache-control": "max-age=3600" } }));
-}
-
-const startWithApp = async () => start({ fetchClientFile: clientFile });
-
-/** The path of the request an app sends a person's browser to, to start sign-in. */
-function authorizePath(started: Started, scope = "read offline_access"): string {
-  const query = new URLSearchParams({
-    response_type: "code",
-    client_id: CLIENT_ID,
-    redirect_uri: CALLBACK,
-    scope,
-    state: "app-state",
-    code_challenge: createHash("sha256").update(VERIFIER).digest("base64url"),
-    code_challenge_method: "S256",
-    resource: `${started.baseUrl}/mcp`,
-  });
-  return `/api/auth/oauth2/authorize?${query.toString()}`;
-}
-
-/** A string field of a JSON reply. */
-function field(body: unknown, name: string): string {
-  const value: unknown =
-    typeof body === "object" && body !== null && name in body
-      ? Object.entries(body).find(([key]) => key === name)?.[1]
-      : undefined;
-  return typeof value === "string" ? value : "";
-}
-
-/** Where a reply sends the browser, from its Location header or its JSON. */
-function next(reply: Reply): URL {
-  const location = reply.headers["location"];
-  const url = typeof location === "string" ? location : field(JSON.parse(reply.body), "url");
-  return new URL(url, "http://127.0.0.1");
-}
-
-/** Trades the code in the app's callback for an access and a refresh token, as the app does. */
-async function exchangeCode(started: Started, callback: URL): Promise<Reply> {
-  const form = new URLSearchParams({
-    grant_type: "authorization_code",
-    code: callback.searchParams.get("code") ?? "",
-    redirect_uri: CALLBACK,
-    client_id: CLIENT_ID,
-    code_verifier: VERIFIER,
-    resource: `${started.baseUrl}/mcp`,
-  });
-  return call(started.port, "/api/auth/oauth2/token", form.toString());
-}
-
-async function tokensFor(started: Started, callback: URL): Promise<[string, string]> {
-  const reply = await exchangeCode(started, callback);
-  expect(reply.status).toBe(200);
-  const tokens: unknown = JSON.parse(reply.body);
-  const pair: [string, string] = [field(tokens, "access_token"), field(tokens, "refresh_token")];
-  expect(pair).not.toContain("");
-  return pair;
-}
-
-/**
- * Signs Sam in, allows the app, and returns its callback. The app asks for
- * `asked` scopes, and Sam allows `granted`, or all of them.
- */
-async function approve(
-  started: Started,
-  scopes: { readonly asked?: string; readonly granted?: string } = {},
-): Promise<{ cookie: string; callback: URL }> {
-  const cookie = await signInAs(started, "sam@acme.com");
-  const path = authorizePath(started, scopes.asked);
-  const asked = await call(started.port, path, undefined, { cookie });
-  const allow = next(asked);
-  expect(allow.pathname).toBe("/connect/allow");
-  const answer = { accept: true, oauth_query: allow.search.slice(1) };
-  const allowed = await call(
-    started.port,
-    "/api/auth/oauth2/consent",
-    scopes.granted === undefined ? answer : { ...answer, scope: scopes.granted },
-    { cookie },
-  );
-  const callback = next(allowed);
-  expect(callback.origin + callback.pathname).toBe(CALLBACK);
-  expect(callback.searchParams.get("state")).toBe("app-state");
-  return { cookie, callback };
-}
-
-async function connect(
-  started: Started,
-  scopes?: { readonly asked?: string; readonly granted?: string },
-) {
-  const { cookie, callback } = await approve(started, scopes);
-  const [token, refresh] = await tokensFor(started, callback);
-  return { cookie, token, refresh };
-}
-
 describe("an MCP client signing in as a person", () => {
   it("sends someone who hasn't signed in to the sign-in page", async () => {
     const started = await startWithApp();
@@ -299,13 +198,7 @@ describe("an MCP client signing in as a person", () => {
   it("gives the app a new token for its refresh token, which /mcp reads as the person", async () => {
     const started = await startWithApp();
     const { refresh } = await connect(started);
-    const form = new URLSearchParams({
-      grant_type: "refresh_token",
-      refresh_token: refresh,
-      client_id: CLIENT_ID,
-      resource: `${started.baseUrl}/mcp`,
-    });
-    const reply = await call(started.port, "/api/auth/oauth2/token", form.toString());
+    const reply = await refreshToken(started, refresh);
     expect(reply.status).toBe(200);
     const token = field(JSON.parse(reply.body), "access_token");
     expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toEqual({
@@ -366,13 +259,7 @@ describe("an MCP client signing in as a person", () => {
     const started = await startWithApp();
     const { refresh } = await connect(started);
     await started.signIn.tokens.revokeAll("sam@acme.com");
-    const form = new URLSearchParams({
-      grant_type: "refresh_token",
-      refresh_token: refresh,
-      client_id: CLIENT_ID,
-      resource: `${started.baseUrl}/mcp`,
-    });
-    const reply = await call(started.port, "/api/auth/oauth2/token", form.toString());
+    const reply = await refreshToken(started, refresh);
     expect(reply.status).toBe(400);
     expect(JSON.parse(reply.body)).toMatchObject({ error: "invalid_grant" });
   });

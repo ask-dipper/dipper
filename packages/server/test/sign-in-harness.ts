@@ -26,7 +26,7 @@ export interface Started {
   readonly signIn: SignIn;
   readonly database: DatabaseSync;
   readonly port: number;
-  /** The server's address, such as http://127.0.0.1:1234. */
+  /** The address sign-in names: the server's, such as http://127.0.0.1:1234, or the public one. */
   readonly baseUrl: string;
   /** The last link sent to each email. */
   readonly sent: Map<string, string>;
@@ -44,7 +44,15 @@ export interface Ways {
   /** Sends a link in place of recording it. */
   readonly send?: (email: string, link: string) => Promise<void>;
   readonly fetchClientFile?: SignInOptions["fetchClientFile"];
+  /**
+   * The public HTTPS origin a proxy serves this sign-in at, such as https://acme.askdipper.com.
+   * Left out, sign-in names the local server's own address.
+   */
+  readonly baseUrl?: string;
 }
+
+/** The origin a browser names when it posts to the server on each port. */
+const origins = new Map<number, string>();
 
 /**
  * Starts sign-in behind a local server, as the web server mounts it. The server stands in for the
@@ -64,7 +72,8 @@ export async function start(ways: Ways = {}): Promise<Started> {
   servers.push(http);
   await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", resolve));
   const port = portOf(http);
-  const baseUrl = `http://127.0.0.1:${String(port)}`;
+  const baseUrl = ways.baseUrl ?? `http://127.0.0.1:${String(port)}`;
+  origins.set(port, baseUrl);
   const sent = new Map<string, string>();
   const sentTo: string[] = [];
   const listed = new Set(["sam@acme.com"]);
@@ -97,7 +106,8 @@ export async function call(
 ): Promise<Reply> {
   const type = typeof body === "string" ? "application/x-www-form-urlencoded" : "application/json";
   // A browser names the page's site on every POST, and Better Auth refuses one from elsewhere.
-  const origin = body === undefined ? {} : { origin: `http://127.0.0.1:${String(port)}` };
+  const site = origins.get(port) ?? `http://127.0.0.1:${String(port)}`;
+  const origin = body === undefined ? {} : { origin: site };
   const headers = { "content-type": type, ...origin, ...extra };
   return callServer(port, path, { body, headers });
 }
