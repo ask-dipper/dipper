@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, onTestFinished, test } from "bun:test";
-import { chromium } from "playwright";
-import { readTestStack, toolEnv } from "@dipper/core";
+import { readTestStack } from "@dipper/core";
 import { onFreePort } from "@dipper/server";
-import { closeServers, startSignIn, startTestServer } from "@dipper/server/testing";
+import { startSignIn, startTestServer } from "@dipper/server/testing";
+import { openTestPage } from "../test/browser.ts";
 
 const SECRET = "a-browser-e2e-test-secret-at-least-32-chars";
 
@@ -31,15 +31,7 @@ describe("browser real magic-link sign-in and session expiry", () => {
     });
 
     await startTestServer({ signIn }, { ...stack, dataDir, webUrl: origin });
-    onTestFinished(closeServers);
-
-    const browser = await chromium.launch({ env: toolEnv("chromium") });
-    onTestFinished(async () => browser.close());
-    const context = await browser.newContext({
-      serviceWorkers: "block",
-      viewport: { width: 1440, height: 900 },
-    });
-    const page = await context.newPage();
+    const page = await openTestPage();
     const pageErrors: string[] = [];
     page.on("pageerror", (error) => {
       pageErrors.push(error.message);
@@ -96,15 +88,7 @@ describe("browser real magic-link sign-in and session expiry", () => {
     });
 
     await startTestServer({ signIn }, { ...stack, dataDir, webUrl: origin });
-    onTestFinished(closeServers);
-
-    const browser = await chromium.launch({ env: toolEnv("chromium") });
-    onTestFinished(async () => browser.close());
-    const context = await browser.newContext({
-      serviceWorkers: "block",
-      viewport: { width: 1440, height: 900 },
-    });
-    const page = await context.newPage();
+    const page = await openTestPage();
     const pageErrors: string[] = [];
     page.on("pageerror", (error) => {
       pageErrors.push(error.message);
