@@ -1,4 +1,4 @@
-# Checks and unit tests run in parallel. Selected tests use one runner; full suites use three.
+# Checks, unit tests, and stack/browser E2E tests run in parallel before a release can proceed.
 name: check
 
 # Review happens in pull requests to main (AGENTS.md). This workflow runs after merge;
@@ -174,11 +174,8 @@ jobs:
   test:
     needs: last-pass
     if: needs.last-pass.outputs.scope != 'skip'
-    strategy:
-      matrix:
-        shard: ${{ fromJSON(needs.last-pass.outputs.scope == 'full' && '[1,2,3]' || '[1]') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-node-pnpm
@@ -192,22 +189,36 @@ jobs:
             git update-ref refs/dipper/pushed-from "$PASSED"
           fi
           pnpm exec node scripts/checks/unit-test.ts --ci
-      - name: Run unit test shard ${{ matrix.shard }}/3
+      - name: Run all unit tests
         if: needs.last-pass.outputs.scope == 'full'
         env:
           CI: "1"
-          SHARD: ${{ matrix.shard }}
-        run: pnpm exec node scripts/checks/unit-test.ts --all --shard="$SHARD/3"
+        run: pnpm exec node scripts/checks/unit-test.ts --all
+
+  stack:
+    needs: last-pass
+    if: needs.last-pass.outputs.scope != 'skip'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-node-pnpm
+      - *setup-uv
+      - *duckdb-extensions
+      - run: pnpm setup:duckdb
+      - run: pnpm --filter @dipper/core exec playwright install --with-deps chromium-headless-shell
+      - name: Run stack and browser E2E tests
+        run: pnpm test:stack
 
   nightly:
     # Serialize the tag and its notes across fresh pushes and retries.
     concurrency: publish-dipper-nightly
-    needs: [last-pass, checks, test]
+    needs: [last-pass, checks, test, stack]
     # GitHub re-evaluates job and step conditions on cancellation. Only a tested push can
     # publish, and once the tag update starts, let it finish updating the notes too.
     if: >-
       always() && needs.last-pass.result == 'success' && needs.last-pass.outputs.channel == 'nightly' &&
-      needs.checks.result == 'success' && needs.test.result == 'success'
+      needs.checks.result == 'success' && needs.test.result == 'success' && needs.stack.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -243,9 +254,10 @@ jobs:
           fi
 
   release:
-    needs: [last-pass, checks, python, test]
+    needs: [last-pass, checks, python, test, stack]
     if: >-
       !cancelled() && needs.checks.result == 'success' && needs.test.result == 'success' &&
+      needs.stack.result == 'success' &&
       ((needs.last-pass.outputs.channel == 'stable' && needs.python.result == 'success') ||
        (needs.last-pass.outputs.channel != 'stable' && needs.last-pass.outputs.publish == 'true' && needs.python.result == 'skipped'))
     runs-on: ubuntu-24.04

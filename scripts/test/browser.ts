@@ -1,0 +1,120 @@
+// Shared Playwright harness for browser E2E tests against the disposable Acme stack.
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { onTestFinished } from "bun:test";
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
+import { readTestStack, toolEnv } from "@dipper/core";
+import { closeServers, fakeSignIn, startTestServer } from "@dipper/server/testing";
+
+export interface BrowserSession {
+  readonly page: Page;
+  readonly context: BrowserContext;
+  readonly origin: string;
+  readonly errors: string[];
+  /** Navigates to a path on the test server with a generous timeout for Vite cold start. */
+  goto(path?: string): Promise<void>;
+  /** Switches the signed-in person for subsequent page loads and API calls. */
+  signInAs(email: string): Promise<void>;
+}
+
+export interface BrowserOptions {
+  /** Initial signed-in person from Acme's access.yaml. */
+  readonly email: string;
+  /** Scripted chat replies. When set, chat is enabled on the real server. */
+  readonly replies?: readonly (ScriptedReply | (() => ScriptedReply))[];
+  /** Custom repo copy for tests that mutate files, instead of the shared stack repo. */
+  readonly repoDir?: string;
+}
+
+function cookieEmail(cookie: string | undefined): string | undefined {
+  const match = /(?:^|;\s*)e2e_user=([^;]+)/u.exec(cookie ?? "");
+  return match?.[1] === undefined ? undefined : decodeURIComponent(match[1]);
+}
+
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => {
+    errors.push(`pageerror: ${error.message}`);
+  });
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      errors.push(`console.error: ${message.text()}`);
+    }
+  });
+  page.on("response", (response) => {
+    if (response.status() >= 500) {
+      errors.push(`HTTP ${String(response.status())} ${response.url()}`);
+    }
+  });
+  return errors;
+}
+
+async function createAgent(
+  stack: ReturnType<typeof readTestStack>,
+  repoDir: string,
+  dataDir: string,
+  replies: readonly (ScriptedReply | (() => ScriptedReply))[] | undefined,
+) {
+  if (replies === undefined) {
+    return undefined;
+  }
+  return scriptedAgent({
+    repoDir,
+    apiUrl: stack.cube.apiUrl,
+    cube: stack.cube,
+    dataDir,
+    replies,
+  });
+}
+
+/**
+ * Boots the real Dipper web server + Vite UI against the disposable Acme stack and opens a
+ * Chromium page signed in as `options.email`. Cleaned up automatically when the test ends.
+ */
+export async function openBrowser(options: BrowserOptions): Promise<BrowserSession> {
+  const stack = readTestStack();
+  const repoDir = options.repoDir ?? stack.repoDir;
+  const dataDir = await mkdtemp(join(tmpdir(), "dipper-browser-e2e-"));
+  onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
+
+  const signIn = fakeSignIn({
+    methods: ["email"],
+    emailOf: async (headers) => Promise.resolve(cookieEmail(headers.cookie)),
+    profileOf: async (headers) => {
+      const email = cookieEmail(headers.cookie);
+      return Promise.resolve(email === undefined ? undefined : { email });
+    },
+  });
+
+  const agent = await createAgent(stack, repoDir, dataDir, options.replies);
+  const { origin } = await startTestServer(
+    { dev: true, signIn, agent },
+    { ...stack, repoDir, dataDir, webUrl: "http://127.0.0.1:0" },
+  );
+  onTestFinished(closeServers);
+
+  const browser: Browser = await chromium.launch({ env: toolEnv("chromium") });
+  onTestFinished(async () => browser.close());
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    viewport: { width: 1440, height: 900 },
+  });
+
+  const signInAs = async (email: string) => {
+    await context.clearCookies();
+    await context.addCookies([
+      { name: "e2e_user", value: encodeURIComponent(email), url: origin, httpOnly: true },
+    ]);
+  };
+  await signInAs(options.email);
+
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  const goto = async (path = "/") => {
+    await page.goto(`${origin}${path}`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  };
+
+  return { page, context, origin, errors, goto, signInAs };
+}
