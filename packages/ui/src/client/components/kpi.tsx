@@ -173,7 +173,8 @@ function beneath(props: KpiProps, shown: Shown, value: number | null) {
     const { change, said } = against(props.compared, shown, value);
     const prefix = dates ? datesLabel(shown.result.current.dates) : "";
     const separator = dates ? " · " : "";
-    // Reserve the exact wrapping of the caption while its separate dataset loads.
+    // Reserve the caption that accompanies a chip. Zero and missing comparisons
+    // have no chip and can need a longer explanation instead.
     // The dates stay visible, but don't announce a comparison we haven't received.
     const under =
       said === null ? (
