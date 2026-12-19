@@ -127,4 +127,57 @@ describe("browser chat end-to-end", () => {
     await page.getByRole("heading", { name: "Weekly sales" }).waitFor({ timeout: 30_000 });
     expect(browser.errors).toEqual([]);
   }, 120_000);
+
+  test("renders an inline answer chart inside the chat panel", async () => {
+    const browser = await openBrowser({
+      email: "maya@acme.com",
+      replies: [
+        {
+          tool: "run_command",
+          args: {
+            command: "answer.chart",
+            input: {
+              line: "Monthly net revenue",
+              chart: { type: "bar", x: "month", y: ["revenue"] },
+              source: {
+                table: {
+                  columns: [
+                    { name: "month", title: "Month", type: "string" },
+                    { name: "revenue", title: "Net revenue", type: "number", format: "currency" },
+                  ],
+                  rows: [
+                    { month: "2026-01", revenue: 12000 },
+                    { month: "2026-02", revenue: 18500 },
+                  ],
+                  truncated: false,
+                },
+              },
+            },
+          },
+        },
+        "Revenue climbed from $12,000 in January to $18,500 in February.",
+      ],
+    });
+    const { page } = browser;
+
+    await browser.goto("/");
+    const ask = page.locator('button[title^="Ask Dipper"]');
+    await ask.waitFor({ timeout: 45_000 });
+    await ask.click();
+
+    const panel = page.getByRole("complementary", { name: "Ask Dipper" });
+    const composer = panel.getByRole("textbox");
+    await composer.waitFor({ timeout: 20_000 });
+    await composer.click();
+    await composer.fill("Chart monthly net revenue.");
+    await panel.getByRole("button", { name: "Send" }).click();
+
+    await panel.getByText("Monthly net revenue").first().waitFor({ timeout: 30_000 });
+    await panel.locator("svg").first().waitFor({ timeout: 20_000 });
+    await panel
+      .getByText("Revenue climbed from $12,000 in January to $18,500 in February.")
+      .waitFor({ timeout: 20_000 });
+
+    expect(browser.errors).toEqual([]);
+  }, 120_000);
 });
