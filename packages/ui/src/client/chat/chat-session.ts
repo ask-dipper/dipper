@@ -27,6 +27,7 @@ import {
 } from "./state.ts";
 
 import { ChatRoutines } from "./chat-routines.ts";
+import { piChoices } from "./pi-models.ts";
 import {
   watchConversation,
   type ConversationEffects,
@@ -121,11 +122,13 @@ async function whenOpen(opened: Promise<undefined>): Promise<void> {
 }
 
 function createOptionsOf(
-  speed: Speed,
-  thinking: ThinkingLevel | undefined,
+  view: ChatView,
   fresh: boolean,
+  modelDefault: ThinkingLevel | undefined,
 ): { readonly speed?: Speed; readonly thinking?: ThinkingLevel } | undefined {
-  if (fresh || (speed === "standard" && thinking === undefined)) {
+  const speed = fresh ? "standard" : (view.speed ?? "standard");
+  const thinking = fresh ? modelDefault : (view.thinking ?? modelDefault);
+  if (speed === "standard" && thinking === undefined) {
     return undefined;
   }
   return {
@@ -354,7 +357,7 @@ class SessionState {
     }
     return {
       id,
-      choices: this.models.map((item) => item.id),
+      choices: this.models,
       disabled: locked,
       select: (next) => {
         const choice = this.models?.find((item) => item.id === next);
@@ -427,10 +430,14 @@ class SessionState {
     });
     if (this.api.models) {
       void settle(this.api.models()).then((read) => {
-        if (this.disposed || read.state !== "loaded" || !read.value || read.value.length === 0) {
+        if (this.disposed || read.state !== "loaded" || !read.value) {
           return;
         }
-        this.models = read.value;
+        const choices = piChoices(read.value);
+        if (choices.length === 0) {
+          return;
+        }
+        this.models = choices;
         const saved = readKept("dipper.pi-model");
         const choice = this.models.find((item) => item.id === saved) ?? this.models[0];
         this.preferred = choice?.id;
@@ -545,8 +552,12 @@ class SessionState {
     }
     const attempt: FirstSend = {};
     this.pendingFirst = attempt;
-    const settings = createOptionsOf(this.view.speed ?? "standard", this.view.thinking, fresh);
     const model = this.preferred;
+    const settings = createOptionsOf(
+      this.view,
+      fresh,
+      model !== undefined ? this.thinkingDefaults?.default : undefined,
+    );
     const createOptions = model !== undefined ? { ...settings, model } : settings;
     this.dispatch({ type: "sent", submission, starting: true });
     let id: string;

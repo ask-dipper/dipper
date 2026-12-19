@@ -116,22 +116,49 @@ describe("the chat panel", () => {
     ).toBeTruthy();
   });
 
+  it("labels only thinking defaults the Mac supports", async () => {
+    show(
+      fakeChat(true, {
+        models: async () =>
+          Promise.resolve([
+            { id: "gpt-6.2-sol", thinking: { default: "low", levels: ["low"] } },
+            { id: "gpt-6.3-astra" },
+          ]),
+      }),
+    );
+    await screen.findByRole("button", { name: "Ask" });
+    fireEvent.keyDown(window, { key: "j", metaKey: true });
+    fireEvent.pointerDown(await screen.findByRole("button", { name: "Model: GPT 6.2 Sol" }), {
+      button: 0,
+    });
+    expect(await screen.findByRole("menuitemradio", { name: "GPT 6.2 Sol Low" })).toBeTruthy();
+    expect(screen.getByRole("menuitemradio", { name: "GPT 6.3 Astra" })).toBeTruthy();
+  });
+
   it("shows friendly model names and remembers the exact Pi model for new chats", async () => {
     const chat = fakeChat(true, {
-      models: async () => Promise.resolve([{ id: "gpt-6.2-sol" }, { id: "gpt-6.3-astra" }]),
+      models: async () =>
+        Promise.resolve([
+          { id: "gpt-5.6-luna" },
+          { id: "gpt-6.2-astra" },
+          { id: "gpt-6.2-sol", thinking: { default: "low", levels: ["low", "high"] } },
+          { id: "gpt-6.3-astra", thinking: { default: "high", levels: ["low", "high"] } },
+        ]),
     });
+    window.localStorage.setItem("dipper.pi-model", "gpt-6.2-astra");
     show(chat);
     await screen.findByRole("button", { name: "Ask" });
     fireEvent.keyDown(window, { key: "j", metaKey: true });
-    const picker = await screen.findByRole("button", { name: "Model: Sol 6.2" });
+    const picker = await screen.findByRole("button", { name: "Model: GPT 6.2 Sol" });
     fireEvent.pointerDown(picker, { button: 0 });
     expect(
-      await screen.findByRole("menuitemradio", { name: /Sol 6.2/, checked: true }),
+      await screen.findByRole("menuitemradio", { name: "GPT 6.2 Sol High", checked: true }),
     ).toBeTruthy();
+    expect(screen.getAllByRole("menuitemradio")).toHaveLength(2);
     fireEvent.click(
-      await screen.findByRole("menuitemradio", { name: /Astra 6.3/, checked: false }),
+      await screen.findByRole("menuitemradio", { name: "GPT 6.3 Astra Low", checked: false }),
     );
-    expect(await screen.findByRole("button", { name: "Model: Astra 6.3" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Model: GPT 6.3 Astra" })).toBeTruthy();
     expect(window.localStorage.getItem("dipper.pi-model")).toBe("gpt-6.3-astra");
   });
 
