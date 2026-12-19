@@ -11,16 +11,19 @@ import { columnLabel, formatNumber } from "../../data/format.ts";
 import { datesLabel } from "../../data/periods.ts";
 import { COMPARISON, type ChartData, type ChartSeries } from "../../data/series.ts";
 
-type Cube = Exclude<NonNullable<App["datasets"]>[string], { source: "derived" }>;
+type Dataset = NonNullable<App["datasets"]>[string];
 
 type Category = NonNullable<BarSelection["categories"]>[number];
 type Bucket = NonNullable<BarSelection["bucket"]>;
 type Rows = Readonly<DatasetResult["current"]["rows"]>;
 
 /** Dataset results do not report concrete dates for filter values from date input bounds. */
-export function chartCanSelect(cube: Cube): boolean {
-  return !filterLeaves(cube.filters).some(
-    ({ values }) => values?.some((value) => parseRef(value)?.bound !== undefined) === true,
+export function chartCanSelect(cube: Dataset): boolean {
+  return (
+    cube.source === "derived" ||
+    !filterLeaves(cube.filters).some(
+      ({ values }) => values?.some((value) => parseRef(value)?.bound !== undefined) === true,
+    )
   );
 }
 
@@ -28,7 +31,7 @@ interface BarContext {
   readonly app: string;
   readonly component: string;
   readonly dataset: string;
-  readonly cube: Cube;
+  readonly cube: Dataset;
   readonly inputs: Inputs;
   readonly data: ChartData;
   readonly result: DatasetResult;
@@ -45,6 +48,17 @@ export function barSelection(
   return selectionAt(context, index, key);
 }
 
+function periodFields(
+  cube: Dataset,
+  previous: boolean,
+): Pick<BarSelection, "derivedPeriod" | "dateMember"> {
+  if (cube.source === "derived") {
+    return { derivedPeriod: previous ? "comparison" : "current" };
+  }
+  const dateMember = cube.timeDimension?.dimension;
+  return dateMember === undefined ? {} : { dateMember };
+}
+
 function selectionAt(context: BarContext, index: number, key: string): BarSelection | undefined {
   const { result, cube } = context;
   const mark = markOf(context, index, key);
@@ -58,15 +72,14 @@ function selectionAt(context: BarContext, index: number, key: string): BarSelect
   if (period === null || cut === undefined) {
     return undefined;
   }
-  const dateMember = cube.timeDimension?.dimension;
   return {
+    ...periodFields(cube, previous),
     app: context.app,
     component: context.component,
     dataset: context.dataset,
     metric: series.column.name,
     inputs: context.inputs,
     dates: period.dates,
-    ...(dateMember === undefined ? {} : { dateMember }),
     ...cut,
     label: labelOf(series, row[previous ? `label${COMPARISON}` : "label"], period.dates, cube),
   };
@@ -118,7 +131,7 @@ function markOf({ data, cube }: BarContext, index: number, key: string) {
   const row = data.rows[index];
   return series !== undefined &&
     typeof row?.[key] === "number" &&
-    cube.measures?.includes(series.column.name) === true
+    (cube.source === "derived" || cube.measures?.includes(series.column.name) === true)
     ? { series, row }
     : undefined;
 }
@@ -127,9 +140,12 @@ function labelOf(
   series: ChartSeries,
   label: unknown,
   dates: DatasetResult["current"]["dates"],
-  cube: Cube,
+  cube: Dataset,
 ): string {
-  const period = dates === null && (cube.filters?.length ?? 0) > 0 ? undefined : datesLabel(dates);
+  const period =
+    dates === null && (cube.source === "derived" || (cube.filters?.length ?? 0) > 0)
+      ? undefined
+      : datesLabel(dates);
   return [label, series.splitValue, columnLabel(series.column), period]
     .filter((part): part is string => typeof part === "string" && part !== "")
     .join(" · ");
@@ -166,7 +182,7 @@ function plottedBucket({ buckets }: ChartData, index: number, previous: boolean)
 
 /** A rendered series can collapse different raw values to the same label. Do not guess. */
 function splitCut(
-  cube: Cube,
+  cube: Dataset,
   column: DatasetResult["columns"][number] | undefined,
   label: string | undefined,
   rows: Rows,
@@ -178,14 +194,32 @@ function splitCut(
     .map((row) => row[column.name] ?? null)
     .filter((value) => String(value ?? "–") === label);
   const [value] = matches;
-  return matches.length === 1 && value !== undefined ? axisCut(cube, column, value) : undefined;
+  if (matches.length !== 1 || value === undefined) {
+    return undefined;
+  }
+  return cube.source === "derived"
+    ? { categories: [{ member: column.name, value }] }
+    : axisCut(cube, column, value);
+}
+
+// Derived columns identify output cells, not Cube members or inferred time intervals.
+function derivedAxis(x: DatasetResult["columns"][number], value: Category["value"]) {
+  if (x.type !== "time") {
+    return { categories: [{ member: x.name, value }] };
+  }
+  return typeof value === "string" && Number.isFinite(Date.parse(value))
+    ? { categories: [], bucket: { member: x.name, granularity: "exact", start: value } }
+    : undefined;
 }
 
 function axisCut(
-  cube: Cube,
+  cube: Dataset,
   x: DatasetResult["columns"][number],
   value: Category["value"],
 ): { categories: Category[]; bucket?: Bucket } | undefined {
+  if (cube.source === "derived") {
+    return derivedAxis(x, value);
+  }
   const date = cube.timeDimension;
   if (x.type === "time" && date?.granularity !== undefined && matchesColumn(x, date.dimension)) {
     return typeof value === "string"

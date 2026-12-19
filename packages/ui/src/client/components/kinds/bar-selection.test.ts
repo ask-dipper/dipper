@@ -31,6 +31,28 @@ it("resolves line points by timestamp even when bar labels overlap", () => {
   expect(pointSelection(selection, 1, "s0")?.bucket?.start).toBe("2026-03-09T00:00:00.000");
 });
 
+it("keeps derived output categories and rejects ambiguous rows", () => {
+  const data = chartData(chart, BY_CHANNEL, {}, [CHANNEL.name]);
+  if (!data?.buckets) {
+    throw new Error("Expected categories");
+  }
+  const cube = { source: "derived" as const, sql: "SELECT * FROM channels" };
+  const selection = { ...context, cube, result: BY_CHANNEL, data };
+  expect(barSelection(selection, 0, "s0")).toMatchObject({
+    derivedPeriod: "current",
+    categories: [{ member: CHANNEL.name, value: "Online store" }],
+  });
+  const duplicate = {
+    ...BY_CHANNEL,
+    current: {
+      ...BY_CHANNEL.current,
+      rows: [...BY_CHANNEL.current.rows, ...BY_CHANNEL.current.rows],
+    },
+  };
+  const repeated = chartData(chart, duplicate, {}, [CHANNEL.name]);
+  expect(repeated && barSelection({ ...selection, data: repeated }, 0, "s0")).toBeUndefined();
+});
+
 it("uses the raw category and original chart inputs and dates", () => {
   const data = chartData(chart, BY_CHANNEL, {}, [CHANNEL.name]);
   expect(data).not.toBeNull();

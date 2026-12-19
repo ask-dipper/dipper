@@ -31,6 +31,7 @@ const Point = Type.Object(
 /** Published chart selection. The existing bar envelope also carries a line's date bucket. */
 export const BarSelection = Type.Object(
   {
+    derivedPeriod: Type.Optional(Type.Union([Type.Literal("current"), Type.Literal("comparison")])),
     point: Type.Optional(Point),
     label: Type.String({ minLength: 1, maxLength: 2000 }),
     app: Name,

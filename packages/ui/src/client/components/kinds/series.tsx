@@ -83,7 +83,7 @@ function useSelection(component: SeriesComponent, data: ChartData, result: Datas
   const select = component.type === "line" ? pointSelection : barSelection;
   const selectionFor = useCallback(
     (index: number, key: string) =>
-      cube === undefined || cube.source === "derived"
+      cube === undefined
         ? undefined
         : select({ app: app.id, dataset, component: id, inputs, cube, result, data }, index, key),
     [app.id, dataset, id, inputs, cube, result, data, select],
@@ -92,7 +92,6 @@ function useSelection(component: SeriesComponent, data: ChartData, result: Datas
     choose === undefined ||
     changed !== undefined ||
     cube === undefined ||
-    cube.source === "derived" ||
     !chartCanSelect(cube)
   ) {
     return undefined;
@@ -100,7 +99,7 @@ function useSelection(component: SeriesComponent, data: ChartData, result: Datas
   return {
     choose,
     selectionFor,
-    dated: cube.timeDimension?.granularity !== undefined,
+    dated: cube.source === "derived" || cube.timeDimension?.granularity !== undefined,
   };
 }
 

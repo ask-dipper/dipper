@@ -49,6 +49,24 @@ it("sends a bar as untrusted data on just its message, and restores it separatel
   }
 });
 
+it("verifies derived output columns against the selected dataset period", () => {
+  const selection = {
+    label: "West",
+    app: "sales",
+    component: "daily",
+    dataset: "rates",
+    metric: "west",
+    derivedPeriod: "comparison" as const,
+    inputs: {},
+    dates: null,
+    bucket: { member: "day", start: "2026-03-02", granularity: "exact" },
+    point: { value: 0.86 },
+  };
+  const { text } = barBlock(selection);
+  expect(text).toContain("dataset.run");
+  expect(barFrom(text)).toEqual(selection);
+});
+
 it("keeps a line point and its comparison with the question as untrusted context", () => {
   const bucket = { member: "orders.date", granularity: "day", start: "2026-09-24" };
   const point = {

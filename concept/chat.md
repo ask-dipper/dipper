@@ -25,7 +25,7 @@ On a published app, select a bar or a dated point on a line. Choose **Ask about 
 
 The question keeps the app, component, dataset, metric, categories, inputs and resolved dates behind the selection. An April Paid Search bar stays about April Paid Search after the app moves to May. Queries run with the person's current data access. A selection grants no access to underlying records.
 
-Only Cube-backed bars and dated line charts qualify. The action is unavailable in draft previews and edit mode, on area charts, undated lines, table cells and derived datasets, or where a filter uses a date input bound without reporting its resolved date. Skip missing, clipped and ambiguous points.
+Bars and dated line charts qualify on both Cube-backed and derived datasets. For a derived dataset, match the selected result period, raw categories and exact date value to one output row and verify the selected column there. Do not treat output columns as Cube members. The action is unavailable in draft previews and edit mode, on area charts, undated lines and table cells, or where a filter uses a date input bound without reporting its resolved date. Skip missing, clipped and ambiguous points.
 
 ## Ask about a driver-tree node
 

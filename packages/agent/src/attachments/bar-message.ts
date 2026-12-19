@@ -12,7 +12,7 @@ const NOTE = [
   "Use the attached metric, categories, date bucket, resolved dates, and inputs rather than the current page's values.",
   "Read the published app with app.get to recover the named dataset's authored filters and segments with the attached inputs. Do not use a draft.",
   "If that published app or dataset is no longer available, say so. Query only with the person's current access.",
-  "Apply all category filters and intersect any date bucket with the original resolved dates on their respective members.",
+
   "If the question also tags a component, the selection says what the question is about, and the component tag says where to look.",
 ].join("\n");
 
@@ -22,7 +22,15 @@ export const BAR_IMAGE_NOTE = dipperNote("The person sent an image without a wri
 export function barBlock(bar: BarSelection): TextContent {
   const point =
     "This is a line point. Use its selected bucket, not the whole period. The displayed value and any paired comparison are context only. Verify them with a query before explaining changes.";
-  return selectionBlock(TAG, bar.point === undefined ? NOTE : [NOTE, point].join("\n"), bar);
+  const verify =
+    bar.derivedPeriod === undefined
+      ? "Apply all category filters and intersect any date bucket with the original resolved dates on their respective members."
+      : "For a derived dataset, verify with dataset.run using the attached inputs and resolved dates. In the derivedPeriod result match the exact output category and timestamp values, then read the metric column. These are output columns, not Cube members. Do not guess if the row or original period cannot be reproduced.";
+  return selectionBlock(
+    TAG,
+    [NOTE, verify, ...(bar.point === undefined ? [] : [point])].join("\n"),
+    bar,
+  );
 }
 
 export function barFrom(block: string): Static<typeof BarSelection> | undefined {
