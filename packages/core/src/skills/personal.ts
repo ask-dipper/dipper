@@ -1,5 +1,5 @@
 import type { Context } from "../command.ts";
-import { canRead } from "../discover/audience.ts";
+import { canRead } from "../library/audience.ts";
 import { records } from "../library/db.ts";
 import type { Skill } from "./file.ts";
 import { PersonalSkill } from "./personal-schema.ts";

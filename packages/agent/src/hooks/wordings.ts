@@ -53,23 +53,6 @@ function alertWording(input: unknown): Wording {
       .join("\n\n"),
   };
 }
-function exampleWording(input: unknown): Wording {
-  const d = fieldsOf(input);
-  const task = d.get("prompt") ?? JSON.stringify(d.get("condition"));
-  return {
-    question: "Save this example privately?",
-    allowing: [
-      d.get("title"),
-      task,
-      d.get("requires"),
-      `Sample · ${String(d.get("sample"))}`,
-      `Suggested · ${timing(input)}`,
-      `Intended audience · ${String(d.get("intendedAudience"))}. Nothing will run.`,
-    ]
-      .filter(Boolean)
-      .join("\n\n"),
-  };
-}
 function skillWording(input: unknown): Wording {
   const d = fieldsOf(input);
   const editing = d.has("id");
@@ -83,16 +66,6 @@ function skillWording(input: unknown): Wording {
     ),
   };
 }
-function questionWording(input: unknown): Wording {
-  const data = fieldsOf(input);
-  const edit = data.has("id");
-  return {
-    question: edit
-      ? "Update this question for its current readers?"
-      : "Save this question privately?",
-    allowing: `${String(data.get("text"))}\n\nIntended audience · ${String(data.get("intendedAudience"))}\nRequired data · ${String(data.get("requires"))}\nSaves the wording only.`,
-  };
-}
 function shareWording(input: unknown): Wording | undefined {
   const data = fieldsOf(input);
   const sharing = data.get("audience");
@@ -100,7 +73,7 @@ function shareWording(input: unknown): Wording | undefined {
     return undefined;
   }
   return {
-    question: "Change who can use this item?",
+    question: "Change who can use this skill?",
     allowing: `${String(data.get("id"))}\n${audienceText(sharing)} · Includes shared notes. No data access is granted.`,
   };
 }
@@ -195,13 +168,6 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
     }),
   ],
   [
-    "collection.verify",
-    (input) => ({
-      question: `Have you checked the result for ${String(fieldsOf(input).get("step"))}?`,
-      allowing: `This marks one collection result verified with your evidence.\n\n${String(fieldsOf(input).get("evidence"))}`,
-    }),
-  ],
-  [
     "suggestion.approve",
     (input) => {
       const arg = fieldsOf(input);
@@ -213,26 +179,9 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
     },
   ],
   ["alert.create", alertWording],
-  ["example.create", exampleWording],
-  [
-    "example.share",
-    (input) => {
-      const recipients = fieldsOf(input).get("audience");
-      if (!Value.Check(Audience, recipients)) {
-        return undefined;
-      }
-      return {
-        question: "Share this example?",
-        allowing: `${String(fieldsOf(input).get("id"))} · ${audienceText(recipients)}. Shares the template and sample. No live schedule, permissions or past results follow it.`,
-      };
-    },
-  ],
   ["skill.create", skillWording],
   ["skill.edit", skillWording],
   ["skill.share", shareWording],
-  ["question.create", questionWording],
-  ["question.update", questionWording],
-  ["question.share", shareWording],
   [
     "note.wording",
     (input) => ({
@@ -256,13 +205,6 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
         allowing: `${String(fields.get("body"))}\n\n${String(home)} · ${audience} · ${String(fields.get("inclusion"))} · Unverified`,
       };
     },
-  ],
-  [
-    "request.send",
-    (input, shown) => ({
-      question: `Request developer help with ${String(fieldsOf(input).get("dependency"))}?`,
-      allowing: shown?.summary ?? "Review who receives this request again.",
-    }),
   ],
   [
     "app.remove",

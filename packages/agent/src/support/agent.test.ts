@@ -1,4 +1,3 @@
-import { rejects } from "node:assert/strict";
 import { resolve } from "node:path";
 import { expect, onTestFinished, test, vi } from "bun:test";
 import { commandsFor, contextFor } from "@dipper/core";
@@ -99,30 +98,6 @@ async function open(replies?: Workspace["post"]) {
   const { id } = await agent.create(email);
   return { agent, id, control, calls, faux, post };
 }
-
-test("rechecks a Discover selection before running only the approved prompt on this Mac", async () => {
-  const preview = { id: "question:orders", version: 1 };
-  const text = "How many orders this week?";
-  const { agent, id, faux } = await open(async (name, input) => {
-    expect(name).toBe("question.ask");
-    expect(input).toEqual(preview);
-    return Promise.resolve({ ok: true, result: { ...preview, text } });
-  });
-  const requests: string[] = [];
-  faux.setResponses([
-    (context) => {
-      requests.push(JSON.stringify(context.messages));
-      return fauxAssistantMessage("Checking the order count.");
-    },
-  ]);
-  await rejects(agent.send(email, id, { text: "A different request", preview }), /reopen/iu);
-  expect(requests).toHaveLength(0);
-  await agent.send(email, id, { text, preview });
-  await agent.idle(email, id);
-  expect(requests[0]).toContain(text);
-  expect(requests[0]).toContain("read-only");
-  expect(requests).toHaveLength(1);
-});
 
 test("forwards a one-answer omission with remote lookups only for that turn", async () => {
   const withoutNote = "note:00000000-1234-1234-1234-123456789abc";

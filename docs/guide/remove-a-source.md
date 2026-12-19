@@ -20,10 +20,9 @@ ask the people who use the reports what they still need.
 
 ## Turn a source off
 
-Open the connector in **Discover → Connectors** and choose **Turn off** (shown
-once nothing reads that source), or ask in chat: “Turn off Shopify orders.” For
-a connector you built, ask “Unpublish the Helpdesk connector.” Dipper lists what
-will stop; read it, then confirm.
+Ask in chat, “Turn off Shopify orders.” For a connector you built, ask
+“Unpublish the Helpdesk connector.” Review what will stop before you confirm.
+Dipper checks whether a model or an active run still needs the source.
 
 To stop just one table or [spreadsheet tab](google-sheets.md), name it and its
 connection: “Stop loading the returns table from the warehouse connection.” The

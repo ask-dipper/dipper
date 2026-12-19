@@ -219,6 +219,17 @@ describe("the chat routes", () => {
     expect(list.body).toMatchObject({ ok: true, result: [{ id }] });
   }, 15_000);
 
+  it("rejects obsolete catalogue trials so their text cannot run as ordinary chat", async () => {
+    await start(["Unused."]);
+    const id = await create(SAM);
+    const path = `/api/chat/conversations/${id}/messages`;
+    const preview = { id: "question:orders", version: 1 };
+    expect(await call("POST", path, SAM, { text: "Last week's orders", preview })).toMatchObject({
+      status: 400,
+      body: { ok: false, error: { code: "invalid_input" } },
+    });
+  });
+
   it("validates bar data and returns it as a message attachment", async () => {
     await start(["Orders rose."]);
     const id = await create(SAM);

@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Breaking: Removed Discover, its catalogue and Library, and the `catalogue.*`, `collection.*`, `connector.get`, `example.*`, `question.*`, `request.*` and `template.*` commands. The `discover` search command still works. Open Context from the account menu. Upgrade step: before upgrading, copy any saved questions, examples, templates, collection checklists and notes attached to them that you still need. Stored records stay in place, but the app can no longer open them. Remove calls to retired commands, `page: "discover"` from `view.open`, `thing: "discover"` from `home.offer.mark`, and the `preview` field from chat messages. Reload the app.
+
 - The Pi chat picker now offers only GPT 6.2 Sol and GPT 6.3 Astra. Sol starts at High thinking and Astra at Low when supported. Other `--model` choices apply only when neither is available and compatible. Upgrade step: update the workspace and reload the Pi tab.
 
 - Chat now recovers after a restart when an interrupted reply left updates for a missing draft. Saved messages stay intact. Upgrade step: restart Dipper on this version.

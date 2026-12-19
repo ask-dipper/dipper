@@ -78,7 +78,6 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Edit lifecycle](concept/edit-lifecycle.md) | Drafts, publish, drift, history |
 | | [Access](concept/access.md) | Roles (viewer, editor, developer, admin), groups, `access.yaml`, column rules in Cube, Restricted and Workspace visibility |
 | Surfaces | [Interface](concept/interface.md) | The top bar, search, home page, Apps page, app and hub menus, shared states, the look |
-| | [Discover](concept/marketplace.md) | Explore reusable work and resume it in Library. Storybook design, not yet shipped |
 | | [Chat](concept/chat.md) | The chat panel, kinds of agent action, answers, `ask`, metric hover cards, home page |
 | | [Alerts](concept/alerts.md) | A person's scheduled checks on data: the check's SQL, schedules and the quiet period, sending, failed runs |
 | | [Routines](concept/routines.md) | A person's scheduled prompts and skills: recurring routine conversations, one-off follow-ups, quiet runs, rolling summaries, and target-scoped routine grants. Designed, build order in the spec |
@@ -104,10 +103,9 @@ These are planned checks and improvements, not prerequisites for using Dipper.
 3. **Prove independent adoption.** Connect a client's own refresh job without installing Pipelines. Let a developer start it and follow the run, without offering schedule changes the job doesn't support. For a start-only connection, verify the app and CLI both refuse unauthorized `load.schedule` and `run.cancel` requests. Disconnect it and verify the same reports still work without changing the Cube files.
 4. **Prove model portability.** Run the client's model in a separate Cube deployment against the same tables. Compare a filtered metric and a joined breakdown, verify group restrictions and test the same personal field with and without the `pii` permission, and document what must move besides the [model files](concept/metrics.md#portability).
 
-### Planned: Discover and Context
+### Planned Context work
 
-- [Discover](concept/marketplace.md) ([#340](https://github.com/ask-dipper/dipper/issues/340)) replaces the deferred Marketplace design. Start with the approved Explore, Library and collection journeys.
-- [Context](concept/context.md) ([#279](https://github.com/ask-dipper/dipper/issues/279)) extends today’s business context. Start with approved notes, references, verification and Context health. Discover can use these without copying notes into new work. No new profiles or group context.
+[Context](concept/context.md) ([#279](https://github.com/ask-dipper/dipper/issues/279)) extends today’s business context. Start with approved notes, references, verification and Context health. No new profiles or group context.
 
 ## Open questions
 

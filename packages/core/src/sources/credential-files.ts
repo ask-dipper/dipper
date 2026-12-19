@@ -1,17 +1,7 @@
 // The only credential bytes Dipper handles are the ones a person is saving. Status reads
 // the private note, never the settings file Pipelines uses.
 import { constants, type Stats } from "node:fs";
-import {
-  chmod,
-  lstat,
-  mkdir,
-  mkdtemp,
-  open,
-  readdir,
-  rename,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { chmod, lstat, mkdir, mkdtemp, open, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { CommandError } from "../errors.ts";
 import { encryptSettings } from "./encrypt.ts";
@@ -74,19 +64,6 @@ async function locations(settingsDir: string, file: string) {
   const before = await regularFile(key);
   await regularFile(note);
   return { group, key, note, notes, before };
-}
-
-/** Discover only needs presence. Apply the same checks without opening a key or its private note. */
-export async function credentialExists(settingsDir: string, file: string): Promise<boolean> {
-  return (await locations(settingsDir, file)).before !== undefined;
-}
-
-/** A developer may save a named key before its connection is in client.yaml. */
-export async function credentialFiles(settingsDir: string): Promise<string[]> {
-  const folder = resolve(settingsDir);
-  sharingGroup(await lstat(folder).catch(ifMissing(undefined)));
-  const entries = await readdir(folder, { withFileTypes: true }).catch(ifMissing([]));
-  return entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
 }
 
 /** A missing note is normal for an operator-provided key. */

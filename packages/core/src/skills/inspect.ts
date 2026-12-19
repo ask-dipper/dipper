@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto";
 import { mayRun, type Context } from "../command.ts";
 import { personOf } from "../access/person.ts";
-import { audienceFor, canRead } from "../discover/audience.ts";
+import { audienceFor, canRead } from "../library/audience.ts";
 import { CommandError } from "../errors.ts";
 import { builtInSkills, skillHandoff } from "./built-in.ts";
 import type { Skill } from "./file.ts";
 import { readSkills } from "./repo.ts";
 import { personalSkills } from "./personal.ts";
 import type { PersonalSkill, SkillDetail } from "./personal-schema.ts";
-import type { Versioned } from "../discover/share-schema.ts";
+import type { Versioned } from "../library/share-schema.ts";
 import { canRun } from "./repo.ts";
 
 export const managesSkills = (ctx: Pick<Context, "person">): boolean =>

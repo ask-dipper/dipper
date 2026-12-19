@@ -2,13 +2,12 @@ import {
   HealthEntries,
   reviewReasons,
   needsReview,
-  pathOf,
   type Acknowledge,
   type HealthEntry,
   type HealthFilter,
 } from "@dipper/core/browser";
 import Type from "typebox";
-import { ArrowLeft, BookOpen } from "lucide-react";
+import { NotebookText } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { run } from "../../api.ts";
@@ -195,23 +194,17 @@ export function ContextHealthPage(): ReactNode {
   const read = useCurrent(checkHealth);
   return (
     <main className="mx-auto flex w-full min-w-0 max-w-[1500px] flex-col gap-5 px-8 pt-6 pb-16">
-      <nav aria-label="Context" className="flex flex-wrap justify-between gap-2">
-        <Button variant="ghost" asChild>
-          <Link href={pathOf({ page: "discover" })}>
-            <ArrowLeft />
-            Back to Discover
-          </Link>
-        </Button>
-        <Button variant="ghost" asChild>
-          <Link href={contextPath()}>
-            <BookOpen />
-            All context
-          </Link>
-        </Button>
-      </nav>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <h1 className="text-[28px] font-bold tracking-tight">Context health</h1>
-        <ReviewDigest />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="ghost" asChild>
+            <Link href={contextPath()}>
+              <NotebookText />
+              All context
+            </Link>
+          </Button>
+          <ReviewDigest />
+        </div>
       </div>
       <p className="text-sm text-fg-2">
         Review evidence before relying on a note. Approving a suggestion doesn’t verify it.

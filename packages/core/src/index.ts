@@ -6,8 +6,6 @@ export {
   SuggestionId,
   type Approval as NoteApproval,
 } from "./notes/suggestion-schema.ts";
-export { requestSummary } from "./discover/requests.ts";
-export { Launch, Versioned as DiscoverSelection } from "./discover/share-schema.ts";
 export type { OverviewWriter } from "./notes/writer.ts";
 export type { SummaryWriter } from "./apps/summary-writer.ts";
 export { Sources, Source, Lookup as NoteLookup } from "./notes/evidence-schema.ts";

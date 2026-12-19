@@ -45,8 +45,8 @@ admins can edit it.
 6. [Check who can open the app](share-an-app.md). A brand-new app is visible
    only to you and your workspace’s admins until you share it.
 
-Starting without a chart? [Use an app template](app-templates.md), or choose
-**Apps → New app → Dashboard** and describe the dashboard you want in chat.
+Starting without a chart? Choose **Apps → New app → Dashboard** and describe
+the dashboard you want in chat.
 
 ## Add a dynamic summary
 

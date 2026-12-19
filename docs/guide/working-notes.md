@@ -26,7 +26,7 @@ you still need access to the original conversation and the data it used.
 
 2. Dipper shows the next check, a date if you gave one, and the sources it
    will remember. Read it and choose **Allow**.
-3. When you’re ready to continue, open **Discover → Context → Personal**, find
+3. From your account menu, open **Context** and filter by **Personal**. Find
    the note and choose **Resume in new chat**. You can also ask in any chat:
    “Resume my working note about Friday’s refunds.”
 

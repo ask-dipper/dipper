@@ -81,7 +81,7 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly homeMetrics?: readonly string[];
   /** The client repo, which holds apps/<id>/app.yaml. */
   readonly repoDir: string;
-  /** Private Discover and Context records, outside the client repo. */
+  /** Private skill and Context records, outside the client repo. */
   readonly libraryDir?: string;
   /** Live index of this caller’s chats. No titles or transcript content crosses this boundary. */
   readonly conversations?: () => Promise<

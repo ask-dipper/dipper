@@ -1,6 +1,6 @@
 // Access is derived for this command. A note's identifier is never a grant.
 import type { Context } from "../command.ts";
-import { included } from "../discover/audience.ts";
+import { included } from "../library/audience.ts";
 import { personOf } from "../access/person.ts";
 import { CommandError } from "../errors.ts";
 import type { NoteRecord, NoteView, NoteDetail, Revision } from "./schema.ts";

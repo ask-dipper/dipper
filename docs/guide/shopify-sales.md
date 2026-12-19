@@ -1,7 +1,7 @@
 ---
 title: Set up Shopify sales
 for: everyone
-commands: [catalogue.list, catalogue.model, metric.list, request.preview, request.send, skill.get, skill.reference, source.list, source.key.form, source.add, load.list, load.history.start, dbt.draft, dbt.edit, draft.check, draft.preview, draft.publish, cube.draft, cube.edit, query.run, home.set]
+commands: [metric.list, skill.get, skill.reference, source.list, source.key.form, source.add, load.list, load.history.start, dbt.draft, dbt.edit, draft.check, draft.preview, draft.publish, cube.draft, cube.edit, query.run, home.set]
 ---
 
 # Set up Shopify sales
@@ -16,23 +16,19 @@ day of the order or the day of the refund? Do you report revenue before or
 after discounts? Setup asks these questions, and the answers become your
 definitions.
 
-**Who can do this:** Anyone can open the model and compare its definitions with the metrics they
-already see. Setting it up, and approving later updates, takes a developer.
+**Who can do this:** Anyone can check the [metrics](metrics.md) they can see.
+A developer sets up the model and approves updates.
 
 ## Set up the model
 
-1. Open **Discover → Data models → Shopify sales**. Read the metrics it defines
-   and the ways it can group them, such as by channel or product. The page also
-   lists the setup questions and a suggested answer for each.
-2. Check that Shopify is connected. If the page says a source is missing and
-   you’re not a developer, [request developer help](discover.md#request-developer-help).
-   A developer chooses **Add key** to enter the Shopify key in Dipper’s secure
-   form, then [connects the source](connect-a-tool.md). Never paste a key into
-   chat.
-3. As a developer, choose **Set up in chat**. Dipper checks what’s already in
-   place, then asks how your team counts orders, revenue, refunds, customers and
-   products. Answer with your real rules. If finance reports refunds against
-   the refund date, say so.
+1. Open **Metrics** to check which sales numbers your team already tracks.
+   If you need more, tell a developer what’s missing and how you count it.
+2. As a developer, ask Dipper in chat to set up Shopify sales. Dipper checks
+   which sources and models you already have. If a source is missing,
+   [connect it](connect-a-tool.md). Enter keys only in the secure form.
+3. Explain how your team counts orders, revenue, refunds, customers and
+   products. For example, tell Dipper if finance counts refunds on the day
+   they’re processed.
 4. Dipper prepares drafts of the tables and metrics. Before you publish them,
    test the numbers. Pick one complete month and compare order count, net
    revenue, average order value and refund rate with Shopify’s own sales report
@@ -45,11 +41,9 @@ Reading the model changes nothing. Publishing the drafts changes the
 [reporting tables](shape-tables.md) and [metrics](make-it-chartable.md) your
 whole workspace uses, so every chart built on them follows.
 
-Later you may see **Update available**. It means your definitions differ from
-Dipper’s current standard ones. Often that’s deliberate, because you answered
-the setup questions your own way. Choose **Review update in chat** to compare
-the two, keep your team’s choices and take only the changes you want. Nothing
-changes until you approve the new drafts.
+To check for updates, ask Dipper to compare your Shopify sales model with
+the standard definitions. Some differences reflect choices your team made
+during setup. Review those choices before approving any changes.
 
 ## Troubleshooting
 
@@ -57,8 +51,5 @@ changes until you approve the new drafts.
   errors. Check [what the metric counts](metrics.md), whether both reports cover
   the same dates and time zone, and [how fresh the data is](freshness.md). Do
   this before you change a definition.
-- **There’s no Set up in chat.** Setup takes a [developer](access.md) and needs
-  chat. If you have both, ask whoever hosts your workspace to check that data
-  loading is set up.
-- **A model says Coming soon.** It’s on Dipper’s roadmap — you can see it listed
-  in **Data models**, though you can’t open or set it up yet.
+- **Setup can’t start.** Ask a [developer](access.md) to check that chat
+  and data loading are available in your workspace.

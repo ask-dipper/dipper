@@ -9,6 +9,16 @@ await vi.mock("./pages/app/app-page.tsx", () => ({
   AppPage: ({ id }: { id: string }) => <p>App {id}</p>,
 }));
 
+test("Context and Context health stand alone after the catalogue is removed", () => {
+  const routes = appRoutes(sampleSession());
+  expect(matchRoute(routes, "/discover")).toBeUndefined();
+  for (const path of ["/context", "/context-health"]) {
+    const match = matchRoute(routes, path);
+    expect(match).toBeDefined();
+    expect(match?.route.current).toBeUndefined();
+  }
+});
+
 test("opening an app keeps the page frame mounted while its code loads", async () => {
   const match = matchRoute(appRoutes(sampleSession()), "/apps/sales");
   if (match === undefined) {
