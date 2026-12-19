@@ -14,6 +14,7 @@ export interface Printed {
   readonly description: string;
   readonly mart: string;
   readonly table: string;
+  readonly sql?: string;
   /** Other marts the cube reads, joined to its own. With any, the cube is written with SQL. */
   readonly lookups: readonly StoredLookup[];
   readonly meta: Readonly<Record<string, unknown>>;
@@ -28,7 +29,7 @@ export interface Printed {
 export function printCube(cube: Printed): string {
   const { name, title, description, mart, lookups, meta, measures, dimensions, policy } = cube;
   const segments = cube.segments ?? [];
-  const reads = readsFor({ mart, table: cube.table, lookups });
+  const reads = readsFor({ mart, table: cube.table, lookups, source: cube.sql });
   const doc = new Document({
     cubes: [
       {
@@ -47,5 +48,5 @@ export function printCube(cube: Printed): string {
   const text = doc.toString({ lineWidth: 96, flowCollectionPadding: false });
   // A title is one line here, whatever it holds, so the comment can never run into the YAML.
   const also = lookups.length === 0 ? "" : `, with ${lookups.map((each) => each.mart).join(", ")}`;
-  return `# ${title.replace(/\s+/g, " ")}, on the dbt mart ${mart}${also}. Added from Dipper.\n${text}`;
+  return `# ${title.replace(/\s+/g, " ")}, on ${meta["warehouse"] === undefined ? `the dbt mart ${mart}` : cube.table}${also}. Added from Dipper.\n${text}`;
 }

@@ -5,6 +5,7 @@ import { MetricDraft } from "../metrics/draft.ts";
 import { ICON_NAME } from "@dipper/contracts";
 import { MODEL_NAME, SOURCE_NAME } from "../model/names.ts";
 import { SEGMENT_FIELDS } from "../metrics/draft-fields.ts";
+import { WarehouseInput } from "../model/warehouse-input.ts";
 import { lookupsInput } from "../model/lookups.ts";
 
 /** A cube's, member's, or mart's name. */
@@ -144,9 +145,11 @@ const Join = Type.Object(
 
 export const CubeDraft = Type.Object(
   {
+    warehouse: Type.Optional(WarehouseInput),
     mart: Type.String({
       pattern: MODEL_NAME,
-      description: "The dbt mart the cube reads, as mart.list names it, such as fct_refunds.",
+      description:
+        "For warehouse, the table name in lowercase. Otherwise the dbt mart the cube reads, as mart.list names it, such as fct_refunds.",
     }),
     name: nameIn(
       "The cube's name in queries, such as refunds for refunds.count. Left out, it is made from the title. It never changes once the cube is published.",

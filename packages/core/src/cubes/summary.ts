@@ -35,7 +35,11 @@ export const cubeDraftSummary = summaryOf(CUBE_DRAFTS, async ({ definition }, co
       ? ""
       : ` ${narrowed.join(", ")} ${narrowed.length === 1 ? "is" : "are"} for fewer groups.`;
   const keyed = key.tested ? "" : ` Cube counts its key, ${key.column}, first.`;
-  return `Adds the cube "${title}" on the dbt mart ${mart}, for ${who} to query, with ${counted(metrics.length, "metric")} and ${counted(dimensions, "dimension")}. ${description}${fewer}${keyed}`;
+  const source =
+    definition.warehouse === undefined
+      ? `the dbt mart ${mart}`
+      : `the warehouse table or view ${definition.table ?? mart}`;
+  return `Adds the cube "${title}" on ${source}, for ${who} to query, with ${counted(metrics.length, "metric")} and ${counted(dimensions, "dimension")}. ${description}${fewer}${keyed}`;
 });
 
 /**

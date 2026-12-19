@@ -1,8 +1,9 @@
 // What a cube reads: its dbt mart and, for a cube with lookups, the other marts joined to it
 // (docs/cube-conventions.md#lookups-added-from-dipper). The rest of Dipper learns a cube's columns
 // here, so a column a lookup brings reads like one of the mart's own.
-import { CommandError } from "../errors.ts";
-import { readRelations, type Mart, type MartColumn } from "../marts/dbt.ts";
+import { invalidInput } from "../errors.ts";
+import { warehouseTable, warehouseMarts, optionalMarts } from "./warehouse.ts";
+import type { Mart, MartColumn } from "../marts/dbt.ts";
 import type { Located, ModelCube } from "./model.ts";
 import type { Peer } from "./visibility.ts";
 import { declaredMartOf, lookupsIn, nameOfPicked, type StoredLookup } from "./lookups.ts";
@@ -22,7 +23,8 @@ export const unnamedMart = (cube: string): string =>
 export function tablesOf(cube: ModelCube): string[] {
   const reads = lookupsIn(cube);
   if (reads === undefined) {
-    return cube.sql_table === undefined ? [] : [cube.sql_table];
+    const table = cube.sql_table ?? warehouseTable(cube);
+    return table === undefined ? [] : [table];
   }
   return [reads.table, ...reads.lookups.map(({ table }) => table)];
 }
@@ -35,7 +37,10 @@ export function cubesOn(model: readonly Located[], mart: string): ModelCube[] {
       (cube) =>
         (lookupsIn(cube)?.lookups ?? []).some((lookup) => lookup.mart === mart) ||
         declaredMartOf(cube) === mart ||
-        `${cube.sql_table ?? ""} ${cube.sql ?? ""}`.split(/[^A-Za-z0-9_]+/).includes(mart),
+        `${cube.sql_table ?? ""} ${cube.sql ?? ""}`
+          .toLowerCase()
+          .split(/[^a-z0-9_]+/)
+          .includes(mart.toLowerCase()),
     );
 }
 
@@ -91,8 +96,9 @@ export function withLookups(
  */
 export function columnsOf(cube: ModelCube, marts: readonly Mart[]): CubeMart | undefined {
   const name = martNameOf(cube);
-  const base = marts.find((mart) => mart.name === name);
-  return base && withLookups(base, lookupsIn(cube)?.lookups ?? [], marts);
+  const [source, ...lookups] = warehouseMarts(cube);
+  const base = source ?? marts.find((mart) => mart.name === name);
+  return base && withLookups(base, lookupsIn(cube)?.lookups ?? [], [...lookups, ...marts]);
 }
 
 /** What a cube reads, for finding the other cubes that read the same columns. */
@@ -165,16 +171,18 @@ export function peersAround(model: readonly Located[], cube: ModelCube): Peer[] 
 export async function personalMartColumns(
   repoDir: string,
   cube: ModelCube,
+  reads: readonly string[],
 ): Promise<ReadonlySet<string>> {
   if (martNameOf(cube) === undefined) {
     return new Set();
   }
-  const marts = await readRelations(repoDir).catch((error: unknown) => {
-    if (error instanceof CommandError && error.code === "not_found") {
-      return [];
-    }
-    throw error;
-  });
+  const marts = await optionalMarts(repoDir);
   const columns = columnsOf(cube, marts)?.columns ?? [];
+  if (warehouseMarts(cube).length > 0) {
+    const missing = reads.find((read) => !columns.some((column) => column.name === read));
+    if (missing !== undefined) {
+      throw invalidInput(`${missing} is not a reviewed warehouse column of ${cube.name}.`);
+    }
+  }
   return new Set(columns.filter(({ pii }) => pii === true).map(({ name }) => name.toLowerCase()));
 }

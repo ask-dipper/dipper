@@ -177,6 +177,7 @@ import { guideGet, guideList } from "./commands/guides.ts";
 import { runCommands } from "./commands/runs.ts";
 import { stackGet } from "./commands/stack.ts";
 import { toolkitGet } from "./commands/toolkit.ts";
+import { warehouseCatalog } from "./commands/warehouse-catalog.ts";
 import { warehouseGet, warehouseQuery } from "./commands/warehouse.ts";
 import { browsableOn, forPerson, refusal, unknownCommand } from "./surface.ts";
 import { recorded } from "./usage/record.ts";
@@ -336,6 +337,7 @@ export const commands: readonly Command[] = [
   cubeList,
   stackGet,
   toolkitGet,
+  warehouseCatalog,
   warehouseGet,
   warehouseQuery,
   lakeMovePreview,

@@ -1,6 +1,8 @@
 // Checks a drafted cube against the client's dbt project and Cube model and works out the file
 // that adds it (concept/metrics.md#adding-a-cube): the file's text, who will see each member, and
 // what to warn about. Nothing is written here.
+import { optionalMarts, warehouseMarts } from "../model/warehouse.ts";
+import { checkFilter, warehousePlan } from "./warehouse-plan.ts";
 import { listGroups } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
@@ -152,19 +154,36 @@ async function linkedOf(
   };
 }
 
-/** The file that adds the cube. Throws when the cube can't be added as drafted. */
-export async function planCube(context: Context, draft: CubeDraft): Promise<CubePlan> {
-  const [model, marts, schemas] = await Promise.all([
+async function cubeSource(context: Context, draft: CubeDraft) {
+  const [model, dbt, schemas] = await Promise.all([
     readModel(context.repoDir),
-    readRelations(context.repoDir),
+    draft.warehouse === undefined ? readRelations(context.repoDir) : optionalMarts(context.repoDir),
     readSchemas(context.repoDir),
   ]);
   const { name, file } = await placeOf(context, model, draft);
+  const source =
+    draft.warehouse === undefined
+      ? undefined
+      : await warehousePlan(context, draft, draft.warehouse, file);
+  const marts = [...dbt, ...(source?.marts ?? [])];
+  if (source !== undefined) {
+    checkSources(marts, source.marts, model);
+  }
   const known = { tables: model.flatMap(({ cube }) => tablesOf(cube)), marts, schemas };
   const { table, looked, mart } = readingOf(context, known, draft);
+  return { model, name, file, source, marts, table, looked, mart };
+}
+
+/** The file that adds the cube. Throws when the cube can't be added as drafted. */
+export async function planCube(context: Context, draft: CubeDraft): Promise<CubePlan> {
+  const { model, name, file, source, marts, table, looked, mart } = await cubeSource(
+    context,
+    draft,
+  );
   const groups = [...new Set(draft.groups)];
   await mustBeGroups(context, groups);
   const others = peersOf(model, { name, mart: draft.mart, lookups: looked.lookups });
+  await checkFilter(context, draft, others);
   // A column another cube on its mart flags as personal data is personal here too.
   const flagged = new Set(
     mart.columns.map(({ name: column }) => column).filter((column) => peersFlag(others, column)),
@@ -183,7 +202,11 @@ export async function planCube(context: Context, draft: CubeDraft): Promise<Cube
     mart: draft.mart,
     table,
     lookups: looked.lookups,
-    meta: metaOf(draft, date),
+    meta: {
+      ...metaOf(draft, date),
+      ...(source === undefined ? {} : { warehouse: source.metadata }),
+    },
+    ...(source?.sql === undefined ? {} : { sql: source.sql }),
     measures,
     dimensions,
     segments,
@@ -280,4 +303,39 @@ function onlyCube(file: string, text: string): ModelCube {
     throw new CommandError("invalid_file", `Dipper couldn't read ${file} as a cube.`);
   }
   return found.cube;
+}
+
+/** Never replace dbt tests or undo a privacy decision from another cube's source contract. */
+function checkSources(
+  marts: readonly Mart[],
+  sources: readonly Mart[],
+  model: readonly Located[],
+): void {
+  const seen = new Set<string>();
+  for (const { name } of marts) {
+    if (seen.has(name)) {
+      throw invalidInput(
+        `Don't override existing metadata for ${name}. Use its dbt model or choose a different relation.`,
+      );
+    }
+    seen.add(name);
+  }
+  const personal = new Set(
+    model
+      .flatMap(({ cube }) => warehouseMarts(cube))
+      .flatMap((mart) =>
+        mart.columns
+          .filter((column) => column.pii === true)
+          .map((column) => `${mart.name}.${column.name}`),
+      ),
+  );
+  for (const mart of sources) {
+    for (const column of mart.columns) {
+      if (column.pii !== true && personal.has(`${mart.name}.${column.name}`)) {
+        throw invalidInput(
+          `${mart.name}.${column.name} was reviewed as personal data. Keep pii true.`,
+        );
+      }
+    }
+  }
 }

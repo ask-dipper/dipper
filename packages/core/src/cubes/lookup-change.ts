@@ -3,6 +3,7 @@
 // column a member reads can't be taken away. Nothing is written here.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { warehouseTable } from "../model/warehouse.ts";
 import { readRelations, readSchemas } from "../marts/dbt.ts";
 import type { Located } from "../model/model.ts";
 import { readersOf } from "../model/visibility.ts";
@@ -69,6 +70,12 @@ export async function planLookupChange(
   home: Located,
   asks: readonly LookupAsk[],
 ): Promise<LookupChange> {
+  if (warehouseTable(home.cube) !== undefined) {
+    throw new CommandError(
+      "conflict",
+      "Keep the reviewed warehouse SQL and lookups. Use cube.join.add to join another cube.",
+    );
+  }
   const [marts, schemas] = await Promise.all([
     readRelations(context.repoDir),
     readSchemas(context.repoDir),
