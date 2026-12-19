@@ -4,6 +4,7 @@ import { useState, useRef, type ReactNode, type DragEvent } from "react";
 import type { Api } from "../../api.ts";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
+import { Choice } from "../../inputs/fields.tsx";
 import { ActionDialog } from "../../components/action-dialog.tsx";
 
 interface Props {
@@ -216,17 +217,18 @@ function SectionHeader({ editor, section, index }: HeaderProps): ReactNode {
           patch(section, { title: event.target.value });
         }}
       />
-      <select
-        className="max-w-28 text-xs"
-        aria-label={`Sort ${section.title}`}
+      <Choice
+        className="max-w-28 px-1 text-xs"
+        label={`Sort ${section.title}`}
         value={section.sort}
-        onChange={(event) => {
-          patch(section, { sort: event.target.value === "manual" ? "manual" : "alphabetical" });
+        onChange={(value) => {
+          patch(section, { sort: value === "manual" ? "manual" : "alphabetical" });
         }}
-      >
-        <option value="alphabetical">Alphabetical</option>
-        <option value="manual">Manual</option>
-      </select>
+        options={[
+          { value: "alphabetical", label: "Alphabetical" },
+          { value: "manual", label: "Manual" },
+        ]}
+      />
       <Arrows
         label={section.title}
         index={index}
@@ -264,20 +266,18 @@ function SectionRows({ editor, section }: { editor: Editor; section: Section }):
       <span className="min-w-0 flex-1 truncate" title={title(name)}>
         {title(name)}
       </span>
-      <select
-        aria-label={`Section for ${title(name)}`}
-        className="max-w-32 truncate rounded-control border px-1 py-1 text-xs text-fg-2"
-        value={section.id}
-        onChange={(event) => {
-          set(place(sections, name, Number(event.target.value)));
+      <Choice
+        label={`Section for ${title(name)}`}
+        className="max-w-32 px-1 text-xs text-fg-2"
+        value={String(section.id)}
+        onChange={(value) => {
+          set(place(sections, name, Number(value)));
         }}
-      >
-        {editor.groups.map((group, i) => (
-          <option key={group.id} value={group.id}>
-            {group.title || `Section ${String(i + 1)}`}
-          </option>
-        ))}
-      </select>
+        options={editor.groups.map((group, i) => ({
+          value: String(group.id),
+          label: group.title || `Section ${String(i + 1)}`,
+        }))}
+      />
       {section.sort === "manual" ? (
         <Arrows
           label={title(name)}

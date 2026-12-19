@@ -18,6 +18,7 @@ export const cubeOrganize = defineCommand({
   guidance:
     "Read cube.list first. Use originalIndex from the visible list for each existing section, especially when renaming. Keep sections not being changed and pass sectionVersion as version, or initial if absent. This changes navigation, never access or the model.",
   role: "developer",
+  mcp: "developer",
   effects: "write",
   input: CubeOrganizationEdit,
   output: CubeOrganization,

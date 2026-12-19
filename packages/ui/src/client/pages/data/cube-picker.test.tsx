@@ -35,12 +35,14 @@ it("saves a manual section from the developer picker using keyboard-accessible c
   fireEvent.click(screen.getByTitle("Choose another cube"));
   fireEvent.click(await screen.findByText("Organize cubes…"));
   fireEvent.click(await screen.findByText("Add section"));
-  const change = (label: string, value: string) =>
-    fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  change("Section 1 name", "Commerce");
-  change("Sort Commerce", "manual");
-  change("Section for Orders", "0");
-  change("Section for Visits", "0");
+  fireEvent.change(screen.getByLabelText("Section 1 name"), { target: { value: "Commerce" } });
+  const choose = async (label: string, name: string) => {
+    fireEvent.keyDown(screen.getByLabelText(label), { key: "Enter" });
+    fireEvent.keyDown(await screen.findByRole("option", { name }), { key: "Enter" });
+  };
+  await choose("Sort Commerce", "Manual");
+  await choose("Section for Orders", "Commerce");
+  await choose("Section for Visits", "Commerce");
   fireEvent.click(screen.getByLabelText("Move Visits up"));
   // A concurrent change must not silently give an old draft a fresh version.
   rerender(<CubePicker {...props} list={{ ...ACME_CUBES, sectionVersion: "newer" }} api={api} />);
