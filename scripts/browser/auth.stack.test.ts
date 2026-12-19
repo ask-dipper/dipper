@@ -30,7 +30,7 @@ describe("browser real magic-link sign-in and session expiry", () => {
       isListed: async (email) => Promise.resolve(email === "sam@acme.com"),
     });
 
-    await startTestServer({ dev: true, signIn }, { ...stack, dataDir, webUrl: origin });
+    await startTestServer({ signIn }, { ...stack, dataDir, webUrl: origin });
     onTestFinished(closeServers);
 
     const browser = await chromium.launch({ env: toolEnv("chromium") });
@@ -95,7 +95,7 @@ describe("browser real magic-link sign-in and session expiry", () => {
       isListed: async (email) => Promise.resolve(email === "maya@acme.com"),
     });
 
-    await startTestServer({ dev: true, signIn }, { ...stack, dataDir, webUrl: origin });
+    await startTestServer({ signIn }, { ...stack, dataDir, webUrl: origin });
     onTestFinished(closeServers);
 
     const browser = await chromium.launch({ env: toolEnv("chromium") });

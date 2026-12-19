@@ -13,7 +13,7 @@ export interface BrowserSession {
   readonly context: BrowserContext;
   readonly origin: string;
   readonly errors: string[];
-  /** Navigates to a path on the test server with a generous timeout for Vite cold start. */
+  /** Navigates to a path on the test server. */
   goto(path?: string): Promise<void>;
   /** Switches the signed-in person for subsequent page loads and API calls. */
   signInAs(email: string): Promise<void>;
@@ -78,7 +78,7 @@ export async function copyAcmeRepo(): Promise<string> {
 }
 
 /**
- * Boots the real Dipper web server + Vite UI against the disposable Acme stack and opens a
+ * Boots the real Dipper web server + built UI against the disposable Acme stack and opens a
  * Chromium page signed in as `options.email`. Cleaned up automatically when the test ends.
  */
 export async function openBrowser(options: BrowserOptions): Promise<BrowserSession> {
@@ -98,7 +98,7 @@ export async function openBrowser(options: BrowserOptions): Promise<BrowserSessi
 
   const agent = await createAgent(stack, repoDir, dataDir, options.replies);
   const { origin } = await startTestServer(
-    { dev: true, signIn, agent },
+    { signIn, agent },
     { ...stack, repoDir, dataDir, webUrl: "http://127.0.0.1:0" },
   );
   onTestFinished(closeServers);
