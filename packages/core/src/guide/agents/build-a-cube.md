@@ -1,6 +1,7 @@
 ---
-name: build-a-cube
-description: Design a Cube model on an existing dbt mart. Profile safe sample aggregates to recommend metrics, dimensions, segments, a default date, useful joins, and access before drafting.
+description: Design a cube on a built mart, including metrics, dimensions, joins and access.
+for: developers
+commands: [cube.draft]
 ---
 
 A cube makes the rows of a mart understandable and queryable. Start with what the person
@@ -60,7 +61,12 @@ are obvious from the sample, and accept the decision to have none.
 
 ## Draft and publish
 
-1. Read the make-it-chartable guide with `docs.get` and inspect the input with
+Leave primary_key out if the mart has one column known to be unique and never empty.
+Otherwise choose the columns that together identify a row from the agreed grain and
+the mart's description. Check uniqueness in the full preview, not the sample. Ask for a
+dbt key only if no combination works. Omit table unless the draft asks for it.
+
+1. Read the make-it-chartable article with `docs.get` and inspect the input with
    `command.describe`. Use `cube.draft` for the agreed metrics, dimensions, date, lookups,
    and audience, then `draft.preview` for that version. Check its key and meaningful example
    metrics. The preview card already shows the cube's metrics, dimensions, key check, and

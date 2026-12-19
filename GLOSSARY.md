@@ -324,6 +324,10 @@ _Avoid_: suggestion, tip, prompt
 The steps of a longer job, which the agent writes in the chat as a checklist and keeps current. Each step is not started, in progress, done, failed, or waiting on the person.
 _Avoid_: task list, to-do list, checklist as a name
 
+**Agent guide**:
+Dipper's instructions for how to do a task well across brands. The agent consults them as needed, including while running a **skill**.
+_Avoid_: hidden skill, system skill
+
 **Skill**:
 A written method the agent follows when someone asks for a job the brand repeats.
 _Avoid_: playbook, template, recipe
@@ -333,7 +337,7 @@ A skill that ships with Dipper. Most work on any brand's model; a plugin is a bu
 _Avoid_: starter skill, default skill, system skill
 
 **Plugin**:
-A built-in skill folder with instructions for Dipper to set one named thing up for a brand: a data source, a subject's models and cubes, or a skill. It is a skill folder and nothing else: a `SKILL.md`, and standard files in `reference/` when it brings any. A developer runs it, and the agent follows it with the usual commands; the client owns what it makes. People read it as "Instructions for Dipper to set up" and the thing, such as Shopify sales.
+A built-in skill folder with instructions for Dipper to set one named thing up for a brand: a data source, a subject's models and cubes, or a skill. It is a skill folder and nothing else: a `SKILL.md`, and standard files in `reference/` when it brings any. A developer runs it, and the agent follows it with the usual commands; the client owns what it makes. People read it as "Instructions for Dipper to set up" and the thing.
 _Avoid_: pack, template, starter template, preset, blueprint
 
 **Extension**:

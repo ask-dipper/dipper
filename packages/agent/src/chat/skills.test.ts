@@ -11,6 +11,20 @@ import { messageText } from "../content/blocks.ts";
 import { skillBlock } from "../conversations/skill-run.ts";
 
 const shared = sharedRepoAndCube(async (repoDir) => {
+  const folder = join(repoDir, "skills", "change-brief");
+  await mkdir(folder, { recursive: true });
+  await writeFile(
+    join(folder, "SKILL.md"),
+    `---
+name: change-brief
+description: Prepare the team's change brief.
+inputs:
+  - name: change
+    prompt: What changed that you would like to understand?
+---
+Use guide.get with name investigate-a-change and check stats.anomaly.
+`,
+  );
   // A skill whose description and steps try to close their own blocks.
   await mkdir(join(repoDir, "skills", "sneaky"), { recursive: true });
   await writeFile(
@@ -85,41 +99,71 @@ describe("skills in a conversation", () => {
 
   it("runs a skill with the answers to its inputs under its name, and keeps them in the history", async () => {
     const text =
-      "/why-did-this-change\n\nWhat changed that you would like to understand?\nsales are down in the last week";
+      "/change-brief\n\nWhat changed that you would like to understand?\nsales are down in the last week";
     const { person, detail } = await send(SAM, text, (seen) => [answerAfter(seen)]);
     const [sent = ""] = person;
-    expect(sent.startsWith(`${text}\n\n<skill name="why-did-this-change"`)).toBe(true);
+    expect(sent.startsWith(`${text}\n\n<skill name="change-brief"`)).toBe(true);
     expect(detail?.history[0]).toEqual({ type: "person", text });
   });
 
   it("asks for a bare slash skill's required input before giving the model its steps", async () => {
-    const text = "/why-did-this-change";
+    const text = "/change-brief";
     const { person, detail } = await send(SAM, text, (seen) => [answerAfter(seen)]);
     const [sent = ""] = person;
     expect(sent).toContain("What changed that you would like to understand?");
     expect(sent).toContain("Ask for the missing required inputs");
     expect(sent).not.toContain("stats.anomaly");
+    expect(sent).not.toContain("investigate-a-change");
     expect(detail?.history[0]).toEqual({ type: "person", text });
   });
 
   it("gives the model the steps and input requirements for a typed slash with an inline answer", async () => {
-    const text = "/why-did-this-change sales are down this week";
+    const text = "/change-brief sales are down this week";
     const { person, detail } = await send(SAM, text, (seen) => [answerAfter(seen)]);
     const [sent = ""] = person;
     expect(sent.startsWith(`${text}\n\n<skill `)).toBe(true);
     expect(sent).toContain("What changed that you would like to understand?");
     expect(sent).toContain('"required":true');
     expect(sent).toContain("stats.anomaly");
+    expect(sent).toContain("investigate-a-change");
     expect(detail?.history[0]).toEqual({ type: "person", text });
   });
 
   it("loads input requirements with the steps when the model picks a skill", async () => {
     const { system, results } = await send(SAM, "Explain a change", (seen) => [
-      calls("run_command", { command: "skill.get", input: { name: "why-did-this-change" } }),
+      calls("run_command", { command: "skill.get", input: { name: "change-brief" } }),
+      calls("run_command", { command: "guide.get", input: { name: "investigate-a-change" } }),
       answerAfter(seen),
     ]);
     expect(system).toContain("before following any steps");
-    expect(results.join("\n")).toContain("What changed that you would like to understand?");
+    expect(results[0]).toContain("What changed that you would like to understand?");
+    expect(results[0]).toContain("investigate-a-change");
+    expect(results[1]).toContain("stats.compare");
+    expect(results[1]).toContain("event.list");
+  });
+
+  it("offers onboarding without a slash skill", async () => {
+    const { system, results } = await send(SAM, "What data can I ask about?", (seen) => [
+      calls("run_command", { command: "guide.get", input: { name: "get-started" } }),
+      answerAfter(seen),
+    ]);
+    expect(system).toContain("get-started");
+    expect(system).not.toContain("my-data:");
+    expect(results[0]).toContain("discover");
+    expect(results[0]).toContain("command.list");
+  });
+
+  it("offers analysis by name without loading a workflow on a lookup", async () => {
+    const { system, results } = await send(SAM, "How much did we sell yesterday?", (seen) => [
+      answerAfter(seen),
+    ]);
+    expect(system).toContain(
+      "For a lookup, give the requested value without adding an investigation",
+    );
+    expect(system).toContain("verify-a-number");
+    expect(system).not.toContain("Check the largest differences");
+    expect(system).not.toContain("Locate the first difference");
+    expect(results).toEqual([]);
   });
 
   it.each(["/promotion-recap", "/unknown-skill"])(

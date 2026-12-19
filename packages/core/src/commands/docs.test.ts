@@ -11,14 +11,20 @@ const editor = as("li@acme.com");
 const developer = as("omar@acme.com");
 const readOnly = { ...developer, surface: { name: "mcp", scope: "read" } } as const;
 
-it.each(["guide.list", "guide.get"])("retires %s from the catalog and dispatcher", async (name) => {
-  expect(await runCommand("command.describe", { name }, developer)).toMatchObject({
+it("keeps public articles separate from the agent's guide commands", async () => {
+  const article = { name: "build-an-app" };
+  const guide = { name: "build-a-dashboard" };
+  expect(await runCommand("guide.get", article, developer)).toMatchObject({
     ok: false,
     error: { code: "not_found" },
   });
-  expect(await runCommand(name, {}, developer)).toMatchObject({
+  expect(await runCommand("docs.get", guide, developer)).toMatchObject({
     ok: false,
-    error: { code: "unknown_command" },
+    error: { code: "not_found" },
+  });
+  expect(await runCommand("command.list", { group: "guide" }, developer)).toMatchObject({
+    ok: true,
+    result: { commands: [{ name: "guide.list" }, { name: "guide.get" }] },
   });
 });
 
@@ -67,6 +73,13 @@ describe("docs.search", () => {
     expect(exact).toHaveProperty("result.commands.0.name", "stats.cluster");
   });
 
+  it("does not advertise a removed setup plugin", async () => {
+    expect(await runCommand("docs.get", { name: "shopify-sales" }, viewer)).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+  });
+
   it.each([
     ["What can you do?", "welcome"],
     ["What is Dipper?", "welcome"],
@@ -78,7 +91,6 @@ describe("docs.search", () => {
     ["How do I get started?", "welcome"],
     ["How do I check if my data is fresh?", "freshness"],
     ["Create an app", "build-an-app"],
-    ["set up Shopify sales", "shopify-sales"],
     ["share a skill", "skills"],
     ["resume an investigation", "working-notes"],
     ["load history", "load-history"],

@@ -233,8 +233,8 @@ test("with the chat, lists each skill as an action that runs it in a new convers
 test("a skill with inputs asks them in the box, and runs only once the required ones are answered", async () => {
   listSkills.mockResolvedValueOnce([
     {
-      name: "why-did-this-change",
-      kind: "built-in",
+      name: "change-brief",
+      kind: "client",
       description: "Why a metric moved.",
       inputs: [
         {
@@ -248,9 +248,9 @@ test("a skill with inputs asks them in the box, and runs only once the required 
   ]);
   const onAsk = vi.fn();
   const box = await open(undefined, onAsk);
-  type(box, "why did");
+  type(box, "change brief");
   await waitFor(() => {
-    expect(selected()).toBe("action:skill:why-did-this-change");
+    expect(selected()).toBe("action:skill:change-brief");
   });
   fireEvent.keyDown(box, { key: "Enter" });
   const answer = await screen.findByRole("textbox", {
@@ -273,7 +273,7 @@ test("a skill with inputs asks them in the box, and runs only once the required 
   fireEvent.keyDown(period, { key: "Enter" });
   expect(onAsk).toHaveBeenCalledTimes(1);
   expect(onAsk).toHaveBeenCalledWith(
-    "/why-did-this-change\n\nWhat changed that you would like to understand?\nsales are down in the last week",
+    "/change-brief\n\nWhat changed that you would like to understand?\nsales are down in the last week",
   );
   expect(onOpenChange).toHaveBeenCalledWith(false);
 });

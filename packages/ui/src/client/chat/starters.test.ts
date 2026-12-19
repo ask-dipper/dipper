@@ -9,10 +9,10 @@ const WEEKLY = {
 };
 
 describe("the starters of an empty chat", () => {
-  it("offers a way around, a number, a look for surprises, and dark mode when no app is open", () => {
+  it("offers onboarding and data discovery without assuming a new workspace tracks sales", () => {
     expect(startersFor(HOME)).toEqual([
-      "Find me an app about sales",
-      "How many orders did we get last week?",
+      "Help me get started with Dipper",
+      "What data can I ask about?",
       "Anything unusual this week?",
       "Switch to dark mode",
     ]);
@@ -31,12 +31,18 @@ describe("the starters of an empty chat", () => {
   it("asks for one of the person's metrics, and runs one of their skills", () => {
     const named = { ...HOME, metrics: ["Net revenue", "Return rate"], skills: ["weekly-review"] };
     expect(startersFor(named)).toEqual([
-      "Find me an app about sales",
+      "Help me get started with Dipper",
       "What was Net revenue last week?",
       "/weekly-review",
       "Switch to dark mode",
     ]);
     expect(startersFor({ ...named, roll: 0.15 })[1]).toBe("What was Return rate last week?");
+  });
+
+  it("also offers a tour or data discovery when apps and metrics exist", () => {
+    const where = { ...HOME, apps: ["Stock"], metrics: ["Units"], skills: ["review-context"] };
+    expect(startersFor(where)).toContain("Help me get started with Dipper");
+    expect(startersFor({ ...where, roll: 0.5 })).toContain("What data can I ask about?");
   });
 
   it("runs a skill on an app where the page leaves room for one", () => {

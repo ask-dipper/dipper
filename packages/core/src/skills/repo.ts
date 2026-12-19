@@ -10,7 +10,8 @@ import type { Context } from "../command.ts";
 import { ifMissing, type FileReport } from "../repo/files.ts";
 import { builtInSkills, inAudience, skillHandoff } from "./built-in.ts";
 import { checkSkill, skillFile, type CheckedSkill, type Skill } from "./file.ts";
-import { switchedOff, switchedOffReports } from "./switch.ts";
+import { agentGuidesFor } from "../guide/agent.ts";
+import { RETIRED_SKILLS, switchedOff, switchedOffReports } from "./switch.ts";
 
 /**
  * The most skills a client has, built-in ones included, since every description goes into each
@@ -165,6 +166,47 @@ export function canRun(
     allowed &&
     (skill.audience === undefined || inAudience(skill.audience, person))
   );
+}
+
+/** Only an existing routine may still refer to a former built-in. A client folder always
+ * takes precedence, even if the skill is invalid, disabled or private to another group. */
+export async function savedRoutineSkill(
+  context: Context,
+  name: string,
+): Promise<Skill | undefined> {
+  const skill = (await skillsFor(context)).find((item) => item.name === name);
+  const replacement = RETIRED_SKILLS.get(name);
+  if (skill !== undefined || replacement === undefined) {
+    return skill;
+  }
+  const [folder, off] = await Promise.all([
+    readSkillsFolder(context.repoDir),
+    switchedOff(context.repoDir),
+  ]);
+  if (off.includes(name) || folder.skills.some((item) => item.folder === name)) {
+    return undefined;
+  }
+  const guide = (await agentGuidesFor(context)).find((item) => item.name === replacement);
+  if (guide === undefined) {
+    return undefined;
+  }
+  return {
+    name,
+    kind: "built-in",
+    description: guide.description,
+    ...(name === "why-did-this-change" && {
+      inputs: [
+        {
+          name: "change",
+          prompt: "What changed that you would like to understand?",
+          required: true,
+        },
+      ],
+    }),
+    file: `dipper:guide/agents/${guide.name}.md`,
+    text: guide.instructions,
+    instructions: guide.instructions,
+  };
 }
 
 /** The skills the person may run here, sorted by name. A skill with problems is left out. */

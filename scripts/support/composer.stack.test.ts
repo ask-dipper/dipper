@@ -98,5 +98,5 @@ test("only a matching, one-time, trusted send can open or continue a chat", asyn
   await answer.click();
   expect(await take("skill", "Unattended")).toBe(false);
   await answer.press("Enter");
-  expect(await take("skill", "/why-did-this-change Sales")).toBe("opening");
+  expect(await take("skill", "/weekly-review Sales")).toBe("opening");
 });

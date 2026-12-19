@@ -110,8 +110,8 @@ function Recents(): ReactNode {
       <button type="button" onClick={() => chat?.ask({ text: "Returns this week?" })}>
         Ask from the page
       </button>
-      <button type="button" onClick={() => chat?.ask({ text: "/build-app" })}>
-        Build an app from the page
+      <button type="button" onClick={() => chat?.ask({ text: "/set-up-dipper" })}>
+        Set up Dipper from the page
       </button>
     </>
   );

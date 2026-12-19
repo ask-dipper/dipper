@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { describe, it, expect } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { messageOf, setUp } from "../test/sources.ts";
-import { referenceOf, renderDbt } from "../skills/reference.ts";
 
 const orders = { source: "shopify_orders" };
 
@@ -35,14 +34,12 @@ describe("protecting sources used by models", () => {
   });
   it("recognises a locally edited install even if every direct staging read has changed", async () => {
     const { context, repoDir, clientYaml } = await setUp();
-    const reference = await referenceOf("shopify-sales");
-    if (!reference) {
-      throw new Error("Missing Shopify reference");
-    }
-    for (const { path } of renderDbt(reference, { sql: "duckdb", staging: "ref" })) {
-      if (path.endsWith(".sql")) {
-        await model(repoDir, path, "select 1 as customised");
-      }
+    for (const file of ["dim_customers", "dim_products", "fct_orders", "fct_sales"]) {
+      await model(
+        repoDir,
+        `transform/models/marts/shopify_sales/${file}.sql`,
+        "select 1 as customised",
+      );
     }
     const blocked = await runCommand("source.remove", orders, context);
     expect(blocked).toMatchObject({ ok: false, error: { code: "conflict" } });

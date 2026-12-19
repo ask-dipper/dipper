@@ -150,8 +150,8 @@ const SKILLS = [
     about: "Review last week's business against the week before and the same week last year.",
   },
   {
-    title: "Why did this change",
-    hint: "/why-did-this-change",
+    title: "Change brief",
+    hint: "/change-brief",
     about: "Look into why a metric moved.",
   },
 ];
@@ -226,11 +226,11 @@ function HomeTile({ shown = false }: { readonly shown?: boolean }): ReactNode {
           <TrendingUpIcon aria-hidden="true" className="size-4" />
           Refund rate
         </span>
-        <span className="text-[36px] leading-none font-extrabold tracking-tight">7.5%</span>
+        <span className="text-[28px] leading-none font-bold tracking-tight tabular-nums">7.5%</span>
         <span className="text-[12.5px] text-fg-2">Up 5.1 pts vs. previous period</span>
         <button
           type="button"
-          title="Sends “/why-did-this-change” about Refund rate"
+          title="Asks “Why did the refund rate change?”"
           className={`absolute inset-x-3 bottom-2 flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-left text-[12.5px] text-fg-2 hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/tile:opacity-100 ${shown ? "opacity-100" : "opacity-0"}`}
         >
           Why did this change?

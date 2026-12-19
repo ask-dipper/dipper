@@ -2,7 +2,7 @@
 import {
   ceilingMessage,
   CommandError,
-  skillsFor,
+  savedRoutineSkill,
   type Context,
   type Routine,
   type RoutineRunner,
@@ -117,7 +117,7 @@ async function resolveSkill(
   if (routine.skill === null) {
     return { ok: true, skill: undefined };
   }
-  const skill = (await skillsFor(as)).find(({ name }) => name === routine.skill);
+  const skill = await savedRoutineSkill(as, routine.skill);
   return skill === undefined
     ? { ok: false, error: `The skill ${routine.skill} is no longer available.` }
     : { ok: true, skill };

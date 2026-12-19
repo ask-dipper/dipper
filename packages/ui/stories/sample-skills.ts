@@ -16,8 +16,8 @@ export const ACME_SKILLS: readonly SkillSummary[] = [
       "Review last week's business against the week before and the same week last year, with the biggest movers and the events in range. Use when someone asks how last week went or for a weekly review.",
   },
   {
-    name: "why-did-this-change",
-    kind: "built-in",
+    name: "change-brief",
+    kind: "client",
     description:
       "Look into why a metric moved. Checks whether the change is unusual, looks for events in range, and splits it by the dimensions the model offers. Use when someone asks why a number went up or down.",
     inputs: [

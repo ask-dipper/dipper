@@ -1,7 +1,12 @@
 ---
-name: build-app
-description: Draft a new app with the person, starting from what they want to see, then check it, and publish and open it when they ask. Use when someone asks to build, make, or set up an app, a dashboard, or a report.
+description: Design, draft and verify a dashboard, report or chart app.
+for: editors
+commands: [app.create, app.edit, app.check]
 ---
+
+Start with the decision the reader needs to make. For a live grid with formulas or
+editable assumptions, use `guide.get` with name build-a-spreadsheet instead. Don't
+create a second app to make a small change to an existing one.
 
 1. Start from what the person asked to see. If they already named the numbers or the question,
    ask nothing and go on. If not, ask what they want to see or track. Ask one question at a
@@ -18,7 +23,7 @@ description: Draft a new app with the person, starting from what they want to se
    { "name": "app.edit" }, substituting the command's name. For component.add or component.update, include op, type and optionally field to look up a setting before editing. `command.list` with
    { "group": "app" } lists the app commands. Use each command's own tool when it has one.
    For other commands use run_command in Dipper chat, or run_read_command or run_write_command
-   in an external assistant, according to the command's effect. This skill needs permission to
+   in an external assistant, according to the command's effect. This workflow needs permission to
    make changes. If the connection only reads, ask the person to continue in Dipper chat or
    reconnect with permission to make changes before drafting.
 6. Create the draft with `app.create`: { "app": "the-app-id", "title": "The app's title" }. The
@@ -29,9 +34,9 @@ description: Draft a new app with the person, starting from what they want to se
    For a sketch that appears one tile at a time, send one `app.edit` call per tile. Without at,
    a tile takes the first free place at its usual size: 4 columns by 8 rows for a plain KPI,
    12 by 22 for a chart or table. For a custom row, set at on each component.add op,
-   alongside component. Count columns and rows from zero. For driver trees, use one row per
-   period. Keep the date filter and comparison but omit dimensions and granularity. Compute
-   ratios from period totals, not from daily rates.
+   alongside component. Count columns and rows from zero. Before designing a driver tree,
+   use `guide.get` with name build-a-driver-tree. For filter connections or segment
+   controls use name work-with-filters.
 8. Read what came back. Each change returns check, with each component's state. Fix a failed
    component with a component.update op, or take the change back with `app.draft.undo`, and
    check again with `app.check`: { "app": "the-app-id", "draft": true }. Review each component's
@@ -68,6 +73,17 @@ description: Draft a new app with the person, starting from what they want to se
 13. In Dipper chat and external assistants, once the person is happy with the result, offer
     to share the app with `app.set`.
 
+## Check that the numbers mean the same thing
+
+- Check that the date basis, currency, units and level of detail agree across tiles.
+  Don't compare a partial month to a full month without saying so. If the data stops
+  yesterday, distinguish the latest complete day from today's partial result.
+- Test a shared filter with a value that changes the results. Read `app.filters` on
+  the draft and identify the cards it leaves unchanged. Don't assume every dataset
+  accepts the same field. A missing value is not a zero.
+- If a metric is missing, explain what's unavailable rather than silently substituting
+  another definition. Building a new data source is a separate decision.
+
 ## Dynamic summaries
 
 For commentary that stays current, add a dynamic_summary component with a short
@@ -99,7 +115,8 @@ private values into the prompt; app readers see it.
 - **Does each row use the space well?** Aim for 12 columns: three KPIs at 4 each, four at 3,
   two equal charts at 6 each, or an 8-column trend beside a 4-column ranking. Align tops and
   heights. Widen a crowded chart rather than adding a filler tile or squeezing its labels.
-- **Does the chart fit the question?** Use a line for change over time, bars from zero for
+- **Does the chart fit the question?** For a difficult choice read `guide.get` with
+  name choose-a-visualisation. Use a line for change over time, bars from zero for
   comparing categories or discrete totals, and a table for exact values. Sort rankings by
   value but keep dates in order. Stack only parts that add to a total; use percent: true
   for shares. Use scatter to see how two numeric measures vary together.

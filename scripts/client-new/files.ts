@@ -284,8 +284,8 @@ the Cube model in \`model/\`. \`toolkit.env\` pins the Pipelines release the cli
 
 It starts with no source or mart, and with two cubes. \`model/cubes/coverage.yml\` lets Dipper say
 how fresh the data is once a load has run. \`model/cubes/calendar.yml\` has one row per day, and
-Dipper joins each cube with a date to it. A developer can run a plugin, such as /shopify-sales, to
-add its marts and cubes.
+Dipper joins each cube with a date to it. A developer can ask Dipper to build reporting tables
+and define metrics on them.
 ${warehouse === "ducklake" ? "\nStart Pipelines' DuckLake stack before Dipper. Match the lake volume and network in `.env` to\nthat stack and use its read-only catalog login.\n" : ""}
 Secrets stay out of git: \`.env\` here for Cube and Dipper (\`.env.example\`), and Pipelines' own
 env file and source settings folder on the machine that runs the loads.

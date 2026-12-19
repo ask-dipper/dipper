@@ -1,4 +1,4 @@
-# The Shopify sales plugin's tables (concept/plugins.md): what each is, what every column means, and
+# Acme's Shopify reporting tables: what each is, what every column means, and
 # the checks that keep its amounts in step with Shopify's sales report. Each model declares its
 # grain and key, and each column its type and meaning, as Pipelines' checks ask of a client's marts.
 models:

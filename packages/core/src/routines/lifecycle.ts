@@ -96,11 +96,15 @@ export async function updateRoutine(
   }
   const now = context.now();
   const timing = updatedTiming(existing, changes, now);
-  const content = await validateContent(context, {
-    prompt: changes.prompt === undefined ? existing.prompt : changes.prompt,
-    skill: changes.skill === undefined ? existing.skill : changes.skill,
-    skillInputs: updatedInputs(existing, changes),
-  });
+  const content = await validateContent(
+    context,
+    {
+      prompt: changes.prompt === undefined ? existing.prompt : changes.prompt,
+      skill: changes.skill === undefined ? existing.skill : changes.skill,
+      skillInputs: updatedInputs(existing, changes),
+    },
+    existing.skill,
+  );
   const settings: RoutineSettings = {
     name: (changes.name ?? existing.name).trim(),
     ...timing,

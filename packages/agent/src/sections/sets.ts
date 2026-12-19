@@ -82,6 +82,7 @@ export const SHARED_GROUPS: readonly string[] = [
   "warehouse",
   "stack",
   "docs",
+  "guide",
   "usage",
   "view",
   "command",
