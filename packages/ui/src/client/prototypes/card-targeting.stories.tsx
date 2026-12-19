@@ -435,11 +435,11 @@ function Mapping({
           </button>
         ) : null}
       </div>
-      <div className="relative rounded-control border bg-card px-2 py-1.5">
+      <div className="rounded-control border bg-card px-2 py-1.5">
         {editor && available.length > 1 ? (
           <Choice
             label={`Field for ${card?.title ?? "card"}`}
-            className="w-full"
+            className="w-full border-transparent bg-transparent px-0"
             value={value}
             options={available.map((field) => ({ label: field, value: field }))}
             onChange={update}

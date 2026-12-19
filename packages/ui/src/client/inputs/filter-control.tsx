@@ -193,7 +193,7 @@ function Operator({
   return (
     <Choice
       label="Filter operator"
-      className="h-7 max-w-full rounded-chip border-transparent bg-hover px-2.5 text-[13px] font-medium"
+      className="h-7 min-h-7 max-w-full rounded-chip border-transparent bg-hover px-2.5 text-[13px] font-medium"
       value={current.op === "saved" ? first.op : current.op}
       options={list.map(({ op, label }) => ({
         label,
