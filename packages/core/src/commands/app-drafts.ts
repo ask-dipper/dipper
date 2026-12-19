@@ -27,7 +27,7 @@ import {
 } from "../apps/drafts/schema.ts";
 import { checkPicker, filterCatalog } from "./app-filters.ts";
 import { checkApp } from "../apps/check.ts";
-import { AppOp, AppId, Title, segmentOptions } from "@dipper/contracts";
+import { AppOp, MAX_APP_EDIT_OPS, AppId, Title, segmentOptions } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { pathOf } from "../web/view.ts";
@@ -205,7 +205,11 @@ export const appEdit = defineCommand({
   example: { app: "weekly-sales", ops: [{ op: "layout.resize", id: "rev", w: 4 }] },
   description: `Applies edits in order to an app's draft, starting one if needed. If any edit leaves the app invalid, nothing is saved. For shared defaults and card filters, read app.filters then use the filter configuration op with name, optional set and connections (card, source, field or null to disconnect). Returns the draft and a review link. ${WHO}`,
   input: Type.Object(
-    { app: AppId, version: Version, ops: Type.Array(AppOp, { minItems: 1, maxItems: 100 }) },
+    {
+      app: AppId,
+      version: Version,
+      ops: Type.Array(AppOp, { minItems: 1, maxItems: MAX_APP_EDIT_OPS }),
+    },
     strict,
   ),
   output: EditedApp,

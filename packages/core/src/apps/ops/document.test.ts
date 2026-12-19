@@ -89,6 +89,18 @@ describe("document apps and block ops", () => {
     ).toBe(true);
   });
 
+  it("replaces the expected block list atomically and refuses stale selections", () => {
+    const blocks = Array.from({ length: 200 }, (_, i) => ({
+      id: `b${String(i)}`,
+      type: "text" as const,
+      text: String(i),
+    }));
+    const op = { op: "document.block.replace" as const, expected: ["intro", "rev_block"], blocks };
+    const full = apply(DOC_YAML, op);
+    expect(parseDocument(full).toJS()).toMatchObject({ document: { blocks } });
+    expect(() => apply(full, op)).toThrow("changed");
+  });
+
   it("adds, updates, moves, and removes blocks in a document", () => {
     const added = apply(DOC_YAML, {
       op: "document.block.add",

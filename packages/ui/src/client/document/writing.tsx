@@ -439,7 +439,11 @@ function useDebouncedCommit(text: string, onCommit: (value: string) => void) {
     },
     [],
   );
-  return { clearTimer, flush, schedule, markSaved };
+  function discard(): void {
+    clearTimer();
+    pending.current = undefined;
+  }
+  return { discard, flush, schedule, markSaved };
 }
 
 function FormatToolbar({
@@ -547,13 +551,13 @@ function handleBackspaceKey(
   skipZeroWidthOnBackspace(root);
   if (props.onUnwrap !== undefined && isCaretAtStart(root)) {
     event.preventDefault();
-    save.clearTimer();
+    save.discard();
     props.onUnwrap(serializeWriting(root));
     return;
   }
   if (serializeWriting(root) === "" && props.onRemoveEmpty !== undefined) {
     event.preventDefault();
-    save.clearTimer();
+    save.discard();
     props.onRemoveEmpty();
   }
 }
@@ -609,7 +613,7 @@ function handleHistoryKey(
   if (action === "undo" && props.onUndo !== undefined) {
     event.preventDefault();
     event.stopPropagation();
-    save.clearTimer();
+    save.discard();
     const current = serializeWriting(event.currentTarget);
     props.onUndo(current !== props.text ? current : undefined);
     return true;
@@ -617,8 +621,9 @@ function handleHistoryKey(
   if (action === "redo" && props.onRedo !== undefined) {
     event.preventDefault();
     event.stopPropagation();
-    save.clearTimer();
-    props.onRedo();
+    if (props.onRedo()) {
+      save.discard();
+    }
     return true;
   }
   return false;
@@ -740,7 +745,7 @@ function handleWritingChanged(
   if (props.onTransform !== undefined) {
     const transform = matchBlockShortcut(serializeWriting(root));
     if (transform !== undefined) {
-      save.clearTimer();
+      save.discard();
       props.onTransform(transform);
       return;
     }

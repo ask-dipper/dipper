@@ -59,7 +59,7 @@ function starterEntry(title: string): string {
         }}
       >
         <h1 style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 600, letterSpacing: "-0.02em" }}>
-          ${JSON.stringify(title).slice(1, -1)}
+          {${JSON.stringify(title)}}
         </h1>
         <p style={{ margin: 0, fontSize: 14, color: "var(--theme-text-2)" }}>
           Ask Dipper to build your custom interface, datasets, and shared tables.

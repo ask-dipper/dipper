@@ -135,7 +135,13 @@ function useAllSelectedKeys(
     if (!active) {
       return undefined;
     }
+    // Selecting the document blurs the writing field. Only handle events while focus stays there.
+    const ownsEvent = (event: Event) =>
+      !(event.target instanceof Element) || event.target === document.body;
     const onKeyDown = (event: KeyboardEvent): void => {
+      if (!ownsEvent(event)) {
+        return;
+      }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a") {
         event.preventDefault();
       } else if (event.key === "Backspace" || event.key === "Delete") {
@@ -148,10 +154,16 @@ function useAllSelectedKeys(
       }
     };
     const onCopy = (event: ClipboardEvent): void => {
+      if (!ownsEvent(event)) {
+        return;
+      }
       event.preventDefault();
       event.clipboardData?.setData("text/plain", blocksToMarkdown(blocks));
     };
     const onCut = (event: ClipboardEvent): void => {
+      if (!ownsEvent(event)) {
+        return;
+      }
       event.preventDefault();
       event.clipboardData?.setData("text/plain", blocksToMarkdown(blocks));
       onDismiss();
@@ -160,11 +172,13 @@ function useAllSelectedKeys(
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("copy", onCopy);
     window.addEventListener("cut", onCut);
+    window.addEventListener("focusin", onDismiss);
     window.addEventListener("mousedown", onDismiss);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("copy", onCopy);
       window.removeEventListener("cut", onCut);
+      window.removeEventListener("focusin", onDismiss);
       window.removeEventListener("mousedown", onDismiss);
     };
   }, [active, blocks, onClearAll, onDismiss]);

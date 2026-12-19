@@ -5,7 +5,7 @@ import { strict } from "../strict.ts";
 import { Component } from "./kinds/index.ts";
 import { Name } from "./kinds/parts.ts";
 
-const MAX_DOCUMENT_BLOCKS = 200;
+export const MAX_DOCUMENT_BLOCKS = 200;
 const MAX_BLOCK_TEXT = 20_000;
 const MAX_HEADING_TEXT = 240;
 

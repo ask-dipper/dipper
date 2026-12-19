@@ -133,7 +133,7 @@ export { AxisEnds, YAxis, scaleProblems } from "./apps/kinds/y-axis.ts";
 export { COLORS, Color, ICONS, Icon, lookOf } from "./apps/look.ts";
 export type { Look } from "./apps/look.ts";
 export { FilterPicker } from "./apps/filter-picker.ts";
-export { AppOp } from "./apps/ops/schema.ts";
+export { AppOp, MAX_APP_EDIT_OPS } from "./apps/ops/schema.ts";
 export type { Request } from "./apps/ops/schema.ts";
 export {
   COLUMNS,
