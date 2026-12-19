@@ -54,7 +54,7 @@ export function MetricsPage({ api = dipperApi }: MetricsPageProps): ReactNode {
     shown.state === "loaded" ? areasOf(listedMetrics(shown.value.metrics, showingUnlisted)) : [];
   const drafting = useDrafting({ api, load: shown, browse, notify: showToast });
   if (shown.state === "loading") {
-    return <Dipping />;
+    return <Dipping label="Opening Metrics…" />;
   }
   const { list, detail } = partsOf(shown, browse, setEditing, drafting);
   return (

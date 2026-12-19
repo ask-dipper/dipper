@@ -1,5 +1,5 @@
-// Fill the available page beside the chat and below the bars. Before the shell mounts,
-// the whole viewport is available instead.
+// Page loading (concept/interface.md, “One bird per area of the screen”). Before the shell
+// mounts the whole viewport is available. Bird handles reduced motion (DESIGN.md, Stillness Rule).
 import type { ReactNode } from "react";
 import { Bird } from "../brand/bird.tsx";
 
