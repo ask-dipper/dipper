@@ -1,5 +1,5 @@
 // Browser E2E: Home, Apps, filtering, Data, Settings, and role/group access boundaries against
-// the real web server, Vite UI, and Acme's live Cube.
+// the real web server, built UI, and Acme's live Cube.
 import { describe, expect, test } from "bun:test";
 import { openBrowser } from "../test/browser.ts";
 

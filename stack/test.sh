@@ -95,6 +95,9 @@ with open_lake(Path(argv[1])) as lake:
   if [[ ${1:-} == --experiment ]]; then
     DIPPER_TYPESAFE_API_KEY=$experiment_key node scripts/evals/experiment.ts --worker "$2"
   else
+    # Browser tests share a finished UI bundle instead of racing Vite's dependency
+    # optimizer when parallel test servers start with a cold cache.
+    pnpm --filter @dipper/ui exec vite build
     CI=1 pnpm exec node scripts/checks/run-tests.ts "$@"
   fi
 }
