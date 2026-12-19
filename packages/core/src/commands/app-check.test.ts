@@ -1,7 +1,7 @@
 // app.check says what each component of an app would show, so whoever changed it sees a component
 // that no longer draws (concept/agent-runtime.md#checking-an-edit).
 import { beforeEach, describe, expect, it } from "bun:test";
-import { failed } from "./client-repo.ts";
+import { failed, logOf } from "./client-repo.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 
 const fake = salesCube();
@@ -38,6 +38,232 @@ const pointAt = (field: string) => ({
   op: "component.update",
   id: "margin",
   set: { dataset: "rounded", field },
+});
+
+describe("verification against the draft's numbers", () => {
+  const run = async (name: string, input: object) =>
+    repo.run("li@acme.com", name, { app: "sales", ...input });
+  const draft = { draft: true, components: ["orders"] };
+  const expected = [{ component: "orders", current: 60 }];
+
+  it("reports the displayed subtotal, then a match only after correcting the binding, without publishing", async () => {
+    const history = await logOf(repo.repoDir);
+    const byRegion = {
+      op: "dataset.add",
+      name: "regional",
+      dataset: {
+        source: "derived",
+        sql: "SELECT orders_count / 4 AS n FROM totals UNION ALL SELECT orders_count * 3 / 4 AS n FROM totals ORDER BY n",
+      },
+    };
+    const use = (dataset: string, field: string) => ({
+      op: "component.update",
+      id: "orders",
+      set: { dataset, field },
+    });
+    const reply = { ...totals, data: [{ "orders.count": "60" }] };
+    expect(await run("app.edit", { ops: [byRegion, use("regional", "n")] })).toMatchObject({
+      ok: true,
+    });
+    fake.replies.push(reply);
+    expect(await run("app.check", { ...draft, expected })).toMatchObject({
+      ok: true,
+      result: {
+        components: [
+          {
+            state: "drawn",
+            shows: [["n"], ["15"]],
+            rows: 2,
+            warnings: [expect.stringContaining("first row")],
+          },
+        ],
+        verification: {
+          checks: [
+            {
+              status: "mismatch",
+              expected: expected[0],
+              actual: { dataset: "regional", field: "n", current: 15 },
+            },
+          ],
+        },
+      },
+    });
+    expect(await run("app.edit", { ops: [use("totals", "orders.count")] })).toMatchObject({
+      ok: true,
+    });
+    fake.replies.push(reply);
+    expect(await run("app.check", { ...draft, expected })).toMatchObject({
+      result: { verification: { checks: [{ status: "match", actual: { current: 60 } }] } },
+    });
+    expect(await logOf(repo.repoDir)).toEqual(history);
+    expect(await run("app.draft.get", {})).toMatchObject({ ok: true, result: { version: 2 } });
+  });
+
+  it("compares unrounded values and the KPI's own comparison, not the formatted text", async () => {
+    const set = { format: { decimals: 0 }, compare: { label: "budget", value: 1300 } };
+    await run("app.edit", { ops: [{ op: "component.update", id: "margin", set }] });
+    fake.replies.push(totals);
+    const check = (current: number, comparison: number) => ({
+      component: "margin",
+      current,
+      comparison,
+    });
+    expect(
+      await run("app.check", {
+        draft: true,
+        components: ["margin"],
+        expected: [
+          check(1234.5, 1300),
+          check(1235, 1300),
+          check(1234.5, 1400),
+          { component: "margin", current: 1234.5 },
+        ],
+      }),
+    ).toMatchObject({
+      result: {
+        components: [{ shows: [["COGS"], ["$1,235"]] }],
+        verification: {
+          checks: [
+            { status: "match", actual: { current: 1234.5, comparison: 1300, compare: "budget" } },
+            { status: "mismatch" },
+            { status: "mismatch" },
+            { status: "unverified" },
+          ],
+        },
+      },
+    });
+    expect(fake.queries).toHaveLength(1);
+  });
+
+  async function addComparedCards() {
+    fake.members.set("everyone", [
+      { name: "orders.count", kind: "measure" },
+      { name: "orders.channel", kind: "dimension" },
+      { name: "orders.ordered_at", kind: "dimension", type: "time" },
+    ]);
+    const range = {
+      operator: "between",
+      start: "2026-03-07",
+      end: "2026-03-08",
+      compare: "previous_period",
+    };
+    const dataset = {
+      measures: ["orders.count"],
+      compare: true,
+      timeDimension: { dimension: "orders.ordered_at", dateRange: "$range" },
+      filters: [{ member: "orders.channel", operator: "equals", values: ["$channel"] }],
+    };
+    const root = { id: "count", dataset: "chosen", field: "orders.count" };
+    expect(
+      await run("app.edit", {
+        ops: [
+          { op: "input.add", name: "range", input: { type: "date_range", default: range } },
+          {
+            op: "input.add",
+            name: "channel",
+            input: { type: "select", options: ["web", "pos"], default: "pos" },
+          },
+          { op: "dataset.add", name: "chosen", dataset },
+          { op: "component.update", id: "orders", set: { dataset: "chosen" } },
+          { op: "component.add", component: { id: "tree", type: "driver_tree", root } },
+        ],
+      }),
+    ).toMatchObject({ ok: true });
+    return range;
+  }
+
+  it("never verifies just the current value when the requested comparison is unavailable", async () => {
+    await addComparedCards();
+    const range = { operator: "in_next", count: 2, unit: "day", compare: "previous_period" };
+    fake.replies.push(totals);
+    const cards = ["orders", "tree"];
+    expect(
+      await run("app.check", {
+        draft: true,
+        components: cards,
+        inputs: { range },
+        expected: cards.map((component) => ({ component, current: 6 })),
+      }),
+    ).toMatchObject({
+      result: {
+        verification: {
+          checks: cards.map(() => ({
+            status: "unverified",
+            actual: { current: 6, comparison: null },
+          })),
+        },
+      },
+    });
+  });
+
+  it("uses the draft's filtered periods for a KPI and a tree node, sharing their reads", async () => {
+    const range = await addComparedCards();
+    const reply = (query: unknown) => ({
+      ...totals,
+      data: [{ "orders.count": JSON.stringify(query).includes(range.start) ? "20" : "10" }],
+    });
+    fake.replies.push(reply, reply);
+    const actual = {
+      dataset: "chosen",
+      current: 20,
+      comparison: 10,
+      compare: "previous_period",
+      dates: { periods: [{ first: range.start, last: range.end }] },
+      comparisonDates: { periods: [{ first: "2026-03-05", last: "2026-03-06" }] },
+    };
+    expect(
+      await run("app.check", {
+        draft: true,
+        components: ["orders", "tree"],
+        inputs: { channel: "web" },
+        expected: [
+          { component: "orders", current: 20, comparison: 10 },
+          { component: "tree", node: "count", current: 20, comparison: 8 },
+          { component: "tree", node: "hidden", current: 20 },
+        ],
+      }),
+    ).toMatchObject({
+      result: {
+        verification: {
+          inputs: { channel: "web", range },
+          timezone: "America/New_York",
+          checks: [
+            { status: "match", actual },
+            { status: "mismatch", actual },
+            { status: "unverified" },
+          ],
+        },
+      },
+    });
+    expect(fake.queries).toHaveLength(2);
+    for (const query of fake.queries) {
+      expect(query).toMatchObject({
+        filters: [{ member: "orders.channel", operator: "equals", values: ["web"] }],
+        timezone: "America/New_York",
+      });
+    }
+  });
+
+  it("does not fall back to the published app or call a failed preview a match", async () => {
+    expect(await run("app.check", { ...draft, expected })).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+    await run("app.edit", { ops: [rounded, pointAt("missing")] });
+    fake.replies.push(totals);
+    expect(
+      await run("app.check", {
+        draft: true,
+        components: ["margin"],
+        expected: [{ component: "margin", current: 1234.5 }],
+      }),
+    ).toMatchObject({
+      result: {
+        components: [{ state: "failed" }],
+        verification: { checks: [{ status: "unverified" }] },
+      },
+    });
+  });
 });
 
 describe("app.check", () => {
@@ -419,6 +645,32 @@ describe("app.check", () => {
     expect(
       await repo.run("li@acme.com", "app.check", { app: "sales", components: ["nope"] }),
     ).toEqual(failed("not_found", "App sales has no component nope."));
+  });
+
+  it("rejects multiple period rows in a draft tree instead of showing the first", async () => {
+    const component = {
+      id: "tree",
+      type: "driver_tree",
+      root: { id: "count", dataset: "totals", field: "orders.count" },
+    };
+    await repo.run("li@acme.com", "app.edit", {
+      app: "sales",
+      ops: [{ op: "component.add", component }],
+    });
+    fake.replies.push({ ...totals, data: [{ "orders.count": "4" }, { "orders.count": "16" }] });
+    const checked = await repo.run("li@acme.com", "app.check", {
+      app: "sales",
+      draft: true,
+      components: ["tree"],
+    });
+    expect(checked).toMatchObject({
+      ok: true,
+      result: {
+        components: [
+          { state: "failed", problem: "Remove grouping. Use one total per period for totals." },
+        ],
+      },
+    });
   });
 
   it("checks a driver_tree component's visible nodes and fails when a node fails", async () => {

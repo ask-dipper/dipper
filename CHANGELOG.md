@@ -12,6 +12,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Dipper uses the same rules to list and start loads. A Dagster job can declare `analytics/job-role` as `load` or `build`; other roles stay out of Loads even with a schedule. Existing stacks can keep their current tags. Upgrade step: none.
 
+- Breaking: Driver trees now reject grouped or incomplete results instead of showing the first row as a period total. Upgrade step: for affected trees, keep the date filter and comparison but remove dimensions and time granularity. Calculate rates from period totals.
+
+- Chat can compare a draft’s KPI and driver values with independent totals without publishing. `app.check` accepts `expected` values and reports mismatches before display rounding. Upgrade step: none.
+
 - Ask about a bar or dated line point on charts built from derived datasets. Chat keeps the selected series, date or category, and filters. Upgrade step: none.
 
 - Breaking: Removed Discover, its catalogue and Library, and the `catalogue.*`, `collection.*`, `connector.get`, `example.*`, `question.*`, `request.*` and `template.*` commands. The `discover` search command still works. Open Context from the account menu. Upgrade step: before upgrading, copy any saved questions, examples, templates, collection checklists and notes attached to them that you still need. Stored records stay in place, but the app can no longer open them. Remove calls to retired commands, `page: "discover"` from `view.open`, `thing: "discover"` from `home.offer.mark`, and the `preview` field from chat messages. Reload the app.

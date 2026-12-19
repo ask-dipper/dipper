@@ -29,14 +29,23 @@ description: Draft a new app with the person, starting from what they want to se
    For a sketch that appears one tile at a time, send one `app.edit` call per tile. Without at,
    a tile takes the first free place at its usual size: 4 columns by 8 rows for a plain KPI,
    12 by 22 for a chart or table. For a custom row, set at on each component.add op,
-   alongside component. Count columns and rows from zero.
+   alongside component. Count columns and rows from zero. For driver trees, use one row per
+   period. Keep the date filter and comparison but omit dimensions and granularity. Compute
+   ratios from period totals, not from daily rates.
 8. Read what came back. Each change returns check, with each component's state. Fix a failed
    component with a component.update op, or take the change back with `app.draft.undo`, and
    check again with `app.check`: { "app": "the-app-id", "draft": true }. Review each component's
    warnings. Fix raw labels, excessive precision and inconsistent formats. Verify missing units
    against the metric or SQL before setting formats: a ratio isn't always a percent. Keep deliberate
-   differences the person requested. Then read the draft with
+   differences the person requested. Read the draft with
    `app.draft.get`: { "app": "the-app-id" }. Its problems must be empty, and keep its version.
+   Before reporting a match, check the draft itself. A preview opening or branches adding up
+   isn't enough. Give `app.check` draft: true, the same inputs and expected values from an
+   independent calculation, such as [{"component":"headline","current":60,"comparison":45}].
+   Name a visible driver with node. Check dates, time zone, filters and comparison, and use
+   unrounded numbers. For other charts read the bound fields with `dataset.run` on the draft.
+   Report both sides of a mismatch. Fix it only when authorized and recheck the changed draft.
+   Say what remains unverified if a value isn't available. Never publish to verify.
 9. Review the draft against the quality checklist. Fix any misses and repeat step 8 after edits.
    Show the person the draft and explain who can see it. For a visual review before publishing,
    ask them to paste a screenshot of the draft. Dipper can only capture published apps.

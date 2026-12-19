@@ -324,6 +324,25 @@ describe("DriverTree component", () => {
     expect(screen.queryByText(/^was /)).toBeNull();
   });
 
+  it("shows how to fix a grouped node even when its limit hides the other rows", async () => {
+    const app = treeApp();
+    const paid = { measures: [REV], dimensions: ["orders.channel"], limit: 1 };
+    const runDataset: Api["runDataset"] = async (_app, dataset) =>
+      Promise.resolve(dataset === "paid" ? scalarResult(4, 8) : scalarResult(20, 10));
+    render(
+      <AppView
+        app={{ ...app, datasets: { ...app.datasets, paid } }}
+        theme={THEME}
+        weekStart="monday"
+        timezone="America/New_York"
+        api={fakeApi({ runDataset })}
+      />,
+    );
+    expect(await screen.findByText(/Remove grouping.*paid/)).toBeTruthy();
+    expect(onCards("$4.00")).toHaveLength(0);
+    expect(onCards("$20.00")).toHaveLength(2);
+  });
+
   it("isolates restricted and failed nodes and lets failed nodes retry", async () => {
     let paidAttempts = 0;
     const runDataset = vi.fn<Api["runDataset"]>(async (_app, dataset) => {
