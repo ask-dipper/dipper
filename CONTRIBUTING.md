@@ -11,10 +11,10 @@ tasks, their parent issues, assignees, labels and linked pull requests.
    Check the parent, dependencies, recent comments and linked PRs. Comment with your plan
    before starting so others know who's working on it.
 2. Read [AGENTS.md](AGENTS.md), the guide for each folder you touch and the relevant
-   [spec](CONCEPT.md). Follow the [setup instructions](README.md#run-it). Use made-up
+   [spec](CONCEPT.md). Follow the [setup instructions](DEVELOPMENT.md#run-it). Use made-up
    examples. Keep client details, data and secrets out of issues, branches, code and PRs.
 3. For a behavior change, write a failing test first. Run the
-   [applicable checks](README.md#check-it) and follow the [release policy](docs/release-policy.md).
+   [applicable checks](DEVELOPMENT.md#check-it) and follow the [release policy](docs/release-policy.md).
 4. Open a PR against `main`. Use `Closes #123` with the task number. Keep the parent open
    until the feature ships. Explain how you verified each acceptance criterion and what
    still needs checking.
