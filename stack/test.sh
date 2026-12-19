@@ -158,11 +158,11 @@ run_stack() {
 stop() {
   trap '' INT TERM HUP
   kill -TERM -- "-$worker" 2>/dev/null || true
-  # A build can outlive its shell. Give the entire process group time to
-  # stop, but don't let an unresponsive tool hold cleanup open.
-  for _ in 1 2 3 4 5; do
+  # queue.sh kills this supervisor after five seconds. Give the worker group
+  # one second to stop and leave the rest for Compose teardown.
+  for _ in {1..10}; do
     kill -0 -- "-$worker" 2>/dev/null || break
-    sleep 1
+    sleep 0.1
   done
   kill -KILL -- "-$worker" 2>/dev/null || true
   wait "$worker" || true
