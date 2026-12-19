@@ -10,7 +10,7 @@ import { at, textAt } from "./read.ts";
 const CLI = resolve(import.meta.dirname, "../../packages/cli/src/main.ts");
 
 /** A command's envelope, as the CLI printed it. */
-export type Reply =
+type Reply =
   | { readonly ok: true; readonly result: unknown }
   | { readonly ok: false; readonly code: string; readonly message: string };
 
@@ -24,7 +24,7 @@ export interface Call {
 export type Dipper = (call: Call) => Promise<Reply>;
 
 /** The envelope in what the CLI printed, or a failure that quotes what it printed instead. */
-export function replyOf(stdout: string, stderr: string): Reply {
+function replyOf(stdout: string, stderr: string): Reply {
   let envelope: unknown;
   try {
     envelope = JSON.parse(stdout);

@@ -12,7 +12,7 @@ export type Mode = "light" | "dark" | "system";
 export const MODES: readonly Mode[] = ["light", "dark", "system"];
 
 /** Where the browser keeps the choice. The script in index.html reads the same key. */
-export const MODE_KEY = "dipper.mode" satisfies KeptKey;
+const MODE_KEY = "dipper.mode" satisfies KeptKey;
 
 const SYSTEM_DARK = "(prefers-color-scheme: dark)";
 

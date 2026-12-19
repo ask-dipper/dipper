@@ -24,7 +24,7 @@ import { dateLabel } from "../../context/controls.tsx";
 import { useCurrent } from "../../data/current.ts";
 import { objectPath } from "../../context/notes-api.ts";
 
-export const workingApi = {
+const workingApi = {
   list: async (signal: AbortSignal): Promise<WorkingNote[]> =>
     run("working.list", {}, WorkingNotes, signal),
   resume: async (key: WorkingKey): Promise<WorkingNote> => run("working.resume", key, WorkingNote),
@@ -37,7 +37,7 @@ export const workingApi = {
     reportWrote();
   },
 };
-export function matchesLead(note: WorkingNote, filter: NoteFilter): boolean {
+function matchesLead(note: WorkingNote, filter: NoteFilter): boolean {
   if (
     filter.visibility === "Shared" ||
     filter.status !== undefined ||

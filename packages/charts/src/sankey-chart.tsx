@@ -120,7 +120,7 @@ function describeBand(band: Band, stages: readonly string[], unit: string, write
     description: `${detail.fromStage}: ${detail.from} → ${detail.toStage}: ${detail.to}. ${unit}: ${detail.count}`,
   };
 }
-export function SankeyPlot({
+function SankeyPlot({
   stages,
   links,
   unit,

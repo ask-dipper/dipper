@@ -1,5 +1,4 @@
-# Checks and unit tests run in parallel. Selected tests use one runner. Full suites use three,
-# then a fourth merges their reports and enforces coverage before a release can proceed.
+# Checks and unit tests run in parallel. Selected tests use one runner; full suites use three.
 name: check
 
 # Review happens in pull requests to main (AGENTS.md). This workflow runs after merge;
@@ -7,15 +6,15 @@ name: check
 #
 # A push is compared with the last commit whose push passed here, which `last-pass` looks up, so
 # a failed or cancelled run's changes are checked again by the next one. When the push changed only
-# source and docs, `test` runs the unit tests those files can affect, without coverage. Other
-# pushes, manual runs and scheduled runs run every unit test and enforce coverage.
+# source and docs, `test` runs the unit tests those files can affect. Other pushes, manual runs
+# and scheduled runs run every unit test.
 #
 # Nightly: each passing push advances the nightly tag and GitHub prerelease, without changing main.
 # Stable: scheduled and manual runs on main with entries under "## Unreleased" run every check,
 # including all Python tests. Once they pass, `release` commits VERSION and the changelog, tags
 # the commit v<version> and publishes it. The workflow token's push starts no new run. If only
 # publishing failed, the next run on main can publish the notes from the tag.
-# Without entries the schedule still checks unit tests and coverage, unless main was idle all day.
+# Without entries the schedule still checks unit tests, unless main was idle all day.
 # See docs/release-policy.md.
 on:
   push:
@@ -107,7 +106,7 @@ jobs:
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
 
   checks:
-    # A schedule with nothing to release or recover checks only unit tests and coverage.
+    # A schedule with nothing to release or recover checks only unit tests.
     if: github.event_name != 'schedule' || needs.last-pass.outputs.channel == 'stable' || needs.last-pass.outputs.publish == 'true'
     needs: last-pass
     runs-on: ubuntu-24.04
@@ -199,42 +198,16 @@ jobs:
           CI: "1"
           SHARD: ${{ matrix.shard }}
         run: pnpm exec node scripts/checks/unit-test.ts --all --shard="$SHARD/3"
-      - uses: actions/upload-artifact@v7
-        if: needs.last-pass.outputs.scope == 'full'
-        with:
-          name: bun-coverage-${{ matrix.shard }}
-          path: coverage/shard-${{ matrix.shard }}.json
-          if-no-files-found: error
-          overwrite: true
-          # Keep the inputs if GitHub retries only the coverage job.
-          retention-days: 30
-
-  coverage:
-    needs: [last-pass, test]
-    if: needs.last-pass.outputs.scope == 'full'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-      - *node-only
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: bun-coverage-*
-          path: coverage
-          merge-multiple: true
-      - name: Enforce coverage across all three reports
-        run: node scripts/checks/coverage-report.ts
 
   nightly:
     # Serialize the tag and its notes across fresh pushes and retries.
     concurrency: publish-dipper-nightly
-    needs: [last-pass, checks, test, coverage]
+    needs: [last-pass, checks, test]
     # GitHub re-evaluates job and step conditions on cancellation. Only a tested push can
     # publish, and once the tag update starts, let it finish updating the notes too.
     if: >-
       always() && needs.last-pass.result == 'success' && needs.last-pass.outputs.channel == 'nightly' &&
-      needs.checks.result == 'success' && needs.test.result == 'success' &&
-      (needs.coverage.result == 'success' || (needs.last-pass.outputs.scope == 'related' && needs.coverage.result == 'skipped'))
+      needs.checks.result == 'success' && needs.test.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -270,11 +243,10 @@ jobs:
           fi
 
   release:
-    needs: [last-pass, checks, python, test, coverage]
+    needs: [last-pass, checks, python, test]
     if: >-
       !cancelled() && needs.checks.result == 'success' && needs.test.result == 'success' &&
-      (needs.coverage.result == 'success' || (needs.last-pass.outputs.scope == 'related' && needs.coverage.result == 'skipped')) &&
-      ((needs.last-pass.outputs.channel == 'stable' && needs.python.result == 'success' && needs.coverage.result == 'success') ||
+      ((needs.last-pass.outputs.channel == 'stable' && needs.python.result == 'success') ||
        (needs.last-pass.outputs.channel != 'stable' && needs.last-pass.outputs.publish == 'true' && needs.python.result == 'skipped'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5

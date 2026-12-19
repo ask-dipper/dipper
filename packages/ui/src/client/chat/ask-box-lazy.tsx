@@ -37,7 +37,7 @@ function PendingAskBox({
   );
 }
 
-export const { View: AskBox, preload: loadAskBox } = onDemand(
+export const { View: AskBox } = onDemand(
   async () => (await import("./ask-box.tsx")).AskBox,
   PendingAskBox,
 );

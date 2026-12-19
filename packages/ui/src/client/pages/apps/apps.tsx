@@ -12,8 +12,6 @@ import { cn } from "../../../vendor/shadcn/utils.ts";
 import { NewAppMenu } from "./new-app-menu.tsx";
 import { usePageTitle } from "../../states/title.ts";
 
-export type { Viewer } from "../../library/library.tsx";
-
 /** The commands the page reads and restores apps with. Tests and stories pass their own. */
 type AppsApi = LibraryApi &
   Pick<Api, "session" | "listApps" | "listHubs" | "calendar" | "createWorkbook">;

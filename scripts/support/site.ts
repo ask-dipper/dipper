@@ -31,7 +31,7 @@ export function supportTarget(address: string, email: string): Target {
 
 const Identity = Type.Pick(Session, ["current", "signedIn", "picked", "role", "admin", "support"]);
 
-export function verifySupport(session: unknown, email: string): boolean {
+function verifySupport(session: unknown, email: string): boolean {
   return (
     Value.Check(Identity, session) &&
     session.signedIn &&

@@ -174,10 +174,7 @@ function summaryOf(data: ScatterData, overlays: ScatterOverlays): string {
 }
 
 /** The hovered point's two values, in its group's color, then the fields its tooltip adds. */
-export function tooltipRows(
-  data: ScatterData,
-  point: Readonly<Record<string, unknown>>,
-): TooltipRow[] {
+function tooltipRows(data: ScatterData, point: Readonly<Record<string, unknown>>): TooltipRow[] {
   const group = data.groups.find((g) => typeof point[g.key] === "number");
   const color = group?.color ?? "";
   const written = (value: unknown, axis: ScatterAxis): string =>

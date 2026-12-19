@@ -11,7 +11,7 @@ const DATASETS: Readonly<Record<string, string>> = {
 };
 
 /** Acme's loads, the two above with the dataset each writes. */
-export const RAW_LOADS: LoadList = {
+const RAW_LOADS: LoadList = {
   loads: ACME_LOADS.loads.map((load) => {
     const dataset = DATASETS[load.name];
     return dataset === undefined ? load : { ...load, dataset };

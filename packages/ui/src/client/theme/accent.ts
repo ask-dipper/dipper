@@ -13,7 +13,7 @@ export { ACCENTS };
 export type Accent = (typeof ACCENTS)[number];
 
 /** Where the browser keeps the choice. The script in index.html reads the same key. */
-export const ACCENT_KEY = "dipper.accent" satisfies KeptKey;
+const ACCENT_KEY = "dipper.accent" satisfies KeptKey;
 
 const accent = store<Accent>("coral");
 let changed: (() => void) | undefined;

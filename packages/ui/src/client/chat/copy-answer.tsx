@@ -14,7 +14,7 @@ const TAG = new RegExp(
 );
 
 /** The answer as Markdown someone can paste anywhere: each tag is the words it shows. */
-export const copiedText = (answer: string): string =>
+const copiedText = (answer: string): string =>
   citedAnswer(answer).text.replaceAll(TAG, "$1").trim();
 
 type Copy = "idle" | "copied" | "failed";

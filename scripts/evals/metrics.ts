@@ -79,7 +79,7 @@ interface Summary {
   total: number | null;
   perSuccess: number | null;
 }
-export function summarize(samples: Sample[]): Summary {
+function summarize(samples: Sample[]): Summary {
   const successes = samples.filter((s) => s.ok).length;
   const times = samples.flatMap((s) => (s.ms === undefined ? [] : [s.ms])).sort((a, b) => a - b);
   const n = times.length;
