@@ -654,4 +654,82 @@ describe("DocumentView", () => {
       expect(el?.textContent).toMatch(/^\$/);
     });
   });
+
+  it("clicks an existing live metric chip in Notebook mode to swap or remove it", async () => {
+    const edit = vi.fn(async () => Promise.resolve());
+    const batches: (readonly AppOp[])[] = [];
+    const editBatch = vi.fn(async (ops: readonly AppOp[]) => {
+      batches.push(ops);
+      return Promise.resolve();
+    });
+    const api: AppApi = {
+      ...sampleApi(),
+      listMetrics: async () =>
+        Promise.resolve({
+          metrics: [
+            {
+              name: "orders.count",
+              icon: "hash",
+              title: "Orders",
+              aliases: [],
+              targets: [],
+              apps: [],
+              splitBy: [],
+            },
+          ],
+          can: { editWording: false, openCalculation: false, addMetric: false },
+        }),
+    };
+    const docWithMetric: App = {
+      ...WEEKLY_SALES,
+      id: "metric-swap-doc",
+      title: "Swap check",
+      icon: "file-text",
+      document: {
+        blocks: [
+          {
+            id: "lead",
+            type: "text",
+            text: "Revenue reached {{metric:totals:sales.net_revenue}} last month.",
+          },
+        ],
+      },
+      layout: [],
+    };
+    show(docWithMetric, edit, { api, editBatch });
+
+    const chip = document.querySelector("[data-metric='{{metric:totals:sales.net_revenue}}']");
+    expect(chip).not.toBeNull();
+    if (chip !== null) {
+      fireEvent.click(chip);
+    }
+    expect(screen.getByRole("button", { name: "Swap metric" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Swap metric" }));
+    await waitFor(() => {
+      expect(screen.getByRole("option", { name: /Orders/ })).toBeDefined();
+    });
+    fireEvent.click(screen.getByRole("option", { name: /Orders/ }));
+
+    expect(batches).toHaveLength(1);
+    expect(batches[0]).toContainEqual({
+      op: "document.block.update",
+      id: "lead",
+      set: { text: "Revenue reached {{metric:metric_orders_count:orders.count}} last month." },
+    });
+
+    // Click the updated chip and remove it cleanly.
+    const swapped = document.querySelector(
+      "[data-metric='{{metric:metric_orders_count:orders.count}}']",
+    );
+    expect(swapped).not.toBeNull();
+    if (swapped !== null) {
+      fireEvent.click(swapped);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(edit).toHaveBeenCalledWith({
+      op: "document.block.update",
+      id: "lead",
+      set: { text: "Revenue reached  last month." },
+    });
+  });
 });

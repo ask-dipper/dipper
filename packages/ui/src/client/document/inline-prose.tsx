@@ -32,12 +32,15 @@ function renderFormattedText(text: string, prefix: string): ReactNode[] {
   });
 }
 
-function LiveMetricCard({
+/** Shared summary body for live metric cards in both Reader hover cards and Notebook chip menus. */
+export function LiveMetricSummary({
   metricRef,
   resolved,
+  showDescription = true,
 }: {
   readonly metricRef: InlineMetricRef;
   readonly resolved: ResolvedInlineMetric;
+  readonly showDescription?: boolean;
 }): ReactNode {
   const metric = useMetrics().get(metricRef.measure);
   return (
@@ -46,9 +49,9 @@ function LiveMetricCard({
         <span className="font-medium text-foreground">{metric?.title ?? resolved.label}</span>
         <span className="font-semibold text-foreground tabular-nums">{resolved.text}</span>
       </div>
-      {metric?.description === undefined ? null : (
+      {showDescription && metric?.description !== undefined ? (
         <p className="line-clamp-3 text-fg-2">{metric.description}</p>
-      )}
+      ) : null}
       <p className="text-[12.5px] text-fg-3">
         Live metric{resolved.dates === undefined ? "" : ` · ${resolved.dates}`}
       </p>
@@ -87,7 +90,7 @@ function ReaderMetricChip({
   );
   return (
     <TagCard words={trigger}>
-      <LiveMetricCard metricRef={metricRef} resolved={resolved} />
+      <LiveMetricSummary metricRef={metricRef} resolved={resolved} />
     </TagCard>
   );
 }

@@ -1,9 +1,12 @@
-// Compact `@` inline metric picker for Document Notebook mode: searches governed metrics from
-// metric.list and inserts a live {{metric:dataset:measure}} token at the caret.
+// Compact `@` inline metric picker and click-to-edit chip popover for Document Notebook mode:
+// searches governed metrics from metric.list and inserts, swaps, or removes live metric tokens.
 import type { Metric } from "@dipper/core/browser";
-import { HashIcon } from "lucide-react";
+import { ArrowLeftRightIcon, HashIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { AppApi } from "../api.ts";
+import { useMetrics } from "../components/metric-card.tsx";
+import type { InlineMetricRef, ResolvedInlineMetric } from "./inline-metrics.ts";
+import { LiveMetricSummary } from "./inline-prose.tsx";
 
 interface MetricsLoad {
   readonly api: AppApi;
@@ -197,6 +200,82 @@ export function MetricPicker({ api, pos, onPick, onClose }: MetricPickerProps): 
         onHover={setActive}
         onPick={onPick}
       />
+    </div>
+  );
+}
+
+export interface MetricChipMenuProps {
+  readonly metricRef: InlineMetricRef;
+  readonly resolved: ResolvedInlineMetric;
+  readonly pos: { readonly top: number; readonly left: number };
+  readonly canSwap: boolean;
+  readonly onSwap: () => void;
+  readonly onRemove: () => void;
+  readonly onClose: () => void;
+}
+
+function useDismissChipMenu(onClose: () => void): void {
+  useEffect(() => {
+    const onPointerDown = (event: MouseEvent): void => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest(".doc-metric-chip-menu,[data-metric]") === null
+      ) {
+        onClose();
+      }
+    };
+    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [onClose]);
+}
+
+/** Click-to-inspect/edit popover for an existing inline live metric chip in Notebook mode. */
+export function MetricChipMenu({
+  metricRef,
+  resolved,
+  pos,
+  canSwap,
+  onSwap,
+  onRemove,
+  onClose,
+}: MetricChipMenuProps): ReactNode {
+  const metric = useMetrics().get(metricRef.measure);
+  useDismissChipMenu(onClose);
+  return (
+    <div
+      className="doc-menu doc-metric-chip-menu"
+      style={pos}
+      role="dialog"
+      aria-label={`Live metric ${metric?.title ?? resolved.label}`}
+      onMouseDown={(event) => {
+        event.preventDefault();
+      }}
+    >
+      <div className="doc-metric-chip-meta">
+        <LiveMetricSummary metricRef={metricRef} resolved={resolved} showDescription={false} />
+      </div>
+      <div className="doc-metric-chip-actions">
+        {canSwap ? (
+          <button type="button" onClick={onSwap}>
+            <ArrowLeftRightIcon aria-hidden="true" className="size-3.5" />
+            Swap metric
+          </button>
+        ) : null}
+        <button type="button" onClick={onRemove}>
+          <Trash2Icon aria-hidden="true" className="size-3.5" />
+          Remove
+        </button>
+      </div>
     </div>
   );
 }

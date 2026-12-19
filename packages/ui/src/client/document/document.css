@@ -49,17 +49,17 @@
 
 .dipper-doc .doc-shell {
   position: relative;
-  max-width: 760px;
+  max-width: 960px;
   width: 100%;
   margin: 8px auto 96px;
-  padding: 36px 48px 56px;
+  padding: 40px 56px 56px;
   background: var(--theme-card);
   border-radius: 16px;
   box-shadow: var(--theme-shadow-card);
 }
 
 .dipper-doc .doc-shell[data-presenting="true"] {
-  max-width: 920px;
+  max-width: 1080px;
   min-height: 520px;
   display: flex;
   flex-direction: column;
@@ -78,9 +78,9 @@
 
 .dipper-doc .doc-outline {
   position: absolute;
-  width: 184px;
-  left: -216px;
-  top: 36px;
+  width: 172px;
+  left: -196px;
+  top: 40px;
   font-size: 12.5px;
   color: var(--theme-text-3);
 }
@@ -117,7 +117,7 @@
   padding-left: 26px;
 }
 
-@media (max-width: 1220px) {
+@media (max-width: 1380px) {
   .dipper-doc .doc-outline {
     display: none;
   }
@@ -432,8 +432,8 @@
 
 .dipper-doc .doc-component-grid {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) 248px;
+  gap: 24px;
   align-items: start;
 }
 
@@ -693,6 +693,26 @@
   max-width: min(340px, calc(100vw - 32px));
 }
 
+.dipper-doc .doc-metric-chip-menu {
+  width: 280px;
+  padding: 8px;
+}
+
+.dipper-doc .doc-metric-chip-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 6px 8px;
+}
+
+.dipper-doc .doc-metric-chip-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--theme-border);
+}
+
 .dipper-doc .doc-metric-id {
   flex-shrink: 0;
   max-width: 112px;
@@ -728,10 +748,6 @@
   background: var(--theme-info-bg);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--theme-info) 28%, transparent);
   vertical-align: baseline;
-  cursor: help;
-}
-
-.dipper-doc .doc-metric-inline {
   cursor: pointer;
 }
 

@@ -18,6 +18,7 @@ import {
   parseMetricToken,
   planInlineMetric,
   resolveInlineMetric,
+  type InlineMetricRef,
   type ResolvedInlineMetric,
 } from "./inline-metrics.ts";
 import { renderInlineProse } from "./inline-prose.tsx";
@@ -28,7 +29,7 @@ import {
   type BlockTransform,
   type InlineMarkTag,
 } from "./markdown-shortcuts.ts";
-import { MetricPicker } from "./metric-picker.tsx";
+import { MetricChipMenu, MetricPicker } from "./metric-picker.tsx";
 
 const SAVE_DELAY_MS = 600;
 const HEADING_TAGS = { 1: "h1", 2: "h2", 3: "h3" } as const;
@@ -84,20 +85,34 @@ function syncMetricChips(
 
 interface MetricPickerAnchor {
   readonly range: Range;
+  readonly chip?: HTMLElement | undefined;
   readonly pos: { readonly top: number; readonly left: number };
 }
 
-function popoverPosForRange(root: HTMLElement, range: Range): { top: number; left: number } {
+interface InspectedChip {
+  readonly chip: HTMLElement;
+  readonly ref: InlineMetricRef;
+  readonly pos: { readonly top: number; readonly left: number };
+}
+
+function popoverPosForRect(
+  root: HTMLElement,
+  rect: DOMRect,
+  menuWidth: number,
+): { top: number; left: number } {
   const host = root.closest(".doc-block")?.getBoundingClientRect();
   if (host === undefined) {
     return { top: 28, left: 0 };
   }
-  const rect = range.getBoundingClientRect();
   const base = rect.height === 0 && rect.width === 0 ? root.getBoundingClientRect() : rect;
   return {
-    left: Math.max(0, Math.min(Math.max(0, host.width - 340), base.left - host.left)),
+    left: Math.max(0, Math.min(Math.max(0, host.width - menuWidth), base.left - host.left)),
     top: Math.max(24, base.bottom - host.top + 6),
   };
+}
+
+function popoverPosForRange(root: HTMLElement, range: Range): { top: number; left: number } {
+  return popoverPosForRect(root, range.getBoundingClientRect(), 340);
 }
 
 function caretAnchorForAt(root: HTMLElement): MetricPickerAnchor | undefined {
@@ -132,23 +147,39 @@ function restoreCaret(root: HTMLElement | null, range: Range): void {
   selection?.addRange(range);
 }
 
-function insertMetricChipInDom(
-  root: HTMLElement,
-  range: Range,
+function applyChipAttributes(
+  chip: HTMLElement,
   token: string,
   resolved: ResolvedInlineMetric,
-): string {
-  const chip = document.createElement("span");
+): void {
   chip.contentEditable = "false";
   chip.className = "doc-metric-chip";
   chip.dataset["metric"] = token;
   chip.dataset["state"] = resolved.state;
   chip.title = resolved.title;
   chip.textContent = resolved.text;
+}
+
+function replaceOrInsertMetricChip(
+  root: HTMLElement,
+  anchor: MetricPickerAnchor,
+  token: string,
+  resolved: ResolvedInlineMetric,
+): string {
+  if (anchor.chip !== undefined && anchor.chip.isConnected) {
+    applyChipAttributes(anchor.chip, token, resolved);
+    const after = document.createRange();
+    after.setStartAfter(anchor.chip);
+    after.collapse(true);
+    restoreCaret(root, after);
+    return serializeWriting(root);
+  }
+  const chip = document.createElement("span");
+  applyChipAttributes(chip, token, resolved);
 
   const spacer = document.createTextNode("\u200b");
-  const target = range.startContainer.isConnected ? range : document.createRange();
-  if (!range.startContainer.isConnected) {
+  const target = anchor.range.startContainer.isConnected ? anchor.range : document.createRange();
+  if (!anchor.range.startContainer.isConnected) {
     target.selectNodeContents(root);
     target.collapse(false);
   }
@@ -161,6 +192,45 @@ function insertMetricChipInDom(
   after.collapse(true);
   restoreCaret(root, after);
   return serializeWriting(root);
+}
+
+function removeMetricChipInDom(root: HTMLElement, chip: HTMLElement): string {
+  const range = document.createRange();
+  if (chip.isConnected) {
+    range.setStartBefore(chip);
+    range.collapse(true);
+    const next = chip.nextSibling;
+    if (next instanceof Text && next.data === "\u200b") {
+      next.remove();
+    }
+    chip.remove();
+    restoreCaret(root, range);
+  }
+  return serializeWriting(root);
+}
+
+function clickedMetricChip(root: HTMLElement, target: EventTarget | null): InspectedChip | null {
+  if (!(target instanceof HTMLElement)) {
+    return null;
+  }
+  const chip = target.closest<HTMLElement>("[data-metric]");
+  if (chip === null || !root.contains(chip)) {
+    return null;
+  }
+  const ref = parseMetricToken(chip.dataset["metric"] ?? "");
+  if (ref === undefined) {
+    return null;
+  }
+  return { chip, ref, pos: popoverPosForRect(root, chip.getBoundingClientRect(), 280) };
+}
+
+function rangeAfterNode(node: Node): Range {
+  const range = document.createRange();
+  if (node.isConnected) {
+    range.setStartAfter(node);
+    range.collapse(true);
+  }
+  return range;
 }
 
 function selectionToolbarPos(root: HTMLElement): { top: number; left: number } | null {
@@ -625,59 +695,139 @@ function handleWritingChanged(
   save.schedule(serializeWriting(root));
 }
 
+function fallbackLoadingMetric(title: string): ResolvedInlineMetric {
+  return { text: "…", label: title, dates: undefined, title, state: "loading" };
+}
+
+function commitPickedMetric(
+  root: HTMLElement,
+  anchor: MetricPickerAnchor,
+  metric: Metric,
+  page: Pick<ReturnType<typeof usePage>, "app" | "datasets">,
+  save: ReturnType<typeof useDebouncedCommit>,
+  onCommitMetric: (value: string, ops: readonly AppOp[]) => void,
+): void {
+  const plan = planInlineMetric(page.app, metric);
+  const ref = parseMetricToken(plan.token);
+  const resolved =
+    ref === undefined
+      ? fallbackLoadingMetric(metric.title)
+      : resolveInlineMetric(ref, page.datasets);
+  const nextText = replaceOrInsertMetricChip(root, anchor, plan.token, resolved);
+  save.markSaved(nextText);
+  onCommitMetric(nextText, plan.ops);
+}
+
+interface WritingMetricOverlayProps {
+  readonly rootRef: { readonly current: HTMLElement | null };
+  readonly anchor: MetricPickerAnchor | null;
+  readonly inspected: InspectedChip | null;
+  readonly canSwap: boolean;
+  readonly setAnchor: (next: MetricPickerAnchor | null) => void;
+  readonly setInspected: (next: InspectedChip | null) => void;
+  readonly onCommit: (value: string) => void;
+  readonly onCommitMetric: WritingProps["onCommitMetric"];
+  readonly save: ReturnType<typeof useDebouncedCommit>;
+}
+
+function WritingMetricOverlay(p: WritingMetricOverlayProps): ReactNode {
+  const page = usePage();
+  const { anchor, inspected, rootRef } = p;
+  if (anchor !== null) {
+    return (
+      <MetricPicker
+        api={page.api}
+        pos={anchor.pos}
+        onPick={(metric) => {
+          p.setAnchor(null);
+          if (rootRef.current !== null && p.onCommitMetric !== undefined) {
+            commitPickedMetric(rootRef.current, anchor, metric, page, p.save, p.onCommitMetric);
+          }
+        }}
+        onClose={(restore) => {
+          p.setAnchor(null);
+          if (restore) {
+            restoreCaret(rootRef.current, anchor.range);
+          }
+        }}
+      />
+    );
+  }
+  if (inspected === null) {
+    return null;
+  }
+  return (
+    <MetricChipMenu
+      metricRef={inspected.ref}
+      resolved={resolveInlineMetric(inspected.ref, page.datasets)}
+      pos={inspected.pos}
+      canSwap={p.canSwap}
+      onSwap={() => {
+        p.setAnchor({
+          range: rangeAfterNode(inspected.chip),
+          chip: inspected.chip,
+          pos: inspected.pos,
+        });
+        p.setInspected(null);
+      }}
+      onRemove={() => {
+        p.setInspected(null);
+        if (rootRef.current !== null) {
+          const nextText = removeMetricChipInDom(rootRef.current, inspected.chip);
+          p.save.markSaved(nextText);
+          p.onCommit(nextText);
+        }
+      }}
+      onClose={() => {
+        p.setInspected(null);
+      }}
+    />
+  );
+}
+
 function useWritingMetricPicker(
   rootRef: { readonly current: HTMLElement | null },
   canPick: boolean,
+  onCommit: (value: string) => void,
   onCommitMetric: WritingProps["onCommitMetric"],
   save: ReturnType<typeof useDebouncedCommit>,
 ) {
-  const { app, api, datasets } = usePage();
+  const { api, datasets } = usePage();
   const [anchor, setAnchor] = useState<MetricPickerAnchor | null>(null);
+  const [inspected, setInspected] = useState<InspectedChip | null>(null);
 
   useEffect(() => {
     syncMetricChips(rootRef.current, datasets);
   }, [rootRef, datasets]);
 
-  const onOpen = canPick && api.listMetrics !== undefined ? setAnchor : undefined;
-
-  function onClose(restoreFocus: boolean): void {
-    const savedRange = anchor?.range;
-    setAnchor(null);
-    if (restoreFocus && savedRange !== undefined) {
-      restoreCaret(rootRef.current, savedRange);
-    }
-  }
-
-  function onPick(metric: Metric): void {
-    const root = rootRef.current;
-    if (root === null || anchor === null || onCommitMetric === undefined) {
+  const canSwap = canPick && api.listMetrics !== undefined;
+  const onOpen = canSwap
+    ? (next: MetricPickerAnchor) => {
+        setInspected(null);
+        setAnchor(next);
+      }
+    : undefined;
+  const onClickChip = (target: EventTarget | null): void => {
+    const hit = rootRef.current === null ? null : clickedMetricChip(rootRef.current, target);
+    if (hit !== null) {
       setAnchor(null);
-      return;
+      setInspected((prev) => (prev?.chip === hit.chip ? null : hit));
     }
-    const plan = planInlineMetric(app, metric);
-    const ref = parseMetricToken(plan.token);
-    const resolved: ResolvedInlineMetric =
-      ref === undefined
-        ? {
-            text: "…",
-            label: metric.title,
-            dates: undefined,
-            title: metric.title,
-            state: "loading",
-          }
-        : resolveInlineMetric(ref, datasets);
-    const nextText = insertMetricChipInDom(root, anchor.range, plan.token, resolved);
-    save.markSaved(nextText);
-    setAnchor(null);
-    onCommitMetric(nextText, plan.ops);
-  }
-
-  const pickerNode =
-    anchor !== null ? (
-      <MetricPicker api={api} pos={anchor.pos} onPick={onPick} onClose={onClose} />
-    ) : null;
-
-  return { datasets, onOpen, pickerNode };
+  };
+  const pickerNode = (
+    <WritingMetricOverlay
+      rootRef={rootRef}
+      anchor={anchor}
+      inspected={inspected}
+      canSwap={canSwap}
+      setAnchor={setAnchor}
+      setInspected={setInspected}
+      onCommit={onCommit}
+      onCommitMetric={onCommitMetric}
+      save={save}
+    />
+  );
+  return { datasets, onOpen, onClickChip, pickerNode };
 }
 
 function writingAriaLabel(
@@ -706,7 +856,7 @@ export function Writing(props: WritingProps): ReactNode {
   const save = useDebouncedCommit(text, onCommit);
   const isHeading = headingLevel !== undefined;
   const canPick = !isHeading && onCommitMetric !== undefined;
-  const metric = useWritingMetricPicker(rootRef, canPick, onCommitMetric, save);
+  const metric = useWritingMetricPicker(rootRef, canPick, onCommit, onCommitMetric, save);
   const [initialNodes] = useState(() => renderInlineProse(text, metric.datasets, true));
   const Tag = isHeading ? HEADING_TAGS[headingLevel] : "div";
 
@@ -722,6 +872,9 @@ export function Writing(props: WritingProps): ReactNode {
         role="textbox"
         aria-label={writingAriaLabel(label, headingLevel, placeholder)}
         data-placeholder={placeholder}
+        onClick={(e) => {
+          metric.onClickChip(e.target);
+        }}
         onPaste={(e) => {
           pastePlainText(e, (root) => {
             handleWritingChanged(root, props, save);
