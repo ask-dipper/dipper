@@ -39,9 +39,32 @@ const RESTORE_SETTINGS: readonly string[] = ["id", "owner", "locked", "access", 
 function starterEntry(title: string): string {
   return `export default function App() {
   return (
-    <main style={{ padding: 24, fontFamily: "system-ui, sans-serif" }}>
-      <h1>${JSON.stringify(title).slice(1, -1)}</h1>
-      <p>Ask Dipper to build your custom interface, datasets, and shared tables.</p>
+    <main
+      style={{
+        minHeight: "100vh",
+        padding: 24,
+        background: "var(--theme-page)",
+        color: "var(--theme-text)",
+        fontFamily: "var(--theme-font)",
+      }}
+    >
+      <section
+        style={{
+          maxWidth: 720,
+          padding: 24,
+          background: "var(--theme-card)",
+          border: "1px solid var(--theme-border)",
+          borderRadius: "var(--theme-radius-card)",
+          boxShadow: "var(--theme-shadow-card)",
+        }}
+      >
+        <h1 style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 600, letterSpacing: "-0.02em" }}>
+          ${JSON.stringify(title).slice(1, -1)}
+        </h1>
+        <p style={{ margin: 0, fontSize: 14, color: "var(--theme-text-2)" }}>
+          Ask Dipper to build your custom interface, datasets, and shared tables.
+        </p>
+      </section>
     </main>
   );
 }

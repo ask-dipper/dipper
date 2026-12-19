@@ -1,7 +1,7 @@
 // Server-side curated-catalog bundler for custom apps (concept/custom-apps.md):
 // compiles src/ against Dipper's pinned browser packages with Vite and injects @dipper/app-sdk.
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -15,7 +15,29 @@ import {
 import { build, type Plugin } from "vite";
 
 const UI_PKG_JSON = fileURLToPath(new URL("../../ui/package.json", import.meta.url));
+const UI_STYLES_CSS = fileURLToPath(new URL("../../ui/src/client/styles.css", import.meta.url));
 const uiRequire = createRequire(UI_PKG_JSON);
+
+const TOKENS_START = '[data-preview-colors="light"],';
+const TOKENS_END = "/* Home's sky follows";
+const BASE_RESET_CSS =
+  "html,body,#root{margin:0;padding:0;min-height:100%;box-sizing:border-box;background:var(--theme-page);color:var(--theme-text);font-family:var(--theme-font);}";
+
+let cachedTokenCss: Promise<string> | undefined;
+
+function extractTokenCss(source: string): string {
+  const start = source.indexOf(TOKENS_START);
+  const end = source.indexOf(TOKENS_END);
+  if (start === -1 || end === -1 || end <= start) {
+    throw new CommandError("upstream", "Could not read Dipper design tokens from styles.css.");
+  }
+  return `${source.slice(start, end).trim()}\n${BASE_RESET_CSS}`;
+}
+
+async function loadDipperTokenCss(): Promise<string> {
+  cachedTokenCss ??= readFile(UI_STYLES_CSS, "utf8").then(extractTokenCss);
+  return cachedTokenCss;
+}
 
 const ALLOWED_PACKAGES = new Set([
   "react",
@@ -127,6 +149,19 @@ class DipperErrorBoundary extends Component {
 
 const rootEl = document.getElementById("root");
 if (rootEl) {
+  window.addEventListener("message", (event) => {
+    const msg = event.data;
+    if (!msg || typeof msg !== "object" || msg.type !== "dipper:theme") return;
+    const html = document.documentElement;
+    if (typeof msg.dark === "boolean") {
+      html.classList.toggle("dark", msg.dark);
+    }
+    if (typeof msg.accent === "string" && msg.accent !== "" && msg.accent !== "coral") {
+      html.setAttribute("data-accent", msg.accent);
+    } else if ("accent" in msg) {
+      html.removeAttribute("data-accent");
+    }
+  });
   createRoot(rootEl).render(
     <DipperErrorBoundary>
       <App />
@@ -332,7 +367,9 @@ async function compilePackage(input: CustomBundleInput, hash: string): Promise<C
       },
     });
     const { code, css } = extractAssets(result);
-    return css === "" ? { code, hash } : { code, css, hash };
+    const tokenCss = await loadDipperTokenCss();
+    const combinedCss = css === "" ? tokenCss : `${tokenCss}\n${css}`;
+    return { code, css: combinedCss, hash };
   } catch (error) {
     if (error instanceof CommandError) {
       throw error;

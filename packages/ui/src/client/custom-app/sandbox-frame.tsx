@@ -124,6 +124,44 @@ function useBridgeListener(options: ListenerOptions): void {
   }, [dispatch, frameRef, appId, isDraft, api, onNavigate, onRuntimeError, onConfirmAction]);
 }
 
+function postTheme(frame: HTMLIFrameElement | null): void {
+  const target = frame?.contentWindow;
+  if (target === undefined || target === null) {
+    return;
+  }
+  const html = document.documentElement;
+  target.postMessage(
+    {
+      type: "dipper:theme",
+      dark: html.classList.contains("dark"),
+      accent: html.getAttribute("data-accent"),
+    },
+    "*",
+  );
+}
+
+function useThemeSync(
+  frameRef: React.RefObject<HTMLIFrameElement | null>,
+  onCaptureLoad: (() => void) | undefined,
+): () => void {
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      postTheme(frameRef.current);
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "data-accent"],
+    });
+    return () => {
+      observer.disconnect();
+    };
+  }, [frameRef]);
+  return useCallback(() => {
+    postTheme(frameRef.current);
+    onCaptureLoad?.();
+  }, [frameRef, onCaptureLoad]);
+}
+
 function useActionConfirmation(): {
   readonly preview: CustomActionPreview | null;
   readonly confirm: (preview: CustomActionPreview) => Promise<boolean>;
@@ -190,6 +228,7 @@ function SandboxFrameInner({
     useCallback(async () => api.bundleCustomApp(appId, isDraft), [api, appId, isDraft]),
   );
   const picture = useCapture(capture);
+  const onFrameLoad = useThemeSync(frameRef, picture.onLoad);
   useBridgeListener({
     dispatch: picture.dispatch,
     frameRef,
@@ -221,7 +260,7 @@ function SandboxFrameInner({
       {runtimeError === undefined ? null : <FrameError message={runtimeError} />}
       <iframe
         ref={frameRef}
-        onLoad={picture.onLoad}
+        onLoad={onFrameLoad}
         data-ready={picture.ready}
         key={load.value.hash}
         title={title}
