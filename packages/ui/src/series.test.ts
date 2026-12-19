@@ -1,5 +1,5 @@
 // The series colors have one source: core's dipper palette (packages/core/src/theme/palette.ts),
-// which theme.get sends and core's tests validate. client/styles.css repeats them as the
+// which theme.get sends and core's tests validate. client/tokens.css repeats them as the
 // --theme-series-* tokens, which draw before theme.get answers and outside an app (the avatar
 // reads --theme-series-4). This test keeps the copy equal to the source, and the stylesheet's card
 // equal to the chart background core checks the colors against.
@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { CHART_BACKGROUNDS, chartVariables, PALETTES } from "@dipper/core/browser";
 import { describe, expect, it } from "bun:test";
 
-const css = readFileSync(new URL("client/styles.css", import.meta.url), "utf8").replaceAll(
+const css = readFileSync(new URL("client/tokens.css", import.meta.url), "utf8").replaceAll(
   /\/\*[\s\S]*?\*\//g,
   "",
 );

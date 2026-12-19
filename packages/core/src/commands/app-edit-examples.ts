@@ -515,6 +515,16 @@ export const OP_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
     app: "march-review",
     ops: [{ op: "document.block.move", id: "closing", position: 0 }],
   },
+  "document.block.replace": {
+    app: "march-review",
+    ops: [
+      {
+        op: "document.block.replace",
+        expected: ["intro", "closing"],
+        blocks: [{ id: "summary", type: "text", text: "March review" }],
+      },
+    ],
+  },
   "document.block.remove": {
     app: "march-review",
     ops: [{ op: "document.block.remove", id: "closing" }],

@@ -177,10 +177,16 @@ function insertBlock(
     return next;
   });
   const existing = replaceEmpty ? ctx.blocks[index] : undefined;
-  if (existing !== undefined) {
-    ctx.send({ op: "document.block.remove", id: existing.id });
+  const add: AppOp = {
+    op: "document.block.add",
+    position: replaceEmpty ? index : index + 1,
+    block,
+  };
+  if (existing === undefined) {
+    ctx.send(add);
+  } else {
+    ctx.sendBatch([{ op: "document.block.remove", id: existing.id }, add]);
   }
-  ctx.send({ op: "document.block.add", position: replaceEmpty ? index : index + 1, block });
   focusBlockByDom(`${ctx.uid}-${block.id}`);
 }
 
@@ -212,8 +218,10 @@ function transformBlockAt(ctx: ActionContext, index: number, transform: BlockTra
       next.splice(index + 1, 0, after);
       return next;
     });
-    ctx.send({ op: "document.block.update", id: current.id, set: { type: "divider", text: null } });
-    ctx.send({ op: "document.block.add", position: index + 1, block: after });
+    ctx.sendBatch([
+      { op: "document.block.update", id: current.id, set: { type: "divider", text: null } },
+      { op: "document.block.add", position: index + 1, block: after },
+    ]);
     focusBlockByDom(`${ctx.uid}-${after.id}`);
     return;
   }
@@ -248,10 +256,12 @@ function splitBlockOnEnter(ctx: ActionContext, index: number, left: string, righ
     next.splice(index + 1, 0, created);
     return next;
   });
+  const add: AppOp = { op: "document.block.add", position: index + 1, block: created };
   if (isEditableTextBlock(current) && current.text !== left) {
-    ctx.send({ op: "document.block.update", id: current.id, set: { text: left } });
+    ctx.sendBatch([{ op: "document.block.update", id: current.id, set: { text: left } }, add]);
+  } else {
+    ctx.send(add);
   }
-  ctx.send({ op: "document.block.add", position: index + 1, block: created });
   focusBlockByDom(`${ctx.uid}-${created.id}`);
 }
 
@@ -268,8 +278,10 @@ function removeBlockAt(ctx: ActionContext, index: number): void {
   if (ctx.blocks.length === 1) {
     const fresh: DocumentBlock = { id: nextBlockId(ctx.blocks), type: "text", text: "" };
     ctx.setBlocks([fresh]);
-    ctx.send({ op: "document.block.remove", id: target.id });
-    ctx.send({ op: "document.block.add", position: 0, block: fresh });
+    ctx.sendBatch([
+      { op: "document.block.remove", id: target.id },
+      { op: "document.block.add", position: 0, block: fresh },
+    ]);
     focusBlockByDom(`${ctx.uid}-${fresh.id}`);
     return;
   }
@@ -292,10 +304,7 @@ function clearAllBlocks(ctx: ActionContext): void {
   ctx.recordSnapshot(ctx.blocks);
   ctx.setUndoNotice("Document cleared");
   const fresh: DocumentBlock = { id: nextBlockId(ctx.blocks), type: "text", text: "" };
-  const ops: AppOp[] = [
-    ...ctx.blocks.map((block): AppOp => ({ op: "document.block.remove", id: block.id })),
-    { op: "document.block.add", position: 0, block: fresh },
-  ];
+  const ops = diffBlockOps(ctx.blocks, [fresh]);
   ctx.setBlocks([fresh]);
   ctx.sendBatch(ops);
   focusBlockByDom(`${ctx.uid}-${fresh.id}`);
@@ -538,6 +547,7 @@ function useSenders(
   edit: SendOp | undefined,
   editBatch: SendBatch | undefined,
   setInFlight: Dispatch<SetStateAction<number>>,
+  onRefused: () => void,
 ): { readonly send: (op: AppOp) => void; readonly sendBatch: (ops: readonly AppOp[]) => void } {
   const send = useCallback(
     (op: AppOp): void => {
@@ -556,19 +566,30 @@ function useSenders(
       if (ops.length === 0 || (editBatch === undefined && edit === undefined)) {
         return;
       }
-      const run =
-        editBatch !== undefined
-          ? editBatch(ops)
-          : ops.reduce(async (chain, op) => {
-              await chain;
-              await edit?.(op);
-            }, Promise.resolve());
+      const single = ops.length === 1 ? ops[0] : undefined;
+      const run = editBatch?.(ops) ?? (single && edit?.(single));
+      if (!run) {
+        // Never split one gesture across separate saves for single-op clients.
+        onRefused();
+        return;
+      }
       setInFlight((count) => count + 1);
-      void run.finally(() => {
+      const finish = (refused: boolean) => {
+        if (refused) {
+          onRefused();
+        }
         setInFlight((count) => Math.max(0, count - 1));
-      });
+      };
+      void run.then(
+        (saved) => {
+          finish(saved === false);
+        },
+        () => {
+          finish(true);
+        },
+      );
     },
-    [edit, editBatch, setInFlight],
+    [edit, editBatch, setInFlight, onRefused],
   );
   return { send, sendBatch };
 }
@@ -747,7 +768,10 @@ function importTargetAtEnd(blocks: readonly DocumentBlock[]): ImportTarget {
 
 function useSyncedBlocks(serverBlocks: readonly DocumentBlock[], inFlight: number) {
   const [blocks, setBlocks] = useState<readonly DocumentBlock[]>(serverBlocks);
-  const [seenServer, setSeenServer] = useState(serverBlocks);
+  const [seenServer, setSeenServer] = useState<typeof serverBlocks | undefined>(serverBlocks);
+  const onRefused = useCallback(() => {
+    setSeenServer(undefined);
+  }, []);
   const [serverEpoch, setServerEpoch] = useState(0);
   if (inFlight === 0 && seenServer !== serverBlocks) {
     setSeenServer(serverBlocks);
@@ -756,7 +780,7 @@ function useSyncedBlocks(serverBlocks: readonly DocumentBlock[], inFlight: numbe
     }
     setBlocks(serverBlocks);
   }
-  return [blocks, setBlocks, serverEpoch] as const;
+  return [blocks, setBlocks, serverEpoch, onRefused] as const;
 }
 
 function assembleActions(
@@ -835,7 +859,7 @@ export function useDocumentActions(options: DocumentActionsOptions): DocumentAct
   const [importTarget, setImportTarget] = useState<ImportTarget | undefined>(undefined);
   const [drag, setDrag] = useState<BlockDragState>(EMPTY_DRAG);
   const [inFlight, setInFlight] = useState(0);
-  const [blocks, setBlocks, serverEpoch] = useSyncedBlocks(serverBlocks, inFlight);
+  const [blocks, setBlocks, serverEpoch, onRefused] = useSyncedBlocks(serverBlocks, inFlight);
   const [visibleUndoNotice, setUndoNotice] = useUndoNotice(serverEpoch);
 
   useEffect(() => {
@@ -854,7 +878,7 @@ export function useDocumentActions(options: DocumentActionsOptions): DocumentAct
   const closeImport = useCallback(() => {
     setImportTarget(undefined);
   }, []);
-  const { send, sendBatch } = useSenders(edit, editBatch, setInFlight);
+  const { send, sendBatch } = useSenders(edit, editBatch, setInFlight, onRefused);
   const history = useBlockHistory(blocks, uid, serverEpoch, setBlocks, setMenu, sendBatch);
   const askState = useAskController(blocks, uid, setMenu, ask, onSetDocumentFocus);
   const { setPendingAsk } = askState;

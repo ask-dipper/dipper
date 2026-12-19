@@ -179,7 +179,8 @@ describe("DocumentView", () => {
 
   it("turns Notion markdown prefixes into headings, lists, and dividers", () => {
     const edit = vi.fn(async () => Promise.resolve());
-    show(BLANK_DOC, edit);
+    const editBatch = vi.fn(async () => Promise.resolve());
+    show(BLANK_DOC, edit, { editBatch });
 
     const box = screen.getByRole("textbox");
     box.textContent = "# March summary";
@@ -255,16 +256,18 @@ describe("DocumentView", () => {
       plain.textContent = "---";
       fireEvent.input(plain);
     }
-    expect(edit).toHaveBeenCalledWith({
-      op: "document.block.update",
-      id: "b2",
-      set: { type: "divider", text: null },
-    });
-    expect(edit).toHaveBeenCalledWith({
-      op: "document.block.add",
-      position: 2,
-      block: { id: "b3", type: "text", text: "" },
-    });
+    expect(editBatch).toHaveBeenCalledWith([
+      {
+        op: "document.block.update",
+        id: "b2",
+        set: { type: "divider", text: null },
+      },
+      {
+        op: "document.block.add",
+        position: 2,
+        block: { id: "b3", type: "text", text: "" },
+      },
+    ]);
   });
 
   it("formats inline **bold**, *italic*, and `code` live while typing", () => {
@@ -403,6 +406,123 @@ describe("DocumentView", () => {
     }
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit formatting" }));
     expect(screen.getByRole("complementary", { name: "Edit Net revenue" })).toBeDefined();
+  });
+
+  it("does not save discarded typing when Undo remounts the paragraph", () => {
+    const edit = vi.fn(async () => Promise.resolve());
+    show(BLANK_DOC, edit);
+    const box = screen.getByRole("textbox");
+    box.textContent = "Temporary note";
+    fireEvent.input(box);
+    fireEvent.keyDown(box, { key: "z", ctrlKey: true });
+    expect(screen.getByRole("textbox").textContent).toBe("");
+    expect(edit).not.toHaveBeenCalled();
+  });
+
+  it("sends both halves of a split as one change", () => {
+    const edit = vi.fn(async () => Promise.resolve());
+    const editBatch = vi.fn(async () => Promise.resolve());
+    const serverBlocks: DocumentBlock[] = [{ id: "b1", type: "text", text: "left right" }];
+    const { result } = renderHook(() =>
+      useDocumentActions({
+        app: BLANK_DOC,
+        uid: "split",
+        serverBlocks,
+        edit,
+        editBatch,
+        ask: undefined,
+      }),
+    );
+    act(() => {
+      result.current.splitEnter(0, "left ", "right");
+    });
+    expect(edit).not.toHaveBeenCalled();
+    expect(editBatch).toHaveBeenCalledWith([
+      { op: "document.block.update", id: "b1", set: { text: "left " } },
+      { op: "document.block.add", position: 1, block: { id: "b2", type: "text", text: "right" } },
+    ]);
+  });
+
+  it("restores both halves and resets history when the server refuses a split", async () => {
+    const serverBlocks: DocumentBlock[] = [{ id: "b1", type: "text", text: "left right" }];
+    const { result } = renderHook(() =>
+      useDocumentActions({
+        app: BLANK_DOC,
+        uid: "refused",
+        serverBlocks,
+        edit: undefined,
+        editBatch: async () => Promise.resolve(false as const),
+        ask: undefined,
+      }),
+    );
+    await act(async () => {
+      result.current.splitEnter(0, "left ", "right");
+      await Promise.resolve();
+    });
+    expect(result.current.blocks).toEqual(serverBlocks);
+    expect(result.current.undo()).toBe(false);
+  });
+
+  it("clears, undoes and redoes a full document within the edit batch limit", () => {
+    const serverBlocks = Array.from({ length: 200 }, (_, i): DocumentBlock => ({
+      id: `b${String(i + 1)}`,
+      type: "text",
+      text: String(i),
+    }));
+    const editBatch = vi.fn<(ops: readonly AppOp[]) => Promise<void>>(async () =>
+      Promise.resolve(),
+    );
+    const { result } = renderHook(() =>
+      useDocumentActions({
+        app: BLANK_DOC,
+        uid: "full",
+        serverBlocks,
+        edit: undefined,
+        editBatch,
+        ask: undefined,
+      }),
+    );
+    act(() => {
+      result.current.clearAll();
+    });
+    expect(result.current.blocks).toHaveLength(1);
+    act(() => {
+      result.current.undo();
+    });
+    expect(result.current.blocks).toEqual(serverBlocks);
+    act(() => {
+      result.current.redo();
+    });
+    expect(editBatch).toHaveBeenCalledTimes(3);
+    for (const [ops] of editBatch.mock.calls) {
+      expect(ops).toHaveLength(1);
+      expect(ops[0]?.op).toBe("document.block.replace");
+    }
+  });
+
+  it("releases document selection when focus moves to another control", () => {
+    const editBatch = vi.fn(async () => Promise.resolve());
+    show(DOC_APP, async () => Promise.resolve(), { editBatch });
+    const intro = screen.getAllByRole("textbox")[0];
+    if (intro === undefined) {
+      throw new Error("Missing paragraph");
+    }
+    intro.focus();
+    window.getSelection()?.collapse(intro, 0);
+    fireEvent.keyDown(intro, { key: "a", ctrlKey: true });
+    fireEvent.keyDown(intro, { key: "a", ctrlKey: true });
+    const paper = screen.getByRole("article");
+    expect(paper.getAttribute("data-all-selected")).toBe("true");
+    const outside = render(<input aria-label="Search elsewhere" />).getByLabelText(
+      "Search elsewhere",
+    );
+    act(() => {
+      outside.focus();
+    });
+    expect(fireEvent.keyDown(outside, { key: "Backspace" })).toBe(true);
+    expect(fireEvent.cut(outside)).toBe(true);
+    expect(paper.getAttribute("data-all-selected")).toBeNull();
+    expect(editBatch).not.toHaveBeenCalled();
   });
 
   it("progressively selects the current block then all blocks on Cmd/Ctrl+A", () => {

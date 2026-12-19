@@ -324,24 +324,33 @@ function useChanges({ active, update, show }: DraftStateWork & Pick<DraftOnPage,
 function useBatchEdit(
   api: DraftCalls,
   app: string,
-  changed: (change: () => Promise<DraftView>, turn: Turn) => Promise<void>,
-  edit: SendOp,
+  changed: ReturnType<typeof useChanges>["changed"],
 ): SendBatch {
   return useCallback<SendBatch>(
     async (ops) => {
       if (ops.length === 0) {
-        return;
+        return true;
       }
-      if (api.editAppBatch !== undefined) {
-        const batch = api.editAppBatch;
-        await changed(async () => batch(app, ops), "wait");
-        return;
-      }
-      for (const op of ops) {
-        await edit(op);
-      }
+      const batch = api.editAppBatch;
+      let saved = false;
+      await changed(
+        async () => {
+          if (batch === undefined) {
+            if (ops.length === 1 && ops[0] !== undefined) {
+              return api.editApp(app, ops[0]);
+            }
+            throw new ApiError("This client cannot save multiple edits together.");
+          }
+          return batch(app, ops);
+        },
+        "wait",
+        () => {
+          saved = true;
+        },
+      );
+      return saved;
     },
-    [changed, api, app, edit],
+    [changed, api, app],
   );
 }
 
@@ -368,7 +377,7 @@ export function useDraft(options: DraftOptions): DraftOnPage {
     async (op, onSaved) => changed(async () => api.editApp(app, op), "wait", onSaved),
     [changed, api, app],
   );
-  const editBatch = useBatchEdit(api, app, changed, edit);
+  const editBatch = useBatchEdit(api, app, changed);
   const seen: Seen = { api, app, version: view?.version, show };
   const actions: DraftActions = {
     busy,

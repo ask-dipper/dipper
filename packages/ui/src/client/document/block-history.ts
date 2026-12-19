@@ -1,6 +1,6 @@
 // Pure block-list diffing for Document Undo (Cmd/Ctrl+Z) and Redo (Cmd/Ctrl+Y / Cmd+Shift+Z).
 // Turns any transition from one DocumentBlock[] snapshot to another into valid document.block.* ops.
-import type { AppOp, DocumentBlock } from "@dipper/core/browser";
+import { MAX_APP_EDIT_OPS, type AppOp, type DocumentBlock } from "@dipper/core/browser";
 
 function sameBlock(a: DocumentBlock, b: DocumentBlock): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -128,6 +128,10 @@ export function diffBlockOps(
     if (target !== undefined) {
       syncTargetSlot(working, target, i, ops);
     }
+  }
+  // Clear and its inverse can exceed app.edit's 100-op batch limit.
+  if (ops.length > MAX_APP_EDIT_OPS) {
+    return [{ op: "document.block.replace", expected: from.map(({ id }) => id), blocks: [...to] }];
   }
   return ops;
 }

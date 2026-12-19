@@ -81,6 +81,19 @@ export function editDocument(
 ): void {
   const list = blockList(doc);
   switch (op.op) {
+    case "document.block.replace": {
+      if (
+        list.items.length !== op.expected.length ||
+        list.items.some((node, i) => !isMap(node) || node.get("id") !== op.expected[i])
+      ) {
+        throw new CommandError(
+          "conflict",
+          "The document changed. Review its blocks and try again.",
+        );
+      }
+      doc.setIn(["document", "blocks"], doc.createNode(op.blocks, { flow: false }));
+      return;
+    }
     case "document.block.add":
       addBlock(doc, list, op);
       return;

@@ -98,6 +98,19 @@ async function createAndPublishCrm(): Promise<void> {
 }
 
 describe("app.custom.create, edit, get, and check", () => {
+  it("keeps JSX punctuation in a starter title as literal text", async () => {
+    const title = 'Sales < 30 days {region} "East"';
+    const app = "title-lab";
+    await repo.run("omar@acme.com", "app.custom.create", { app, title });
+    const pkg = await repo.run("omar@acme.com", "app.custom.get", { app, draft: true });
+    const Starter = Type.Object({
+      result: Type.Object({ files: Type.Object({ "src/App.tsx": Type.String() }) }),
+    });
+    expect(Value.Parse(Starter, pkg).result.files["src/App.tsx"]).toContain(
+      `{${JSON.stringify(title)}}`,
+    );
+  });
+
   it("creates a private custom app draft visible only to owner and admins until shared", async () => {
     const created = await repo.run("ana@acme.com", "app.custom.create", {
       app: "margin-lab",

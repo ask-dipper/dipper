@@ -1,15 +1,15 @@
 // No hard-coded colors (concept/interface.md, "Built from"): every color comes from the
-// --theme-* tokens in client/styles.css, so a theme or a mode changes all of them at once.
+// --theme-* tokens in client/tokens.css, so a theme or a mode changes all of them at once.
 //
 // The scan covers the UI and charts sources and the two HTML pages, comments aside:
 // - Vendored code (src/vendor) is included. It is Dipper's own code now, and a color written
 //   there would ignore the theme like any other. ALLOWED lists its few exceptions.
 // - Tests are left out, since they name made-up colors to check that tokens pass through.
-// - client/styles.css may write colors, but only as the value of a --theme-* token.
+// - client/tokens.css may write colors, but only as the value of a --theme-* token.
 import { describe, expect, it } from "bun:test";
 import { readStyleSource as read, styleSources } from "../test/client/style-sources.ts";
 
-const TOKENS = "ui/src/client/styles.css";
+const TOKENS = "ui/src/client/tokens.css";
 
 /**
  * Colors that may stay, by file. Keep this list tiny: each entry is a color that never reaches
@@ -110,7 +110,10 @@ function declarations(css: string): [string, string][] {
 }
 
 describe("the tokens stylesheet", () => {
-  const css = read(TOKENS);
+  const css = read(TOKENS) + read("ui/src/client/styles.css");
+  it("loads the shared token sheet in the host UI", () => {
+    expect(read("ui/src/client/styles.css")).toContain('@import "./tokens.css"');
+  });
 
   it("writes colors only as --theme-* tokens, so everything else derives from them", () => {
     const written = declarations(css)

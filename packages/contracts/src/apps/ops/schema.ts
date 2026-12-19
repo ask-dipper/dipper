@@ -2,7 +2,7 @@
 // at the same time compose. Each schema can become a command's input, with the app's id added.
 import { strict } from "../../strict.ts";
 import Type, { type Static } from "typebox";
-import { DocumentBlock } from "../document.ts";
+import { AppDocument, DocumentBlock, MAX_DOCUMENT_BLOCKS } from "../document.ts";
 import { At, Callout, Component, Dataset, Input, Name } from "../schema.ts";
 import { DriverNodeSchema } from "../kinds/driver-tree.ts";
 import { SIZE_GUIDE } from "../sizes.ts";
@@ -176,6 +176,15 @@ const BlockPosition = Type.Optional(
   }),
 );
 
+const ReplaceDocumentBlocks = Type.Object(
+  {
+    op: Type.Literal("document.block.replace"),
+    expected: Type.Array(Name, { maxItems: MAX_DOCUMENT_BLOCKS }),
+    blocks: AppDocument.properties.blocks,
+  },
+  about("Replaces the document's blocks only if their IDs still match expected in order."),
+);
+
 const AddDocumentBlock = Type.Object(
   {
     op: Type.Literal("document.block.add"),
@@ -216,6 +225,8 @@ const RemoveDocumentBlock = Type.Object(
   about("Removes a block from a document app."),
 );
 
+export const MAX_APP_EDIT_OPS = 100;
+
 export const AppOp = Type.Union([
   AddComponent,
   UpdateComponent,
@@ -251,6 +262,7 @@ export const AppOp = Type.Union([
   UpdateDriverTreeNode,
   RemoveDriverTreeNode,
   MoveDriverTreeNode,
+  ReplaceDocumentBlocks,
   AddDocumentBlock,
   UpdateDocumentBlock,
   MoveDocumentBlock,

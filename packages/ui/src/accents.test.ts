@@ -1,12 +1,12 @@
 // The accent presets (client/theme/accent.ts) are a short, tested list: each must stay readable
 // wherever the interface draws the accent, in both modes. This test reads the presets' tokens
-// from client/styles.css and checks the contrast of each pair the interface uses.
+// from client/tokens.css and checks the contrast of each pair the interface uses.
 import { readdirSync, readFileSync } from "node:fs";
 import { contrastRatio as contrast } from "@dipper/core";
 import { describe, expect, it } from "bun:test";
 import { ACCENTS } from "./client/theme/accent.ts";
 
-const css = readFileSync(new URL("client/styles.css", import.meta.url), "utf8").replaceAll(
+const css = readFileSync(new URL("client/tokens.css", import.meta.url), "utf8").replaceAll(
   /\/\*[\s\S]*?\*\//g,
   "",
 );
@@ -28,7 +28,7 @@ function wash(mode: string): number {
   const start = css.indexOf(mode === "dark" ? "\n.dark {\n" : "\n:root {\n");
   const found = /--theme-bubble-wash:\s*(\d+)%;/.exec(css.slice(start, css.indexOf("\n}", start)));
   if (found?.[1] === undefined) {
-    throw new Error(`styles.css has no --theme-bubble-wash in ${mode} mode.`);
+    throw new Error(`tokens.css has no --theme-bubble-wash in ${mode} mode.`);
   }
   return Number(found[1]);
 }
@@ -55,7 +55,7 @@ describe.each(CASES)("the $accent accent in $mode mode", ({ mode, accent, theme 
   const token = (name: string): string => {
     const value = theme.get(`--theme-${name}`);
     if (value === undefined) {
-      throw new Error(`styles.css has no --theme-${name}.`);
+      throw new Error(`tokens.css has no --theme-${name}.`);
     }
     return value;
   };

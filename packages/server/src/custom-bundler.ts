@@ -15,28 +15,15 @@ import {
 import { build, type Plugin } from "vite";
 
 const UI_PKG_JSON = fileURLToPath(new URL("../../ui/package.json", import.meta.url));
-const UI_STYLES_CSS = fileURLToPath(new URL("../../ui/src/client/styles.css", import.meta.url));
+const UI_TOKENS_CSS = fileURLToPath(new URL("../../ui/src/client/tokens.css", import.meta.url));
 const uiRequire = createRequire(UI_PKG_JSON);
 
-const TOKENS_START = '[data-preview-colors="light"],';
-const TOKENS_END = "/* Home's sky follows";
 const BASE_RESET_CSS =
   "html,body,#root{margin:0;padding:0;min-height:100%;box-sizing:border-box;background:var(--theme-page);color:var(--theme-text);font-family:var(--theme-font);}";
 
-let cachedTokenCss: Promise<string> | undefined;
-
-function extractTokenCss(source: string): string {
-  const start = source.indexOf(TOKENS_START);
-  const end = source.indexOf(TOKENS_END);
-  if (start === -1 || end === -1 || end <= start) {
-    throw new CommandError("upstream", "Could not read Dipper design tokens from styles.css.");
-  }
-  return `${source.slice(start, end).trim()}\n${BASE_RESET_CSS}`;
-}
-
 async function loadDipperTokenCss(): Promise<string> {
-  cachedTokenCss ??= readFile(UI_STYLES_CSS, "utf8").then(extractTokenCss);
-  return cachedTokenCss;
+  const tokens = await readFile(UI_TOKENS_CSS, "utf8");
+  return `${tokens}\n${BASE_RESET_CSS}`;
 }
 
 const ALLOWED_PACKAGES = new Set([

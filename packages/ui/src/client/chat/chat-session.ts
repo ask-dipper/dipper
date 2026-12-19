@@ -214,8 +214,8 @@ class SessionState {
   view: ChatView = EMPTY_VIEW;
   disposed = false;
   selectionToken = {};
-  unsent: Unsent = undefined;
-  latestSend: symbol | undefined = undefined;
+  // Overlapping follow-ups can settle in any order. Keep each failed request with its message.
+  readonly failedSends = new WeakMap<Message, NonNullable<Unsent>>();
   pendingFirst: FirstSend | undefined = undefined;
   watched: ConversationWatch | undefined = undefined;
 
@@ -553,14 +553,17 @@ class SessionState {
     target: string | undefined,
     message: Message,
   ): { readonly submission: Submitted; readonly deliver: (id: string) => Promise<void> } {
-    const retry = isAgain(this.unsent, target, message) ? this.unsent : undefined;
+    const prior = this.view.unsent ?? this.view.sent?.message;
+    const failed = this.failedSends.get(message) ?? (prior && this.failedSends.get(prior));
+    const retry = isAgain(failed, target, message) ? failed : undefined;
     const requestId = retry?.requestId ?? crypto.randomUUID();
     // Capture before opening a conversation or reconnecting. A retry sends the same request.
     const page = retry === undefined ? this.host.pageContext?.(message.text) : retry.page;
     const submission: Submitted = { message, requestId };
     const deliver = async (id: string): Promise<void> => {
-      const attempt = Symbol();
-      this.latestSend = attempt;
+      if (retry !== undefined) {
+        this.failedSends.delete(retry.message);
+      }
       try {
         await this.api.send(id, {
           ...message,
@@ -568,13 +571,8 @@ class SessionState {
           ...(page === undefined ? {} : { page }),
         });
       } catch (error) {
-        if (this.latestSend === attempt) {
-          this.unsent = { ...submission, conversation: id, page };
-        }
+        this.failedSends.set(message, { ...submission, conversation: id, page });
         throw error;
-      }
-      if (this.latestSend === attempt) {
-        this.unsent = undefined;
       }
       this.refreshConversations();
     };

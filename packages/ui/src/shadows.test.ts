@@ -1,5 +1,5 @@
 // Three shadows and no others (DESIGN.md, "Elevation & Depth"): card, pop, and panel, which are
-// --theme-shadow-* tokens in client/styles.css and darken in dark mode. Tailwind's own sizes, such
+// --theme-shadow-* tokens in client/tokens.css and darken in dark mode. Tailwind's own sizes, such
 // as shadow-md, are a fixed black that no theme or mode changes, so no file may use one.
 //
 // The scan covers UI and charts source files, including vendored code.
