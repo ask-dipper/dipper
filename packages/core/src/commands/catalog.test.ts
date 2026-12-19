@@ -1,5 +1,6 @@
 // How an agent finds commands: groups, a group's commands, and one command's details, each limited
 // to what the person's surface and role allow.
+import { AppOp } from "@dipper/contracts";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { describe, expect, it } from "bun:test";
@@ -248,7 +249,7 @@ async function describeOps(input: { name: string; op?: string }) {
 
 describe("command.describe for a command that takes a list of ops", () => {
   it.each([
-    { name: "app.edit", some: ["component.add", "layout.resize", "callout.remove"] },
+    { name: "app.edit", some: AppOp.anyOf.map((variant) => variant.properties.op.const) },
     { name: "access.edit", some: ["person.add", "group.create", "scope.remove"] },
   ])(
     "lists $name's ops by name, each with one line that starts with what it does",
