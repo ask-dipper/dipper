@@ -742,6 +742,7 @@ export type AppApi = Pick<Api, "runDataset" | "options"> &
       | "exportApp"
       | "listApps"
       | "getApp"
+      | "listMetrics"
       | "listEvents"
       | "listGaps"
       | "listSplitDimensions"

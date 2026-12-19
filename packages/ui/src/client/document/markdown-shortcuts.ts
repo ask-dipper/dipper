@@ -148,14 +148,21 @@ function lastTextNode(node: Node): Text | undefined {
   return undefined;
 }
 
-/**
- * If the caret sits right after a trailing zero-width caret-anchor node, removes it and places the
- * caret at the end of the preceding formatted element so Backspace deletes a real character.
- */
-export function skipZeroWidthOnBackspace(root: HTMLElement): void {
-  const selection = window.getSelection();
-  if (selection === null || selection.rangeCount === 0 || !selection.isCollapsed) {
-    return;
+function moveCaretAfterMetric(prev: Node | null, selection: Selection): boolean {
+  if (!(prev instanceof HTMLElement) || prev.dataset["metric"] === undefined) {
+    return false;
+  }
+  const afterChip = document.createRange();
+  afterChip.setStartAfter(prev);
+  afterChip.collapse(true);
+  selection.removeAllRanges();
+  selection.addRange(afterChip);
+  return true;
+}
+
+function isZeroWidthCaretAnchor(selection: Selection, root: HTMLElement): Text | undefined {
+  if (selection.rangeCount === 0 || !selection.isCollapsed) {
+    return undefined;
   }
   const node = selection.anchorNode;
   if (
@@ -164,11 +171,27 @@ export function skipZeroWidthOnBackspace(root: HTMLElement): void {
     node.data !== "\u200b" ||
     selection.anchorOffset !== 1
   ) {
+    return undefined;
+  }
+  return node;
+}
+
+/**
+ * If the caret sits right after a trailing zero-width caret-anchor node, removes it and places the
+ * caret at the end of the preceding formatted element so Backspace deletes a real character.
+ */
+export function skipZeroWidthOnBackspace(root: HTMLElement): void {
+  const selection = window.getSelection();
+  const node = selection === null ? undefined : isZeroWidthCaretAnchor(selection, root);
+  if (selection === null || node === undefined) {
     return;
   }
   const prev = node.previousSibling;
-  const target = prev === null ? undefined : lastTextNode(prev);
   node.remove();
+  if (moveCaretAfterMetric(prev, selection)) {
+    return;
+  }
+  const target = prev === null ? undefined : lastTextNode(prev);
   if (target !== undefined) {
     selection.collapse(target, target.data.length);
   }

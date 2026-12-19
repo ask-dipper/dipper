@@ -1,6 +1,6 @@
 // Inline writing surface for document text, headings, lists, and component commentary. The browser
-// owns the caret while typing; bold, italic, and code serialize cleanly back to Markdown.
-import type { DocumentHeadingLevel } from "@dipper/core/browser";
+// owns the caret while typing; bold, italic, code, and live metric chips serialize back cleanly.
+import type { AppOp, DatasetResult, DocumentHeadingLevel, Metric } from "@dipper/core/browser";
 import { BoldIcon, CodeIcon, ItalicIcon } from "lucide-react";
 import {
   useEffect,
@@ -10,8 +10,17 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import type { Load } from "../data/load.ts";
+import { usePage } from "../page.ts";
 import { historyShortcut } from "./block-history.ts";
 import { isAllSelectedInBlock, moveVerticalBlock, selectAllInBlock } from "./block-nav.ts";
+import {
+  parseMetricToken,
+  planInlineMetric,
+  resolveInlineMetric,
+  type ResolvedInlineMetric,
+} from "./inline-metrics.ts";
+import { renderInlineProse } from "./inline-prose.tsx";
 import {
   applyInlineShortcutInDom,
   matchBlockShortcut,
@@ -19,46 +28,139 @@ import {
   type BlockTransform,
   type InlineMarkTag,
 } from "./markdown-shortcuts.ts";
+import { MetricPicker } from "./metric-picker.tsx";
 
 const SAVE_DELAY_MS = 600;
-const INLINE_MARKS = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/;
 const HEADING_TAGS = { 1: "h1", 2: "h2", 3: "h3" } as const;
 
-/** Converts the editable DOM subtree back into Markdown (plain text plus bold, italic, code). */
+const MARK_DELIMITERS: Readonly<Record<string, string>> = {
+  B: "**",
+  STRONG: "**",
+  I: "*",
+  EM: "*",
+  CODE: "`",
+};
+
+/** Converts the editable DOM subtree back into Markdown (plain text, marks, and metric tokens). */
 function serializeWriting(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) {
     return (node.textContent ?? "").replaceAll("\u200b", "");
+  }
+  if (node instanceof HTMLElement && node.dataset["metric"] !== undefined) {
+    return node.dataset["metric"];
   }
   const content = Array.from(node.childNodes, serializeWriting).join("");
   if (content === "") {
     return "";
   }
-  if (node.nodeName === "B" || node.nodeName === "STRONG") {
-    return `**${content}**`;
-  }
-  if (node.nodeName === "I" || node.nodeName === "EM") {
-    return `*${content}*`;
-  }
-  if (node.nodeName === "CODE") {
-    return `\`${content}\``;
-  }
-  return content;
+  const delimiter = MARK_DELIMITERS[node.nodeName];
+  return delimiter === undefined ? content : `${delimiter}${content}${delimiter}`;
 }
 
-/** Splits stored inline Markdown into React nodes for the initial editable mount. */
-function renderInline(text: string): ReactNode[] {
-  return text.split(INLINE_MARKS).map((part, index) => {
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-      return <strong key={index}>{part.slice(2, -2)}</strong>;
+function syncMetricChips(
+  root: HTMLElement | null,
+  datasets: ReadonlyMap<string, Load<DatasetResult>>,
+): void {
+  if (root === null) {
+    return;
+  }
+  for (const chip of root.querySelectorAll<HTMLElement>("[data-metric]")) {
+    const ref = parseMetricToken(chip.dataset["metric"] ?? "");
+    if (ref === undefined) {
+      continue;
     }
-    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
-      return <em key={index}>{part.slice(1, -1)}</em>;
+    const resolved = resolveInlineMetric(ref, datasets);
+    if (chip.textContent !== resolved.text) {
+      chip.textContent = resolved.text;
     }
-    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
-      return <code key={index}>{part.slice(1, -1)}</code>;
+    if (chip.title !== resolved.title) {
+      chip.title = resolved.title;
     }
-    return part;
-  });
+    if (chip.dataset["state"] !== resolved.state) {
+      chip.dataset["state"] = resolved.state;
+    }
+  }
+}
+
+interface MetricPickerAnchor {
+  readonly range: Range;
+  readonly pos: { readonly top: number; readonly left: number };
+}
+
+function popoverPosForRange(root: HTMLElement, range: Range): { top: number; left: number } {
+  const host = root.closest(".doc-block")?.getBoundingClientRect();
+  if (host === undefined) {
+    return { top: 28, left: 0 };
+  }
+  const rect = range.getBoundingClientRect();
+  const base = rect.height === 0 && rect.width === 0 ? root.getBoundingClientRect() : rect;
+  return {
+    left: Math.max(0, Math.min(Math.max(0, host.width - 340), base.left - host.left)),
+    top: Math.max(24, base.bottom - host.top + 6),
+  };
+}
+
+function caretAnchorForAt(root: HTMLElement): MetricPickerAnchor | undefined {
+  const selection = window.getSelection();
+  if (selection === null || selection.rangeCount === 0 || !selection.isCollapsed) {
+    return undefined;
+  }
+  const range = selection.getRangeAt(0);
+  if (!root.contains(range.startContainer)) {
+    return undefined;
+  }
+  const before = document.createRange();
+  before.selectNodeContents(root);
+  before.setEnd(range.startContainer, range.startOffset);
+  const text = before.toString().replaceAll("\u200b", "");
+  if (text !== "" && !/[\s(]$/.test(text)) {
+    return undefined;
+  }
+  return { range: range.cloneRange(), pos: popoverPosForRange(root, range) };
+}
+
+function restoreCaret(root: HTMLElement | null, range: Range): void {
+  if (root === null) {
+    return;
+  }
+  root.focus();
+  if (!range.startContainer.isConnected) {
+    return;
+  }
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+}
+
+function insertMetricChipInDom(
+  root: HTMLElement,
+  range: Range,
+  token: string,
+  resolved: ResolvedInlineMetric,
+): string {
+  const chip = document.createElement("span");
+  chip.contentEditable = "false";
+  chip.className = "doc-metric-chip";
+  chip.dataset["metric"] = token;
+  chip.dataset["state"] = resolved.state;
+  chip.title = resolved.title;
+  chip.textContent = resolved.text;
+
+  const spacer = document.createTextNode("\u200b");
+  const target = range.startContainer.isConnected ? range : document.createRange();
+  if (!range.startContainer.isConnected) {
+    target.selectNodeContents(root);
+    target.collapse(false);
+  }
+  target.deleteContents();
+  target.insertNode(spacer);
+  target.insertNode(chip);
+
+  const after = document.createRange();
+  after.setStartAfter(spacer);
+  after.collapse(true);
+  restoreCaret(root, after);
+  return serializeWriting(root);
 }
 
 function selectionToolbarPos(root: HTMLElement): { top: number; left: number } | null {
@@ -295,6 +397,7 @@ export interface WritingProps {
   readonly placeholder?: string | undefined;
   readonly label?: string;
   readonly onCommit: (value: string) => void;
+  readonly onCommitMetric?: ((value: string, ops: readonly AppOp[]) => void) | undefined;
   readonly onSlash?: () => void;
   readonly onEnter?: (left: string, right: string) => void;
   readonly onRemoveEmpty?: () => void;
@@ -434,6 +537,45 @@ function handleFormatKey(
   return true;
 }
 
+function handleAtMetricKey(
+  event: KeyboardEvent<HTMLElement>,
+  onOpenMetric: ((anchor: MetricPickerAnchor) => void) | undefined,
+): boolean {
+  if (
+    onOpenMetric === undefined ||
+    event.key !== "@" ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.altKey
+  ) {
+    return false;
+  }
+  const anchor = caretAnchorForAt(event.currentTarget);
+  if (anchor === undefined) {
+    return false;
+  }
+  event.preventDefault();
+  onOpenMetric(anchor);
+  return true;
+}
+
+function handleSpecialTriggerKey(
+  event: KeyboardEvent<HTMLElement>,
+  props: Pick<WritingProps, "onSlash" | "onEnter" | "onRemoveEmpty" | "onUnwrap">,
+  save: ReturnType<typeof useDebouncedCommit>,
+): void {
+  if (event.key === "/" && props.onSlash !== undefined) {
+    event.preventDefault();
+    save.flush();
+    props.onSlash();
+  } else if (event.key === "Backspace") {
+    handleBackspaceKey(event, props, save);
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    handleEnterKey(event.currentTarget, props.onEnter, save);
+  }
+}
+
 function handleWritingKeyDown(
   event: KeyboardEvent<HTMLElement>,
   props: Pick<
@@ -449,28 +591,19 @@ function handleWritingKeyDown(
     | "onRedo"
   >,
   save: ReturnType<typeof useDebouncedCommit>,
+  onOpenMetric: ((anchor: MetricPickerAnchor) => void) | undefined,
 ): void {
   if (
     event.nativeEvent.isComposing ||
     handleVerticalArrow(event) ||
     handleHistoryKey(event, props, save) ||
     handleSelectAll(event, props.onSelectAllBlocks, save) ||
-    handleFormatKey(event, props.headingLevel, save)
+    handleFormatKey(event, props.headingLevel, save) ||
+    handleAtMetricKey(event, onOpenMetric)
   ) {
     return;
   }
-  if (event.key === "/" && props.onSlash !== undefined) {
-    event.preventDefault();
-    save.flush();
-    props.onSlash();
-    return;
-  }
-  if (event.key === "Backspace") {
-    handleBackspaceKey(event, props, save);
-  } else if (event.key === "Enter") {
-    event.preventDefault();
-    handleEnterKey(event.currentTarget, props.onEnter, save);
-  }
+  handleSpecialTriggerKey(event, props, save);
 }
 
 function handleWritingChanged(
@@ -492,50 +625,126 @@ function handleWritingChanged(
   save.schedule(serializeWriting(root));
 }
 
+function useWritingMetricPicker(
+  rootRef: { readonly current: HTMLElement | null },
+  canPick: boolean,
+  onCommitMetric: WritingProps["onCommitMetric"],
+  save: ReturnType<typeof useDebouncedCommit>,
+) {
+  const { app, api, datasets } = usePage();
+  const [anchor, setAnchor] = useState<MetricPickerAnchor | null>(null);
+
+  useEffect(() => {
+    syncMetricChips(rootRef.current, datasets);
+  }, [rootRef, datasets]);
+
+  const onOpen = canPick && api.listMetrics !== undefined ? setAnchor : undefined;
+
+  function onClose(restoreFocus: boolean): void {
+    const savedRange = anchor?.range;
+    setAnchor(null);
+    if (restoreFocus && savedRange !== undefined) {
+      restoreCaret(rootRef.current, savedRange);
+    }
+  }
+
+  function onPick(metric: Metric): void {
+    const root = rootRef.current;
+    if (root === null || anchor === null || onCommitMetric === undefined) {
+      setAnchor(null);
+      return;
+    }
+    const plan = planInlineMetric(app, metric);
+    const ref = parseMetricToken(plan.token);
+    const resolved: ResolvedInlineMetric =
+      ref === undefined
+        ? {
+            text: "…",
+            label: metric.title,
+            dates: undefined,
+            title: metric.title,
+            state: "loading",
+          }
+        : resolveInlineMetric(ref, datasets);
+    const nextText = insertMetricChipInDom(root, anchor.range, plan.token, resolved);
+    save.markSaved(nextText);
+    setAnchor(null);
+    onCommitMetric(nextText, plan.ops);
+  }
+
+  const pickerNode =
+    anchor !== null ? (
+      <MetricPicker api={api} pos={anchor.pos} onPick={onPick} onClose={onClose} />
+    ) : null;
+
+  return { datasets, onOpen, pickerNode };
+}
+
+function writingAriaLabel(
+  label: string | undefined,
+  headingLevel: DocumentHeadingLevel | undefined,
+  placeholder: string,
+): string {
+  if (label !== undefined) {
+    return label;
+  }
+  return headingLevel !== undefined
+    ? `Heading ${String(headingLevel)}`
+    : placeholder || "Paragraph";
+}
+
+function writingClassName(headingLevel: DocumentHeadingLevel | undefined): string {
+  return headingLevel !== undefined
+    ? `doc-writing doc-heading doc-heading-${String(headingLevel)}`
+    : "doc-writing";
+}
+
 export function Writing(props: WritingProps): ReactNode {
-  const { text, headingLevel, placeholder = "", label, onCommit } = props;
-  const [initial] = useState(text);
+  const { text, headingLevel, placeholder = "", label, onCommit, onCommitMetric } = props;
+  const rootRef = useRef<HTMLElement | null>(null);
   const [toolbar, setToolbar] = useState<{ top: number; left: number } | null>(null);
   const save = useDebouncedCommit(text, onCommit);
   const isHeading = headingLevel !== undefined;
+  const canPick = !isHeading && onCommitMetric !== undefined;
+  const metric = useWritingMetricPicker(rootRef, canPick, onCommitMetric, save);
+  const [initialNodes] = useState(() => renderInlineProse(text, metric.datasets, true));
   const Tag = isHeading ? HEADING_TAGS[headingLevel] : "div";
-  const className = isHeading
-    ? `doc-writing doc-heading doc-heading-${String(headingLevel)}`
-    : "doc-writing";
 
   return (
     <>
       <Tag
-        className={className}
+        ref={(node) => {
+          rootRef.current = node;
+        }}
+        className={writingClassName(headingLevel)}
         contentEditable
         suppressContentEditableWarning
         role="textbox"
-        aria-label={
-          label ?? (isHeading ? `Heading ${String(headingLevel)}` : placeholder || "Paragraph")
-        }
+        aria-label={writingAriaLabel(label, headingLevel, placeholder)}
         data-placeholder={placeholder}
-        onPaste={(event) => {
-          pastePlainText(event, (root) => {
+        onPaste={(e) => {
+          pastePlainText(e, (root) => {
             handleWritingChanged(root, props, save);
           });
         }}
-        onInput={(event) => {
-          handleWritingChanged(event.currentTarget, props, save);
+        onInput={(e) => {
+          handleWritingChanged(e.currentTarget, props, save);
         }}
-        onBlur={(event) => {
+        onBlur={(e) => {
           setToolbar(null);
-          save.flush(serializeWriting(event.currentTarget));
+          save.flush(serializeWriting(e.currentTarget));
         }}
-        onSelect={(event) => {
-          setToolbar(isHeading ? null : selectionToolbarPos(event.currentTarget));
+        onSelect={(e) => {
+          setToolbar(isHeading ? null : selectionToolbarPos(e.currentTarget));
         }}
-        onKeyDown={(event) => {
-          handleWritingKeyDown(event, props, save);
+        onKeyDown={(e) => {
+          handleWritingKeyDown(e, props, save, metric.onOpen);
         }}
       >
-        {renderInline(initial)}
+        {initialNodes}
       </Tag>
-      {toolbar !== null ? (
+      {metric.pickerNode}
+      {toolbar !== null && (
         <FormatToolbar
           pos={toolbar}
           onMark={(tag) => {
@@ -544,7 +753,7 @@ export function Writing(props: WritingProps): ReactNode {
             }
           }}
         />
-      ) : null}
+      )}
     </>
   );
 }

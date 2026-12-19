@@ -152,7 +152,9 @@ describe("DocumentView", () => {
     show(BLANK_DOC, edit);
 
     const first = screen.getByRole("textbox");
-    expect(first.getAttribute("data-placeholder")).toBe("Write something, or type / for blocks");
+    expect(first.getAttribute("data-placeholder")).toBe(
+      "Write something, / for blocks, @ for metrics",
+    );
 
     // Insert a second paragraph via + menu -> neither row repeats the blank-doc placeholder.
     fireEvent.click(screen.getByRole("button", { name: "Insert block" }));
@@ -531,5 +533,125 @@ describe("DocumentView", () => {
     expect(seenFocus).toEqual([{ position: 2, blockId: "chart_block", componentId: "rev_trend" }]);
     // After submission, one-shot target clears back to generic document context.
     expect(store.get()?.document?.focus()).toEqual({});
+  });
+
+  it("opens the @ metric picker, inserts a governed metric atomically, and ignores email @", async () => {
+    const edit = vi.fn(async () => Promise.resolve());
+    const batches: (readonly AppOp[])[] = [];
+    const editBatch = vi.fn(async (ops: readonly AppOp[]) => {
+      batches.push(ops);
+      return Promise.resolve();
+    });
+    const api: AppApi = {
+      ...sampleApi(),
+      listMetrics: async () =>
+        Promise.resolve({
+          metrics: [
+            {
+              name: "sales.net_revenue",
+              icon: "dollar-sign",
+              title: "Net revenue",
+              aliases: ["revenue"],
+              date: "sales.happened_at",
+              targets: [],
+              apps: [],
+              splitBy: [],
+            },
+            {
+              name: "orders.count",
+              icon: "hash",
+              title: "Orders",
+              aliases: [],
+              targets: [],
+              apps: [],
+              splitBy: [],
+            },
+          ],
+          can: { editWording: false, openCalculation: false, addMetric: false },
+        }),
+    };
+
+    show(BLANK_DOC, edit, { api, editBatch });
+
+    const box = screen.getByRole("textbox");
+    box.textContent = "maya";
+    const emailRange = document.createRange();
+    emailRange.setStart(box.firstChild ?? box, 4);
+    emailRange.collapse(true);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(emailRange);
+    fireEvent.keyDown(box, { key: "@" });
+    expect(screen.queryByRole("listbox", { name: "Insert live metric" })).toBeNull();
+
+    // After whitespace, typing `@` opens the governed metric picker.
+    box.textContent = "March revenue reached ";
+    const atRange = document.createRange();
+    atRange.setStart(box.firstChild ?? box, "March revenue reached ".length);
+    atRange.collapse(true);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(atRange);
+    fireEvent.keyDown(box, { key: "@" });
+
+    const picker = screen.getByRole("listbox", { name: "Insert live metric" });
+    expect(picker).toBeDefined();
+    await waitFor(() => {
+      expect(screen.getByRole("option", { name: /Net revenue/ })).toBeDefined();
+    });
+    fireEvent.click(screen.getByRole("option", { name: /Net revenue/ }));
+
+    expect(screen.queryByRole("listbox", { name: "Insert live metric" })).toBeNull();
+    expect(batches).toHaveLength(1);
+    expect(batches[0]).toEqual([
+      {
+        op: "input.add",
+        name: "dates",
+        input: {
+          type: "date_range",
+          label: "Dates",
+          default: { operator: "in_last", count: 1, unit: "month", completed: true },
+        },
+      },
+      {
+        op: "dataset.add",
+        name: "metric_sales_net_revenue",
+        dataset: {
+          measures: ["sales.net_revenue"],
+          timeDimension: { dimension: "sales.happened_at", dateRange: "$dates" },
+        },
+      },
+      {
+        op: "document.block.update",
+        id: "b1",
+        set: {
+          text: "March revenue reached {{metric:metric_sales_net_revenue:sales.net_revenue}}",
+        },
+      },
+    ]);
+  });
+
+  it("resolves live inline metric tokens in Reader and Notebook modes", async () => {
+    const docWithMetric: App = {
+      ...WEEKLY_SALES,
+      id: "metric-doc",
+      title: "Live metric check",
+      icon: "file-text",
+      document: {
+        blocks: [
+          {
+            id: "lead",
+            type: "text",
+            text: "Total revenue reached {{metric:totals:sales.net_revenue}} across **all channels**.",
+          },
+        ],
+      },
+      layout: [],
+    };
+    show(docWithMetric);
+    await waitFor(() => {
+      const el = document.querySelector("[data-metric='{{metric:totals:sales.net_revenue}}']");
+      expect(el).not.toBeNull();
+      expect(el?.getAttribute("data-state")).toBe("loaded");
+      expect(el?.textContent).toMatch(/^\$/);
+    });
   });
 });

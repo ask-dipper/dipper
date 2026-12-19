@@ -374,8 +374,63 @@ interface DocumentPaperProps {
   readonly slideNav: ReactNode;
 }
 
-function DocumentPaper(p: DocumentPaperProps): ReactNode {
+function DocumentBlockItem({
+  paper: p,
+  block,
+  index,
+}: {
+  readonly paper: DocumentPaperProps;
+  readonly block: DocumentBlock;
+  readonly index: number;
+}): ReactNode {
   const { actions } = p;
+  return (
+    <BlockRow
+      block={block}
+      index={index}
+      total={p.visible.length}
+      epoch={actions.epoch}
+      listNumber={block.type === "numbered" ? numberedIndexAt(p.visible, index) : undefined}
+      domId={`${p.uid}-${block.id}`}
+      notebook={p.notebook}
+      showPlaceholder={p.blank && index === 0}
+      canAsk={p.canAsk}
+      canImport={p.canImport}
+      menu={actions.menu}
+      drag={actions.drag}
+      askTarget={actions.askTarget}
+      onOpenMenu={actions.openMenu}
+      onCloseMenu={actions.closeMenu}
+      onSlashPick={actions.slashPick}
+      onAskBlock={actions.openAskOnBlock}
+      onSubmitAsk={actions.submitAsk}
+      onCancelAsk={actions.closeAsk}
+      onEditComponent={p.onEditComponent}
+      onTransform={actions.transformAt}
+      onUnwrap={actions.unwrapAt}
+      onCommitText={actions.commitText}
+      onCommitAside={actions.commitAside}
+      onCommitMetricText={actions.commitMetricText}
+      onCommitMetricAside={actions.commitMetricAside}
+      onEnter={actions.splitEnter}
+      onRemoveEmpty={actions.removeAt}
+      onSelectAllBlocks={p.onSelectAllBlocks}
+      onUndo={(blockId, dirtyText) =>
+        actions.undo(dirtyText === undefined ? undefined : { blockId, text: dirtyText })
+      }
+      onRedo={actions.redo}
+      onDuplicate={actions.duplicateAt}
+      onMove={actions.moveBlock}
+      onDelete={actions.removeAt}
+      onDragStart={actions.startDrag}
+      onDragOver={actions.dragOver}
+      onDrop={actions.dropAt}
+      onDragEnd={actions.endDrag}
+    />
+  );
+}
+
+function DocumentPaper(p: DocumentPaperProps): ReactNode {
   return (
     <article
       className="doc-shell"
@@ -386,47 +441,7 @@ function DocumentPaper(p: DocumentPaperProps): ReactNode {
       {p.mode !== "present" ? <Outline headings={p.headings} uid={p.uid} /> : null}
       <div className="doc-blocks">
         {p.visible.map((block, index) => (
-          <BlockRow
-            key={block.id}
-            block={block}
-            index={index}
-            total={p.visible.length}
-            epoch={actions.epoch}
-            listNumber={block.type === "numbered" ? numberedIndexAt(p.visible, index) : undefined}
-            domId={`${p.uid}-${block.id}`}
-            notebook={p.notebook}
-            showPlaceholder={p.blank && index === 0}
-            canAsk={p.canAsk}
-            canImport={p.canImport}
-            menu={actions.menu}
-            drag={actions.drag}
-            askTarget={actions.askTarget}
-            onOpenMenu={actions.openMenu}
-            onCloseMenu={actions.closeMenu}
-            onSlashPick={actions.slashPick}
-            onAskBlock={actions.openAskOnBlock}
-            onSubmitAsk={actions.submitAsk}
-            onCancelAsk={actions.closeAsk}
-            onEditComponent={p.onEditComponent}
-            onTransform={actions.transformAt}
-            onUnwrap={actions.unwrapAt}
-            onCommitText={actions.commitText}
-            onCommitAside={actions.commitAside}
-            onEnter={actions.splitEnter}
-            onRemoveEmpty={actions.removeAt}
-            onSelectAllBlocks={p.onSelectAllBlocks}
-            onUndo={(blockId, dirtyText) =>
-              actions.undo(dirtyText === undefined ? undefined : { blockId, text: dirtyText })
-            }
-            onRedo={actions.redo}
-            onDuplicate={actions.duplicateAt}
-            onMove={actions.moveBlock}
-            onDelete={actions.removeAt}
-            onDragStart={actions.startDrag}
-            onDragOver={actions.dragOver}
-            onDrop={actions.dropAt}
-            onDragEnd={actions.endDrag}
-          />
+          <DocumentBlockItem key={block.id} paper={p} block={block} index={index} />
         ))}
       </div>
       {p.slideNav}

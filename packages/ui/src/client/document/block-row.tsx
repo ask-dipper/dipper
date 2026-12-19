@@ -1,14 +1,14 @@
 // Renders one document block (text, heading, bullet, numbered, divider, or governed component
 // with optional aside) along with Notebook-mode hover handles, drag-and-drop, and inline menus.
-import type { Component, DocumentBlock } from "@dipper/core/browser";
+import type { AppOp, Component, DocumentBlock } from "@dipper/core/browser";
 import { GripVerticalIcon, PlusIcon } from "lucide-react";
 import { memo, useMemo, type ReactNode } from "react";
 import { ComponentView } from "../components/kinds/component.tsx";
-import { MarkdownText } from "../components/markdown.tsx";
 import { tileDatasets } from "../data/use-datasets.ts";
 import { TilePageProvider, usePage, type Page } from "../page.ts";
 import { AskBar, type AskTarget } from "./ask-bar.tsx";
 import { componentHeight } from "./blocks.ts";
+import { InlineProse } from "./inline-prose.tsx";
 import type { BlockTransform } from "./markdown-shortcuts.ts";
 import { BlockActionsMenu, SlashMenu, type SlashAction } from "./menus.tsx";
 import { Writing } from "./writing.tsx";
@@ -83,6 +83,12 @@ export interface BlockRowProps {
   readonly onUnwrap: (index: number, text: string) => void;
   readonly onCommitText: (blockId: string, value: string) => void;
   readonly onCommitAside: (blockId: string, value: string | null) => void;
+  readonly onCommitMetricText: (blockId: string, value: string, extraOps: readonly AppOp[]) => void;
+  readonly onCommitMetricAside: (
+    blockId: string,
+    value: string,
+    extraOps: readonly AppOp[],
+  ) => void;
   readonly onEnter: (index: number, left: string, right: string) => void;
   readonly onRemoveEmpty: (index: number) => void;
   readonly onSelectAllBlocks: () => void;
@@ -111,18 +117,12 @@ function ComponentBlockBody({
   block,
   epoch,
   notebook,
-  onCommitAside,
-  onSelectAllBlocks,
-  onUndo,
-  onRedo,
+  callbacks,
 }: {
   readonly block: Extract<DocumentBlock, { type: "component" }>;
   readonly epoch: number;
   readonly notebook: boolean;
-  readonly onCommitAside: (value: string) => void;
-  readonly onSelectAllBlocks: () => void;
-  readonly onUndo: (dirtyText?: string) => boolean;
-  readonly onRedo: () => boolean;
+  readonly callbacks: BodyCallbacks;
 }): ReactNode {
   const chart = <DocumentComponent component={block.component} />;
   if (block.aside === undefined) {
@@ -138,13 +138,14 @@ function ComponentBlockBody({
             text={block.aside}
             label="Component commentary"
             placeholder="Add context for this block"
-            onCommit={onCommitAside}
-            onSelectAllBlocks={onSelectAllBlocks}
-            onUndo={onUndo}
-            onRedo={onRedo}
+            onCommit={callbacks.onCommitAside}
+            onCommitMetric={callbacks.onCommitMetricAside}
+            onSelectAllBlocks={callbacks.onSelectAllBlocks}
+            onUndo={callbacks.onUndo}
+            onRedo={callbacks.onRedo}
           />
         ) : (
-          <MarkdownText text={block.aside} />
+          <InlineProse text={block.aside} />
         )}
       </div>
     </div>
@@ -157,6 +158,8 @@ interface BodyCallbacks {
   readonly onUnwrap: (text: string) => void;
   readonly onCommitText: (value: string) => void;
   readonly onCommitAside: (value: string) => void;
+  readonly onCommitMetricText: (value: string, extraOps: readonly AppOp[]) => void;
+  readonly onCommitMetricAside: (value: string, extraOps: readonly AppOp[]) => void;
   readonly onEnter: (left: string, right: string) => void;
   readonly onRemoveEmpty: () => void;
   readonly onSelectAllBlocks: () => void;
@@ -229,6 +232,7 @@ function ListBlockBody({
             label={ordered ? "Numbered list item" : "Bulleted list item"}
             placeholder="List item"
             onCommit={callbacks.onCommitText}
+            onCommitMetric={callbacks.onCommitMetricText}
             onSlash={callbacks.onOpenSlash}
             onEnter={callbacks.onEnter}
             onUnwrap={callbacks.onUnwrap}
@@ -238,7 +242,7 @@ function ListBlockBody({
             onRedo={callbacks.onRedo}
           />
         ) : block.text.trim() === "" ? null : (
-          <MarkdownText text={block.text} />
+          <InlineProse text={block.text} />
         )}
       </div>
     </div>
@@ -259,14 +263,15 @@ function TextBlockBody({
   readonly callbacks: BodyCallbacks;
 }): ReactNode {
   if (!notebook) {
-    return block.text.trim() === "" ? null : <MarkdownText text={block.text} />;
+    return block.text.trim() === "" ? null : <InlineProse text={block.text} />;
   }
   return (
     <Writing
       key={`text-${String(epoch)}`}
       text={block.text}
-      placeholder={showPlaceholder ? "Write something, or type / for blocks" : ""}
+      placeholder={showPlaceholder ? "Write something, / for blocks, @ for metrics" : ""}
       onCommit={callbacks.onCommitText}
+      onCommitMetric={callbacks.onCommitMetricText}
       onSlash={callbacks.onOpenSlash}
       onTransform={callbacks.onTransform}
       onEnter={callbacks.onEnter}
@@ -298,15 +303,7 @@ function BlockBody({
   }
   if (block.type === "component") {
     return (
-      <ComponentBlockBody
-        block={block}
-        epoch={epoch}
-        notebook={notebook}
-        onCommitAside={callbacks.onCommitAside}
-        onSelectAllBlocks={callbacks.onSelectAllBlocks}
-        onUndo={callbacks.onUndo}
-        onRedo={callbacks.onRedo}
-      />
+      <ComponentBlockBody block={block} epoch={epoch} notebook={notebook} callbacks={callbacks} />
     );
   }
   if (block.type === "heading") {
@@ -474,6 +471,12 @@ function makeBodyCallbacks(props: BlockRowProps): BodyCallbacks {
     },
     onCommitAside: (value) => {
       props.onCommitAside(block.id, value);
+    },
+    onCommitMetricText: (value, extraOps) => {
+      props.onCommitMetricText(block.id, value, extraOps);
+    },
+    onCommitMetricAside: (value, extraOps) => {
+      props.onCommitMetricAside(block.id, value, extraOps);
     },
     onEnter: (left, right) => {
       props.onEnter(index, left, right);

@@ -26,7 +26,7 @@ const REVIEW_DOC: App = {
       {
         id: "intro",
         type: "text",
-        text: "**Both channels grew in March**, led by repeat wholesale orders in the final week.",
+        text: "**Both channels grew in March**, bringing total net revenue to {{metric:totals:sales.net_revenue}} led by repeat wholesale orders.",
       },
       { id: "h_trend", type: "heading", text: "Revenue trend" },
       {

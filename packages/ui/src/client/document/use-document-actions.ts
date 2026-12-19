@@ -1,7 +1,14 @@
 // Optimistic block mutations and edit op dispatch for DocumentView.
 import type { DocumentFocus } from "@dipper/agent/browser";
 import type { App, AppOp, DocumentBlock } from "@dipper/core/browser";
-import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import type { SendBatch, SendOp } from "../data/app-edit.ts";
 import type { Message } from "../page-chat.ts";
 import type { AskTarget } from "./ask-bar.tsx";
@@ -18,6 +25,29 @@ const EMPTY_DRAG: BlockDragState = {
   overId: undefined,
   overAfter: false,
 };
+
+interface PendingRemountFocus {
+  readonly appId: string;
+  readonly blockId: string;
+  readonly expiresAt: number;
+}
+
+let pendingRemountFocus: PendingRemountFocus | undefined;
+
+function rememberFocusAcrossRemount(appId: string, blockId: string): void {
+  pendingRemountFocus = { appId, blockId, expiresAt: Date.now() + 4000 };
+}
+
+function consumeRemountFocus(appId: string, uid: string): void {
+  const pending = pendingRemountFocus;
+  if (pending === undefined || pending.appId !== appId) {
+    return;
+  }
+  pendingRemountFocus = undefined;
+  if (Date.now() <= pending.expiresAt) {
+    focusBlockByDom(`${uid}-${pending.blockId}`, true);
+  }
+}
 
 function focusBlockByDom(domId: string, atEnd = false): void {
   requestAnimationFrame(() => {
@@ -310,6 +340,8 @@ export interface DocumentActions {
   readonly redo: () => boolean;
   readonly commitText: (blockId: string, value: string) => void;
   readonly commitAside: (blockId: string, value: string | null) => void;
+  readonly commitMetricText: (blockId: string, value: string, extraOps: readonly AppOp[]) => void;
+  readonly commitMetricAside: (blockId: string, value: string, extraOps: readonly AppOp[]) => void;
   readonly slashPick: (index: number, action: SlashAction) => void;
   readonly transformAt: (index: number, transform: BlockTransform) => void;
   readonly unwrapAt: (index: number, text: string) => void;
@@ -420,6 +452,7 @@ function commitBlockField(
   blockId: string,
   field: "text" | "aside",
   value: string | null,
+  extraOps: readonly AppOp[] = [],
 ): void {
   ctx.recordSnapshot(ctx.blocks);
   ctx.setBlocks((prev) =>
@@ -427,61 +460,62 @@ function commitBlockField(
       ? withUpdatedText(prev, blockId, value)
       : withUpdatedAside(prev, blockId, value),
   );
-  ctx.send({ op: "document.block.update", id: blockId, set: { [field]: value } });
+  const updateOp: AppOp = { op: "document.block.update", id: blockId, set: { [field]: value } };
+  if (extraOps.length > 0) {
+    rememberFocusAcrossRemount(ctx.app.id, blockId);
+    ctx.sendBatch([...extraOps, updateOp]);
+  } else {
+    ctx.send(updateOp);
+  }
 }
 
-function makeMutators(
+function makeCommitMutators(
   ctx: ActionContext,
-): Omit<
-  DocumentActions,
-  | "blocks"
-  | "epoch"
-  | "menu"
-  | "drag"
-  | "askTarget"
-  | "importOpen"
-  | "importing"
-  | "closeMenu"
-  | "openAskOnBlock"
-  | "closeAsk"
-  | "submitAsk"
-  | "closeImport"
-  | "confirmImport"
-  | "undo"
-  | "redo"
-> {
+): Pick<DocumentActions, "commitText" | "commitAside" | "commitMetricText" | "commitMetricAside"> {
   return {
-    openMenu: (blockId, kind) => {
-      openBlockMenu(ctx, blockId, kind);
-    },
     commitText: (blockId, value) => {
       commitBlockField(ctx, blockId, "text", value);
     },
     commitAside: (blockId, value) => {
       commitBlockField(ctx, blockId, "aside", value);
     },
-    slashPick: (index, action) => {
+    commitMetricText: (blockId, value, extraOps) => {
+      commitBlockField(ctx, blockId, "text", value, extraOps);
+    },
+    commitMetricAside: (blockId, value, extraOps) => {
+      commitBlockField(ctx, blockId, "aside", value, extraOps);
+    },
+  };
+}
+
+function makeMutators(ctx: ActionContext) {
+  return {
+    openMenu: (blockId: string, kind: "slash" | "actions") => {
+      openBlockMenu(ctx, blockId, kind);
+    },
+    ...makeCommitMutators(ctx),
+    slashPick: (index: number, action: SlashAction) => {
       handleSlashPick(ctx, index, action);
     },
-    transformAt: (index, transform) => {
+    transformAt: (index: number, transform: BlockTransform) => {
       transformBlockAt(ctx, index, transform);
     },
-    unwrapAt: (index, text) => {
+    unwrapAt: (index: number, text: string) => {
       unwrapBlockAt(ctx, index, text);
     },
-    splitEnter: (index, left, right) => {
+    splitEnter: (index: number, left: string, right: string) => {
       splitBlockOnEnter(ctx, index, left, right);
     },
-    removeAt: (index) => {
+    removeAt: (index: number) => {
       removeBlockAt(ctx, index);
     },
     clearAll: () => {
       clearAllBlocks(ctx);
     },
-    moveBlock: (from, to) => {
+    moveBlock: (from: number, to: number) => {
       moveBlockAt(ctx, from, to);
     },
-    duplicateAt: (index) => {
+    duplicateAt: (index: number) => {
       duplicateBlockAt(ctx, index);
     },
     ...makeDragMutators(ctx),
@@ -676,6 +710,10 @@ export function useDocumentActions(options: DocumentActionsOptions): DocumentAct
   const [drag, setDrag] = useState<BlockDragState>(EMPTY_DRAG);
   const [inFlight, setInFlight] = useState(0);
   const [blocks, setBlocks] = useSyncedBlocks(serverBlocks, inFlight);
+
+  useEffect(() => {
+    consumeRemountFocus(app.id, uid);
+  }, [app.id, uid]);
 
   const closeMenu = useCallback(() => {
     setMenu(undefined);
