@@ -46,15 +46,21 @@ export function stackTests(
   group?: string,
 ): { stack: string[]; writes: string[] } {
   const { stack, writes } = testGroups(files);
+  // The readers finish early enough to take the longest writer file after
+  // them. Neither runner ever runs two writers against the same Acme.
+  const afterReaders = "packages/core/src/commands/cube-writes.stack.test.ts";
   switch (group) {
     case undefined:
       return { stack, writes };
     case "browser":
       return { stack: stack.filter(usesBrowser), writes: [] };
-    case "readers":
-      return { stack: stack.filter((file) => !usesBrowser(file)), writes: [] };
+    case "mixed":
+      return {
+        stack: stack.filter((file) => !usesBrowser(file)),
+        writes: writes.filter((file) => file === afterReaders),
+      };
     case "writers":
-      return { stack: [], writes };
+      return { stack: [], writes: writes.filter((file) => file !== afterReaders) };
     default:
       throw new Error(`Unknown stack test group: ${group}`);
   }

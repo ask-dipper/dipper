@@ -91,6 +91,24 @@ build_sandbox() {
   docker build --quiet --label "$sandbox_label" --tag "$DIPPER_TEST_SANDBOX_IMAGE" --file stack/sandbox/Dockerfile .
 }
 
+# Only the disposable Actions runner shares this tag. The Compose project
+# still owns the image name used by up and by cleanup.
+prepare_proxy() {
+  local archive=${DIPPER_TEST_PROXY_CACHE:-} tag=dipper-ci-smokescreen:local
+  if [[ ${GITHUB_ACTIONS:-} != true || -z $archive ]]; then
+    "${compose[@]}" build smokescreen
+  elif [[ -s $archive ]]; then
+    docker image load --input "$archive"
+    docker image tag "$tag" "$project-smokescreen"
+    docker image rm "$tag"
+  else
+    "${compose[@]}" build smokescreen
+    docker image tag "$project-smokescreen" "$tag"
+    docker image save --output "$archive" "$tag"
+    docker image rm "$tag"
+  fi
+}
+
 # Cold CI runners can fetch and build images while Acme loads. Keep the jobs in
 # the worker's process group, and reap every one before starting Cube or cleaning up.
 prepare_group() {
@@ -103,7 +121,7 @@ prepare_group() {
   jobs=("$!")
   "${compose[@]}" pull --policy missing cube postgres &
   jobs+=("$!")
-  "${compose[@]}" build smokescreen &
+  prepare_proxy &
   jobs+=("$!")
   build_sandbox &
   jobs+=("$!")

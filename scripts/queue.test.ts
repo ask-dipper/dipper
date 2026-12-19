@@ -80,7 +80,7 @@ it("cancels a stuck stack build before the queue kills the cleanup supervisor", 
       [
         "-c",
         `
-      "$TMPDIR/queue.sh" bash stack/test.sh --group readers &
+      "$TMPDIR/queue.sh" bash stack/test.sh --group mixed &
       job=$!
       for _ in {1..100}; do
         if [[ -s $TMPDIR/build ]]; then break; fi

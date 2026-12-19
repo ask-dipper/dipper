@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [browser, readers, writers]
+        group: [browser, mixed, writers]
     steps:
       - uses: actions/checkout@v7
       # Find Python cache inputs before pnpm creates node_modules.
@@ -26,6 +26,13 @@ jobs:
         with:
           path: ~/.duckdb/extensions
           key: duckdb-extensions-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('uv.lock') }}
+      # Restore only the final proxy image, not a Go toolchain or any Acme data.
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/smokescreen.tar
+          key: smokescreen-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('stack/smokescreen/**', 'compose.yaml', 'stack/acme.compose.yaml') }}
       - uses: ./.github/actions/setup-node-pnpm
       - run: pnpm setup:duckdb
       - run: pnpm test:stack --group ${{ matrix.group }}
+        env:
+          DIPPER_TEST_PROXY_CACHE: ${{ runner.temp }}/smokescreen.tar
