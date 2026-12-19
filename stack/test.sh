@@ -96,6 +96,9 @@ build_sandbox() {
 prepare_group() {
   local pid status=0
   local -a jobs
+  # The parent signals this whole group. A signal interrupts wait, so drain
+  # the other jobs before allowing the parent to remove their build outputs.
+  trap 'trap "" INT TERM HUP; wait; exit 143' INT TERM HUP
   prepare_acme &
   jobs=("$!")
   "${compose[@]}" pull --policy missing cube postgres &
@@ -111,18 +114,21 @@ prepare_group() {
   for pid in "${jobs[@]}"; do
     wait "$pid" || status=$?
   done
+  trap - INT TERM HUP
   return "$status"
 }
 
 run_stack() {
   set +m
+  local setup=local
+  if [[ ${1:-} != --experiment ]]; then
+    setup=$(node scripts/checks/run-tests.ts setup "$@")
+  fi
   mkdir -p "$DIPPER_DATA_DIR/cube-drafts"
   export DIPPER_DUCKLAKE_CATALOG=$DIPPER_DATA_DIR/catalog.duckdb DIPPER_LAKE_DATA_PATH=$DIPPER_DATA_DIR/data
-  local group=all
-  if [[ ${1:-} == --group ]]; then
-    group=${2:?Missing stack test group}
+  if [[ $setup != local ]]; then
     touch "$work/starting"
-    prepare_group "$group"
+    prepare_group "$setup"
     "${compose[@]}" up -d --wait --no-build
   else
     prepare_acme
@@ -141,10 +147,10 @@ run_stack() {
   else
     # Browser tests share a finished UI bundle instead of racing Vite's dependency
     # optimizer when parallel test servers start with a cold cache.
-    if [[ $group == all || $group == browser ]]; then
+    if [[ $setup != services ]]; then
       pnpm --filter @dipper/ui exec vite build
     fi
-    CI=1 pnpm exec node scripts/checks/run-tests.ts "$@"
+    CI=1 pnpm exec node scripts/checks/run-tests.ts run "$@"
   fi
 }
 
@@ -152,6 +158,13 @@ run_stack() {
 stop() {
   trap '' INT TERM HUP
   kill -TERM -- "-$worker" 2>/dev/null || true
+  # A build can outlive its shell. Give the entire process group time to
+  # stop, but don't let an unresponsive tool hold cleanup open.
+  for _ in 1 2 3 4 5; do
+    kill -0 -- "-$worker" 2>/dev/null || break
+    sleep 1
+  done
+  kill -KILL -- "-$worker" 2>/dev/null || true
   wait "$worker" || true
   exit "$1"
 }

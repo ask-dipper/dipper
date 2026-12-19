@@ -60,8 +60,18 @@ export function stackTests(
   }
 }
 
-if (import.meta.main) {
+interface StackRun {
+  stack: string[];
+  writes: string[];
+  options: string[];
+  setup: "local" | "browser" | "services";
+}
+
+// The shell asks for prerequisites before starting Docker. Use the same parser
+// and file selection when it comes back with the running stack's addresses.
+export function stackRun(files: readonly string[], args: string[]): StackRun {
   const { positionals, values } = parseArgs({
+    args,
     allowPositionals: true,
     options: {
       group: { type: "string" },
@@ -70,7 +80,7 @@ if (import.meta.main) {
     },
   });
   const groups = stackTests(
-    repoFiles().filter(
+    files.filter(
       (path) =>
         positionals.length === 0 ||
         positionals.some((filter) => path.includes(filter.replace(/^\.\//, ""))),
@@ -92,7 +102,21 @@ if (import.meta.main) {
   if (groups.stack.length + groups.writes.length === 0) {
     throw new Error("No matching stack tests.");
   }
-  const readers = groups.stack.length > 0 ? runTests(groups.stack, 3, options) : 0;
-  const writers = groups.writes.length > 0 ? runTests(groups.writes, 1, options) : 0;
-  process.exitCode = readers || writers;
+  const chromium = groups.stack.some(usesBrowser) || groups.writes.some(usesBrowser);
+  const setup = values.group === undefined ? "local" : chromium ? "browser" : "services";
+  return { ...groups, options, setup };
+}
+
+if (import.meta.main) {
+  const [action, ...args] = process.argv.slice(2);
+  const { stack, writes, options, setup } = stackRun(repoFiles(), args);
+  if (action === "setup") {
+    console.log(setup);
+  } else if (action === "run") {
+    const readers = stack.length > 0 ? runTests(stack, 3, options) : 0;
+    const writers = writes.length > 0 ? runTests(writes, 1, options) : 0;
+    process.exitCode = readers || writers;
+  } else {
+    throw new Error("Expected setup or run.");
+  }
 }

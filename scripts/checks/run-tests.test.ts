@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "bun:test";
 import { parse } from "yaml";
 import { repoFiles } from "./files.ts";
-import { stackTests } from "./run-tests.ts";
+import { stackRun, stackTests } from "./run-tests.ts";
 
 const groups = ["browser", "readers", "writers"];
 
@@ -36,4 +36,17 @@ test("new files default to readers and writers stay serial even under a browser 
     writes: [writer],
   });
   expect(() => stackTests(files, "typo")).toThrow("Unknown stack test group");
+});
+
+test("setup follows the selected files, including Chromium writers and positionals", () => {
+  const files = [
+    "scripts/browser/chat.stack.test.ts",
+    "scripts/browser/publish-writes.stack.test.ts",
+    "packages/core/src/cube-writes.stack.test.ts",
+  ];
+  expect(stackRun(files, ["--group=browser"]).setup).toBe("browser");
+  expect(stackRun(files, ["--only-failures", "--group", "writers"]).setup).toBe("browser");
+  expect(stackRun(files, ["cube", "--group=writers"]).setup).toBe("services");
+  expect(stackRun(files, []).setup).toBe("local");
+  expect(() => stackRun(files, ["--group=readers"])).toThrow("No matching stack tests");
 });
