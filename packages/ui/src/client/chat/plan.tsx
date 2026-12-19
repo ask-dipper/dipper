@@ -297,7 +297,7 @@ function DismissButton({ onDismiss }: { readonly onDismiss: () => void }): React
   return (
     <button
       type="button"
-      aria-label="Dismiss completed plan"
+      aria-label="Move plan to transcript"
       onClick={onDismiss}
       className="flex size-6 shrink-0 items-center justify-center rounded-full text-fg-3 hover:bg-hover hover:text-foreground"
     >
@@ -316,28 +316,65 @@ interface DockedViewProps {
   readonly onDismiss: () => void;
 }
 
+function statusNoteOf(active: PlanStep | undefined, runs: Runs): string | undefined {
+  if (active === undefined) {
+    return undefined;
+  }
+  const run = active.run === undefined ? undefined : runs[active.run];
+  return noteOf(active, run);
+}
+
+function collapsedMeta(props: Pick<DockedViewProps, "plan" | "runs" | "allDone" | "active">) {
+  const { plan, runs, allDone, active } = props;
+  const total = plan.steps.length;
+  if (allDone) {
+    return {
+      total,
+      label: `${plan.title} · all ${String(total)} steps done`,
+      says: "Done",
+      note: undefined,
+      noteTone: undefined,
+    };
+  }
+  const status = active?.status ?? "pending";
+  return {
+    total,
+    label: active?.text ?? plan.title,
+    says: LOOKS[status].says,
+    note: statusNoteOf(active, runs),
+    noteTone: NOTE_CLASS[status],
+  };
+}
+
 function DockedCollapsed(props: DockedViewProps): ReactNode {
   const { plan, done, allDone, active, onToggle, onDismiss } = props;
-  const total = plan.steps.length;
-  const label = allDone
-    ? `${plan.title} · all ${String(total)} steps done`
-    : (active?.text ?? plan.title);
+  const { total, label, says, note, noteTone } = collapsedMeta(props);
   return (
     <div className="mb-2 flex items-center gap-1.5 rounded-full border bg-card pr-1.5 transition-colors hover:bg-hover">
       <button
         type="button"
         aria-expanded={false}
-        aria-label={`Expand plan: ${plan.title}`}
         onClick={onToggle}
         className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-3 text-left"
       >
         <PlanLeadIcon allDone={allDone} active={active} />
         <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground">
+          <span className="sr-only">
+            {plan.title}. {says}:{" "}
+          </span>
           {label}
+          {note === undefined ? null : (
+            <span className={cn("font-normal", noteTone ?? "text-fg-3")}> · {note}</span>
+          )}
         </span>
         <SegmentedBar plan={plan} />
         <span className="shrink-0 text-[12px] text-fg-3 tabular-nums">
-          {done}/{total}
+          <span className="sr-only">
+            {done} of {total} done
+          </span>
+          <span aria-hidden>
+            {done}/{total}
+          </span>
         </span>
         <ChevronUpIcon aria-hidden className="size-3.5 shrink-0 text-fg-3" />
       </button>
@@ -357,7 +394,6 @@ function DockedExpanded(props: DockedViewProps): ReactNode {
         <button
           type="button"
           aria-expanded
-          aria-label={`Collapse plan: ${plan.title}`}
           onClick={onToggle}
           className="flex min-w-0 flex-1 items-center gap-2 text-left"
         >
@@ -370,7 +406,7 @@ function DockedExpanded(props: DockedViewProps): ReactNode {
           </span>
           <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-fg-3" />
         </button>
-        {allDone ? <DismissButton onDismiss={onDismiss} /> : null}
+        <DismissButton onDismiss={onDismiss} />
       </div>
       <div className="max-h-[min(12rem,32vh)] overflow-y-auto px-3.5 pb-3">
         <Steps plan={plan} runs={runs} />
@@ -380,17 +416,18 @@ function DockedExpanded(props: DockedViewProps): ReactNode {
   );
 }
 
+interface DockedPlanProps extends PlanCardProps {
+  /** Moves the plan back into the transcript as an inline card or finished summary. */
+  readonly onDismiss: () => void;
+}
+
 /**
  * The active plan docked right above the composer: a compact chip that expands in place into the
  * full checklist card with a capped scroll height and a down arrow to collapse it back down.
  */
-export function DockedPlan({ plan: written, getRun }: PlanCardProps): ReactNode {
+export function DockedPlan({ plan: written, getRun, onDismiss }: DockedPlanProps): ReactNode {
   const [open, setOpen] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
   const { plan, runs } = useLivePlan(written, getRun);
-  if (dismissed) {
-    return null;
-  }
   const done = plan.steps.filter((step) => step.status === "done").length;
   const props: DockedViewProps = {
     plan,
@@ -401,9 +438,7 @@ export function DockedPlan({ plan: written, getRun }: PlanCardProps): ReactNode 
     onToggle: () => {
       setOpen(!open);
     },
-    onDismiss: () => {
-      setDismissed(true);
-    },
+    onDismiss,
   };
   return open ? <DockedExpanded {...props} /> : <DockedCollapsed {...props} />;
 }

@@ -326,13 +326,23 @@ function progressOf(rows: readonly Row[]): Row | undefined {
 export const isFinished = (plan: Plan): boolean =>
   plan.steps.every((step) => step.status === "done");
 
+export interface ActivePlan {
+  readonly key: string;
+  readonly callId: string;
+  readonly plan: Plan;
+}
+
 /**
- * Separates the newest unfinished plan to dock above the composer, leaving finished plans in the
- * transcript as folded summaries.
+ * Separates the newest unfinished plan to dock above the composer when it belongs to the current
+ * reply (no later message from the person has superseded it). Earlier, stalled, or finished plans
+ * stay inline in the transcript.
  */
-export function splitActivePlan(rows: readonly Row[]): {
+export function splitActivePlan(
+  rows: readonly Row[],
+  dismissedKey?: string,
+): {
   readonly rows: Row[];
-  readonly activePlan: Plan | undefined;
+  readonly activePlan: ActivePlan | undefined;
 } {
   const index = rows.findLastIndex((row) => row.kind === "plan" && !isFinished(row.plan));
   if (index === -1) {
@@ -342,9 +352,19 @@ export function splitActivePlan(rows: readonly Row[]): {
   if (active === undefined || active.kind !== "plan") {
     return { rows: [...rows], activePlan: undefined };
   }
+  const superseded = rows.slice(index + 1).some(startsReply);
+  if (superseded) {
+    return { rows: [...rows], activePlan: undefined };
+  }
+  const finishedBefore = rows.slice(0, index).filter((row) => row.kind === "plan").length;
+  const key = `plan-${String(finishedBefore)}`;
+  const activePlan: ActivePlan = { key, callId: active.callId, plan: active.plan };
+  if (key === dismissedKey) {
+    return { rows: [...rows], activePlan };
+  }
   return {
     rows: rows.filter((_, at) => at !== index),
-    activePlan: active.plan,
+    activePlan,
   };
 }
 

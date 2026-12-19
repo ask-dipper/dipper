@@ -1,6 +1,6 @@
 import type { Plan } from "@dipper/agent/browser";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 import { DockedPlan } from "./plan.tsx";
 import { splitActivePlan, type Row } from "./rows.ts";
 
@@ -15,6 +15,24 @@ const ACTIVE: Plan = {
   ],
 };
 
+const WAITING: Plan = {
+  title: "Bring in Klaviyo data",
+  steps: [
+    { text: "Read how Klaviyo shares its data", status: "done" },
+    { text: "Connect to Klaviyo with your key", status: "waiting" },
+    { text: "Load a week of emails", status: "pending" },
+  ],
+};
+
+const FAILED: Plan = {
+  title: "Bring in Klaviyo data",
+  steps: [
+    { text: "Read how Klaviyo shares its data", status: "done" },
+    { text: "Connect to Klaviyo with your key", status: "failed" },
+    { text: "Load a week of emails", status: "pending" },
+  ],
+};
+
 const DONE: Plan = {
   title: "Earlier job",
   steps: [
@@ -25,7 +43,7 @@ const DONE: Plan = {
 };
 
 describe("splitActivePlan", () => {
-  it("pulls the newest unfinished plan out of the transcript rows", () => {
+  it("pulls the newest unfinished plan out of the current reply", () => {
     const rows: Row[] = [
       { kind: "plan", callId: "c1", plan: DONE },
       { kind: "answer", text: "Finished earlier.", streaming: false },
@@ -34,10 +52,32 @@ describe("splitActivePlan", () => {
     ];
 
     const split = splitActivePlan(rows);
-    expect(split.activePlan).toEqual(ACTIVE);
+    expect(split.activePlan?.plan).toEqual(ACTIVE);
+    expect(split.activePlan?.key).toBe("plan-1");
     expect(split.rows).toHaveLength(3);
     expect(split.rows.some((row) => row.kind === "plan" && row.callId === "c1")).toBe(true);
     expect(split.rows.some((row) => row.kind === "plan" && row.callId === "c2")).toBe(false);
+  });
+
+  it("leaves a stalled or abandoned plan in the transcript once the person writes again", () => {
+    const rows: Row[] = [
+      { kind: "plan", callId: "c1", plan: FAILED },
+      { kind: "answer", text: "That failed.", streaming: false },
+      { kind: "person", text: "Never mind, show total revenue." },
+    ];
+
+    const split = splitActivePlan(rows);
+    expect(split.activePlan).toBeUndefined();
+    expect(split.rows).toHaveLength(3);
+  });
+
+  it("keeps a dismissed plan inline in the transcript", () => {
+    const rows: Row[] = [{ kind: "plan", callId: "c1", plan: ACTIVE }];
+
+    const split = splitActivePlan(rows, "plan-0");
+    expect(split.activePlan?.key).toBe("plan-0");
+    expect(split.rows).toHaveLength(1);
+    expect(split.rows[0]).toEqual(rows[0]);
   });
 
   it("leaves all rows in place when every plan is finished", () => {
@@ -50,37 +90,59 @@ describe("splitActivePlan", () => {
     expect(split.activePlan).toBeUndefined();
     expect(split.rows).toHaveLength(2);
   });
+
+  it("gives distinct keys to later plans even when titles match", () => {
+    const sameTitleDone: Plan = { ...DONE, title: ACTIVE.title };
+    const first = splitActivePlan([{ kind: "plan", callId: "c1", plan: ACTIVE }]);
+    const second = splitActivePlan([
+      { kind: "plan", callId: "c1", plan: sameTitleDone },
+      { kind: "person", text: "Run it again." },
+      { kind: "plan", callId: "c2", plan: ACTIVE },
+    ]);
+
+    expect(first.activePlan?.key).toBe("plan-0");
+    expect(second.activePlan?.key).toBe("plan-1");
+  });
 });
 
 describe("DockedPlan", () => {
   it("starts as a compact chip, expands in place, and collapses back down", () => {
-    render(<DockedPlan plan={ACTIVE} getRun={getRun} />);
+    const onDismiss = mock(() => undefined);
+    render(<DockedPlan plan={ACTIVE} getRun={getRun} onDismiss={onDismiss} />);
 
-    const expand = screen.getByRole("button", { name: `Expand plan: ${ACTIVE.title}` });
-    expect(expand.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.getByText("Reproduce the mapped average")).toBeTruthy();
-    expect(screen.getByText("1/3")).toBeTruthy();
+    const toggle = screen.getByRole("button", { expanded: false });
+    expect(toggle.textContent).toContain("Reproduce the mapped average");
+    expect(toggle.textContent).toContain("1 of 3 done");
 
-    fireEvent.click(expand);
+    fireEvent.click(toggle);
 
-    expect(screen.queryByRole("button", { name: `Expand plan: ${ACTIVE.title}` })).toBeNull();
-    const collapse = screen.getByRole("button", { name: `Collapse plan: ${ACTIVE.title}` });
-    expect(collapse.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByText("1 of 3 done")).toBeTruthy();
+    const collapse = screen.getByRole("button", { expanded: true });
+    expect(collapse.textContent).toContain(ACTIVE.title);
+    expect(collapse.textContent).toContain("1 of 3 done");
     expect(screen.getByText("Break down which orders account for the gap")).toBeTruthy();
 
-    fireEvent.click(collapse);
+    fireEvent.click(screen.getByRole("button", { name: "Move plan to transcript" }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
 
-    expect(screen.queryByRole("button", { name: `Collapse plan: ${ACTIVE.title}` })).toBeNull();
-    expect(screen.getByRole("button", { name: `Expand plan: ${ACTIVE.title}` })).toBeTruthy();
+    fireEvent.click(collapse);
+    expect(screen.getByRole("button", { expanded: false })).toBeTruthy();
   });
 
-  it("lets the person dismiss a finished plan", () => {
-    render(<DockedPlan plan={DONE} getRun={getRun} />);
+  it("states waiting and failed status in words on the collapsed chip", () => {
+    const { rerender } = render(
+      <DockedPlan plan={WAITING} getRun={getRun} onDismiss={() => undefined} />,
+    );
+    expect(screen.getByRole("button", { expanded: false }).textContent).toContain("Waiting on you");
 
-    const dismiss = screen.getByRole("button", { name: "Dismiss completed plan" });
-    fireEvent.click(dismiss);
+    rerender(<DockedPlan plan={FAILED} getRun={getRun} onDismiss={() => undefined} />);
+    expect(screen.getByRole("button", { expanded: false }).textContent).toContain("Didn't work");
+  });
 
-    expect(screen.queryByRole("button", { name: `Expand plan: ${DONE.title}` })).toBeNull();
+  it("offers moving a finished plan back to the transcript from the collapsed chip", () => {
+    const onDismiss = mock(() => undefined);
+    render(<DockedPlan plan={DONE} getRun={getRun} onDismiss={onDismiss} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Move plan to transcript" }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });
