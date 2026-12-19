@@ -28,7 +28,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Breaking: Dipper no longer ships the `shopify-sales` plugin or its templates. Existing models and Shopify connections stay in place. Upgrade step: reverify Context notes on the Shopify sales model once, even if the model hasn't changed. Replace any Shopify setup routine with a request to build or update the reporting tables and metrics you need.
 
-- Dipper now consults dedicated instructions for driver trees, dashboard filters, load schedules, settings and access changes. Upgrade step: none.
+- Dipper now consults dedicated instructions for driver trees, dashboard filters, load schedules, settings and access changes. Chat says when Dipper reads a task guide. Upgrade step: none.
 
 - Breaking: Ask Dipper directly to build dashboards, spreadsheets, cubes, dbt models and pipelines. Dipper now consults agent guides rather than offering the built-in skills `build-app`, `build-a-cube`, `build-a-mart` and `build-a-pipeline`. Upgrade step: replace those built-in slash commands and MCP prompts with requests in plain words. Existing routines and client skills keep working. The old `guide.list` and `guide.get` names now return agent instructions, not public articles. For articles, use `docs.search` and `docs.get`.
 
