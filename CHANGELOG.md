@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Fixed a timing issue where undo or redo could overwrite an edit that had just arrived from another document editor. Upgrade step: none.
+
 - Developers can discover warehouse tables and views and draft cubes directly on them without dbt, including SQL filters, column transformations and lookups. Upgrade step: none.
 
 - Dipper can take screenshots of published custom apps and drafts with `view.screenshot`. Chat automatically sends a fresh draft picture to image-capable models after each custom app creation or edit. Upgrade step: none.
