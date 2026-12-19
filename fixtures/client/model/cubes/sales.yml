@@ -84,7 +84,7 @@ cubes:
         meta: { aliases: [units, quantity, items sold], better: higher }
       - name: refund_rate
         title: Refund rate
-        description: Refunds as a share of gross sales.
+        description: Refunds, cancellations, and refunds without a return as a share of gross sales.
         sql: "{refunds} / NULLIF({gross_sales}, 0)"
         type: number
         format: percent

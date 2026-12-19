@@ -41,6 +41,7 @@ describe("query.run against Cube", () => {
     };
     expect(await runCommand("query.run", input, context)).toMatchObject({
       ok: true,
+      asOf: AS_OF,
       result: {
         rows: [
           { compareDateRange: "2025-03-02 to 2025-03-02", "orders.count": 26 },
@@ -289,6 +290,7 @@ describe("query.run against Cube", () => {
     };
     expect(await query("sam@acme.com", input)).toMatchObject({
       ok: true,
+      asOf: AS_OF,
       result: {
         columns: [{ name: "compareDateRange" }, { name: "orders.order_value", format: "currency" }],
         rows: [

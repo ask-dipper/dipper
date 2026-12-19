@@ -45,9 +45,26 @@ async function buildServer(
   const brandContext = await readBrandContext(config.repoDir);
   const instructions = serverInstructions(brandContext, person?.scope);
   const server = new McpServer({ name: "dipper", version }, { instructions });
-  registerTools(server, { person, profile, context, logError, viewHtml });
+  const effectiveProfile = await resolveProfile(profile, context);
+  registerTools(server, { person, profile: effectiveProfile, context, logError, viewHtml });
   await addSkillPrompts(server, context);
   return server;
+}
+
+async function resolveProfile(
+  requested: McpProfile,
+  context: () => Promise<ContextResult>,
+): Promise<McpProfile> {
+  if (requested !== "developer") {
+    return requested;
+  }
+  const opened = await context();
+  if ("error" in opened) {
+    return "analyst";
+  }
+  return opened.context.surface.name === "mcp" && opened.context.surface.profile === "developer"
+    ? "developer"
+    : "analyst";
 }
 
 const NO_PERSON =
@@ -66,7 +83,12 @@ async function personContext({
   }
   try {
     const surface: Surface = { name: "mcp", scope: person.scope, profile };
-    return { context: await contextFor(config, person.email, surface, { report, stores }) };
+    const opened = await contextFor(config, person.email, surface, { report, stores });
+    const allowed =
+      profile === "developer" && opened.person.role !== "developer" && !opened.person.support
+        ? { ...opened, surface: { ...surface, profile: "analyst" as const } }
+        : opened;
+    return { context: allowed };
   } catch (error) {
     if (error instanceof CommandError && error.code === "forbidden") {
       return { error: error.message };

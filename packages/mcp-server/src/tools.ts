@@ -47,6 +47,11 @@ export interface McpPerson {
    * `dipper mcp` on this machine, which is "local".
    */
   readonly via: "app" | "token" | "picker" | "local";
+  /**
+   * The MCP command profile this connection may reach. Defaults to "analyst". Only an OAuth app
+   * granted the `developer` scope alongside `read` and `write` gets "developer" on /mcp.
+   */
+  readonly profile?: McpProfile;
 }
 
 /**
@@ -90,7 +95,7 @@ const COMMAND_TOOLS: readonly CommandTool[] = [
   {
     tool: "discover",
     command: "discover",
-    hint: "Call this first to find the metric, dimension, and app names that query and run_dataset take. If ambiguous lists more than one match, ask the person which they mean. If a term is untracked, say so rather than substituting a similar metric.",
+    hint: "Call this first to find the metric, dimension, and app names that query and run_dataset take. If ambiguous lists more than one match, ask the person which they mean. If match is partial or none, say plainly that no exact metric or term exists rather than substituting a similar metric. If a term is untracked, say so rather than substituting a similar metric.",
   },
   { tool: "query", command: "query.run", view: true, adds: withQueryContext },
   { tool: "run_dataset", command: "dataset.run" },
