@@ -26,24 +26,63 @@ export function runTests(
   return status ?? 1;
 }
 
-// stack/test.sh prepares one disposable Acme. Its writers commit to the same repo and force
-// Cube to recompile, so they run one at a time after all the readers finish.
+// Keep Chromium off the runner where the portability test creates Docker networks.
+function usesBrowser(file: string): boolean {
+  return (
+    file.startsWith("scripts/browser/") ||
+    file.startsWith("scripts/support/") ||
+    file.startsWith("scripts/workbook/") ||
+    file === "scripts/context.stack.test.ts" ||
+    file === "packages/core/src/apps/render.stack.test.ts" ||
+    file === "packages/server/src/driver-tree.stack.test.ts" ||
+    file === "packages/server/src/export.stack.test.ts"
+  );
+}
+
+// Each CI group owns an Acme. Locally readers still finish before writers change
+// the shared repo and force Cube to recompile. Writers are serial in either case.
+export function stackTests(
+  files: readonly string[],
+  group?: string,
+): { stack: string[]; writes: string[] } {
+  const { stack, writes } = testGroups(files);
+  switch (group) {
+    case undefined:
+      return { stack, writes };
+    case "browser":
+      return { stack: stack.filter(usesBrowser), writes: [] };
+    case "readers":
+      return { stack: stack.filter((file) => !usesBrowser(file)), writes: [] };
+    case "writers":
+      return { stack: [], writes };
+    default:
+      throw new Error(`Unknown stack test group: ${group}`);
+  }
+}
+
 if (import.meta.main) {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
     options: {
+      group: { type: "string" },
       "test-name-pattern": { type: "string", short: "t" },
       "only-failures": { type: "boolean" },
     },
   });
-  const groups = testGroups(
+  const groups = stackTests(
     repoFiles().filter(
       (path) =>
         positionals.length === 0 ||
         positionals.some((filter) => path.includes(filter.replace(/^\.\//, ""))),
     ),
+    values.group,
   );
   const options = ["--timeout=30000", "--path-ignore-patterns=prototypes/**"];
+  if (values.group === "browser") {
+    // Observed CI milliseconds let Bun start the workbook and support window
+    // first. These hints affect scheduling, never which files run.
+    options.push("--timings=scripts/checks/browser-timings.json");
+  }
   if (values["test-name-pattern"] !== undefined) {
     options.push("-t", values["test-name-pattern"]);
   }

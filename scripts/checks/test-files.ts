@@ -29,7 +29,7 @@ export function unrenderedStories(files: readonly string[]): string[] {
     );
 }
 
-/** These are the exact file lists passed to Bun. A writer runs after every stack reader. */
+/** Stack writers need exclusive access to their Acme. CI gives them a separate stack. */
 export function testGroups(files: readonly string[]): {
   unit: string[];
   stack: string[];

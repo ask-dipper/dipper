@@ -1,0 +1,39 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "bun:test";
+import { parse } from "yaml";
+import { repoFiles } from "./files.ts";
+import { stackTests } from "./run-tests.ts";
+
+const groups = ["browser", "readers", "writers"];
+
+test("the CI matrix runs every local stack file exactly once", () => {
+  const files = repoFiles();
+  const workflow: unknown = parse(readFileSync(".github/workflows/stack.yml", "utf8"));
+  expect(workflow).toMatchObject({
+    jobs: { stack: { strategy: { matrix: { group: groups }, "fail-fast": false } } },
+  });
+  const local = stackTests(files);
+  const selected = groups.flatMap((group) => {
+    const { stack, writes } = stackTests(files, group);
+    expect(stack.length + writes.length).toBeGreaterThan(0);
+    return [...stack, ...writes];
+  });
+  expect(selected.sort()).toEqual([...local.stack, ...local.writes].sort());
+});
+
+test("new files default to readers and writers stay serial even under a browser path", () => {
+  const browser = "scripts/browser/new.stack.test.ts";
+  const exportApp = "packages/server/src/export.stack.test.ts";
+  const port = "packages/core/src/commands/cube-portability.stack.test.ts";
+  const reader = "packages/core/src/new.stack.test.ts";
+  const writer = "scripts/browser/new-writes.stack.test.ts";
+  const files = [browser, writer, exportApp, port, reader, "scripts/task.test.ts"];
+  expect(stackTests(files, "browser")).toEqual({ stack: [browser, exportApp], writes: [] });
+  expect(stackTests(files, "readers")).toEqual({ stack: [port, reader], writes: [] });
+  expect(stackTests(files, "writers")).toEqual({ stack: [], writes: [writer] });
+  expect(stackTests(files)).toEqual({
+    stack: [browser, exportApp, port, reader],
+    writes: [writer],
+  });
+  expect(() => stackTests(files, "typo")).toThrow("Unknown stack test group");
+});

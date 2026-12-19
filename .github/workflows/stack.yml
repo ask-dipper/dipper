@@ -1,8 +1,8 @@
-# Runs the tests that need the local stack (`pnpm test:stack`), which `pnpm check` skips. They
-# need Docker Compose for Cube, Postgres, and Smokescreen, so this runs only when asked.
+# The same disposable Acme stacks run from check.yml and on manual branch runs.
 name: stack
 
 on:
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -12,12 +12,20 @@ jobs:
   stack:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [browser, readers, writers]
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-node-pnpm
+      # Find Python cache inputs before pnpm creates node_modules.
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
+      - uses: actions/cache@v6
+        with:
+          path: ~/.duckdb/extensions
+          key: duckdb-extensions-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('uv.lock') }}
+      - uses: ./.github/actions/setup-node-pnpm
       - run: pnpm setup:duckdb
-      - run: pnpm --filter @dipper/core exec playwright install --with-deps chromium-headless-shell
-      - run: pnpm test:stack
+      - run: pnpm test:stack --group ${{ matrix.group }}
