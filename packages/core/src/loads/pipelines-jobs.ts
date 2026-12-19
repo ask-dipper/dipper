@@ -3,6 +3,9 @@
 // so load filtering and People-facing job titles share one catalog. Browser code imports titles.ts,
 // so keep this module free of Node built-ins.
 
+/** When the installed contract declares this tag, every startable job must carry it. */
+export const JOB_ROLE_TAG = "analytics/job-role";
+
 /** Pipelines' build of the client's dbt project. */
 export const DBT_BUILD_JOB = "dbt_build";
 

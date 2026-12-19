@@ -160,7 +160,7 @@ describe("list", () => {
     expect(loads[2]).not.toHaveProperty("byDay");
   });
 
-  it.each(["maintenance", "lookup", "unrecognized"])(
+  it.each(["maintenance", "lookup", "check", "unrecognized"])(
     "never offers a scheduled %s job for loading, scheduling or history",
     async (role) => {
       const body = structuredClone(listing);
@@ -272,6 +272,42 @@ describe("list", () => {
     expect(error).toMatchObject({ code: "not_found" });
     expect(error.message).toContain(load);
     expect(dagster.received).toHaveLength(0);
+  });
+
+  it("requires roles on a stack that declares them, even for a scheduled source", async () => {
+    const { context } = await setUp();
+    const { sources } = context;
+    if (sources === undefined) {
+      throw new Error("Expected a Pipelines contract.");
+    }
+    const name = "shop_orders_load";
+    await writeFile(
+      sources.contract,
+      JSON.stringify({
+        ...contractWithoutConnectors(),
+        startable_jobs: {
+          role_tag: "analytics/job-role",
+          by_source: { shop_orders: { [name]: {} } },
+        },
+      }),
+    );
+    const body = structuredClone(listing);
+    for (const repo of body.data.repositoriesOrError.nodes) {
+      for (const job of repo.pipelines) {
+        if (job.name === "mail_profiles_load") {
+          job.tags.push({ key: "analytics/job-role", value: "load" });
+        }
+      }
+    }
+    const readJobs = async () => pipelineJobs(sources);
+    const loads = dagsterLoads(dagster.url, readJobs);
+    dagster.replies.push({ body }, ...jobReplies(body, name), ...jobReplies(body, name));
+    expect((await loads.list()).map((item) => item.name)).toEqual(["mail_profiles_load"]);
+    expect(await loads.list(undefined, name)).toEqual([]);
+    expect(await rejectionOf(loads.start({ load: name, settings: {}, tags }))).toMatchObject({
+      code: "not_found",
+    });
+    expect(dagster.received.some(({ query }) => query.includes("mutation"))).toBe(false);
   });
 
   it("keeps older unscheduled sources, named connections and custom pipes without role tags", async () => {

@@ -5,11 +5,11 @@ import type { Load } from "./runner.ts";
 
 export type LoadPlace = "build" | "source";
 
-/** What a pinned Pipelines contract knows even when its jobs predate role tags. */
-export interface PipelineJobs {
-  readonly drops: ReadonlySet<string>;
-  readonly isSource: (name: string) => boolean;
-}
+/** New contracts guarantee roles; older ones identify sources by job name. */
+export type PipelineJobs = { readonly drops: ReadonlySet<string> } & (
+  | { readonly rolesRequired: true }
+  | { readonly rolesRequired: false; readonly isSource: (name: string) => boolean }
+);
 
 type Placed = Pick<Load, "name" | "origin" | "dataset" | "byDay" | "jobRole"> & {
   readonly schedules: readonly unknown[];
@@ -20,8 +20,8 @@ export function reservedJob(name: string, jobs?: PipelineJobs): boolean {
   return Object.hasOwn(NON_LOAD_JOBS, name) || jobs?.drops.has(name) === true;
 }
 
-/** Without a job role, recognize the build and the same source hints as older stacks. */
-function legacyPlace(load: Placed, jobs?: PipelineJobs): LoadPlace | undefined {
+/** Only for stacks that don't promise a role on every job. */
+function legacyPlace(load: Placed, isSource?: (name: string) => boolean): LoadPlace | undefined {
   if (load.name === DBT_BUILD_JOB) {
     return "build";
   }
@@ -31,7 +31,7 @@ function legacyPlace(load: Placed, jobs?: PipelineJobs): LoadPlace | undefined {
     load.dataset !== undefined ||
     load.byDay === true ||
     load.schedules.length > 0 ||
-    jobs?.isSource(load.name) === true;
+    isSource?.(load.name) === true;
   return source ? "source" : undefined;
 }
 
@@ -40,7 +40,7 @@ export function placeOfLoad(load: Placed, jobs?: PipelineJobs): LoadPlace | unde
     return undefined;
   }
   if (load.jobRole === undefined) {
-    return legacyPlace(load, jobs);
+    return jobs?.rolesRequired === true ? undefined : legacyPlace(load, jobs?.isSource);
   }
   if (load.jobRole === "build") {
     return "build";

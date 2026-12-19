@@ -12,7 +12,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Dipper answers simple lookups directly and investigates likely reasons when you ask about a trend or change. Replies can use headings, longer explanations and more than one suggested next step. Upgrade step: none.
 
-- Dipper uses the same rules to list and start loads. A Dagster job can declare `analytics/job-role` as `load` or `build`; other roles stay out of Loads even with a schedule. Existing stacks can keep their current tags. Upgrade step: none.
+- Dipper uses the same rules to list and start loads. When Pipelines declares job roles, only jobs tagged `load` or `build` appear in Loads. A schedule alone can no longer make a maintenance job appear there. Older stacks keep working without role tags. Upgrade step: none.
 
 - Breaking: Driver trees now reject grouped or incomplete results instead of showing the first row as a period total. Upgrade step: for affected trees, keep the date filter and comparison but remove dimensions and time granularity. Calculate rates from period totals.
 
