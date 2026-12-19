@@ -22,7 +22,7 @@ export interface TabInputs {
   /** What the URL holds: the hub's filters, then the app's own inputs. */
   readonly shape: Pick<App, "inputs">;
   /** The app's input values, from the URL's. A filter without a value takes the hub's default. */
-  readonly valuesOf: (url: Inputs, weekStart: Weekday) => Record<string, unknown>;
+  readonly valuesOf: (url: Inputs) => Record<string, unknown>;
   /** The URL's name for one of the app's inputs: the filter that replaces it, or its own. */
   readonly urlName: (input: string) => string;
 }
@@ -53,40 +53,39 @@ function control(name: string, filter: HubFilter, own: Input | undefined): Input
   };
 }
 
-export function tabInputs(app: App, filters: Filters, tab: HubTab): TabInputs {
+export function tabInputs(app: App, filters: Filters, tab: HubTab, weekStart: Weekday): TabInputs {
   const own = app.inputs ?? {};
-  // In the hub's order, so the bar reads the same on every tab.
-  const bound = Object.keys(filters).flatMap((filter) => {
-    const input = tab.inputs[filter];
-    return input === undefined || own[input]?.locked === true || own[input]?.required === true
-      ? []
-      : [{ filter, input }];
-  });
-  // Keep the hub's URL name even when this tab cannot accept its override.
   const filterOf = new Map(Object.entries(tab.inputs).map(([filter, input]) => [input, filter]));
-  const protectedNames = new Set(
-    Object.values(tab.inputs).filter(
-      (name) => own[name]?.locked === true || own[name]?.required === true,
-    ),
+  const protectedInputs = Object.entries(own).filter(
+    ([name, input]) => filterOf.has(name) && input.locked === true,
   );
-  // Only a conflicting shared binding is read-only on this tab. An app-owned
-  // required input still lets the viewer choose another value or reset it.
-  const protectedInputs = Object.entries(own)
-    .filter(([name]) => protectedNames.has(name))
-    .map(([name, input]): [string, Input] => [name, { ...input, locked: true }]);
   const kept = Object.entries(own).filter(
     ([name]) => !filterOf.has(name) && !Object.hasOwn(filters, name),
   );
-  const shared = bound.flatMap(({ filter, input }): [string, Input][] => {
-    const definition = filters[filter];
-    return definition === undefined ? [] : [[input, control(filter, definition, own[input])]];
+  const defaults: Record<string, unknown> = {};
+  const shared = Object.entries(filters).flatMap(([filter, definition]): [string, Input][] => {
+    const name = tab.inputs[filter];
+    if (name === undefined) {
+      return [];
+    }
+    const input = own[name];
+    if (!input || input.locked === true) {
+      return [];
+    }
+    const field = control(filter, definition, input);
+    const start = parseInput(app, name, input, startOf(definition), weekStart);
+    if (!start.ok) {
+      // A hub may start at All while this tab requires a selection.
+      return [[name, { ...input, label: inputLabel(filter, definition) }]];
+    }
+    defaults[name] = start.value;
+    return [[name, input.required === true ? { ...field, required: true } : field]];
   });
   const urlName = (input: string) => filterOf.get(input) ?? input;
-  const defaults = Object.fromEntries(shared.map(([name, input]) => [name, startOf(input)]));
   return {
     app: { ...app, inputs: Object.fromEntries([...shared, ...protectedInputs, ...kept]) },
     shape: { inputs: { ...filters, ...Object.fromEntries(kept) } },
-    valuesOf: (url, weekStart) => {
+    valuesOf: (url) => {
       const values: Record<string, unknown> = { ...defaults };
       // A URL can be valid for the hub but not for a grouped or SQL binding on this tab.
       for (const [name] of [...shared, ...kept]) {

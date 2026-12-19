@@ -15,11 +15,19 @@ export const HubId = Type.String({
 /** In a select filter's default, every value: the filter starts cleared. */
 export const ALL = "all";
 
+const [date, single, multiple, number] = Input.anyOf;
+const appOnly = ["required", "locked", "rule"] as const;
+
 /**
  * A hub filter. It has an app input's types, since it stands in for one in each tab. A select's
  * default may be `all`, which starts the filter cleared.
  */
-export const HubFilter = Input;
+export const HubFilter = Type.Union([
+  Type.Omit(date, appOnly, strict),
+  Type.Omit(single, appOnly, strict),
+  Type.Omit(multiple, [...appOnly, "segments"], strict),
+  Type.Omit(number, appOnly, strict),
+]);
 export type HubFilter = Static<typeof HubFilter>;
 
 /** Which app input each hub filter replaces, where the names differ: filter name to input name. */

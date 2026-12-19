@@ -78,16 +78,22 @@ function Unbound({ filters, names }: { filters: Filters; names: readonly string[
 
 function Tab({ app, hub, tab, ...page }: HubTabProps & { readonly app: LiveApp }): ReactNode {
   const filters = hub.filters ?? NO_FILTERS;
-  const mapped = useMemo(() => tabInputs(app, filters, tab), [app, filters, tab]);
+  const mapped = useMemo(
+    () => tabInputs(app, filters, tab, page.weekStart),
+    [app, filters, tab, page.weekStart],
+  );
   const [url, change, apply] = useInputs(mapped.shape, page.weekStart);
   const search = useSearch();
-  const inputs = useMemo(() => mapped.valuesOf(url, page.weekStart), [mapped, url, page.weekStart]);
+  const inputs = useMemo(() => mapped.valuesOf(url), [mapped, url]);
   const params = new URLSearchParams(search);
   const stale = Object.keys(mapped.app.inputs ?? {}).some((name) => {
     const key = mapped.urlName(name);
     // An older link may still spell a renamed filter with the app's own name.
     if (key !== name && params.has(name) && !Object.hasOwn(filters, name)) {
       return true;
+    }
+    if (tab.inputs[key] === name && app.inputs?.[name]?.locked === true) {
+      return false;
     }
     return params.has(key) && (!Object.hasOwn(url, key) || inputs[name] !== url[key]);
   });

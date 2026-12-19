@@ -131,19 +131,23 @@ describe("a hub's page", () => {
     expect(window.location.search).toBe("");
     expect(screen.getByRole("button", { name: "Market, North" })).toBeTruthy();
   });
-  it.each([true, false])(
-    "protects a locked input or a conflicting hub binding (locked=%s)",
-    async (locked) => {
+  it.each([
+    { locked: true, shared: false },
+    { locked: true, shared: true },
+    { locked: false, shared: true },
+  ])(
+    "respects locks and accepts a valid shared choice on a required input (%o)",
+    async ({ locked, shared }) => {
       window.history.replaceState(
         null,
         "",
-        locked ? "/hubs/growth?market=South" : "/hubs/growth?region=South",
+        !shared ? "/hubs/growth?market=South" : "/hubs/growth?region=South",
       );
       const app = liveApp({
         ...marketApp,
         inputs: { market: { ...requiredMarket, required: !locked, locked } },
       });
-      const hub: LiveHub = locked
+      const hub: LiveHub = !shared
         ? unboundHub
         : {
             ...HUB,
@@ -164,10 +168,11 @@ describe("a hub's page", () => {
       await waitFor(() => {
         expect(runDataset).toHaveBeenCalled();
       });
-      expect(runDataset.mock.calls[0]?.[2]).toEqual({});
-      expect(screen.queryByRole("button", { name: /^Market/ })).toBeNull();
-      expect(screen.getByText("North")).toBeTruthy();
-      expect(screen.getByText(/older filter choice/)).toBeTruthy();
+      expect(runDataset.mock.calls[0]?.[2]).toEqual(locked ? {} : { market: "South" });
+      const choice = screen.queryByRole("button", { name: /^(Market|Sales region)/ });
+      expect(choice?.getAttribute("aria-label")).toBe(locked ? undefined : "Sales region, South");
+      expect(screen.queryByText("North") !== null).toBe(locked);
+      expect(screen.queryByText(/older filter choice/) !== null).toBe(!shared);
       expect(container.querySelector("[data-ready]")).toBeNull();
       orders.resolve({
         columns: [{ name: "orders.count", title: "Orders", type: "number" }],
