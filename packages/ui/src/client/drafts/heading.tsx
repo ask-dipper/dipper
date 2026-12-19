@@ -101,7 +101,9 @@ export function DraftHeading(props: DraftHeadingProps): ReactNode {
           {whoSees(view)} {draftSummary(view, timezone)}.
         </p>
         <Waiting view={view} />
-        {view.can.edit && view.changes.length > 0 ? <UndoLast actions={actions} /> : null}
+        {view.can.edit && view.changes.length > 0 && view.customReview === undefined ? (
+          <UndoLast actions={actions} />
+        ) : null}
         <Button
           type="button"
           variant="ghost"

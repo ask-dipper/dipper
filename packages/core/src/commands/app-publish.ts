@@ -3,6 +3,7 @@
 // an earlier version into the draft, where it goes through Review and publish like any change.
 import { strict } from "../strict.ts";
 import { randomUUID } from "node:crypto";
+import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
@@ -15,6 +16,12 @@ import {
 } from "../apps/drafts/draft.ts";
 import { publishWorkbook } from "../apps/workbook/review.ts";
 import { hasWorkbookDraft } from "../apps/workbook/state.ts";
+import {
+  hasCustomDraft,
+  isCustomApp,
+  publishCustomDraft,
+  restoreCustomVersion,
+} from "../apps/custom/draft.ts";
 import { hashOf } from "../apps/drafts/replay.ts";
 import { DraftView, Published, SeenVersion, type DraftEntry } from "../apps/drafts/schema.ts";
 import { appFile, findApp } from "../apps/files.ts";
@@ -49,9 +56,11 @@ export const appPublish = defineCommand({
   effects: "write",
   role: "editor",
   run: async ({ app: id, version }, context) => {
-    const { app, ...published } = (await hasWorkbookDraft(context, id))
-      ? await publishWorkbook(context, id, version)
-      : await publishAppDraft(context, id, version);
+    const { app, ...published } = (await hasCustomDraft(context, id))
+      ? await publishCustomDraft(context, id, version)
+      : (await hasWorkbookDraft(context, id))
+        ? await publishWorkbook(context, id, version)
+        : await publishAppDraft(context, id, version);
     const summary = await summarize(context, app);
     const note =
       summary.visibility === "restricted" && summary.groups.length === 0
@@ -68,8 +77,8 @@ export const appPublish = defineCommand({
 });
 
 export const appHistory = historyCommand("app", async (context, id) => {
-  await findApp(context, id);
-  return appFile(id);
+  const app = await findApp(context, id);
+  return app.custom !== undefined ? join("apps", id) : appFile(id);
 });
 
 /** The app file at the commit, for an app the person can see. */
@@ -126,6 +135,9 @@ export const appRestoreVersion = defineCommand({
   draft: true,
   role: "editor",
   run: async ({ app: id, commit, replace = false, version }, context) => {
+    if (await isCustomApp(context, id)) {
+      return { result: await restoreCustomVersion(context, id, commit, replace, version) };
+    }
     // Who may edit the app comes first, so a locked app says so before any version is read.
     const { app } = await openAppDraft(context, id, { change: true });
     const text = await versionAt(context.repoDir, id, commit);

@@ -27,6 +27,12 @@ export function appCaptureTarget(
       "Spreadsheet screenshots and exports aren’t available. Use app.get to read the workbook.",
     );
   }
+  if (app.custom !== undefined) {
+    throw new CommandError(
+      "invalid_input",
+      "Custom app screenshots and exports aren’t available yet. Use app.custom.get to inspect the app.",
+    );
+  }
   if (context.webUrl === undefined) {
     throw new CommandError("upstream", missing);
   }

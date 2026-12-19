@@ -5,6 +5,8 @@ import type { Store } from "../../drafts/store.ts";
 import {
   Workbook,
   WorkbookReview,
+  CustomFilePath,
+  CustomReview,
   SheetId,
   SHEET_ROWS,
   SHEET_COLUMNS,
@@ -92,6 +94,29 @@ const SheetDraft = Type.Object(
   strict,
 );
 
+const CustomFileChange = Type.Object(
+  {
+    ...Made,
+    summary: Type.String(),
+    files: Type.Array(CustomFilePath),
+    commit: Type.Optional(Type.String()),
+  },
+  strict,
+);
+
+const CustomDraft = Type.Object(
+  {
+    appYaml: Type.String({ description: "Working app.yaml text for the custom app draft." }),
+    files: Type.Record(CustomFilePath, Type.String(), strict),
+    baseFilesHash: Type.Union([Type.String(), Type.Null()], {
+      description: "Hash of published package files when the draft began, or null if unpublished.",
+    }),
+    changes: Type.Array(CustomFileChange),
+  },
+  strict,
+);
+export type CustomDraft = Static<typeof CustomDraft>;
+
 /** A draft without its version, which the store keeps. */
 export const DraftBody = Type.Object(
   {
@@ -107,6 +132,7 @@ export const DraftBody = Type.Object(
     ),
     entries: Type.Array(DraftEntry),
     workbook: Type.Optional(SheetDraft),
+    custom: Type.Optional(CustomDraft),
     resolutions: Type.Optional(
       Type.Array(Type.Unknown(), {
         description: "Left by drafts from before publish replaced a changed app file. Ignored.",
@@ -156,6 +182,7 @@ export const DraftView = Type.Object(
     updatedAt: Instant,
     changes: Type.Array(DraftChange),
     review: Type.Optional(WorkbookReview),
+    customReview: Type.Optional(CustomReview),
     outputs: Type.Optional(Type.Array(OutputInfo)),
     changed: Type.Array(Name, {
       description:

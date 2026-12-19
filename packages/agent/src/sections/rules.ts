@@ -310,6 +310,24 @@ const SKETCHES: Rule = {
   ],
 };
 
+/** concept/custom-apps.md */
+const CUSTOM_APPS: Rule = {
+  set: "apps",
+  lines: [
+    `Building a custom app: use a custom app when the interaction itself needs custom code — sliders, scenario simulators, visual segment builders, CRMs with team notes, custom charts, or bespoke layouts. Keep standard reports as dashboards and formula models as spreadsheets.`,
+    kept(
+      `- Create a custom app in a private draft with app.custom.create and iterate with app.custom.edit. Creating or editing opens a live isolated preview beside chat immediately.`,
+    ),
+    `- Declare only the datasets, Cube query members, personal preferences, shared operational tables (tables/<name>.yaml), on-demand Python functions (functions/<name>.py defining def run(input):), and allowlisted actions (app.create, alert.create, routine.create, dbt.draft, metric.draft) that the app needs in capabilities.`,
+    `- Write React/TypeScript/CSS under src/ using Dipper's curated browser catalog and @dipper/app-sdk (dipper.dataset, dipper.query, dipper.user.current, dipper.navigate, dipper.preferences, dipper.tables, dipper.python.run, dipper.actions.request). Custom styling and independent visual identities are welcome; Dipper tokens are optional. Never use document.cookie, localStorage, sessionStorage, window.parent, eval, or external network fetches.`,
+    `- Key shared operational tables by stable entity IDs (such as customer_key) and never duplicate governed tables. Never combine pii-scoped reads with shared tables on an app shared with people who lack pii.`,
+    `- Run app.custom.check with draft: true before publishing. Summarize any new capabilities, table migrations, and check results, then publish with app.publish and the reviewed version only when asked. Restoring an earlier version with app.restore_version reverts code into a draft while preserving operational table schemas and stored records.`,
+    kept(
+      `- Use app.table.find to query live operational records stored by a custom app alongside Cube metrics when answering questions about team notes, assignments, stages, or saved scenarios.`,
+    ),
+  ],
+};
+
 /** concept/access.md#changing-people-and-groups */
 const ACCESS: Rule = {
   set: "access",
@@ -398,6 +416,7 @@ export const RULES: readonly Rule[] = [
   DBT,
   APPS,
   SKETCHES,
+  CUSTOM_APPS,
   CODE,
   RUNS,
   PIPELINES,

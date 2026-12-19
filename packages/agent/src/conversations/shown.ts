@@ -25,11 +25,13 @@ import { resultNameIn, tableKindOf, type TableKind } from "../command-runtime/re
 import { resultIn } from "../content/blocks.ts";
 import {
   Plan,
+  type CustomAppPreview,
   type SavedQuery,
   type Script,
   type ShownAnswer,
   type ToolDisplay,
 } from "../browser.ts";
+import Type from "typebox";
 
 /** Includes the retired command so old conversations keep their charts and links. */
 const SHOWS = new Set(["answer.show", "answer.chart", "answer.from_app"]);
@@ -154,6 +156,40 @@ function queryOf(tool: string, blocks: readonly string[]): { query?: SavedQuery 
   return { query: { name, columns, rows: rows.slice(0, SAVED_ROWS), asOf: found.asOf } };
 }
 
+const CUSTOM_DRAFT_TOOLS = new Set(["app.custom.create", "app.custom.edit"]);
+
+const CustomDraftResult = Type.Object({
+  id: Type.String(),
+  version: Type.Integer({ minimum: 0 }),
+  published: Type.Boolean(),
+  path: Type.String(),
+  app: Type.Union([Type.Object({ title: Type.String() }), Type.Null()]),
+});
+
+const isCustomDraftResult = (
+  value: unknown,
+): value is {
+  id: string;
+  version: number;
+  published: boolean;
+  path: string;
+  app: { title: string } | null;
+} => Value.Check(CustomDraftResult, value);
+
+function customPreviewOf(
+  tool: string,
+  blocks: readonly string[],
+): { customPreview?: CustomAppPreview } {
+  const found = CUSTOM_DRAFT_TOOLS.has(tool) ? resultIn(blocks, isCustomDraftResult) : undefined;
+  if (found === undefined) {
+    return {};
+  }
+  const { id, version, published, path, app } = found.result;
+  return {
+    customPreview: { app: id, title: app?.title ?? id, version, published, path },
+  };
+}
+
 const isPlan = (value: unknown): value is Plan => Value.Check(Plan, value);
 
 function planOf(tool: string, blocks: readonly string[]): { plan?: Plan } {
@@ -175,6 +211,7 @@ export function shownOf(called: Called, blocks: readonly string[]): Omit<ToolDis
     ...queryOf(tool, blocks),
     ...previewOf(tool, blocks),
     ...cubePreviewOf(tool, blocks),
+    ...customPreviewOf(tool, blocks),
     ...keyFormOf(tool, blocks),
     ...suggestionOf(tool, blocks),
     ...planOf(tool, blocks),

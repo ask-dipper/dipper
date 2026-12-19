@@ -190,6 +190,25 @@ export {
   type WarehousePlacement,
 } from "./apps/warehouse.ts";
 export {
+  CUSTOM_APP_ALLOWED_ACTIONS,
+  CUSTOM_APP_RUNTIME,
+  MAX_CUSTOM_FILES,
+  MAX_CUSTOM_FILE_BYTES,
+  MAX_CUSTOM_TOTAL_BYTES,
+  CapabilityListDiff,
+  CustomApp,
+  CustomCapabilities,
+  CustomCheckItem,
+  CustomEntryPath,
+  CustomFilePath,
+  CustomFileStatus,
+  CustomReview,
+  CustomTableSchema,
+  checkTableMigrations,
+  diffCapabilities,
+  mergePreservedTables,
+} from "./apps/custom.ts";
+export {
   Workbook,
   WorkbookCell,
   WorkbookReview,

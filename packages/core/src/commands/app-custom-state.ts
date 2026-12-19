@@ -1,0 +1,166 @@
+// Commands for custom app personal preferences and shared operational tables
+// (concept/custom-apps.md#persistence-privacy-and-safe-upgrades).
+import { AppId, Name } from "@dipper/contracts";
+import Type from "typebox";
+import {
+  deleteCustomRecord,
+  findCustomRecords,
+  getCustomPreference,
+  insertCustomRecord,
+  setCustomPreference,
+  updateCustomRecord,
+} from "../apps/custom/state.ts";
+import { CustomRecord } from "../apps/custom/state-store.ts";
+import { FromDraft } from "../apps/drafts/draft.ts";
+import { defineCommand } from "../command.ts";
+import { strict } from "../strict.ts";
+
+const PrefKey = Type.String({
+  minLength: 1,
+  maxLength: 120,
+  pattern: "^[A-Za-z0-9._:-]+$",
+  description: "Preference key scoped to this app and the signed-in person.",
+});
+
+const RecordId = Type.String({
+  minLength: 1,
+  maxLength: 120,
+  description: "Dipper-managed record identifier.",
+});
+
+const RecordFields = Type.Record(Type.String(), Type.Unknown(), {
+  description: "Column values validated against tables/<table>.yaml.",
+});
+
+const PrefResult = Type.Object({ key: PrefKey, value: Type.Unknown() }, strict);
+
+const TableFindResult = Type.Object(
+  {
+    app: AppId,
+    table: Name,
+    scope: Type.Enum(["live", "draft"]),
+    records: Type.Array(CustomRecord),
+  },
+  strict,
+);
+
+export const appCustomPrefGet = defineCommand({
+  name: "app.custom.pref.get",
+  summary: "Reads one personal preference for a custom app.",
+  description:
+    "Returns one per-user preference saved by the signed-in person for a custom app whose capabilities.preferences is true, or null when unset. Draft previews read isolated draft preferences.",
+  input: Type.Object({ app: AppId, key: PrefKey, draft: FromDraft }, strict),
+  output: PrefResult,
+  effects: "read",
+  mcp: false,
+  agent: false,
+  role: "viewer",
+  run: async (input, context) => ({ result: await getCustomPreference(context, input) }),
+});
+
+export const appCustomPrefSet = defineCommand({
+  name: "app.custom.pref.set",
+  summary: "Saves or clears one personal preference for a custom app.",
+  description:
+    "Saves a per-user preference for the signed-in person in a custom app whose capabilities.preferences is true. Pass null to clear it. Draft previews write only to isolated draft preferences.",
+  input: Type.Object({ app: AppId, key: PrefKey, value: Type.Unknown(), draft: FromDraft }, strict),
+  output: PrefResult,
+  effects: "write",
+  mcp: false,
+  agent: false,
+  role: "viewer",
+  run: async (input, context) => ({ result: await setCustomPreference(context, input) }),
+});
+
+export const appTableFind = defineCommand({
+  name: "app.table.find",
+  summary: "Queries records stored in a custom app's operational table.",
+  example: { app: "customer-workbench", table: "winback_notes", limit: 25 },
+  description:
+    "Reads typed operational records stored by a custom app (such as notes, assignments, saved segments, or scenarios). Filter matches column values exactly. Enforces the caller's access to the app; draft: true reads isolated draft scratch records.",
+  guidance:
+    "Use when a person asks about live operational records kept inside a custom app (notes, owners, stages, saved segments, or scenarios) alongside Cube metrics.",
+  input: Type.Object(
+    {
+      app: AppId,
+      table: Name,
+      filter: Type.Optional(RecordFields),
+      limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 500 })),
+      draft: FromDraft,
+    },
+    strict,
+  ),
+  output: TableFindResult,
+  effects: "read",
+  role: "viewer",
+  run: async (input, context) => ({ result: await findCustomRecords(context, input) }),
+});
+
+export const appTableInsert = defineCommand({
+  name: "app.table.insert",
+  summary: "Inserts a typed record into a custom app's operational table.",
+  example: {
+    app: "customer-workbench",
+    table: "winback_notes",
+    record: { customer_key: "cust_1", stage: "outreach", note: "Sent 15% offer" },
+  },
+  description:
+    "Validates a record against apps/<app>/tables/<table>.yaml and inserts it with audit metadata. Respects the table's write policy (editors by default) and isolates draft writes from live records.",
+  input: Type.Object({ app: AppId, table: Name, record: RecordFields, draft: FromDraft }, strict),
+  output: CustomRecord,
+  effects: "write",
+  mcp: "developer",
+  agent: false,
+  role: "viewer",
+  run: async (input, context) => ({ result: await insertCustomRecord(context, input) }),
+});
+
+export const appTableUpdate = defineCommand({
+  name: "app.table.update",
+  summary: "Updates a typed record in a custom app's operational table.",
+  example: {
+    app: "customer-workbench",
+    table: "winback_notes",
+    id: "00000000-0000-4000-8000-000000000001",
+    patch: { stage: "replied" },
+    version: 1,
+  },
+  description:
+    "Merges column updates validated against apps/<app>/tables/<table>.yaml. Pass version for optimistic concurrency; if the record changed since, returns conflict.",
+  input: Type.Object(
+    {
+      app: AppId,
+      table: Name,
+      id: RecordId,
+      patch: RecordFields,
+      version: Type.Optional(Type.Integer({ minimum: 1 })),
+      draft: FromDraft,
+    },
+    strict,
+  ),
+  output: CustomRecord,
+  effects: "write",
+  mcp: "developer",
+  agent: false,
+  role: "viewer",
+  run: async (input, context) => ({ result: await updateCustomRecord(context, input) }),
+});
+
+export const appTableDelete = defineCommand({
+  name: "app.table.delete",
+  summary: "Deletes a record from a custom app's operational table.",
+  example: {
+    app: "customer-workbench",
+    table: "winback_notes",
+    id: "00000000-0000-4000-8000-000000000001",
+  },
+  description:
+    "Removes one record from a custom app's operational table, honoring the table's write policy and draft isolation.",
+  input: Type.Object({ app: AppId, table: Name, id: RecordId, draft: FromDraft }, strict),
+  output: Type.Object({ deleted: Type.Literal(true), id: RecordId }, strict),
+  effects: "write",
+  mcp: "developer",
+  agent: false,
+  role: "viewer",
+  run: async (input, context) => ({ result: await deleteCustomRecord(context, input) }),
+});
