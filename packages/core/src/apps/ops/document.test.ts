@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { parseDocument } from "yaml";
+import { parseDocument, type Document } from "yaml";
 import { answerOps } from "../add-answer.ts";
 import { checkApp } from "../check.ts";
 import { applyOp } from "./apply.ts";
@@ -258,7 +258,7 @@ describe("document apps and block ops", () => {
     });
     const lastOp = added.ops.at(-1);
     expect(lastOp?.op).toBe("document.block.add");
-    let doc = parseDocument(DOC_YAML);
+    let doc: Document = parseDocument(DOC_YAML);
     for (const op of added.ops) {
       doc = applyOp(doc, op, "monday");
     }
