@@ -1,0 +1,206 @@
+// Per-user preferences and shared operational records for custom apps (concept/custom-apps.md).
+// Stored in a dedicated Postgres schema (state-sql.ts) or in memory when no database is configured.
+import Type, { type Static } from "typebox";
+import { Value } from "typebox/value";
+
+/** Live storage for published apps; isolated scratch storage for unpublished drafts. */
+export type CustomStateScope = "live" | "draft";
+
+/** One stored operational record with audit metadata and optimistic concurrency version. */
+export const CustomRecord = Type.Object({
+  id: Type.String(),
+  version: Type.Integer({ minimum: 1 }),
+  data: Type.Record(Type.String(), Type.Unknown()),
+  createdBy: Type.String(),
+  createdAt: Type.String(),
+  updatedBy: Type.String(),
+  updatedAt: Type.String(),
+});
+export type CustomRecord = Static<typeof CustomRecord>;
+
+interface PrefKey {
+  readonly appId: string;
+  readonly scope: CustomStateScope;
+  readonly person: string;
+  readonly key: string;
+}
+
+interface TableScope {
+  readonly appId: string;
+  readonly scope: CustomStateScope;
+  readonly table: string;
+}
+
+interface RecordRef extends TableScope {
+  readonly id: string;
+}
+
+interface RecordQuery extends TableScope {
+  readonly filter?: Readonly<Record<string, unknown>> | undefined;
+  readonly limit: number;
+}
+
+export interface InsertRecordInput extends TableScope {
+  readonly id: string;
+  readonly entityKey: string | null;
+  readonly data: Readonly<Record<string, unknown>>;
+  readonly person: string;
+  readonly at: string;
+}
+
+export interface UpdateRecordInput extends RecordRef {
+  readonly entityKey: string | null;
+  readonly data: Readonly<Record<string, unknown>>;
+  readonly person: string;
+  readonly at: string;
+  readonly expectedVersion?: number | undefined;
+}
+
+export type UpdateRecordResult =
+  | { readonly status: "ok"; readonly record: CustomRecord }
+  | { readonly status: "not_found" }
+  | { readonly status: "conflict" };
+
+/** Persistence contract for custom app per-user preferences and shared typed tables. */
+export interface CustomAppStateStore {
+  readonly getPreference: (key: PrefKey) => Promise<unknown>;
+  readonly setPreference: (key: PrefKey, value: unknown, at: string) => Promise<void>;
+  readonly deletePreference: (key: PrefKey) => Promise<void>;
+  readonly findRecords: (query: RecordQuery) => Promise<CustomRecord[]>;
+  readonly getRecord: (ref: RecordRef) => Promise<CustomRecord | undefined>;
+  readonly insertRecord: (input: InsertRecordInput) => Promise<CustomRecord>;
+  readonly updateRecord: (input: UpdateRecordInput) => Promise<UpdateRecordResult>;
+  readonly deleteRecord: (ref: RecordRef) => Promise<boolean>;
+  readonly clearDraftScope: (appId: string) => Promise<void>;
+}
+
+function prefId({ appId, scope, person, key }: PrefKey): string {
+  return `${appId}\0${scope}\0${person}\0${key}`;
+}
+
+function tableId({ appId, scope, table }: TableScope): string {
+  return `${appId}\0${scope}\0${table}`;
+}
+
+function cloneRecord(record: CustomRecord): CustomRecord {
+  return { ...record, data: structuredClone(record.data) };
+}
+
+function matchesFilter(
+  data: Readonly<Record<string, unknown>>,
+  filter?: Readonly<Record<string, unknown>>,
+): boolean {
+  if (filter === undefined) {
+    return true;
+  }
+  return Object.entries(filter).every(
+    ([key, expected]) => Object.hasOwn(data, key) && Value.Equal(data[key], expected),
+  );
+}
+
+function compareNewest(a: CustomRecord, b: CustomRecord): number {
+  if (a.updatedAt !== b.updatedAt) {
+    return a.updatedAt > b.updatedAt ? -1 : 1;
+  }
+  if (a.id === b.id) {
+    return 0;
+  }
+  return a.id > b.id ? -1 : 1;
+}
+
+type TableBucket = Map<string, CustomRecord>;
+
+function rowsFor(tables: Map<string, TableBucket>, scope: TableScope): TableBucket {
+  const id = tableId(scope);
+  const existing = tables.get(id);
+  if (existing !== undefined) {
+    return existing;
+  }
+  const created: TableBucket = new Map();
+  tables.set(id, created);
+  return created;
+}
+
+function updateInMemory(
+  tables: Map<string, TableBucket>,
+  input: UpdateRecordInput,
+): UpdateRecordResult {
+  const existing = tables.get(tableId(input))?.get(input.id);
+  if (existing === undefined) {
+    return { status: "not_found" };
+  }
+  if (input.expectedVersion !== undefined && existing.version !== input.expectedVersion) {
+    return { status: "conflict" };
+  }
+  const next: CustomRecord = {
+    ...existing,
+    version: existing.version + 1,
+    data: structuredClone(input.data),
+    updatedBy: input.person,
+    updatedAt: new Date(input.at).toISOString(),
+  };
+  rowsFor(tables, input).set(input.id, next);
+  return { status: "ok", record: cloneRecord(next) };
+}
+
+function deleteByPrefix(map: Map<string, unknown>, prefix: string): void {
+  for (const key of [...map.keys()]) {
+    if (key.startsWith(prefix)) {
+      map.delete(key);
+    }
+  }
+}
+
+/** In-memory custom app state store for local runs without Postgres and for unit tests. */
+export function memoryCustomState(): CustomAppStateStore {
+  const prefs = new Map<string, unknown>();
+  const tables = new Map<string, TableBucket>();
+  return {
+    getPreference: async (key) => {
+      const value = prefs.get(prefId(key));
+      return Promise.resolve(value === undefined ? null : structuredClone(value));
+    },
+    setPreference: async (key, value) => {
+      prefs.set(prefId(key), structuredClone(value));
+      return Promise.resolve();
+    },
+    deletePreference: async (key) => {
+      prefs.delete(prefId(key));
+      return Promise.resolve();
+    },
+    findRecords: async ({ appId, scope, table, filter, limit }) =>
+      Promise.resolve(
+        [...(tables.get(tableId({ appId, scope, table }))?.values() ?? [])]
+          .filter((record) => matchesFilter(record.data, filter))
+          .toSorted(compareNewest)
+          .slice(0, limit)
+          .map(cloneRecord),
+      ),
+    getRecord: async (ref) => {
+      const found = tables.get(tableId(ref))?.get(ref.id);
+      return Promise.resolve(found === undefined ? undefined : cloneRecord(found));
+    },
+    insertRecord: async (input) => {
+      const stamp = new Date(input.at).toISOString();
+      const record: CustomRecord = {
+        id: input.id,
+        version: 1,
+        data: structuredClone(input.data),
+        createdBy: input.person,
+        createdAt: stamp,
+        updatedBy: input.person,
+        updatedAt: stamp,
+      };
+      rowsFor(tables, input).set(input.id, record);
+      return Promise.resolve(cloneRecord(record));
+    },
+    updateRecord: async (input) => Promise.resolve(updateInMemory(tables, input)),
+    deleteRecord: async (ref) => Promise.resolve(tables.get(tableId(ref))?.delete(ref.id) ?? false),
+    clearDraftScope: async (appId) => {
+      const prefix = `${appId}\0draft\0`;
+      deleteByPrefix(prefs, prefix);
+      deleteByPrefix(tables, prefix);
+      return Promise.resolve();
+    },
+  };
+}

@@ -4,7 +4,7 @@
 // hubs an app is in, stay off the rows, which leaves the room to the names.
 import { counted } from "../data/format.ts";
 import { pathOf, type AppSummary, type HubSummary } from "@dipper/core/browser";
-import { LayersIcon, PinIcon } from "lucide-react";
+import { AppWindowIcon, LayersIcon, PinIcon } from "lucide-react";
 import { memo, type ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { Link } from "../navigation/router.tsx";
@@ -113,7 +113,17 @@ function isPinned(item: Item, context: RowContext): boolean {
     : context.pinnedHubs.has(item.hub.id);
 }
 
-/** The name, then the marks beside it: a hub's Hub mark, the pin, and Draft. */
+/** What sets a custom app's row apart from a dashboard's. */
+function CustomAppMark(): ReactNode {
+  return (
+    <span className={cn(STATUS_CHIP, "gap-1 border text-fg-2")}>
+      <AppWindowIcon aria-hidden="true" className="size-3" />
+      Custom app
+    </span>
+  );
+}
+
+/** The name, then the marks beside it: a hub's Hub mark, Custom app mark, the pin, and Draft. */
 function Name({ item, context }: RowProps): ReactNode {
   const { title } = summaryOf(item);
   return (
@@ -122,6 +132,7 @@ function Name({ item, context }: RowProps): ReactNode {
         {title}
       </span>
       {item.kind === "hub" ? <HubMark hub={item.hub} /> : null}
+      {item.kind === "app" && item.app.customRuntime !== undefined ? <CustomAppMark /> : null}
       {isPinned(item, context) ? (
         <PinIcon role="img" aria-label="Pinned" className="size-3.5 shrink-0 text-fg-3" />
       ) : null}

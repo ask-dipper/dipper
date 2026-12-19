@@ -32,6 +32,23 @@ import { appRemove } from "./commands/app-remove.ts";
 import { appSummary, appSummaryGet } from "./commands/app-summary.ts";
 import { appSet } from "./commands/app-settings.ts";
 import {
+  appCustomBundle,
+  appCustomCheck,
+  appCustomCreate,
+  appCustomDataset,
+  appCustomEdit,
+  appCustomGet,
+  appCustomQuery,
+} from "./commands/app-custom.ts";
+import {
+  appCustomPrefGet,
+  appCustomPrefSet,
+  appTableDelete,
+  appTableFind,
+  appTableInsert,
+  appTableUpdate,
+} from "./commands/app-custom-state.ts";
+import {
   appWorkbookCreate,
   appWorkbookEdit,
   appWorkbookRead,
@@ -240,6 +257,19 @@ export const commands: readonly Command[] = [
   appWorkbookRead,
   appWorkbookPreview,
   appWorkbookRefresh,
+  appCustomCreate,
+  appCustomEdit,
+  appCustomGet,
+  appCustomCheck,
+  appCustomBundle,
+  appCustomDataset,
+  appCustomQuery,
+  appCustomPrefGet,
+  appCustomPrefSet,
+  appTableFind,
+  appTableInsert,
+  appTableUpdate,
+  appTableDelete,
   appRemove,
   appCopy,
   appCreate,

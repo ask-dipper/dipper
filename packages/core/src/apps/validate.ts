@@ -208,18 +208,33 @@ interface SharingReview {
 
 /**
  * A group that cannot see a member even with every scope blocks sharing. A member visible
- * with a scope only needs a note for people without it. Both come from the same Cube views.
+ * with a scope only needs a note for people without it — except on custom apps with shared
+ * writable tables, where copying scoped data (such as pii) into a table visible to people
+ * without that scope is blocked (concept/custom-apps.md).
  */
 async function sharingReview(app: App, sharing: Sharing): Promise<SharingReview> {
   const workspace = app.access?.visibility === "workspace";
   const hidden = await hiddenFrom(app, sharing);
+  const hasSharedTables =
+    app.custom !== undefined && (app.custom.capabilities.tables?.length ?? 0) > 0;
+  const closedProblems = hidden
+    .filter(({ closed }) => closed.length > 0)
+    .map(({ group, closed }) => sharedTooWidely(group, closed, workspace));
+  const scopedEntries = hidden.filter(({ scoped }) => scoped.length > 0);
+  if (hasSharedTables) {
+    return {
+      problems: [
+        ...closedProblems,
+        ...scopedEntries.map(({ group, scoped }) =>
+          scopedWithSharedTables(group, scoped, workspace),
+        ),
+      ],
+      restricted: [],
+    };
+  }
   return {
-    problems: hidden
-      .filter(({ closed }) => closed.length > 0)
-      .map(({ group, closed }) => sharedTooWidely(group, closed, workspace)),
-    restricted: hidden
-      .filter(({ scoped }) => scoped.length > 0)
-      .map(({ group, scoped }) => restrictedFor(group, scoped, workspace)),
+    problems: closedProblems,
+    restricted: scopedEntries.map(({ group, scoped }) => restrictedFor(group, scoped, workspace)),
   };
 }
 
@@ -240,6 +255,15 @@ export async function checkSharing(
 function restrictedFor(group: string, scoped: readonly string[], workspace: boolean): string {
   const who = workspace ? "People" : `People in ${group}`;
   return `${who} who don't hold the scope that shows ${scoped.join(", ")} see "Restricted" in its place.`;
+}
+
+function scopedWithSharedTables(
+  group: string,
+  scoped: readonly string[],
+  workspace: boolean,
+): string {
+  const who = workspace ? "everyone" : group;
+  return `This custom app declares shared tables and reads scoped member(s) ${scoped.join(", ")}, which ${who} can't see without the scope. Restrict access to groups that carry the scope or remove those members before sharing.`;
 }
 
 function sharedTooWidely(group: string, hidden: readonly string[], workspace: boolean): string {
@@ -264,10 +288,12 @@ function membersOf(app: App): string[] {
   const fromInputs = Object.values(app.inputs ?? {}).flatMap((input) =>
     input.type === "select" && !Array.isArray(input.options) ? [input.options.dimension] : [],
   );
+  const fromCustom = app.custom?.capabilities.queries ?? [];
   return [
     ...new Set([
       ...fromDatasets,
       ...fromInputs,
+      ...fromCustom,
       ...segmentChoices(app).flatMap(([, members]) => members),
     ]),
   ];

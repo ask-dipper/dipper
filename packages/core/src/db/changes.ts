@@ -176,4 +176,37 @@ export const CHANGES: readonly (readonly string[])[] = [
     "CREATE UNIQUE INDEX IF NOT EXISTS routine_run_request ON routine_run (routine, request_id)",
     "CREATE INDEX IF NOT EXISTS routine_run_waiting ON routine_run (conversation) WHERE outcome = 'waiting'",
   ],
+  // Custom app per-user preferences and shared operational tables, in a schema separate from sign-in
+  // (concept/custom-apps.md#persistence-privacy-and-safe-upgrades).
+  [
+    "CREATE SCHEMA IF NOT EXISTS custom_apps",
+    `CREATE TABLE IF NOT EXISTS custom_apps.preference (
+      app_id text NOT NULL,
+      scope text NOT NULL,
+      person text NOT NULL,
+      pref_key text NOT NULL,
+      value jsonb NOT NULL,
+      updated_at timestamptz NOT NULL,
+      PRIMARY KEY (app_id, scope, person, pref_key)
+    )`,
+    `CREATE TABLE IF NOT EXISTS custom_apps.record (
+      app_id text NOT NULL,
+      scope text NOT NULL,
+      table_name text NOT NULL,
+      id text NOT NULL,
+      entity_key text,
+      data jsonb NOT NULL,
+      version integer NOT NULL DEFAULT 1,
+      created_by text NOT NULL,
+      created_at timestamptz NOT NULL,
+      updated_by text NOT NULL,
+      updated_at timestamptz NOT NULL,
+      PRIMARY KEY (app_id, scope, table_name, id)
+    )`,
+    `CREATE INDEX IF NOT EXISTS custom_app_record_lookup
+      ON custom_apps.record (app_id, scope, table_name, updated_at DESC, id DESC)`,
+    `CREATE INDEX IF NOT EXISTS custom_app_record_entity
+      ON custom_apps.record (app_id, scope, table_name, entity_key)
+      WHERE entity_key IS NOT NULL`,
+  ],
 ];

@@ -49,7 +49,7 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/apps");
 });
 
-test("New app offers Dashboard, Spreadsheet, and Driver tree instead of a separate spreadsheet button", async () => {
+test("New app offers Dashboard, Spreadsheet, Driver tree, and Custom app instead of a separate spreadsheet button", async () => {
   const page = chat();
   await show(MAYA, page);
   expect(screen.queryByRole("button", { name: "New spreadsheet" })).toBeNull();
@@ -57,6 +57,28 @@ test("New app offers Dashboard, Spreadsheet, and Driver tree instead of a separa
   expect(await screen.findByRole("menuitem", { name: /^Dashboard\b/ })).toBeDefined();
   expect(screen.getByRole("menuitem", { name: /^Spreadsheet\b/ })).toBeDefined();
   expect(screen.getByRole("menuitem", { name: /^Driver tree\b/ })).toBeDefined();
+  expect(screen.getByRole("menuitem", { name: /^Custom app\b/ })).toBeDefined();
+});
+
+test("New app → Custom app asks the agent for a custom app in chat", async () => {
+  const page = chat();
+  await show(MAYA, page);
+  openNewAppMenu();
+  fireEvent.click(await screen.findByRole("menuitem", { name: /^Custom app\b/ }));
+  expect(page.ask).toHaveBeenCalledWith({
+    text: "I'd like to make a new custom app. Ask me what tool I want to build and what data or records it should use.",
+  });
+});
+
+test("lists custom apps with a Custom app badge on the Apps page", async () => {
+  await show(MAYA, chat(), {
+    listApps: loaded([
+      appSummary("daily-pulse", "Daily pulse"),
+      appSummary("retention-crm", "Retention CRM", { customRuntime: "v1" }),
+    ]),
+  });
+  expect(screen.getByText("Retention CRM")).toBeDefined();
+  expect(screen.getByText("Custom app")).toBeDefined();
 });
 
 test("New app → Dashboard asks the agent for a dashboard in chat", async () => {

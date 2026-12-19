@@ -568,7 +568,7 @@ export async function publishAppDraft(
 function infoOf(draft: Draft): DraftInfo {
   return {
     version: draft.version,
-    changes: draft.workbook?.changes.length ?? draft.entries.length,
+    changes: draft.custom?.changes.length ?? draft.workbook?.changes.length ?? draft.entries.length,
     updatedAt: draft.updatedAt,
     published: draft.base.hash !== null,
   };
@@ -615,6 +615,7 @@ function newSummary(context: Context, draft: Draft): AppSummary[] {
     {
       id: app.id,
       title: app.title,
+      ...(app.custom === undefined ? {} : { customRuntime: app.custom.runtime }),
       visibility: app.access?.visibility ?? "restricted",
       groups: app.access?.groups ?? [],
       ...(app.owner === undefined ? {} : { owner: app.owner }),
@@ -657,6 +658,54 @@ export async function withDrafts(
   ];
 }
 
+async function workbookDraftSummary(
+  context: Context,
+  id: string,
+  version: number,
+  stored: StoredDraft,
+): Promise<string | undefined> {
+  const app = await openApp(context, id);
+  mustEdit(app, context.person);
+  return stored.version === version
+    ? stored.draft?.workbook?.changes.map((line) => line.summary).join(", ")
+    : undefined;
+}
+
+async function customDraftSummary(
+  context: Context,
+  id: string,
+  version: number,
+  stored: StoredDraft,
+): Promise<string | undefined> {
+  const draft = stored.draft;
+  if (draft?.custom === undefined) {
+    return undefined;
+  }
+  const app = draft.base.hash === null ? editableApp(context, draft) : await openApp(context, id);
+  if (app === undefined) {
+    return undefined;
+  }
+  mustEdit(app, context.person);
+  return stored.version === version
+    ? draft.custom.changes.map((line) => line.summary).join(", ")
+    : undefined;
+}
+
+async function specialDraftSummary(
+  context: Context,
+  id: string,
+  version: number,
+  stored: StoredDraft | undefined,
+): Promise<string | undefined | null> {
+  if (stored?.draft?.workbook !== undefined) {
+    return workbookDraftSummary(context, id, version, stored);
+  }
+  if (stored?.draft?.custom !== undefined) {
+    return customDraftSummary(context, id, version, stored);
+  }
+  return null;
+}
+
 /**
  * The changes in the app's draft at this version, in the words of the commit message publish
  * writes, for whoever is asked to allow its publish.
@@ -667,13 +716,9 @@ export async function draftSummary(
   version: number,
 ): Promise<string | undefined> {
   try {
-    const stored = await context.drafts?.get(id);
-    if (stored?.draft?.workbook) {
-      const app = await openApp(context, id);
-      mustEdit(app, context.person);
-      return stored.version === version
-        ? stored.draft.workbook.changes.map((line) => line.summary).join(", ")
-        : undefined;
+    const special = await specialDraftSummary(context, id, version, await context.drafts?.get(id));
+    if (special !== null) {
+      return special;
     }
     const opened = await openAppDraft(context, id, { change: false });
     const { draft } = opened.stored;

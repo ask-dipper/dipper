@@ -104,6 +104,11 @@ export {
   unreadVersion,
 } from "./commands/approvals.ts";
 export { CommandError } from "./errors.ts";
+export type {
+  CustomBundleInput,
+  CustomBundleOutput,
+  CustomBundler,
+} from "./apps/custom/bundler.ts";
 export { JoinInput } from "./commands/cube-joins.ts";
 export {
   COMMAND_GROUPS,

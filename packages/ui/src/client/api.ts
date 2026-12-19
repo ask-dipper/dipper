@@ -13,6 +13,10 @@ import {
   Session,
   CalendarResult,
   CommandEnvelope as Envelope,
+  CustomBundleResult,
+  CustomCheckResult,
+  CustomPackageView,
+  CustomRecord,
   DatasetResult,
   type DatasetSlice,
   DiscardedApp,
@@ -42,6 +46,8 @@ import {
   PinnedApp,
   Published,
   PublishedVersion,
+  type QueryInput,
+  QueryResult,
   RecentApp,
   SkillSummary,
   SplitDimensionsResult,
@@ -461,6 +467,108 @@ export const api = {
       request,
       DynamicSummaryResult,
       signal,
+    ),
+  getCustomApp: async (app: string, draft?: boolean): Promise<CustomPackageView> =>
+    run("app.custom.get", { app, ...from(draft) }, CustomPackageView),
+  checkCustomApp: async (app: string, draft?: boolean): Promise<CustomCheckResult> =>
+    run("app.custom.check", { app, ...from(draft) }, CustomCheckResult),
+  bundleCustomApp: async (app: string, draft?: boolean): Promise<CustomBundleResult> =>
+    run("app.custom.bundle", { app, ...from(draft) }, CustomBundleResult),
+  runCustomDataset: async (
+    app: string,
+    dataset: string,
+    inputs: Inputs,
+    draft?: boolean,
+  ): Promise<DatasetAnswer> =>
+    datasetAnswer(
+      successful(await post("app.custom.dataset", { app, dataset, inputs, ...from(draft) })),
+    ),
+  runCustomQuery: async (app: string, query: QueryInput, draft?: boolean): Promise<QueryResult> =>
+    run("app.custom.query", { app, query, ...from(draft) }, QueryResult),
+  getCustomPref: async (app: string, key: string, draft?: boolean): Promise<unknown> =>
+    (
+      await run(
+        "app.custom.pref.get",
+        { app, key, ...from(draft) },
+        Type.Object({ key: Type.String(), value: Type.Unknown() }),
+      )
+    ).value,
+  setCustomPref: async (
+    app: string,
+    key: string,
+    value: unknown,
+    draft?: boolean,
+  ): Promise<unknown> =>
+    (
+      await run(
+        "app.custom.pref.set",
+        { app, key, value, ...from(draft) },
+        Type.Object({ key: Type.String(), value: Type.Unknown() }),
+      )
+    ).value,
+  findAppRecords: async (
+    app: string,
+    table: string,
+    options?: {
+      readonly filter?: Readonly<Record<string, unknown>>;
+      readonly limit?: number;
+      readonly draft?: boolean;
+    },
+  ): Promise<CustomRecord[]> =>
+    (
+      await run(
+        "app.table.find",
+        {
+          app,
+          table,
+          ...(options?.filter === undefined ? {} : { filter: options.filter }),
+          ...(options?.limit === undefined ? {} : { limit: options.limit }),
+          ...from(options?.draft),
+        },
+        Type.Object({
+          app: Type.String(),
+          table: Type.String(),
+          scope: Type.Enum(["live", "draft"]),
+          records: Type.Array(CustomRecord),
+        }),
+      )
+    ).records,
+  insertAppRecord: async (
+    app: string,
+    table: string,
+    record: Readonly<Record<string, unknown>>,
+    draft?: boolean,
+  ): Promise<CustomRecord> =>
+    run("app.table.insert", { app, table, record, ...from(draft) }, CustomRecord),
+  updateAppRecord: async (
+    app: string,
+    table: string,
+    id: string,
+    patch: Readonly<Record<string, unknown>>,
+    options?: { readonly version?: number; readonly draft?: boolean },
+  ): Promise<CustomRecord> =>
+    run(
+      "app.table.update",
+      {
+        app,
+        table,
+        id,
+        patch,
+        ...(options?.version === undefined ? {} : { version: options.version }),
+        ...from(options?.draft),
+      },
+      CustomRecord,
+    ),
+  deleteAppRecord: async (
+    app: string,
+    table: string,
+    id: string,
+    draft?: boolean,
+  ): Promise<{ readonly deleted: true; readonly id: string }> =>
+    run(
+      "app.table.delete",
+      { app, table, id, ...from(draft) },
+      Type.Object({ deleted: Type.Literal(true), id: Type.String() }),
     ),
   createWorkbook: async (app: string, title: string): Promise<Static<typeof WorkbookCreated>> =>
     run("app.workbook.create", { app, title }, WorkbookCreated),

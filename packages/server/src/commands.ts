@@ -12,6 +12,7 @@ import {
   runCommand,
   type Config,
   type Context,
+  type CustomBundler,
   type Envelope,
   type RenderScope,
   type RoutineRunner,
@@ -30,7 +31,7 @@ import { errorName, log } from "./telemetry/log.ts";
 async function contextOf(
   config: Config,
   person: RequestPerson,
-  { signIn, stores, routineRunner, writer, summaryWriter, conversations }: Kept,
+  { signIn, stores, routineRunner, writer, summaryWriter, conversations, bundleCustomApp }: Kept,
 ) {
   const surface: Surface = { name: "web", via: person.via };
   const context = await contextFor(config, person.email, surface, {
@@ -40,11 +41,12 @@ async function contextOf(
     invites: signIn?.invites,
     routineRunner,
   });
+  const base = bundleCustomApp === undefined ? context : { ...context, bundleCustomApp };
   if (person.via !== "session" && person.via !== "picker") {
-    return context;
+    return base;
   }
   return {
-    ...context,
+    ...base,
     writer,
     summaryWriter,
     ...(conversations === undefined
@@ -72,6 +74,8 @@ interface Kept {
   readonly stores: Stores;
   /** What triggers an immediate routine run from web commands, when chat is enabled. */
   readonly routineRunner?: RoutineRunner | undefined;
+  /** Curated-catalog bundler for custom app iframes. */
+  readonly bundleCustomApp?: CustomBundler | undefined;
 }
 
 /** Runs commands as the person `whoIs` finds, and sends dataset downloads as they are written. */
@@ -144,8 +148,15 @@ export function commandRoutes(
   return router;
 }
 
-/** Allow only data rows and metric definitions. Other commands can return credentials. */
-const COMPRESSIBLE = new Set(["dataset.run", "query.run", "metric.list"]);
+/** Allow only data rows, metric definitions, and custom app bundles. Other commands can return credentials. */
+const COMPRESSIBLE = new Set([
+  "dataset.run",
+  "query.run",
+  "metric.list",
+  "app.custom.bundle",
+  "app.custom.dataset",
+  "app.custom.query",
+]);
 
 async function sendReply(
   request: Request,

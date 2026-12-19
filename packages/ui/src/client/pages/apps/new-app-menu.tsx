@@ -1,6 +1,7 @@
 // The New app menu on the Apps page (concept/interface.md, "Apps page"): one menu for editors to
-// start a dashboard, a spreadsheet, or a full-page driver tree.
+// start a dashboard, a spreadsheet, a full-page driver tree, or a custom app.
 import {
+  AppWindowIcon,
   ChevronDownIcon,
   GitForkIcon,
   LayoutGridIcon,
@@ -25,6 +26,8 @@ import { NewSpreadsheet, NewSpreadsheetDialog } from "./new-spreadsheet.tsx";
 const NEW_DASHBOARD = "I'd like to make a new dashboard. Ask me what it should show.";
 const NEW_DRIVER_TREE =
   "I'd like to make a new driver tree app as a single full-page driver tree. Ask me which metric to break down and how.";
+const NEW_CUSTOM_APP =
+  "I'd like to make a new custom app. Ask me what tool I want to build and what data or records it should use.";
 
 interface MenuChoiceProps {
   readonly prompt?: string;
@@ -56,10 +59,56 @@ function MenuChoice({
   );
 }
 
+function NewAppChoices({
+  ask,
+  onSpreadsheet,
+}: {
+  readonly ask: (input: { readonly text: string }) => void;
+  readonly onSpreadsheet: () => void;
+}): ReactNode {
+  return (
+    <DropdownMenuContent align="end" sideOffset={6} className={cn(MENU, "w-72")}>
+      <MenuChoice
+        icon={LayoutGridIcon}
+        label="Dashboard"
+        prompt={NEW_DASHBOARD}
+        description="Charts and KPIs on a grid"
+        onSelect={() => {
+          ask({ text: NEW_DASHBOARD });
+        }}
+      />
+      <MenuChoice
+        icon={SheetIcon}
+        label="Spreadsheet"
+        description="Formulas and live warehouse tabs"
+        onSelect={onSpreadsheet}
+      />
+      <MenuChoice
+        icon={GitForkIcon}
+        label="Driver tree"
+        prompt={NEW_DRIVER_TREE}
+        description="Break down a metric by its drivers"
+        onSelect={() => {
+          ask({ text: NEW_DRIVER_TREE });
+        }}
+      />
+      <MenuChoice
+        icon={AppWindowIcon}
+        label="Custom app"
+        prompt={NEW_CUSTOM_APP}
+        description="Interactive tool with custom code and state"
+        onSelect={() => {
+          ask({ text: NEW_CUSTOM_APP });
+        }}
+      />
+    </DropdownMenuContent>
+  );
+}
+
 /**
- * Single New app menu for editors. Dashboard and Driver tree start a conversation with the agent;
- * Spreadsheet opens the dialog to create a blank workbook directly. Without a chat, falls back to
- * the plain New spreadsheet button.
+ * Single New app menu for editors. Dashboard, Driver tree, and Custom app start a conversation
+ * with the agent; Spreadsheet opens the dialog to create a blank workbook directly. Without a
+ * chat, falls back to the plain New spreadsheet button.
  */
 export function NewAppMenu({ create }: { readonly create: Api["createWorkbook"] }): ReactNode {
   const ask = usePageChat()?.ask;
@@ -79,34 +128,12 @@ export function NewAppMenu({ create }: { readonly create: Api["createWorkbook"] 
             <ChevronDownIcon aria-hidden="true" className="size-3.5 opacity-75" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" sideOffset={6} className={cn(MENU, "w-72")}>
-          <MenuChoice
-            icon={LayoutGridIcon}
-            label="Dashboard"
-            prompt={NEW_DASHBOARD}
-            description="Charts and KPIs on a grid"
-            onSelect={() => {
-              ask({ text: NEW_DASHBOARD });
-            }}
-          />
-          <MenuChoice
-            icon={SheetIcon}
-            label="Spreadsheet"
-            description="Formulas and live warehouse tabs"
-            onSelect={() => {
-              setSpreadsheetOpen(true);
-            }}
-          />
-          <MenuChoice
-            icon={GitForkIcon}
-            label="Driver tree"
-            prompt={NEW_DRIVER_TREE}
-            description="Break down a metric by its drivers"
-            onSelect={() => {
-              ask({ text: NEW_DRIVER_TREE });
-            }}
-          />
-        </DropdownMenuContent>
+        <NewAppChoices
+          ask={ask}
+          onSpreadsheet={() => {
+            setSpreadsheetOpen(true);
+          }}
+        />
       </DropdownMenu>
       <NewSpreadsheetDialog
         open={spreadsheetOpen}

@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Added Phases 1–3 for custom apps: manifest schema, declared capabilities, typed operational table definitions, `app.custom.*` commands (`create`, `edit`, `get`, `check`, `bundle`, `dataset`, `query`, `pref.get`, `pref.set`) and `app.table.*` commands (`find`, `insert`, `update`, `delete`), atomic publish with capability diffs, additive-only table migration checks, conservative PII sharing rules for apps with shared tables, data-preserving code restore via `app.restore_version`, dedicated `custom_apps` Postgres schema (with in-memory fallback) for per-user preferences and shared operational tables with optimistic concurrency and draft scratch isolation, server-side curated-catalog bundler, strict no-network sandboxed iframe renderer with typed `@dipper/app-sdk` bridge (`dataset`, `query`, `user.current`, `navigate`, `preferences.*`, `tables.*`), **Custom app** in the Apps catalog and **New app** menu, the full-page custom app shell with **Data & safety** and immersive full screen, and Chat → Split-Pane live preview. Upgrade step: none.
+
 - Dipper answers simple lookups directly and investigates likely reasons when you ask about a trend or change. Replies can use headings, longer explanations and more than one suggested next step. Upgrade step: none.
 
 - Ask about a bar or dated line point on charts built from derived datasets. Chat keeps the selected series, date or category, and filters. Upgrade step: none.

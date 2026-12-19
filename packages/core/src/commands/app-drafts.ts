@@ -6,6 +6,7 @@ import Type from "typebox";
 import { stringify } from "yaml";
 import { readWorkbookDraft, discardWorkbook } from "../apps/workbook/review.ts";
 import { hasWorkbookDraft } from "../apps/workbook/state.ts";
+import { discardCustomDraft, hasCustomDraft, readCustomDraftView } from "../apps/custom/draft.ts";
 import { copyAppDraft } from "../apps/drafts/copy.ts";
 import {
   changeAppDraft,
@@ -203,9 +204,11 @@ export const appDraftGet = defineCommand({
   effects: "read",
   role: "editor",
   run: async ({ app }, context) => ({
-    result: (await hasWorkbookDraft(context, app))
-      ? await readWorkbookDraft(context, app)
-      : await readDraftView(context, app),
+    result: (await hasCustomDraft(context, app))
+      ? await readCustomDraftView(context, app)
+      : (await hasWorkbookDraft(context, app))
+        ? await readWorkbookDraft(context, app)
+        : await readDraftView(context, app),
   }),
 });
 
@@ -258,6 +261,10 @@ export const appDiscard = defineCommand({
   effects: "write",
   role: "editor",
   run: async ({ app, version }, context) => {
+    if (await hasCustomDraft(context, app)) {
+      await discardCustomDraft(context, app, version);
+      return { result: { app } };
+    }
     if (await hasWorkbookDraft(context, app)) {
       await discardWorkbook(context, app, version);
       return { result: { app } };
