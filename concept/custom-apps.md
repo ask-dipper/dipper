@@ -1,6 +1,6 @@
 # Custom apps
 
-Planned. Prototype approved; Phase 0 runtime spikes next.
+Implemented (v1). See [First release scope and deferred work](#first-release-scope-and-deferred-work) for deferred items.
 
 A custom app is a third app type alongside [grid dashboards](apps.md) and [spreadsheets](spreadsheets.md). A person asks Dipper for a tool in chat, tries an isolated preview right away, saves it to Apps, and keeps improving it with their workspace. A custom app owns the full page below Dipper's app header (and can enter immersive full screen), runs custom React/TypeScript/JavaScript UI from a curated library catalog, reads governed data through Cube, invokes on-demand Python functions in the [sandbox](sandbox.md), keeps personal preferences and shared typed records, and requests permitted Dipper actions through Dipper's own confirmation dialog.
 
