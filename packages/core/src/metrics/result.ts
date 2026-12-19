@@ -3,6 +3,7 @@
 import Type, { type Static } from "typebox";
 import { DatasetResult, Period, AppId } from "@dipper/contracts";
 import { BETTER } from "../cube/schema.ts";
+import { Calculation } from "../cubes/listed.ts";
 
 /** The icon of a metric whose definition names none: a chart line. */
 export const DEFAULT_METRIC_ICON = "chart-line";
@@ -79,6 +80,12 @@ export const Metric = Type.Object({
   splitBy: Type.Array(SplitBy, {
     description: "The dimensions its cube offers the person's groups, to split or filter it by.",
   }),
+  calculation: Type.Optional(Calculation),
+  sources: Type.Optional(
+    Type.Array(Type.String(), {
+      description: "The data sources its cube reads, when declared in the model.",
+    }),
+  ),
 });
 export type Metric = Static<typeof Metric>;
 

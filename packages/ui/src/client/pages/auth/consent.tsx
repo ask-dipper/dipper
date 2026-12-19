@@ -94,19 +94,56 @@ function AnswerButton(props: {
   );
 }
 
+function DeveloperDisclosure(): ReactNode {
+  return (
+    <p>
+      If you also allow data-stack changes, the app can act as a developer: it can draft, edit,
+      rename, preview, and publish metrics, segments, dimensions, cubes, views, joins, dbt models,
+      snapshots, seeds, and custom pipes; turn data sources on or off and manage their tables,
+      history loads, schedules, and lake moves; cancel runs; manage people, groups, scopes,
+      routines, skills, Home settings, and chart colors; and run read-only SQL queries against the
+      warehouse, including unmasked personal data.
+    </p>
+  );
+}
+
+interface ConsentChoices {
+  readonly writes: boolean;
+  readonly offersDeveloper: boolean;
+  readonly analystScopes: string | undefined;
+  readonly readOnlyScopes: string | undefined;
+}
+
+function consentChoices(scopes: readonly string[], canUseDeveloper: boolean): ConsentChoices {
+  const writes = scopes.includes("write");
+  const asksDeveloper = writes && scopes.includes("developer");
+  const offersDeveloper = asksDeveloper && canUseDeveloper;
+  const withoutDeveloper = scopes.filter((scope) => scope !== "developer").join(" ");
+  const readOnly = scopes.filter((scope) => scope !== "write" && scope !== "developer").join(" ");
+  return {
+    writes,
+    offersDeveloper,
+    analystScopes: asksDeveloper ? withoutDeveloper : undefined,
+    readOnlyScopes: writes ? readOnly : undefined,
+  };
+}
+
 /**
  * Names the app and asks the person to allow or decline it. An app that asks to write says what it
- * could change, and the person may allow it to read only.
+ * could change, and the person may allow it to read only. Developers whose app also requests the
+ * developer scope see an extra option and disclosure for data-stack access.
  */
 function AppQuestion({
   app,
   scopes,
+  canUseDeveloper,
   problem,
   answered,
   answer,
 }: {
   readonly app: McpClient;
   readonly scopes: readonly string[];
+  readonly canUseDeveloper: boolean;
   readonly problem: string | undefined;
   readonly answered: boolean;
   readonly answer: Answer;
@@ -115,14 +152,13 @@ function AppQuestion({
   if (client?.protocol !== "https:" || client.host === "") {
     return <Problem text={START_AGAIN} />;
   }
-  const writes = scopes.includes("write");
-  const readOnly = scopes.filter((scope) => scope !== "write").join(" ");
+  const choices = consentChoices(scopes, canUseDeveloper);
   return (
     <>
       {/* The website the app's client file lives on comes first, since another app can't claim
       it. Any app can call itself any name. */}
       <h1 className="text-xl font-semibold">
-        {client.host} wants to {writes ? "use" : "read"} Dipper as you
+        {client.host} wants to {choices.writes ? "use" : "read"} Dipper as you
       </h1>
       {app.client_name === undefined ? null : <p>It calls itself {app.client_name}.</p>}
       <div className="flex flex-col gap-2 text-sm">
@@ -130,7 +166,7 @@ function AppQuestion({
           The app can read the data you have access to in Dipper. That can include customer names
           and emails if you have permission to see them.
         </p>
-        {writes ? (
+        {choices.writes ? (
           <>
             <p>
               If you allow changes, the app can act within your Dipper role. It can draft, publish,
@@ -140,6 +176,7 @@ function AppQuestion({
               events and terms, edit the brand’s description, start data loads, and manage your
               alerts.
             </p>
+            {choices.offersDeveloper ? <DeveloperDisclosure /> : null}
             <p>
               With reading only, the app can still read this data, but it can’t change anything.
             </p>
@@ -148,38 +185,53 @@ function AppQuestion({
         <p>Allow it only if you just connected Dipper to it.</p>
       </div>
       <Problem text={problem} />
-      <Answers answered={answered} answer={answer} readOnly={writes ? readOnly : undefined} />
+      <Answers answered={answered} answer={answer} choices={choices} />
     </>
   );
 }
 
-/** Allow, Allow reading only when the app asks to write, and Don't allow. */
+/** Allow, optional narrowed choices when the app asks to write or develop, and Don't allow. */
 function Answers({
   answered,
   answer,
-  readOnly,
+  choices,
 }: {
   readonly answered: boolean;
   readonly answer: Answer;
-  /** The scopes to allow for reading only, when the app asks to write too. */
-  readonly readOnly: string | undefined;
+  readonly choices: ConsentChoices;
 }): ReactNode {
+  const allowScope = choices.offersDeveloper ? undefined : choices.analystScopes;
+  const allowLabel = choices.offersDeveloper
+    ? "Allow reading, app changes, and data-stack changes"
+    : choices.readOnlyScopes === undefined
+      ? "Allow"
+      : "Allow reading and changes";
   return (
     <div className="flex flex-wrap gap-3">
       <AnswerButton
-        label={readOnly === undefined ? "Allow" : "Allow reading and changes"}
+        label={allowLabel}
         answered={answered}
         onClick={() => {
-          answer(true);
+          answer(true, allowScope);
         }}
       />
-      {readOnly === undefined ? null : (
+      {choices.offersDeveloper ? (
+        <AnswerButton
+          label="Allow reading and app changes"
+          outline
+          answered={answered}
+          onClick={() => {
+            answer(true, choices.analystScopes);
+          }}
+        />
+      ) : null}
+      {choices.readOnlyScopes === undefined ? null : (
         <AnswerButton
           label="Allow reading only"
           outline
           answered={answered}
           onClick={() => {
-            answer(true, readOnly);
+            answer(true, choices.readOnlyScopes);
           }}
         />
       )}
@@ -198,8 +250,10 @@ function Answers({
 /** Asks the person whether the app may act as them. */
 export function ConsentPage({
   api,
+  canUseDeveloper = false,
 }: {
   readonly api: Pick<Api, "mcpClient" | "answerApp">;
+  readonly canUseDeveloper?: boolean;
 }): ReactNode {
   const request = signedRequest(window.location.search);
   const clientId = new URLSearchParams(request).get("client_id") ?? "";
@@ -230,6 +284,7 @@ export function ConsentPage({
           <AppQuestion
             app={app}
             scopes={requestedScopes(request)}
+            canUseDeveloper={canUseDeveloper}
             problem={problem}
             answered={answered}
             answer={answer}

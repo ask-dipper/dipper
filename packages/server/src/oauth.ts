@@ -29,12 +29,14 @@ const ALLOW_PAGE = "/connect/allow";
 
 /**
  * The scopes /mcp knows. Every token needs read; write lets the app change what the person can,
- * such as drafting and publishing apps. offline_access lets an app refresh its token without
- * asking again.
+ * such as drafting and publishing apps. developer lets a developer's app also reach the developer
+ * MCP profile (model, dbt, source, access, routine, theme, and unmasked warehouse commands).
+ * offline_access lets an app refresh its token without asking again.
  */
 const READ = "read";
 const WRITE = "write";
-const SCOPES = [READ, WRITE, "offline_access"];
+const DEVELOPER = "developer";
+const SCOPES = [READ, WRITE, DEVELOPER, "offline_access"];
 
 export interface OAuthOptions {
   /** The web app's public address. */
@@ -164,6 +166,16 @@ const Claims = Type.Object({
   cnf: Type.Optional(Type.Never()),
 });
 
+function personFromScopes(email: string, scopes: readonly string[]): McpPerson {
+  const hasWrite = scopes.includes(WRITE);
+  return {
+    email,
+    scope: hasWrite ? "write" : "read",
+    via: "app",
+    ...(hasWrite && scopes.includes(DEVELOPER) ? { profile: "developer" } : {}),
+  };
+}
+
 /**
  * Reads the email, and whether it may write, from a request's access token for /mcp. The token must carry Dipper's signature,
  * say it is an access token, name /mcp as its audience and an app as its holder, be unexpired, and
@@ -204,6 +216,6 @@ export function tokenReader(
     if (!scopes.includes(READ) || !(await isCurrent(payload))) {
       return undefined;
     }
-    return { email: payload.email, scope: scopes.includes(WRITE) ? "write" : "read", via: "app" };
+    return personFromScopes(payload.email, scopes);
   };
 }

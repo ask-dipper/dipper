@@ -6,12 +6,45 @@ import { expect, test } from "bun:test";
 /** The kinds of thing the page says a writing app can change or start: apps, hubs, events, terms, the brand context, loads, and alerts. */
 const DESCRIBED = new Set(["app", "hub", "event", "term", "context", "load", "alert"]);
 
+/** Additional write command groups described in DeveloperDisclosure for the developer MCP scope. */
+const DEVELOPER_DESCRIBED = new Set([
+  ...DESCRIBED,
+  "access",
+  "cube",
+  "dbt",
+  "dimension",
+  "draft",
+  "home",
+  "lake",
+  "metric",
+  "model",
+  "routine",
+  "run",
+  "segment",
+  "skill",
+  "source",
+  "theme",
+]);
+
 test("the consent page describes every kind of write command the external MCP offers", () => {
   const writes = commandsOn({ name: "mcp" }).filter(({ effects }) => effects === "write");
   const missing = writes.map(({ name }) => name).filter((name) => !DESCRIBED.has(groupOf(name)));
   expect(
     missing,
     "The consent page doesn't say an app can do these. Say so in packages/ui/src/client/pages/auth/consent.tsx, then add the group to DESCRIBED.",
+  ).toEqual([]);
+});
+
+test("the developer consent disclosure describes every kind of write command on the developer MCP profile", () => {
+  const writes = commandsOn({ name: "mcp", profile: "developer" }).filter(
+    ({ effects }) => effects === "write",
+  );
+  const missing = writes
+    .map(({ name }) => name)
+    .filter((name) => !DEVELOPER_DESCRIBED.has(groupOf(name)));
+  expect(
+    missing,
+    "The developer consent disclosure doesn't say an app can do these. Say so in DeveloperDisclosure in packages/ui/src/client/pages/auth/consent.tsx, then add the group to DEVELOPER_DESCRIBED.",
   ).toEqual([]);
 });
 

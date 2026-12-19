@@ -280,6 +280,25 @@ describe("an MCP client signing in as a person", () => {
     });
   });
 
+  it("grants the developer profile when approved and narrows back to analyst without developer scope", async () => {
+    const asked = "read write developer offline_access";
+    const full = await startWithApp();
+    const { token } = await connect(full, { asked });
+    expect(await full.signIn.mcpPersonOf(`Bearer ${token}`)).toEqual({
+      email: "sam@acme.com",
+      scope: "write",
+      via: "app",
+      profile: "developer",
+    });
+    const analyst = await startWithApp();
+    const narrowed = await connect(analyst, { asked, granted: "read write offline_access" });
+    expect(await analyst.signIn.mcpPersonOf(`Bearer ${narrowed.token}`)).toEqual({
+      email: "sam@acme.com",
+      scope: "write",
+      via: "app",
+    });
+  });
+
   it("names the app for the consent page from its client file", async () => {
     const started = await startWithApp();
     const cookie = await signInAs(started, "sam@acme.com");

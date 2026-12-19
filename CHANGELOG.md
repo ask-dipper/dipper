@@ -8,6 +8,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Hosted `/mcp` now supports the `developer` OAuth scope on the same connector URL and fixed tool list: developers (and Dipper's support account) can explicitly approve data-stack access on `/connect/allow` (with disclosure covering model, dbt, source, access, routine, and theme changes plus unmasked warehouse SQL reads), while non-developers never see that option and downgraded accounts fall back to the `analyst` profile on every call. Upgrade step: none; already-connected developers keep analyst access until they reconnect and approve data-stack changes.
+
+- External MCP and command discovery improvements: `app.list` now includes each app's `datasets`, missing dataset errors list valid dataset names, `discover` reports `match` (`exact`, `partial`, or `none`) so hosts don't substitute loose hits for missing metrics, join-path errors on dates now suggest the shared date dimension name (such as `calendar.date`), `query.run` preserves `asOf` when Cube returns an empty `usedPreAggregations` object, `metric.list` accepts `include_calculation: true` to return each metric's SQL calculation and declared cube sources for any viewer, `command.describe` accepts `names` for batch lookups, `command.list` accepts `includeInput: true` with a `group`, Acme's `loop_returns.retention_rate` no longer carries the misleading `exchange rate` alias, and `sales.refund_rate` clarifies that it includes cancellations and refunds without a return. Upgrade step: none.
+
 - Active chat plans now dock above the message box as a compact expanding chip so they stay visible while replies stream, expanding in place into a height-capped checklist card. Upgrade step: none.
 
 - Developers can organize cubes into shared sections in Data or chat with `cube.organize`. Data and Metrics follow that order. Each section can sort alphabetically or manually. External MCP connections need the developer profile to organize cubes. Upgrade step: none.

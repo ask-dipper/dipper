@@ -340,6 +340,12 @@ export const AppSummary = Type.Object(
       description:
         "The titles of the app's components that have one, in reading order, so search finds the app by them without opening it.",
     }),
+    datasets: Type.Optional(
+      Type.Array(Type.String(), {
+        description:
+          "The names of the app's datasets that dataset.run takes, in alphabetical order.",
+      }),
+    ),
     createdAt: Type.String({
       description:
         "When the app was made, such as 2026-11-18T14:00:00.000Z: its file's first commit, or the file's own time where the client repo has no history. For one never published, when its draft began.",
