@@ -3,7 +3,7 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { Conversation } from "@earendil-works/pi-durable";
-import { escapeClosingTag, type DiscoverSelection, type WorkingKey } from "@dipper/core";
+import { escapeClosingTag, type WorkingKey } from "@dipper/core";
 import { ownConversation, personKey, touch, type Store } from "./conversations.ts";
 import { PageDoc, type PageState } from "./docs.ts";
 import type { Attachment, CsvFile, FileRef, PageContext } from "../browser.ts";
@@ -89,7 +89,7 @@ function scopeIds(page: PageContext): string[] {
     ids.push(`hub:${page.hub.id}`);
   }
   const query = new URLSearchParams(page.path?.split("?")[1] ?? "");
-  for (const key of ["object", "item", "note"]) {
+  for (const key of ["object", "note"]) {
     const id = query.get(key);
     if (id !== null && id.length > 0) {
       ids.push(id);
@@ -131,7 +131,6 @@ export interface Message {
   readonly requestId?: string;
   /** Exclude this note only until the next person message. */
   readonly withoutNote?: string;
-  readonly preview?: DiscoverSelection;
   readonly working?: WorkingKey;
 }
 
@@ -188,11 +187,6 @@ export async function commitMessage(
       delete page.working;
     } else {
       page.working = message.working;
-    }
-    if (message.preview === undefined) {
-      delete page.preview;
-    } else {
-      page.preview = message.preview.id;
     }
     if (message.withoutNote === undefined) {
       delete page.withoutNote;

@@ -3,40 +3,9 @@
 // keeps the same browser API. dependency-cruiser.config.js enforces the Node-free boundary.
 export { DynamicSummaryResult } from "./apps/summary-result.ts";
 export { CommandEnvelope } from "./command-envelope.ts";
+export { Audience, audienceText, onlyMe } from "./library/share-schema.ts";
+export { SkillDetail } from "./skills/personal-schema.ts";
 export { searchDocs } from "./guide/search.ts";
-export {
-  ExampleView,
-  type DraftExample,
-  type Condition as ExampleCondition,
-} from "./discover/example-schema.ts";
-export {
-  SkillDetail,
-  type CreateSkill,
-  type EditSkill,
-  type ReviewSkill,
-  type CopySkill,
-  type SwitchSkill,
-} from "./skills/personal-schema.ts";
-export {
-  QuestionView,
-  type DraftQuestion,
-  type UpdateQuestion,
-} from "./discover/question-schema.ts";
-export {
-  ItemKey,
-  Launch,
-  Audience,
-  onlyMe,
-  itemCommandsByKind,
-  audienceText,
-  personal as privateAudience,
-  Versioned,
-  type Share as ShareItem,
-} from "./discover/share-schema.ts";
-export {
-  Fields as CatalogueFields,
-  type Field as CatalogueField,
-} from "./discover/member-browser.ts";
 export { Overview as ContextOverview, Wording as ContextWording } from "./notes/overview-schema.ts";
 export {
   HealthEntry,
@@ -73,31 +42,6 @@ export {
   type NoteType,
   type NoteFilter,
 } from "./notes/schema.ts";
-export {
-  categories,
-  connectorKeyLabels,
-  libraryFilters,
-  Catalogue,
-  Listing,
-  matches as matchesListing,
-  type Category,
-  type LibraryFilter,
-} from "./discover/schema.ts";
-export {
-  TemplateView,
-  type CreateTemplate,
-  type TemplateDays,
-} from "./discover/template-schema.ts";
-export { CreatedApp } from "./apps/drafts/schema.ts";
-export {
-  CollectionKey,
-  Checklist,
-  type ResultStep,
-  type CreateCollection,
-  type ChangeStep,
-  type VerifyStep,
-} from "./discover/collection-schema.ts";
-export { RequestPreview, RequestView } from "./discover/request-schema.ts";
 export { NoteObject, NoteObjects, References, type LinkNote } from "./notes/object-schema.ts";
 export type { ErrorCode } from "./errors.ts";
 export {
@@ -411,16 +355,7 @@ export { CleanedTables } from "./sources/tables-result.ts";
 export { RawTables, type RawTable } from "./sources/raw-result.ts";
 export { LONGEST_TEXT } from "./warehouse/sample-rows.ts";
 export { KeptPipeDraft } from "./pipes/schema.ts";
-export { ModelView, type ModelInput } from "./discover/model-schema.ts";
-export { ConnectorView, type ConnectorSource, unused } from "./discover/connector-schema.ts";
-export {
-  AddedSchedule,
-  KeyForm,
-  KeySet,
-  KeyStatus,
-  RemovedSource,
-  publicHostField,
-} from "./sources/schemas.ts";
+export { AddedSchedule, KeyForm, KeySet, KeyStatus, publicHostField } from "./sources/schemas.ts";
 export {
   ACCENTS,
   AccentSet,

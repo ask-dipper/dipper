@@ -1,6 +1,5 @@
 // Called only after the owning domain accepts the write. A note link is never a reason
 // to block removal, nor a grant to the surviving object's audience.
-import { unlinkItems } from "../discover/links.ts";
 import { personOf } from "../access/person.ts";
 import { working, discardWorking } from "./working-store.ts";
 import { randomUUID } from "node:crypto";
@@ -136,7 +135,6 @@ export function removeHomes(ctx: Context, ids: string[], rights: Restrictions): 
 
 export function removeOwned(db: DatabaseSync, ids: string[], rights: Restrictions): void {
   const removed = new Set(ids);
-  unlinkItems(db, removed);
   discardWorking(
     db,
     working.all(db).filter((row) => row.evidence.some((id) => removed.has(id))),

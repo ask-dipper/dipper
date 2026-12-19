@@ -6,9 +6,7 @@ import { libraryFixture } from "../test/library.ts";
 import { decision } from "../test/context-notes.ts";
 import { answer } from "../test/result.ts";
 import { NoteDetail } from "../notes/schema.ts";
-import { Catalogue } from "../discover/schema.ts";
-import { onlyMe, type Versioned } from "../discover/share-schema.ts";
-import { salesCube } from "../test/drafts-repo.ts";
+import { onlyMe, type Versioned } from "../library/share-schema.ts";
 import { skillsFor } from "../skills/repo.ts";
 import { switchedOff } from "../skills/switch.ts";
 
@@ -33,7 +31,6 @@ const draft = {
 };
 const key = ({ id, version }: Versioned) => ({ id, version });
 const recipients = { ...onlyMe(), groups: ["marketing"] };
-const db = salesCube();
 
 it("keeps methods private, serves a reviewed live edit and leaves a recipient's copy independent", async () => {
   const { call, as } = await libraryFixture();
@@ -111,22 +108,14 @@ it("only exposes a submitted method for review and promotes the reviewed revisio
   const { call, repoDir } = await libraryFixture(true);
   const first = answer(view, await call("sam", "skill.create", draft));
   const id = first.id;
-  const queue = async (who: string) =>
-    answer(
-      Catalogue,
-      await call(
-        who,
-        "catalogue.list",
-        { category: "Skills", library: "For review" },
-        { cube: db.cube },
-      ),
-    );
   const note = answer(NoteDetail, await call("sam", "note.save", decision(id)));
   const submit = async (current: Versioned) =>
     answer(view, await call("sam", "skill.request", key(current)));
   const pending = await submit(first);
-  expect(await queue("li")).toHaveLength(0);
-  expect((await queue("maya")).map((x) => x.id)).toEqual([id]);
+  expect(await call("li", "skill.inspect", { id })).toMatchObject({ ok: false });
+  expect(await call("maya", "skill.inspect", { id })).toMatchObject({
+    result: { canReview: true, pending: true },
+  });
   expect(await call("omar", "skill.inspect", { id })).toMatchObject({
     ok: true,
     result: { canReview: true, canRun: false, canEdit: false },
@@ -134,7 +123,7 @@ it("only exposes a submitted method for review and promotes the reviewed revisio
   expect(await call("omar", "note.get", { id: note.id })).toMatchObject({ ok: false });
   expect(await call("omar", "skill.get", { name: first.name })).toMatchObject({ ok: false });
   const withdraw = answer(view, await call("sam", "skill.withdraw", key(pending)));
-  expect(await queue("omar")).toHaveLength(0);
+  expect(await call("omar", "skill.inspect", { id })).toMatchObject({ ok: false });
   const again = await submit(withdraw);
   const review = (current: Versioned) => ({ ...key(current), decision: "Approve" });
   expect(await call("maya", "skill.review", review(pending))).toMatchObject({ ok: false });
@@ -144,7 +133,6 @@ it("only exposes a submitted method for review and promotes the reviewed revisio
   });
   const final = await submit(answer(view, await call("sam", "skill.inspect", { id })));
   expect(await call("maya", "skill.review", review(final))).toMatchObject({ ok: true });
-  expect(await queue("maya")).toHaveLength(0);
   const live = answer(view, await call("omar", "skill.inspect", { id }));
   expect(live).toMatchObject({ kind: "client", pending: false, canEdit: true, enabled: true });
   expect(await readFile(join(repoDir, "skills", first.name, "SKILL.md"), "utf8")).toContain(

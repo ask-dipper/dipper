@@ -17,7 +17,7 @@ import { PAGE_ICONS } from "../navigation/pages.ts";
 import { Link, type Route } from "../navigation/router.tsx";
 import { ASK_PROMPT, SEARCH_PROMPT } from "./search/palette.tsx";
 
-const TOP_BAR_PAGES: readonly ("home" | "apps" | "discover")[] = ["home", "apps", "discover"];
+const TOP_BAR_PAGES = ["home", "apps"] as const;
 
 interface PageLinkProps {
   readonly href: string;

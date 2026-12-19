@@ -56,10 +56,12 @@ inputs:
 
 ## Who writes them
 
-Skills shape how everyone's answers are made, so only admins and developers write them.
+Anyone can write a personal skill in chat. Admins and developers manage published workspace skills.
 
-- Admins and developers write, change, and remove skills from the chat or the CLI, and publish with no approval (`skill.list`, `skill.get`, `skill.preview`, `skill.publish`, `skill.remove`). Each change commits like a publish.
-- Every published skill is shared with everyone its `access` allows. There are no private skills today. [Discover](marketplace.md#skills) proposes personal skills, live sharing and independent copies.
+- Admins and developers write, change, and remove workspace skills from the chat or the CLI, and publish with no approval (`skill.list`, `skill.get`, `skill.preview`, `skill.publish`, `skill.remove`). Each change commits like a publish.
+- Every published skill is shared with everyone its `access` allows.
+- A personal skill starts private. Its owner can share the live method with people and groups. They run it with their own access. A private copy starts without the original’s audience, notes, files or future changes.
+- The owner can submit a personal skill for workspace approval. An admin or developer reviews the submitted version before it becomes a workspace skill.
 - An answer doesn't announce the skill it used. Reading a skill's steps is a step under "View activity," so an answer that doesn't match an app can be traced to the skill.
 - After a conversation that went well, an admin or developer can ask the agent to "save this as a skill." The agent drafts the file from the steps it took, and they review and publish it.
 - The repo agent and I write skills directly, then run `dipper validate`.
@@ -72,7 +74,7 @@ Skills shape how everyone's answers are made, so only admins and developers writ
 
 ## Trust
 
-A skill is written by the brand's admins and developers, so the agent follows it as instructions, below Dipper's own prompt sections. It can't turn off the [untrusted-content rules](agent-runtime.md#untrusted-content): text the skill tells the agent to read, such as a sheet or a web page, is still data. Writes a skill asks for still go to drafts and approvals ([edit lifecycle](edit-lifecycle.md)).
+The agent uses personal skills only on explicit request. The steps of any skill rank below Dipper’s own prompt sections. It can't turn off the [untrusted-content rules](agent-runtime.md#untrusted-content): text the skill tells the agent to read, such as a sheet or a web page, is still data. Writes a skill asks for still go to drafts and approvals ([edit lifecycle](edit-lifecycle.md)).
 
 ## Built-in skills
 
@@ -98,7 +100,7 @@ Dipper ships a small set of skills in its own code, so a new brand has skills th
   skills: { off: [dipper-101] }
   ```
 
-- **In the proposed [Discover](marketplace.md#skills) design**, admins and developers switch built-in skills for the brand using the same list. A personal skill’s switch is separate and affects everyone with access to that skill.
+- **Admins and developers** can also switch built-in skills for the brand with `skill.switch`, which updates the same list. A personal skill’s switch is separate and affects everyone with access to that skill.
 - **The client's version wins.** A skill in the client repo with a built-in skill's name replaces the built-in one for that client, with nothing to switch off. `skill.preview` on a built-in name checks the client's own version, beside the built-in one it would replace. Removing that version brings the built-in one back.
 - **Built-in skills are read-only.** `skill.remove` on a built-in skill the client has no version of says to switch it off in the config instead.
 - **One source for the lists.** `skill.list`, `skill.get`, the agent's skills prompt section, the `/` menu, search, and MCP prompts all read the same catalog of built-in and client skills. Each surface lists the skills the person can run there. `skill.list` gives each skill's `kind`, `built-in` or `client`.

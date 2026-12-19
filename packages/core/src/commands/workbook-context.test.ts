@@ -104,10 +104,3 @@ it("changes the overview and requires a fresh decision check after a published s
   expect(after.evidenceKey).not.toBe(before.evidenceKey);
   expect(after.changes.join(" ")).toContain("Revenue plan changed");
 });
-it("refuses to create an empty dashboard template from a spreadsheet", async () => {
-  const { call } = await spreadsheets();
-  expect(await call("li", "template.create", { title: "Board", from: app })).toMatchObject({
-    ok: false,
-    error: { code: "invalid_input" },
-  });
-});

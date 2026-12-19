@@ -81,7 +81,8 @@ afterEach(() => {
 
 test("keeps each page link's name when only its icon fits beside search", () => {
   show("/");
-  for (const name of ["Home", "Apps", "Discover"]) {
+  expect(pages().getAllByRole("link")).toHaveLength(2);
+  for (const name of ["Home", "Apps"]) {
     const link = pages().getByRole("link", { name });
     expect(link.getAttribute("title")).toBe(name);
     expect(within(link).getByText(name).className).toContain("@max-[20rem]/nav:sr-only");
@@ -298,6 +299,8 @@ test("search's actions open settings, the shortcuts, and switch the mode", async
 test("search's actions open Home, the Apps page, and the Metrics page", async () => {
   show("/settings");
   fireEvent.keyDown(document.body, { key: "k", metaKey: true });
+  expect(await screen.findByRole("option", { name: /Open Context/ })).toBeDefined();
+  expect(screen.queryByRole("option", { name: /Discover/ })).toBeNull();
   fireEvent.click(await screen.findByRole("option", { name: /Browse apps/ }));
   expect(window.location.pathname).toBe("/apps");
   expect(screen.getByRole("main").textContent).toBe("Apps page");

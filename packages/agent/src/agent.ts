@@ -32,7 +32,6 @@ import {
 } from "./conversations/conversations.ts";
 import type { RoutingRecord } from "./conversations/docs.ts";
 import { questionSnapshot } from "./conversations/questions-state.ts";
-import { previewMessage } from "./conversations/preview.ts";
 import { watchConversation } from "./chat/events.ts";
 import {
   speedConversations,
@@ -580,7 +579,6 @@ async function sendChatMessage(
   await accounts.beforeRun(args.id);
   if (
     args.message.working !== undefined ||
-    args.message.preview !== undefined ||
     args.message.bar !== undefined ||
     args.message.node !== undefined ||
     !(await settlePhrase(runtime, store, { email: args.email, id: args.id, message: args.message }))
@@ -719,9 +717,6 @@ async function outgoing(runtime: Runtime, store: Store, { email, id, message, fi
     if (!checked.ok) {
       throw new CommandError(checked.error.code, checked.error.message);
     }
-  }
-  if (message.preview !== undefined) {
-    return previewMessage(runtime, email, message.preview, message);
   }
   const prompt = await withSkill(runtime, email, message.text);
   if (files.length === 0) {

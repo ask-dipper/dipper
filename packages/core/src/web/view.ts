@@ -6,7 +6,6 @@ import Type from "typebox";
 export const TOP_PAGES = [
   { id: "home", title: "Home", path: "/" },
   { id: "apps", title: "Apps", path: "/apps" },
-  { id: "discover", title: "Discover", path: "/discover" },
   { id: "context", title: "Context", path: "/context" },
   { id: "metrics", title: "Metrics", path: "/metrics" },
   { id: "settings", title: "Settings", path: "/settings" },

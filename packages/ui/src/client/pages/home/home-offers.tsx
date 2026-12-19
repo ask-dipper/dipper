@@ -16,7 +16,6 @@ import {
   BellIcon,
   CalendarClockIcon,
   CheckIcon,
-  CompassIcon,
   LayoutGridIcon,
   MessageCircleIcon,
   PenLineIcon,
@@ -92,14 +91,6 @@ const FIXED: Readonly<Record<Exclude<HomeThingId, Named>, Words>> = {
     icon: PenLineIcon,
     action: "Open Context",
     press: { goes: "/context" },
-    doneOnPress: true,
-  },
-  discover: {
-    title: "Explore Discover",
-    about: "Find reusable work and save it privately in Library.",
-    icon: CompassIcon,
-    action: "Open Discover",
-    press: { goes: "/discover" },
     doneOnPress: true,
   },
   ask: {

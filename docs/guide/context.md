@@ -24,8 +24,8 @@ write and review workspace notes that stand on their own.
 
 ## Write and verify a note
 
-1. Open **Discover → Context** and choose **New note**. Write the note or import
-   a Markdown file.
+1. Open **Context** from your account menu and choose **New note**. Write
+   the note or import a Markdown file.
 2. Choose its **type** — such as *Observation*, *Decision*, *Convention*,
    *Preference*, *Reference*, *Instruction*, *Checklist* or *Note* — and its
    **home**, the place it belongs (a single dashboard, the whole workspace, or

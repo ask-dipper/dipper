@@ -135,7 +135,7 @@ A source connector in Pipelines that brings data from one outside tool into the 
 _Avoid_: pipeline, integration, sync
 
 **Connector**:
-An outside tool Dipper loads from, such as Shopify, with its key and its sources, as Discover and the Data health page show it. Each source loads only when it is turned on.
+An outside tool Dipper loads from, such as Shopify, with its key and its sources, as the Data health page shows it. Each source loads only when it is turned on.
 _Avoid_: integration, app
 
 **Load**:
@@ -332,16 +332,6 @@ _Avoid_: starter skill, default skill, system skill
 **Plugin**:
 A built-in skill folder with instructions for Dipper to set one named thing up for a brand: a data source, a subject's models and cubes, or a skill. It is a skill folder and nothing else: a `SKILL.md`, and standard files in `reference/` when it brings any. A developer runs it, and the agent follows it with the usual commands; the client owns what it makes. People read it as "Instructions for Dipper to set up" and the thing, such as Shopify sales.
 _Avoid_: pack, template, starter template, preset, blueprint
-
-**Discover**:
-The page beside Home and Apps where people explore reusable work and return to their own, saved and shared items in Library.
-_Avoid_: Marketplace, app store
-
-**Collection**:
-A set of items in **Discover** for one outcome, with a checklist of results to verify.
-
-**App template**:
-A reusable starting layout for an independent **app** draft, not a shared live app.
 
 **Extension**:
 Something that adds a place to send numbers, such as Slack, or a kind of chart. None is built yet. Not the agent runtime's extensions, which are parts of the agent.

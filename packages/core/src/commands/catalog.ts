@@ -46,12 +46,6 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
   }),
   ...cliTask("apps", {
     working: "Resume unfinished investigations from chat.",
-    example: "Try a routine or alert without activating it.",
-    question: "Ask or share reusable questions in Discover.",
-    collection: "Start a collection, resume a private checklist and verify results.",
-    request: "Ask workspace developers for a missing dependency and track the result.",
-    template: "Preview a dashboard or make a private draft from a template.",
-    catalogue: "Explore Discover and return to saved work in Library.",
     app: "Read apps and change their settings.",
     hub: "Read hubs, which hold apps as tabs under shared filters, and change them.",
     input: "List the values an app's input can take.",
@@ -80,7 +74,6 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     skill: "List, load, and write the brand's skills, its written methods for jobs it repeats.",
   }),
   ...cliTask("connect", {
-    connector: "Inspect a connector and its sources in Discover.",
     source:
       "Turn data sources on or off, manage keys and tables, and draft or publish custom pipes.",
     load: "List the loads that bring each source's data into the lake, and start one.",

@@ -96,7 +96,6 @@ const Page = Type.Object({
   ),
   scope: Type.Optional(Type.Array(Type.String())),
   withoutNote: Type.Optional(Type.String()),
-  preview: Type.Optional(Type.String()),
   working: Type.Optional(WorkingKey),
   /** The page context as the AI model reads it. */
   text: Type.String(),

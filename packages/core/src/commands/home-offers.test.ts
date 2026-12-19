@@ -68,7 +68,7 @@ describe("home.offer.list", () => {
   });
   it("gives a viewer the things anyone can do", async () => {
     const offers = await run("home.offer.list", {}, context({ role: "viewer" }));
-    expect(ids(offers)).toEqual(["ask", "pin", "skill", "alert", "repeat", "discover", "context"]);
+    expect(ids(offers)).toEqual(["ask", "pin", "skill", "alert", "repeat", "context"]);
     expect(offers).toMatchObject({ startHidden: false, canMark: true });
   });
 
@@ -89,6 +89,18 @@ describe("home.offer.list", () => {
     expect(ids(await run("home.offer.list", {}, context({ role: "developer" })))).toContain(
       "write-skill",
     );
+  });
+
+  it("ignores an old Discover mark and rejects new ones", async () => {
+    const homeOffers = memoryHomeOffers();
+    const ctx = context({ role: "viewer" }, { homeOffers });
+    const mark = { thing: "discover", state: "done" } as const;
+    await homeOffers.mark("ana@acme.com", mark, "2026-12-13T14:00:00.000Z");
+    expect(ids(await run("home.offer.list", {}, ctx))).not.toContain("discover");
+    expect(await runCommand("home.offer.mark", mark, ctx)).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
   });
 
   it("counts a pin of the person's as done", async () => {

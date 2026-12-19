@@ -14,6 +14,16 @@ const FILE = /\.(?:env|ya?ml|md|json|js|sql|csv)$/;
 const CONFIG_KEYS = new Set(["home.refresh"]);
 
 describe("the registry's command names", () => {
+  it("keeps data search independent of the retired catalogue and its workflows", () => {
+    const names = commands.map(({ name }) => name);
+    expect(names).toContain("discover");
+    expect(
+      names.filter((name) =>
+        /^(catalogue|collection|connector|example|question|request|template)\./.test(name),
+      ),
+    ).toEqual([]);
+  });
+
   it("rejects two commands with the same name when building the registry", () => {
     expect(() => commandIndex([metricDraft, { ...segmentDraft, name: metricDraft.name }])).toThrow(
       "Duplicate command name: metric.draft",

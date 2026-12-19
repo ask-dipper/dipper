@@ -1,6 +1,6 @@
 import Type, { type Static } from "typebox";
 import { strict } from "../strict.ts";
-import { Audience, Versioned } from "../discover/share-schema.ts";
+import { Audience, Versioned } from "../library/share-schema.ts";
 import { SkillInput, SkillSummary } from "./summary.ts";
 
 const title = Type.String({ pattern: "\\S", maxLength: 120 });

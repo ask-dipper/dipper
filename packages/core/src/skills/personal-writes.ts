@@ -4,8 +4,8 @@ import { personOf } from "../access/person.ts";
 import { CommandError } from "../errors.ts";
 import { changeLibrary } from "../library/db.ts";
 import { withWriteLock } from "../repo/lock.ts";
-import { keepReaders, checkAudience } from "../discover/audience.ts";
-import { onlyMe, type Share, type Versioned } from "../discover/share-schema.ts";
+import { keepReaders, checkAudience } from "../library/audience.ts";
+import { onlyMe, type Share, type Versioned } from "../library/share-schema.ts";
 import { changeHomes, removeOwned } from "../notes/lifecycle.ts";
 import { checkSteps } from "./file.ts";
 import { inspectSkill, selectedSkill, unavailable, checkVersion } from "./inspect.ts";
@@ -121,7 +121,7 @@ export async function sharePersonal(ctx: Context, input: Share): Promise<SkillDe
       if (!s.sharing) {
         throw unavailable();
       }
-      const audience = await checkAudience(ctx, input.audience, false);
+      const audience = await checkAudience(ctx, input.audience);
       revisePersonal(ctx, input, { audience });
       return inspectSkill(ctx, s.id);
     },

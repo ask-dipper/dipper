@@ -15,7 +15,7 @@ export const SkillSummary = Type.Object({
   name: Type.String(),
   kind: Type.Union([Type.Literal("built-in"), Type.Literal("client"), Type.Literal("personal")], {
     description:
-      "built-in when the skill ships with Dipper, client when it is in the client repo, personal for a live method from Discover. A client skill with a built-in skill's name replaces it.",
+      "built-in when the skill ships with Dipper, client when it is in the client repo, personal for a method a person owns and can share. A client skill with a built-in skill's name replaces it.",
   }),
   description: Type.String(),
   inputs: Type.Optional(Type.Array(SkillInput)),
