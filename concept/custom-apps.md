@@ -103,5 +103,5 @@ Expensive or statistical calculations live in `functions/*.py` rather than runni
 
 - One-way analytical warehouse publication (DuckLake and Snowflake schemas managed through Pipelines jobs).
 - Promoting an app's Python function into a reviewed, scheduled dbt/warehouse model.
-- Cross-app table read grants and reusable custom app templates in [Discover](marketplace.md).
+- Cross-app table read grants and reusable custom app templates.
 - Reverse ETL and outbound external destinations (such as reconciling saved segments to Klaviyo lists).
