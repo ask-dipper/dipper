@@ -1,13 +1,13 @@
 // Sandboxed iframe host for a custom app (concept/custom-apps.md): mounts a strict-CSP HTML
 // bundle inside <iframe sandbox="allow-scripts"> and mediates @dipper/app-sdk postMessage calls.
 import type { CustomActionPreview } from "@dipper/core/browser";
+import { Dipping } from "../states/dipping.tsx";
 import { Value } from "typebox/value";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import type { Api } from "../api.ts";
 import { useLoad } from "../data/load.ts";
 import { navigate } from "../navigation/router.tsx";
-import { LOADING_BLOCK } from "../states/skeleton.tsx";
 import { CardError } from "../states/tile-states.tsx";
 import { ActionApprovalDialog } from "./action-approval-dialog.tsx";
 import { dispatchBridgeCall, SandboxErrorEvent, SandboxRequest, type BridgeApi } from "./bridge.ts";
@@ -195,15 +195,6 @@ function useActionConfirmation(): {
   return { preview: pending?.preview ?? null, confirm, finish };
 }
 
-function SandboxLoading(): ReactNode {
-  return (
-    <div className="flex size-full flex-col gap-4 p-6">
-      <div aria-hidden="true" className={cn(LOADING_BLOCK, "h-12 w-64 rounded-control")} />
-      <div aria-hidden="true" className={cn(LOADING_BLOCK, "min-h-64 flex-1 rounded-card")} />
-    </div>
-  );
-}
-
 function FrameError({ message }: { readonly message: string }): ReactNode {
   return (
     <div role="alert" className="border-b bg-warning-bg px-4 py-2 text-[13px] text-foreground">
@@ -241,7 +232,7 @@ function SandboxFrameInner({
   });
 
   if (load.state === "loading") {
-    return <SandboxLoading />;
+    return <Dipping />;
   }
   if (load.state === "failed") {
     return (

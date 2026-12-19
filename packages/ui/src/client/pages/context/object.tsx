@@ -1,4 +1,5 @@
 import { Choice } from "../../inputs/fields.tsx";
+import { Dipping } from "../../states/dipping.tsx";
 import type { NoteObject, References } from "@dipper/core/browser";
 import { ArrowUpRight } from "lucide-react";
 import { useCallback, type ReactNode } from "react";
@@ -42,7 +43,7 @@ export function ObjectPage({
     return <CardError heading="Can’t open this item" message={load.message} onRetry={load.retry} />;
   }
   if (load.state === "loading") {
-    return <p role="status">Opening item…</p>;
+    return <Dipping label="Opening item…" />;
   }
   const { object } = load.value;
   return (

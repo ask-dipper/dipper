@@ -2,6 +2,7 @@
 // open: the person's alerts, each with its state, its schedule in words, how its check last went,
 // and when it next runs.
 import type { AlertView } from "@dipper/core/browser";
+import { Dipping } from "../../states/dipping.tsx";
 import { useCallback, type ReactNode } from "react";
 import { api as dipperApi } from "../../api.ts";
 import { useClock } from "../../data/clock.ts";
@@ -24,6 +25,9 @@ export function AlertsPage({ api = dipperApi, now }: AlertsPageProps): ReactNode
     { keepEqual: false },
   );
   const clock = useClock(api, now);
+  if (alerts.state === "loading" || (alerts.state === "loaded" && clock === undefined)) {
+    return <Dipping label="Opening Alerts…" />;
+  }
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-6 pt-8 pb-16">
       <header className="flex flex-col gap-1">

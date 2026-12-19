@@ -2,6 +2,7 @@
 // page for someone who hasn't signed in. An MCP client sends people to /connect to sign in and
 // allow it.
 import "@fontsource-variable/plus-jakarta-sans";
+import { Dipping } from "./states/dipping.tsx";
 import { useMemo, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { api, type Session } from "./api.ts";
@@ -31,7 +32,7 @@ export function Root(): ReactNode {
   }
   // The session is loaded once, then kept live, so a name saved on Profile reaches the top bar.
   return (
-    <Loaded load={load}>
+    <Loaded load={load} skeleton={<Dipping standalone label="Opening Dipper…" />}>
       {(loaded) => (
         <LiveSession initial={loaded}>
           {(session) => <Page session={session} pathname={pathname} />}

@@ -4,25 +4,6 @@ import { cn } from "../../../vendor/shadcn/utils.ts";
 import { Block, Shape } from "../../states/skeleton.tsx";
 import { CARD } from "../../components/card-style.ts";
 
-const ROWS = ["w-40", "w-32", "w-24", "w-36", "w-28", "w-32"];
-
-/** Rows of an icon, a title, and a line of description. */
-export function ListSkeleton(): ReactNode {
-  return (
-    <Shape className={cn(CARD, "flex flex-col divide-y overflow-hidden")}>
-      {ROWS.map((width, index) => (
-        <div key={index} className="flex items-center gap-3.5 px-5 py-3">
-          <Block className="size-9 shrink-0 rounded-control" />
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <Block className={cn("h-3.5", width)} />
-            <Block className="h-3 w-4/5" />
-          </div>
-        </div>
-      ))}
-    </Shape>
-  );
-}
-
 const FIELDS = ["w-40", "w-24", "w-52", "w-32"];
 
 /** The details: an icon and title, the description, and a few labeled lines. */

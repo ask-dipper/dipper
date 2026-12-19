@@ -2,6 +2,7 @@
 // shared filters in place of the inputs they replace. The tab shows the published app. Its
 // layout is edited on the app's own page.
 import type { HubTab, LiveApp, LiveHub, ThemeResult, Weekday } from "@dipper/core/browser";
+import { Dipping } from "../../states/dipping.tsx";
 import { pathOf } from "@dipper/core/browser";
 import { StaleChoice } from "../../inputs/input-bar.tsx";
 import { Link, useSearch } from "../../navigation/router.tsx";
@@ -54,8 +55,8 @@ export function HubTabView(props: HubTabProps): ReactNode {
   return (
     <>
       <TabNav hub={hub} weekStart={props.weekStart} current={tab.app} />
-      <div className="p-6">
-        <Loaded load={load}>
+      <div className="flex flex-1 flex-col p-6">
+        <Loaded load={load} skeleton={<Dipping />}>
           {() => <p className="text-sm text-fg-2">This app was archived.</p>}
         </Loaded>
       </div>

@@ -12,6 +12,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Document edits now save related changes together. Undo discards pending typing, clearing and restoring large documents works in one edit, and document shortcuts release focus when you move to another control. `app.edit` accepts `document.block.replace` with the expected block IDs. Chat retries keep the original request when follow-ups overlap. Custom apps handle punctuation in titles and share the interface's theme stylesheet. Upgrade step: none.
 
+- Pages now show the dipping bird and a centered message while they open. Upgrade step: none.
+
+- Home now uses the same number size as app KPI cards. KPI values stay in place while comparison chips load. Upgrade step: none.
+
 - Custom apps now default to Dipper's design tokens (`--theme-*` and standard surface/chart aliases), automatically follow light/dark mode and accent changes, and stay easy to override with a custom theme when requested. Added a `build-a-custom-app` agent guide covering visual hierarchy, honest data visualization, required states, and screenshot review. Upgrade step: none.
 
 - Fixed a timing issue where undo or redo could overwrite an edit that had just arrived from another document editor. Upgrade step: none.
