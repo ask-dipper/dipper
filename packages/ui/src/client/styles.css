@@ -20,6 +20,8 @@
 /* Dark mode is the `dark` class on <html>, which theme/mode.ts sets. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* A light canvas inside a dark host can opt back into the default colors. */
+.light,
 :root {
   color-scheme: light;
 
