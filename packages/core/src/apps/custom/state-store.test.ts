@@ -201,5 +201,12 @@ describe("sqlCustomState", () => {
     await store.clearDraftScope("crm");
     expect(calls.some((c) => c.text.includes("DELETE FROM custom_apps.preference"))).toBe(true);
     expect(calls.some((c) => c.text.includes("DELETE FROM custom_apps.record"))).toBe(true);
+
+    calls.length = 0;
+    await store.clearApp("crm");
+    expect(calls.map((c) => c.text)).toEqual([
+      "DELETE FROM custom_apps.preference WHERE app_id = $1",
+      "DELETE FROM custom_apps.record WHERE app_id = $1",
+    ]);
   });
 });

@@ -5,11 +5,13 @@ import { pipeline } from "node:stream/promises";
 import { constants, createGzip } from "node:zlib";
 import {
   CommandError,
+  CustomBundleResult,
   commandDefinition,
   contextFor,
   downloadDataset,
   failure,
   runCommand,
+  sandboxFrameCsp,
   type Config,
   type Context,
   type CustomBundler,
@@ -19,6 +21,7 @@ import {
   type Stores,
   type Surface,
 } from "@dipper/core";
+import { Value } from "typebox/value";
 import { Router, type Request, type Response } from "express";
 import { refuseNobody, type RequestPerson } from "./person.ts";
 import type { SignIn } from "./sign-in.ts";
@@ -78,37 +81,40 @@ interface Kept {
   readonly bundleCustomApp?: CustomBundler | undefined;
 }
 
+/** Resolves the signed-in caller's command context, or writes the refusal and returns undefined. */
+async function resolvePersonContext(
+  request: Request,
+  response: Response,
+  config: Config,
+  whoIs: (request: Request) => Promise<RequestPerson | undefined>,
+  kept: Kept,
+): Promise<{ readonly person: RequestPerson; readonly context: Context } | undefined> {
+  const person = await whoIs(request);
+  if (person === undefined) {
+    refuseNobody(response, kept.signIn !== undefined);
+    return undefined;
+  }
+  try {
+    const context = await contextOf(config, person, kept);
+    return { person, context };
+  } catch (error) {
+    if (error instanceof CommandError && error.code === "forbidden") {
+      response.json(failure("forbidden", error.message));
+      return undefined;
+    }
+    throw error;
+  }
+}
+
 /** Runs commands as the person `whoIs` finds, and sends dataset downloads as they are written. */
 export function commandRoutes(
   config: Config,
   whoIs: (request: Request) => Promise<RequestPerson | undefined>,
   kept: Kept,
 ): Router {
-  const { signIn } = kept;
   const router = Router();
-  /**
-   * The person's context, or undefined once it has answered why there is none: nobody is named,
-   * or access.yaml doesn't list them. Any other failure, such as an access.yaml that is invalid,
-   * is thrown on to answerError, so the browser sees a crash instead of a refusal.
-   */
-  const personContext = async (request: Request, response: Response) => {
-    const person = await whoIs(request);
-    if (person === undefined) {
-      refuseNobody(response, signIn !== undefined);
-      return undefined;
-    }
-    let context;
-    try {
-      context = await contextOf(config, person, kept);
-    } catch (error) {
-      if (error instanceof CommandError && error.code === "forbidden") {
-        response.json(failure("forbidden", error.message));
-        return undefined;
-      }
-      throw error;
-    }
-    return { person, context };
-  };
+  const personContext = async (request: Request, response: Response) =>
+    resolvePersonContext(request, response, config, whoIs, kept);
   router.post("/api/commands/:name", async (request, response) => {
     const { name } = request.params;
     // A CSV in one JSON string can pass the longest string Node allows (issue #9).
@@ -144,6 +150,13 @@ export function commandRoutes(
       return;
     }
     await sendDataset(request, response, stopOnClose(resolved.context, response));
+  });
+  router.get("/api/custom-apps/:id/frame", async (request, response) => {
+    const resolved = await personContext(request, response);
+    if (resolved === undefined || response.destroyed) {
+      return;
+    }
+    await sendCustomAppFrame(request, response, stopOnClose(resolved.context, response));
   });
   return router;
 }
@@ -279,4 +292,49 @@ async function sendDataset(request: Request, response: Response, context: Contex
   response.setHeader("content-type", "text/csv; charset=utf-8");
   response.setHeader("content-disposition", `attachment; filename="${filename}"`);
   await sendData(request, response, pieces);
+}
+
+function frameErrorStatus(code: string): number {
+  if (code === "forbidden") {
+    return 403;
+  }
+  return code === "not_found" ? 404 : 400;
+}
+
+/**
+ * Serves a custom app's sandboxed HTML document from its own URL with its own HTTP CSP header
+ * (sandbox allow-scripts; script-src 'nonce-...'; connect-src 'none'; frame-ancestors 'self'),
+ * so the built client's stricter page CSP never blocks the app's nonce script.
+ */
+async function sendCustomAppFrame(
+  request: Request,
+  response: Response,
+  context: Context,
+): Promise<void> {
+  const app = request.params["id"];
+  const rawDraft = request.query["draft"];
+  const draft = rawDraft === "1" || rawDraft === "true";
+  const answer = await runCommand(
+    "app.custom.bundle",
+    { app, ...(draft ? { draft: true } : {}) },
+    context,
+  );
+  if (response.closed) {
+    return;
+  }
+  if (!answer.ok) {
+    response
+      .status(frameErrorStatus(answer.error.code))
+      .type("text/plain")
+      .send(answer.error.message);
+    return;
+  }
+  if (!Value.Check(CustomBundleResult, answer.result)) {
+    response.status(400).type("text/plain").send("Invalid custom app bundle.");
+    return;
+  }
+  response.setHeader("x-frame-options", "SAMEORIGIN");
+  response.setHeader("content-security-policy", sandboxFrameCsp(answer.result.nonce));
+  response.setHeader("content-type", "text/html; charset=utf-8");
+  response.send(answer.result.html);
 }

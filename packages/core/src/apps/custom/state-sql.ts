@@ -58,6 +58,8 @@ const DELETE_RECORD = `DELETE FROM custom_apps.record
 
 const CLEAR_DRAFT_PREFS = `DELETE FROM custom_apps.preference WHERE app_id = $1 AND scope = 'draft'`;
 const CLEAR_DRAFT_RECORDS = `DELETE FROM custom_apps.record WHERE app_id = $1 AND scope = 'draft'`;
+const CLEAR_APP_PREFS = `DELETE FROM custom_apps.preference WHERE app_id = $1`;
+const CLEAR_APP_RECORDS = `DELETE FROM custom_apps.record WHERE app_id = $1`;
 
 function filterJson(filter?: Readonly<Record<string, unknown>>): string | null {
   if (filter === undefined || Object.keys(filter).length === 0) {
@@ -139,6 +141,12 @@ export function sqlCustomState(sql: Sql): CustomAppStateStore {
       await sql.transaction(async (tx) => {
         await tx.query(CLEAR_DRAFT_PREFS, [appId]);
         await tx.query(CLEAR_DRAFT_RECORDS, [appId]);
+      });
+    },
+    clearApp: async (appId) => {
+      await sql.transaction(async (tx) => {
+        await tx.query(CLEAR_APP_PREFS, [appId]);
+        await tx.query(CLEAR_APP_RECORDS, [appId]);
       });
     },
   };

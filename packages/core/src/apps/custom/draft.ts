@@ -694,6 +694,12 @@ export async function publishCustomDraft(
     throw new CommandError("not_found", `${checked.app.title} has no draft.`);
   }
   const evaluated = evaluateDraft(context, checked, draft, draft.custom);
+  if (evaluated.drift) {
+    throw new CommandError(
+      "conflict",
+      `The published files of ${checked.app.title} changed outside this draft since it started. Discard or update the draft before publishing so those changes aren't overwritten.`,
+    );
+  }
   const cube = evaluated.app === undefined ? [] : await cubeProblems(context, evaluated.app);
   const problems = [...evaluated.problems, ...cube];
   if (evaluated.app === undefined || problems.length > 0) {
@@ -706,6 +712,14 @@ export async function publishCustomDraft(
     checked.publishedText === undefined,
   );
   return commitCustomPublish(context, { id, app, draft, checked, evaluated, message });
+}
+
+function publishedUnchanged(opened: OpenedCustom, checked: OpenedCustom): boolean {
+  return (
+    isVersion(opened.stored, checked.stored.version) &&
+    opened.publishedText === checked.publishedText &&
+    customFilesHash(opened.publishedFiles ?? {}) === customFilesHash(checked.publishedFiles ?? {})
+  );
 }
 
 async function commitCustomPublish(
@@ -724,10 +738,7 @@ async function commitCustomPublish(
     context.repoDir,
     async ({ gitRoot }) => {
       const opened = await openCustom(context, id, { change: true });
-      if (
-        !isVersion(opened.stored, checked.stored.version) ||
-        opened.publishedText !== checked.publishedText
-      ) {
+      if (!publishedUnchanged(opened, checked)) {
         throw publishConflict(id);
       }
       const sent = { hash: hashOf(evaluated.appYaml), entries: [] };
@@ -752,6 +763,7 @@ async function commitCustomPublish(
         }
       }
       const warning = await clearPublishedDraft(context, id, marked);
+      await context.customState?.clearDraftScope(id);
       return warning === undefined ? { app, message } : { app, message, warning };
     },
     { signal: context.signal },

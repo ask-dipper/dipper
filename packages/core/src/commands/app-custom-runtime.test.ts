@@ -23,6 +23,10 @@ const APP_TSX = `export default function App() {
 `;
 
 beforeEach(async () => {
+  fake.members.set("everyone", [
+    { name: "orders.count", kind: "measure" },
+    { name: "orders.ordered_at", kind: "dimension" },
+  ]);
   repo = await draftsRepo(fake.cube);
   await repo.run("omar@acme.com", "app.custom.create", {
     app: "margin-lab",
@@ -33,7 +37,7 @@ beforeEach(async () => {
     },
     capabilities: {
       datasets: ["declared_ds"],
-      queries: ["orders.count"],
+      queries: ["orders.count", "orders.ordered_at"],
     },
     files: { "src/App.tsx": APP_TSX },
   });
@@ -129,13 +133,26 @@ describe("app.custom.dataset", () => {
 });
 
 describe("app.custom.query", () => {
-  it("runs queries within capabilities.queries and blocks undeclared Cube members", async () => {
+  it("runs queries within capabilities.queries (including order tuples with granularities) and blocks undeclared members", async () => {
     fake.replies.push(countReply(17));
     const ok = await repo.run("sam@acme.com", "app.custom.query", {
       app: "margin-lab",
-      query: { measures: ["orders.count"] },
+      query: {
+        measures: ["orders.count"],
+        order: [
+          ["orders.count", "desc"],
+          ["orders.ordered_at.month", "asc"],
+        ],
+      },
     });
     expect(ok).toMatchObject({ ok: true, result: { rows: [{ "orders.count": 17 }] } });
+
+    const blockedOrder = await repo.run("sam@acme.com", "app.custom.query", {
+      app: "margin-lab",
+      query: { measures: ["orders.count"], order: [["orders.cogs", "desc"]] },
+    });
+    expect(blockedOrder).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(blockedOrder).toHaveProperty("error.message", expect.stringContaining("orders.cogs"));
 
     const blocked = await repo.run("sam@acme.com", "app.custom.query", {
       app: "margin-lab",

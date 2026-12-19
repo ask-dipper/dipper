@@ -64,6 +64,9 @@ export const appRemove = defineCommand({
         result: undefined,
       }));
       removeHomes(ctx, appHomes(app), rights);
+      if (app.custom !== undefined) {
+        await ctx.customState?.clearApp(id);
+      }
       return { result: { app: id } };
     }),
 });

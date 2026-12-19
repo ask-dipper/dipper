@@ -72,6 +72,7 @@ export interface CustomAppStateStore {
   readonly updateRecord: (input: UpdateRecordInput) => Promise<UpdateRecordResult>;
   readonly deleteRecord: (ref: RecordRef) => Promise<boolean>;
   readonly clearDraftScope: (appId: string) => Promise<void>;
+  readonly clearApp: (appId: string) => Promise<void>;
 }
 
 function prefId({ appId, scope, person, key }: PrefKey): string {
@@ -198,6 +199,12 @@ export function memoryCustomState(): CustomAppStateStore {
     deleteRecord: async (ref) => Promise.resolve(tables.get(tableId(ref))?.delete(ref.id) ?? false),
     clearDraftScope: async (appId) => {
       const prefix = `${appId}\0draft\0`;
+      deleteByPrefix(prefs, prefix);
+      deleteByPrefix(tables, prefix);
+      return Promise.resolve();
+    },
+    clearApp: async (appId) => {
+      const prefix = `${appId}\0`;
       deleteByPrefix(prefs, prefix);
       deleteByPrefix(tables, prefix);
       return Promise.resolve();

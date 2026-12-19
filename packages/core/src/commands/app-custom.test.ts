@@ -324,6 +324,27 @@ describe("custom app publish, migrations, lock, history, and data-preserving res
     expect(notesAfter).toContain("stage");
   });
 
+  it("refuses to publish a drifted custom draft when published files changed outside the draft", async () => {
+    await createAndPublishCrm();
+    await repo.run("omar@acme.com", "app.custom.edit", {
+      app: "retention-crm",
+      files: { "src/App.tsx": APP_V2_TSX },
+    });
+    // Simulate an external commit touching apps/retention-crm/src/App.tsx on disk.
+    const { writeFile } = await import("node:fs/promises");
+    await writeFile(
+      join(repo.repoDir, "apps/retention-crm/src/App.tsx"),
+      "export default function App() { return <main>External Git edit</main>; }\n",
+      "utf8",
+    );
+    await git(repo.repoDir, ["add", "apps/retention-crm/src/App.tsx"]);
+    await git(repo.repoDir, ["commit", "-m", "External custom app edit"]);
+
+    const res = await repo.run("omar@acme.com", "app.publish", { app: "retention-crm" });
+    expect(res).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(res).toHaveProperty("error.message", expect.stringContaining("changed outside"));
+  });
+
   it("removes all custom app files atomically via app.remove", async () => {
     await createAndPublishCrm();
     const removed = await repo.run("omar@acme.com", "app.remove", {

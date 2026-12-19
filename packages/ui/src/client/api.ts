@@ -475,8 +475,16 @@ export const api = {
     run("app.custom.get", { app, ...from(draft) }, CustomPackageView),
   checkCustomApp: async (app: string, draft?: boolean): Promise<CustomCheckResult> =>
     run("app.custom.check", { app, ...from(draft) }, CustomCheckResult),
-  bundleCustomApp: async (app: string, draft?: boolean): Promise<CustomBundleResult> =>
-    run("app.custom.bundle", { app, ...from(draft) }, CustomBundleResult),
+  bundleCustomApp: async (
+    app: string,
+    draft?: boolean,
+  ): Promise<CustomBundleResult & { readonly frameUrl?: string }> => {
+    const bundle = await run("app.custom.bundle", { app, ...from(draft) }, CustomBundleResult);
+    return {
+      ...bundle,
+      frameUrl: `/api/custom-apps/${encodeURIComponent(app)}/frame?v=${encodeURIComponent(bundle.hash)}${draft === true ? "&draft=1" : ""}`,
+    };
+  },
   runCustomDataset: async (
     app: string,
     dataset: string,

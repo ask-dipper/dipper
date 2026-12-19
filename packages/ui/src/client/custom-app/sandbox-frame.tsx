@@ -161,6 +161,7 @@ function SandboxFrameInner({
       </div>
     );
   }
+  const { frameUrl } = load.value;
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col", className)}>
       {runtimeError === undefined ? null : (
@@ -173,7 +174,7 @@ function SandboxFrameInner({
         key={load.value.hash}
         title={title}
         sandbox="allow-scripts"
-        srcDoc={load.value.html}
+        {...(frameUrl === undefined ? { srcDoc: load.value.html } : { src: frameUrl })}
         className="min-h-0 w-full flex-1 border-0 bg-background"
       />
       <ActionApprovalDialog preview={action.preview} onDecision={action.finish} />

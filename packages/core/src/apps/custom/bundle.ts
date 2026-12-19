@@ -6,7 +6,24 @@ import type { CustomBundleOutput } from "./bundler.ts";
 import { readCustomPackage } from "./draft.ts";
 import type { CustomBundleResult } from "./schema.ts";
 
-const SANDBOX_CSP = (nonce: string): string =>
+/** Strict HTTP Content-Security-Policy header for /api/custom-apps/:id/frame. */
+export const sandboxFrameCsp = (nonce: string): string =>
+  [
+    "sandbox allow-scripts",
+    "default-src 'none'",
+    `script-src 'nonce-${nonce}'`,
+    "style-src 'unsafe-inline'",
+    "img-src data: blob:",
+    "font-src data:",
+    "connect-src 'none'",
+    "frame-src 'none'",
+    "form-action 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'self'",
+  ].join("; ");
+
+/** Meta CSP subset allowed inside <meta http-equiv="Content-Security-Policy">. */
+const META_CSP = (nonce: string): string =>
   [
     "default-src 'none'",
     `script-src 'nonce-${nonce}'`,
@@ -20,9 +37,11 @@ const SANDBOX_CSP = (nonce: string): string =>
   ].join("; ");
 
 /** Wraps compiled JS + optional CSS in a self-contained HTML document with a strict no-network CSP. */
-function renderSandboxHtml({ code, css }: Pick<CustomBundleOutput, "code" | "css">): string {
-  const nonce = randomBytes(16).toString("base64");
-  const csp = SANDBOX_CSP(nonce);
+function renderSandboxHtml(
+  { code, css }: Pick<CustomBundleOutput, "code" | "css">,
+  nonce: string,
+): string {
+  const csp = META_CSP(nonce);
   const safeJs = code.replace(/<\/script>/gi, "<\\/script>");
   const safeCss =
     css === undefined || css === ""
@@ -72,11 +91,13 @@ export async function bundleCustomPackage(
     entry: pkg.app.custom.entry,
     files: pkg.files,
   });
+  const nonce = randomBytes(16).toString("base64");
   return {
     id: pkg.id,
     draft: pkg.draft,
     runtime: pkg.app.custom.runtime,
     hash: compiled.hash,
-    html: renderSandboxHtml(compiled),
+    nonce,
+    html: renderSandboxHtml(compiled, nonce),
   };
 }

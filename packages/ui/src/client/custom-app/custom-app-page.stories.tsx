@@ -93,6 +93,7 @@ const BUNDLE = {
   draft: false,
   runtime: "v1" as const,
   hash: "story-hash",
+  nonce: "story-nonce",
   html: `<!doctype html><html><body style="margin:0;padding:24px;font-family:system-ui,sans-serif;background:#0b0d11;color:#f4f1ea;"><h2 style="margin:0 0 8px;color:#ff5a1f;">Sandboxed Custom App</h2><p style="margin:0;opacity:.8;">Running inside &lt;iframe sandbox="allow-scripts"&gt; with connect-src 'none'.</p></body></html>`,
 };
 

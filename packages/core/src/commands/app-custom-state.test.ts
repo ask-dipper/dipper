@@ -365,6 +365,84 @@ describe("app.table.*", () => {
       result: { scope: "live", records: [{ data: { customer_key: "cust_live" } }] },
     });
   });
+
+  it("clears draft scratch state on app.publish and clears all app state on app.remove", async () => {
+    await runCommand(
+      "app.custom.pref.set",
+      { app: "retention-crm", key: "theme", value: "dark" },
+      ctxFor("omar@acme.com"),
+    );
+    await runCommand(
+      "app.table.insert",
+      {
+        app: "retention-crm",
+        table: "winback_notes",
+        record: { customer_key: "cust_live", note: "Persisted live note" },
+      },
+      ctxFor("omar@acme.com"),
+    );
+
+    await repo.run("omar@acme.com", "app.custom.edit", {
+      app: "retention-crm",
+      files: { "src/App.tsx": "export default function App() { return <main>v2</main>; }\n" },
+    });
+    await runCommand(
+      "app.table.insert",
+      {
+        app: "retention-crm",
+        table: "winback_notes",
+        record: { customer_key: "cust_scratch", note: "Draft only" },
+        draft: true,
+      },
+      ctxFor("omar@acme.com"),
+    );
+    const pub = await runCommand("app.publish", { app: "retention-crm" }, ctxFor("omar@acme.com"));
+    expect(pub.ok).toBe(true);
+
+    // Next draft starts with empty scratch state, while live state stayed intact.
+    await repo.run("omar@acme.com", "app.custom.edit", {
+      app: "retention-crm",
+      files: { "src/App.tsx": "export default function App() { return <main>v3</main>; }\n" },
+    });
+    expect(
+      await runCommand(
+        "app.table.find",
+        { app: "retention-crm", table: "winback_notes", draft: true },
+        ctxFor("omar@acme.com"),
+      ),
+    ).toMatchObject({ ok: true, result: { records: [] } });
+    await runCommand("app.discard", { app: "retention-crm" }, ctxFor("omar@acme.com"));
+
+    // Removing the app wipes live preferences & records so a recreated app with the same id starts clean.
+    const removed = await runCommand(
+      "app.remove",
+      { app: "retention-crm", confirm: true },
+      ctxFor("omar@acme.com"),
+    );
+    expect(removed.ok).toBe(true);
+
+    await repo.run("omar@acme.com", "app.custom.create", {
+      app: "retention-crm",
+      title: "Fresh Retention CRM",
+      capabilities: { preferences: true, tables: ["winback_notes"] },
+      files: { "src/App.tsx": APP_TSX, "tables/winback_notes.yaml": NOTES_SCHEMA },
+    });
+    await runCommand("app.publish", { app: "retention-crm" }, ctxFor("omar@acme.com"));
+    expect(
+      await runCommand(
+        "app.custom.pref.get",
+        { app: "retention-crm", key: "theme" },
+        ctxFor("omar@acme.com"),
+      ),
+    ).toEqual({ ok: true, result: { key: "theme", value: null } });
+    expect(
+      await runCommand(
+        "app.table.find",
+        { app: "retention-crm", table: "winback_notes" },
+        ctxFor("omar@acme.com"),
+      ),
+    ).toMatchObject({ ok: true, result: { records: [] } });
+  });
 });
 
 describe("conservative PII sharing boundary for custom apps with shared tables", () => {

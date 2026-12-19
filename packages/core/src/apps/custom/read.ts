@@ -46,6 +46,11 @@ export async function runCustomAppDataset(
   return { result, asOf: read.asOf };
 }
 
+function baseMember(member: string): string {
+  const [cube, field] = member.split(".");
+  return cube !== undefined && field !== undefined ? `${cube}.${field}` : member;
+}
+
 function queryMembers(query: QueryInput): string[] {
   const members = [
     ...(query.measures ?? []),
@@ -53,7 +58,7 @@ function queryMembers(query: QueryInput): string[] {
     ...(query.segments ?? []),
     ...(query.timeDimensions ?? []).map(({ dimension }) => dimension),
     ...filterLeaves(query.filters).map(({ member }) => member),
-    ...Object.keys(query.order ?? {}),
+    ...(query.order ?? []).map(([member]) => baseMember(member)),
   ];
   return [...new Set(members)];
 }
