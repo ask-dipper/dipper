@@ -1,5 +1,7 @@
 // Where the agent keeps its conversations, and how it reaches AI models
 // (concept/models-and-usage.md#ai-models).
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { recoverStreams } from "./recover-stream.ts";
 import { preparePrivateSqlite } from "@dipper/core";
 import { dirname, join } from "node:path";
 import type { Api, Model, Models } from "@earendil-works/pi-ai";
@@ -18,7 +20,14 @@ export async function openStorage(dataDir: string | undefined): Promise<Storage>
   }
   const file = join(dataDir, "agent", "pi.sqlite");
   await preparePrivateSqlite(file);
-  return openNodeSqliteStorage(file);
+  const storage = await openNodeSqliteStorage(file);
+  try {
+    recoverStreams(file);
+    return storage;
+  } catch (error) {
+    await storage.close(BACKGROUND_CONTEXT);
+    throw error;
+  }
 }
 
 /**
