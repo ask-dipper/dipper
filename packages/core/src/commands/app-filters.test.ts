@@ -11,6 +11,17 @@ const edit = (field: string) => ({
   app,
   ops: [{ ...fixture.op, connections: fixture.op.connections.map((row) => ({ ...row, field })) }],
 });
+it("edits ordinary select options without reading the Cube catalog", async () => {
+  const { run } = await draftsRepo(fake.cube, input);
+  expect(
+    await run(editor, "app.edit", {
+      app,
+      ops: [{ op: "input.update", name: "market", set: { options: ["US", "CA", "MX"] } }],
+    }),
+  ).toMatchObject({ ok: true });
+  expect(fake.metaReads).toEqual([]);
+});
+
 it.each([
   { locked: true, market: "CA" },
   { locked: false, market: null },

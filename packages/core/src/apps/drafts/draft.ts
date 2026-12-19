@@ -81,7 +81,10 @@ export interface OpenedAppDraft {
 }
 
 /** The next draft, or null to delete it. */
-export type NextAppDraft = (draft: DraftBody, opened: OpenedAppDraft) => DraftBody | null;
+export type NextAppDraft = (
+  draft: DraftBody,
+  opened: OpenedAppDraft,
+) => DraftBody | null | Promise<DraftBody | null>;
 
 /**
  * What publish did: the app as published, and the commit message it wrote. A warning says the
@@ -397,7 +400,7 @@ export async function changeAppDraft(
       if (draft === undefined) {
         throw new CommandError("not_found", `There is no app ${id}.`);
       }
-      const updated = next(draft, opened);
+      const updated = await next(draft, opened);
       const version = written(
         await draftsOf(context).update(id, opened.stored.version, updated),
         id,

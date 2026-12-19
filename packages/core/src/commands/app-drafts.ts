@@ -21,6 +21,7 @@ import {
   DraftView,
   EditedApp,
   SeenVersion,
+  type DraftBody,
   type DraftEntry,
 } from "../apps/drafts/schema.ts";
 import { checkPicker, filterCatalog } from "./app-filters.ts";
@@ -50,33 +51,41 @@ async function editDraft(
   version?: number,
 ): Promise<DraftView> {
   const entries = entriesOf(context, ops);
-  const catalog = ops.some(needsPicker) ? await filterCatalog(context) : undefined;
   await changeAppDraft(
     context,
     id,
-    (draft) => {
-      if (!catalog) {
-        return withEntries(context, draft, entries);
-      }
-      return entries.reduce((current, entry) => {
-        const next = withEntries(context, current, [entry]);
-        if (entry.kind === "op" && needsPicker(entry.op)) {
-          const read = entry.op.op === "input.update" ? next : current;
-          const before = checkApp(
-            replay(read.base.text, read.entries, context.weekStart).toJS(),
-            context.weekStart,
-          );
-          if (!before.ok) {
-            throw new CommandError("invalid_input", before.problems.join(" "));
-          }
-          checkPicker(before.app, catalog, entry.op);
-        }
-        return next;
-      }, draft);
-    },
+    async (draft) =>
+      ops.some(needsPicker)
+        ? checkedEntries(context, draft, entries)
+        : withEntries(context, draft, entries),
     version,
   );
   return readDraftView(context, id);
+}
+
+async function checkedEntries(context: Context, draft: DraftBody, entries: DraftEntry[]) {
+  let catalog;
+  let current = draft;
+  for (const entry of entries) {
+    const next = withEntries(context, current, [entry]);
+    if (entry.kind === "op" && needsPicker(entry.op)) {
+      const read = entry.op.op === "input.update" ? next : current;
+      const checked = checkApp(
+        replay(read.base.text, read.entries, context.weekStart).toJS(),
+        context.weekStart,
+      );
+      if (!checked.ok) {
+        throw new CommandError("invalid_input", checked.problems.join(" "));
+      }
+      // An options edit may be a plain static list, which doesn't need Cube at all.
+      if (entry.op.op !== "input.update" || segmentOptions(checked.app.inputs?.[entry.op.name])) {
+        catalog ??= await filterCatalog(context);
+        checkPicker(checked.app, catalog, entry.op);
+      }
+    }
+    current = next;
+  }
+  return current;
 }
 
 function needsPicker(op: AppOp): boolean {
