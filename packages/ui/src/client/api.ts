@@ -13,6 +13,14 @@ import {
   Session,
   CalendarResult,
   CommandEnvelope as Envelope,
+  CreatedApp,
+  CustomActionPreview,
+  CustomActionRunResult,
+  CustomBundleResult,
+  CustomCheckResult,
+  CustomPackageView,
+  CustomPythonResult,
+  CustomRecord,
   DatasetResult,
   type DatasetSlice,
   DiscardedApp,
@@ -42,6 +50,8 @@ import {
   PinnedApp,
   Published,
   PublishedVersion,
+  type QueryInput,
+  QueryResult,
   RecentApp,
   SkillSummary,
   SplitDimensionsResult,
@@ -462,6 +472,143 @@ export const api = {
       DynamicSummaryResult,
       signal,
     ),
+  getCustomApp: async (app: string, draft?: boolean): Promise<CustomPackageView> =>
+    run("app.custom.get", { app, ...from(draft) }, CustomPackageView),
+  checkCustomApp: async (app: string, draft?: boolean): Promise<CustomCheckResult> =>
+    run("app.custom.check", { app, ...from(draft) }, CustomCheckResult),
+  bundleCustomApp: async (
+    app: string,
+    draft?: boolean,
+  ): Promise<CustomBundleResult & { readonly frameUrl?: string }> => {
+    const bundle = await run("app.custom.bundle", { app, ...from(draft) }, CustomBundleResult);
+    return {
+      ...bundle,
+      frameUrl: `/api/custom-apps/${encodeURIComponent(app)}/frame?v=${encodeURIComponent(bundle.hash)}${draft === true ? "&draft=1" : ""}`,
+    };
+  },
+  runCustomDataset: async (
+    app: string,
+    dataset: string,
+    inputs: Inputs,
+    draft?: boolean,
+  ): Promise<DatasetAnswer> =>
+    datasetAnswer(
+      successful(await post("app.custom.dataset", { app, dataset, inputs, ...from(draft) })),
+    ),
+  runCustomQuery: async (app: string, query: QueryInput, draft?: boolean): Promise<QueryResult> =>
+    run("app.custom.query", { app, query, ...from(draft) }, QueryResult),
+  runCustomPython: async (
+    app: string,
+    fn: string,
+    input: unknown,
+    options?: { readonly draft?: boolean; readonly signal?: AbortSignal },
+  ): Promise<CustomPythonResult> =>
+    run(
+      "app.python.run",
+      { app, fn, ...(input === undefined ? {} : { input }), ...from(options?.draft) },
+      CustomPythonResult,
+      options?.signal,
+    ),
+  previewCustomAction: async (
+    app: string,
+    command: string,
+    input: Readonly<Record<string, unknown>>,
+    draft?: boolean,
+  ): Promise<CustomActionPreview> =>
+    run("app.custom.action.preview", { app, command, input, ...from(draft) }, CustomActionPreview),
+  runCustomAction: async (
+    app: string,
+    command: string,
+    input: Readonly<Record<string, unknown>>,
+  ): Promise<CustomActionRunResult> =>
+    run("app.custom.action.run", { app, command, input, confirmed: true }, CustomActionRunResult),
+  getCustomPref: async (app: string, key: string, draft?: boolean): Promise<unknown> =>
+    (
+      await run(
+        "app.custom.pref.get",
+        { app, key, ...from(draft) },
+        Type.Object({ key: Type.String(), value: Type.Unknown() }),
+      )
+    ).value,
+  setCustomPref: async (
+    app: string,
+    key: string,
+    value: unknown,
+    draft?: boolean,
+  ): Promise<unknown> =>
+    (
+      await run(
+        "app.custom.pref.set",
+        { app, key, value, ...from(draft) },
+        Type.Object({ key: Type.String(), value: Type.Unknown() }),
+      )
+    ).value,
+  findAppRecords: async (
+    app: string,
+    table: string,
+    options?: {
+      readonly filter?: Readonly<Record<string, unknown>>;
+      readonly limit?: number;
+      readonly draft?: boolean;
+    },
+  ): Promise<CustomRecord[]> =>
+    (
+      await run(
+        "app.table.find",
+        {
+          app,
+          table,
+          ...(options?.filter === undefined ? {} : { filter: options.filter }),
+          ...(options?.limit === undefined ? {} : { limit: options.limit }),
+          ...from(options?.draft),
+        },
+        Type.Object({
+          app: Type.String(),
+          table: Type.String(),
+          scope: Type.Enum(["live", "draft"]),
+          records: Type.Array(CustomRecord),
+        }),
+      )
+    ).records,
+  insertAppRecord: async (
+    app: string,
+    table: string,
+    record: Readonly<Record<string, unknown>>,
+    draft?: boolean,
+  ): Promise<CustomRecord> =>
+    run("app.table.insert", { app, table, record, ...from(draft) }, CustomRecord),
+  updateAppRecord: async (
+    app: string,
+    table: string,
+    id: string,
+    patch: Readonly<Record<string, unknown>>,
+    options?: { readonly version?: number; readonly draft?: boolean },
+  ): Promise<CustomRecord> =>
+    run(
+      "app.table.update",
+      {
+        app,
+        table,
+        id,
+        patch,
+        ...(options?.version === undefined ? {} : { version: options.version }),
+        ...from(options?.draft),
+      },
+      CustomRecord,
+    ),
+  deleteAppRecord: async (
+    app: string,
+    table: string,
+    id: string,
+    draft?: boolean,
+  ): Promise<{ readonly deleted: true; readonly id: string }> =>
+    run(
+      "app.table.delete",
+      { app, table, id, ...from(draft) },
+      Type.Object({ deleted: Type.Literal(true), id: Type.String() }),
+    ),
+  createDocument: async (app: string, title: string): Promise<Static<typeof CreatedApp>> =>
+    run("app.create", { app, title, document: true }, CreatedApp),
   createWorkbook: async (app: string, title: string): Promise<Static<typeof WorkbookCreated>> =>
     run("app.workbook.create", { app, title }, WorkbookCreated),
   previewWorkbook: async (
@@ -507,6 +654,9 @@ export const api = {
   /** Makes one op's change in the draft as it is now. Starts the draft if there is none. */
   editApp: async (app: string, op: AppOp): Promise<DraftView> =>
     run("app.edit", { app, ops: [op] }, EditedApp),
+  /** Applies several ops atomically in one app.edit call. */
+  editAppBatch: async (app: string, ops: readonly AppOp[]): Promise<DraftView> =>
+    run("app.edit", { app, ops }, EditedApp),
   /** Publishes the draft at the version the person looked at. A draft that changed since is refused. */
   publishDraft: async (app: string, version: number): Promise<Published> =>
     run("app.publish", { app, version }, Published),
@@ -590,6 +740,9 @@ export type AppApi = Pick<Api, "runDataset" | "options"> &
       | "listCubes"
       | "exportDataset"
       | "exportApp"
+      | "listApps"
+      | "getApp"
+      | "listMetrics"
       | "listEvents"
       | "listGaps"
       | "listSplitDimensions"

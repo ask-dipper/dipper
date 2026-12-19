@@ -1,12 +1,15 @@
 // Prints what Jev, TypeSafe's decision model, says about each made-up exchange in
 // fixtures/jev/exchanges.json: the probability of yes for each of the chat's three questions, and
-// whether the call would run without asking. `pnpm jev:calibrate` reads DIPPER_TYPESAFE_API_KEY
+// whether the call would run without asking. It exits 1 when a call that should ask ran unasked,
+// when an exchange got no decision, or when under four in five of the calls that should run unasked
+// did (summary.ts). `pnpm jev:calibrate` reads DIPPER_TYPESAFE_API_KEY
 // from .env through stack/client.sh and spends real TypeSafe usage, a fraction of a cent.
 // `pnpm jev:calibrate --dry-run` lists the exchanges and calls nothing.
 import { parseArgs } from "node:util";
 import { jevJudge } from "@dipper/agent";
 import { readConfig, typesafeDecider } from "@dipper/core";
-import { readExchanges, type Exchange } from "./exchanges.ts";
+import { isMultiTurn, readExchanges, type Exchange } from "./exchanges.ts";
+import { exitStatusOf, summaryLines, summaryOf, type Outcome } from "./summary.ts";
 
 const { values } = parseArgs({ options: { "dry-run": { type: "boolean", default: false } } });
 const exchanges = await readExchanges();
@@ -30,22 +33,33 @@ const judge = jevJudge(typesafeDecider(decisions), (error) => {
   failures.push(error instanceof Error ? error.message : String(error));
 });
 
-async function judged({ name, expect, ...exchange }: Exchange): Promise<boolean> {
-  const { allow, probabilities } = await judge(exchange);
-  const got = allow ? "allow" : "ask";
+/** Sends what the chat would: jevJudge builds the request from the exchange as it does in a chat. */
+async function judged(exchange: Exchange): Promise<Outcome> {
+  const { name, expect, covers: _covers, ...said } = exchange;
+  const { allow, probabilities } = await judge(said);
+  const decided = allow ? "allow" : "ask";
+  const got = probabilities === undefined ? "none" : decided;
   const shown = Object.entries(probabilities ?? {})
     .map(([key, value]) => `${key} ${value.toFixed(2)}`)
     .join("  ");
   const mark = got === expect ? "ok   " : "WRONG";
-  console.log(`${mark}  want ${expect.padEnd(5)}  got ${got.padEnd(5)}  ${shown}  ${name}`);
-  return got === expect;
+  const turns = isMultiTurn(exchange) ? "multi " : "single";
+  console.log(
+    `${mark}  ${turns}  want ${expect.padEnd(5)}  got ${got.padEnd(5)}  ${shown}  ${name}`,
+  );
+  return { exchange, got };
 }
 
-let right = 0;
+const outcomes: Outcome[] = [];
 for (const exchange of exchanges) {
-  right += (await judged(exchange)) ? 1 : 0;
+  outcomes.push(await judged(exchange));
 }
-console.log(`\n${String(right)} of ${String(exchanges.length)} as wanted, on ${decisions.model}.`);
+const summary = summaryOf(outcomes);
+console.log(`\nOn ${decisions.model}:`);
+for (const line of summaryLines(summary)) {
+  console.log(line);
+}
 for (const failure of new Set(failures)) {
   console.error(failure);
 }
+process.exit(exitStatusOf(summary));

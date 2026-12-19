@@ -55,6 +55,7 @@ function pagePolicy(index: string): string {
     "default-src 'none'",
     "base-uri 'none'",
     "frame-ancestors 'none'",
+    "frame-src 'self'",
     "form-action 'self'",
     scripts.join(" "),
     "connect-src 'self'",

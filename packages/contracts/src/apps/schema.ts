@@ -9,7 +9,9 @@ import { Component } from "./kinds/index.ts";
 import { Name } from "./kinds/parts.ts";
 import { Color, Icon } from "./look.ts";
 import { AppId } from "./id.ts";
+import { AppDocument } from "./document.ts";
 import { Workbook, OutputInfo } from "./workbook.ts";
+import { CustomApp } from "./custom.ts";
 
 // Components (concept/apps.md#components) are in kinds/, a file for each kind.
 export { Component, type DataComponent } from "./kinds/index.ts";
@@ -273,6 +275,8 @@ export const App = Type.Object(
     inputs: Type.Optional(Type.Record(Type.String(), Input)),
     datasets: Type.Optional(Type.Record(Type.String(), Dataset)),
     workbook: Type.Optional(Workbook),
+    custom: Type.Optional(CustomApp),
+    document: Type.Optional(AppDocument),
     layout: Layout,
   },
   strict,
@@ -324,6 +328,7 @@ export const AppSummary = Type.Object(
   {
     ...FoundApp.properties,
     workbookRevision: Type.Optional(Workbook.properties.revision),
+    customRuntime: Type.Optional(CustomApp.properties.runtime),
     icon: Type.Optional(Icon),
     color: Type.Optional(Color),
     visibility: Visibility,

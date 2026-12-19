@@ -25,7 +25,8 @@ you still need access to the original conversation and the data it used.
    > check whether they arrived in the next load.
 
 2. Dipper shows the next check, a date if you gave one, and the sources it
-   will remember. Read it and choose **Allow**.
+   will remember. Read it and choose **Allow**. Dipper asks this in every
+   [approval mode](chat-settings.md), Approve all included.
 3. From your account menu, open **Context** and filter by **Personal**. Find
    the note and choose **Resume in new chat**. You can also ask in any chat:
    “Resume my working note about Friday’s refunds.”

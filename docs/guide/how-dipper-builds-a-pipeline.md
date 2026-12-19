@@ -47,9 +47,6 @@ Each stage has its own guide. Work through them in order for a new tool:
 5. [Make the table chartable](make-it-chartable.md) by defining its numbers.
 6. [Check freshness](freshness.md) and [inspect tables and lineage on the Data page](browse-data.md).
 
-For the most common case, Shopify orders and revenue, [Set up Shopify sales](shopify-sales.md)
-covers shaping and defining with ready-made definitions.
-
 Loads, tests and builds take turns. [Runs and the queue](runs-and-the-queue.md)
 explains what’s running and why something is waiting.
 

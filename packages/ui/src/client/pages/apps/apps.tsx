@@ -14,7 +14,7 @@ import { usePageTitle } from "../../states/title.ts";
 
 /** The commands the page reads and restores apps with. Tests and stories pass their own. */
 type AppsApi = LibraryApi &
-  Pick<Api, "session" | "listApps" | "listHubs" | "calendar" | "createWorkbook">;
+  Pick<Api, "session" | "listApps" | "listHubs" | "calendar" | "createWorkbook" | "createDocument">;
 
 interface AppsPageProps {
   readonly api?: AppsApi;
@@ -67,7 +67,7 @@ export function AppsPage(props: AppsPageProps): ReactNode {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[28px] font-bold tracking-tight text-foreground">Apps</h1>
         {load.state === "loaded" && load.value[0].editor ? (
-          <NewAppMenu create={api.createWorkbook} />
+          <NewAppMenu create={api.createWorkbook} createDocument={api.createDocument} />
         ) : null}
       </div>
       {load.state === "loading" ? <PageSkeleton /> : null}

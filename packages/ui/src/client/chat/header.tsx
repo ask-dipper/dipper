@@ -1,5 +1,6 @@
-// The chat panel's header: its name, the speed, recent conversations, a new chat, Expand, and Close.
-import type { Speed } from "@dipper/agent/browser";
+// The chat panel's header: its name, the approval mode, the speed, recent conversations, a new
+// chat, Expand, and Close.
+import type { ApprovalMode, Speed } from "@dipper/agent/browser";
 import type { RoutineView } from "@dipper/core/browser";
 import {
   ChevronDownIcon,
@@ -8,6 +9,9 @@ import {
   Maximize2Icon,
   Minimize2Icon,
   RepeatIcon,
+  ShieldAlertIcon,
+  ShieldCheckIcon,
+  ShieldQuestionIcon,
   SquarePenIcon,
   Trash2Icon,
   XIcon,
@@ -22,6 +26,8 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../vendor/shadcn/dropdown-menu.tsx";
@@ -33,7 +39,7 @@ import { copy } from "../components/copy.ts";
 import { InspectionTabs } from "../inspection.tsx";
 import { UnreadDot } from "./unread.tsx";
 import { WaitingMark } from "./waiting.tsx";
-import type { ChatController, SpeedControl } from "./chat-controller.ts";
+import type { ApprovalControl, ChatController, SpeedControl } from "./chat-controller.ts";
 
 /** A conversation's name in the list: its first message, or "New chat" before one. */
 const nameOf = (title: string): string => (title === "" ? "New chat" : title);
@@ -253,6 +259,80 @@ function SpeedButton({ speed, speeds, disabled, cycle }: SpeedControl): ReactNod
   );
 }
 
+/** How each approval mode reads in the menu, most careful first. */
+const APPROVALS: Readonly<
+  Record<
+    ApprovalMode,
+    { readonly name: string; readonly about: string; readonly Icon: typeof ShieldCheckIcon }
+  >
+> = {
+  manual: {
+    name: "Manual",
+    about: "Dipper asks before each change it makes.",
+    Icon: ShieldQuestionIcon,
+  },
+  auto: {
+    name: "Auto",
+    about: "Dipper makes a change without asking when your messages already asked for it.",
+    Icon: ShieldCheckIcon,
+  },
+  all: {
+    name: "Approve all",
+    about:
+      "Dipper makes changes without asking. It still asks before deleting data, changing who gets in, or sending anything outside Dipper.",
+    Icon: ShieldAlertIcon,
+  },
+};
+
+const isApprovalMode = (value: string): value is ApprovalMode => value in APPROVALS;
+
+/** The conversation's approval mode, and a menu to change it. */
+function ApprovalMenu({ mode, modes, disabled, select }: ApprovalControl): ReactNode {
+  const { name, Icon } = APPROVALS[mode];
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Approvals for this conversation: ${name}`}
+          title={`Approvals: ${name}`}
+          disabled={disabled}
+          className={
+            mode === "all"
+              ? "text-(--theme-accent-tangerine) hover:text-(--theme-accent-tangerine)"
+              : undefined
+          }
+        >
+          <Icon aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className={cn(MENU, "w-80")}>
+        <DropdownMenuLabel className="text-[12px] text-fg-3">
+          Before Dipper makes a change
+        </DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={mode}
+          onValueChange={(next) => {
+            if (isApprovalMode(next)) {
+              select(next);
+            }
+          }}
+        >
+          {modes.map((each) => (
+            <DropdownMenuRadioItem key={each} value={each} className="items-start py-2">
+              <span className="flex flex-col gap-0.5">
+                <span className="text-[13px] font-medium">{APPROVALS[each].name}</span>
+                <span className="text-[12px] text-fg-3">{APPROVALS[each].about}</span>
+              </span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function RemoveDialog({
   id,
   chat,
@@ -316,6 +396,7 @@ export function ChatHeader({
         />
       )}
       <div className="ml-auto flex items-center gap-0.5">
+        {chat.approval === undefined ? null : <ApprovalMenu {...chat.approval} />}
         {chat.speed === undefined ? null : <SpeedButton {...chat.speed} />}
         <Recent
           conversations={chat.conversations}

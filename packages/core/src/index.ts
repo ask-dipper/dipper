@@ -23,6 +23,7 @@ export {
   type Person,
 } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
+export { agentGuidesFor } from "./guide/agent.ts";
 export { builds, guidePages, type GuidePage } from "./guide/pages.ts";
 export { readAccessFile } from "./access/file.ts";
 export { calendarCubeText } from "./cubes/calendar-file.ts";
@@ -88,6 +89,13 @@ export {
   unreadVersion,
 } from "./commands/approvals.ts";
 export { CommandError } from "./errors.ts";
+export { sandboxFrameCsp } from "./apps/custom/bundle.ts";
+export { CustomBundleResult } from "./apps/custom/schema.ts";
+export type {
+  CustomBundleInput,
+  CustomBundleOutput,
+  CustomBundler,
+} from "./apps/custom/bundler.ts";
 export { JoinInput } from "./commands/cube-joins.ts";
 export {
   COMMAND_GROUPS,
@@ -127,7 +135,7 @@ export {
 export type { Invite, Invites } from "./access/invites.ts";
 export type { TokenDays, TokenInfo, TokenStore } from "./access/tokens.ts";
 export type { Skill } from "./skills/file.ts";
-export { skillsFor } from "./skills/repo.ts";
+export { savedRoutineSkill, skillsFor } from "./skills/repo.ts";
 export { skillAnswers } from "./skills/summary.ts";
 export { validateRepo } from "./validate-repo.ts";
 export type { WebReader } from "./web/reader.ts";

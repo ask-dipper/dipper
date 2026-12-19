@@ -44,7 +44,7 @@ const SETTINGS = ["id", "owner", "locked", "access", "archived"];
 const FILE_SETTINGS: readonly string[] = [...SETTINGS, "title", "description", "icon", "color"];
 
 /** The document with these keys as `from` has them. */
-function withSettings(
+export function withSettings(
   doc: Document,
   from: Document,
   keys: readonly string[] = FILE_SETTINGS,
@@ -193,11 +193,20 @@ const WORDS: Readonly<Record<AppOp["op"], string>> = {
   "driver_tree.node.update": "change node in",
   "driver_tree.node.remove": "remove node from",
   "driver_tree.node.move": "move node in",
+  "document.block.add": "add block",
+  "document.block.update": "change block",
+  "document.block.move": "move block",
+  "document.block.remove": "remove block",
 };
 
 function describeOp(op: AppOp, titleOf: TitleOf): string {
   if (op.op === "component.add") {
     return `add ${op.component.title ?? op.component.id}`;
+  }
+  if (op.op === "document.block.add") {
+    return op.block.type === "component"
+      ? `add ${op.block.component.title ?? op.block.component.id}`
+      : `add ${op.block.type} block`;
   }
   if ("callout" in op) {
     return WORDS[op.op];
@@ -302,7 +311,10 @@ function keysOf(doc: Document): Map<string, unknown> {
  * Which top-level keys of the published file changed since the draft began: its settings, which
  * their own commands change and commit right away, and the rest, which is drift.
  */
-function changedSince(base: Document, now: Document): { settings: string[]; drift: boolean } {
+export function changedSince(
+  base: Document,
+  now: Document,
+): { settings: string[]; drift: boolean } {
   const [was, is] = [keysOf(base), keysOf(now)];
   const changed = [...new Set([...was.keys(), ...is.keys()])].filter(
     (key) => !Value.Equal(was.get(key), is.get(key)),

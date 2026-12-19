@@ -14,7 +14,7 @@ export const navigation = [
   { title: "Explore your data", names: ["metrics", "charts", "analysis", "freshness"] },
   {
     title: "Apps and spreadsheets",
-    names: ["use-an-app", "build-an-app", "hubs", "share-an-app", "spreadsheets"],
+    names: ["use-an-app", "build-an-app", "custom-apps", "hubs", "share-an-app", "spreadsheets"],
   },
   {
     title: "Automate and connect",
@@ -26,13 +26,7 @@ export const navigation = [
   },
   {
     title: "Your workspace",
-    names: [
-      "access",
-      "workspace-settings",
-      "shopify-sales",
-      "how-dipper-builds-a-pipeline",
-      "runs-and-the-queue",
-    ],
+    names: ["access", "workspace-settings", "how-dipper-builds-a-pipeline", "runs-and-the-queue"],
   },
   {
     title: "For developers",

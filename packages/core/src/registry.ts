@@ -32,6 +32,25 @@ import { appRemove } from "./commands/app-remove.ts";
 import { appSummary, appSummaryGet } from "./commands/app-summary.ts";
 import { appSet } from "./commands/app-settings.ts";
 import {
+  appCustomBundle,
+  appCustomCheck,
+  appCustomCreate,
+  appCustomDataset,
+  appCustomEdit,
+  appCustomGet,
+  appCustomQuery,
+  appPythonRun,
+} from "./commands/app-custom.ts";
+import { customActionCommands } from "./commands/app-custom-actions.ts";
+import {
+  appCustomPrefGet,
+  appCustomPrefSet,
+  appTableDelete,
+  appTableFind,
+  appTableInsert,
+  appTableUpdate,
+} from "./commands/app-custom-state.ts";
+import {
   appWorkbookCreate,
   appWorkbookEdit,
   appWorkbookRead,
@@ -154,6 +173,7 @@ import { sourceTableEstimate } from "./commands/source-estimate.ts";
 import { sourceTables } from "./commands/source-tables.ts";
 import { sourceAdd, sourceKeyForm, sourceList, sourceScheduleAdd } from "./commands/sources.ts";
 import { docsCommands } from "./commands/docs.ts";
+import { guideGet, guideList } from "./commands/guides.ts";
 import { runCommands } from "./commands/runs.ts";
 import { stackGet } from "./commands/stack.ts";
 import { toolkitGet } from "./commands/toolkit.ts";
@@ -234,6 +254,20 @@ export const commands: readonly Command[] = [
   appWorkbookRead,
   appWorkbookPreview,
   appWorkbookRefresh,
+  appCustomCreate,
+  appCustomEdit,
+  appCustomGet,
+  appCustomCheck,
+  appCustomBundle,
+  appCustomDataset,
+  appCustomQuery,
+  appPythonRun,
+  appCustomPrefGet,
+  appCustomPrefSet,
+  appTableFind,
+  appTableInsert,
+  appTableUpdate,
+  appTableDelete,
   appRemove,
   appCopy,
   appCreate,
@@ -342,6 +376,8 @@ export const commands: readonly Command[] = [
   sourceDataRemove,
   sourceScheduleAdd,
   ...docsCommands(commandsFor),
+  guideList,
+  guideGet,
   sourcePipeDraft,
   sourcePipeTest,
   sourcePipeList,
@@ -355,6 +391,7 @@ export const commands: readonly Command[] = [
   viewSet,
   ...catalogCommands(() => commands),
   codeRun({ run: runCommand, find: (name) => byName.get(name) }),
+  ...customActionCommands({ run: runCommand, find: (name) => byName.get(name) }),
 ];
 
 /** Index commands once, so a name always describes the command that runs. */

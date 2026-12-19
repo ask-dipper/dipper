@@ -3,6 +3,7 @@
 // as if it didn't exist. Without an AI model, every route but the status says chat isn't set up.
 import { addAbortListener } from "node:events";
 import {
+  ApprovalRefused,
   ConversationNotFound,
   SpeedRefused,
   ThinkingLevelRefused,
@@ -10,6 +11,7 @@ import {
   type Agent,
 } from "@dipper/agent";
 import {
+  ApprovalMode,
   NewMessage,
   Speed,
   ThinkingLevel,
@@ -46,12 +48,14 @@ const CreateConversation = Type.Object(
     title: Type.Optional(Type.String({ maxLength: 200 })),
     speed: Type.Optional(Speed),
     thinking: Type.Optional(ThinkingLevel),
+    approval: Type.Optional(ApprovalMode),
   },
   { additionalProperties: false },
 );
 const UpdateConversation = Type.Union([
   Type.Object({ speed: Speed }, { additionalProperties: false }),
   Type.Object({ thinking: ThinkingLevel }, { additionalProperties: false }),
+  Type.Object({ approval: ApprovalMode }, { additionalProperties: false }),
 ]);
 
 const Answers = Type.Object({ questionsId: Type.String(), answers: Type.Unknown() });
@@ -151,7 +155,7 @@ function refusalOf(
   if (error instanceof ConversationNotFound) {
     return { status: 404, body: failure("not_found", "There is no such conversation.") };
   }
-  if (error instanceof SpeedRefused) {
+  if (error instanceof SpeedRefused || error instanceof ApprovalRefused) {
     return { status: 403, body: failure("forbidden", error.message) };
   }
   if (error instanceof ThinkingLevelRefused) {
@@ -420,6 +424,14 @@ function rateAnswer(feedback: FeedbackStore): Handler {
   };
 }
 
+/** The approval modes, for a person who can chat. */
+function approvalsFor(
+  agent: ChatOptions["agent"],
+  person: Awaited<ReturnType<ChatOptions["whoIs"]>> | undefined,
+): Pick<ChatStatus, "approvals"> {
+  return agent !== undefined && isInteractive(person) ? { approvals: agent.approvals() } : {};
+}
+
 async function chatStatus(options: ChatOptions, request: Request): Promise<ChatStatus> {
   const { agent, whoIs } = options;
   const person = agent === undefined ? undefined : await whoIs(request);
@@ -430,6 +442,7 @@ async function chatStatus(options: ChatOptions, request: Request): Promise<ChatS
     images: agent?.seesImages() ?? false,
     ...(speeds.length > 1 ? { speeds: [...speeds] } : {}),
     ...(thinking === undefined ? {} : { thinking }),
+    ...approvalsFor(agent, person),
   };
 }
 
@@ -470,8 +483,10 @@ const updateConversation: Handler = async (agent, email, request, response) => {
   const id = idOf(request);
   if ("speed" in body) {
     await agent.setSpeed(email, id, body.speed);
-  } else {
+  } else if ("thinking" in body) {
     await agent.setThinking(email, id, body.thinking);
+  } else {
+    await agent.setApproval(email, id, body.approval);
   }
   done(response);
 };

@@ -14,7 +14,7 @@ import {
 } from "@earendil-works/pi-durable";
 import { type ConversationInfo, ClockDoc, InfoDoc, OwnerIndexDoc, PageDoc } from "./docs.ts";
 import { initializeQuestions, retireQuestions } from "./questions-state.ts";
-import type { ConversationDetail, ConversationSummary } from "../browser.ts";
+import type { ApprovalMode, ConversationDetail, ConversationSummary } from "../browser.ts";
 import type { CreateConversationOptions } from "../types.ts";
 import { followedFor, followedIn, forgetFollowed, heardFrom } from "../follow/follow.ts";
 import { clearMark, markUnrecorded, unrecorded } from "./usage-marks.ts";
@@ -32,6 +32,8 @@ export interface Store {
   readonly model: ModelRef;
   readonly modelIds?: readonly string[] | undefined;
   readonly thinking: ThinkingLevel;
+  /** The approval mode a new conversation starts in. Left out, none is saved with it. */
+  readonly approval?: ApprovalMode | undefined;
   readonly now: () => Date;
 }
 
@@ -101,6 +103,7 @@ export async function createConversation(
   const title = options.title ?? "";
   const speed = options.speed ?? "standard";
   const thinkingLevel = options.thinking ?? store.thinking;
+  const approval = options.approval ?? store.approval;
   const owner = personKey(email);
   const at = store.now().toISOString();
   const conversation = await store.harness.createConversation(
@@ -116,6 +119,10 @@ export async function createConversation(
           updatedAt: at,
           thinkingPinned: options.thinking !== undefined,
         });
+        // Saved now, before the first turn, so a later change of settings can't change it.
+        if (approval !== undefined) {
+          info.approval = approval;
+        }
         if (speed !== "standard") {
           info.speed = speed;
           await openProviderSession(tx, id);

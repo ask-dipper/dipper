@@ -32,7 +32,10 @@ export const DagsterJob = Type.Object({
   location: Type.String({ description: "The code location that defines it." }),
   description: Type.Optional(Type.String()),
   tags: Type.Record(Type.String(), Type.String()),
-  startable: Type.Boolean({ description: "True when load.start may start it." }),
+  startable: Type.Boolean({
+    description:
+      "Marked for manual runs in Dagster. Only jobs in load.list can run via load.start.",
+  }),
   lastRun: Type.Optional(LoadRun),
   schedules: Type.Array(JobSchedule),
   sensors: Type.Array(Type.String(), { description: "The sensors that start it, by name." }),

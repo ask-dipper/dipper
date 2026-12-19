@@ -15,6 +15,7 @@ import {
 import { usePageChat } from "../page-chat.ts";
 import { Problem } from "../states/problem.tsx";
 import { sinceText } from "../data/when.ts";
+import { CustomReviewSection } from "./custom-review.tsx";
 import type { DraftActions } from "./use-draft.ts";
 
 const HEADING = "text-[12.5px] font-semibold tracking-tight text-fg-2";
@@ -185,10 +186,13 @@ export function Review({ view, title, timezone, actions, onClose }: ReviewProps)
         <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto">
           <Problems view={view} title={title} onClose={onClose} />
           <Drift view={view} />
+          {view.customReview === undefined ? null : (
+            <CustomReviewSection review={view.customReview} />
+          )}
           <Changes
             changes={view.changes}
             timezone={timezone}
-            onUndo={canEdit ? actions.undo : undefined}
+            onUndo={canEdit && view.customReview === undefined ? actions.undo : undefined}
             busy={actions.busy}
           />
         </div>

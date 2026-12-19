@@ -30,6 +30,7 @@ import {
 import { drawKey } from "../../layout/edit/draw-key.ts";
 import { EditToggle, useEditMode } from "../../layout/edit/mode.tsx";
 import { WorkbookPage, workbookDisplay } from "../../workbook/page.tsx";
+import { CustomAppPage } from "../../custom-app/custom-app-page.tsx";
 import { navigate } from "../../navigation/router.tsx";
 import { ArchivedRestore } from "../../states/archived.tsx";
 import { usePageTitle } from "../../states/title.ts";
@@ -40,13 +41,24 @@ import { AppView } from "../../app-view/app-view.tsx";
 import { SketchStatus } from "../../app-view/sketch-status.tsx";
 import { AppMenuItems } from "../../app-menu/items.tsx";
 import { menuOf, type MenuApi, type MenuApp } from "../../app-menu/types.ts";
+import type { SandboxApi } from "../../custom-app/sandbox-frame.tsx";
 
 /** The commands the page reads and changes an app with. Tests pass their own. */
 export type PageApi = AppApi &
   MenuApi &
   PinsApi &
   DraftCalls &
-  Pick<Api, "getApp" | "listApps" | "theme" | "calendar" | "editWorkbook" | "refreshWorkbook">;
+  SandboxApi &
+  Pick<
+    Api,
+    | "getApp"
+    | "getCustomApp"
+    | "listApps"
+    | "theme"
+    | "calendar"
+    | "editWorkbook"
+    | "refreshWorkbook"
+  >;
 
 /** Opens the app again, as after a restore or a publish, with a line to show in a toast. */
 export type Reopen = (said?: Said) => void;
@@ -161,25 +173,89 @@ function useDefinition(app: LiveApp) {
   }, [app]);
 }
 
+interface LiveBodyProps extends LivePageProps {
+  readonly settings: MenuApp;
+  readonly published: App;
+  readonly heading: ReactNode;
+  readonly draftState: DraftOnPage;
+}
+
+function LivePageBody({
+  app,
+  draft: start,
+  settings,
+  published,
+  heading,
+  draftState,
+  api,
+  reopen,
+  ...page
+}: LiveBodyProps): ReactNode {
+  if (app.workbook) {
+    return (
+      <WorkbookPage
+        timezone={page.timezone}
+        app={app.id}
+        title={settings.title}
+        api={api}
+        {...workbookDisplay(app.workbook, app.outputs, start)}
+        latest={settings.workbookRevision ?? app.workbook.revision}
+        editable={settings.can.edit}
+        {...{ heading, reopen }}
+      />
+    );
+  }
+  if (app.custom) {
+    return (
+      <CustomAppPage
+        app={published}
+        title={settings.title}
+        heading={heading}
+        timezone={page.timezone}
+        draft={draftState}
+        editor={app.can.edit}
+        api={api}
+      />
+    );
+  }
+  return (
+    <Drafted
+      app={published}
+      heading={heading}
+      headingDescription={settings.description ?? null}
+      draft={draftState}
+      editor={app.can.edit}
+      title={settings.title}
+      api={api}
+      {...page}
+    />
+  );
+}
+
 /**
  * The app, with its icon, name, and menu in its heading. A change from the menu shows at once, and a pin
  * goes to the store search and Home read (data/pins.ts), so they show it too.
  */
-function LivePage({ app, draft: start, api, reopen, ...page }: LivePageProps): ReactNode {
+function LivePage(props: LivePageProps): ReactNode {
+  const { app, draft: start, api, reopen, ...page } = props;
   const [settings, setSettings] = useState<MenuApp>(() => menuOf(app));
   useSettingsFollowWrites(api, app.id, setSettings);
   const pins = usePins(api);
   const onEnd = useDraftEnd(reopen, true);
-  const draft = useDraft({ api, app: app.id, start, editor: app.can.edit && !app.workbook, onEnd });
-  // Without pins, such as a Dipper with no database, the app shows as not pinned.
+  const draftState = useDraft({
+    api,
+    app: app.id,
+    start,
+    editor: app.can.edit && !app.workbook,
+    onEnd,
+  });
   const pinned = pinIds(pins).pinned.includes(app.id);
   const published = useDefinition(app);
   if (settings.archived !== undefined) {
-    const archived = { ...settings, archived: settings.archived };
     return (
       <ArchivedRestore
         clock={{ now: new Date(), timezone: page.timezone }}
-        item={archived}
+        item={{ ...settings, archived: settings.archived }}
         restore={api.restoreApp}
         reopen={reopen}
       />
@@ -193,36 +269,20 @@ function LivePage({ app, draft: start, api, reopen, ...page }: LivePageProps): R
       onChanged={setSettings}
       onPinned={pins.setPinned}
       onArchived={setSettings}
-      onDraft={draft.show}
+      onDraft={draftState.show}
     />
   );
   const heading = <AppHeading title={settings.title} look={settings} menu={menu} />;
   return (
     <AppMenuProvider api={api}>
       <TabTitle title={settings.title} />
-      {app.workbook ? (
-        <WorkbookPage
-          timezone={page.timezone}
-          app={app.id}
-          title={settings.title}
-          api={api}
-          {...workbookDisplay(app.workbook, app.outputs, start)}
-          latest={settings.workbookRevision ?? app.workbook.revision}
-          editable={settings.can.edit}
-          {...{ heading, reopen }}
-        />
-      ) : (
-        <Drafted
-          app={published}
-          heading={heading}
-          headingDescription={settings.description ?? null}
-          draft={draft}
-          editor={app.can.edit}
-          title={settings.title}
-          api={api}
-          {...page}
-        />
-      )}
+      <LivePageBody
+        {...props}
+        settings={settings}
+        published={published}
+        heading={heading}
+        draftState={draftState}
+      />
     </AppMenuProvider>
   );
 }
@@ -238,15 +298,27 @@ function UnpublishedPage(props: DraftPageProps & { readonly id: string }): React
   return (
     <>
       <TabTitle title={title} />
-      <Drafted
-        app={undefined}
-        draft={draft}
-        editor
-        title={title}
-        heading={heading}
-        api={api}
-        {...page}
-      />
+      {drawn?.custom !== undefined ? (
+        <CustomAppPage
+          app={drawn}
+          title={title}
+          heading={heading}
+          timezone={page.timezone}
+          draft={draft}
+          editor
+          api={api}
+        />
+      ) : (
+        <Drafted
+          app={undefined}
+          draft={draft}
+          editor
+          title={title}
+          heading={heading}
+          api={api}
+          {...page}
+        />
+      )}
     </>
   );
 }
@@ -278,7 +350,7 @@ function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedPr
     [view],
   );
   const [editing, setEditing] = useEditMode(editor, view !== undefined);
-  const edit = editing ? actions.edit : undefined;
+  const editProps = editing ? { edit: actions.edit, editBatch: actions.editBatch } : {};
   const drawn = view?.app ?? undefined;
   const shown = drawn ?? app;
   // A component that fills the page has nothing to drag, but takes hand edits. Beside a draft's
@@ -299,7 +371,7 @@ function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedPr
       actions={actions}
       heading={heading}
       // The sketch's label reads the drawn app, so only a page that draws one has it.
-      status={shown === undefined ? null : <SketchStatus edit={edit} />}
+      status={shown === undefined ? null : <SketchStatus edit={editProps.edit} />}
       toggle={toggle}
     />
   );
@@ -319,7 +391,7 @@ function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedPr
           app={shown}
           api={drawn === undefined ? api : draftApi}
           changed={changed}
-          edit={edit}
+          {...editProps}
           heading={head}
           canEdit={editor}
           {...page}

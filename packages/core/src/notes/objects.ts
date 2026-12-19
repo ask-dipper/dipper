@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { cardText, friendlyName } from "./card-text.ts";
 import { subjects, usesInput } from "../skills/delivered.ts";
-import { renderDbt, renderCubes } from "../skills/reference.ts";
 import { repoText } from "../repo/files.ts";
 import { builds } from "../guide/pages.ts";
 import { meetsRequirements } from "./restrictions.ts";
@@ -91,6 +90,30 @@ function spreadsheet(
   );
 }
 
+function customAppEntry(
+  object: NoteObject,
+  app: App,
+  custom: NonNullable<App["custom"]>,
+): ObjectEntry {
+  const dependencies = new Set<string>();
+  for (const data of Object.values(app.datasets ?? {})) {
+    if (!isDerived(data)) {
+      for (const member of datasetMembers(data)) {
+        dependencies.add(`metric:${member}`);
+      }
+    }
+  }
+  for (const member of custom.capabilities.queries ?? []) {
+    dependencies.add(`metric:${member}`);
+  }
+  return objectEntry(
+    object,
+    app,
+    [...dependencies],
+    app.description ?? `${object.title} is a custom app (${custom.runtime}).`,
+  );
+}
+
 function dashboard(ctx: Context, app: App, metrics: ReadonlyMap<string, string>): ObjectEntry[] {
   const parent = `app:${app.id}`;
   const { archived, ...definition } = app;
@@ -108,6 +131,9 @@ function dashboard(ctx: Context, app: App, metrics: ReadonlyMap<string, string>)
   const object = { id: parent, kind: "App", title: app.title, ...access };
   if (definition.workbook) {
     return [spreadsheet(object, definition, definition.workbook)];
+  }
+  if (definition.custom) {
+    return [customAppEntry(object, definition, definition.custom)];
   }
   const common = { parent, ...access };
   const items = components(ctx, app, metrics, common);
@@ -251,12 +277,8 @@ async function subjectEntries(ctx: Context, tools: ObjectEntry[]): Promise<Objec
   const models = await subjects(ctx.repoDir);
   return Promise.all(
     models.map(async (model) => {
-      const { id, title, installed, reference } = model;
-      const files = [
-        ...renderDbt(reference, { staging: "ref", sql: "duckdb" }),
-        ...renderCubes(reference, "marts"),
-      ];
-      const local = await Promise.all(files.map(async (f) => repoText(ctx.repoDir, f.path)));
+      const { id, title, installed, paths } = model;
+      const local = await Promise.all(paths.map(async (path) => repoText(ctx.repoDir, path)));
       const inputs = tools
         .filter((tool) => tool.sources?.some((name) => usesInput(model, name, [])) === true)
         .map((tool) => tool.object.id);
@@ -268,7 +290,7 @@ async function subjectEntries(ctx: Context, tools: ObjectEntry[]): Promise<Objec
           audience: "Workspace",
           canEdit: builds(ctx.person),
         },
-        [files, local],
+        [model.reference, local],
         inputs,
         `${title} · ${installed ? "Installed in this workspace" : "Standard definitions for setup"}`,
       );

@@ -83,6 +83,15 @@ export function browsableOn(surface: Surface, command: Command): boolean {
   return offers(surface, command) && (command.webSession !== true || signedIn(surface));
 }
 
+/** Developer chat uses the signed-in workspace's load service, not the local adapters. */
+export function offersLoads(
+  context: Pick<Context, "surface" | "loads"> & { readonly workspaceDagster?: boolean },
+): boolean {
+  return (
+    context.surface.name !== "chat" || (context.workspaceDagster ?? context.loads !== undefined)
+  );
+}
+
 /** Whether the connection has write access, before checking the command, person, or input. */
 export function credentialAllowsWrite(surface: Surface): boolean {
   if (surface.name === "web") {

@@ -43,7 +43,7 @@ test.each([
   "stack/up.sh",
   "packages/ui/index.html",
   "packages/ui/src/client/theme/tokens.css",
-  "packages/core/src/skills/built-in/shopify-sales/SKILL.md",
+  "packages/core/src/skills/built-in/review-context/SKILL.md",
   ".github/workflows/check.yml",
 ])("a change to %s, which a test may read without importing it, runs every test in CI", (path) => {
   expect(needsEveryTest(["packages/core/src/version.ts", path])).toBe(true);

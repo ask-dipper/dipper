@@ -102,7 +102,9 @@ export async function adjustConversationThinking(
   level: ThinkingLevel,
 ): Promise<AdjustThinkingResult> {
   const info = await harness.snapshot(InfoDoc, conversation.id, context);
-  if (info?.thinkingPinned === true) {
+  // As in resetUnpinnedThinking: a conversation from before pinning was recorded may hold the
+  // person's own choice, and nothing would reset a change made here.
+  if (info?.thinkingPinned !== false) {
     return { ok: false, reason: "pinned" };
   }
   const { model } = await conversation.agent(context);

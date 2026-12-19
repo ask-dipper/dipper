@@ -1,6 +1,6 @@
 // dagster.job.list, dagster.sensor.list, and dagster.asset.list
 // (concept/data-stack.md#everything-dagster-shows): what a developer would open Dagster to read,
-// whoever defined it. load.list offers only the jobs Dipper may start; these list them all, with
+// whoever defined it. load.list offers only loads and builds; these list every job, with
 // the sensors that start runs by themselves and the assets runs build. They read and change
 // nothing.
 import Type from "typebox";
@@ -22,7 +22,7 @@ const AS_DATA =
 
 const jobList = defineCommand({
   name: "dagster.job.list",
-  description: `Lists every job Dagster has, a load or not, in every code location: its description and tags, whether load.start may start it, its last run, its schedules with whether each is on and how its last tick went, and the sensors that start it. ${ONLY} load.list lists only the jobs Dipper may start. ${AS_DATA}`,
+  description: `Lists every Dagster job, including checks, lookups and maintenance. Shows its description, tags, whether it is marked for manual runs, last run, schedules with their status and last tick, and sensors that start it. ${ONLY} Use load.list to find the jobs load.start can run. ${AS_DATA}`,
   guidance:
     "Use for what a job is, what starts it, or why a schedule didn't fire. For runs use run.list and run.history.",
   input: NOTHING,

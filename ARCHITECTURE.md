@@ -180,9 +180,9 @@ command runs:
 
 ```mermaid
 flowchart LR
-  tool(["The AI model asks<br/>for a write"]) --> judge{"Did the person's own<br/>message ask for this?<br/><i>hooks/auto-allow.ts</i>"}
-  judge -- clearly yes --> run["Dipper runs the call it kept,<br/>once, as the person"]
-  judge -- not sure --> ask["Ask the person<br/>'Archive Weekly sales?'"]
+  tool(["The AI model asks<br/>for a write"]) --> judge{"Does the conversation's<br/>approval mode let it<br/>run unasked?<br/><i>hooks/auto-allow.ts</i>"}
+  judge -- "Approve all, or Auto and<br/>the person clearly asked" --> run["Dipper runs the call it kept,<br/>once, as the person"]
+  judge -- "Manual, or not sure" --> ask["Ask the person<br/>'Archive Weekly sales?'"]
   ask -- yes --> run
   ask -- no, or a new message --> none(["Nothing runs"])
   run --> starts{"Did it start<br/>a run in Dagster?"}

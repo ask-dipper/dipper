@@ -17,6 +17,7 @@ import { chatAgentOptions } from "./chat-agent.ts";
 import { chatRoutes } from "./chat.ts";
 import { mountClient } from "./client.ts";
 import { commandRoutes, reportDraft } from "./commands.ts";
+import { createCustomBundler } from "./custom-bundler.ts";
 import { answerError, keepMcpReply, reportMcpError } from "./errors.ts";
 import { webPort } from "./free-port.ts";
 import { identify, identifyMcp, personRoutes } from "./person.ts";
@@ -146,6 +147,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
       ...shared,
     }),
   );
+  const bundleCustomApp = createCustomBundler();
   app.use(
     commandRoutes(config, whoIs, {
       signIn,
@@ -153,6 +155,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
       ...shared,
       writer: agent?.writer,
       summaryWriter: agent?.summaryWriter,
+      bundleCustomApp,
     }),
   );
   app.use(

@@ -91,6 +91,7 @@ export function workbookProblems(app: App): string[] {
     app.layout.length !== 0 ||
     app.datasets !== undefined ||
     app.inputs !== undefined ||
+    app.document !== undefined ||
     app.sketch !== undefined ||
     app.callouts !== undefined
   ) {
@@ -105,6 +106,12 @@ export function requireDashboard(app: App): void {
     throw new CommandError(
       "invalid_input",
       "Read the spreadsheet with app.get and use app.workbook.edit to change its cells or named ranges.",
+    );
+  }
+  if (app.custom !== undefined) {
+    throw new CommandError(
+      "invalid_input",
+      "Read the custom app with app.custom.get and use app.custom.edit to change its files or capabilities.",
     );
   }
 }
