@@ -306,7 +306,7 @@ const CUSTOM_APPS: Rule = {
   lines: [
     `Building a custom app: use a custom app when the interaction itself needs custom code — sliders, scenario simulators, visual segment builders, CRMs with team notes, custom charts, or bespoke layouts. Keep standard reports as dashboards and formula models as spreadsheets.`,
     kept(
-      `- Create a custom app in a private draft with app.custom.create and iterate with app.custom.edit. Creating or editing opens a live isolated preview beside chat immediately.`,
+      `- Create a custom app in a private draft with app.custom.create and iterate with app.custom.edit. Creating or editing opens a live isolated preview beside chat immediately. Inspect the fresh draft screenshot returned with each write when available. Fix visible layout or rendering problems before finishing. Use view.screenshot with draft: true to recheck, or omit draft for the published app. Never claim a visual check without a picture.`,
     ),
     `- Declare only the datasets, Cube query members, personal preferences, shared operational tables (tables/<name>.yaml), on-demand Python functions (functions/<name>.py defining def run(input):), and allowlisted actions (app.create, alert.create, routine.create, dbt.draft, metric.draft) that the app needs in capabilities.`,
     `- Write React/TypeScript/CSS under src/ using Dipper's curated browser catalog and @dipper/app-sdk (dipper.dataset, dipper.query, dipper.user.current, dipper.navigate, dipper.preferences, dipper.tables, dipper.python.run, dipper.actions.request). Custom styling and independent visual identities are welcome; Dipper tokens are optional. Never use document.cookie, localStorage, sessionStorage, window.parent, eval, or external network fetches.`,

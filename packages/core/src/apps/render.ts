@@ -54,7 +54,8 @@ export async function capturePage(capture: Capture): Promise<Buffer> {
       deviceScaleFactor: 2,
       reducedMotion: "reduce",
     });
-    const origin = new URL(capture.url).origin;
+    const target = new URL(capture.url);
+    const { origin } = target;
     if (capture.renderToken !== undefined) {
       await page.context().addCookies([
         {
@@ -67,6 +68,9 @@ export async function capturePage(capture: Capture): Promise<Buffer> {
       ]);
     }
     await blockOutsideImages(page, origin);
+    if (target.searchParams.has("customCapture")) {
+      await restrictCustomFrame(page, target);
+    }
     await untilAborted(waitUntilReady(page, capture.url, errors.TimeoutError), capture.signal);
     return await untilAborted(captured(page, capture), capture.signal);
   } finally {
@@ -85,6 +89,28 @@ async function blockOutsideImages(page: Page, origin: string): Promise<void> {
     async (route) =>
       route.request().resourceType() === "image" ? route.abort() : route.fallback(),
   );
+}
+
+// A sandboxed iframe can still navigate itself. Don't let untrusted code use Chromium's
+// network access to open another page, even on the local picker server.
+async function restrictCustomFrame(page: Page, target: URL): Promise<void> {
+  const framePath = `/api/custom-apps/${target.pathname.slice("/apps/".length)}/frame`;
+  let opened = false;
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== target.origin) {
+      return route.abort();
+    }
+    if (!request.isNavigationRequest() || request.frame() === page.mainFrame()) {
+      return route.fallback();
+    }
+    if (opened || url.pathname !== framePath) {
+      return route.abort();
+    }
+    opened = true;
+    return route.fallback();
+  });
 }
 
 async function waitUntilReady(

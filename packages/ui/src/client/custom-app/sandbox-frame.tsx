@@ -22,6 +22,7 @@ export interface SandboxFrameProps {
   readonly versionKey?: string | undefined;
   readonly api: SandboxApi;
   readonly onNavigate?: ((path: string) => void) | undefined;
+  readonly capture?: boolean;
   readonly className?: string | undefined;
 }
 
@@ -30,7 +31,46 @@ interface PendingAction {
   readonly resolve: (approved: boolean) => void;
 }
 
-function useBridgeListener(options: {
+/** Wait for the frame and its initial SDK reads, including reads chained off earlier results. */
+function useCapture(capture: boolean) {
+  // Even a read that starts and ends in the same React batch resets the quiet period.
+  const [reads, setReads] = useState({ pending: 0 });
+  const [loaded, setLoaded] = useState(false);
+  const [ready, setReady] = useState(false);
+  const dispatch = useCallback<typeof dispatchBridgeCall>(async (call) => {
+    setReady(false);
+    setReads(({ pending }) => ({ pending: pending + 1 }));
+    try {
+      return await dispatchBridgeCall({ ...call, capture: true });
+    } finally {
+      setReads(({ pending }) => ({ pending: pending - 1 }));
+    }
+  }, []);
+  useEffect(() => {
+    if (!loaded || reads.pending !== 0) {
+      return;
+    }
+    // Allow the iframe to process the final postMessage, paint and start dependent reads.
+    const timer = window.setTimeout(() => {
+      setReady(true);
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [loaded, reads]);
+  return {
+    dispatch: capture ? dispatch : dispatchBridgeCall,
+    onLoad: capture
+      ? () => {
+          setLoaded(true);
+        }
+      : undefined,
+    ready: ready ? "" : undefined,
+  };
+}
+
+interface ListenerOptions {
+  readonly dispatch: typeof dispatchBridgeCall;
   readonly frameRef: React.RefObject<HTMLIFrameElement | null>;
   readonly appId: string;
   readonly isDraft: boolean;
@@ -38,8 +78,11 @@ function useBridgeListener(options: {
   readonly onNavigate: (path: string) => void;
   readonly onRuntimeError: (message: string) => void;
   readonly onConfirmAction: (preview: CustomActionPreview) => Promise<boolean>;
-}): void {
-  const { frameRef, appId, isDraft, api, onNavigate, onRuntimeError, onConfirmAction } = options;
+}
+
+function useBridgeListener(options: ListenerOptions): void {
+  const { dispatch, frameRef, appId, isDraft, api, onNavigate, onRuntimeError, onConfirmAction } =
+    options;
   useEffect(() => {
     const controller = new AbortController();
     const onMessage = (event: MessageEvent<unknown>): void => {
@@ -59,7 +102,7 @@ function useBridgeListener(options: {
         return;
       }
       const request = event.data;
-      void dispatchBridgeCall({
+      void dispatch({
         request,
         appId,
         isDraft,
@@ -78,7 +121,7 @@ function useBridgeListener(options: {
       controller.abort();
       window.removeEventListener("message", onMessage);
     };
-  }, [frameRef, appId, isDraft, api, onNavigate, onRuntimeError, onConfirmAction]);
+  }, [dispatch, frameRef, appId, isDraft, api, onNavigate, onRuntimeError, onConfirmAction]);
 }
 
 function useActionConfirmation(): {
@@ -123,6 +166,14 @@ function SandboxLoading(): ReactNode {
   );
 }
 
+function FrameError({ message }: { readonly message: string }): ReactNode {
+  return (
+    <div role="alert" className="border-b bg-warning-bg px-4 py-2 text-[13px] text-foreground">
+      Custom app error: {message}
+    </div>
+  );
+}
+
 function SandboxFrameInner({
   appId,
   title,
@@ -130,6 +181,7 @@ function SandboxFrameInner({
   api,
   onNavigate = navigate,
   className,
+  capture = false,
 }: Omit<SandboxFrameProps, "versionKey">): ReactNode {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const [runtimeError, setRuntimeError] = useState<string>();
@@ -137,7 +189,9 @@ function SandboxFrameInner({
   const load = useLoad(
     useCallback(async () => api.bundleCustomApp(appId, isDraft), [api, appId, isDraft]),
   );
+  const picture = useCapture(capture);
   useBridgeListener({
+    dispatch: picture.dispatch,
     frameRef,
     appId,
     isDraft,
@@ -152,7 +206,7 @@ function SandboxFrameInner({
   }
   if (load.state === "failed") {
     return (
-      <div className="p-6">
+      <div data-ready={capture ? "" : undefined} className="p-6">
         <CardError
           message={load.message}
           onRetry={load.retry}
@@ -164,13 +218,11 @@ function SandboxFrameInner({
   const { frameUrl } = load.value;
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col", className)}>
-      {runtimeError === undefined ? null : (
-        <div role="alert" className="border-b bg-warning-bg px-4 py-2 text-[13px] text-foreground">
-          Custom app error: {runtimeError}
-        </div>
-      )}
+      {runtimeError === undefined ? null : <FrameError message={runtimeError} />}
       <iframe
         ref={frameRef}
+        onLoad={picture.onLoad}
+        data-ready={picture.ready}
         key={load.value.hash}
         title={title}
         sandbox="allow-scripts"

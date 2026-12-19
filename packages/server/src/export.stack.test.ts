@@ -7,6 +7,7 @@ import { join } from "node:path";
 import {
   contextFor,
   memoryLedger,
+  Screenshot,
   readTestStack,
   runCommand,
   type Config,
@@ -196,6 +197,28 @@ describe("hosted mode (render tokens)", () => {
   afterAll(() => {
     hostedServer.close();
   });
+
+  it("draws the current custom draft in its sandbox rather than a blank frame", async () => {
+    const context = await contextFor(hostedConfig, "maya@acme.com", { name: "chat" });
+    const app = "preview-lab";
+    const pictures = new Set<string>();
+    for (const color of ["red", "blue"]) {
+      const files = {
+        "src/App.tsx": `export default function App(){return <main style={{background: "${color}",height:"100vh"}}>Sales</main>}`,
+      };
+      const write =
+        color === "red"
+          ? await runCommand("app.custom.create", { app, title: "Preview Lab", files }, context)
+          : await runCommand("app.custom.edit", { app, files }, context);
+      expect(write).toMatchObject({ ok: true });
+      const shot = await runCommand("view.screenshot", { app, draft: true }, context);
+      if (!shot.ok || !Value.Check(Screenshot, shot.result)) {
+        throw new Error(`Custom screenshot failed: ${JSON.stringify(shot)}`);
+      }
+      pictures.add(shot.result.base64);
+    }
+    expect(pictures.size).toBe(2);
+  }, 120_000);
 
   it("renders export.app and view.screenshot with a render cookie when the picker is off", async () => {
     const pdf = await runCommand(

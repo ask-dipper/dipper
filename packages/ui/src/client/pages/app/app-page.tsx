@@ -3,6 +3,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { api as dipperApi } from "../../api.ts";
 import { useToast } from "../../components/toast.tsx";
+import { SandboxFrame } from "../../custom-app/sandbox-frame.tsx";
 import { draftReads } from "../../drafts/draft-reads.ts";
 import { useSearch } from "../../navigation/location.tsx";
 import { openWithDraft } from "../../drafts/open.ts";
@@ -31,6 +32,14 @@ export function AppPage({ id, api = dipperApi }: AppPageProps): ReactNode {
   );
   if (search.get("summaryCapture") === "1" || search.get("summaryCached") === "1") {
     return <SummaryCapture id={id} api={api} draft={search.get("summaryDraft") === "1"} />;
+  }
+  const capture = search.get("customCapture");
+  if (capture === "draft" || capture === "published") {
+    return (
+      <div data-app="" className="fixed inset-0 z-50 flex flex-col bg-background">
+        <SandboxFrame appId={id} api={api} title={id} isDraft={capture === "draft"} capture />
+      </div>
+    );
   }
   return (
     <>
