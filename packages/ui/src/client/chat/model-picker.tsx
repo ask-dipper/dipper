@@ -9,18 +9,15 @@ import {
 } from "../../vendor/shadcn/dropdown-menu.tsx";
 import { MENU, MENU_ITEM } from "../components/more-menu.tsx";
 import type { ModelControl } from "./chat-controller.ts";
-
-function label(id: string): string {
-  const match = /^gpt-(\d+(?:\.\d+)?)-(astra|sol)$/.exec(id);
-  return match?.[1] !== undefined ? `${match[2] === "astra" ? "Astra" : "Sol"} ${match[1]}` : id;
-}
+import { PI_MODELS } from "./pi-models.ts";
+import { thinkingLabel } from "./thinking-picker.tsx";
 
 export function ModelPicker({ id, choices, select, disabled }: ModelControl): ReactNode {
-  const name = label(id);
+  const name = PI_MODELS.get(id)?.name ?? id;
   if (disabled || choices.length === 1) {
     return (
       <span
-        title={disabled ? `${id} · Start a new chat to change models` : id}
+        title={disabled ? `${name} · Start a new chat to change models` : name}
         className="truncate px-2 text-[12px] font-medium text-fg-2"
       >
         {name}
@@ -33,7 +30,6 @@ export function ModelPicker({ id, choices, select, disabled }: ModelControl): Re
         <button
           type="button"
           aria-label={`Model: ${name}`}
-          title={id}
           className="flex h-7 min-w-0 items-center gap-1 rounded-full px-2 text-[12px] font-medium text-fg-2 hover:bg-hover hover:text-foreground focus-visible:bg-hover"
         >
           <span className="truncate">{name}</span>
@@ -42,16 +38,22 @@ export function ModelPicker({ id, choices, select, disabled }: ModelControl): Re
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" sideOffset={8} className={MENU}>
         <DropdownMenuRadioGroup value={id} onValueChange={select}>
-          {choices.map((option) => (
-            <DropdownMenuRadioItem key={option} value={option} className={`${MENU_ITEM} pl-8`}>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-medium">{label(option)}</span>
-                {label(option) !== option && (
-                  <span className="truncate text-[12px] text-fg-3">{option}</span>
-                )}
-              </span>
-            </DropdownMenuRadioItem>
-          ))}
+          {choices.map((option) => {
+            const model = PI_MODELS.get(option);
+            if (!model) {
+              return null;
+            }
+            return (
+              <DropdownMenuRadioItem key={option} value={option} className={`${MENU_ITEM} pl-8`}>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-medium">{model.name}</span>
+                  <span className="truncate text-[12px] text-fg-3">
+                    {thinkingLabel(model.thinking)}
+                  </span>
+                </span>
+              </DropdownMenuRadioItem>
+            );
+          })}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -64,8 +64,8 @@ describe("ChatSession (plain Node)", () => {
         get: async () => detail.promise,
         models: async () =>
           Promise.resolve([
-            { id: "gpt-6.2-sol" },
-            { id: "gpt-6.3-astra", thinking: { default: "low", levels: ["low", "high"] } },
+            { id: "gpt-6.2-sol", thinking: { default: "low", levels: ["low", "high"] } },
+            { id: "gpt-6.3-astra", thinking: { default: "high", levels: ["low", "high"] } },
           ]),
       }),
     });
@@ -73,10 +73,16 @@ describe("ChatSession (plain Node)", () => {
       session.dispose();
     });
     await flush();
+    expect(session.getSnapshot().thinking?.level).toBe("high");
+    session.getSnapshot().model?.select("gpt-6.3-astra");
+    expect(session.getSnapshot().thinking?.level).toBe("low");
+    session.getSnapshot().thinking?.select("high");
+    session.getSnapshot().model?.select("gpt-6.2-sol");
+    expect(session.getSnapshot().thinking?.level).toBe("high");
     session.getSnapshot().model?.select("gpt-6.3-astra");
     expect(session.getSnapshot().thinking?.level).toBe("low");
     session.send({ text: "Hello" });
-    expect(create).toHaveBeenCalledWith({ model: "gpt-6.3-astra" });
+    expect(create).toHaveBeenCalledWith({ model: "gpt-6.3-astra", thinking: "low" });
     await flush();
     expect(session.getSnapshot().current).toBe(DETAIL.id);
     expect(session.getSnapshot().model).toMatchObject({ id: "gpt-6.3-astra", disabled: true });
