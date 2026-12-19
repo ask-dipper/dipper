@@ -8,7 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
-- Dipper answers simple lookups directly and investigates likely reasons when you ask about a trend or change. Upgrade step: none.
+- Dipper answers simple lookups directly and investigates likely reasons when you ask about a trend or change. Replies can use headings, longer explanations and more than one suggested next step. Upgrade step: none.
 
 - Ask about a bar or dated line point on charts built from derived datasets. Chat keeps the selected series, date or category, and filters. Upgrade step: none.
 
