@@ -52,7 +52,7 @@ async function mustBeModel(repoDir: string, mart: string): Promise<void> {
  * The model's table among the tables by its name: never a check's scratch build, the one asked
  * for where a dataset is named, and otherwise the one its cubes read, or the only one.
  */
-export function modelTable(
+function modelTable(
   found: readonly FoundTable[],
   {
     mart,

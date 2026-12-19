@@ -23,6 +23,7 @@ import {
   type StreamEvent,
   type Answer,
   type PageContext,
+  type ApprovalMode,
   type Speed,
   type ThinkingLevel,
   type ThinkingOptions,
@@ -30,7 +31,7 @@ import {
 
 export type { Message } from "../page-chat.ts";
 
-export interface OutgoingMessage extends Message {
+interface OutgoingMessage extends Message {
   readonly page?: PageContext;
   /** Sending again with the same ID sends nothing twice. */
   readonly requestId: string;
@@ -74,14 +75,18 @@ export interface ChatApi extends Pick<
   readonly speeds: () => Promise<readonly Speed[]>;
   readonly models?: () => Promise<ChatStatus["models"]>;
   readonly thinking: () => Promise<ThinkingOptions | undefined>;
+  /** The approval modes a new conversation can have, with the one it starts in. */
+  readonly approvals: () => Promise<ChatStatus["approvals"]>;
   readonly list: () => Promise<ConversationSummary[]>;
   readonly create: (options?: {
     readonly model?: string;
     readonly speed?: Speed;
     readonly thinking?: ThinkingLevel;
+    readonly approval?: ApprovalMode;
   }) => Promise<ConversationSummary>;
   readonly setSpeed: (id: string, speed: Speed) => Promise<void>;
   readonly setThinking: (id: string, thinking: ThinkingLevel) => Promise<void>;
+  readonly setApproval: (id: string, approval: ApprovalMode) => Promise<void>;
   readonly get: (id: string, signal?: AbortSignal) => Promise<ConversationDetail>;
   /** One shown answer from a conversation, for its standalone PNG page. */
   readonly getAnswer: (id: string, callId: string, signal?: AbortSignal) => Promise<ShownAnswer>;
@@ -178,6 +183,7 @@ export const chatApi: ChatApi = {
   speeds: async () => (await status()).speeds ?? [],
   models: async () => (await status()).models,
   thinking: async () => (await status()).thinking,
+  approvals: async () => (await status()).approvals,
   list: async () =>
     parsed(Type.Array(ConversationSummary), await callRoute("/api/chat/conversations", "GET")),
   create: async (options = {}) => {
@@ -185,6 +191,7 @@ export const chatApi: ChatApi = {
       ...(options.model === undefined ? {} : { model: options.model }),
       ...(options.speed === undefined ? {} : { speed: options.speed }),
       ...(options.thinking === undefined ? {} : { thinking: options.thinking }),
+      ...(options.approval === undefined ? {} : { approval: options.approval }),
     };
     return parsed(ConversationSummary, await callRoute("/api/chat/conversations", "POST", body));
   },
@@ -193,6 +200,9 @@ export const chatApi: ChatApi = {
   },
   setThinking: async (id, thinking) => {
     await callRoute(path(id), "PATCH", { thinking });
+  },
+  setApproval: async (id, approval) => {
+    await callRoute(path(id), "PATCH", { approval });
   },
   get: async (id, signal) =>
     parsed(ConversationDetail, await callRoute(path(id), "GET", undefined, signal)),

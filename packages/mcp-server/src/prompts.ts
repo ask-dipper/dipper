@@ -75,7 +75,7 @@ function argsOf(inputs: Inputs) {
  * The SDK doesn't check the arguments (see jsonSchema), so this does: as in the web app, the skill
  * doesn't run until each required input has an answer, and every answer must be text.
  */
-export function answersOf(inputs: Inputs, args: unknown): string[] {
+function answersOf(inputs: Inputs, args: unknown): string[] {
   const given = Value.Check(Given, args) ? args : {};
   const problems = inputs.flatMap((input) => problemWith(input, given[input.name]));
   if (problems.length > 0) {

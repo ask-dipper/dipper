@@ -203,7 +203,7 @@ export const appEdit = defineCommand({
   name: "app.edit",
   summary: "Changes an app's draft with one or more edits, without publishing it.",
   example: { app: "weekly-sales", ops: [{ op: "layout.resize", id: "rev", w: 4 }] },
-  description: `Changes an app's draft with one or more ops, in order, all or none: add, change, move, resize, or remove components; add, change, remove, or move driver_tree nodes by id (driver_tree.node.add, driver_tree.node.update, driver_tree.node.remove, driver_tree.node.move — e.g. {"op":"driver_tree.node.add","component":"rev_tree","parent":"orders","node":{"id":"sessions","dataset":"kpis","field":"sessions.count"}}); and add, change, or remove datasets, inputs, and sketch callouts. For shared defaults and card filters, read app.filters then use the filter configuration op with name, optional set and connections (card, source, field or null to disconnect). Each op must leave the app without problems. Starts the draft if the app has none. Returns the draft, with the link where people review it. ${WHO}`,
+  description: `Applies edits in order to an app's draft, starting one if needed. If any edit leaves the app invalid, nothing is saved. For shared defaults and card filters, read app.filters then use the filter configuration op with name, optional set and connections (card, source, field or null to disconnect). Returns the draft and a review link. ${WHO}`,
   input: Type.Object(
     { app: AppId, version: Version, ops: Type.Array(AppOp, { minItems: 1, maxItems: 100 }) },
     strict,

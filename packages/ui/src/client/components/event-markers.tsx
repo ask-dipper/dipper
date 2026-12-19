@@ -103,7 +103,7 @@ function chartMarker(event: Event, date: Date): ChartMarker {
  * Draws each mark above its bucket. A line chart places buckets by date, and a bar chart by its
  * band. Hovering a marker shows its events in the chart's tooltip; several on one bucket fan out.
  */
-export function EventMarkers({ marks }: { readonly marks: readonly Mark[] }): ReactNode {
+function EventMarkers({ marks }: { readonly marks: readonly Mark[] }): ReactNode {
   const { x: model, data, setTooltipData } = useChartStable();
   const reducedMotion = useReducedMotion();
   return marks.map(({ index, date, markers }) => {

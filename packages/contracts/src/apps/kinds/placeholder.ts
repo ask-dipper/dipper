@@ -7,7 +7,7 @@ import { Member } from "../../cube/schema.ts";
 import { common, Title } from "./parts.ts";
 
 /** The kinds a placeholder can stand in for: every kind that reads a dataset (kinds.test.ts). */
-export const STANDS_IN_FOR = [
+const STANDS_IN_FOR = [
   "kpi",
   "line",
   "bar",

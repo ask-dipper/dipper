@@ -57,24 +57,6 @@ function distanceProblems(
   });
 }
 
-/**
- * Why 8 series colors fail in one mode: too little contrast against the mode's chart background,
- * or two colors, Other included, that look alike under some kind of vision. `written` is how the
- * theme wrote each color, for the messages.
- */
-export function modeProblems(
-  written: readonly string[],
-  colors: readonly string[],
-  mode: Mode,
-): string[] {
-  return [
-    ...colors.flatMap((color, index) =>
-      contrastProblems(written[index] ?? color, color, index, mode),
-    ),
-    ...distanceProblems(written, colors, mode),
-  ];
-}
-
 function checkCustom(written: readonly string[]): Checked<Palette> {
   const parsed = written.map(toOklch);
   const problems = parsed.flatMap((color, index) =>

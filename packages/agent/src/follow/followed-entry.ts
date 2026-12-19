@@ -17,7 +17,7 @@ export interface Told {
 }
 
 /** What the chat shows when the agent doesn't carry on: how the person makes it go on. */
-export const GO_ON = 'Write "go on" for Dipper to carry on.';
+const GO_ON = 'Write "go on" for Dipper to carry on.';
 
 /** The run's report, labeled with the command it came from, as any tool result is. */
 function reportBlock(run: Followed, report: FollowedEnd["report"]): string {

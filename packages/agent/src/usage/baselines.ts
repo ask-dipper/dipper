@@ -19,7 +19,7 @@ export interface Baselines {
  * Baselines for the conversations that were in storage when the agent opened, each `read` from
  * storage by its ID there.
  */
-export function baselines<Id>(
+function baselines<Id>(
   read: (conversation: Id) => Promise<ConversationUsage | undefined>,
   before: ReadonlyMap<string, Id>,
 ): Baselines {

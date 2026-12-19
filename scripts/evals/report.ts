@@ -67,7 +67,7 @@ function shared(report: Report, baseline: Report): [CaseResult, CaseResult][] {
 }
 
 /** The cases that passed in the baseline and fail now. */
-export function regressions(report: Report, baseline: Report): string[] {
+function regressions(report: Report, baseline: Report): string[] {
   return shared(report, baseline)
     .filter(([now, old]) => passed(old) && !passed(now))
     .map(([now]) => now.name);

@@ -263,7 +263,7 @@ const COMPONENTS = {
 
 // Answers and notes share the same safe links and metric cards. Load the renderer
 // and parser together on first use so even the first render leaves code spans alone.
-export const { View: AnswerMarkdown, preload: loadMarkdown } = onDemand(async () => {
+export const { View: AnswerMarkdown } = onDemand(async () => {
   const [{ Streamdown }] = await Promise.all([import("streamdown"), loadAnswerParser()]);
   return function AnswerText({ text, streaming = false, className }: MarkdownProps): ReactNode {
     return (
@@ -376,9 +376,12 @@ function ActivityCards({ analyses, scripts }: Found): ReactNode {
   );
 }
 
-const UNASKED = "Ran without asking, because you asked for it";
+const UNASKED = "Ran without asking";
 
-/** The mark on a change Dipper made without asking first, since the person had asked for it. */
+/**
+ * The mark on a change Dipper made without asking first: the person had asked for it, or the
+ * conversation is in Approve all. The opened list says which.
+ */
 function Unasked(): ReactNode {
   return (
     <span title={UNASKED} className="inline-flex shrink-0 text-brand">

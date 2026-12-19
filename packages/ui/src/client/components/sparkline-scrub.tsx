@@ -38,7 +38,7 @@ interface Pointer {
 }
 
 /** The index of the day with a value nearest to a fraction of the width, if any has one. */
-export function nearestSpot(spots: readonly Spot[], fraction: number): number | undefined {
+function nearestSpot(spots: readonly Spot[], fraction: number): number | undefined {
   let best: number | undefined;
   let distance = Infinity;
   spots.forEach((spot, index) => {
@@ -142,7 +142,7 @@ interface Size {
 }
 
 /** Where the callout goes in the window: under the pointer, kept inside the window's edges. */
-export function calloutPlace(
+function calloutPlace(
   { clientX, clientY }: Pick<Pointer, "clientX" | "clientY">,
   callout: Size,
   view: Size,

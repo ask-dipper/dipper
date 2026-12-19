@@ -9,7 +9,7 @@ const SECOND = 1000;
 const STEP = 5;
 
 /** How long ago, in words coarse enough to stay still between steps. */
-export function agoInWords(seconds: number): string {
+function agoInWords(seconds: number): string {
   if (seconds < 2 * STEP) {
     return "Updated just now";
   }

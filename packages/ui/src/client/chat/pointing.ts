@@ -5,7 +5,7 @@ import { store } from "../data/store.ts";
 import { isReduced } from "../motion.ts";
 
 /** How long a component stays highlighted, with the words that refer to it. */
-export const HOLD_MS = 3_000;
+const HOLD_MS = 3_000;
 
 /** A component to point at, and the words in the chat that refer to it, when some do. */
 export interface Pointing {

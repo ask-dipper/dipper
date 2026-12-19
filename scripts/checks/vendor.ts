@@ -1,4 +1,4 @@
-// The vendor ratchet. packages/ui/src/vendor/ is skipped by ESLint, clones, and test coverage, so
+// The vendor ratchet. packages/ui/src/vendor/ is skipped by ESLint and clones, so
 // every vendored library must live in its own subfolder with a README.md and stay within the
 // file/line budget in vendor-budget.json. Budgets only ratchet down via `pnpm fix`.
 import { readFileSync, writeFileSync } from "node:fs";

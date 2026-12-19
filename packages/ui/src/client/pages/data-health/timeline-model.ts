@@ -59,7 +59,7 @@ const ms = (iso: string | undefined): number | undefined =>
   iso === undefined ? undefined : Date.parse(iso);
 
 /** The run's bars: its wait in the queue where that was long or isn't over, then the run itself. */
-export function barsOf(run: PastRun, now: number): readonly Bar[] {
+function barsOf(run: PastRun, now: number): readonly Bar[] {
   const queued = Date.parse(run.queuedAt);
   const started = ms(run.startedAt);
   const ended = ms(run.endedAt);

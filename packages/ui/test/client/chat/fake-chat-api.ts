@@ -5,7 +5,7 @@ import type { ChatApi } from "../../../src/client/chat/chat-api.ts";
 import type { ConversationDetail } from "@dipper/agent/browser";
 
 /** A new conversation, with nothing said. */
-export const DETAIL: ConversationDetail = {
+const DETAIL: ConversationDetail = {
   id: "c1",
   title: "",
   createdAt: "2026-11-06T19:00:00.000Z",
@@ -35,8 +35,10 @@ export function fakeChatApi(calls: Partial<ChatApi> = {}): ChatApi {
     images: async () => Promise.resolve(false),
     speeds: async () => Promise.resolve([]),
     thinking: async () => Promise.resolve(undefined),
+    approvals: async () => Promise.resolve(undefined),
     setSpeed: done,
     setThinking: done,
+    setApproval: done,
     list: none,
     create: async () => Promise.resolve(DETAIL),
     get: async () => Promise.resolve(DETAIL),

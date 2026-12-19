@@ -21,7 +21,7 @@ function failed(error: unknown): void {
 }
 
 /** Sends one of an alert's messages to its owner. Rejects when it couldn't be sent. */
-export type Channel = (message: AlertMessage) => Promise<void>;
+type Channel = (message: AlertMessage) => Promise<void>;
 
 /** The channels this stack can send on, by the name an alert keeps (concept/alerts.md#sending). */
 export type Channels = Partial<Record<AlertMessage["alert"]["channel"], Channel>>;
@@ -30,7 +30,7 @@ export type Channels = Partial<Record<AlertMessage["alert"]["channel"], Channel>
  * The email channel: the message as plain text to the alert's owner, through Postmark. The log
  * line says only the kind of message, never the alert's name, its owner, or what its check found.
  */
-export function emailChannel(send: (mail: Mail) => Promise<void>, config: Config): Channel {
+function emailChannel(send: (mail: Mail) => Promise<void>, config: Config): Channel {
   return async (message) => {
     const { timezone } = await readClientConfig(config.repoDir);
     const written = writeMessage(message, { timezone, pagesUrl: pagesUrlOf(config) });
@@ -40,7 +40,7 @@ export function emailChannel(send: (mail: Mail) => Promise<void>, config: Config
 }
 
 /** The channels the stack's settings allow: email where Postmark's token is set. */
-export function channelsOf(config: Config): Channels {
+function channelsOf(config: Config): Channels {
   const email = config.auth?.email;
   return email === undefined
     ? {}

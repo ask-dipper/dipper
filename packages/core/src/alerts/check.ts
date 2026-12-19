@@ -14,7 +14,7 @@ import { TRIGGERED, type AlertQuery, type CheckResult } from "./schema.ts";
  * The query with its date filter worked out for today, in the client's time zone and weeks. One
  * period becomes the time dimension's date range, and anything else becomes filters.
  */
-export function datedQuery(
+function datedQuery(
   context: Pick<Context, "timezone" | "weekStart" | "now">,
   { dates, ...query }: AlertQuery,
 ): QueryInput {

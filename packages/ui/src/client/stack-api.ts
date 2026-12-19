@@ -82,7 +82,7 @@ type Run = <T extends TSchema>(
 ) => Promise<Static<T>>;
 
 /** What a person sets on a new alert. */
-export interface NewAlert {
+interface NewAlert {
   readonly name: string;
   readonly note?: string;
   readonly query: AlertQuery;

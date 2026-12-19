@@ -25,7 +25,7 @@ const isId = (id: string): boolean => /^[1-9]\d*$/.test(id);
  * `conversation` when it exists, `removed` when its owner deleted it, `base` and `delta` for its
  * Dipper info document, and `entry` for each transcript entry, in order.
  */
-export function threadSql(id: string): string {
+function threadSql(id: string): string {
   if (!isId(id)) {
     throw new Error(`A thread ID is a whole number, such as 865, not "${id}".`);
   }
@@ -65,7 +65,7 @@ export function readLocal(dataDir: string, id: string): Row[] {
 }
 
 /** Quotes a word for a POSIX shell. A leading `~/` stays the remote person's home folder. */
-export function shellQuote(word: string): string {
+function shellQuote(word: string): string {
   const quoted = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`;
   return word.startsWith("~/") ? `"$HOME"/${quoted(word.slice(2))}` : quoted(word);
 }
@@ -89,12 +89,12 @@ function sshCommand(host: string, argv: readonly string[]): string[] {
  * The ssh arguments that run the reader's query with sqlite3 on another machine. BatchMode keeps
  * ssh from waiting at a password prompt nobody can answer.
  */
-export function sshArgs(host: string, dataDir: string, id: string): string[] {
+function sshArgs(host: string, dataDir: string, id: string): string[] {
   return sshCommand(host, ["sqlite3", "-readonly", "-json", databaseOf(dataDir), threadSql(id)]);
 }
 
 /** The ssh arguments that run the same read-only query with python3's sqlite3 module. */
-export function pythonSshArgs(host: string, dataDir: string, id: string): string[] {
+function pythonSshArgs(host: string, dataDir: string, id: string): string[] {
   return sshCommand(host, ["python3", "-c", PYTHON_QUERY, databaseOf(dataDir), threadSql(id)]);
 }
 

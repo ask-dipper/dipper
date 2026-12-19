@@ -8,7 +8,7 @@ import { AskInput, checkQuestions } from "../conversations/questions.ts";
 const ASK = "ask";
 
 /** When to ask, which the AI model reads with the tool (concept/chat.md#asking-questions). */
-export const ASK_DESCRIPTION = `Ask all questions together, then stop. Answers arrive next turn. Ask only before hard-to-undo changes, for an unclear target app, hub or channel, for missing build criteria, or when context can't resolve readings with very different numbers. Otherwise state your assumption and proceed. Pick reversible details like chart type and say how to change them. Put the recommended option first, ending in "(Recommended)". Dipper adds "Other".`;
+const ASK_DESCRIPTION = `Ask all questions together, then stop. Answers arrive next turn. Ask only before hard-to-undo changes, for an unclear target app, hub or channel, for missing build criteria, or when context can't resolve readings with very different numbers. Otherwise state your assumption and proceed. Pick reversible details like chart type and say how to change them. Put the recommended option first, ending in "(Recommended)". Dipper adds "Other".`;
 
 export function askTool(): ToolRegistration {
   return defineTool({

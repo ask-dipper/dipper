@@ -18,7 +18,7 @@ type Registry = Pick<
   | "streamSimple"
 >;
 
-export function subscriptionModels(
+function subscriptionModels(
   registry: Registry,
   initial: string,
 ): SupportModels & { readonly ids: string[] } {

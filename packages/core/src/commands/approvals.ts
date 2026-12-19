@@ -115,7 +115,7 @@ export async function removeSummary(
  * names the version ties the Allow to the draft as it was: a change made after it then refuses
  * the publish (concept/commands.md, "The in-app agent asks before a write").
  */
-export function unreadPublish(name: string, input: unknown): string | undefined {
+function unreadPublish(name: string, input: unknown): string | undefined {
   const together = draftsIn(name, input);
   if (together !== undefined) {
     return together
@@ -140,7 +140,7 @@ export function unreadPublish(name: string, input: unknown): string | undefined 
  * person's Allow to the draft as it was: a change someone made after the question then refuses the
  * discard as a conflict, and the draft is kept.
  */
-export function unreadDiscard(name: string, input: unknown): string | undefined {
+function unreadDiscard(name: string, input: unknown): string | undefined {
   if (!discardsAppDraft(name, input) || typeof fieldOf(input, "version") === "number") {
     return undefined;
   }

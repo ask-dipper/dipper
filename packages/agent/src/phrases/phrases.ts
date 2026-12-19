@@ -18,7 +18,7 @@ export interface Phrase {
   readonly reply: string;
 }
 
-export const PHRASES: readonly Phrase[] = [
+const PHRASES: readonly Phrase[] = [
   {
     phrases: ["dark mode"],
     command: "view.set",

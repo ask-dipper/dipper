@@ -16,7 +16,7 @@ const START_AGAIN = "That didn't work. Go back to the app and connect Dipper aga
  * The app's request: the parameters Dipper signed, without any the address picked up on the way,
  * which would break the signature.
  */
-export function signedRequest(search: string): string {
+function signedRequest(search: string): string {
   const params = new URLSearchParams(search);
   const signed = new Set(["sig", "ba_param", ...params.getAll("ba_param")]);
   return new URLSearchParams([...params].filter(([key]) => signed.has(key))).toString();

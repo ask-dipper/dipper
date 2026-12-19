@@ -44,31 +44,3 @@ export function daysKey(range: HomeRange | undefined): string {
   }
   return `${String(range.count)}${range.unit === "week" ? "w" : "m"}${range.current ? "+" : ""}`;
 }
-
-/** A mirror that lasts as long as the process, for tests. */
-export function memoryMirror(): HomeMirror {
-  const tiles = new Map<string, { readonly today: string; readonly tile: MirroredTile }>();
-  let refreshed: string | undefined;
-  const nameOf = ({ metric, range, today }: TileKey) => `${metric} ${daysKey(range)} ${today}`;
-  return {
-    get: async (key) => Promise.resolve(tiles.get(nameOf(key))?.tile),
-    put: async (key, tile) => {
-      tiles.set(nameOf(key), { today: key.today, tile });
-      return Promise.resolve();
-    },
-    prune: async (today) => {
-      for (const [name, kept] of tiles) {
-        if (kept.today < today) {
-          tiles.delete(name);
-        }
-      }
-      return Promise.resolve();
-    },
-    refreshedAt: async () => Promise.resolve(refreshed),
-    markRefreshed: async (at) => {
-      refreshed = at;
-      return Promise.resolve();
-    },
-    close: () => undefined,
-  };
-}

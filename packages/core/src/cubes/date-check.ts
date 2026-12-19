@@ -19,7 +19,7 @@ import {
 import { isDateOnly, timeSqlOf, type DayZone } from "./day-sql.ts";
 
 /** Check January and July because midnight UTC can fall on the day before in just one season. */
-export function behindUtc(timezone: string): boolean {
+function behindUtc(timezone: string): boolean {
   const format = new Intl.DateTimeFormat("en-US", { timeZone: timezone, day: "numeric" });
   return ["2026-01-01T00:00:00Z", "2026-07-01T00:00:00Z"].some(
     (instant) => format.format(new Date(instant)) !== "1",

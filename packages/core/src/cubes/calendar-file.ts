@@ -10,7 +10,7 @@ import type { Located, ModelCube } from "../model/model.ts";
 import { dayStartSql, type DayZone } from "./day-sql.ts";
 
 /** Where the calendar cube goes. */
-export const CALENDAR_FILE = "model/cubes/calendar.yml";
+const CALENDAR_FILE = "model/cubes/calendar.yml";
 
 /** The cube's name, which each dated cube's join names. */
 export const CALENDAR = "calendar";
@@ -74,7 +74,7 @@ FROM (
 }
 
 /** The SQL the calendar cube reads: one row per day, in the warehouse's SQL. */
-export function calendarSql(zone: DayZone): string {
+function calendarSql(zone: DayZone): string {
   return zone.warehouse === "snowflake" ? snowflakeSql(zone) : duckdbSql(zone);
 }
 

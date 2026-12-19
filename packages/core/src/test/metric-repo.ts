@@ -2,13 +2,12 @@
 // Cube that knows its members, and each person's context with somewhere to keep drafts.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Context, Envelope } from "../command.ts";
+import type { Context } from "../command.ts";
 import type { FakeCube } from "../cube/fake.ts";
 import { openDraftStores } from "../commands/draft.ts";
 import type { DraftStores } from "../drafts/stores.ts";
 import { memoryDrafts } from "../drafts/store.ts";
 import { git } from "../repo/git.ts";
-import { runCommand } from "../registry.ts";
 import { clientRepo, contextIn, copyOfRepo } from "../commands/client-repo.ts";
 
 export const ORDERS = `# Acme's orders.
@@ -109,11 +108,11 @@ async function buildRepoWithModel(): Promise<string> {
 }
 
 /** Where each repo's Cube drafts go: beside its files, where the stack's Cube would mount it. */
-export const draftsOf = (repoDir: string): string => join(repoDir, ".cube-drafts");
+const draftsOf = (repoDir: string): string => join(repoDir, ".cube-drafts");
 
 /** All authors in a test repo share its versioned drafts. */
 const kept = new Map<string, DraftStores>();
-export function storesIn(repoDir: string): DraftStores {
+function storesIn(repoDir: string): DraftStores {
   const stores = kept.get(repoDir) ?? openDraftStores(memoryDrafts);
   kept.set(repoDir, stores);
   return stores;
@@ -128,28 +127,5 @@ export function authorIn(fake: FakeCube, email: string, repoDir: string): Contex
   };
 }
 
-/** Drafts the metric, then publishes that draft, as the same person. */
-export async function publishDrafted(draft: unknown, context: Context): Promise<Envelope> {
-  const drafted = await runCommand("metric.draft", draft, context);
-  if (!drafted.ok) {
-    return drafted;
-  }
-  const name = /"name":"([^"]+)"/.exec(JSON.stringify(drafted.result))?.[1];
-  return runCommand("draft.publish", { kind: "metric", name }, context);
-}
-
 export const ordersIn = async (repoDir: string): Promise<string> =>
   readFile(join(repoDir, "model", "cubes", "orders.yml"), "utf8");
-
-/** Cube, once it has loaded the new metric and can run it. */
-export function cubeRuns(fake: FakeCube, name: string): void {
-  fake.members.get("everyone")?.push({ name, kind: "measure" });
-  fake.replies.push({
-    annotation: {
-      measures: { [name]: { title: name, type: "number" } },
-      dimensions: {},
-      timeDimensions: {},
-    },
-    data: [{ [name]: 3 }],
-  });
-}

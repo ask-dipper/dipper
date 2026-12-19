@@ -4,7 +4,7 @@ import { defineDoc, defineDocFamily } from "@earendil-works/pi-durable";
 import { WorkingKey } from "@dipper/core";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { FollowedRun, Speed } from "../browser.ts";
+import { ApprovalMode, FollowedRun, Speed } from "../browser.ts";
 import { AnswerSchema, AskInput } from "./questions.ts";
 
 const Listing = Type.Object({
@@ -38,6 +38,11 @@ const Info = Type.Object({
   routing: Type.Optional(Routing),
   /** True when the person explicitly chose a thinking level in the UI, so the agent won't override or auto-reset it. */
   thinkingPinned: Type.Optional(Type.Boolean()),
+  /**
+   * How the conversation settles a write that asks first. Saved when it is made. One from before
+   * modes has none, and is Auto with a decision model and Manual without (approval-mode.ts).
+   */
+  approval: Type.Optional(ApprovalMode),
 });
 
 export type ConversationInfo = Static<typeof Info>;
@@ -186,6 +191,8 @@ export const Unasked = Type.Object({
   callId: Type.String(),
   line: Type.String(),
   probabilities: Type.Record(Type.String(), Type.Number()),
+  /** The mode that let it run: none on a record from before modes, which was Auto's. */
+  mode: Type.Optional(Type.Union([Type.Literal("auto"), Type.Literal("all")])),
 });
 
 export const Questions = Type.Object({
@@ -233,9 +240,9 @@ export const Questions = Type.Object({
     Type.Array(Type.Object({ text: Type.String(), sets: Type.Array(Answered) })),
   ),
   /**
-   * Writes Dipper let run without asking, since a decision model said the person's own message
-   * asked for them (hooks/auto-allow.ts): the call's ID, the line the chat shows, and the
-   * probability of yes for each question the model answered. Optional, as `running` is.
+   * Writes Dipper let run without asking (hooks/auto-allow.ts): the call's ID, the line the chat
+   * shows, the mode that let it run, and, in Auto, the probability of yes for each question the
+   * decision model answered. Optional, as `running` is.
    */
   unasked: Type.Optional(Type.Array(Unasked)),
   /** Recent notifications. The older unasked field is read only for pre-upgrade history. */

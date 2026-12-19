@@ -8,8 +8,6 @@ import { entryById, type Transcript } from "../content/transcript.ts";
 import { MAX_IMAGE_BYTES, MAX_IMAGES, type Attachment, type ImageRef } from "../browser.ts";
 import { ImagesNotSupported, ImageRefused } from "../errors.ts";
 
-export { ImagesNotSupported, ImageRefused };
-
 /** A stored image, as its owner's browser is sent it. */
 export interface StoredImage {
   readonly mimeType: string;

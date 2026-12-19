@@ -23,7 +23,7 @@ import { useKeyValues, type KeyValue } from "./key-values.ts";
 type Field = KeyForm["fields"][number];
 
 /** Writes the key from the form's values. */
-export type SetKey = (
+type SetKey = (
   source: string,
   values: Readonly<Record<string, string>>,
   confirmed: Pick<KeyForm, "file" | "hosts">,

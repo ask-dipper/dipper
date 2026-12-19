@@ -9,10 +9,5 @@ export function reportSignedOut(): void {
   ended.set(true);
 }
 
-/** Forgets an ended sign-in, as when the person dismisses the prompt, or between tests. */
-export function clearSignedOut(): void {
-  ended.set(false);
-}
-
 /** Whether a command has come back saying the sign-in ended. */
 export const useSignedOut = ended.use;

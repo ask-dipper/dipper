@@ -28,7 +28,7 @@ export interface YesNo {
 /** Why TypeSafe gave no decision. */
 type Undecided = "timeout" | "network" | "http" | "malformed";
 
-export type Decided =
+type Decided =
   | {
       readonly ok: true;
       readonly inputTokens?: number;

@@ -73,7 +73,7 @@ export async function builtInSkills(): Promise<Skill[]> {
 }
 
 /** One built-in skill. Throws if it fails its checks, which its tests prevent. */
-export async function readBuiltIn(folder: string): Promise<Skill> {
+async function readBuiltIn(folder: string): Promise<Skill> {
   const name = basename(folder);
   const { skill, problems } = checkSkill(name, await readFile(join(folder, "SKILL.md"), "utf8"));
   const entries = await readdir(folder, { withFileTypes: true });

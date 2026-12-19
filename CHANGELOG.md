@@ -10,7 +10,15 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Search icons by name and choose from 60 more icons for apps, metrics, and cubes. Upgrade step: none.
 
+- The chat agent no longer changes the thinking level of a conversation started before this release, where it could override a level the person picked and keep it for every later turn.
+
+- Each chat conversation now has an approval mode, chosen from a menu in the chat header: **Manual** asks before every change, **Auto** skips the question when your own messages already asked for the change, and **Approve all** makes changes without asking. Dipper still asks in every mode before deleting warehouse data, changing who gets in, sending anything outside Dipper, or changing a routine. Auto now reads up to 8 of your recent messages, with the agent's message before each, so a request made a few messages back still counts; in Auto these go to TypeSafe. New conversations start in Auto when the workspace has a TypeSafe key and in Manual otherwise. Upgrade step: none.
+
+- Fixed: a custom app's CSS `url()` or `@import`, or `new URL(..., import.meta.url)`, could pull a file from outside the app's folder on the server into its bundle, such as the client's `.env`. The bundler now refuses these, as it already did for imports. Upgrade step: none.
+
 - Added **Document apps** (`document` blocks in `app.yaml`, `app.create` with `document: true`, and `document.block.*` edit ops) with a Notebook inline editor (supporting Notion-style `#`/`##`/`###`, `-`, `1.`, `---`, `**bold**`, `*italic*`, `` `code` ``, `@` inline live metrics, `↑`/`↓` block navigation, progressive `⌘A`, and `⌘Z`/`⌘Y`), **From another app** component browser with live preview and hand-edit formatting, inline **Ask Dipper** block authoring (passing exact block/component target context and Document rules to chat), Reader mode with a section outline, and Present mode for stepping through sections. Editors can create a blank document from **New app → Document** (or **New document** without chat). Upgrade step: none.
+
+- The shorter `app.edit` overview still lists every operation. Use `dipper help app.edit --op <op>` for its fields and an example. Upgrade step: none.
 
 - The guide lists “Build and use a custom app” under Apps and spreadsheets. Chat describes custom app steps in plain words instead of showing command names. Upgrade step: none.
 

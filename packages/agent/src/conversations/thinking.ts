@@ -9,8 +9,6 @@ import type { ThinkingOptions } from "../browser.ts";
 import { ThinkingLevelRefused } from "../errors.ts";
 import { InfoDoc, type RoutingRecord } from "./docs.ts";
 
-export { ThinkingLevelRefused };
-
 const context = BACKGROUND_CONTEXT;
 
 /** The thinking levels the model supports, or `["off"]` when the model isn't in pi-ai's catalog. */
@@ -104,7 +102,9 @@ export async function adjustConversationThinking(
   level: ThinkingLevel,
 ): Promise<AdjustThinkingResult> {
   const info = await harness.snapshot(InfoDoc, conversation.id, context);
-  if (info?.thinkingPinned === true) {
+  // As in resetUnpinnedThinking: a conversation from before pinning was recorded may hold the
+  // person's own choice, and nothing would reset a change made here.
+  if (info?.thinkingPinned !== false) {
     return { ok: false, reason: "pinned" };
   }
   const { model } = await conversation.agent(context);

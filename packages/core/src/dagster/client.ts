@@ -72,7 +72,7 @@ function askAt(url: string): Ask {
 }
 
 /** Lists and starts the loads at `url`, such as http://127.0.0.1:3000. */
-export function dagsterLoads(url: string, readJobs?: ReadJobs): LoadRunner {
+function dagsterLoads(url: string, readJobs?: ReadJobs): LoadRunner {
   return loadsThrough(askAt(url), readJobs);
 }
 
@@ -101,12 +101,12 @@ function checkJob(url: string, name: string): Omit<DbtChecks, "rules"> {
  * The checks of dbt drafts on the Dagster at `url`: Pipelines' dbt_check job, and its dbt_rules
  * job, which runs only the model checks.
  */
-export function dagsterChecks(url: string): DbtChecks {
+function dagsterChecks(url: string): DbtChecks {
   return { ...checkJob(url, CHECK_JOB), rules: checkJob(url, RULES_JOB) };
 }
 
 /** The checks of pipe drafts that Pipelines' source_check job runs on the Dagster at `url`. */
-export function dagsterPipeChecks(url: string): PipeChecks {
+function dagsterPipeChecks(url: string): PipeChecks {
   const ask = askAt(url);
   return {
     start: async ({ ref, name, tags }, signal) => {
@@ -127,7 +127,7 @@ export function dagsterPipeChecks(url: string): PipeChecks {
 }
 
 /** Pipelines' lookup jobs on the Dagster at `url`, such as the one that lists a spreadsheet's tabs. */
-export function dagsterLookups(url: string): Lookups {
+function dagsterLookups(url: string): Lookups {
   const ask = askAt(url);
   return {
     start: async (name, settings, tags, signal) => {
@@ -189,7 +189,7 @@ export function dagsterRuns(url: string): Runs {
 }
 
 /** The history loads of the loads of the Dagster at `url`: its backfills of their days. */
-export function dagsterHistory(url: string, readJobs?: ReadJobs): LoadHistories {
+function dagsterHistory(url: string, readJobs?: ReadJobs): LoadHistories {
   const ask = askAt(url);
   return historiesThrough(url, ask, async (load, signal) =>
     startableLoad(ask, load, await readJobs?.(), signal),

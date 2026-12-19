@@ -247,7 +247,7 @@ export function availableCommands(all: readonly Command[], context: CatalogConte
 }
 
 /** Each group the person can use, with one line about it, in the order commands are listed. */
-export function commandGroups(
+function commandGroups(
   all: readonly Command[],
   context: Context,
 ): { group: string; about: string }[] {
@@ -258,7 +258,7 @@ export function commandGroups(
 }
 
 /** Every command the person may run from this surface, each with the first sentence about it. */
-export function commandLines(
+function commandLines(
   all: readonly Command[],
   context: CatalogContext,
 ): { name: string; about: string }[] {

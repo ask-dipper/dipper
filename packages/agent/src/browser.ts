@@ -283,6 +283,18 @@ export const Speed = Type.Union([
 ]);
 export type Speed = Static<typeof Speed>;
 
+/**
+ * How a conversation settles a write that asks first (concept/commands.md): Manual
+ * asks the person every time, Auto lets a decision model spare the question when the person's own
+ * recent messages asked for the write, and Approve all runs every write that may run unasked.
+ */
+export const ApprovalMode = Type.Union([
+  Type.Literal("manual"),
+  Type.Literal("auto"),
+  Type.Literal("all"),
+]);
+export type ApprovalMode = Static<typeof ApprovalMode>;
+
 /** Whether the chat is set up, and whether its AI model reads images. */
 export const ChatStatus = Type.Object({
   available: Type.Boolean(),
@@ -293,6 +305,10 @@ export const ChatStatus = Type.Object({
   /** The speeds the person can choose for a new conversation, slowest first. Omitted for no choice. */
   speeds: Type.Optional(Type.Array(Speed, { minItems: 2 })),
   thinking: Type.Optional(ThinkingOptions),
+  /** The approval modes a new conversation can have, with the one it starts in. */
+  approvals: Type.Optional(
+    Type.Object({ default: ApprovalMode, modes: Type.Array(ApprovalMode, { minItems: 2 }) }),
+  ),
 });
 export type ChatStatus = Static<typeof ChatStatus>;
 
@@ -321,8 +337,9 @@ export const HistoryItem = Type.Union([
     callId: Type.String(),
     tool: Type.String(),
     /**
-     * Set when Dipper let this write run without asking, since the person's own message asked for
-     * it: what the chat says of it, such as "Ran without asking: Rename Weekly sales".
+     * Set when Dipper let this write run without asking, in Auto since the person's own messages
+     * asked for it, or in Approve all: what the chat says of it, such as "Ran without asking:
+     * Rename Weekly sales" or "Ran in Approve all: Rename Weekly sales".
      */
     unasked: Type.Optional(Type.String()),
   }),
@@ -352,6 +369,10 @@ export const ConversationDetail = Type.Object({
   speed: Type.Optional(Speed),
   /** The speeds the conversation's model offers, slowest first. Omitted when there is no choice. */
   speeds: Type.Optional(Type.Array(Speed, { minItems: 2 })),
+  /** The approval mode in force for the conversation's writes. */
+  approval: Type.Optional(ApprovalMode),
+  /** The approval modes the conversation can have. */
+  approvals: Type.Optional(Type.Array(ApprovalMode, { minItems: 2 })),
   /** Omitted when the conversation's model has no thinking level choice. */
   thinking: Type.Optional(ThinkingLevel),
   /** The thinking levels the conversation's model supports. Omitted when there is no choice. */

@@ -29,7 +29,7 @@ function jsonOf(text: string): unknown {
  * A value as the card shows it: a JSON list or object indented, when reading it again loses
  * nothing, such as a number's trailing zero; any other text as it is.
  */
-export function fullValueOf(text: string): { text: string; json: boolean } {
+function fullValueOf(text: string): { text: string; json: boolean } {
   const parsed = /^[[{]/u.test(text) ? jsonOf(text) : undefined;
   if (parsed === undefined || JSON.stringify(parsed) !== text) {
     return { text, json: false };

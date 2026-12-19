@@ -12,7 +12,7 @@ import { useCurrent } from "../data/current.ts";
 import { NoteIcon } from "../context/controls.tsx";
 
 const Evidence = createContext<ReadonlyMap<string, Source>>(new Map());
-export const sourceApi = {
+const sourceApi = {
   read: async (keys: string[], signal: AbortSignal): Promise<Source[]> =>
     run("note.citations", { keys }, Sources, signal),
 };

@@ -278,7 +278,7 @@ function buildPlain(table: FoundTable, asked: MartRowsQuery): SampleQuery {
   return sampleQuery(sql, selected, asked);
 }
 
-export function buildMartRowsQuery(table: FoundTable, asked: MartRowsQuery): SampleQuery {
+function buildMartRowsQuery(table: FoundTable, asked: MartRowsQuery): SampleQuery {
   if (asked.groupBy !== undefined && asked.columns !== undefined) {
     throw new CommandError("invalid_input", "Use group_by or columns, not both.");
   }

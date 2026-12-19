@@ -38,7 +38,7 @@ const Profile = Type.Object({
   lakeMoves: Type.Optional(Type.Boolean()),
 });
 
-export async function remoteContext(workspace: Workspace, email: string): Promise<Remote> {
+async function remoteContext(workspace: Workspace, email: string): Promise<Remote> {
   const value = await workspace.post("__profile", {});
   if (
     !Value.Check(Profile, value) ||
@@ -170,7 +170,7 @@ async function remotePreview(
 }
 
 /** A code run with several changes shows only their names. The other questions include details. */
-export async function writePreview(
+async function writePreview(
   as: Context | Remote,
   name: string,
   input: unknown,

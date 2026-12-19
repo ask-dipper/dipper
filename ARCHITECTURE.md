@@ -180,9 +180,9 @@ command runs:
 
 ```mermaid
 flowchart LR
-  tool(["The AI model asks<br/>for a write"]) --> judge{"Did the person's own<br/>message ask for this?<br/><i>hooks/auto-allow.ts</i>"}
-  judge -- clearly yes --> run["Dipper runs the call it kept,<br/>once, as the person"]
-  judge -- not sure --> ask["Ask the person<br/>'Archive Weekly sales?'"]
+  tool(["The AI model asks<br/>for a write"]) --> judge{"Does the conversation's<br/>approval mode let it<br/>run unasked?<br/><i>hooks/auto-allow.ts</i>"}
+  judge -- "Approve all, or Auto and<br/>the person clearly asked" --> run["Dipper runs the call it kept,<br/>once, as the person"]
+  judge -- "Manual, or not sure" --> ask["Ask the person<br/>'Archive Weekly sales?'"]
   ask -- yes --> run
   ask -- no, or a new message --> none(["Nothing runs"])
   run --> starts{"Did it start<br/>a run in Dagster?"}
@@ -416,9 +416,8 @@ Node's string limit. Follow `sendDataset` in [commands.ts](packages/server/src/c
 to `downloadDataset` in the registry. It shares `call` and `checkedCall` with ordinary commands
 and streams the [export.dataset](packages/core/src/commands/datasets.ts) result in pieces.
 
-For a complete example, follow `load.start` into [loads.ts](packages/core/src/commands/loads.ts)
-and [its tests](packages/core/src/commands/loads.test.ts). To trace a versioned draft through
-publication, start with the kinds in [draft.ts](packages/core/src/commands/draft.ts) and their
+For a complete example, follow `load.start` into [loads.ts](packages/core/src/commands/loads.ts).
+To trace a versioned draft through publication, start with the kinds in [draft.ts](packages/core/src/commands/draft.ts) and their
 [shared steps](packages/core/src/drafts/kind.ts). [Acme](fixtures/client/context.md) is the
 example client in `fixtures/client`.
 

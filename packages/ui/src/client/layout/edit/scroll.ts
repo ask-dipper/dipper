@@ -6,7 +6,7 @@ import { useEffect } from "react";
 const EDGE_PX = 56;
 
 /** How far to scroll in one frame with the pointer at `y`: faster the nearer the edge it is. */
-export function scrollSpeed(y: number, height: number): number {
+function scrollSpeed(y: number, height: number): number {
   if (y < EDGE_PX) {
     return -(EDGE_PX - y) / 3;
   }

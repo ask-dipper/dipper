@@ -1,5 +1,6 @@
 import type {
   Answer,
+  ApprovalMode,
   ChatStatus,
   ConversationSummary,
   Speed,
@@ -31,6 +32,15 @@ export interface ThinkingControl {
   readonly levels: readonly ThinkingLevel[];
   readonly disabled: boolean;
   readonly select: (level: ThinkingLevel) => void;
+}
+
+/** How the conversation's writes are approved (concept/commands.md). */
+export interface ApprovalControl {
+  readonly mode: ApprovalMode;
+  /** The modes the workspace offers, most careful first. */
+  readonly modes: readonly ApprovalMode[];
+  readonly disabled: boolean;
+  readonly select: (mode: ApprovalMode) => void;
 }
 
 export interface RoutineBusy {
@@ -74,6 +84,7 @@ export interface ChatController {
   readonly speed?: SpeedControl | undefined;
   readonly model?: ModelControl | undefined;
   readonly thinking?: ThinkingControl | undefined;
+  readonly approval?: ApprovalControl | undefined;
   readonly routines?: RoutineController | undefined;
   /** Sends a message. */
   readonly send: Send;

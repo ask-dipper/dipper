@@ -9,7 +9,7 @@ interface Watcher {
   readonly close: () => Promise<void>;
 }
 
-export async function watchConversation(agent: Agent, email: string, id: string): Promise<Watcher> {
+async function watchConversation(agent: Agent, email: string, id: string): Promise<Watcher> {
   let ready = Promise.withResolvers<undefined>();
   let closed = false;
   const isClosed = (): boolean => closed;

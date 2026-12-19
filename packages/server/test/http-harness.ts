@@ -43,28 +43,3 @@ export async function call(port: number, path: string, options: CallOptions = {}
     req.end(body === undefined || typeof body === "string" ? body : JSON.stringify(body));
   });
 }
-
-export interface JsonCallOptions extends CallOptions {
-  /** The person the picker acts as, named in the query as `as`. */
-  readonly as?: string;
-}
-
-export interface JsonReply {
-  readonly status: number;
-  /** The reply's body, parsed. An empty reply has none. */
-  readonly body: unknown;
-}
-
-/** Calls the server as `call` does, as the person if one is named, and reads the reply as JSON. */
-export async function callJson(
-  port: number,
-  path: string,
-  options: JsonCallOptions = {},
-): Promise<JsonReply> {
-  const { as, ...rest } = options;
-  const query =
-    as === undefined ? "" : `${path.includes("?") ? "&" : "?"}as=${encodeURIComponent(as)}`;
-  const reply = await call(port, path + query, rest);
-  const body: unknown = reply.body === "" ? undefined : JSON.parse(reply.body);
-  return { status: reply.status, body };
-}

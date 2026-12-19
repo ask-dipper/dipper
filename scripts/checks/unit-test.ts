@@ -4,7 +4,7 @@
 //
 // CI runs it with `--ci` (check.yml). A push to main is compared with the last commit that passed
 // there, and runs the same selection when it changed only source and docs. Any other change, and
-// the nightly run, runs every test and measures coverage: the import graph misses any file a test reads
+// the nightly run, runs every test: the import graph misses any file a test reads
 // without importing it. `--all` does the same whatever changed, as CI does before a release.
 import { availableParallelism } from "node:os";
 import { existsSync, readdirSync } from "node:fs";
@@ -25,13 +25,10 @@ const EVERY_TEST_LOADS = new Set([
   "packages/ui/test/client/setup.ts",
 ]);
 
-// A change to the runner or its instrumentation must exercise the full CI path.
+// A change to the runner must exercise the full CI path.
 const FULL_RUN = new Set([
   ...EVERY_TEST_LOADS,
-  "scripts/test/coverage.ts",
   "scripts/test/stubs.ts",
-  "scripts/checks/coverage.ts",
-  "scripts/checks/coverage-report.ts",
   "scripts/checks/run-tests.ts",
   "scripts/checks/unit-test.ts",
   "scripts/checks/test-files.ts",
@@ -119,11 +116,12 @@ if (import.meta.main) {
   const changed = ci && pushedFrom() === undefined ? undefined : changedSinceBase();
   const { unit } = testGroups(repoFiles());
   if (all || (ci && needsEveryTest(changed))) {
-    console.log("Every unit test runs, with coverage.");
-    const { runWithCoverage } = await import("./coverage.ts");
-    runWithCoverage(
+    console.log("Every unit test runs.");
+    const shard = process.argv.find((arg) => arg.startsWith("--shard="));
+    process.exitCode = runTests(
       unit,
-      process.argv.find((arg) => arg.startsWith("--shard=")),
+      ci ? availableParallelism() : 3,
+      shard === undefined ? [] : [shard],
     );
   } else {
     const tests = await related(unit, changed ?? []);

@@ -5,8 +5,6 @@ import { offered } from "./commands.ts";
 import { writePreview as hostedPreview } from "../write-preview.ts";
 import type { PreviewReply } from "./context.ts";
 
-export { writePreview } from "./context.ts";
-
 const Change = Type.Object({ name: Type.String(), input: Type.Object({}) });
 
 /** Check the call against the current person's chat commands before revealing any names. */

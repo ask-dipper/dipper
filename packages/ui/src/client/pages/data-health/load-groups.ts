@@ -5,7 +5,7 @@ import { isScheduled, type LoadList } from "@dipper/core/browser";
 
 type OneLoad = LoadList["loads"][number];
 type Run = NonNullable<OneLoad["lastRun"]>;
-export type Connector = NonNullable<OneLoad["connector"]>;
+type Connector = NonNullable<OneLoad["connector"]>;
 
 /** A group of one connector's (or one named connection's) loads, those with a schedule on first. */
 export interface LoadGroup {

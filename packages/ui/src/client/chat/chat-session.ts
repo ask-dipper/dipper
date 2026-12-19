@@ -5,6 +5,7 @@ import type {
   Answer,
   ChatStatus,
   PageContext,
+  ApprovalMode,
   Speed,
   ThinkingLevel,
   ThinkingOptions,
@@ -15,6 +16,7 @@ import { readKept, writeKept } from "../browser/stored.ts";
 import type {
   ModelControl,
   RoutineController,
+  ApprovalControl,
   SpeedControl,
   ThinkingControl,
 } from "./chat-controller.ts";
@@ -60,6 +62,7 @@ interface ChatSessionSnapshot {
   readonly speed: SpeedControl | undefined;
   readonly model: ModelControl | undefined;
   readonly thinking: ThinkingControl | undefined;
+  readonly approval: ApprovalControl | undefined;
   readonly routines: RoutineController;
   readonly retry: (() => void) | undefined;
 }
@@ -124,16 +127,18 @@ function createOptionsOf(
   view: ChatView,
   fresh: boolean,
   modelDefault: ThinkingLevel | undefined,
-): { readonly speed?: Speed; readonly thinking?: ThinkingLevel } | undefined {
-  const speed = fresh ? "standard" : (view.speed ?? "standard");
-  const thinking = fresh ? modelDefault : (view.thinking ?? modelDefault);
-  if (speed === "standard" && thinking === undefined) {
-    return undefined;
-  }
-  return {
+):
+  | { readonly speed?: Speed; readonly thinking?: ThinkingLevel; readonly approval?: ApprovalMode }
+  | undefined {
+  // A fresh chat ignores what the last one was set to. An approval mode left out starts the
+  // conversation in the workspace's own default.
+  const { speed = "standard", thinking = modelDefault, approval } = fresh ? {} : view;
+  const options = {
     ...(speed === "standard" ? {} : { speed }),
     ...(thinking === undefined ? {} : { thinking }),
+    ...(approval === undefined ? {} : { approval }),
   };
+  return Object.keys(options).length === 0 ? undefined : options;
 }
 
 function historyPersonMessage(history: ChatView["history"]): Message | undefined {
@@ -220,6 +225,8 @@ class SessionState {
   preferred: string | undefined;
   thinkingDefaults: ThinkingOptions | undefined = undefined;
   thinkingSaving = false;
+  approvalDefaults: ChatStatus["approvals"] = undefined;
+  approvalSaving = false;
 
   readonly routines: ChatRoutines;
 
@@ -236,6 +243,7 @@ class SessionState {
   readonly retryAction: () => void;
   readonly cycleSpeed: () => void;
   readonly selectThinking: (next: ThinkingLevel) => void;
+  readonly selectApproval: (next: ApprovalMode) => void;
   constructor({ api, refreshConversations = () => undefined, host = {} }: ChatSessionOptions) {
     this.api = api;
     this.refreshConversations = refreshConversations;
@@ -280,6 +288,9 @@ class SessionState {
       if (active !== undefined && next !== active.level) {
         this.applyThinking(next);
       }
+    };
+    this.selectApproval = (next) => {
+      this.applyApproval(next);
     };
     this.routines = new ChatRoutines({
       api,
@@ -399,6 +410,15 @@ class SessionState {
             disabled: this.thinkingSaving || this.view.starting === true,
             select: this.selectThinking,
           };
+    const chosen = this.activeApproval();
+    const approval: ApprovalControl | undefined =
+      chosen === undefined
+        ? undefined
+        : {
+            ...chosen,
+            disabled: this.approvalSaving || this.view.starting === true,
+            select: this.selectApproval,
+          };
     const routines = this.routines.snapshot(current);
     const retry =
       this.view.canResend === true && lastMessage(this.view) !== undefined
@@ -410,9 +430,23 @@ class SessionState {
       speed,
       model: this.modelControl(),
       thinking,
+      approval,
       routines,
       retry,
     };
+  }
+
+  /**
+   * The mode in force and the modes to offer: the shown conversation's, or a new conversation's
+   * before it exists, which starts in the workspace's default unless the person picked another.
+   */
+  private activeApproval():
+    { readonly mode: ApprovalMode; readonly modes: readonly ApprovalMode[] } | undefined {
+    const { conversation, approval, approvals } = this.view;
+    const defaults = this.approvalDefaults;
+    const mode = approval ?? (conversation === undefined ? defaults?.default : undefined);
+    const modes = (conversation === undefined ? undefined : approvals) ?? defaults?.modes;
+    return mode === undefined || modes === undefined ? undefined : { mode, modes };
   }
 
   /** The speeds to offer: the shown conversation's, or a new conversation's before it exists. */
@@ -444,6 +478,12 @@ class SessionState {
         this.emit();
       });
     }
+    void settle(this.api.approvals()).then((read) => {
+      if (!this.disposed && read.state === "loaded") {
+        this.approvalDefaults = read.value;
+        this.emit();
+      }
+    });
     void settle(this.api.thinking()).then((read) => {
       if (!this.disposed && !this.models && read.state === "loaded") {
         this.thinkingDefaults = read.value;
@@ -708,6 +748,8 @@ class SessionState {
     void spec
       .save(conversation, next)
       .then(saved, (error: unknown) => {
+        // The save may have landed, or another tab may have changed the setting: show what holds.
+        this.readCurrent(conversation);
         this.dispatch({
           type: "failed",
           conversation,
@@ -732,6 +774,25 @@ class SessionState {
         isSaving: () => this.speedSaving,
         setSaving: (saving) => {
           this.speedSaving = saving;
+        },
+      },
+      next,
+    );
+  }
+
+  private applyApproval(next: ApprovalMode): void {
+    const active = this.activeApproval();
+    if (active === undefined || next === active.mode || !active.modes.includes(next)) {
+      return;
+    }
+    this.applySetting(
+      {
+        label: "the approval mode",
+        save: this.api.setApproval,
+        actionOf: (conversation, approval) => ({ type: "approval", conversation, approval }),
+        isSaving: () => this.approvalSaving,
+        setSaving: (saving) => {
+          this.approvalSaving = saving;
         },
       },
       next,

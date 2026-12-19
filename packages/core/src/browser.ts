@@ -3,8 +3,7 @@
 // keeps the same browser API. dependency-cruiser.config.js enforces the Node-free boundary.
 export { DynamicSummaryResult } from "./apps/summary-result.ts";
 export { CommandEnvelope } from "./command-envelope.ts";
-export { Audience, audienceText, onlyMe } from "./library/share-schema.ts";
-export { SkillDetail } from "./skills/personal-schema.ts";
+export { Audience, audienceText } from "./library/share-schema.ts";
 export { searchDocs } from "./guide/search.ts";
 export { Overview as ContextOverview, Wording as ContextWording } from "./notes/overview-schema.ts";
 export {
@@ -345,7 +344,6 @@ export {
   type CalendarRequest,
   type CalendarEdit,
   type CalendarWindow,
-  type Calendar,
   type CalendarTiming,
 } from "./loads/calendar.ts";
 export {
@@ -370,7 +368,6 @@ export { TrimPreview, TrimStatus } from "./loads/history-trim.ts";
 export { loadTitle, scheduleTitle } from "./loads/titles.ts";
 export { placeOfLoad } from "./loads/listable.ts";
 export { OneRun, RunCanceled, RunHistory } from "./loads/run-reader.ts";
-export { withinHistory } from "./dagster/run-window.ts";
 export { CadenceSet, cadenceAdvice, cadenceInWords } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";
 export { runsAt } from "./sources/schedule-observation.ts";
@@ -426,7 +423,7 @@ export {
   styleOf,
   type Formats,
 } from "@dipper/contracts";
-export { says, saysQuoted, VALUE_TAG } from "./chat/number-tags.ts";
+export { saysQuoted, VALUE_TAG } from "./chat/number-tags.ts";
 export { ThinkingLevel } from "./chat/thinking.ts";
 export { parseCsv, SEED_FILE_CAP } from "./dbt/seed-csv.ts";
 export {
