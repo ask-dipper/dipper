@@ -81,6 +81,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "app.draft.undo": ["Undid an app draft change", "Undoing an app draft change"],
   "app.list": ["Listed the apps", "Listing the apps"],
   "app.get": READ_APP,
+  "app.filters": ["Read dashboard filters", "Reading dashboard filters"],
   "app.check": ["Checked what an app shows", "Checking what an app shows"],
   "app.recent": ["Read your recent apps", "Reading your recent apps"],
   "pin.list": ["Read your pinned apps", "Reading your pinned apps"],

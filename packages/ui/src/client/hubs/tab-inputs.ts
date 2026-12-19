@@ -2,7 +2,15 @@
 // input it replaces: the tab's filter bar shows the hub's control, and the app's datasets read its
 // value. The URL holds each filter by the hub's name for it, so the values carry across tabs,
 // beside the values of the app's own inputs.
-import { ALL, type App, type HubFilter, type HubTab, type Input } from "@dipper/core/browser";
+import {
+  ALL,
+  parseInput,
+  type Weekday,
+  type App,
+  type HubFilter,
+  type HubTab,
+  type Input,
+} from "@dipper/core/browser";
 import type { Inputs } from "../api.ts";
 import { inputLabel } from "../inputs/label.ts";
 
@@ -45,40 +53,54 @@ function control(name: string, filter: HubFilter, own: Input | undefined): Input
   };
 }
 
-export function tabInputs(app: App, filters: Filters, tab: HubTab): TabInputs {
+export function tabInputs(app: App, filters: Filters, tab: HubTab, weekStart: Weekday): TabInputs {
   const own = app.inputs ?? {};
-  // In the hub's order, so the bar reads the same on every tab.
-  const bound = Object.keys(filters).flatMap((filter) => {
-    const input = tab.inputs[filter];
-    return input === undefined ? [] : [{ filter, input }];
-  });
-  const replaced = new Set(bound.map(({ input }) => input));
-  const kept = Object.entries(own).filter(
-    ([name]) => !replaced.has(name) && !Object.hasOwn(filters, name),
+  const filterOf = new Map(Object.entries(tab.inputs).map(([filter, input]) => [input, filter]));
+  const protectedInputs = Object.entries(own).filter(
+    ([name, input]) => filterOf.has(name) && input.locked === true,
   );
-  const shared = bound.flatMap(({ filter, input }): [string, Input][] => {
-    const definition = filters[filter];
-    return definition === undefined ? [] : [[input, control(filter, definition, own[input])]];
+  const kept = Object.entries(own).filter(
+    ([name]) => !filterOf.has(name) && !Object.hasOwn(filters, name),
+  );
+  const defaults: Record<string, unknown> = {};
+  const shared = Object.entries(filters).flatMap(([filter, definition]): [string, Input][] => {
+    const name = tab.inputs[filter];
+    if (name === undefined) {
+      return [];
+    }
+    const input = own[name];
+    if (!input || input.locked === true) {
+      return [];
+    }
+    const field = control(filter, definition, input);
+    const start = parseInput(app, name, input, startOf(definition), weekStart);
+    if (!start.ok) {
+      // A hub may start at All while this tab requires a selection.
+      return [[name, { ...input, label: inputLabel(filter, definition) }]];
+    }
+    defaults[name] = start.value;
+    return [[name, input.required === true ? { ...field, required: true } : field]];
   });
-  const filterOf = new Map(bound.map(({ filter, input }) => [input, filter]));
+  const urlName = (input: string) => filterOf.get(input) ?? input;
   return {
-    app: { ...app, inputs: Object.fromEntries([...shared, ...kept]) },
+    app: { ...app, inputs: Object.fromEntries([...shared, ...protectedInputs, ...kept]) },
     shape: { inputs: { ...filters, ...Object.fromEntries(kept) } },
     valuesOf: (url) => {
-      const values: Record<string, unknown> = {};
-      for (const { filter, input } of bound) {
-        const definition = filters[filter];
-        if (definition !== undefined) {
-          values[input] = Object.hasOwn(url, filter) ? url[filter] : startOf(definition);
-        }
-      }
-      for (const [name] of kept) {
-        if (Object.hasOwn(url, name)) {
-          values[name] = url[name];
+      const values: Record<string, unknown> = { ...defaults };
+      // A URL can be valid for the hub but not for a grouped or SQL binding on this tab.
+      for (const [name] of [...shared, ...kept]) {
+        const key = urlName(name);
+        const input = own[name];
+        if (
+          input &&
+          Object.hasOwn(url, key) &&
+          parseInput(app, name, input, url[key], weekStart).ok
+        ) {
+          values[name] = url[key];
         }
       }
       return values;
     },
-    urlName: (input) => filterOf.get(input) ?? input,
+    urlName,
   };
 }

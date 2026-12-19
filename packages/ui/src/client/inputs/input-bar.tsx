@@ -1,13 +1,18 @@
 // The app's input controls, above its layout. Each change goes into the URL, and the datasets
 // that read the input run again.
-import { DateRangeValue, type App, type Input } from "@dipper/core/browser";
+import { DateRangeValue, FilterChoice, type App, type Input } from "@dipper/core/browser";
 import { useCallback, type ReactNode } from "react";
 import { Value } from "typebox/value";
 import { useLoad } from "../data/load.ts";
 import { inputId, useReportDrawn } from "../data/ready.tsx";
+import { useSearch } from "../navigation/location.tsx";
 import { usePage } from "../page.ts";
 import { DateRangeControl } from "./date-range-control.tsx";
 import { CommitInput, PILL, PillChoice, PillName } from "./fields.tsx";
+import { useCoverage } from "./coverage.tsx";
+import { summary } from "./filter-state.ts";
+import { FilterControl } from "./filter-control.tsx";
+import { MappingBar } from "./card-mapping.tsx";
 import { MultipleChoice } from "./multiple-choice.tsx";
 import { inputLabel } from "./label.ts";
 
@@ -16,7 +21,43 @@ interface InputBarProps {
   readonly onChange: (name: string, value: unknown) => void;
 }
 
+export function StaleChoice(): ReactNode {
+  return (
+    <span role="status" className="text-xs text-fg-3">
+      An older filter choice no longer applies. Using the saved default.
+    </span>
+  );
+}
+
 export function InputBar({ app, onChange }: InputBarProps): ReactNode {
+  const { inputs } = usePage();
+  const coverage = useCoverage();
+  const search = new URLSearchParams(useSearch());
+  const entries = Object.entries(app.inputs ?? {});
+  if (coverage) {
+    return (
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {entries.some(([name]) => search.has(name) && !Object.hasOwn(inputs, name)) ? (
+          <StaleChoice />
+        ) : null}
+        {coverage.mapping ? <MappingBar mapping={coverage.mapping} /> : null}
+        {entries.map(([name, input]) => (
+          <FilterControl
+            key={name}
+            input={input}
+            name={name}
+            value={
+              Object.hasOwn(inputs, name) ? inputs[name] : (input.rule ?? input.default ?? null)
+            }
+            onChange={onChange}
+          />
+        ))}
+      </div>
+    );
+  }
+  return <HubInputs app={app} onChange={onChange} />;
+}
+function HubInputs({ app, onChange }: InputBarProps) {
   const { inputs } = usePage();
   const entries = Object.entries(app.inputs ?? {});
   if (entries.length === 0) {
@@ -25,17 +66,31 @@ export function InputBar({ app, onChange }: InputBarProps): ReactNode {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       {entries.map(([name, input]) => {
-        const value = Object.hasOwn(inputs, name) ? inputs[name] : input.default;
+        const value = Object.hasOwn(inputs, name) ? inputs[name] : (input.rule ?? input.default);
+        if (input.locked === true) {
+          return <ReadOnlyInput key={name} name={name} input={input} value={value} />;
+        }
+        if (
+          input.required === true ||
+          input.rule ||
+          value === "" ||
+          Value.Check(FilterChoice, value)
+        ) {
+          return (
+            <FilterControl key={name} input={input} name={name} value={value} onChange={onChange} />
+          );
+        }
         return (
-          <InputControl
-            key={name}
-            name={name}
-            input={input}
-            value={value ?? null}
-            onChange={(next) => {
-              onChange(name, next);
-            }}
-          />
+          <div key={name} className="flex min-w-0 max-w-full items-center">
+            <InputControl
+              name={name}
+              input={input}
+              value={value ?? null}
+              onChange={(next) => {
+                onChange(name, next);
+              }}
+            />
+          </div>
         );
       })}
     </div>
@@ -47,6 +102,16 @@ interface ControlProps {
   readonly input: Input;
   readonly value: unknown;
   readonly onChange: (value: unknown) => void;
+}
+
+function ReadOnlyInput({ name, input, value }: Omit<ControlProps, "onChange">) {
+  useReportDrawn(inputId(name), true);
+  return (
+    <span className={PILL}>
+      <PillName>{inputLabel(name, input)}</PillName>
+      {summary(input, value)}
+    </span>
+  );
 }
 
 export function InputControl({ name, input, value, onChange }: ControlProps): ReactNode {
@@ -111,6 +176,7 @@ function SelectControl({ name, input, value, onChange }: SelectProps) {
       <MultipleChoice
         label={label}
         value={value}
+        segments={input.segments === true}
         options={list}
         loading={load.state === "loading"}
         onChange={onChange}

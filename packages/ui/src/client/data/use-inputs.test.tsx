@@ -17,7 +17,7 @@ const app: App = {
 describe("useInputs", () => {
   it("puts a change in the URL, where a cleared input is empty", () => {
     window.history.replaceState(null, "", "/apps/sales?channel=online");
-    const { result } = renderHook(() => useInputs(app));
+    const { result } = renderHook(() => useInputs(app, "monday"));
     act(() => {
       result.current[1]("range", null);
     });
@@ -27,7 +27,7 @@ describe("useInputs", () => {
 
   it("sets several inputs as one step, as the agent's view changes do", () => {
     window.history.replaceState(null, "", "/apps/sales?channel=online");
-    const { result } = renderHook(() => useInputs(app));
+    const { result } = renderHook(() => useInputs(app, "monday"));
     const steps = window.history.length;
     act(() => {
       result.current[2]({ channel: "wholesale", target: 5, unknown: 1 });
@@ -39,7 +39,7 @@ describe("useInputs", () => {
   it("given report, keeps values out of the URL and reports each change instead", () => {
     window.history.replaceState(null, "", "/apps/sales?channel=online");
     const report = vi.fn();
-    const { result } = renderHook(() => useInputs(app, report));
+    const { result } = renderHook(() => useInputs(app, "monday", report));
     expect(result.current[0]).toStrictEqual({});
     act(() => {
       result.current[1]("target", 12);

@@ -224,11 +224,11 @@ function useDriverTreeModel(component: DriverTreeComponent) {
     defaultDriverExpandedIds(component.root),
   );
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>(undefined);
-  const { id: appId, datasets } = page.app;
+  const { app } = page;
   const { inputs } = page;
   const requestKey = useMemo(
-    () => `${appId}::${datasetInputsKey(datasets, driverTreeDatasets(component), inputs)}`,
-    [appId, component, datasets, inputs],
+    () => `${app.id}::${datasetInputsKey(app, driverTreeDatasets(component), inputs)}`,
+    [app, component, inputs],
   );
   const splitControl = useTreeSplits(requestKey);
   const treeData = useTreeData(component, expandedIds, requestKey);

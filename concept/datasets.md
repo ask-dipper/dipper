@@ -37,6 +37,12 @@ SQL over upstream datasets, run in DuckDB, so every surface computes the same nu
 
 ## Inputs
 
+An input’s default is shared. A required input needs a saved value and cannot be cleared. A locked input uses its saved value, not an override from a link, hub, query or export. Neither setting grants access to data. A conflicting hub binding does not replace a protected input.
+
+For a simple member filter, a rule `{op, args}` replaces the operator and values. Text takes one or more choices for equals/notEquals (several only on a multiple select), or one pattern for startsWith, endsWith, contains or notContains. Numbers take a single value for equals, notEquals, gt, gte, lt or lte, or two increasing bounds for between (inclusive). Both accept set and notSet without values. Save a rule under `rule` instead of `default`. Plain values keep the dataset’s operator. SQL and grouped restrictions retain their original operators.
+
+An optional segment filter is a multiple select with `segments: true` and options naming segments of one cube. Only datasets directly reading that cube may list its reference under `segmentInputs`. All chosen segments must match, in addition to fixed segments. No selection adds no restriction.
+
 Typed, app-level (`date_range`, `select`, `number`), referenced as `$name`.
 
 ### Dates

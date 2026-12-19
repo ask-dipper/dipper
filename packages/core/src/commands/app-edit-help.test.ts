@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { parseDocument, type Document } from "yaml";
 import Value from "typebox/value";
 import { describe, expect, it } from "bun:test";
@@ -17,6 +18,7 @@ import { describeCommand } from "./catalog.ts";
 const BASE_APP = `id: weekly-sales
 title: Weekly sales
 inputs:
+  range: {type: date_range, default: {operator: in_current, unit: month}}
   dates:
     type: date_range
     label: Dates
@@ -108,6 +110,21 @@ function checkExample(example: (typeof OP_EXAMPLES)[string] | undefined): boolea
   return true;
 }
 
+it("applies the filter configuration example to Weekly sales", async () => {
+  const fixture = await readFile(
+    new URL("../../../../fixtures/client/apps/weekly-sales/app.yaml", import.meta.url),
+    "utf8",
+  );
+  const example = OP_EXAMPLES["input.configure"];
+  if (!example) {
+    throw new Error("Missing filter example");
+  }
+  let doc: Document = parseDocument(fixture);
+  for (const op of example.ops) {
+    doc = applyOp(doc, op, "monday");
+  }
+  expect(doc.getIn(["inputs", "range", "required"])).toBe(true);
+});
 describe("app.edit focused help (#178)", () => {
   const fullSchema = describeCommand(appEdit).input;
 

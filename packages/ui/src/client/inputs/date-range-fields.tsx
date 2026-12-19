@@ -3,6 +3,7 @@
 import { Unit, type Weekday } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Calendar } from "../../vendor/shadcn/calendar.tsx";
+import { Checkbox } from "../../vendor/shadcn/checkbox.tsx";
 import { Input } from "../../vendor/shadcn/input.tsx";
 import { localDateOf, dayOf, withUnit, type DateRangeForm } from "./date-range.ts";
 import { Choice } from "./fields.tsx";
@@ -18,12 +19,12 @@ export function Counted(props: FieldsProps): ReactNode {
   const { form, onChange } = props;
   return (
     <>
-      <div className="flex gap-2">
+      <div className="flex flex-[1_0_10.5rem] gap-2">
         <Input
           type="number"
           min={1}
           aria-label="Count"
-          className="h-8 w-20"
+          className="h-8 w-16 shrink-0 rounded-control bg-card px-2.5 text-[13px] tabular-nums shadow-none md:text-[13px] dark:bg-card"
           value={form.count}
           onChange={(event) => {
             onChange({ ...form, count: event.target.value });
@@ -31,13 +32,12 @@ export function Counted(props: FieldsProps): ReactNode {
         />
         <UnitChoice {...props} plural />
       </div>
-      <label className="flex items-center gap-2 text-[13px]">
-        <input
-          type="checkbox"
-          className="size-4 accent-primary"
+      <label className="flex min-h-6 w-full cursor-pointer items-center gap-2 text-[13px]">
+        <Checkbox
+          className="border-fg-3"
           checked={form.completed}
-          onChange={(event) => {
-            onChange({ ...form, completed: event.target.checked });
+          onCheckedChange={(completed) => {
+            onChange({ ...form, completed: completed === true });
           }}
         />
         Completed periods only
@@ -51,6 +51,7 @@ export function UnitChoice(props: FieldsProps & { readonly plural?: boolean }): 
   return (
     <Choice
       label="Unit"
+      className="w-full"
       value={form.unit}
       options={Unit.enum.map((u) => ({ value: u, label: plural ? `${u}s` : u }))}
       onChange={(next) => {

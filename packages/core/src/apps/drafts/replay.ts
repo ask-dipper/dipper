@@ -184,6 +184,7 @@ const WORDS: Readonly<Record<AppOp["op"], string>> = {
   "dataset.remove": "remove dataset",
   "input.add": "add input",
   "input.update": "change input",
+  "input.configure": "configure filter",
   "input.remove": "remove input",
   "callout.add": "add callout",
   "callout.update": "change callout",

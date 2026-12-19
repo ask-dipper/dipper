@@ -167,7 +167,7 @@ export {
   parseRef,
 } from "@dipper/contracts";
 export { COLORS, ICONS, lookOf, type Color, type Icon, type Look } from "@dipper/contracts";
-export { AppOp } from "@dipper/contracts";
+export { FilterPicker, FilterChoice, AppOp } from "@dipper/contracts";
 export { unbucketable } from "./apps/sparkline.ts";
 export { standardSections } from "./apps/ops/sections.ts";
 export { placedBy, type Placing } from "./apps/ops/placing.ts";
@@ -204,7 +204,16 @@ export {
 export { isDbtEditDraft } from "./dbt/edit-draft.ts";
 export { ALL, HubSummary, HubTab, LiveHub, type HubFilter } from "./hubs/schema.ts";
 export { filterLeaves } from "@dipper/contracts";
-export { datasetGrouping, inputsRead, readsDataset } from "@dipper/contracts";
+export {
+  acceptsSegments,
+  segmentOptions,
+  datasetsRead,
+  datasetInputs,
+  isDerived,
+  datasetGrouping,
+  inputsRead,
+  readsDataset,
+} from "@dipper/contracts";
 export {
   comparedValue,
   compareDataset,
@@ -214,6 +223,9 @@ export {
 } from "@dipper/contracts";
 export { summarySources } from "./apps/dynamic-sources.ts";
 export { blocksOf, placedComponents, withBlocks } from "./apps/tree.ts";
+export { missingSelection } from "./apps/filter-rule.ts";
+export { operatorProtected, savedOperators } from "./apps/filter-sources.ts";
+export { parseInput } from "./apps/inputs.ts";
 export { inputsFromSearch, inputsToSearch } from "./apps/url.ts";
 export {
   type Column,

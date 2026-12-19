@@ -6,6 +6,7 @@ import { CommandError } from "../../errors.ts";
 import { keepFormat } from "../../repo/yaml-print.ts";
 import { checkApp } from "../check.ts";
 import { smallestSize, TRENDED_KPI, type App, shrunkTooFar, type AppOp } from "@dipper/contracts";
+import { configure } from "./filter.ts";
 import { docPath } from "../tree.ts";
 import { dropCalloutsOn, editCallout, isCalloutOp } from "./callouts.ts";
 import { editDriverTree, isDriverTreeOp } from "./driver-tree.ts";
@@ -27,6 +28,13 @@ function applied(
     op.op === "component.add" &&
     op.fill !== true &&
     op.component.type === "section";
+  if (op.op === "input.configure") {
+    const checked = checkApp(doc.toJS(), weekStart);
+    if (!checked.ok) {
+      throw new CommandError("invalid_input", checked.problems.join(" "));
+    }
+    configure(doc, checked.app, op);
+  }
   edit(doc, fixedHeading ? { ...op, at: { ...op.at, h: smallestSize("section").h } } : op);
   keepFormat(doc);
   const checked = checkApp(doc.toJS(), weekStart);
@@ -182,6 +190,11 @@ function editEntry(doc: Document, op: EntryOp): void {
       return;
     case "dataset.update":
       setFields(doc, entryNode(doc, "dataset", op.name), op.set);
+      return;
+    case "input.configure":
+      if (op.set) {
+        setFields(doc, entryNode(doc, "input", op.name), op.set);
+      }
       return;
     case "input.update":
       setFields(doc, entryNode(doc, "input", op.name), op.set);

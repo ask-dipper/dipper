@@ -28,9 +28,10 @@ function checkable(app: App, name: string): CubeDataset {
 }
 
 /** The dataset's measures, segments, and filters alone, so its query returns one row. */
-function ungrouped({ measures, segments, filters }: CubeDataset): CubeDataset {
+function ungrouped({ measures, segments, filters, segmentInputs }: CubeDataset): CubeDataset {
   return {
     ...(measures === undefined ? {} : { measures }),
+    ...(segmentInputs === undefined ? {} : { segmentInputs }),
     ...(segments === undefined ? {} : { segments }),
     ...(filters === undefined ? {} : { filters }),
   };
@@ -51,7 +52,13 @@ export function alertQueryOf(
   const query = cubeQuery(ungrouped(dataset), withoutDates(values), weekStart);
   const time = dataset.timeDimension;
   const range = time?.dateRange === undefined ? null : (values[time.dateRange.slice(1)] ?? null);
-  if (time === undefined || range === null || typeof range !== "object" || Array.isArray(range)) {
+  if (
+    time === undefined ||
+    range === null ||
+    typeof range !== "object" ||
+    Array.isArray(range) ||
+    "op" in range
+  ) {
     return query;
   }
   // An alert checks one period, so the comparison the page shows is left behind.
@@ -63,7 +70,10 @@ export function alertQueryOf(
 function withoutDates(values: Readonly<Record<string, InputValue>>): Record<string, ResolvedValue> {
   const copied: Record<string, ResolvedValue> = {};
   for (const [input, value] of Object.entries(values)) {
-    copied[input] = typeof value === "object" && !Array.isArray(value) ? null : value;
+    copied[input] =
+      typeof value === "object" && !Array.isArray(value) && value !== null && !("op" in value)
+        ? null
+        : value;
   }
   return copied;
 }

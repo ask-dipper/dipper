@@ -13,7 +13,8 @@ import { useDatasets } from "../data/use-datasets.ts";
 import { useEvents } from "../data/use-events.ts";
 import { useGaps } from "../data/use-gaps.ts";
 import { useInputs } from "../data/use-inputs.ts";
-import type { SendOp } from "../data/app-edit.ts";
+import { CoverageProvider } from "../inputs/coverage.tsx";
+import { EditProvider, type SendOp } from "../data/app-edit.ts";
 import { Layout } from "../layout/layout.tsx";
 import { PageProvider, type Page } from "../page.ts";
 import { useDark } from "../theme/mode.ts";
@@ -126,7 +127,7 @@ export interface InputState {
  */
 export function AppView(props: AppViewProps): ReactNode {
   const { app, onInputsChange } = props;
-  const [inputs, change, changeAll] = useInputs(app, onInputsChange);
+  const [inputs, change, changeAll] = useInputs(app, props.weekStart, onInputsChange);
   // The web page tells the chat what is open. A view in a chat doesn't.
   const apply = onInputsChange === undefined ? changeAll : undefined;
   const state = useMemo(() => ({ inputs, change, apply }), [inputs, change, apply]);
@@ -199,10 +200,8 @@ function Title({ app, titleInTopBar, heading, headingDescription }: HeaderProps)
   );
 }
 
-/** The app drawn with input values kept by whoever draws it. */
-export function AppBody(props: AppViewProps & { readonly state: InputState }): ReactNode {
-  const { app, theme, timezone, edit, actions, titleInTopBar = false, heading, state } = props;
-  const { inputs, change, apply, hub, notes } = state;
+function useAppReport(app: App, state: InputState) {
+  const { inputs, apply, hub } = state;
   const components = useMemo(
     () => placedComponents(app).map(({ component: { id, title } }) => ({ id, title: title ?? id })),
     [app],
@@ -223,6 +222,13 @@ export function AppBody(props: AppViewProps & { readonly state: InputState }): R
     [app.id, app.title, inputs, components, apply, hub, dates],
   );
   useReportOpenApp(open);
+}
+
+/** The app drawn with input values kept by whoever draws it. */
+export function AppBody(props: AppViewProps & { readonly state: InputState }): ReactNode {
+  const { app, theme, timezone, edit, actions, titleInTopBar = false, heading, state } = props;
+  const { inputs, change, hub, notes } = state;
+  useAppReport(app, state);
   const page = useAppPage(props, inputs);
   const asOf = useMemo(() => pageAsOf(page.datasets), [page.datasets]);
   const ids = useMemo(() => awaitedIds(app), [app]);
@@ -245,18 +251,22 @@ export function AppBody(props: AppViewProps & { readonly state: InputState }): R
             style={colors}
           >
             <Header {...props} titleInTopBar={titleInTopBar} />
-            <PinnedBar on={titleInTopBar || heading !== undefined /* a web page */}>
-              <FilterBar
-                app={app}
-                onChange={change}
-                asOf={asOf}
-                timezone={timezone}
-                actions={tools}
-              >
-                {notes}
-              </FilterBar>
-            </PinnedBar>
-            <Body app={page.app} edit={edit} canEdit={props.canEdit} />
+            <CoverageProvider app={app} enabled={hub === undefined}>
+              <PinnedBar on={titleInTopBar || heading !== undefined /* a web page */}>
+                <EditProvider value={edit}>
+                  <FilterBar
+                    app={app}
+                    onChange={change}
+                    asOf={asOf}
+                    timezone={timezone}
+                    actions={tools}
+                  >
+                    {notes}
+                  </FilterBar>
+                </EditProvider>
+              </PinnedBar>
+              <Body app={page.app} edit={edit} canEdit={props.canEdit} />
+            </CoverageProvider>
           </div>
         </main>
       </ReadyProvider>

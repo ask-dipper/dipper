@@ -1,9 +1,8 @@
 import {
   type WarehouseSource,
-  type DatasetFilter,
+  datasetInputs,
   type CubeDataset,
   dateRangeProblems,
-  parseRef,
   resolveDates,
   todayIn,
   SHEET_COLUMNS,
@@ -23,16 +22,6 @@ import { CommandError, invalidInput } from "../../../errors.ts";
 import { loadRequest } from "../../run.ts";
 import { renameWeekColumn } from "../../weeks.ts";
 
-function dynamic(filter: DatasetFilter): boolean {
-  if ("and" in filter) {
-    return filter.and.some(dynamic);
-  }
-  if ("or" in filter) {
-    return filter.or.some(dynamic);
-  }
-  return filter.values?.some((value) => parseRef(value) !== undefined) === true;
-}
-
 function checkFields(dataset: CubeDataset) {
   const { measures = [], dimensions = [] } = dataset;
   if (!measures.length) {
@@ -45,7 +34,7 @@ function checkFields(dataset: CubeDataset) {
   if (selected.length > SHEET_COLUMNS) {
     throw invalidInput("Choose fewer metrics or dimensions to fit 52 columns.");
   }
-  if (dataset.timeDimension?.dateRange !== undefined || dataset.filters?.some(dynamic) === true) {
+  if (datasetInputs(dataset).length > 0) {
     throw invalidInput(
       "Use literal filters and set dates on the source. Spreadsheet tabs have no dashboard inputs.",
     );

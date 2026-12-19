@@ -27,6 +27,13 @@ export const CubeDataset = Type.Object(
     source: Type.Optional(Type.Literal("cube")),
     measures: Type.Optional(Type.Array(Member)),
     dimensions: Type.Optional(Type.Array(Member)),
+    segmentInputs: Type.Optional(
+      Type.Array(Type.String({ pattern: "^\\$[a-z][a-z0-9_]*$" }), {
+        uniqueItems: true,
+        description:
+          "Optional segment selections such as $buyers. Each references a multiple select with segments: true from the dataset's own cube.",
+      }),
+    ),
     segments: Type.Optional(
       Type.Array(Member, {
         uniqueItems: true,
