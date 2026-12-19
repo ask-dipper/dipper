@@ -31,7 +31,7 @@ let config: Config;
 
 beforeAll(async () => {
   // Port 0 picks a free port; export.app then opens pages on the port the server got.
-  server = await startServer({ ...settings, webUrl: "http://127.0.0.1:0" }, { dev: true });
+  server = await startServer({ ...settings, webUrl: "http://127.0.0.1:0" }, { dev: false });
   const port = portOf(server);
   config = { ...settings, webUrl: `http://127.0.0.1:${String(port)}` };
 }, 60_000);
@@ -109,7 +109,7 @@ describe("view.screenshot", () => {
 it("summarizes Acme's chart in a private draft with real rows and a Chromium capture", async () => {
   await using privateData = await mkdtempDisposable(join(tmpdir(), "summary-draft-"));
   const local = { ...settings, dataDir: privateData.path, webUrl: "http://127.0.0.1:0" };
-  const preview = await startServer(local, { dev: true });
+  const preview = await startServer(local, { dev: false });
   try {
     const ctx = await contextFor(
       { ...local, webUrl: `http://127.0.0.1:${String(portOf(preview))}` },
@@ -183,7 +183,7 @@ describe("hosted mode (render tokens)", () => {
         publicUrl: "https://acme.dipper.example",
         auth,
       },
-      { dev: true, signIn: fakeSignIn({ methods: ["email"] }) },
+      { dev: false, signIn: fakeSignIn({ methods: ["email"] }) },
     );
     const port = portOf(hostedServer);
     hostedConfig = {
