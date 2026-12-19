@@ -2,7 +2,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test"
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
-import { runSparkline } from "./run.ts";
+import { runDataset, runSparkline } from "./run.ts";
+import { applyOp } from "./ops/apply.ts";
+import { checkApp } from "./check.ts";
+import { parseDocument } from "yaml";
 import type { App } from "@dipper/contracts";
 
 const app: App = {
@@ -73,6 +76,88 @@ const granularities = () =>
       : undefined,
   );
 
+it("remaps a KPI's separate comparison and trend without changing dates or the other KPI", async () => {
+  const base = {
+    measures: ["orders.count"],
+    timeDimension: { dimension: "orders.created_at", dateRange: "$range" },
+    filters: [{ member: "orders.country", operator: "equals", values: ["$country"] }],
+    compare: true,
+  };
+  const doc = parseDocument(
+    JSON.stringify({
+      ...app,
+      inputs: { ...app.inputs, country: { type: "select", options: ["US"] } },
+      datasets: {
+        primary: base,
+        other: base,
+        trend: { ...base, timeDimension: { ...base.timeDimension, granularity: "day" } },
+      },
+      layout: ["one", "two"].map((id, i) => ({
+        id,
+        type: "kpi",
+        at: { x: i * 6, y: 0, w: 6, h: 12 },
+        dataset: "primary",
+        field: "orders.count",
+        sparkline: "trend",
+        compare: { dataset: "other", field: "orders.count", label: "Target" },
+      })),
+    }),
+  );
+  const edited = applyOp(
+    doc,
+    {
+      op: "input.configure",
+      name: "country",
+      connections: ["other", "trend"].map((source) => ({ card: "one", source, field: null })),
+    },
+    "monday",
+  );
+  const checked = checkApp(edited.toJS(), "monday");
+  if (!checked.ok) {
+    throw new Error(checked.problems.join(" "));
+  }
+  expect(checked.app.layout).toMatchObject([
+    { dataset: "primary", compare: { dataset: "other_2" }, sparkline: "trend_2" },
+    { dataset: "primary", compare: { dataset: "other" }, sparkline: "trend" },
+  ]);
+  fake.members.get("everyone")?.push({ name: "orders.country", kind: "dimension" });
+  const range = {
+    operator: "between",
+    start: "2026-11-09",
+    end: "2026-11-15",
+    compare: "previous_period",
+  };
+  const answer = (query: unknown) =>
+    reply("day", [JSON.stringify(query).includes("2026-11-09") ? "2026-11-09" : "2026-11-02"]);
+  for (const dataset of ["trend", "trend_2"]) {
+    fake.replies.push(answer, answer);
+    const result = await runDataset(context(), {
+      app: checked.app,
+      dataset,
+      inputs: { range, country: "US" },
+    });
+    expect(result.current.dates).toEqual({
+      match: "in",
+      periods: [{ first: "2026-11-09", last: "2026-11-15" }],
+    });
+    expect(result.comparison?.dates).toEqual({
+      match: "in",
+      periods: [{ first: "2026-11-02", last: "2026-11-08" }],
+    });
+    expect(result.current.rows.map((row) => row["orders.count"])).toEqual([1, 0, 0, 0, 0, 0, 0]);
+    expect(result.comparison?.rows.map((row) => row["orders.count"])).toEqual([
+      1, 0, 0, 0, 0, 0, 0,
+    ]);
+  }
+  for (const query of fake.queries.slice(0, 2)) {
+    expect(query).toMatchObject({
+      filters: [{ member: "orders.country", operator: "equals", values: ["US"] }],
+    });
+  }
+  for (const query of fake.queries.slice(2)) {
+    expect(query).not.toHaveProperty("filters");
+  }
+});
 describe("runSparkline", () => {
   it("splits a week by day, with the period before, and no totals", async () => {
     const range = {

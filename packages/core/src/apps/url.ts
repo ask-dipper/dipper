@@ -1,7 +1,8 @@
-// Input values in a page's URL, one search parameter per input, so a link reproduces the view.
-// A missing parameter takes the input's default, and an empty one clears the input. A hub's
-// filters are written the same way, so they take the place of its apps' inputs in a link.
-import type { App, Input } from "@dipper/contracts";
+// A missing parameter takes the input's default, and an empty one clears the input.
+// Hub filters take the place of their apps' inputs in a link.
+import type { App, Input, Weekday } from "@dipper/contracts";
+import { isChoice } from "./filter-rule.ts";
+import { parseInput } from "./inputs.ts";
 
 /** Writes the values of the app's inputs. Values for names the app doesn't have are left out. */
 export function inputsToSearch(
@@ -9,48 +10,93 @@ export function inputsToSearch(
   values: Readonly<Record<string, unknown>>,
 ): URLSearchParams {
   const search = new URLSearchParams();
-  for (const [name, input] of Object.entries(app.inputs ?? {})) {
-    if (Object.hasOwn(values, name)) {
-      search.set(name, written(input, values[name]));
+  for (const name of Object.keys(app.inputs ?? {})) {
+    const value = values[name];
+    if (!Object.hasOwn(values, name) || value === undefined) {
+      continue;
+    }
+    search.set(name, written(value));
+    const kind = marker(value);
+    if (kind !== undefined) {
+      search.set(`${name}.kind`, kind);
     }
   }
   return search;
 }
 
-/** Reads the values of the app's inputs. Other parameters are ignored. */
+// Input names can't contain dots. Keep metadata out of the value: every prefix,
+// including JSON and rule syntax, can be literal text in existing links.
+function marker(value: unknown): string | undefined {
+  if (isChoice(value)) {
+    return "rule";
+  }
+  if (Array.isArray(value)) {
+    return "list";
+  }
+  if (typeof value === "string" && (value === "" || value.startsWith("["))) {
+    return "text";
+  }
+  return undefined;
+}
+
+function written(value: unknown): string {
+  if (value === null) {
+    return "";
+  }
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+/** Skip incompatible overrides individually so the page can show its stale-choice notice. */
 export function inputsFromSearch(
-  app: Pick<App, "inputs">,
+  app: Pick<App, "inputs" | "datasets">,
   search: URLSearchParams,
+  weekStart: Weekday = "monday",
 ): Record<string, unknown> {
   const values: Record<string, unknown> = {};
   for (const [name, input] of Object.entries(app.inputs ?? {})) {
     const text = search.get(name);
     if (text !== null) {
-      values[name] = text === "" ? null : read(input, text);
+      const value = read(input, text, search.get(`${name}.kind`));
+      const parsed = parseInput(app, name, input, value, weekStart);
+      if (parsed.ok) {
+        values[name] = parsed.value;
+      }
     }
   }
   return values;
 }
 
-function written(input: Input, value: unknown): string {
-  if (value === null || value === undefined) {
-    return "";
+function read(input: Input, text: string, kind: string | null): unknown {
+  switch (kind) {
+    case "rule": {
+      const rule = parsedJson(text);
+      return isChoice(rule) ? rule : undefined;
+    }
+    case "text":
+      return text;
+    case "list":
+      return readList(text);
+    case null:
+      return text === "" ? null : legacyValue(input, text);
+    default:
+      return undefined;
   }
-  return input.type === "select" && typeof value === "string" ? value : JSON.stringify(value);
 }
 
-/** Text that doesn't parse stays text, so the command that checks it can name the problem. */
-function read(input: Input, text: string): unknown {
+function legacyValue(input: Input, text: string): unknown {
   switch (input.type) {
     case "select":
-      return input.multiple === true ? parsedJson(text) : text;
-    case "number": {
-      const number = Number(text);
-      return Number.isFinite(number) ? number : text;
-    }
+      return input.multiple === true ? readList(text) : text;
+    case "number":
+      return text.trim() === "" ? undefined : Number(text);
     case "date_range":
-      return parsedJson(text);
+      return parsedJson(text) ?? undefined;
   }
+}
+
+function readList(text: string): unknown {
+  const list = parsedJson(text);
+  return Array.isArray(list) ? list : undefined;
 }
 
 function parsedJson(text: string): unknown {
@@ -58,7 +104,7 @@ function parsedJson(text: string): unknown {
     return JSON.parse(text);
   } catch (error) {
     if (error instanceof SyntaxError) {
-      return text;
+      return undefined;
     }
     throw error;
   }

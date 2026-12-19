@@ -53,6 +53,12 @@ An app or a hub can wear an icon and a color, so a long list is easy to scan. It
 - `color` is one of eight names for the interface's series colors: `sky`, `honey`, `sage`, `lavender`, `teal`, `plum`, `slate`, and `olive`. Without it, the icon is gray. The file never holds a color value.
 - Editors pick an app's from its settings menu, or ask the agent (`app.set` with `icon` and `color`, or `hub.save` for a hub). Like a rename, the change commits to the client repo.
 
+## Card filters
+
+In edit mode, open a filter to choose the cards it affects. Choose a field on each source of a card, including calculations, comparison values, trends and driver trees. A tree counts as one card. A partial connection says which sources change. All compatible keeps existing choices and adds only unambiguous fields. None disconnects editable sources. Neither changes protected conditions: SQL parameters, nested or mixed restrictions, chart grouping and dates required for comparisons.
+
+Done returns to the filter; Cancel discards the pending mappings. Apply saves settings and mappings together as one undoable draft change. When two cards need different answers, Dipper saves distinct datasets for the changed paths. Derived datasets can redirect their SQL table names through `sources` to those earlier datasets. The SQL, fixed restrictions and original card stay unchanged. Refreshes and downloads use the saved dataset names.
+
 ## Layout
 
 A flat list of components on a grid of 12 columns and 20-pixel rows. Each component's `at` gives its column `x` (0 to 11) and row `y` from the top left, its width `w` in columns, and its height `h` in rows.

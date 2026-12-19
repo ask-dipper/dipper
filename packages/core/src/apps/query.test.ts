@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { cubeQuery, type ResolvedValue } from "./query.ts";
+import { savedOperators } from "./filter-sources.ts";
 import type { CubeDataset } from "@dipper/contracts";
 
 const TOTALS: CubeDataset = {
@@ -130,6 +131,27 @@ describe("cubeQuery", () => {
         { member: "orders.channel", operator: "set" },
       ],
     );
+  });
+
+  it("matches the picker’s saved comparisons on scalar edits and reset but uses explicit equality on both sources", () => {
+    const source = (operator: "gt" | "lt"): CubeDataset => ({
+      measures: ["orders.count"],
+      filters: [{ member: "orders.size", operator, values: ["$minimum"] }],
+    });
+    const datasets = { cost: source("gt"), ratio: source("lt") };
+    const comparisons = (minimum: ResolvedValue) =>
+      Object.values(datasets).map((dataset) => cubeQuery(dataset, { minimum }, "monday").filters);
+    const saved = savedOperators({ datasets }, "minimum");
+    expect(saved).toEqual(["gt", "lt"]);
+    for (const value of [20, 10]) {
+      expect(comparisons(value)).toEqual(
+        saved.map((operator) => [{ member: "orders.size", operator, values: [String(value)] }]),
+      );
+    }
+    expect(comparisons({ op: "equals", args: [20] })).toEqual([
+      [{ member: "orders.size", operator: "equals", values: ["20"] }],
+      [{ member: "orders.size", operator: "equals", values: ["20"] }],
+    ]);
   });
 
   it("expands several input choices into the same Cube predicate", () => {

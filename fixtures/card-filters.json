@@ -1,0 +1,50 @@
+{
+  "app": {
+    "id": "sales",
+    "title": "Sales",
+    "owner": "li@acme.com",
+    "access": { "visibility": "restricted", "groups": ["finance"] },
+    "inputs": { "market": { "type": "select", "options": ["US", "CA"] } },
+    "datasets": { "totals": { "measures": ["orders.count"] } },
+    "layout": [
+      {
+        "id": "orders",
+        "type": "kpi",
+        "title": "Orders",
+        "dataset": "totals",
+        "field": "orders.count",
+        "at": { "x": 0, "y": 0, "w": 6, "h": 8 }
+      },
+      {
+        "id": "other",
+        "type": "kpi",
+        "title": "Other",
+        "dataset": "totals",
+        "field": "orders.count",
+        "at": { "x": 6, "y": 0, "w": 6, "h": 8 }
+      }
+    ]
+  },
+  "draft": {
+    "inputs": {
+      "market": { "type": "select", "options": ["US", "CA"], "default": "US", "required": true }
+    },
+    "datasets": {
+      "totals": { "measures": ["orders.count"] },
+      "totals_2": {
+        "measures": ["orders.count"],
+        "filters": [{ "member": "orders.country", "operator": "equals", "values": ["$market"] }]
+      }
+    },
+    "layout": [
+      { "id": "orders", "dataset": "totals_2" },
+      { "id": "other", "dataset": "totals" }
+    ]
+  },
+  "op": {
+    "op": "input.configure",
+    "name": "market",
+    "set": { "default": "US", "required": true },
+    "connections": [{ "card": "orders", "source": "totals", "field": "orders.country" }]
+  }
+}

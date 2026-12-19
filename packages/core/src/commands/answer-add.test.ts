@@ -108,6 +108,31 @@ describe("app.add_answer", () => {
     });
   });
 
+  it("keeps the segment dropdown connected when another input has its name", async () => {
+    await repo.run(LI, "app.add_answer", { app: "sales", answer });
+    fake.members.get("finance")?.push({ name: "orders.repeat", kind: "segment" });
+    const added = await repo.run(LI, "app.add_answer", {
+      app: "sales",
+      answer: {
+        component: answer.component,
+        inputs: {
+          range: { type: "select", multiple: true, segments: true, options: ["orders.repeat"] },
+        },
+        dataset: {
+          measures: ["orders.count"],
+          dimensions: ["orders.channel"],
+          segmentInputs: ["$range"],
+        },
+      },
+    });
+    expect(added).toMatchObject({
+      ok: true,
+      result: {
+        draft: { problems: [], app: { datasets: { count_2: { segmentInputs: ["$range_2"] } } } },
+      },
+    });
+  });
+
   it("keeps clear of names the app already uses, and shares an input defined the same way", async () => {
     await repo.run(LI, "app.add_answer", { app: "sales", answer });
     const other = { ...range, default: { operator: "in_last", count: 4, unit: "week" } };

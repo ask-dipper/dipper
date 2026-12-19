@@ -53,6 +53,12 @@ function readsOf(component: Component): string[] {
   return [component.dataset, ...more.filter((name) => name !== undefined)];
 }
 
+/** Includes collapsed branches and secondary reads such as comparisons and sparklines. */
+export function cardDatasets(component: Component): string[] {
+  const reads = driverTree.is(component) ? driverTreeDatasets(component) : readsOf(component);
+  return [...new Set(reads.map((name) => readOf(name).dataset))];
+}
+
 /**
  * Each read a component makes, with a key made of the values of the inputs it reads. An input
  * missing from the URL takes its default, so it stays out of the key, apart from one cleared to null.
@@ -67,7 +73,7 @@ function datasetKeys(app: App, inputs: Inputs): Map<string, string> {
       }
       const { dataset } = readOf(name);
       if (Object.hasOwn(datasets, dataset)) {
-        keys.set(name, `${name}:${datasetInputsKey(datasets, [dataset], inputs)}`);
+        keys.set(name, `${name}:${datasetInputsKey(app, [dataset], inputs)}`);
       }
     }
   }

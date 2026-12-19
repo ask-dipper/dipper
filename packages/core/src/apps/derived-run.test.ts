@@ -8,6 +8,9 @@ import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { testContext } from "../test/context.ts";
 import { openDatasetCsv } from "./export.ts";
 import { datasetRunner, runDataset } from "./run.ts";
+import { parseDocument } from "yaml";
+import { applyOp } from "./ops/apply.ts";
+import { checkApp } from "./check.ts";
 import type { App } from "@dipper/contracts";
 
 /** The made-up client, whose access.yaml says which groups see what. */
@@ -411,6 +414,66 @@ describe("runDataset on a derived dataset", () => {
   });
 });
 
+it("keeps SQL table aliases and CSV results separate after a card disconnects two levels upstream", async () => {
+  const app: App = {
+    ...APP,
+    datasets: {
+      costs: {
+        measures: ["orders.cogs"],
+        dimensions: ["orders.channel"],
+        filters: [{ member: "orders.channel", operator: "equals", values: ["$channel"] }],
+      },
+      part: { source: "derived", sql: "select * from costs" },
+      total: { source: "derived", sql: "select sum(orders_cogs) as cost from part" },
+    },
+    layout: ["first", "second"].map((id, i) => ({
+      id,
+      type: "table",
+      dataset: "total",
+      at: { x: 6 * i, y: 0, w: 6, h: 8 },
+    })),
+  };
+  const doc = applyOp(
+    parseDocument(JSON.stringify(app)),
+    {
+      op: "input.configure",
+      name: "channel",
+      connections: [{ card: "first", source: "costs", field: null }],
+    },
+    "monday",
+  );
+  const checked = checkApp(doc.toJS(), "monday");
+  if (!checked.ok) {
+    throw new Error(checked.problems.join(" "));
+  }
+  const answer = (query: unknown) =>
+    costsReply(JSON.stringify(query).includes("web") ? COSTS.slice(1) : COSTS);
+  for (const [dataset, expected] of [
+    ["total", 40],
+    ["total_2", 50],
+  ] as const) {
+    fake.replies.push(answer, answer, answer);
+    const request = { app: checked.app, dataset, inputs: { channel: "web" } };
+    for (let i = 0; i < 2; i++) {
+      const result = await runDataset(context(), request);
+      expect(result.current.rows).toEqual([{ cost: expected }]);
+    }
+    let csv = "";
+    for await (const piece of await openDatasetCsv(context(), request)) {
+      csv += piece;
+    }
+    expect(csv).toBe(`cost\r\n${String(expected)}\r\n`);
+  }
+  expect(fake.queries).toHaveLength(6);
+  for (const query of fake.queries.slice(0, 3)) {
+    expect(query).toMatchObject({
+      filters: [{ member: "orders.channel", operator: "equals", values: ["web"] }],
+    });
+  }
+  for (const query of fake.queries.slice(3)) {
+    expect(query).not.toHaveProperty("filters");
+  }
+});
 describe("openDatasetCsv on a derived dataset", () => {
   const csv = async (inputs: Record<string, unknown>): Promise<string> => {
     const pieces = await openDatasetCsv(context(), { app: APP, dataset: "margin", inputs });

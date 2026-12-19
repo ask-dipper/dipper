@@ -2,7 +2,7 @@
 // out like Quilt's DateRangeFilter, that gives the rule's exact dates and comparison and reaches
 // the page only on Apply.
 import { todayIn, type DateRangeValue, type Weekday } from "@dipper/core/browser";
-import { CalendarDaysIcon, ChevronDownIcon, CornerDownRightIcon } from "lucide-react";
+import { CalendarDaysIcon, ChevronDownIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
@@ -85,25 +85,34 @@ type EditorProps = FieldsProps & {
   readonly onDone: (value?: DateRangeValue | null) => void;
 };
 
+export function DateRule(props: FieldsProps): ReactNode {
+  const { form, onChange } = props;
+  const rule = ruleOf(form);
+  const counted = form.operator !== null && KINDS[form.operator] === "counted";
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className={counted ? "flex flex-wrap items-center gap-2" : "flex flex-col gap-2"}>
+        <RuleChoice form={form} onChange={onChange} />
+        <Fields {...props} />
+      </div>
+      <p
+        className={`flex items-center gap-1.5 text-[12.5px] tabular-nums ${rule.ok ? "text-fg-3" : "text-destructive"}`}
+      >
+        <CalendarDaysIcon aria-hidden="true" className="size-4 shrink-0" />
+        {rule.ok ? datesText(rule.value, props.today, props.weekStart) : rule.missing}
+      </p>
+      {form.operator === null ? null : <CompareChoice form={form} onChange={onChange} />}
+    </div>
+  );
+}
 function Editor(props: EditorProps) {
-  const { label, form, onChange, onDone } = props;
+  const { form, onDone } = props;
   const rule = ruleOf(form);
   return (
     <>
-      <div className="flex flex-col gap-2.5 p-3">
-        <p className="flex items-center gap-2 text-[13px] font-semibold">
-          <CalendarDaysIcon className="size-4 text-fg-3" />
-          {label}
-        </p>
-        <RuleChoice form={form} onChange={onChange} />
-        <Fields {...props} />
-        <p
-          className={`flex items-center gap-1.5 text-[12.5px] tabular-nums ${rule.ok ? "text-fg-3" : "text-destructive"}`}
-        >
-          <CornerDownRightIcon className="size-3.5 shrink-0" />
-          {rule.ok ? datesText(rule.value, props.today, props.weekStart) : rule.missing}
-        </p>
-        {form.operator === null ? null : <CompareChoice form={form} onChange={onChange} />}
+      <div className="space-y-3 p-3">
+        <h2 className="text-sm font-semibold">{props.label}</h2>
+        <DateRule {...props} />
       </div>
       <footer className="flex justify-end gap-2 border-t px-3 py-2.5">
         <Button
@@ -140,7 +149,7 @@ function RuleChoice({ form, onChange }: ChoiceProps) {
   return (
     <Choice
       label="Rule"
-      className="w-full"
+      className="min-w-32 grow"
       value={form.operator ?? ALL}
       options={[
         { value: ALL, label: "All dates" },
@@ -161,10 +170,11 @@ const NONE = "";
 
 function CompareChoice({ form, onChange }: ChoiceProps) {
   return (
-    <label className="flex items-center justify-between gap-2 pt-1 text-[13px] text-fg-2">
+    <div className="flex items-center justify-between gap-3 text-[13px] text-fg-2">
       Compare to
       <Choice
         label="Compare to"
+        className="text-foreground"
         value={form.compare ?? NONE}
         options={[{ value: NONE, label: "No comparison" }, ...COMPARES]}
         onChange={(next) => {
@@ -172,7 +182,7 @@ function CompareChoice({ form, onChange }: ChoiceProps) {
           onChange({ ...form, compare });
         }}
       />
-    </label>
+    </div>
   );
 }
 

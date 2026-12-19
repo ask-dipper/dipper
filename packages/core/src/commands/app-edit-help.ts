@@ -60,7 +60,8 @@ const DATASET_SUMMARIES: Readonly<Record<string, string>> = {
 
 const INPUT_SUMMARIES: Readonly<Record<string, string>> = {
   date_range: "Date range picker with relative or fixed periods and optional comparison.",
-  select: "Single or multi-select dropdown from static options or a Cube dimension.",
+  select:
+    "Single or multi-select dropdown from static options or a Cube dimension. For optional segments, set multiple and segments to true, list segment names as options, and connect datasets with segmentInputs.",
   number: "Numeric parameter referenced as $name in filters or derived SQL.",
 };
 

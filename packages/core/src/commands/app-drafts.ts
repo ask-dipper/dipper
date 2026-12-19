@@ -23,7 +23,9 @@ import {
   SeenVersion,
   type DraftEntry,
 } from "../apps/drafts/schema.ts";
-import { AppOp, AppId, Title } from "@dipper/contracts";
+import { checkPicker, filterCatalog } from "./app-filters.ts";
+import { checkApp } from "../apps/check.ts";
+import { AppOp, AppId, Title, segmentOptions } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { pathOf } from "../web/view.ts";
@@ -48,8 +50,43 @@ async function editDraft(
   version?: number,
 ): Promise<DraftView> {
   const entries = entriesOf(context, ops);
-  await changeAppDraft(context, id, (draft) => withEntries(context, draft, entries), version);
+  const catalog = ops.some(needsPicker) ? await filterCatalog(context) : undefined;
+  await changeAppDraft(
+    context,
+    id,
+    (draft) => {
+      if (!catalog) {
+        return withEntries(context, draft, entries);
+      }
+      return entries.reduce((current, entry) => {
+        const next = withEntries(context, current, [entry]);
+        if (entry.kind === "op" && needsPicker(entry.op)) {
+          const read = entry.op.op === "input.update" ? next : current;
+          const before = checkApp(
+            replay(read.base.text, read.entries, context.weekStart).toJS(),
+            context.weekStart,
+          );
+          if (!before.ok) {
+            throw new CommandError("invalid_input", before.problems.join(" "));
+          }
+          checkPicker(before.app, catalog, entry.op);
+        }
+        return next;
+      }, draft);
+    },
+    version,
+  );
   return readDraftView(context, id);
+}
+
+function needsPicker(op: AppOp): boolean {
+  if (op.op === "input.configure") {
+    return true;
+  }
+  if (op.op === "input.add") {
+    return segmentOptions(op.input) !== undefined;
+  }
+  return op.op === "input.update" && ("segments" in op.set || "options" in op.set);
 }
 
 /** The file of a new app: its id, title, and owner, with no components yet. */
@@ -132,7 +169,7 @@ export const appEdit = defineCommand({
   name: "app.edit",
   summary: "Changes an app's draft with one or more edits, without publishing it.",
   example: { app: "weekly-sales", ops: [{ op: "layout.resize", id: "rev", w: 4 }] },
-  description: `Changes an app's draft with one or more ops, in order, all or none: add, change, move, resize, or remove components; add, change, remove, or move driver_tree nodes by id (driver_tree.node.add, driver_tree.node.update, driver_tree.node.remove, driver_tree.node.move — e.g. {"op":"driver_tree.node.add","component":"rev_tree","parent":"orders","node":{"id":"sessions","dataset":"kpis","field":"sessions.count"}}); and add, change, or remove datasets, inputs, and sketch callouts. Each op must leave the app without problems. Starts the draft if the app has none. Returns the draft, with the link where people review it. ${WHO}`,
+  description: `Changes an app's draft with one or more ops, in order, all or none: add, change, move, resize, or remove components; add, change, remove, or move driver_tree nodes by id (driver_tree.node.add, driver_tree.node.update, driver_tree.node.remove, driver_tree.node.move — e.g. {"op":"driver_tree.node.add","component":"rev_tree","parent":"orders","node":{"id":"sessions","dataset":"kpis","field":"sessions.count"}}); and add, change, or remove datasets, inputs, and sketch callouts. For shared defaults and card filters, read app.filters then use the filter configuration op with name, optional set and connections (card, source, field or null to disconnect). Each op must leave the app without problems. Starts the draft if the app has none. Returns the draft, with the link where people review it. ${WHO}`,
   input: Type.Object(
     { app: AppId, version: Version, ops: Type.Array(AppOp, { minItems: 1, maxItems: 100 }) },
     strict,

@@ -172,7 +172,9 @@ it("does not carry an answer across a change of filter", async () => {
     .mockImplementationOnce(async () => new Promise(() => undefined));
   render(<AppPage id="sales" api={pageApi({ summary: load }, app)} />);
   await screen.findByText("Three orders");
-  pickChoice(screen.getByLabelText("Market"), "US");
+  fireEvent.click(screen.getByRole("button", { name: "Market, UK" }));
+  fireEvent.click(await screen.findByRole("radio", { name: "US" }));
+  fireEvent.click(screen.getByRole("button", { name: "Apply" }));
   await waitFor(() => {
     expect(load.mock.calls[1]?.[0]).toMatchObject({ inputs: { market: "US" } });
   });
@@ -263,7 +265,7 @@ it("exports only a cached answer and marks an empty cache as drawn", async () =>
   });
   expect(getDraft).not.toHaveBeenCalled();
   expect(screen.getByRole("heading", { name: "Sales" })).toBeDefined();
-  expect(screen.getByLabelText("Market").textContent).toContain("US");
+  expect(screen.getByRole("button", { name: "Market, US" }).textContent).toContain("US");
   expect(load.mock.calls[0]?.[0]).toMatchObject({ cachedOnly: true, inputs: { market: "US" } });
   expect(screen.queryByRole("button", { name: "Refresh" })).toBeNull();
 });

@@ -332,6 +332,25 @@ describe("applyOp", () => {
     ).toThrow(/segments/);
   });
 
+  it("saves an optional segment filter, its connections and its shared default in a draft", () => {
+    const input = {
+      type: "select",
+      multiple: true,
+      segments: true,
+      options: ["orders.repeat"],
+    } as const;
+    const doc = edit(
+      { op: "input.add", name: "buyers", input: { ...input, options: [...input.options] } },
+      { op: "dataset.update", name: "totals", set: { segmentInputs: ["$buyers"] } },
+      { op: "input.update", name: "buyers", set: { default: ["orders.repeat"] } },
+    );
+    expect(doc.toJS()).toMatchObject({
+      inputs: { buyers: { ...input, default: ["orders.repeat"] } },
+      datasets: { totals: { segmentInputs: ["$buyers"] } },
+    });
+    expect(() => applyOp(doc, { op: "input.remove", name: "buyers" }, "monday")).toThrow(/buyers/);
+  });
+
   it("adds, updates, and removes inputs", () => {
     const doc = edit(
       { op: "input.add", name: "channel", input: { type: "select", options: ["online"] } },

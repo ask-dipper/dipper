@@ -16,7 +16,13 @@ import { readModelReach, type ModelReach } from "../model/view-reach.ts";
 import type { FileReport } from "../repo/files.ts";
 import { reportEach, type Repo } from "../repo/validation.ts";
 import { appFile, listAppIds, readApp } from "./files.ts";
-import { datasetMembers, isDerived, type App, type CubeDataset } from "@dipper/contracts";
+import {
+  segmentOptions,
+  datasetMembers,
+  isDerived,
+  type App,
+  type CubeDataset,
+} from "@dipper/contracts";
 import { customWeek, customWeekHint } from "./weeks.ts";
 
 /** Checks every app in the repo. Apps with their own problems skip the Cube checks. */
@@ -86,17 +92,22 @@ async function notSegments(
       ? []
       : (dataset.segments ?? [])
           .filter((member) => model.has(member))
-          .map((member) => ({ name, member })),
+          .map((member) => ({ name: `Dataset ${name}`, member })),
   );
+  for (const [name, members] of segmentChoices(app)) {
+    for (const member of members) {
+      if (model.has(member)) {
+        listed.push({ name: `Input ${name}`, member });
+      }
+    }
+  }
   if (listed.length === 0) {
     return [];
   }
   const segments = await segmentsOf();
   return listed
     .filter(({ member }) => !segments.has(member))
-    .map(
-      ({ name, member }) => `Dataset ${name} lists ${member} in segments, and it isn't a segment.`,
-    );
+    .map(({ name, member }) => `${name} lists ${member} in segments, and it isn't a segment.`);
 }
 
 function visibleFromMembers(model: Members, reach: ModelReach): VisibleSets {
@@ -117,11 +128,16 @@ function visibleFromMembers(model: Members, reach: ModelReach): VisibleSets {
   return { measures, dimensions, cubes };
 }
 
-function datasetQueryParts(dataset: CubeDataset): QueryParts {
+function datasetQueryParts(dataset: CubeDataset, inputs: App["inputs"]): QueryParts {
   return {
     measures: dataset.measures,
     dimensions: dataset.dimensions,
-    segments: dataset.segments,
+    segments: [
+      ...(dataset.segments ?? []),
+      ...(dataset.segmentInputs ?? []).flatMap(
+        (ref) => segmentOptions(inputs?.[ref.slice(1)]) ?? [],
+      ),
+    ],
     timeDimensions: dataset.timeDimension === undefined ? [] : [dataset.timeDimension],
     filters: dataset.filters,
     order: dataset.order,
@@ -137,7 +153,7 @@ function multiFactProblems(app: App, model: Members, reach: ModelReach): string[
     if (isDerived(dataset)) {
       return [];
     }
-    return incompatibleSplitProblems(datasetQueryParts(dataset), visible, reach).map(
+    return incompatibleSplitProblems(datasetQueryParts(dataset, app.inputs), visible, reach).map(
       (problem) => `Dataset ${name}: ${problem}`,
     );
   });
@@ -248,7 +264,20 @@ function membersOf(app: App): string[] {
   const fromInputs = Object.values(app.inputs ?? {}).flatMap((input) =>
     input.type === "select" && !Array.isArray(input.options) ? [input.options.dimension] : [],
   );
-  return [...new Set([...fromDatasets, ...fromInputs])];
+  return [
+    ...new Set([
+      ...fromDatasets,
+      ...fromInputs,
+      ...segmentChoices(app).flatMap(([, members]) => members),
+    ]),
+  ];
+}
+
+function segmentChoices(app: App): [string, string[]][] {
+  return Object.entries(app.inputs ?? {}).flatMap(([name, input]) => {
+    const options = segmentOptions(input);
+    return options === undefined ? [] : [[name, options]];
+  });
 }
 
 /** When weeks don't start on Monday, weekly buckets need the custom week in the model. */

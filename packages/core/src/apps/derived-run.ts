@@ -9,7 +9,7 @@ import { CommandError } from "../errors.ts";
 import {
   prepareSql,
   sqlParameters,
-  upstreamsOf,
+  upstreamTables,
   type DatasetResult,
   isDerived,
   type App,
@@ -97,19 +97,19 @@ export async function runDerived(run: DerivedRun): Promise<Ran> {
 }
 
 async function loadUpstreams({ app, name, upstream }: DerivedRun): Promise<Upstream[]> {
-  const names = upstreamsOf(app.datasets ?? {}, name);
+  const datasets = app.datasets ?? {};
+  const names = upstreamTables(datasets, name);
   if (names.length === 0) {
     throw new CommandError(
       "invalid_input",
       `Dataset ${name} is derived, so its SQL needs to read a dataset declared above it.`,
     );
   }
-  const datasets = app.datasets ?? {};
   return Promise.all(
-    names.map(async (each) => {
+    names.map(async ({ alias, source: each }) => {
       const dataset = datasets[each];
       const derived = dataset !== undefined && isDerived(dataset);
-      return { name: each, limit: derived ? ROW_LIMIT : SQL_ROW_LIMIT, ...(await upstream(each)) };
+      return { name: alias, limit: derived ? ROW_LIMIT : SQL_ROW_LIMIT, ...(await upstream(each)) };
     }),
   );
 }

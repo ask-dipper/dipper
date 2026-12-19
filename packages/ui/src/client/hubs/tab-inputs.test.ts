@@ -27,6 +27,18 @@ const TAB: HubTab = {
   unbound: ["region"],
 };
 
+test("a renamed hub override cannot change a locked date or clear a required choice", () => {
+  const app: App = {
+    ...APP,
+    inputs: {
+      period: { type: "date_range", locked: true },
+      channel: { type: "select", options: ["Web"], required: true, default: "Web" },
+    },
+  };
+  const mapped = tabInputs(app, FILTERS, TAB);
+  expect(mapped.valuesOf({ range: null, channel: null }, "monday")).toEqual({});
+  expect(mapped.app.inputs?.["channel"]?.default).toBe("Web");
+});
 test("the hub's filters take the place of the inputs they replace, first and in the hub's order", () => {
   const { app } = tabInputs(APP, FILTERS, TAB);
   expect(Object.keys(app.inputs ?? {})).toEqual(["period", "channel", "top"]);
@@ -48,11 +60,11 @@ test("the URL holds filters by the hub's names, and the app's own inputs by thei
 
 test("a filter without a value in the URL takes the hub's default, not the app's", () => {
   const { valuesOf } = tabInputs(APP, FILTERS, TAB);
-  expect(valuesOf({})).toEqual({
+  expect(valuesOf({}, "monday")).toEqual({
     period: { operator: "in_last", count: 8, unit: "week" },
     channel: null,
   });
-  expect(valuesOf({ channel: "POS", top: 5, region: "North" })).toEqual({
+  expect(valuesOf({ channel: "POS", top: 5, region: "North" }, "monday")).toEqual({
     period: { operator: "in_last", count: 8, unit: "week" },
     channel: "POS",
     top: 5,

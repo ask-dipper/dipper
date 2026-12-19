@@ -5,18 +5,20 @@ import type { Weekday } from "../dates/calendar.ts";
 import { dateRangeProblems, DateRangeValue } from "../dates/expression.ts";
 import { CommandError } from "../errors.ts";
 import { describeErrors } from "../schema/describe.ts";
-import type { App, Input } from "@dipper/contracts";
+import { operatorProtected } from "./filter-sources.ts";
+import { invalidChoice, isChoice, missingSelection, startValue } from "./filter-rule.ts";
+import type { App, Input, FilterChoice } from "@dipper/contracts";
 
 /** Null means no value: datasets drop the filters that read it, and dates aren't limited. */
-export type InputValue = DateRangeValue | string | string[] | number | null;
+export type InputValue = FilterChoice | DateRangeValue | string | string[] | number | null;
 
 export const InputValues = Type.Record(Type.String(), Type.Unknown(), {
   description:
-    "Values by input name. A date_range takes an object such as { operator: in_current, unit: month, compare: previous_period }. A select with multiple: true takes an array of option strings. Null clears an input, and a missing one takes its default.",
+    "Values by input name. A date_range takes an object such as { operator: in_current, unit: month, compare: previous_period }. A select with multiple: true takes an array of option strings. Use {op, args} for a text or numeric filter rule, such as {op: between, args: [0, 10]} or {op: notSet, args: []}. Null clears an optional input. Omit locked inputs and any that should use their defaults.",
 });
 
 export function inputValues(
-  app: Pick<App, "id" | "inputs">,
+  app: Pick<App, "id" | "inputs" | "datasets">,
   provided: Readonly<Record<string, unknown>>,
   weekStart: Weekday,
 ): Record<string, InputValue> {
@@ -28,14 +30,16 @@ export function inputValues(
       `App ${app.id} has no input named ${unknown.join(", ")}.`,
     );
   }
-  return Object.fromEntries(
-    Object.entries(inputs).map(([name, input]) => [
-      name,
-      Object.hasOwn(provided, name)
-        ? checked(name, input, provided[name], weekStart)
-        : (input.default ?? null),
-    ]),
-  );
+  const values: Record<string, InputValue> = {};
+  for (const [name, input] of Object.entries(inputs)) {
+    const value = Object.hasOwn(provided, name) ? provided[name] : startValue(input);
+    const parsed = parseInput(app, name, input, value, weekStart);
+    if (!parsed.ok) {
+      throw new CommandError("invalid_input", parsed.problem);
+    }
+    values[name] = parsed.value;
+  }
+  return values;
 }
 
 /** A select's value. Options from a dimension are checked by Cube's filter instead. */
@@ -67,15 +71,43 @@ type Parsed =
   | { readonly ok: true; readonly value: InputValue }
   | { readonly ok: false; readonly problem: string };
 
-function checked(name: string, input: Input, value: unknown, weekStart: Weekday): InputValue {
-  if (value === null) {
-    return null;
+/** Commands report the problem. A shared link can instead omit just the stale override. */
+export function parseInput(
+  app: Pick<App, "datasets">,
+  name: string,
+  input: Input,
+  value: unknown,
+  weekStart: Weekday,
+): Parsed {
+  if (isChoice(value) && operatorProtected(app, name)) {
+    return {
+      ok: false,
+      problem: `Input ${name} is used in SQL or a complex filter. Choose a value without changing its operator.`,
+    };
   }
-  const parsed = parseValue(input, value, weekStart);
+  if (input.locked === true && JSON.stringify(value) !== JSON.stringify(startValue(input))) {
+    return { ok: false, problem: `Input ${name} is locked.` };
+  }
+  const parsed = readValue(input, value, weekStart);
   if (!parsed.ok) {
-    throw new CommandError("invalid_input", `Input ${name}: ${parsed.problem}`);
+    return { ok: false, problem: `Input ${name}: ${parsed.problem}` };
   }
-  return parsed.value;
+  if (input.required === true && missingSelection(parsed.value)) {
+    return { ok: false, problem: `Input ${name} requires a value.` };
+  }
+  return parsed;
+}
+
+function readValue(input: Input, value: unknown, weekStart: Weekday): Parsed {
+  if (value === null) {
+    return { ok: true, value: null };
+  }
+  if (isChoice(value)) {
+    return invalidChoice(input, value)
+      ? { ok: false, problem: "Choose a valid operator and values." }
+      : { ok: true, value };
+  }
+  return parseValue(input, value, weekStart);
 }
 
 function parseValue(input: Input, value: unknown, weekStart: Weekday): Parsed {

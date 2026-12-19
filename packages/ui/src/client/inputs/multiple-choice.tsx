@@ -11,7 +11,13 @@ import { PILL, PillName } from "./fields.tsx";
 
 const Selection = Type.Array(Type.String());
 
+export function segmentTitle(name: string): string {
+  const words = name.slice(name.indexOf(".") + 1).replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 interface Props {
+  readonly segments?: boolean;
   readonly label: string;
   readonly value: unknown;
   readonly options: readonly string[];
@@ -19,12 +25,42 @@ interface Props {
   readonly onChange: (value: string[] | null) => void;
 }
 
-export function MultipleChoice({ label, value, options, loading, onChange }: Props): ReactNode {
+function ChoiceTrigger({
+  label,
+  current,
+  segments,
+}: {
+  label: string;
+  current: string[];
+  segments: boolean;
+}) {
+  const first = current[0];
+  const title = first !== undefined && segments ? segmentTitle(first) : first;
+  const summary = current.length < 2 ? (title ?? "All") : `${String(current.length)} selected`;
+  return (
+    <PopoverTrigger asChild>
+      <button type="button" className={PILL} aria-label={`${label}, ${summary}`}>
+        <PillName>{label}</PillName>
+        <span className="truncate text-[13px]">{summary}</span>
+        <ChevronDownIcon className="size-3" aria-hidden />
+      </button>
+    </PopoverTrigger>
+  );
+}
+
+export function MultipleChoice({
+  segments = false,
+  label,
+  value,
+  options,
+  loading,
+  onChange,
+}: Props): ReactNode {
   const current = Value.Check(Selection, value) ? value : [];
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const choices = [...new Set([...current, ...options])];
-  const summary = current.length < 2 ? (current[0] ?? "All") : `${String(current.length)} selected`;
+
   return (
     <Popover
       open={open}
@@ -35,15 +71,11 @@ export function MultipleChoice({ label, value, options, loading, onChange }: Pro
         setOpen(next);
       }}
     >
-      <PopoverTrigger asChild>
-        <button type="button" className={PILL} aria-label={`${label}, ${summary}`}>
-          <PillName>{label}</PillName>
-          <span className="truncate text-[13px]">{summary}</span>
-          <ChevronDownIcon className="size-3" aria-hidden />
-        </button>
-      </PopoverTrigger>
+      <ChoiceTrigger label={label} current={current} segments={segments} />
       <PopoverContent align="start" className="flex w-64 flex-col gap-3 p-3">
+        {segments ? <p className="text-xs text-fg-3">Match all selected segments.</p> : null}
         <ChoiceList
+          segments={segments}
           label={label}
           loading={loading}
           choices={choices}
@@ -79,6 +111,7 @@ export function MultipleChoice({ label, value, options, loading, onChange }: Pro
 }
 
 interface ListProps {
+  readonly segments: boolean;
   readonly label: string;
   readonly loading: boolean;
   readonly choices: readonly string[];
@@ -86,7 +119,7 @@ interface ListProps {
   readonly onChange: (chosen: readonly string[]) => void;
 }
 
-function ChoiceList({ label, loading, choices, chosen, onChange }: ListProps): ReactNode {
+function ChoiceList({ segments, label, loading, choices, chosen, onChange }: ListProps): ReactNode {
   const id = useId();
   return (
     <fieldset className="flex max-h-60 flex-col gap-2 overflow-y-auto">
@@ -105,7 +138,7 @@ function ChoiceList({ label, loading, choices, chosen, onChange }: ListProps): R
                 );
               }}
             />
-            <Label htmlFor={inputId}>{choice}</Label>
+            <Label htmlFor={inputId}>{segments ? segmentTitle(choice) : choice}</Label>
           </div>
         );
       })}

@@ -2,7 +2,15 @@
 // input it replaces: the tab's filter bar shows the hub's control, and the app's datasets read its
 // value. The URL holds each filter by the hub's name for it, so the values carry across tabs,
 // beside the values of the app's own inputs.
-import { ALL, type App, type HubFilter, type HubTab, type Input } from "@dipper/core/browser";
+import {
+  ALL,
+  parseInput,
+  type Weekday,
+  type App,
+  type HubFilter,
+  type HubTab,
+  type Input,
+} from "@dipper/core/browser";
 import type { Inputs } from "../api.ts";
 import { inputLabel } from "../inputs/label.ts";
 
@@ -14,7 +22,7 @@ export interface TabInputs {
   /** What the URL holds: the hub's filters, then the app's own inputs. */
   readonly shape: Pick<App, "inputs">;
   /** The app's input values, from the URL's. A filter without a value takes the hub's default. */
-  readonly valuesOf: (url: Inputs) => Record<string, unknown>;
+  readonly valuesOf: (url: Inputs, weekStart: Weekday) => Record<string, unknown>;
   /** The URL's name for one of the app's inputs: the filter that replaces it, or its own. */
   readonly urlName: (input: string) => string;
 }
@@ -50,35 +58,50 @@ export function tabInputs(app: App, filters: Filters, tab: HubTab): TabInputs {
   // In the hub's order, so the bar reads the same on every tab.
   const bound = Object.keys(filters).flatMap((filter) => {
     const input = tab.inputs[filter];
-    return input === undefined ? [] : [{ filter, input }];
+    return input === undefined || own[input]?.locked === true || own[input]?.required === true
+      ? []
+      : [{ filter, input }];
   });
-  const replaced = new Set(bound.map(({ input }) => input));
+  // Keep the hub's URL name even when this tab cannot accept its override.
+  const filterOf = new Map(Object.entries(tab.inputs).map(([filter, input]) => [input, filter]));
+  const protectedNames = new Set(
+    Object.values(tab.inputs).filter(
+      (name) => own[name]?.locked === true || own[name]?.required === true,
+    ),
+  );
+  // Only a conflicting shared binding is read-only on this tab. An app-owned
+  // required input still lets the viewer choose another value or reset it.
+  const protectedInputs = Object.entries(own)
+    .filter(([name]) => protectedNames.has(name))
+    .map(([name, input]): [string, Input] => [name, { ...input, locked: true }]);
   const kept = Object.entries(own).filter(
-    ([name]) => !replaced.has(name) && !Object.hasOwn(filters, name),
+    ([name]) => !filterOf.has(name) && !Object.hasOwn(filters, name),
   );
   const shared = bound.flatMap(({ filter, input }): [string, Input][] => {
     const definition = filters[filter];
     return definition === undefined ? [] : [[input, control(filter, definition, own[input])]];
   });
-  const filterOf = new Map(bound.map(({ filter, input }) => [input, filter]));
+  const urlName = (input: string) => filterOf.get(input) ?? input;
+  const defaults = Object.fromEntries(shared.map(([name, input]) => [name, startOf(input)]));
   return {
-    app: { ...app, inputs: Object.fromEntries([...shared, ...kept]) },
+    app: { ...app, inputs: Object.fromEntries([...shared, ...protectedInputs, ...kept]) },
     shape: { inputs: { ...filters, ...Object.fromEntries(kept) } },
-    valuesOf: (url) => {
-      const values: Record<string, unknown> = {};
-      for (const { filter, input } of bound) {
-        const definition = filters[filter];
-        if (definition !== undefined) {
-          values[input] = Object.hasOwn(url, filter) ? url[filter] : startOf(definition);
-        }
-      }
-      for (const [name] of kept) {
-        if (Object.hasOwn(url, name)) {
-          values[name] = url[name];
+    valuesOf: (url, weekStart) => {
+      const values: Record<string, unknown> = { ...defaults };
+      // A URL can be valid for the hub but not for a grouped or SQL binding on this tab.
+      for (const [name] of [...shared, ...kept]) {
+        const key = urlName(name);
+        const input = own[name];
+        if (
+          input &&
+          Object.hasOwn(url, key) &&
+          parseInput(app, name, input, url[key], weekStart).ok
+        ) {
+          values[name] = url[key];
         }
       }
       return values;
     },
-    urlName: (input) => filterOf.get(input) ?? input,
+    urlName,
   };
 }

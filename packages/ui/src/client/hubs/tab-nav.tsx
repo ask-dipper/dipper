@@ -7,6 +7,7 @@ import {
   pathOf,
   type HubTab,
   type LiveHub,
+  type Weekday,
 } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Selection } from "../components/selection.tsx";
@@ -16,12 +17,13 @@ interface TabNavProps {
   readonly hub: Pick<LiveHub, "id" | "filters" | "tabs">;
   /** The open tab's app. */
   readonly current: string;
+  readonly weekStart: Weekday;
 }
 
 /** A tab's address, with the filter values in the page's address. */
-function tabPath(hub: TabNavProps["hub"], tab: HubTab, search: string): string {
+function tabPath(hub: TabNavProps["hub"], tab: HubTab, search: string, weekStart: Weekday): string {
   const shape = { inputs: hub.filters ?? {} };
-  const values = inputsFromSearch(shape, new URLSearchParams(search));
+  const values = inputsFromSearch(shape, new URLSearchParams(search), weekStart);
   return pathOf({
     page: "hub",
     hub: hub.id,
@@ -34,7 +36,7 @@ const TAB =
   "relative isolate transition-colors duration-150 rounded-full px-3.5 py-1.5 text-[13px] font-medium";
 
 /** The tab links follow the current filters in the address. */
-export function TabNav({ hub, current }: TabNavProps): ReactNode {
+export function TabNav({ hub, current, weekStart }: TabNavProps): ReactNode {
   const search = useSearch();
   return (
     <nav aria-label="Apps in this hub" className="mx-6 mt-4 flex flex-wrap gap-1.5">
@@ -43,7 +45,7 @@ export function TabNav({ hub, current }: TabNavProps): ReactNode {
         return (
           <Link
             key={tab.app}
-            href={tabPath(hub, tab, search)}
+            href={tabPath(hub, tab, search, weekStart)}
             aria-current={open ? "page" : undefined}
             title={tab.description}
             className={`${TAB} ${

@@ -48,6 +48,7 @@ import {
 } from "./commands/app-drafts.ts";
 import { appCheck } from "./commands/app-check.ts";
 import { appHistory, appPublish, appRestoreVersion } from "./commands/app-publish.ts";
+import { appFilters } from "./commands/app-filters.ts";
 import { appGet, appList } from "./commands/apps.ts";
 import { calendarGet } from "./commands/calendar.ts";
 import {
@@ -230,6 +231,7 @@ export const commands: readonly Command[] = [
   skillRemove,
   appList,
   appGet,
+  appFilters,
   appSummary,
   appSummaryGet,
   appSet,

@@ -39,6 +39,23 @@ export function groupedOf(dataset: CubeDataset): Grouped {
   };
 }
 
+/** Only direct reads of one cube can take its optional segment filters. */
+export function acceptsSegments(dataset: Dataset, member: string): boolean {
+  if (isDerived(dataset)) {
+    return false;
+  }
+  const measures = dataset.measures ?? [];
+  const fields =
+    measures.length > 0
+      ? measures
+      : [
+          ...(dataset.dimensions ?? []),
+          ...(dataset.timeDimension ? [dataset.timeDimension.dimension] : []),
+        ];
+  const prefix = member.slice(0, member.indexOf(".") + 1);
+  return fields.length > 0 && fields.every((field) => field.startsWith(prefix));
+}
+
 /** Every member the dataset names. None for a derived dataset, which names datasets instead. */
 export function datasetMembers(dataset: Dataset): string[] {
   if (isDerived(dataset)) {
@@ -64,6 +81,7 @@ export function datasetInputs(dataset: Dataset): string[] {
   }
   const refs = [
     dataset.timeDimension?.dateRange,
+    ...(dataset.segmentInputs ?? []),
     ...filterLeaves(dataset.filters).flatMap((filter) => filter.values ?? []),
   ];
   return [...new Set(refs.flatMap((ref) => parseRef(ref)?.name ?? []))];

@@ -37,6 +37,7 @@ import {
   WarehousePreview,
   WarehouseRefresh,
   type WarehouseSource,
+  FilterPicker,
   OptionsResult,
   PinnedApp,
   Published,
@@ -564,6 +565,8 @@ export const api = {
     draft?: boolean,
   ): Promise<SplitDimensionsResult> =>
     run("dataset.dimensions", { app, dataset, ...from(draft) }, SplitDimensionsResult),
+  filters: async (app: string, draft?: boolean): Promise<FilterPicker> =>
+    run("app.filters", { app, ...from(draft) }, FilterPicker),
   options: async (app: string, input: string, draft?: boolean): Promise<OptionsResult> =>
     run("input.options", { app, input, ...from(draft) }, OptionsResult),
   exportDataset: downloadCsv,
@@ -582,7 +585,14 @@ export type AppApi = Pick<Api, "runDataset" | "options"> &
   Partial<
     Pick<
       Api,
-      "summary" | "exportDataset" | "exportApp" | "listEvents" | "listGaps" | "listSplitDimensions"
+      | "summary"
+      | "filters"
+      | "listCubes"
+      | "exportDataset"
+      | "exportApp"
+      | "listEvents"
+      | "listGaps"
+      | "listSplitDimensions"
     > &
       AlertStartCommands
   > & {

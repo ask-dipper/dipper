@@ -53,6 +53,9 @@ function reading(dataset: CubeDataset, names: ReadonlyMap<string, string>): Cube
   const dateRange = timeDimension?.dateRange;
   return {
     ...dataset,
+    ...(dataset.segmentInputs === undefined
+      ? {}
+      : { segmentInputs: dataset.segmentInputs.map((ref) => renamed(ref, names)) }),
     ...(timeDimension === undefined || dateRange === undefined
       ? {}
       : { timeDimension: { ...timeDimension, dateRange: renamed(dateRange, names) } }),

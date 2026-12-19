@@ -179,6 +179,22 @@ export const AppOp = Type.Union([
   RemoveDataset,
   AddInput,
   UpdateInput,
+  Type.Object(
+    {
+      op: Type.Literal("input.configure"),
+      name: Name,
+      set: Type.Optional(changes("input.add")),
+      connections: Type.Array(
+        Type.Object(
+          { card: Name, source: Name, field: Type.Union([Type.String(), Type.Null()]) },
+          strict,
+        ),
+      ),
+    },
+    about(
+      "Saves filter settings and card mappings together. Use app.filters for source and field ids. Null disconnects a source.",
+    ),
+  ),
   RemoveInput,
   AddCallout,
   UpdateCallout,

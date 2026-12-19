@@ -22,6 +22,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Dashboard summaries now use the full card width before wrapping. Upgrade step: none.
 
+- App editors can set required or locked filter defaults and choose which cards each filter affects. Viewers can inspect a card’s filters, reset selections, and combine optional segments from the same cube. Shared links keep literal text choices and use saved defaults for filters that no longer accept a linked value. Upgrade step: none.
+
 ## 0.9.2
 
 - Editors can add dynamic summaries to dashboards. The workspace’s fast AI model writes Markdown from selected data and optional chart screenshots. Summaries can update with the data, on a schedule, or by hand, and count toward the monthly AI limit. Upgrade step: none.

@@ -24,11 +24,13 @@ export {
   readsDateRange,
   sqlParameters,
   upstreamsOf,
+  upstreamTables,
 } from "./apps/derived.ts";
 export { filterLeaves, mapFilterLeaves } from "./apps/filters.ts";
 export {
   datasetGrouping,
   datasetInputs,
+  acceptsSegments,
   datasetMembers,
   datasetsRead,
   groupedOf,
@@ -134,6 +136,7 @@ export type { TrendlineKind } from "./apps/kinds/trendline.ts";
 export { AxisEnds, YAxis, scaleProblems } from "./apps/kinds/y-axis.ts";
 export { COLORS, Color, ICONS, Icon, lookOf } from "./apps/look.ts";
 export type { Look } from "./apps/look.ts";
+export { FilterPicker } from "./apps/filter-picker.ts";
 export { AppOp } from "./apps/ops/schema.ts";
 export type { Request } from "./apps/ops/schema.ts";
 export {
@@ -168,6 +171,8 @@ export {
   DraftInfo,
   FoundApp,
   Input,
+  FilterChoice,
+  segmentOptions,
   LiveApp,
   Name,
   OpenedApp,

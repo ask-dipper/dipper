@@ -427,6 +427,10 @@ export const OP_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
       },
     ],
   },
+  "input.configure": {
+    app: "weekly-sales",
+    ops: [{ op: "input.configure", name: "range", set: { required: true }, connections: [] }],
+  },
   "input.update": {
     app: "weekly-sales",
     ops: [{ op: "input.update", name: "dates", set: { label: "Reporting period" } }],
