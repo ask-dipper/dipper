@@ -173,6 +173,10 @@ interface AreasProps {
 
 /** The metrics that can be on Home, under their areas. */
 function Areas({ metrics, picked, onToggle }: AreasProps): ReactNode {
+  function heading(area: string) {
+    const section = metrics.find((metric) => areaOf(metric) === area)?.section;
+    return section === undefined ? areaTitle(area) : `${section} · ${areaTitle(area)}`;
+  }
   const names = choosable(metrics);
   const offered = metrics.filter((metric) => names.has(metric.name));
   if (offered.length === 0) {
@@ -185,7 +189,7 @@ function Areas({ metrics, picked, onToggle }: AreasProps): ReactNode {
         // A fieldset is never narrower than its longest line unless told it may be.
         <fieldset key={area} className="flex min-w-0 flex-col gap-1">
           <legend className="mb-1 text-[12px] font-semibold tracking-wide text-fg-3 uppercase">
-            {areaTitle(area)}
+            {heading(area)}
           </legend>
           {offered
             .filter((metric) => areaOf(metric) === area)

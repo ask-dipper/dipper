@@ -45,7 +45,7 @@ export function KpiSkeleton(): ReactNode {
         <Block className="h-7 w-32" />
         <Block className="h-6 w-14 rounded-full" />
       </div>
-      <Block className="h-3.5 w-24" />
+      <Block className="h-4 w-24" />
     </Shape>
   );
 }

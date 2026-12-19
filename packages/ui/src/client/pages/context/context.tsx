@@ -6,6 +6,7 @@ import {
   type NoteObject,
 } from "@dipper/core/browser";
 import { ClipboardCheck, Plus } from "lucide-react";
+import { Dipping } from "../../states/dipping.tsx";
 import { useCallback, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { api } from "../../api.ts";
@@ -135,9 +136,15 @@ export function ContextPage(): ReactNode {
   const id = new URLSearchParams(useSearch()).get("object");
   const load = useCurrent(noteApi.list);
   const homes = useCurrent(noteApi.homes);
+  if (
+    load.state !== "failed" &&
+    homes.state !== "failed" &&
+    (load.state === "loading" || homes.state === "loading")
+  ) {
+    return <Dipping label="Opening Context…" />;
+  }
   return (
-    <main className="mx-auto flex w-full min-w-0 max-w-[1500px] flex-col gap-5 px-8 pt-6 pb-16">
-      {load.state === "loading" && <p role="status">Opening Context…</p>}
+    <main className="mx-auto flex w-full min-w-0 max-w-[1500px] flex-1 flex-col gap-5 px-8 pt-6 pb-16">
       {load.state === "failed" && (
         <CardError message={load.message} heading="Can’t open Context" onRetry={load.retry} />
       )}

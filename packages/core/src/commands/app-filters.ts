@@ -17,6 +17,8 @@ import { appToRead, FromDraft } from "../apps/drafts/draft.ts";
 import { canEdit } from "../apps/permissions.ts";
 import { placedComponents } from "../apps/tree.ts";
 import { sourceNames, protection, mappingOf } from "../apps/filter-sources.ts";
+import { sectionTitles } from "../cubes/listed.ts";
+import { organized, readSections } from "../cubes/organization.ts";
 import { visibleMeta } from "../cube/request.ts";
 import { maskedMembers } from "../cube/personal.ts";
 import { titleOf, type MetaMember } from "../cube/wording.ts";
@@ -40,13 +42,14 @@ export const appFilters = defineCommand({
 });
 
 export async function filterCatalog(context: Context): Promise<Catalog> {
-  const meta = await visibleMeta(context);
+  const [meta, saved] = await Promise.all([visibleMeta(context), readSections(context.repoDir)]);
+  const { cubes, sections } = organized(meta.cubes, saved);
+  const headings = sectionTitles(sections);
   const masked = maskedMembers(meta, context.person.scopes);
   return {
-    dimensions: meta.cubes.flatMap((cube) =>
-      cube.dimensions.filter((field) => !masked.has(field.name)),
-    ),
-    cubes: meta.cubes.map((cube) => ({
+    dimensions: cubes.flatMap((cube) => cube.dimensions.filter((field) => !masked.has(field.name))),
+    cubes: cubes.map((cube) => ({
+      ...(sections.length ? { section: headings.get(cube.name) ?? "Other" } : {}),
       name: cube.name,
       title: cube.title ?? cube.name,
       segments: (cube.segments ?? []).map((s) => ({ name: s.name, title: s.title ?? s.name })),

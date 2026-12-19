@@ -2,6 +2,7 @@
 // last 90 days, each with what the check found and whether a message went out. An admin opens
 // anyone's alert, and only its owner sees its runs.
 import type { AlertRun, AlertView } from "@dipper/core/browser";
+import { Dipping } from "../../states/dipping.tsx";
 import { checkValues, pathOf } from "@dipper/core/browser";
 import { useCallback, type ReactNode } from "react";
 import {
@@ -33,6 +34,9 @@ export function AlertPage({ id, api = dipperApi, now }: AlertPageProps): ReactNo
   const runs = useLoad(useCallback(async () => api.alertRuns(id), [api, id]));
   const clock = useClock(api, now);
   usePageTitle(alert.state === "loaded" ? `${alert.value.name} · Alerts` : "Alerts");
+  if (alert.state === "loading" || (alert.state === "loaded" && clock === undefined)) {
+    return <Dipping label="Opening alert…" />;
+  }
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-6 pt-8 pb-16">
       <Link href={pathOf({ page: "alerts" })} className="text-[13px] text-fg-2 hover:underline">

@@ -7,6 +7,7 @@ import {
   type HealthFilter,
 } from "@dipper/core/browser";
 import Type from "typebox";
+import { Dipping } from "../../states/dipping.tsx";
 import { NotebookText } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -192,6 +193,9 @@ function List({ rows }: { rows: HealthEntry[] }) {
 export function ContextHealthPage(): ReactNode {
   usePageTitle("Context health");
   const read = useCurrent(checkHealth);
+  if (read.state === "loading") {
+    return <Dipping label="Checking Context…" />;
+  }
   return (
     <main className="mx-auto flex w-full min-w-0 max-w-[1500px] flex-col gap-5 px-8 pt-6 pb-16">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -209,7 +213,6 @@ export function ContextHealthPage(): ReactNode {
       <p className="text-sm text-fg-2">
         Review evidence before relying on a note. Approving a suggestion doesn’t verify it.
       </p>
-      {read.state === "loading" && <p role="status">Checking Context…</p>}
       {read.state === "failed" && (
         <CardError
           heading="Can’t read Context health"

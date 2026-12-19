@@ -2,11 +2,36 @@
 import { cp, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { onTestFinished } from "bun:test";
+import { afterEach, onTestFinished } from "bun:test";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
 import { readTestStack, toolEnv } from "@dipper/core";
 import { closeServers, fakeSignIn, startTestServer } from "@dipper/server/testing";
+import { destinationOf, watchRequestFailures } from "./browser-network.ts";
+
+// One test can open several sessions. Stop all clients before closeServers tears down
+// their shared connections, and before onTestFinished removes the temporary folders.
+const browsers: Browser[] = [];
+afterEach(async () => {
+  try {
+    await Promise.all(browsers.splice(0).map(async (browser) => browser.close()));
+  } finally {
+    await closeServers();
+  }
+});
+
+export async function openTestPage(): Promise<Page> {
+  const browser: Browser = await chromium.launch({ env: toolEnv("chromium") });
+  browsers.push(browser);
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    viewport: { width: 1440, height: 900 },
+  });
+
+  const page = await context.newPage();
+  watchRequestFailures(page);
+  return page;
+}
 
 export interface BrowserSession {
   readonly page: Page;
@@ -45,7 +70,7 @@ function watchErrors(page: Page): string[] {
   });
   page.on("response", (response) => {
     if (response.status() >= 500) {
-      errors.push(`HTTP ${String(response.status())} ${response.url()}`);
+      errors.push(`HTTP ${String(response.status())} ${destinationOf(response.url())}`);
     }
   });
   return errors;
@@ -101,14 +126,8 @@ export async function openBrowser(options: BrowserOptions): Promise<BrowserSessi
     { signIn, agent },
     { ...stack, repoDir, dataDir, webUrl: "http://127.0.0.1:0" },
   );
-  onTestFinished(closeServers);
-
-  const browser: Browser = await chromium.launch({ env: toolEnv("chromium") });
-  onTestFinished(async () => browser.close());
-  const context = await browser.newContext({
-    serviceWorkers: "block",
-    viewport: { width: 1440, height: 900 },
-  });
+  const page = await openTestPage();
+  const context = page.context();
 
   const signInAs = async (email: string) => {
     await context.clearCookies();
@@ -118,7 +137,6 @@ export async function openBrowser(options: BrowserOptions): Promise<BrowserSessi
   };
   await signInAs(options.email);
 
-  const page = await context.newPage();
   const errors = watchErrors(page);
   const goto = async (path = "/") => {
     await page.goto(`${origin}${path}`, { waitUntil: "domcontentloaded", timeout: 60_000 });

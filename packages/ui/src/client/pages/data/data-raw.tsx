@@ -7,10 +7,10 @@ import { api as dipperApi, type Api } from "../../api.ts";
 import { useLoad } from "../../data/load.ts";
 import { useSearch } from "../../navigation/router.tsx";
 import { NotHerePage } from "../../states/not-here.tsx";
-import { LoadingLine, TableSkeleton } from "../../states/skeleton.tsx";
+import { TableSkeleton } from "../../states/skeleton.tsx";
 import { CardError, TileError } from "../../states/tile-states.tsx";
 import { usePageTitle } from "../../states/title.ts";
-import { LayerLine, LayerOf, LayersKnown, type LayersApi } from "./layers.tsx";
+import { LayerLoading, LayerLine, LayerOf, LayersKnown, type LayersApi } from "./layers.tsx";
 import { isLineageSearch } from "./lineage/lineage-view-url.ts";
 import { RawFrame, RawTableView, type Picking } from "./raw-browse.tsx";
 import { rawLoads, rawPath, tableIn, type RawLoad } from "./raw-view.ts";
@@ -102,11 +102,7 @@ function Loads({ load: named, table, api = dipperApi }: RawPageProps): ReactNode
   usePageTitle("Data");
   const list = useLoad(useCallback(async () => rawLoads(await api.listLoads()), [api]));
   if (list.state === "loading") {
-    return (
-      <LayerLine layer="raw">
-        <LoadingLine />
-      </LayerLine>
-    );
+    return <LayerLoading layer="raw" />;
   }
   if (list.state === "failed") {
     return (

@@ -25,9 +25,6 @@ import { KpiSingle } from "./kpi-single.tsx";
 /** Values at or above this threshold auto-compact (e.g. $2.3M) unless compact is set to false. */
 const AUTO_COMPACT_FROM = 1_000_000;
 
-const LARGE_FONT_PX = 40;
-const REGULAR_FONT_PX = 28;
-
 interface KpiProps {
   /** The tile's name on its page, by which the page remembers its value has counted up. */
   readonly id?: string | undefined;
@@ -56,8 +53,6 @@ interface KpiProps {
   readonly ago?: string | undefined;
   /** The value the component's `compare` names, which takes the comparison period's place. */
   readonly compared?: Compared | undefined;
-  /** Home's tiles: the value at 40px, the loudest type on the page. Left out, it is 28px. */
-  readonly large?: boolean | undefined;
 }
 
 /** A value to compare the tile's with, from anywhere, under the name the component gives it. */
@@ -72,15 +67,6 @@ export function kpiTitle(field: string, result: DatasetResult | undefined): stri
   const column = result?.columns.find((c) => c.name === field);
   return column === undefined ? undefined : columnLabel(column);
 }
-
-const LARGE_STYLE = {
-  baseSize: LARGE_FONT_PX,
-  className: "text-[40px] leading-none font-extrabold tracking-[-0.04em] tabular-nums",
-};
-const REGULAR_STYLE = {
-  baseSize: REGULAR_FONT_PX,
-  className: "text-[28px] leading-none font-bold tracking-tight tabular-nums",
-};
 
 export function Kpi(props: KpiProps): ReactNode {
   const { field, result } = props;
@@ -107,7 +93,6 @@ function KpiNumber({
   const value = numberAt(result.current.rows, field);
   const { written, exactTitle } = numberWriter(value, column.format, format);
   const { change, under, row } = beneath(props, { column, result, written }, value);
-  const style = props.large === true ? LARGE_STYLE : REGULAR_STYLE;
   return (
     // Anchored to the tile's foot, so the space a short title leaves goes above the number, and
     // numbers, pills, and comparisons line up across a row.
@@ -115,9 +100,9 @@ function KpiNumber({
       <div className="flex min-w-0 flex-col items-start gap-1.5">
         <FitValue
           text={value === null ? "–" : written(value)}
-          baseSize={style.baseSize}
+          baseSize={28}
           title={exactTitle}
-          className={style.className}
+          className="text-[28px] leading-none font-bold tracking-tight tabular-nums"
         >
           {value === null ? "–" : <CountUp id={id} value={value} written={written} />}
         </FitValue>
@@ -186,8 +171,23 @@ function beneath(props: KpiProps, shown: Shown, value: number | null) {
   const dates = props.dates === true;
   if (props.compared !== undefined) {
     const { change, said } = against(props.compared, shown, value);
-    const parts = [dates ? datesLabel(shown.result.current.dates) : null, said];
-    return { change, under: parts.filter((part) => part !== null).join(" · "), row: true };
+    const prefix = dates ? datesLabel(shown.result.current.dates) : "";
+    const separator = dates ? " · " : "";
+    // Reserve the caption that accompanies a chip. Zero and missing comparisons
+    // have no chip and can need a longer explanation instead.
+    // The dates stay visible, but don't announce a comparison we haven't received.
+    const under =
+      said === null ? (
+        <>
+          {prefix}
+          <span aria-hidden="true" className="invisible">
+            {separator}vs. {props.compared.label}
+          </span>
+        </>
+      ) : (
+        prefix + separator + said
+      );
+    return { change, under, row: true };
   }
   const change = changeOf(shown, value);
   const pill = change !== null;

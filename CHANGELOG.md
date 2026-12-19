@@ -12,7 +12,15 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - External MCP and command discovery improvements: `app.list` now includes each app's `datasets`, missing dataset errors list valid dataset names, `discover` reports `match` (`exact`, `partial`, or `none`) so hosts don't substitute loose hits for missing metrics, join-path errors on dates now suggest the shared date dimension name (such as `calendar.date`), `query.run` preserves `asOf` when Cube returns an empty `usedPreAggregations` object, `metric.list` accepts `include_calculation: true` to return each metric's SQL calculation and declared cube sources for any viewer, `command.describe` accepts `names` for batch lookups, `command.list` accepts `includeInput: true` with a `group`, Acme's `loop_returns.retention_rate` no longer carries the misleading `exchange rate` alias, and `sales.refund_rate` clarifies that it includes cancellations and refunds without a return. Upgrade step: none.
 
+- Active chat plans now dock above the message box as a compact expanding chip so they stay visible while replies stream, expanding in place into a height-capped checklist card. Upgrade step: none.
+
+- Developers can organize cubes into shared sections in Data or chat with `cube.organize`. Data and Metrics follow that order. Each section can sort alphabetically or manually. External MCP connections need the developer profile to organize cubes. Upgrade step: none.
+
 - Document edits now save related changes together. Undo discards pending typing, clearing and restoring large documents works in one edit, and document shortcuts release focus when you move to another control. `app.edit` accepts `document.block.replace` with the expected block IDs. Chat retries keep the original request when follow-ups overlap. Custom apps handle punctuation in titles and share the interface's theme stylesheet. Upgrade step: none.
+
+- Pages now show the dipping bird and a centered message while they open. Upgrade step: none.
+
+- Home now uses the same number size as app KPI cards. KPI values stay in place while comparison chips load. Upgrade step: none.
 
 - Custom apps now default to Dipper's design tokens (`--theme-*` and standard surface/chart aliases), automatically follow light/dark mode and accent changes, and stay easy to override with a custom theme when requested. Added a `build-a-custom-app` agent guide covering visual hierarchy, honest data visualization, required states, and screenshot review. Upgrade step: none.
 
@@ -246,11 +254,11 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 ## 0.7.4
 
 - Expand View activity on the first reply to see which commands Dipper preloaded or why it continued without them. Upgrade step: none.
-- Dipper Pi on macOS asks once per chat. Send follow-ups in the Ask box with Enter or Send. Each draft still needs approval. Upgrade step: update the workspace, then [reinstall and reload Dipper Pi](README.md#developer-chat-on-a-mac).
+- Dipper Pi on macOS asks once per chat. Send follow-ups in the Ask box with Enter or Send. Each draft still needs approval. Upgrade step: update the workspace, then [reinstall and reload Dipper Pi](DEVELOPMENT.md#developer-chat-on-a-mac).
 
 ## 0.7.3
 
-- Developers on macOS can use `pnpm support` to set up a [Chrome tab for Ask](README.md#developer-chat-on-a-mac) with their existing Pi Codex login. The hosted workspace still runs its commands. Add `--jev` to opt into command suggestions with a separate Mac TypeSafe setting. Upgrade step: none.
+- Developers on macOS can use `pnpm support` to set up a [Chrome tab for Ask](DEVELOPMENT.md#developer-chat-on-a-mac) with their existing Pi Codex login. The hosted workspace still runs its commands. Add `--jev` to opt into command suggestions with a separate Mac TypeSafe setting. Upgrade step: none.
 - Chat can now look up up to three relevant commands before answering your first message. To opt in, set `DIPPER_JEV_DISCOVERY=1` alongside the TypeSafe key and restart the chat server. This shares opening text and permitted command summaries with TypeSafe. Upgrade step: none.
 
 ## 0.7.2

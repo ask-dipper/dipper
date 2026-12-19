@@ -9,10 +9,9 @@ import { useCallback, useMemo, type ReactNode } from "react";
 import { api as dipperApi, type Api } from "../../api.ts";
 import { useToast } from "../../components/toast.tsx";
 import { orNone, useLoad, type Load } from "../../data/load.ts";
-import { LoadingLine } from "../../states/skeleton.tsx";
 import { CardError } from "../../states/tile-states.tsx";
 import { usePageTitle } from "../../states/title.ts";
-import { LayerLine, LayerOf, LayersKnown, useKnownModels } from "./layers.tsx";
+import { LayerLoading, LayerLine, LayerOf, LayersKnown, useKnownModels } from "./layers.tsx";
 import type { LineagePanelApi } from "./lineage/lineage-panel.tsx";
 import { ModelBrowse, type DraftParts } from "./model-browse.tsx";
 import { ModelCleanup } from "./model-cleanup.tsx";
@@ -179,11 +178,7 @@ function Layer(props: ModelsPageProps): ReactNode {
   const drafts = useModelDrafts(api);
   const [toast, notify] = useToast();
   if (around.state === "loading") {
-    return (
-      <LayerLine layer={layer}>
-        <LoadingLine />
-      </LayerLine>
-    );
+    return <LayerLoading layer={layer} />;
   }
   if (around.state === "failed") {
     return (

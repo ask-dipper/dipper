@@ -9,6 +9,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { LineageGraph } from "@dipper/core/browser";
+import { Dipping } from "../../states/dipping.tsx";
 import {
   createContext,
   useCallback,
@@ -226,6 +227,15 @@ function DataFrame({ layer, action, children }: DataFrameProps): ReactNode {
     >
       {layer === undefined ? null : <LayerTabs layer={layer} action={action} />}
       {children}
+    </main>
+  );
+}
+
+export function LayerLoading({ layer }: Pick<DataFrameProps, "layer">): ReactNode {
+  return (
+    <main className="flex flex-1 flex-col gap-3 p-6">
+      {layer === undefined ? null : <LayerTabs layer={layer} action={null} />}
+      <Dipping />
     </main>
   );
 }

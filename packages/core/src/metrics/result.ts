@@ -28,6 +28,9 @@ const Target = Type.Object({
 });
 
 export const Metric = Type.Object({
+  section: Type.Optional(
+    Type.String({ description: "The workspace section of this metric’s cube." }),
+  ),
   name: Type.String({ description: "The name to use in a query, such as sales.net_revenue." }),
   icon: Type.String({
     description: `A Lucide icon's name, such as circle-dollar-sign. ${DEFAULT_METRIC_ICON} when the definition names none.`,

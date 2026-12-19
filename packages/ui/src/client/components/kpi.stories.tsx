@@ -100,18 +100,17 @@ export const LongNumber: Story = {
   },
 };
 
-/** A large Home-style tile with compact explicitly disabled still scales to fit its barrier. */
+/** An uncompacted number scales down to fit a narrow tile. */
 export const LongNumberUncompacted: Story = {
   decorators: [
     (Story) => (
-      <div className="h-40 w-52 overflow-hidden rounded-card bg-card p-4 shadow-card">
+      <div className="h-40 w-44 overflow-hidden rounded-card bg-card p-4 shadow-card">
         <Story />
       </div>
     ),
   ],
   args: {
     field: REVENUE.name,
-    large: true,
     format: { compact: false },
     result: resultOf([REVENUE], [{ [REVENUE.name]: 2_290_226 }], [{ [REVENUE.name]: 16_780 }]),
   },

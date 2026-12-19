@@ -30,7 +30,7 @@ import { CustomPreviewCard, CustomPreviewPane, CustomPreviewProvider } from "./c
 import { navigate } from "../navigation/router.tsx";
 import type { SandboxApi } from "../custom-app/sandbox-frame.tsx";
 import { KeyFormCard } from "./key-form.tsx";
-import { PlanCard } from "./plan.tsx";
+import { DockedPlan, PlanCard } from "./plan.tsx";
 import { MetricPreviewCard } from "./metric-preview.tsx";
 import { SegmentPreviewCard } from "./segment-preview.tsx";
 import type { About } from "./ask-box.tsx";
@@ -63,6 +63,8 @@ import {
   ratedRows,
   replyPlaces,
   rowsOf,
+  splitActivePlan,
+  type ActivePlan,
   type Row,
   type TranscriptEntry,
 } from "./rows.ts";
@@ -462,6 +464,9 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
 interface ComposerProps {
   readonly context: ReactNode;
   readonly chat: ChatController;
+  readonly activePlan: ActivePlan | undefined;
+  readonly onDismissPlan: (key: string) => void;
+  readonly getRun: CardApi["getRun"];
   readonly empty: boolean;
   readonly about: About | undefined;
   readonly expanded: boolean;
@@ -481,22 +486,26 @@ function composerPlaceholder(running: boolean, empty: boolean, hasRoutine: boole
   return hasRoutine ? "Steer this routine…" : "Ask a follow-up…";
 }
 
-function Composer({ chat, empty, about, expanded, fresh, now, onEscape, context }: ComposerProps) {
-  const { running, history, sent, waiting, starting } = chat.view;
-  const chord = useChatChord();
+function ComposerDock({
+  chat,
+  activePlan,
+  onDismissPlan,
+  getRun,
+  now,
+}: Pick<ComposerProps, "chat" | "activePlan" | "onDismissPlan" | "getRun" | "now">): ReactNode {
   const { routines } = chat;
-  // The person's questions so far, whose tags say what they chose each word to mean.
-  const said = useMemo(
-    () => [
-      ...history.flatMap((item) => (item.type === "person" ? [item.text] : [])),
-      ...(sent === undefined ? [] : [sent.message.text]),
-      ...waiting.map(({ message }) => message.text),
-    ],
-    [history, sent, waiting],
-  );
-  const placeholder = composerPlaceholder(running, empty, routines?.current !== undefined);
   return (
-    <div className={cn("min-w-0 shrink-0 px-4 pb-5", context !== null ? "pt-3" : "pt-1")}>
+    <>
+      {activePlan === undefined ? null : (
+        <DockedPlan
+          key={`${chat.current ?? ""}:${activePlan.key}`}
+          plan={activePlan.plan}
+          getRun={getRun}
+          onDismiss={() => {
+            onDismissPlan(activePlan.key);
+          }}
+        />
+      )}
       {routines === undefined ? null : (
         <PendingFollowUpList
           followUps={routines.pendingFollowUps}
@@ -506,6 +515,44 @@ function Composer({ chat, empty, about, expanded, fresh, now, onEscape, context 
           onCancel={routines.remove}
         />
       )}
+    </>
+  );
+}
+
+function Composer({
+  chat,
+  activePlan,
+  onDismissPlan,
+  getRun,
+  empty,
+  about,
+  expanded,
+  fresh,
+  now,
+  onEscape,
+  context,
+}: ComposerProps) {
+  const { running, history, sent, waiting, starting } = chat.view;
+  const chord = useChatChord();
+  // The person's questions so far, whose tags say what they chose each word to mean.
+  const said = useMemo(
+    () => [
+      ...history.flatMap((item) => (item.type === "person" ? [item.text] : [])),
+      ...(sent === undefined ? [] : [sent.message.text]),
+      ...waiting.map(({ message }) => message.text),
+    ],
+    [history, sent, waiting],
+  );
+  const placeholder = composerPlaceholder(running, empty, chat.routines?.current !== undefined);
+  return (
+    <div className={cn("min-w-0 shrink-0 px-4 pb-5", context !== null ? "pt-3" : "pt-1")}>
+      <ComposerDock
+        chat={chat}
+        activePlan={activePlan}
+        onDismissPlan={onDismissPlan}
+        getRun={getRun}
+        now={now}
+      />
       <AskBox
         context={context}
         placeholder={placeholder}
@@ -711,6 +758,21 @@ function SplitBody({
   );
 }
 
+function useDockedPlan(rows: readonly Row[], conversation: string | undefined) {
+  const [dismissed, setDismissed] = useState<string>();
+  const prefix = `${conversation ?? ""}:`;
+  const dismissedKey =
+    dismissed !== undefined && dismissed.startsWith(prefix)
+      ? dismissed.slice(prefix.length)
+      : undefined;
+  const split = useMemo(() => splitActivePlan(rows, dismissedKey), [rows, dismissedKey]);
+  const dockedPlan = split.activePlan?.key === dismissedKey ? undefined : split.activePlan;
+  const dismissPlan = (key: string) => {
+    setDismissed(`${prefix}${key}`);
+  };
+  return { transcriptRows: split.rows, dockedPlan, dismissPlan };
+}
+
 function ConversationColumn({
   expanded,
   hasPreview,
@@ -733,6 +795,7 @@ function ConversationColumn({
   readonly rows: Row[];
   readonly onEscape: () => void;
 }): ReactNode {
+  const { transcriptRows, dockedPlan, dismissPlan } = useDockedPlan(rows, chat.current);
   return (
     <div
       className={
@@ -745,12 +808,15 @@ function ConversationColumn({
         <Greeting workbook={workbook} chat={chat} starters={starters} />
       ) : (
         <QueriesProvider value={queries}>
-          <ContextTranscript api={api} chat={chat} rows={rows} />
+          <ContextTranscript api={api} chat={chat} rows={transcriptRows} />
         </QueriesProvider>
       )}
       <Composer
         context={workbook ? <SheetContext workbook={workbook} /> : null}
         chat={chat}
+        activePlan={dockedPlan}
+        onDismissPlan={dismissPlan}
+        getRun={api.getRun}
         empty={empty}
         about={about}
         expanded={expanded}

@@ -2,6 +2,8 @@ import Type from "typebox";
 import { hasRole, type Person } from "../access/access.ts";
 import { visibleApps } from "../apps/files.ts";
 import { defineCommand } from "../command.ts";
+import { sectionTitles } from "../cubes/listed.ts";
+import { organized, readSections } from "../cubes/organization.ts";
 import { visibleMeta } from "../cube/request.ts";
 import { calculationsOf } from "../cubes/calculation.ts";
 import { metricsOf, withSharedTitles } from "../metrics/list.ts";
@@ -12,7 +14,7 @@ import { readModelReach } from "../model/view-reach.ts";
 export const metricList = defineCommand({
   name: "metric.list",
   description:
-    "Lists every metric the person's groups can query, in the Cube model's order, as the Metrics page shows them: each one's icon, title, description, aliases, whether higher or lower is better, its targets, the apps that read it, and the dimensions its cube offers to split it by. A metric that copies another names it in copyOf, and listed metrics that share a title name each other in sharesTitleWith. Unlisted supporting metrics are left out by default; set include_unlisted to include them. Pass include_calculation: true to include each metric's SQL calculation, filters, rolling window, and cube sources. It returns definitions only and runs no query. To find a metric from a question, use discover instead.",
+    "Lists every metric the person's groups can query, in workspace section order, as the Metrics page shows them: each one's icon, title, description, aliases, whether higher or lower is better, its targets, the apps that read it, and the dimensions its cube offers to split it by. A metric that copies another names it in copyOf, and listed metrics that share a title name each other in sharesTitleWith. Unlisted supporting metrics are left out by default; set include_unlisted to include them. Pass include_calculation: true to include each metric's SQL calculation, filters, rolling window, and cube sources. It returns definitions only and runs no query. To find a metric from a question, use discover instead.",
   guidance:
     "Use to list every metric, or to read one's whole definition: its targets, the apps that read it, and the dimensions it splits by. Pass include_unlisted: true to include unlisted supporting metrics, and include_calculation: true to inspect the SQL, filters, and source tables behind metrics. To find a metric from the person's own words, use discover.",
   input: Type.Object(
@@ -36,21 +38,28 @@ export const metricList = defineCommand({
   effects: "read",
   role: "viewer",
   run: async ({ include_unlisted, include_calculation }, context) => {
-    const [meta, apps, reach, model] = await Promise.all([
+    const [meta, apps, reach, saved, model] = await Promise.all([
       visibleMeta(context),
       visibleApps(context),
       readModelReach(context.repoDir),
+      readSections(context.repoDir),
       include_calculation === true
         ? readModel(context.repoDir).catch((): Located[] => [])
         : Promise.resolve([]),
     ]);
     const { person } = context;
+    const { cubes, sections } = organized(meta.cubes, saved);
+    const headings = sectionTitles(sections);
     const listed = withSharedTitles(
       metricsOf(
-        meta,
+        { ...meta, cubes },
         apps.filter((app) => app.archived === undefined),
         reach,
       ),
+    ).map((metric) =>
+      sections.length
+        ? { ...metric, section: headings.get(metric.name.split(".")[0] ?? "") ?? "Other" }
+        : metric,
     );
     const enriched =
       include_calculation === true ? withCalculations(listed, meta.cubes, model) : listed;

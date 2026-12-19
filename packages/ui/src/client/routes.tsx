@@ -3,7 +3,8 @@
 //
 // Home loads with the shell. Apps and hubs start their reads and load their views together.
 // Other pages load when the person opens them.
-import { useEffect, type ReactElement, type ReactNode } from "react";
+import { useEffect, type ComponentType, type ReactElement, type ReactNode } from "react";
+import { Dipping } from "./states/dipping.tsx";
 import { onDemand } from "./states/on-demand.ts";
 import { api as dipperApi, type Api, type Session } from "./api.ts";
 import { isConnectPath } from "./browser/session.ts";
@@ -18,39 +19,43 @@ import { ConsentPage, ResumeConnectPage } from "./pages/auth/consent.tsx";
 import { SignInPage } from "./pages/auth/sign-in.tsx";
 import { navigate, type Route } from "./navigation/router.tsx";
 
-const { View: ContextHealthPage } = onDemand(
+function pageView<Props extends object>(load: () => Promise<ComponentType<Props>>) {
+  return onDemand(load, () => <Dipping />);
+}
+
+const { View: ContextHealthPage } = pageView(
   async () => (await import("./pages/context/health.tsx")).ContextHealthPage,
 );
-const { View: ContextPage } = onDemand(
+const { View: ContextPage } = pageView(
   async () => (await import("./pages/context/context.tsx")).ContextPage,
 );
-const { View: AnswerPage } = onDemand(
+const { View: AnswerPage } = pageView(
   async () => (await import("./chat/answer-page.tsx")).AnswerPage,
 );
-const { View: AlertPage } = onDemand(
+const { View: AlertPage } = pageView(
   async () => (await import("./pages/alerts/alert-page.tsx")).AlertPage,
 );
-const { View: AlertsPage } = onDemand(
+const { View: AlertsPage } = pageView(
   async () => (await import("./pages/alerts/alerts.tsx")).AlertsPage,
 );
-const { View: AppsWithMenus } = onDemand(
+const { View: AppsWithMenus } = pageView(
   async () => (await import("./pages/apps/apps-with-menus.tsx")).AppsWithMenus,
 );
-const { View: DataHealthPage } = onDemand(
+const { View: DataHealthPage } = pageView(
   async () => (await import("./pages/data-health/data-health.tsx")).DataHealthPage,
 );
-const { View: AcmeDataHealthPage } = onDemand(
+const { View: AcmeDataHealthPage } = pageView(
   async () => (await import("./pages/data-health/acme-data-health.tsx")).AcmeDataHealthPage,
 );
-const { View: ModelsPage } = onDemand(
+const { View: ModelsPage } = pageView(
   async () => (await import("./pages/data/data-models.tsx")).ModelsPage,
 );
-const { View: RawPage } = onDemand(async () => (await import("./pages/data/data-raw.tsx")).RawPage);
-const { View: DataPage } = onDemand(async () => (await import("./pages/data/data.tsx")).DataPage);
-const { View: MetricsPage } = onDemand(
+const { View: RawPage } = pageView(async () => (await import("./pages/data/data-raw.tsx")).RawPage);
+const { View: DataPage } = pageView(async () => (await import("./pages/data/data.tsx")).DataPage);
+const { View: MetricsPage } = pageView(
   async () => (await import("./pages/metrics/metrics.tsx")).MetricsPage,
 );
-const { View: SettingsPage } = onDemand(
+const { View: SettingsPage } = pageView(
   async () => (await import("./pages/settings/settings.tsx")).SettingsPage,
 );
 
@@ -86,7 +91,12 @@ function dataRoutes(session: Session): Route[] {
     return [];
   }
   const layers = isDeveloper(session);
-  const cubes = { changesIcons: layers, layers, drafts: cubeDraftKinds(session) };
+  const cubes = {
+    viewer: session.current ?? "",
+    changesIcons: layers,
+    layers,
+    drafts: cubeDraftKinds(session),
+  };
   const routes = [
     ...(layers
       ? [

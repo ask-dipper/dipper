@@ -173,7 +173,10 @@ describe("browser chat end-to-end", () => {
     await panel.getByRole("button", { name: "Send" }).click();
 
     await panel.getByText("Monthly net revenue").first().waitFor({ timeout: 30_000 });
-    await panel.locator("svg").first().waitFor({ timeout: 20_000 });
+    const answer = panel.getByRole("region", { name: "Monthly net revenue" });
+    const bars = answer.locator("svg [data-bar-index]");
+    await bars.nth(1).waitFor({ timeout: 20_000 });
+    expect(await bars.count()).toBe(2);
     await panel
       .getByText("Revenue climbed from $12,000 in January to $18,500 in February.")
       .waitFor({ timeout: 20_000 });

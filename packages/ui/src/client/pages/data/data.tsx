@@ -4,7 +4,7 @@
 // change a cube's icon. Cube decides what a person sees, so a cube or column a person can't see
 // is only counted.
 import type { CubeList } from "@dipper/core/browser";
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { api as dipperApi, type Api } from "../../api.ts";
 import { Pond } from "../../brand/pond.tsx";
 import { usePageChat } from "../../page-chat.ts";
@@ -12,7 +12,6 @@ import { useLoad } from "../../data/load.ts";
 import { useOverlay } from "../../data/overlay.ts";
 import { useToast } from "../../components/toast.tsx";
 import { Loaded } from "../../states/loaded.tsx";
-import { LoadingLine } from "../../states/skeleton.tsx";
 import { CardError } from "../../states/tile-states.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -20,15 +19,19 @@ import { Browse } from "./browse.tsx";
 import { useCubeDrafts } from "./cube-draft-list.tsx";
 import type { CubeDraftApi } from "./cube-draft-panel.tsx";
 import type { CubeDraftKind } from "../../drafts/cube-kinds.ts";
-import { LayerLine, LayerOf, LayersKnown, type LayersApi } from "./layers.tsx";
+import { LayerLoading, LayerLine, LayerOf, LayersKnown, type LayersApi } from "./layers.tsx";
 import { joinedTo } from "./view.ts";
 
 /** The commands the page reads. Tests and stories pass their own. */
-type DataApi = Pick<Api, "listCubes" | "runQuery" | "setCubeIcon" | "listKeptDrafts"> &
+type DataApi = Pick<
+  Api,
+  "organizeCubes" | "listCubes" | "runQuery" | "setCubeIcon" | "listKeptDrafts"
+> &
   CubeDraftApi &
   LayersApi;
 
 interface DataPageProps {
+  readonly viewer?: string;
   /** The cube in the address. Without one, the page opens on the first cube. */
   readonly cube?: string | undefined;
   /** Whether a cube's icon opens the icons to pick another. An admin only looks. */
@@ -41,6 +44,8 @@ interface DataPageProps {
 }
 
 interface LoadedProps {
+  readonly viewer: string;
+  readonly refresh: () => void;
   readonly list: { readonly value: CubeList };
   readonly named?: string;
   readonly changesIcons: boolean;
@@ -113,6 +118,8 @@ function CubeContent(props: LoadedProps): ReactNode {
             key={cube.name}
             cube={cube}
             api={api}
+            viewer={props.viewer}
+            refresh={props.refresh}
             list={list}
             joined={joinedTo(cube, list)}
             changesIcons={changesIcons}
@@ -138,21 +145,18 @@ export function DataPage(props: DataPageProps): ReactNode {
 }
 
 function CubesPage(props: DataPageProps): ReactNode {
+  const [again, setAgain] = useState(0);
   const { cube, changesIcons = true, layers = false, drafts = [], api = dipperApi } = props;
   usePageTitle("Data");
   const cubes = useLoad(
     useCallback(async () => api.listCubes(), [api]),
-    { keepEqual: false },
+    { keepEqual: false, again },
   );
   const layer = layers ? "cubes" : undefined;
   return (
     <Loaded
       load={cubes}
-      skeleton={
-        <LayerLine layer={layer}>
-          <LoadingLine />
-        </LayerLine>
-      }
+      skeleton={<LayerLoading layer={layer} />}
       failed={({ message, retry }) => (
         <LayerLine layer={layer}>
           <CardError heading="Couldn’t load the data." message={message} onRetry={retry} />
@@ -161,6 +165,10 @@ function CubesPage(props: DataPageProps): ReactNode {
     >
       {(_value, snapshot) => (
         <CubeContent
+          viewer={props.viewer ?? ""}
+          refresh={() => {
+            setAgain((count) => count + 1);
+          }}
           list={snapshot}
           {...(cube === undefined ? {} : { named: cube })}
           changesIcons={changesIcons}

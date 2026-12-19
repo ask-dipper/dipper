@@ -8,7 +8,7 @@ The web app's frame: the top bar, search, the pages people move between, and the
 - **Dipper's frame is fixed.** Each person picks the accent color from tested presets ([settings](settings.md)) and clients pick the chart palette ([themes](themes.md)), but the top bar, layout, and bird mark don't change.
 - **Color only as accents.** The top bar is white. Brand red never appears in charts or number tiles, and "bad" uses a clearer red with an arrow or sign.
 - **Warm words in greetings, empty states, and loading lines.** Answers about numbers stay plain.
-- **One bird per area of the screen:** the logo in the top bar, the "Ask dipper:" row in search, and in the chat either the bird at the pond of an empty chat or the bird under the newest reply, where it dips while working. A page with nothing to show has one too: a page that isn't available, a search that found no app or metric, and an empty app, where it sits at the edge of a small pond. So does an app's or hub's page while it opens, where it dips beside a warm loading line. The mark is `prototypes/look-and-feel/bird/bird.svg`: 32 px in the top bar, 48 px as the chat avatar, 16 px as the tab icon.
+- **One bird per area of the screen:** the logo in the top bar, the "Ask dipper:" row in search, and in the chat either the bird at the pond of an empty chat or the bird under the newest reply, where it dips while working. A page with nothing to show has one too: a page that isn't available, a search that found no app or metric, and an empty app, where it sits at the edge of a small pond. While a page opens, the bird dips above a warm loading line in the center of the available page. The mark is `prototypes/look-and-feel/bird/bird.svg`: 32 px in the top bar, 48 px as the chat avatar, 16 px as the tab icon.
 
 ## Top bar
 
@@ -164,7 +164,7 @@ The shared drafts of the model and the data stack ([edit lifecycle](edit-lifecyc
 ## Shared states
 
 - **Phones:** before sign-in or opening any workspace link, show the bird at its pond above “Dipper works on bigger screens!” and “Open this link on a laptop or desktop to continue.” Keep the link intact. Turning the phone sideways doesn't open the workspace. Only the sign-in and permission pages for [external MCP](external-mcp.md) stay available.
-- **Loading:** an app's or hub's page shows the bird dipping and "Dipping into the numbers…" while it opens. Then each tile loads on its own, with a skeleton in its final shape that water rises through.
+- **Loading:** While the whole page is loading, center the dipping bird and a short message below the top bar, clear of any open chat. The message can name the page, such as "Opening Metrics…". Apps and hubs say "Dipping into the numbers…". Once the page opens, each tile loads on its own, with a skeleton in its final shape that water rises through.
 - **Errors:** an inline error on the tile with Retry. One failing tile never blanks the page.
 - **Empty:** "No data matches these filters." An app with no components shows the bird at its pond and "Ask Dipper to add a chart" to an editor, with a button that opens the [chat](chat.md), and tells anyone else it has nothing yet.
 - **Restricted:** a component a person can't query says so in place ([access](access.md#what-groups-and-scopes-control)).

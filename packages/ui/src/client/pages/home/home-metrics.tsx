@@ -325,7 +325,7 @@ function MetricTile({ metric, api, progress, again, onLoad }: MetricTileProps): 
           ) : (
             <div className="flex h-full min-w-0 flex-col gap-2">
               <div className="min-h-0 min-w-0 flex-1">
-                <Kpi id={`home-kpi-${name}`} field={name} result={result} large />
+                <Kpi id={`home-kpi-${name}`} field={name} result={result} />
               </div>
               <Sparkline
                 id={`home-sparkline-${name}`}
