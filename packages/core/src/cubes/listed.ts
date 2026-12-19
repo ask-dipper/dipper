@@ -91,7 +91,63 @@ export const ListedCube = Type.Object({
 });
 export type ListedCube = Static<typeof ListedCube>;
 
+export const CubeSection = Type.Object(
+  {
+    title: Type.String({ minLength: 1, maxLength: 80 }),
+    sort: Type.Union([Type.Literal("alphabetical"), Type.Literal("manual")]),
+    cubes: Type.Array(Type.String(), { minItems: 1 }),
+  },
+  { additionalProperties: false },
+);
+export type CubeSection = Static<typeof CubeSection>;
+
+export function sectionTitles(sections: readonly CubeSection[]): Map<string, string> {
+  const titles = new Map<string, string>();
+  for (const section of sections) {
+    for (const name of section.cubes) {
+      titles.set(name, section.title);
+    }
+  }
+  return titles;
+}
+
+export const CubeOrganization = Type.Object(
+  {
+    version: Type.String({
+      description: "The sectionVersion from cube.list, or initial when absent.",
+    }),
+    sections: Type.Array(CubeSection),
+  },
+  { additionalProperties: false },
+);
+export type CubeOrganization = Static<typeof CubeOrganization>;
+
+export const CubeOrganizationEdit = Type.Object(
+  {
+    ...CubeOrganization.properties,
+    sections: Type.Array(
+      Type.Object(
+        {
+          ...CubeSection.properties,
+          originalIndex: Type.Optional(
+            Type.Integer({
+              minimum: 0,
+              description:
+                "For an existing section, its zero-based position in the original cube.list sections, before reordering or renaming.",
+            }),
+          ),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+  },
+  { additionalProperties: false },
+);
+export type CubeOrganizationEdit = Static<typeof CubeOrganizationEdit>;
+
 export const CubeList = Type.Object({
+  sections: Type.Optional(Type.Array(CubeSection)),
+  sectionVersion: Type.Optional(Type.String()),
   cubes: Type.Array(ListedCube),
   restrictedCubes: Type.Integer({
     description: "How many more cubes only other groups can query. They aren't named.",

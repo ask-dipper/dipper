@@ -251,6 +251,7 @@ const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> = {
   "cube.remove": NEVER,
   "cube.join.add": { allow: "target", derive: joinAddTarget },
   "cube.join.remove": NEVER,
+  "cube.organize": NEVER,
   "cube.change": singlePolicy("cube", "cube:", "Change cube"),
   "model.rename": NEVER,
   "metric.set_wording": NEVER,

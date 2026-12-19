@@ -4,17 +4,15 @@ import type { CubeList, ListedCube, ListedDraft, QueryResult } from "@dipper/cor
 import { XIcon } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
 import type { Api } from "../../api.ts";
-import { CubeIcon } from "../../components/cube-icon.tsx";
+import { CubePicker } from "./cube-picker.tsx";
 import { useLoad, type Load } from "../../data/load.ts";
 import { TableSkeleton } from "../../states/skeleton.tsx";
 import { TileEmpty, TileError, TileRestricted } from "../../states/tile-states.tsx";
-import { BrowseCard, Restricted } from "./browse-card.tsx";
+import { BrowseCard } from "./browse-card.tsx";
 import { ColumnsMenu } from "./columns-menu.tsx";
 import { DraftCount, DraftList, useDrafting } from "./cube-draft-list.tsx";
 import type { CubeDraftApi } from "./cube-draft-panel.tsx";
-import { cubeDraftRows } from "./cube-drafts.ts";
 import { FilterMenu } from "./filter-menu.tsx";
-import { GroupedPicker, type Groups, type PickerWords } from "./grouped-picker.tsx";
 import { CubeIconDialog, CubeTile } from "./icon-dialog.tsx";
 import { LineagePanel, type LineagePanelApi } from "./lineage/lineage-panel.tsx";
 import { useLineageView } from "./lineage/lineage-view-url.ts";
@@ -25,8 +23,6 @@ import {
   defaultSort,
   filterText,
   keptSegments,
-  cubePath,
-  matching,
   rowsLine,
   rowsQuery,
   sharedDimensionsOf,
@@ -109,7 +105,9 @@ function lineOf(cube: ListedCube, sort: Sort | undefined, rows: Load<QueryResult
   return rowsLine(cube, sort, { shown: rows.value.rows.length, total: rows.value.total });
 }
 
-type BrowseApi = Pick<Api, "runQuery" | "setCubeIcon"> & CubeDraftApi & LineagePanelApi;
+type BrowseApi = Pick<Api, "organizeCubes" | "runQuery" | "setCubeIcon"> &
+  CubeDraftApi &
+  LineagePanelApi;
 
 interface IconButtonProps extends Asked {
   /** Whether the person may pick another icon. Without it, the icon is only shown. */
@@ -156,6 +154,8 @@ interface Asked {
 }
 
 interface BrowseProps extends Asked {
+  readonly viewer: string;
+  readonly refresh: () => void;
   /** Every cube the person can open, for the heading to pick from. */
   readonly list: CubeList;
   /** The cubes joined to it, either way round. */
@@ -184,32 +184,6 @@ function useRows({ cube, api }: Asked, shown: Shown, opened: boolean): Load<Quer
   );
   return useLoad(opened ? read : undefined);
 }
-
-const CUBE_WORDS: PickerWords = {
-  list: "Cubes",
-  find: "Find a cube or a column",
-  choose: "Choose another cube",
-};
-
-const cubeGroups =
-  (list: CubeList, drafts: readonly ListedDraft[]): Groups =>
-  (words) => {
-    const shown = matching(list.cubes, words);
-    if (shown.length === 0) {
-      return [];
-    }
-    return [
-      {
-        items: shown.map((each) => ({
-          name: each.title,
-          href: cubePath(each.name),
-          icon: <CubeIcon name={each.icon} className="size-4 shrink-0 text-fg-3" />,
-          note: String(each.columns.length),
-          draft: cubeDraftRows(each, drafts).length > 0,
-        })),
-      },
-    ];
-  };
 
 interface FilterBarProps {
   readonly cube: ListedCube;
@@ -325,12 +299,13 @@ export function Browse(props: BrowseProps): ReactNode {
       label={cube.title}
       icon={<IconButton cube={cube} api={api} changes={changesIcons} onIcon={onIcon} />}
       picker={
-        <GroupedPicker
-          title={cube.title}
-          current={cubePath(cube.name)}
-          groups={cubeGroups(list, props.drafts)}
-          words={CUBE_WORDS}
-          footer={<Restricted count={list.restrictedCubes} noun="cube" />}
+        <CubePicker
+          cube={cube}
+          list={list}
+          drafts={props.drafts}
+          viewer={props.viewer}
+          refresh={props.refresh}
+          api={layers ? api : undefined}
         />
       }
       badge={<DraftCount rows={drafting.rows} />}
