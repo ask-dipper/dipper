@@ -48,9 +48,20 @@ sets when:
 A new conversation starts in **Auto** when your workspace offers it, and in
 **Manual** when it doesn’t.
 
-In every mode, Dipper still asks before deleting data, changing who gets in or
-what they see, sending anything outside Dipper, or changing a routine. A change
-Dipper made without asking shows a small bolt beside **View activity**. Open
+In every mode, Dipper still asks before:
+
+- deleting data in the warehouse
+- changing who can sign in, their roles or groups, tokens, or source keys
+- changing who can see an app or a cube, or who owns or can edit an app
+- sending anything outside Dipper, including alerts
+- changing a routine
+
+Publishing a metric, segment or dimension isn’t on that list. Its draft can
+name the groups that see it, so in Auto or Approve all a publish you asked for
+can change that without a second question. Choose **Manual** when you want to
+confirm every publish.
+
+A change Dipper made without asking shows a small bolt beside **View activity**. Open
 the list to see what ran.
 
 ## How far your choice reaches

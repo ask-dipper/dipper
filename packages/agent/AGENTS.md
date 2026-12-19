@@ -25,7 +25,8 @@ exports names a Pi type, so Pi can be swapped without touching the rest. The rep
 - `command-runtime/` names the command tools and executes registry calls for tools and hooks.
 - `hooks/` runs around tool calls: `writes.ts` asks the person before a write or an external
   command, worded by `wordings.ts`; `auto-allow.ts` skips that question as the conversation's approval
-  mode says (`conversations/approval-mode.ts`): never in Manual, always in Approve all, and in
+  mode says (`conversations/approval-mode.ts`): never in Manual; in Approve all, for the writes core lets
+  run unasked (`mayAutoAllow`) and no others; and in
   Auto when `judge.ts`, on TypeSafe's Jev, says the person's own messages asked for the call,
   reading only what `judged-context.ts` gives it; `run-limits.ts` caps a run; `web-hosts.ts` checks which pages
   `web.read` may open.
