@@ -4,7 +4,7 @@ For [#351](https://github.com/ask-dipper/dipper/issues/351), use Univer 1.6.3 fo
 
 ## Reproduce the evaluation
 
-After the [normal install](../README.md#run-it), run from the repo root with Node 24.
+After the [normal install](../DEVELOPMENT.md#run-it), run from the repo root with Node 24.
 
 ```sh
 pnpm test scripts/workbook
