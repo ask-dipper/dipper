@@ -32,7 +32,7 @@ test("a viewer can reach Context from the account menu and verify a private deci
   const dataDir = await mkdtemp(join(tmpdir(), "dipper-context-"));
   onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
   const config = { ...readTestStack(), dataDir, webUrl: "http://127.0.0.1:0" };
-  const { origin } = await startTestServer({ dev: true }, config);
+  const { origin } = await startTestServer({}, config);
   onTestFinished(closeServers);
   const browser = await chromium.launch({ env: toolEnv("chromium") });
   onTestFinished(async () => browser.close());

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "files": {
+    "packages/core/src/apps/render.stack.test.ts": 1300,
+    "packages/server/src/driver-tree.stack.test.ts": 6800,
+    "packages/server/src/export.stack.test.ts": 21700,
+    "scripts/browser/auth.stack.test.ts": 5400,
+    "scripts/browser/chat.stack.test.ts": 11500,
+    "scripts/browser/drafts.stack.test.ts": 4500,
+    "scripts/browser/export-pii.stack.test.ts": 7500,
+    "scripts/browser/filters-hubs.stack.test.ts": 4800,
+    "scripts/browser/navigation.stack.test.ts": 6200,
+    "scripts/context.stack.test.ts": 24700,
+    "scripts/support/composer.stack.test.ts": 1100,
+    "scripts/support/window.stack.test.ts": 72800,
+    "scripts/workbook/operating-plan.stack.test.ts": 98000
+  }
+}

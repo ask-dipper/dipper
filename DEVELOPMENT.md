@@ -240,8 +240,14 @@ Before pushing, follow the [public repo safety setup](docs/publish-safely.md).
 Use `pnpm test <path>` for focused runs. It starts Bun with file isolation, at most three
 workers, and CI mode so a focused test (`.only`) or missing snapshot fails the run. Name a
 browser test `*.test.tsx` to give it a fresh happy-dom window. Other unit tests use `*.test.ts`.
-Tests run offline in New York time. CI combines three Istanbul reports before checking
-coverage, including files the tests never import.
+Tests run offline in New York time.
+
+CI runs the stack tests on three separate copies of Acme. To reproduce one group locally,
+run `pnpm test:stack --group browser`, `--group mixed`, or `--group writers`. The mixed group
+runs the non-browser readers, then `cube-writes.stack.test.ts`. The writers group runs the
+remaining `-writes.stack.test.ts` files. Writes are serial within each copy of Acme. For a new
+Chromium test outside `scripts/browser/`, check `usesBrowser` in `scripts/checks/run-tests.ts`.
+The manual `stack` workflow runs the same groups as `check` without publishing a release.
 
 ## Read and build the docs
 

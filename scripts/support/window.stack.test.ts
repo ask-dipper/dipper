@@ -17,7 +17,7 @@ async function acme() {
     emailOf: async (headers) => Promise.resolve(account(headers) ? email : undefined),
     profileOf: async (headers) => Promise.resolve(account(headers) ? { email } : undefined),
   });
-  const { server, origin } = await startTestServer({ signIn, dev: true });
+  const { server, origin } = await startTestServer({ signIn });
   onTestFinished(closeServers);
   const paths: string[] = [];
   server.prependListener("request", (request) => {
