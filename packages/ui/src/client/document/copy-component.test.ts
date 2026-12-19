@@ -1,0 +1,162 @@
+// Unit tests for copying governed components (plus datasets and inputs) from another app.
+import type { App, Component } from "@dipper/core/browser";
+import { describe, expect, it } from "bun:test";
+import { isCopyableComponent, planComponentCopy } from "./copy-component.ts";
+
+const SOURCE_APP: App = {
+  id: "exec-overview",
+  title: "Executive overview",
+  inputs: {
+    dates: {
+      type: "date_range",
+      label: "Period",
+      default: { operator: "in_last", count: 6, unit: "month", completed: true },
+    },
+    channel: {
+      type: "select",
+      label: "Channel",
+      options: { dimension: "sales.channel" },
+    },
+  },
+  datasets: {
+    revenue_raw: {
+      measures: ["sales.net_revenue"],
+      timeDimension: { dimension: "sales.happened_at", granularity: "month", dateRange: "$dates" },
+      filters: [{ member: "sales.channel", operator: "equals", values: ["$channel"] }],
+    },
+    revenue_summary: {
+      source: "derived",
+      sql: "SELECT * FROM revenue_raw WHERE '$channel' != ''",
+    },
+  },
+  layout: [
+    {
+      id: "rev_line",
+      type: "line",
+      title: "Monthly net revenue",
+      dataset: "revenue_summary",
+      y: ["sales.net_revenue"],
+      y_axis: { scale: "shared_rev", min: 0 },
+      at: { x: 0, y: 0, w: 6, h: 16 },
+    },
+    { id: "hdr", type: "section", title: "Trends", at: { x: 0, y: 16, w: 12, h: 2 } },
+  ],
+};
+
+const BLANK_DOC: App = {
+  id: "march-review",
+  title: "March review",
+  document: {
+    blocks: [{ id: "b1", type: "text", text: "" }],
+  },
+  layout: [],
+};
+
+function firstLayoutComponent(app: App): Component {
+  if (!Array.isArray(app.layout) || app.layout[0] === undefined) {
+    throw new Error("Expected component in layout");
+  }
+  return app.layout[0];
+}
+
+describe("planComponentCopy", () => {
+  it("filters out sections and markdown notes as non-copyable", () => {
+    expect(isCopyableComponent(firstLayoutComponent(SOURCE_APP))).toBe(true);
+    expect(isCopyableComponent({ id: "s1", type: "section", title: "Heading" })).toBe(false);
+    expect(isCopyableComponent({ id: "n1", type: "markdown", text: "Note" })).toBe(false);
+  });
+
+  it("copies transitive datasets and inputs in order, strips grid at and shared scale", () => {
+    const plan = planComponentCopy({
+      targetApp: BLANK_DOC,
+      targetBlocks: BLANK_DOC.document?.blocks ?? [],
+      sourceApp: SOURCE_APP,
+      component: firstLayoutComponent(SOURCE_APP),
+      insertIndex: 0,
+      replaceEmpty: true,
+    });
+
+    expect(plan.ops.map((op) => op.op)).toEqual([
+      "input.add",
+      "input.add",
+      "dataset.add",
+      "dataset.add",
+      "document.block.remove",
+      "document.block.add",
+    ]);
+    expect(plan.block.component.id).toBe("rev_line");
+    expect("at" in plan.block.component).toBe(false);
+    expect("y_axis" in plan.block.component ? plan.block.component.y_axis : undefined).toEqual({
+      min: 0,
+    });
+  });
+
+  it("reuses identical inputs and renames conflicting inputs, datasets, and component ids", () => {
+    const targetApp: App = {
+      id: "march-review",
+      title: "March review",
+      inputs: {
+        // Identical to SOURCE_APP.inputs.dates -> should be reused!
+        dates: {
+          type: "date_range",
+          label: "Period",
+          default: { operator: "in_last", count: 6, unit: "month", completed: true },
+        },
+        // Different definition with same name -> should be renamed to channel_2!
+        channel: {
+          type: "select",
+          label: "Sales region",
+          options: { dimension: "sales.region" },
+        },
+      },
+      datasets: {
+        // Different definition with same name -> should be renamed to revenue_raw_2!
+        revenue_raw: { measures: ["orders.count"] },
+      },
+      document: {
+        blocks: [
+          {
+            id: "b1",
+            type: "component",
+            component: {
+              id: "rev_line",
+              type: "kpi",
+              dataset: "revenue_raw",
+              field: "orders.count",
+            },
+          },
+        ],
+      },
+      layout: [],
+    };
+
+    const plan = planComponentCopy({
+      targetApp,
+      targetBlocks: targetApp.document?.blocks ?? [],
+      sourceApp: SOURCE_APP,
+      component: firstLayoutComponent(SOURCE_APP),
+      insertIndex: 0,
+      replaceEmpty: false,
+    });
+
+    // Only channel_2 added (dates reused).
+    const inputAdds = plan.ops.filter((op) => op.op === "input.add");
+    expect(inputAdds.map((op) => op.name)).toEqual(["channel_2"]);
+
+    // Datasets renamed and rewritten to point to channel_2 and revenue_raw_2.
+    const dsAdds = plan.ops.filter((op) => op.op === "dataset.add");
+    expect(dsAdds.map((op) => op.name)).toEqual(["revenue_raw_2", "revenue_summary"]);
+    const rawAdd = dsAdds[0];
+    const summaryAdd = dsAdds[1];
+    expect(JSON.stringify(rawAdd?.dataset)).toContain("$channel_2");
+    expect(JSON.stringify(rawAdd?.dataset)).toContain("$dates");
+    expect(
+      summaryAdd !== undefined && "sql" in summaryAdd.dataset ? summaryAdd.dataset.sql : "",
+    ).toBe("SELECT * FROM revenue_raw_2 WHERE '$channel_2' != ''");
+
+    // Component id renamed to rev_line_2 and inserted after block 0.
+    expect(plan.block.component.id).toBe("rev_line_2");
+    const blockAdd = plan.ops.find((op) => op.op === "document.block.add");
+    expect(blockAdd?.position).toBe(1);
+  });
+});

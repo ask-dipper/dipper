@@ -1,0 +1,517 @@
+// Renders one document block (text, heading, bullet, numbered, divider, or governed component
+// with optional aside) along with Notebook-mode hover handles, drag-and-drop, and inline menus.
+import type { Component, DocumentBlock } from "@dipper/core/browser";
+import { GripVerticalIcon, PlusIcon } from "lucide-react";
+import { memo, useMemo, type ReactNode } from "react";
+import { ComponentView } from "../components/kinds/component.tsx";
+import { MarkdownText } from "../components/markdown.tsx";
+import { tileDatasets } from "../data/use-datasets.ts";
+import { TilePageProvider, usePage, type Page } from "../page.ts";
+import { componentHeight } from "./blocks.ts";
+import type { BlockTransform } from "./markdown-shortcuts.ts";
+import { BlockActionsMenu, SlashMenu, type SlashAction } from "./menus.tsx";
+import { Writing } from "./writing.tsx";
+
+const HEADING_TAGS = { 1: "h1", 2: "h2", 3: "h3" } as const;
+const HEADING_PLACEHOLDERS = { 1: "Heading 1", 2: "Heading 2", 3: "Heading 3" } as const;
+
+/** Renders a governed component inside a document block, subscribed only to its own datasets. */
+const DocumentComponent = memo(function DocumentComponent({
+  component,
+}: {
+  readonly component: Component;
+}) {
+  const page = usePage();
+  const select = useMemo(() => tileDatasets(component), [component]);
+  const height = componentHeight(component);
+  return (
+    <div
+      className="doc-component-slot"
+      style={height === undefined ? undefined : { height: `${String(height)}px` }}
+    >
+      <TileSlice {...page} component={component} datasets={select(page.datasets)} />
+    </div>
+  );
+});
+
+const TileSlice = memo(function TileSlice({
+  component,
+  ...page
+}: Page & { readonly component: Component }) {
+  return (
+    <TilePageProvider value={page}>
+      <ComponentView component={component} />
+    </TilePageProvider>
+  );
+});
+
+export interface BlockMenuState {
+  readonly blockId: string;
+  readonly kind: "slash" | "actions";
+  readonly above: boolean;
+}
+
+export interface BlockDragState {
+  readonly draggingId: string | undefined;
+  readonly overId: string | undefined;
+  readonly overAfter: boolean;
+}
+
+export interface BlockRowProps {
+  readonly block: DocumentBlock;
+  readonly index: number;
+  readonly total: number;
+  readonly epoch: number;
+  readonly listNumber?: number | undefined;
+  readonly domId: string;
+  readonly notebook: boolean;
+  readonly showPlaceholder: boolean;
+  readonly canAsk: boolean;
+  readonly canImport: boolean;
+  readonly menu: BlockMenuState | undefined;
+  readonly drag: BlockDragState;
+  readonly onOpenMenu: (blockId: string, kind: "slash" | "actions") => void;
+  readonly onCloseMenu: () => void;
+  readonly onSlashPick: (index: number, action: SlashAction) => void;
+  readonly onEditComponent: (componentId: string, title: string) => void;
+  readonly onTransform: (index: number, transform: BlockTransform) => void;
+  readonly onUnwrap: (index: number, text: string) => void;
+  readonly onCommitText: (blockId: string, value: string) => void;
+  readonly onCommitAside: (blockId: string, value: string | null) => void;
+  readonly onEnter: (index: number, left: string, right: string) => void;
+  readonly onRemoveEmpty: (index: number) => void;
+  readonly onSelectAllBlocks: () => void;
+  readonly onUndo: (blockId: string, dirtyText?: string) => boolean;
+  readonly onRedo: () => boolean;
+  readonly onDuplicate: (index: number) => void;
+  readonly onMove: (from: number, to: number) => void;
+  readonly onDelete: (index: number) => void;
+  readonly onDragStart: (blockId: string) => void;
+  readonly onDragOver: (blockId: string, after: boolean) => void;
+  readonly onDrop: (targetIndex: number) => void;
+  readonly onDragEnd: () => void;
+}
+
+function dropClass(blockId: string, drag: BlockDragState): string {
+  if (drag.draggingId === blockId) {
+    return "doc-moving";
+  }
+  if (drag.overId === blockId && drag.draggingId !== undefined) {
+    return drag.overAfter ? "doc-drop-after" : "doc-drop-before";
+  }
+  return "";
+}
+
+function ComponentBlockBody({
+  block,
+  epoch,
+  notebook,
+  onCommitAside,
+  onSelectAllBlocks,
+  onUndo,
+  onRedo,
+}: {
+  readonly block: Extract<DocumentBlock, { type: "component" }>;
+  readonly epoch: number;
+  readonly notebook: boolean;
+  readonly onCommitAside: (value: string) => void;
+  readonly onSelectAllBlocks: () => void;
+  readonly onUndo: (dirtyText?: string) => boolean;
+  readonly onRedo: () => boolean;
+}): ReactNode {
+  const chart = <DocumentComponent component={block.component} />;
+  if (block.aside === undefined) {
+    return chart;
+  }
+  return (
+    <div className="doc-component-grid">
+      {chart}
+      <div className="doc-aside">
+        {notebook ? (
+          <Writing
+            key={`aside-${String(epoch)}`}
+            text={block.aside}
+            label="Component commentary"
+            placeholder="Add context for this block"
+            onCommit={onCommitAside}
+            onSelectAllBlocks={onSelectAllBlocks}
+            onUndo={onUndo}
+            onRedo={onRedo}
+          />
+        ) : (
+          <MarkdownText text={block.aside} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface BodyCallbacks {
+  readonly onOpenSlash: () => void;
+  readonly onTransform: (transform: BlockTransform) => void;
+  readonly onUnwrap: (text: string) => void;
+  readonly onCommitText: (value: string) => void;
+  readonly onCommitAside: (value: string) => void;
+  readonly onEnter: (left: string, right: string) => void;
+  readonly onRemoveEmpty: () => void;
+  readonly onSelectAllBlocks: () => void;
+  readonly onUndo: (dirtyText?: string) => boolean;
+  readonly onRedo: () => boolean;
+}
+
+function HeadingBlockBody({
+  block,
+  epoch,
+  notebook,
+  callbacks,
+}: {
+  readonly block: Extract<DocumentBlock, { type: "heading" }>;
+  readonly epoch: number;
+  readonly notebook: boolean;
+  readonly callbacks: BodyCallbacks;
+}): ReactNode {
+  const level = block.level ?? 2;
+  if (notebook) {
+    return (
+      <Writing
+        key={`heading-${String(level)}-${String(epoch)}`}
+        text={block.text}
+        headingLevel={level}
+        placeholder={HEADING_PLACEHOLDERS[level]}
+        onCommit={callbacks.onCommitText}
+        onSlash={callbacks.onOpenSlash}
+        onEnter={callbacks.onEnter}
+        onUnwrap={callbacks.onUnwrap}
+        onRemoveEmpty={callbacks.onRemoveEmpty}
+        onSelectAllBlocks={callbacks.onSelectAllBlocks}
+        onUndo={callbacks.onUndo}
+        onRedo={callbacks.onRedo}
+      />
+    );
+  }
+  const Tag = HEADING_TAGS[level];
+  return <Tag className={`doc-heading doc-heading-${String(level)}`}>{block.text}</Tag>;
+}
+
+function ListBlockBody({
+  block,
+  epoch,
+  listNumber,
+  notebook,
+  callbacks,
+}: {
+  readonly block: Extract<DocumentBlock, { type: "bullet" | "numbered" }>;
+  readonly epoch: number;
+  readonly listNumber: number | undefined;
+  readonly notebook: boolean;
+  readonly callbacks: BodyCallbacks;
+}): ReactNode {
+  const ordered = block.type === "numbered";
+  const marker = ordered ? `${String(listNumber ?? 1)}.` : "•";
+  return (
+    <div className="doc-list-row">
+      <span
+        className={ordered ? "doc-list-marker doc-list-number" : "doc-list-marker"}
+        aria-hidden="true"
+      >
+        {marker}
+      </span>
+      <div className="doc-list-content">
+        {notebook ? (
+          <Writing
+            key={`${block.type}-${String(epoch)}`}
+            text={block.text}
+            label={ordered ? "Numbered list item" : "Bulleted list item"}
+            placeholder="List item"
+            onCommit={callbacks.onCommitText}
+            onSlash={callbacks.onOpenSlash}
+            onEnter={callbacks.onEnter}
+            onUnwrap={callbacks.onUnwrap}
+            onRemoveEmpty={callbacks.onRemoveEmpty}
+            onSelectAllBlocks={callbacks.onSelectAllBlocks}
+            onUndo={callbacks.onUndo}
+            onRedo={callbacks.onRedo}
+          />
+        ) : block.text.trim() === "" ? null : (
+          <MarkdownText text={block.text} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TextBlockBody({
+  block,
+  epoch,
+  notebook,
+  showPlaceholder,
+  callbacks,
+}: {
+  readonly block: Extract<DocumentBlock, { type: "text" }>;
+  readonly epoch: number;
+  readonly notebook: boolean;
+  readonly showPlaceholder: boolean;
+  readonly callbacks: BodyCallbacks;
+}): ReactNode {
+  if (!notebook) {
+    return block.text.trim() === "" ? null : <MarkdownText text={block.text} />;
+  }
+  return (
+    <Writing
+      key={`text-${String(epoch)}`}
+      text={block.text}
+      placeholder={showPlaceholder ? "Write something, or type / for blocks" : ""}
+      onCommit={callbacks.onCommitText}
+      onSlash={callbacks.onOpenSlash}
+      onTransform={callbacks.onTransform}
+      onEnter={callbacks.onEnter}
+      onRemoveEmpty={callbacks.onRemoveEmpty}
+      onSelectAllBlocks={callbacks.onSelectAllBlocks}
+      onUndo={callbacks.onUndo}
+      onRedo={callbacks.onRedo}
+    />
+  );
+}
+
+function BlockBody({
+  block,
+  epoch,
+  listNumber,
+  notebook,
+  showPlaceholder,
+  callbacks,
+}: {
+  readonly block: DocumentBlock;
+  readonly epoch: number;
+  readonly listNumber: number | undefined;
+  readonly notebook: boolean;
+  readonly showPlaceholder: boolean;
+  readonly callbacks: BodyCallbacks;
+}): ReactNode {
+  if (block.type === "divider") {
+    return <hr />;
+  }
+  if (block.type === "component") {
+    return (
+      <ComponentBlockBody
+        block={block}
+        epoch={epoch}
+        notebook={notebook}
+        onCommitAside={callbacks.onCommitAside}
+        onSelectAllBlocks={callbacks.onSelectAllBlocks}
+        onUndo={callbacks.onUndo}
+        onRedo={callbacks.onRedo}
+      />
+    );
+  }
+  if (block.type === "heading") {
+    return (
+      <HeadingBlockBody block={block} epoch={epoch} notebook={notebook} callbacks={callbacks} />
+    );
+  }
+  if (block.type === "bullet" || block.type === "numbered") {
+    return (
+      <ListBlockBody
+        block={block}
+        epoch={epoch}
+        listNumber={listNumber}
+        notebook={notebook}
+        callbacks={callbacks}
+      />
+    );
+  }
+  return (
+    <TextBlockBody
+      block={block}
+      epoch={epoch}
+      notebook={notebook}
+      showPlaceholder={showPlaceholder}
+      callbacks={callbacks}
+    />
+  );
+}
+
+function BlockHandles({
+  blockId,
+  openKind,
+  onOpenMenu,
+  onDragStart,
+  onDragEnd,
+}: {
+  readonly blockId: string;
+  readonly openKind: "slash" | "actions" | undefined;
+  readonly onOpenMenu: (blockId: string, kind: "slash" | "actions") => void;
+  readonly onDragStart: (blockId: string) => void;
+  readonly onDragEnd: () => void;
+}): ReactNode {
+  return (
+    <div className="doc-handles">
+      <button
+        type="button"
+        aria-label="Insert block"
+        aria-expanded={openKind === "slash"}
+        title="Add block below"
+        onClick={() => {
+          onOpenMenu(blockId, "slash");
+        }}
+      >
+        <PlusIcon aria-hidden="true" className="size-4" />
+      </button>
+      <button
+        type="button"
+        draggable
+        aria-label="Block actions"
+        aria-expanded={openKind === "actions"}
+        title="Drag to move or click for actions"
+        onDragStart={(event) => {
+          event.dataTransfer.setData("text/plain", blockId);
+          onDragStart(blockId);
+        }}
+        onDragEnd={onDragEnd}
+        onClick={() => {
+          onOpenMenu(blockId, "actions");
+        }}
+      >
+        <GripVerticalIcon aria-hidden="true" className="size-4" />
+      </button>
+    </div>
+  );
+}
+
+function BlockMenus({
+  openMenu,
+  props,
+}: {
+  readonly openMenu: BlockMenuState | undefined;
+  readonly props: BlockRowProps;
+}): ReactNode {
+  if (openMenu === undefined) {
+    return null;
+  }
+  const { block, index, total } = props;
+  if (openMenu.kind === "slash") {
+    return (
+      <SlashMenu
+        above={openMenu.above}
+        canAsk={props.canAsk}
+        canImport={props.canImport}
+        onPick={(action) => {
+          props.onSlashPick(index, action);
+        }}
+        onClose={props.onCloseMenu}
+      />
+    );
+  }
+  return (
+    <BlockActionsMenu
+      above={openMenu.above}
+      isComponent={block.type === "component"}
+      hasAside={block.type === "component" && block.aside !== undefined}
+      canMoveUp={index > 0}
+      canMoveDown={index < total - 1}
+      onEditComponent={() => {
+        if (block.type === "component") {
+          props.onEditComponent(block.component.id, block.component.title ?? block.component.id);
+        }
+        props.onCloseMenu();
+      }}
+      onToggleAside={() => {
+        if (block.type === "component") {
+          props.onCommitAside(block.id, block.aside === undefined ? "" : null);
+        }
+        props.onCloseMenu();
+      }}
+      onDuplicate={() => {
+        props.onDuplicate(index);
+      }}
+      onMoveUp={() => {
+        props.onMove(index, index - 1);
+      }}
+      onMoveDown={() => {
+        props.onMove(index, index + 1);
+      }}
+      onDelete={() => {
+        props.onDelete(index);
+      }}
+    />
+  );
+}
+
+function makeBodyCallbacks(props: BlockRowProps): BodyCallbacks {
+  const { block, index } = props;
+  return {
+    onOpenSlash: () => {
+      props.onOpenMenu(block.id, "slash");
+    },
+    onTransform: (transform) => {
+      props.onTransform(index, transform);
+    },
+    onUnwrap: (text) => {
+      props.onUnwrap(index, text);
+    },
+    onCommitText: (value) => {
+      props.onCommitText(block.id, value);
+    },
+    onCommitAside: (value) => {
+      props.onCommitAside(block.id, value);
+    },
+    onEnter: (left, right) => {
+      props.onEnter(index, left, right);
+    },
+    onRemoveEmpty: () => {
+      props.onRemoveEmpty(index);
+    },
+    onSelectAllBlocks: props.onSelectAllBlocks,
+    onUndo: (dirtyText) => props.onUndo(block.id, dirtyText),
+    onRedo: props.onRedo,
+  };
+}
+
+export function BlockRow(props: BlockRowProps): ReactNode {
+  const { block, index, domId, notebook, menu, drag } = props;
+  const openMenu = menu?.blockId === block.id ? menu : undefined;
+  const stateClass = dropClass(block.id, drag);
+  const callbacks = makeBodyCallbacks(props);
+
+  return (
+    <section
+      id={domId}
+      data-block={block.id}
+      data-block-type={block.type}
+      data-heading-level={block.type === "heading" ? String(block.level ?? 2) : undefined}
+      className={stateClass === "" ? "doc-block" : `doc-block ${stateClass}`}
+      onDragOver={(event) => {
+        if (notebook && drag.draggingId !== undefined && drag.draggingId !== block.id) {
+          event.preventDefault();
+          const rect = event.currentTarget.getBoundingClientRect();
+          props.onDragOver(block.id, event.clientY > rect.top + rect.height / 2);
+        }
+      }}
+      onDrop={(event) => {
+        if (notebook && drag.draggingId !== undefined) {
+          event.preventDefault();
+          props.onDrop(index);
+        }
+      }}
+    >
+      {notebook ? (
+        <BlockHandles
+          blockId={block.id}
+          openKind={openMenu?.kind}
+          onOpenMenu={props.onOpenMenu}
+          onDragStart={props.onDragStart}
+          onDragEnd={props.onDragEnd}
+        />
+      ) : null}
+      <BlockBody
+        block={block}
+        epoch={props.epoch}
+        listNumber={props.listNumber}
+        notebook={notebook}
+        showPlaceholder={props.showPlaceholder}
+        callbacks={callbacks}
+      />
+      <BlockMenus openMenu={openMenu} props={props} />
+    </section>
+  );
+}

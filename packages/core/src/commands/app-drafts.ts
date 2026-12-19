@@ -100,8 +100,23 @@ function needsPicker(op: AppOp): boolean {
 }
 
 /** The file of a new app: its id, title, and owner, with no components yet. */
-function newAppText(id: string, title: string, owner: string, sketch: boolean): string {
-  const app = { id, title, ...(sketch ? { sketch: true } : {}), owner, layout: [] };
+function newAppText(
+  id: string,
+  title: string,
+  owner: string,
+  sketch: boolean,
+  document: boolean,
+): string {
+  const app = document
+    ? {
+        id,
+        title,
+        icon: "file-text",
+        owner,
+        document: { blocks: [{ id: "b1", type: "text", text: "" }] },
+        layout: [],
+      }
+    : { id, title, ...(sketch ? { sketch: true } : {}), owner, layout: [] };
   return stringify(app, { lineWidth: 100 });
 }
 
@@ -116,13 +131,17 @@ export async function createApp(
   id: string,
   title: string,
   sketch = false,
+  document = false,
 ): Promise<void> {
-  await createAppDraft(context, id, newAppText(id, title, context.person.email, sketch));
+  if (sketch && document) {
+    throw new CommandError("invalid_input", "A document app cannot also be a sketch.");
+  }
+  await createAppDraft(context, id, newAppText(id, title, context.person.email, sketch, document));
 }
 
 export const appCreate = defineCommand({
   name: "app.create",
-  description: `Creates an app in a draft, owned by the person, with no components yet. Only its owner and admins see it until it is shared. It isn't published until app.publish, so app.get doesn't find it until then: read it with app.draft.get, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
+  description: `Creates an app in a draft, owned by the person, with no components yet (or a blank document when document is true). Only its owner and admins see it until it is shared. It isn't published until app.publish, so app.get doesn't find it until then: read it with app.draft.get, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
   input: Type.Object(
     {
       app: AppId,
@@ -133,6 +152,11 @@ export const appCreate = defineCommand({
             "Starts the app as a sketch: its components take a placeholder in place of a dataset, so nothing is queried until each is promoted.",
         }),
       ),
+      document: Type.Optional(
+        Type.Boolean({
+          description: "Starts the app as a document with an empty first paragraph block.",
+        }),
+      ),
     },
     strict,
   ),
@@ -140,8 +164,8 @@ export const appCreate = defineCommand({
   effects: "write",
   draft: true,
   role: "editor",
-  run: async ({ app: id, title, sketch }, context) => {
-    await createApp(context, id, title, sketch);
+  run: async ({ app: id, title, sketch, document }, context) => {
+    await createApp(context, id, title, sketch, document);
     return { result: await created(context, id) };
   },
 });

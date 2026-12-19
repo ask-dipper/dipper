@@ -350,7 +350,7 @@ function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedPr
     [view],
   );
   const [editing, setEditing] = useEditMode(editor, view !== undefined);
-  const edit = editing ? actions.edit : undefined;
+  const editProps = editing ? { edit: actions.edit, editBatch: actions.editBatch } : {};
   const drawn = view?.app ?? undefined;
   const shown = drawn ?? app;
   // A component that fills the page has nothing to drag, but takes hand edits. Beside a draft's
@@ -371,7 +371,7 @@ function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedPr
       actions={actions}
       heading={heading}
       // The sketch's label reads the drawn app, so only a page that draws one has it.
-      status={shown === undefined ? null : <SketchStatus edit={edit} />}
+      status={shown === undefined ? null : <SketchStatus edit={editProps.edit} />}
       toggle={toggle}
     />
   );
@@ -391,7 +391,7 @@ function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedPr
           app={shown}
           api={drawn === undefined ? api : draftApi}
           changed={changed}
-          edit={edit}
+          {...editProps}
           heading={head}
           canEdit={editor}
           {...page}

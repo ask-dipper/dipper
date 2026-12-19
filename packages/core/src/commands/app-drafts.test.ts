@@ -366,4 +366,54 @@ describe("app.create", () => {
       await repo.run("sam@acme.com", "app.create", { app: "mine", title: "Mine" }),
     ).toMatchObject({ ok: false, error: { code: "forbidden" } });
   });
+
+  it("creates a blank document draft, edits its blocks, and refuses sketch+document", async () => {
+    const created = await repo.run("ana@acme.com", "app.create", {
+      app: "march-review",
+      title: "March review",
+      document: true,
+    });
+    expect(created).toMatchObject({
+      ok: true,
+      result: {
+        id: "march-review",
+        app: {
+          icon: "file-text",
+          document: { blocks: [{ id: "b1", type: "text", text: "" }] },
+          layout: [],
+        },
+      },
+    });
+    const edited = await repo.run("ana@acme.com", "app.edit", {
+      app: "march-review",
+      ops: [
+        { op: "document.block.update", id: "b1", set: { text: "Revenue rose in March." } },
+        {
+          op: "document.block.add",
+          block: { id: "h1", type: "heading", text: "Outlook" },
+        },
+      ],
+    });
+    expect(edited).toMatchObject({
+      ok: true,
+      result: {
+        app: {
+          document: {
+            blocks: [
+              { id: "b1", type: "text", text: "Revenue rose in March." },
+              { id: "h1", type: "heading", text: "Outlook" },
+            ],
+          },
+        },
+      },
+    });
+    expect(
+      await repo.run("ana@acme.com", "app.create", {
+        app: "both",
+        title: "Both",
+        sketch: true,
+        document: true,
+      }),
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+  });
 });

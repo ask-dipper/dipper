@@ -189,6 +189,7 @@ export {
   WarehouseRefresh,
   type WarehousePlacement,
 } from "./apps/warehouse.ts";
+export { AppDocument, DocumentBlock, type DocumentHeadingLevel } from "./apps/document.ts";
 export {
   CUSTOM_APP_ALLOWED_ACTIONS,
   CUSTOM_APP_RUNTIME,

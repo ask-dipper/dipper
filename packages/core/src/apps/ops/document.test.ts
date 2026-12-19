@@ -1,0 +1,153 @@
+import { describe, expect, it } from "bun:test";
+import { parseDocument } from "yaml";
+import { checkApp } from "../check.ts";
+import { applyOp } from "./apply.ts";
+
+const DOC_YAML = `id: march-review
+title: March business review
+icon: file-text
+inputs:
+  dates:
+    type: date_range
+    default: { operator: in_last, count: 6, unit: month, completed: true }
+datasets:
+  monthly:
+    measures: [orders.revenue]
+    timeDimension: { dimension: orders.created_at, granularity: month, dateRange: $dates }
+document:
+  blocks:
+    - id: intro
+      type: text
+      text: Revenue grew in March.
+    - id: rev_block
+      type: component
+      component:
+        id: rev_trend
+        type: line
+        title: Net revenue
+        dataset: monthly
+        x: orders.created_at
+        y: [orders.revenue]
+layout: []
+`;
+
+function apply(yaml: string, op: Parameters<typeof applyOp>[1]): string {
+  return applyOp(parseDocument(yaml), op, "monday").toString();
+}
+
+describe("document apps and block ops", () => {
+  it("validates a document app with prose and component blocks", () => {
+    const checked = checkApp(parseDocument(DOC_YAML).toJS(), "monday");
+    expect(checked.ok).toBe(true);
+  });
+
+  it("rejects a document app that also holds grid components or a grid at", () => {
+    const withGrid = parseDocument(DOC_YAML);
+    withGrid.set("layout", [
+      { id: "extra", type: "markdown", text: "Nope", at: { x: 0, y: 0, w: 4, h: 4 } },
+    ]);
+    expect(checkApp(withGrid.toJS(), "monday").ok).toBe(false);
+
+    const withAt = parseDocument(DOC_YAML);
+    withAt.setIn(["document", "blocks", 1, "component", "at"], { x: 0, y: 0, w: 12, h: 20 });
+    expect(checkApp(withAt.toJS(), "monday").ok).toBe(false);
+  });
+
+  it("rejects duplicate block ids and invalid dataset references inside component blocks", () => {
+    const dupBlock = parseDocument(DOC_YAML);
+    dupBlock.addIn(["document", "blocks"], { id: "intro", type: "divider" });
+    expect(checkApp(dupBlock.toJS(), "monday").ok).toBe(false);
+
+    const badDataset = parseDocument(DOC_YAML);
+    badDataset.setIn(["document", "blocks", 1, "component", "dataset"], "missing");
+    expect(checkApp(badDataset.toJS(), "monday").ok).toBe(false);
+  });
+
+  it("adds, updates, moves, and removes blocks in a document", () => {
+    const added = apply(DOC_YAML, {
+      op: "document.block.add",
+      position: 1,
+      block: { id: "section_one", type: "heading", text: "Where growth came from" },
+    });
+    expect(added.indexOf("section_one")).toBeGreaterThan(added.indexOf("intro"));
+    expect(added.indexOf("section_one")).toBeLessThan(added.indexOf("rev_block"));
+
+    const updated = apply(added, {
+      op: "document.block.update",
+      id: "rev_block",
+      set: { aside: "East led the gain." },
+    });
+    expect(updated).toContain("aside: East led the gain.");
+
+    const moved = apply(updated, {
+      op: "document.block.move",
+      id: "rev_block",
+      position: 0,
+    });
+    expect(moved.indexOf("rev_block")).toBeLessThan(moved.indexOf("intro"));
+
+    const removed = apply(moved, {
+      op: "document.block.remove",
+      id: "section_one",
+    });
+    expect(removed).not.toContain("section_one");
+  });
+
+  it("supports heading levels, list blocks, and in-place block type conversion", () => {
+    const withH1 = apply(DOC_YAML, {
+      op: "document.block.update",
+      id: "intro",
+      set: { type: "heading", level: 1, text: "March highlights" },
+    });
+    expect(withH1).toContain("type: heading");
+    expect(withH1).toContain("level: 1");
+
+    const asBullet = apply(withH1, {
+      op: "document.block.update",
+      id: "intro",
+      set: { type: "bullet", level: null, text: "Wholesale led growth" },
+    });
+    expect(asBullet).toContain("type: bullet");
+    expect(asBullet).not.toContain("level:");
+
+    const withNumbered = apply(asBullet, {
+      op: "document.block.add",
+      position: 1,
+      block: { id: "step_one", type: "numbered", text: "Confirm April inventory" },
+    });
+    expect(withNumbered).toContain("type: numbered");
+
+    const asDivider = apply(withNumbered, {
+      op: "document.block.update",
+      id: "step_one",
+      set: { type: "divider", text: null },
+    });
+    expect(asDivider).toContain("type: divider");
+  });
+
+  it("updates an embedded component in place with component.update", () => {
+    const updated = apply(DOC_YAML, {
+      op: "component.update",
+      id: "rev_trend",
+      set: { title: "Monthly net revenue" },
+    });
+    expect(updated).toContain("title: Monthly net revenue");
+  });
+
+  it("refuses grid layout ops on a document and document ops on a grid app", () => {
+    expect(() =>
+      apply(DOC_YAML, {
+        op: "component.add",
+        component: { id: "note", type: "markdown", text: "Nope" },
+      }),
+    ).toThrow(/document\.block/);
+
+    const gridYaml = "id: sales\ntitle: Sales\nlayout: []\n";
+    expect(() =>
+      apply(gridYaml, {
+        op: "document.block.add",
+        block: { id: "b1", type: "text", text: "Hi" },
+      }),
+    ).toThrow(/not a document|isn't a document/i);
+  });
+});

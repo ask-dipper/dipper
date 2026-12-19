@@ -1,11 +1,19 @@
 // Finding components in the layout: a list on the grid, or one that fills the page.
 import type { App, Component, Block } from "@dipper/contracts";
 
-/** Where a component is in the file: its place in the layout's list, or filling the page. */
-export type Location = { readonly fill: true } | { readonly fill?: never; readonly index: number };
+/** Where a component is in the file: in the layout's list, filling the page, or in a document block. */
+export type Location =
+  | { readonly fill: true; readonly document?: never }
+  | { readonly fill?: never; readonly document: number }
+  | { readonly fill?: never; readonly document?: never; readonly index: number };
 
 /** Every component with its location, in reading order. */
 export function placedComponents(app: App): { component: Component; at: Location }[] {
+  if (app.document !== undefined) {
+    return app.document.blocks.flatMap((block, index) =>
+      block.type === "component" ? [{ component: block.component, at: { document: index } }] : [],
+    );
+  }
   const { layout } = app;
   if (!Array.isArray(layout)) {
     return [{ component: layout.fill, at: { fill: true } }];
@@ -15,7 +23,13 @@ export function placedComponents(app: App): { component: Component; at: Location
 
 /** The path to a location in the app file, for the yaml package's Document API. */
 export function docPath(at: Location): (string | number)[] {
-  return at.fill === true ? ["layout", "fill"] : ["layout", at.index];
+  if (at.fill === true) {
+    return ["layout", "fill"];
+  }
+  if (at.document !== undefined) {
+    return ["document", "blocks", at.document, "component"];
+  }
+  return ["layout", at.index];
 }
 
 /** The components at the blocks' places, in reading order. One with no block stays as it is, last. */

@@ -14,7 +14,8 @@ import { useEvents } from "../data/use-events.ts";
 import { useGaps } from "../data/use-gaps.ts";
 import { useInputs } from "../data/use-inputs.ts";
 import { CoverageProvider } from "../inputs/coverage.tsx";
-import { EditProvider, type SendOp } from "../data/app-edit.ts";
+import { EditProvider, type SendBatch, type SendOp } from "../data/app-edit.ts";
+import { DocumentView } from "../document/document-view.tsx";
 import { Layout } from "../layout/layout.tsx";
 import { PageProvider, type Page } from "../page.ts";
 import { useDark } from "../theme/mode.ts";
@@ -36,6 +37,8 @@ export interface AppViewProps {
   readonly changed?: ReadonlySet<string> | undefined;
   /** Sends the op a gesture on the layout ends in, for an editor on the web page. */
   readonly edit?: SendOp | undefined;
+  /** Sends several ops in one atomic app.edit call, such as copying a component with its datasets. */
+  readonly editBatch?: SendBatch | undefined;
   /** What sits before the exports in the filter bar, such as the button that turns editing on. */
   readonly actions?: ReactNode;
   /**
@@ -135,15 +138,20 @@ export function AppView(props: AppViewProps): ReactNode {
 }
 
 /** Whether the app has a grid with no components on it. */
-const isEmpty = (app: App): boolean => Array.isArray(app.layout) && app.layout.length === 0;
+const isEmpty = (app: App): boolean =>
+  app.document === undefined && Array.isArray(app.layout) && app.layout.length === 0;
 
-/** The app's layout, or the words of an app with nothing on it. */
+/** The app's layout, document, or the words of an app with nothing on it. */
 function Body({
   app,
   edit: send,
+  editBatch,
   canEdit,
-}: Pick<AppViewProps, "app" | "edit" | "canEdit">): ReactNode {
+}: Pick<AppViewProps, "app" | "edit" | "editBatch" | "canEdit">): ReactNode {
   const edit = useInsertFocus(send, Array.isArray(app.layout) ? app.layout : undefined);
+  if (app.document !== undefined) {
+    return <DocumentView document={app.document} edit={send} editBatch={editBatch} />;
+  }
   return isEmpty(app) ? (
     <>
       <EmptyApp canEdit={canEdit === true} />
@@ -265,7 +273,12 @@ export function AppBody(props: AppViewProps & { readonly state: InputState }): R
                   </FilterBar>
                 </EditProvider>
               </PinnedBar>
-              <Body app={page.app} edit={edit} canEdit={props.canEdit} />
+              <Body
+                app={page.app}
+                edit={edit}
+                editBatch={props.editBatch}
+                canEdit={props.canEdit}
+              />
             </CoverageProvider>
           </div>
         </main>

@@ -13,6 +13,7 @@ import {
   Session,
   CalendarResult,
   CommandEnvelope as Envelope,
+  CreatedApp,
   CustomActionPreview,
   CustomActionRunResult,
   CustomBundleResult,
@@ -606,6 +607,8 @@ export const api = {
       { app, table, id, ...from(draft) },
       Type.Object({ deleted: Type.Literal(true), id: Type.String() }),
     ),
+  createDocument: async (app: string, title: string): Promise<Static<typeof CreatedApp>> =>
+    run("app.create", { app, title, document: true }, CreatedApp),
   createWorkbook: async (app: string, title: string): Promise<Static<typeof WorkbookCreated>> =>
     run("app.workbook.create", { app, title }, WorkbookCreated),
   previewWorkbook: async (
@@ -651,6 +654,9 @@ export const api = {
   /** Makes one op's change in the draft as it is now. Starts the draft if there is none. */
   editApp: async (app: string, op: AppOp): Promise<DraftView> =>
     run("app.edit", { app, ops: [op] }, EditedApp),
+  /** Applies several ops atomically in one app.edit call. */
+  editAppBatch: async (app: string, ops: readonly AppOp[]): Promise<DraftView> =>
+    run("app.edit", { app, ops }, EditedApp),
   /** Publishes the draft at the version the person looked at. A draft that changed since is refused. */
   publishDraft: async (app: string, version: number): Promise<Published> =>
     run("app.publish", { app, version }, Published),
@@ -734,6 +740,8 @@ export type AppApi = Pick<Api, "runDataset" | "options"> &
       | "listCubes"
       | "exportDataset"
       | "exportApp"
+      | "listApps"
+      | "getApp"
       | "listEvents"
       | "listGaps"
       | "listSplitDimensions"
