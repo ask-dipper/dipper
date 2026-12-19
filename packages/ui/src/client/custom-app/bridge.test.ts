@@ -3,6 +3,32 @@ import { fakeApi } from "../../../test/client/fake-api.ts";
 import { dispatchBridgeCall } from "./bridge.ts";
 
 describe("dispatchBridgeCall", () => {
+  it("keeps screenshots read-only even on the local picker", async () => {
+    const api = fakeApi({});
+    for (const method of [
+      "navigate",
+      "preferences.set",
+      "actions.request",
+      "tables.insert",
+      "tables.update",
+      "tables.delete",
+      "python.run",
+    ]) {
+      const response = await dispatchBridgeCall({
+        capture: true,
+        request: { type: "dipper:request", id: "shot", method },
+        appId: "crm",
+        isDraft: true,
+        api,
+        onNavigate: vi.fn(),
+      });
+      expect(response).toMatchObject({
+        ok: false,
+        error: "This SDK method is unavailable in a read-only screenshot.",
+      });
+    }
+  });
+
   it("routes dipper.dataset and dipper.query through capability-checked host commands", async () => {
     const runCustomDataset = vi.fn(async () =>
       Promise.resolve({
@@ -22,6 +48,7 @@ describe("dispatchBridgeCall", () => {
     const api = fakeApi({ runCustomDataset, runCustomQuery });
 
     const ds = await dispatchBridgeCall({
+      capture: true,
       request: {
         type: "dipper:request",
         id: "r1",

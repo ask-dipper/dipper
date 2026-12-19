@@ -6,7 +6,7 @@ import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import { keepStarted } from "../follow/follow.ts";
 import type { AgentContext, Runtime } from "../runtime.ts";
 import { checkAfter } from "./checked.ts";
-import { NO_IMAGES, SCREENSHOT, screenshotOutput } from "./screenshot.ts";
+import { NO_IMAGES, SCREENSHOT, screenshotOutput, withDraftPicture } from "./screenshot.ts";
 
 /** Private to the tool and its afterTool hook. Symbol keys never enter serialized tool results. */
 export const CODE_ASKS = Symbol("code asks");
@@ -61,6 +61,7 @@ export async function ranCommand(
   }
   runtime.onCommand?.({ command: name, input, envelope });
   const receipt = contextReceipt(name, envelope);
-  const result = toolResult(receipt, await checkAfter(name, envelope, as, input));
+  const checked = toolResult(receipt, await checkAfter(name, envelope, as, input));
+  const result = runtime.seesImages ? await withDraftPicture(name, envelope, as, checked) : checked;
   return { envelope, result: asks === undefined ? result : { ...result, [CODE_ASKS]: asks } };
 }

@@ -156,6 +156,16 @@ export function commandRoutes(
     if (resolved === undefined || response.destroyed) {
       return;
     }
+    if (
+      refuseRenderCommand(
+        resolved.person,
+        "app.custom.bundle",
+        { app: request.params.id },
+        response,
+      )
+    ) {
+      return;
+    }
     await sendCustomAppFrame(request, response, stopOnClose(resolved.context, response));
   });
   return router;
@@ -237,6 +247,11 @@ const RENDER_APP_COMMANDS = new Set([
   "app.draft.get",
   "app.check",
   "app.summary.get",
+  "app.custom.bundle",
+  "app.custom.dataset",
+  "app.custom.query",
+  "app.custom.pref.get",
+  "app.table.find",
   "dataset.run",
   "dataset.dimensions",
   "input.options",

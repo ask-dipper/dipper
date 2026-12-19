@@ -30,15 +30,24 @@ export function appCaptureTarget(
   if (app.custom !== undefined) {
     throw new CommandError(
       "invalid_input",
-      "Custom app screenshots and exports aren’t available yet. Use app.custom.get to inspect the app.",
+      "Custom app exports aren’t available yet. Use view.screenshot for a picture.",
     );
-  }
-  if (context.webUrl === undefined) {
-    throw new CommandError("upstream", missing);
   }
   const search = inputsToSearch(app, inputs);
   // Even the local picker must only draw saved results, never generate or open the editor's draft.
   search.set("summaryCached", "1");
+  return pageTarget(app, search, context, missing);
+}
+
+export function pageTarget(
+  app: App,
+  search: URLSearchParams,
+  context: Context,
+  missing: string,
+): { readonly url: string; readonly renderToken?: string } {
+  if (context.webUrl === undefined) {
+    throw new CommandError("upstream", missing);
+  }
   if (context.renderToken !== undefined) {
     return {
       url: `${context.webUrl}/apps/${app.id}?${search.toString()}`,

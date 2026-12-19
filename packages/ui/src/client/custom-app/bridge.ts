@@ -100,6 +100,7 @@ const ActionRequestPayload = Type.Object({
 const SAFE_INTERNAL_PATH = /^\/(?!\/)[A-Za-z0-9/_-]*(?:\?[A-Za-z0-9_=&%.-]*)?$/;
 
 export interface BridgeDispatch {
+  readonly capture?: boolean;
   readonly request: SandboxRequest;
   readonly appId: string;
   readonly isDraft: boolean;
@@ -309,9 +310,21 @@ const HANDLERS: Readonly<Record<string, MethodHandler>> = {
   "actions.request": async (call) => handleActionRequest(call),
 };
 
+// The local picker can write too. A screenshot must never trigger an action on mount.
+const CAPTURE_READS = new Set([
+  "dataset",
+  "query",
+  "user.current",
+  "preferences.get",
+  "tables.find",
+]);
+
 /** Executes one validated postMessage SDK request from a sandboxed custom app iframe. */
 export async function dispatchBridgeCall(call: BridgeDispatch): Promise<BridgeResponse> {
   try {
+    if (call.capture === true && !CAPTURE_READS.has(call.request.method)) {
+      throw new Error("This SDK method is unavailable in a read-only screenshot.");
+    }
     const handler = Object.hasOwn(HANDLERS, call.request.method)
       ? HANDLERS[call.request.method]
       : undefined;
