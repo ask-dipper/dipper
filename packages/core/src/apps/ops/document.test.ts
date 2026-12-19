@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { parseDocument } from "yaml";
+import { answerOps } from "../add-answer.ts";
 import { checkApp } from "../check.ts";
 import { applyOp } from "./apply.ts";
 
@@ -189,5 +190,79 @@ describe("document apps and block ops", () => {
     );
     expect(result.ok).toBe(false);
     expect(result.ok ? "" : result.problems.join(" ")).toMatch(/cannot also be a custom app/i);
+  });
+
+  it("validates inline metric tokens and prevents removing datasets they read", () => {
+    const valid = checkApp(
+      {
+        id: "review",
+        title: "Review",
+        layout: [],
+        datasets: { totals: { measures: ["orders.revenue"] } },
+        document: {
+          blocks: [
+            { id: "lead", type: "text", text: "Revenue was {{metric:totals:orders.revenue}}." },
+          ],
+        },
+      },
+      "monday",
+    );
+    expect(valid.ok).toBe(true);
+
+    const missingDs = checkApp(
+      {
+        id: "review",
+        title: "Review",
+        layout: [],
+        datasets: {},
+        document: {
+          blocks: [
+            { id: "lead", type: "text", text: "Revenue was {{metric:totals:orders.revenue}}." },
+          ],
+        },
+      },
+      "monday",
+    );
+    expect(missingDs.ok).toBe(false);
+    expect(missingDs.ok ? "" : missingDs.problems.join(" ")).toMatch(/dataset totals/i);
+
+    const missingMeasure = checkApp(
+      {
+        id: "review",
+        title: "Review",
+        layout: [],
+        datasets: { totals: { measures: ["orders.count"] } },
+        document: {
+          blocks: [
+            { id: "lead", type: "text", text: "Revenue was {{metric:totals:orders.revenue}}." },
+          ],
+        },
+      },
+      "monday",
+    );
+    expect(missingMeasure.ok).toBe(false);
+    expect(missingMeasure.ok ? "" : missingMeasure.problems.join(" ")).toMatch(/orders\.revenue/i);
+  });
+
+  it("emits document.block.add when adding a chat answer to a document app", () => {
+    const checked = checkApp(parseDocument(DOC_YAML).toJS(), "monday");
+    expect(checked.ok).toBe(true);
+    const app = checked.ok ? checked.app : undefined;
+    expect(app).toBeDefined();
+    if (app === undefined) {
+      return;
+    }
+    const added = answerOps(app, {
+      dataset: { measures: ["orders.count"] },
+      component: { type: "kpi", title: "Orders", field: "orders.count" },
+    });
+    const lastOp = added.ops.at(-1);
+    expect(lastOp?.op).toBe("document.block.add");
+    let doc = parseDocument(DOC_YAML);
+    for (const op of added.ops) {
+      doc = applyOp(doc, op, "monday");
+    }
+    const after = checkApp(doc.toJS(), "monday");
+    expect(after.ok).toBe(true);
   });
 });

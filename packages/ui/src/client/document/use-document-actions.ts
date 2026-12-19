@@ -602,9 +602,22 @@ function applyImport(
   ctx.sendBatch(plan.ops);
 }
 
+function pushHistorySnapshot(stacks: HistoryStacks, snapshot: readonly DocumentBlock[]): void {
+  const last = stacks.past.at(-1);
+  if (last !== undefined && JSON.stringify(last) === JSON.stringify(snapshot)) {
+    return;
+  }
+  stacks.past.push(snapshot);
+  if (stacks.past.length > MAX_HISTORY) {
+    stacks.past.shift();
+  }
+  stacks.future = [];
+}
+
 function useBlockHistory(
   blocks: readonly DocumentBlock[],
   uid: string,
+  serverEpoch: number,
   setBlocks: Dispatch<SetStateAction<readonly DocumentBlock[]>>,
   setMenu: Dispatch<SetStateAction<BlockMenuState | undefined>>,
   sendBatch: (ops: readonly AppOp[]) => void,
@@ -612,17 +625,14 @@ function useBlockHistory(
   const stacks = useRef<HistoryStacks>({ past: [], future: [] });
   const [epoch, setEpoch] = useState(0);
 
+  useEffect(() => {
+    if (serverEpoch > 0) {
+      stacks.current = { past: [], future: [] };
+    }
+  }, [serverEpoch]);
+
   const recordSnapshot = useCallback((snapshot: readonly DocumentBlock[]) => {
-    const { past } = stacks.current;
-    const last = past.at(-1);
-    if (last !== undefined && JSON.stringify(last) === JSON.stringify(snapshot)) {
-      return;
-    }
-    past.push(snapshot);
-    if (past.length > MAX_HISTORY) {
-      past.shift();
-    }
-    stacks.current.future = [];
+    pushHistorySnapshot(stacks.current, snapshot);
   }, []);
 
   const restore = (target: readonly DocumentBlock[]): void => {
@@ -799,14 +809,32 @@ function assembleActions(
   };
 }
 
+function useUndoNotice(
+  serverEpoch: number,
+): [string | undefined, Dispatch<SetStateAction<string | undefined>>] {
+  const [notice, setNotice] = useState<
+    { readonly epoch: number; readonly text: string } | undefined
+  >(undefined);
+  const setUndoNotice = useCallback(
+    (next: SetStateAction<string | undefined>) => {
+      setNotice((prev) => {
+        const text = typeof next === "function" ? next(prev?.text) : next;
+        return text === undefined ? undefined : { epoch: serverEpoch, text };
+      });
+    },
+    [serverEpoch],
+  );
+  return [notice?.epoch === serverEpoch ? notice.text : undefined, setUndoNotice];
+}
+
 export function useDocumentActions(options: DocumentActionsOptions): DocumentActions {
   const { app, serverBlocks, uid, edit, editBatch, ask, onSetDocumentFocus } = options;
   const [menu, setMenu] = useState<BlockMenuState | undefined>(undefined);
   const [importTarget, setImportTarget] = useState<ImportTarget | undefined>(undefined);
   const [drag, setDrag] = useState<BlockDragState>(EMPTY_DRAG);
-  const [undoNotice, setUndoNotice] = useState<string | undefined>(undefined);
   const [inFlight, setInFlight] = useState(0);
   const [blocks, setBlocks, serverEpoch] = useSyncedBlocks(serverBlocks, inFlight);
+  const [visibleUndoNotice, setUndoNotice] = useUndoNotice(serverEpoch);
 
   useEffect(() => {
     consumeRemountFocus(app.id, uid);
@@ -825,7 +853,7 @@ export function useDocumentActions(options: DocumentActionsOptions): DocumentAct
     setImportTarget(undefined);
   }, []);
   const { send, sendBatch } = useSenders(edit, editBatch, setInFlight);
-  const history = useBlockHistory(blocks, uid, setBlocks, setMenu, sendBatch);
+  const history = useBlockHistory(blocks, uid, serverEpoch, setBlocks, setMenu, sendBatch);
   const askState = useAskController(blocks, uid, setMenu, ask, onSetDocumentFocus);
   const { setPendingAsk } = askState;
   useEffect(() => {
@@ -853,7 +881,7 @@ export function useDocumentActions(options: DocumentActionsOptions): DocumentAct
     epoch: history.epoch + serverEpoch,
     menu,
     askState,
-    undoNotice,
+    undoNotice: visibleUndoNotice,
     importTarget,
     inFlight,
     closeMenu,

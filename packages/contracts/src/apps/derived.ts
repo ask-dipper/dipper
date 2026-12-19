@@ -320,3 +320,82 @@ export function boundsOf(dates: Resolved): { start: string | null; end: string |
   }
   return { start: dates.spans[0]?.start ?? null, end: dates.spans.at(-1)?.end ?? null };
 }
+
+const TABLE_KEYWORDS = new Set(["from", "join"]);
+
+function renameTableToken(
+  raw: string,
+  lower: string,
+  datasetRenames: ReadonlyMap<string, string>,
+): string {
+  const renamed = datasetRenames.get(lower);
+  if (renamed === undefined) {
+    return raw;
+  }
+  return raw.startsWith('"') ? `"${renamed}"` : renamed;
+}
+
+function isCommentOrSpace(raw: string): boolean {
+  return raw.trim() === "" || raw.startsWith("--") || raw.startsWith("/*");
+}
+
+interface SqlRewriteState {
+  expectTable: boolean;
+  prevToken: string;
+}
+
+function rewriteSqlPiece(
+  sql: string,
+  at: number,
+  state: SqlRewriteState,
+  inputRenames: ReadonlyMap<string, string>,
+  datasetRenames: ReadonlyMap<string, string>,
+): { readonly text: string; readonly end: number } {
+  const piece = pieceAt(sql, at);
+  const raw = sql.slice(at, piece.end);
+  if (piece.parameter !== undefined) {
+    const next = inputRenames.get(piece.parameter.toLowerCase());
+    state.expectTable = false;
+    state.prevToken = "$";
+    return { text: next === undefined ? raw : `$${next}`, end: piece.end };
+  }
+  if (piece.name !== undefined) {
+    const lower = piece.name.toLowerCase();
+    const shouldRename: boolean =
+      state.expectTable || (sql[piece.end] === "." && state.prevToken !== ".");
+    state.expectTable = !shouldRename && TABLE_KEYWORDS.has(lower);
+    state.prevToken = lower;
+    return {
+      text: shouldRename ? renameTableToken(raw, lower, datasetRenames) : raw,
+      end: piece.end,
+    };
+  }
+  if (!isCommentOrSpace(raw)) {
+    state.expectTable = false;
+    state.prevToken = raw;
+  }
+  return { text: raw, end: piece.end };
+}
+
+/**
+ * Rewrites `$input` parameters and `FROM`/`JOIN` (or `table.col` qualifier) dataset references in
+ * derived SQL while leaving string literals, comments, and aliases untouched.
+ */
+export function rewriteDerivedSql(
+  sql: string,
+  inputRenames: ReadonlyMap<string, string>,
+  datasetRenames: ReadonlyMap<string, string>,
+): string {
+  if (inputRenames.size === 0 && datasetRenames.size === 0) {
+    return sql;
+  }
+  const out: string[] = [];
+  const state: SqlRewriteState = { expectTable: false, prevToken: "" };
+  let at = 0;
+  while (at < sql.length) {
+    const step = rewriteSqlPiece(sql, at, state, inputRenames, datasetRenames);
+    out.push(step.text);
+    at = step.end;
+  }
+  return out.join("");
+}

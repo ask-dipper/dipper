@@ -1,6 +1,6 @@
 // Checks on a document app's blocks (concept/documents.md). Component bindings and scales are
 // checked alongside grid components through placedComponents (tree.ts).
-import type { App, DocumentBlock } from "@dipper/contracts";
+import { documentMetricRefs, isDerived, type App, type DocumentBlock } from "@dipper/contracts";
 
 function componentBlockProblems(block: Extract<DocumentBlock, { type: "component" }>): string[] {
   const problems: string[] = [];
@@ -17,7 +17,27 @@ function componentBlockProblems(block: Extract<DocumentBlock, { type: "component
   return problems;
 }
 
-function blockProblems(blocks: readonly DocumentBlock[]): string[] {
+function inlineMetricProblems(app: App, blocks: readonly DocumentBlock[]): string[] {
+  const datasets = app.datasets ?? {};
+  const problems: string[] = [];
+  for (const { blockId, ref } of documentMetricRefs(blocks)) {
+    const dataset = Object.hasOwn(datasets, ref.dataset) ? datasets[ref.dataset] : undefined;
+    if (dataset === undefined) {
+      problems.push(
+        `Inline metric ${ref.token} in document block ${blockId} reads dataset ${ref.dataset}, which isn't declared in datasets.`,
+      );
+      continue;
+    }
+    if (!isDerived(dataset) && !(dataset.measures ?? []).includes(ref.measure)) {
+      problems.push(
+        `Inline metric ${ref.token} in document block ${blockId} reads ${ref.measure}, which dataset ${ref.dataset} doesn't include.`,
+      );
+    }
+  }
+  return problems;
+}
+
+function blockProblems(app: App, blocks: readonly DocumentBlock[]): string[] {
   const problems: string[] = [];
   const seen = new Set<string>();
   for (const block of blocks) {
@@ -29,6 +49,7 @@ function blockProblems(blocks: readonly DocumentBlock[]): string[] {
       problems.push(...componentBlockProblems(block));
     }
   }
+  problems.push(...inlineMetricProblems(app, blocks));
   return problems;
 }
 
@@ -55,5 +76,5 @@ export function documentProblems(app: App): string[] {
   if (hasGridConflict(app)) {
     return ["A document needs an empty layout and no sketches or callouts."];
   }
-  return blockProblems(app.document.blocks);
+  return blockProblems(app, app.document.blocks);
 }

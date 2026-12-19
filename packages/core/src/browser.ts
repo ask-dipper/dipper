@@ -75,7 +75,13 @@ export {
   CustomReview,
   CustomTableSchema,
   DocumentBlock,
+  formatMetricToken,
+  inlineMetricDatasets,
+  parseMetricToken,
+  rewriteDerivedSql,
+  splitInlineMetricParts,
   type DocumentHeadingLevel,
+  type InlineMetricRef,
 } from "@dipper/contracts";
 export {
   Workbook,

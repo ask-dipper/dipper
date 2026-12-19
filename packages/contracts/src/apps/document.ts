@@ -108,3 +108,88 @@ export const AppDocument = Type.Object(
   strict,
 );
 export type AppDocument = Static<typeof AppDocument>;
+
+export interface InlineMetricRef {
+  readonly token: string;
+  readonly dataset: string;
+  readonly measure: string;
+}
+
+export type InlineMetricPart =
+  | { readonly kind: "text"; readonly value: string }
+  | { readonly kind: "metric"; readonly ref: InlineMetricRef };
+
+export interface DocumentMetricRef {
+  readonly blockId: string;
+  readonly ref: InlineMetricRef;
+}
+
+const INLINE_METRIC_SOURCE = "\\{\\{metric:([a-z][a-z0-9_]*):([a-zA-Z0-9_.]+)\\}\\}";
+const EXACT_METRIC_RE = new RegExp(`^${INLINE_METRIC_SOURCE}$`);
+
+/** Builds a canonical inline metric token for storage in document block text. */
+export function formatMetricToken(dataset: string, measure: string): string {
+  return `{{metric:${dataset}:${measure}}}`;
+}
+
+/** Parses one `{{metric:dataset:measure}}` token, or returns undefined if malformed. */
+export function parseMetricToken(token: string): InlineMetricRef | undefined {
+  const match = EXACT_METRIC_RE.exec(token);
+  if (match?.[1] === undefined || match[2] === undefined) {
+    return undefined;
+  }
+  return { token, dataset: match[1], measure: match[2] };
+}
+
+/** Splits text into alternating prose and inline metric token segments. */
+export function splitInlineMetricParts(text: string): InlineMetricPart[] {
+  const re = new RegExp(INLINE_METRIC_SOURCE, "g");
+  const parts: InlineMetricPart[] = [];
+  let lastIndex = 0;
+  for (const match of text.matchAll(re)) {
+    const start = match.index;
+    const dataset = match[1];
+    const measure = match[2];
+    if (dataset === undefined || measure === undefined) {
+      continue;
+    }
+    if (start > lastIndex) {
+      parts.push({ kind: "text", value: text.slice(lastIndex, start) });
+    }
+    parts.push({ kind: "metric", ref: { token: match[0], dataset, measure } });
+    lastIndex = start + match[0].length;
+  }
+  if (lastIndex < text.length) {
+    parts.push({ kind: "text", value: text.slice(lastIndex) });
+  }
+  return parts;
+}
+
+function blockMetricText(block: DocumentBlock): string | undefined {
+  if (block.type === "component") {
+    return block.aside;
+  }
+  return block.type === "divider" ? undefined : block.text;
+}
+
+/** Extracts every inline metric token referenced across a document's blocks. */
+export function documentMetricRefs(blocks: readonly DocumentBlock[]): DocumentMetricRef[] {
+  const refs: DocumentMetricRef[] = [];
+  for (const block of blocks) {
+    const text = blockMetricText(block);
+    if (text === undefined || !text.includes("{{metric:")) {
+      continue;
+    }
+    for (const part of splitInlineMetricParts(text)) {
+      if (part.kind === "metric") {
+        refs.push({ blockId: block.id, ref: part.ref });
+      }
+    }
+  }
+  return refs;
+}
+
+/** Extracts every distinct dataset name referenced by inline metric tokens in a document. */
+export function inlineMetricDatasets(blocks: readonly DocumentBlock[]): string[] {
+  return [...new Set(documentMetricRefs(blocks).map(({ ref }) => ref.dataset))];
+}

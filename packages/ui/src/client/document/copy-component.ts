@@ -8,6 +8,7 @@ import {
   placeholder,
   placedComponents,
   readsDataset,
+  rewriteDerivedSql,
   series,
   sparklineSource,
   type App,
@@ -143,19 +144,24 @@ function rewriteFilter(filter: DatasetFilter, renames: ReadonlyMap<string, strin
   );
 }
 
-function rewriteSql(
-  sql: string,
+function rewriteCubeDataset(
+  dataset: CubeDataset,
   inputRenames: ReadonlyMap<string, string>,
-  datasetRenames: ReadonlyMap<string, string>,
-): string {
-  let result = sql;
-  for (const [oldName, newName] of inputRenames) {
-    result = result.replace(new RegExp(`\\$${oldName}(?=\\b|\\.)`, "g"), `$${newName}`);
-  }
-  for (const [oldName, newName] of datasetRenames) {
-    result = result.replace(new RegExp(`\\b${oldName}\\b`, "g"), newName);
-  }
-  return result;
+): CubeDataset {
+  const { timeDimension, filters, segmentInputs } = dataset;
+  const dateRange = timeDimension?.dateRange;
+  return {
+    ...dataset,
+    ...(timeDimension !== undefined && typeof dateRange === "string"
+      ? { timeDimension: { ...timeDimension, dateRange: rewriteInputRef(dateRange, inputRenames) } }
+      : {}),
+    ...(filters !== undefined
+      ? { filters: filters.map((filter) => rewriteFilter(filter, inputRenames)) }
+      : {}),
+    ...(segmentInputs !== undefined
+      ? { segmentInputs: segmentInputs.map((ref) => rewriteInputRef(ref, inputRenames)) }
+      : {}),
+  };
 }
 
 function rewriteDataset(
@@ -167,24 +173,9 @@ function rewriteDataset(
     return dataset;
   }
   if (isDerived(dataset)) {
-    return { ...dataset, sql: rewriteSql(dataset.sql, inputRenames, datasetRenames) };
+    return { ...dataset, sql: rewriteDerivedSql(dataset.sql, inputRenames, datasetRenames) };
   }
-  const nextTime =
-    dataset.timeDimension !== undefined && typeof dataset.timeDimension.dateRange === "string"
-      ? {
-          ...dataset.timeDimension,
-          dateRange: rewriteInputRef(dataset.timeDimension.dateRange, inputRenames),
-        }
-      : dataset.timeDimension;
-  const nextFilters =
-    dataset.filters === undefined
-      ? undefined
-      : dataset.filters.map((filter) => rewriteFilter(filter, inputRenames));
-  return {
-    ...dataset,
-    ...(nextTime === undefined ? {} : { timeDimension: nextTime }),
-    ...(nextFilters === undefined ? {} : { filters: nextFilters }),
-  };
+  return rewriteCubeDataset(dataset, inputRenames);
 }
 
 function withoutSharedScale(

@@ -26,7 +26,7 @@ const SOURCE_APP: App = {
     },
     revenue_summary: {
       source: "derived",
-      sql: "SELECT * FROM revenue_raw WHERE '$channel' != ''",
+      sql: "SELECT revenue_raw.net_revenue AS revenue_raw FROM revenue_raw WHERE $channel != '' AND channel != 'revenue_raw'",
     },
   },
   layout: [
@@ -159,11 +159,89 @@ describe("planComponentCopy", () => {
     expect(JSON.stringify(rawAdd?.dataset)).toContain("$dates");
     expect(
       summaryAdd !== undefined && "sql" in summaryAdd.dataset ? summaryAdd.dataset.sql : "",
-    ).toBe("SELECT * FROM revenue_raw_2 WHERE '$channel_2' != ''");
+    ).toBe(
+      "SELECT revenue_raw_2.net_revenue AS revenue_raw FROM revenue_raw_2 WHERE $channel_2 != '' AND channel != 'revenue_raw'",
+    );
 
     // Component id renamed to rev_line_2 and inserted after block 0.
     expect(plan.block.component.id).toBe("rev_line_2");
     const blockAdd = plan.ops.find((op) => op.op === "document.block.add");
     expect(blockAdd?.position).toBe(1);
+  });
+
+  it("rewrites renamed segmentInputs and leaves $range parameters untouched when a dataset is named range", () => {
+    const sourceApp: App = {
+      id: "seg-source",
+      title: "Segments",
+      inputs: {
+        buyers: {
+          type: "select",
+          label: "Buyers",
+          options: ["orders.repeat_buyers"],
+        },
+        range: {
+          type: "date_range",
+          label: "Range",
+          default: { operator: "in_last", count: 3, unit: "month", completed: true },
+        },
+      },
+      datasets: {
+        range: {
+          measures: ["orders.net_revenue"],
+          segmentInputs: ["$buyers"],
+          timeDimension: { dimension: "orders.created_at", dateRange: "$range" },
+        },
+        summary: {
+          source: "derived",
+          sql: "SELECT * FROM range WHERE created_at >= $range.start AND label != 'range'",
+        },
+      },
+      layout: [
+        {
+          id: "k1",
+          type: "kpi",
+          title: "Revenue",
+          dataset: "summary",
+          field: "orders.net_revenue",
+        },
+      ],
+    };
+    const targetApp: App = {
+      id: "doc",
+      title: "Doc",
+      inputs: {
+        buyers: {
+          type: "select",
+          label: "Different buyers",
+          options: ["orders.vip_buyers"],
+        },
+      },
+      datasets: {
+        range: { measures: ["orders.count"] },
+      },
+      document: { blocks: [{ id: "b1", type: "text", text: "" }] },
+      layout: [],
+    };
+    const plan = planComponentCopy({
+      targetApp,
+      targetBlocks: targetApp.document?.blocks ?? [],
+      sourceApp,
+      component: firstLayoutComponent(sourceApp),
+      insertIndex: 0,
+      replaceEmpty: true,
+    });
+    const dsAdds = plan.ops.filter((op) => op.op === "dataset.add");
+    const copiedCube = dsAdds.find((op) => op.name === "range_2");
+    const copiedDerived = dsAdds.find((op) => op.name === "summary");
+    expect(
+      copiedCube !== undefined && "segmentInputs" in copiedCube.dataset
+        ? copiedCube.dataset.segmentInputs
+        : [],
+    ).toEqual(["$buyers_2"]);
+    expect(
+      copiedDerived !== undefined && "sql" in copiedDerived.dataset
+        ? copiedDerived.dataset.sql
+        : "",
+    ).toBe("SELECT * FROM range_2 WHERE created_at >= $range.start AND label != 'range'");
   });
 });

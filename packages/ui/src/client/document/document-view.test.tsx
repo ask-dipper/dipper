@@ -775,4 +775,94 @@ describe("DocumentView", () => {
       set: { text: "Q4/Q3 summary" },
     });
   });
+
+  it("clears local undo history on external server updates and preserves Markdown links beside live metrics", async () => {
+    const edit = vi.fn(async () => Promise.resolve());
+    const editBatch = vi.fn(async () => Promise.resolve());
+    const initialDoc: App = {
+      id: "linked-review",
+      title: "Linked review",
+      datasets: {
+        totals: { measures: ["sales.net_revenue"] },
+      },
+      document: {
+        blocks: [
+          {
+            id: "lead",
+            type: "text",
+            text: "See [sales overview](/apps/sales) for {{metric:totals:sales.net_revenue}} total.",
+          },
+        ],
+      },
+      layout: [],
+    };
+
+    // Reader mode preserves Markdown links alongside live metric chips.
+    const reader = render(
+      <AppView
+        app={initialDoc}
+        theme={THEME}
+        weekStart="monday"
+        timezone="America/New_York"
+        api={sampleApi()}
+        onInputsChange={() => undefined}
+      />,
+    );
+    await waitFor(() => {
+      const chip = document.querySelector("[data-metric='{{metric:totals:sales.net_revenue}}']");
+      expect(chip?.getAttribute("data-state")).toBe("loaded");
+    });
+    const link = screen.getByRole("link", { name: "sales overview" });
+    expect(link.getAttribute("href")).toBe("/apps/sales");
+    reader.unmount();
+
+    // External server block update clears local undo stack so Cmd+Z does not wipe agent edits.
+    const { rerender } = render(
+      <AppView
+        app={BLANK_DOC}
+        theme={THEME}
+        weekStart="monday"
+        timezone="America/New_York"
+        api={sampleApi()}
+        onInputsChange={() => undefined}
+        edit={edit}
+        editBatch={editBatch}
+        canEdit
+      />,
+    );
+    const box = screen.getByRole("textbox");
+    box.textContent = "Local note";
+    fireEvent.blur(box);
+
+    const agentUpdated: App = {
+      ...BLANK_DOC,
+      document: {
+        blocks: [
+          { id: "b1", type: "text", text: "Local note" },
+          { id: "agent_b2", type: "text", text: "Added by Dipper" },
+        ],
+      },
+    };
+    rerender(
+      <AppView
+        app={agentUpdated}
+        theme={THEME}
+        weekStart="monday"
+        timezone="America/New_York"
+        api={sampleApi()}
+        onInputsChange={() => undefined}
+        edit={edit}
+        editBatch={editBatch}
+        canEdit
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByRole("textbox")).toHaveLength(2);
+    });
+    editBatch.mockClear();
+    fireEvent.keyDown(window, { key: "z", metaKey: true });
+    expect(editBatch).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("textbox")).toHaveLength(2);
+  });
 });

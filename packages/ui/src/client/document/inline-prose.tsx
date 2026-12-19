@@ -1,7 +1,8 @@
 // Renders inline prose (bold, italic, code, and live {{metric:dataset:measure}} tokens) for both
 // Notebook editable mounts and Reader/Present views.
 import { pathOf, type DatasetResult } from "@dipper/core/browser";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
+import Markdown from "react-markdown";
 import { MarkdownText } from "../components/markdown.tsx";
 import { TagCard, useMetrics } from "../components/metric-card.tsx";
 import type { Load } from "../data/load.ts";
@@ -98,6 +99,34 @@ function ReaderMetricChip({
   );
 }
 
+function InlineParagraph({ children }: { readonly children?: ReactNode }): ReactNode {
+  return <>{children}</>;
+}
+
+function AltOnly({ alt }: { readonly alt?: string | undefined }): ReactNode {
+  return alt;
+}
+
+const INLINE_MARKDOWN_COMPONENTS = { p: InlineParagraph, img: AltOnly };
+
+function renderReaderText(text: string, key: string): ReactNode {
+  const body = text.trim();
+  if (body === "") {
+    return text;
+  }
+  const lead = /^\s+/.exec(text)?.[0] ?? "";
+  const trail = /\s+$/.exec(text)?.[0] ?? "";
+  return (
+    <Fragment key={key}>
+      {lead}
+      <Markdown skipHtml components={INLINE_MARKDOWN_COMPONENTS}>
+        {body}
+      </Markdown>
+      {trail}
+    </Fragment>
+  );
+}
+
 /** Splits stored inline Markdown and live metric tokens into React nodes. */
 export function renderInlineProse(
   text: string,
@@ -107,7 +136,11 @@ export function renderInlineProse(
   const nodes: ReactNode[] = [];
   for (const [partIndex, part] of splitInlineMetricParts(text).entries()) {
     if (part.kind === "text") {
-      nodes.push(...renderFormattedText(part.value, String(partIndex)));
+      if (editable) {
+        nodes.push(...renderFormattedText(part.value, String(partIndex)));
+      } else {
+        nodes.push(renderReaderText(part.value, `md-${String(partIndex)}`));
+      }
       continue;
     }
     const resolved = resolveInlineMetric(part.ref, datasets);
@@ -146,5 +179,9 @@ export function InlineProse({ text }: { readonly text: string }): ReactNode {
   if (!text.includes("{{metric:")) {
     return <MarkdownText text={text} />;
   }
-  return <div className="doc-prose-inline">{renderInlineProse(text, datasets, false)}</div>;
+  return (
+    <div className="doc-prose-inline [&_a]:underline [&_a]:decoration-line-strong [&_a]:underline-offset-2 hover:[&_a]:decoration-current">
+      {renderInlineProse(text, datasets, false)}
+    </div>
+  );
 }

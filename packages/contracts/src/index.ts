@@ -22,6 +22,7 @@ export {
   derivedProblems,
   prepareSql,
   readsDateRange,
+  rewriteDerivedSql,
   sqlParameters,
   upstreamsOf,
   upstreamTables,
@@ -189,7 +190,17 @@ export {
   WarehouseRefresh,
   type WarehousePlacement,
 } from "./apps/warehouse.ts";
-export { AppDocument, DocumentBlock, type DocumentHeadingLevel } from "./apps/document.ts";
+export {
+  AppDocument,
+  DocumentBlock,
+  documentMetricRefs,
+  formatMetricToken,
+  inlineMetricDatasets,
+  parseMetricToken,
+  splitInlineMetricParts,
+  type DocumentHeadingLevel,
+  type InlineMetricRef,
+} from "./apps/document.ts";
 export {
   CUSTOM_APP_ALLOWED_ACTIONS,
   CUSTOM_APP_RUNTIME,
