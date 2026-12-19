@@ -10,6 +10,17 @@ const fake = fakeCube(resetCube);
 const section = { title: "Sales", sort: "manual", cubes: ["products", "orders"] };
 const input = { version: "initial", sections: [section] };
 
+it("keeps hidden sections in place across deletions and hidden cubes together across renames", () => {
+  const a: CubeSection = { title: "A", sort: "manual", cubes: ["a"] };
+  const hidden: CubeSection = { ...a, title: "Hidden", cubes: ["secret"] };
+  const b: CubeSection = { ...a, title: "B", cubes: ["b", "private"] };
+  const renamed = { ...b, title: "Revenue", cubes: ["b"], originalIndex: 1 };
+  expect(mergeSections([a, hidden, b], [renamed], new Set(["a", "b"]))).toEqual([
+    hidden,
+    { ...b, title: "Revenue" },
+  ]);
+});
+
 it("orders by visible title, drops hidden sections and keeps hidden memberships across edits", () => {
   const saved: CubeSection[] = [
     { title: "Hidden", sort: "manual", cubes: ["private"] },

@@ -20,6 +20,7 @@ import {
   CubeDetails,
   CubeList,
   CubeOrganization,
+  type CubeOrganizationEdit,
   DbtModelName,
   DbtModelPreview,
   DEFAULT_CUBE_ICON,
@@ -172,7 +173,7 @@ function dataCommands(run: Run) {
   return {
     /** Every cube the person's groups can query, with its columns. */
     listCubes: async (): Promise<CubeList> => run("cube.list", {}, CubeList),
-    organizeCubes: async (input: CubeOrganization): Promise<CubeOrganization> =>
+    organizeCubes: async (input: CubeOrganizationEdit): Promise<CubeOrganization> =>
       run("cube.organize", input, CubeOrganization),
     /** Sets a cube's icon in the Cube model, by its Lucide name, and gives the icon it has now. */
     setCubeIcon: async (cube: string, icon: string): Promise<string> =>

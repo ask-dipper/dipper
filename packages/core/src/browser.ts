@@ -292,6 +292,7 @@ export {
   CubeJoin,
   CubeList,
   CubeOrganization,
+  type CubeOrganizationEdit,
   sectionTitles,
   CubeSection,
   CubeSegment,

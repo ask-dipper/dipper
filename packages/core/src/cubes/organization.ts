@@ -88,28 +88,39 @@ export function organized<T extends Named>(
 /** Keep hidden members in their original slots and hidden-only sections out of the editor. */
 export function mergeSections(
   saved: CubeSection[],
-  next: CubeSection[],
+  next: (CubeSection & { originalIndex?: number })[],
   visible: Set<string>,
 ): CubeSection[] {
   const remaining = new Map(saved.map((section) => [section.title, section]));
-  const result = next.map((section) => {
-    const old = remaining.get(section.title);
+  const shown = saved.filter((section) => section.cubes.some((name) => visible.has(name)));
+  const result = next.map(({ originalIndex, ...section }) => {
+    const title = originalIndex === undefined ? section.title : shown[originalIndex]?.title;
+    if (title === undefined || (originalIndex !== undefined && !remaining.has(title))) {
+      throw new CommandError(
+        "invalid_input",
+        "Use each original section index at most once, from cube.list.",
+      );
+    }
+    const old = remaining.get(title);
     if (old && old.cubes.every((name) => !visible.has(name))) {
       throw new CommandError(
         "invalid_input",
         "That section name is unavailable. Choose a different name.",
       );
     }
-    remaining.delete(section.title);
+    remaining.delete(title);
     const pending = [...section.cubes];
     const slots =
       old?.cubes.flatMap((name) => (visible.has(name) ? pending.splice(0, 1) : [name])) ?? [];
     return { ...section, cubes: [...slots, ...pending] };
   });
+  let removed = 0;
   for (const section of remaining.values()) {
     const cubes = section.cubes.filter((name) => !visible.has(name));
     if (cubes.length) {
-      result.splice(saved.indexOf(section), 0, { ...section, cubes });
+      result.splice(saved.indexOf(section) - removed, 0, { ...section, cubes });
+    } else {
+      removed++;
     }
   }
   checkSections(result);

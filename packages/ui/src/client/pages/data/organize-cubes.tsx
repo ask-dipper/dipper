@@ -295,6 +295,7 @@ function SectionRows({ editor, section }: { editor: Editor; section: Section }):
 export function OrganizeCubes({ list, api, refresh, onClose }: Props): ReactNode {
   // A chat write can refresh the list while this dialog still holds the original order.
   const [version] = useState(list.sectionVersion ?? "initial");
+  const [originalCount] = useState(list.sections?.length ?? 0);
   const editor = useSections(list);
   const issue = problem(editor.sections);
   return (
@@ -310,7 +311,8 @@ export function OrganizeCubes({ list, api, refresh, onClose }: Props): ReactNode
         }
         await api.organizeCubes({
           version,
-          sections: editor.sections.map(({ title, sort, cubes }) => ({
+          sections: editor.sections.map(({ id, title, sort, cubes }) => ({
+            ...(id < originalCount ? { originalIndex: id } : {}),
             title: title.trim(),
             sort,
             cubes,

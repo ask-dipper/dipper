@@ -1,7 +1,7 @@
 import { changeRepoFile } from "../change-repo.ts";
 import { defineCommand } from "../command.ts";
 import { visibleMeta } from "../cube/request.ts";
-import { CubeOrganization } from "../cubes/listed.ts";
+import { CubeOrganization, CubeOrganizationEdit } from "../cubes/listed.ts";
 import {
   checkSections,
   mergeSections,
@@ -16,10 +16,10 @@ export const cubeOrganize = defineCommand({
   description:
     "Organizes the workspace’s cubes into ordered sections for everyone. Send all visible sections in order, with each cube name at most once. Manual uses the supplied order; alphabetical uses cube titles. Omitted cubes go under Other. An empty list restores the flat list.",
   guidance:
-    "Read cube.list first. Keep sections not being changed and pass sectionVersion as version, or initial if absent. This changes navigation, never access or the model.",
+    "Read cube.list first. Use originalIndex from the visible list for each existing section, especially when renaming. Keep sections not being changed and pass sectionVersion as version, or initial if absent. This changes navigation, never access or the model.",
   role: "developer",
   effects: "write",
-  input: CubeOrganization,
+  input: CubeOrganizationEdit,
   output: CubeOrganization,
   run: async (input, context) => ({
     result: await changeRepoFile(context, SECTION_FILE, async (before) => {

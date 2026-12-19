@@ -122,6 +122,29 @@ export const CubeOrganization = Type.Object(
 );
 export type CubeOrganization = Static<typeof CubeOrganization>;
 
+export const CubeOrganizationEdit = Type.Object(
+  {
+    ...CubeOrganization.properties,
+    sections: Type.Array(
+      Type.Object(
+        {
+          ...CubeSection.properties,
+          originalIndex: Type.Optional(
+            Type.Integer({
+              minimum: 0,
+              description:
+                "For an existing section, its zero-based position in the original cube.list sections, before reordering or renaming.",
+            }),
+          ),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+  },
+  { additionalProperties: false },
+);
+export type CubeOrganizationEdit = Static<typeof CubeOrganizationEdit>;
+
 export const CubeList = Type.Object({
   sections: Type.Optional(Type.Array(CubeSection)),
   sectionVersion: Type.Optional(Type.String()),
