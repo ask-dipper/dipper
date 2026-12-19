@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Search icons by name and choose from 60 more icons for apps, metrics, and cubes. Upgrade step: none.
+
 - Added **Document apps** (`document` blocks in `app.yaml`, `app.create` with `document: true`, and `document.block.*` edit ops) with a Notebook inline editor (supporting Notion-style `#`/`##`/`###`, `-`, `1.`, `---`, `**bold**`, `*italic*`, `` `code` ``, `@` inline live metrics, `↑`/`↓` block navigation, progressive `⌘A`, and `⌘Z`/`⌘Y`), **From another app** component browser with live preview and hand-edit formatting, inline **Ask Dipper** block authoring (passing exact block/component target context and Document rules to chat), Reader mode with a section outline, and Present mode for stepping through sections. Editors can create a blank document from **New app → Document** (or **New document** without chat). Upgrade step: none.
 
 - The guide lists “Build and use a custom app” under Apps and spreadsheets. Chat describes custom app steps in plain words instead of showing command names. Upgrade step: none.
