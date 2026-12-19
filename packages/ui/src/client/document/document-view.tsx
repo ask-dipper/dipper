@@ -14,7 +14,15 @@ import {
   SparklesIcon,
   XIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { DrawnProvider } from "../components/draw-in.tsx";
 import {
@@ -195,7 +203,7 @@ function useDocumentHistoryKeys(
   onUndo: () => boolean,
   onRedo: () => boolean,
 ): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!notebook) {
       return undefined;
     }
