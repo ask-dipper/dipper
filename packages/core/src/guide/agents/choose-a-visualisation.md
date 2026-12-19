@@ -19,6 +19,14 @@ when it represents the data honestly. If choosing between displays:
   population that already includes it.
 - **Relationship:** scatter for paired numeric observations at the same level.
   Don't suggest that one measure caused the other.
+- **US markets:** Use a map for one row per metropolitan CBSA code. Check the fact
+  joins `geo` first. Group by `geo.metro_code` and, for an index, `geo.population_2024`
+  as a dimension. Bind `metro` to the code, `value` to the measure and optionally
+  `population` to the population field. 1× is the overall per-resident rate across
+  returned metros, not a national average. Use the full result, not a top N. Never
+  substitute ZIPs for CBSA codes or sum residents across orders. Add up to two
+  numeric fields with `metrics` for comparison and metric switching. The linked
+  table adapts to the card width. Set `sidebar: false` for a map alone.
 - **Flow:** a Sankey needs observed transitions, ordered stages and a consistent
   counting unit. Filter the population before counting paths. For stage totals
   alone use bars; don't invent movements between stages.

@@ -42,6 +42,7 @@ const COMPONENT_SUMMARIES: Readonly<Record<string, string>> = {
   stacked_area:
     "Stacked area chart showing composition over time (set percent: true for 100% stacked).",
   combo: "Combined bars and lines on shared or dual axes.",
+  map: "US metro map. Bind metro to a five-digit metropolitan CBSA code, value to a number, and optionally population to index each per-capita rate against all returned metros. Supply one row per metro. Compare up to two more numeric fields with metrics, or set sidebar: false for a map without the linked table.",
   sankey:
     "Branching paths from observed transition rows. Use bars for straight funnels. Filter the underlying cohort before counting a whole path.",
   scatter: "Scatter plot comparing two measures per entity.",

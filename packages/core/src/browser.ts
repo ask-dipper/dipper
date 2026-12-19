@@ -132,6 +132,13 @@ export { placeholder } from "@dipper/contracts";
 export { dynamicSummary, type DynamicSummary } from "@dipper/contracts";
 export { markdown } from "@dipper/contracts";
 export { combo, type ComboComponent } from "@dipper/contracts";
+export {
+  mapChart,
+  prepareMap,
+  type MapComponent,
+  type Market,
+  type MetroMap,
+} from "@dipper/contracts";
 export { sankey, prepareSankey, type SankeyComponent, type SankeyLink } from "@dipper/contracts";
 export { scatter, type ScatterComponent, type AxisScale } from "@dipper/contracts";
 export { series, type SeriesComponent, type SeriesType } from "@dipper/contracts";

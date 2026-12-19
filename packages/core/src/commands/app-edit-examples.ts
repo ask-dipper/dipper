@@ -124,6 +124,32 @@ export const COMPONENT_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
       },
     ],
   },
+  map: {
+    app: "market-reach",
+    ops: [
+      {
+        op: "dataset.add",
+        name: "markets",
+        dataset: {
+          measures: ["orders.count", "orders.order_value"],
+          dimensions: ["geo.metro_code", "geo.population_2024"],
+        },
+      },
+      {
+        op: "component.add",
+        component: {
+          id: "reach",
+          type: "map",
+          dataset: "markets",
+          title: "Orders relative to population",
+          metro: "geo.metro_code",
+          value: "orders.count",
+          population: "geo.population_2024",
+          metrics: ["orders.order_value"],
+        },
+      },
+    ],
+  },
   sankey: {
     app: "basket-paths",
     ops: [

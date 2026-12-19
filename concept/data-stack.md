@@ -235,6 +235,12 @@ The same path is meant to grow into a whole new pipe drafted from the chat, as M
 - Every client's Cube model has a [calendar cube](metrics.md#the-calendar-cube): one row per day, from SQL Cube runs in the warehouse. It reads no table, so Pipelines and dbt build nothing for it.
 - **Nobody writes it by hand.** [`pnpm client:new`](client-zero.md#a-new-client) puts `model/cubes/calendar.yml` in a new client's repo, in the warehouse's SQL and the client's time zone. For a model that has none, publishing a cube's draft and `cube.change` add it in the same commit as the first cube whose date they set. Dipper also writes each dated cube's join to it. A model that has a cube named `calendar`, or that file, keeps its own.
 
+## US metros
+
+- The `geo` cube has one row per US metropolitan area in the 50 states and DC. It pairs five-digit metropolitan CBSA codes with Census population estimates for 2020 and 2024. It needs no warehouse writes, loads or mapping service.
+- [New clients](client-zero.md#a-new-client) start with `model/cubes/geo.yml`. For an existing client, a developer can preview an explicit join to `geo.metro_code` and add the cube and join in one commit. A model that has a cube named `geo`, or that file, keeps its own. Dipper never infers a metro from a ZIP code.
+- The public reference is available to everyone. Joining must not expose a personal or restricted source column. A map compares a metro's per-resident rate with the pooled rate across the mapped metros, not a national average.
+
 ## Lineage
 
 `lineage.get` builds an end-to-end lineage graph for developers and the support account, from the chat, the CLI, and the Data page, never from external MCP.
