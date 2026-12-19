@@ -3,6 +3,7 @@
 // for what went wrong.
 import { counted } from "../data/format.ts";
 import { useChatImage } from "./images.ts";
+import type { Message } from "./chat-api.ts";
 import { useChatCatalog } from "./chat-catalog.ts";
 import { MENTION_TAGS, type AnalysisResult } from "@dipper/core/browser";
 import {
@@ -432,13 +433,15 @@ export function ActivityLine({ steps, ...props }: ActivityProps): ReactNode {
 
 interface ProblemProps {
   readonly message: string;
-  /** The PI tab verifies that a retry sends the same text as the clicked button. */
-  readonly retryText?: string | undefined;
+  readonly retryMessage?: Message | undefined;
   /** Sends the person's last message again. */
   readonly onRetry?: (() => void) | undefined;
 }
 
-export function ProblemLine({ message, retryText, onRetry }: ProblemProps): ReactNode {
+export function ProblemLine({ message, retryMessage, onRetry }: ProblemProps): ReactNode {
+  // The PI tab can verify the clicked text, but only the editor can prove an upload.
+  const pi = window.dipperSupportImage !== undefined;
+  const uploads = retryMessage?.images !== undefined || retryMessage?.files !== undefined;
   return (
     <div
       role="alert"
@@ -446,11 +449,11 @@ export function ProblemLine({ message, retryText, onRetry }: ProblemProps): Reac
     >
       <CircleAlertIcon className="mt-0.5 size-4 shrink-0" />
       <p className="min-w-0 flex-1 wrap-anywhere">{message}</p>
-      {onRetry === undefined ? null : (
+      {onRetry === undefined || (pi && uploads) ? null : (
         <Button
           variant="ghost"
           size="xs"
-          data-dipper-next={retryText}
+          data-dipper-next={pi ? retryMessage?.text : undefined}
           onClick={onRetry}
           className="shrink-0 text-bad"
         >

@@ -433,7 +433,7 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
       {view.problem === undefined || view.problem === "" ? null : (
         <ProblemLine
           message={view.problem}
-          retryText={lastMessage(view)?.text}
+          retryMessage={lastMessage(view)}
           // While the agent works, only a message that waited for it can be sent again.
           onRetry={
             (view.running && view.unsent === undefined) || settingDisabled(chat)
