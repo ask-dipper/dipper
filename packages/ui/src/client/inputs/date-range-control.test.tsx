@@ -124,6 +124,14 @@ describe("DateRangeControl", () => {
     expect(button("Apply")).toHaveProperty("disabled", false);
   });
 
+  it("shows each date only in its own month in the range calendar", () => {
+    draw({ operator: "between", start: "2026-11-27", end: "2026-11-30" });
+    open();
+    for (const date of [/November 30th, 2026/, /December 1st, 2026/]) {
+      expect(screen.getAllByRole("button", { name: date })).toHaveLength(1);
+    }
+  });
+
   it("clears the filter with All dates", () => {
     const applied = draw();
     open();
