@@ -85,10 +85,8 @@ export const ImmersiveFullscreen: Story = {
 };
 
 /**
- * Bespoke Custom App ("BFCM Margin Lab") rendered with ZERO Dipper design tokens or UI components
- * inside the isolated app canvas — showing that Dipper can generate completely custom aesthetics
- * (Obsidian hardware console / Swiss broadsheet paper) and bespoke interactive tools while keeping
- * Dipper's host shell, permissions, Python sandbox, and approval dialogs consistent outside.
+ * BFCM Margin Lab switches between the Obsidian console and Broadsheet paper styles
+ * without changing Dipper's host shell, permissions, Python sandbox, or approval dialogs.
  */
 export const BespokeScenarioLab: Story = {
   args: {
