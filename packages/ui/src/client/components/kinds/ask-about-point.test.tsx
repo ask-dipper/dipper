@@ -98,6 +98,63 @@ it("asks about one named percentage on a derived date axis", async () => {
   });
 });
 
+it("pins a derived comparison to the original date range", async () => {
+  const { choose } = draw(true, {
+    app: {
+      ...WEEKLY_SALES,
+      inputs: { range: { type: "date_range" } },
+      datasets: {
+        totals: {
+          measures: [REVENUE.name],
+          timeDimension: { ...timeDimension, dateRange: "$range" },
+        },
+        revenue_weekly: { source: "derived", sql: "SELECT * FROM totals", compare: true },
+      },
+    },
+    inputs: { range: { operator: "in_last", unit: "week", count: 8, compare: "previous_period" } },
+  });
+  fireEvent.keyDown(screen.getByRole("group", { name: /Line chart/ }), { key: "Home" });
+  fireEvent.click(await screen.findByRole("button", { name: /Ask about .*35,100/ }));
+  expect(choose.mock.calls[0]?.[0]).toMatchObject({
+    derivedPeriod: "comparison",
+    inputs: {
+      range: {
+        operator: "between",
+        start: "2026-03-02",
+        end: "2026-04-26",
+        compare: "previous_period",
+      },
+    },
+  });
+});
+
+it("withholds derived selections for an unresolved SQL date bound", () => {
+  draw(false, {
+    app: {
+      ...WEEKLY_SALES,
+      inputs: { range: { type: "date_range" } },
+      datasets: {
+        revenue_weekly: { source: "derived", sql: "SELECT $range.start AS day FROM totals" },
+      },
+    },
+    inputs: { range: { operator: "in_current", unit: "month" } },
+    datasets: new Map([
+      [
+        "revenue_weekly",
+        {
+          state: "loaded",
+          value: {
+            ...REVENUE_WEEKLY,
+            current: { ...REVENUE_WEEKLY.current, dates: null },
+            comparison: null,
+          },
+        },
+      ],
+    ]),
+  });
+  expect(screen.queryByRole("group", { name: /Line chart/ })).toBeNull();
+});
+
 it("hides point chat before the first change in edit mode", async () => {
   const { container } = draw(false, {}, 0, true);
   await waitFor(() => {

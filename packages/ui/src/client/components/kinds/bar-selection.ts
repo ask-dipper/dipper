@@ -1,10 +1,13 @@
 import {
+  DateRangeValue,
+  inputsRead,
   filterLeaves,
   matchesColumn,
   parseRef,
   type App,
   type DatasetResult,
 } from "@dipper/core/browser";
+import { Value } from "typebox/value";
 import type { Inputs } from "../../api.ts";
 import type { BarSelection } from "@dipper/agent/browser";
 import { columnLabel, formatNumber } from "../../data/format.ts";
@@ -25,6 +28,54 @@ export function chartCanSelect(cube: Dataset): boolean {
       ({ values }) => values?.some((value) => parseRef(value)?.bound !== undefined) === true,
     )
   );
+}
+
+function movingRange(app: App, inputs: Inputs, name: string) {
+  const value = Object.hasOwn(inputs, name) ? inputs[name] : app.inputs?.[name]?.default;
+  return Value.Check(DateRangeValue, value) && "unit" in value && !("values" in value)
+    ? value
+    : undefined;
+}
+
+function fixedRange(dates: DatasetResult["current"]["dates"]) {
+  const period = dates?.periods[0];
+  if (
+    dates?.match !== "in" ||
+    dates.periods.length !== 1 ||
+    typeof period?.first !== "string" ||
+    typeof period.last !== "string"
+  ) {
+    return undefined;
+  }
+  return { operator: "between", start: period.first, end: period.last };
+}
+
+// A derived result reports just one upstream period. Never guess which relative
+// range it belongs to, or resolve a moving window again when the question is sent.
+export function derivedInputs(
+  app: App,
+  dataset: string,
+  inputs: Inputs,
+  result: DatasetResult,
+): Inputs | undefined {
+  const ranges = inputsRead(app.datasets ?? {}, dataset).filter(
+    (name) => app.inputs?.[name]?.type === "date_range",
+  );
+  for (const name of ranges) {
+    const value = movingRange(app, inputs, name);
+    if (value === undefined) {
+      continue;
+    }
+    const fixed = fixedRange(result.current.dates);
+    if (ranges.length !== 1 || fixed === undefined) {
+      return undefined;
+    }
+    return {
+      ...inputs,
+      [name]: value.compare === undefined ? fixed : { ...fixed, compare: value.compare },
+    };
+  }
+  return inputs;
 }
 
 interface BarContext {
