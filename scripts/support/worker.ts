@@ -46,19 +46,17 @@ declare const chrome: {
 interface TabControl {
   readonly current: () => Promise<number | undefined>;
   readonly badge: (id: number, text: string, title: string) => Promise<void>;
-  readonly forget: () => Promise<void>;
 }
-export function developerTabs(origin: string): TabControl {
+
+export function developerTabs(origin: string, binding: ReturnType<typeof tabBinding>): TabControl {
   const rules = chrome.declarativeNetRequest;
-  const current = async () => (await rules.getSessionRules())[0]?.condition.tabIds[0];
   const badge = async (tabId: number, text: string, title: string): Promise<void> => {
     await chrome.action.setTitle({ tabId, title });
     await chrome.action.setBadgeText({ tabId, text });
   };
   const start = async (launcher?: number): Promise<void> => {
-    const existing = await current();
+    const existing = await binding.activate();
     if (existing !== undefined) {
-      await chrome.tabs.update(existing, { active: true });
       if (launcher !== undefined && launcher !== existing) {
         await chrome.tabs.remove(launcher);
       }
@@ -104,7 +102,7 @@ export function developerTabs(origin: string): TabControl {
       open(sender.tab?.id);
     }
   });
-  return { current, badge, forget: async () => rules.updateSessionRules({ removeRuleIds: [1] }) };
+  return { current: binding.current, badge };
 }
 
 interface Connections {
@@ -186,19 +184,44 @@ export function nativePort(
   };
 }
 
-export function closeDeveloperTab(control: TabControl, ports: Connections): void {
+export function tabBinding(ports: Connections): {
+  readonly current: () => Promise<number | undefined>;
+  readonly activate: () => Promise<number | undefined>;
+} {
+  const rules = chrome.declarativeNetRequest;
+  const current = async () => (await rules.getSessionRules())[0]?.condition.tabIds[0];
+  const disconnect = () => {
+    ports.page = undefined;
+    const old = ports.native;
+    ports.native = undefined;
+    old?.disconnect();
+  };
   chrome.tabs.onRemoved.addListener((id) => {
-    void control.current().then(async (active) => {
-      if (id !== active) {
-        return;
+    void current().then(async (active) => {
+      if (id === active) {
+        disconnect();
+        await rules.updateSessionRules({ removeRuleIds: [1] });
       }
-      ports.page = undefined;
-      const old = ports.native;
-      ports.native = undefined;
-      old?.disconnect();
-      await control.forget();
     });
   });
+  const activate = async () => {
+    const id = await current();
+    if (id === undefined) {
+      return undefined;
+    }
+    try {
+      await chrome.tabs.update(id, { active: true });
+      return id;
+    } catch (error) {
+      // A session rule can outlive its tab. Never unprotect a live tab on other errors.
+      if (!(error instanceof Error) || error.message !== `No tab with id: ${String(id)}.`) {
+        throw error;
+      }
+      disconnect();
+      return undefined;
+    }
+  };
+  return { current, activate };
 }
 
 export function worker(
@@ -209,11 +232,11 @@ export function worker(
   accept: typeof acceptPage,
   framing: typeof frames,
   outbound: typeof nativePort,
-  closeTabs: typeof closeDeveloperTab,
+  binding: typeof tabBinding,
 ): void {
-  const control = tabs(origin);
-  const { badge } = control;
   const ports: Connections = {};
+  const control = tabs(origin, binding(ports));
+  const { badge } = control;
   function connect(id: number): Port {
     const { pipe, wire } = outbound(host, framing);
     const receive = (value: unknown): void => {
@@ -250,5 +273,4 @@ export function worker(
     return pipe;
   }
   accept(origin, valid, ports, control, connect);
-  closeTabs(control, ports);
 }

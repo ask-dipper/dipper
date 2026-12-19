@@ -38,6 +38,8 @@ function extension() {
   const opened: string[] = [];
   const rules: object[] = [];
   const navigation: object[] = [];
+  const missing = new Set<number>();
+  let nextId = 7;
   const onConnect = listener<ReturnType<typeof port>>();
   const onRemoved = listener<number>();
   const onClicked = listener<undefined>();
@@ -53,10 +55,14 @@ function extension() {
     },
     action: { onClicked, setBadgeText: () => undefined, setTitle: () => undefined },
     tabs: {
-      create: () => ({ id: 7 }),
+      create: () => ({ id: nextId++ }),
       onRemoved,
-      update: (_id: number, change: object) => {
+      update: async (id: number, change: object) => {
+        if (missing.has(id)) {
+          throw new Error(`No tab with id: ${String(id)}.`);
+        }
         navigation.push({ ...change, protected: rules.length });
+        return Promise.resolve();
       },
     },
     declarativeNetRequest: {
@@ -78,9 +84,30 @@ function extension() {
     ],
     { encoding: "utf8" },
   );
-  runInNewContext(source, { chrome });
-  return { native, opened, rules, navigation, onConnect, onRemoved, onClicked };
+  runInNewContext(source, { chrome, Error });
+  return { native, opened, rules, navigation, missing, onConnect, onRemoved, onClicked };
 }
+
+test("a toolbar click reuses a live PI tab and safely replaces a missing one", async () => {
+  const { native, navigation, missing, rules, onConnect, onClicked } = extension();
+  onClicked.fire(undefined);
+  await setImmediate();
+  onConnect.fire(port(7));
+  onClicked.fire(undefined);
+  await setImmediate();
+  expect(navigation.at(-1)).toEqual({ active: true, protected: 1 });
+  expect(native.state.closed).toBe(false);
+
+  // The browser lost the tab without delivering its removal event to the worker.
+  missing.add(7);
+  onClicked.fire(undefined);
+  await setImmediate();
+  expect(native.state.closed).toBe(true);
+  expect(rules).toMatchObject([
+    { action: { type: "block" }, condition: { tabIds: [8], urlFilter: `|${origin}/api/chat` } },
+  ]);
+  expect(navigation.at(-1)).toEqual({ url: `${origin}/#dipper-pi`, protected: 1 });
+});
 
 test("blocks the hosted route before navigation, isolates one tab and keeps the block when Pi exits", async () => {
   const { native, opened, rules, navigation, onConnect, onRemoved, onClicked } = extension();
