@@ -25,14 +25,22 @@ const COLOR: Readonly<Record<PaintColor, string>> = {
   bad: "var(--theme-bad)",
 };
 
+/** The CSS variable for a paint color. */
+export const paintColor = (color: PaintColor): string => COLOR[color];
+
 /** A color mixed into the cell at a percent of its strength, so the text stays readable on it. */
-export const mixed = (color: PaintColor, percent: number): string =>
+const mixed = (color: PaintColor, percent: number): string =>
   `color-mix(in oklab, ${COLOR[color]} ${String(percent)}%, transparent)`;
 
 /** A bar's place in its cell, in percent of the cell's width. */
 export interface Bar {
   readonly left: number;
   readonly width: number;
+  /** Zero's position along the track, in percent of the cell's width. */
+  readonly zero: number;
+  readonly side: "positive" | "negative" | "zero";
+  /** True when the column includes negative values and needs a zero reference hairline. */
+  readonly zeroAxis: boolean;
   readonly color: PaintColor;
 }
 
@@ -100,7 +108,7 @@ const badSide = (column: Column): "above" | "below" =>
 
 /** A bar's color: the series color above zero, and below it the color of that side for the column. */
 const barColor = (value: number, column: Column): PaintColor => {
-  if (value > 0) {
+  if (value >= 0) {
     return "series";
   }
   return badSide(column) === "below" ? "bad" : "good";
@@ -109,7 +117,7 @@ const barColor = (value: number, column: Column): PaintColor => {
 function barOf(value: number, display: Display, extent: Extent, column: Column): Bar | undefined {
   const low = Math.min(0, display.min ?? extent.min);
   const high = Math.max(0, display.max ?? extent.max);
-  if (value === 0 || low === high) {
+  if (low === high) {
     return undefined;
   }
   const at = (n: number): number => (Math.min(high, Math.max(low, n)) - low) / (high - low);
@@ -118,6 +126,9 @@ function barOf(value: number, display: Display, extent: Extent, column: Column):
   return {
     left: Math.min(zero, end) * 100,
     width: Math.abs(end - zero) * 100,
+    zero: zero * 100,
+    side: value > 0 ? "positive" : value < 0 ? "negative" : "zero",
+    zeroAxis: low < 0,
     color: barColor(value, column),
   };
 }

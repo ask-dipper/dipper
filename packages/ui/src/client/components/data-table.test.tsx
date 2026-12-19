@@ -188,17 +188,57 @@ describe("DataTable", () => {
     ];
     const cellOf = (text: string): HTMLElement | null => shown(text).closest("td");
 
-    it("draws a bar behind the number, as long as the value is large", () => {
+    const barIn = (text: string): HTMLElement => {
+      const bar = cellOf(text)?.querySelector<HTMLElement>("[data-bar]");
+      if (bar === null || bar === undefined) {
+        throw new Error(`Expected bar in cell "${text}".`);
+      }
+      return bar;
+    };
+
+    it("draws a ribbon bar under positive and negative numbers anchored to zero", () => {
+      const mixed = [
+        { [channel.name]: "online", [revenue.name]: -10 },
+        { [channel.name]: "retail", [revenue.name]: 0 },
+        { [channel.name]: "wholesale", [revenue.name]: 30 },
+      ];
       render(
         <DataTable
-          result={resultOf(rows)}
+          result={resultOf(mixed)}
           painted={{ cells: { [revenue.name]: { show: "bar" } } }}
         />,
       );
-      const bar = cellOf("$10.00")?.querySelector<HTMLElement>("[data-bar]");
-      expect(bar?.style.width).toBe("25%");
-      expect(cellOf("$40.00")?.querySelector<HTMLElement>("[data-bar]")?.style.width).toBe("100%");
+      const negBar = barIn("-$10.00");
+      const posBar = barIn("$30.00");
+      expect([
+        negBar.dataset["bar"],
+        negBar.style.right,
+        negBar.style.width,
+        negBar.style.minWidth,
+      ]).toEqual(["bad", "75%", "25%", "2px"]);
+      expect([posBar.dataset["bar"], posBar.style.left, posBar.style.width]).toEqual([
+        "series",
+        "25%",
+        "75%",
+      ]);
       expect(cellOf("online")?.querySelector("[data-bar]")).toBeNull();
+    });
+
+    it("keeps the zero axis on exact zero without drawing a filled bar", () => {
+      const mixed = [
+        { [channel.name]: "online", [revenue.name]: -10 },
+        { [channel.name]: "retail", [revenue.name]: 0 },
+        { [channel.name]: "wholesale", [revenue.name]: 30 },
+      ];
+      render(
+        <DataTable
+          result={resultOf(mixed)}
+          painted={{ cells: { [revenue.name]: { show: "bar" } } }}
+        />,
+      );
+      const zeroCell = cellOf("$0.00");
+      expect(zeroCell?.querySelector("[data-bar]")).toBeNull();
+      expect(zeroCell?.querySelector<HTMLElement>("[data-bar-zero]")?.style.left).toBe("25%");
     });
 
     it("colors the rows that meet a highlight's condition", () => {

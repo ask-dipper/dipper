@@ -41,12 +41,51 @@ export const TotalsOfSomeRows: Story = {
   },
 };
 
-/** A bar behind one column's numbers, and a heatmap on another. */
+/** A bar under one column's numbers, and a heatmap on another. */
 export const BarsAndHeat: Story = {
   args: {
     result: BY_CHANNEL,
     painted: {
       cells: { [REVENUE.name]: { show: "bar" }, "sales.returns": { heat: "sequential" } },
+    },
+  },
+};
+
+const VARIANCE = {
+  name: "sales.variance",
+  title: "Net variance",
+  shortTitle: "Net variance",
+  type: "number" as const,
+  format: "currency",
+};
+const RETURN_DELTA = {
+  name: "sales.return_delta",
+  title: "Return rate Δ",
+  shortTitle: "Return Δ",
+  type: "number" as const,
+  format: "percent",
+  better: "lower" as const,
+};
+
+/** Positive, negative, zero, tiny non-zero, and null bars with a zero axis. */
+export const BarsDiverging: Story = {
+  args: {
+    result: resultOf(
+      [CHANNEL, VARIANCE, RETURN_DELTA],
+      [
+        { [CHANNEL.name]: "Northeast", [VARIANCE.name]: 42_800, [RETURN_DELTA.name]: -0.048 },
+        { [CHANNEL.name]: "Midwest", [VARIANCE.name]: 420, [RETURN_DELTA.name]: 0.002 },
+        { [CHANNEL.name]: "Great Plains", [VARIANCE.name]: 0, [RETURN_DELTA.name]: 0 },
+        { [CHANNEL.name]: "Southeast", [VARIANCE.name]: -2_150, [RETURN_DELTA.name]: 0.021 },
+        { [CHANNEL.name]: "Southwest", [VARIANCE.name]: -39_100, [RETURN_DELTA.name]: 0.062 },
+        { [CHANNEL.name]: "New Market", [VARIANCE.name]: null, [RETURN_DELTA.name]: null },
+      ],
+    ),
+    painted: {
+      cells: {
+        [VARIANCE.name]: { show: "bar" },
+        [RETURN_DELTA.name]: { show: "bar" },
+      },
     },
   },
 };

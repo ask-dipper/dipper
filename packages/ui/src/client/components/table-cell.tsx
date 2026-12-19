@@ -5,8 +5,9 @@
 import type { Column, DatasetResult } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { TableCell } from "../../vendor/shadcn/table.tsx";
+import { cn } from "../../vendor/shadcn/utils.ts";
 import type { Display } from "./table-display.ts";
-import { mixed, type Bar, type Paint } from "./table-paint.ts";
+import { paintColor, type Bar, type Paint } from "./table-paint.ts";
 import { valueRoom } from "./table-widths.ts";
 
 interface PaintedCellProps {
@@ -19,7 +20,7 @@ export function PaintedCell({ paint, className, children }: PaintedCellProps): R
   const { shade, bar } = paint;
   return (
     <TableCell
-      className={className}
+      className={cn(className, bar !== undefined && "py-1.5")}
       // The shade again as an attribute: a test's DOM drops a color it can't parse.
       data-shade={shade}
       style={shade === undefined ? undefined : { backgroundColor: shade }}
@@ -29,21 +30,53 @@ export function PaintedCell({ paint, className, children }: PaintedCellProps): R
   );
 }
 
-/** The value over its bar. The column keeps room for the bar to show lengths apart. */
+/** Anchors the fill flush against zero so a 2px minimum width never crosses to the wrong side. */
+function barPosition(bar: Bar): { left?: string; right?: string; width: string; minWidth: string } {
+  if (bar.side === "negative") {
+    return {
+      right: `${String(100 - bar.zero)}%`,
+      width: `${String(bar.width)}%`,
+      minWidth: "2px",
+    };
+  }
+  return {
+    left: `${String(bar.zero)}%`,
+    width: `${String(bar.width)}%`,
+    minWidth: "2px",
+  };
+}
+
+/** A subtle track tint that stays legible on plain cards, hover rows, and highlighted cells. */
+const TRACK_BG = "color-mix(in oklab, var(--theme-text) 9%, transparent)";
+
+/** The value above a crisp ribbon bar on a track. The column keeps room to compare lengths. */
 function Barred({ bar, children }: { bar: Bar; children: ReactNode }): ReactNode {
+  const hasFill = bar.side !== "zero" && bar.width > 0;
+  const edgeRadius = bar.side === "negative" ? "rounded-l-[2px]" : "rounded-r-[2px]";
   return (
-    <div className="relative min-w-24">
-      <span
-        aria-hidden
-        data-bar={bar.color}
-        className="absolute inset-y-0 rounded-sm"
-        style={{
-          left: `${String(bar.left)}%`,
-          width: `${String(bar.width)}%`,
-          backgroundColor: mixed(bar.color, 35),
-        }}
-      />
-      <span className="relative">{children}</span>
+    <div className="flex min-w-24 flex-col gap-1">
+      <span className="leading-tight">{children}</span>
+      <div className="relative h-1 w-full rounded-[2px]" style={{ backgroundColor: TRACK_BG }}>
+        {hasFill ? (
+          <span
+            aria-hidden
+            data-bar={bar.color}
+            className={`absolute inset-y-0 opacity-85 ${edgeRadius}`}
+            style={{
+              ...barPosition(bar),
+              backgroundColor: paintColor(bar.color),
+            }}
+          />
+        ) : null}
+        {bar.zeroAxis ? (
+          <span
+            aria-hidden
+            data-bar-zero
+            className="pointer-events-none absolute -inset-y-0.5 w-px bg-edge-strong"
+            style={{ left: `${String(bar.zero)}%` }}
+          />
+        ) : null}
+      </div>
     </div>
   );
 }
