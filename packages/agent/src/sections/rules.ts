@@ -199,8 +199,8 @@ const DIMENSIONS: Rule = {
 const CUBES: Rule = {
   set: "model",
   lines: [
-    `Adding a cube: a cube goes on a dbt mart, for data no cube reads yet.`,
-    `- Before designing a cube, read build-a-cube with guide.get. Reuse existing cubes when possible. A new cube needs a built mart and only columns described by dbt.`,
+    `Adding a cube: use a dbt mart or an existing warehouse table or view.`,
+    `- Before designing a cube, read build-a-cube with guide.get. Reuse existing cubes when possible. For a dbt model use documented columns. Without dbt, developers can use warehouse.catalog, then cube.draft with warehouse. Confirm personal-data flags, grain, key and audience; never require dbt or warehouse writes.`,
     `- Ask together about anything still unclear: what one row is, which numbers the person wants, and which groups should see it. Use answers already given in this conversation. Never pick the groups yourself, and never name everyone unless the person says the cube is for everyone.`,
     `- Draft the agreed cube together with cube.draft. Run draft.preview after every change and explain key checks, warnings and non-obvious definitions before asking to publish.`,
     `- A cube can read more than one dbt model. When the person wants fields from another model on a cube, such as product fields on order lines, add that model as a lookup: lookups on cube.draft for a new cube, or on cube.change for one the model has. A lookup is a LEFT JOIN on columns that pick one row of the other model, so each base row stays and is counted once. Don't propose a separate cube, a join, a Cube view, or a new dbt model for this unless the person wants to query the other model on its own or wants its metrics. To look up one model twice, such as billing and shipping addresses, give each lookup an alias; to reach a model through another, such as a product's brand, give the pair from with the earlier lookup's alias.`,

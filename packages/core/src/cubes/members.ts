@@ -58,6 +58,11 @@ export function columnOf(mart: Mart, name: string): MartColumn {
   const found = mart.columns.find((column) => column.name === name);
   if (found === undefined) {
     const known = mart.columns.map((column) => column.name).join(", ");
+    if (mart.file.startsWith("model/cubes/")) {
+      throw invalidInput(
+        `${name} isn't a reviewed warehouse column of ${mart.name}. Reviewed columns: ${known}.`,
+      );
+    }
     throw invalidInput(
       mart.columns.length === 0
         ? `The dbt project's YAML describes no columns of ${mart.name}, so Dipper can't tell what a cube on it could read. Describe them in dbt first.`
@@ -421,6 +426,9 @@ async function segmentsOf(mart: Mart, draft: CubeDraft, reading: Reading): Promi
       const columns = [
         ...new Set([...read.columns, ...columnsThroughDimensions(dimensions, read.refs, [])]),
       ];
+      if (columns.some((column) => reading.personal.has(column))) {
+        throw invalidInput(`The segment ${segment.title} can't read personal data.`);
+      }
       return {
         name: named(nameOf(segment), "segment"),
         title: segment.title,

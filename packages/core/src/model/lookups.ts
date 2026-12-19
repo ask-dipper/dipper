@@ -183,6 +183,7 @@ function lookupSql({ table, lookups }: Omit<Reading, "mart">): string {
 interface Reading {
   readonly mart: string;
   readonly table: string;
+  readonly source?: string | undefined;
   readonly lookups: readonly StoredLookup[];
 }
 
@@ -190,7 +191,7 @@ interface Reading {
  * The cube's own keys and the meta keys that say what it reads: the mart's table alone, or SQL that
  * joins its lookups, with the meta that names them. Undefined takes a key out.
  */
-export function readsFor({ mart, table, lookups }: Reading): {
+export function readsFor({ mart, table, lookups, source }: Reading): {
   own: { sql_table: string | undefined; sql: string | undefined };
   meta: {
     mart: string | undefined;
@@ -201,11 +202,13 @@ export function readsFor({ mart, table, lookups }: Reading): {
   const any = lookups.length > 0;
   return {
     own: {
-      sql_table: any ? undefined : table,
-      sql: any ? lookupSql({ table, lookups }) : undefined,
+      sql_table: any || source !== undefined ? undefined : table,
+      sql: any
+        ? lookupSql({ table: source === undefined ? table : `(${source})`, lookups })
+        : source,
     },
     meta: {
-      mart: any ? mart : undefined,
+      mart: any || source !== undefined ? mart : undefined,
       table: any ? table : undefined,
       lookups: any ? [...lookups] : undefined,
     },
