@@ -7,11 +7,11 @@ import { clientRepoWith, contextIn } from "../commands/client-repo.ts";
 import { Value } from "typebox/value";
 import { LoadList } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
-import { pipelineDropJobs } from "../sources/library.ts";
+import { pipelineJobs } from "../sources/library.ts";
 import { contractWithoutConnectors, setUp } from "../test/sources.ts";
 import { DROPS } from "../loads/drop-runner.ts";
 import { NON_LOAD_JOBS } from "../loads/pipelines-jobs.ts";
-import { dagsterDrops, dagsterLoads } from "./client.ts";
+import { dagsterDrops, dagsterHistory, dagsterLoads } from "./client.ts";
 import { jobReplies, startFakeDagster, type FakeDagster } from "./fake.ts";
 import historyListing from "./fixtures/history-listing.json" with { type: "json" };
 import listing from "./fixtures/listing.json" with { type: "json" };
@@ -38,7 +38,9 @@ const tags = { "dipper/started-by": "li@acme.com", "dipper/surface": "cli" };
 function jobListing(...names: string[]): typeof listingCheck {
   const copy = structuredClone(listingCheck);
   for (const repo of copy.data.repositoriesOrError.nodes) {
-    repo.pipelines = repo.pipelines.flatMap((job) => names.map((name) => ({ ...job, name })));
+    repo.pipelines = repo.pipelines.flatMap((job) =>
+      names.map((name) => ({ ...job, name, tags: [...job.tags] })),
+    );
   }
   return copy;
 }
@@ -158,6 +160,88 @@ describe("list", () => {
     expect(loads[2]).not.toHaveProperty("byDay");
   });
 
+  it.each(["maintenance", "lookup", "unrecognized"])(
+    "never offers a scheduled %s job for loading, scheduling or history",
+    async (role) => {
+      const body = structuredClone(listing);
+      const name = "shop_orders_load";
+      for (const repo of body.data.repositoriesOrError.nodes) {
+        for (const job of repo.pipelines) {
+          if (job.name === name) {
+            job.tags = [...job.tags, { key: "analytics/job-role", value: role }];
+          }
+        }
+      }
+      const loads = dagsterLoads(dagster.url);
+      dagster.replies.push({ body }, ...jobReplies(body, name));
+      expect((await loads.list()).map((l) => l.name)).toEqual(["mail_profiles_load"]);
+      expect(await loads.list(undefined, name)).toEqual([]);
+      dagster.replies.push(...jobReplies(body, name), ...jobReplies(body, name));
+      expect(await rejectionOf(loads.start({ load: name, settings: {}, tags }))).toMatchObject({
+        code: "not_found",
+      });
+      expect(
+        await rejectionOf(loads.switchSchedule({ load: name, schedule: "refresh", on: true })),
+      ).toMatchObject({ code: "not_found" });
+      dagster.replies.push(...jobReplies(body, name));
+      expect(await rejectionOf(dagsterHistory(dagster.url).read(name))).toMatchObject({
+        code: "not_found",
+      });
+      dagster.replies.push({ body: reloaded }, { body });
+      expect(
+        await loads.reload({
+          location: "ingestion",
+          settled: (jobs) => jobs.every(({ name: id }) => id !== name),
+        }),
+      ).toEqual({ ok: true });
+      expect(dagster.received.filter(({ query }) => query.includes("mutation"))).toHaveLength(1);
+    },
+  );
+
+  it("refuses a job whose load tag disappeared before launch", async () => {
+    const body = structuredClone(listing);
+    const name = "shop_orders_load";
+    for (const repo of body.data.repositoriesOrError.nodes) {
+      for (const job of repo.pipelines) {
+        if (job.name === name) {
+          job.tags = job.tags.filter(({ key }) => key !== "analytics/startable");
+        }
+      }
+    }
+    dagster.replies.push(
+      ...jobReplies(listing, name).slice(0, 1),
+      ...jobReplies(body, name).slice(1),
+      { body: started },
+    );
+    const run = dagsterLoads(dagster.url).start({ load: name, settings: {}, tags });
+    expect(await rejectionOf(run)).toMatchObject({ code: "not_found" });
+    expect(dagster.received).toHaveLength(2);
+  });
+
+  it("uses explicit roles for new loads and builds, and hides an unclassified manual job", async () => {
+    const body = jobListing("daily_import", "compile_models", "inspect_files");
+    for (const repo of body.data.repositoriesOrError.nodes) {
+      for (const job of repo.pipelines) {
+        if (job.name !== "inspect_files") {
+          job.tags.push({
+            key: "analytics/job-role",
+            value: job.name === "daily_import" ? "load" : "build",
+          });
+        }
+      }
+    }
+    dagster.replies.push({ body }, ...jobReplies(body, "inspect_files"));
+    const loads = dagsterLoads(dagster.url);
+    expect(await loads.list()).toMatchObject([
+      { name: "compile_models", jobRole: "build" },
+      { name: "daily_import", jobRole: "load" },
+    ]);
+    expect(
+      await rejectionOf(loads.start({ load: "inspect_files", settings: {}, tags })),
+    ).toMatchObject({ code: "not_found" });
+    expect(dagster.received).toHaveLength(3);
+  });
+
   it("lists a load alongside check, lookup and drop jobs without offering them as loads", async () => {
     // Keep these names covered even when Pipelines retires them before Dipper upgrades.
     const jobs = new Set([
@@ -168,7 +252,13 @@ describe("list", () => {
       "lake_rollback",
       ...Object.keys(NON_LOAD_JOBS),
     ]);
-    dagster.replies.push({ body: jobListing("orders_load", ...jobs) });
+    const body = jobListing("orders_load", ...jobs);
+    for (const repo of body.data.repositoriesOrError.nodes) {
+      for (const job of repo.pipelines) {
+        job.tags.push({ key: "analytics/job-role", value: "load" });
+      }
+    }
+    dagster.replies.push({ body });
     const loads = await dagsterLoads(dagster.url).list();
     expect(loads.map(({ name }) => name)).toEqual(["orders_load"]);
   });
@@ -184,6 +274,26 @@ describe("list", () => {
     expect(dagster.received).toHaveLength(0);
   });
 
+  it("keeps older unscheduled sources, named connections and custom pipes without role tags", async () => {
+    const {
+      context: { sources },
+    } = await setUp();
+    if (!sources) {
+      throw new Error("Expected a Pipelines contract.");
+    }
+    const loads = dagsterLoads(dagster.url, async () => pipelineJobs(sources));
+    const body = jobListing("klaviyo_load", "bigquery_east_load", "pipe_helpdesk_load", "cleanup");
+    dagster.replies.push({ body }, ...jobReplies(body, "bigquery_east_load"), { body: started });
+    expect((await loads.list()).map(({ name }) => name)).toEqual([
+      "bigquery_east_load",
+      "klaviyo_load",
+      "pipe_helpdesk_load",
+    ]);
+    expect(await loads.start({ load: "bigquery_east_load", settings: {}, tags })).toMatchObject({
+      status: "queued",
+    });
+  });
+
   it("excludes a drop job listed only in the client's Pipelines contract", async () => {
     const job = "future_source_drop";
     const { context } = await setUp();
@@ -195,7 +305,7 @@ describe("list", () => {
       sources.contract,
       JSON.stringify({ ...contractWithoutConnectors(), drop_jobs: { jobs: { [job]: {} } } }),
     );
-    const loads = dagsterLoads(dagster.url, async () => pipelineDropJobs(sources));
+    const loads = dagsterLoads(dagster.url, async () => pipelineJobs(sources));
     dagster.replies.push({ body: jobListing(job) });
     expect(await runCommand("load.list", {}, { ...context, loads })).toMatchObject({
       ok: true,

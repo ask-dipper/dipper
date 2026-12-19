@@ -10,6 +10,16 @@ import { nextRunOf, Schedule, scheduleOf, Sensor, sensorsOf, Tags } from "./sche
 /** The tag a stack puts on each job that a person or a tool may start. */
 const STARTABLE = { key: "analytics/startable", value: "true" };
 
+/** Don't turn an unfamiliar or conflicting role into an untagged job. */
+function roleOf(tags: Static<typeof Tags>): Load["jobRole"] {
+  const roles = tags.filter(({ key }) => key === "analytics/job-role");
+  if (roles.length === 0) {
+    return undefined;
+  }
+  const role = roles[0]?.value;
+  return roles.length === 1 && (role === "load" || role === "build") ? role : "other";
+}
+
 /** The tag that names the dataset a load's rows land in (docs/dagster-conventions.md). */
 const DATASET = "analytics/dataset";
 
@@ -126,7 +136,7 @@ export interface Place {
   readonly partitionSets: Static<typeof PartitionSets>;
 }
 
-const isStartable = (job: Pick<Static<typeof Job>, "tags">): boolean =>
+export const isStartable = (job: Pick<Static<typeof Job>, "tags">): boolean =>
   job.tags.some((tag) => tag.key === STARTABLE.key && tag.value === STARTABLE.value);
 
 /** The repository that holds the startable job of that name, or undefined when none does. */
@@ -172,11 +182,13 @@ export function startableOf(repository: Place, job: Static<typeof Job>): Startab
   const sensors = sensorsOf(job.sensors, job.name);
   const about = loadAbout(job.name, job.description ?? undefined);
   const dataset = datasetOf(job);
+  const jobRole = roleOf(job.tags);
   const byDay = repository.partitionSets.some(({ pipelineName }) => pipelineName === job.name);
   return {
     load: {
       name: job.name,
       title: loadTitle(job.name),
+      ...(jobRole === undefined ? {} : { jobRole }),
       location: repository.location.name,
       ...(dataset === undefined ? {} : { dataset }),
       ...(byDay ? { byDay } : {}),

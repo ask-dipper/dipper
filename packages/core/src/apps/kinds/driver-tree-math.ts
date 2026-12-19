@@ -2,7 +2,9 @@
 // (concept/apps.md#driver-trees). Pure and browser-safe so the UI and app.check share exact math.
 import type { Column } from "../../cube/schema.ts";
 import {
+  type App,
   type NumberFormat,
+  datasetGrouping,
   driverNodeId,
   type DriverDirection,
   type DriverNode,
@@ -88,16 +90,33 @@ function extractMetricValues(node: DriverNode, result: DatasetResult): MetricVal
   return { status: "ready", current, prior, delta, pctChange, column };
 }
 
-function readMetrics(
-  node: DriverNode,
-  states: ReadonlyMap<string, DriverDatasetState>,
-): MetricValues {
+// A limit can hide all but one group. Derived datasets can also return multiple
+// rows without declaring a grouping, so check the results of both periods.
+function scalarPeriods(name: string, datasets: App["datasets"], result: DatasetResult): boolean {
+  const dataset =
+    datasets !== undefined && Object.hasOwn(datasets, name) ? datasets[name] : undefined;
+  if (dataset !== undefined && datasetGrouping(dataset).length > 0) {
+    return false;
+  }
+  return [result.current, result.comparison].every(
+    (period) => period === null || (!period.truncated && period.rows.length <= 1),
+  );
+}
+
+function readMetrics(node: DriverNode, { states, datasets }: ResolveContext): MetricValues {
   const state = states.get(node.dataset);
   if (state === undefined || state.status === "loading") {
     return { status: "loading", ...EMPTY_VALUES };
   }
   if (state.status === "error") {
     return { status: "error", errorMessage: state.message, errorCode: state.code, ...EMPTY_VALUES };
+  }
+  if (!scalarPeriods(node.dataset, datasets, state.result)) {
+    return {
+      status: "error",
+      errorMessage: `Remove grouping. Use one total per period for ${node.dataset}.`,
+      ...EMPTY_VALUES,
+    };
   }
   return extractMetricValues(node, state.result);
 }
@@ -528,6 +547,7 @@ function markPrimaryPath(node: ResolvedDriverNode, onPath: boolean): ResolvedDri
 }
 
 interface ResolveContext {
+  readonly datasets: App["datasets"];
   readonly states: ReadonlyMap<string, DriverDatasetState>;
   readonly expandedIds: ReadonlySet<string>;
   readonly treeFormat: NumberFormat | undefined;
@@ -579,7 +599,7 @@ function resolveNode(
 ): ResolvedDriverNode {
   const id = driverNodeId(node, path);
   const direction = node.direction ?? "up_is_good";
-  const metrics = readMetrics(node, ctx.states);
+  const metrics = readMetrics(node, ctx);
   const hasChildren = (node.children?.length ?? 0) > 0;
   const base: ResolvedDriverNode = {
     id,
@@ -720,8 +740,9 @@ export function resolveDriverTree(
   states: ReadonlyMap<string, DriverDatasetState>,
   expandedIds: ReadonlySet<string>,
   treeFormat?: NumberFormat,
+  datasets?: App["datasets"],
 ): ResolvedDriverNode {
-  const resolved = resolveNode(root, [], 0, { states, expandedIds, treeFormat });
+  const resolved = resolveNode(root, [], 0, { states, expandedIds, treeFormat, datasets });
   const withRootImpacts = propagateRootImpacts(resolved, 1, {
     rootDirection: resolved.direction,
     rootScale: rootImpactScale(resolved),

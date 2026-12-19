@@ -105,6 +105,12 @@ const LoadSensor = Type.Object({
 /** A load: a job that brings one source's data into the lake, which Dipper can start. */
 export const Load = Type.Object({
   name: Type.String({ description: "The load's name, which load.start takes." }),
+  jobRole: Type.Optional(
+    Type.Enum(["load", "build", "other"], {
+      description:
+        "The role the job declares, when present. Only source loads and builds are listed.",
+    }),
+  ),
   title: Type.String({ description: "The load's name for people, such as Shopify orders." }),
   description: Type.Optional(Type.String({ description: "What the load does, from Dagster." })),
   about: Type.Optional(

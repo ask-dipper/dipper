@@ -10,6 +10,14 @@ describe("placeOfLoad", () => {
     expect(placeOfLoad({ name: "dbt_build", schedules: [SCHEDULE] })).toBe("build");
   });
 
+  it("uses job roles before schedule, dataset, partition and origin hints", () => {
+    const job = { name: "custom", schedules: [] };
+    expect(placeOfLoad({ ...job, jobRole: "build" })).toBe("build");
+    expect(placeOfLoad({ ...job, jobRole: "load" })).toBe("source");
+    const scheduled = { ...job, schedules: [SCHEDULE], dataset: "raw", byDay: true };
+    expect(placeOfLoad({ ...scheduled, origin: "library", jobRole: "other" })).toBeUndefined();
+  });
+
   it("puts a source's load in the sources table", () => {
     expect(placeOfLoad({ name: "shop_orders_load", origin: "library", schedules: [] })).toBe(
       "source",

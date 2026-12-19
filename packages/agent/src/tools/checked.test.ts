@@ -95,6 +95,28 @@ describe("the check after an app edit", () => {
     );
   });
 
+  it("reports independent expectations against the actual draft to chat", async () => {
+    const edited = await resultOf("app.edit", {
+      app: "weekly-sales",
+      ops: [
+        {
+          op: "component.update",
+          id: "rev",
+          set: { dataset: "totals", field: "sales.net_revenue", title: "Revenue check" },
+        },
+      ],
+    });
+    expect(edited).toContain('"title":"Revenue check"');
+    const text = await resultOf("app.check", {
+      app: "weekly-sales",
+      draft: true,
+      components: ["rev"],
+      expected: [{ component: "rev", current: 60000 }],
+    });
+    expect(text).toContain('"status":"mismatch"');
+    expect(text).toContain('"current":41200');
+  });
+
   it("adds no check to a result that isn't an app's draft", async () => {
     const text = await resultOf("app.draft.get", { app: "weekly-sales" });
     expect(text).not.toContain('"check"');

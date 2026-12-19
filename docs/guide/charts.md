@@ -57,6 +57,9 @@ orders placed since your first question, ask Dipper to pull fresh data.
 
 ## Troubleshooting
 
+- **A driver tree asks for one total per period.** Ask Dipper to keep the date
+  filter and comparison but remove grouping by day or category. For a rate,
+  ask it to divide the two period totals rather than average the daily rates.
 - **Bars are side by side when you asked for stacked.** Rates, averages and
   counts of unique customers don’t add up to a meaningful total, so Dipper
   won’t stack them. Side by side is the honest comparison.
