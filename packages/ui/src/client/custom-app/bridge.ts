@@ -1,6 +1,11 @@
 // Typed postMessage bridge between Dipper's host shell and a sandboxed custom app iframe
 // (concept/custom-apps.md). Every call is schema-checked and forwarded through Dipper's commands.
-import { QueryInput, type QueryResult } from "@dipper/core/browser";
+import {
+  QueryInput,
+  type CustomActionPreview,
+  type CustomPythonResult,
+  type QueryResult,
+} from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import type { Api, DatasetAnswer, Inputs } from "../api.ts";
@@ -9,6 +14,9 @@ export type BridgeApi = Pick<
   Api,
   | "runCustomDataset"
   | "runCustomQuery"
+  | "runCustomPython"
+  | "previewCustomAction"
+  | "runCustomAction"
   | "getCustomPref"
   | "setCustomPref"
   | "findAppRecords"
@@ -78,6 +86,16 @@ const TableDeletePayload = Type.Object({
   id: Type.String({ minLength: 1, maxLength: 120 }),
 });
 
+const PythonRunPayload = Type.Object({
+  fn: Type.String({ minLength: 1, maxLength: 96 }),
+  input: Type.Optional(Type.Unknown()),
+});
+
+const ActionRequestPayload = Type.Object({
+  command: Type.String({ minLength: 1, maxLength: 80 }),
+  payload: Type.Optional(RecordMap),
+});
+
 /** Allows only internal Dipper paths (leading slash, no protocol-relative //, no scheme). */
 const SAFE_INTERNAL_PATH = /^\/(?!\/)[A-Za-z0-9/_-]*(?:\?[A-Za-z0-9_=&%.-]*)?$/;
 
@@ -87,6 +105,8 @@ export interface BridgeDispatch {
   readonly isDraft: boolean;
   readonly api: BridgeApi;
   readonly onNavigate: (path: string) => void;
+  readonly signal?: AbortSignal | undefined;
+  readonly onConfirmAction?: ((preview: CustomActionPreview) => Promise<boolean>) | undefined;
 }
 
 export type BridgeResponse =
@@ -229,6 +249,39 @@ async function handleTableDelete(
   return api.deleteAppRecord(appId, payload.table, payload.id, isDraft);
 }
 
+async function handlePythonRun(
+  payload: unknown,
+  appId: string,
+  isDraft: boolean,
+  api: BridgeApi,
+  signal: AbortSignal | undefined,
+): Promise<CustomPythonResult> {
+  if (!Value.Check(PythonRunPayload, payload)) {
+    throw new Error("dipper.python.run requires { fn, input? }.");
+  }
+  return api.runCustomPython(appId, payload.fn, payload.input, {
+    draft: isDraft,
+    ...(signal === undefined ? {} : { signal }),
+  });
+}
+
+async function handleActionRequest(call: BridgeDispatch): Promise<unknown> {
+  if (!Value.Check(ActionRequestPayload, call.request.payload)) {
+    throw new Error("dipper.actions.request requires { command, payload? }.");
+  }
+  const { command, payload = {} } = call.request.payload;
+  const preview = await call.api.previewCustomAction(call.appId, command, payload, call.isDraft);
+  if (call.onConfirmAction === undefined) {
+    throw new Error("Action confirmation isn't available here.");
+  }
+  const approved = await call.onConfirmAction(preview);
+  if (!approved) {
+    throw new Error("Action cancelled by user.");
+  }
+  const executed = await call.api.runCustomAction(call.appId, command, payload);
+  return executed.result;
+}
+
 type MethodHandler = (call: BridgeDispatch) => Promise<unknown>;
 
 const HANDLERS: Readonly<Record<string, MethodHandler>> = {
@@ -251,6 +304,9 @@ const HANDLERS: Readonly<Record<string, MethodHandler>> = {
     handleTableUpdate(request.payload, appId, isDraft, api),
   "tables.delete": async ({ request, appId, isDraft, api }) =>
     handleTableDelete(request.payload, appId, isDraft, api),
+  "python.run": async ({ request, appId, isDraft, api, signal }) =>
+    handlePythonRun(request.payload, appId, isDraft, api, signal),
+  "actions.request": async (call) => handleActionRequest(call),
 };
 
 /** Executes one validated postMessage SDK request from a sandboxed custom app iframe. */

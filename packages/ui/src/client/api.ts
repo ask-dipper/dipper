@@ -13,9 +13,12 @@ import {
   Session,
   CalendarResult,
   CommandEnvelope as Envelope,
+  CustomActionPreview,
+  CustomActionRunResult,
   CustomBundleResult,
   CustomCheckResult,
   CustomPackageView,
+  CustomPythonResult,
   CustomRecord,
   DatasetResult,
   type DatasetSlice,
@@ -485,6 +488,31 @@ export const api = {
     ),
   runCustomQuery: async (app: string, query: QueryInput, draft?: boolean): Promise<QueryResult> =>
     run("app.custom.query", { app, query, ...from(draft) }, QueryResult),
+  runCustomPython: async (
+    app: string,
+    fn: string,
+    input: unknown,
+    options?: { readonly draft?: boolean; readonly signal?: AbortSignal },
+  ): Promise<CustomPythonResult> =>
+    run(
+      "app.python.run",
+      { app, fn, ...(input === undefined ? {} : { input }), ...from(options?.draft) },
+      CustomPythonResult,
+      options?.signal,
+    ),
+  previewCustomAction: async (
+    app: string,
+    command: string,
+    input: Readonly<Record<string, unknown>>,
+    draft?: boolean,
+  ): Promise<CustomActionPreview> =>
+    run("app.custom.action.preview", { app, command, input, ...from(draft) }, CustomActionPreview),
+  runCustomAction: async (
+    app: string,
+    command: string,
+    input: Readonly<Record<string, unknown>>,
+  ): Promise<CustomActionRunResult> =>
+    run("app.custom.action.run", { app, command, input, confirmed: true }, CustomActionRunResult),
   getCustomPref: async (app: string, key: string, draft?: boolean): Promise<unknown> =>
     (
       await run(

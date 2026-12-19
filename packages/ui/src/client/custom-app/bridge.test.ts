@@ -283,4 +283,109 @@ describe("dispatchBridgeCall", () => {
     });
     expect(deleteAppRecord).toHaveBeenCalledWith("crm", "winback_notes", "rec_1", false);
   });
+
+  it("routes dipper.python.run with AbortSignal and requires host confirmation for dipper.actions.request", async () => {
+    const controller = new AbortController();
+    const runCustomPython = vi.fn(async () =>
+      Promise.resolve({
+        label: "Analysis" as const,
+        function: "forecast",
+        draft: false,
+        output: { p50: 4200 },
+        printed: "",
+        ms: 320,
+      }),
+    );
+    const previewCustomAction = vi.fn(async () =>
+      Promise.resolve({
+        app: "crm",
+        appTitle: "Retention CRM",
+        command: "app.create",
+        summary: "Creates an app in a draft",
+        description: "Creates an app in a draft.",
+        role: "editor" as const,
+        input: { app: "winback-report", title: "Winback Report" },
+        canApprove: true,
+      }),
+    );
+    const runCustomAction = vi.fn(async () =>
+      Promise.resolve({
+        command: "app.create",
+        result: { id: "winback-report", path: "/apps/winback-report" },
+      }),
+    );
+    const api = fakeApi({ runCustomPython, previewCustomAction, runCustomAction });
+
+    const py = await dispatchBridgeCall({
+      request: {
+        type: "dipper:request",
+        id: "py1",
+        method: "python.run",
+        payload: { fn: "forecast", input: { discount: 15 } },
+      },
+      appId: "crm",
+      isDraft: false,
+      api,
+      onNavigate: vi.fn(),
+      signal: controller.signal,
+    });
+    expect(py).toMatchObject({
+      type: "dipper:response",
+      id: "py1",
+      ok: true,
+      result: { label: "Analysis", output: { p50: 4200 } },
+    });
+    expect(runCustomPython).toHaveBeenCalledWith(
+      "crm",
+      "forecast",
+      { discount: 15 },
+      { draft: false, signal: controller.signal },
+    );
+
+    const cancelled = await dispatchBridgeCall({
+      request: {
+        type: "dipper:request",
+        id: "act1",
+        method: "actions.request",
+        payload: {
+          command: "app.create",
+          payload: { app: "winback-report", title: "Winback Report" },
+        },
+      },
+      appId: "crm",
+      isDraft: false,
+      api,
+      onNavigate: vi.fn(),
+      onConfirmAction: async () => Promise.resolve(false),
+    });
+    expect(cancelled).toMatchObject({ ok: false, error: "Action cancelled by user." });
+    expect(runCustomAction).not.toHaveBeenCalled();
+
+    const approved = await dispatchBridgeCall({
+      request: {
+        type: "dipper:request",
+        id: "act2",
+        method: "actions.request",
+        payload: {
+          command: "app.create",
+          payload: { app: "winback-report", title: "Winback Report" },
+        },
+      },
+      appId: "crm",
+      isDraft: false,
+      api,
+      onNavigate: vi.fn(),
+      onConfirmAction: async () => Promise.resolve(true),
+    });
+    expect(approved).toEqual({
+      type: "dipper:response",
+      id: "act2",
+      ok: true,
+      result: { id: "winback-report", path: "/apps/winback-report" },
+    });
+    expect(runCustomAction).toHaveBeenCalledWith("crm", "app.create", {
+      app: "winback-report",
+      title: "Winback Report",
+    });
+  });
 });

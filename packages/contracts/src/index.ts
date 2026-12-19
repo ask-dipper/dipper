@@ -190,6 +190,7 @@ export {
   type WarehousePlacement,
 } from "./apps/warehouse.ts";
 export {
+  CUSTOM_APP_ALLOWED_ACTIONS,
   CUSTOM_APP_RUNTIME,
   MAX_CUSTOM_FILES,
   MAX_CUSTOM_FILE_BYTES,

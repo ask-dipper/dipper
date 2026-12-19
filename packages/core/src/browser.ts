@@ -436,6 +436,11 @@ export {
 } from "./lineage/graph.ts";
 export { CustomRecord } from "./apps/custom/state-store.ts";
 export {
+  CustomActionPreview,
+  CustomActionRunResult,
+  CustomPythonResult,
+} from "./apps/custom/schema.ts";
+export {
   WorkingKey,
   WorkingNotes,
   WorkingNote,

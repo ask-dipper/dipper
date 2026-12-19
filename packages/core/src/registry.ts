@@ -39,7 +39,9 @@ import {
   appCustomEdit,
   appCustomGet,
   appCustomQuery,
+  appPythonRun,
 } from "./commands/app-custom.ts";
+import { customActionCommands } from "./commands/app-custom-actions.ts";
 import {
   appCustomPrefGet,
   appCustomPrefSet,
@@ -264,6 +266,7 @@ export const commands: readonly Command[] = [
   appCustomBundle,
   appCustomDataset,
   appCustomQuery,
+  appPythonRun,
   appCustomPrefGet,
   appCustomPrefSet,
   appTableFind,
@@ -391,6 +394,7 @@ export const commands: readonly Command[] = [
   viewSet,
   ...catalogCommands(() => commands),
   codeRun({ run: runCommand, find: (name) => byName.get(name) }),
+  ...customActionCommands({ run: runCommand, find: (name) => byName.get(name) }),
 ];
 
 /** Each command group the person can use from the context's surface, with one line about it. */

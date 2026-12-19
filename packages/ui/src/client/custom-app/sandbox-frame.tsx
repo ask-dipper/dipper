@@ -1,5 +1,6 @@
 // Sandboxed iframe host for a custom app (concept/custom-apps.md): mounts a strict-CSP HTML
 // bundle inside <iframe sandbox="allow-scripts"> and mediates @dipper/app-sdk postMessage calls.
+import type { CustomActionPreview } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
@@ -8,6 +9,7 @@ import { useLoad } from "../data/load.ts";
 import { navigate } from "../navigation/router.tsx";
 import { LOADING_BLOCK } from "../states/skeleton.tsx";
 import { CardError } from "../states/tile-states.tsx";
+import { ActionApprovalDialog } from "./action-approval-dialog.tsx";
 import { dispatchBridgeCall, SandboxErrorEvent, SandboxRequest, type BridgeApi } from "./bridge.ts";
 
 export type SandboxApi = BridgeApi & Pick<Api, "bundleCustomApp">;
@@ -23,6 +25,11 @@ export interface SandboxFrameProps {
   readonly className?: string | undefined;
 }
 
+interface PendingAction {
+  readonly preview: CustomActionPreview;
+  readonly resolve: (approved: boolean) => void;
+}
+
 function useBridgeListener(options: {
   readonly frameRef: React.RefObject<HTMLIFrameElement | null>;
   readonly appId: string;
@@ -30,9 +37,11 @@ function useBridgeListener(options: {
   readonly api: BridgeApi;
   readonly onNavigate: (path: string) => void;
   readonly onRuntimeError: (message: string) => void;
+  readonly onConfirmAction: (preview: CustomActionPreview) => Promise<boolean>;
 }): void {
-  const { frameRef, appId, isDraft, api, onNavigate, onRuntimeError } = options;
+  const { frameRef, appId, isDraft, api, onNavigate, onRuntimeError, onConfirmAction } = options;
   useEffect(() => {
+    const controller = new AbortController();
     const onMessage = (event: MessageEvent<unknown>): void => {
       const target = frameRef.current?.contentWindow;
       if (target === undefined || target === null || event.source !== target) {
@@ -50,7 +59,15 @@ function useBridgeListener(options: {
         return;
       }
       const request = event.data;
-      void dispatchBridgeCall({ request, appId, isDraft, api, onNavigate }).then((response) => {
+      void dispatchBridgeCall({
+        request,
+        appId,
+        isDraft,
+        api,
+        onNavigate,
+        signal: controller.signal,
+        onConfirmAction,
+      }).then((response) => {
         if (frameRef.current?.contentWindow === target) {
           target.postMessage(response, "*");
         }
@@ -58,9 +75,52 @@ function useBridgeListener(options: {
     };
     window.addEventListener("message", onMessage);
     return () => {
+      controller.abort();
       window.removeEventListener("message", onMessage);
     };
-  }, [frameRef, appId, isDraft, api, onNavigate, onRuntimeError]);
+  }, [frameRef, appId, isDraft, api, onNavigate, onRuntimeError, onConfirmAction]);
+}
+
+function useActionConfirmation(): {
+  readonly preview: CustomActionPreview | null;
+  readonly confirm: (preview: CustomActionPreview) => Promise<boolean>;
+  readonly finish: (approved: boolean) => void;
+} {
+  const [pending, setPending] = useState<PendingAction | null>(null);
+  const pendingRef = useRef<PendingAction | null>(null);
+  const confirm = useCallback(async (preview: CustomActionPreview): Promise<boolean> => {
+    if (pendingRef.current !== null) {
+      throw new Error("Another action confirmation is already open.");
+    }
+    return new Promise<boolean>((resolve) => {
+      const next: PendingAction = { preview, resolve };
+      pendingRef.current = next;
+      setPending(next);
+    });
+  }, []);
+  const finish = useCallback((approved: boolean): void => {
+    const current = pendingRef.current;
+    pendingRef.current = null;
+    setPending(null);
+    current?.resolve(approved);
+  }, []);
+  useEffect(
+    () => () => {
+      pendingRef.current?.resolve(false);
+      pendingRef.current = null;
+    },
+    [],
+  );
+  return { preview: pending?.preview ?? null, confirm, finish };
+}
+
+function SandboxLoading(): ReactNode {
+  return (
+    <div className="flex size-full flex-col gap-4 p-6">
+      <div aria-hidden="true" className={cn(LOADING_BLOCK, "h-12 w-64 rounded-control")} />
+      <div aria-hidden="true" className={cn(LOADING_BLOCK, "min-h-64 flex-1 rounded-card")} />
+    </div>
+  );
 }
 
 function SandboxFrameInner({
@@ -73,6 +133,7 @@ function SandboxFrameInner({
 }: Omit<SandboxFrameProps, "versionKey">): ReactNode {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const [runtimeError, setRuntimeError] = useState<string>();
+  const action = useActionConfirmation();
   const load = useLoad(
     useCallback(async () => api.bundleCustomApp(appId, isDraft), [api, appId, isDraft]),
   );
@@ -83,15 +144,11 @@ function SandboxFrameInner({
     api,
     onNavigate,
     onRuntimeError: setRuntimeError,
+    onConfirmAction: action.confirm,
   });
 
   if (load.state === "loading") {
-    return (
-      <div className="flex size-full flex-col gap-4 p-6">
-        <div aria-hidden="true" className={cn(LOADING_BLOCK, "h-12 w-64 rounded-control")} />
-        <div aria-hidden="true" className={cn(LOADING_BLOCK, "min-h-64 flex-1 rounded-card")} />
-      </div>
-    );
+    return <SandboxLoading />;
   }
   if (load.state === "failed") {
     return (
@@ -119,6 +176,7 @@ function SandboxFrameInner({
         srcDoc={load.value.html}
         className="min-h-0 w-full flex-1 border-0 bg-background"
       />
+      <ActionApprovalDialog preview={action.preview} onDecision={action.finish} />
     </div>
   );
 }

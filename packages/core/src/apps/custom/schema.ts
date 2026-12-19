@@ -50,3 +50,44 @@ export const CustomBundleResult = Type.Object(
   strict,
 );
 export type CustomBundleResult = Static<typeof CustomBundleResult>;
+
+/** Structured Analysis result returned by app.python.run (concept/custom-apps.md). */
+export const CustomPythonResult = Type.Object(
+  {
+    label: Type.Literal("Analysis"),
+    function: Type.String(),
+    draft: Type.Boolean(),
+    output: Type.Unknown(),
+    printed: Type.String(),
+    ms: Type.Integer({ minimum: 0 }),
+  },
+  strict,
+);
+export type CustomPythonResult = Static<typeof CustomPythonResult>;
+
+/** Host-trusted confirmation summary returned by app.custom.action.preview. */
+export const CustomActionPreview = Type.Object(
+  {
+    app: AppId,
+    appTitle: Type.String(),
+    command: Type.String(),
+    summary: Type.String(),
+    description: Type.String(),
+    role: Type.Enum(["viewer", "editor", "developer"]),
+    input: Type.Record(Type.String(), Type.Unknown()),
+    canApprove: Type.Boolean(),
+    reason: Type.Optional(Type.String()),
+  },
+  strict,
+);
+export type CustomActionPreview = Static<typeof CustomActionPreview>;
+
+/** Result of executing a confirmed Dipper command from a custom app. */
+export const CustomActionRunResult = Type.Object(
+  {
+    command: Type.String(),
+    result: Type.Unknown(),
+  },
+  strict,
+);
+export type CustomActionRunResult = Static<typeof CustomActionRunResult>;

@@ -17,8 +17,14 @@ import {
   editCustomAppDraft,
   readCustomPackage,
 } from "../apps/custom/draft.ts";
+import { runCustomPython } from "../apps/custom/python.ts";
 import { runCustomAppDataset, runCustomAppQuery } from "../apps/custom/read.ts";
-import { CustomBundleResult, CustomCheckResult, CustomPackageView } from "../apps/custom/schema.ts";
+import {
+  CustomBundleResult,
+  CustomCheckResult,
+  CustomPackageView,
+  CustomPythonResult,
+} from "../apps/custom/schema.ts";
 import { InputValues } from "../apps/inputs.ts";
 import { FromDraft } from "../apps/drafts/draft.ts";
 import { CreatedApp, EditedApp } from "../apps/drafts/schema.ts";
@@ -203,4 +209,33 @@ export const appCustomQuery = defineCommand({
   agent: false,
   role: "viewer",
   run: async (input, context) => runCustomAppQuery(context, input),
+});
+
+export const appPythonRun = defineCommand({
+  name: "app.python.run",
+  summary: "Runs a declared on-demand Python function for a custom app in the sandbox.",
+  description:
+    "Executes functions/<name>.py declared in a custom app's capabilities.functions inside Dipper's isolated, no-network Python container with bounded JSON I/O and AbortSignal cancellation. Always returns Analysis, never governed metrics.",
+  input: Type.Object(
+    {
+      app: AppId,
+      fn: Type.String({
+        minLength: 1,
+        maxLength: 96,
+        description:
+          "Function name (e.g. simulate_winback) or path (functions/simulate_winback.py).",
+      }),
+      input: Type.Optional(
+        Type.Unknown({ description: "JSON-serializable input passed to run(input)." }),
+      ),
+      draft: FromDraft,
+    },
+    strict,
+  ),
+  output: CustomPythonResult,
+  effects: "read",
+  mcp: false,
+  agent: false,
+  role: "viewer",
+  run: async (input, context) => ({ result: await runCustomPython(context, input) }),
 });
