@@ -20,7 +20,7 @@ export function PaintedCell({ paint, className, children }: PaintedCellProps): R
   const { shade, bar } = paint;
   return (
     <TableCell
-      className={cn(className, bar !== undefined && "py-1.5")}
+      className={cn(className, bar !== undefined && "relative")}
       // The shade again as an attribute: a test's DOM drops a color it can't parse.
       data-shade={shade}
       style={shade === undefined ? undefined : { backgroundColor: shade }}
@@ -46,20 +46,44 @@ function barPosition(bar: Bar): { left?: string; right?: string; width: string; 
   };
 }
 
+/** Keeps the zero hairline inside the track at 100% and centered on zero everywhere else. */
+function zeroLinePosition(zero: number): {
+  className: string;
+  style: { left?: string; right?: string };
+} {
+  if (zero >= 100) {
+    return {
+      className: "pointer-events-none absolute -inset-y-0.5 w-px bg-edge-strong",
+      style: { right: "0px" },
+    };
+  }
+  return {
+    className: "pointer-events-none absolute -inset-y-0.5 w-px -translate-x-1/2 bg-edge-strong",
+    style: { left: `${String(zero)}%` },
+  };
+}
+
 /** A subtle track tint that stays legible on plain cards, hover rows, and highlighted cells. */
 const TRACK_BG = "color-mix(in oklab, var(--theme-text) 9%, transparent)";
 
-/** The value above a crisp ribbon bar on a track. The column keeps room to compare lengths. */
+/**
+ * The value in normal row alignment, with a crisp ribbon bar pinned to the cell's bottom padding.
+ * The column keeps room to compare lengths without shifting the text relative to adjacent cells.
+ */
 function Barred({ bar, children }: { bar: Bar; children: ReactNode }): ReactNode {
   const hasFill = bar.side !== "zero" && bar.width > 0;
   const edgeRadius = bar.side === "negative" ? "rounded-l-[2px]" : "rounded-r-[2px]";
+  const zeroLine = bar.zeroAxis ? zeroLinePosition(bar.zero) : undefined;
   return (
-    <div className="flex min-w-24 flex-col gap-1">
-      <span className="leading-tight">{children}</span>
-      <div className="relative h-1 w-full rounded-[2px]" style={{ backgroundColor: TRACK_BG }}>
+    <div className="min-w-24">
+      <span>{children}</span>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-2 bottom-0.5 h-1 rounded-[2px]"
+        style={{ backgroundColor: TRACK_BG }}
+      >
         {hasFill ? (
           <span
-            aria-hidden
             data-bar={bar.color}
             className={`absolute inset-y-0 opacity-85 ${edgeRadius}`}
             style={{
@@ -68,14 +92,9 @@ function Barred({ bar, children }: { bar: Bar; children: ReactNode }): ReactNode
             }}
           />
         ) : null}
-        {bar.zeroAxis ? (
-          <span
-            aria-hidden
-            data-bar-zero
-            className="pointer-events-none absolute -inset-y-0.5 w-px bg-edge-strong"
-            style={{ left: `${String(bar.zero)}%` }}
-          />
-        ) : null}
+        {zeroLine === undefined ? null : (
+          <span data-bar-zero className={zeroLine.className} style={zeroLine.style} />
+        )}
       </div>
     </div>
   );

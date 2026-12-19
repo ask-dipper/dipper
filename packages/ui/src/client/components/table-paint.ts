@@ -32,11 +32,10 @@ export const paintColor = (color: PaintColor): string => COLOR[color];
 const mixed = (color: PaintColor, percent: number): string =>
   `color-mix(in oklab, ${COLOR[color]} ${String(percent)}%, transparent)`;
 
-/** A bar's place in its cell, in percent of the cell's width. */
+/** A bar's place along its cell's track, in percent of the track's width. */
 export interface Bar {
-  readonly left: number;
   readonly width: number;
-  /** Zero's position along the track, in percent of the cell's width. */
+  /** Zero's position along the track, in percent of the track's width. */
   readonly zero: number;
   readonly side: "positive" | "negative" | "zero";
   /** True when the column includes negative values and needs a zero reference hairline. */
@@ -124,7 +123,6 @@ function barOf(value: number, display: Display, extent: Extent, column: Column):
   const zero = at(0);
   const end = at(value);
   return {
-    left: Math.min(zero, end) * 100,
     width: Math.abs(end - zero) * 100,
     zero: zero * 100,
     side: value > 0 ? "positive" : value < 0 ? "negative" : "zero",

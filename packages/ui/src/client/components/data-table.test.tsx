@@ -241,6 +241,22 @@ describe("DataTable", () => {
       expect(zeroCell?.querySelector<HTMLElement>("[data-bar-zero]")?.style.left).toBe("25%");
     });
 
+    it("keeps an all-negative column's zero hairline inside the right edge", () => {
+      const allNegative = [
+        { [channel.name]: "online", [revenue.name]: -40 },
+        { [channel.name]: "wholesale", [revenue.name]: -10 },
+      ];
+      render(
+        <DataTable
+          result={resultOf(allNegative)}
+          painted={{ cells: { [revenue.name]: { show: "bar" } } }}
+        />,
+      );
+      const zeroLine = cellOf("-$10.00")?.querySelector<HTMLElement>("[data-bar-zero]");
+      expect(zeroLine?.style.right).toBe("0px");
+      expect(zeroLine?.style.left).toBe("");
+    });
+
     it("colors the rows that meet a highlight's condition", () => {
       const highlight: Highlight = [
         { when: { field: revenue.name, op: "gt", value: 20 }, color: "good" },

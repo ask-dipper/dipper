@@ -49,7 +49,6 @@ describe("painter", () => {
     const rows = [row(50), row(200), row(0)];
     const paint = paints(rows, { revenue: { show: "bar" } });
     expect(paint(0, revenue).bar).toEqual({
-      left: 0,
       width: 25,
       zero: 0,
       side: "positive",
@@ -57,7 +56,6 @@ describe("painter", () => {
       color: "series",
     });
     expect(paint(1, revenue).bar).toEqual({
-      left: 0,
       width: 100,
       zero: 0,
       side: "positive",
@@ -65,7 +63,6 @@ describe("painter", () => {
       color: "series",
     });
     expect(paint(2, revenue).bar).toEqual({
-      left: 0,
       width: 0,
       zero: 0,
       side: "zero",
@@ -78,7 +75,6 @@ describe("painter", () => {
     const rows = [row(-50), row(150), row(0)];
     const paint = paints(rows, { revenue: { show: "bar" }, cost: { show: "bar" } });
     expect(paint(0, revenue).bar).toEqual({
-      left: 0,
       width: 25,
       zero: 25,
       side: "negative",
@@ -86,7 +82,6 @@ describe("painter", () => {
       color: "bad",
     });
     expect(paint(1, revenue).bar).toEqual({
-      left: 25,
       width: 75,
       zero: 25,
       side: "positive",
@@ -94,7 +89,6 @@ describe("painter", () => {
       color: "series",
     });
     expect(paint(2, revenue).bar).toEqual({
-      left: 25,
       width: 0,
       zero: 25,
       side: "zero",
@@ -111,7 +105,6 @@ describe("painter", () => {
     const rows = [row(-100), row(-25), row(0)];
     const paint = paints(rows, { revenue: { show: "bar" } });
     expect(paint(1, revenue).bar).toEqual({
-      left: 75,
       width: 25,
       zero: 100,
       side: "negative",
@@ -193,7 +186,6 @@ describe("painter", () => {
       expect(whole(1, rate)).toEqual({
         shade: "var(--theme-warning-bg)",
         bar: {
-          left: 0,
           width: 100,
           zero: 0,
           side: "positive",

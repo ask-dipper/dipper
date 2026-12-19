@@ -67,7 +67,7 @@ const RETURN_DELTA = {
   better: "lower" as const,
 };
 
-/** Positive, negative, zero, tiny non-zero, and null bars with a zero axis. */
+/** Positive, negative, zero, tiny non-zero, and empty cells with a zero axis. */
 export const BarsDiverging: Story = {
   args: {
     result: resultOf(
