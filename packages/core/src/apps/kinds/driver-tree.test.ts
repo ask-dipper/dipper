@@ -382,6 +382,67 @@ describe("driver tree formula validation", () => {
   });
 });
 
+describe("driver tree period totals", () => {
+  const node = { dataset: "totals", field: "orders.count" };
+  function resolve(result: DatasetResult) {
+    return resolveDriverTree(
+      node,
+      new Map([[node.dataset, { status: "ready", result }]]),
+      new Set(),
+    );
+  }
+
+  it.each([
+    [
+      [4, 16],
+      [8, 2],
+    ],
+    [[4, 16], [10]],
+    [[20], [8, 2]],
+    [[], [8, 2]],
+  ])("never treats the first row of %j vs %j as a period total", (now, prior) => {
+    const result = makeResult(node.field, 20, 10);
+    const rows = (counts: number[]) => counts.map((count) => ({ [node.field]: count }));
+    expect(
+      resolve({
+        ...result,
+        current: { ...result.current, rows: rows(now) },
+        comparison: result.comparison && { ...result.comparison, rows: rows(prior) },
+      }),
+    ).toMatchObject({
+      status: "error",
+      errorMessage: "Remove grouping. Use one total per period for totals.",
+      current: null,
+      prior: null,
+      delta: null,
+      pctChange: null,
+    });
+  });
+
+  it("refuses a partial period even when only one row was returned", () => {
+    const result = makeResult(node.field, 20, 10);
+    expect(resolve({ ...result, current: { ...result.current, truncated: true } }).status).toBe(
+      "error",
+    );
+    expect(
+      resolve({
+        ...result,
+        comparison: result.comparison && { ...result.comparison, truncated: true },
+      }).status,
+    ).toBe("error");
+  });
+
+  it("keeps single totals and distinguishes an empty period from two empty periods", () => {
+    const periods = (now: number | null, prior: number | null) =>
+      resolve(makeResult(node.field, now, prior));
+    expect(periods(20, 10)).toMatchObject({ status: "ready", delta: 10, pctChange: 1 });
+    expect(periods(20, null)).toMatchObject({ current: 20, prior: 0, delta: 20 });
+    expect(periods(null, 10)).toMatchObject({ current: 0, prior: 10, delta: -10 });
+    expect(periods(null, null)).toMatchObject({ current: null, prior: null, delta: null });
+    expect(resolve(makeResult(node.field, 20))).toMatchObject({ current: 20, prior: null });
+  });
+});
+
 describe("resolveDriverTree variance math and reconciliation", () => {
   it("expands a nested branch without changing its children's order or path-based IDs", () => {
     const metric = { dataset: "sales", field: "m.sales" };

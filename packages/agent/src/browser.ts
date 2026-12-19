@@ -236,6 +236,16 @@ export type FileRef = Static<typeof FileRef>;
 export const ImageRef = Type.Object({ ref: Type.String(), mimeType: Type.String() });
 export type ImageRef = Static<typeof ImageRef>;
 
+/** A custom app draft previewed beside chat (concept/custom-apps.md). */
+export const CustomAppPreview = Type.Object({
+  app: Type.String(),
+  title: Type.String(),
+  version: Type.Integer({ minimum: 0 }),
+  published: Type.Boolean(),
+  path: Type.String(),
+});
+export type CustomAppPreview = Static<typeof CustomAppPreview>;
+
 /** The parts of a tool result that chat can display or use to check its numbers. */
 export const ToolDisplay = Type.Object({
   analysis: Type.Optional(AnalysisResult),
@@ -246,6 +256,8 @@ export const ToolDisplay = Type.Object({
   preview: Type.Optional(DraftPreview),
   /** A new cube and its numbers, from draft.preview (concept/metrics.md#adding-a-cube). */
   cubePreview: Type.Optional(CubePreviewResult),
+  /** A custom app draft created or updated in chat for split-pane live preview. */
+  customPreview: Type.Optional(CustomAppPreview),
   /** A source's key form, from source.key.form (concept/connectors.md#the-key). */
   keyForm: Type.Optional(KeyForm),
   suggestionId: Type.Optional(SuggestionId),

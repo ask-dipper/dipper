@@ -107,6 +107,12 @@ export function requireDashboard(app: App): void {
       "Read the spreadsheet with app.get and use app.workbook.edit to change its cells or named ranges.",
     );
   }
+  if (app.custom !== undefined) {
+    throw new CommandError(
+      "invalid_input",
+      "Read the custom app with app.custom.get and use app.custom.edit to change its files or capabilities.",
+    );
+  }
 }
 
 function replaceCells(

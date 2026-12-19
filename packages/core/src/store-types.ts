@@ -1,6 +1,7 @@
 // Store interfaces shared across commands, context wiring, and database adapters, kept free of
 // database driver imports so command.ts and context.ts never depend on pg.
 import type { AlertStore } from "./alerts/store.ts";
+import type { CustomAppStateStore } from "./apps/custom/state-store.ts";
 import type { FeedbackStore } from "./feedback/feedback.ts";
 import type { HomeMetricStore } from "./home/metrics.ts";
 import type { HomeMirror } from "./home/mirror/store.ts";
@@ -26,6 +27,8 @@ export interface CommandStores {
   readonly alerts: AlertStore;
   /** Each person's routines and their runs (concept/routines.md). */
   readonly routines: RoutineStore;
+  /** Custom app per-user preferences and shared operational tables (concept/custom-apps.md). */
+  readonly customState?: CustomAppStateStore | undefined;
 }
 
 /** What a surface hands to commands and background processes. */

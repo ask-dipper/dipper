@@ -2,6 +2,8 @@
 // is no database.
 import { sqlAlerts } from "./alerts/sql.ts";
 import { memoryAlerts } from "./alerts/store.ts";
+import { sqlCustomState } from "./apps/custom/state-sql.ts";
+import { memoryCustomState } from "./apps/custom/state-store.ts";
 import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
 import { memoryHomeMetrics, sqlHomeMetrics } from "./home/metrics.ts";
 import { memoryPins, sqlPins } from "./home/pins.ts";
@@ -51,6 +53,7 @@ export function memoryStores(report: Report): OpenStores {
       feedback: memoryFeedback(),
       alerts: memoryAlerts(),
       routines: memoryRoutines(),
+      customState: memoryCustomState(),
     },
     { report },
   );
@@ -91,6 +94,7 @@ export async function sqlStores(
       feedback: sqlFeedback(sql),
       alerts: sqlAlerts(sql),
       routines: sqlRoutines(sql),
+      customState: sqlCustomState(sql),
     },
     { report, close: sql.close },
   );

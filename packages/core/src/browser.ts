@@ -66,6 +66,14 @@ export {
 } from "./apps/answer.ts";
 export { boundOf } from "@dipper/contracts";
 export { previewStructure } from "./apps/workbook/line-preview.ts";
+export { CustomBundleResult, CustomCheckResult, CustomPackageView } from "./apps/custom/schema.ts";
+export {
+  CapabilityListDiff,
+  CustomApp,
+  CustomCheckItem,
+  CustomReview,
+  CustomTableSchema,
+} from "@dipper/contracts";
 export {
   Workbook,
   WarehousePreview,
@@ -426,6 +434,12 @@ export {
   traceConnected,
   type LineageTarget,
 } from "./lineage/graph.ts";
+export { CustomRecord } from "./apps/custom/state-store.ts";
+export {
+  CustomActionPreview,
+  CustomActionRunResult,
+  CustomPythonResult,
+} from "./apps/custom/schema.ts";
 export {
   WorkingKey,
   WorkingNotes,

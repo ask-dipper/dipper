@@ -31,7 +31,7 @@ import type { Invites } from "./access/invites.ts";
 import type { TokenStore } from "./access/tokens.ts";
 import { proxyWebReader } from "./web/proxy-reader.ts";
 import type { WebReader } from "./web/reader.ts";
-import { pipelineDropJobs } from "./sources/library.ts";
+import { pipelineJobs } from "./sources/library.ts";
 
 /** An AI model as pi-ai names it, `provider/model` (concept/models-and-usage.md). */
 const ModelName = Type.String({
@@ -328,7 +328,7 @@ function dagsterOf({ dagsterUrl, sources }: Config): Partial<DagsterPorts> {
   }
   return dagsterPorts(
     dagsterUrl,
-    sources === undefined ? undefined : async () => pipelineDropJobs(sources),
+    sources === undefined ? undefined : async () => pipelineJobs(sources),
   );
 }
 

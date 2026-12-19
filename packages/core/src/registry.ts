@@ -32,6 +32,25 @@ import { appRemove } from "./commands/app-remove.ts";
 import { appSummary, appSummaryGet } from "./commands/app-summary.ts";
 import { appSet } from "./commands/app-settings.ts";
 import {
+  appCustomBundle,
+  appCustomCheck,
+  appCustomCreate,
+  appCustomDataset,
+  appCustomEdit,
+  appCustomGet,
+  appCustomQuery,
+  appPythonRun,
+} from "./commands/app-custom.ts";
+import { customActionCommands } from "./commands/app-custom-actions.ts";
+import {
+  appCustomPrefGet,
+  appCustomPrefSet,
+  appTableDelete,
+  appTableFind,
+  appTableInsert,
+  appTableUpdate,
+} from "./commands/app-custom-state.ts";
+import {
   appWorkbookCreate,
   appWorkbookEdit,
   appWorkbookRead,
@@ -240,6 +259,20 @@ export const commands: readonly Command[] = [
   appWorkbookRead,
   appWorkbookPreview,
   appWorkbookRefresh,
+  appCustomCreate,
+  appCustomEdit,
+  appCustomGet,
+  appCustomCheck,
+  appCustomBundle,
+  appCustomDataset,
+  appCustomQuery,
+  appPythonRun,
+  appCustomPrefGet,
+  appCustomPrefSet,
+  appTableFind,
+  appTableInsert,
+  appTableUpdate,
+  appTableDelete,
   appRemove,
   appCopy,
   appCreate,
@@ -361,6 +394,7 @@ export const commands: readonly Command[] = [
   viewSet,
   ...catalogCommands(() => commands),
   codeRun({ run: runCommand, find: (name) => byName.get(name) }),
+  ...customActionCommands({ run: runCommand, find: (name) => byName.get(name) }),
 ];
 
 /** Each command group the person can use from the context's surface, with one line about it. */

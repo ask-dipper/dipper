@@ -23,6 +23,7 @@ import type { Quiet } from "./schedule/cron.ts";
 import type { Invites } from "./access/invites.ts";
 import type { TokenStore } from "./access/tokens.ts";
 import type { Capture } from "./apps/render.ts";
+import type { CustomBundler } from "./apps/custom/bundler.ts";
 import type { RenderScope } from "./apps/render-token.ts";
 import type { CommandStores } from "./store-types.ts";
 import type { RoutineRunner } from "./routines/runner.ts";
@@ -131,6 +132,8 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly signal?: AbortSignal;
   /** Captures Dipper's pages for view.screenshot. Unset, Chromium does. Tests pass a stand-in. */
   readonly capture?: (capture: Capture) => Promise<Buffer>;
+  /** Compiles a custom app package into an isolated browser bundle for app.custom.bundle. */
+  readonly bundleCustomApp?: CustomBundler | undefined;
   /**
    * Starts code runs for code.run and the stats.* commands. Unset where there is no sandbox, and
    * they say so.

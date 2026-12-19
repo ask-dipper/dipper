@@ -9,7 +9,8 @@ This page says how to connect one. If you leave `DIPPER_DAGSTER_URL` unset, `loa
 | Convention | What it gives | Without it |
 | --- | --- | --- |
 | [Connection](#connection) | Dipper can list and start loads | `load.*` says loads aren't set up |
-| [The startable tag](#the-startable-tag) | The job shows as a load | Dipper never lists or starts the job |
+| [The startable tag](#the-startable-tag) | Dipper may start the job | Dipper never lists or starts the job |
+| [Job roles](#the-startable-tag) | A source load or model build is distinct from other jobs | On stacks that promise roles, Dipper excludes jobs missing one |
 | [Descriptions](#descriptions) | People and the agent know what a load and each setting does | Names alone |
 | [Settings](#settings) | A run can be given a window or another choice | The load takes no settings |
 | [The dataset tag](#the-dataset-tag) | People and the agent know where a load's rows land | The load names no dataset |
@@ -24,18 +25,18 @@ This page says how to connect one. If you leave `DIPPER_DAGSTER_URL` unset, `loa
 
 ## The startable tag
 
-A job that a person or a tool may start by hand carries this tag:
+A job that a person or a tool may start by hand carries `analytics/startable`. A source load can also declare its role:
 
 ```python
-tags = {"analytics/startable": "true"}
+tags = {"analytics/startable": "true", "analytics/job-role": "load"}
 ```
 
 - **Tag only what is safe to repeat.** A load that brings a source up to date is, partitioned or not, when a run started with no partition does the obvious thing. A job that purges records, or one that can't run without a partition, is not.
 - **Trimming history is maintenance, not a load.** Dipper starts `source_history_trim` with a source, cutoff, and mode, never SQL or table names. For apply it passes the run IDs of the successful preview and `dbt_history_trim_check`. The contract lists supported sources and their `warnings` under `drop_jobs.jobs.source_history_trim`. An empty list means no extra warnings. A missing entry blocks preview and apply until Pipelines is upgraded. A calendar mismatch reports `refusal_kind: time_zone_mismatch` in failure metadata. On Pipelines 5 or later, the trim job takes its own `analytics/exclusive-resource` tag, which prevents it from running alongside a load of that source. On Pipelines 4, the contract maps each supported source to the tag value Dipper must send. Both trim modes are excluded from the general build sensor. Dipper tags apply runs with `dipper/trim-apply=<source>/<cutoff>` to rediscover their status when History reopens. The Dipper server also checks completed applies on startup and every minute, including when the web page is closed. It starts the linked `dbt_build` tagged `dipper/after-trim` with the committed receipt's run ID.
 - **Deletions by name are the exception.** A job that deletes data may be tagged when it takes a name, never a table or SQL, refuses while anything still uses what it would delete, and `contract.json` lists it by name: Pipelines' `source_drop`, `source_table_drop`, `source_check_drop`, `dbt_check_drop`, and `dbt_model_drop` (Pipelines' ADRs 0061 and 0068). Dipper never lists them as loads, and starts one only from the command that owns it, such as `source.data.remove` or `draft.discard`.
 - **Moving the lake is not a load.** Dipper never lists Pipelines' `lake_move` or `lake_rollback` as loads and refuses to start them through `load.start`, even when Dagster tags them `analytics/startable`. For a DuckLake workspace, `ducklake_relocation` in the pinned contract must name both jobs, the `confirm` setting, `DUCKLAKE_MOVE_BUCKET` and `lake-cutover`. The selected job must take a required boolean confirmation. A developer previews with `lake.move.preview` and confirms with `lake.move.start`. Dipper passes `confirm: true` to the chosen job and records the caller and surface in run tags. The job verifies files. Only the [Pipelines host procedure](https://github.com/ask-dipper/pipelines/blob/main/docs/lake-move.md) switches the catalog and holds writers for reader checks.
-- **Nothing else is offered.** Dipper lists the tagged jobs of every code location and repository that are `dbt_build` or load a source, and refuses to start any other job, even by name. A tagged job with no schedules, no dataset tag, and no history that Pipelines' contract doesn't name as a source's load is not listed.
-- **No names in Dipper.** A new source's load appears as soon as its job is tagged.
+- **Job roles.** Pipelines declares `startable_jobs.role_tag: "analytics/job-role"` in `contract.json`. On these stacks, every startable job needs that tag. Dipper lists only `load` for a source or pipe and `build` for a model build. A missing, conflicting or other role (including `lookup`, `check` or `maintenance`) excludes a job even if it has a schedule or a dataset. A role alone never grants permission to start a job. Dedicated commands still own checks, lookups, drops and lake moves.
+- **Older or independent stacks.** Without that contract declaration, Dipper still honors explicit roles. For untagged jobs, Dipper recognizes `dbt_build`, client pipes and source jobs from the installed contract. Other startable jobs need a dataset tag, day partitions or a schedule. Mark scheduled maintenance explicitly so it isn't mistaken for a source load. The same rules apply to listing, starting, switching schedules and loading history.
 - **Keep checked dbt files unchanged when Git commits them.** `draft.check` gives Pipelines the drafted files before Git applies any working-tree filters. Client repos must not use Git filters or other commit-time conversions that change the contents of those files.
 - **One name, `dbt_check`.** Dipper's draft and plugin checks start this job; it is never listed as a load. Its op takes `ref` and `name` and reports `commit`, `namespace`, `failed`, and `nodes` on success or failure.
 

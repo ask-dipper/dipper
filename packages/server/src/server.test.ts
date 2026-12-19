@@ -1,5 +1,8 @@
 // The web server's API over the fixture client. No command here reaches Cube.
+import { mkdtemp, rm } from "node:fs/promises";
 import type { Server } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { Config } from "@dipper/core";
 import Type from "typebox";
@@ -206,6 +209,60 @@ describe("the command API", () => {
         methods: [],
       },
     });
+  });
+
+  it("serves custom app frames from their own URL with a strict sandbox nonce CSP and SAMEORIGIN framing", async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), "dipper-frame-test-"));
+    const running = await startServer(
+      { ...config, webUrl: "http://127.0.0.1:0", dataDir },
+      { dev: false },
+    );
+    const framePort = portOf(running);
+    const frameHost = `127.0.0.1:${String(framePort)}`;
+    try {
+      const created = await callServer(
+        framePort,
+        "/api/commands/app.custom.create?as=maya@acme.com",
+        {
+          headers: { host: frameHost },
+          body: {
+            app: "frame-csp-check",
+            title: "Frame CSP Check",
+            files: {
+              "src/App.tsx":
+                "export default function App() { return <main>Built CSP OK</main>; }\n",
+            },
+          },
+        },
+      );
+      expect(created.status).toBe(200);
+      expect(JSON.parse(created.body)).toMatchObject({ ok: true });
+
+      const frame = await callServer(
+        framePort,
+        "/api/custom-apps/frame-csp-check/frame?draft=1&as=maya@acme.com",
+        { headers: { host: frameHost } },
+      );
+      expect(frame.status).toBe(200);
+      expect(frame.headers["content-type"]).toContain("text/html");
+      expect(frame.headers["x-frame-options"]).toBe("SAMEORIGIN");
+      const csp = String(frame.headers["content-security-policy"] ?? "");
+      expect(csp).toContain("sandbox allow-scripts");
+      expect(csp).toMatch(/script-src 'nonce-[A-Za-z0-9+/=]+'/);
+      expect(csp).toContain("connect-src 'none'");
+      expect(csp).toContain("frame-ancestors 'self'");
+      expect(frame.body).toContain("Built CSP OK");
+
+      const viewerDraft = await callServer(
+        framePort,
+        "/api/custom-apps/frame-csp-check/frame?draft=1&as=sam@acme.com",
+        { headers: { host: frameHost } },
+      );
+      expect(viewerDraft.status).toBe(403);
+    } finally {
+      running.close();
+      await rm(dataDir, { recursive: true, force: true });
+    }
   });
 
   it("refuses to start at an address other than this machine without sign-in", async () => {
