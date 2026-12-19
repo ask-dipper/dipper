@@ -1,0 +1,28 @@
+import { render } from "@testing-library/react";
+import { expect, it } from "bun:test";
+import { REVENUE, TOTALS } from "../../../stories/sample.ts";
+import { Kpi } from "./kpi.tsx";
+
+for (const dates of [false, true]) {
+  it(`reserves the comparison caption ${dates ? "after the dates" : "below the chip"}`, () => {
+    const tile = (value: number | undefined) => (
+      <Kpi
+        field={REVENUE.name}
+        result={TOTALS}
+        dates={dates}
+        compared={{ label: "weekly target", value }}
+      />
+    );
+    const { container, rerender } = render(tile(undefined));
+    const caption = container.querySelector("p.text-xs");
+    const pending = caption?.textContent;
+    expect(caption?.querySelector('[aria-hidden="true"]')?.textContent).toContain(
+      "vs. weekly target",
+    );
+    expect(container.querySelector('[data-slot="change"]')?.childElementCount).toBe(0);
+    rerender(tile(500));
+    expect(container.querySelector("p.text-xs")?.textContent).toBe(pending);
+    expect(caption?.querySelector('[aria-hidden="true"]')).toBeNull();
+    expect(container.querySelector('[data-slot="change"]')?.childElementCount).toBeGreaterThan(0);
+  });
+}
