@@ -146,7 +146,9 @@ Dipper adds many-to-one joins between cubes. When both cubes read dbt marts, a s
 dipper cube.join.preview '{"cube":"shipments","to":"shipping_services","columns":[{"column":"region_code","to_column":"region_code"},{"column":"service_code","to_column":"service_code"}]}'
 ```
 
-Every pair must match, and the two columns in a pair must have the same warehouse type. If they differ, make their types match in dbt before joining. Cube checks that the joined mart has no duplicate combinations or nulls in any key column, then tries a query across the proposed join. Use the same input with `cube.join.add` to save it. If a shipment has no matching service, its metrics show under an empty service rather than dropping the shipment. Write custom join SQL or other join types in the client repo. The one join these commands refuse is a cube's join to the [calendar cube](#calendar), which Dipper writes from the cube's date.
+Every pair must match, and the two columns in a pair must have the same warehouse type. If they differ, make their types match in dbt before joining. Cube checks that the joined mart has no duplicate combinations or nulls in any key column, then tries a query across the proposed join. Use the same input with `cube.join.add` to save it. If a shipment has no matching service, its metrics show under an empty service rather than dropping the shipment. Write custom join SQL or other join types in the client repo. Dipper manages each dated cube's join to the [calendar cube](#calendar) itself.
+
+For a US metropolitan CBSA code, use `to: geo` and `to_column: metro_code`. If neither the cube nor its file exists, `cube.join.preview` checks the [US metro cube](#us-metros) in a private draft, and `cube.join.add` installs it in the same commit as the join. Neither replaces an existing cube or file.
 
 ## Lookups added from Dipper
 
@@ -226,6 +228,14 @@ dipper draft.publish '{"kind":"cube.view","name":"conversion","version":1}'
 Two cubes counted by day need no shared dimension of their own: every cube with a date joins the [calendar cube](#calendar), so list `calendar` as the shared dimension, with its `day` field as the date. Net revenue over ad spend by day is `sales` and `paid_ads` as the facts and `calendar` after them.
 
 Use `multi_fact: {}` to show the facts side by side with nothing calculated. A calculated measure names the selected measures in braces by their names in the view, including any aliases. When a query uses both facts, group or filter by their shared dimensions. A filter that applies to only one fact belongs in its measure definition. See [multi-fact views](../concept/metrics.md#multi-fact-views) for the calculation and access rules.
+
+## US metros
+
+New clients get `model/cubes/geo.yml`. The `geo` cube uses inline SQL values, so a read-only warehouse needs no new table. Its 387 metropolitan areas in the 50 states and DC match the bundled 2024 US Census boundaries. The public reference is visible to `everyone`.
+
+- Join many-to-one on `metro_code`, the five-digit metropolitan CBSA code as text. Use a non-personal column visible to all groups that can read the source cube. A ZIP code is not a CBSA code.
+- Group by `geo.metro_code` and optionally `geo.metro` (the area name), `geo.population_2020` and `geo.population_2024` (July 1 estimates from Census Vintage 2024). Use population as a dimension, never a sum over orders.
+- A map needs one row per metro. Filter to the period without grouping by date. For a population index, 1× means total mapped value divided by total mapped population. A raw metric compares with the arithmetic mean across mapped metros.
 
 ## Calendar
 

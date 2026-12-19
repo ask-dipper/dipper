@@ -13,6 +13,12 @@ export interface ShownField {
 export const fieldLabel = ({ name, column }: ShownField): string =>
   column === undefined ? name : columnLabel(column);
 
+function valueFields(component: Extract<Component, { value: string }>): string[] {
+  return component.type === "map"
+    ? [component.value, ...(component.metrics ?? [])]
+    : [component.value];
+}
+
 /** The names of the fields the component shows, or none for a kind that names none. */
 function namesOf(component: Component, result: DatasetResult | undefined): readonly string[] {
   // A sketch's placeholder shows no fields until it is promoted.
@@ -25,8 +31,8 @@ function namesOf(component: Component, result: DatasetResult | undefined): reado
   if (component.type === "table") {
     return component.columns ?? result?.columns.map(({ name }) => name) ?? [];
   }
-  if (component.type === "sankey") {
-    return [component.value];
+  if ("value" in component) {
+    return valueFields(component);
   }
   if (component.type === "scatter") {
     return [component.x, component.y];

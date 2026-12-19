@@ -16,6 +16,7 @@ const STANDS_IN_FOR = [
   "stacked_area",
   "combo",
   "scatter",
+  "map",
   "sankey",
   "table",
 ] as const;

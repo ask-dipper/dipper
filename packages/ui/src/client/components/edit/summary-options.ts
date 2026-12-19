@@ -21,7 +21,10 @@ function scatterTitle(card: ScatterComponent, fields: readonly Column[]): string
 }
 
 /** Use the columns the page already has, including the labels an editor gave them. */
-function automatic(card: DataComponent, { app, datasets }: Page): string | undefined {
+function automatic(
+  card: Exclude<DataComponent, { type: "map" }>,
+  { app, datasets }: Page,
+): string | undefined {
   const load = datasets.get(card.dataset);
   if (card.type === "sankey") {
     return `Transitions (${card.unit})`;
@@ -59,6 +62,9 @@ export function summaryOptions(page: Page): Option[] {
     .map(({ component }) => component)
     .filter(readsDataset);
   const choices = cards.map((card) => {
+    if (card.type === "map") {
+      return { id: card.id, kind: "map", title: card.title ?? "US metro areas" };
+    }
     const kind = card.type === "kpi" ? "KPI" : card.type.replaceAll("_", " ");
     return { id: card.id, kind, title: card.title ?? automatic(card, page) ?? kind };
   });

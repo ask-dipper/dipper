@@ -32,6 +32,7 @@ const KIND_LABELS: Readonly<Record<Component["type"], string>> = {
   kpi: "KPI",
   line: "Line chart",
   markdown: "Note",
+  map: "US metro map",
   sankey: "Sankey",
   scatter: "Scatter plot",
   section: "Section",

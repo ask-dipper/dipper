@@ -18,13 +18,31 @@ const NOTE = [
 // Providers need nonempty text blocks. Keep the usual note marker so history keeps an empty question.
 export const BAR_IMAGE_NOTE = dipperNote("The person sent an image without a written question.");
 
+const VERIFY_DERIVED =
+  "For a derived dataset, verify with dataset.run using the attached inputs. Stop if the returned dates for derivedPeriod differ from the attached dates. In that result match the exact output category and timestamp values, then read the metric column. These are output columns, not Cube members. Do not guess if the row or original period cannot be reproduced.";
+
 export function barBlock(bar: BarSelection): TextContent {
+  if (bar.metro !== undefined) {
+    const benchmark =
+      "index" in bar.metro
+        ? "For this population index, compare the selected metric per resident to the sum of that metric divided by total population across mapped metros (1×). Count residents once per metro."
+        : "For this raw metric, use the arithmetic mean of its values across mapped metros, including zeroes. Do not weight by population.";
+    const instructions = [
+      NOTE,
+      "This is one metro on a map. Verify with dataset.run on the published dataset for the attached inputs and exact dates before filtering to the selected CBSA. Match the category by code, not by name.",
+      ...(bar.derivedPeriod === undefined ? [] : [VERIFY_DERIVED]),
+      "Reproduce the complete mapped set, including the selected metro and excluding rows without a code. Do not substitute a national average. If the original period, rows, metric or benchmark cannot be verified, explain the limitation rather than guess.",
+      benchmark,
+      "Quantify the gap. For a why question, check relevant breakdowns in the data, distinguishing measured contributions from hypotheses. Do not infer causation from a difference alone.",
+    ];
+    return selectionBlock(TAG, instructions.join("\n"), bar);
+  }
   const point =
     "This is a line point. Use its selected bucket, not the whole period. The displayed value and any paired comparison are context only. Verify them with a query before explaining changes.";
   const verify =
     bar.derivedPeriod === undefined
       ? "Apply all category filters and intersect any date bucket with the original resolved dates on their respective members."
-      : "For a derived dataset, verify with dataset.run using the attached inputs. Stop if the returned dates for derivedPeriod differ from the attached dates. In that result match the exact output category and timestamp values, then read the metric column. These are output columns, not Cube members. Do not guess if the row or original period cannot be reproduced.";
+      : VERIFY_DERIVED;
   return selectionBlock(
     TAG,
     [NOTE, verify, ...(bar.point === undefined ? [] : [point])].join("\n"),

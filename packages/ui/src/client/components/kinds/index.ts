@@ -8,6 +8,7 @@ import {
   markdown,
   placeholder,
   scatter,
+  mapChart,
   sankey,
   series,
   table,
@@ -18,6 +19,7 @@ import type { Drawing } from "./drawing.ts";
 import { drawKpi } from "./kpi.tsx";
 import { drawDriverTree, drawMarkdown, drawSummary, drawTable } from "./deferred.tsx";
 import { drawPlaceholder } from "./placeholder.tsx";
+import { drawMap } from "./map.tsx";
 import { drawSankey } from "./sankey.tsx";
 import { drawScatter } from "./scatter.tsx";
 import { drawSection } from "./section.tsx";
@@ -36,6 +38,9 @@ export function drawingOf(component: Component): Drawing {
   }
   if (combo.is(component)) {
     return drawCombo(component);
+  }
+  if (mapChart.is(component)) {
+    return drawMap(component);
   }
   if (sankey.is(component)) {
     return drawSankey(component);

@@ -9,6 +9,7 @@ import { optionalMarts } from "../model/warehouse.ts";
 import type { Mart, MartColumn } from "../marts/dbt.ts";
 import { withCubeDraft, type DraftFile } from "../model/cube-draft.ts";
 import {
+  cubesIn,
   findCube,
   readModel,
   runnableMembersOf,
@@ -20,6 +21,7 @@ import { refuseUsedJoin } from "../model-uses.ts";
 import { addJoin, dropJoin } from "../model/write.ts";
 import { readTablesNamed } from "../warehouse/tables.ts";
 import { calendarJoinIsDippers, isCalendar } from "./calendar-file.ts";
+import { checkMetroAccess, missingGeoCube } from "./geo-file.ts";
 import { countKey, withKeyCounts, type KeyCheck } from "./key-count.ts";
 import { keySql, testsKey } from "./key-sql.ts";
 import { columnsOf, tablesOf } from "../model/reads.ts";
@@ -48,6 +50,7 @@ interface JoinTypes {
 
 /** A join worked out and not yet made. */
 export interface JoinPlan {
+  readonly also?: readonly DraftFile[];
   readonly cube: string;
   readonly to: string;
   readonly file: string;
@@ -393,6 +396,11 @@ export function planJoinIn(
     pairs.map(({ column }) => column),
   );
   checkSideColumns(to, toColumns);
+  for (const pair of pairs) {
+    if (ask.to === "geo" && pair.toColumn.toLowerCase() === "metro_code") {
+      checkMetroAccess(model, home.cube, from.mart, pair.column);
+    }
+  }
   const tested = isUniqueTested(to.mart, toColumns);
   const sql = pairs
     .map(({ column, toColumn }) => `{CUBE}.${column} = {${ask.to}}.${toColumn}`)
@@ -425,7 +433,23 @@ async function planJoin(context: Context, ask: JoinAsk): Promise<JoinPlan> {
     readModel(context.repoDir),
     optionalMarts(context.repoDir),
   ]);
-  return planJoinIn(context, { model, marts }, ask);
+  const reference =
+    ask.to === "geo" && ask.to_column?.toLowerCase() === "metro_code"
+      ? await missingGeoCube(context.repoDir, model)
+      : undefined;
+  if (reference === undefined) {
+    return planJoinIn(context, { model, marts }, ask);
+  }
+  const withGeo = [...model, ...cubesIn(reference.file, reference.text)];
+  const plan = planJoinIn(context, { model: withGeo, marts }, ask);
+  return {
+    ...plan,
+    also: [reference],
+    warnings: [
+      ...plan.warnings,
+      "Adding this join also installs the US metro reference cube. Match five-digit metropolitan CBSA codes, not ZIPs.",
+    ],
+  };
 }
 
 const told = ({ cube, to, file, sql, warnings }: JoinPlan): Joined => ({
@@ -471,8 +495,10 @@ export async function previewJoin(context: Context, ask: JoinAsk): Promise<JoinP
   const count = await counted(context, plan);
   const check = crossing(plan);
   if (check !== undefined) {
-    await withCubeDraft(context, plan, async (cube) =>
-      runInCube(context, cube, { ...check, done: "changed" }),
+    await withCubeDraft(
+      context,
+      { ...plan, ...(plan.also ? { beside: plan.also } : {}) },
+      async (cube) => runInCube(context, cube, { ...check, done: "changed" }),
     );
   }
   const repeated = count !== undefined && count.rows !== count.values;

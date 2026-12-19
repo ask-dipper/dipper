@@ -22,6 +22,7 @@ import {
   PinIcon,
   RepeatIcon,
   SheetIcon,
+  MapIcon,
   TextQuoteIcon,
   SparklesIcon,
   XIcon,
@@ -66,6 +67,17 @@ type Named = "skill" | "repeat";
 
 /** The words that never change. */
 const FIXED: Readonly<Record<Exclude<HomeThingId, Named>, Words>> = {
+  "metro-map": {
+    title: "Compare US markets",
+    about: "See where orders outpace population on a metro map.",
+    icon: MapIcon,
+    action: "Check my markets",
+    press: {
+      sends:
+        "Can we map orders by US metro area relative to population? Check for a metro CBSA code and population first. If we don't have them, tell me what's missing.",
+    },
+    doneOnPress: true,
+  },
   "dynamic-summary": {
     title: "Add a dynamic summary to an app",
     about: "See what changed in your charts and numbers, in words that update with the data.",

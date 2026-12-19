@@ -111,6 +111,39 @@ cubes:
       - group: everyone
         member_level: { includes: "*" }
     joins:
+      # Only Acme's simulated shipping destinations. Never match on city alone: Portland,
+      # ME and Portland, OR are different markets. Newark and New York share one metro.
+      - name: geo
+        relationship: many_to_one
+        sql: >-
+          {geo}.metro_code = CASE WHEN {CUBE}.shipping_country_code = 'US' THEN
+          CASE {CUBE}.shipping_region_code || ':' || {CUBE}.shipping_city
+            WHEN 'CA:Los Angeles' THEN '31080'
+            WHEN 'TX:Houston' THEN '26420'
+            WHEN 'FL:Miami' THEN '33100'
+            WHEN 'NY:New York' THEN '35620'
+            WHEN 'NJ:Newark' THEN '35620'
+            WHEN 'PA:Philadelphia' THEN '37980'
+            WHEN 'IL:Chicago' THEN '16980'
+            WHEN 'OH:Columbus' THEN '18140'
+            WHEN 'GA:Atlanta' THEN '12060'
+            WHEN 'NC:Charlotte' THEN '16740'
+            WHEN 'MI:Detroit' THEN '19820'
+            WHEN 'WA:Seattle' THEN '42660'
+            WHEN 'MA:Boston' THEN '14460'
+            WHEN 'CO:Denver' THEN '19740'
+            WHEN 'VA:Richmond' THEN '40060'
+            WHEN 'AZ:Phoenix' THEN '38060'
+            WHEN 'OR:Portland' THEN '38900'
+            WHEN 'MN:Minneapolis' THEN '33460'
+            WHEN 'TN:Nashville' THEN '34980'
+            WHEN 'UT:Salt Lake City' THEN '41620'
+            WHEN 'WI:Milwaukee' THEN '33340'
+            WHEN 'MD:Baltimore' THEN '12580'
+            WHEN 'MO:St. Louis' THEN '41180'
+            WHEN 'VT:Burlington' THEN '15540'
+            WHEN 'ME:Portland' THEN '38860'
+          END END
       - name: calendar
         sql: CAST(timezone('America/New_York', {CUBE}.ordered_at::TIMESTAMPTZ) AS DATE) =
           {calendar}.date_key
