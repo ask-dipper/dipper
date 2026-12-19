@@ -1,9 +1,10 @@
 // An app drawn: its filter bar and its layout, with its datasets and events loading. The app's
 // page draws it with the input values in the URL, a view in a chat keeps them in memory, and a
 // hub's tab hands it the values its shared filters set (pages/hub/hub-tab.tsx).
+import type { DocumentFocus } from "@dipper/agent/browser";
 import type { App, ThemeResult, Weekday } from "@dipper/core/browser";
 import { placedComponents, blocksOf, standardSections, withBlocks } from "@dipper/core/browser";
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import type { AppApi, Inputs } from "../api.ts";
 import { pageAsOf } from "../data/as-of.ts";
 import { useReportOpenApp, type OpenApp } from "../data/open-app.ts";
@@ -14,7 +15,13 @@ import { useEvents } from "../data/use-events.ts";
 import { useGaps } from "../data/use-gaps.ts";
 import { useInputs } from "../data/use-inputs.ts";
 import { CoverageProvider } from "../inputs/coverage.tsx";
-import { EditProvider, type SendOp } from "../data/app-edit.ts";
+import { EditProvider, type SendBatch, type SendOp } from "../data/app-edit.ts";
+import {
+  DocumentModeToggle,
+  DocumentView,
+  useDocumentMode,
+  type DocumentViewMode,
+} from "../document/document-view.tsx";
 import { Layout } from "../layout/layout.tsx";
 import { PageProvider, type Page } from "../page.ts";
 import { useDark } from "../theme/mode.ts";
@@ -36,6 +43,8 @@ export interface AppViewProps {
   readonly changed?: ReadonlySet<string> | undefined;
   /** Sends the op a gesture on the layout ends in, for an editor on the web page. */
   readonly edit?: SendOp | undefined;
+  /** Sends several ops in one atomic app.edit call, such as copying a component with its datasets. */
+  readonly editBatch?: SendBatch | undefined;
   /** What sits before the exports in the filter bar, such as the button that turns editing on. */
   readonly actions?: ReactNode;
   /**
@@ -135,15 +144,36 @@ export function AppView(props: AppViewProps): ReactNode {
 }
 
 /** Whether the app has a grid with no components on it. */
-const isEmpty = (app: App): boolean => Array.isArray(app.layout) && app.layout.length === 0;
+const isEmpty = (app: App): boolean =>
+  app.document === undefined && Array.isArray(app.layout) && app.layout.length === 0;
 
-/** The app's layout, or the words of an app with nothing on it. */
+/** The app's layout, document, or the words of an app with nothing on it. */
 function Body({
   app,
+  docMode,
+  onDocModeChange,
   edit: send,
+  editBatch,
+  onSetDocumentFocus,
   canEdit,
-}: Pick<AppViewProps, "app" | "edit" | "canEdit">): ReactNode {
+}: Pick<AppViewProps, "app" | "edit" | "editBatch" | "canEdit"> & {
+  readonly docMode: DocumentViewMode;
+  readonly onDocModeChange: (next: DocumentViewMode) => void;
+  readonly onSetDocumentFocus?: ((focus: DocumentFocus | undefined) => void) | undefined;
+}): ReactNode {
   const edit = useInsertFocus(send, Array.isArray(app.layout) ? app.layout : undefined);
+  if (app.document !== undefined) {
+    return (
+      <DocumentView
+        document={app.document}
+        mode={docMode}
+        onModeChange={onDocModeChange}
+        edit={send}
+        editBatch={editBatch}
+        onSetDocumentFocus={onSetDocumentFocus}
+      />
+    );
+  }
   return isEmpty(app) ? (
     <>
       <EmptyApp canEdit={canEdit === true} />
@@ -200,13 +230,18 @@ function Title({ app, titleInTopBar, heading, headingDescription }: HeaderProps)
   );
 }
 
-function useAppReport(app: App, state: InputState) {
+function useReportedApp(app: App, state: InputState): (focus: DocumentFocus | undefined) => void {
   const { inputs, apply, hub } = state;
   const components = useMemo(
     () => placedComponents(app).map(({ component: { id, title } }) => ({ id, title: title ?? id })),
     [app],
   );
   const dates = useMemo(() => dateValue(app, inputs), [app, inputs]);
+  const docFocusRef = useRef<DocumentFocus | undefined>(undefined);
+  const setDocumentFocus = useCallback((focus: DocumentFocus | undefined) => {
+    docFocusRef.current = focus;
+  }, []);
+  const isDocument = app.document !== undefined;
   const open = useMemo<OpenApp | undefined>(
     () =>
       apply === undefined
@@ -218,17 +253,40 @@ function useAppReport(app: App, state: InputState) {
             apply,
             hub,
             dates,
+            ...(isDocument ? { document: { focus: () => docFocusRef.current ?? {} } } : {}),
           },
-    [app.id, app.title, inputs, components, apply, hub, dates],
+    [app.id, app.title, inputs, components, apply, hub, dates, isDocument],
   );
   useReportOpenApp(open);
+  return setDocumentFocus;
+}
+
+function filterBarTools(
+  app: App,
+  api: AppApi,
+  actions: ReactNode,
+  editable: boolean,
+  docMode: DocumentViewMode,
+  onDocModeChange: (next: DocumentViewMode) => void,
+): ReactNode {
+  // While editing, the exports go, and App context stays.
+  const baseTools = editable ? (actions ?? null) : pageTools(api, actions);
+  if (app.document === undefined) {
+    return baseTools;
+  }
+  return (
+    <>
+      <DocumentModeToggle mode={docMode} editable={editable} onSelect={onDocModeChange} />
+      {baseTools}
+    </>
+  );
 }
 
 /** The app drawn with input values kept by whoever draws it. */
 export function AppBody(props: AppViewProps & { readonly state: InputState }): ReactNode {
   const { app, theme, timezone, edit, actions, titleInTopBar = false, heading, state } = props;
   const { inputs, change, hub, notes } = state;
-  useAppReport(app, state);
+  const setDocumentFocus = useReportedApp(app, state);
   const page = useAppPage(props, inputs);
   const asOf = useMemo(() => pageAsOf(page.datasets), [page.datasets]);
   const ids = useMemo(() => awaitedIds(app), [app]);
@@ -238,8 +296,8 @@ export function AppBody(props: AppViewProps & { readonly state: InputState }): R
   // The series colors, which CSS can't pick by mode since theme.get sends them.
   const dark = useDark();
   const colors: CSSProperties = dark ? theme.chart.dark : theme.chart.light;
-  // While editing, the exports go, and App context stays.
-  const tools = edit === undefined ? pageTools(page.api, actions) : (actions ?? null);
+  const [docMode, setDocMode] = useDocumentMode(edit !== undefined);
+  const tools = filterBarTools(app, page.api, actions, edit !== undefined, docMode, setDocMode);
   return (
     <PageProvider value={page}>
       <ReadyProvider value={report}>
@@ -265,7 +323,15 @@ export function AppBody(props: AppViewProps & { readonly state: InputState }): R
                   </FilterBar>
                 </EditProvider>
               </PinnedBar>
-              <Body app={page.app} edit={edit} canEdit={props.canEdit} />
+              <Body
+                app={page.app}
+                docMode={docMode}
+                onDocModeChange={setDocMode}
+                edit={edit}
+                editBatch={props.editBatch}
+                onSetDocumentFocus={setDocumentFocus}
+                canEdit={props.canEdit}
+              />
             </CoverageProvider>
           </div>
         </main>

@@ -9,6 +9,7 @@ import { Component } from "./kinds/index.ts";
 import { Name } from "./kinds/parts.ts";
 import { Color, Icon } from "./look.ts";
 import { AppId } from "./id.ts";
+import { AppDocument } from "./document.ts";
 import { Workbook, OutputInfo } from "./workbook.ts";
 import { CustomApp } from "./custom.ts";
 
@@ -275,6 +276,7 @@ export const App = Type.Object(
     datasets: Type.Optional(Type.Record(Type.String(), Dataset)),
     workbook: Type.Optional(Workbook),
     custom: Type.Optional(CustomApp),
+    document: Type.Optional(AppDocument),
     layout: Layout,
   },
   strict,

@@ -170,8 +170,10 @@ describe("skill.publish", () => {
       expect.objectContaining({ ok: true }),
     );
     // The client's own version of a built-in skill replaces it, so the count stays the same.
-    const own = REVIEW.replace("weekly-review", "my-data");
-    expect(await publish("my-data", own)).toEqual<unknown>(expect.objectContaining({ ok: true }));
+    const own = REVIEW.replace("weekly-review", "review-context");
+    expect(await publish("review-context", own)).toEqual<unknown>(
+      expect.objectContaining({ ok: true }),
+    );
   });
 
   it("is for admins and developers", async () => {
@@ -195,42 +197,46 @@ describe("skill.publish", () => {
 });
 
 describe("a built-in skill", () => {
-  const MY_DATA = REVIEW.replace("weekly-review", "my-data");
+  const CONTEXT_REVIEW = REVIEW.replace("weekly-review", "review-context");
 
   it("checks the client's own version, beside the built-in one it would replace", async () => {
     const repoDir = await clientRepo(false);
     const previewed = await runCommand(
       "skill.preview",
-      { skill: "my-data", text: MY_DATA },
+      { skill: "review-context", text: CONTEXT_REVIEW },
       as("omar@acme.com", repoDir),
     );
     expect(previewed).toMatchObject({
       ok: true,
-      result: { file: "skills/my-data/SKILL.md", text: MY_DATA },
+      result: { file: "skills/review-context/SKILL.md", text: CONTEXT_REVIEW },
     });
     expect(previewed).toHaveProperty(
       "result.replaces",
-      expect.stringContaining("name: my-data\ndescription: Show the areas"),
+      expect.stringContaining("name: review-context\ndescription: Review Context health"),
     );
   });
 
   it("can't be removed, and says to switch it off instead", async () => {
     const repoDir = await clientRepo(false);
     expect(
-      await runCommand("skill.remove", { skill: "my-data" }, as("omar@acme.com", repoDir)),
+      await runCommand("skill.remove", { skill: "review-context" }, as("omar@acme.com", repoDir)),
     ).toEqual(
       failed(
         "invalid_input",
-        "my-data is built into Dipper, so it can't be removed. To stop offering it, add it to skills.off in dipper.config.yaml.",
+        "review-context is built into Dipper, so it can't be removed. To stop offering it, add it to skills.off in dipper.config.yaml.",
       ),
     );
   });
 
   it("comes back when the client's own version is removed", async () => {
     const repoDir = await clientRepo(false);
-    await addSkill(repoDir, "my-data", MY_DATA);
-    await runCommand("skill.remove", { skill: "my-data" }, as("omar@acme.com", repoDir));
-    const got = await runCommand("skill.get", { name: "my-data" }, as("omar@acme.com", repoDir));
+    await addSkill(repoDir, "review-context", CONTEXT_REVIEW);
+    await runCommand("skill.remove", { skill: "review-context" }, as("omar@acme.com", repoDir));
+    const got = await runCommand(
+      "skill.get",
+      { name: "review-context" },
+      as("omar@acme.com", repoDir),
+    );
     expect(got).toMatchObject({ ok: true, result: { kind: "built-in" } });
   });
 });

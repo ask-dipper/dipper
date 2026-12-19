@@ -50,6 +50,7 @@ function pageState(page: PageContext): PageState {
     lines.push(`Selected component: ${page.selected}`);
   }
   const workbook = selectedWorkbook(page, lines);
+  appendDocumentContext(page, lines);
   if (page.inspected !== undefined) {
     lines.push(`Selected context: ${page.inspected}`);
   }
@@ -75,6 +76,30 @@ function selectedWorkbook({ app, workbook }: PageContext, lines: string[]) {
     lines.push("The grid has unsaved changes. These cells may differ from the saved workbook.");
   }
   return { app: app.id, revision, pending };
+}
+
+function appendDocumentContext({ app, document: focus }: PageContext, lines: string[]): void {
+  if (!app || focus === undefined) {
+    return;
+  }
+  lines.push("Open app style: Document app (use document.block.* ops, never component.add).");
+  const pos = focus.position === undefined ? "" : ` at position ${String(focus.position)}`;
+  if (focus.componentId !== undefined) {
+    const block = focus.blockId === undefined ? "" : ` in block ${focus.blockId}`;
+    lines.push(`Document target: component ${focus.componentId}${block}${pos} of document.blocks.`);
+    return;
+  }
+  if (focus.replace === true && focus.blockId !== undefined) {
+    lines.push(
+      `Document target: replace empty paragraph block ${focus.blockId}${pos} (remove ${focus.blockId} and add${pos}).`,
+    );
+    return;
+  }
+  if (focus.blockId !== undefined) {
+    lines.push(`Document target: block ${focus.blockId}${pos} of document.blocks.`);
+  } else if (focus.position !== undefined) {
+    lines.push(`Document target: insert${pos} of document.blocks.`);
+  }
 }
 
 function scopeIds(page: PageContext): string[] {

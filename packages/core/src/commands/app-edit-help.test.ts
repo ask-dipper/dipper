@@ -86,6 +86,18 @@ callouts:
   - { id: existing_callout, text: "Check definition", by: Dipper }
 `;
 
+const BASE_DOC = `id: march-review
+title: March review
+document:
+  blocks:
+    - id: intro
+      type: text
+      text: Revenue grew in March.
+    - id: closing
+      type: divider
+layout: []
+`;
+
 function countOccurrences(text: string, needle: string): number {
   return text.split(needle).length - 1;
 }
@@ -103,7 +115,10 @@ function checkExample(example: (typeof OP_EXAMPLES)[string] | undefined): boolea
   if (!valid) {
     return false;
   }
-  let doc: Document = parseDocument(BASE_APP);
+  const yaml = example.ops.some((item) => item.op.startsWith("document.block."))
+    ? BASE_DOC
+    : BASE_APP;
+  let doc: Document = parseDocument(yaml);
   for (const item of example.ops) {
     doc = applyOp(doc, item, "monday");
   }

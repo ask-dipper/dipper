@@ -3,6 +3,7 @@
 import {
   AppWindowIcon,
   ChevronDownIcon,
+  FileTextIcon,
   GitForkIcon,
   LayoutGridIcon,
   PlusIcon,
@@ -21,6 +22,7 @@ import { cn } from "../../../vendor/shadcn/utils.ts";
 import type { Api } from "../../api.ts";
 import { MENU, MENU_ITEM } from "../../components/more-menu.tsx";
 import { usePageChat } from "../../page-chat.ts";
+import { NewDocument, NewDocumentDialog } from "./new-document.tsx";
 import { NewSpreadsheet, NewSpreadsheetDialog } from "./new-spreadsheet.tsx";
 
 const NEW_DASHBOARD = "I'd like to make a new dashboard. Ask me what it should show.";
@@ -61,9 +63,11 @@ function MenuChoice({
 
 function NewAppChoices({
   ask,
+  onDocument,
   onSpreadsheet,
 }: {
   readonly ask: (input: { readonly text: string }) => void;
+  readonly onDocument: () => void;
   readonly onSpreadsheet: () => void;
 }): ReactNode {
   return (
@@ -76,6 +80,12 @@ function NewAppChoices({
         onSelect={() => {
           ask({ text: NEW_DASHBOARD });
         }}
+      />
+      <MenuChoice
+        icon={FileTextIcon}
+        label="Document"
+        description="Narrative review with live charts and text"
+        onSelect={onDocument}
       />
       <MenuChoice
         icon={SheetIcon}
@@ -107,15 +117,27 @@ function NewAppChoices({
 
 /**
  * Single New app menu for editors. Dashboard, Driver tree, and Custom app start a conversation
- * with the agent; Spreadsheet opens the dialog to create a blank workbook directly. Without a
- * chat, falls back to the plain New spreadsheet button.
+ * with the agent; Document and Spreadsheet open dialogs to create blank drafts directly. Without a
+ * chat, falls back to plain New document and New spreadsheet buttons.
  */
-export function NewAppMenu({ create }: { readonly create: Api["createWorkbook"] }): ReactNode {
+export function NewAppMenu({
+  create,
+  createDocument,
+}: {
+  readonly create: Api["createWorkbook"];
+  readonly createDocument: Api["createDocument"];
+}): ReactNode {
   const ask = usePageChat()?.ask;
   const [spreadsheetOpen, setSpreadsheetOpen] = useState(false);
+  const [documentOpen, setDocumentOpen] = useState(false);
 
   if (ask === undefined) {
-    return <NewSpreadsheet create={create} />;
+    return (
+      <div className="flex items-center gap-2">
+        <NewDocument create={createDocument} />
+        <NewSpreadsheet create={create} />
+      </div>
+    );
   }
 
   return (
@@ -130,11 +152,21 @@ export function NewAppMenu({ create }: { readonly create: Api["createWorkbook"] 
         </DropdownMenuTrigger>
         <NewAppChoices
           ask={ask}
+          onDocument={() => {
+            setDocumentOpen(true);
+          }}
           onSpreadsheet={() => {
             setSpreadsheetOpen(true);
           }}
         />
       </DropdownMenu>
+      <NewDocumentDialog
+        open={documentOpen}
+        onClose={() => {
+          setDocumentOpen(false);
+        }}
+        create={createDocument}
+      />
       <NewSpreadsheetDialog
         open={spreadsheetOpen}
         onClose={() => {

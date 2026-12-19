@@ -113,15 +113,24 @@ export function answerOps(app: App, answer: AnswerParts): AddedAnswer {
   const ids = new Set(placedComponents(app).map(({ component }) => component.id));
   const id = free(base, ids);
   const { ops, names } = inputOps(app, answer);
+  const component = { ...answer.component, id, dataset };
+  const addOp: AppOp =
+    app.document !== undefined
+      ? {
+          op: "document.block.add",
+          block: {
+            id: free(id, new Set(app.document.blocks.map((block) => block.id))),
+            type: "component",
+            component,
+          },
+        }
+      : { op: "component.add", component };
   return {
     component: id,
     ops: [
       ...ops,
       { op: "dataset.add", name: dataset, dataset: reading(answer.dataset, names) },
-      {
-        op: "component.add",
-        component: { ...answer.component, id, dataset },
-      },
+      addOp,
     ],
   };
 }

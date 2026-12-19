@@ -9,12 +9,23 @@ import { BUILT_IN_NAMES } from "./built-in.ts";
 
 const CONFIG_FILE = "dipper.config.yaml";
 
+// Retired names still matter to saved routines and existing skills.off entries.
+export const RETIRED_SKILLS: ReadonlyMap<string, string> = new Map([
+  ["why-did-this-change", "investigate-a-change"],
+  ["my-data", "get-started"],
+  ["dipper-101", "get-started"],
+  ["build-app", "build-a-dashboard"],
+  ["build-a-mart", "build-a-mart"],
+  ["build-a-cube", "build-a-cube"],
+  ["build-a-pipeline", "build-a-pipeline"],
+]);
+
 /** The part of dipper.config.yaml this module reads. Other keys are allowed and ignored. */
 export const SkillsSettings = Type.Object(
   {
     off: Type.Array(Type.String(), {
       uniqueItems: true,
-      description: "The built-in skills this client doesn't want, such as dipper-101.",
+      description: "The built-in skills this client doesn't want, such as review-context.",
     }),
   },
   { additionalProperties: false },
@@ -33,7 +44,10 @@ export async function switchedOff(repoDir: string): Promise<readonly string[]> {
 
 /** dipper validate's report for names in skills.off that aren't built-in skills. */
 export function switchedOffReports(off: readonly string[]): FileReport[] {
-  const unknown = off.filter((name) => !BUILT_IN_NAMES.includes(name));
+  const unknown = off.filter(
+    (name) =>
+      !BUILT_IN_NAMES.includes(name) && !RETIRED_SKILLS.has(name) && name !== "shopify-sales",
+  );
   return unknown.length === 0
     ? []
     : [

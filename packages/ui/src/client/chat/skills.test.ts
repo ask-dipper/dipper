@@ -7,11 +7,11 @@ test("runs a skill by its name alone when it asked nothing", () => {
 
 test("puts each answer under its question, and leaves out the ones skipped", () => {
   expect(
-    runSkill("why-did-this-change", [
+    runSkill("change-brief", [
       { prompt: "What changed?", answer: " sales are down in the last week " },
       { prompt: "Over what period?", answer: "" },
     ]),
-  ).toBe("/why-did-this-change\n\nWhat changed?\nsales are down in the last week");
+  ).toBe("/change-brief\n\nWhat changed?\nsales are down in the last week");
 });
 
 test("calls a skill by its name as words", () => {
@@ -21,7 +21,7 @@ test("calls a skill by its name as words", () => {
 
 test("a starter that runs a skill reads as running it, and other starters as they are", () => {
   expect(starterLabel("/weekly-review")).toBe('Run the "Weekly review" skill');
-  expect(starterLabel("/why-did-this-change")).toBe('Run the "Why did this change" skill');
+  expect(starterLabel("/change-brief")).toBe('Run the "Change brief" skill');
   expect(starterLabel("/new")).toBe("/new");
   expect(starterLabel("What was Net revenue last week?")).toBe("What was Net revenue last week?");
 });

@@ -68,11 +68,20 @@ export { boundOf } from "@dipper/contracts";
 export { previewStructure } from "./apps/workbook/line-preview.ts";
 export { CustomBundleResult, CustomCheckResult, CustomPackageView } from "./apps/custom/schema.ts";
 export {
+  AppDocument,
   CapabilityListDiff,
   CustomApp,
   CustomCheckItem,
   CustomReview,
   CustomTableSchema,
+  DocumentBlock,
+  formatMetricToken,
+  inlineMetricDatasets,
+  parseMetricToken,
+  rewriteDerivedSql,
+  splitInlineMetricParts,
+  type DocumentHeadingLevel,
+  type InlineMetricRef,
 } from "@dipper/contracts";
 export {
   Workbook,
@@ -194,6 +203,7 @@ export {
 export { smallestSize, type Size } from "@dipper/contracts";
 export {
   AddedAnswer,
+  CreatedApp,
   DiscardedApp,
   DraftChange,
   DraftView,
@@ -214,12 +224,12 @@ export { ALL, HubSummary, HubTab, LiveHub, type HubFilter } from "./hubs/schema.
 export { filterLeaves } from "@dipper/contracts";
 export {
   acceptsSegments,
-  segmentOptions,
-  datasetsRead,
-  datasetInputs,
-  isDerived,
   datasetGrouping,
+  datasetInputs,
+  datasetsRead,
   inputsRead,
+  isDerived,
+  segmentOptions,
   readsDataset,
 } from "@dipper/contracts";
 export {

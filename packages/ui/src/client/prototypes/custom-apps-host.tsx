@@ -393,7 +393,7 @@ export function CustomAppsPrototype({
       : stage === "apps-catalog"
         ? "Apps catalog"
         : isBfcm
-          ? "BFCM Margin Lab (bespoke CSS · zero Dipper tokens)"
+          ? "BFCM Margin Lab (custom CSS · two themes)"
           : viewingDraft
             ? "Retention CRM (Draft v2)"
             : `Retention CRM (v${String(publishedVersion)})`;
@@ -1417,7 +1417,7 @@ export function CustomAppsPrototype({
                   NumPy Monte Carlo runner, SKU stockout radar, and shared scenarios table.
                 </p>
                 <p className="mt-1 text-[11.5px] text-fg-3">
-                  Created 1 app table (bfcm_scenarios). Uses custom inline styling (no Dipper tokens).
+                  Created 1 app table (bfcm_scenarios). Uses custom inline styling.
                 </p>
               </div>
             ) : (

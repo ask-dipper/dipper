@@ -2,12 +2,12 @@
 // create, edit, get, check, publish (atomic commit), additive migrations, locked access,
 // history, data-preserving code restore, discard, and remove.
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { beforeEach, describe, expect, it } from "bun:test";
-import { git } from "../repo/git.ts";
+import { commitFile, git } from "../repo/git.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { failed } from "./client-repo.ts";
 
@@ -330,15 +330,16 @@ describe("custom app publish, migrations, lock, history, and data-preserving res
       app: "retention-crm",
       files: { "src/App.tsx": APP_V2_TSX },
     });
-    // Simulate an external commit touching apps/retention-crm/src/App.tsx on disk.
-    const { writeFile } = await import("node:fs/promises");
+    const file = "apps/retention-crm/src/App.tsx";
     await writeFile(
-      join(repo.repoDir, "apps/retention-crm/src/App.tsx"),
+      join(repo.repoDir, file),
       "export default function App() { return <main>External Git edit</main>; }\n",
       "utf8",
     );
-    await git(repo.repoDir, ["add", "apps/retention-crm/src/App.tsx"]);
-    await git(repo.repoDir, ["commit", "-m", "External custom app edit"]);
+    await commitFile(repo.repoDir, file, {
+      author: "dev@acme.com",
+      message: "External custom app edit",
+    });
 
     const res = await repo.run("omar@acme.com", "app.publish", { app: "retention-crm" });
     expect(res).toMatchObject({ ok: false, error: { code: "conflict" } });

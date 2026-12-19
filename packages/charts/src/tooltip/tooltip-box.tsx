@@ -31,6 +31,8 @@ export interface TooltipBoxProps {
 const ROW_GAP = 6;
 /** Gap between the hovered point and the tooltip. */
 const OFFSET = 16;
+/** Minimum inset from the container's left and right edges so tooltips never clip. */
+const EDGE_MARGIN = 8;
 const DEFAULT_TOOLTIP_WIDTH = 180;
 const DEFAULT_TOOLTIP_HEIGHT = 80;
 
@@ -51,6 +53,19 @@ function resolveTop(box: {
   return Math.max(OFFSET, Math.min(y - height / 2, containerHeight - height - OFFSET));
 }
 
+export function resolveTooltipLeft(
+  x: number,
+  width: number,
+  containerWidth: number,
+): { readonly left: number; readonly flipped: boolean } {
+  const rightRoom = containerWidth - (x + OFFSET);
+  const leftRoom = x - OFFSET;
+  const flipped = width > rightRoom && leftRoom >= rightRoom;
+  const raw = flipped ? x - OFFSET - width : x + OFFSET;
+  const maxLeft = Math.max(EDGE_MARGIN, containerWidth - width - EDGE_MARGIN);
+  return { left: Math.max(EDGE_MARGIN, Math.min(raw, maxLeft)), flipped };
+}
+
 function computeTarget(params: {
   readonly x: number;
   readonly y: number;
@@ -60,8 +75,7 @@ function computeTarget(params: {
   readonly containerHeight: number;
   readonly rowClearance: number | undefined;
 }): { readonly left: number; readonly top: number; readonly flipped: boolean } {
-  const flipped = params.x + params.width + OFFSET > params.containerWidth;
-  const left = flipped ? params.x - OFFSET - params.width : params.x + OFFSET;
+  const { left, flipped } = resolveTooltipLeft(params.x, params.width, params.containerWidth);
   const top = resolveTop({
     y: params.y,
     height: params.height,

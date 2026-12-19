@@ -459,6 +459,19 @@ export const StreamEvent = Type.Union([
 ]);
 export type StreamEvent = Static<typeof StreamEvent>;
 
+/** Where in an open Document app the person asked Dipper to insert or edit a block. */
+export const DocumentFocus = Type.Object({
+  /** Zero-based index in document.blocks where the person is inserting or editing. */
+  position: Type.Optional(Type.Integer({ minimum: 0 })),
+  /** Block id being edited or replaced when targeting a specific block. */
+  blockId: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
+  /** Component id when targeting an existing component block. */
+  componentId: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
+  /** True when the block at `position` is an empty paragraph that should be replaced. */
+  replace: Type.Optional(Type.Boolean()),
+});
+export type DocumentFocus = Static<typeof DocumentFocus>;
+
 /**
  * What the person is looking at when they send a message (concept/chat.md): the page's address and
  * title, and on an app, the open app, the hub whose tab shows it, its current input values, and the
@@ -477,6 +490,7 @@ export const PageContext = Type.Object({
   /** The component of the open app the message is about. */
   selected: Type.Optional(Type.String()),
   workbook: Type.Optional(WorkbookSelection),
+  document: Type.Optional(DocumentFocus),
   inspected: Type.Optional(Type.String({ minLength: 1, maxLength: 320 })),
 });
 export type PageContext = Static<typeof PageContext>;

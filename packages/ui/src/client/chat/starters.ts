@@ -99,15 +99,16 @@ function homeStarters(where: Where): readonly string[] {
   const { apps, metrics, roll } = where;
   const app = pick(apps, roll, 1);
   const metric = pick(metrics, roll, 5);
+  const welcome = "Help me get started with Dipper";
+  const data = "What data can I ask about?";
+  const extra =
+    app !== undefined && metric !== undefined
+      ? pick([welcome, ...skillStarter(where), data, UNUSUAL], roll, 3)
+      : skillStarter(where)[0];
   return [
-    app === undefined
-      ? "Find me an app about sales"
-      : `Open ${app} and tell me how things are going`,
-    metric === undefined
-      ? "How many orders did we get last week?"
-      : `What was ${metric} last week?`,
-    ...skillStarter(where),
-    UNUSUAL,
+    app === undefined ? welcome : `Open ${app} and tell me how things are going`,
+    metric === undefined ? data : `What was ${metric} last week?`,
+    extra ?? UNUSUAL,
   ];
 }
 

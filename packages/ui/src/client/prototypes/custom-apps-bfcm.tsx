@@ -1,8 +1,5 @@
-// PROTOTYPE: Bespoke Custom App ("BFCM Margin Lab") demonstrating that a Dipper custom app is NOT
-// forced to use Dipper's design tokens, components, or CRM layout. Inside the isolated app canvas,
-// this app brings its own self-contained visual system (Obsidian Hardware Console / Swiss Broadsheet
-// Paper), custom SVG elasticity & Monte Carlo charts, interactive simulation sliders, and Dipper SDK
-// hooks (governed reads, shared scenarios table, on-demand Python, and host-approved actions).
+// PROTOTYPE: BFCM Margin Lab. The two skins use Dipper's colors but choose their own mode,
+// typography, layout, and SVG charts independently of the surrounding app shell.
 import { useId, useState, type ReactNode } from "react";
 import type { HostActionRequest, Persona } from "./custom-apps-data.ts";
 
@@ -203,73 +200,42 @@ function formatDeltaK(delta: number): string {
   return `${prefix}${formatK(delta)}`;
 }
 
-interface Palette {
-  readonly bg: string;
-  readonly panel: string;
-  readonly raised: string;
-  readonly border: string;
-  readonly borderStrong: string;
-  readonly ink: string;
-  readonly inkMuted: string;
-  readonly inkDim: string;
-  readonly accent: string;
-  readonly accentSoft: string;
-  readonly good: string;
-  readonly goodSoft: string;
-  readonly warn: string;
-  readonly warnSoft: string;
-  readonly bad: string;
-  readonly badSoft: string;
-  readonly revLine: string;
-  readonly gridLine: string;
-  readonly fontDisplay: string;
-  readonly fontMono: string;
-}
-
-const OBSIDIAN_PALETTE: Palette = {
-  bg: "#0b0d11",
-  panel: "#12151c",
-  raised: "#181c26",
-  border: "#232836",
-  borderStrong: "#353d52",
-  ink: "#f4f1ea",
-  inkMuted: "#9aa3b2",
-  inkDim: "#687285",
-  accent: "#ff5a1f",
-  accentSoft: "rgba(255, 90, 31, 0.16)",
-  good: "#2ceaa3",
-  goodSoft: "rgba(44, 234, 163, 0.14)",
-  warn: "#ffb020",
-  warnSoft: "rgba(255, 176, 32, 0.16)",
-  bad: "#ff4d6d",
-  badSoft: "rgba(255, 77, 109, 0.16)",
-  revLine: "#7c8ba5",
-  gridLine: "#1e2330",
-  fontDisplay: '"Space Grotesk", "Helvetica Neue", Arial, sans-serif',
+const PALETTE = {
+  bg: "var(--theme-page)",
+  panel: "var(--theme-card)",
+  raised: "var(--theme-sunken)",
+  border: "var(--theme-border)",
+  borderStrong: "var(--theme-border-strong)",
+  ink: "var(--theme-text)",
+  inkMuted: "var(--theme-text-2)",
+  inkDim: "var(--theme-text-3)",
+  onAccent: "var(--theme-primary-foreground)",
+  good: "var(--theme-good)",
+  goodSoft: "var(--theme-good-bg)",
+  warn: "var(--theme-warning)",
+  warnSoft: "var(--theme-warning-bg)",
+  bad: "var(--theme-bad)",
+  badSoft: "var(--theme-bad-bg)",
+  revLine: "var(--theme-series-7)",
+  gridLine: "var(--theme-chart-grid)",
   fontMono: 'ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace',
 };
 
-const BROADSHEET_PALETTE: Palette = {
-  bg: "#f4efe4",
-  panel: "#fbf8f1",
-  raised: "#ede5d5",
-  border: "#d5cbb8",
-  borderStrong: "#18181b",
-  ink: "#141413",
-  inkMuted: "#555148",
-  inkDim: "#7d7669",
-  accent: "#1d4ed8",
-  accentSoft: "rgba(29, 78, 216, 0.1)",
-  good: "#117a4d",
-  goodSoft: "rgba(17, 122, 77, 0.12)",
-  warn: "#b45309",
-  warnSoft: "rgba(180, 83, 9, 0.13)",
-  bad: "#be123c",
-  badSoft: "rgba(190, 18, 60, 0.12)",
-  revLine: "#7d7669",
-  gridLine: "#e2d9c8",
+const OBSIDIAN_PALETTE = {
+  ...PALETTE,
+  accent: "var(--theme-series-4)",
+  accentSoft: "color-mix(in srgb, var(--theme-series-4) 16%, transparent)",
+  fontDisplay: '"Space Grotesk", "Helvetica Neue", Arial, sans-serif',
+};
+
+const BROADSHEET_PALETTE = {
+  ...PALETTE,
+  bg: "color-mix(in srgb, var(--theme-warning-bg) 40%, var(--theme-page))",
+  panel: "color-mix(in srgb, var(--theme-warning-bg) 25%, var(--theme-card))",
+  borderStrong: "var(--theme-text)",
+  accent: "var(--theme-water-deep)",
+  accentSoft: "var(--theme-info-bg)",
   fontDisplay: 'Georgia, "Iowan Old Style", "Times New Roman", serif',
-  fontMono: 'ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace',
 };
 
 export interface BfcmScenarioLabProps {
@@ -472,6 +438,7 @@ export function BfcmScenarioLab({
         color: pal.ink,
         fontFamily: pal.fontDisplay,
       }}
+      data-preview-colors={skin === "obsidian" ? "dark" : "light"}
       className="flex h-full min-h-0 flex-col overflow-hidden select-none"
     >
       {/* Bespoke App Header Strip — zero Dipper chrome, its own editorial/hardware identity */}
@@ -486,7 +453,7 @@ export function BfcmScenarioLab({
           <div
             style={{
               backgroundColor: pal.accent,
-              color: "#ffffff",
+              color: pal.onAccent,
               fontFamily: pal.fontMono,
             }}
             className="px-2 py-0.5 text-[11px] font-bold tracking-[0.14em] uppercase"
@@ -513,7 +480,7 @@ export function BfcmScenarioLab({
             }}
             className="hidden text-[10.5px] tracking-[0.06em] uppercase xl:inline"
           >
-            CUSTOM CSS · ZERO DIPPER TOKENS
+            CUSTOM CSS · TWO THEMES
           </span>
         </div>
 
@@ -534,7 +501,7 @@ export function BfcmScenarioLab({
               }}
               style={{
                 backgroundColor: skin === "obsidian" ? pal.accent : "transparent",
-                color: skin === "obsidian" ? "#ffffff" : pal.inkMuted,
+                color: skin === "obsidian" ? pal.onAccent : pal.inkMuted,
               }}
               className="px-2 py-1 font-semibold tracking-wider uppercase transition-colors"
             >
@@ -547,7 +514,7 @@ export function BfcmScenarioLab({
               }}
               style={{
                 backgroundColor: skin === "broadsheet" ? pal.accent : "transparent",
-                color: skin === "broadsheet" ? "#ffffff" : pal.inkMuted,
+                color: skin === "broadsheet" ? pal.onAccent : pal.inkMuted,
               }}
               className="px-2 py-1 font-semibold tracking-wider uppercase transition-colors"
             >
@@ -605,7 +572,7 @@ export function BfcmScenarioLab({
             }}
             style={{
               backgroundColor: pal.accent,
-              color: "#ffffff",
+              color: pal.onAccent,
               fontFamily: pal.fontMono,
             }}
             className="px-2.5 py-1.5 text-[11px] font-bold tracking-wider uppercase transition-opacity hover:opacity-90"
@@ -989,7 +956,7 @@ export function BfcmScenarioLab({
                         onClick={handleSaveCurrentScenario}
                         style={{
                           backgroundColor: pal.accent,
-                          color: "#ffffff",
+                          color: pal.onAccent,
                           fontFamily: pal.fontMono,
                         }}
                         className="shrink-0 px-3 py-1.5 text-[11px] font-bold uppercase"

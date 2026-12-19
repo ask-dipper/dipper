@@ -24,7 +24,7 @@ const offersOf = (things: HomeThing[], parts: Partial<HomeOffers> = {}): HomeOff
 });
 
 const SKILLS: Awaited<ReturnType<Api["listSkills"]>> = [
-  { name: "why-did-this-change", kind: "built-in", description: "Look into why a metric moved." },
+  { name: "review-context", kind: "built-in", description: "Review Context health." },
   { name: "weekly-review", kind: "client", description: "Review last week." },
 ];
 

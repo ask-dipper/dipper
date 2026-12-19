@@ -15,32 +15,10 @@ const FOLDER = fileURLToPath(new URL("built-in/", import.meta.url));
 
 /** Who may run each skill without a reference folder, by the commands its steps need. */
 const BUILT_IN: Readonly<Record<string, Audience>> = {
-  "dipper-101": "everyone",
-  "my-data": "everyone",
   "review-context": "everyone",
-  "why-did-this-change": "everyone",
-  // app.create needs the editor role, even for an admin.
-  "build-app": "editors",
-  // source.add and dbt.draft are for developers and Dipper's support account.
-  "build-a-pipeline": "developers",
-  // These skills draft and check dbt and Cube definitions.
-  "build-a-mart": "developers",
-  "build-a-cube": "developers",
   // context.publish is for admins only.
   "set-up-dipper": "admins",
 };
-
-/**
- * The skills that build something over many steps, which Home doesn't offer to run from a button
- * (concept/skills.md).
- */
-const BUILDS: ReadonlySet<string> = new Set([
-  "build-app",
-  "build-a-pipeline",
-  "build-a-mart",
-  "build-a-cube",
-  "set-up-dipper",
-]);
 
 /** The built-in skills' names, sorted. */
 export const BUILT_IN_NAMES: readonly string[] = readdirSync(FOLDER, { withFileTypes: true })
@@ -71,14 +49,11 @@ export function skillHandoff(skill: Skill, surface: Surface): string | undefined
   if (skill.name === "review-context") {
     return "Run /review-context privately in Dipper chat.";
   }
-  if (skill.name === "build-a-pipeline") {
-    return "Run /build-a-pipeline in Dipper chat. If the source needs a key, enter it in the secure form in Dipper chat, never in a message.";
-  }
-  // The remaining developer builds draft models and cubes, offered by the developer profile.
+  // Plugins that draft models and cubes need the developer profile.
   if (surface.profile !== "developer" && skill.audience === "developers" && skill.builds) {
     return `Run /${skill.name} in Dipper chat, which drafts and checks the models and cubes.`;
   }
-  if (surface.scope !== "write" && ["build-app", "set-up-dipper"].includes(skill.name)) {
+  if (surface.scope !== "write" && skill.name === "set-up-dipper") {
     return `This connection only reads. Run /${skill.name} in Dipper chat, or reconnect with permission to make changes.`;
   }
   return undefined;
@@ -111,7 +86,7 @@ export async function readBuiltIn(folder: string): Promise<Skill> {
     ...skill,
     kind: "built-in",
     audience,
-    ...(reference || BUILDS.has(name) ? { builds: true } : {}),
+    ...(reference || name === "set-up-dipper" ? { builds: true } : {}),
     file: builtInFile(name),
   };
 }

@@ -30,6 +30,7 @@ export {
   type Role,
 } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
+export { agentGuidesFor } from "./guide/agent.ts";
 export { builds, guidePages, type GuidePage } from "./guide/pages.ts";
 export { readAccessFile } from "./access/file.ts";
 export { calendarCubeText } from "./cubes/calendar-file.ts";
@@ -153,7 +154,7 @@ export {
 export type { Invite, Invites } from "./access/invites.ts";
 export type { TokenDays, TokenInfo, TokenStore } from "./access/tokens.ts";
 export type { Skill } from "./skills/file.ts";
-export { skillsFor } from "./skills/repo.ts";
+export { savedRoutineSkill, skillsFor } from "./skills/repo.ts";
 export { skillAnswers } from "./skills/summary.ts";
 export { validateRepo } from "./validate-repo.ts";
 export type { WebReader } from "./web/reader.ts";

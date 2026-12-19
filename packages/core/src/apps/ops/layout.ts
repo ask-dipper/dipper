@@ -40,8 +40,20 @@ function listOf(doc: Document): YAMLSeq {
   return layout;
 }
 
-/** Finds a component by id in the document's layout. */
+/** Finds a component by id in the document's layout or document blocks. */
 export function findComponent(doc: Document, id: string): Location | undefined {
+  const document = doc.get("document", true);
+  if (isMap(document)) {
+    const blocks = document.get("blocks", true);
+    if (!isSeq(blocks)) {
+      return undefined;
+    }
+    const index = blocks.items.findIndex(
+      (node) =>
+        isMap(node) && node.get("type") === "component" && idOf(node.get("component", true)) === id,
+    );
+    return index === -1 ? undefined : { document: index };
+  }
   const layout = doc.get("layout", true);
   if (isMap(layout)) {
     return idOf(layout.get("fill", true)) === id ? { fill: true } : undefined;

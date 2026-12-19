@@ -5,7 +5,8 @@ import { checkPublication } from "./publication.ts";
 import { CommandError } from "../errors.ts";
 import { changeLibrary } from "../library/db.ts";
 import { changeHomes } from "../notes/lifecycle.ts";
-import { skillFile, SKILL_PARTS } from "./file.ts";
+import { MARKDOWN_PARTS } from "../parse.ts";
+import { skillFile } from "./file.ts";
 import { MAX_SKILLS, readSkills } from "./repo.ts";
 import { inspectSkill, selectedSkill, unavailable } from "./inspect.ts";
 import { personalSkills } from "./personal.ts";
@@ -52,7 +53,7 @@ export async function reviewSkill(ctx: Context, input: ReviewSkill): Promise<{ i
 }
 
 function updateFile(before: string | undefined, input: EditSkill | SwitchSkill) {
-  const parts = before === undefined ? null : SKILL_PARTS.exec(before);
+  const parts = before === undefined ? null : MARKDOWN_PARTS.exec(before);
   if (!parts) {
     throw unavailable();
   }

@@ -18,7 +18,7 @@ export interface ReferenceFile {
 
 /** A plugin's reference files, as its skill's folder holds them. */
 export interface Reference {
-  /** The skill's name, such as shopify-sales. */
+  /** The skill's name. */
   readonly name: string;
   /** The files in dbt/: models as .sql and what they declare as .yml, sorted by path. */
   readonly dbt: readonly ReferenceFile[];

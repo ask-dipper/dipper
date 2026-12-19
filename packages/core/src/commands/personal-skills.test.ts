@@ -164,14 +164,14 @@ it("copies a preset's method without files or rights, and keeps built-in switche
   const { call, repoDir } = await libraryFixture(true);
   const path = join(repoDir, "dipper.config.yaml");
   await writeFile(path, "# Keep this\nskills: { off: [dipper-101] }\n");
-  const id = "skill:why-did-this-change";
+  const id = "skill:review-context";
   const preset = answer(view, await call("li", "skill.inspect", { id }));
   expect(preset.canEdit).toBe(false);
-  const copy = answer(view, await call("li", "skill.copy", { ...key(preset), title: "My change" }));
+  const copy = answer(view, await call("li", "skill.copy", { ...key(preset), title: "My review" }));
   expect(copy.instructions).toBe(preset.instructions);
   expect(await call("li", "skill.get", { name: copy.name })).toMatchObject({
     ok: true,
-    result: { kind: "personal", inputs: [{ name: "change" }] },
+    result: { kind: "personal", instructions: preset.instructions },
   });
   expect(await call("li", "skill.switch", { ...key(preset), enabled: false })).toMatchObject({
     ok: false,

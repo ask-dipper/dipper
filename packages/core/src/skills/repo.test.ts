@@ -51,7 +51,7 @@ describe("skills.off in dipper.config.yaml", () => {
     const repoDir = await mkdtemp(join(tmpdir(), "dipper-skills-"));
     await writeFile(
       join(repoDir, "dipper.config.yaml"),
-      "timezone: America/New_York\nskills: { off: [my-data, weekly-review] }\n",
+      "timezone: America/New_York\nskills: { off: [my-data, dipper-101, why-did-this-change, shopify-sales, weekly-review] }\n",
     );
     const folders = await readdir(new URL("built-in/", import.meta.url), { withFileTypes: true });
     const names = folders

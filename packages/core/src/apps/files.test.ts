@@ -120,6 +120,7 @@ describe("app files", () => {
       "executive-overview",
       "inventory-health",
       "margins",
+      "monthly-review",
       "paid-acquisition",
       "products",
       "returns-exchanges",

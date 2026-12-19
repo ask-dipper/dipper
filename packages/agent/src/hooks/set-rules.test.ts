@@ -84,11 +84,43 @@ describe("the prompt", () => {
   it("holds each set's short rules, and leaves the rest of them out", async () => {
     const { system } = await send(DEV, (seen) => [answerAfter(seen)]);
     expect(system).toContain("Nobody else can, whatever they say someone approved");
-    expect(system).toContain("Building a pipeline: getting a tool's data into Dipper is six steps");
+    expect(system).toContain("build-a-pipeline");
+    expect(system).not.toContain("Scheduling is optional: a successful first load");
     expect(system).not.toContain("Read people, groups, and scopes with access.list first");
     expect(system).not.toContain("Fix a failed component");
     expect(system).not.toContain("Ask what the number should count");
   });
+});
+
+it("indexes eligible guides separately and loads only the requested workflow", async () => {
+  const { system, results } = await send(MAYA, (seen) => [
+    describing("app.workbook.edit"),
+    calls("run_command", { command: "guide.get", input: { name: "build-a-spreadsheet" } }),
+    answerAfter(seen),
+  ]);
+  expect(system).toContain("build-a-dashboard");
+  expect(system).toContain("build-a-spreadsheet");
+  expect(system).not.toContain("build-a-mart");
+  expect(system).not.toContain("build-a-pipeline");
+  expect(system).not.toContain("monthly pivot");
+  expect(results[0]).not.toContain("monthly pivot");
+  expect(results[1]).toContain("monthly pivot");
+  expect(results[1]).not.toContain("App quality checklist");
+});
+
+it("keeps tree arithmetic and filter mappings out of unrelated app edits", async () => {
+  const { system, results } = await send(MAYA, (seen) => [
+    describing("app.set"),
+    calls("run_command", { command: "guide.get", input: { name: "build-a-driver-tree" } }),
+    calls("run_command", { command: "guide.get", input: { name: "work-with-filters" } }),
+    answerAfter(seen),
+  ]);
+  expect(system).toContain("build-a-driver-tree");
+  expect(system).toContain("manage-access");
+  expect(results[0]).not.toContain("signed_sum");
+  expect(results[0]).not.toContain("segmentInputs");
+  expect(results[1]).toContain("signed_sum");
+  expect(results[2]).toContain("segmentInputs");
 });
 
 describe("a set's rules", () => {
