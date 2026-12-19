@@ -1,6 +1,7 @@
 import { AppId } from "@dipper/contracts";
 import Type from "typebox";
 import { appFile, findApp } from "../apps/files.ts";
+import { listAppRepoFiles } from "../apps/custom/files.ts";
 import { consumers } from "../apps/workbook/links.ts";
 import { mustEdit } from "../apps/permissions.ts";
 import { withRepoChange } from "../change-repo.ts";
@@ -49,12 +50,23 @@ export const appRemove = defineCommand({
       mustEdit(app, ctx.person);
       await checkUse(ctx, id);
       const rights = await appRestrictions(ctx, app);
-      await change(appFile(id), () => ({
+      const primary = appFile(id);
+      const extra =
+        app.custom === undefined
+          ? []
+          : (await listAppRepoFiles(ctx.repoDir, id))
+              .filter((file) => file !== primary)
+              .map((file) => ({ file, text: undefined }));
+      await change(primary, () => ({
         text: undefined,
+        ...(extra.length === 0 ? {} : { also: extra }),
         message: `Remove app "${app.title}"`,
         result: undefined,
       }));
       removeHomes(ctx, appHomes(app), rights);
+      if (app.custom !== undefined) {
+        await ctx.customState?.clearApp(id);
+      }
       return { result: { app: id } };
     }),
 });

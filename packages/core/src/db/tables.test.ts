@@ -159,4 +159,11 @@ describe("Dipper's changes", () => {
   it("adds home_offer in change 4", () => {
     expect(CHANGES[3]?.join("\n")).toMatch(/^CREATE TABLE IF NOT EXISTS home_offer \(/);
   });
+
+  it("adds the separate custom_apps schema and state tables in change 6", () => {
+    const sql = CHANGES[5]?.join("\n") ?? "";
+    expect(sql).toContain("CREATE SCHEMA IF NOT EXISTS custom_apps");
+    expect(sql).toContain("CREATE TABLE IF NOT EXISTS custom_apps.preference");
+    expect(sql).toContain("CREATE TABLE IF NOT EXISTS custom_apps.record");
+  });
 });

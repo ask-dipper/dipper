@@ -1,0 +1,288 @@
+// Server-side curated-catalog bundler for custom apps (concept/custom-apps.md):
+// compiles src/ against Dipper's pinned browser packages with Vite and injects @dipper/app-sdk.
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  CommandError,
+  type CustomBundleInput,
+  type CustomBundleOutput,
+  type CustomBundler,
+} from "@dipper/core";
+import { build, type Plugin } from "vite";
+
+const UI_PKG_JSON = fileURLToPath(new URL("../../ui/package.json", import.meta.url));
+const uiRequire = createRequire(UI_PKG_JSON);
+
+const ALLOWED_PACKAGES = new Set([
+  "react",
+  "react-dom",
+  "react-dom/client",
+  "react/jsx-runtime",
+  "react/jsx-dev-runtime",
+  "lucide-react",
+  "@tanstack/react-table",
+  "@tanstack/react-virtual",
+  "clsx",
+  "tailwind-merge",
+  "radix-ui",
+]);
+
+const SDK_VIRTUAL_ID = "\0dipper-app-sdk";
+const MAX_CACHE = 48;
+
+const SDK_SOURCE = `
+let nextId = 1;
+const pending = new Map();
+
+window.addEventListener("message", (event) => {
+  const msg = event.data;
+  if (!msg || typeof msg !== "object" || msg.type !== "dipper:response") return;
+  const entry = pending.get(msg.id);
+  if (!entry) return;
+  pending.delete(msg.id);
+  if (msg.ok) entry.resolve(msg.result);
+  else entry.reject(new Error(typeof msg.error === "string" ? msg.error : "Host rejected call"));
+});
+
+function invoke(method, payload) {
+  return new Promise((resolve, reject) => {
+    const id = "req_" + String(nextId++);
+    pending.set(id, { resolve, reject });
+    window.parent.postMessage({ type: "dipper:request", id, method, payload }, "*");
+  });
+}
+
+export const dipper = {
+  dataset: (dataset, inputs) => invoke("dataset", { dataset, inputs }),
+  query: (query) => invoke("query", { query }),
+  user: {
+    current: () => invoke("user.current", {}),
+  },
+  navigate: (path) => invoke("navigate", { path }),
+  preferences: {
+    get: (key) => invoke("preferences.get", { key }),
+    set: (key, value) => invoke("preferences.set", { key, value }),
+  },
+  tables: {
+    find: (table, filter, options) =>
+      invoke("tables.find", {
+        table,
+        ...(filter === undefined ? {} : { filter }),
+        ...(options?.limit === undefined ? {} : { limit: options.limit }),
+      }),
+    insert: (table, record) => invoke("tables.insert", { table, record }),
+    update: (table, id, patch, options) =>
+      invoke("tables.update", {
+        table,
+        id,
+        patch,
+        ...(options?.version === undefined ? {} : { version: options.version }),
+      }),
+    delete: (table, id) => invoke("tables.delete", { table, id }),
+  },
+  python: {
+    run: (fn, input) => invoke("python.run", { fn, input }),
+  },
+  actions: {
+    request: (command, payload) => invoke("actions.request", { command, payload }),
+  },
+};
+`;
+
+function entryWrapperSource(entry: string): string {
+  return `
+import { Component } from "react";
+import { createRoot } from "react-dom/client";
+import App from "./${entry}";
+
+class DipperErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  componentDidCatch(error) {
+    const message = error instanceof Error ? error.message : String(error);
+    window.parent.postMessage({ type: "dipper:error", message }, "*");
+  }
+  render() {
+    if (this.state.error) {
+      const msg = this.state.error instanceof Error ? this.state.error.message : String(this.state.error);
+      return (
+        <div style={{ padding: 24, fontFamily: "system-ui, sans-serif", color: "#991b1b" }}>
+          <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>Custom app runtime error</h2>
+          <pre style={{ whiteSpace: "pre-wrap", fontSize: 13 }}>{msg}</pre>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+const rootEl = document.getElementById("root");
+if (rootEl) {
+  createRoot(rootEl).render(
+    <DipperErrorBoundary>
+      <App />
+    </DipperErrorBoundary>
+  );
+}
+`;
+}
+
+function hashInput(input: CustomBundleInput): string {
+  const hash = createHash("sha256");
+  hash.update(input.entry);
+  hash.update("\0");
+  for (const path of Object.keys(input.files).toSorted()) {
+    hash.update(path);
+    hash.update("\0");
+    hash.update(input.files[path] ?? "");
+    hash.update("\0");
+  }
+  return hash.digest("hex");
+}
+
+function resolveCurated(source: string): string {
+  if (!ALLOWED_PACKAGES.has(source)) {
+    throw new CommandError(
+      "invalid_input",
+      `Import "${source}" isn't in Dipper's curated catalog for custom apps.`,
+    );
+  }
+  try {
+    return uiRequire.resolve(source);
+  } catch (error) {
+    throw new CommandError(
+      "invalid_input",
+      `Curated package "${source}" isn't installed in this Dipper runtime.`,
+      { cause: error },
+    );
+  }
+}
+
+function allowlistPlugin(realRoot: string): Plugin {
+  return {
+    name: "dipper-curated-allowlist",
+    enforce: "pre",
+    async resolveId(source, importer) {
+      if (source === "@dipper/app-sdk") {
+        return SDK_VIRTUAL_ID;
+      }
+      if (importer === undefined || importer.startsWith("\0")) {
+        return null;
+      }
+      const realImporter = await realpath(importer).catch(() => importer);
+      if (!realImporter.startsWith(realRoot)) {
+        return null;
+      }
+      if (source.startsWith(".") || source.startsWith("/")) {
+        const target = source.startsWith("/")
+          ? resolve(source)
+          : resolve(realImporter, "..", source);
+        if (target !== realRoot && !target.startsWith(`${realRoot}/`)) {
+          throw new CommandError(
+            "invalid_input",
+            `Blocked import outside custom app folder: "${source}".`,
+          );
+        }
+        return null;
+      }
+      return resolveCurated(source);
+    },
+    load(id) {
+      return id === SDK_VIRTUAL_ID ? SDK_SOURCE : null;
+    },
+  };
+}
+
+function extractAssets(result: Awaited<ReturnType<typeof build>>): { code: string; css: string } {
+  const outputs = Array.isArray(result) ? result : [result];
+  const first = outputs[0];
+  if (first === undefined || !("output" in first)) {
+    throw new CommandError("upstream", "Custom app bundler produced no output.");
+  }
+  const chunk = first.output.find((item) => item.type === "chunk");
+  if (chunk?.type !== "chunk") {
+    throw new CommandError("upstream", "Custom app bundler emitted no JavaScript chunk.");
+  }
+  const css = first.output
+    .filter((item) => item.type === "asset" && item.fileName.endsWith(".css"))
+    .map((item) => (item.type === "asset" && typeof item.source === "string" ? item.source : ""))
+    .join("\n");
+  return { code: chunk.code, css };
+}
+
+async function compilePackage(input: CustomBundleInput, hash: string): Promise<CustomBundleOutput> {
+  const workDir = await mkdtemp(join(tmpdir(), "dipper-custom-app-"));
+  try {
+    for (const [rel, content] of Object.entries(input.files)) {
+      const target = join(workDir, rel);
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, content, "utf8");
+    }
+    const entryFile = join(workDir, "__dipper_entry.tsx");
+    await writeFile(entryFile, entryWrapperSource(input.entry), "utf8");
+    const realRoot = await realpath(workDir);
+    const result = await build({
+      root: realRoot,
+      configFile: false,
+      mode: "production",
+      logLevel: "silent",
+      plugins: [allowlistPlugin(realRoot)],
+      oxc: { jsx: { runtime: "automatic", development: false } },
+      define: { "process.env.NODE_ENV": JSON.stringify("production") },
+      build: {
+        write: false,
+        minify: true,
+        cssCodeSplit: false,
+        lib: {
+          entry: entryFile,
+          formats: ["iife"],
+          name: "__DipperCustomApp",
+          fileName: "app",
+          cssFileName: "app",
+        },
+      },
+    });
+    const { code, css } = extractAssets(result);
+    return css === "" ? { code, hash } : { code, css, hash };
+  } catch (error) {
+    if (error instanceof CommandError) {
+      throw error;
+    }
+    const message = error instanceof Error ? error.message : String(error);
+    throw new CommandError("invalid_input", `Custom app failed to compile: ${message}`, {
+      cause: error,
+    });
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+}
+
+/** Creates a cached curated-catalog bundler for custom apps on Dipper's web server. */
+export function createCustomBundler(): CustomBundler {
+  const cache = new Map<string, CustomBundleOutput>();
+  return async (input) => {
+    const hash = hashInput(input);
+    const hit = cache.get(hash);
+    if (hit !== undefined) {
+      return hit;
+    }
+    const compiled = await compilePackage(input, hash);
+    if (cache.size >= MAX_CACHE) {
+      const oldest = cache.keys().next().value;
+      if (oldest !== undefined) {
+        cache.delete(oldest);
+      }
+    }
+    cache.set(hash, compiled);
+    return compiled;
+  };
+}
