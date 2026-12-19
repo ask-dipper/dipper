@@ -42,7 +42,7 @@ describe("a client with no skills of its own", () => {
     ]);
   });
 
-  it.each(["build-a-cube", "build-a-mart"])(
+  it.each(["build-a-cube", "build-a-mart", "shopify-sales"])(
     "offers %s to builders in chat and hands an external agent back to Dipper",
     async (name) => {
       const repoDir = await clientRepo(false);

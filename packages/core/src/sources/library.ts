@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
+import type { PipelineJobs } from "../loads/listable.ts";
 import { ifMissing } from "../repo/files.ts";
 import { requireEncryption } from "./encrypt.ts";
 import { KeyField } from "./schemas.ts";
@@ -263,9 +264,14 @@ function supportsEstimates({ bigquery_estimate: capability }: Contract): boolean
   );
 }
 
-/** The dedicated drop jobs listed by the client's Pipelines release. */
-export async function pipelineDropJobs(setup: SourceSetup): Promise<ReadonlySet<string>> {
-  return new Set(Object.keys((await readContract(setup)).drop_jobs?.jobs ?? {}));
+/** Read drop names and source job templates from the same installed revision. */
+export async function pipelineJobs(setup: SourceSetup): Promise<PipelineJobs> {
+  const { drop_jobs, startable_jobs } = await readContract(setup);
+  const templates = Object.values(startable_jobs.by_source).flatMap((jobs) => Object.keys(jobs));
+  return {
+    drops: new Set(Object.keys(drop_jobs?.jobs ?? {})),
+    isSource: (name) => templates.some((template) => isJob(template, name)),
+  };
 }
 
 /** Read the connector names and the field declarations from the same installed revision. */

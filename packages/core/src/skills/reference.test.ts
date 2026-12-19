@@ -73,8 +73,17 @@ function membersOf(cubes: readonly { text: string }[]): string[] {
 }
 
 describe("the plugins Dipper ships", () => {
-  it("are listed by name", async () => {
-    expect((await plugins()).map(({ name }) => name)).toEqual(["shopify-sales"]);
+  it("are all listed as developer builds", async () => {
+    const skills = await builtInSkills();
+    const names = (await plugins()).map(({ name }) => name);
+    expect(names).toContain("shopify-sales");
+    for (const name of names) {
+      expect(skills.find((skill) => skill.name === name)).toMatchObject({
+        name,
+        audience: "developers",
+        builds: true,
+      });
+    }
   });
 
   it("each read only cleaned tables, as the staging source", async () => {

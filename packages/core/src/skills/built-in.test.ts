@@ -1,14 +1,15 @@
 // The built-in skills ship with Dipper and work on any brand's Cube model, so each passes the
 // checks a client skill does and names no cube, metric, or dimension (concept/skills.md). A plugin
 // names those its own reference cubes define, which reference.test.ts checks.
-import { readdir, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Type from "typebox";
 import { describe, expect, it } from "bun:test";
 import { parseYaml } from "../parse.ts";
 import { commands } from "../registry.ts";
-import { BUILT_IN_NAMES, builtInSkills } from "./built-in.ts";
+import { BUILT_IN_NAMES, builtInSkills, readBuiltIn, skillHandoff } from "./built-in.ts";
 import { checkSkill, type Skill } from "./file.ts";
 import { referenceOf } from "./reference.ts";
 
@@ -85,15 +86,37 @@ describe("the built-in skills", () => {
     expect(BUILT_IN_NAMES).toContain("review-context");
   });
 
-  it("mark the skills that build something", async () => {
-    const builds = (await builtInSkills()).filter((skill) => skill.builds === true);
+  it("gives a second reference folder the same developer and model-building rules", async () => {
+    const root = await mkdtemp(join(tmpdir(), "dipper-built-in-"));
+    try {
+      const folder = join(root, "returns-analysis");
+      await mkdir(join(folder, "reference"), { recursive: true });
+      await writeFile(
+        join(folder, "SKILL.md"),
+        "---\nname: returns-analysis\ndescription: Set up returns.\n---\nBuild models.\n",
+      );
+      const skill = await readBuiltIn(folder);
+      expect(skill).toMatchObject({
+        name: "returns-analysis",
+        audience: "developers",
+        builds: true,
+      });
+      const surface = { name: "mcp", scope: "write" } as const;
+      expect(skillHandoff(skill, surface)).toContain("models and cubes");
+      expect(skillHandoff(skill, { ...surface, profile: "developer" })).toBeUndefined();
+    } finally {
+      await rm(root, { recursive: true });
+    }
+  });
+
+  it("mark the methods that build something even without a reference folder", async () => {
+    const builds = (await methods()).filter((skill) => skill.builds === true);
     expect(builds.map(({ name }) => name)).toEqual([
       "build-a-cube",
       "build-a-mart",
       "build-a-pipeline",
       "build-app",
       "set-up-dipper",
-      "shopify-sales",
     ]);
   });
 

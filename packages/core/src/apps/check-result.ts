@@ -1,6 +1,55 @@
 // The app.check result as seen in the browser and by the agent.
 import Type, { type Static } from "typebox";
-import { Name, COMPONENT_TYPES } from "@dipper/contracts";
+import { DatasetResult, Name, COMPONENT_TYPES } from "@dipper/contracts";
+import { InputValues } from "./inputs.ts";
+
+export const Expected = Type.Object(
+  {
+    component: Name,
+    node: Type.Optional({
+      ...Name,
+      description: "A visible driver node id. Omit for the root or a KPI.",
+    }),
+    current: Type.Number(),
+    comparison: Type.Optional(Type.Number()),
+  },
+  { additionalProperties: false },
+);
+export type Expected = Static<typeof Expected>;
+
+const dates = DatasetResult.properties.current.properties.dates;
+const Actual = Type.Object({
+  node: Type.Optional(Name),
+  dataset: Name,
+  field: Type.String(),
+  current: Type.Number(),
+  dates,
+  comparison: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
+  compare: Type.Optional(Type.String()),
+  comparisonDates: Type.Optional(dates),
+});
+export type Actual = Static<typeof Actual>;
+
+const Verification = Type.Object({
+  timezone: Type.String(),
+  inputs: Type.Optional(InputValues),
+  problem: Type.Optional(
+    Type.String({ description: "Why the filter values couldn't be resolved." }),
+  ),
+  checks: Type.Array(
+    Type.Object({
+      expected: Expected,
+      actual: Type.Optional(Actual),
+      status: Type.Enum(["match", "mismatch", "unverified"], {
+        description:
+          "Unrounded numbers only. Check that the periods, filters and comparison also agree before reporting a match.",
+      }),
+      problem: Type.Optional(Type.String()),
+    }),
+  ),
+});
+
+export type Verification = Static<typeof Verification>;
 
 const Drawn = Type.Object(
   {
@@ -62,6 +111,7 @@ const Drawn = Type.Object(
 export type Drawn = Static<typeof Drawn>;
 
 export const AppCheck = Type.Object(
-  { components: Type.Array(Drawn) },
+  { components: Type.Array(Drawn), verification: Type.Optional(Verification) },
   { additionalProperties: false },
 );
+export type AppCheck = Static<typeof AppCheck>;
