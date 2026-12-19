@@ -8,7 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
-- Chat describes custom app steps in plain words instead of showing command names. Upgrade step: none.
+- The guide lists “Build and use a custom app” under Apps and spreadsheets. Chat describes custom app steps in plain words instead of showing command names. Upgrade step: none.
 
 - Added Custom Apps v1 (Phases 1–5): manifest schema, declared capabilities, typed operational table definitions, `app.custom.*` commands (`create`, `edit`, `get`, `check`, `bundle`, `dataset`, `query`, `pref.get`, `pref.set`, `action.preview`, `action.run`), `app.python.run` (on-demand no-network Docker Python functions returning Analysis with AbortSignal cancellation), and `app.table.*` commands (`find`, `insert`, `update`, `delete`), atomic publish with capability diffs, additive-only table migration checks, conservative PII sharing rules for apps with shared tables, data-preserving code restore via `app.restore_version`, dedicated `custom_apps` Postgres schema (with in-memory fallback) for per-user preferences and shared operational tables with optimistic concurrency and draft scratch isolation, server-side curated-catalog bundler, strict no-network sandboxed iframe renderer with typed `@dipper/app-sdk` bridge (`dataset`, `query`, `user.current`, `navigate`, `preferences.*`, `tables.*`, `python.run`, `actions.request`), host-owned confirmation dialogs for allowlisted Dipper actions, **Custom app** in the Apps catalog and **New app** menu, the full-page custom app shell with **Data & safety** and immersive full screen, Chat → Split-Pane live preview, agent prompt guidance, and the `docs/guide/custom-apps.md` user guide. Upgrade step: none.
 
