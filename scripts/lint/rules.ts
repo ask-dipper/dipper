@@ -53,6 +53,16 @@ export default definePlugin({
         "Literal[value=/^(date|datetime-local|time|month|week)$/]",
       "Use DayPopover (pages/data-health/day-picker.tsx) or Calendar, not a browser date picker.",
     ),
+    // toLocaleDateString, toLocaleTimeString and a Date's toLocaleString use the time zone of
+    // the machine that runs them, so a viewer elsewhere sees another day than the workspace
+    // (packages/ui/AGENTS.md). A number's toLocaleString is fine, so only a new Date's is read.
+    "no-browser-time-zone-dates": forbid(
+      "CallExpression[callee.property.name=/^toLocale(Date|Time)String$/], " +
+        "CallExpression[callee.property.name='toLocaleString']" +
+        "[callee.object.type='NewExpression'][callee.object.callee.name='Date']",
+      "Write the date in the workspace's time zone: dayOf or formatAsOf with the client's clock " +
+        "in the web app, or an Intl.DateTimeFormat given a timeZone.",
+    ),
     // An id written out is the same on every copy of the component, so two on one page share it,
     // and a label or an aria reference then points at the wrong one. A component's own `id` prop
     // may be anything, so only an element's id and the attributes that name one are read.
