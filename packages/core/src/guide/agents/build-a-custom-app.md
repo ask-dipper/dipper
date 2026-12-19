@@ -1,0 +1,175 @@
+---
+description: Design, build and visually review a custom app with Dipper tokens by default.
+for: editors
+commands: [app.custom.create, app.custom.edit, app.custom.check]
+---
+
+Use a custom app when the interaction itself needs custom code: sliders, scenario
+simulators, visual segment builders, CRMs with team notes, custom charts, or
+bespoke tools. Keep standard reports as dashboards (`guide.get` with name
+`build-a-dashboard`) and formula models as spreadsheets (`build-a-spreadsheet`).
+
+## Workflow
+
+1. **Frame the screen first.** In one line each, decide: the user's primary
+   question or job, the 3–6 numbers or records that answer it, the interactions
+   they need, and the smallest set of `datasets`, `tables`, `functions`, and
+   `actions` required in `capabilities`.
+2. **Verify data before coding.** Discover real Cube members with `discover` and
+   never guess field names. Reuse existing datasets and metrics when possible.
+3. **Default to Dipper's visual system.** Dipper's `--theme-*` tokens (and
+   standard aliases like `--background`, `--card`, `--border`, `--chart-1..8`)
+   are already injected into the sandbox iframe and automatically follow the
+   viewer's light/dark mode and accent preset. Build on them by default.
+4. **Build in focused files.** Put the thin composition root in `src/App.tsx`
+   and split charts, KPIs, tables, and controls into small modules under `src/`.
+   Wrap independent data cards in error boundaries so one failed read never
+   blanks the screen.
+5. **Create or edit, then inspect the screenshot.** Use `app.custom.create` for
+   a new private draft and `app.custom.edit` to iterate. Inspect the fresh draft
+   screenshot returned with each write (or call `view.screenshot` with
+   `draft: true`). Run the review checklist below and fix visible issues before
+   finishing.
+6. **Check before publishing.** Run `app.custom.check` with `draft: true`.
+   Summarize new capabilities, table schema changes, and check results, then
+   publish with `app.publish` and the reviewed version only when asked.
+
+## Default design tokens
+
+Use CSS variables instead of hardcoded hex colors for surfaces, text, borders,
+status indicators, and charts so every app matches Dipper in both light and dark
+mode:
+
+- **Surfaces:** `--theme-page`, `--theme-card`, `--theme-popover`,
+  `--theme-hover`, `--theme-selected`, `--theme-sunken`
+- **Text:** `--theme-text` (primary), `--theme-text-2` (secondary),
+  `--theme-text-3` (quiet labels)
+- **Borders:** `--theme-border-faint`, `--theme-border`, `--theme-border-strong`
+- **Actions & accent:** `--theme-primary` / `--theme-primary-foreground` (at
+  most one filled primary button per view), `--theme-accent` /
+  `--theme-accent-strong` / `--theme-accent-tint` (focus rings, active marks,
+  small UI highlights only — **never in charts or number tiles**)
+- **Semantic status:** `--theme-good`, `--theme-bad`, `--theme-warning`,
+  `--theme-info`, `--theme-neutral` (each with a matching `-bg` surface token)
+- **Data series:** `--theme-series-1` through `--theme-series-8`,
+  `--theme-series-other`, `--theme-prior` (comparison/target dashed lines),
+  `--theme-chart-grid`
+- **Shape, depth & type:** `--theme-radius-card` (16px),
+  `--theme-radius-control` (12px), `--theme-radius-chip` (8px),
+  `--theme-shadow-card`, `--theme-shadow-pop`, `--theme-font`
+
+Never pin dark or light mode by hardcoding `#fff`/`#000` surfaces, branching
+surface colors on a JS theme flag, or putting inline dark backgrounds on the
+shell unless the user explicitly asks for a fixed-theme wallboard or branded
+display.
+
+## Custom themes & overrides
+
+Dipper's tokens are the default, not a lock-in. When the user asks for a
+distinctive aesthetic, brand match, editorial look, or office TV wallboard:
+
+- **Keep light and dark coherent.** Redefine `--theme-*` variables in a single
+  `src/theme.css` imported before components, keeping both `:root` and `.dark`
+  blocks complete. Because app CSS loads after Dipper's injected tokens, your
+  overrides win cleanly.
+- **Be intentional, not generic.** Pick a clear point of view (editorial,
+  industrial, high-contrast wallboard, calm workbench) and stay cohesive with
+  one dominant surface, sharp accents, and deliberate spacing. Avoid purple
+  gradients on white and cookie-cutter card grids.
+- **No external webfonts.** The sandbox CSP blocks external requests
+  (`connect-src 'none'`), so `@import` URLs and Google Fonts `<link>` tags fail
+  silently. Use `var(--theme-font)` by default; for a distinct typographic
+  voice, pair system fonts (`ui-serif`/Georgia display, `ui-sans-serif` body,
+  `ui-monospace` data/labels) with weight, size, and letter-spacing contrast.
+
+## Visual hierarchy & layout
+
+- **First-glance order:** Place the title and primary controls at the top, key
+  KPIs next, the main interactive view or chart where the eye lands first, and
+  supporting breakdowns or detail tables below.
+- **One question per view:** Lead with what matters most and keep calm space
+  around it. Quiet until something needs attention — let neutral surfaces and
+  one primary series hue carry healthy data, and reserve warm/red tones for
+  problems.
+- **Avoid card soup:** Never nest a card inside a card or put bordered boxes
+  inside bordered panels. Use spacing, subtle dividers, or `--theme-sunken`
+  bands for grouping instead.
+- **Calm controls:** Put at most one filled `--theme-primary` button per view.
+  Make secondary actions ghost, subtle, or grouped in a menu. Keep control
+  labels concise and quiet beside or inside the control.
+- **Wordless where possible:** Prefer crisp titles, numbers, units, and
+  one- or two-word baselines over prose paragraphs inside KPI cards or charts.
+  Move explanations into tooltips, expandable info, or empty states.
+- **Full-width fluidity:** Grow layouts across desktop widths (more columns or
+  wider primary panes) rather than floating a narrow column in empty space. Keep
+  narrow viewports usable without horizontal page overflow.
+
+## Data honesty & visualization
+
+- **Provenance on every KPI:** Show unit, period, one comparison baseline
+  (previous period, target, or normal range), and data freshness/source. Use
+  `—` for missing data, never a fake `0` or `$0`.
+- **Tabular numbers:** Set `font-variant-numeric: tabular-nums` on KPIs, table
+  columns, deltas, and aligned figures. Right-align numeric table columns.
+- **Match chart to data:**
+  - Lines for continuous trends over time; keep missing buckets broken instead
+    of connecting through zero.
+  - Bars starting at zero for comparing categories or discrete totals; sort
+    rankings by value.
+  - Tables for exact lookups, long labels, or multi-metric comparisons.
+  - Avoid pie/donut charts with more than 3 segments, 3D effects, or
+    unjustified dual axes.
+- **Meaningful deltas:** Flip good/bad colors for lower-is-better metrics
+  (churn, cost, latency, refund rate). On tiny bases (under ~5), show muted
+  context like `"was 1"` instead of an alarming `-100%`.
+- **Accessible by default:** Never communicate good/bad/series by color alone —
+  pair colors with arrows, signs, labels, or patterns. Maintain legible text
+  contrast (at least 4.5:1) in both light and dark modes.
+
+## Required states & interactions
+
+Every data-driven panel must handle all four states without blanking or jumping:
+
+- **Loading:** Keep card headers, titles, and layout mounted while showing a
+  quiet skeleton or spinner in the data region.
+- **Empty:** Explain why nothing matched and offer the obvious next action
+  (e.g. clear filters, adjust date range, or create the first record).
+- **Error:** Show an inline error message naming what failed and a retry action
+  when appropriate. Never fail silently into an empty panel.
+- **Stale / partial:** Keep displaying available data with a brief freshness or
+  partial-period note.
+
+For interactive tools (sliders, filters, shared tables, Python functions):
+
+- Give every clickable control clear hover, focus, and disabled states.
+- Show pending/saving states on `dipper.tables.*`, `dipper.python.run`, and
+  `dipper.actions.request` calls, and surface failures inline.
+- Label on-demand Python results as **Analysis**, never governed metrics.
+
+## Sandbox & curated catalog
+
+- Only import from Dipper's curated browser catalog (`react`, `react-dom`,
+  `lucide-react`, `@tanstack/react-table`, `@tanstack/react-virtual`, `clsx`,
+  `tailwind-merge`, `radix-ui`, plus `@dipper/app-sdk`).
+- Keep all styling inside `src/*.css` or inline styles using CSS variables. No
+  CSS `@import` of external URLs, no `url()` pointing outside the app, no
+  `import.meta.url`, and no `fetch` / `WebSocket` / `EventSource`.
+- Use `dipper.preferences.*` instead of `localStorage` / `sessionStorage`, and
+  never reference `document.cookie`, `window.parent`, or `eval`.
+
+## Screenshot review checklist
+
+Inspect the draft screenshot returned by `app.custom.create`, `app.custom.edit`,
+or `view.screenshot` before finishing:
+
+1. **Hierarchy:** Does the eye land immediately on the primary answer and key
+   controls? Is spacing balanced with no dead whitespace or cramped rows?
+2. **Honesty & clarity:** Do KPIs show units, period, baseline, and tabular
+   alignment? Are charts honestly scaled from zero with readable axes?
+3. **Tokens & contrast:** Are surfaces, borders, text, and charts using
+   `--theme-*` tokens with crisp contrast and no unintended hardcoded colors?
+   Is `--theme-accent` kept out of charts and number tiles?
+4. **No clutter or overlap:** Are labels, legends, headers, and table columns
+   unclipped with zero overlapping elements or nested card boxes?
+5. **States & interactivity:** Do loading, empty, and error states read cleanly,
+   and are interactive controls obviously actionable?

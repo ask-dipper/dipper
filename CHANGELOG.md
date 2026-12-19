@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Custom apps now default to Dipper's design tokens (`--theme-*` and standard surface/chart aliases), automatically follow light/dark mode and accent changes, and stay easy to override with a custom theme when requested. Added a `build-a-custom-app` agent guide covering visual hierarchy, honest data visualization, required states, and screenshot review. Upgrade step: none.
+
 - Dipper can take screenshots of published custom apps and drafts with `view.screenshot`. Chat automatically sends a fresh draft picture to image-capable models after each custom app creation or edit. Upgrade step: none.
 
 - Search icons by name and choose from 60 more icons for apps, metrics, and cubes. Upgrade step: none.

@@ -39,6 +39,32 @@ export default function App() {
     expect(out.hash).toMatch(/^[a-f0-9]{64}$/);
   });
 
+  it("injects Dipper design tokens before app CSS and listens for host theme sync", async () => {
+    const out = await bundle({
+      id: "token-defaults",
+      entry: "src/App.tsx",
+      files: {
+        "src/styles.css": ":root { --theme-page: #112233; }",
+        "src/App.tsx": `
+import "./styles.css";
+export default function App() { return <div>Tokens</div>; }
+`,
+      },
+    });
+    expect(out.css).toContain("--theme-page:");
+    expect(out.css).toContain("--theme-card:");
+    expect(out.css).toContain("--theme-series-1:");
+    expect(out.css).toContain("--chart-1:");
+    expect(out.css).toContain(".dark");
+    expect(out.css).toContain('data-accent="ocean"');
+    const css = out.css ?? "";
+    const defaultPos = css.indexOf("--theme-card:");
+    const overridePos = css.indexOf("#123");
+    expect(defaultPos).toBeGreaterThan(-1);
+    expect(overridePos).toBeGreaterThan(defaultPos);
+    expect(out.code).toContain("dipper:theme");
+  });
+
   it("returns cached output for identical files without recompiling", async () => {
     const input = {
       id: "cached-app",
