@@ -3,7 +3,8 @@
 // layout is edited on the app's own page.
 import type { HubTab, LiveApp, LiveHub, ThemeResult, Weekday } from "@dipper/core/browser";
 import { pathOf } from "@dipper/core/browser";
-import { Link } from "../../navigation/router.tsx";
+import { StaleChoice } from "../../inputs/input-bar.tsx";
+import { Link, useSearch } from "../../navigation/router.tsx";
 import { useCallback, useMemo, type ReactNode } from "react";
 import type { Api, AppApi } from "../../api.ts";
 import { Loaded } from "../../states/loaded.tsx";
@@ -36,7 +37,7 @@ export function HubTabView(props: HubTabProps): ReactNode {
     if (load.value.workbook !== undefined) {
       return (
         <>
-          <TabNav hub={hub} current={tab.app} />
+          <TabNav hub={hub} weekStart={props.weekStart} current={tab.app} />
           <div className="p-6 text-sm">
             <Link
               className="underline underline-offset-4"
@@ -52,7 +53,7 @@ export function HubTabView(props: HubTabProps): ReactNode {
   }
   return (
     <>
-      <TabNav hub={hub} current={tab.app} />
+      <TabNav hub={hub} weekStart={props.weekStart} current={tab.app} />
       <div className="p-6">
         <Loaded load={load}>
           {() => <p className="text-sm text-fg-2">This app was archived.</p>}
@@ -77,24 +78,45 @@ function Unbound({ filters, names }: { filters: Filters; names: readonly string[
 
 function Tab({ app, hub, tab, ...page }: HubTabProps & { readonly app: LiveApp }): ReactNode {
   const filters = hub.filters ?? NO_FILTERS;
-  const mapped = useMemo(() => tabInputs(app, filters, tab), [app, filters, tab]);
-  const [url, change, apply] = useInputs(mapped.shape);
+  const mapped = useMemo(
+    () => tabInputs(app, filters, tab, page.weekStart),
+    [app, filters, tab, page.weekStart],
+  );
+  const [url, change, apply] = useInputs(mapped.shape, page.weekStart);
+  const search = useSearch();
+  const inputs = useMemo(() => mapped.valuesOf(url), [mapped, url]);
+  const params = new URLSearchParams(search);
+  const stale = Object.keys(mapped.app.inputs ?? {}).some((name) => {
+    const key = mapped.urlName(name);
+    // An older link may still spell a renamed filter with the app's own name.
+    if (key !== name && params.has(name) && !Object.hasOwn(filters, name)) {
+      return true;
+    }
+    if (tab.inputs[key] === name && app.inputs?.[name]?.locked === true) {
+      return false;
+    }
+    return params.has(key) && (!Object.hasOwn(url, key) || inputs[name] !== url[key]);
+  });
   const state = useMemo<InputState>(
     () => ({
-      inputs: mapped.valuesOf(url),
+      inputs,
       change: (name, value) => {
         change(mapped.urlName(name), value);
       },
       apply,
       hub: { id: hub.id, title: hub.title },
-      notes:
-        tab.unbound.length === 0 ? undefined : <Unbound filters={filters} names={tab.unbound} />,
+      notes: (
+        <>
+          {stale ? <StaleChoice /> : null}
+          {tab.unbound.length === 0 ? null : <Unbound filters={filters} names={tab.unbound} />}
+        </>
+      ),
     }),
-    [mapped, url, change, apply, hub.id, hub.title, filters, tab.unbound],
+    [mapped, inputs, stale, change, apply, hub.id, hub.title, filters, tab.unbound],
   );
   return (
     <>
-      <TabNav hub={hub} current={tab.app} />
+      <TabNav hub={hub} weekStart={page.weekStart} current={tab.app} />
       <AppBody {...page} app={mapped.app} state={state} titleInTopBar canEdit={app.can.edit} />
     </>
   );

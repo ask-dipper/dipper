@@ -34,7 +34,7 @@ const HINTS: Readonly<Record<ThinkingLevel, string>> = {
 };
 
 /** Human-readable name for a thinking level. */
-const thinkingLabel = (level: ThinkingLevel): string => LABELS[level];
+export const thinkingLabel = (level: ThinkingLevel): string => LABELS[level];
 
 const STEP: Readonly<Record<string, "previousElementSibling" | "nextElementSibling">> = {
   ArrowLeft: "previousElementSibling",

@@ -14,15 +14,11 @@ export const navigation = [
   { title: "Explore your data", names: ["metrics", "charts", "analysis", "freshness"] },
   {
     title: "Apps and spreadsheets",
-    names: ["use-an-app", "build-an-app", "app-templates", "hubs", "share-an-app", "spreadsheets"],
+    names: ["use-an-app", "build-an-app", "custom-apps", "hubs", "share-an-app", "spreadsheets"],
   },
   {
     title: "Automate and connect",
-    names: ["alerts", "routines", "external-chat"],
-  },
-  {
-    title: "Discover and reuse",
-    names: ["discover", "collections", "questions", "skills", "examples", "shopify-sales"],
+    names: ["alerts", "routines", "skills", "external-chat"],
   },
   {
     title: "Notes and lineage",

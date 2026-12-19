@@ -4,9 +4,10 @@
 // of it.
 import Type from "typebox";
 import { defineCommand, mayRun, type Command, type Context } from "../command.ts";
+import { agentGuidesFor } from "../guide/agent.ts";
 import { CommandError } from "../errors.ts";
 import { draft2020 } from "./json-schema.ts";
-import { browsableOn, credentialAllowsWrite } from "../surface.ts";
+import { browsableOn, credentialAllowsWrite, offersLoads } from "../surface.ts";
 import { componentHelp, firstSentence, opsShown, pointersShown } from "./describe-input.ts";
 
 export type CliTaskId = "query" | "apps" | "model" | "connect" | "monitor" | "access" | "guide";
@@ -46,12 +47,6 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
   }),
   ...cliTask("apps", {
     working: "Resume unfinished investigations from chat.",
-    example: "Try a routine or alert without activating it.",
-    question: "Ask or share reusable questions in Discover.",
-    collection: "Start a collection, resume a private checklist and verify results.",
-    request: "Ask workspace developers for a missing dependency and track the result.",
-    template: "Preview a dashboard or make a private draft from a template.",
-    catalogue: "Explore Discover and return to saved work in Library.",
     app: "Read apps and change their settings.",
     hub: "Read hubs, which hold apps as tabs under shared filters, and change them.",
     input: "List the values an app's input can take.",
@@ -80,7 +75,6 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     skill: "List, load, and write the brand's skills, its written methods for jobs it repeats.",
   }),
   ...cliTask("connect", {
-    connector: "Inspect a connector and its sources in Discover.",
     source:
       "Turn data sources on or off, manage keys and tables, and draft or publish custom pipes.",
     load: "List the loads that bring each source's data into the lake, and start one.",
@@ -104,6 +98,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     feedback: "File an issue with the Dipper team about a problem in Dipper.",
   }),
   ...cliTask("guide", {
+    guide: "Find and read Dipper’s instructions for agents doing a task.",
     docs: "Search Dipper’s documentation and read an article with the commands you can use.",
     command: "List command groups, a group's commands, and one command's details.",
   }),
@@ -222,9 +217,10 @@ function connected(name: string, context: CatalogContext): boolean {
   switch (commandGroup(name)) {
     case "load":
       return (
-        workspaceDagster ??
-        (context.loads !== undefined &&
-          (!name.startsWith("load.history") || context.histories !== undefined))
+        offersLoads(context) &&
+        (!name.startsWith("load.history") ||
+          workspaceDagster === true ||
+          context.histories !== undefined)
       );
     case "run":
       return workspaceDagster ?? context.runs !== undefined;
@@ -300,9 +296,8 @@ const DescribeInput = Type.Object(
   { additionalProperties: false },
 );
 
-/** command.list and command.describe over the registry's commands. */
-export function catalogCommands(all: () => readonly Command[]): Command[] {
-  const list = defineCommand({
+function commandList(all: () => readonly Command[]): Command {
+  return defineCommand({
     name: "command.list",
     description:
       "Lists the command groups you can use, one line each. With a group, lists its commands, each with its name and one line about it. command.describe gives one command's details.",
@@ -330,15 +325,20 @@ export function catalogCommands(all: () => readonly Command[]): Command[] {
       return Promise.resolve({ result: { commands } });
     },
   });
+}
+
+/** command.list and command.describe over the registry's commands. */
+export function catalogCommands(all: () => readonly Command[]): Command[] {
   const describe = defineCommand({
     name: "command.describe",
     description:
-      "Describes one command: what it does, when to use it over a command like it, whether it reads or writes, the lowest role that may run it, and the JSON Schema 2020-12 of its input. A command whose input is a list of ops, such as app.edit, lists its ops by name with a line each: give op for one op's fields. For app.edit component.add or component.update, give type to list its fields and field for one setting's schema instead of the whole input.",
+      "Describes one command: what it does, when to use it over a command like it, whether it reads or writes, the lowest role that may run it, the JSON Schema 2020-12 of its input and related agent guides to read with guide.get. A command whose input is a list of ops, such as app.edit, lists its ops by name with a line each: give op for one op's fields. For app.edit component.add or component.update, give type to list its fields and field for one setting's schema instead of the whole input.",
     input: DescribeInput,
     output: Type.Object({
       name: Type.String(),
       description: Type.String(),
       guidance: Type.Optional(Type.String()),
+      guides: Type.Optional(Type.Array(Type.String())),
       effects: Type.String(),
       role: Type.String(),
       input: Type.Optional(Type.Unknown()),
@@ -351,12 +351,15 @@ export function catalogCommands(all: () => readonly Command[]): Command[] {
       if (command === undefined) {
         throw new CommandError("not_found", `There is no command named ${name} that you can run.`);
       }
-      if (type !== undefined || field !== undefined) {
-        const component = componentHelp(name, op, type, field);
-        return Promise.resolve({ result: { ...metadata(command), component } });
-      }
-      return Promise.resolve({ result: shortDescription(all(), command, op) });
+      const details =
+        type !== undefined || field !== undefined
+          ? { ...metadata(command), component: componentHelp(name, op, type, field) }
+          : shortDescription(all(), command, op);
+      const guides = (await agentGuidesFor(context))
+        .filter((guide) => guide.commands.includes(name))
+        .map((guide) => guide.name);
+      return { result: guides.length === 0 ? details : { ...details, guides } };
     },
   });
-  return [list, describe];
+  return [commandList(all), describe];
 }

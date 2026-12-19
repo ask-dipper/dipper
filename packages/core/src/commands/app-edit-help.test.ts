@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { parseDocument, type Document } from "yaml";
 import Value from "typebox/value";
 import { describe, expect, it } from "bun:test";
@@ -17,6 +18,7 @@ import { describeCommand } from "./catalog.ts";
 const BASE_APP = `id: weekly-sales
 title: Weekly sales
 inputs:
+  range: {type: date_range, default: {operator: in_current, unit: month}}
   dates:
     type: date_range
     label: Dates
@@ -84,6 +86,18 @@ callouts:
   - { id: existing_callout, text: "Check definition", by: Dipper }
 `;
 
+const BASE_DOC = `id: march-review
+title: March review
+document:
+  blocks:
+    - id: intro
+      type: text
+      text: Revenue grew in March.
+    - id: closing
+      type: divider
+layout: []
+`;
+
 function countOccurrences(text: string, needle: string): number {
   return text.split(needle).length - 1;
 }
@@ -101,13 +115,31 @@ function checkExample(example: (typeof OP_EXAMPLES)[string] | undefined): boolea
   if (!valid) {
     return false;
   }
-  let doc: Document = parseDocument(BASE_APP);
+  const yaml = example.ops.some((item) => item.op.startsWith("document.block."))
+    ? BASE_DOC
+    : BASE_APP;
+  let doc: Document = parseDocument(yaml);
   for (const item of example.ops) {
     doc = applyOp(doc, item, "monday");
   }
   return true;
 }
 
+it("applies the filter configuration example to Weekly sales", async () => {
+  const fixture = await readFile(
+    new URL("../../../../fixtures/client/apps/weekly-sales/app.yaml", import.meta.url),
+    "utf8",
+  );
+  const example = OP_EXAMPLES["input.configure"];
+  if (!example) {
+    throw new Error("Missing filter example");
+  }
+  let doc: Document = parseDocument(fixture);
+  for (const op of example.ops) {
+    doc = applyOp(doc, op, "monday");
+  }
+  expect(doc.getIn(["inputs", "range", "required"])).toBe(true);
+});
 describe("app.edit focused help (#178)", () => {
   const fullSchema = describeCommand(appEdit).input;
 

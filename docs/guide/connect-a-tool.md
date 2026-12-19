@@ -1,7 +1,7 @@
 ---
 title: Connect a tool
 for: developers
-commands: [source.list, source.tables, connector.get, source.key.form, source.add, source.table.options, source.table.estimate, source.table.add, source.table.remove, source.table.data.remove]
+commands: [source.list, source.tables, source.key.form, source.add, source.table.options, source.table.estimate, source.table.add, source.table.remove, source.table.data.remove]
 ---
 
 # Connect a tool
@@ -16,25 +16,24 @@ Getting from a tool to a number on a dashboard takes a few stages. This page
 covers the first. [How Dipper builds a pipeline](how-dipper-builds-a-pipeline.md)
 shows all of them.
 
-**Who can do this:** Anyone can browse connectors in [Discover](discover.md). Entering an access key
-and turning a source on takes a developer.
+**Who can do this:** Developers can check which sources are available,
+enter access keys and turn sources on.
 
 ## Turn on a connector
 
-1. Find the connector. Open **Discover → Connectors**, or ask Dipper whether
-   the tool has what you need:
+1. Ask Dipper whether the tool has what you need.
 
    > Does Shopify give us order tags? Which table are they in?
 
    If the tool isn’t in the library, you can [build a connector](build-a-connector.md).
    For a spreadsheet, see [Connect Google Sheets](google-sheets.md).
 2. Give Dipper access. Most tools need an access key, which you create in that
-   tool’s admin settings. Choose **Add key** on the connector, or ask Dipper for
-   the form. The form shows which addresses the key will be sent to. Check them,
+   tool’s admin settings. Ask Dipper to open the key form for that tool.
+   The form shows which addresses the key will be sent to. Check them,
    then enter the key. **Enter keys only in this form, never in a chat message.**
-3. Choose **Turn on**. Dipper asks for the settings this tool needs, such as
-   your shop ID, and shows how often the source can refresh. Check them and
-   confirm.
+3. Ask Dipper to turn on the source. Dipper asks for the settings this tool
+   needs, such as your shop ID, and shows how often the source can refresh.
+   Check the settings and confirm.
 4. Turning a source on doesn’t fetch anything yet. [Load the data](load-data.md)
    once and check the result. Then [switch on a schedule](schedules.md) so it
    stays current.

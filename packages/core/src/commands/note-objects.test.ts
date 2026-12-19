@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "bun:test";
 import { libraryFixture } from "../test/library.ts";
@@ -6,7 +6,7 @@ import { answer } from "../test/result.ts";
 import { decision, addRoutine } from "../test/context-notes.ts";
 import { NoteDetail } from "../notes/schema.ts";
 import { salesCube } from "../test/drafts-repo.ts";
-import { NOW } from "./client-repo.ts";
+import { fixtureRepo, NOW } from "./client-repo.ts";
 
 const fake = salesCube();
 const app = "sales",
@@ -293,4 +293,23 @@ it("rechecks a published app’s evidence when a change goes live, keeping unrel
   expect(await change()).toMatchObject({ ok: true });
   expect(await call("li", "app.publish", { app }, { cube: fake.cube })).toMatchObject({ ok: true });
   expect(await read()).toMatchObject({ status: "Stale" });
+});
+
+it("keeps model decisions with the setup and invalidates them when a definition changes", async () => {
+  const { call } = await libraryFixture();
+  const repoDir = await fixtureRepo();
+  const ctx = { repoDir };
+  const input = { ...decision("model:shopify-sales"), onChange: true };
+  expect(await call("sam", "note.save", input, ctx)).toMatchObject({ ok: false });
+  const saved = answer(NoteDetail, await call("omar", "note.save", input, ctx));
+  const check = { id: saved.id, version: saved.version, evidence: "Checked with Finance." };
+  expect(await call("omar", "note.verify", check, ctx)).toMatchObject({
+    ok: true,
+    result: { status: "Verified" },
+  });
+  await appendFile(join(repoDir, "model/cubes/sales.yml"), "\n# brand changed defaults\n");
+  expect(await call("sam", "note.get", { id: saved.id }, ctx)).toMatchObject({
+    ok: true,
+    result: { status: "Stale", canEdit: false },
+  });
 });

@@ -37,7 +37,7 @@ access: { groups: [marketing, finance] }
 
 ## Inputs
 
-Some skills can't start without context: "why did this change" needs to know what changed. A skill declares those questions in its front matter, so whoever runs it is asked them first.
+Some skills can't start without context: a promotion recap needs to know which promotion. A skill declares those questions in its front matter, so whoever runs it is asked them first.
 
 ```yaml
 inputs:
@@ -56,10 +56,12 @@ inputs:
 
 ## Who writes them
 
-Skills shape how everyone's answers are made, so only admins and developers write them.
+Anyone can write a personal skill in chat. Admins and developers manage published workspace skills.
 
-- Admins and developers write, change, and remove skills from the chat or the CLI, and publish with no approval (`skill.list`, `skill.get`, `skill.preview`, `skill.publish`, `skill.remove`). Each change commits like a publish.
-- Every published skill is shared with everyone its `access` allows. There are no private skills today. [Discover](marketplace.md#skills) proposes personal skills, live sharing and independent copies.
+- Admins and developers write, change, and remove workspace skills from the chat or the CLI, and publish with no approval (`skill.list`, `skill.get`, `skill.preview`, `skill.publish`, `skill.remove`). Each change commits like a publish.
+- Every published skill is shared with everyone its `access` allows.
+- A personal skill starts private. Its owner can share the live method with people and groups. They run it with their own access. A private copy starts without the original’s audience, notes, files or future changes.
+- The owner can submit a personal skill for workspace approval. An admin or developer reviews the submitted version before it becomes a workspace skill.
 - An answer doesn't announce the skill it used. Reading a skill's steps is a step under "View activity," so an answer that doesn't match an app can be traced to the skill.
 - After a conversation that went well, an admin or developer can ask the agent to "save this as a skill." The agent drafts the file from the steps it took, and they review and publish it.
 - The repo agent and I write skills directly, then run `dipper validate`.
@@ -68,37 +70,33 @@ Skills shape how everyone's answers are made, so only admins and developers writ
 
 - **In Pi Durable,** a prompt section lists each skill the person can run, built-in and client alike, by its name and the first sentence of its description, so that sentence says what the skill does. The lines are for choosing a skill, not instructions. The agent loads the inputs and steps with `skill.get` when one fits the question, so a long skill costs nothing until it's used.
 - **In the chat,** typing `/` opens a menu of skills, and picking one runs it. When a typed slash command names a skill Dipper can't run, it loads no steps and tells the agent to say it didn't run rather than guess why. In the chat panel the menu also lists `/new` ([chat](chat.md#starters)). Search lists skills as actions, and asks a skill's [inputs](#inputs) before running it ([interface](interface.md#search)).
-- **In Claude and ChatGPT,** skills available on the connection are also MCP prompts, so hosts that show prompts list them as commands. `skill.get` is reachable through `run_read_command` for hosts that don't ([external MCP](external-mcp.md)). Build a pipeline needs Dipper chat. Build app and Set up Dipper need a connection that permits changes. Set up Dipper only covers the brand context there; use Dipper chat to draft events or terms. If the person asks for one of these unavailable built-ins by name, `skill.get` tells them where to continue.
+- **In Claude and ChatGPT,** skills available on the connection are also MCP prompts, so hosts that show prompts list them as commands. `skill.get` is reachable through `run_read_command` for hosts that don't ([external MCP](external-mcp.md)). Set up Dipper needs a connection that permits changes. Set up Dipper only covers the brand context there; use Dipper chat to draft events or terms. If the person asks for an unavailable built-in by name, `skill.get` tells them where to continue.
 
 ## Trust
 
-A skill is written by the brand's admins and developers, so the agent follows it as instructions, below Dipper's own prompt sections. It can't turn off the [untrusted-content rules](agent-runtime.md#untrusted-content): text the skill tells the agent to read, such as a sheet or a web page, is still data. Writes a skill asks for still go to drafts and approvals ([edit lifecycle](edit-lifecycle.md)).
+The agent uses personal skills only on explicit request. The steps of any skill rank below Dipper’s own prompt sections. It can't turn off the [untrusted-content rules](agent-runtime.md#untrusted-content): text the skill tells the agent to read, such as a sheet or a web page, is still data. Writes a skill asks for still go to drafts and approvals ([edit lifecycle](edit-lifecycle.md)).
 
 ## Built-in skills
 
-Dipper ships a small set of skills in its own code, so a new brand has skills that work on its model from the first day, and help learning what Dipper and its data can do.
+Dipper ships two built-in workflows. A person can ask for help getting started, exploring available data or investigating a change directly, without picking a skill.
 
 | Skill | Who can run it | What it does |
 |---|---|---|
-| `dipper-101` | Everyone | Walks through what this person can do in Dipper, based on their role and the commands open to them. Asks what they would like to get done, and ends by doing one real thing with them, such as answering a question or opening an app. |
-| `my-data` | Everyone | Shows the areas, metrics, and dimensions this person's groups can query, grouped so they are easy to scan, and ends with three or four example questions this brand's data can answer. |
-| `why-did-this-change` | Everyone | Checks whether a change is unusual with `stats.anomaly`, looks for events in range, and splits the change by the dimensions the model offers with `query.run`, checking parts with `stats.compare`. For a rate or average, it checks the counts and whether the mix of groups changed. Asks what changed as an [input](#inputs). |
-| `build-app` | Editors | Starts from what the person wants to see, asking only when that is unclear, then drafts it, checks it, shows it, and publishes it when the person says to, opens it, and offers to share it. |
-| `build-a-pipeline` | Developers and the support account | Takes a tool's data all the way into Dipper, from connecting the tool to numbers people can chart, picking up wherever the workspace already is. It reads each step's page of [the guide](guide.md) as it goes. A successful first load is enough to keep going if the data is refreshed by hand. |
+| `review-context` | Everyone in Dipper chat | Reviews Context health privately, once or on a schedule. |
 | `set-up-dipper` | Admins | Interviews the admin about the brand and drafts the brand context file. Drafting key events and terms in the same interview also needs the editor role. |
-| `shopify-sales` | Developers and the support account | A [plugin](plugins.md): sets up the standard orders, sales, customers, and products models and cubes for a Shopify brand, and later brings them up to date with the reference files. |
 
 - **It names no cube, metric, or dimension,** except that a [plugin](plugins.md) names those its own reference cubes define. It describes the method and tells the agent to find the members with `discover` and the client's own config, so it works on any brand's model. A test checks each one against Acme's model and a made-up one.
 - **It is the same file format** as a client skill and passes the same validation.
 - **It never widens access.** It runs with the person's role and groups, like any skill. Instead of `access`, Dipper's code limits each one to the people who may run the commands it needs: everyone, people who may draft apps (editors, since an admin gets no role for free: [access](access.md#roles)), people who build (developers and the support account), or admins. A person outside that is never shown it, and `skill.get` answers it as missing.
-- **The ones that build something are marked:** `build-app`, `build-a-pipeline`, `build-a-mart`, `build-a-cube`, `set-up-dipper`, and `shopify-sales`. `skill.list` and `skill.get` mark each with `builds`, and Home doesn't name one on its run-a-skill button ([interface](interface.md)). A client skill can't ask for the mark, and a client's version of one of these doesn't get it.
+- **Brand setup builds something.** `skill.list` and `skill.get` mark `set-up-dipper` with `builds`, so Home doesn't suggest it as a skill to run. Client skills don't get that mark.
+- **Former skills.** `dipper-101` and `my-data` use `get-started`, and `why-did-this-change` uses `investigate-a-change` with its original question. `build-app`, `build-a-pipeline`, `build-a-mart` and `build-a-cube` are now [agent guides](guide.md#agent-guides), with `build-app` renamed `build-a-dashboard`. Existing routines bound to those built-ins still use the corresponding instructions, subject to access, client overrides and old `skills.off` entries. New routines cannot bind a guide. A client skill with the same name is independent of the guide.
 - **Switch one off** by listing it in `dipper.config.yaml`. A switched-off skill is not listed, not in the prompt, and not an MCP prompt. An unknown name in the list is a validation problem.
 
   ```yaml
-  skills: { off: [dipper-101] }
+  skills: { off: [review-context] }
   ```
 
-- **In the proposed [Discover](marketplace.md#skills) design**, admins and developers switch built-in skills for the brand using the same list. A personal skill’s switch is separate and affects everyone with access to that skill.
+- **Admins and developers** can also switch built-in skills for the brand with `skill.switch`, which updates the same list. A personal skill’s switch is separate and affects everyone with access to that skill.
 - **The client's version wins.** A skill in the client repo with a built-in skill's name replaces the built-in one for that client, with nothing to switch off. `skill.preview` on a built-in name checks the client's own version, beside the built-in one it would replace. Removing that version brings the built-in one back.
 - **Built-in skills are read-only.** `skill.remove` on a built-in skill the client has no version of says to switch it off in the config instead.
 - **One source for the lists.** `skill.list`, `skill.get`, the agent's skills prompt section, the `/` menu, search, and MCP prompts all read the same catalog of built-in and client skills. Each surface lists the skills the person can run there. `skill.list` gives each skill's `kind`, `built-in` or `client`.

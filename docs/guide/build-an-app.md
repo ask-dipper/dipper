@@ -45,8 +45,8 @@ admins can edit it.
 6. [Check who can open the app](share-an-app.md). A brand-new app is visible
    only to you and your workspace’s admins until you share it.
 
-Starting without a chart? [Use an app template](app-templates.md), or choose
-**Apps → New app → Dashboard** and describe the dashboard you want in chat.
+Starting without a chart? Choose **Apps → New app → Dashboard** and describe
+the dashboard you want in chat.
 
 ## Add a dynamic summary
 
@@ -81,6 +81,12 @@ the app can read its settings.
 Each app has one shared draft. Viewers keep seeing the last published version
 until someone publishes. Publishing sends the whole draft, including other
 editors’ changes, which is why Review is worth a careful read.
+
+Before publishing, ask Dipper to check a number in the draft. For example:
+“Compare the Orders card with all regions for last week and the week before.”
+Dipper checks the card’s unrounded values against a separate calculation with
+the same dates and filters. It can report a difference or tell you what it
+couldn’t check without publishing the draft.
 
 Publishing doesn’t change who can open the app. If you have several related
 dashboards — such as orders, returns and marketing — you can also

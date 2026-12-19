@@ -22,8 +22,13 @@ import { onDemand } from "../states/on-demand.ts";
 import { LoadingLine } from "../states/skeleton.tsx";
 import { AnsweredQuestions } from "./answered.tsx";
 import type { ChatApi } from "./chat-api.ts";
+import { lastMessage } from "./chat-session.ts";
 import type { DraftPreview } from "@dipper/core/browser";
+import type { CustomAppPreview } from "@dipper/agent/browser";
 import { CubePreviewCard } from "./cube-preview.tsx";
+import { CustomPreviewCard, CustomPreviewPane, CustomPreviewProvider } from "./custom-preview.tsx";
+import { navigate } from "../navigation/router.tsx";
+import type { SandboxApi } from "../custom-app/sandbox-frame.tsx";
 import { KeyFormCard } from "./key-form.tsx";
 import { PlanCard } from "./plan.tsx";
 import { MetricPreviewCard } from "./metric-preview.tsx";
@@ -152,12 +157,16 @@ function DraftPreviewCard({ preview }: { readonly preview: DraftPreview }): Reac
   );
 }
 
-/** A card a command's result drew: a draft's preview, or a source's key form. */
-type CardRow = Extract<Row, { kind: "preview" | "cube" | "keyForm" | "plan" | "proposal" }>;
+/** A card a command's result drew: a draft's preview, a custom app preview, or a source's key form. */
+type CardRow = Extract<
+  Row,
+  { kind: "preview" | "cube" | "customPreview" | "keyForm" | "plan" | "proposal" }
+>;
 
 const isCard = (row: Row): row is CardRow =>
   row.kind === "preview" ||
   row.kind === "cube" ||
+  row.kind === "customPreview" ||
   row.kind === "keyForm" ||
   row.kind === "proposal" ||
   row.kind === "plan";
@@ -168,6 +177,8 @@ function CardView({ row, api }: { readonly row: CardRow; readonly api: CardApi }
       return <DraftPreviewCard preview={row.preview} />;
     case "cube":
       return <CubePreviewCard preview={row.preview} />;
+    case "customPreview":
+      return <CustomPreviewCard preview={row.preview} />;
     case "proposal":
       return <InlineSuggestion id={row.id} />;
     case "keyForm":
@@ -328,7 +339,9 @@ interface TranscriptProps {
 }
 
 const settingDisabled = (chat: ChatController): boolean =>
-  chat.thinking?.disabled === true || chat.speed?.disabled === true;
+  chat.thinking?.disabled === true ||
+  chat.speed?.disabled === true ||
+  chat.approval?.disabled === true;
 
 function liveReply(row: Row, view: ChatController["view"]): boolean {
   if (row.kind === "answer") {
@@ -432,6 +445,7 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
       {view.problem === undefined || view.problem === "" ? null : (
         <ProblemLine
           message={view.problem}
+          retryMessage={lastMessage(view)}
           // While the agent works, only a message that waited for it can be sent again.
           onRetry={
             (view.running && view.unsent === undefined) || settingDisabled(chat)
@@ -540,6 +554,8 @@ interface ChatPanelProps {
   readonly fresh?: number;
   /** Reference time for relative routine timestamps; stories and tests pin it. */
   readonly now?: Date | undefined;
+  /** Optional custom app sandbox API override for tests and stories. */
+  readonly sandboxApi?: SandboxApi | undefined;
 }
 
 /**
@@ -666,62 +682,150 @@ function useEdges(
   };
 }
 
-export function ChatPanel({
+function SplitBody({
+  activePreview,
+  conversationColumn,
+  sandboxApi,
+  onClosePreview,
+  onOpenFullPage,
+}: {
+  readonly activePreview: CustomAppPreview | undefined;
+  readonly conversationColumn: ReactNode;
+  readonly sandboxApi?: SandboxApi | undefined;
+  readonly onClosePreview: () => void;
+  readonly onOpenFullPage: (path: string) => void;
+}): ReactNode {
+  if (activePreview === undefined) {
+    return conversationColumn;
+  }
+  return (
+    <div className="flex min-h-0 flex-1">
+      {conversationColumn}
+      <CustomPreviewPane
+        preview={activePreview}
+        onClose={onClosePreview}
+        onOpenFullPage={onOpenFullPage}
+        {...(sandboxApi === undefined ? {} : { api: sandboxApi })}
+      />
+    </div>
+  );
+}
+
+function ConversationColumn({
+  expanded,
+  hasPreview,
+  empty,
   workbook,
-  api,
   chat,
-  onClose,
-  about,
   starters,
-  onLeave,
-  fresh = 0,
-  copyId = false,
+  queries,
+  api,
+  rows,
+  about,
+  fresh,
   now,
-}: ChatPanelProps): ReactNode {
+  onEscape,
+}: Pick<ChatPanelProps, "workbook" | "api" | "chat" | "about" | "starters" | "fresh" | "now"> & {
+  readonly expanded: boolean;
+  readonly hasPreview: boolean;
+  readonly empty: boolean;
+  readonly queries: ReturnType<typeof queriesOf>;
+  readonly rows: Row[];
+  readonly onEscape: () => void;
+}): ReactNode {
+  return (
+    <div
+      className={
+        hasPreview
+          ? "flex min-h-0 w-[440px] max-w-[45vw] shrink-0 flex-col border-r"
+          : column(expanded)
+      }
+    >
+      {empty ? (
+        <Greeting workbook={workbook} chat={chat} starters={starters} />
+      ) : (
+        <QueriesProvider value={queries}>
+          <ContextTranscript api={api} chat={chat} rows={rows} />
+        </QueriesProvider>
+      )}
+      <Composer
+        context={workbook ? <SheetContext workbook={workbook} /> : null}
+        chat={chat}
+        empty={empty}
+        about={about}
+        expanded={expanded}
+        fresh={fresh ?? 0}
+        now={now}
+        onEscape={onEscape}
+      />
+    </div>
+  );
+}
+
+function useCustomPreviewState(onCloseChat: () => void) {
+  const [active, setActive] = useState<CustomAppPreview>();
+  const clear = () => {
+    setActive(undefined);
+  };
+  const openFullPage = (path: string) => {
+    setActive(undefined);
+    onCloseChat();
+    navigate(path);
+  };
+  const value = useMemo(() => ({ active, open: setActive, close: clear }), [active]);
+  return { active, clear, openFullPage, value };
+}
+
+export function ChatPanel(props: ChatPanelProps): ReactNode {
+  const {
+    workbook,
+    api,
+    chat,
+    onClose,
+    about,
+    starters,
+    onLeave,
+    fresh = 0,
+    copyId = false,
+    now,
+    sandboxApi,
+  } = props;
   const panel = useRef<HTMLElement>(null);
-  const { expanded, onExpand } = useSize();
+  const preview = useCustomPreviewState(onClose);
+  const { expanded: baseExpanded, onExpand } = useSize();
+  const expanded = baseExpanded || preview.active !== undefined;
   const edges = useEdges(panel, expanded, workbook !== undefined, chat);
   const { rows, empty, queries } = useTranscript(chat.view);
   const { leave, onKeyDown } = useLeave(panel, expanded, onLeave);
+  const conversationColumn = (
+    <ConversationColumn
+      {...{ expanded, empty, workbook, chat, starters, queries, api, rows, about, fresh, now }}
+      hasPreview={preview.active !== undefined}
+      onEscape={leave}
+    />
+  );
   return (
     <aside
       ref={panel}
       aria-label="Ask Dipper"
       data-dipper-chat={chat.current ?? ""}
       style={edges.style}
-      // Takes the keyboard out of the ask box, so letters are G keys again.
       tabIndex={-1}
       onKeyDown={onKeyDown}
       className={cn(edges.className, "opacity-[var(--chat-opacity,1)]")}
     >
       {edges.handles}
-      <ChatHeader
-        copyId={copyId}
-        chat={chat}
-        expanded={expanded}
-        onExpand={onExpand}
-        onClose={onClose}
-      />
+      <ChatHeader {...{ copyId, chat, expanded, onExpand, onClose }} />
       <ActiveRoutineHeader routines={chat.routines} running={chat.view.running} now={now} />
-      <div className={column(expanded)}>
-        {empty ? (
-          <Greeting workbook={workbook} chat={chat} starters={starters} />
-        ) : (
-          <QueriesProvider value={queries}>
-            <ContextTranscript api={api} chat={chat} rows={rows} />
-          </QueriesProvider>
-        )}
-        <Composer
-          context={workbook ? <SheetContext workbook={workbook} /> : null}
-          chat={chat}
-          empty={empty}
-          about={about}
-          expanded={expanded}
-          fresh={fresh}
-          now={now}
-          onEscape={leave}
+      <CustomPreviewProvider value={preview.value}>
+        <SplitBody
+          activePreview={preview.active}
+          conversationColumn={conversationColumn}
+          sandboxApi={sandboxApi}
+          onClosePreview={preview.clear}
+          onOpenFullPage={preview.openFullPage}
         />
-      </div>
+      </CustomPreviewProvider>
     </aside>
   );
 }

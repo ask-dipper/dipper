@@ -1,5 +1,5 @@
 import Type, { type Static } from "typebox";
-import { Audience } from "../discover/share-schema.ts";
+import { Audience } from "../library/share-schema.ts";
 import { strict } from "../strict.ts";
 
 export const noteTypes = [

@@ -9,9 +9,11 @@ import { guidePage, guidePages } from "./pages.ts";
 const viewer = findPerson("people:\n  - { email: sam@acme.com, role: viewer }\n", "sam@acme.com");
 
 describe("the guide's pages", () => {
-  it("includes the Discover and Context guides", async () => {
+  it("keeps Context available without links to retired catalogue guides", async () => {
     const names = (await guidePages()).map(({ name }) => name);
-    expect(names).toContain("discover");
+    for (const page of ["discover", "app-templates", "questions", "collections", "examples"]) {
+      expect(names).not.toContain(page);
+    }
     expect(names).toContain("context");
   });
 

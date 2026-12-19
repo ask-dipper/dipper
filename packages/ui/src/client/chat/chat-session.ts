@@ -5,6 +5,7 @@ import type {
   Answer,
   ChatStatus,
   PageContext,
+  ApprovalMode,
   Speed,
   ThinkingLevel,
   ThinkingOptions,
@@ -15,6 +16,7 @@ import { readKept, writeKept } from "../browser/stored.ts";
 import type {
   ModelControl,
   RoutineController,
+  ApprovalControl,
   SpeedControl,
   ThinkingControl,
 } from "./chat-controller.ts";
@@ -27,6 +29,7 @@ import {
 } from "./state.ts";
 
 import { ChatRoutines } from "./chat-routines.ts";
+import { piChoices } from "./pi-models.ts";
 import {
   watchConversation,
   type ConversationEffects,
@@ -59,6 +62,7 @@ interface ChatSessionSnapshot {
   readonly speed: SpeedControl | undefined;
   readonly model: ModelControl | undefined;
   readonly thinking: ThinkingControl | undefined;
+  readonly approval: ApprovalControl | undefined;
   readonly routines: RoutineController;
   readonly retry: (() => void) | undefined;
 }
@@ -89,18 +93,17 @@ interface FirstSend {
 
 const refused = (error: unknown): boolean => hasCode(error, "conflict");
 
-function sameSelection(a: Message["preview"], b: Message["preview"]) {
+function sameSelection(a: Message["working"], b: Message["working"]) {
   return a?.id === b?.id && a?.version === b?.version;
 }
 const isAgain = (
   before: Unsent,
   conversation: string | undefined,
-  { text, images, files, bar, node, withoutNote, preview, working }: Message,
+  { text, images, files, bar, node, withoutNote, working }: Message,
 ): before is NonNullable<Unsent> =>
   before !== undefined &&
   before.conversation === conversation &&
   before.message.withoutNote === withoutNote &&
-  sameSelection(before.message.preview, preview) &&
   sameSelection(before.message.working, working) &&
   before.message.text === text &&
   before.message.images === images &&
@@ -121,17 +124,21 @@ async function whenOpen(opened: Promise<undefined>): Promise<void> {
 }
 
 function createOptionsOf(
-  speed: Speed,
-  thinking: ThinkingLevel | undefined,
+  view: ChatView,
   fresh: boolean,
-): { readonly speed?: Speed; readonly thinking?: ThinkingLevel } | undefined {
-  if (fresh || (speed === "standard" && thinking === undefined)) {
-    return undefined;
-  }
-  return {
+  modelDefault: ThinkingLevel | undefined,
+):
+  | { readonly speed?: Speed; readonly thinking?: ThinkingLevel; readonly approval?: ApprovalMode }
+  | undefined {
+  // A fresh chat ignores what the last one was set to. An approval mode left out starts the
+  // conversation in the workspace's own default.
+  const { speed = "standard", thinking = modelDefault, approval } = fresh ? {} : view;
+  const options = {
     ...(speed === "standard" ? {} : { speed }),
     ...(thinking === undefined ? {} : { thinking }),
+    ...(approval === undefined ? {} : { approval }),
   };
+  return Object.keys(options).length === 0 ? undefined : options;
 }
 
 function historyPersonMessage(history: ChatView["history"]): Message | undefined {
@@ -148,7 +155,7 @@ function historyPersonMessage(history: ChatView["history"]): Message | undefined
   };
 }
 
-function lastMessage(
+export function lastMessage(
   view: Pick<ChatView, "unsent" | "sent" | "settled" | "history">,
 ): Message | undefined {
   if (view.settled.length > 0) {
@@ -218,6 +225,8 @@ class SessionState {
   preferred: string | undefined;
   thinkingDefaults: ThinkingOptions | undefined = undefined;
   thinkingSaving = false;
+  approvalDefaults: ChatStatus["approvals"] = undefined;
+  approvalSaving = false;
 
   readonly routines: ChatRoutines;
 
@@ -234,6 +243,7 @@ class SessionState {
   readonly retryAction: () => void;
   readonly cycleSpeed: () => void;
   readonly selectThinking: (next: ThinkingLevel) => void;
+  readonly selectApproval: (next: ApprovalMode) => void;
   constructor({ api, refreshConversations = () => undefined, host = {} }: ChatSessionOptions) {
     this.api = api;
     this.refreshConversations = refreshConversations;
@@ -278,6 +288,9 @@ class SessionState {
       if (active !== undefined && next !== active.level) {
         this.applyThinking(next);
       }
+    };
+    this.selectApproval = (next) => {
+      this.applyApproval(next);
     };
     this.routines = new ChatRoutines({
       api,
@@ -354,7 +367,7 @@ class SessionState {
     }
     return {
       id,
-      choices: this.models.map((item) => item.id),
+      choices: this.models,
       disabled: locked,
       select: (next) => {
         const choice = this.models?.find((item) => item.id === next);
@@ -397,6 +410,15 @@ class SessionState {
             disabled: this.thinkingSaving || this.view.starting === true,
             select: this.selectThinking,
           };
+    const chosen = this.activeApproval();
+    const approval: ApprovalControl | undefined =
+      chosen === undefined
+        ? undefined
+        : {
+            ...chosen,
+            disabled: this.approvalSaving || this.view.starting === true,
+            select: this.selectApproval,
+          };
     const routines = this.routines.snapshot(current);
     const retry =
       this.view.canResend === true && lastMessage(this.view) !== undefined
@@ -408,9 +430,23 @@ class SessionState {
       speed,
       model: this.modelControl(),
       thinking,
+      approval,
       routines,
       retry,
     };
+  }
+
+  /**
+   * The mode in force and the modes to offer: the shown conversation's, or a new conversation's
+   * before it exists, which starts in the workspace's default unless the person picked another.
+   */
+  private activeApproval():
+    { readonly mode: ApprovalMode; readonly modes: readonly ApprovalMode[] } | undefined {
+    const { conversation, approval, approvals } = this.view;
+    const defaults = this.approvalDefaults;
+    const mode = approval ?? (conversation === undefined ? defaults?.default : undefined);
+    const modes = (conversation === undefined ? undefined : approvals) ?? defaults?.modes;
+    return mode === undefined || modes === undefined ? undefined : { mode, modes };
   }
 
   /** The speeds to offer: the shown conversation's, or a new conversation's before it exists. */
@@ -427,10 +463,14 @@ class SessionState {
     });
     if (this.api.models) {
       void settle(this.api.models()).then((read) => {
-        if (this.disposed || read.state !== "loaded" || !read.value || read.value.length === 0) {
+        if (this.disposed || read.state !== "loaded" || !read.value) {
           return;
         }
-        this.models = read.value;
+        const choices = piChoices(read.value);
+        if (choices.length === 0) {
+          return;
+        }
+        this.models = choices;
         const saved = readKept("dipper.pi-model");
         const choice = this.models.find((item) => item.id === saved) ?? this.models[0];
         this.preferred = choice?.id;
@@ -438,6 +478,12 @@ class SessionState {
         this.emit();
       });
     }
+    void settle(this.api.approvals()).then((read) => {
+      if (!this.disposed && read.state === "loaded") {
+        this.approvalDefaults = read.value;
+        this.emit();
+      }
+    });
     void settle(this.api.thinking()).then((read) => {
       if (!this.disposed && !this.models && read.state === "loaded") {
         this.thinkingDefaults = read.value;
@@ -545,8 +591,12 @@ class SessionState {
     }
     const attempt: FirstSend = {};
     this.pendingFirst = attempt;
-    const settings = createOptionsOf(this.view.speed ?? "standard", this.view.thinking, fresh);
     const model = this.preferred;
+    const settings = createOptionsOf(
+      this.view,
+      fresh,
+      model !== undefined ? this.thinkingDefaults?.default : undefined,
+    );
     const createOptions = model !== undefined ? { ...settings, model } : settings;
     this.dispatch({ type: "sent", submission, starting: true });
     let id: string;
@@ -698,6 +748,8 @@ class SessionState {
     void spec
       .save(conversation, next)
       .then(saved, (error: unknown) => {
+        // The save may have landed, or another tab may have changed the setting: show what holds.
+        this.readCurrent(conversation);
         this.dispatch({
           type: "failed",
           conversation,
@@ -722,6 +774,25 @@ class SessionState {
         isSaving: () => this.speedSaving,
         setSaving: (saving) => {
           this.speedSaving = saving;
+        },
+      },
+      next,
+    );
+  }
+
+  private applyApproval(next: ApprovalMode): void {
+    const active = this.activeApproval();
+    if (active === undefined || next === active.mode || !active.modes.includes(next)) {
+      return;
+    }
+    this.applySetting(
+      {
+        label: "the approval mode",
+        save: this.api.setApproval,
+        actionOf: (conversation, approval) => ({ type: "approval", conversation, approval }),
+        isSaving: () => this.approvalSaving,
+        setSaving: (saving) => {
+          this.approvalSaving = saving;
         },
       },
       next,

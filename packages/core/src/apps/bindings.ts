@@ -1,6 +1,9 @@
 // References between an app's parts: datasets read inputs, and components read datasets.
 import {
   filterLeaves,
+  acceptsSegments,
+  segmentOptions,
+  Member,
   derivedProblems,
   readsDateRange,
   boundOf,
@@ -20,10 +23,13 @@ import {
   groupedOf,
   readsDataset,
 } from "@dipper/contracts";
+import { Value } from "typebox/value";
 import type { Weekday } from "../dates/calendar.ts";
 import { dateRangeProblems } from "../dates/expression.ts";
 import { driverTreeProblems } from "./driver-tree-bindings.ts";
 import { unbucketable } from "./sparkline.ts";
+import { operatorProtected } from "./filter-sources.ts";
+import { settingProblems } from "./filter-rule.ts";
 import { placedComponents } from "./tree.ts";
 import { compareProblems } from "./kpi-compare.ts";
 import { sparklineProblems } from "./sparkline.ts";
@@ -32,7 +38,12 @@ export function bindingProblems(app: App, weekStart: Weekday): string[] {
   const inputs = app.inputs ?? {};
   const datasets = app.datasets ?? {};
   return [
-    ...Object.entries(inputs).flatMap(([name, input]) => inputProblems(name, input, weekStart)),
+    ...Object.entries(inputs).flatMap(([name, input]) => [
+      ...inputProblems(name, input, weekStart),
+      ...(input.rule && operatorProtected(app, name)
+        ? [`Input ${name} cannot change operators inside SQL or grouped restrictions.`]
+        : []),
+    ]),
     ...Object.entries(datasets).flatMap(([name, dataset]) => [
       ...nameProblems("Dataset", name),
       ...(isDerived(dataset)
@@ -75,7 +86,11 @@ function nameProblems(kind: string, name: string): string[] {
 }
 
 function inputProblems(name: string, input: Input, weekStart: Weekday): string[] {
-  const problems = nameProblems("Input", name);
+  const problems = [...nameProblems("Input", name), ...settingProblems(name, input)];
+  const options = segmentOptions(input);
+  if (options !== undefined) {
+    problems.push(...segmentOptionsProblems(name, options));
+  }
   if (input.type === "date_range" && input.default !== undefined) {
     problems.push(...dateRangeProblems(input.default, weekStart).map((p) => `Input ${name}: ${p}`));
   }
@@ -88,6 +103,32 @@ function inputProblems(name: string, input: Input, weekStart: Weekday): string[]
     }
   }
   return problems;
+}
+
+function segmentOptionsProblems(name: string, options: string[]): string[] {
+  if (
+    !options.every((option) => Value.Check(Member, option)) ||
+    new Set(options.map((option) => option.split(".")[0])).size !== 1
+  ) {
+    return [`Input ${name} needs a list of named segments from one cube.`];
+  }
+  return [];
+}
+
+function segmentProblems(
+  name: string,
+  dataset: CubeDataset,
+  inputs: Readonly<Record<string, Input>>,
+): string[] {
+  return (dataset.segmentInputs ?? []).flatMap((ref) => {
+    const options = segmentOptions(inputs[ref.slice(1)]);
+    if (options === undefined) {
+      return [`Dataset ${name} needs a segment selection for ${ref}.`];
+    }
+    return options.every((member) => acceptsSegments(dataset, member))
+      ? []
+      : [`Dataset ${name} must read the same cube as ${ref} directly.`];
+  });
 }
 
 /** A derived dataset's comparison comes from the dates of the datasets it reads. */
@@ -114,6 +155,7 @@ function datasetProblems(
   }
   return [
     ...problems,
+    ...segmentProblems(name, dataset, inputs),
     ...dateProblems(name, dataset, inputs),
     ...filterProblems(name, dataset, inputs),
   ];
@@ -165,6 +207,9 @@ function valueProblem(
     return "doesn't name an input";
   }
   const input = Object.hasOwn(inputs, ref.name) ? inputs[ref.name] : undefined;
+  if (segmentOptions(input) !== undefined) {
+    return "belongs in segmentInputs";
+  }
   if (
     input?.type === "select" &&
     input.multiple === true &&

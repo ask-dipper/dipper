@@ -12,7 +12,7 @@ const SKILLS = [
     kind: "client" as const,
     description: "Last week against the week before.",
   },
-  { name: "why-did-this-change", kind: "built-in" as const, description: "Why a number moved." },
+  { name: "change-brief", kind: "client" as const, description: "Why a number moved." },
 ];
 
 function show() {
@@ -36,10 +36,10 @@ test("a / lists the skills by title with what each does, narrowed by what is typ
   typeIn(box, "/");
   expect(options()).toEqual([
     "Weekly review/weekly-reviewLast week against the week before.",
-    "Why did this change/why-did-this-changeWhy a number moved.",
+    "Change brief/change-briefWhy a number moved.",
   ]);
-  typeIn(box, "/why");
-  expect(options()).toEqual(["Why did this change/why-did-this-changeWhy a number moved."]);
+  typeIn(box, "/change");
+  expect(options()).toEqual(["Change brief/change-briefWhy a number moved."]);
 });
 
 test("Enter runs the skill the arrow keys are on", () => {
@@ -47,7 +47,7 @@ test("Enter runs the skill the arrow keys are on", () => {
   typeIn(box, "/");
   fireEvent.keyDown(box, { key: "ArrowDown" });
   fireEvent.keyDown(box, { key: "Enter" });
-  expect(onSend).toHaveBeenCalledWith({ text: "/why-did-this-change" });
+  expect(onSend).toHaveBeenCalledWith({ text: "/change-brief" });
   expect(box.textContent).toBe("");
   expect(screen.queryByRole("listbox")).toBeNull();
 });
@@ -60,15 +60,13 @@ test("Tab puts the skill in the box as a chip, and what is typed after it is sen
   expect(onSend).not.toHaveBeenCalled();
   expect(screen.queryByRole("listbox")).toBeNull();
   await waitFor(() => {
-    expect(box.querySelector('[data-skill="why-did-this-change"]')?.textContent).toBe(
-      "Why did this change",
-    );
+    expect(box.querySelector('[data-skill="change-brief"]')?.textContent).toBe("Change brief");
   });
   typeAfter(box, "returns last week");
   fireEvent.keyDown(box, { key: "Enter" });
   expect(onSend).toHaveBeenCalledWith({
     typed: "returns last week",
-    text: "/why-did-this-change returns last week",
+    text: "/change-brief returns last week",
   });
 });
 
@@ -120,9 +118,7 @@ test("the arrow keys bring the skill they are on into view", () => {
   const { box } = show();
   typeIn(box, "/");
   fireEvent.keyDown(box, { key: "ArrowDown" });
-  expect(into.mock.contexts.at(-1)).toBe(
-    screen.getByRole("option", { name: /Why did this change/ }),
-  );
+  expect(into.mock.contexts.at(-1)).toBe(screen.getByRole("option", { name: /Change brief/ }));
   expect(into).toHaveBeenLastCalledWith({ block: "nearest" });
   const list = screen.getByRole("listbox", { name: "Skills" });
   list.scrollTop = 40;

@@ -1,0 +1,97 @@
+# A made-up Document app over Acme's starter definitions, showcasing live prose, inline metrics,
+# and governed charts in one file.
+id: monthly-review
+title: Monthly business review
+icon: file-text
+color: sky
+access: { visibility: workspace }
+inputs:
+  range:
+    type: date_range
+    label: Dates
+    default: { operator: in_last, count: 1, unit: month, completed: true, compare: previous_period }
+  channel:
+    type: select
+    label: Channel
+    options: [web, pos]
+datasets:
+  totals:
+    measures: [sales.net_revenue]
+    timeDimension: { dimension: sales.happened_at, dateRange: $range }
+    filters: [{ member: sales.sales_channel, operator: equals, values: [$channel] }]
+    compare: true
+  orders:
+    measures: [orders.count, orders.average_order_value]
+    timeDimension: { dimension: orders.ordered_at, dateRange: $range }
+    filters: [{ member: orders.sales_channel, operator: equals, values: [$channel] }]
+    compare: true
+  revenue_weekly:
+    measures: [sales.net_revenue]
+    timeDimension: { dimension: sales.happened_at, granularity: week, dateRange: $range }
+    filters: [{ member: sales.sales_channel, operator: equals, values: [$channel] }]
+    compare: true
+  by_channel:
+    measures: [sales.net_revenue, sales.refunds]
+    dimensions: [sales.sales_channel]
+    timeDimension: { dimension: sales.happened_at, dateRange: $range }
+    order: [[sales.net_revenue, desc]]
+document:
+  blocks:
+    - id: intro
+      type: text
+      text: >-
+        **Net revenue** reached {{metric:totals:sales.net_revenue}} across
+        {{metric:orders:orders.count}} orders, with an average order value of
+        {{metric:orders:orders.average_order_value}}. Adjust the filters above to slice this review
+        by date range or channel.
+    - id: h_trend
+      type: heading
+      level: 2
+      text: Revenue trend
+    - id: rev_block
+      type: component
+      component:
+        id: rev_trend
+        type: line
+        title: Weekly net revenue
+        dataset: revenue_weekly
+        x: sales.happened_at
+        y: [sales.net_revenue]
+      aside: >-
+        Net revenue counts each sale on the day of its order and each return on the day it was
+        processed, in New York time.
+    - id: h_channels
+      type: heading
+      level: 2
+      text: Channel mix
+    - id: channel_block
+      type: component
+      component:
+        id: channels
+        type: table
+        title: Net revenue and refunds by channel
+        dataset: by_channel
+      aside: Online storefront volume continues to lead total net revenue while POS refunds stay low.
+    - id: sep
+      type: divider
+    - id: h_next
+      type: heading
+      level: 2
+      text: Next month's focus
+    - id: b_one
+      type: bullet
+      text: Review weekly promo lift alongside **refund rate** on core SKUs.
+    - id: b_two
+      type: bullet
+      text: Confirm restock timing for top-selling categories before the next campaign.
+    - id: h_actions
+      type: heading
+      level: 3
+      text: Action items
+    - id: n_one
+      type: numbered
+      text: Share channel targets with storefront and retail leads.
+    - id: n_two
+      type: numbered
+      text: Update the next monthly review draft once the period closes.
+layout: []

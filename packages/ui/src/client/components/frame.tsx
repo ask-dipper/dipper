@@ -9,6 +9,8 @@ import { CardTitle } from "./edit/card-title.tsx";
 import { CardMenu } from "./edit/menu.tsx";
 import { useEdit } from "../data/app-edit.ts";
 import { usePage } from "../page.ts";
+import { CardMapping } from "../inputs/card-mapping.tsx";
+import { CardFilters, useFilterHighlight } from "../inputs/coverage.tsx";
 import { CardActions } from "./card-actions.tsx";
 
 const CUT_NOTICE = `Showing the first ${formatCount(ROW_LIMIT)} rows. Download the CSV for all of them.`;
@@ -106,6 +108,7 @@ function Bar({ id, title, dataset, metric, status, look }: BarProps): ReactNode 
       {look === LOOK.bare ? null : <Heading id={id} title={title} metric={metric} />}
       <div data-no-drag className={look.actions}>
         {status}
+        <CardFilters id={id} title={title ?? id} />
         {editing ? null : <CardActions id={id} title={title} dataset={dataset} />}
       </div>
     </header>
@@ -121,11 +124,13 @@ function lookOf({ bare, briefing }: FrameProps): typeof LOOK.titled {
 export function Frame(props: FrameProps): ReactNode {
   const { id, title, dataset, metric, status, gap, children } = props;
   const { datasets, changed } = usePage();
+  const highlighted = useFilterHighlight(id);
   const look = lookOf(props);
   const load = dataset === undefined ? undefined : datasets.get(dataset);
   const card = (
     <section
       data-component={id}
+      data-filtered={highlighted}
       // A component the draft on the page changed draws a ring, and nothing inside the card, so
       // the card lays out as it will once published.
       data-changed={changed?.has(id) === true ? true : undefined}
@@ -133,11 +138,13 @@ export function Frame(props: FrameProps): ReactNode {
       aria-busy={load?.state === "loading" ? true : undefined}
       // The chat marks the component the agent points at (chat/point.tsx), which draws a ring.
       // Nothing is wider than the box: a long title wraps, and a wide table scrolls inside it.
-      className={`group relative grid h-full min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] ${look.rows} gap-2 overflow-hidden rounded-card bg-card p-4 shadow-card text-card-foreground transition-shadow data-[changed]:ring-2 data-[changed]:ring-warning data-[pointed]:ring-2 data-[pointed]:ring-brand data-[gap]:outline-[1.5px] data-[gap]:-outline-offset-[1.5px] data-[gap]:outline-warning data-[gap]:outline-dashed`}
+      className={`group data-[filtered=true]:ring-1 data-[filtered=true]:ring-line-strong data-[filtered=false]:opacity-50 relative grid h-full min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] ${look.rows} gap-2 overflow-hidden rounded-card bg-card p-4 shadow-card text-card-foreground transition-shadow data-[changed]:ring-2 data-[changed]:ring-warning data-[pointed]:ring-2 data-[pointed]:ring-brand data-[gap]:outline-[1.5px] data-[gap]:-outline-offset-[1.5px] data-[gap]:outline-warning data-[gap]:outline-dashed`}
     >
       <Bar id={id} title={title} dataset={dataset} metric={metric} status={status} look={look} />
       <div className="flex min-h-0 min-w-0 flex-col gap-2">
-        <div className="relative min-h-0 min-w-0 flex-1">{children}</div>
+        <CardMapping id={id} title={menuTitle(props)}>
+          <div className="relative min-h-0 min-w-0 flex-1">{children}</div>
+        </CardMapping>
         {load !== undefined && isCut(load) ? <p>{CUT_NOTICE}</p> : null}
       </div>
     </section>

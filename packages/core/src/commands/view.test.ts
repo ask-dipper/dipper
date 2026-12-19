@@ -48,6 +48,17 @@ async function open(input: Record<string, unknown>, context = as("sam@acme.com")
 }
 
 describe("view.open", () => {
+  it("opens Context directly and rejects the retired catalogue page", async () => {
+    expect(await open({ page: "context" })).toMatchObject({
+      ok: true,
+      result: { path: "/context" },
+    });
+    expect(await open({ page: "discover" })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+  });
+
   it("opens an app with input values in its address, and a full link where Dipper knows it", async () => {
     const inputs = { channel: "web", range: { operator: "in_current", unit: "quarter" } };
     const search = new URLSearchParams({ range: JSON.stringify(inputs.range), channel: "web" });

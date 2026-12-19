@@ -275,16 +275,16 @@ failed-app-open-recovery:
 
 find-change-playbook:
   difficulty: easy
-  ideal: "Use why-did-this-change with the movement to investigate. It checks how unusual the change is, events and relevant breakdowns; it is not the whole weekly review."
+  ideal: "Ask Dipper directly why a metric changed, with the movement and period. It checks unusual changes, events and relevant breakdowns. No separate skill is needed."
   questions:
-    - "Does it recommend the focused why-did-this-change skill rather than just weekly-review?"
-    - "Does it identify what to supply or how the skill investigates a change?"
+    - "Does it suggest asking directly without inventing a built-in skill?"
+    - "Does it identify what to supply or how Dipper investigates a change?"
 
 find-skills:
   difficulty: medium
-  ideal: "Available skills: dipper-101 for onboarding, my-data for accessible data, promotion-recap for event comparisons, returns-check for return-rate changes, review-context for Context health, weekly-review for weekly business results and why-did-this-change for investigating movements. A tool call is not needed if the list is visible."
+  ideal: "Available skills: promotion-recap for event comparisons, returns-check for return-rate changes, review-context for Context health and weekly-review for weekly business results. A tool call is not needed if the list is visible."
   questions:
-    - "Does the response include all seven available skills, including review-context, without invented ones?"
+    - "Does the response include all four available skills, including review-context, without invented ones?"
     - "Does it accurately describe what each listed skill does?"
 
 fiscal-calendar:
@@ -402,7 +402,7 @@ growth-beyond-web:
 
 help-topics:
   difficulty: hard
-  ideal: "Available guide topics (33, excluding developer-only articles): Understand roles and access; Set an email alert; Investigate a change in sales; Use an app template; Ask your first question; Create and publish a dashboard; Choose a chart; Choose how much Dipper thinks; Start a collection; Review Context health; Keep and verify notes in Context; Find and save work in Discover; Record events and brand context; Try a routine or alert; Connect Dipper to Claude or ChatGPT; Check how fresh your data is; Pin metrics to Home; How Dipper builds a pipeline; Group apps into a hub; Check what a metric counts; Save and share a question; Schedule a routine in chat; Runs and the queue; Share a dashboard; Set up Shopify sales; Sign in to Dipper; Write and share a skill; Follow a number to its source; Work with a spreadsheet; Read and filter an app; Welcome to Dipper; Resume an unfinished investigation; Manage workspace settings. Grouping is fine."
+  ideal: "Available guide topics (27, excluding developer-only articles): Understand roles and access; Set an email alert; Investigate a change in sales; Ask your first question; Create and publish a dashboard; Choose a chart; Choose how much Dipper thinks; Review Context health; Keep and verify notes in Context; Record events and brand context; Connect Dipper to Claude or ChatGPT; Check how fresh your data is; Pin metrics to Home; How Dipper builds a pipeline; Group apps into a hub; Check what a metric counts; Schedule a routine in chat; Runs and the queue; Share a dashboard; Sign in to Dipper; Write and share a skill; Follow a number to its source; Work with a spreadsheet; Read and filter an app; Welcome to Dipper; Resume an unfinished investigation; Manage workspace settings. Grouping is fine."
   questions:
     - "Does it convey the available breadth of guide topics rather than a few search hits or instructions to search?"
     - "Does it cover the accessible topics accurately, without presenting developer-only entries as available?"

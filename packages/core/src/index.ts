@@ -6,8 +6,6 @@ export {
   SuggestionId,
   type Approval as NoteApproval,
 } from "./notes/suggestion-schema.ts";
-export { requestSummary } from "./discover/requests.ts";
-export { Launch, Versioned as DiscoverSelection } from "./discover/share-schema.ts";
 export type { OverviewWriter } from "./notes/writer.ts";
 export type { SummaryWriter } from "./apps/summary-writer.ts";
 export { Sources, Source, Lookup as NoteLookup } from "./notes/evidence-schema.ts";
@@ -32,6 +30,7 @@ export {
   type Role,
 } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
+export { agentGuidesFor } from "./guide/agent.ts";
 export { builds, guidePages, type GuidePage } from "./guide/pages.ts";
 export { readAccessFile } from "./access/file.ts";
 export { calendarCubeText } from "./cubes/calendar-file.ts";
@@ -46,7 +45,13 @@ export {
   type AuthConfig,
   type Config,
 } from "./config.ts";
-export { contextFor, isTimeZone, pagesUrlOf, readClientConfig } from "./context.ts";
+export {
+  DEFAULT_PRIMARY_MODEL,
+  contextFor,
+  isTimeZone,
+  pagesUrlOf,
+  readClientConfig,
+} from "./context.ts";
 export { ownerContext } from "./schedule/owner.ts";
 export { historyTrimBuildPass } from "./history-trim-builds.ts";
 export {
@@ -100,6 +105,13 @@ export {
   unreadVersion,
 } from "./commands/approvals.ts";
 export { CommandError } from "./errors.ts";
+export { sandboxFrameCsp } from "./apps/custom/bundle.ts";
+export { CustomBundleResult } from "./apps/custom/schema.ts";
+export type {
+  CustomBundleInput,
+  CustomBundleOutput,
+  CustomBundler,
+} from "./apps/custom/bundler.ts";
 export { JoinInput } from "./commands/cube-joins.ts";
 export {
   COMMAND_GROUPS,
@@ -142,7 +154,7 @@ export {
 export type { Invite, Invites } from "./access/invites.ts";
 export type { TokenDays, TokenInfo, TokenStore } from "./access/tokens.ts";
 export type { Skill } from "./skills/file.ts";
-export { skillsFor } from "./skills/repo.ts";
+export { savedRoutineSkill, skillsFor } from "./skills/repo.ts";
 export { skillAnswers } from "./skills/summary.ts";
 export { validateRepo } from "./validate-repo.ts";
 export type { WebReader } from "./web/reader.ts";

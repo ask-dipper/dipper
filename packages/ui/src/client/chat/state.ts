@@ -11,6 +11,7 @@ import {
   type FollowedRun,
   type HistoryItem,
   type OpenQuestions,
+  type ApprovalMode,
   type Speed,
   type ThinkingLevel,
   type ToolDisplay,
@@ -48,6 +49,9 @@ export interface ChatView {
   readonly model?: string | undefined;
   readonly thinking?: ThinkingLevel | undefined;
   readonly thinkingLevels?: readonly ThinkingLevel[] | undefined;
+  /** How the conversation's writes are approved, and the modes it can have. */
+  readonly approval?: ApprovalMode | undefined;
+  readonly approvals?: readonly ApprovalMode[] | undefined;
   readonly history: readonly HistoryItem[];
   /** The runs Dipper waits on for this conversation (concept/chat.md#a-followed-run). */
   readonly following?: readonly FollowedRun[] | undefined;
@@ -89,6 +93,8 @@ type Detail = Pick<
   | "thinking"
   | "model"
   | "thinkingLevels"
+  | "approval"
+  | "approvals"
   | "following"
 >;
 
@@ -104,6 +110,11 @@ export type ChatAction =
       readonly type: "thinking";
       readonly conversation: string | undefined;
       readonly thinking: ThinkingLevel;
+    }
+  | {
+      readonly type: "approval";
+      readonly conversation: string | undefined;
+      readonly approval: ApprovalMode;
     }
   | { readonly type: "event"; readonly event: StreamEvent }
   | { readonly type: "sent"; readonly submission: Submitted; readonly starting?: true }
@@ -282,6 +293,7 @@ function withEvent(view: ChatView, event: StreamEvent): ChatView {
 
 function withDetail(view: ChatView, detail: Detail) {
   const { history, questions, speed, speeds, model, thinking, thinkingLevels, following } = detail;
+  const { approval, approvals } = detail;
   const saved = new Set(
     history.flatMap((item) =>
       item.type === "person" && item.requestId !== undefined ? [item.requestId] : [],
@@ -320,6 +332,8 @@ function withDetail(view: ChatView, detail: Detail) {
     model,
     thinking,
     thinkingLevels,
+    approval,
+    approvals,
     following,
     asked: view.asked === true || questions.length > 0,
     settled: [],
@@ -346,6 +360,7 @@ const isStale = (view: ChatView, action: ChatAction): boolean =>
     action.type === "failed" ||
     action.type === "speed" ||
     action.type === "thinking" ||
+    action.type === "approval" ||
     action.type === "answered") &&
   action.conversation !== view.conversation;
 
@@ -422,15 +437,18 @@ function isSendChange(action: ChatAction): action is SendChange {
   return SEND_CHANGES.has(action.type);
 }
 
-type SettingChange = Extract<ChatAction, { type: "speed" | "thinking" }>;
+type SettingChange = Extract<ChatAction, { type: "speed" | "thinking" | "approval" }>;
 
-const SETTING_CHANGES = new Set<ChatAction["type"]>(["speed", "thinking"]);
+const SETTING_CHANGES = new Set<ChatAction["type"]>(["speed", "thinking", "approval"]);
 
 function isSettingChange(action: ChatAction): action is SettingChange {
   return SETTING_CHANGES.has(action.type);
 }
 
 function settingState(view: ChatView, action: SettingChange): ChatView {
+  if (action.type === "approval") {
+    return { ...view, approval: action.approval };
+  }
   return action.type === "speed"
     ? { ...view, speed: action.speed }
     : { ...view, thinking: action.thinking };

@@ -11,7 +11,7 @@ import {
   gesture,
 } from "./composer.ts";
 import { record, relay, workspaceRead } from "./relay.ts";
-import { developerTabs, worker, acceptPage, nativePort, closeDeveloperTab } from "./worker.ts";
+import { developerTabs, worker, acceptPage, nativePort, tabBinding } from "./worker.ts";
 
 export function extensionFiles(
   origin: string,
@@ -43,7 +43,7 @@ export function extensionFiles(
     "manifest.json": JSON.stringify(manifest, null, 2),
     "page.js": `(${connectPage.toString()})(${site},${pageRequests.toString()},${connectEvents.toString()},${record.toString()});`,
     "relay.js": `(${relay.toString()})(${site},${record.toString()},${workspaceRead.toString()},${composerSends.toString()},${composerText.toString()},${clickAction.toString()},${editorAction.toString()},${attached.toString()},${gesture.toString()});`,
-    "worker.js": `(${worker.toString()})(${site},${JSON.stringify(host)},${record.toString()},${developerTabs.toString()},${acceptPage.toString()},${frames.toString()},${nativePort.toString()},${closeDeveloperTab.toString()});`,
+    "worker.js": `(${worker.toString()})(${site},${JSON.stringify(host)},${record.toString()},${developerTabs.toString()},${acceptPage.toString()},${frames.toString()},${nativePort.toString()},${tabBinding.toString()});`,
     "start.html": '<!doctype html><title>Opening Dipper Pi</title><script src="start.js"></script>',
     "start.js": 'chrome.runtime.sendMessage("start");',
   };

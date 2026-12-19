@@ -49,14 +49,37 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/apps");
 });
 
-test("New app offers Dashboard, Spreadsheet, and Driver tree instead of a separate spreadsheet button", async () => {
+test("New app offers Dashboard, Document, Spreadsheet, Driver tree, and Custom app instead of a separate spreadsheet button", async () => {
   const page = chat();
   await show(MAYA, page);
   expect(screen.queryByRole("button", { name: "New spreadsheet" })).toBeNull();
   openNewAppMenu();
   expect(await screen.findByRole("menuitem", { name: /^Dashboard\b/ })).toBeDefined();
+  expect(screen.getByRole("menuitem", { name: /^Document\b/ })).toBeDefined();
   expect(screen.getByRole("menuitem", { name: /^Spreadsheet\b/ })).toBeDefined();
   expect(screen.getByRole("menuitem", { name: /^Driver tree\b/ })).toBeDefined();
+  expect(screen.getByRole("menuitem", { name: /^Custom app\b/ })).toBeDefined();
+});
+
+test("New app → Custom app asks the agent for a custom app in chat", async () => {
+  const page = chat();
+  await show(MAYA, page);
+  openNewAppMenu();
+  fireEvent.click(await screen.findByRole("menuitem", { name: /^Custom app\b/ }));
+  expect(page.ask).toHaveBeenCalledWith({
+    text: "I'd like to make a new custom app. Ask me what tool I want to build and what data or records it should use.",
+  });
+});
+
+test("lists custom apps with a Custom app badge on the Apps page", async () => {
+  await show(MAYA, chat(), {
+    listApps: loaded([
+      appSummary("daily-pulse", "Daily pulse"),
+      appSummary("retention-crm", "Retention CRM", { customRuntime: "v1" }),
+    ]),
+  });
+  expect(screen.getByText("Retention CRM")).toBeDefined();
+  expect(screen.getByText("Custom app")).toBeDefined();
 });
 
 test("New app → Dashboard asks the agent for a dashboard in chat", async () => {
@@ -105,14 +128,58 @@ test("New app → Spreadsheet opens the spreadsheet dialog and creates a workboo
   );
 });
 
-test("a viewer, who can't create an app, has no New app or New spreadsheet", async () => {
+test("New app → Document opens the document dialog and creates a document draft", async () => {
+  const createDocument = vi.fn(async (app: string) =>
+    Promise.resolve({
+      id: app,
+      version: 0,
+      published: false,
+      app: null,
+      changes: [],
+      changed: [],
+      drift: false,
+      problems: [],
+      createdAt: "2026-12-18T18:00:00.000Z",
+      createdBy: "maya@acme.com",
+      updatedAt: "2026-12-18T18:00:00.000Z",
+      can: {
+        edit: true,
+        setVisibility: true,
+        setOwner: true,
+        lock: true,
+        archive: true,
+        restore: true,
+      },
+      path: "/apps/march-review",
+      next: { command: "app.draft.get" as const, input: { app } },
+    }),
+  );
+  await show(MAYA, chat(), { createDocument });
+  openNewAppMenu();
+  fireEvent.click(await screen.findByRole("menuitem", { name: /^Document\b/ }));
+  fireEvent.change(await screen.findByRole("textbox", { name: "Name" }), {
+    target: { value: "March review" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Create document" }));
+  await waitFor(() => {
+    expect(window.location.pathname).toBe("/apps/march-review");
+  });
+  expect(createDocument).toHaveBeenCalledWith(
+    expect.stringMatching(/^march-review-/),
+    "March review",
+  );
+});
+
+test("a viewer, who can't create an app, has no New app, New document, or New spreadsheet", async () => {
   await show(SAM, chat());
   expect(newApp()).toBeNull();
+  expect(screen.queryByRole("button", { name: "New document" })).toBeNull();
   expect(screen.queryByRole("button", { name: "New spreadsheet" })).toBeNull();
 });
 
-test("without a chat there is no New app menu, only New spreadsheet", async () => {
+test("without a chat there is no New app menu, only New document and New spreadsheet", async () => {
   await show(MAYA);
   expect(newApp()).toBeNull();
+  expect(screen.getByRole("button", { name: "New document" })).toBeDefined();
   expect(screen.getByRole("button", { name: "New spreadsheet" })).toBeDefined();
 });

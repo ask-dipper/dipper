@@ -32,13 +32,17 @@ import {
 } from "./conversations/conversations.ts";
 import type { RoutingRecord } from "./conversations/docs.ts";
 import { questionSnapshot } from "./conversations/questions-state.ts";
-import { previewMessage } from "./conversations/preview.ts";
 import { watchConversation } from "./chat/events.ts";
 import {
   speedConversations,
   speedRequests,
   type SpeedConversations,
 } from "./conversations/speed.ts";
+import {
+  approvalConversations,
+  defaultApproval,
+  type ApprovalConversations,
+} from "./conversations/approval-mode.ts";
 import {
   conversationThinking,
   defaultThinkingOf,
@@ -85,6 +89,7 @@ import type { Judge } from "./hooks/judge.ts";
 import { checkCeiling, overCeiling, type Spending } from "./usage/spending.ts";
 import { stepTelemetry } from "./usage/traces.ts";
 import type {
+  ApprovalMode,
   ChatStatus,
   ConversationDetail,
   ConversationSummary,
@@ -114,6 +119,10 @@ export interface Agent {
   speeds(email: string): Promise<readonly Speed[]>;
   /** Changes a conversation's speed. Throws SpeedRefused when the person or model can't have it. */
   setSpeed(email: string, id: string, speed: Speed): Promise<void>;
+  /** The approval modes a person can choose, with the one a new conversation starts in. */
+  approvals(): { readonly default: ApprovalMode; readonly modes: ApprovalMode[] };
+  /** Changes a conversation's approval mode. Throws ApprovalRefused when it isn't offered. */
+  setApproval(email: string, id: string, mode: ApprovalMode): Promise<void>;
   /** The default thinking level and choices for new conversations, or undefined when there is none. */
   thinking(): ThinkingOptions | undefined;
   /** Changes a conversation's thinking level. Throws ThinkingLevelRefused when unsupported. */
@@ -169,6 +178,8 @@ interface CommonSetup {
   readonly summaryModel?: string;
   /** The default thinking level for new conversations, clamped to the model. Defaults to high. */
   readonly thinking?: ThinkingLevel;
+  /** Fast chats inherit the primary level unless the workspace overrides it. */
+  readonly fastThinking?: ThinkingLevel;
   /** An extra prompt section for controlled Acme experiments only. */
   readonly experimentInstructions?: string;
   /** The developer's local Pi sign-in is available. */
@@ -317,6 +328,7 @@ export async function startAgent(setup: Setup): Promise<Agent> {
     modelIds: setup.modelIds,
     model,
     thinking: defaultThinkingOf(setup.models, model, requestedThinking),
+    approval: defaultApproval(setup.judge !== undefined),
     now,
   };
   // Before the Harness resumes a run, so a resumed run's use counts as from before.
@@ -334,7 +346,10 @@ export async function startAgent(setup: Setup): Promise<Agent> {
     onError,
     models: setup.models,
     seesImages,
-    requestedThinking,
+    requestedThinking: {
+      primary: requestedThinking,
+      fast: setup.fastThinking ?? requestedThinking,
+    },
     thinking: thinkingOptionsOf(setup.models, model, requestedThinking),
     router: routerConfigOf(setup, onError),
     routingByConversation,
@@ -404,7 +419,7 @@ interface Accounts {
   /** Whether the AI model reads images. */
   readonly seesImages: boolean;
   /** The requested default thinking level for unpinned conversations. */
-  readonly requestedThinking: ThinkingLevel;
+  readonly requestedThinking: Record<RoutingRecord["tier"], ThinkingLevel>;
   /** The default thinking level and choices for new conversations, if the model has any. */
   readonly thinking: ThinkingOptions | undefined;
   /** Optional Turn-1 binary model router. */
@@ -544,7 +559,7 @@ async function prepareTurn(
     store.harness,
     conversation,
     accounts.models,
-    accounts.requestedThinking,
+    accounts.requestedThinking.fast,
     accounts.router,
     { text: args.message.text, hasAttachments, hasImages, role: person.person.role },
   );
@@ -575,7 +590,6 @@ async function sendChatMessage(
   await accounts.beforeRun(args.id);
   if (
     args.message.working !== undefined ||
-    args.message.preview !== undefined ||
     args.message.bar !== undefined ||
     args.message.node !== undefined ||
     !(await settlePhrase(runtime, store, { email: args.email, id: args.id, message: args.message }))
@@ -640,18 +654,23 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
   const isClosed = (): boolean => closed;
   const afterRun = afterRunner(store, accounts, isClosed);
   const { setting, ...conversations } = speed;
+  const approval = approvalConversations(store, runtime.judge !== undefined);
   const stopFollowing =
     runtime.backend.follow === undefined
       ? undefined
       : followFor(store, runtime.backend.follow, accounts, { afterRun, closed: isClosed });
   return {
     ...conversations,
+    approvals: approval.approvals,
+    setApproval: approval.setApproval,
+    create: async (email, options = {}) => conversations.create(email, approval.checked(options)),
     modelChoices: modelChoices(store, models),
     thinking: () => thinking,
     setThinking: async (email, id, level) =>
       setConversationThinking(await own(email, id), models, level),
     list: async (email) => listConversations(store, email),
-    get: async (email, id) => detailOf(store, email, id, { setting, models, runtime }),
+    get: async (email, id) =>
+      detailOf(store, email, id, { setting, approvalSetting: approval.setting, models, runtime }),
     remove: removeFor(store, runtime, accounts),
     send: chatSender(store, runtime, accounts, afterRun),
     seesImages: () => seesImages,
@@ -715,9 +734,6 @@ async function outgoing(runtime: Runtime, store: Store, { email, id, message, fi
       throw new CommandError(checked.error.code, checked.error.message);
     }
   }
-  if (message.preview !== undefined) {
-    return previewMessage(runtime, email, message.preview, message);
-  }
   const prompt = await withSkill(runtime, email, message.text);
   if (files.length === 0) {
     return { ...message, prompt };
@@ -743,10 +759,12 @@ async function detailOf(
   id: string,
   {
     setting,
+    approvalSetting,
     models,
     runtime,
   }: {
     readonly setting: SpeedConversations["setting"];
+    readonly approvalSetting: ApprovalConversations["setting"];
     readonly models: Models;
     readonly runtime: Runtime;
   },
@@ -765,6 +783,7 @@ async function detailOf(
   return {
     ...summary,
     ...speed,
+    ...(await approvalSetting(conversation)),
     ...thinking,
     history: await refreshKeyForms(history, async () => runtime.backend.contextOf(email)),
     questions: open.map(({ id: setId, kind, questions: asked }) => ({

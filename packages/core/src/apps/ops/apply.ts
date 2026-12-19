@@ -6,8 +6,10 @@ import { CommandError } from "../../errors.ts";
 import { keepFormat } from "../../repo/yaml-print.ts";
 import { checkApp } from "../check.ts";
 import { smallestSize, TRENDED_KPI, type App, shrunkTooFar, type AppOp } from "@dipper/contracts";
+import { configure } from "./filter.ts";
 import { docPath } from "../tree.ts";
 import { dropCalloutsOn, editCallout, isCalloutOp } from "./callouts.ts";
+import { editDocument, isDocumentOp, type DocumentOp } from "./document.ts";
 import { editDriverTree, isDriverTreeOp } from "./driver-tree.ts";
 import { normalizeSections, add, addFill, findComponent, move, resize, take } from "./layout.ts";
 
@@ -27,6 +29,13 @@ function applied(
     op.op === "component.add" &&
     op.fill !== true &&
     op.component.type === "section";
+  if (op.op === "input.configure") {
+    const checked = checkApp(doc.toJS(), weekStart);
+    if (!checked.ok) {
+      throw new CommandError("invalid_input", checked.problems.join(" "));
+    }
+    configure(doc, checked.app, op);
+  }
   edit(doc, fixedHeading ? { ...op, at: { ...op.at, h: smallestSize("section").h } } : op);
   keepFormat(doc);
   const checked = checkApp(doc.toJS(), weekStart);
@@ -79,7 +88,7 @@ export function reapplyOp(
 type EntryOp = Extract<AppOp, { op: `dataset.${string}` | `input.${string}` }>;
 type LayoutOp = Exclude<
   AppOp,
-  EntryOp | { op: `callout.${string}` } | { op: `driver_tree.node.${string}` }
+  EntryOp | DocumentOp | { op: `callout.${string}` } | { op: `driver_tree.node.${string}` }
 >;
 
 function isEntryOp(op: AppOp): op is EntryOp {
@@ -89,6 +98,8 @@ function isEntryOp(op: AppOp): op is EntryOp {
 function edit(doc: Document, op: AppOp): void {
   if (isCalloutOp(op)) {
     editCallout(doc, op, setFields);
+  } else if (isDocumentOp(op)) {
+    editDocument(doc, op, setFields);
   } else if (isDriverTreeOp(op)) {
     editDriverTree(doc, op, componentNode, setFields);
   } else if (isEntryOp(op)) {
@@ -98,7 +109,17 @@ function edit(doc: Document, op: AppOp): void {
   }
 }
 
+function guardGridLayoutOp(doc: Document, op: LayoutOp): void {
+  if (doc.get("document", true) !== undefined && op.op !== "component.update") {
+    throw new CommandError(
+      "invalid_input",
+      "This app is a document. Use document.block.add, document.block.update, document.block.move, or document.block.remove.",
+    );
+  }
+}
+
 function editLayout(doc: Document, op: LayoutOp): void {
+  guardGridLayoutOp(doc, op);
   switch (op.op) {
     case "component.add": {
       if (findComponent(doc, op.component.id) !== undefined) {
@@ -182,6 +203,11 @@ function editEntry(doc: Document, op: EntryOp): void {
       return;
     case "dataset.update":
       setFields(doc, entryNode(doc, "dataset", op.name), op.set);
+      return;
+    case "input.configure":
+      if (op.set) {
+        setFields(doc, entryNode(doc, "input", op.name), op.set);
+      }
       return;
     case "input.update":
       setFields(doc, entryNode(doc, "input", op.name), op.set);

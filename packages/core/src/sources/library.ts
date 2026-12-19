@@ -6,6 +6,8 @@ import { readFile } from "node:fs/promises";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
+import type { PipelineJobs } from "../loads/listable.ts";
+import { JOB_ROLE_TAG } from "../loads/pipelines-jobs.ts";
 import { ifMissing } from "../repo/files.ts";
 import { requireEncryption } from "./encrypt.ts";
 import { KeyField } from "./schemas.ts";
@@ -41,6 +43,7 @@ const Contract = Type.Object({
     blocks: Type.Optional(Type.Record(Type.String(), Schema)),
   }),
   startable_jobs: Type.Object({
+    role_tag: Type.Optional(Type.Literal(JOB_ROLE_TAG)),
     by_source: Type.Record(Type.String(), Type.Record(Type.String(), Type.Unknown())),
   }),
   drop_jobs: Type.Optional(
@@ -263,9 +266,19 @@ function supportsEstimates({ bigquery_estimate: capability }: Contract): boolean
   );
 }
 
-/** The dedicated drop jobs listed by the client's Pipelines release. */
-export async function pipelineDropJobs(setup: SourceSetup): Promise<ReadonlySet<string>> {
-  return new Set(Object.keys((await readContract(setup)).drop_jobs?.jobs ?? {}));
+/** Only older contracts need source job templates to identify untagged loads. */
+export async function pipelineJobs(setup: SourceSetup): Promise<PipelineJobs> {
+  const { drop_jobs, startable_jobs } = await readContract(setup);
+  const drops = new Set(Object.keys(drop_jobs?.jobs ?? {}));
+  if (startable_jobs.role_tag !== undefined) {
+    return { drops, rolesRequired: true };
+  }
+  const templates = Object.values(startable_jobs.by_source).flatMap((jobs) => Object.keys(jobs));
+  return {
+    drops,
+    rolesRequired: false,
+    isSource: (name) => templates.some((template) => isJob(template, name)),
+  };
 }
 
 /** Read the connector names and the field declarations from the same installed revision. */

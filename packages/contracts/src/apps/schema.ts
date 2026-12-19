@@ -9,7 +9,9 @@ import { Component } from "./kinds/index.ts";
 import { Name } from "./kinds/parts.ts";
 import { Color, Icon } from "./look.ts";
 import { AppId } from "./id.ts";
+import { AppDocument } from "./document.ts";
 import { Workbook, OutputInfo } from "./workbook.ts";
+import { CustomApp } from "./custom.ts";
 
 // Components (concept/apps.md#components) are in kinds/, a file for each kind.
 export { Component, type DataComponent } from "./kinds/index.ts";
@@ -35,6 +37,11 @@ export { CubeDataset, DatasetFilter, type DatasetMemberFilter } from "./dataset.
 export const DerivedDataset = Type.Object(
   {
     source: Type.Literal("derived"),
+    sources: Type.Optional(
+      Type.Record(Type.String(), Name, {
+        description: "SQL table aliases redirected to earlier datasets when card filters differ.",
+      }),
+    ),
     sql: Type.String({
       minLength: 1,
       maxLength: 20_000,
@@ -68,15 +75,43 @@ const selectOptions = Type.Union([
   Type.Object({ dimension: Member }, strict),
 ]);
 
+export const FilterChoice = Type.Object(
+  {
+    op: Type.Enum([
+      "equals",
+      "notEquals",
+      "contains",
+      "notContains",
+      "startsWith",
+      "endsWith",
+      "set",
+      "notSet",
+      "gt",
+      "gte",
+      "lt",
+      "lte",
+      "between",
+    ]),
+    args: Type.Array(Type.Union([Type.String(), Type.Number()]), { uniqueItems: true }),
+  },
+  strict,
+);
+export type FilterChoice = Static<typeof FilterChoice>;
+const settings = {
+  label,
+  required: Type.Optional(Type.Boolean()),
+  locked: Type.Optional(Type.Boolean()),
+  rule: Type.Optional(FilterChoice),
+};
 export const Input = Type.Union([
   Type.Object(
-    { type: Type.Literal("date_range"), label, default: Type.Optional(DateRangeValue) },
+    { type: Type.Literal("date_range"), ...settings, default: Type.Optional(DateRangeValue) },
     strict,
   ),
   Type.Object(
     {
       type: Type.Literal("select"),
-      label,
+      ...settings,
       options: selectOptions,
       multiple: Type.Optional(Type.Literal(false)),
       default: Type.Optional(Type.String()),
@@ -86,19 +121,33 @@ export const Input = Type.Union([
   Type.Object(
     {
       type: Type.Literal("select"),
-      label,
+      ...settings,
       options: selectOptions,
+      segments: Type.Optional(
+        Type.Literal(true, {
+          description:
+            "Offer named segments from one cube as static options. Connect with dataset.segmentInputs. All selected segments must match.",
+        }),
+      ),
       multiple: Type.Literal(true, { description: "Choose several values for a Cube filter." }),
       default: Type.Optional(Type.Array(Type.String(), { minItems: 1, uniqueItems: true })),
     },
     strict,
   ),
   Type.Object(
-    { type: Type.Literal("number"), label, default: Type.Optional(Type.Number()) },
+    { type: Type.Literal("number"), ...settings, default: Type.Optional(Type.Number()) },
     strict,
   ),
 ]);
 export type Input = Static<typeof Input>;
+
+/** Segment choices are always an explicit allowlist, never values read from a dimension. */
+export function segmentOptions(input: Input | undefined): string[] | undefined {
+  if (input?.type !== "select" || input.multiple !== true || input.segments !== true) {
+    return undefined;
+  }
+  return Array.isArray(input.options) ? input.options : [];
+}
 
 /** A reference to an input, such as $range.start. Only start and end are bounds an input has. */
 interface InputRef {
@@ -226,6 +275,8 @@ export const App = Type.Object(
     inputs: Type.Optional(Type.Record(Type.String(), Input)),
     datasets: Type.Optional(Type.Record(Type.String(), Dataset)),
     workbook: Type.Optional(Workbook),
+    custom: Type.Optional(CustomApp),
+    document: Type.Optional(AppDocument),
     layout: Layout,
   },
   strict,
@@ -277,6 +328,7 @@ export const AppSummary = Type.Object(
   {
     ...FoundApp.properties,
     workbookRevision: Type.Optional(Workbook.properties.revision),
+    customRuntime: Type.Optional(CustomApp.properties.runtime),
     icon: Type.Optional(Icon),
     color: Type.Optional(Color),
     visibility: Visibility,

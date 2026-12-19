@@ -10,6 +10,56 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - The chat agent no longer changes the thinking level of a conversation started before this release, where it could override a level the person picked and keep it for every later turn.
 
+- Each chat conversation now has an approval mode, chosen from a menu in the chat header: **Manual** asks before every change, **Auto** skips the question when your own messages already asked for the change, and **Approve all** makes changes without asking. Dipper still asks in every mode before deleting warehouse data, changing who gets in, sending anything outside Dipper, or changing a routine. Auto now reads up to 8 of your recent messages, with the agent's message before each, so a request made a few messages back still counts; in Auto these go to TypeSafe. New conversations start in Auto when the workspace has a TypeSafe key and in Manual otherwise. Upgrade step: none.
+
+- Fixed: a custom app's CSS `url()` or `@import`, or `new URL(..., import.meta.url)`, could pull a file from outside the app's folder on the server into its bundle, such as the client's `.env`. The bundler now refuses these, as it already did for imports. Upgrade step: none.
+
+- Added **Document apps** (`document` blocks in `app.yaml`, `app.create` with `document: true`, and `document.block.*` edit ops) with a Notebook inline editor (supporting Notion-style `#`/`##`/`###`, `-`, `1.`, `---`, `**bold**`, `*italic*`, `` `code` ``, `@` inline live metrics, `↑`/`↓` block navigation, progressive `⌘A`, and `⌘Z`/`⌘Y`), **From another app** component browser with live preview and hand-edit formatting, inline **Ask Dipper** block authoring (passing exact block/component target context and Document rules to chat), Reader mode with a section outline, and Present mode for stepping through sections. Editors can create a blank document from **New app → Document** (or **New document** without chat). Upgrade step: none.
+
+- The guide lists “Build and use a custom app” under Apps and spreadsheets. Chat describes custom app steps in plain words instead of showing command names. Upgrade step: none.
+
+- Added Custom Apps v1 (Phases 1–5): manifest schema, declared capabilities, typed operational table definitions, `app.custom.*` commands (`create`, `edit`, `get`, `check`, `bundle`, `dataset`, `query`, `pref.get`, `pref.set`, `action.preview`, `action.run`), `app.python.run` (on-demand no-network Docker Python functions returning Analysis with AbortSignal cancellation), and `app.table.*` commands (`find`, `insert`, `update`, `delete`), atomic publish with capability diffs, additive-only table migration checks, conservative PII sharing rules for apps with shared tables, data-preserving code restore via `app.restore_version`, dedicated `custom_apps` Postgres schema (with in-memory fallback) for per-user preferences and shared operational tables with optimistic concurrency and draft scratch isolation, server-side curated-catalog bundler, strict no-network sandboxed iframe renderer with typed `@dipper/app-sdk` bridge (`dataset`, `query`, `user.current`, `navigate`, `preferences.*`, `tables.*`, `python.run`, `actions.request`), host-owned confirmation dialogs for allowlisted Dipper actions, **Custom app** in the Apps catalog and **New app** menu, the full-page custom app shell with **Data & safety** and immersive full screen, Chat → Split-Pane live preview, agent prompt guidance, and the `docs/guide/custom-apps.md` user guide. Upgrade step: none.
+
+- Table cell bars now draw as a crisp bottom ribbon under each value instead of a wash behind the digits, with a zero axis hairline for negative and mixed-sign columns and a 2px minimum mark for tiny non-zero values. Upgrade step: none.
+
+- The two-month date picker now shows each date only in its own month, so selected dates no longer appear twice. Upgrade step: none.
+
+- Dipper answers simple lookups directly and investigates likely reasons when you ask about a trend or change. Replies can use headings, longer explanations and more than one suggested next step. Upgrade step: none.
+
+- Dipper uses the same rules to list and start loads. When Pipelines declares job roles, only jobs tagged `load` or `build` appear in Loads. A schedule alone can no longer make a maintenance job appear there. Older stacks keep working without role tags. Upgrade step: none.
+
+- Breaking: Driver trees now reject grouped or incomplete results instead of showing the first row as a period total. Upgrade step: for affected trees, keep the date filter and comparison but remove dimensions and time granularity. Calculate rates from period totals.
+
+- Dipper and external assistants can consult the same guidance on investigating changes, comparing periods, verifying numbers and choosing charts. Upgrade step: none.
+
+- Breaking: Ask Dipper directly for a tour, available data or help explaining a change. The `dipper-101`, `my-data` and `why-did-this-change` skills are now agent guidance. Existing routines keep their questions. Upgrade step: replace those slash commands and external prompts with plain questions.
+
+- Breaking: Dipper no longer ships the `shopify-sales` plugin or its templates. Existing models and Shopify connections stay in place. Upgrade step: reverify Context notes on the Shopify sales model once, even if the model hasn't changed. Replace any Shopify setup routine with a request to build or update the reporting tables and metrics you need.
+
+- Dipper now consults dedicated instructions for driver trees, dashboard filters, load schedules, settings and access changes. Chat says when Dipper reads a task guide. Upgrade step: none.
+
+- Breaking: Ask Dipper directly to build dashboards, spreadsheets, cubes, dbt models and pipelines. Dipper now consults agent guides rather than offering the built-in skills `build-app`, `build-a-cube`, `build-a-mart` and `build-a-pipeline`. Upgrade step: replace those built-in slash commands and MCP prompts with requests in plain words. Existing routines and client skills keep working. The old `guide.list` and `guide.get` names now return agent instructions, not public articles. For articles, use `docs.search` and `docs.get`.
+
+- Chat can compare a draft’s KPI and driver values with independent totals without publishing. `app.check` accepts `expected` values and reports mismatches before display rounding. Upgrade step: none.
+
+- Ask about a bar or dated line point on charts built from derived datasets. Chat keeps the selected series, date or category, and filters. Upgrade step: none.
+
+- Breaking: Removed Discover, its catalogue and Library, and the `catalogue.*`, `collection.*`, `connector.get`, `example.*`, `question.*`, `request.*` and `template.*` commands. The `discover` search command still works. Open Context from the account menu. Upgrade step: before upgrading, copy any saved questions, examples, templates, collection checklists and notes attached to them that you still need. Stored records stay in place, but the app can no longer open them. Remove calls to retired commands, `page: "discover"` from `view.open`, `thing: "discover"` from `home.offer.mark`, and the `preview` field from chat messages. Reload the app.
+
+- The Pi chat picker now offers only GPT 6.2 Sol and GPT 6.3 Astra. Sol starts at High thinking and Astra at Low when supported. Other `--model` choices apply only when neither is available and compatible. Upgrade step: update the workspace and reload the Pi tab.
+
+- Chat now recovers after a restart when an interrupted reply left updates for a missing draft. Saved messages stay intact. Upgrade step: restart Dipper on this version.
+
+- Chat now defaults to GPT-6.2 Sol for primary chats and GPT-6 Luna for fast chats and dashboard summaries. Both chat models default to high thinking. Fast chats inherit `models.thinking` unless you set `models.fast_thinking` in `dipper.config.yaml`. To keep Astra as primary, set `models.primary` to `openai/gpt-6.3-astra`. If you already use routing, set `models.fast` to `openai/gpt-6.2-sol` to keep Sol for fast chats and summaries. Upgrade step: none.
+
+- Dipper Pi now uses your Pi subscription in Fast mode, reopens a missing PI tab from the toolbar, and lets you retry a failed text message with **Try again**. Upgrade step: update the workspace, close the PI tab, update the Mac checkout, rerun `pnpm support` with your usual options, and reload the extension.
+
+- Dashboard summaries now use the full card width before wrapping. Upgrade step: none.
+
+- App editors can set required or locked filter defaults and choose which cards each filter affects. Viewers can inspect a card’s filters, reset selections, and combine optional segments from the same cube. Shared links keep literal text choices and use saved defaults for filters that no longer accept a linked value. Upgrade step: none.
+
+## 0.9.2
+
 - Editors can add dynamic summaries to dashboards. The workspace’s fast AI model writes Markdown from selected data and optional chart screenshots. Summaries can update with the data, on a schedule, or by hand, and count toward the monthly AI limit. Upgrade step: none.
 
 - Chat now supports opt-in Turn-1 binary model routing with Jev (`models.fast` or `models.router` in `dipper.config.yaml`), defaults `models.primary` to `openai/gpt-6.3-astra` and `models.fast` to `openai/gpt-6.2-sol` when `models` is configured, supports OpenRouter models via `OPENROUTER_API_KEY`, lets the agent adjust its own thinking depth mid-run via `set_thinking` (auto-resetting on the next user turn unless pinned in the UI), and records routing cohort and tier attributes on traces. Upgrade step: none.

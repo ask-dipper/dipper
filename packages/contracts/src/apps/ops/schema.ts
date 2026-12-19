@@ -2,6 +2,7 @@
 // at the same time compose. Each schema can become a command's input, with the app's id added.
 import { strict } from "../../strict.ts";
 import Type, { type Static } from "typebox";
+import { DocumentBlock } from "../document.ts";
 import { At, Callout, Component, Dataset, Input, Name } from "../schema.ts";
 import { DriverNodeSchema } from "../kinds/driver-tree.ts";
 import { SIZE_GUIDE } from "../sizes.ts";
@@ -168,6 +169,53 @@ const MoveDriverTreeNode = Type.Object(
   about("Moves a driver_tree node to another parent or position among its parent's children."),
 );
 
+const BlockPosition = Type.Optional(
+  Type.Integer({
+    minimum: 0,
+    description: "Zero-based index in document.blocks. Appends when omitted.",
+  }),
+);
+
+const AddDocumentBlock = Type.Object(
+  {
+    op: Type.Literal("document.block.add"),
+    block: DocumentBlock,
+    position: BlockPosition,
+  },
+  about("Adds a block to a document app at the given index, or appends it."),
+);
+
+const UpdateDocumentBlock = Type.Object(
+  {
+    op: Type.Literal("document.block.update"),
+    id: Name,
+    set: changes("document.block.add"),
+  },
+  about(
+    "Changes a document block's fields (such as text or aside). Null removes an optional field.",
+  ),
+);
+
+const MoveDocumentBlock = Type.Object(
+  {
+    op: Type.Literal("document.block.move"),
+    id: Name,
+    position: Type.Integer({
+      minimum: 0,
+      description: "Zero-based destination index in document.blocks.",
+    }),
+  },
+  about("Moves a document block to another index."),
+);
+
+const RemoveDocumentBlock = Type.Object(
+  {
+    op: Type.Literal("document.block.remove"),
+    id: Name,
+  },
+  about("Removes a block from a document app."),
+);
+
 export const AppOp = Type.Union([
   AddComponent,
   UpdateComponent,
@@ -179,6 +227,22 @@ export const AppOp = Type.Union([
   RemoveDataset,
   AddInput,
   UpdateInput,
+  Type.Object(
+    {
+      op: Type.Literal("input.configure"),
+      name: Name,
+      set: Type.Optional(changes("input.add")),
+      connections: Type.Array(
+        Type.Object(
+          { card: Name, source: Name, field: Type.Union([Type.String(), Type.Null()]) },
+          strict,
+        ),
+      ),
+    },
+    about(
+      "Saves filter settings and card mappings together. Use app.filters for source and field ids. Null disconnects a source.",
+    ),
+  ),
   RemoveInput,
   AddCallout,
   UpdateCallout,
@@ -187,5 +251,9 @@ export const AppOp = Type.Union([
   UpdateDriverTreeNode,
   RemoveDriverTreeNode,
   MoveDriverTreeNode,
+  AddDocumentBlock,
+  UpdateDocumentBlock,
+  MoveDocumentBlock,
+  RemoveDocumentBlock,
 ]);
 export type AppOp = Static<typeof AppOp>;

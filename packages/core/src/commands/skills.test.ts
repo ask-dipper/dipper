@@ -116,16 +116,15 @@ inputs:
   });
 
   it("says which skills build something, in the list and with the steps", async () => {
-    const off = BUILT_IN_NAMES.filter((name) => name !== "build-a-cube" && name !== "my-data");
-    const context = contextIn(await repoWithSkills({}, off), "omar@acme.com", cube);
+    const context = contextIn(await repoWithSkills({}, []), "nia@acme.com", cube);
     const listed = await runCommand("skill.list", {}, context);
     expect(listed).toMatchObject({
       ok: true,
-      result: [{ name: "build-a-cube", builds: true }, { name: "my-data" }],
+      result: [{ name: "review-context" }, { name: "set-up-dipper", builds: true }],
     });
-    expect(listed).not.toMatchObject({ result: [{}, { builds: true }] });
-    const got = await runCommand("skill.get", { name: "build-a-cube" }, context);
-    expect(got).toMatchObject({ ok: true, result: { name: "build-a-cube", builds: true } });
+    expect(listed).not.toMatchObject({ result: [{ builds: true }, {}] });
+    const got = await runCommand("skill.get", { name: "set-up-dipper" }, context);
+    expect(got).toMatchObject({ ok: true, result: { name: "set-up-dipper", builds: true } });
   });
 
   it("lists nothing when the repo has no skills folder and every built-in skill is off", async () => {

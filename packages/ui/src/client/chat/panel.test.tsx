@@ -116,22 +116,71 @@ describe("the chat panel", () => {
     ).toBeTruthy();
   });
 
-  it("shows friendly model names and remembers the exact Pi model for new chats", async () => {
+  it("picks an approval mode from the header and starts the new conversation in it", async () => {
     const chat = fakeChat(true, {
-      models: async () => Promise.resolve([{ id: "gpt-6.2-sol" }, { id: "gpt-6.3-astra" }]),
+      approvals: async () => Promise.resolve({ default: "auto", modes: ["manual", "auto", "all"] }),
     });
     show(chat);
     await screen.findByRole("button", { name: "Ask" });
     fireEvent.keyDown(window, { key: "j", metaKey: true });
-    const picker = await screen.findByRole("button", { name: "Model: Sol 6.2" });
+    const menu = await screen.findByRole("button", {
+      name: "Approvals for this conversation: Auto",
+    });
+    fireEvent.pointerDown(menu, { button: 0 });
+    expect(
+      (await screen.findByRole("menuitemradio", { name: /^Auto/ })).getAttribute("aria-checked"),
+    ).toBe("true");
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /^Approve all/ }));
+    expect(menu.getAttribute("aria-label")).toBe("Approvals for this conversation: Approve all");
+    const box = screen.getByRole("textbox", { name: "Ask a question…" });
+    typeIn(box, "Rename the app");
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(chat.api.create).toHaveBeenCalledWith({ approval: "all" });
+  });
+
+  it("labels only thinking defaults the Mac supports", async () => {
+    show(
+      fakeChat(true, {
+        models: async () =>
+          Promise.resolve([
+            { id: "gpt-6.2-sol", thinking: { default: "low", levels: ["low"] } },
+            { id: "gpt-6.3-astra" },
+          ]),
+      }),
+    );
+    await screen.findByRole("button", { name: "Ask" });
+    fireEvent.keyDown(window, { key: "j", metaKey: true });
+    fireEvent.pointerDown(await screen.findByRole("button", { name: "Model: GPT 6.2 Sol" }), {
+      button: 0,
+    });
+    expect(await screen.findByRole("menuitemradio", { name: "GPT 6.2 Sol Low" })).toBeTruthy();
+    expect(screen.getByRole("menuitemradio", { name: "GPT 6.3 Astra" })).toBeTruthy();
+  });
+
+  it("shows friendly model names and remembers the exact Pi model for new chats", async () => {
+    const chat = fakeChat(true, {
+      models: async () =>
+        Promise.resolve([
+          { id: "gpt-5.6-luna" },
+          { id: "gpt-6.2-astra" },
+          { id: "gpt-6.2-sol", thinking: { default: "low", levels: ["low", "high"] } },
+          { id: "gpt-6.3-astra", thinking: { default: "high", levels: ["low", "high"] } },
+        ]),
+    });
+    window.localStorage.setItem("dipper.pi-model", "gpt-6.2-astra");
+    show(chat);
+    await screen.findByRole("button", { name: "Ask" });
+    fireEvent.keyDown(window, { key: "j", metaKey: true });
+    const picker = await screen.findByRole("button", { name: "Model: GPT 6.2 Sol" });
     fireEvent.pointerDown(picker, { button: 0 });
     expect(
-      await screen.findByRole("menuitemradio", { name: /Sol 6.2/, checked: true }),
+      await screen.findByRole("menuitemradio", { name: "GPT 6.2 Sol High", checked: true }),
     ).toBeTruthy();
+    expect(screen.getAllByRole("menuitemradio")).toHaveLength(2);
     fireEvent.click(
-      await screen.findByRole("menuitemradio", { name: /Astra 6.3/, checked: false }),
+      await screen.findByRole("menuitemradio", { name: "GPT 6.3 Astra Low", checked: false }),
     );
-    expect(await screen.findByRole("button", { name: "Model: Astra 6.3" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Model: GPT 6.3 Astra" })).toBeTruthy();
     expect(window.localStorage.getItem("dipper.pi-model")).toBe("gpt-6.3-astra");
   });
 

@@ -5,7 +5,6 @@ import {
   findApp,
   workbookEditState,
   removeSummary,
-  requestSummary,
   runCommand,
   type Context,
 } from "@dipper/core";
@@ -74,9 +73,6 @@ async function publishSummary(
 ): Promise<string | undefined> {
   if (name === "load.schedule.apply") {
     return scheduleSummary(as, input);
-  }
-  if (name === "request.send") {
-    return requestSummary(as, input);
   }
   const together = draftsIn(name, input);
   if (together !== undefined) {

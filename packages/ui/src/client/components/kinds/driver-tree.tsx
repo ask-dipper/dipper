@@ -224,31 +224,31 @@ function useDriverTreeModel(component: DriverTreeComponent) {
     defaultDriverExpandedIds(component.root),
   );
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>(undefined);
-  const { id: appId, datasets } = page.app;
+  const { app } = page;
   const { inputs } = page;
   const requestKey = useMemo(
-    () => `${appId}::${datasetInputsKey(datasets, driverTreeDatasets(component), inputs)}`,
-    [appId, component, datasets, inputs],
+    () => `${app.id}::${datasetInputsKey(app, driverTreeDatasets(component), inputs)}`,
+    [app, component, inputs],
   );
   const splitControl = useTreeSplits(requestKey);
   const treeData = useTreeData(component, expandedIds, requestKey);
   useReportDrawn(component.id, treeData.settled);
 
-  const effective = useMemo(
+  const { root, datasetStates, origins } = useMemo(
     () => applyDriverSplits(component.root, treeData.datasetStates, splitControl.splits),
     [component.root, treeData.datasetStates, splitControl.splits],
   );
-  const adHocOrigins = useMemo(() => adHocOriginLookup(effective.origins), [effective.origins]);
-  const allExpandable = useMemo(() => allDriverExpandableIds(effective.root), [effective.root]);
+  const adHocOrigins = useMemo(() => adHocOriginLookup(origins), [origins]);
+  const allExpandable = useMemo(() => allDriverExpandableIds(root), [root]);
   const resolved = useMemo(
-    () => resolveDriverTree(effective.root, effective.datasetStates, expandedIds, component.format),
-    [component.format, effective.datasetStates, effective.root, expandedIds],
+    () => resolveDriverTree(root, datasetStates, expandedIds, component.format, page.app.datasets),
+    [component.format, page.app.datasets, datasetStates, root, expandedIds],
   );
-  const ask = useDriverNodeAsk(component.id, resolved, effective.datasetStates, effective.origins);
+  const ask = useDriverNodeAsk(component.id, resolved, datasetStates, origins);
   const splitCallbacks: SplitCallbacks = {
     app: page.app,
     canSplitApi: page.api.listSplitDimensions !== undefined,
-    origins: effective.origins,
+    origins,
     splits: splitControl.splits,
     dimensionsFor: splitControl.dimensionsFor,
     onOpenDimensions: splitControl.loadDimensions,

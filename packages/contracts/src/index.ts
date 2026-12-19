@@ -22,13 +22,16 @@ export {
   derivedProblems,
   prepareSql,
   readsDateRange,
+  rewriteDerivedSql,
   sqlParameters,
   upstreamsOf,
+  upstreamTables,
 } from "./apps/derived.ts";
 export { filterLeaves, mapFilterLeaves } from "./apps/filters.ts";
 export {
   datasetGrouping,
   datasetInputs,
+  acceptsSegments,
   datasetMembers,
   datasetsRead,
   groupedOf,
@@ -134,6 +137,7 @@ export type { TrendlineKind } from "./apps/kinds/trendline.ts";
 export { AxisEnds, YAxis, scaleProblems } from "./apps/kinds/y-axis.ts";
 export { COLORS, Color, ICONS, Icon, lookOf } from "./apps/look.ts";
 export type { Look } from "./apps/look.ts";
+export { FilterPicker } from "./apps/filter-picker.ts";
 export { AppOp } from "./apps/ops/schema.ts";
 export type { Request } from "./apps/ops/schema.ts";
 export {
@@ -168,6 +172,8 @@ export {
   DraftInfo,
   FoundApp,
   Input,
+  FilterChoice,
+  segmentOptions,
   LiveApp,
   Name,
   OpenedApp,
@@ -184,6 +190,36 @@ export {
   WarehouseRefresh,
   type WarehousePlacement,
 } from "./apps/warehouse.ts";
+export {
+  AppDocument,
+  DocumentBlock,
+  documentMetricRefs,
+  formatMetricToken,
+  inlineMetricDatasets,
+  parseMetricToken,
+  splitInlineMetricParts,
+  type DocumentHeadingLevel,
+  type InlineMetricRef,
+} from "./apps/document.ts";
+export {
+  CUSTOM_APP_ALLOWED_ACTIONS,
+  CUSTOM_APP_RUNTIME,
+  MAX_CUSTOM_FILES,
+  MAX_CUSTOM_FILE_BYTES,
+  MAX_CUSTOM_TOTAL_BYTES,
+  CapabilityListDiff,
+  CustomApp,
+  CustomCapabilities,
+  CustomCheckItem,
+  CustomEntryPath,
+  CustomFilePath,
+  CustomFileStatus,
+  CustomReview,
+  CustomTableSchema,
+  checkTableMigrations,
+  diffCapabilities,
+  mergePreservedTables,
+} from "./apps/custom.ts";
 export {
   Workbook,
   WorkbookCell,

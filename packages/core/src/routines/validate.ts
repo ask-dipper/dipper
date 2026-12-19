@@ -3,7 +3,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { isIntraday, nextRun, parseCron, parseInstant } from "../schedule/cron.ts";
 import { runAtInWords, scheduleInWords } from "../schedule/words.ts";
-import { skillsFor } from "../skills/repo.ts";
+import { savedRoutineSkill, skillsFor } from "../skills/repo.ts";
 import { personKey } from "../usage/ledger.ts";
 import { decideRoutinePause, skipMessage } from "./decide.ts";
 import { isGrantable } from "./grants.ts";
@@ -115,12 +115,13 @@ export async function validateContent(
     readonly skill?: string | null | undefined;
     readonly skillInputs?: Readonly<Record<string, string>> | undefined;
   },
+  previousSkill?: string | null,
 ): Promise<ValidatedContent> {
   const prompt = normalizePrompt(raw.prompt);
   const skill = raw.skill ?? null;
   const inputs = normalizeSkillInputs(raw.skillInputs ?? {});
   if (skill !== null) {
-    await checkSkillInputs(context, skill, inputs);
+    await checkSkillInputs(context, skill, inputs, skill === previousSkill);
     return { prompt, skill, skillInputs: inputs };
   }
   if (prompt === null) {
@@ -136,8 +137,11 @@ async function checkSkillInputs(
   context: Context,
   skillName: string,
   inputs: Readonly<Record<string, string>>,
+  existing: boolean,
 ): Promise<void> {
-  const found = (await skillsFor(context)).find(({ name }) => name === skillName);
+  const found = existing
+    ? await savedRoutineSkill(context, skillName)
+    : (await skillsFor(context)).find(({ name }) => name === skillName);
   if (found === undefined) {
     throw new CommandError("not_found", `There is no skill named ${skillName}.`);
   }

@@ -300,6 +300,42 @@ describe("useDatasets", () => {
     ]);
   });
 
+  it("refreshes a draft when only a shared default or mapped field changes", async () => {
+    const runDataset = vi.fn<Api["runDataset"]>(async () => Promise.resolve(result));
+    const api = fakeApi({ runDataset });
+    const page = renderHook(({ shown }: { shown: App }) => useDatasets(shown, {}, api), {
+      initialProps: { shown: app },
+    });
+    await waitFor(() => {
+      expect(runDataset).toHaveBeenCalledTimes(2);
+    });
+    const updated: App = {
+      ...app,
+      inputs: {
+        ...app.inputs,
+        channel: { type: "select", options: ["online", "wholesale"], default: "online" },
+      },
+    };
+    page.rerender({ shown: updated });
+    await waitFor(() => {
+      expect(runDataset).toHaveBeenCalledTimes(3);
+    });
+    page.rerender({
+      shown: {
+        ...updated,
+        datasets: {
+          ...updated.datasets,
+          totals: {
+            measures: ["orders.count"],
+            filters: [{ member: "orders.market", operator: "equals", values: ["$channel"] }],
+          },
+        },
+      },
+    });
+    await waitFor(() => {
+      expect(runDataset).toHaveBeenCalledTimes(4);
+    });
+  });
   it("runs each shared dataset once and reloads it when the default range is cleared", async () => {
     const page = renderDatasets({});
     await page.loaded();

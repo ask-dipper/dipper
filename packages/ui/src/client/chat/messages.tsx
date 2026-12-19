@@ -3,6 +3,7 @@
 // for what went wrong.
 import { counted } from "../data/format.ts";
 import { useChatImage } from "./images.ts";
+import type { Message } from "./chat-api.ts";
 import { useChatCatalog } from "./chat-catalog.ts";
 import { MENTION_TAGS, type AnalysisResult } from "@dipper/core/browser";
 import {
@@ -375,9 +376,12 @@ function ActivityCards({ analyses, scripts }: Found): ReactNode {
   );
 }
 
-const UNASKED = "Ran without asking, because you asked for it";
+const UNASKED = "Ran without asking";
 
-/** The mark on a change Dipper made without asking first, since the person had asked for it. */
+/**
+ * The mark on a change Dipper made without asking first: the person had asked for it, or the
+ * conversation is in Approve all. The opened list says which.
+ */
 function Unasked(): ReactNode {
   return (
     <span title={UNASKED} className="inline-flex shrink-0 text-brand">
@@ -432,11 +436,15 @@ export function ActivityLine({ steps, ...props }: ActivityProps): ReactNode {
 
 interface ProblemProps {
   readonly message: string;
+  readonly retryMessage?: Message | undefined;
   /** Sends the person's last message again. */
   readonly onRetry?: (() => void) | undefined;
 }
 
-export function ProblemLine({ message, onRetry }: ProblemProps): ReactNode {
+export function ProblemLine({ message, retryMessage, onRetry }: ProblemProps): ReactNode {
+  // The PI tab can verify the clicked text, but only the editor can prove an upload.
+  const pi = window.dipperSupportImage !== undefined;
+  const uploads = retryMessage?.images !== undefined || retryMessage?.files !== undefined;
   return (
     <div
       role="alert"
@@ -444,8 +452,14 @@ export function ProblemLine({ message, onRetry }: ProblemProps): ReactNode {
     >
       <CircleAlertIcon className="mt-0.5 size-4 shrink-0" />
       <p className="min-w-0 flex-1 wrap-anywhere">{message}</p>
-      {onRetry === undefined ? null : (
-        <Button variant="ghost" size="xs" onClick={onRetry} className="shrink-0 text-bad">
+      {onRetry === undefined || (pi && uploads) ? null : (
+        <Button
+          variant="ghost"
+          size="xs"
+          data-dipper-next={pi ? retryMessage?.text : undefined}
+          onClick={onRetry}
+          className="shrink-0 text-bad"
+        >
           <RotateCwIcon /> Try again
         </Button>
       )}

@@ -416,6 +416,7 @@ export default defineConfig({
     "dipper/no-git-calls": "error",
     "dipper/no-native-date-inputs": "error",
     "dipper/no-fixed-element-ids": "error",
+    "dipper/no-browser-time-zone-dates": "error",
     // Unfinished work goes in an issue, not a comment. Ruff's FIX rules do the same in Python.
     "no-warning-comments": [
       "error",
@@ -459,7 +460,13 @@ export default defineConfig({
     {
       files: ["**/*.test.{ts,tsx}"],
       plugins: ["vitest"],
-      rules: { ...TEST_RULES, "max-lines-per-function": "off", "max-nested-callbacks": "off" },
+      // Tests run in America/New_York (scripts/test/setup.ts), so a fixture may label local dates.
+      rules: {
+        ...TEST_RULES,
+        "max-lines-per-function": "off",
+        "max-nested-callbacks": "off",
+        "dipper/no-browser-time-zone-dates": "off",
+      },
     },
     {
       // Dipper does not use the React Compiler.

@@ -5,6 +5,9 @@ import { InspectButton } from "../inspection.tsx";
 import { pathOf, type App } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { AsOfTime } from "../components/as-of-time.tsx";
+import { useCoverage } from "../inputs/coverage.tsx";
+import { AddSegments } from "../inputs/add-segments.tsx";
+import { useEdit } from "../data/app-edit.ts";
 import { InputBar } from "../inputs/input-bar.tsx";
 import { Link } from "../navigation/router.tsx";
 
@@ -21,9 +24,19 @@ interface FilterBarProps {
   readonly children?: ReactNode;
 }
 
+function emptyBar({ app, children, asOf }: FilterBarProps, editing: boolean) {
+  return (
+    !editing &&
+    Object.keys(app.inputs ?? {}).length === 0 &&
+    (children === null || children === undefined) &&
+    asOf === undefined
+  );
+}
 export function FilterBar(props: FilterBarProps): ReactNode {
   const { app, onChange, asOf, timezone, actions, children } = props;
-  const notes = children !== undefined && children !== null;
+  const editing = useEdit() !== undefined;
+  const mapping = useCoverage()?.mapping;
+
   // Buttons that draw nothing leave the element empty, which hides it and its rule.
   const tools =
     actions === undefined ? null : (
@@ -32,7 +45,7 @@ export function FilterBar(props: FilterBarProps): ReactNode {
         {actions}
       </div>
     );
-  if (Object.keys(app.inputs ?? {}).length === 0 && !notes && asOf === undefined) {
+  if (emptyBar(props, editing)) {
     // Nothing to filter by: the buttons alone.
     return tools === null ? null : (
       <div className="flex justify-end has-[[data-tools]:empty]:hidden">{tools}</div>
@@ -42,11 +55,14 @@ export function FilterBar(props: FilterBarProps): ReactNode {
     <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
       <div className="flex min-w-0 grow basis-48 flex-wrap items-start gap-x-4 gap-y-2 empty:hidden">
         <InputBar app={app} onChange={onChange} />
+        {editing && !mapping ? <AddSegments /> : null}
         {children}
       </div>
-      <Toolbar asOf={asOf} timezone={timezone}>
-        {tools}
-      </Toolbar>
+      {mapping ? null : (
+        <Toolbar asOf={asOf} timezone={timezone}>
+          {tools}
+        </Toolbar>
+      )}
     </div>
   );
 }

@@ -68,17 +68,18 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Business context](concept/business-context.md) | Today’s events, brand context file and corrections as proposals |
 | | [Context](concept/context.md) | Planned notes, references, verification and Context health. Storybook design, not yet shipped |
 | | [Skills](concept/skills.md) | Written methods for repeated jobs: the skill file, who writes them, how they run on every surface, built-in skills |
-| | [The guide](concept/guide.md) | Dipper's own pages for the people who use it, `docs.search` and `docs.get`, and the pipeline skill |
+| | [The guide](concept/guide.md) | Public articles for people and separate task guides for agents |
 | | [Plugins](concept/plugins.md) | Built-in skill folders with instructions for Dipper to set one thing up: a data source, models and cubes, or a skill. Standard dbt models and cubes come as reference files, set up and kept up to date with the usual dbt and cube commands |
 | | [Evals](concept/evals.md) | Checked questions I run from time to time: what they check, how they run, what a failing comparison means |
 | Apps | [Datasets and inputs](concept/datasets.md) | Cube and derived datasets; typed inputs |
 | | [Apps and hubs](concept/apps.md) | The app file, layout tree, governed components, hubs, archive, headless rendering, exports |
+| | [Document apps](concept/documents.md) | Narrative reviews and interactive notebooks with prose and live governed components |
 | | [Spreadsheet apps](concept/spreadsheets.md) | Workbooks, Ask Dipper, warehouse tabs, named ranges and review |
+| | [Custom apps](concept/custom-apps.md) | Full-page bespoke UI, isolated runtime, shared app tables, on-demand Python, and host-owned approvals |
 | | [Themes](concept/themes.md) | The palette, series colors, validation |
 | | [Edit lifecycle](concept/edit-lifecycle.md) | Drafts, publish, drift, history |
 | | [Access](concept/access.md) | Roles (viewer, editor, developer, admin), groups, `access.yaml`, column rules in Cube, Restricted and Workspace visibility |
 | Surfaces | [Interface](concept/interface.md) | The top bar, search, home page, Apps page, app and hub menus, shared states, the look |
-| | [Discover](concept/marketplace.md) | Explore reusable work and resume it in Library. Storybook design, not yet shipped |
 | | [Chat](concept/chat.md) | The chat panel, kinds of agent action, answers, `ask`, metric hover cards, home page |
 | | [Alerts](concept/alerts.md) | A person's scheduled checks on data: the check's SQL, schedules and the quiet period, sending, failed runs |
 | | [Routines](concept/routines.md) | A person's scheduled prompts and skills: recurring routine conversations, one-off follow-ups, quiet runs, rolling summaries, and target-scoped routine grants. Designed, build order in the spec |
@@ -104,10 +105,9 @@ These are planned checks and improvements, not prerequisites for using Dipper.
 3. **Prove independent adoption.** Connect a client's own refresh job without installing Pipelines. Let a developer start it and follow the run, without offering schedule changes the job doesn't support. For a start-only connection, verify the app and CLI both refuse unauthorized `load.schedule` and `run.cancel` requests. Disconnect it and verify the same reports still work without changing the Cube files.
 4. **Prove model portability.** Run the client's model in a separate Cube deployment against the same tables. Compare a filtered metric and a joined breakdown, verify group restrictions and test the same personal field with and without the `pii` permission, and document what must move besides the [model files](concept/metrics.md#portability).
 
-### Planned: Discover and Context
+### Planned Context work
 
-- [Discover](concept/marketplace.md) ([#340](https://github.com/ask-dipper/dipper/issues/340)) replaces the deferred Marketplace design. Start with the approved Explore, Library and collection journeys.
-- [Context](concept/context.md) ([#279](https://github.com/ask-dipper/dipper/issues/279)) extends today’s business context. Start with approved notes, references, verification and Context health. Discover can use these without copying notes into new work. No new profiles or group context.
+[Context](concept/context.md) ([#279](https://github.com/ask-dipper/dipper/issues/279)) extends today’s business context. Start with approved notes, references, verification and Context health. No new profiles or group context.
 
 ## Open questions
 

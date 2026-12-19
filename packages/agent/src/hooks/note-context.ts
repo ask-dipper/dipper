@@ -29,11 +29,7 @@ function question(messages: readonly Message[]): string {
 const homes = new Map<string, [string, string]>([
   ["app.get", ["app", "app:"]],
   ["hub.get", ["hub", "hub:"]],
-  ["catalogue.get", ["id", ""]],
-  ["catalogue.model", ["id", ""]],
-  ["connector.get", ["id", ""]],
   ["skill.reference", ["name", "model:"]],
-  ["collection.get", ["id", ""]],
   ["note.get", ["id", ""]],
   ["note.overview", ["id", ""]],
   ["note.references", ["id", ""]],
@@ -73,9 +69,6 @@ function opened(messages: readonly Message[]): string[] {
   return ids;
 }
 
-function previewScope(page: { preview?: string } | undefined) {
-  return page?.preview === undefined ? [] : [page.preview];
-}
 function scopeOf(page: readonly string[], text: string, conversation: string): string[] {
   const ids = new Set(page);
   const skill = /^\/([\w-]+)/u.exec(text)?.[1];
@@ -190,7 +183,7 @@ async function lookups(
     return { working, sources: [] };
   }
   const scope = scopeOf(
-    [...(page?.scope ?? []), ...previewScope(page), ...opened(steps), ...(working?.scope ?? [])],
+    [...(page?.scope ?? []), ...opened(steps), ...(working?.scope ?? [])],
     text,
     conversation,
   );

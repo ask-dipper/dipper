@@ -10,6 +10,7 @@ import {
   Job,
   Named,
   Repositories,
+  isStartable,
   placeOf,
   runConfigOf,
   startableOf,
@@ -169,5 +170,6 @@ export async function findJob(
   if (!("runs" in job)) {
     throw new CommandError("upstream", `Dagster couldn't read ${name} (${job.__typename}).`);
   }
-  return startableOf(place, job);
+  // A reload can change the job between the name lookup and the full read.
+  return job.name === name && isStartable(job) ? startableOf(place, job) : undefined;
 }

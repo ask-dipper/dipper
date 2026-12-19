@@ -24,9 +24,6 @@ const { View: ContextHealthPage } = onDemand(
 const { View: ContextPage } = onDemand(
   async () => (await import("./pages/context/context.tsx")).ContextPage,
 );
-const { View: DiscoverPage } = onDemand(
-  async () => (await import("./pages/discover/discover.tsx")).DiscoverPage,
-);
 const { View: AnswerPage } = onDemand(
   async () => (await import("./chat/answer-page.tsx")).AnswerPage,
 );
@@ -127,9 +124,8 @@ export function authPage(api: Api, session: Session, pathname: string): ReactEle
 export function appRoutes(session: Session, chat?: Pick<ChatApi, "getAnswer" | "look">): Route[] {
   return [
     page("/", () => <HomePage name={nameOf(session.name, session.current)} />, "home"),
-    page("/context-health", () => <ContextHealthPage />, "discover"),
-    page("/context", () => <ContextPage />, "discover"),
-    page("/discover", () => <DiscoverPage />, "discover"),
+    page("/context-health", () => <ContextHealthPage />),
+    page("/context", () => <ContextPage />),
     page("/apps", () => <AppsWithMenus />, "apps"),
     page("/apps/:id", ({ id = "" }) => <AppPage id={id} />),
     page("/hubs/:hub", ({ hub = "" }) => <HubPage hub={hub} />),

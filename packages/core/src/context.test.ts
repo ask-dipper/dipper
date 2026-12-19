@@ -24,6 +24,11 @@ async function repoWith(clientConfig: string): Promise<string> {
   return dir;
 }
 
+it("defaults routed chat to Sol without an explicit primary model", async () => {
+  const repoDir = await repoWith("timezone: UTC\nmodels: { router: {} }\n");
+  expect((await readClientConfig(repoDir)).models?.primary).toBe("openai/gpt-6.2-sol");
+});
+
 describe("contextFor", () => {
   it("parses unchanged settings and access once while giving each command its own copy", async () => {
     const repoDir = await repoWith("week_start: sunday\nhome: { metrics: [orders.count] }\n");
@@ -320,6 +325,16 @@ describe("contextFor", () => {
     expect(
       (await rejectionOf(contextFor({ repoDir, cube }, "sam@acme.com", { name: "cli" }))).message,
     ).toMatch("dipper.config.yaml is invalid: /theme");
+  });
+
+  it("reads a separate fast thinking level and rejects unsupported values", async () => {
+    const repo = await repoWith("timezone: UTC\nmodels: { thinking: high, fast_thinking: low }\n");
+    expect((await readClientConfig(repo)).models).toMatchObject({
+      thinking: "high",
+      fastThinking: "low",
+    });
+    const bad = await repoWith("timezone: UTC\nmodels: { fast_thinking: extreme }\n");
+    expect((await rejectionOf(readClientConfig(bad))).message).toContain("/models/fast_thinking");
   });
 
   it("reads models.thinking and refuses an unknown thinking level", async () => {

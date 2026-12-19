@@ -4,11 +4,14 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { JsonObject, Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, type FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
-import { describe, expect, it } from "bun:test";
+import { grantTargetOf, memoryRoutines, type Decided, type Routine } from "@dipper/core";
+import { describe, expect, it, vi } from "bun:test";
 import { eventually } from "../../../../scripts/test/eventually.ts";
-import { answerAfter, calls, toolTexts } from "../test/fixtures.ts";
+import type { ApprovalMode } from "../browser.ts";
+import { answerAfter, calls, questionsIn, toolTexts } from "../test/fixtures.ts";
 import { openChat, sharedCube } from "../test/fixture-hooks.ts";
 import type { AgentEvent } from "../types.ts";
+import { jevJudge, type Judge, type Verdict } from "./judge.ts";
 
 const cube = sharedCube();
 
@@ -382,4 +385,221 @@ describe("writes the person must allow", () => {
       sets: [{ kind: "write", answers: [{ question: 0, picked: ["Don't allow"] }] }],
     });
   });
+});
+
+const DEV = "dev@acme.com";
+const YES: Verdict = {
+  allow: true,
+  probabilities: { wanted: 0.98, target: 0.98, standing: 0.98 },
+};
+const ASKED = "Rename weekly sales to Weekly revenue.";
+
+const describes = (id: string) =>
+  calls(
+    "run_command",
+    { command: "app.set", input: { app: "products", description: "Revenue by week" } },
+    id,
+  );
+
+/** A chat in this approval mode, with a judge that says yes unless a test says otherwise. */
+async function inMode(
+  approval: ApprovalMode,
+  email: string,
+  responses: FauxResponseStep[],
+  options: Omit<NonNullable<Parameters<typeof openChat>[3]>, "approval" | "judge"> & {
+    readonly judge?: Judge;
+  } = {},
+) {
+  const judge = vi.fn<Judge>(options.judge ?? (async () => Promise.resolve(YES)));
+  const chat = await openChat(cube, email, responses, { ...options, judge, approval });
+  const appFile = join(chat.repoDir, "apps", "weekly-sales", "app.yaml");
+  const title = async () => /title: (.*)/.exec(await readFile(appFile, "utf8"))?.[1];
+  const say = async (text: string) => {
+    await chat.agent.send(email, chat.id, { text });
+    await chat.agent.idle(email, chat.id);
+  };
+  /** Waits for exactly these questions to have been asked, and no others. */
+  const asked = async (ids: readonly string[]) => {
+    await eventually(() => {
+      expect(questionIds(chat.events)).toEqual([...ids]);
+    });
+  };
+  const unasked = () => chat.events.filter(({ type }) => type === "unasked");
+  return { ...chat, judge, title, say, asked, unasked };
+}
+
+/** A recurring routine of Maya's in the conversation, allowed to change weekly sales' settings. */
+function weeklyRoutine(conversation: string): Omit<Routine, "lastRun" | "spendUsd"> {
+  const granted = grantTargetOf("app.set", { app: "weekly-sales", title: "Weekly revenue" });
+  if (granted === undefined) {
+    throw new Error("app.set can be granted to a routine.");
+  }
+  return {
+    id: "r-rec",
+    owner: MAYA,
+    name: "Weekly rename",
+    kind: "recurring",
+    schedule: "0 9 * * *",
+    runAt: null,
+    prompt: "Rename weekly sales.",
+    skill: null,
+    skillInputs: {},
+    delivery: "always",
+    conversation,
+    grants: [{ id: "g-1", command: "app.set", ...granted, grantedAt: "2026-11-18T13:00:00.000Z" }],
+    state: "active",
+    pausedReason: null,
+    createdAt: "2026-11-18T13:00:00.000Z",
+    updatedAt: "2026-11-18T13:00:00.000Z",
+  };
+}
+
+describe("a conversation's approval mode", () => {
+  it("Manual asks about every write, without the judge", async () => {
+    const t = await inMode("manual", MAYA, [rename("Weekly revenue", "call-1")]);
+    await t.say(ASKED);
+    await t.asked(["write-call-1"]);
+    expect(t.judge).not.toHaveBeenCalled();
+    expect(await t.title()).toBe("Weekly sales");
+    expect(await t.agent.get(MAYA, t.id)).toMatchObject({ approval: "manual" });
+  });
+
+  it("Approve all runs a write that may run unasked, without the judge, and says so", async () => {
+    const line = "Ran in Approve all: Rename Weekly sales";
+    const t = await inMode("all", MAYA, [
+      rename("Weekly revenue", "call-1"),
+      fauxAssistantMessage("Done."),
+    ]);
+    await t.say("What is weekly sales called?");
+    expect(questionsIn(t.events)).toEqual([]);
+    expect(t.judge).not.toHaveBeenCalled();
+    expect(await t.title()).toBe("Weekly revenue");
+    await eventually(() => {
+      expect(t.events).toContainEqual({ type: "unasked", callId: "call-1", text: line });
+    });
+    const detail = await t.agent.get(MAYA, t.id);
+    expect(detail).toMatchObject({ approval: "all" });
+    expect(detail?.history).toContainEqual({
+      type: "tool",
+      callId: "call-1",
+      tool: "app.set",
+      unasked: line,
+    });
+  });
+
+  it("Approve all still asks about a write that never runs unasked", async () => {
+    const remove = calls(
+      "run_command",
+      { command: "source.data.remove", input: { source: "bigquery", connection: "vendor" } },
+      "call-1",
+    );
+    const t = await inMode("all", DEV, [remove]);
+    await t.say("Delete the data bigquery.vendor loaded.");
+    await t.asked(["write-call-1"]);
+    expect(t.judge).not.toHaveBeenCalled();
+    expect(t.unasked()).toEqual([]);
+  });
+
+  it("keeps an open question open when the mode changes, and Approve all runs the next write after a card answer", async () => {
+    const t = await inMode("manual", MAYA, [
+      rename("Weekly revenue", "call-1"),
+      rename("Revenue, weekly", "call-2"),
+      fauxAssistantMessage("Done."),
+    ]);
+    await t.say(ASKED);
+    await t.asked(["write-call-1"]);
+    await t.agent.setApproval(MAYA, t.id, "all");
+    expect(await t.agent.get(MAYA, t.id)).toMatchObject({
+      approval: "all",
+      questions: [{ id: "write-call-1" }],
+    });
+    expect(await t.title()).toBe("Weekly sales");
+    await t.agent.answer(MAYA, t.id, "write-call-1", [{ question: 0, picked: ["Don't allow"] }]);
+    await t.agent.idle(MAYA, t.id);
+    // The turn began with an answer on a card, which Auto would not read past. Approve all reads nothing.
+    expect(await t.title()).toBe("Revenue, weekly");
+    expect(questionIds(t.events)).toEqual(["write-call-1"]);
+    expect(t.judge).not.toHaveBeenCalled();
+  });
+
+  it("Auto asks, without the judge, about a write that never runs unasked", async () => {
+    const group = { op: "group.create", group: "brand", description: "Brand team", people: [MAYA] };
+    const t = await inMode("auto", MAYA, [
+      calls("run_command", { command: "access.edit", input: { ops: [group] } }, "call-1"),
+    ]);
+    await t.say("Add a Brand group with me in it.");
+    await t.asked(["write-call-1"]);
+    expect(t.judge).not.toHaveBeenCalled();
+  });
+
+  it("Auto asks, without the judge, in a turn that began with a refusal", async () => {
+    const t = await inMode(
+      "auto",
+      MAYA,
+      [rename("Weekly revenue", "call-1"), rename("Revenue, weekly", "call-2")],
+      { judge: async () => Promise.resolve({ allow: false }) },
+    );
+    await t.say(ASKED);
+    await t.asked(["write-call-1"]);
+    t.judge.mockResolvedValue(YES);
+    await t.agent.answer(MAYA, t.id, "write-call-1", [{ question: 0, picked: ["Don't allow"] }]);
+    await t.agent.idle(MAYA, t.id);
+    await t.asked(["write-call-1", "write-call-2"]);
+    expect(t.judge).toHaveBeenCalledOnce();
+    expect(await t.title()).toBe("Weekly sales");
+  });
+
+  it("Auto asks when the decision model times out", async () => {
+    const decide = vi.fn(async (): Promise<Decided> =>
+      Promise.resolve({ ok: false, reason: "timeout" }),
+    );
+    const report = vi.fn<(error: unknown) => void>();
+    const t = await inMode("auto", MAYA, [rename("Weekly revenue", "call-1")], {
+      judge: jevJudge(decide, report),
+    });
+    await t.say(ASKED);
+    await t.asked(["write-call-1"]);
+    expect(decide).toHaveBeenCalledOnce();
+    expect(report).toHaveBeenCalledOnce();
+    expect(await t.title()).toBe("Weekly sales");
+    expect(t.unasked()).toEqual([]);
+  });
+
+  it("asks when the person moved to Manual while the judge was deciding", async () => {
+    const deciding = Promise.withResolvers<Verdict>();
+    const t = await inMode("auto", MAYA, [rename("Weekly revenue", "call-1")], {
+      judge: async () => deciding.promise,
+    });
+    await t.agent.send(MAYA, t.id, { text: ASKED });
+    await eventually(() => {
+      expect(t.judge).toHaveBeenCalledOnce();
+    });
+    await t.agent.setApproval(MAYA, t.id, "manual");
+    deciding.resolve(YES);
+    await t.agent.idle(MAYA, t.id);
+    await t.asked(["write-call-1"]);
+    expect(await t.title()).toBe("Weekly sales");
+    expect(t.unasked()).toEqual([]);
+  });
+
+  it.each<ApprovalMode>(["auto", "all"])(
+    "in a recurring routine's conversation in %s, a granted write runs and any other asks",
+    async (approval) => {
+      const routines = memoryRoutines();
+      const t = await inMode(
+        approval,
+        MAYA,
+        [rename("Weekly revenue", "call-1"), describes("call-2")],
+        {
+          routines,
+        },
+      );
+      await routines.create(weeklyRoutine(t.id));
+      await t.say("Rename weekly sales to Weekly revenue, and describe Product performance.");
+      await t.asked(["write-call-2"]);
+      expect(await t.title()).toBe("Weekly revenue");
+      expect(t.judge).not.toHaveBeenCalled();
+      expect(t.unasked()).toEqual([]);
+    },
+  );
 });

@@ -292,6 +292,7 @@ export function sampleApi(commands: Partial<Api> = {}): Api {
     getRun: getSampleRun,
     cancelRun: cancelSampleRun,
     ...sampleHistory(),
+    filters: async () => Promise.resolve({ inputs: {}, targets: [], cubes: ACME_CUBES.cubes }),
     listCubes: async () => Promise.resolve(ACME_CUBES),
     setCubeIcon: async (_cube, icon) => Promise.resolve(icon),
     runQuery: sampleQuery,

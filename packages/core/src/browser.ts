@@ -3,40 +3,9 @@
 // keeps the same browser API. dependency-cruiser.config.js enforces the Node-free boundary.
 export { DynamicSummaryResult } from "./apps/summary-result.ts";
 export { CommandEnvelope } from "./command-envelope.ts";
+export { Audience, audienceText, onlyMe } from "./library/share-schema.ts";
+export { SkillDetail } from "./skills/personal-schema.ts";
 export { searchDocs } from "./guide/search.ts";
-export {
-  ExampleView,
-  type DraftExample,
-  type Condition as ExampleCondition,
-} from "./discover/example-schema.ts";
-export {
-  SkillDetail,
-  type CreateSkill,
-  type EditSkill,
-  type ReviewSkill,
-  type CopySkill,
-  type SwitchSkill,
-} from "./skills/personal-schema.ts";
-export {
-  QuestionView,
-  type DraftQuestion,
-  type UpdateQuestion,
-} from "./discover/question-schema.ts";
-export {
-  ItemKey,
-  Launch,
-  Audience,
-  onlyMe,
-  itemCommandsByKind,
-  audienceText,
-  personal as privateAudience,
-  Versioned,
-  type Share as ShareItem,
-} from "./discover/share-schema.ts";
-export {
-  Fields as CatalogueFields,
-  type Field as CatalogueField,
-} from "./discover/member-browser.ts";
 export { Overview as ContextOverview, Wording as ContextWording } from "./notes/overview-schema.ts";
 export {
   HealthEntry,
@@ -73,31 +42,6 @@ export {
   type NoteType,
   type NoteFilter,
 } from "./notes/schema.ts";
-export {
-  categories,
-  connectorKeyLabels,
-  libraryFilters,
-  Catalogue,
-  Listing,
-  matches as matchesListing,
-  type Category,
-  type LibraryFilter,
-} from "./discover/schema.ts";
-export {
-  TemplateView,
-  type CreateTemplate,
-  type TemplateDays,
-} from "./discover/template-schema.ts";
-export { CreatedApp } from "./apps/drafts/schema.ts";
-export {
-  CollectionKey,
-  Checklist,
-  type ResultStep,
-  type CreateCollection,
-  type ChangeStep,
-  type VerifyStep,
-} from "./discover/collection-schema.ts";
-export { RequestPreview, RequestView } from "./discover/request-schema.ts";
 export { NoteObject, NoteObjects, References, type LinkNote } from "./notes/object-schema.ts";
 export type { ErrorCode } from "./errors.ts";
 export {
@@ -122,6 +66,23 @@ export {
 } from "./apps/answer.ts";
 export { boundOf } from "@dipper/contracts";
 export { previewStructure } from "./apps/workbook/line-preview.ts";
+export { CustomBundleResult, CustomCheckResult, CustomPackageView } from "./apps/custom/schema.ts";
+export {
+  AppDocument,
+  CapabilityListDiff,
+  CustomApp,
+  CustomCheckItem,
+  CustomReview,
+  CustomTableSchema,
+  DocumentBlock,
+  formatMetricToken,
+  inlineMetricDatasets,
+  parseMetricToken,
+  rewriteDerivedSql,
+  splitInlineMetricParts,
+  type DocumentHeadingLevel,
+  type InlineMetricRef,
+} from "@dipper/contracts";
 export {
   Workbook,
   WarehousePreview,
@@ -223,7 +184,7 @@ export {
   parseRef,
 } from "@dipper/contracts";
 export { COLORS, ICONS, lookOf, type Color, type Icon, type Look } from "@dipper/contracts";
-export { AppOp } from "@dipper/contracts";
+export { FilterPicker, FilterChoice, AppOp } from "@dipper/contracts";
 export { unbucketable } from "./apps/sparkline.ts";
 export { standardSections } from "./apps/ops/sections.ts";
 export { placedBy, type Placing } from "./apps/ops/placing.ts";
@@ -242,6 +203,7 @@ export {
 export { smallestSize, type Size } from "@dipper/contracts";
 export {
   AddedAnswer,
+  CreatedApp,
   DiscardedApp,
   DraftChange,
   DraftView,
@@ -260,7 +222,16 @@ export {
 export { isDbtEditDraft } from "./dbt/edit-draft.ts";
 export { ALL, HubSummary, HubTab, LiveHub, type HubFilter } from "./hubs/schema.ts";
 export { filterLeaves } from "@dipper/contracts";
-export { datasetGrouping, inputsRead, readsDataset } from "@dipper/contracts";
+export {
+  acceptsSegments,
+  datasetGrouping,
+  datasetInputs,
+  datasetsRead,
+  inputsRead,
+  isDerived,
+  segmentOptions,
+  readsDataset,
+} from "@dipper/contracts";
 export {
   comparedValue,
   compareDataset,
@@ -270,6 +241,9 @@ export {
 } from "@dipper/contracts";
 export { summarySources } from "./apps/dynamic-sources.ts";
 export { blocksOf, placedComponents, withBlocks } from "./apps/tree.ts";
+export { missingSelection } from "./apps/filter-rule.ts";
+export { operatorProtected, savedOperators } from "./apps/filter-sources.ts";
+export { parseInput } from "./apps/inputs.ts";
 export { inputsFromSearch, inputsToSearch } from "./apps/url.ts";
 export {
   type Column,
@@ -411,16 +385,7 @@ export { CleanedTables } from "./sources/tables-result.ts";
 export { RawTables, type RawTable } from "./sources/raw-result.ts";
 export { LONGEST_TEXT } from "./warehouse/sample-rows.ts";
 export { KeptPipeDraft } from "./pipes/schema.ts";
-export { ModelView, type ModelInput } from "./discover/model-schema.ts";
-export { ConnectorView, type ConnectorSource, unused } from "./discover/connector-schema.ts";
-export {
-  AddedSchedule,
-  KeyForm,
-  KeySet,
-  KeyStatus,
-  RemovedSource,
-  publicHostField,
-} from "./sources/schemas.ts";
+export { AddedSchedule, KeyForm, KeySet, KeyStatus, publicHostField } from "./sources/schemas.ts";
 export {
   ACCENTS,
   AccentSet,
@@ -479,6 +444,12 @@ export {
   traceConnected,
   type LineageTarget,
 } from "./lineage/graph.ts";
+export { CustomRecord } from "./apps/custom/state-store.ts";
+export {
+  CustomActionPreview,
+  CustomActionRunResult,
+  CustomPythonResult,
+} from "./apps/custom/schema.ts";
 export {
   WorkingKey,
   WorkingNotes,

@@ -10,6 +10,7 @@ const RULES = [
   "no-git-calls",
   "no-native-date-inputs",
   "no-fixed-element-ids",
+  "no-browser-time-zone-dates",
 ];
 
 /** The Dipper rules oxlint reports in this code, as rule(line). */
@@ -108,6 +109,31 @@ test("accepts a handled error, other addresses, and other commands", async () =>
     "}",
     "const link = `/data/${name}`;",
     'execFile("uv", ["run"]);',
+  ].join("\n");
+  expect(await reported(code)).toEqual([]);
+});
+
+test("reports a date written in the machine's own time zone", async () => {
+  const code = [
+    "const a = new Date(at).toLocaleDateString();",
+    "const b = new Date(at).toLocaleString();",
+    'const c = when.toLocaleTimeString("en-US");',
+    "const d = day.toLocaleDateString();",
+  ].join("\n");
+  expect(await reported(code)).toEqual([
+    "no-browser-time-zone-dates(1)",
+    "no-browser-time-zone-dates(2)",
+    "no-browser-time-zone-dates(3)",
+    "no-browser-time-zone-dates(4)",
+  ]);
+});
+
+test("accepts numbers written with toLocaleString, and dates written with a time zone", async () => {
+  const code = [
+    'const a = count.toLocaleString("en-US");',
+    'const b = (1234).toLocaleString("en-US");',
+    "const c = formatAsOf(at, clock);",
+    'const d = new Intl.DateTimeFormat("en-US", { timeZone: zone }).format(new Date(at));',
   ].join("\n");
   expect(await reported(code)).toEqual([]);
 });

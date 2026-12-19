@@ -1,7 +1,7 @@
 // The server recognizes these refusals even when chat is off. Keep them independent of
 // Pi so importing the public API doesn't initialize the agent runtime.
 import type { ThinkingLevel } from "@dipper/core";
-import type { Speed } from "./browser.ts";
+import type { ApprovalMode, Speed } from "./browser.ts";
 
 /** Thrown for a conversation the person doesn't have. */
 export class ConversationNotFound extends Error {
@@ -19,6 +19,16 @@ export class SpeedRefused extends Error {
         : `This AI model doesn't offer the ${speed} speed (it offers: ${offered.join(", ")}).`,
     );
     this.name = "SpeedRefused";
+  }
+}
+
+/** An approval mode the workspace doesn't offer: Auto, without a decision model. */
+export class ApprovalRefused extends Error {
+  constructor(mode: ApprovalMode, offered: readonly ApprovalMode[]) {
+    super(
+      `This workspace doesn't offer the ${mode} approval mode (it offers: ${offered.join(", ")}).`,
+    );
+    this.name = "ApprovalRefused";
   }
 }
 

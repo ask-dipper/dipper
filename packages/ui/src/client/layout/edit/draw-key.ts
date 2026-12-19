@@ -24,7 +24,7 @@ const HAND_EDITED = new Set([
 ]);
 
 export function drawKey(app: App): string {
-  const { layout: _layout, callouts: _callouts, ...rest } = app;
+  const { layout: _layout, callouts: _callouts, document: _document, ...rest } = app;
   const components = placedComponents(app)
     .map(({ component }) => component)
     // Summaries, notes and headings need no fresh data and keep the editor mounted.

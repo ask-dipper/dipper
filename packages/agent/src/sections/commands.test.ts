@@ -125,6 +125,9 @@ for (const setup of ["client-run", "tagged Dagster", "Pipelines"]) {
           setup === "Pipelines" && email === "dev@acme.com",
         );
       }
+      expect(sections["guides"]?.includes("schedule-loads")).toBe(
+        offered.includes("load.schedule.apply"),
+      );
       expect(offered.includes("load.list")).toBe(connected);
       expect(offered.includes("run.list")).toBe(connected);
       for (const action of ["load.start", "load.schedule", "run.cancel"]) {

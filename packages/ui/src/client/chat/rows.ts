@@ -15,6 +15,7 @@ import { workingText } from "./steps.ts";
 import type {
   AnsweredSet,
   BarSelection,
+  CustomAppPreview,
   DriverNodeSelection,
   FileRef,
   FollowedRun,
@@ -44,6 +45,8 @@ export type Row =
   | { readonly kind: "preview"; readonly callId: string; readonly preview: DraftPreview }
   /** A new cube before it is published, by the call that ran it. */
   | { readonly kind: "cube"; readonly callId: string; readonly preview: CubePreviewResult }
+  /** A custom app draft created or edited in chat, for split-pane live preview. */
+  | { readonly kind: "customPreview"; readonly callId: string; readonly preview: CustomAppPreview }
   /** A form for a source's key (concept/connectors.md#the-key), by the call that asked for it. */
   | { readonly kind: "proposal"; readonly callId: string; readonly id: string }
   | { readonly kind: "keyForm"; readonly callId: string; readonly form: KeyForm }
@@ -151,7 +154,7 @@ function addShown(
   result: Readonly<ToolDisplay> & { readonly callId: string },
   conversation: string,
 ): void {
-  const { callId, plan, answer, image, preview, cubePreview, keyForm } = result;
+  const { callId, plan, answer, image, preview, cubePreview, customPreview, keyForm } = result;
   if (plan !== undefined) {
     rows.push({ kind: "plan", callId, plan });
   }
@@ -163,6 +166,9 @@ function addShown(
   }
   if (cubePreview !== undefined) {
     rows.push({ kind: "cube", callId, preview: cubePreview });
+  }
+  if (customPreview !== undefined) {
+    rows.push({ kind: "customPreview", callId, preview: customPreview });
   }
   if (result.suggestionId !== undefined) {
     rows.push({ kind: "proposal", callId, id: result.suggestionId });

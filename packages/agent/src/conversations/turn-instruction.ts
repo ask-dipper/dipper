@@ -44,18 +44,74 @@ async function instructionOf(
   return found === "skip" ? "none" : found;
 }
 
+/** Whether the entry started a turn of Dipper's own: a followed run that ended, or a routine. */
+const startedByDipper = (entry: EntryRecord): boolean =>
+  followedSaidOf(entry) !== undefined || routineTurnOf(entry) !== undefined;
+
 /**
- * Find the person's instruction for the newest turn. If that turn has none, an older message
- * must never authorize a write the person just refused or one a recurring routine proposed.
+ * Whether reading back ends at the entry: an answer on a card, a message without typed text, or a
+ * turn Dipper started. Nothing older than it may count toward what the person asked for.
  */
-export async function instructionIn(conversation: Transcript): Promise<Instruction | undefined> {
+export const endsReadingBack = (entry: EntryRecord): boolean => olderTyped(entry) === "stop";
+
+/** The typed message an older entry holds, "stop" where the run of typed messages ends. */
+function olderTyped(entry: EntryRecord): Instruction | "stop" | "skip" {
+  if (startedByDipper(entry)) {
+    return "stop";
+  }
+  const own = ownInstruction(entry);
+  return own === "none" ? "stop" : own;
+}
+
+/**
+ * The person's instruction for the newest turn, then the typed messages directly before it,
+ * newest first and `most` at most. None when the newest turn has no instruction: an older message
+ * must never authorize a write the person just refused or one a recurring routine proposed. The
+ * older ones stop at an answer on a card, a message without typed text, or a turn Dipper started,
+ * so they never reach back past a refusal. A turn Dipper started has its one instruction only.
+ */
+export async function instructionsIn(
+  conversation: Transcript,
+  most: number,
+): Promise<readonly Instruction[]> {
+  const newest = await newestInstruction(conversation);
+  if (newest === undefined) {
+    return [];
+  }
+  const found = [newest.instruction];
+  if (newest.byDipper) {
+    return found;
+  }
+  for await (const entry of newestFirst(conversation, newest.instruction.id)) {
+    const older = entry.id === newest.instruction.id ? "skip" : olderTyped(entry);
+    if (older === "stop" || found.length >= most) {
+      break;
+    }
+    if (older !== "skip") {
+      found.push(older);
+    }
+  }
+  return found;
+}
+
+/** The instruction that started the newest turn, and whether Dipper started that turn. */
+async function newestInstruction(
+  conversation: Transcript,
+): Promise<{ readonly instruction: Instruction; readonly byDipper: boolean } | undefined> {
   for await (const entry of newestFirst(conversation)) {
     const found = await instructionOf(conversation, entry);
     if (found !== "skip") {
-      return found === "none" ? undefined : found;
+      return found === "none"
+        ? undefined
+        : { instruction: found, byDipper: startedByDipper(entry) };
     }
   }
   return undefined;
+}
+
+/** The person's instruction for the newest turn, if it has one. */
+export async function instructionIn(conversation: Transcript): Promise<Instruction | undefined> {
+  return (await instructionsIn(conversation, 1))[0];
 }
 
 const isConversationId = (value: number): value is ConversationId =>

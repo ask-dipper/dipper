@@ -15,7 +15,7 @@ import { loadAskBox } from "./ask-box-lazy.tsx";
 beforeAll(loadAskBox);
 
 const SKILLS: SkillSummary[] = [
-  { name: "build-app", kind: "built-in", description: "Build an app.", builds: true },
+  { name: "set-up-dipper", kind: "built-in", description: "Set up brand context.", builds: true },
 ];
 
 const skills = { skills: vi.fn(async () => Promise.resolve(SKILLS)) };
@@ -50,7 +50,7 @@ function wideAnswer(): ShownAnswer {
 }
 
 it("stays in the popup when the person runs a skill that builds something", async () => {
-  await ask(fakeChat(true, skills), "/build-app about returns");
+  await ask(fakeChat(true, skills), "/set-up-dipper about returns");
   expect(fillsPage()).toBe(false);
 });
 
@@ -61,7 +61,7 @@ it("opens as a popup when such a skill is run from the page with the chat closed
     expect(skills.skills).toHaveBeenCalled();
   });
   await act(async () => Promise.resolve());
-  fireEvent.click(screen.getByRole("button", { name: "Build an app from the page" }));
+  fireEvent.click(screen.getByRole("button", { name: "Set up Dipper from the page" }));
   expect(document.querySelector('aside[aria-label="Ask Dipper"]')).not.toBeNull();
   expect(fillsPage()).toBe(false);
 });

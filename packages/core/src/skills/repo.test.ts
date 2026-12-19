@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -51,13 +51,18 @@ describe("skills.off in dipper.config.yaml", () => {
     const repoDir = await mkdtemp(join(tmpdir(), "dipper-skills-"));
     await writeFile(
       join(repoDir, "dipper.config.yaml"),
-      "timezone: America/New_York\nskills: { off: [my-data, weekly-review] }\n",
+      "timezone: America/New_York\nskills: { off: [my-data, dipper-101, why-did-this-change, shopify-sales, weekly-review] }\n",
     );
+    const folders = await readdir(new URL("built-in/", import.meta.url), { withFileTypes: true });
+    const names = folders
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .toSorted();
     expect(await validateSkills(repoDir, [])).toEqual([
       {
         file: "dipper.config.yaml",
         problems: [
-          "skills.off names skills Dipper doesn't build in: weekly-review. The built-in skills are build-a-cube, build-a-mart, build-a-pipeline, build-app, dipper-101, my-data, review-context, set-up-dipper, shopify-sales, why-did-this-change.",
+          `skills.off names skills Dipper doesn't build in: weekly-review. The built-in skills are ${names.join(", ")}.`,
         ],
       },
     ]);

@@ -2,17 +2,14 @@
 import { expect, test, onTestFinished } from "bun:test";
 import { chromium, type Page } from "playwright";
 import { scriptedSupport } from "@dipper/agent/testing";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { startFakeCube, toolEnv } from "@dipper/core";
+import { toolEnv } from "@dipper/core";
 import { closeServers, fakeSignIn, startTestServer } from "@dipper/server/testing";
 import { supportSession } from "./window.ts";
 import { extensionFiles } from "./extension.ts";
 
 const email = "support@dipper.dev";
 
-async function acme(config?: Parameters<typeof startTestServer>[1]) {
+async function acme() {
   const account = (headers: { cookie?: string | undefined }) =>
     headers.cookie?.includes("fixture=acme") === true;
   const signIn = fakeSignIn({
@@ -20,7 +17,7 @@ async function acme(config?: Parameters<typeof startTestServer>[1]) {
     emailOf: async (headers) => Promise.resolve(account(headers) ? email : undefined),
     profileOf: async (headers) => Promise.resolve(account(headers) ? { email } : undefined),
   });
-  const { server, origin } = await startTestServer({ signIn, dev: true }, config);
+  const { server, origin } = await startTestServer({ signIn, dev: true });
   onTestFinished(closeServers);
   const paths: string[] = [];
   server.prependListener("request", (request) => {
@@ -112,46 +109,6 @@ async function ask(page: Page) {
   await page.getByText("From this Mac.", { exact: false }).first().waitFor();
 }
 
-test("Discover tries a question through the signed-in workspace without a Mac prompt", async () => {
-  const dataDir = await mkdtemp(join(tmpdir(), "dipper-pi-discover-"));
-  onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
-  const fake = await startFakeCube();
-  onTestFinished(() => {
-    fake.close();
-  });
-  fake.members.set("everyone", [
-    { name: "orders.count", kind: "measure", shortTitle: "Orders" },
-    { name: "orders.ordered_at", kind: "dimension", type: "time" },
-  ]);
-  const { page, origin, paths } = await acme({
-    cube: fake.cube,
-    dataDir,
-    repoDir: "fixtures/client",
-    webUrl: "http://127.0.0.1:0",
-  });
-  const close = await attachChat(
-    page,
-    { email, origin },
-    scriptedSupport(["I checked this week once."]),
-  );
-  onTestFinished(close);
-  await page.goto(`${origin}/discover#dipper-pi`);
-  const question = "How many orders did we receive last week compared with the week before?";
-  await page
-    .getByRole("button", { name: "Questions", exact: true })
-    .first()
-    .click({ timeout: 10000 });
-  await page.getByText(question, { exact: true }).first().click({ timeout: 5000 });
-  await page
-    .getByRole("dialog")
-    .last()
-    .getByRole("button", { name: "Ask in chat" })
-    .click({ timeout: 5000 });
-  await page.getByText("I checked this week once.").first().waitFor({ timeout: 10000 });
-  expect(paths).toContain("/api/support/question.ask");
-  expect(paths.filter((path) => path.startsWith("/api/chat"))).toEqual([]);
-}, 60_000);
-
 test("Ask switches the theme from a starter and opens the tagged app in the same Pi chat", async () => {
   const { page, origin, paths } = await acme();
   const close = await attachChat(
@@ -229,6 +186,24 @@ test("the same chat accepts Enter and Send, but a web page cannot initiate follo
   await page.keyboard.insertText("worked?");
   await panel.getByRole("button", { name: "Send", exact: true }).click();
   await page.getByText("Button follow-up.", { exact: false }).first().waitFor({ timeout: 5000 });
+  expect(paths.filter((path) => path.startsWith("/api/chat"))).toEqual([]);
+}, 60_000);
+
+test("Try again resends a failed text message from the PI tab without using hosted chat", async () => {
+  const { page, origin, paths } = await acme();
+  const close = await attachChat(
+    page,
+    { email, origin },
+    scriptedSupport([{ error: "Test failure" }, "Answered on this Mac."]),
+  );
+  onTestFinished(close);
+  await page.goto(`${origin}/#dipper-pi`);
+  const editor = page.locator('[contenteditable="true"]').first();
+  await editor.click();
+  await page.keyboard.insertText("How many orders?");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Try again" }).click({ timeout: 10_000 });
+  await page.getByText("Answered on this Mac.").first().waitFor({ timeout: 5000 });
   expect(paths.filter((path) => path.startsWith("/api/chat"))).toEqual([]);
 }, 60_000);
 

@@ -1,7 +1,7 @@
 // A series chart on the page: its dataset as a chart of its type, or as a table when it has more
 // series than a chart can hold. How each type is drawn is in series-types.tsx.
 import type { DatasetResult, SeriesComponent } from "@dipper/core/browser";
-import { useCallback, type ReactNode } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import { useReadingChat } from "../../page-chat.ts";
 import { titleOf } from "../../data/format.ts";
 import { datesLabel } from "../../data/periods.ts";
@@ -15,7 +15,7 @@ import { Loaded } from "../../states/loaded.tsx";
 import { SeriesChart } from "../series-chart.tsx";
 import { AskAboutPoint } from "../ask-about-point.tsx";
 import { AskAboutBar } from "./ask-about-bar.tsx";
-import { barSelection, chartCanSelect, pointSelection } from "./bar-selection.ts";
+import { barSelection, chartCanSelect, derivedInputs, pointSelection } from "./bar-selection.ts";
 import { useBucketChart } from "./buckets.ts";
 import { hasNoRows } from "../dataset.ts";
 import type { Drawing } from "./drawing.ts";
@@ -76,31 +76,35 @@ interface SeriesActionsProps {
 }
 
 function useSelection(component: SeriesComponent, data: ChartData, result: DatasetResult) {
-  const { app, inputs, changed } = usePage();
+  const { app, inputs: current, changed } = usePage();
   const choose = useReadingChat()?.askAboutBar;
   const cube = app.datasets?.[component.dataset];
   const { dataset, id } = component;
+  const selection = useMemo(() => {
+    if (cube === undefined || !chartCanSelect(cube)) {
+      return undefined;
+    }
+    const inputs =
+      cube.source === "derived" ? derivedInputs(app, dataset, current, result) : current;
+    return inputs === undefined ? undefined : { cube, inputs };
+  }, [app, cube, dataset, current, result]);
   const select = component.type === "line" ? pointSelection : barSelection;
   const selectionFor = useCallback(
     (index: number, key: string) =>
-      cube === undefined || cube.source === "derived"
+      selection === undefined
         ? undefined
-        : select({ app: app.id, dataset, component: id, inputs, cube, result, data }, index, key),
-    [app.id, dataset, id, inputs, cube, result, data, select],
+        : select({ app: app.id, dataset, component: id, ...selection, result, data }, index, key),
+    [app.id, dataset, id, selection, result, data, select],
   );
-  if (
-    choose === undefined ||
-    changed !== undefined ||
-    cube === undefined ||
-    cube.source === "derived" ||
-    !chartCanSelect(cube)
-  ) {
+  if (selection === undefined || choose === undefined || changed !== undefined) {
     return undefined;
   }
   return {
     choose,
     selectionFor,
-    dated: cube.timeDimension?.granularity !== undefined,
+    dated:
+      selection.cube.source === "derived" ||
+      selection.cube.timeDimension?.granularity !== undefined,
   };
 }
 

@@ -157,6 +157,20 @@ const REVENUE = {
 };
 
 describe("hub.save and hub.remove", () => {
+  it.each([
+    { required: true },
+    { locked: true },
+    { rule: { op: "equals", args: ["US"] } },
+    { segments: true },
+  ])("rejects app-only filter settings on a hub: %o", (settings) => {
+    const market = { type: "select", multiple: true, options: ["US"], ...settings };
+    expect(
+      checks.checkHub(
+        { id: "sales", title: "Sales", apps: ["sales"], filters: { market } },
+        "monday",
+      ).ok,
+    ).toBe(false);
+  });
   it("saves a whole hub, keeps the file's comment, and commits as the person", async () => {
     const { run, repoDir, hubFile } = await hubsRepo(fake.cube);
     const saved = { ...REVENUE, title: "Money in", icon: "banknote", color: "sage" };

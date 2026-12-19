@@ -4,7 +4,14 @@
 import { pieceAt } from "../sql/scan.ts";
 import type { SqlParameter, SqlParameters } from "../sql/parameter.ts";
 import type { Resolved } from "../dates/resolve.ts";
-import { inputRefProblem, isDerived, writeRef, type Dataset, type Input } from "./schema.ts";
+import {
+  type FilterChoice,
+  inputRefProblem,
+  isDerived,
+  writeRef,
+  type Dataset,
+  type Input,
+} from "./schema.ts";
 
 type Datasets = Readonly<Record<string, Dataset>>;
 type Inputs = Readonly<Record<string, Input>>;
@@ -68,14 +75,29 @@ function derivedAt(datasets: Datasets, name: string): { sql: string; index: numb
  * None for a Cube dataset. Only these are loaded, so the graph of datasets has no cycle.
  */
 export function upstreamsOf(datasets: Datasets, name: string): string[] {
+  return upstreamTables(datasets, name).map((table) => table.source);
+}
+export function upstreamTables(
+  datasets: Datasets,
+  name: string,
+): { alias: string; source: string }[] {
   const derived = derivedAt(datasets, name);
   if (derived === undefined) {
     return [];
   }
   const { names } = sqlReads(derived.sql);
-  return Object.keys(datasets)
-    .slice(0, derived.index)
-    .filter((above) => names.has(above.toLowerCase()));
+  const earlier = Object.keys(datasets).slice(0, derived.index);
+  const dataset = datasets[name];
+  const redirects = dataset && isDerived(dataset) ? dataset.sources : undefined;
+  return earlier
+    .filter((above) => names.has(above.toLowerCase()))
+    .map((alias) => ({
+      alias,
+      source:
+        redirects && Object.hasOwn(redirects, alias) && earlier.includes(redirects[alias] ?? "")
+          ? (redirects[alias] ?? alias)
+          : alias,
+    }));
 }
 
 function datasetAt(datasets: Datasets, name: string): Dataset | undefined {
@@ -137,6 +159,22 @@ export function sqlInputs(sql: string): string[] {
 }
 
 /** Why a derived dataset can't run, as sentences for the app's author. */
+function sourceProblems(
+  datasets: Datasets,
+  name: string,
+  names: ReadonlySet<string>,
+  earlier: string[],
+) {
+  const dataset = datasets[name];
+  if (!dataset || !isDerived(dataset)) {
+    return [];
+  }
+  return Object.entries(dataset.sources ?? {}).flatMap(([alias, source]) =>
+    names.has(alias) && earlier.includes(alias) && earlier.includes(source)
+      ? []
+      : [`Dataset ${name} must map a SQL table to an earlier dataset.`],
+  );
+}
 export function derivedProblems(name: string, datasets: Datasets, inputs: Inputs): string[] {
   const derived = derivedAt(datasets, name);
   if (derived === undefined) {
@@ -160,6 +198,7 @@ export function derivedProblems(name: string, datasets: Datasets, inputs: Inputs
       `Dataset ${name} is derived, so its SQL needs to read a dataset declared above it, by its name.`,
     );
   }
+  problems.push(...sourceProblems(datasets, name, reads.names, declared.slice(0, derived.index)));
   const refs = new Map(reads.inputs.map((ref) => [writeRef(ref), ref]));
   for (const [text, ref] of refs) {
     const input = inputOf(inputs, ref.name);
@@ -225,7 +264,7 @@ function readingOf(ref: InputRef, taken: Set<string>): Reading {
 }
 
 /** An input's value with its dates worked out, as query.ts's ResolvedValue. */
-type Value = Resolved | string | string[] | number | null;
+type Value = FilterChoice | Resolved | string | string[] | number | null;
 
 /**
  * The prepared SQL's parameters, each with its input's type: a select is text, a number is a
@@ -263,8 +302,12 @@ function parameterOf(
   if (type !== "date_range" || bound === undefined) {
     return undefined;
   }
-  const dates = typeof value === "object" && !Array.isArray(value) ? value : null;
+  const dates = resolvedDate(value);
   return { type: "date", value: dates === null ? null : boundsOf(dates)[bound] };
+}
+
+function resolvedDate(value: Value) {
+  return typeof value === "object" && value !== null && "match" in value ? value : null;
 }
 
 /**
@@ -276,4 +319,83 @@ export function boundsOf(dates: Resolved): { start: string | null; end: string |
     return { start: null, end: null };
   }
   return { start: dates.spans[0]?.start ?? null, end: dates.spans.at(-1)?.end ?? null };
+}
+
+const TABLE_KEYWORDS = new Set(["from", "join"]);
+
+function renameTableToken(
+  raw: string,
+  lower: string,
+  datasetRenames: ReadonlyMap<string, string>,
+): string {
+  const renamed = datasetRenames.get(lower);
+  if (renamed === undefined) {
+    return raw;
+  }
+  return raw.startsWith('"') ? `"${renamed}"` : renamed;
+}
+
+function isCommentOrSpace(raw: string): boolean {
+  return raw.trim() === "" || raw.startsWith("--") || raw.startsWith("/*");
+}
+
+interface SqlRewriteState {
+  expectTable: boolean;
+  prevToken: string;
+}
+
+function rewriteSqlPiece(
+  sql: string,
+  at: number,
+  state: SqlRewriteState,
+  inputRenames: ReadonlyMap<string, string>,
+  datasetRenames: ReadonlyMap<string, string>,
+): { readonly text: string; readonly end: number } {
+  const piece = pieceAt(sql, at);
+  const raw = sql.slice(at, piece.end);
+  if (piece.parameter !== undefined) {
+    const next = inputRenames.get(piece.parameter.toLowerCase());
+    state.expectTable = false;
+    state.prevToken = "$";
+    return { text: next === undefined ? raw : `$${next}`, end: piece.end };
+  }
+  if (piece.name !== undefined) {
+    const lower = piece.name.toLowerCase();
+    const shouldRename: boolean =
+      state.expectTable || (sql[piece.end] === "." && state.prevToken !== ".");
+    state.expectTable = !shouldRename && TABLE_KEYWORDS.has(lower);
+    state.prevToken = lower;
+    return {
+      text: shouldRename ? renameTableToken(raw, lower, datasetRenames) : raw,
+      end: piece.end,
+    };
+  }
+  if (!isCommentOrSpace(raw)) {
+    state.expectTable = false;
+    state.prevToken = raw;
+  }
+  return { text: raw, end: piece.end };
+}
+
+/**
+ * Rewrites `$input` parameters and `FROM`/`JOIN` (or `table.col` qualifier) dataset references in
+ * derived SQL while leaving string literals, comments, and aliases untouched.
+ */
+export function rewriteDerivedSql(
+  sql: string,
+  inputRenames: ReadonlyMap<string, string>,
+  datasetRenames: ReadonlyMap<string, string>,
+): string {
+  if (inputRenames.size === 0 && datasetRenames.size === 0) {
+    return sql;
+  }
+  const out: string[] = [];
+  const state: SqlRewriteState = { expectTable: false, prevToken: "" };
+  let at = 0;
+  while (at < sql.length) {
+    const step = rewriteSqlPiece(sql, at, state, inputRenames, datasetRenames);
+    out.push(step.text);
+    at = step.end;
+  }
+  return out.join("");
 }

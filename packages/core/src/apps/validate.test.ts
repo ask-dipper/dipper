@@ -131,6 +131,7 @@ describe("validateApps", () => {
       { file: "apps/executive-overview/app.yaml", problems: [] },
       { file: "apps/inventory-health/app.yaml", problems: [] },
       { file: "apps/margins/app.yaml", problems: [] },
+      { file: "apps/monthly-review/app.yaml", problems: [] },
       { file: "apps/paid-acquisition/app.yaml", problems: [] },
       { file: "apps/products/app.yaml", problems: [] },
       { file: "apps/returns-exchanges/app.yaml", problems: [] },
@@ -349,6 +350,22 @@ datasets:
     timeDimension: { dimension: scorecard.day, granularity: day }`);
     await writeModel(goodShared);
     expect(await problemsOf(goodShared)).toEqual([[]]);
+  });
+
+  it("checks every optional segment for access and kind, even when not selected", async () => {
+    fake.members.get("finance")?.push({ name: "orders.wholesale", kind: "segment" });
+    const repo = await repoWith(`access: { visibility: restricted, groups: [marketing] }
+inputs:
+  buyers: { type: select, multiple: true, segments: true, options: [orders.wholesale, orders.count] }
+datasets:
+  main: { measures: [orders.count], segmentInputs: [$buyers] }`);
+    const [problems] = await problemsOf(repo);
+    expect(problems).toContain(
+      "The app is shared with marketing, which can't see orders.wholesale.",
+    );
+    expect(problems).toContain(
+      "Input buyers lists orders.count in segments, and it isn't a segment.",
+    );
   });
 
   it("checks a dataset's segments like its other members: in the model, and seen by every group it is shared with", async () => {

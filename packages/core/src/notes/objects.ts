@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { cardText, friendlyName } from "./card-text.ts";
 import { subjects, usesInput } from "../skills/delivered.ts";
-import { renderDbt, renderCubes } from "../skills/reference.ts";
 import { repoText } from "../repo/files.ts";
 import { builds } from "../guide/pages.ts";
 import { meetsRequirements } from "./restrictions.ts";
@@ -22,10 +21,7 @@ import { appIn, replay } from "../apps/drafts/replay.ts";
 import type { Context } from "../command.ts";
 import { personOf } from "../access/person.ts";
 import { visibleHubs } from "../hubs/files.ts";
-import { readableQuestions, questionTitle } from "../discover/question-gallery.ts";
-import { audienceFor } from "../discover/audience.ts";
-import { personal } from "../discover/share-schema.ts";
-import { myCollections } from "../discover/collection-store.ts";
+import { personal } from "../library/share-schema.ts";
 import { skillDetails } from "../skills/inspect.ts";
 import { connectors } from "./connectors.ts";
 import type { FieldRef } from "./health-schema.ts";
@@ -94,6 +90,30 @@ function spreadsheet(
   );
 }
 
+function customAppEntry(
+  object: NoteObject,
+  app: App,
+  custom: NonNullable<App["custom"]>,
+): ObjectEntry {
+  const dependencies = new Set<string>();
+  for (const data of Object.values(app.datasets ?? {})) {
+    if (!isDerived(data)) {
+      for (const member of datasetMembers(data)) {
+        dependencies.add(`metric:${member}`);
+      }
+    }
+  }
+  for (const member of custom.capabilities.queries ?? []) {
+    dependencies.add(`metric:${member}`);
+  }
+  return objectEntry(
+    object,
+    app,
+    [...dependencies],
+    app.description ?? `${object.title} is a custom app (${custom.runtime}).`,
+  );
+}
+
 function dashboard(ctx: Context, app: App, metrics: ReadonlyMap<string, string>): ObjectEntry[] {
   const parent = `app:${app.id}`;
   const { archived, ...definition } = app;
@@ -111,6 +131,9 @@ function dashboard(ctx: Context, app: App, metrics: ReadonlyMap<string, string>)
   const object = { id: parent, kind: "App", title: app.title, ...access };
   if (definition.workbook) {
     return [spreadsheet(object, definition, definition.workbook)];
+  }
+  if (definition.custom) {
+    return [customAppEntry(object, definition, definition.custom)];
   }
   const common = { parent, ...access };
   const items = components(ctx, app, metrics, common);
@@ -161,24 +184,6 @@ async function visibleDashboards(ctx: Context): Promise<App[]> {
   }
   return all;
 }
-function questionEntries(ctx: Context) {
-  return readableQuestions(ctx).map((row) =>
-    objectEntry(
-      {
-        id: row.id,
-        title: questionTitle(row.text),
-        kind: "Question",
-        private: personal(row.audience),
-        canEdit: personOf(ctx) === row.owner,
-        audience: audienceFor(ctx, row),
-        path: `${pathOf({ page: "discover" })}?item=${encodeURIComponent(row.id)}`,
-      },
-      row,
-      row.requires.map((name) => `metric:${name}`),
-      row.text,
-    ),
-  );
-}
 async function automationEntries(ctx: Context): Promise<ObjectEntry[]> {
   const owner = personOf(ctx);
   const [alerts, routines] = await Promise.all([
@@ -187,23 +192,6 @@ async function automationEntries(ctx: Context): Promise<ObjectEntry[]> {
   ]);
   const mine = { audience: "Only you", canEdit: true, private: true };
   return [
-    ...myCollections(ctx).map((row) =>
-      objectEntry(
-        {
-          ...mine,
-          id: row.id,
-          title: row.template.title,
-          kind: "Collection",
-          path: `${pathOf({ page: "discover" })}?${new URLSearchParams({
-            view: "library",
-            item: row.id,
-          }).toString()}`,
-        },
-        row.version,
-        row.choices.flatMap((c) => (c.app === undefined ? [] : [`app:${c.app}`])),
-        row.template.description,
-      ),
-    ),
     ...alerts.map((alert) =>
       objectEntry(
         {
@@ -275,7 +263,6 @@ async function connectorEntries(ctx: Context): Promise<ObjectEntry[]> {
         kind: "Connector",
         audience: "Workspace",
         canEdit: ctx.person.role === "developer",
-        path: `${pathOf({ page: "discover" })}?item=${encodeURIComponent(id)}`,
       },
       version,
       [],
@@ -290,12 +277,8 @@ async function subjectEntries(ctx: Context, tools: ObjectEntry[]): Promise<Objec
   const models = await subjects(ctx.repoDir);
   return Promise.all(
     models.map(async (model) => {
-      const { id, title, installed, reference } = model;
-      const files = [
-        ...renderDbt(reference, { staging: "ref", sql: "duckdb" }),
-        ...renderCubes(reference, "marts"),
-      ];
-      const local = await Promise.all(files.map(async (f) => repoText(ctx.repoDir, f.path)));
+      const { id, title, installed, paths } = model;
+      const local = await Promise.all(paths.map(async (path) => repoText(ctx.repoDir, path)));
       const inputs = tools
         .filter((tool) => tool.sources?.some((name) => usesInput(model, name, [])) === true)
         .map((tool) => tool.object.id);
@@ -306,9 +289,8 @@ async function subjectEntries(ctx: Context, tools: ObjectEntry[]): Promise<Objec
           kind: "Data model",
           audience: "Workspace",
           canEdit: builds(ctx.person),
-          path: `${pathOf({ page: "discover" })}?item=${encodeURIComponent(id)}`,
         },
-        [files, local],
+        [model.reference, local],
         inputs,
         `${title} · ${installed ? "Installed in this workspace" : "Standard definitions for setup"}`,
       );
@@ -329,7 +311,6 @@ export async function noteContext(ctx: Context, withModel = false): Promise<Note
     ...shared,
     ...installed,
     ...(await subjectEntries(ctx, installed)),
-    ...questionEntries(ctx),
   ];
   const connectorOf = new Map<string, string>();
   for (const entry of entries) {

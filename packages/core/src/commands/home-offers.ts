@@ -25,7 +25,6 @@ const FOR: Readonly<Record<HomeThingId, Gate>> = {
   repeat: EVERYONE,
   spreadsheet: { role: "editor" },
   "dynamic-summary": { role: "editor" },
-  discover: EVERYONE,
   context: EVERYONE,
   schedules: { role: "developer" },
 };

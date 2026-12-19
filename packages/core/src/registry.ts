@@ -32,6 +32,25 @@ import { appRemove } from "./commands/app-remove.ts";
 import { appSummary, appSummaryGet } from "./commands/app-summary.ts";
 import { appSet } from "./commands/app-settings.ts";
 import {
+  appCustomBundle,
+  appCustomCheck,
+  appCustomCreate,
+  appCustomDataset,
+  appCustomEdit,
+  appCustomGet,
+  appCustomQuery,
+  appPythonRun,
+} from "./commands/app-custom.ts";
+import { customActionCommands } from "./commands/app-custom-actions.ts";
+import {
+  appCustomPrefGet,
+  appCustomPrefSet,
+  appTableDelete,
+  appTableFind,
+  appTableInsert,
+  appTableUpdate,
+} from "./commands/app-custom-state.ts";
+import {
   appWorkbookCreate,
   appWorkbookEdit,
   appWorkbookRead,
@@ -48,6 +67,7 @@ import {
 } from "./commands/app-drafts.ts";
 import { appCheck } from "./commands/app-check.ts";
 import { appHistory, appPublish, appRestoreVersion } from "./commands/app-publish.ts";
+import { appFilters } from "./commands/app-filters.ts";
 import { appGet, appList } from "./commands/apps.ts";
 import { calendarGet } from "./commands/calendar.ts";
 import {
@@ -68,18 +88,11 @@ import {
 } from "./commands/datasets.ts";
 import { evidenceCommands } from "./commands/note-evidence.ts";
 import { noteCommands } from "./commands/notes.ts";
-import { templatesCommands } from "./commands/templates.ts";
-import { requestsCommands } from "./commands/requests.ts";
-import { collectionsCommands } from "./commands/collections.ts";
 import { suggestionsCommands } from "./commands/suggestions.ts";
 import { healthCommands } from "./commands/context-health.ts";
 import { overviewsCommands } from "./commands/overviews.ts";
-import { questionsCommands } from "./commands/questions.ts";
 import { personalSkillCommands } from "./commands/personal-skills.ts";
-import { examplesCommands } from "./commands/examples.ts";
-import { connectorsCommands } from "./commands/connectors.ts";
 import { workingCommands } from "./commands/working.ts";
-import { catalogueCommands } from "./commands/catalogue.ts";
 import { discover } from "./commands/discover.ts";
 import { eventPreview, eventList, eventPublish, eventRemove } from "./commands/events.ts";
 import { exportApp } from "./commands/export.ts";
@@ -166,6 +179,7 @@ import { sourceTableEstimate } from "./commands/source-estimate.ts";
 import { sourceTables } from "./commands/source-tables.ts";
 import { sourceAdd, sourceKeyForm, sourceList, sourceScheduleAdd } from "./commands/sources.ts";
 import { docsCommands } from "./commands/docs.ts";
+import { guideGet, guideList } from "./commands/guides.ts";
 import { runCommands } from "./commands/runs.ts";
 import { stackGet } from "./commands/stack.ts";
 import { toolkitGet } from "./commands/toolkit.ts";
@@ -176,18 +190,11 @@ import { recorded } from "./usage/record.ts";
 /** Every command, in the order surfaces list them. */
 export const commands: readonly Command[] = [
   discover,
-  ...catalogueCommands,
   ...workingCommands,
-  ...connectorsCommands,
-  ...examplesCommands,
   ...personalSkillCommands,
-  ...questionsCommands,
   ...overviewsCommands,
   ...healthCommands,
   ...suggestionsCommands,
-  ...collectionsCommands,
-  ...requestsCommands,
-  ...templatesCommands,
   ...noteCommands,
   ...evidenceCommands,
   queryRun,
@@ -244,6 +251,7 @@ export const commands: readonly Command[] = [
   skillRemove,
   appList,
   appGet,
+  appFilters,
   appSummary,
   appSummaryGet,
   appSet,
@@ -252,6 +260,20 @@ export const commands: readonly Command[] = [
   appWorkbookRead,
   appWorkbookPreview,
   appWorkbookRefresh,
+  appCustomCreate,
+  appCustomEdit,
+  appCustomGet,
+  appCustomCheck,
+  appCustomBundle,
+  appCustomDataset,
+  appCustomQuery,
+  appPythonRun,
+  appCustomPrefGet,
+  appCustomPrefSet,
+  appTableFind,
+  appTableInsert,
+  appTableUpdate,
+  appTableDelete,
   appRemove,
   appCopy,
   appCreate,
@@ -360,6 +382,8 @@ export const commands: readonly Command[] = [
   sourceDataRemove,
   sourceScheduleAdd,
   ...docsCommands(commandsFor),
+  guideList,
+  guideGet,
   sourcePipeDraft,
   sourcePipeTest,
   sourcePipeList,
@@ -373,6 +397,7 @@ export const commands: readonly Command[] = [
   viewSet,
   ...catalogCommands(() => commands),
   codeRun({ run: runCommand, find: (name) => byName.get(name) }),
+  ...customActionCommands({ run: runCommand, find: (name) => byName.get(name) }),
 ];
 
 /** Each command group the person can use from the context's surface, with one line about it. */

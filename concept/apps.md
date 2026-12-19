@@ -2,7 +2,7 @@
 
 An app is an `app.yaml` file in the client repo. It declares [datasets and inputs](datasets.md) and lays out components that bind to them.
 
-A [spreadsheet app](spreadsheets.md) uses the app shell and access rules. Its workbook fills the page below the header. The layout and components below describe grid apps.
+A [spreadsheet app](spreadsheets.md), [document app](documents.md), or [custom app](custom-apps.md) uses the app shell and access rules. A spreadsheet's workbook fills the page below the header; a document renders its ordered blocks in reading, notebook, or presentation mode; a custom app renders isolated custom code, shared operational tables, and on-demand Python. The layout and components below describe grid apps.
 
 ## App file
 
@@ -52,6 +52,12 @@ An app or a hub can wear an icon and a color, so a long list is easy to scan. It
 - `icon` is one of about 60 Lucide icon names Dipper lists, such as `shopping-cart` or `percent`. Without it, an app wears the plain app icon and a hub the plain hub icon.
 - `color` is one of eight names for the interface's series colors: `sky`, `honey`, `sage`, `lavender`, `teal`, `plum`, `slate`, and `olive`. Without it, the icon is gray. The file never holds a color value.
 - Editors pick an app's from its settings menu, or ask the agent (`app.set` with `icon` and `color`, or `hub.save` for a hub). Like a rename, the change commits to the client repo.
+
+## Card filters
+
+In edit mode, open a filter to choose the cards it affects. Choose a field on each source of a card, including calculations, comparison values, trends and driver trees. A tree counts as one card. A partial connection says which sources change. All compatible keeps existing choices and adds only unambiguous fields. None disconnects editable sources. Neither changes protected conditions: SQL parameters, nested or mixed restrictions, chart grouping and dates required for comparisons.
+
+Done returns to the filter; Cancel discards the pending mappings. Apply saves settings and mappings together as one undoable draft change. When two cards need different answers, Dipper saves distinct datasets for the changed paths. Derived datasets can redirect their SQL table names through `sources` to those earlier datasets. The SQL, fixed restrictions and original card stay unchanged. Refreshes and downloads use the saved dataset names.
 
 ## Layout
 

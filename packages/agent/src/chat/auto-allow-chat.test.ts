@@ -29,7 +29,7 @@ const DEV = "dev@acme.com";
 const SUPPORT = "support@dipper.dev";
 const YES: Verdict = {
   allow: true,
-  probabilities: { asked: 0.98, target: 0.98, instruction: 0.98 },
+  probabilities: { wanted: 0.98, target: 0.98, standing: 0.98 },
 };
 
 /** A cube nothing uses, as someone wrote it into the model by hand. */
@@ -207,7 +207,7 @@ describe("a write the person already asked for", () => {
     fetched.mockRestore();
   });
 
-  it("gives the judge only the person's last typed message, the agent's before it, and the call", async () => {
+  it("gives the judge only the person's typed messages, the agent's before each, and the call", async () => {
     const t = await started(MAYA, [
       runs("app.get", { app: "weekly-sales" }, "read-1"),
       fauxAssistantMessage("Weekly sales could be called Weekly revenue. Want that?"),
@@ -231,6 +231,7 @@ describe("a write the person already asked for", () => {
       {
         person: "Yes, rename it to that.",
         agentBefore: "Weekly sales could be called Weekly revenue. Want that?",
+        earlier: [{ person: "What would be a better name for weekly sales?", agentBefore: "" }],
         command: "app.set",
         input: { app: "weekly-sales", title: "Weekly revenue" },
         question: "Rename Weekly sales?",

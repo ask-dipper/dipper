@@ -3,6 +3,9 @@ import { Value } from "typebox/value";
 import { parse, YAMLParseError } from "yaml";
 import { describeErrors } from "./schema/describe.ts";
 
+/** Markdown with YAML front matter: captures the header and the remaining body. */
+export const MARKDOWN_PARTS = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\S]*)$/;
+
 /** A checked value, or every problem that kept it from passing. */
 export type Checked<T> = { readonly value: T } | { readonly problems: readonly string[] };
 

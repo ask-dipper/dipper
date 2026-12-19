@@ -1,21 +1,27 @@
 // A developer-only Pi extension. Pi owns its login and provider requests. The workspace
 // gets no provider configuration, credentials or mechanism for starting a conversation.
-import type { Models } from "@earendil-works/pi-ai";
+import type { Model } from "@earendil-works/pi-ai";
 import type { ExtensionFactory, ModelRegistry } from "@earendil-works/pi-coding-agent";
 import type { Agent } from "../agent.ts";
-import { startSupportAgent } from "./agent.ts";
+import { startSupportAgent, type SupportModels } from "./agent.ts";
 import type { Workspace } from "./commands.ts";
 
 const provider = "openai-codex";
 type Registry = Pick<
   ModelRegistry,
-  "getAvailable" | "find" | "getProvider" | "hasConfiguredAuth" | "isUsingOAuth" | "streamSimple"
+  | "getAvailable"
+  | "find"
+  | "getProvider"
+  | "hasConfiguredAuth"
+  | "isUsingOAuth"
+  | "stream"
+  | "streamSimple"
 >;
 
 export function subscriptionModels(
   registry: Registry,
   initial: string,
-): Pick<Models, "getModel" | "streamSimple"> & { readonly ids: string[] } {
+): SupportModels & { readonly ids: string[] } {
   function selected(id: string) {
     const model = registry.find(provider, id);
     if (
@@ -46,15 +52,19 @@ export function subscriptionModels(
       choices.set(candidate.id, candidate);
     }
   }
+  function subscribed(requested: Model<string>) {
+    if (requested.provider !== provider || !choices.has(requested.id)) {
+      throw new Error("Unexpected developer model.");
+    }
+    return selected(requested.id);
+  }
   return {
     ids: [...choices.keys()],
     getModel: (name, modelId) => (name === provider ? choices.get(modelId) : undefined),
-    streamSimple: (requested, context, options) => {
-      if (requested.provider !== provider || !choices.has(requested.id)) {
-        throw new Error("Unexpected developer model.");
-      }
-      return registry.streamSimple(selected(requested.id), context, { ...options, maxRetries: 0 });
-    },
+    stream: (requested, context, options) =>
+      registry.stream(subscribed(requested), context, { ...options, maxRetries: 0 }),
+    streamSimple: (requested, context, options) =>
+      registry.streamSimple(subscribed(requested), context, { ...options, maxRetries: 0 }),
   };
 }
 

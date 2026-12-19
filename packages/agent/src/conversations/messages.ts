@@ -3,7 +3,7 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { Conversation } from "@earendil-works/pi-durable";
-import { escapeClosingTag, type DiscoverSelection, type WorkingKey } from "@dipper/core";
+import { escapeClosingTag, type WorkingKey } from "@dipper/core";
 import { ownConversation, personKey, touch, type Store } from "./conversations.ts";
 import { PageDoc, type PageState } from "./docs.ts";
 import type { Attachment, CsvFile, FileRef, PageContext } from "../browser.ts";
@@ -50,6 +50,7 @@ function pageState(page: PageContext): PageState {
     lines.push(`Selected component: ${page.selected}`);
   }
   const workbook = selectedWorkbook(page, lines);
+  appendDocumentContext(page, lines);
   if (page.inspected !== undefined) {
     lines.push(`Selected context: ${page.inspected}`);
   }
@@ -77,6 +78,30 @@ function selectedWorkbook({ app, workbook }: PageContext, lines: string[]) {
   return { app: app.id, revision, pending };
 }
 
+function appendDocumentContext({ app, document: focus }: PageContext, lines: string[]): void {
+  if (!app || focus === undefined) {
+    return;
+  }
+  lines.push("Open app style: Document app (use document.block.* ops, never component.add).");
+  const pos = focus.position === undefined ? "" : ` at position ${String(focus.position)}`;
+  if (focus.componentId !== undefined) {
+    const block = focus.blockId === undefined ? "" : ` in block ${focus.blockId}`;
+    lines.push(`Document target: component ${focus.componentId}${block}${pos} of document.blocks.`);
+    return;
+  }
+  if (focus.replace === true && focus.blockId !== undefined) {
+    lines.push(
+      `Document target: replace empty paragraph block ${focus.blockId}${pos} (remove ${focus.blockId} and add${pos}).`,
+    );
+    return;
+  }
+  if (focus.blockId !== undefined) {
+    lines.push(`Document target: block ${focus.blockId}${pos} of document.blocks.`);
+  } else if (focus.position !== undefined) {
+    lines.push(`Document target: insert${pos} of document.blocks.`);
+  }
+}
+
 function scopeIds(page: PageContext): string[] {
   const ids: string[] = page.inspected === undefined ? [] : [page.inspected];
   if (page.app) {
@@ -89,7 +114,7 @@ function scopeIds(page: PageContext): string[] {
     ids.push(`hub:${page.hub.id}`);
   }
   const query = new URLSearchParams(page.path?.split("?")[1] ?? "");
-  for (const key of ["object", "item", "note"]) {
+  for (const key of ["object", "note"]) {
     const id = query.get(key);
     if (id !== null && id.length > 0) {
       ids.push(id);
@@ -131,7 +156,6 @@ export interface Message {
   readonly requestId?: string;
   /** Exclude this note only until the next person message. */
   readonly withoutNote?: string;
-  readonly preview?: DiscoverSelection;
   readonly working?: WorkingKey;
 }
 
@@ -188,11 +212,6 @@ export async function commitMessage(
       delete page.working;
     } else {
       page.working = message.working;
-    }
-    if (message.preview === undefined) {
-      delete page.preview;
-    } else {
-      page.preview = message.preview.id;
     }
     if (message.withoutNote === undefined) {
       delete page.withoutNote;

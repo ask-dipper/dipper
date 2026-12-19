@@ -14,7 +14,7 @@ The web app's frame: the top bar, search, the pages people move between, and the
 
 56 px tall, with 32 px controls.
 
-- **Left:** the bird mark, which links to Home, then Home and Apps (followed by [Discover](marketplace.md) in the proposed design), then on a hub the hub's name as a plain title and a "⋯" menu ([below](#app-and-hub-pages)). An app's page names the app in its own heading instead. The current page gets accent text and a 2 px underline. When the names won't fit beside search, the links keep their icons, tooltips and screen-reader names.
+- **Left:** the bird mark, which links to Home, then Home and Apps, then on a hub the hub's name as a plain title and a "⋯" menu ([below](#app-and-hub-pages)). An app's page names the app in its own heading instead. The current page gets accent text and a 2 px underline. When the names won't fit beside search, the links keep their icons, tooltips and screen-reader names.
 - **Center:** the "Ask dipper or search… ⌘K" box ([search](#search)).
 - **Right:** Ask, which opens the [chat](chat.md) and lists its conversations, and the avatar.
 - Without the chat, there is no Ask and the box only searches.
@@ -31,7 +31,7 @@ One box both asks and jumps, opened by clicking or ⌘K.
 
 ## Avatar menu
 
-Data, Metrics, Data health, Context health, Alerts, Settings, Docs, Light/Dark/System, and Sign out. Docs opens [the docs site](guide.md) this server ships, in a new tab. Discover opens from the top bar instead, with [Context](context.md#notes-and-the-library) inside it. The agent switches Light/Dark/System too, when asked in the chat ([commands](commands.md)).
+Data, Metrics, Data health, [Context](context.md#notes-and-the-library), Context health, Alerts, Settings, Docs, Light/Dark/System, and Sign out. Docs opens [the docs site](guide.md) this server ships, in a new tab. The agent switches Light/Dark/System too, when asked in the chat ([commands](commands.md)).
 
 ## Home
 
@@ -99,6 +99,7 @@ For finding and opening any app or hub, not for bulk changes.
 - **Heading:** an app opened on its own names itself at the top left of the page: its [icon and color](apps.md#icon-and-color) as a tile, its name, and its "⋯" menu, with its description underneath. A PNG of the app keeps the tile and name and leaves out the menu. For an editor, Edit sits at the end of the same line, and becomes Done while editing. When the app has a [draft](edit-lifecycle.md#app-drafts), a Draft mark follows the name, and Undo, Review, Done, and Publish end the line. Publish says how many changes it sends and is the page's one filled button, so Done beside it is an outline. A [sketch](apps.md#sketches)'s label follows the name too. No bar sits above the app, and the heading and the filter bar are the only rows above it.
 - **Filter bar:** straight on the page with no card behind it. While the page scrolls, it stays pinned under the top bar, across the page's width, with a rule under it once content passes beneath. If the bar would cover more than half the space below the top bar, it scrolls away with the page. Each filter's name sits above its pill, and the filters wrap within the left side. "As of 6:00 AM" and the page's buttons stay together in their own toolbar on the right, so a long filter can't push them to another row. If there's too little room for both columns, the toolbar wraps below the filters.
 - **"⋯" menu:** one section for the app and one for the hub. The app's has Pin to Home, Copy link, Rename, Icon and color, Visibility, Owner, Lock, History, and Archive (in red), and viewers see only Pin to Home and Copy link. The hub's has Pin to Home and Copy link, and for editors Edit hub, which opens the chat with a prompt, since the agent changes hubs ([hubs](apps.md#hubs)). Visibility and History are for editors, Lock for the owner and admins, and Owner for admins ([access](access.md), [apps](apps.md#app-file), [edit lifecycle](edit-lifecycle.md#history-and-restore)). Rename, Icon and color, Visibility, Owner, Lock, and Archive each commit to the client repo like a publish.
+- Open an app filter to see its coverage and adjust its rule. Choose cards shows coverage in place; editors can change connections. Open a card’s filter icon to see its connected filters. Settings in edit mode control the shared label, multiple choice where available, default, required selection and lock. Reset removes the URL override and uses the displayed draft or published default; Clear explicitly requests no value. Stale overrides that conflict with a lock or required choice fall back to the saved default.
 - **Copy link** keeps the input values, hub filters, and the open tab.
 - **Back** undoes a change to the inputs or hub filters, whether the person made it or the agent did ([chat](chat.md#three-kinds-of-agent-action)), since each one changes the URL. Typing in a search box changes the URL in place, so it adds no step for each key.
 - Tiles, charts, and the date filter follow [apps](apps.md) and [datasets](datasets.md). The prototype's "Dashboard" stories set their look.

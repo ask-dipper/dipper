@@ -135,7 +135,7 @@ A source connector in Pipelines that brings data from one outside tool into the 
 _Avoid_: pipeline, integration, sync
 
 **Connector**:
-An outside tool Dipper loads from, such as Shopify, with its key and its sources, as Discover and the Data health page show it. Each source loads only when it is turned on.
+An outside tool Dipper loads from, such as Shopify, with its key and its sources, as the Data health page shows it. Each source loads only when it is turned on.
 _Avoid_: integration, app
 
 **Load**:
@@ -171,6 +171,9 @@ _Avoid_: dashboard as a synonym (a dashboard is one kind of app), report, board
 
 **Workbook**:
 The sheets in one spreadsheet app. Each sheet has a tab. A warehouse tab shows the read-only result of a saved dataset.
+
+**Custom app**:
+A full-page app built with custom React/TypeScript/JavaScript code from Dipper's curated library catalog, running in a sandboxed iframe with governed Cube reads, optional Dipper-managed operational tables, on-demand Python functions, and host-owned approvals.
 
 **Named range**:
 A name that formulas can use to refer to a block of cells in a workbook.
@@ -261,6 +264,10 @@ _Avoid_: quiet hours, snooze, do not disturb
 A person's scheduled prompt or skill that Dipper runs in chat—recurring on a cron schedule in its own routine conversation, or once at a chosen time in an existing or new conversation. Active, paused, or completed.
 _Avoid_: cron job, scheduled task, automation (as a noun)
 
+**Approval mode**:
+A conversation's setting for writes that ask first: Manual asks every time, Auto skips the question when the person's own messages already asked for the change, and Approve all runs them without asking. Commands that always ask still ask in every mode.
+_Avoid_: auto-approve, YOLO mode, trust level
+
 **Routine grant**:
 A person's standing permission allowing one specific routine to run an eligible command against a specific target without asking again.
 _Avoid_: allow always (as a global setting), permission override
@@ -321,6 +328,10 @@ _Avoid_: suggestion, tip, prompt
 The steps of a longer job, which the agent writes in the chat as a checklist and keeps current. Each step is not started, in progress, done, failed, or waiting on the person.
 _Avoid_: task list, to-do list, checklist as a name
 
+**Agent guide**:
+Dipper's instructions for how to do a task well across brands. The agent consults them as needed, including while running a **skill**.
+_Avoid_: hidden skill, system skill
+
 **Skill**:
 A written method the agent follows when someone asks for a job the brand repeats.
 _Avoid_: playbook, template, recipe
@@ -330,18 +341,8 @@ A skill that ships with Dipper. Most work on any brand's model; a plugin is a bu
 _Avoid_: starter skill, default skill, system skill
 
 **Plugin**:
-A built-in skill folder with instructions for Dipper to set one named thing up for a brand: a data source, a subject's models and cubes, or a skill. It is a skill folder and nothing else: a `SKILL.md`, and standard files in `reference/` when it brings any. A developer runs it, and the agent follows it with the usual commands; the client owns what it makes. People read it as "Instructions for Dipper to set up" and the thing, such as Shopify sales.
+A built-in skill folder with instructions for Dipper to set one named thing up for a brand: a data source, a subject's models and cubes, or a skill. It is a skill folder and nothing else: a `SKILL.md`, and standard files in `reference/` when it brings any. A developer runs it, and the agent follows it with the usual commands; the client owns what it makes. People read it as "Instructions for Dipper to set up" and the thing.
 _Avoid_: pack, template, starter template, preset, blueprint
-
-**Discover**:
-The page beside Home and Apps where people explore reusable work and return to their own, saved and shared items in Library.
-_Avoid_: Marketplace, app store
-
-**Collection**:
-A set of items in **Discover** for one outcome, with a checklist of results to verify.
-
-**App template**:
-A reusable starting layout for an independent **app** draft, not a shared live app.
 
 **Extension**:
 Something that adds a place to send numbers, such as Slack, or a kind of chart. None is built yet. Not the agent runtime's extensions, which are parts of the agent.

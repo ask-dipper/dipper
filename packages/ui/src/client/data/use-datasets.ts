@@ -16,6 +16,7 @@ import {
 } from "@dipper/core/browser";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppApi, DatasetAnswer, Inputs } from "../api.ts";
+import { inlineMetricDatasets } from "../document/inline-metrics.ts";
 import { datasetInputsKey } from "./dataset-key.ts";
 import { LOADING, settle, type Load } from "./load.ts";
 
@@ -53,6 +54,28 @@ function readsOf(component: Component): string[] {
   return [component.dataset, ...more.filter((name) => name !== undefined)];
 }
 
+/** Includes collapsed branches and secondary reads such as comparisons and sparklines. */
+export function cardDatasets(component: Component): string[] {
+  const reads = driverTree.is(component) ? driverTreeDatasets(component) : readsOf(component);
+  return [...new Set(reads.map((name) => readOf(name).dataset))];
+}
+
+function addDatasetKey(
+  keys: Map<string, string>,
+  app: App,
+  datasets: Readonly<Record<string, NonNullable<App["datasets"]>[string]>>,
+  inputs: Inputs,
+  name: string,
+): void {
+  if (keys.has(name)) {
+    return;
+  }
+  const { dataset } = readOf(name);
+  if (Object.hasOwn(datasets, dataset)) {
+    keys.set(name, `${name}:${datasetInputsKey(app, [dataset], inputs)}`);
+  }
+}
+
 /**
  * Each read a component makes, with a key made of the values of the inputs it reads. An input
  * missing from the URL takes its default, so it stays out of the key, apart from one cleared to null.
@@ -62,13 +85,12 @@ function datasetKeys(app: App, inputs: Inputs): Map<string, string> {
   const datasets = app.datasets ?? {};
   for (const { component } of placedComponents(app)) {
     for (const name of readsOf(component)) {
-      if (keys.has(name)) {
-        continue;
-      }
-      const { dataset } = readOf(name);
-      if (Object.hasOwn(datasets, dataset)) {
-        keys.set(name, `${name}:${datasetInputsKey(datasets, [dataset], inputs)}`);
-      }
+      addDatasetKey(keys, app, datasets, inputs, name);
+    }
+  }
+  if (app.document !== undefined) {
+    for (const name of inlineMetricDatasets(app.document.blocks)) {
+      addDatasetKey(keys, app, datasets, inputs, name);
     }
   }
   return keys;

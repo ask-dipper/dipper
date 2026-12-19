@@ -1,13 +1,11 @@
 import {
   pathOf,
   matchesNote,
-  noteTypes,
   type NoteFilter,
   type NoteView,
-  type NoteInput,
   type NoteObject,
 } from "@dipper/core/browser";
-import { ArrowLeft, Plus } from "lucide-react";
+import { ClipboardCheck, Plus } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { api } from "../../api.ts";
@@ -19,7 +17,6 @@ import { ObjectPage, PickObject } from "./object.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { CardError } from "../../states/tile-states.tsx";
 import { Link, navigate, useSearch } from "../../navigation/router.tsx";
-import { discoverPath } from "../../navigation/discover.ts";
 import { noteApi, contextPath } from "../../context/notes-api.ts";
 import { NoteEditor, blankNote } from "../../context/editor.tsx";
 import { Reader, DownloadNote } from "./reader.tsx";
@@ -76,27 +73,6 @@ export function OpenNote({ id, canShare, done, homes }: PaneProps & { id: string
     />
   );
 }
-export function CreateNote({
-  homes,
-  canShare,
-  done,
-  cancel,
-  initial,
-}: PaneProps & { cancel: () => void; initial?: NoteInput }): ReactNode {
-  return (
-    <NoteEditor
-      canShare={canShare}
-      homes={homes}
-      {...(initial === undefined ? {} : { initial })}
-      cancel={cancel}
-      onSave={async (input) => {
-        const saved = await noteApi.save(input);
-        done(saved.id);
-      }}
-    />
-  );
-}
-
 interface LibraryProps {
   notes: NoteView[];
   canShare: boolean;
@@ -121,7 +97,6 @@ function Library({ notes, canShare, homes, object }: LibraryProps) {
   const [filter, change] = useState<NoteFilter>({});
   const query = new URLSearchParams(useSearch());
   const requested = query.get("note");
-  const template = noteTypes.find((t) => t === query.get("type")) ?? "Note";
   const matches = notes.filter((note) => matchesNote(note, filter));
   const working = useWorking(filter, object === undefined);
   const active = requested ?? matches[0]?.id ?? working.items[0]?.id;
@@ -149,7 +124,7 @@ function Library({ notes, canShare, homes, object }: LibraryProps) {
       />
       <div className="grid min-w-0 items-start gap-5 md:grid-cols-[minmax(260px,30%)_minmax(0,1fr)]">
         <NoteRows notes={matches} active={active} open={open} working={working} />
-        <ActiveReader {...{ active, working, open, template, object, homes, canShare, done }} />
+        <ActiveReader {...{ active, working, open, object, homes, canShare, done }} />
       </div>
     </>
   );
@@ -162,16 +137,6 @@ export function ContextPage(): ReactNode {
   const homes = useCurrent(noteApi.homes);
   return (
     <main className="mx-auto flex w-full min-w-0 max-w-[1500px] flex-col gap-5 px-8 pt-6 pb-16">
-      <div className="flex items-center justify-between">
-        <Button variant="ghost" asChild>
-          <Link href={discoverPath()}>
-            <ArrowLeft /> Back to Discover
-          </Link>
-        </Button>
-        <Button variant="ghost" asChild>
-          <Link href={pathOf({ page: "context-health" })}>Context health</Link>
-        </Button>
-      </div>
       {load.state === "loading" && <p role="status">Opening Context…</p>}
       {load.state === "failed" && (
         <CardError message={load.message} heading="Can’t open Context" onRetry={load.retry} />
@@ -215,6 +180,11 @@ function LibraryHeader({
       {object === undefined ? (
         <>
           <h1 className="mr-auto text-[28px] font-bold tracking-tight">Context</h1>
+          <Button variant="ghost" asChild>
+            <Link href={pathOf({ page: "context-health" })}>
+              <ClipboardCheck /> Context health
+            </Link>
+          </Button>
           <PickObject homes={homes} />
           <DownloadNote />
         </>
@@ -238,19 +208,9 @@ interface ActiveProps extends PaneProps {
   active: string | undefined;
   working: ReturnType<typeof useWorking>;
   open: (id?: string) => void;
-  template: NoteInput["type"];
   object: NoteObject | undefined;
 }
-function ActiveReader({
-  active,
-  working,
-  open,
-  template,
-  object,
-  homes,
-  canShare,
-  done,
-}: ActiveProps) {
+function ActiveReader({ active, working, open, object, homes, canShare, done }: ActiveProps) {
   const lead = working.items.find((row) => row.id === active);
   return (
     <section className="min-w-0 rounded-card bg-card p-6 shadow-card">
@@ -261,16 +221,14 @@ function ActiveReader({
           {working.busy ? "Checking access…" : "This working note is no longer available."}
         </p>
       ) : active === "new" ? (
-        <CreateNote
+        <NoteEditor
           homes={homes}
-          key={template}
-          initial={{
-            ...blankNote(),
-            type: template,
-            home: template === "Preference" ? "personal" : (object?.id ?? "personal"),
-          }}
+          initial={{ ...blankNote(), home: object?.id ?? "personal" }}
           canShare={canShare}
-          done={done}
+          onSave={async (input) => {
+            const saved = await noteApi.save(input);
+            done(saved.id);
+          }}
           cancel={() => {
             open();
           }}

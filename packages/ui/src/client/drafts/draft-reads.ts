@@ -7,15 +7,30 @@ import type { AppApi } from "../api.ts";
  * exports, which render the published app.
  */
 export function draftReads(reads: AppApi): AppApi {
-  const { summary, listGaps, listEvents, listSplitDimensions } = reads;
+  const {
+    filters,
+    listCubes,
+    summary,
+    listApps,
+    getApp,
+    listMetrics,
+    listGaps,
+    listEvents,
+    listSplitDimensions,
+  } = reads;
   return {
     datasetSource: reads,
+    ...(filters ? { filters: async (app: string) => filters(app, true) } : {}),
+    ...(listCubes === undefined ? {} : { listCubes }),
     ...(summary === undefined
       ? {}
       : { summary: async (request, signal) => summary({ ...request, draft: true }, signal) }),
     runDataset: async (app, dataset, inputs, options) =>
       reads.runDataset(app, dataset, inputs, { ...options, draft: true }),
     options: async (app, input) => reads.options(app, input, true),
+    ...(listApps === undefined ? {} : { listApps }),
+    ...(getApp === undefined ? {} : { getApp }),
+    ...(listMetrics === undefined ? {} : { listMetrics }),
     ...(listGaps === undefined
       ? {}
       : { listGaps: async (app, components) => listGaps(app, components, true) }),

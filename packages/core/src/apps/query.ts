@@ -5,6 +5,8 @@ import {
   periodOf,
   type Bounded,
   type Resolved,
+  type FilterChoice,
+  type DatasetFilter,
   type Span,
   boundsOf,
   parseRef,
@@ -15,12 +17,20 @@ import {
 import { cubeGranularity } from "./weeks.ts";
 
 /** An input's value with its dates worked out. Null means no value. */
-export type ResolvedValue = Resolved | string | string[] | number | null;
+export type ResolvedValue = FilterChoice | Resolved | string | string[] | number | null;
 type Values = Readonly<Record<string, ResolvedValue>>;
 
 type Filter = NonNullable<CubeQuery["filters"]>[number];
 type MemberFilter = Extract<Filter, { member: string }>;
 type TimeDimension = NonNullable<CubeQuery["timeDimensions"]>[number];
+
+function selectedSegments(dataset: CubeDataset, values: Values): string[] {
+  const selected = (dataset.segmentInputs ?? []).flatMap((ref) => {
+    const value = values[ref.slice(1)];
+    return Array.isArray(value) ? value : [];
+  });
+  return [...new Set([...(dataset.segments ?? []), ...selected])];
+}
 
 export function cubeQuery(
   dataset: CubeDataset,
@@ -28,13 +38,14 @@ export function cubeQuery(
   weekStart: Weekday,
   extraFilters: readonly Filter[] = [],
 ): CubeQuery {
-  const { measures, dimensions, segments, order, limit } = dataset;
+  const { measures, dimensions, order, limit } = dataset;
+  const segments = selectedSegments(dataset, values);
   const { time, filters: dateFilters } = timeParts(dataset, values, weekStart);
   const filters = [...inputFilters(dataset, values), ...dateFilters, ...extraFilters];
   return {
     ...(measures === undefined ? {} : { measures }),
     ...(dimensions === undefined ? {} : { dimensions }),
-    ...(segments === undefined || segments.length === 0 ? {} : { segments }),
+    ...(segments.length === 0 ? {} : { segments }),
     ...(time === undefined ? {} : { timeDimensions: [time] }),
     ...(filters.length === 0 ? {} : { filters }),
     ...(order === undefined ? {} : { order }),
@@ -46,7 +57,9 @@ export function cubeQuery(
 export function datesOf(dataset: CubeDataset, values: Values): Resolved | null {
   const ref = dataset.timeDimension?.dateRange;
   const value = ref === undefined ? null : (values[ref.slice(1)] ?? null);
-  return typeof value === "object" && !Array.isArray(value) ? value : null;
+  return typeof value === "object" && value !== null && !Array.isArray(value) && !("op" in value)
+    ? value
+    : null;
 }
 
 function timeParts(
@@ -122,7 +135,18 @@ function openFilter(member: string, span: Span): Filter {
 
 /** The dataset's own filters, with inputs filled in. A filter that reads an empty input drops. */
 function inputFilters(dataset: CubeDataset, values: Values): Filter[] {
-  return mapFilterLeaves(dataset.filters ?? [], CubeFilter, (filter): MemberFilter | undefined => {
+  return (dataset.filters ?? []).flatMap((filter) => applyRule(filter, values));
+}
+
+function applyRule(leaf: DatasetFilter, values: Values): Filter[] {
+  if ("member" in leaf && leaf.values?.length === 1) {
+    const ref = parseRef(leaf.values[0]);
+    const value = ref === undefined ? null : values[ref.name];
+    if (value !== null && typeof value === "object" && "op" in value) {
+      return predicates(leaf.member, value);
+    }
+  }
+  return mapFilterLeaves([leaf], CubeFilter, (filter): MemberFilter | undefined => {
     if (filter.values === undefined) {
       return { member: filter.member, operator: filter.operator };
     }
@@ -132,6 +156,18 @@ function inputFilters(dataset: CubeDataset, values: Values): Filter[] {
       ? undefined
       : { member: filter.member, operator: filter.operator, values: strings.flat() };
   });
+}
+
+function predicates(member: string, { op, args }: FilterChoice): MemberFilter[] {
+  if (op === "between") {
+    return [
+      { member, operator: "gte", values: [String(args[0])] },
+      { member, operator: "lte", values: [String(args[1])] },
+    ];
+  }
+  return args.length
+    ? [{ member, operator: op, values: args.map(String) }]
+    : [{ member, operator: op }];
 }
 
 function fill(value: string | number | boolean, values: Values): string | string[] | null {
@@ -146,5 +182,5 @@ function fill(value: string | number | boolean, values: Values): string | string
   if (input === null || typeof input !== "object") {
     return input === null ? null : String(input);
   }
-  return ref.bound === undefined ? null : boundsOf(input)[ref.bound];
+  return ref.bound === undefined || "op" in input ? null : boundsOf(input)[ref.bound];
 }

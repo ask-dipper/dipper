@@ -45,7 +45,7 @@ const COMPONENT_SUMMARIES: Readonly<Record<string, string>> = {
   sankey:
     "Branching paths from observed transition rows. Use bars for straight funnels. Filter the underlying cohort before counting a whole path.",
   scatter: "Scatter plot comparing two measures per entity.",
-  driver_tree: `KPI decomposed into driver nodes whose contributions add up to their parent (sum, signed_sum, product, quotient, formula), or related directional ones that show no amount (up to ${String(MAX_TREE_DEPTH)} levels).`,
+  driver_tree: `Use one total per period per node. Keep the dateRange and compare, without dimensions or granularity. KPI decomposed into driver nodes whose contributions add up to their parent (sum, signed_sum, product, quotient, formula), or related directional ones that show no amount (up to ${String(MAX_TREE_DEPTH)} levels).`,
   table: "Tabular rows with formatting, highlights, and optional totals.",
   markdown: "Formatted text and notes.",
   dynamic_summary:
@@ -60,12 +60,39 @@ const DATASET_SUMMARIES: Readonly<Record<string, string>> = {
 
 const INPUT_SUMMARIES: Readonly<Record<string, string>> = {
   date_range: "Date range picker with relative or fixed periods and optional comparison.",
-  select: "Single or multi-select dropdown from static options or a Cube dimension.",
+  select:
+    "Single or multi-select dropdown from static options or a Cube dimension. For optional segments, set multiple and segments to true, list segment names as options, and connect datasets with segmentInputs.",
   number: "Numeric parameter referenced as $name in filters or derived SQL.",
 };
 
 function isObj(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function collapsedDocumentComponent(value: JsonObject, props: JsonObject): JsonObject | undefined {
+  if (
+    !isObj(props["type"]) ||
+    props["type"]["const"] !== "component" ||
+    !isObj(props["component"]) ||
+    !Array.isArray(props["component"]["anyOf"])
+  ) {
+    return undefined;
+  }
+  return {
+    ...value,
+    properties: {
+      ...props,
+      component: {
+        type: "object",
+        description:
+          "Any governed component without grid at (see component.add or --component <type>).",
+      },
+    },
+  };
+}
+
+function isDriverNodeProps(props: JsonObject): boolean {
+  return isObj(props["children"]) && isObj(props["dataset"]) && isObj(props["field"]);
 }
 
 /**
@@ -80,24 +107,25 @@ function collapseDriverNodeSchema(value: unknown): unknown {
     return value;
   }
   const props = value["properties"];
-  if (
-    isObj(props) &&
-    isObj(props["children"]) &&
-    isObj(props["dataset"]) &&
-    isObj(props["field"])
-  ) {
-    const collapsedProps: JsonObject = {};
-    for (const [k, v] of Object.entries(props)) {
-      collapsedProps[k] =
-        k === "children"
-          ? {
-              type: "array",
-              minItems: 1,
-              description: `Child nodes with the same shape as this node, up to ${String(MAX_TREE_DEPTH)} levels deep.`,
-            }
-          : collapseDriverNodeSchema(v);
+  if (isObj(props)) {
+    const collapsedDoc = collapsedDocumentComponent(value, props);
+    if (collapsedDoc !== undefined) {
+      return collapsedDoc;
     }
-    return { ...value, properties: collapsedProps };
+    if (isDriverNodeProps(props)) {
+      const collapsedProps: JsonObject = {};
+      for (const [k, v] of Object.entries(props)) {
+        collapsedProps[k] =
+          k === "children"
+            ? {
+                type: "array",
+                minItems: 1,
+                description: `Child nodes with the same shape as this node, up to ${String(MAX_TREE_DEPTH)} levels deep.`,
+              }
+            : collapseDriverNodeSchema(v);
+      }
+      return { ...value, properties: collapsedProps };
+    }
   }
   const out: JsonObject = {};
   for (const [k, v] of Object.entries(value)) {

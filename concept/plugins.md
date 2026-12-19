@@ -4,18 +4,18 @@ A plugin is a [built-in skill](skills.md#built-in-skills) folder that holds inst
 
 A plugin is a skill folder and nothing else. It has no manifest, no install record, and no registry of its own, and no code treats it as its own kind. What makes a built-in skill a plugin is what its steps do: they set one thing up, where another skill does a job such as an analysis, or builds whatever the person describes.
 
-People read a plugin as "Instructions for Dipper to set up" and the thing it sets up, such as "Instructions for Dipper to set up Shopify sales". The proposed [Discover](marketplace.md#data-models) page shows what a plugin sets up, such as a data model, not a separate Plugins category.
+People read a plugin as "Instructions for Dipper to set up" and the thing it sets up.
 
-The one plugin today, `shopify-sales`, sets up a subject's models and cubes. The agent looks at the loaded data, asks where the brand differs, and drafts the standard files. A new client gets tables and metrics its team can trust in one sitting, where building them one model and one cube at a time takes days.
+Dipper ships no setup plugins. The Shopify sales plugin has been retired. Its published models and cubes belong to the client. Existing installs retain their Context links and still protect the sources they use. The Shopify connector is independent of the plugin.
 
-A plugin is named by what it sets up. One that sets up a subject is named by the subject, not by a source: `shopify-sales`, not `configure-shopify`. Some subjects read several sources, such as marketing spend across ad platforms.
+A plugin is named by what it sets up. One that sets up a subject is named by the subject, not by a source: `marketing-spend`, not `configure-ads`. Some subjects read several sources, such as marketing spend across ad platforms.
 
 ## The plugin folder
 
 A plugin lives with the other built-in skills in Dipper's code, so every client has it without copying anything.
 
 ```text
-skills/built-in/shopify-sales/
+skills/built-in/marketing-spend/
   SKILL.md        the method: what to look at, what to ask, what to draft, what to prove
   reference/      only in a plugin that brings standard files
     dbt/          the standard dbt models, what their columns mean, and their checks
@@ -77,14 +77,6 @@ A plugin improves with Dipper, in two ways.
 
 There is no version number and no update command. The comparison is between the files as they are now, so it works the same after any number of changes on either side.
 
-## The plugins
+## Planned plugins
 
-| Plugin | What it sets up | Reads |
-| --- | --- | --- |
-| `shopify-sales` | Orders, sales with returns and discounts, customers with new and returning, products | Shopify orders, products, and costs |
-
-Planned, in this order, for [Discover](marketplace.md#data-models): web conversion, margins, marketing spend against budget, then retention, returns, email and SMS, inventory, and profit. Budget is built as a target any metric can have, with marketing spend as its first use. A plugin that can sit on several sources, such as marketing spend, keeps its models on one plain shape and adds a small model per source that turns the source into that shape.
-
-## Acme is built from the plugins
-
-Acme's folder holds each plugin's reference files exactly as they are fitted for Acme, so there is one definition of each model and cube, and Acme's tests are the plugins' tests ([client zero](client-zero.md#starter-kit)). A test fails when a file in Acme's folder differs from the reference fitted for Acme. To change one, change the reference file and Acme's together.
+Planned plugins cover web conversion, margins, marketing spend against budget, then retention, returns, email and SMS, inventory, and profit, in that order. Budget is built as a target any metric can have, with marketing spend as its first use. A plugin that can sit on several sources, such as marketing spend, keeps its models on one plain shape and adds a small model per source that turns the source into that shape.

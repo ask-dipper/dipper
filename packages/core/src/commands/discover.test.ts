@@ -179,6 +179,7 @@ describe("discover", () => {
           { id: "customer-retention", title: "Customer retention" },
           { id: "executive-overview", title: "Executive overview" },
           { id: "inventory-health", title: "Inventory health" },
+          { id: "monthly-review", title: "Monthly business review" },
           { id: "paid-acquisition", title: "Paid acquisition" },
           productPerformance,
           { id: "returns-exchanges", title: "Returns & exchanges" },
