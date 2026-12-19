@@ -1,18 +1,7 @@
 // Browser E2E: real chat panel -> SSE stream -> real server -> scripted agent -> live Acme Cube
 // query and write-confirmation flow, plus conversation persistence across reloads.
-import { cp, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { describe, expect, onTestFinished, test } from "bun:test";
-import { readTestStack } from "@dipper/core";
-import { openBrowser } from "../test/browser.ts";
-
-async function copyAcmeRepo(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), "dipper-chat-e2e-repo-"));
-  onTestFinished(async () => rm(dir, { recursive: true, force: true }));
-  await cp(readTestStack().repoDir, dir, { recursive: true });
-  return dir;
-}
+import { describe, expect, test } from "bun:test";
+import { copyAcmeRepo, openBrowser } from "../test/browser.ts";
 
 describe("browser chat end-to-end", () => {
   test("streams a live Cube query answer, confirms a write, and persists after reload", async () => {
@@ -88,6 +77,54 @@ describe("browser chat end-to-end", () => {
       true,
     );
 
+    expect(browser.errors).toEqual([]);
+  }, 120_000);
+
+  test("declining a write confirmation leaves the app unchanged", async () => {
+    const repoDir = await copyAcmeRepo();
+    const browser = await openBrowser({
+      email: "maya@acme.com",
+      repoDir,
+      replies: [
+        {
+          tool: "run_command",
+          args: { command: "command.describe", input: { name: "app.set" } },
+        },
+        {
+          tool: "run_command",
+          args: {
+            command: "app.set",
+            input: { app: "weekly-sales", title: "Should not rename" },
+          },
+        },
+        "Okay, left Weekly sales unchanged.",
+      ],
+    });
+    const { page } = browser;
+
+    await browser.goto("/");
+    const ask = page.locator('button[title^="Ask Dipper"]');
+    await ask.waitFor({ timeout: 45_000 });
+    await ask.click();
+
+    const panel = page.getByRole("complementary", { name: "Ask Dipper" });
+    const composer = panel.getByRole("textbox");
+    await composer.waitFor({ timeout: 20_000 });
+    await composer.click();
+    await composer.fill("Rename Weekly sales.");
+    await panel.getByRole("button", { name: "Send" }).click();
+
+    const questions = panel.getByRole("form", { name: "The agent's questions" });
+    await questions.waitFor({ timeout: 30_000 });
+    await questions
+      .getByRole("radio", { name: /^Decline|^No\b|^Don't/i })
+      .first()
+      .click();
+
+    await panel.getByText("Okay, left Weekly sales unchanged.").waitFor({ timeout: 30_000 });
+
+    await browser.goto("/apps/weekly-sales");
+    await page.getByRole("heading", { name: "Weekly sales" }).waitFor({ timeout: 30_000 });
     expect(browser.errors).toEqual([]);
   }, 120_000);
 });

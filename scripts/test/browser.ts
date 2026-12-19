@@ -1,5 +1,5 @@
 // Shared Playwright harness for browser E2E tests against the disposable Acme stack.
-import { mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { onTestFinished } from "bun:test";
@@ -67,6 +67,14 @@ async function createAgent(
     dataDir,
     replies,
   });
+}
+
+/** Copies the stack's Acme repo into a temp folder for tests that commit writes. */
+export async function copyAcmeRepo(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "dipper-browser-repo-"));
+  onTestFinished(async () => rm(dir, { recursive: true, force: true }));
+  await cp(readTestStack().repoDir, dir, { recursive: true });
+  return dir;
 }
 
 /**

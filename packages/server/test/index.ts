@@ -2,3 +2,4 @@
 export { submitFixtureKey } from "./source-form.ts";
 export { startTestServer, closeServers } from "./server-harness.ts";
 export { fakeSignIn } from "./sign-in-harness.ts";
+export { startSignIn } from "../src/sign-in.ts";
