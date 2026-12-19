@@ -74,4 +74,19 @@ describe("the page context", () => {
     expect(pages[0]).toContain("Page: Metrics");
     expect(pages[1]).toContain("Page: Tokens · Settings (/settings/tokens)");
   });
+
+  it("includes document block target context for a document app", async () => {
+    const [messages = []] = await conversation([
+      {
+        path: "/apps/march-review",
+        title: "March review",
+        app: { id: "march-review", title: "March review" },
+        inputs: {},
+        document: { position: 2, blockId: "rev_block", componentId: "rev_trend" },
+      },
+    ]);
+    const [page = ""] = pagesIn(messages);
+    expect(page).toContain("Open app style: Document app");
+    expect(page).toContain("Document target: component rev_trend in block rev_block at position 2");
+  });
 });

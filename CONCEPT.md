@@ -73,6 +73,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Evals](concept/evals.md) | Checked questions I run from time to time: what they check, how they run, what a failing comparison means |
 | Apps | [Datasets and inputs](concept/datasets.md) | Cube and derived datasets; typed inputs |
 | | [Apps and hubs](concept/apps.md) | The app file, layout tree, governed components, hubs, archive, headless rendering, exports |
+| | [Document apps](concept/documents.md) | Narrative reviews and interactive notebooks with prose and live governed components |
 | | [Spreadsheet apps](concept/spreadsheets.md) | Workbooks, Ask Dipper, warehouse tabs, named ranges and review |
 | | [Custom apps](concept/custom-apps.md) | Full-page bespoke UI, isolated runtime, shared app tables, on-demand Python, and host-owned approvals |
 | | [Themes](concept/themes.md) | The palette, series colors, validation |

@@ -491,4 +491,32 @@ export const OP_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
     app: "weekly-sales",
     ops: [{ op: "driver_tree.node.move", component: "tree", node: "aov_node", position: 0 }],
   },
+  "document.block.add": {
+    app: "march-review",
+    ops: [
+      {
+        op: "document.block.add",
+        position: 1,
+        block: { id: "outlook", type: "heading", text: "April outlook" },
+      },
+    ],
+  },
+  "document.block.update": {
+    app: "march-review",
+    ops: [
+      {
+        op: "document.block.update",
+        id: "intro",
+        set: { text: "Revenue rose across both regions in March." },
+      },
+    ],
+  },
+  "document.block.move": {
+    app: "march-review",
+    ops: [{ op: "document.block.move", id: "closing", position: 0 }],
+  },
+  "document.block.remove": {
+    app: "march-review",
+    ops: [{ op: "document.block.remove", id: "closing" }],
+  },
 };

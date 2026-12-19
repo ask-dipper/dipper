@@ -69,6 +69,32 @@ function isObj(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function collapsedDocumentComponent(value: JsonObject, props: JsonObject): JsonObject | undefined {
+  if (
+    !isObj(props["type"]) ||
+    props["type"]["const"] !== "component" ||
+    !isObj(props["component"]) ||
+    !Array.isArray(props["component"]["anyOf"])
+  ) {
+    return undefined;
+  }
+  return {
+    ...value,
+    properties: {
+      ...props,
+      component: {
+        type: "object",
+        description:
+          "Any governed component without grid at (see component.add or --component <type>).",
+      },
+    },
+  };
+}
+
+function isDriverNodeProps(props: JsonObject): boolean {
+  return isObj(props["children"]) && isObj(props["dataset"]) && isObj(props["field"]);
+}
+
 /**
  * Collapses the 6-level unrolled driver_tree node schema so the node shape appears once, with
  * `children` documented as recursive up to 6 levels deep.
@@ -81,24 +107,25 @@ function collapseDriverNodeSchema(value: unknown): unknown {
     return value;
   }
   const props = value["properties"];
-  if (
-    isObj(props) &&
-    isObj(props["children"]) &&
-    isObj(props["dataset"]) &&
-    isObj(props["field"])
-  ) {
-    const collapsedProps: JsonObject = {};
-    for (const [k, v] of Object.entries(props)) {
-      collapsedProps[k] =
-        k === "children"
-          ? {
-              type: "array",
-              minItems: 1,
-              description: `Child nodes with the same shape as this node, up to ${String(MAX_TREE_DEPTH)} levels deep.`,
-            }
-          : collapseDriverNodeSchema(v);
+  if (isObj(props)) {
+    const collapsedDoc = collapsedDocumentComponent(value, props);
+    if (collapsedDoc !== undefined) {
+      return collapsedDoc;
     }
-    return { ...value, properties: collapsedProps };
+    if (isDriverNodeProps(props)) {
+      const collapsedProps: JsonObject = {};
+      for (const [k, v] of Object.entries(props)) {
+        collapsedProps[k] =
+          k === "children"
+            ? {
+                type: "array",
+                minItems: 1,
+                description: `Child nodes with the same shape as this node, up to ${String(MAX_TREE_DEPTH)} levels deep.`,
+              }
+            : collapseDriverNodeSchema(v);
+      }
+      return { ...value, properties: collapsedProps };
+    }
   }
   const out: JsonObject = {};
   for (const [k, v] of Object.entries(value)) {

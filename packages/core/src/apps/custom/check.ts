@@ -79,6 +79,7 @@ function hasNonCustomFields(app: App): boolean {
     !Array.isArray(app.layout) ||
     app.layout.length !== 0 ||
     app.workbook !== undefined ||
+    app.document !== undefined ||
     app.sketch !== undefined ||
     app.callouts !== undefined
   );

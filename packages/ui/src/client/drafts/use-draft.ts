@@ -7,14 +7,15 @@ import { ApiError, type Api } from "../api.ts";
 import { useDraftChanges } from "../data/change-signal.ts";
 import { useEvery } from "../data/refresh.ts";
 import { errorMessage, hasCode } from "../data/load.ts";
-import type { SendOp } from "../data/app-edit.ts";
+import type { SendBatch, SendOp } from "../data/app-edit.ts";
 import { isShortcut } from "../navigation/keys.ts";
 import { isTyping } from "../navigation/typing.ts";
 
 export type DraftCalls = Pick<
   Api,
   "getDraft" | "undoChange" | "editApp" | "publishDraft" | "discardDraft"
->;
+> &
+  Partial<Pick<Api, "editAppBatch">>;
 
 /** How a draft ended: published (maybe with a warning), discarded, or gone by someone else's hand. */
 export type DraftEnd =
@@ -32,6 +33,8 @@ export interface DraftActions {
   readonly undoLast: () => void;
   /** A gesture on the page: the same op the agent calls. Settles once the page shows the result. */
   readonly edit: SendOp;
+  /** Sends several ops in one atomic app.edit call when supported. */
+  readonly editBatch?: SendBatch | undefined;
   readonly publish: () => void;
   readonly discard: () => void;
 }
@@ -318,6 +321,30 @@ function useChanges({ active, update, show }: DraftStateWork & Pick<DraftOnPage,
   return { run, changed };
 }
 
+function useBatchEdit(
+  api: DraftCalls,
+  app: string,
+  changed: (change: () => Promise<DraftView>, turn: Turn) => Promise<void>,
+  edit: SendOp,
+): SendBatch {
+  return useCallback<SendBatch>(
+    async (ops) => {
+      if (ops.length === 0) {
+        return;
+      }
+      if (api.editAppBatch !== undefined) {
+        const batch = api.editAppBatch;
+        await changed(async () => batch(app, ops), "wait");
+        return;
+      }
+      for (const op of ops) {
+        await edit(op);
+      }
+    },
+    [changed, api, app, edit],
+  );
+}
+
 export function useDraft(options: DraftOptions): DraftOnPage {
   const { api, app, start, editor, onEnd } = options;
   const scope = useMemo(() => ({ api, app, start }), [api, app, start]);
@@ -341,6 +368,7 @@ export function useDraft(options: DraftOptions): DraftOnPage {
     async (op, onSaved) => changed(async () => api.editApp(app, op), "wait", onSaved),
     [changed, api, app],
   );
+  const editBatch = useBatchEdit(api, app, changed, edit);
   const seen: Seen = { api, app, version: view?.version, show };
   const actions: DraftActions = {
     busy,
@@ -350,6 +378,7 @@ export function useDraft(options: DraftOptions): DraftOnPage {
     },
     undoLast,
     edit,
+    editBatch,
     publish: () => {
       void run(async () => {
         const { warning } = await atSeen(seen, "publish", async (version) =>

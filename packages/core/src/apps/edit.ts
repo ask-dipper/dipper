@@ -30,6 +30,7 @@ const KEY_ORDER = [
   "access",
   "inputs",
   "datasets",
+  "document",
   "layout",
 ];
 

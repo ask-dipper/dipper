@@ -91,6 +91,7 @@ export function workbookProblems(app: App): string[] {
     app.layout.length !== 0 ||
     app.datasets !== undefined ||
     app.inputs !== undefined ||
+    app.document !== undefined ||
     app.sketch !== undefined ||
     app.callouts !== undefined
   ) {
