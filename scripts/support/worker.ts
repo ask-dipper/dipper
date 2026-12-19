@@ -85,8 +85,12 @@ export function developerTabs(origin: string, binding: ReturnType<typeof tabBind
       return;
     }
     opening = true;
-    void start(launcher).finally(() => {
-      opening = false;
+    binding.change(async () => {
+      try {
+        await start(launcher);
+      } finally {
+        opening = false;
+      }
     });
   };
   chrome.action.onClicked.addListener(() => {
@@ -187,7 +191,14 @@ export function nativePort(
 export function tabBinding(ports: Connections): {
   readonly current: () => Promise<number | undefined>;
   readonly activate: () => Promise<number | undefined>;
+  readonly change: (run: () => Promise<void>) => void;
 } {
+  // Cleanup and launch share rule 1. Finish each read and write before the next
+  // transition, even if the previous tab operation failed.
+  let pending = Promise.resolve();
+  const change = (run: () => Promise<void>): void => {
+    pending = pending.then(run, run);
+  };
   const rules = chrome.declarativeNetRequest;
   const current = async () => (await rules.getSessionRules())[0]?.condition.tabIds[0];
   const disconnect = () => {
@@ -197,8 +208,8 @@ export function tabBinding(ports: Connections): {
     old?.disconnect();
   };
   chrome.tabs.onRemoved.addListener((id) => {
-    void current().then(async (active) => {
-      if (id === active) {
+    change(async () => {
+      if (id === (await current())) {
         disconnect();
         await rules.updateSessionRules({ removeRuleIds: [1] });
       }
@@ -221,7 +232,7 @@ export function tabBinding(ports: Connections): {
       return undefined;
     }
   };
-  return { current, activate };
+  return { current, activate, change };
 }
 
 export function worker(

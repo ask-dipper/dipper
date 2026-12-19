@@ -33,7 +33,7 @@ function port(id = 7, site = origin, frameId = 0) {
   };
 }
 
-function extension() {
+function extension(removal?: Promise<void>) {
   const native = port();
   const opened: string[] = [];
   const rules: object[] = [];
@@ -67,8 +67,12 @@ function extension() {
     },
     declarativeNetRequest: {
       getSessionRules: () => rules,
-      updateSessionRules: ({ addRules = [] }: { addRules?: object[] }) =>
-        rules.splice(0, rules.length, ...addRules),
+      updateSessionRules: async ({ addRules = [] }: { addRules?: object[] }) => {
+        if (addRules.length === 0) {
+          await removal;
+        }
+        rules.splice(0, rules.length, ...addRules);
+      },
     },
   };
   // The installer serializes functions using Node. Bun's coverage transform adds
@@ -107,6 +111,22 @@ test("a toolbar click reuses a live PI tab and safely replaces a missing one", a
     { action: { type: "block" }, condition: { tabIds: [8], urlFilter: `|${origin}/api/chat` } },
   ]);
   expect(navigation.at(-1)).toEqual({ url: `${origin}/#dipper-pi`, protected: 1 });
+});
+
+test("a late close cannot remove the replacement PI tab's hosted-chat block", async () => {
+  const removal = Promise.withResolvers<undefined>();
+  const { rules, missing, onRemoved, onClicked } = extension(removal.promise);
+  onClicked.fire(undefined);
+  await setImmediate();
+  missing.add(7);
+  onClicked.fire(undefined);
+  onRemoved.fire(7);
+  await setImmediate();
+  removal.resolve(undefined);
+  await setImmediate();
+  expect(rules).toMatchObject([
+    { action: { type: "block" }, condition: { tabIds: [8], urlFilter: `|${origin}/api/chat` } },
+  ]);
 });
 
 test("blocks the hosted route before navigation, isolates one tab and keeps the block when Pi exits", async () => {
