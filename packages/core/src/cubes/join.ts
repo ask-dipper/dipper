@@ -5,7 +5,8 @@
 import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError, invalidInput } from "../errors.ts";
-import { readRelations, type Mart, type MartColumn } from "../marts/dbt.ts";
+import { optionalMarts } from "../model/warehouse.ts";
+import type { Mart, MartColumn } from "../marts/dbt.ts";
 import { withCubeDraft, type DraftFile } from "../model/cube-draft.ts";
 import {
   findCube,
@@ -416,15 +417,6 @@ export function planJoinIn(
       : { keyCheck: withKeyCounts(other, keySql(toColumns, context.cube.warehouse)) }),
     ...(types === undefined ? {} : { types }),
   };
-}
-
-async function optionalMarts(repoDir: string): Promise<Mart[]> {
-  return readRelations(repoDir).catch((error: unknown) => {
-    if (error instanceof CommandError && error.code === "not_found") {
-      return [];
-    }
-    throw error;
-  });
 }
 
 /** The join as planned from the client repo. Throws when it can't be made. */

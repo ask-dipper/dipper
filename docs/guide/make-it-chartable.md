@@ -1,7 +1,7 @@
 ---
 title: Make a table chartable
 for: developers
-commands: [mart.list, mart.get, cube.draft, draft.preview, draft.publish, query.run]
+commands: [warehouse.catalog, warehouse.query, mart.list, mart.get, cube.draft, draft.preview, draft.publish, query.run]
 ---
 
 # Make a table chartable
@@ -18,6 +18,18 @@ also the reason two people asking the same question get the same answer.
 **Who can do this:** Developers build cubes. Before you publish, agree with the people who’ll use
 the numbers on two things: exactly what each [metric](metrics.md) counts, and
 which groups should see it.
+
+## Use an existing warehouse
+
+You can leave dbt and refresh jobs with your data team. Dipper needs read access through
+Cube to the reporting table or view, not permission to change it. Try asking:
+
+> Find our postal areas view. Check whether each ZIP is present and unique. Show me the
+> columns and propose a geography cube for the Commercial group.
+
+Confirm what identifies one row and which fields contain personal information. Review
+any filters, column transformations and matches to other tables. Dipper checks the selected
+columns and types again before publishing. It saves the definition, not a copy of the rows.
 
 ## Define the numbers
 
@@ -49,8 +61,7 @@ the people who rely on it before you do.
 
 ## Troubleshooting
 
-- **Dipper refuses a column.** The column has no description in the reporting
-  table. [Add one there](shape-tables.md) first.
+- **Dipper refuses a column.** Check that its name and type still match the warehouse and that it was reviewed for this cube. For dbt, [document it first](shape-tables.md).
 - **A colleague can’t see the numbers.** Check which groups you named and
   whether they’re in one. See [roles and access](access.md).
 - **The number doesn’t match your source tool.** Compare dates, time zones and

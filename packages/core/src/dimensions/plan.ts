@@ -8,7 +8,8 @@ import { timeSqlOf } from "../cubes/day-sql.ts";
 import { columnOf } from "../cubes/members.ts";
 import { columnsOf, martNameOf, peersAround, unnamedMart } from "../model/reads.ts";
 import { CommandError } from "../errors.ts";
-import { readRelations, type Mart } from "../marts/dbt.ts";
+import { optionalMarts, warehouseTable } from "../model/warehouse.ts";
+import type { Mart } from "../marts/dbt.ts";
 import { changeable, type Existing } from "../metrics/change.ts";
 import { readExpression } from "../metrics/expression.ts";
 import type { ModelCube } from "../model/model.ts";
@@ -90,6 +91,15 @@ interface Flag {
   readonly personal: boolean;
 }
 
+function sourceFlagError({ home, mart, draft }: Drafted, flagged: readonly string[]): CommandError {
+  return new CommandError(
+    "conflict",
+    warehouseTable(home) !== undefined
+      ? `The warehouse definition flags ${flagged.join(", ")} as personal data. ${fullName(draft)} stays flagged.`
+      : `dbt flags ${flagged.join(", ")} of ${mart.name} as customer details (pii: true), so ${fullName(draft)} stays flagged. Take the flag off in dbt first.`,
+  );
+}
+
 /**
  * Whether the dimension is personal data: by the draft, dbt, or another member that reads the
  * column, here or in another cube on the mart. A draft that says pii false takes the flag off a
@@ -100,10 +110,7 @@ function flagOf(drafted: Drafted, was: Existing | undefined): Flag {
   const byDbt = columns.filter((column) => columnOf(mart, column).pii === true);
   const unflag = draft.pii === false && isPersonal(was?.member.meta);
   if (unflag && byDbt.length > 0) {
-    throw new CommandError(
-      "conflict",
-      `dbt flags ${byDbt.join(", ")} of ${mart.name} as customer details (pii: true), so ${fullName(draft)} stays flagged. Take the flag off in dbt first.`,
-    );
+    throw sourceFlagError(drafted, byDbt);
   }
   const byOthers =
     byRefs ||
@@ -288,7 +295,7 @@ export async function planDimension(
   options?: PlanOptions,
 ): Promise<DimensionPlan> {
   const [marts, reads, access] = await Promise.all([
-    readRelations(context.repoDir),
+    optionalMarts(context.repoDir),
     readsOf(draft, context.cube.warehouse),
     readAccessFile(context.repoDir),
   ]);

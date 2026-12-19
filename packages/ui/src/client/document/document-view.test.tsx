@@ -1,8 +1,10 @@
 // Tests for DocumentView inside AppView: Reader, Notebook, Present, slash menu, block actions,
 // and keyboard writing behavior.
 import type { DocumentFocus } from "@dipper/agent/browser";
-import type { App, AppOp, LiveApp } from "@dipper/core/browser";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { App, AppOp, DocumentBlock, LiveApp } from "@dipper/core/browser";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { useLayoutEffect } from "react";
+import { useDocumentActions } from "./use-document-actions.ts";
 import { describe, expect, it, vi } from "bun:test";
 import { sampleApi, WEEKLY_SALES } from "../../../stories/sample.ts";
 import { THEME } from "../../../test/client/fake-api.ts";
@@ -774,6 +776,43 @@ describe("DocumentView", () => {
       id: "b1",
       set: { text: "Q4/Q3 summary" },
     });
+  });
+
+  it("invalidates undo and redo before an external edit can receive input", () => {
+    const initial: DocumentBlock[] = [{ id: "b1", type: "text", text: "Original" }];
+    const incoming: DocumentBlock[] = [{ id: "b1", type: "text", text: "Server edit" }];
+    const attempts: boolean[] = [];
+    const { result, rerender } = renderHook(
+      (updated: boolean) => {
+        const actions = useDocumentActions({
+          app: BLANK_DOC,
+          uid: "history",
+          serverBlocks: updated ? incoming : initial,
+          edit: undefined,
+          ask: undefined,
+        });
+        // Exercise the interval between DOM commit and passive effects, without a timer.
+        useLayoutEffect(() => {
+          if (actions.blocks === incoming) {
+            attempts.push(actions.undo(), actions.redo());
+          }
+        }, [actions]);
+        return actions;
+      },
+      { initialProps: false },
+    );
+    act(() => {
+      result.current.commitText("b1", "First");
+    });
+    act(() => {
+      result.current.commitText("b1", "Second");
+    });
+    act(() => {
+      expect(result.current.undo()).toBe(true);
+    });
+    rerender(true);
+    expect(attempts).toEqual([false, false]);
+    expect(result.current.blocks).toEqual(incoming);
   });
 
   it("clears local undo history on external server updates and preserves Markdown links beside live metrics", async () => {

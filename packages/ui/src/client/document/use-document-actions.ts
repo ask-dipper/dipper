@@ -4,6 +4,7 @@ import type { App, AppOp, DocumentBlock } from "@dipper/core/browser";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type Dispatch,
@@ -625,7 +626,8 @@ function useBlockHistory(
   const stacks = useRef<HistoryStacks>({ past: [], future: [] });
   const [epoch, setEpoch] = useState(0);
 
-  useEffect(() => {
+  // Invalidate both stacks in the same commit that displays an external edit.
+  useLayoutEffect(() => {
     if (serverEpoch > 0) {
       stacks.current = { past: [], future: [] };
     }

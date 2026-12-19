@@ -3,7 +3,8 @@
 // mart's, and Cube counts a key dbt doesn't test there before anything is written.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { readRelations, readSchemas, type Mart } from "../marts/dbt.ts";
+import { optionalMarts, warehouseTable } from "../model/warehouse.ts";
+import { readSchemas, type Mart } from "../marts/dbt.ts";
 import type { Located, ModelCube } from "../model/model.ts";
 import { editCube } from "../model/member-edit.ts";
 import { withKeyCounts } from "./key-count.ts";
@@ -49,6 +50,12 @@ function newMart(
   ask: ReadingAsk,
   known: { model: readonly Located[]; marts: readonly Mart[]; schemas: Map<string, string> },
 ): { mart: Mart; table?: string } {
+  if (warehouseTable(cube) !== undefined) {
+    throw new CommandError(
+      "conflict",
+      "A warehouse cube must keep its reviewed source. Draft a new cube to use a different table.",
+    );
+  }
   if (cube.sql !== undefined && lookupsIn(cube) === undefined) {
     return handMart(cube, ask, known.marts);
   }
@@ -139,7 +146,7 @@ export async function planReading(
     return undefined;
   }
   const [marts, schemas] = await Promise.all([
-    readRelations(context.repoDir),
+    optionalMarts(context.repoDir),
     readSchemas(context.repoDir),
   ]);
   const { mart, ...at } = moved({ home, text, known: { model, marts, schemas } }, ask);

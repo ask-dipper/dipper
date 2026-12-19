@@ -151,7 +151,7 @@ beforeAll(async () => {
   await writeFile(join(tmpRepo, "apps", "revenue-tree", "app.yaml"), APP_YAML);
 
   const serverConfig = { ...settings, repoDir: tmpRepo, webUrl: "http://127.0.0.1:0" };
-  server = await startServer(serverConfig, { dev: true });
+  server = await startServer(serverConfig, { dev: false });
   config = { ...serverConfig, webUrl: `http://127.0.0.1:${String(portOf(server))}` };
 }, 60_000);
 

@@ -188,6 +188,10 @@ const WORDS: Readonly<Record<string, Words>> = {
   "feedback.file": ["Filed an issue with the Dipper team", "Filing an issue with the Dipper team"],
   "usage.status": ["Checked the AI usage", "Checking the AI usage"],
   "freshness.list": ["Checked how fresh the data is", "Checking how fresh the data is"],
+  "warehouse.catalog": [
+    "Checked warehouse tables and views",
+    "Checking warehouse tables and views",
+  ],
   "warehouse.get": ["Checked which warehouse this is", "Checking which warehouse this is"],
   "warehouse.query": ["Queried the warehouse", "Querying the warehouse"],
   "stack.get": ["Checked the stack versions", "Checking the stack versions"],

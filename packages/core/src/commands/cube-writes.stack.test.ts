@@ -58,6 +58,35 @@ afterEach(async () => {
 });
 
 describe("draft.publish of a cube against Cube", () => {
+  it("publishes SQL over a warehouse table without a dbt model and checks the key", async () => {
+    const table = "lake.pipelines.coverage";
+    const email = "dev@acme.com";
+    const catalog = await run(email, "warehouse.catalog", { table, profile: "source" });
+    expect(catalog.ok ? JSON.stringify(catalog.result) : catalog.error.message).toMatch(
+      /"row_count":\d+/,
+    );
+    const drafted = await run(email, "cube.draft", {
+      ...CATALOG,
+      table,
+      mart: "coverage",
+      primary_key: "source",
+      warehouse: {
+        columns: [{ name: "source", pii: false, type: "VARCHAR" }],
+        expressions: { source: "upper(source)" },
+        where: "source is not null",
+      },
+      dimensions: [{ column: "source", title: "Stack test source", type: "string" }],
+    });
+    expect(drafted).toMatchObject({ ok: true, result: { key: { tested: false } } });
+    expect(await run(email, "draft.preview", CUBE_DRAFT)).toMatchObject({ ok: true });
+    expect(await run(email, "draft.publish", CUBE_DRAFT)).toMatchObject({ ok: true });
+    expect(
+      await run("sam@acme.com", "query.run", {
+        measures: [VARIANTS],
+        dimensions: ["stack_test_catalog.source"],
+      }),
+    ).toMatchObject({ ok: true });
+  });
   it("adds a cube that Cube then answers for", async () => {
     const drafted = await run("dev@acme.com", "cube.draft", CATALOG);
     expect(drafted).toMatchObject({ ok: true, result: { key: { column: "shopify_variant_id" } } });

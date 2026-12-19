@@ -147,7 +147,7 @@ async function place(context: Context, placing: Placing, options?: PlanOptions):
   const members = membersRead(model, home, reads.refs);
   const martPersonal =
     reads.columns.length > 0
-      ? await personalMartColumns(context.repoDir, home.cube)
+      ? await personalMartColumns(context.repoDir, home.cube, reads.columns)
       : new Set<string>();
   const planned = planMember({
     home,
