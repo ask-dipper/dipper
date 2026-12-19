@@ -83,39 +83,45 @@ function syncMetricChips(
   }
 }
 
+interface PopoverPos {
+  readonly top: number;
+  readonly left: number;
+  readonly above: boolean;
+}
+
 interface MetricPickerAnchor {
   readonly range: Range;
   readonly chip?: HTMLElement | undefined;
-  readonly pos: { readonly top: number; readonly left: number };
+  readonly pos: PopoverPos;
 }
 
 interface InspectedChip {
   readonly chip: HTMLElement;
   readonly ref: InlineMetricRef;
-  readonly pos: { readonly top: number; readonly left: number };
+  readonly pos: PopoverPos;
 }
 
-function popoverPosForRect(
-  root: HTMLElement,
-  rect: DOMRect,
-  menuWidth: number,
-): { top: number; left: number } {
+function popoverPosForRect(root: HTMLElement, rect: DOMRect, menuWidth: number): PopoverPos {
   const host = root.closest(".doc-block")?.getBoundingClientRect();
   if (host === undefined) {
-    return { top: 28, left: 0 };
+    return { top: 28, left: 0, above: false };
   }
   const base = rect.height === 0 && rect.width === 0 ? root.getBoundingClientRect() : rect;
+  const above = base.bottom > window.innerHeight - 320 && base.top > 320;
   return {
     left: Math.max(0, Math.min(Math.max(0, host.width - menuWidth), base.left - host.left)),
-    top: Math.max(24, base.bottom - host.top + 6),
+    top: above ? Math.max(0, base.top - host.top - 6) : Math.max(24, base.bottom - host.top + 6),
+    above,
   };
 }
 
-function popoverPosForRange(root: HTMLElement, range: Range): { top: number; left: number } {
+function popoverPosForRange(root: HTMLElement, range: Range): PopoverPos {
   return popoverPosForRect(root, range.getBoundingClientRect(), 340);
 }
 
-function caretAnchorForAt(root: HTMLElement): MetricPickerAnchor | undefined {
+function textBeforeCaret(
+  root: HTMLElement,
+): { readonly range: Range; readonly before: string } | undefined {
   const selection = window.getSelection();
   if (selection === null || selection.rangeCount === 0 || !selection.isCollapsed) {
     return undefined;
@@ -124,14 +130,23 @@ function caretAnchorForAt(root: HTMLElement): MetricPickerAnchor | undefined {
   if (!root.contains(range.startContainer)) {
     return undefined;
   }
-  const before = document.createRange();
-  before.selectNodeContents(root);
-  before.setEnd(range.startContainer, range.startOffset);
-  const text = before.toString().replaceAll("\u200b", "");
-  if (text !== "" && !/[\s(]$/.test(text)) {
+  const beforeRange = document.createRange();
+  beforeRange.selectNodeContents(root);
+  beforeRange.setEnd(range.startContainer, range.startOffset);
+  return { range, before: beforeRange.toString().replaceAll("\u200b", "") };
+}
+
+function canTriggerInlineCommand(root: HTMLElement): boolean {
+  const caret = textBeforeCaret(root);
+  return caret !== undefined && (caret.before === "" || /[\s(]$/.test(caret.before));
+}
+
+function caretAnchorForAt(root: HTMLElement): MetricPickerAnchor | undefined {
+  const caret = textBeforeCaret(root);
+  if (caret === undefined || (caret.before !== "" && !/[\s(]$/.test(caret.before))) {
     return undefined;
   }
-  return { range: range.cloneRange(), pos: popoverPosForRange(root, range) };
+  return { range: caret.range.cloneRange(), pos: popoverPosForRange(root, caret.range) };
 }
 
 function restoreCaret(root: HTMLElement | null, range: Range): void {
@@ -153,6 +168,9 @@ function applyChipAttributes(
   resolved: ResolvedInlineMetric,
 ): void {
   chip.contentEditable = "false";
+  chip.setAttribute("role", "button");
+  chip.tabIndex = 0;
+  chip.setAttribute("aria-label", `${resolved.text}, live metric: ${resolved.label}`);
   chip.className = "doc-metric-chip";
   chip.dataset["metric"] = token;
   chip.dataset["state"] = resolved.state;
@@ -370,11 +388,13 @@ function pastePlainText(
 function useDebouncedCommit(text: string, onCommit: (value: string) => void) {
   const pending = useRef<string | undefined>(undefined);
   const saved = useRef(text);
+  const commitRef = useRef(onCommit);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     saved.current = text;
-  }, [text]);
+    commitRef.current = onCommit;
+  }, [text, onCommit]);
 
   function clearTimer(): void {
     if (timer.current !== undefined) {
@@ -389,7 +409,7 @@ function useDebouncedCommit(text: string, onCommit: (value: string) => void) {
     pending.current = undefined;
     if (next !== undefined && next !== saved.current) {
       saved.current = next;
-      onCommit(next);
+      commitRef.current(next);
     }
   }
 
@@ -407,7 +427,18 @@ function useDebouncedCommit(text: string, onCommit: (value: string) => void) {
     saved.current = value;
   }
 
-  useEffect(() => clearTimer, []);
+  useEffect(
+    () => () => {
+      clearTimer();
+      const next = pending.current;
+      pending.current = undefined;
+      if (next !== undefined && next !== saved.current) {
+        saved.current = next;
+        commitRef.current(next);
+      }
+    },
+    [],
+  );
   return { clearTimer, flush, schedule, markSaved };
 }
 
@@ -629,12 +660,35 @@ function handleAtMetricKey(
   return true;
 }
 
+function handleChipKeyboardActivate(
+  event: KeyboardEvent<HTMLElement>,
+  onActivateChip: (target: EventTarget | null) => void,
+): boolean {
+  if (
+    (event.key !== "Enter" && event.key !== " ") ||
+    !(event.target instanceof HTMLElement) ||
+    event.target.dataset["metric"] === undefined
+  ) {
+    return false;
+  }
+  event.preventDefault();
+  onActivateChip(event.target);
+  return true;
+}
+
 function handleSpecialTriggerKey(
   event: KeyboardEvent<HTMLElement>,
   props: Pick<WritingProps, "onSlash" | "onEnter" | "onRemoveEmpty" | "onUnwrap">,
   save: ReturnType<typeof useDebouncedCommit>,
 ): void {
-  if (event.key === "/" && props.onSlash !== undefined) {
+  if (
+    event.key === "/" &&
+    props.onSlash !== undefined &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    canTriggerInlineCommand(event.currentTarget)
+  ) {
     event.preventDefault();
     save.flush();
     props.onSlash();
@@ -662,9 +716,11 @@ function handleWritingKeyDown(
   >,
   save: ReturnType<typeof useDebouncedCommit>,
   onOpenMetric: ((anchor: MetricPickerAnchor) => void) | undefined,
+  onActivateChip: (target: EventTarget | null) => void,
 ): void {
   if (
     event.nativeEvent.isComposing ||
+    handleChipKeyboardActivate(event, onActivateChip) ||
     handleVerticalArrow(event) ||
     handleHistoryKey(event, props, save) ||
     handleSelectAll(event, props.onSelectAllBlocks, save) ||
@@ -891,7 +947,7 @@ export function Writing(props: WritingProps): ReactNode {
           setToolbar(isHeading ? null : selectionToolbarPos(e.currentTarget));
         }}
         onKeyDown={(e) => {
-          handleWritingKeyDown(e, props, save, metric.onOpen);
+          handleWritingKeyDown(e, props, save, metric.onOpen, metric.onClickChip);
         }}
       >
         {initialNodes}

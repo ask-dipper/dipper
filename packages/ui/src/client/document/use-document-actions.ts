@@ -154,6 +154,7 @@ interface ActionContext {
   readonly setMenu: Dispatch<SetStateAction<BlockMenuState | undefined>>;
   readonly setImportTarget: Dispatch<SetStateAction<ImportTarget | undefined>>;
   readonly setAskTarget: Dispatch<SetStateAction<AskTarget | undefined>>;
+  readonly setUndoNotice: Dispatch<SetStateAction<string | undefined>>;
   readonly recordSnapshot: (snapshot: readonly DocumentBlock[]) => void;
   readonly drag: BlockDragState;
   readonly setDrag: Dispatch<SetStateAction<BlockDragState>>;
@@ -260,6 +261,9 @@ function removeBlockAt(ctx: ActionContext, index: number): void {
   }
   ctx.recordSnapshot(ctx.blocks);
   ctx.setMenu(undefined);
+  if (target.type === "component" || ("text" in target && target.text.trim() !== "")) {
+    ctx.setUndoNotice(target.type === "component" ? "Component removed" : "Block removed");
+  }
   if (ctx.blocks.length === 1) {
     const fresh: DocumentBlock = { id: nextBlockId(ctx.blocks), type: "text", text: "" };
     ctx.setBlocks([fresh]);
@@ -285,6 +289,7 @@ function clearAllBlocks(ctx: ActionContext): void {
     return;
   }
   ctx.recordSnapshot(ctx.blocks);
+  ctx.setUndoNotice("Document cleared");
   const fresh: DocumentBlock = { id: nextBlockId(ctx.blocks), type: "text", text: "" };
   const ops: AppOp[] = [
     ...ctx.blocks.map((block): AppOp => ({ op: "document.block.remove", id: block.id })),
@@ -327,11 +332,17 @@ export interface DocumentActions {
   readonly menu: BlockMenuState | undefined;
   readonly drag: BlockDragState;
   readonly askTarget: AskTarget | undefined;
+  readonly pendingAsk: { readonly blockId: string; readonly prompt: string } | undefined;
+  readonly undoNotice: string | undefined;
   readonly importOpen: boolean;
   readonly importing: boolean;
   readonly openMenu: (blockId: string, kind: "slash" | "actions") => void;
-  readonly closeMenu: () => void;
+  readonly closeMenu: (restoreBlockId?: string) => void;
   readonly openAskOnBlock: (index: number) => void;
+  readonly openAskAtEnd: () => void;
+  readonly openImportAtEnd: () => void;
+  readonly dismissPendingAsk: () => void;
+  readonly dismissUndoNotice: () => void;
   readonly closeAsk: () => void;
   readonly submitAsk: (prompt: string) => void;
   readonly closeImport: () => void;
@@ -663,13 +674,26 @@ function useAskController(
   onSetDocumentFocus: ((focus: DocumentFocus | undefined) => void) | undefined,
 ) {
   const [askTarget, setAskTarget] = useState<AskTarget | undefined>(undefined);
+  const [pendingAsk, setPendingAsk] = useState<
+    { readonly blockId: string; readonly prompt: string } | undefined
+  >(undefined);
   const openAskOnBlock = (index: number): void => {
     const block = blocks[index];
-    if (block === undefined) {
-      return;
+    if (block !== undefined) {
+      setMenu(undefined);
+      setPendingAsk(undefined);
+      setAskTarget(editTargetFor(block, index));
     }
-    setMenu(undefined);
-    setAskTarget(editTargetFor(block, index));
+  };
+  const openAskAtEnd = (): void => {
+    const index = Math.max(0, blocks.length - 1);
+    const last = blocks[index];
+    if (last !== undefined) {
+      setMenu(undefined);
+      setPendingAsk(undefined);
+      const replaceEmpty = last.type === "text" && last.text.trim() === "";
+      setAskTarget({ blockId: last.id, index, mode: "insert", replaceEmpty });
+    }
   };
   const closeAsk = (): void => {
     const returnId = askTarget?.blockId;
@@ -688,19 +712,91 @@ function useAskController(
     } finally {
       onSetDocumentFocus?.(undefined);
     }
+    setPendingAsk({ blockId: askTarget.blockId, prompt });
     setAskTarget(undefined);
   };
-  return { askTarget, setAskTarget, openAskOnBlock, closeAsk, submitAsk };
+  return {
+    askTarget,
+    pendingAsk,
+    setAskTarget,
+    setPendingAsk,
+    openAskOnBlock,
+    openAskAtEnd,
+    closeAsk,
+    submitAsk,
+  };
+}
+
+function importTargetAtEnd(blocks: readonly DocumentBlock[]): ImportTarget {
+  const index = Math.max(0, blocks.length - 1);
+  const last = blocks[index];
+  return { index, replaceEmpty: last?.type === "text" && last.text.trim() === "" };
 }
 
 function useSyncedBlocks(serverBlocks: readonly DocumentBlock[], inFlight: number) {
   const [blocks, setBlocks] = useState<readonly DocumentBlock[]>(serverBlocks);
   const [seenServer, setSeenServer] = useState(serverBlocks);
+  const [serverEpoch, setServerEpoch] = useState(0);
   if (inFlight === 0 && seenServer !== serverBlocks) {
     setSeenServer(serverBlocks);
+    if (JSON.stringify(blocks) !== JSON.stringify(serverBlocks)) {
+      setServerEpoch((count) => count + 1);
+    }
     setBlocks(serverBlocks);
   }
-  return [blocks, setBlocks] as const;
+  return [blocks, setBlocks, serverEpoch] as const;
+}
+
+function assembleActions(
+  ctx: ActionContext,
+  state: {
+    readonly epoch: number;
+    readonly menu: BlockMenuState | undefined;
+    readonly askState: ReturnType<typeof useAskController>;
+    readonly undoNotice: string | undefined;
+    readonly importTarget: ImportTarget | undefined;
+    readonly inFlight: number;
+    readonly closeMenu: (restoreBlockId?: string) => void;
+    readonly closeImport: () => void;
+    readonly history: ReturnType<typeof useBlockHistory>;
+  },
+): DocumentActions {
+  const { askState, history } = state;
+  return {
+    blocks: ctx.blocks,
+    epoch: state.epoch,
+    menu: state.menu,
+    drag: ctx.drag,
+    askTarget: askState.askTarget,
+    pendingAsk: askState.pendingAsk,
+    undoNotice: state.undoNotice,
+    importOpen: state.importTarget !== undefined,
+    importing: state.inFlight > 0,
+    closeMenu: state.closeMenu,
+    openAskOnBlock: askState.openAskOnBlock,
+    openAskAtEnd: askState.openAskAtEnd,
+    openImportAtEnd: () => {
+      ctx.setImportTarget(importTargetAtEnd(ctx.blocks));
+    },
+    dismissPendingAsk: () => {
+      askState.setPendingAsk(undefined);
+    },
+    dismissUndoNotice: () => {
+      ctx.setUndoNotice(undefined);
+    },
+    closeAsk: askState.closeAsk,
+    submitAsk: askState.submitAsk,
+    closeImport: state.closeImport,
+    confirmImport: (picked) => {
+      applyImport(ctx, state.importTarget, picked);
+    },
+    undo: (dirty) => {
+      ctx.setUndoNotice(undefined);
+      return history.undo(dirty);
+    },
+    redo: history.redo,
+    ...makeMutators(ctx),
+  };
 }
 
 export function useDocumentActions(options: DocumentActionsOptions): DocumentActions {
@@ -708,28 +804,36 @@ export function useDocumentActions(options: DocumentActionsOptions): DocumentAct
   const [menu, setMenu] = useState<BlockMenuState | undefined>(undefined);
   const [importTarget, setImportTarget] = useState<ImportTarget | undefined>(undefined);
   const [drag, setDrag] = useState<BlockDragState>(EMPTY_DRAG);
+  const [undoNotice, setUndoNotice] = useState<string | undefined>(undefined);
   const [inFlight, setInFlight] = useState(0);
-  const [blocks, setBlocks] = useSyncedBlocks(serverBlocks, inFlight);
+  const [blocks, setBlocks, serverEpoch] = useSyncedBlocks(serverBlocks, inFlight);
 
   useEffect(() => {
     consumeRemountFocus(app.id, uid);
   }, [app.id, uid]);
 
-  const closeMenu = useCallback(() => {
-    setMenu(undefined);
-  }, []);
+  const closeMenu = useCallback(
+    (restoreBlockId?: string) => {
+      setMenu(undefined);
+      if (restoreBlockId !== undefined) {
+        focusBlockByDom(`${uid}-${restoreBlockId}`, true);
+      }
+    },
+    [uid],
+  );
   const closeImport = useCallback(() => {
     setImportTarget(undefined);
   }, []);
   const { send, sendBatch } = useSenders(edit, editBatch, setInFlight);
-  const { epoch, recordSnapshot, undo, redo } = useBlockHistory(
-    blocks,
-    uid,
-    setBlocks,
-    setMenu,
-    sendBatch,
-  );
+  const history = useBlockHistory(blocks, uid, setBlocks, setMenu, sendBatch);
   const askState = useAskController(blocks, uid, setMenu, ask, onSetDocumentFocus);
+  const { setPendingAsk } = askState;
+  useEffect(() => {
+    if (serverEpoch > 0) {
+      setPendingAsk(undefined);
+    }
+  }, [serverEpoch, setPendingAsk]);
+
   const ctx: ActionContext = {
     app,
     blocks,
@@ -737,31 +841,23 @@ export function useDocumentActions(options: DocumentActionsOptions): DocumentAct
     setMenu,
     setImportTarget,
     setAskTarget: askState.setAskTarget,
-    recordSnapshot,
+    setUndoNotice,
+    recordSnapshot: history.recordSnapshot,
     drag,
     setDrag,
     uid,
     send,
     sendBatch,
   };
-  return {
-    blocks,
-    epoch,
+  return assembleActions(ctx, {
+    epoch: history.epoch + serverEpoch,
     menu,
-    drag,
-    askTarget: askState.askTarget,
-    importOpen: importTarget !== undefined,
-    importing: inFlight > 0,
+    askState,
+    undoNotice,
+    importTarget,
+    inFlight,
     closeMenu,
-    openAskOnBlock: askState.openAskOnBlock,
-    closeAsk: askState.closeAsk,
-    submitAsk: askState.submitAsk,
     closeImport,
-    confirmImport: (picked) => {
-      applyImport(ctx, importTarget, picked);
-    },
-    undo,
-    redo,
-    ...makeMutators(ctx),
-  };
+    history,
+  });
 }

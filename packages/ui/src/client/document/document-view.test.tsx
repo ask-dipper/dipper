@@ -732,4 +732,47 @@ describe("DocumentView", () => {
       set: { text: "Revenue reached  last month." },
     });
   });
+
+  it("ignores / typed mid-word in prose, closes BlockActionsMenu on Escape, and flushes pending typing on unmount", () => {
+    const edit = vi.fn(async () => Promise.resolve());
+    const { unmount } = render(
+      <AppView
+        app={BLANK_DOC}
+        theme={THEME}
+        weekStart="monday"
+        timezone="America/New_York"
+        api={sampleApi()}
+        onInputsChange={() => undefined}
+        edit={edit}
+        canEdit
+      />,
+    );
+
+    const box = screen.getByRole("textbox");
+    box.textContent = "Q4";
+    const midRange = document.createRange();
+    midRange.setStart(box.firstChild ?? box, 2);
+    midRange.collapse(true);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(midRange);
+    fireEvent.keyDown(box, { key: "/" });
+    expect(screen.queryByRole("listbox", { name: "Insert block" })).toBeNull();
+
+    // Open BlockActionsMenu and dismiss it with Escape.
+    fireEvent.click(screen.getByRole("button", { name: "Block actions" }));
+    const menu = screen.getByRole("menu", { name: "Block actions" });
+    expect(menu).toBeDefined();
+    fireEvent.keyDown(menu, { key: "Escape" });
+    expect(screen.queryByRole("menu", { name: "Block actions" })).toBeNull();
+
+    // Debounced typing flushes cleanly on unmount instead of dropping.
+    box.textContent = "Q4/Q3 summary";
+    fireEvent.input(box);
+    unmount();
+    expect(edit).toHaveBeenCalledWith({
+      op: "document.block.update",
+      id: "b1",
+      set: { text: "Q4/Q3 summary" },
+    });
+  });
 });

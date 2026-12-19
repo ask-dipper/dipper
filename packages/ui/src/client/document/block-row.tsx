@@ -6,14 +6,14 @@ import { memo, useMemo, type ReactNode } from "react";
 import { ComponentView } from "../components/kinds/component.tsx";
 import { tileDatasets } from "../data/use-datasets.ts";
 import { TilePageProvider, usePage, type Page } from "../page.ts";
-import { AskBar, type AskTarget } from "./ask-bar.tsx";
+import { AskBar, AskPendingBar, type AskTarget } from "./ask-bar.tsx";
 import { componentHeight } from "./blocks.ts";
 import { InlineProse } from "./inline-prose.tsx";
 import type { BlockTransform } from "./markdown-shortcuts.ts";
 import { BlockActionsMenu, SlashMenu, type SlashAction } from "./menus.tsx";
 import { Writing } from "./writing.tsx";
 
-const HEADING_TAGS = { 1: "h1", 2: "h2", 3: "h3" } as const;
+const HEADING_TAGS = { 1: "h2", 2: "h2", 3: "h3" } as const;
 const HEADING_PLACEHOLDERS = { 1: "Heading 1", 2: "Heading 2", 3: "Heading 3" } as const;
 
 /** Renders a governed component inside a document block, subscribed only to its own datasets. */
@@ -28,6 +28,7 @@ const DocumentComponent = memo(function DocumentComponent({
   return (
     <div
       className="doc-component-slot"
+      data-component-type={component.type}
       style={height === undefined ? undefined : { height: `${String(height)}px` }}
     >
       <TileSlice {...page} component={component} datasets={select(page.datasets)} />
@@ -72,12 +73,14 @@ export interface BlockRowProps {
   readonly menu: BlockMenuState | undefined;
   readonly drag: BlockDragState;
   readonly askTarget: AskTarget | undefined;
+  readonly pendingAsk: { readonly blockId: string; readonly prompt: string } | undefined;
   readonly onOpenMenu: (blockId: string, kind: "slash" | "actions") => void;
-  readonly onCloseMenu: () => void;
+  readonly onCloseMenu: (restoreBlockId?: string) => void;
   readonly onSlashPick: (index: number, action: SlashAction) => void;
   readonly onAskBlock: (index: number) => void;
   readonly onSubmitAsk: (prompt: string) => void;
   readonly onCancelAsk: () => void;
+  readonly onDismissPendingAsk: () => void;
   readonly onEditComponent: (componentId: string, title: string) => void;
   readonly onTransform: (index: number, transform: BlockTransform) => void;
   readonly onUnwrap: (index: number, text: string) => void;
@@ -220,7 +223,7 @@ function ListBlockBody({
     <div className="doc-list-row">
       <span
         className={ordered ? "doc-list-marker doc-list-number" : "doc-list-marker"}
-        aria-hidden="true"
+        aria-hidden={ordered ? undefined : "true"}
       >
         {marker}
       </span>
@@ -424,6 +427,9 @@ function ActionMenuFor({
       onDelete={() => {
         props.onDelete(index);
       }}
+      onClose={() => {
+        props.onCloseMenu(block.id);
+      }}
     />
   );
 }
@@ -447,7 +453,9 @@ function BlockMenus({
         onPick={(action) => {
           props.onSlashPick(props.index, action);
         }}
-        onClose={props.onCloseMenu}
+        onClose={() => {
+          props.onCloseMenu(props.block.id);
+        }}
       />
     );
   }
@@ -507,6 +515,28 @@ function askingTargetFor(
   return notebook && askTarget?.blockId === blockId ? askTarget : undefined;
 }
 
+function BlockAskSlot({
+  notebook,
+  blockId,
+  askTarget,
+  pendingAsk,
+  onSubmitAsk,
+  onCancelAsk,
+  onDismissPendingAsk,
+}: Pick<
+  BlockRowProps,
+  "notebook" | "askTarget" | "pendingAsk" | "onSubmitAsk" | "onCancelAsk" | "onDismissPendingAsk"
+> & { readonly blockId: string }): ReactNode {
+  const askingHere = askingTargetFor(notebook, askTarget, blockId);
+  if (askingHere !== undefined) {
+    return <AskBar target={askingHere} onSubmit={onSubmitAsk} onCancel={onCancelAsk} />;
+  }
+  if (notebook && pendingAsk?.blockId === blockId) {
+    return <AskPendingBar prompt={pendingAsk.prompt} onDismiss={onDismissPendingAsk} />;
+  }
+  return null;
+}
+
 export function BlockRow(props: BlockRowProps): ReactNode {
   const { block, index, domId, notebook, menu, drag, askTarget } = props;
   const openMenu = menu?.blockId === block.id ? menu : undefined;
@@ -514,7 +544,7 @@ export function BlockRow(props: BlockRowProps): ReactNode {
   const canAcceptDrop = notebook && drag.draggingId !== undefined;
 
   return (
-    <section
+    <div
       id={domId}
       data-block={block.id}
       data-block-type={block.type}
@@ -552,10 +582,16 @@ export function BlockRow(props: BlockRowProps): ReactNode {
         showPlaceholder={props.showPlaceholder}
         callbacks={makeBodyCallbacks(props)}
       />
-      {askingHere !== undefined ? (
-        <AskBar target={askingHere} onSubmit={props.onSubmitAsk} onCancel={props.onCancelAsk} />
-      ) : null}
+      <BlockAskSlot
+        notebook={notebook}
+        blockId={block.id}
+        askTarget={askTarget}
+        pendingAsk={props.pendingAsk}
+        onSubmitAsk={props.onSubmitAsk}
+        onCancelAsk={props.onCancelAsk}
+        onDismissPendingAsk={props.onDismissPendingAsk}
+      />
       <BlockMenus openMenu={openMenu} props={props} />
-    </section>
+    </div>
   );
 }

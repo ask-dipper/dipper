@@ -2,11 +2,12 @@
 // searches governed metrics from metric.list and inserts, swaps, or removes live metric tokens.
 import type { Metric } from "@dipper/core/browser";
 import { ArrowLeftRightIcon, HashIcon, Trash2Icon } from "lucide-react";
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AppApi } from "../api.ts";
 import { useMetrics } from "../components/metric-card.tsx";
 import type { InlineMetricRef, ResolvedInlineMetric } from "./inline-metrics.ts";
 import { LiveMetricSummary } from "./inline-prose.tsx";
+import { ComboboxSearch } from "./menus.tsx";
 
 interface MetricsLoad {
   readonly api: AppApi;
@@ -65,14 +66,18 @@ function matchesMetric(metric: Metric, query: string): boolean {
 }
 
 function MetricPickerList({
+  listId,
   choices,
+  totalMatches,
   selected,
   loading,
   error,
   onHover,
   onPick,
 }: {
+  readonly listId: string;
   readonly choices: readonly Metric[];
+  readonly totalMatches: number;
   readonly selected: number;
   readonly loading: boolean;
   readonly error: string | undefined;
@@ -88,30 +93,46 @@ function MetricPickerList({
   if (choices.length === 0) {
     return <span className="doc-menu-empty">No matching metrics.</span>;
   }
-  return choices.slice(0, 40).map((metric, index) => (
-    <button
-      key={metric.name}
-      type="button"
-      role="option"
-      aria-selected={index === selected}
-      className="doc-metric-option"
-      onMouseEnter={() => {
-        onHover(index);
-      }}
-      onClick={() => {
-        onPick(metric);
-      }}
-    >
-      <HashIcon aria-hidden="true" className="size-3.5 shrink-0 text-fg-3" />
-      <span className="min-w-0 flex-1 truncate">{metric.title}</span>
-      <span className="doc-metric-id">{metric.name}</span>
-    </button>
-  ));
+  return (
+    <>
+      {choices.map((metric, index) => (
+        <button
+          key={metric.name}
+          id={`${listId}-${String(index)}`}
+          type="button"
+          role="option"
+          aria-selected={index === selected}
+          className="doc-metric-option"
+          onMouseEnter={() => {
+            onHover(index);
+          }}
+          onClick={() => {
+            onPick(metric);
+          }}
+        >
+          <HashIcon aria-hidden="true" className="size-3.5 shrink-0 text-fg-3" />
+          <span className="min-w-0 flex-1 truncate">{metric.title}</span>
+          <span className="doc-metric-id">{metric.name}</span>
+        </button>
+      ))}
+      {totalMatches > choices.length ? (
+        <span className="doc-menu-empty">
+          Showing {String(choices.length)} of {String(totalMatches)} metrics — type to narrow.
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+interface MetricPopoverPos {
+  readonly top: number;
+  readonly left: number;
+  readonly above?: boolean;
 }
 
 export interface MetricPickerProps {
   readonly api: AppApi;
-  readonly pos: { readonly top: number; readonly left: number };
+  readonly pos: MetricPopoverPos;
   readonly onPick: (metric: Metric) => void;
   readonly onClose: (restoreFocus: boolean) => void;
 }
@@ -130,76 +151,77 @@ function useDismissPicker(onClose: (restoreFocus: boolean) => void): void {
   }, [onClose]);
 }
 
-function nextMetricKeyAction(
-  event: KeyboardEvent<HTMLInputElement>,
-  choices: readonly Metric[],
-  selected: number,
-  onMove: (index: number) => void,
-  onPick: (metric: Metric) => void,
-  onClose: (restoreFocus: boolean) => void,
-): void {
-  if (event.key === "Escape") {
-    event.preventDefault();
-    onClose(true);
-  } else if (event.key === "Enter" && choices[selected] !== undefined) {
-    event.preventDefault();
-    onPick(choices[selected]);
-  } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && choices.length > 0) {
-    event.preventDefault();
-    const step = event.key === "ArrowDown" ? 1 : -1;
-    onMove((selected + step + choices.length) % choices.length);
-  }
+function popoverStyle(pos: MetricPopoverPos): { readonly top: number; readonly left: number } {
+  return { top: pos.top, left: pos.left };
 }
 
-/** Searchable `@` metric popover positioned at the caret inside a document block. */
-export function MetricPicker({ api, pos, onPick, onClose }: MetricPickerProps): ReactNode {
-  const { metrics, loading, error } = useMetricOptions(api);
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
-  useDismissPicker(onClose);
+function useFilteredMetrics(metrics: readonly Metric[], query: string) {
   const trimmed = query.trim().toLowerCase();
   const choices = useMemo(
     () => (trimmed === "" ? metrics : metrics.filter((item) => matchesMetric(item, trimmed))),
     [metrics, trimmed],
   );
-  const capped = choices.slice(0, 40);
+  return { totalMatches: choices.length, capped: choices.slice(0, 40) };
+}
+
+/** Searchable `@` metric popover positioned at the caret inside a document block. */
+export function MetricPicker({ api, pos, onPick, onClose }: MetricPickerProps): ReactNode {
+  const listId = useId();
+  const { metrics, loading, error } = useMetricOptions(api);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  useDismissPicker(onClose);
+
+  const { totalMatches, capped } = useFilteredMetrics(metrics, query);
   const selected = Math.min(active, Math.max(0, capped.length - 1));
+  const picked = capped[selected];
+  const activeId = picked === undefined ? undefined : `${listId}-${String(selected)}`;
 
   return (
     <div
       className="doc-menu doc-metric-picker"
-      style={pos}
-      role="listbox"
-      aria-label="Insert live metric"
+      data-flip-above={pos.above === true ? "true" : undefined}
+      style={popoverStyle(pos)}
       onMouseDown={(event) => {
         if (!(event.target instanceof HTMLInputElement)) {
           event.preventDefault();
         }
       }}
     >
-      <input
-        ref={(input) => {
-          input?.focus({ preventScroll: true });
-        }}
+      <ComboboxSearch
+        listId={listId}
+        activeId={activeId}
         placeholder="Search metrics…"
-        aria-label="Search metrics"
-        value={query}
-        onChange={(event) => {
-          setQuery(event.target.value);
+        ariaLabel="Search metrics"
+        query={query}
+        count={capped.length}
+        selected={selected}
+        onQueryChange={(value) => {
+          setQuery(value);
           setActive(0);
         }}
-        onKeyDown={(event) => {
-          nextMetricKeyAction(event, capped, selected, setActive, onPick, onClose);
+        onMove={setActive}
+        onCommit={() => {
+          if (picked !== undefined) {
+            onPick(picked);
+          }
+        }}
+        onEscape={() => {
+          onClose(true);
         }}
       />
-      <MetricPickerList
-        choices={capped}
-        selected={selected}
-        loading={loading}
-        error={error}
-        onHover={setActive}
-        onPick={onPick}
-      />
+      <div id={listId} role="listbox" aria-label="Insert live metric">
+        <MetricPickerList
+          listId={listId}
+          choices={capped}
+          totalMatches={totalMatches}
+          selected={selected}
+          loading={loading}
+          error={error}
+          onHover={setActive}
+          onPick={onPick}
+        />
+      </div>
     </div>
   );
 }
@@ -207,7 +229,7 @@ export function MetricPicker({ api, pos, onPick, onClose }: MetricPickerProps): 
 export interface MetricChipMenuProps {
   readonly metricRef: InlineMetricRef;
   readonly resolved: ResolvedInlineMetric;
-  readonly pos: { readonly top: number; readonly left: number };
+  readonly pos: MetricPopoverPos;
   readonly canSwap: boolean;
   readonly onSwap: () => void;
   readonly onRemove: () => void;
@@ -249,12 +271,20 @@ export function MetricChipMenu({
   onRemove,
   onClose,
 }: MetricChipMenuProps): ReactNode {
+  const menuRef = useRef<HTMLDivElement>(null);
   const metric = useMetrics().get(metricRef.measure);
   useDismissChipMenu(onClose);
+
+  useEffect(() => {
+    menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, []);
+
   return (
     <div
+      ref={menuRef}
       className="doc-menu doc-metric-chip-menu"
-      style={pos}
+      data-flip-above={pos.above === true ? "true" : undefined}
+      style={popoverStyle(pos)}
       role="dialog"
       aria-label={`Live metric ${metric?.title ?? resolved.label}`}
       onMouseDown={(event) => {
@@ -271,7 +301,7 @@ export function MetricChipMenu({
             Swap metric
           </button>
         ) : null}
-        <button type="button" onClick={onRemove}>
+        <button type="button" className="doc-menu-danger" onClick={onRemove}>
           <Trash2Icon aria-hidden="true" className="size-3.5" />
           Remove
         </button>

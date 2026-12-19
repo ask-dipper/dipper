@@ -5,9 +5,14 @@ import type { AppDocument, DocumentBlock } from "@dipper/core/browser";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  ArrowUpRightIcon,
   BookOpenIcon,
   PanelsTopLeftIcon,
+  PlusIcon,
   PresentationIcon,
+  RotateCcwIcon,
+  SparklesIcon,
+  XIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
@@ -35,10 +40,12 @@ import { FromAppDialog } from "./from-app-dialog.tsx";
 import { useDocumentActions, type DocumentActions } from "./use-document-actions.ts";
 import "./document.css";
 
-type ViewMode = "notebook" | "reader" | "present";
+export type DocumentViewMode = "notebook" | "reader" | "present";
 
 export interface DocumentViewProps {
   readonly document: AppDocument;
+  readonly mode?: DocumentViewMode | undefined;
+  readonly onModeChange?: ((next: DocumentViewMode) => void) | undefined;
   readonly edit?: SendOp | undefined;
   readonly editBatch?: SendBatch | undefined;
   readonly onSetDocumentFocus?: ((focus: DocumentFocus | undefined) => void) | undefined;
@@ -60,8 +67,10 @@ function useDocumentMenus(
   return useMemo(() => (editing ? { opened, open } : undefined), [editing, opened]);
 }
 
-function useViewMode(editable: boolean): [ViewMode, (next: ViewMode) => void] {
-  const [preferred, setPreferred] = useState<ViewMode>(editable ? "notebook" : "reader");
+export function useDocumentMode(
+  editable: boolean,
+): [DocumentViewMode, (next: DocumentViewMode) => void] {
+  const [preferred, setPreferred] = useState<DocumentViewMode>(editable ? "notebook" : "reader");
   const [wasEditable, setWasEditable] = useState(editable);
   if (wasEditable !== editable) {
     setWasEditable(editable);
@@ -71,28 +80,39 @@ function useViewMode(editable: boolean): [ViewMode, (next: ViewMode) => void] {
       setPreferred("reader");
     }
   }
-  const mode: ViewMode = !editable && preferred === "notebook" ? "reader" : preferred;
+  const mode: DocumentViewMode = !editable && preferred === "notebook" ? "reader" : preferred;
   return [mode, setPreferred];
 }
 
-function useDismissMenu(open: boolean, close: () => void): void {
+function useDismissMenu(
+  openBlockId: string | undefined,
+  close: (restoreId?: string) => void,
+): void {
   useEffect(() => {
-    if (!open) {
+    if (openBlockId === undefined) {
       return undefined;
     }
     const onPointerDown = (event: MouseEvent): void => {
       if (
         event.target instanceof Element &&
-        event.target.closest(".doc-menu,.doc-handles") === null
+        event.target.closest(".doc-menu,.doc-handles,.doc-composer-bar") === null
       ) {
         close();
       }
     };
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close(openBlockId);
+      }
+    };
     window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
     };
-  }, [open, close]);
+  }, [openBlockId, close]);
 }
 
 const DISMISS_ALL_KEYS = new Set(["Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
@@ -197,6 +217,10 @@ function useDocumentHistoryKeys(
   }, [notebook, onUndo, onRedo]);
 }
 
+function hasOpenOverlay(): boolean {
+  return document.querySelector('[role="dialog"], [role="listbox"], [role="menu"]') !== null;
+}
+
 function usePresentKeys(
   active: boolean,
   slideCount: number,
@@ -208,6 +232,9 @@ function usePresentKeys(
       return undefined;
     }
     const onKeyDown = (event: KeyboardEvent): void => {
+      if (isEditableField(event.target) || hasOpenOverlay()) {
+        return;
+      }
       if (event.key === "ArrowRight" || event.key === "PageDown") {
         event.preventDefault();
         setSlide((current) => Math.min(slideCount - 1, current + 1));
@@ -226,51 +253,50 @@ function usePresentKeys(
   }, [active, slideCount, setSlide, exit]);
 }
 
-function ModeBar({
+/** Compact Notebook / Reader / Present switcher embedded in the app FilterBar. */
+export function DocumentModeToggle({
   mode,
   editable,
   onSelect,
 }: {
-  readonly mode: ViewMode;
+  readonly mode: DocumentViewMode;
   readonly editable: boolean;
-  readonly onSelect: (mode: ViewMode) => void;
+  readonly onSelect: (mode: DocumentViewMode) => void;
 }): ReactNode {
   return (
-    <div className="doc-toolbar" data-export-hidden>
-      <div className="doc-modes" role="group" aria-label="Document view mode">
-        {editable ? (
-          <button
-            type="button"
-            aria-pressed={mode === "notebook"}
-            onClick={() => {
-              onSelect("notebook");
-            }}
-          >
-            <PanelsTopLeftIcon aria-hidden="true" className="size-3.5" />
-            Notebook
-          </button>
-        ) : null}
+    <div className="doc-modes" role="group" aria-label="Document view mode" data-export-hidden>
+      {editable ? (
         <button
           type="button"
-          aria-pressed={mode === "reader"}
+          aria-pressed={mode === "notebook"}
           onClick={() => {
-            onSelect("reader");
+            onSelect("notebook");
           }}
         >
-          <BookOpenIcon aria-hidden="true" className="size-3.5" />
-          Reader
+          <PanelsTopLeftIcon aria-hidden="true" className="size-3.5" />
+          Notebook
         </button>
-        <button
-          type="button"
-          aria-pressed={mode === "present"}
-          onClick={() => {
-            onSelect("present");
-          }}
-        >
-          <PresentationIcon aria-hidden="true" className="size-3.5" />
-          Present
-        </button>
-      </div>
+      ) : null}
+      <button
+        type="button"
+        aria-pressed={mode === "reader"}
+        onClick={() => {
+          onSelect("reader");
+        }}
+      >
+        <BookOpenIcon aria-hidden="true" className="size-3.5" />
+        Reader
+      </button>
+      <button
+        type="button"
+        aria-pressed={mode === "present"}
+        onClick={() => {
+          onSelect("present");
+        }}
+      >
+        <PresentationIcon aria-hidden="true" className="size-3.5" />
+        Present
+      </button>
     </div>
   );
 }
@@ -295,9 +321,10 @@ function Outline({
           type="button"
           data-depth={String(Math.max(0, item.level - minLevel))}
           onClick={() => {
+            const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
             document
               .getElementById(`${uid}-${item.id}`)
-              ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              ?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
           }}
         >
           {item.title}
@@ -312,22 +339,27 @@ function PresentNav({
   total,
   title,
   onChange,
+  onExit,
 }: {
   readonly slide: number;
   readonly total: number;
   readonly title: string;
   readonly onChange: (next: number) => void;
+  readonly onExit: () => void;
 }): ReactNode {
   return (
     <div className="doc-present-nav" data-export-hidden>
-      <span>
+      <span aria-live="polite" aria-atomic="true">
         {String(slide + 1)} / {String(total)} · {title}
       </span>
       <div className="flex items-center gap-2">
+        <Button type="button" size="sm" variant="ghost" onClick={onExit}>
+          Exit
+        </Button>
         <Button
           type="button"
           size="sm"
-          variant="outline"
+          variant="ghost"
           disabled={slide === 0}
           onClick={() => {
             onChange(slide - 1);
@@ -353,13 +385,73 @@ function PresentNav({
   );
 }
 
+function NotebookComposerBar({
+  canImport,
+  canAsk,
+  onAddBlock,
+  onImport,
+  onAsk,
+}: {
+  readonly canImport: boolean;
+  readonly canAsk: boolean;
+  readonly onAddBlock: () => void;
+  readonly onImport: () => void;
+  readonly onAsk: () => void;
+}): ReactNode {
+  return (
+    <div className="doc-composer-bar" data-export-hidden>
+      <button type="button" onClick={onAddBlock}>
+        <PlusIcon aria-hidden="true" className="size-3.5" />
+        Add block
+      </button>
+      {canImport ? (
+        <button type="button" onClick={onImport}>
+          <ArrowUpRightIcon aria-hidden="true" className="size-3.5" />
+          From another app
+        </button>
+      ) : null}
+      {canAsk ? (
+        <button type="button" onClick={onAsk}>
+          <SparklesIcon aria-hidden="true" className="size-3.5" />
+          Ask Dipper
+        </button>
+      ) : null}
+      <span className="doc-composer-hint">Type / for blocks, @ for live metrics</span>
+    </div>
+  );
+}
+
+function UndoNoticeBar({
+  message,
+  onUndo,
+  onDismiss,
+}: {
+  readonly message: string;
+  readonly onUndo: () => void;
+  readonly onDismiss: () => void;
+}): ReactNode {
+  return (
+    <div className="doc-undo-toast" role="status" aria-live="polite" data-export-hidden>
+      <span>{message}</span>
+      <button type="button" className="doc-undo-action" onClick={onUndo}>
+        <RotateCcwIcon aria-hidden="true" className="size-3.5" />
+        Undo
+      </button>
+      <button type="button" className="doc-ask-close" aria-label="Dismiss" onClick={onDismiss}>
+        <XIcon aria-hidden="true" className="size-3.5" />
+      </button>
+    </div>
+  );
+}
+
 function isSingleBlankText(blocks: readonly DocumentBlock[]): boolean {
   const first = blocks[0];
   return blocks.length === 1 && first?.type === "text" && first.text === "";
 }
 
 interface DocumentPaperProps {
-  readonly mode: ViewMode;
+  readonly mode: DocumentViewMode;
+  readonly title: string;
   readonly notebook: boolean;
   readonly allSelected: boolean;
   readonly canAsk: boolean;
@@ -399,12 +491,14 @@ function DocumentBlockItem({
       menu={actions.menu}
       drag={actions.drag}
       askTarget={actions.askTarget}
+      pendingAsk={actions.pendingAsk}
       onOpenMenu={actions.openMenu}
       onCloseMenu={actions.closeMenu}
       onSlashPick={actions.slashPick}
       onAskBlock={actions.openAskOnBlock}
       onSubmitAsk={actions.submitAsk}
       onCancelAsk={actions.closeAsk}
+      onDismissPendingAsk={actions.dismissPendingAsk}
       onEditComponent={p.onEditComponent}
       onTransform={actions.transformAt}
       onUnwrap={actions.unwrapAt}
@@ -430,7 +524,40 @@ function DocumentBlockItem({
   );
 }
 
+function DocumentPaperFooter({ p }: { readonly p: DocumentPaperProps }): ReactNode {
+  if (!p.notebook) {
+    return null;
+  }
+  const lastBlockId = p.actions.blocks.at(-1)?.id;
+  return (
+    <>
+      {lastBlockId !== undefined ? (
+        <NotebookComposerBar
+          canImport={p.canImport}
+          canAsk={p.canAsk}
+          onAddBlock={() => {
+            p.actions.openMenu(lastBlockId, "slash");
+          }}
+          onImport={p.actions.openImportAtEnd}
+          onAsk={p.actions.openAskAtEnd}
+        />
+      ) : null}
+      {p.actions.undoNotice !== undefined ? (
+        <UndoNoticeBar
+          message={p.actions.undoNotice}
+          onUndo={() => {
+            p.actions.undo();
+          }}
+          onDismiss={p.actions.dismissUndoNotice}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function DocumentPaper(p: DocumentPaperProps): ReactNode {
+  const showOpeningTitle =
+    p.mode === "present" && p.visible.length > 0 && p.visible[0]?.type !== "heading";
   return (
     <article
       className="doc-shell"
@@ -440,9 +567,13 @@ function DocumentPaper(p: DocumentPaperProps): ReactNode {
     >
       {p.mode !== "present" ? <Outline headings={p.headings} uid={p.uid} /> : null}
       <div className="doc-blocks">
+        {showOpeningTitle ? (
+          <h2 className="doc-heading doc-heading-1 doc-present-title">{p.title}</h2>
+        ) : null}
         {p.visible.map((block, index) => (
           <DocumentBlockItem key={block.id} paper={p} block={block} index={index} />
         ))}
+        <DocumentPaperFooter p={p} />
       </div>
       {p.slideNav}
     </article>
@@ -450,11 +581,12 @@ function DocumentPaper(p: DocumentPaperProps): ReactNode {
 }
 
 function presentSlideNav(
-  mode: ViewMode,
+  mode: DocumentViewMode,
   sections: readonly { readonly title: string }[],
   slide: number,
   fallbackTitle: string,
   onChange: (next: number) => void,
+  onExit: () => void,
 ): ReactNode {
   if (mode !== "present" || sections.length === 0) {
     return null;
@@ -465,24 +597,19 @@ function presentSlideNav(
       total={sections.length}
       title={sections[slide]?.title ?? fallbackTitle}
       onChange={onChange}
+      onExit={onExit}
     />
   );
 }
 
 function DocumentWorkspace({
-  mode,
-  editable,
   notebookEdit,
   menus,
-  onSelectMode,
   paper,
   actions,
 }: {
-  readonly mode: ViewMode;
-  readonly editable: boolean;
   readonly notebookEdit: SendOp | undefined;
   readonly menus: MenuControl | undefined;
-  readonly onSelectMode: (mode: ViewMode) => void;
   readonly paper: DocumentPaperProps;
   readonly actions: DocumentActions;
 }): ReactNode {
@@ -492,7 +619,6 @@ function DocumentWorkspace({
         <EditProvider value={notebookEdit}>
           <MenuProvider value={menus}>
             <div className="dipper-doc flex min-h-0 flex-1 flex-col">
-              <ModeBar mode={mode} editable={editable} onSelect={onSelectMode} />
               <div className="flex min-h-0 flex-1">
                 <DocumentPaper {...paper} />
                 <DockedMenu />
@@ -518,9 +644,9 @@ function DocumentWorkspace({
 function useDocumentSlides(
   blocks: readonly DocumentBlock[],
   title: string,
-  mode: ViewMode,
+  mode: DocumentViewMode,
   editable: boolean,
-  setMode: (mode: ViewMode) => void,
+  setMode: (mode: DocumentViewMode) => void,
 ) {
   const [slide, setSlide] = useState(0);
   const headings = useMemo(() => outlineOf(blocks), [blocks]);
@@ -533,12 +659,14 @@ function useDocumentSlides(
   return {
     headings,
     visible: mode === "present" ? (sections[currentSlide]?.blocks ?? []) : blocks,
-    slideNav: presentSlideNav(mode, sections, currentSlide, title, setSlide),
+    slideNav: presentSlideNav(mode, sections, currentSlide, title, setSlide, exitPresent),
   };
 }
 
 export function DocumentView({
   document: doc,
+  mode: controlledMode,
+  onModeChange,
   edit,
   editBatch,
   onSetDocumentFocus,
@@ -547,7 +675,9 @@ export function DocumentView({
   const chat = usePageChat();
   const uid = useId();
   const editable = edit !== undefined;
-  const [mode, setMode] = useViewMode(editable);
+  const [localMode, setLocalMode] = useDocumentMode(editable);
+  const mode = controlledMode ?? localMode;
+  const setMode = onModeChange ?? setLocalMode;
   const notebook = editable && mode === "notebook";
   const actions = useDocumentActions({
     app,
@@ -566,10 +696,11 @@ export function DocumentView({
     actions.clearAll,
   );
   useDocumentHistoryKeys(notebook, actions.undo, actions.redo);
-  useDismissMenu(actions.menu !== undefined, actions.closeMenu);
+  useDismissMenu(actions.menu?.blockId, actions.closeMenu);
 
   const paper: DocumentPaperProps = {
     mode,
+    title: app.title,
     notebook,
     allSelected,
     canAsk: chat !== undefined,
@@ -586,11 +717,8 @@ export function DocumentView({
 
   return (
     <DocumentWorkspace
-      mode={mode}
-      editable={editable}
       notebookEdit={notebook ? edit : undefined}
       menus={menus}
-      onSelectMode={setMode}
       paper={paper}
       actions={actions}
     />

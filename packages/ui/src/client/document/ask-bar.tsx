@@ -1,7 +1,7 @@
 // Inline "Ask Dipper" prompt bar anchored to a document block or insertion point.
 // Submits the user's natural words to Dipper's chat with structured DocumentFocus context.
-import { SparklesIcon, XIcon } from "lucide-react";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { Loader2Icon, SparklesIcon, XIcon } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 
 export interface AskTarget {
@@ -39,8 +39,13 @@ function placeholderText(target: AskTarget): string {
 }
 
 export function AskBar({ target, onSubmit, onCancel }: AskBarProps): ReactNode {
+  const inputRef = useRef<HTMLInputElement>(null);
   const [prompt, setPrompt] = useState("");
   const trimmed = prompt.trim();
+
+  useEffect(() => {
+    inputRef.current?.focus({ preventScroll: true });
+  }, []);
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
     if (event.key === "Escape") {
@@ -75,9 +80,7 @@ export function AskBar({ target, onSubmit, onCancel }: AskBarProps): ReactNode {
       </div>
       <div className="doc-ask-row">
         <input
-          ref={(input) => {
-            input?.focus({ preventScroll: true });
-          }}
+          ref={inputRef}
           aria-label="Ask Dipper prompt"
           placeholder={placeholderText(target)}
           value={prompt}
@@ -86,10 +89,34 @@ export function AskBar({ target, onSubmit, onCancel }: AskBarProps): ReactNode {
           }}
           onKeyDown={handleKeyDown}
         />
-        <Button type="submit" size="sm" disabled={trimmed === ""}>
+        <Button type="submit" size="sm" variant="outline" disabled={trimmed === ""}>
           Ask
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Quiet in-place status strip shown at a block after AskBar submits a prompt to chat. */
+export function AskPendingBar({
+  prompt,
+  onDismiss,
+}: {
+  readonly prompt: string;
+  readonly onDismiss: () => void;
+}): ReactNode {
+  return (
+    <div className="doc-ask-pending" role="status" aria-live="polite">
+      <Loader2Icon aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-fg-3" />
+      <span className="min-w-0 flex-1 truncate">Sent to Dipper: “{prompt}”</span>
+      <button
+        type="button"
+        className="doc-ask-close"
+        aria-label="Dismiss status"
+        onClick={onDismiss}
+      >
+        <XIcon aria-hidden="true" className="size-3.5" />
+      </button>
+    </div>
   );
 }

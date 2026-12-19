@@ -129,9 +129,17 @@ export function duplicateBlock(
   return { ...block, id };
 }
 
+function trimTrailingDividers(blocks: DocumentBlock[]): DocumentBlock[] {
+  const end = blocks.slice();
+  while (end.at(-1)?.type === "divider") {
+    end.pop();
+  }
+  return end;
+}
+
 /**
- * Groups blocks into presentation sections split on `heading` blocks. Leading blocks before the
- * first heading form the opening section titled after the document.
+ * Groups blocks into presentation sections split on top-level `heading` blocks (H1/H2), keeping
+ * H3 subheadings inside their parent slide and trimming trailing dividers above slide navigation.
  */
 export function sectionsOf(
   blocks: readonly DocumentBlock[],
@@ -141,7 +149,7 @@ export function sectionsOf(
   let current: { id: string; title: string; blocks: DocumentBlock[] } | undefined;
 
   for (const block of blocks) {
-    if (block.type === "heading") {
+    if (block.type === "heading" && (block.level ?? 2) <= 2) {
       current = {
         id: block.id,
         title: block.text.trim() || "Untitled section",
@@ -156,7 +164,9 @@ export function sectionsOf(
     }
     current.blocks.push(block);
   }
-  return sections;
+  return sections
+    .map((section) => ({ ...section, blocks: trimTrailingDividers(section.blocks) }))
+    .filter((section) => section.blocks.length > 0);
 }
 
 /** Headings for the document's section outline rail. */
@@ -181,7 +191,7 @@ const BASE_HEIGHTS: Readonly<Record<Component["type"], number | undefined>> = {
   scatter: 380,
   stacked_area: 380,
   stacked_bar: 380,
-  table: 380,
+  table: undefined,
 };
 
 /** Natural pixel height for a governed component inside a document's reading column. */

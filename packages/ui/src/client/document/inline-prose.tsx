@@ -77,11 +77,14 @@ function ReaderMetricChip({
   readonly metricRef: InlineMetricRef;
   readonly resolved: ResolvedInlineMetric;
 }): ReactNode {
+  const metric = useMetrics().get(metricRef.measure);
+  const label = metric?.title ?? resolved.label;
   const trigger = (
     <button
       type="button"
       data-metric={metricRef.token}
       data-state={resolved.state}
+      aria-label={`${resolved.text}, live metric: ${label}`}
       title={resolved.title}
       className="doc-metric-inline"
     >
@@ -113,6 +116,9 @@ export function renderInlineProse(
         <span
           key={`metric-${String(partIndex)}`}
           contentEditable={false}
+          role="button"
+          tabIndex={0}
+          aria-label={`${resolved.text}, live metric: ${resolved.label}`}
           data-metric={part.ref.token}
           data-state={resolved.state}
           title={resolved.title}

@@ -14,9 +14,19 @@ import { useDatasets } from "../data/use-datasets.ts";
 import { useEvents } from "../data/use-events.ts";
 import { useGaps } from "../data/use-gaps.ts";
 import { useInputs } from "../data/use-inputs.ts";
+<<<<<<< HEAD
 import { CoverageProvider } from "../inputs/coverage.tsx";
 import { EditProvider, type SendBatch, type SendOp } from "../data/app-edit.ts";
 import { DocumentView } from "../document/document-view.tsx";
+=======
+import type { SendBatch, SendOp } from "../data/app-edit.ts";
+import {
+  DocumentModeToggle,
+  DocumentView,
+  useDocumentMode,
+  type DocumentViewMode,
+} from "../document/document-view.tsx";
+>>>>>>> 1b841a2cb (Polish Document layout, mode toggle, keyboard navigation, and editor guards)
 import { Layout } from "../layout/layout.tsx";
 import { PageProvider, type Page } from "../page.ts";
 import { useDark } from "../theme/mode.ts";
@@ -145,11 +155,15 @@ const isEmpty = (app: App): boolean =>
 /** The app's layout, document, or the words of an app with nothing on it. */
 function Body({
   app,
+  docMode,
+  onDocModeChange,
   edit: send,
   editBatch,
   onSetDocumentFocus,
   canEdit,
 }: Pick<AppViewProps, "app" | "edit" | "editBatch" | "canEdit"> & {
+  readonly docMode: DocumentViewMode;
+  readonly onDocModeChange: (next: DocumentViewMode) => void;
   readonly onSetDocumentFocus?: ((focus: DocumentFocus | undefined) => void) | undefined;
 }): ReactNode {
   const edit = useInsertFocus(send, Array.isArray(app.layout) ? app.layout : undefined);
@@ -157,6 +171,8 @@ function Body({
     return (
       <DocumentView
         document={app.document}
+        mode={docMode}
+        onModeChange={onDocModeChange}
         edit={send}
         editBatch={editBatch}
         onSetDocumentFocus={onSetDocumentFocus}
@@ -264,8 +280,18 @@ export function AppBody(props: AppViewProps & { readonly state: InputState }): R
   // The series colors, which CSS can't pick by mode since theme.get sends them.
   const dark = useDark();
   const colors: CSSProperties = dark ? theme.chart.dark : theme.chart.light;
+  const [docMode, setDocMode] = useDocumentMode(edit !== undefined);
   // While editing, the exports go, and App context stays.
-  const tools = edit === undefined ? pageTools(page.api, actions) : (actions ?? null);
+  const baseTools = edit === undefined ? pageTools(page.api, actions) : (actions ?? null);
+  const tools =
+    app.document === undefined ? (
+      baseTools
+    ) : (
+      <>
+        <DocumentModeToggle mode={docMode} editable={edit !== undefined} onSelect={setDocMode} />
+        {baseTools}
+      </>
+    );
   return (
     <PageProvider value={page}>
       <ReadyProvider value={report}>
@@ -293,6 +319,8 @@ export function AppBody(props: AppViewProps & { readonly state: InputState }): R
               </PinnedBar>
               <Body
                 app={page.app}
+                docMode={docMode}
+                onDocModeChange={setDocMode}
                 edit={edit}
                 editBatch={props.editBatch}
                 onSetDocumentFocus={setDocumentFocus}
