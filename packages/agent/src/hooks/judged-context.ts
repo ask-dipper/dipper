@@ -37,20 +37,15 @@ function shownIn(entry: EntryRecord): string | undefined {
 }
 
 /** What the agent showed, and the entry it showed it in. */
-interface Shown {
-  readonly at?: EntryId;
-  readonly text: string;
-}
-
 /** The agent's last words before the entry, "" when it had none. */
-async function agentBefore(conversation: Transcript, id: EntryId): Promise<Shown> {
+async function agentBefore(conversation: Transcript, id: EntryId): Promise<string> {
   for await (const entry of newestFirst(conversation, id)) {
     const text = entry.id === id ? undefined : shownIn(entry);
     if (text !== undefined) {
-      return { at: entry.id, text };
+      return text;
     }
   }
-  return { text: "" };
+  return "";
 }
 
 /**
@@ -58,8 +53,8 @@ async function agentBefore(conversation: Transcript, id: EntryId): Promise<Shown
  * turn, with the typed messages directly before it and the agent's words before each. A message is
  * read whole or not at all: the earlier ones end at the first that is too long, or that would take
  * them all past the most characters together. Where the person typed twice with nothing from the
- * agent between, its words go with the first of the two only. A turn Dipper started has its one
- * instruction, which for a followed run is the one its note names.
+ * agent between, both carry its words, since each may point at them. A turn Dipper started has its
+ * one instruction, which for a followed run is the one its note names.
  */
 export async function saidIn(conversation: Transcript): Promise<Said | undefined> {
   const [newest, ...older] = await instructionsIn(conversation, MOST_MESSAGES);
@@ -67,25 +62,21 @@ export async function saidIn(conversation: Transcript): Promise<Said | undefined
     return undefined;
   }
   // A one-off routine's prompt was written on its own, so no agent words go with it.
-  const first =
-    newest.kind === "routine" ? { text: "" } : await agentBefore(conversation, newest.id);
-  // Newest first. Each is read with the agent's words before it, unless the one before has them.
-  const read = [{ person: newest.text, before: first }];
-  let size = newest.text.length + first.text.length;
+  const said = {
+    person: newest.text,
+    agentBefore: newest.kind === "routine" ? "" : await agentBefore(conversation, newest.id),
+  };
+  // Newest first.
+  const earlier: Exchanged[] = [];
+  let size = said.person.length + said.agentBefore.length;
   for (const { id, text } of older) {
     const before = await agentBefore(conversation, id);
-    const repeated = before.at !== undefined && before.at === read.at(-1)?.before.at;
-    size += text.length + (repeated ? 0 : before.text.length);
-    const fits = Math.max(text.length, before.text.length) <= MOST_EARLIER_CHARACTERS;
+    size += text.length + before.length;
+    const fits = Math.max(text.length, before.length) <= MOST_EARLIER_CHARACTERS;
     if (!fits || size > MOST_CHARACTERS_TOGETHER) {
       break;
     }
-    read.push({ person: text, before });
+    earlier.push({ person: text, agentBefore: before });
   }
-  const [said, ...earlier] = read.map(({ person, before }, at) => ({
-    person,
-    agentBefore:
-      before.at !== undefined && before.at === read[at + 1]?.before.at ? "" : before.text,
-  }));
-  return said === undefined ? undefined : { ...said, earlier: earlier.toReversed() };
+  return { ...said, earlier: earlier.toReversed() };
 }

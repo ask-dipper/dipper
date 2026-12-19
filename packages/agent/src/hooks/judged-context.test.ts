@@ -206,16 +206,34 @@ describe("the earlier messages the judge reads", () => {
     const drafts = (extra: number) => [
       typed(text("a", extra)),
       typed(text("b")),
-      agent(text("c")),
-      typed(text("d")),
+      typed(text("c")),
+      agent(text("d")),
       typed(text("e")),
     ];
     expect((await said(drafts(0)))?.earlier?.map(({ person }) => person[0])).toEqual([
       "a",
       "b",
-      "d",
+      "c",
     ]);
-    expect((await said(drafts(1)))?.earlier?.map(({ person }) => person[0])).toEqual(["b", "d"]);
+    expect((await said(drafts(1)))?.earlier?.map(({ person }) => person[0])).toEqual(["b", "c"]);
+  });
+
+  it("gives the agent's words to both of two messages typed with nothing between them", async () => {
+    const listed = "Two apps: Weekly sales and Returns.";
+    const drafts = [
+      typed("Which apps?"),
+      agent(listed),
+      typed("Thanks."),
+      typed("Archive the second one."),
+    ];
+    expect(await said(drafts)).toEqual({
+      person: "Archive the second one.",
+      agentBefore: listed,
+      earlier: [
+        { person: "Which apps?", agentBefore: "" },
+        { person: "Thanks.", agentBefore: listed },
+      ],
+    });
   });
 
   it("ends at an earlier message, or agent's words before one, too long to read whole", async () => {
