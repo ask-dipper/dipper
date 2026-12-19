@@ -1,4 +1,7 @@
 import { describe, expect, it } from "bun:test";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { createCustomBundler } from "./custom-bundler.ts";
 
 describe("createCustomBundler", () => {
@@ -65,5 +68,82 @@ export default function App() {
     }).catch((error: unknown) => error);
     expect(pathErr).toBeInstanceOf(Error);
     expect(String(pathErr)).toMatch(/outside/i);
+  });
+});
+
+describe("createCustomBundler outside files", () => {
+  const bundle = createCustomBundler();
+  const SECRET = "SECRET_TOKEN=abc123";
+  const encoded = Buffer.from(`${SECRET}\n`).toString("base64");
+
+  async function secretFile(): Promise<{ readonly absolute: string; readonly fromSrc: string }> {
+    const dir = await mkdtemp(join(tmpdir(), "dipper-bundler-secret-"));
+    const absolute = join(dir, "server.env");
+    await writeFile(absolute, `${SECRET}\n`, "utf8");
+    // The bundler writes the app under tmpdir()/dipper-custom-app-*/src/.
+    return { absolute, fromSrc: `../../${basename(dir)}/server.env` };
+  }
+
+  /** The build's error message, or "compiled" with "leaked" when the output carries the secret. */
+  async function outcome(files: Record<string, string>): Promise<string> {
+    const out = await bundle({ id: "leaky", entry: "src/App.tsx", files }).catch(
+      (error: unknown) => error,
+    );
+    if (out instanceof Error) {
+      return out.message;
+    }
+    const text = typeof out === "object" && out !== null ? JSON.stringify(out) : "";
+    return text.includes(encoded) || text.includes(SECRET) ? "compiled, leaked" : "compiled";
+  }
+
+  const cssApp = 'import "./a.css"; export default function App() { return null; }';
+
+  it("refuses a CSS url() or image-set() that points outside the app", async () => {
+    const secret = await secretFile();
+    for (const target of [secret.fromSrc, secret.absolute]) {
+      for (const css of [
+        `.x{background:url("${target}")}`,
+        `.x{background:image-set("${target}" 1x)}`,
+      ]) {
+        const text = await outcome({ "src/App.tsx": cssApp, "src/a.css": css });
+        expect(text).not.toContain("leaked");
+        expect(text).toMatch(/outside custom app folder/);
+      }
+    }
+  });
+
+  it("refuses a CSS @import that points outside the app", async () => {
+    const secret = await secretFile();
+    const text = await outcome({
+      "src/App.tsx": cssApp,
+      "src/a.css": `@import "${secret.fromSrc}";`,
+    });
+    expect(text).not.toContain(SECRET);
+    expect(text).toMatch(/outside custom app folder/);
+  });
+
+  it("refuses new URL(..., import.meta.url) that points outside the app", async () => {
+    const secret = await secretFile();
+    for (const target of [secret.fromSrc, secret.absolute]) {
+      const text = await outcome({
+        "src/App.tsx": `export default function App() { return new URL(${JSON.stringify(target)}, import.meta.url).href; }`,
+      });
+      expect(text).not.toContain(encoded);
+      expect(text).toMatch(/outside custom app folder/);
+    }
+  });
+
+  it("still compiles CSS that uses data and web URLs", async () => {
+    const out = await bundle({
+      id: "inline-art",
+      entry: "src/App.tsx",
+      files: {
+        "src/App.tsx": cssApp,
+        "src/a.css":
+          '.a{background:url("data:image/gif;base64,R0lGODlhAQABAAAAACw=")} .b{background:url("https://example.com/a.png")}',
+      },
+    });
+    expect(out.css).toContain("data:image/gif");
+    expect(out.css).toContain("https://example.com/a.png");
   });
 });

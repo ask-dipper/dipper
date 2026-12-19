@@ -167,6 +167,79 @@ function resolveCurated(source: string): string {
   }
 }
 
+function isInside(realRoot: string, path: string): boolean {
+  return path === realRoot || path.startsWith(`${realRoot}/`);
+}
+
+const WEB_OR_INLINE = /^\s*['"]?\s*(?:data:|https?:\/\/|#)/iu;
+
+function refuseCss(message: string): never {
+  throw new CommandError(
+    "invalid_input",
+    `Blocked import outside custom app folder: custom app CSS ${message}`,
+  );
+}
+
+/** The text inside the parentheses that open at `start`, up to the one that closes them. */
+function insideParens(css: string, start: number): string {
+  let depth = 0;
+  for (let index = start; index < css.length; index += 1) {
+    const char = css[index];
+    depth += char === "(" ? 1 : 0;
+    depth -= char === ")" ? 1 : 0;
+    if (depth === 0) {
+      return css.slice(start + 1, index);
+    }
+  }
+  return css.slice(start + 1);
+}
+
+/**
+ * Vite reads the file a CSS url(), image-set() or @import names, with a resolver that skips this
+ * bundler's plugins, and inlines it into the bundle. An app holds no image or font files, so its
+ * CSS may only name data: and web addresses, and imports other CSS from its code instead.
+ */
+function checkCss(css: string): void {
+  if (/@import/iu.test(css)) {
+    refuseCss("can't use @import. Import the CSS file from the app's code instead.");
+  }
+  for (const match of css.matchAll(/url\s*\(/giu)) {
+    const after = css.slice(match.index + match[0].length);
+    if (!WEB_OR_INLINE.test(after)) {
+      refuseCss("url() may only name a data: or https:// address.");
+    }
+  }
+  for (const match of css.matchAll(/image-set\s*\(/giu)) {
+    const inside = insideParens(css, match.index + match[0].length - 1);
+    const strings = inside.match(/(['"])[^'"]*\1/gu) ?? [];
+    if (strings.some((text) => !WEB_OR_INLINE.test(text))) {
+      refuseCss("image-set() may only name data: or https:// addresses.");
+    }
+  }
+}
+
+/**
+ * Vite turns new URL("<path>", import.meta.url) into the file's contents, and resolves a relative
+ * path itself without asking any resolver. The bundle is an IIFE, where import.meta has no
+ * meaning, so an app module may not use it. This runs after TypeScript is compiled away, on the
+ * same code Vite's asset step reads.
+ */
+function importMetaGuard(realRoot: string): Plugin {
+  return {
+    name: "dipper-no-import-meta-url",
+    transform(code, id) {
+      const [file = ""] = id.split("?");
+      if (isInside(realRoot, file) && /\bimport\s*\.\s*meta\s*\.\s*url\b/u.test(code)) {
+        throw new CommandError(
+          "invalid_input",
+          "Blocked import outside custom app folder: custom apps can't use import.meta.url.",
+        );
+      }
+      return null;
+    },
+  };
+}
+
 function allowlistPlugin(realRoot: string): Plugin {
   return {
     name: "dipper-curated-allowlist",
@@ -198,6 +271,13 @@ function allowlistPlugin(realRoot: string): Plugin {
     },
     load(id) {
       return id === SDK_VIRTUAL_ID ? SDK_SOURCE : null;
+    },
+    transform(code, id) {
+      const [file = ""] = id.split("?");
+      if (isInside(realRoot, file) && file.endsWith(".css")) {
+        checkCss(code);
+      }
+      return null;
     },
   };
 }
@@ -235,7 +315,7 @@ async function compilePackage(input: CustomBundleInput, hash: string): Promise<C
       configFile: false,
       mode: "production",
       logLevel: "silent",
-      plugins: [allowlistPlugin(realRoot)],
+      plugins: [allowlistPlugin(realRoot), importMetaGuard(realRoot)],
       oxc: { jsx: { runtime: "automatic", development: false } },
       define: { "process.env.NODE_ENV": JSON.stringify("production") },
       build: {
