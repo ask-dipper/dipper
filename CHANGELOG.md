@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Each chat conversation now has an approval mode, chosen from a menu in the chat header: **Manual** asks before every change, **Auto** skips the question when your own messages already asked for the change, and **Approve all** makes changes without asking. Dipper still asks in every mode before deleting warehouse data, changing who gets in, sending anything outside Dipper, or changing a routine. Auto now reads up to 8 of your recent messages, with the agent's message before each, so a request made a few messages back still counts; in Auto these go to TypeSafe. New conversations start in Auto when the workspace has a TypeSafe key and in Manual otherwise. Upgrade step: none.
+
 - Ask about a bar or dated line point on charts built from derived datasets. Chat keeps the selected series, date or category, and filters. Upgrade step: none.
 
 - Breaking: Removed Discover, its catalogue and Library, and the `catalogue.*`, `collection.*`, `connector.get`, `example.*`, `question.*`, `request.*` and `template.*` commands. The `discover` search command still works. Open Context from the account menu. Upgrade step: before upgrading, copy any saved questions, examples, templates, collection checklists and notes attached to them that you still need. Stored records stay in place, but the app can no longer open them. Remove calls to retired commands, `page: "discover"` from `view.open`, `thing: "discover"` from `home.offer.mark`, and the `preview` field from chat messages. Reload the app.

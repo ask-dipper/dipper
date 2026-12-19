@@ -1,4 +1,4 @@
-// A change Dipper made without asking first, since the person had asked for it, is marked on its
+// A change Dipper made without asking first, in Auto or Approve all, is marked on its
 // step: a lightning bolt beside "View activity", and the change named in the opened list
 // (concept/chat.md, concept/commands.md).
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -7,7 +7,7 @@ import { ActivityLine } from "./messages.tsx";
 import { chatReducer, EMPTY_VIEW, type ChatAction } from "./state.ts";
 
 const TEXT = "Ran without asking: Rename Weekly sales";
-const MARK = "Ran without asking, because you asked for it";
+const MARK = "Ran without asking";
 
 it("marks the step of a live run that Dipper didn't ask about", () => {
   const actions: ChatAction[] = [
@@ -55,4 +55,11 @@ it("shows no bolt when every write was asked about", () => {
   render(<ActivityLine steps={[{ callId: "a", tool: "app.set", ok: true }]} />);
   expect(screen.getByRole("button", { name: "View activity · 1 step" })).toBeTruthy();
   expect(screen.queryByText(MARK)).toBeNull();
+});
+
+it("names a change made in Approve all as one", () => {
+  const text = "Ran in Approve all: Rename Weekly sales";
+  render(<ActivityLine steps={[{ callId: "a", tool: "app.set", ok: true, unasked: text }]} />);
+  fireEvent.click(screen.getByRole("button", { name: `View activity · 1 step ${MARK}` }));
+  expect(screen.getByText(text)).toBeTruthy();
 });

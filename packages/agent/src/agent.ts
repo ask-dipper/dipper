@@ -39,6 +39,11 @@ import {
   type SpeedConversations,
 } from "./conversations/speed.ts";
 import {
+  approvalConversations,
+  defaultApproval,
+  type ApprovalConversations,
+} from "./conversations/approval-mode.ts";
+import {
   conversationThinking,
   defaultThinkingOf,
   resetUnpinnedThinking,
@@ -84,6 +89,7 @@ import type { Judge } from "./hooks/judge.ts";
 import { checkCeiling, overCeiling, type Spending } from "./usage/spending.ts";
 import { stepTelemetry } from "./usage/traces.ts";
 import type {
+  ApprovalMode,
   ChatStatus,
   ConversationDetail,
   ConversationSummary,
@@ -113,6 +119,10 @@ export interface Agent {
   speeds(email: string): Promise<readonly Speed[]>;
   /** Changes a conversation's speed. Throws SpeedRefused when the person or model can't have it. */
   setSpeed(email: string, id: string, speed: Speed): Promise<void>;
+  /** The approval modes a person can choose, with the one a new conversation starts in. */
+  approvals(): { readonly default: ApprovalMode; readonly modes: ApprovalMode[] };
+  /** Changes a conversation's approval mode. Throws ApprovalRefused when it isn't offered. */
+  setApproval(email: string, id: string, mode: ApprovalMode): Promise<void>;
   /** The default thinking level and choices for new conversations, or undefined when there is none. */
   thinking(): ThinkingOptions | undefined;
   /** Changes a conversation's thinking level. Throws ThinkingLevelRefused when unsupported. */
@@ -318,6 +328,7 @@ export async function startAgent(setup: Setup): Promise<Agent> {
     modelIds: setup.modelIds,
     model,
     thinking: defaultThinkingOf(setup.models, model, requestedThinking),
+    approval: defaultApproval(setup.judge !== undefined),
     now,
   };
   // Before the Harness resumes a run, so a resumed run's use counts as from before.
@@ -643,18 +654,23 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
   const isClosed = (): boolean => closed;
   const afterRun = afterRunner(store, accounts, isClosed);
   const { setting, ...conversations } = speed;
+  const approval = approvalConversations(store, runtime.judge !== undefined);
   const stopFollowing =
     runtime.backend.follow === undefined
       ? undefined
       : followFor(store, runtime.backend.follow, accounts, { afterRun, closed: isClosed });
   return {
     ...conversations,
+    approvals: approval.approvals,
+    setApproval: approval.setApproval,
+    create: async (email, options = {}) => conversations.create(email, approval.checked(options)),
     modelChoices: modelChoices(store, models),
     thinking: () => thinking,
     setThinking: async (email, id, level) =>
       setConversationThinking(await own(email, id), models, level),
     list: async (email) => listConversations(store, email),
-    get: async (email, id) => detailOf(store, email, id, { setting, models, runtime }),
+    get: async (email, id) =>
+      detailOf(store, email, id, { setting, approvalSetting: approval.setting, models, runtime }),
     remove: removeFor(store, runtime, accounts),
     send: chatSender(store, runtime, accounts, afterRun),
     seesImages: () => seesImages,
@@ -743,10 +759,12 @@ async function detailOf(
   id: string,
   {
     setting,
+    approvalSetting,
     models,
     runtime,
   }: {
     readonly setting: SpeedConversations["setting"];
+    readonly approvalSetting: ApprovalConversations["setting"];
     readonly models: Models;
     readonly runtime: Runtime;
   },
@@ -765,6 +783,7 @@ async function detailOf(
   return {
     ...summary,
     ...speed,
+    ...(await approvalSetting(conversation)),
     ...thinking,
     history: await refreshKeyForms(history, async () => runtime.backend.contextOf(email)),
     questions: open.map(({ id: setId, kind, questions: asked }) => ({

@@ -48,7 +48,11 @@ describe("images in the chat routes", () => {
     await start();
     expect((await as(SAM, "/api/chat")).body).toEqual({
       ok: true,
-      result: { available: true, images: true },
+      result: {
+        available: true,
+        images: true,
+        approvals: { default: "manual", modes: ["manual", "all"] },
+      },
     });
   });
 

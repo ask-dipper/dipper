@@ -329,7 +329,9 @@ interface TranscriptProps {
 }
 
 const settingDisabled = (chat: ChatController): boolean =>
-  chat.thinking?.disabled === true || chat.speed?.disabled === true;
+  chat.thinking?.disabled === true ||
+  chat.speed?.disabled === true ||
+  chat.approval?.disabled === true;
 
 function liveReply(row: Row, view: ChatController["view"]): boolean {
   if (row.kind === "answer") {

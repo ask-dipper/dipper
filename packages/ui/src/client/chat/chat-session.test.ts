@@ -312,6 +312,62 @@ describe("ChatSession (plain Node)", () => {
     expect(session.getSnapshot().view.problem).toBe("Couldn't change thinking level. Offline");
   });
 
+  it("starts a conversation in the picked approval mode, then saves a change to it", async () => {
+    const create = vi.fn(fakeChatApi().create);
+    const setApproval = vi
+      .fn<ChatApi["setApproval"]>()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new ApiError("Offline", { code: "upstream" }));
+    const watch = vi.fn<ChatApi["watch"]>(() => () => undefined);
+    const modes = ["manual", "auto", "all"] as const;
+    const session = createChatSession({
+      api: fakeChatApi({
+        approvals: async () => Promise.resolve({ default: "auto", modes: [...modes] }),
+        create,
+        get: async () =>
+          Promise.resolve({
+            ...DETAIL,
+            approval: setApproval.mock.calls.length === 0 ? "manual" : "all",
+            approvals: [...modes],
+          }),
+        setApproval,
+        watch,
+      }),
+    });
+    onTestFinished(() => {
+      session.dispose();
+    });
+
+    await flush();
+    expect(session.getSnapshot().approval).toMatchObject({ mode: "auto", modes });
+    session.getSnapshot().approval?.select("manual");
+    expect(session.getSnapshot().approval?.mode).toBe("manual");
+    session.send({ text: "Hello" });
+    expect(create).toHaveBeenCalledWith({ approval: "manual" });
+    await flush();
+    watch.mock.lastCall?.[1].onOpen();
+    await flush();
+
+    session.getSnapshot().approval?.select("all");
+    expect(setApproval).toHaveBeenCalledWith(DETAIL.id, "all");
+    await flush();
+    expect(session.getSnapshot().approval?.mode).toBe("all");
+
+    session.getSnapshot().approval?.select("auto");
+    await flush();
+    expect(session.getSnapshot().view.problem).toBe("Couldn't change the approval mode. Offline");
+    expect(session.getSnapshot().approval?.mode).toBe("all");
+  });
+
+  it("offers no approval mode when the workspace has no choice", async () => {
+    const session = createChatSession({ api: fakeChatApi() });
+    onTestFinished(() => {
+      session.dispose();
+    });
+    await flush();
+    expect(session.getSnapshot().approval).toBeUndefined();
+  });
+
   it("shows a routine action failure in the conversation it was started from", async () => {
     const pending = Promise.withResolvers<RoutineView>();
     const session = createChatSession({

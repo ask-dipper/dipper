@@ -11,7 +11,8 @@ fine. For “Why did our refund rate double in March?” it’s worth letting Di
 think longer and check more before it answers. The thinking level sets that
 balance for each conversation.
 
-**Who can do this:** Anyone using chat can choose a thinking level when the AI model your workspace
+**Who can do this:** Anyone using chat can choose when Dipper asks before a
+change, and can choose a thinking level when the AI model your workspace
 uses offers a choice. A separate speed control exists for developers on some
 local setups. Most people never see it.
 
@@ -30,9 +31,28 @@ enabled, **Ultrafast**. The bolt turns orange for Fast and fills in for
 Ultrafast. Speed and thinking level are independent, so changing one leaves the
 other alone.
 
+## Choose when Dipper asks before a change
+
+Before Dipper makes a change that takes effect straight away, such as publishing
+an app, it can ask you first. The shield icon at the top of the conversation
+sets when:
+
+- **Manual:** Dipper asks before each change.
+- **Auto:** Dipper makes a change without asking when your messages in this
+  conversation already asked for it, and asks when it isn’t sure. To decide,
+  Dipper sends your recent messages and the proposed change to TypeSafe. Your
+  workspace offers Auto only when it has set that up.
+- **Approve all:** Dipper makes changes without asking. The shield turns orange
+  while this is on.
+
+In every mode, Dipper still asks before deleting data, changing who gets in or
+what they see, sending anything outside Dipper, or changing a routine. A change
+Dipper made without asking shows a small bolt beside **View activity**. Open
+the list to see what ran.
+
 ## How far your choice reaches
 
-Both settings belong to the conversation you’re in, including when you reopen it
+These settings belong to the conversation you’re in, including when you reopen it
 later. They never affect your other chats or anyone else’s. New chats start at
 Standard speed. Your workspace can set different thinking levels for the primary
 and fast models. Both default to high.

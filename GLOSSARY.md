@@ -261,6 +261,10 @@ _Avoid_: quiet hours, snooze, do not disturb
 A person's scheduled prompt or skill that Dipper runs in chat—recurring on a cron schedule in its own routine conversation, or once at a chosen time in an existing or new conversation. Active, paused, or completed.
 _Avoid_: cron job, scheduled task, automation (as a noun)
 
+**Approval mode**:
+A conversation's setting for writes that ask first: Manual asks every time, Auto skips the question when the person's own messages already asked for the change, and Approve all runs them without asking. Commands that always ask still ask in every mode.
+_Avoid_: auto-approve, YOLO mode, trust level
+
 **Routine grant**:
 A person's standing permission allowing one specific routine to run an eligible command against a specific target without asking again.
 _Avoid_: allow always (as a global setting), permission override

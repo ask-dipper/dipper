@@ -32,7 +32,7 @@ export type ScriptedReply =
 
 export interface ScriptedAgentOptions extends Pick<
   TestAgentOptions,
-  "tracer" | "thinking" | "experimentInstructions" | "captureContext" | "dataDir" | "cube"
+  "tracer" | "thinking" | "experimentInstructions" | "captureContext" | "dataDir" | "cube" | "judge"
 > {
   /** The client repo, such as fixtures/client. */
   readonly repoDir: string;

@@ -10,7 +10,7 @@ import { startersFor } from "./starters.ts";
 import { EMPTY_VIEW, type ChatView } from "./state.ts";
 import type { ChatController } from "./use-chat.ts";
 import { WIDTH_KEY } from "./width-math.ts";
-import type { HistoryItem, ShownAnswer, Speed } from "@dipper/agent/browser";
+import type { ApprovalMode, HistoryItem, ShownAnswer, Speed } from "@dipper/agent/browser";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 
 /** A chat that shows `view` and does nothing when used. */
@@ -203,6 +203,34 @@ export const SpeedFast: Story = {
 export const SpeedUltrafast: Story = {
   ...Answered,
   render: (args) => <SpeedChat {...args} start="ultrafast" />,
+};
+
+function ApprovalChat({
+  start,
+  ...args
+}: Parameters<typeof ChatPanel>[0] & { start: ApprovalMode }) {
+  const [mode, select] = useState(start);
+  const approval = { mode, modes: APPROVAL_MODES, disabled: false, select };
+  return <ChatPanel {...args} chat={{ ...args.chat, approval }} />;
+}
+
+const APPROVAL_MODES: readonly ApprovalMode[] = ["manual", "auto", "all"];
+
+/** The approval menu open in Auto, the mode a workspace with a judge starts in. */
+export const ApprovalAuto: Story = {
+  ...Answered,
+  render: (args) => <ApprovalChat {...args} start="auto" />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "Approvals for this conversation: Auto" }),
+    );
+  },
+};
+
+/** Approve all shows in the header in orange, so the person sees it is on. */
+export const ApprovalAll: Story = {
+  ...Answered,
+  render: (args) => <ApprovalChat {...args} start="all" />,
 };
 
 /**

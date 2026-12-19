@@ -13,7 +13,7 @@ const JUDGED: Judged = {
   question: "Remove the cube coverage?",
 };
 
-const YES = { asked: 0.99, target: 0.97, instruction: 0.98 };
+const YES = { wanted: 0.99, target: 0.97, standing: 0.98 };
 
 function judging(decided: Decided) {
   const decide = vi.fn<Decider>(async () => Promise.resolve(decided));
@@ -28,8 +28,7 @@ describe("the judge of a write", () => {
     expect(t.decide).toHaveBeenCalledWith(
       {
         state: {
-          person_message: JUDGED.person,
-          agent_message_before: JUDGED.agentBefore,
+          person_messages: [{ said: JUDGED.person, agent_before: JUDGED.agentBefore }],
           proposed_change: {
             command: "cube.remove",
             input: { cube: "coverage" },
@@ -40,6 +39,37 @@ describe("the judge of a write", () => {
       },
       undefined,
     );
+  });
+
+  it("sends the earlier messages first, oldest first, each with the agent's words before it", async () => {
+    const t = judging({ ok: true, probabilities: YES });
+    const earlier = [
+      { person: "Which cubes are unused?", agentBefore: "" },
+      { person: "And who made them?", agentBefore: "Three cubes are unused." },
+    ];
+    await t.judge({ ...JUDGED, earlier });
+    expect(t.decide.mock.calls[0]?.[0].state).toEqual({
+      person_messages: [
+        { said: "Which cubes are unused?", agent_before: "" },
+        { said: "And who made them?", agent_before: "Three cubes are unused." },
+        { said: JUDGED.person, agent_before: JUDGED.agentBefore },
+      ],
+      proposed_change: {
+        command: "cube.remove",
+        input: { cube: "coverage" },
+        question: "Remove the cube coverage?",
+      },
+    });
+  });
+
+  it("reads the newest message and the input at the most characters, and asks at one more", async () => {
+    const t = judging({ ok: true, probabilities: YES });
+    const most = "x".repeat(MOST_CHARACTERS);
+    expect(await t.judge({ ...JUDGED, person: most })).toMatchObject({ allow: true });
+    expect(await t.judge({ ...JUDGED, agentBefore: most })).toMatchObject({ allow: true });
+    expect(t.decide).toHaveBeenCalledTimes(2);
+    expect(await t.judge({ ...JUDGED, person: `${most}x` })).toEqual({ allow: false });
+    expect(t.decide).toHaveBeenCalledTimes(2);
   });
 
   it.each(Object.keys(QUESTIONS))("asks when %s falls short of a clear yes", async (key) => {
@@ -114,7 +144,7 @@ describe("the judge on TypeSafe", () => {
     ["a probability below the bar", replying(noul({ ...YES, target: 0.6 }))],
     ["HTTP 500", replying("{}", 500)],
     ["malformed JSON", replying("<html>")],
-    ["a missing answer", replying(noul({ asked: 0.99, target: 0.99 }))],
+    ["a missing answer", replying(noul({ wanted: 0.99, target: 0.99 }))],
   ])("asks on %s", async (_name, reply) => {
     const t = onTypesafe(reply);
     expect(await t.judge(JUDGED)).toMatchObject({ allow: false });
@@ -136,8 +166,7 @@ describe("the judge on TypeSafe", () => {
     expect(body).toMatchObject({
       model: "jev-1.14.0",
       state: {
-        person_message: JUDGED.person,
-        agent_message_before: JUDGED.agentBefore,
+        person_messages: [{ said: JUDGED.person, agent_before: JUDGED.agentBefore }],
         proposed_change: {
           command: JUDGED.command,
           input: JUDGED.input,

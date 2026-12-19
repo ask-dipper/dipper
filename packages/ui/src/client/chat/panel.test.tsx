@@ -116,6 +116,28 @@ describe("the chat panel", () => {
     ).toBeTruthy();
   });
 
+  it("picks an approval mode from the header and starts the new conversation in it", async () => {
+    const chat = fakeChat(true, {
+      approvals: async () => Promise.resolve({ default: "auto", modes: ["manual", "auto", "all"] }),
+    });
+    show(chat);
+    await screen.findByRole("button", { name: "Ask" });
+    fireEvent.keyDown(window, { key: "j", metaKey: true });
+    const menu = await screen.findByRole("button", {
+      name: "Approvals for this conversation: Auto",
+    });
+    fireEvent.pointerDown(menu, { button: 0 });
+    expect(
+      (await screen.findByRole("menuitemradio", { name: /^Auto/ })).getAttribute("aria-checked"),
+    ).toBe("true");
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /^Approve all/ }));
+    expect(menu.getAttribute("aria-label")).toBe("Approvals for this conversation: Approve all");
+    const box = screen.getByRole("textbox", { name: "Ask a question…" });
+    typeIn(box, "Rename the app");
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(chat.api.create).toHaveBeenCalledWith({ approval: "all" });
+  });
+
   it("labels only thinking defaults the Mac supports", async () => {
     show(
       fakeChat(true, {

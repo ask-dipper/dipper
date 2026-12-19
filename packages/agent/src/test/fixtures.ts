@@ -33,6 +33,7 @@ import {
 import { MemoryStorage, type Storage } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { startAgent, type Agent, type AgentSetup } from "../agent.ts";
+import type { ApprovalMode } from "../browser.ts";
 import { messageText } from "../content/blocks.ts";
 import type { Judge } from "../hooks/judge.ts";
 import { rulesFirst } from "./rules-first.ts";
@@ -304,6 +305,7 @@ export async function watchedChat(
   responses: FauxResponseStep[],
   {
     repoDir: sharedRepo,
+    approval,
     ...options
   }: Pick<
     TestAgentOptions,
@@ -316,7 +318,11 @@ export async function watchedChat(
     | "routines"
     | "sandbox"
     | "captureContext"
-  > & { readonly repoDir?: string } = {},
+  > & {
+    readonly repoDir?: string;
+    /** The conversation's approval mode. Left out, the default: Auto with a judge, else Manual. */
+    readonly approval?: ApprovalMode;
+  } = {},
 ): Promise<WatchedChat> {
   const repoDir = sharedRepo ?? (await testRepo());
   const dataDir = await mkdtemp(join(tmpdir(), "dipper-agent-data-"));
@@ -327,7 +333,7 @@ export async function watchedChat(
     dataDir,
     ...options,
   });
-  const { id } = await agent.create(email);
+  const { id } = await agent.create(email, approval === undefined ? {} : { approval });
   const events: AgentEvent[] = [];
   const stop = await agent.watch(email, id, (event) => events.push(event));
   const close = async () => {
