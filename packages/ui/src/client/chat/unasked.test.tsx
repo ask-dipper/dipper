@@ -57,6 +57,39 @@ it("shows no bolt when every write was asked about", () => {
   expect(screen.queryByText(MARK)).toBeNull();
 });
 
+it("marks a reply that mixes both modes once, with a neutral tooltip, and names each change", () => {
+  const all = "Ran in Approve all: Archive Returns";
+  render(
+    <ActivityLine
+      steps={[
+        { callId: "a", tool: "app.set", ok: true, unasked: TEXT },
+        { callId: "b", tool: "app.set", ok: true, unasked: all },
+      ]}
+    />,
+  );
+  const button = screen.getByRole("button", { name: `View activity · 2 steps ${MARK}` });
+  expect(screen.getAllByTitle("Ran without asking")).toHaveLength(1);
+  expect(button.textContent).not.toMatch(/because you asked|Approve all/);
+  fireEvent.click(button);
+  expect(screen.getByText(TEXT)).toBeTruthy();
+  expect(screen.getByText(all)).toBeTruthy();
+});
+
+it("shows a step kept before modes, whose line was Auto's, as it was", () => {
+  const actions: ChatAction[] = [
+    {
+      type: "loaded",
+      conversation: "c1",
+      detail: {
+        history: [{ type: "tool", callId: "b", tool: "app.set", unasked: TEXT }],
+        questions: [],
+      },
+    },
+  ];
+  const view = actions.reduce(chatReducer, { ...EMPTY_VIEW, conversation: "c1" });
+  expect(view.history).toEqual([{ type: "tool", callId: "b", tool: "app.set", unasked: TEXT }]);
+});
+
 it("names a change made in Approve all as one", () => {
   const text = "Ran in Approve all: Rename Weekly sales";
   render(<ActivityLine steps={[{ callId: "a", tool: "app.set", ok: true, unasked: text }]} />);

@@ -72,6 +72,30 @@ describe("the judge of a write", () => {
     expect(t.decide).toHaveBeenCalledTimes(2);
   });
 
+  it("reads an input of exactly 4,000 characters once serialized, and asks at 4,001", async () => {
+    expect(MOST_CHARACTERS).toBe(4000);
+    const t = judging({ ok: true, probabilities: YES });
+    // `{"metric":"…"}` is 13 characters around the value.
+    const input = (length: number) => ({ metric: "x".repeat(length - 13) });
+    expect(JSON.stringify(input(4000))).toHaveLength(4000);
+    expect(await t.judge({ ...JUDGED, input: input(4000) })).toMatchObject({ allow: true });
+    expect(t.decide).toHaveBeenCalledOnce();
+    expect(await t.judge({ ...JUDGED, input: input(4001) })).toEqual({ allow: false });
+    expect(t.decide).toHaveBeenCalledOnce();
+  });
+
+  it("allows at exactly 0.9 on all three, and asks just below", async () => {
+    expect(CLEAR_YES).toBe(0.9);
+    const at = { wanted: 0.9, target: 0.9, standing: 0.9 };
+    expect(await judging({ ok: true, probabilities: at }).judge(JUDGED)).toMatchObject({
+      allow: true,
+    });
+    const below = { ...at, standing: 0.899 };
+    expect(await judging({ ok: true, probabilities: below }).judge(JUDGED)).toMatchObject({
+      allow: false,
+    });
+  });
+
   it.each(Object.keys(QUESTIONS))("asks when %s falls short of a clear yes", async (key) => {
     const probabilities = { ...YES, [key]: CLEAR_YES - 0.01 };
     const t = judging({ ok: true, probabilities });

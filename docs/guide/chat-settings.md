@@ -45,6 +45,9 @@ sets when:
 - **Approve all:** Dipper makes changes without asking. The shield turns orange
   while this is on.
 
+A new conversation starts in **Auto** when your workspace offers it, and in
+**Manual** when it doesn’t.
+
 In every mode, Dipper still asks before deleting data, changing who gets in or
 what they see, sending anything outside Dipper, or changing a routine. A change
 Dipper made without asking shows a small bolt beside **View activity**. Open

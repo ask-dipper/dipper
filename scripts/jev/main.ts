@@ -9,7 +9,7 @@ import { parseArgs } from "node:util";
 import { jevJudge } from "@dipper/agent";
 import { readConfig, typesafeDecider } from "@dipper/core";
 import { isMultiTurn, readExchanges, type Exchange } from "./exchanges.ts";
-import { summaryLines, summaryOf, type Outcome } from "./summary.ts";
+import { exitStatusOf, summaryLines, summaryOf, type Outcome } from "./summary.ts";
 
 const { values } = parseArgs({ options: { "dry-run": { type: "boolean", default: false } } });
 const exchanges = await readExchanges();
@@ -62,4 +62,4 @@ for (const line of summaryLines(summary)) {
 for (const failure of new Set(failures)) {
   console.error(failure);
 }
-process.exit(summary.problems.length === 0 ? 0 : 1);
+process.exit(exitStatusOf(summary));

@@ -15,11 +15,14 @@ import { saidIn } from "./judged-context.ts";
 /** The write a judge is asked about: its command and input, and Dipper's question about it. */
 export interface Asking {
   readonly callId: string;
-  readonly command: Command;
+  readonly command: Pick<Command, "name" | "effects">;
   readonly input: unknown;
   /** Such as "Remove the metric orders.big_orders?". */
   readonly question: string;
 }
+
+/** What deciding needs of the runtime: the conversations, and the judge when there is one. */
+type Unasking = Pick<Runtime, "harness" | "judge">;
 
 /** The modes that let a write run unasked, with how the chat's line about one starts. */
 const STARTS = { auto: "Ran without asking", all: "Ran in Approve all" } as const;
@@ -33,9 +36,9 @@ const unaskedLine = (mode: keyof typeof STARTS, question: string): string =>
  * call, or undefined when the person is to be asked.
  */
 async function judgedYes(
-  runtime: Runtime,
+  runtime: Unasking,
   { command, input, question }: Asking,
-  api: HookApi,
+  api: Pick<HookApi, "conversationId">,
   context: PiContext,
 ): Promise<Readonly<Record<string, number>> | undefined> {
   const conversation = await runtime.harness().conversation(api.conversationId, context);
@@ -55,9 +58,9 @@ async function judgedYes(
  * while the judge was deciding is asked.
  */
 export async function runsUnasked(
-  runtime: Runtime,
+  runtime: Unasking,
   asking: Asking,
-  api: HookApi,
+  api: Pick<HookApi, "conversationId">,
   context: PiContext,
 ): Promise<boolean> {
   if (!mayAutoAllow(asking.command, asking.input)) {

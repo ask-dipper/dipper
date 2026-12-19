@@ -48,6 +48,12 @@ async function instructionOf(
 const startedByDipper = (entry: EntryRecord): boolean =>
   followedSaidOf(entry) !== undefined || routineTurnOf(entry) !== undefined;
 
+/**
+ * Whether reading back ends at the entry: an answer on a card, a message without typed text, or a
+ * turn Dipper started. Nothing older than it may count toward what the person asked for.
+ */
+export const endsReadingBack = (entry: EntryRecord): boolean => olderTyped(entry) === "stop";
+
 /** The typed message an older entry holds, "stop" where the run of typed messages ends. */
 function olderTyped(entry: EntryRecord): Instruction | "stop" | "skip" {
   if (startedByDipper(entry)) {

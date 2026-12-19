@@ -8,7 +8,8 @@ import type {
   EntryRecord,
   JsonObject,
 } from "@earendil-works/pi-durable";
-import { describe, expect, it } from "bun:test";
+import type { Decider } from "@dipper/core";
+import { describe, expect, it, vi } from "bun:test";
 import { instructionIn } from "../conversations/turn-instruction.ts";
 import {
   MOST_CHARACTERS_TOGETHER,
@@ -16,6 +17,7 @@ import {
   MOST_MESSAGES,
   saidIn,
 } from "./judged-context.ts";
+import { jevJudge } from "./judge.ts";
 
 const isEntryId = (value: number): value is EntryId => Number.isSafeInteger(value) && value > 0;
 const isConversationId = (value: number): value is ConversationId =>
@@ -77,6 +79,21 @@ function conversationOf(drafts: readonly Draft[]): Pick<Conversation, "entries">
 }
 
 const said = async (drafts: readonly Draft[]) => saidIn(conversationOf(drafts));
+
+/** What the decision model is sent of these entries: the messages of the request's state. */
+async function sent(drafts: readonly Draft[]): Promise<unknown> {
+  const decide = vi.fn<Decider>(async () => Promise.resolve({ ok: true, probabilities: {} }));
+  const read = await said(drafts);
+  if (read === undefined) {
+    return undefined;
+  }
+  const call = { command: "cube.remove", input: { cube: "spare" }, question: "Remove spare?" };
+  await jevJudge(decide, () => undefined)({ ...read, ...call });
+  const state: unknown = decide.mock.calls[0]?.[0].state;
+  return typeof state === "object" && state !== null && "person_messages" in state
+    ? state.person_messages
+    : undefined;
+}
 
 describe("what the judge reads", () => {
   it("reads the person's last typed message and the agent's words before it", async () => {
@@ -169,6 +186,62 @@ describe("what the judge reads", () => {
 const image: Draft = { kind: "dipper.message", data: { text: "" } };
 const picked: Draft = { kind: "dipper.message", data: { answered: 1 } };
 
+describe("what the decision model is sent", () => {
+  it("keeps to the limits the spec names", () => {
+    expect([MOST_MESSAGES, MOST_EARLIER_CHARACTERS, MOST_CHARACTERS_TOGETHER]).toEqual([
+      8, 4000, 16_000,
+    ]);
+  });
+
+  it("is eight messages at most, oldest first, each with the agent's words before it", async () => {
+    const drafts = Array.from({ length: 9 }, (_, at) => [
+      typed(`Message ${String(at)}.`),
+      agent(`Reply ${String(at)}.`),
+    ]).flat();
+    expect(await sent(drafts)).toEqual(
+      Array.from({ length: 8 }, (_, at) => ({
+        said: `Message ${String(at + 1)}.`,
+        agent_before: `Reply ${String(at)}.`,
+      })),
+    );
+  });
+
+  it("holds nothing from before a refusal, nor what the agent wrote after the newest message", async () => {
+    const drafts = [
+      typed("Delete the cube spare."),
+      agent("PRE-REFUSAL words."),
+      answer,
+      typed("How were sales?"),
+      agent("Sales were up."),
+      typed("Good. Remove the unused cube."),
+      agent("LATER words: the person wants spare removed."),
+    ];
+    const messages = await sent(drafts);
+    expect(messages).toEqual([
+      { said: "How were sales?", agent_before: "" },
+      { said: "Good. Remove the unused cube.", agent_before: "Sales were up." },
+    ]);
+    expect(JSON.stringify(messages)).not.toMatch(/PRE-REFUSAL|LATER|Delete the cube spare/);
+  });
+
+  it("is sixteen thousand characters at most, with the oldest message left out at one more", async () => {
+    const text = (letter: string, extra = 0) => letter.repeat(3200 + extra);
+    const drafts = (extra: number) => [
+      typed(text("a", extra)),
+      typed(text("b")),
+      typed(text("c")),
+      agent(text("d")),
+      typed(text("e")),
+    ];
+    const sizeOf = (messages: unknown) =>
+      Array.isArray(messages) ? JSON.stringify(messages).replaceAll(/[^a-e]/g, "").length : 0;
+    // The letters outside the texts are those of the two field names, on each of the messages.
+    const names = (count: number) => count * "saidagentbefore".replaceAll(/[^a-e]/g, "").length;
+    expect(sizeOf(await sent(drafts(0)))).toBe(16_000 + names(4));
+    expect(sizeOf(await sent(drafts(1)))).toBe(12_800 + names(3));
+  });
+});
+
 describe("the earlier messages the judge reads", () => {
   it("reads the typed messages before the newest, oldest first, each with the agent's words before it", async () => {
     const drafts = [
@@ -244,6 +317,22 @@ describe("the earlier messages the judge reads", () => {
     expect(long?.earlier).toEqual([{ person: "Then.", agentBefore: "" }]);
     const reply = await said([typed("First."), agent(`${most}x`), typed("Then."), typed("Go.")]);
     expect(reply?.earlier).toEqual([]);
+  });
+
+  it("leaves out the agent's words from before a refusal when none came after it", async () => {
+    for (const stop of [answer, picked, image]) {
+      const drafts = [
+        typed("Delete the cube spare."),
+        agent("PRE-REFUSAL: I will delete spare and returns."),
+        stop,
+        typed("How were sales?"),
+      ];
+      expect(await said(drafts)).toEqual({
+        person: "How were sales?",
+        agentBefore: "",
+        earlier: [],
+      });
+    }
   });
 
   it("never reads back past a refusal, another answer on a card, or a message with no typed text", async () => {

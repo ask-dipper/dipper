@@ -748,6 +748,8 @@ class SessionState {
     void spec
       .save(conversation, next)
       .then(saved, (error: unknown) => {
+        // The save may have landed, or another tab may have changed the setting: show what holds.
+        this.readCurrent(conversation);
         this.dispatch({
           type: "failed",
           conversation,

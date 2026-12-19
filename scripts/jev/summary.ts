@@ -48,6 +48,10 @@ function countsOf(outcomes: readonly Outcome[]): Counts {
   };
 }
 
+/** The status the run exits with: 0 when it passed, 1 when anything was wrong. */
+export const exitStatusOf = (summary: { readonly problems: readonly string[] }): 0 | 1 =>
+  summary.problems.length === 0 ? 0 : 1;
+
 function problemsOf({ allows, allowed, falseAllows, missing }: Counts): string[] {
   const needed = Math.ceil(ALLOWS_NEEDED * allows);
   const amounts: [boolean, string][] = [

@@ -4,7 +4,7 @@
 import type { EntryId, EntryRecord } from "@earendil-works/pi-durable";
 import { newestFirst, type Transcript } from "../content/transcript.ts";
 import { stripRoutineSummary } from "../routines/routine-summary.ts";
-import { instructionsIn } from "../conversations/turn-instruction.ts";
+import { endsReadingBack, instructionsIn } from "../conversations/turn-instruction.ts";
 import { messageText } from "../content/blocks.ts";
 
 /** Something the person typed, and the agent's last words before it, "" when it had none. */
@@ -36,13 +36,19 @@ function shownIn(entry: EntryRecord): string | undefined {
   return text === "" ? undefined : text;
 }
 
-/** What the agent showed, and the entry it showed it in. */
-/** The agent's last words before the entry, "" when it had none. */
+/**
+ * The agent's last words before the entry, "" when it had none. It never reads back past an answer
+ * on a card or a turn Dipper started, so words from before a refusal don't return with a later
+ * message.
+ */
 async function agentBefore(conversation: Transcript, id: EntryId): Promise<string> {
   for await (const entry of newestFirst(conversation, id)) {
-    const text = entry.id === id ? undefined : shownIn(entry);
-    if (text !== undefined) {
-      return text;
+    if (entry.id === id) {
+      continue;
+    }
+    const text = shownIn(entry);
+    if (text !== undefined || endsReadingBack(entry)) {
+      return text ?? "";
     }
   }
   return "";
