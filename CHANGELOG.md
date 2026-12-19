@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Table cell bars now draw as a crisp bottom ribbon under each value instead of a wash behind the digits, with a zero axis hairline for negative and mixed-sign columns and a 2px minimum mark for tiny non-zero values. Upgrade step: none.
+
 - Dipper answers simple lookups directly and investigates likely reasons when you ask about a trend or change. Replies can use headings, longer explanations and more than one suggested next step. Upgrade step: none.
 
 - Dipper uses the same rules to list and start loads. A Dagster job can declare `analytics/job-role` as `load` or `build`; other roles stay out of Loads even with a schedule. Existing stacks can keep their current tags. Upgrade step: none.

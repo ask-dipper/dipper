@@ -5,8 +5,9 @@
 import type { Column, DatasetResult } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { TableCell } from "../../vendor/shadcn/table.tsx";
+import { cn } from "../../vendor/shadcn/utils.ts";
 import type { Display } from "./table-display.ts";
-import { mixed, type Bar, type Paint } from "./table-paint.ts";
+import { paintColor, type Bar, type Paint } from "./table-paint.ts";
 import { valueRoom } from "./table-widths.ts";
 
 interface PaintedCellProps {
@@ -19,7 +20,7 @@ export function PaintedCell({ paint, className, children }: PaintedCellProps): R
   const { shade, bar } = paint;
   return (
     <TableCell
-      className={className}
+      className={cn(className, bar !== undefined && "relative")}
       // The shade again as an attribute: a test's DOM drops a color it can't parse.
       data-shade={shade}
       style={shade === undefined ? undefined : { backgroundColor: shade }}
@@ -29,21 +30,72 @@ export function PaintedCell({ paint, className, children }: PaintedCellProps): R
   );
 }
 
-/** The value over its bar. The column keeps room for the bar to show lengths apart. */
+/** Anchors the fill flush against zero so a 2px minimum width never crosses to the wrong side. */
+function barPosition(bar: Bar): { left?: string; right?: string; width: string; minWidth: string } {
+  if (bar.side === "negative") {
+    return {
+      right: `${String(100 - bar.zero)}%`,
+      width: `${String(bar.width)}%`,
+      minWidth: "2px",
+    };
+  }
+  return {
+    left: `${String(bar.zero)}%`,
+    width: `${String(bar.width)}%`,
+    minWidth: "2px",
+  };
+}
+
+/** Keeps the zero hairline inside the track at 100% and centered on zero everywhere else. */
+function zeroLinePosition(zero: number): {
+  className: string;
+  style: { left?: string; right?: string };
+} {
+  if (zero >= 100) {
+    return {
+      className: "pointer-events-none absolute -inset-y-0.5 w-px bg-edge-strong",
+      style: { right: "0px" },
+    };
+  }
+  return {
+    className: "pointer-events-none absolute -inset-y-0.5 w-px -translate-x-1/2 bg-edge-strong",
+    style: { left: `${String(zero)}%` },
+  };
+}
+
+/** A subtle track tint that stays legible on plain cards, hover rows, and highlighted cells. */
+const TRACK_BG = "color-mix(in oklab, var(--theme-text) 9%, transparent)";
+
+/**
+ * The value in normal row alignment, with a crisp ribbon bar pinned to the cell's bottom padding.
+ * The column keeps room to compare lengths without shifting the text relative to adjacent cells.
+ */
 function Barred({ bar, children }: { bar: Bar; children: ReactNode }): ReactNode {
+  const hasFill = bar.side !== "zero" && bar.width > 0;
+  const edgeRadius = bar.side === "negative" ? "rounded-l-[2px]" : "rounded-r-[2px]";
+  const zeroLine = bar.zeroAxis ? zeroLinePosition(bar.zero) : undefined;
   return (
-    <div className="relative min-w-24">
-      <span
+    <div className="min-w-24">
+      <span>{children}</span>
+      <div
         aria-hidden
-        data-bar={bar.color}
-        className="absolute inset-y-0 rounded-sm"
-        style={{
-          left: `${String(bar.left)}%`,
-          width: `${String(bar.width)}%`,
-          backgroundColor: mixed(bar.color, 35),
-        }}
-      />
-      <span className="relative">{children}</span>
+        className="pointer-events-none absolute inset-x-2 bottom-0.5 h-1 rounded-[2px]"
+        style={{ backgroundColor: TRACK_BG }}
+      >
+        {hasFill ? (
+          <span
+            data-bar={bar.color}
+            className={`absolute inset-y-0 opacity-85 ${edgeRadius}`}
+            style={{
+              ...barPosition(bar),
+              backgroundColor: paintColor(bar.color),
+            }}
+          />
+        ) : null}
+        {zeroLine === undefined ? null : (
+          <span data-bar-zero className={zeroLine.className} style={zeroLine.style} />
+        )}
+      </div>
     </div>
   );
 }
