@@ -223,8 +223,8 @@ const PALETTE = {
 
 const OBSIDIAN_PALETTE = {
   ...PALETTE,
-  accent: "var(--theme-warning)",
-  accentSoft: "var(--theme-warning-bg)",
+  accent: "var(--theme-series-4)",
+  accentSoft: "color-mix(in srgb, var(--theme-series-4) 16%, transparent)",
   fontDisplay: '"Space Grotesk", "Helvetica Neue", Arial, sans-serif',
 };
 
@@ -438,7 +438,8 @@ export function BfcmScenarioLab({
         color: pal.ink,
         fontFamily: pal.fontDisplay,
       }}
-      className={`flex h-full min-h-0 flex-col overflow-hidden select-none ${skin === "obsidian" ? "dark" : "light"}`}
+      data-preview-colors={skin === "obsidian" ? "dark" : "light"}
+      className="flex h-full min-h-0 flex-col overflow-hidden select-none"
     >
       {/* Bespoke App Header Strip — zero Dipper chrome, its own editorial/hardware identity */}
       <div

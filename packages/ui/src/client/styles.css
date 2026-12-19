@@ -20,8 +20,8 @@
 /* Dark mode is the `dark` class on <html>, which theme/mode.ts sets. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* A light canvas inside a dark host can opt back into the default colors. */
-.light,
+/* Storybook canvases can choose their own base --theme-* tokens. Host utilities stay unchanged. */
+[data-preview-colors="light"],
 :root {
   color-scheme: light;
 
@@ -144,6 +144,7 @@
   --theme-font-numbers: var(--theme-font);
 }
 
+[data-preview-colors="dark"],
 .dark {
   color-scheme: dark;
 
