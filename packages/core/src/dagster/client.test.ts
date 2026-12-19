@@ -11,7 +11,7 @@ import { pipelineJobs } from "../sources/library.ts";
 import { contractWithoutConnectors, setUp } from "../test/sources.ts";
 import { DROPS } from "../loads/drop-runner.ts";
 import { NON_LOAD_JOBS } from "../loads/pipelines-jobs.ts";
-import { dagsterDrops, dagsterHistory, dagsterLoads } from "./client.ts";
+import { dagsterDrops, dagsterHistory, dagsterLoads, dagsterPorts } from "./client.ts";
 import { jobReplies, startFakeDagster, type FakeDagster } from "./fake.ts";
 import historyListing from "./fixtures/history-listing.json" with { type: "json" };
 import listing from "./fixtures/listing.json" with { type: "json" };
@@ -295,18 +295,29 @@ describe("list", () => {
     for (const repo of body.data.repositoriesOrError.nodes) {
       for (const job of repo.pipelines) {
         if (job.name === "mail_profiles_load") {
-          job.tags.push({ key: "analytics/job-role", value: "load" });
+          job.tags = [...job.tags, { key: "analytics/job-role", value: "load" }];
         }
       }
     }
-    const readJobs = async () => pipelineJobs(sources);
-    const loads = dagsterLoads(dagster.url, readJobs);
+    const { loads, histories } = dagsterPorts(dagster.url, async () => pipelineJobs(sources));
+    if (!loads || !histories) {
+      throw new Error("Expected the Dagster load and history adapters.");
+    }
     dagster.replies.push({ body }, ...jobReplies(body, name), ...jobReplies(body, name));
     expect((await loads.list()).map((item) => item.name)).toEqual(["mail_profiles_load"]);
     expect(await loads.list(undefined, name)).toEqual([]);
     expect(await rejectionOf(loads.start({ load: name, settings: {}, tags }))).toMatchObject({
       code: "not_found",
     });
+    dagster.replies.push(...jobReplies(body, name), ...jobReplies(historyListing, "toy_load"));
+    expect(
+      await rejectionOf(
+        loads.switchSchedule({ load: name, schedule: "shop_orders_refresh_schedule", on: false }),
+      ),
+    ).toMatchObject({ code: "not_found", message: `There is no load named ${name}.` });
+    expect(
+      await rejectionOf(histories.start({ load: "toy_load", reload: false, tags })),
+    ).toMatchObject({ code: "not_found", message: "There is no load named toy_load." });
     expect(dagster.received.some(({ query }) => query.includes("mutation"))).toBe(false);
   });
 
