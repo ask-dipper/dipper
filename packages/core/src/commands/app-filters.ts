@@ -29,7 +29,6 @@ export const appFilters = defineCommand({
   input: Type.Object({ app: AppId, draft: FromDraft }, strict),
   output: FilterPicker,
   effects: "read",
-  mcp: false,
   role: "viewer",
   run: async ({ app, draft }, context) => {
     const opened = await appToRead(context, app, draft);
