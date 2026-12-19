@@ -208,10 +208,12 @@ export function SlashMenu({
 
 export interface BlockActionsMenuProps {
   readonly above: boolean;
+  readonly canAsk: boolean;
   readonly isComponent: boolean;
   readonly hasAside: boolean;
   readonly canMoveUp: boolean;
   readonly canMoveDown: boolean;
+  readonly onAskBlock: () => void;
   readonly onEditComponent: () => void;
   readonly onToggleAside: () => void;
   readonly onDuplicate: () => void;
@@ -220,13 +222,34 @@ export interface BlockActionsMenuProps {
   readonly onDelete: () => void;
 }
 
+function ComponentActionItems({
+  hasAside,
+  onEditComponent,
+  onToggleAside,
+}: Pick<BlockActionsMenuProps, "hasAside" | "onEditComponent" | "onToggleAside">): ReactNode {
+  return (
+    <>
+      <button type="button" role="menuitem" onClick={onEditComponent}>
+        <PencilIcon aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
+        Edit formatting
+      </button>
+      <button type="button" role="menuitem" onClick={onToggleAside}>
+        <Columns2Icon aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
+        {hasAside ? "Remove commentary" : "Add commentary"}
+      </button>
+    </>
+  );
+}
+
 /** Actions opened from a block's six-dot handle. */
 export function BlockActionsMenu({
   above,
+  canAsk,
   isComponent,
   hasAside,
   canMoveUp,
   canMoveDown,
+  onAskBlock,
   onEditComponent,
   onToggleAside,
   onDuplicate,
@@ -241,17 +264,18 @@ export function BlockActionsMenu({
       role="menu"
       aria-label="Block actions"
     >
+      {canAsk ? (
+        <button type="button" role="menuitem" onClick={onAskBlock}>
+          <SparklesIcon aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
+          Ask Dipper
+        </button>
+      ) : null}
       {isComponent ? (
-        <>
-          <button type="button" role="menuitem" onClick={onEditComponent}>
-            <PencilIcon aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
-            Edit formatting
-          </button>
-          <button type="button" role="menuitem" onClick={onToggleAside}>
-            <Columns2Icon aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
-            {hasAside ? "Remove commentary" : "Add commentary"}
-          </button>
-        </>
+        <ComponentActionItems
+          hasAside={hasAside}
+          onEditComponent={onEditComponent}
+          onToggleAside={onToggleAside}
+        />
       ) : null}
       <button type="button" role="menuitem" onClick={onDuplicate}>
         <CopyIcon aria-hidden="true" className="size-4 shrink-0 text-fg-3" />

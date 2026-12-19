@@ -7,6 +7,7 @@ import { ComponentView } from "../components/kinds/component.tsx";
 import { MarkdownText } from "../components/markdown.tsx";
 import { tileDatasets } from "../data/use-datasets.ts";
 import { TilePageProvider, usePage, type Page } from "../page.ts";
+import { AskBar, type AskTarget } from "./ask-bar.tsx";
 import { componentHeight } from "./blocks.ts";
 import type { BlockTransform } from "./markdown-shortcuts.ts";
 import { BlockActionsMenu, SlashMenu, type SlashAction } from "./menus.tsx";
@@ -70,9 +71,13 @@ export interface BlockRowProps {
   readonly canImport: boolean;
   readonly menu: BlockMenuState | undefined;
   readonly drag: BlockDragState;
+  readonly askTarget: AskTarget | undefined;
   readonly onOpenMenu: (blockId: string, kind: "slash" | "actions") => void;
   readonly onCloseMenu: () => void;
   readonly onSlashPick: (index: number, action: SlashAction) => void;
+  readonly onAskBlock: (index: number) => void;
+  readonly onSubmitAsk: (prompt: string) => void;
+  readonly onCancelAsk: () => void;
   readonly onEditComponent: (componentId: string, title: string) => void;
   readonly onTransform: (index: number, transform: BlockTransform) => void;
   readonly onUnwrap: (index: number, text: string) => void;
@@ -378,46 +383,35 @@ function BlockHandles({
   );
 }
 
-function BlockMenus({
-  openMenu,
+function ActionMenuFor({
+  above,
   props,
 }: {
-  readonly openMenu: BlockMenuState | undefined;
+  readonly above: boolean;
   readonly props: BlockRowProps;
 }): ReactNode {
-  if (openMenu === undefined) {
-    return null;
-  }
   const { block, index, total } = props;
-  if (openMenu.kind === "slash") {
-    return (
-      <SlashMenu
-        above={openMenu.above}
-        canAsk={props.canAsk}
-        canImport={props.canImport}
-        onPick={(action) => {
-          props.onSlashPick(index, action);
-        }}
-        onClose={props.onCloseMenu}
-      />
-    );
-  }
+  const comp = block.type === "component" ? block : undefined;
   return (
     <BlockActionsMenu
-      above={openMenu.above}
-      isComponent={block.type === "component"}
-      hasAside={block.type === "component" && block.aside !== undefined}
+      above={above}
+      canAsk={props.canAsk}
+      isComponent={comp !== undefined}
+      hasAside={comp?.aside !== undefined}
       canMoveUp={index > 0}
       canMoveDown={index < total - 1}
+      onAskBlock={() => {
+        props.onAskBlock(index);
+      }}
       onEditComponent={() => {
-        if (block.type === "component") {
-          props.onEditComponent(block.component.id, block.component.title ?? block.component.id);
+        if (comp !== undefined) {
+          props.onEditComponent(comp.component.id, comp.component.title ?? comp.component.id);
         }
         props.onCloseMenu();
       }}
       onToggleAside={() => {
-        if (block.type === "component") {
-          props.onCommitAside(block.id, block.aside === undefined ? "" : null);
+        if (comp !== undefined) {
+          props.onCommitAside(comp.id, comp.aside === undefined ? "" : null);
         }
         props.onCloseMenu();
       }}
@@ -435,6 +429,32 @@ function BlockMenus({
       }}
     />
   );
+}
+
+function BlockMenus({
+  openMenu,
+  props,
+}: {
+  readonly openMenu: BlockMenuState | undefined;
+  readonly props: BlockRowProps;
+}): ReactNode {
+  if (openMenu === undefined) {
+    return null;
+  }
+  if (openMenu.kind === "slash") {
+    return (
+      <SlashMenu
+        above={openMenu.above}
+        canAsk={props.canAsk}
+        canImport={props.canImport}
+        onPick={(action) => {
+          props.onSlashPick(props.index, action);
+        }}
+        onClose={props.onCloseMenu}
+      />
+    );
+  }
+  return <ActionMenuFor above={openMenu.above} props={props} />;
 }
 
 function makeBodyCallbacks(props: BlockRowProps): BodyCallbacks {
@@ -467,28 +487,46 @@ function makeBodyCallbacks(props: BlockRowProps): BodyCallbacks {
   };
 }
 
+function rowClassName(blockId: string, drag: BlockDragState): string {
+  const stateClass = dropClass(blockId, drag);
+  return stateClass === "" ? "doc-block" : `doc-block ${stateClass}`;
+}
+
+function headingLevelAttr(block: DocumentBlock): string | undefined {
+  return block.type === "heading" ? String(block.level ?? 2) : undefined;
+}
+
+function askingTargetFor(
+  notebook: boolean,
+  askTarget: AskTarget | undefined,
+  blockId: string,
+): AskTarget | undefined {
+  return notebook && askTarget?.blockId === blockId ? askTarget : undefined;
+}
+
 export function BlockRow(props: BlockRowProps): ReactNode {
-  const { block, index, domId, notebook, menu, drag } = props;
+  const { block, index, domId, notebook, menu, drag, askTarget } = props;
   const openMenu = menu?.blockId === block.id ? menu : undefined;
-  const stateClass = dropClass(block.id, drag);
-  const callbacks = makeBodyCallbacks(props);
+  const askingHere = askingTargetFor(notebook, askTarget, block.id);
+  const canAcceptDrop = notebook && drag.draggingId !== undefined;
 
   return (
     <section
       id={domId}
       data-block={block.id}
       data-block-type={block.type}
-      data-heading-level={block.type === "heading" ? String(block.level ?? 2) : undefined}
-      className={stateClass === "" ? "doc-block" : `doc-block ${stateClass}`}
+      data-heading-level={headingLevelAttr(block)}
+      data-asking={askingHere !== undefined ? "true" : undefined}
+      className={rowClassName(block.id, drag)}
       onDragOver={(event) => {
-        if (notebook && drag.draggingId !== undefined && drag.draggingId !== block.id) {
+        if (canAcceptDrop && drag.draggingId !== block.id) {
           event.preventDefault();
           const rect = event.currentTarget.getBoundingClientRect();
           props.onDragOver(block.id, event.clientY > rect.top + rect.height / 2);
         }
       }}
       onDrop={(event) => {
-        if (notebook && drag.draggingId !== undefined) {
+        if (canAcceptDrop) {
           event.preventDefault();
           props.onDrop(index);
         }
@@ -509,8 +547,11 @@ export function BlockRow(props: BlockRowProps): ReactNode {
         listNumber={props.listNumber}
         notebook={notebook}
         showPlaceholder={props.showPlaceholder}
-        callbacks={callbacks}
+        callbacks={makeBodyCallbacks(props)}
       />
+      {askingHere !== undefined ? (
+        <AskBar target={askingHere} onSubmit={props.onSubmitAsk} onCancel={props.onCancelAsk} />
+      ) : null}
       <BlockMenus openMenu={openMenu} props={props} />
     </section>
   );

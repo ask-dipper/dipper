@@ -62,7 +62,7 @@ A document opens for reading in **Reader** mode. Editors see the same Edit / Dra
 Two paths bring live data into a document without a separate manual query builder:
 
 - **From another app:** Browse existing apps the person can see, preview a chart, table, or KPI live, and copy it—along with its datasets and inputs—into the document as an independent live copy. Hovering the component (or opening its block menu) opens Dipper's hand-edit formatting controls tailored to that component kind.
-- **Ask Dipper:** Describe what you want in words. Dipper adds or modifies the block (a chart, table, KPI, or input-driven scenario) through `app.edit` in the shared draft, and Edit exposes only the hand-edit formatting controls relevant to that component. *(Phase 3)*
+- **Ask Dipper:** Describe what you want in words directly at an insertion point (`/` → **Ask Dipper**) or on an existing block (six-dot menu → **Ask Dipper**). Dipper receives the exact document position and targeted block or component, creates or modifies the block (a chart, table, KPI, or input-driven scenario with typed inputs and derived SQL) through `app.edit` in the shared draft, and Edit exposes only the hand-edit formatting controls relevant to that component.
 - **Inline live metrics (`@`):** Insert a governed metric directly into a sentence so the number updates with the document's filters and respects the viewer's access rules. *(Phase 4)*
 
 ## Edits and drafts

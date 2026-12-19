@@ -1,9 +1,10 @@
 // An app drawn: its filter bar and its layout, with its datasets and events loading. The app's
 // page draws it with the input values in the URL, a view in a chat keeps them in memory, and a
 // hub's tab hands it the values its shared filters set (pages/hub/hub-tab.tsx).
+import type { DocumentFocus } from "@dipper/agent/browser";
 import type { App, ThemeResult, Weekday } from "@dipper/core/browser";
 import { placedComponents, blocksOf, standardSections, withBlocks } from "@dipper/core/browser";
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import type { AppApi, Inputs } from "../api.ts";
 import { pageAsOf } from "../data/as-of.ts";
 import { useReportOpenApp, type OpenApp } from "../data/open-app.ts";
@@ -146,11 +147,21 @@ function Body({
   app,
   edit: send,
   editBatch,
+  onSetDocumentFocus,
   canEdit,
-}: Pick<AppViewProps, "app" | "edit" | "editBatch" | "canEdit">): ReactNode {
+}: Pick<AppViewProps, "app" | "edit" | "editBatch" | "canEdit"> & {
+  readonly onSetDocumentFocus?: ((focus: DocumentFocus | undefined) => void) | undefined;
+}): ReactNode {
   const edit = useInsertFocus(send, Array.isArray(app.layout) ? app.layout : undefined);
   if (app.document !== undefined) {
-    return <DocumentView document={app.document} edit={send} editBatch={editBatch} />;
+    return (
+      <DocumentView
+        document={app.document}
+        edit={send}
+        editBatch={editBatch}
+        onSetDocumentFocus={onSetDocumentFocus}
+      />
+    );
   }
   return isEmpty(app) ? (
     <>
@@ -208,13 +219,18 @@ function Title({ app, titleInTopBar, heading, headingDescription }: HeaderProps)
   );
 }
 
-function useAppReport(app: App, state: InputState) {
+function useReportedApp(app: App, state: InputState): (focus: DocumentFocus | undefined) => void {
   const { inputs, apply, hub } = state;
   const components = useMemo(
     () => placedComponents(app).map(({ component: { id, title } }) => ({ id, title: title ?? id })),
     [app],
   );
   const dates = useMemo(() => dateValue(app, inputs), [app, inputs]);
+  const docFocusRef = useRef<DocumentFocus | undefined>(undefined);
+  const setDocumentFocus = useCallback((focus: DocumentFocus | undefined) => {
+    docFocusRef.current = focus;
+  }, []);
+  const isDocument = app.document !== undefined;
   const open = useMemo<OpenApp | undefined>(
     () =>
       apply === undefined
@@ -226,17 +242,19 @@ function useAppReport(app: App, state: InputState) {
             apply,
             hub,
             dates,
+            ...(isDocument ? { document: { focus: () => docFocusRef.current ?? {} } } : {}),
           },
-    [app.id, app.title, inputs, components, apply, hub, dates],
+    [app.id, app.title, inputs, components, apply, hub, dates, isDocument],
   );
   useReportOpenApp(open);
+  return setDocumentFocus;
 }
 
 /** The app drawn with input values kept by whoever draws it. */
 export function AppBody(props: AppViewProps & { readonly state: InputState }): ReactNode {
   const { app, theme, timezone, edit, actions, titleInTopBar = false, heading, state } = props;
   const { inputs, change, hub, notes } = state;
-  useAppReport(app, state);
+  const setDocumentFocus = useReportedApp(app, state);
   const page = useAppPage(props, inputs);
   const asOf = useMemo(() => pageAsOf(page.datasets), [page.datasets]);
   const ids = useMemo(() => awaitedIds(app), [app]);
@@ -277,6 +295,7 @@ export function AppBody(props: AppViewProps & { readonly state: InputState }): R
                 app={page.app}
                 edit={edit}
                 editBatch={props.editBatch}
+                onSetDocumentFocus={setDocumentFocus}
                 canEdit={props.canEdit}
               />
             </CoverageProvider>

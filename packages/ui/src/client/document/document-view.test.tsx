@@ -1,5 +1,6 @@
 // Tests for DocumentView inside AppView: Reader, Notebook, Present, slash menu, block actions,
 // and keyboard writing behavior.
+import type { DocumentFocus } from "@dipper/agent/browser";
 import type { App, AppOp, LiveApp } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "bun:test";
@@ -7,6 +8,8 @@ import { sampleApi, WEEKLY_SALES } from "../../../stories/sample.ts";
 import { THEME } from "../../../test/client/fake-api.ts";
 import type { AppApi } from "../api.ts";
 import { AppView } from "../app-view/app-view.tsx";
+import { OpenAppProvider, openAppStore } from "../data/open-app.ts";
+import { PageChatProvider, type Message, type PageChat } from "../page-chat.ts";
 
 const DOC_APP: App = {
   ...WEEKLY_SALES,
@@ -479,5 +482,54 @@ describe("DocumentView", () => {
     // Redo with Ctrl+Y -> back to H1 "Headline".
     fireEvent.keyDown(screen.getByRole("textbox"), { key: "y", ctrlKey: true });
     expect(screen.getByRole("textbox", { name: "Heading 1" }).textContent).toBe("Headline");
+  });
+
+  it("opens the inline Ask Dipper prompt bar and sends targeted DocumentFocus context", () => {
+    const store = openAppStore();
+    const seenFocus: (DocumentFocus | undefined)[] = [];
+    const asked: Message[] = [];
+    const chat: PageChat = {
+      conversations: [],
+      ask: (message) => {
+        seenFocus.push(store.get()?.document?.focus());
+        asked.push(message);
+      },
+      open: () => undefined,
+    };
+
+    render(
+      <OpenAppProvider value={store}>
+        <PageChatProvider value={chat}>
+          <AppView
+            app={DOC_APP}
+            theme={THEME}
+            weekStart="monday"
+            timezone="America/New_York"
+            api={sampleApi()}
+            edit={vi.fn(async () => Promise.resolve())}
+            canEdit
+          />
+        </PageChatProvider>
+      </OpenAppProvider>,
+    );
+
+    // Ask Dipper on the component block ("Net revenue", index 2) via six-dot menu.
+    const handles = screen.getAllByRole("button", { name: "Block actions" });
+    const chartHandle = handles[2];
+    expect(chartHandle).toBeDefined();
+    if (chartHandle !== undefined) {
+      fireEvent.click(chartHandle);
+    }
+    fireEvent.click(screen.getByRole("menuitem", { name: "Ask Dipper" }));
+    expect(screen.getByText("Editing Net revenue")).toBeDefined();
+
+    const input = screen.getByLabelText("Ask Dipper prompt");
+    fireEvent.change(input, { target: { value: "Make this a bar chart" } });
+    fireEvent.submit(input.closest("form") ?? input);
+
+    expect(asked).toEqual([{ text: "Make this a bar chart", typed: "Make this a bar chart" }]);
+    expect(seenFocus).toEqual([{ position: 2, blockId: "chart_block", componentId: "rev_trend" }]);
+    // After submission, one-shot target clears back to generic document context.
+    expect(store.get()?.document?.focus()).toEqual({});
   });
 });

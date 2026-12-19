@@ -1,5 +1,6 @@
 // The Document app view (concept/documents.md): Notebook (inline editing), Reader (calm prose +
 // section outline), and Present (focused slide view per section).
+import type { DocumentFocus } from "@dipper/agent/browser";
 import type { AppDocument, DocumentBlock } from "@dipper/core/browser";
 import {
   ArrowLeftIcon,
@@ -40,6 +41,7 @@ export interface DocumentViewProps {
   readonly document: AppDocument;
   readonly edit?: SendOp | undefined;
   readonly editBatch?: SendBatch | undefined;
+  readonly onSetDocumentFocus?: ((focus: DocumentFocus | undefined) => void) | undefined;
 }
 
 function useDocumentMenus(
@@ -398,9 +400,13 @@ function DocumentPaper(p: DocumentPaperProps): ReactNode {
             canImport={p.canImport}
             menu={actions.menu}
             drag={actions.drag}
+            askTarget={actions.askTarget}
             onOpenMenu={actions.openMenu}
             onCloseMenu={actions.closeMenu}
             onSlashPick={actions.slashPick}
+            onAskBlock={actions.openAskOnBlock}
+            onSubmitAsk={actions.submitAsk}
+            onCancelAsk={actions.closeAsk}
             onEditComponent={p.onEditComponent}
             onTransform={actions.transformAt}
             onUnwrap={actions.unwrapAt}
@@ -516,7 +522,12 @@ function useDocumentSlides(
   };
 }
 
-export function DocumentView({ document: doc, edit, editBatch }: DocumentViewProps): ReactNode {
+export function DocumentView({
+  document: doc,
+  edit,
+  editBatch,
+  onSetDocumentFocus,
+}: DocumentViewProps): ReactNode {
   const { app, api } = usePage();
   const chat = usePageChat();
   const uid = useId();
@@ -530,15 +541,10 @@ export function DocumentView({ document: doc, edit, editBatch }: DocumentViewPro
     edit,
     editBatch,
     ask: chat?.ask,
+    onSetDocumentFocus,
   });
   const menus = useDocumentMenus(notebook, actions.blocks);
-  const { headings, visible, slideNav } = useDocumentSlides(
-    actions.blocks,
-    app.title,
-    mode,
-    editable,
-    setMode,
-  );
+  const slides = useDocumentSlides(actions.blocks, app.title, mode, editable, setMode);
   const { allSelected, selectAll } = useSelectAllDocument(
     notebook,
     actions.blocks,
@@ -554,15 +560,13 @@ export function DocumentView({ document: doc, edit, editBatch }: DocumentViewPro
     canAsk: chat !== undefined,
     canImport: api.listApps !== undefined && api.getApp !== undefined,
     uid,
-    headings,
-    visible,
+    ...slides,
     blank: isSingleBlankText(actions.blocks),
     actions,
     onSelectAllBlocks: selectAll,
     onEditComponent: (id, title) => {
       menus?.open({ id, title, place: "dock" });
     },
-    slideNav,
   };
 
   return (

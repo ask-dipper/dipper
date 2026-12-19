@@ -1,7 +1,10 @@
 // Optimistic block mutations and edit op dispatch for DocumentView.
+import type { DocumentFocus } from "@dipper/agent/browser";
 import type { App, AppOp, DocumentBlock } from "@dipper/core/browser";
 import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { SendBatch, SendOp } from "../data/app-edit.ts";
+import type { Message } from "../page-chat.ts";
+import type { AskTarget } from "./ask-bar.tsx";
 import { diffBlockOps, focusIdAfterHistory } from "./block-history.ts";
 import { duplicateBlock, isEditableTextBlock, nextBlockId } from "./blocks.ts";
 import type { BlockDragState, BlockMenuState } from "./block-row.tsx";
@@ -120,13 +123,13 @@ interface ActionContext {
   readonly setBlocks: Dispatch<SetStateAction<readonly DocumentBlock[]>>;
   readonly setMenu: Dispatch<SetStateAction<BlockMenuState | undefined>>;
   readonly setImportTarget: Dispatch<SetStateAction<ImportTarget | undefined>>;
+  readonly setAskTarget: Dispatch<SetStateAction<AskTarget | undefined>>;
   readonly recordSnapshot: (snapshot: readonly DocumentBlock[]) => void;
   readonly drag: BlockDragState;
   readonly setDrag: Dispatch<SetStateAction<BlockDragState>>;
   readonly uid: string;
   readonly send: (op: AppOp) => void;
   readonly sendBatch: (ops: readonly AppOp[]) => void;
-  readonly ask: ((input: { text: string }) => void) | undefined;
 }
 
 function insertBlock(
@@ -279,7 +282,8 @@ export interface DocumentActionsOptions {
   readonly uid: string;
   readonly edit: SendOp | undefined;
   readonly editBatch?: SendBatch | undefined;
-  readonly ask: ((input: { text: string }) => void) | undefined;
+  readonly ask: ((message: Message) => void) | undefined;
+  readonly onSetDocumentFocus?: ((focus: DocumentFocus | undefined) => void) | undefined;
 }
 
 interface DirtyText {
@@ -292,10 +296,14 @@ export interface DocumentActions {
   readonly epoch: number;
   readonly menu: BlockMenuState | undefined;
   readonly drag: BlockDragState;
+  readonly askTarget: AskTarget | undefined;
   readonly importOpen: boolean;
   readonly importing: boolean;
   readonly openMenu: (blockId: string, kind: "slash" | "actions") => void;
   readonly closeMenu: () => void;
+  readonly openAskOnBlock: (index: number) => void;
+  readonly closeAsk: () => void;
+  readonly submitAsk: (prompt: string) => void;
   readonly closeImport: () => void;
   readonly confirmImport: (picked: SelectedSourceComponent) => void;
   readonly undo: (dirty?: DirtyText) => boolean;
@@ -347,17 +355,48 @@ function makeDragMutators(
 
 function handleSlashPick(ctx: ActionContext, index: number, action: SlashAction): void {
   ctx.setMenu(undefined);
-  if (action === "ask") {
-    ctx.ask?.({ text: `Add a block to the document "${ctx.app.title}": ` });
-    return;
-  }
   const current = ctx.blocks[index];
   const replaceEmpty = current?.type === "text" && current.text.trim() === "";
+  if (action === "ask" && current !== undefined) {
+    ctx.setAskTarget({ blockId: current.id, index, mode: "insert", replaceEmpty });
+    return;
+  }
   if (action === "from_app") {
     ctx.setImportTarget({ index, replaceEmpty });
     return;
   }
+  if (action === "ask") {
+    return;
+  }
   insertBlock(ctx, index, buildNewBlock(action, nextBlockId(ctx.blocks)), replaceEmpty);
+}
+
+function focusForAskTarget(target: AskTarget): DocumentFocus {
+  if (target.mode === "edit") {
+    return {
+      position: target.index,
+      blockId: target.blockId,
+      ...(target.componentId === undefined ? {} : { componentId: target.componentId }),
+    };
+  }
+  if (target.replaceEmpty) {
+    return { position: target.index, blockId: target.blockId, replace: true };
+  }
+  return { position: target.index + 1 };
+}
+
+function editTargetFor(block: DocumentBlock, index: number): AskTarget {
+  if (block.type === "component") {
+    return {
+      blockId: block.id,
+      index,
+      mode: "edit",
+      replaceEmpty: false,
+      componentId: block.component.id,
+      label: block.component.title ?? block.component.id,
+    };
+  }
+  return { blockId: block.id, index, mode: "edit", replaceEmpty: false };
 }
 
 function duplicateBlockAt(ctx: ActionContext, index: number): void {
@@ -376,6 +415,21 @@ function openBlockMenu(ctx: ActionContext, blockId: string, kind: "slash" | "act
   );
 }
 
+function commitBlockField(
+  ctx: ActionContext,
+  blockId: string,
+  field: "text" | "aside",
+  value: string | null,
+): void {
+  ctx.recordSnapshot(ctx.blocks);
+  ctx.setBlocks((prev) =>
+    field === "text" && value !== null
+      ? withUpdatedText(prev, blockId, value)
+      : withUpdatedAside(prev, blockId, value),
+  );
+  ctx.send({ op: "document.block.update", id: blockId, set: { [field]: value } });
+}
+
 function makeMutators(
   ctx: ActionContext,
 ): Omit<
@@ -384,9 +438,13 @@ function makeMutators(
   | "epoch"
   | "menu"
   | "drag"
+  | "askTarget"
   | "importOpen"
   | "importing"
   | "closeMenu"
+  | "openAskOnBlock"
+  | "closeAsk"
+  | "submitAsk"
   | "closeImport"
   | "confirmImport"
   | "undo"
@@ -397,14 +455,10 @@ function makeMutators(
       openBlockMenu(ctx, blockId, kind);
     },
     commitText: (blockId, value) => {
-      ctx.recordSnapshot(ctx.blocks);
-      ctx.setBlocks((prev) => withUpdatedText(prev, blockId, value));
-      ctx.send({ op: "document.block.update", id: blockId, set: { text: value } });
+      commitBlockField(ctx, blockId, "text", value);
     },
     commitAside: (blockId, value) => {
-      ctx.recordSnapshot(ctx.blocks);
-      ctx.setBlocks((prev) => withUpdatedAside(prev, blockId, value));
-      ctx.send({ op: "document.block.update", id: blockId, set: { aside: value } });
+      commitBlockField(ctx, blockId, "aside", value);
     },
     slashPick: (index, action) => {
       handleSlashPick(ctx, index, action);
@@ -567,19 +621,61 @@ function useBlockHistory(
   return { epoch, recordSnapshot, undo, redo };
 }
 
-export function useDocumentActions(options: DocumentActionsOptions): DocumentActions {
-  const { app, serverBlocks, uid, edit, editBatch, ask } = options;
+function useAskController(
+  blocks: readonly DocumentBlock[],
+  uid: string,
+  setMenu: Dispatch<SetStateAction<BlockMenuState | undefined>>,
+  ask: ((message: Message) => void) | undefined,
+  onSetDocumentFocus: ((focus: DocumentFocus | undefined) => void) | undefined,
+) {
+  const [askTarget, setAskTarget] = useState<AskTarget | undefined>(undefined);
+  const openAskOnBlock = (index: number): void => {
+    const block = blocks[index];
+    if (block === undefined) {
+      return;
+    }
+    setMenu(undefined);
+    setAskTarget(editTargetFor(block, index));
+  };
+  const closeAsk = (): void => {
+    const returnId = askTarget?.blockId;
+    setAskTarget(undefined);
+    if (returnId !== undefined) {
+      focusBlockByDom(`${uid}-${returnId}`);
+    }
+  };
+  const submitAsk = (prompt: string): void => {
+    if (askTarget === undefined || ask === undefined) {
+      return;
+    }
+    onSetDocumentFocus?.(focusForAskTarget(askTarget));
+    try {
+      ask({ text: prompt, typed: prompt });
+    } finally {
+      onSetDocumentFocus?.(undefined);
+    }
+    setAskTarget(undefined);
+  };
+  return { askTarget, setAskTarget, openAskOnBlock, closeAsk, submitAsk };
+}
+
+function useSyncedBlocks(serverBlocks: readonly DocumentBlock[], inFlight: number) {
   const [blocks, setBlocks] = useState<readonly DocumentBlock[]>(serverBlocks);
   const [seenServer, setSeenServer] = useState(serverBlocks);
-  const [menu, setMenu] = useState<BlockMenuState | undefined>(undefined);
-  const [importTarget, setImportTarget] = useState<ImportTarget | undefined>(undefined);
-  const [drag, setDrag] = useState<BlockDragState>(EMPTY_DRAG);
-  const [inFlight, setInFlight] = useState(0);
-
   if (inFlight === 0 && seenServer !== serverBlocks) {
     setSeenServer(serverBlocks);
     setBlocks(serverBlocks);
   }
+  return [blocks, setBlocks] as const;
+}
+
+export function useDocumentActions(options: DocumentActionsOptions): DocumentActions {
+  const { app, serverBlocks, uid, edit, editBatch, ask, onSetDocumentFocus } = options;
+  const [menu, setMenu] = useState<BlockMenuState | undefined>(undefined);
+  const [importTarget, setImportTarget] = useState<ImportTarget | undefined>(undefined);
+  const [drag, setDrag] = useState<BlockDragState>(EMPTY_DRAG);
+  const [inFlight, setInFlight] = useState(0);
+  const [blocks, setBlocks] = useSyncedBlocks(serverBlocks, inFlight);
 
   const closeMenu = useCallback(() => {
     setMenu(undefined);
@@ -595,28 +691,33 @@ export function useDocumentActions(options: DocumentActionsOptions): DocumentAct
     setMenu,
     sendBatch,
   );
+  const askState = useAskController(blocks, uid, setMenu, ask, onSetDocumentFocus);
   const ctx: ActionContext = {
     app,
     blocks,
     setBlocks,
     setMenu,
     setImportTarget,
+    setAskTarget: askState.setAskTarget,
     recordSnapshot,
     drag,
     setDrag,
     uid,
     send,
     sendBatch,
-    ask,
   };
   return {
     blocks,
     epoch,
     menu,
     drag,
+    askTarget: askState.askTarget,
     importOpen: importTarget !== undefined,
     importing: inFlight > 0,
     closeMenu,
+    openAskOnBlock: askState.openAskOnBlock,
+    closeAsk: askState.closeAsk,
+    submitAsk: askState.submitAsk,
     closeImport,
     confirmImport: (picked) => {
       applyImport(ctx, importTarget, picked);
