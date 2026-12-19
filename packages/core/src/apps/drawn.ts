@@ -133,7 +133,7 @@ async function compareOf(component: Component, load: SparklineReads["load"]): Pr
 }
 
 /** An expected failure's message. Anything else is a bug, and is thrown on. */
-async function problemOr<T>(run: () => Promise<T>): Promise<T | { readonly problem: string }> {
+async function problemOr<T>(run: () => T | Promise<T>): Promise<T | { readonly problem: string }> {
   try {
     return await run();
   } catch (error) {
@@ -461,7 +461,7 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
     components,
     verification: {
       timezone: context.timezone,
-      inputs: inputValues(app, inputs, context.weekStart),
+      ...(await problemOr(() => ({ inputs: inputValues(app, inputs, context.weekStart) }))),
       checks: verifyValues(expected, components, values),
     },
   };

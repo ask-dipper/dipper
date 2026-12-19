@@ -42,15 +42,6 @@ function checkColumn(component: DataComponent, column: Column, warnings: string[
   }
 }
 
-function kpiWarnings(row: Drawn, shown: readonly Column[]): string[] {
-  if (row.type !== "kpi" || (row.rows ?? 0) <= 1 || shown[0]?.type !== "number") {
-    return [];
-  }
-  return [
-    "This KPI shows only the first row. For a period total, use a dataset with one row per period.",
-  ];
-}
-
 /** Compare only fields actually drawn, in page order rather than query completion order. */
 export function checkPresentation(rows: Drawn[], displays: ReadonlyMap<string, Display>): Drawn[] {
   const seen = new Map<string, { id: string; format: string }>();
@@ -65,7 +56,7 @@ export function checkPresentation(rows: Drawn[], displays: ReadonlyMap<string, D
       columns.filter((c) => names.has(c.name)),
       "labels" in component ? component.labels : undefined,
     );
-    const warnings = kpiWarnings(row, shown);
+    const warnings: string[] = [];
     for (const column of shown) {
       checkColumn(component, column, warnings);
       if (column.type === "number") {

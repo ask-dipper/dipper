@@ -85,24 +85,45 @@ export function verifyValues(
       const problem = card?.problem ?? "No numeric value was visible for this card or node.";
       return { expected: target, status: "unverified" as const, problem };
     }
-    return { expected: target, actual, ...verdict(target, actual) };
+    return { expected: target, actual, ...verdict(target, actual, card) };
   });
 }
 
-function verdict(expected: Expected, actual: Actual) {
-  if (expected.current !== actual.current) {
+// A warehouse can round a quotient to six decimal places. Never certify a
+// nonzero gap, or let the size of a total turn a real difference into rounding.
+function compareNumber(expected: number | undefined, actual: number | null | undefined) {
+  if (actual === expected) {
+    return "exact";
+  }
+  if (typeof actual !== "number" || expected === undefined) {
+    return "missing";
+  }
+  return Math.abs(expected - actual) <= 0.0000005 ? "close" : "different";
+}
+
+function verdict(expected: Expected, actual: Actual, card: Drawn) {
+  const current = compareNumber(expected.current, actual.current);
+  const prior = compareNumber(expected.comparison, actual.comparison);
+  if (current === "different" && card.type === "kpi" && (card.rows ?? 0) > 1) {
+    return {
+      status: "mismatch" as const,
+      problem: "This KPI reads the first row. Check whether you wanted that row or a period total.",
+    };
+  }
+  if (current === "different" || prior === "different") {
     return { status: "mismatch" as const };
   }
-  if (
-    actual.comparison === null ||
-    (expected.comparison === undefined) !== (actual.comparison === undefined)
-  ) {
+  if (prior === "missing") {
     return {
       status: "unverified" as const,
       problem: "The comparison needs both a displayed and an independent value.",
     };
   }
-  return expected.comparison === actual.comparison
-    ? { status: "match" as const }
-    : { status: "mismatch" as const };
+  if (current === "close" || prior === "close") {
+    return {
+      status: "unverified" as const,
+      problem: "The values differ slightly. Check calculation precision before changing the draft.",
+    };
+  }
+  return { status: "match" as const };
 }

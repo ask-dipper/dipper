@@ -32,7 +32,10 @@ export type Actual = Static<typeof Actual>;
 
 const Verification = Type.Object({
   timezone: Type.String(),
-  inputs: InputValues,
+  inputs: Type.Optional(InputValues),
+  problem: Type.Optional(
+    Type.String({ description: "Why the filter values couldn't be resolved." }),
+  ),
   checks: Type.Array(
     Type.Object({
       expected: Expected,

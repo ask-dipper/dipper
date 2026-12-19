@@ -74,13 +74,14 @@ describe("verification against the draft's numbers", () => {
             state: "drawn",
             shows: [["n"], ["15"]],
             rows: 2,
-            warnings: [expect.stringContaining("first row")],
           },
         ],
         verification: {
           checks: [
             {
               status: "mismatch",
+              problem:
+                "This KPI reads the first row. Check whether you wanted that row or a period total.",
               expected: expected[0],
               actual: { dataset: "regional", field: "n", current: 15 },
             },
@@ -97,6 +98,97 @@ describe("verification against the draft's numbers", () => {
     });
     expect(await logOf(repo.repoDir)).toEqual(history);
     expect(await run("app.draft.get", {})).toMatchObject({ ok: true, result: { version: 2 } });
+  });
+
+  it("keeps deliberate first-row KPIs and comparisons with the next row warning-free", async () => {
+    const samples = {
+      op: "dataset.add",
+      name: "ranked",
+      dataset: {
+        source: "derived",
+        sql: "SELECT orders_count AS n FROM totals UNION ALL SELECT orders_count / 2 AS n FROM totals ORDER BY n DESC",
+      },
+    };
+    const set = { dataset: "ranked", field: "n" };
+    expect(
+      await run("app.edit", {
+        ops: [
+          samples,
+          { op: "component.update", id: "orders", set },
+          {
+            op: "component.update",
+            id: "margin",
+            set: { ...set, compare: { label: "next", row: 2 } },
+          },
+        ],
+      }),
+    ).toMatchObject({ ok: true });
+    fake.replies.push(totals);
+    const checked = await run("app.check", {
+      draft: true,
+      expected: [
+        { component: "orders", current: 6 },
+        { component: "margin", current: 6, comparison: 3 },
+      ],
+    });
+    expect(checked).toMatchObject({
+      result: { verification: { checks: [{ status: "match" }, { status: "match" }] } },
+    });
+    expect(checked).not.toHaveProperty("result.components.0.warnings");
+    expect(checked).not.toHaveProperty("result.components.1.warnings");
+  });
+
+  it("keeps tiny differences unverified without hiding a real mismatch in either period", async () => {
+    const set = { compare: { label: "target", value: 41.666667 } };
+    await run("app.edit", { ops: [{ op: "component.update", id: "orders", set }] });
+    fake.replies.push({ ...totals, data: [{ "orders.count": "41.666667" }] });
+    const check = (current: number, comparison: number) => ({
+      component: "orders",
+      current,
+      comparison,
+    });
+    const ratio = 125 / 3;
+    const checked = await run("app.check", {
+      ...draft,
+      expected: [
+        check(ratio, 41.666667),
+        check(41.666667, ratio),
+        check(ratio, 42),
+        check(42, ratio),
+      ],
+    });
+    expect(checked).toMatchObject({
+      result: {
+        verification: {
+          checks: [
+            { status: "unverified", actual: { current: 41.666667 } },
+            { status: "unverified", actual: { comparison: 41.666667 } },
+            { status: "mismatch" },
+            { status: "mismatch" },
+          ],
+        },
+      },
+    });
+    expect(checked).toHaveProperty("result.verification.checks.0.problem");
+  });
+
+  it("keeps each card's input problem when asked to verify a draft with an invalid filter", async () => {
+    await addComparedCards();
+    const request = { ...draft, inputs: { channel: "bogus" } };
+    const problem = "Input channel: bogus isn't one of web, pos.";
+    const plain = await run("app.check", request);
+    const checked = await run("app.check", { ...request, expected });
+    for (const result of [plain, checked]) {
+      expect(result).toMatchObject({
+        ok: true,
+        result: { components: [{ state: "failed", problem }] },
+      });
+    }
+    expect(checked).toMatchObject({
+      result: { verification: { problem, checks: [{ status: "unverified", problem }] } },
+    });
+    expect(checked).not.toHaveProperty("result.verification.inputs");
+    expect(fake.queries).toHaveLength(0);
   });
 
   it("compares unrounded values and the KPI's own comparison, not the formatted text", async () => {
