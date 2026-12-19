@@ -45,7 +45,7 @@ layout: []
   - `bullet`: A bulleted list item with inline emphasis.
   - `numbered`: A numbered list item; consecutive numbered items number automatically.
   - `divider`: A horizontal rule separating sections.
-  - `component`: A governed Dipper component (with no grid `at`) bound to the app's datasets and inputs, with optional `aside` commentary shown beside it on desktop.
+  - `component`: A governed Dipper chart, table, or KPI (with no grid `at`, excluding `driver_tree`) bound to the app's datasets and inputs, with optional `aside` commentary shown beside it on desktop.
 - A document app cannot also be a spreadsheet or hold grid components in `layout`.
 - Every component inside a document obeys the same dataset, access, PII, formatting, and scale checks as components in a grid app.
 

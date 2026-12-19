@@ -4,8 +4,6 @@ import {
   compareDataset,
   datasetInputs,
   datasetsRead,
-  driverTree,
-  driverTreeDatasets,
   isDerived,
   placeholder,
   placedComponents,
@@ -23,7 +21,6 @@ type Dataset = NonNullable<App["datasets"]>[string];
 type CubeDataset = Exclude<Dataset, { readonly source: "derived" }>;
 type DatasetFilter = NonNullable<CubeDataset["filters"]>[number];
 type MemberFilter = Extract<DatasetFilter, { readonly member: string }>;
-type DriverNode = Extract<Component, { readonly type: "driver_tree" }>["root"];
 
 const KIND_LABELS: Readonly<Record<Component["type"], string>> = {
   area: "Area chart",
@@ -44,7 +41,10 @@ const KIND_LABELS: Readonly<Record<Component["type"], string>> = {
 /** Whether a component from another app is a live data component suitable for copying. */
 export function isCopyableComponent(component: Component): boolean {
   return (
-    component.type !== "section" && component.type !== "markdown" && !placeholder.is(component)
+    component.type !== "section" &&
+    component.type !== "markdown" &&
+    component.type !== "driver_tree" &&
+    !placeholder.is(component)
   );
 }
 
@@ -69,9 +69,6 @@ function uniqueName(base: string, used: Set<string>): string {
 }
 
 function rootDatasetsOf(component: Component): string[] {
-  if (driverTree.is(component)) {
-    return driverTreeDatasets(component);
-  }
   if (!readsDataset(component)) {
     return [];
   }
@@ -188,19 +185,6 @@ function rewriteDataset(
   };
 }
 
-function rewriteDriverNode(node: DriverNode, renames: ReadonlyMap<string, string>): DriverNode {
-  const dataset = renames.get(node.dataset) ?? node.dataset;
-  const children =
-    node.children === undefined
-      ? undefined
-      : node.children.map((child) => rewriteDriverNode(child, renames));
-  return {
-    ...node,
-    dataset,
-    ...(children === undefined ? {} : { children }),
-  };
-}
-
 function withoutSharedScale(
   component: Extract<Component, { readonly y_axis?: unknown }>,
 ): Component {
@@ -241,10 +225,6 @@ function renameComponentDatasets(
   id: string,
   renames: ReadonlyMap<string, string>,
 ): Component {
-  if (driverTree.is(component)) {
-    const { at: _at, ...base } = component;
-    return { ...base, id, root: rewriteDriverNode(base.root, renames) };
-  }
   if (component.type === "kpi" && !placeholder.is(component)) {
     return renameKpi(component, id, renames);
   }

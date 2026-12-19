@@ -60,10 +60,17 @@ function firstLayoutComponent(app: App): Component {
 }
 
 describe("planComponentCopy", () => {
-  it("filters out sections and markdown notes as non-copyable", () => {
+  it("filters out sections, markdown notes, and driver trees as non-copyable", () => {
     expect(isCopyableComponent(firstLayoutComponent(SOURCE_APP))).toBe(true);
     expect(isCopyableComponent({ id: "s1", type: "section", title: "Heading" })).toBe(false);
     expect(isCopyableComponent({ id: "n1", type: "markdown", text: "Note" })).toBe(false);
+    expect(
+      isCopyableComponent({
+        id: "t1",
+        type: "driver_tree",
+        root: { id: "r", label: "Revenue", dataset: "revenue_raw", field: "sales.net_revenue" },
+      }),
+    ).toBe(false);
   });
 
   it("copies transitive datasets and inputs in order, strips grid at and shared scale", () => {

@@ -61,6 +61,31 @@ describe("document apps and block ops", () => {
     const badDataset = parseDocument(DOC_YAML);
     badDataset.setIn(["document", "blocks", 1, "component", "dataset"], "missing");
     expect(checkApp(badDataset.toJS(), "monday").ok).toBe(false);
+
+    const withTree = parseDocument(DOC_YAML);
+    withTree.addIn(["document", "blocks"], {
+      id: "tree_block",
+      type: "component",
+      component: {
+        id: "rev_tree",
+        type: "driver_tree",
+        root: {
+          id: "root",
+          label: "Net revenue",
+          dataset: "revenue",
+          field: "sales.net_revenue",
+        },
+      },
+    });
+    const treeCheck = checkApp(withTree.toJS(), "monday");
+    expect(treeCheck.ok).toBe(false);
+    expect(
+      treeCheck.ok
+        ? false
+        : treeCheck.problems.some((problem) =>
+            problem.includes("Driver trees aren't supported inside documents"),
+          ),
+    ).toBe(true);
   });
 
   it("adds, updates, moves, and removes blocks in a document", () => {
