@@ -269,7 +269,7 @@ describe("ChatSession (plain Node)", () => {
       .fn<ChatApi["get"]>()
       .mockResolvedValueOnce({ ...DETAIL, thinking: "high", thinkingLevels: [...LEVELS] })
       .mockReturnValueOnce(staleRead.promise)
-      .mockResolvedValueOnce({ ...DETAIL, thinking: "low", thinkingLevels: [...LEVELS] });
+      .mockResolvedValue({ ...DETAIL, thinking: "low", thinkingLevels: [...LEVELS] });
     const setThinking = vi
       .fn<ChatApi["setThinking"]>()
       .mockResolvedValueOnce(undefined)
@@ -310,6 +310,75 @@ describe("ChatSession (plain Node)", () => {
     session.getSnapshot().thinking?.select("off");
     await flush();
     expect(session.getSnapshot().view.problem).toBe("Couldn't change thinking level. Offline");
+  });
+
+  it("starts a conversation in the picked approval mode, then saves a change to it", async () => {
+    const create = vi.fn(fakeChatApi().create);
+    // What the server holds. The first save lands. The second fails, after another tab has moved
+    // the conversation to Manual.
+    let stored: "manual" | "auto" | "all" = "manual";
+    const setApproval = vi
+      .fn<ChatApi["setApproval"]>()
+      .mockImplementationOnce(async (_id, mode) => {
+        stored = mode;
+        return Promise.resolve();
+      })
+      .mockImplementationOnce(async () => {
+        stored = "manual";
+        return Promise.reject(new ApiError("Offline", { code: "upstream" }));
+      });
+    const watch = vi.fn<ChatApi["watch"]>(() => () => undefined);
+    const modes = ["manual", "auto", "all"] as const;
+    const session = createChatSession({
+      api: fakeChatApi({
+        approvals: async () => Promise.resolve({ default: "auto", modes: [...modes] }),
+        create,
+        get: async () => Promise.resolve({ ...DETAIL, approval: stored, approvals: [...modes] }),
+        setApproval,
+        watch,
+      }),
+    });
+    onTestFinished(() => {
+      session.dispose();
+    });
+
+    await flush();
+    expect(session.getSnapshot().approval).toMatchObject({ mode: "auto", modes });
+    session.getSnapshot().approval?.select("manual");
+    expect(session.getSnapshot().approval?.mode).toBe("manual");
+    session.send({ text: "Hello" });
+    expect(create).toHaveBeenCalledWith({ approval: "manual" });
+    await flush();
+    watch.mock.lastCall?.[1].onOpen();
+    await flush();
+
+    session.getSnapshot().approval?.select("all");
+    expect(setApproval).toHaveBeenCalledWith(DETAIL.id, "all");
+    await flush();
+    expect(session.getSnapshot().approval?.mode).toBe("all");
+
+    session.getSnapshot().approval?.select("auto");
+    await flush();
+    expect(session.getSnapshot().view.problem).toBe("Couldn't change the approval mode. Offline");
+    // The mode in force, read again from the server, and not the one this tab last showed.
+    expect(session.getSnapshot().approval?.mode).toBe("manual");
+
+    // Opened again, the conversation shows the saved mode.
+    session.select("c2");
+    await flush();
+    session.select(DETAIL.id);
+    watch.mock.lastCall?.[1].onOpen();
+    await flush();
+    expect(session.getSnapshot().approval?.mode).toBe("manual");
+  });
+
+  it("offers no approval mode when the workspace has no choice", async () => {
+    const session = createChatSession({ api: fakeChatApi() });
+    onTestFinished(() => {
+      session.dispose();
+    });
+    await flush();
+    expect(session.getSnapshot().approval).toBeUndefined();
   });
 
   it("shows a routine action failure in the conversation it was started from", async () => {

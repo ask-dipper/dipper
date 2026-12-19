@@ -2,7 +2,13 @@
 // a message's answer streams as server-sent events, and a stream opened mid-answer gets it whole.
 import { request as httpRequest, ServerResponse, type ClientRequest, type Server } from "node:http";
 import { UsageCeilingReached, type Agent } from "@dipper/agent";
-import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
+import {
+  scriptedAgent,
+  type ScriptedAgentOptions,
+  type ScriptedReply,
+} from "@dipper/agent/testing";
+
+type Judge = NonNullable<ScriptedAgentOptions["judge"]>;
 import { memoryFeedback } from "@dipper/core";
 import express from "express";
 import Type from "typebox";
@@ -30,6 +36,7 @@ async function start(
   tokensPerSecond?: number,
   wrap: (made: Agent) => Agent = (made) => made,
   shutdown?: AbortSignal,
+  judge?: Judge,
 ) {
   agent =
     replies === undefined
@@ -40,6 +47,7 @@ async function start(
             apiUrl: config.cube.apiUrl,
             replies,
             tokensPerSecond,
+            ...(judge === undefined ? {} : { judge }),
           }),
         );
   server = await startServer(config, { dev: false, agent, shutdown });
@@ -122,6 +130,7 @@ async function stream(id: string, as: string): Promise<Stream> {
 const TextEvent = Type.Object({ type: Type.Literal("text"), delta: Type.String() });
 const ReplaceEvent = Type.Object({ type: Type.Literal("text_replace"), text: Type.String() });
 const Created = Type.Object({ result: Type.Object({ id: Type.String() }) });
+const Detail = Type.Object({ result: Type.Object({ approval: Type.String() }) });
 
 /** The answer's text as a client shows it. */
 function shown(events: readonly unknown[]): string {
@@ -155,6 +164,43 @@ describe("the chat routes", () => {
     expect((await call("POST", path, SAM, { id, speed: "fast" })).status).toBe(400);
   });
 
+  it("keeps each conversation's approval mode, and offers Auto only with a decision model", async () => {
+    const judge: Judge = async () => Promise.resolve({ allow: false });
+    await start([], undefined, undefined, undefined, judge);
+    const path = "/api/chat/conversations";
+    expect((await call("GET", "/api/chat", SAM)).body).toMatchObject({
+      result: { approvals: { default: "auto", modes: ["manual", "auto", "all"] } },
+    });
+    const manual = await call("POST", path, SAM, { approval: "manual" });
+    const usual = await create(SAM);
+    const mode = async (id: string, as = SAM) =>
+      Value.Parse(Detail, (await call("GET", `${path}/${id}`, as)).body).result.approval;
+    const id = Value.Parse(Created, manual.body).result.id;
+    expect(await mode(id)).toBe("manual");
+    expect(await mode(usual)).toBe("auto");
+    expect((await call("PATCH", `${path}/${usual}`, SAM, { approval: "all" })).status).toBe(200);
+    expect(await mode(usual)).toBe("all");
+    expect(await mode(id)).toBe("manual");
+    // Someone else's conversation answers as if it didn't exist, and keeps its mode.
+    expect((await call("PATCH", `${path}/${usual}`, MAYA, { approval: "manual" })).status).toBe(
+      404,
+    );
+    expect(await mode(usual)).toBe("all");
+    expect((await call("PATCH", `${path}/${usual}`, SAM, { approval: "always" })).status).toBe(400);
+    expect((await call("POST", path, SAM, { approval: "always" })).status).toBe(400);
+  });
+
+  it("refuses Auto without a decision model, and takes Approve all", async () => {
+    await start([]);
+    const path = "/api/chat/conversations";
+    expect((await call("POST", path, SAM, { approval: "auto" })).status).toBe(403);
+    const made = await call("POST", path, SAM, { approval: "all" });
+    const id = Value.Parse(Created, made.body).result.id;
+    expect((await call("PATCH", `${path}/${id}`, SAM, { approval: "auto" })).status).toBe(403);
+    const detail = Value.Parse(Detail, (await call("GET", `${path}/${id}`, SAM)).body);
+    expect(detail.result.approval).toBe("all");
+  });
+
   it("refuses unsupported thinking levels and mixed setting patches", async () => {
     await start([]);
     const path = "/api/chat/conversations";
@@ -180,7 +226,14 @@ describe("the chat routes", () => {
     await start(["Net revenue was **$41,200** last week."]);
     expect(await call("GET", "/api/chat", SAM)).toEqual({
       status: 200,
-      body: { ok: true, result: { available: true, images: true } },
+      body: {
+        ok: true,
+        result: {
+          available: true,
+          images: true,
+          approvals: { default: "manual", modes: ["manual", "all"] },
+        },
+      },
     });
     const id = await create(SAM);
     const events = await stream(id, SAM);

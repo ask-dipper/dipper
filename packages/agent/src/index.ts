@@ -25,6 +25,7 @@ export { offered as supportCommandFor } from "./support/commands.ts";
 export { jevJudge } from "./hooks/judge.ts";
 export {
   ConversationNotFound,
+  ApprovalRefused,
   SpeedRefused,
   ThinkingLevelRefused,
   FileRefused,

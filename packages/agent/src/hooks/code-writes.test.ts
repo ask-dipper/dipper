@@ -11,6 +11,7 @@ import { eventually } from "../../../../scripts/test/eventually.ts";
 import { rulesFirst } from "../test/rules-first.ts";
 import { answerAfter, calls, questionsIn, runs, testAgent, testRepo } from "../test/fixtures.ts";
 import { sharedCube } from "../test/fixture-hooks.ts";
+import type { ApprovalMode } from "../browser.ts";
 import type { AgentEvent } from "../types.ts";
 
 const cube = sharedCube();
@@ -39,7 +40,12 @@ const access: [string, JsonObject] = [
   { ops: [{ op: "person.add", email, role: "viewer" }] },
 ];
 
-async function started(made: readonly [string, JsonObject][], seen: Message[][], readRules = true) {
+async function started(
+  made: readonly [string, JsonObject][],
+  seen: Message[][],
+  readRules = true,
+  approval?: ApprovalMode,
+) {
   const repoDir = await testRepo();
   const file = join(repoDir, "access.yaml");
   await writeFile(file, (await readFile(file, "utf8")).replace(", scopes: [pii]", ""));
@@ -55,7 +61,7 @@ async function started(made: readonly [string, JsonObject][], seen: Message[][],
     dataDir,
     sandbox: script(made),
   });
-  const { id } = await agent.create(MAYA);
+  const { id } = await agent.create(MAYA, approval === undefined ? {} : { approval });
   const events: AgentEvent[] = [];
   const stop = await agent.watch(MAYA, id, (event) => events.push(event));
   const appFile = join(repoDir, "apps", "weekly-sales", "app.yaml");
@@ -174,6 +180,16 @@ describe("a code run's changes that would ask", () => {
     });
     await t.agent.answer(MAYA, t.id, "write-call-1", [{ question: 0, picked: ["Allow"] }]);
     expect(await t.title()).toBe("Weekly revenue");
+    await t.close();
+  });
+
+  it("asks about one change in Approve all too", async () => {
+    const t = await started([rename], [], true, "all");
+    await eventually(() => {
+      expect(questionsIn(t.events).map(({ id }) => id)).toEqual(["write-call-1"]);
+    });
+    expect(await t.title()).toBe("Weekly sales");
+    expect(t.events.filter(({ type }) => type === "unasked")).toEqual([]);
     await t.close();
   });
 });

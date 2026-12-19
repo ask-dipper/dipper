@@ -376,9 +376,12 @@ function ActivityCards({ analyses, scripts }: Found): ReactNode {
   );
 }
 
-const UNASKED = "Ran without asking, because you asked for it";
+const UNASKED = "Ran without asking";
 
-/** The mark on a change Dipper made without asking first, since the person had asked for it. */
+/**
+ * The mark on a change Dipper made without asking first: the person had asked for it, or the
+ * conversation is in Approve all. The opened list says which.
+ */
 function Unasked(): ReactNode {
   return (
     <span title={UNASKED} className="inline-flex shrink-0 text-brand">

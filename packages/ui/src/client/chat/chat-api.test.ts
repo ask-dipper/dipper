@@ -66,6 +66,16 @@ it("patches the selected conversation to update thinking level", async () => {
   );
 });
 
+it("patches the selected conversation to change its approval mode", async () => {
+  const fetch = vi.fn(async () => Promise.resolve(Response.json({ ok: true, result: null })));
+  stubGlobal("fetch", fetch);
+  await chatApi.setApproval("chat-id", "all");
+  expect(fetch).toHaveBeenCalledWith(
+    "/api/chat/conversations/chat-id",
+    expect.objectContaining({ method: "PATCH", body: '{"approval":"all"}' }),
+  );
+});
+
 it("reads the chat's status once for everything that asks, and again after a failed read", async () => {
   // This module caches the first successful response for the life of the page.
   Reflect.deleteProperty(require.cache, require.resolve("./chat-api.ts"));
