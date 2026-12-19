@@ -30,7 +30,7 @@ import {
 
 export type { Message } from "../page-chat.ts";
 
-export interface OutgoingMessage extends Message {
+interface OutgoingMessage extends Message {
   readonly page?: PageContext;
   /** Sending again with the same ID sends nothing twice. */
   readonly requestId: string;

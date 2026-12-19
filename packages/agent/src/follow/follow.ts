@@ -19,7 +19,7 @@ import { instructionIdFor } from "../conversations/turn-instruction.ts";
 const context = BACKGROUND_CONTEXT;
 
 /** Turns Dipper starts in a row, with no message from the person, before it only adds the line. */
-export const QUIET_TURNS = 5;
+const QUIET_TURNS = 5;
 
 /** A command call as the agent ran it, and what came back. */
 export interface Ran {

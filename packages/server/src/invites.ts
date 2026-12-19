@@ -8,7 +8,7 @@ import { linkCap } from "./limits.ts";
 const HOUR_MS = 60 * 60 * 1000;
 
 /** The invite email, as plain text. */
-export function inviteMail({ to, from }: Invite, baseUrl: string): Mail {
+function inviteMail({ to, from }: Invite, baseUrl: string): Mail {
   const link = new URL("/", baseUrl);
   link.searchParams.set("email", to);
   return {

@@ -289,7 +289,7 @@ function buildViewReach(
 }
 
 /** Computes directed join reachability and view field origins from parsed cubes and view YAML files. */
-export function buildModelReach(
+function buildModelReach(
   cubes: readonly ModelCube[],
   viewFiles: readonly { readonly text: string }[],
 ): ModelReach {

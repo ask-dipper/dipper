@@ -33,7 +33,7 @@ export interface SkillsFolder {
 }
 
 /** Reads and checks every skill in the repo's folder. An empty result when it has no skills folder. */
-export async function readSkillsFolder(repoDir: string): Promise<SkillsFolder> {
+async function readSkillsFolder(repoDir: string): Promise<SkillsFolder> {
   const root = join(repoDir, SKILLS_DIR);
   const entries = await readdir(root, { withFileTypes: true }).catch(ifMissing<Dirent[]>([]));
   const folders = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);

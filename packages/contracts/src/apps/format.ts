@@ -248,7 +248,7 @@ const STAMP = new Intl.DateTimeFormat(LOCALE, {
  * One date and time, such as 2026-11-22T10:29:50.000, as Nov 22, 2026, 10:29 AM, on the clock it
  * is written in. A value with no time of day, or at midnight, as a day alone has, is the day.
  */
-export function formatStamp(value: string): string {
+function formatStamp(value: string): string {
   const clock = value.slice(11, 19);
   if (clock === "" || clock === "00:00:00") {
     return /^\d{4}-\d{2}-\d{2}/.test(value) ? formatDay(value.slice(0, 10)) : value;

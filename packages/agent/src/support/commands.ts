@@ -28,7 +28,7 @@ export interface Workspace {
   readonly post: (name: string, input: object, options?: CommandOptions) => Promise<unknown>;
 }
 
-export const supportCommands = commandsOn({ name: "chat" });
+const supportCommands = commandsOn({ name: "chat" });
 const byName = new Map(supportCommands.map((command) => [command.name, command]));
 
 function refused(code: string, message: string): Envelope {

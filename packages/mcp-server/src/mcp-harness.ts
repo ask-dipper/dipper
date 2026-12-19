@@ -5,7 +5,7 @@ import type { Config, Stores } from "@dipper/core";
 import { mcpHandler } from "./handler.ts";
 
 /** Stands in for the view's HTML, which the UI package builds. */
-export const VIEW_HTML = "<!doctype html><title>Dipper</title>";
+const VIEW_HTML = "<!doctype html><title>Dipper</title>";
 
 const servers: Server[] = [];
 

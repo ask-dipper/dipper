@@ -121,7 +121,7 @@ interface ResolvedTool extends CommandTool {
  * The tools with their commands, which throws on a command the MCP server doesn't offer. It runs
  * when the module loads, so a wrong name fails every test that imports it, not each request.
  */
-export function commandTools(table: readonly CommandTool[] = COMMAND_TOOLS): ResolvedTool[] {
+function commandTools(table: readonly CommandTool[] = COMMAND_TOOLS): ResolvedTool[] {
   return table.map((entry) => {
     const command = offered.find(({ name }) => name === entry.command);
     if (command === undefined) {

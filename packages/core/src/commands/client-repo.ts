@@ -34,7 +34,7 @@ layout:
 `;
 
 /** The instant every command in these tests runs at. */
-export const NOW = "2026-11-18T14:00:00.000Z";
+const NOW = "2026-11-18T14:00:00.000Z";
 
 /** Who commits what a test sets up. */
 const SETUP = ["-c", "user.name=Setup", "-c", "user.email=setup@acme.com"];
@@ -127,25 +127,6 @@ export function contextIn(repoDir: string, email: string, cube: CubeConnection):
     repoDir,
     now: () => new Date(NOW),
   });
-}
-
-/** Dipper's support account, which ACCESS leaves out, running a command from the CLI. */
-export function supportContext(repoDir: string, cube: CubeConnection): Context {
-  const access = ACCESS.replace(
-    "\ngroups:",
-    "\n  - { email: support@dipper.dev, role: developer, support: true }\ngroups:",
-  );
-  return testContext({
-    person: findPerson(access, "support@dipper.dev"),
-    cube,
-    repoDir,
-    now: () => new Date(NOW),
-  });
-}
-
-/** The text of the sales app's file. */
-export async function fileIn(repoDir: string): Promise<string> {
-  return readFile(join(repoDir, "apps", "sales", "app.yaml"), "utf8");
 }
 
 /** Each commit's author and message, newest first. */

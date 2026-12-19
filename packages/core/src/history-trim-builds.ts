@@ -16,7 +16,7 @@ interface Dependencies extends TrimBuilds {
   readonly contextOf: (email: string) => Promise<Context | undefined>;
 }
 
-export function reconcileTrimBuilds({ contextOf, ...builds }: Dependencies): TrimBuildPass {
+function reconcileTrimBuilds({ contextOf, ...builds }: Dependencies): TrimBuildPass {
   return trimBuildPass(builds, async (apply, signal) => {
     const context = await contextOf(apply.startedBy);
     if (context === undefined) {

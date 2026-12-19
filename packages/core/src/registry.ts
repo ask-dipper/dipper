@@ -51,13 +51,7 @@ import { appHistory, appPublish, appRestoreVersion } from "./commands/app-publis
 import { appFilters } from "./commands/app-filters.ts";
 import { appGet, appList } from "./commands/apps.ts";
 import { calendarGet } from "./commands/calendar.ts";
-import {
-  type CatalogContext,
-  availableCommands,
-  catalogCommands,
-  commandGroups,
-  commandLines,
-} from "./commands/catalog.ts";
+import { type CatalogContext, availableCommands, catalogCommands } from "./commands/catalog.ts";
 import { codeRun } from "./commands/code.ts";
 import { contextGet, contextPublish } from "./commands/context.ts";
 import {
@@ -362,16 +356,6 @@ export const commands: readonly Command[] = [
   ...catalogCommands(() => commands),
   codeRun({ run: runCommand, find: (name) => byName.get(name) }),
 ];
-
-/** Each command group the person can use from the context's surface, with one line about it. */
-export function listGroups(context: Context): { group: string; about: string }[] {
-  return commandGroups(commands, context);
-}
-
-/** Every command the person can run from the context's surface, with one line about it. */
-export function listCommands(context: CatalogContext): { name: string; about: string }[] {
-  return commandLines(commands, context);
-}
 
 /** Index commands once, so a name always describes the command that runs. */
 export function commandIndex(registered: readonly Command[]): ReadonlyMap<string, Command> {

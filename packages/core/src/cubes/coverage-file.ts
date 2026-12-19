@@ -9,7 +9,7 @@ import { repoText } from "../repo/files.ts";
 import { readModel } from "../model/model.ts";
 
 /** Where the coverage cube goes. */
-export const COVERAGE_FILE = "model/cubes/coverage.yml";
+const COVERAGE_FILE = "model/cubes/coverage.yml";
 
 /** The cube's name, which a cube's sources are looked up in unless it names another. */
 const COVERAGE = "coverage";

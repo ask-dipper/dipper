@@ -10,7 +10,7 @@ import {
 } from "@dipper/core";
 
 /** How often the CLI reads a run it waits on, as the chat does. */
-export const WAIT_EVERY_MS = 15_000;
+const WAIT_EVERY_MS = 15_000;
 
 /** How the CLI waits between reads and says what it waits on. Tests pass a pause that returns. */
 export interface Waiting {

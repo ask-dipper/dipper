@@ -35,7 +35,7 @@ export async function runQuery(
 /**
  * The query's rows alone. Use runQuery to pair them with their coverage.
  */
-export async function queryRows(input: QueryInput, context: Context): Promise<QueryResult> {
+async function queryRows(input: QueryInput, context: Context): Promise<QueryResult> {
   const { sql, total, ...query } = input;
   const counted = total === true ? { total } : {};
   if (!hasCompare(query)) {

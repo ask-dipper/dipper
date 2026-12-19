@@ -9,8 +9,6 @@ import type { ThinkingOptions } from "../browser.ts";
 import { ThinkingLevelRefused } from "../errors.ts";
 import { InfoDoc, type RoutingRecord } from "./docs.ts";
 
-export { ThinkingLevelRefused };
-
 const context = BACKGROUND_CONTEXT;
 
 /** The thinking levels the model supports, or `["off"]` when the model isn't in pi-ai's catalog. */

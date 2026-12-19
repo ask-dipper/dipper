@@ -15,7 +15,7 @@ import { PLAN } from "../command-runtime/command-names.ts";
 const FEWEST = 3;
 
 /** When to plan and how to keep a plan true, which the AI model reads with the tool. */
-export const PLAN_DESCRIPTION = `Show a checklist for jobs of ${String(FEWEST)}+ steps (pipelines, long analyses, multi-app work), never a single question, chart or change. Send all steps before starting and on each status change; don't repeat them in prose. Name outcomes plainly. At most one step runs; use waiting for user input. Attach the run ID for a single load, build or check. Dipper tracks it; never mark it done yourself. Only active runs can stay running after your turn. Mark failures failed, leave later steps pending and explain what to do next. On resuming, refresh the same plan from Dipper, not memory.`;
+const PLAN_DESCRIPTION = `Show a checklist for jobs of ${String(FEWEST)}+ steps (pipelines, long analyses, multi-app work), never a single question, chart or change. Send all steps before starting and on each status change; don't repeat them in prose. Name outcomes plainly. At most one step runs; use waiting for user input. Attach the run ID for a single load, build or check. Dipper tracks it; never mark it done yourself. Only active runs can stay running after your turn. Mark failures failed, leave later steps pending and explain what to do next. On resuming, refresh the same plan from Dipper, not memory.`;
 
 const PlanInput = Type.Object(
   {

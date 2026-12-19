@@ -111,7 +111,7 @@ export function cookiesOf(reply: Reply): string {
 }
 
 /** Asks for a link for this email, and returns the path the link opens, if one was sent. */
-export async function askForLink(started: Started, email: string): Promise<string | undefined> {
+async function askForLink(started: Started, email: string): Promise<string | undefined> {
   const reply = await call(started.port, "/api/auth/sign-in/magic-link", {
     email,
     callbackURL: "/apps/weekly-sales",

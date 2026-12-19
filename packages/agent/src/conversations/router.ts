@@ -31,7 +31,7 @@ export interface RouteInput {
   readonly role?: string;
 }
 
-export interface RouteDecision {
+interface RouteDecision {
   readonly model?: ModelRef;
   readonly record: RoutingRecord;
 }
@@ -66,7 +66,7 @@ function shouldFallbackToPrimary(trimmed: string, input: RouteInput): boolean {
 }
 
 /** Decides whether Turn 1 stays on the primary model or routes to the fast model. Never throws. */
-export async function routeTurnOne(
+async function routeTurnOne(
   config: ModelRouterConfig,
   input: RouteInput,
   signal?: AbortSignal,

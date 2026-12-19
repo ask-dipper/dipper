@@ -70,7 +70,7 @@ export interface DatabaseOptions {
  * Stores over the database. Rejects if it can't be reached, or is behind the code and isn't to
  * update it, or can't update it, having let go of the database.
  */
-export async function sqlStores(
+async function sqlStores(
   sql: Sql & { readonly close: () => Promise<void> },
   report: Report,
   { makeTables = false }: DatabaseOptions = {},

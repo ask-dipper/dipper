@@ -75,7 +75,6 @@
     "@dipper/server": "workspace:*",
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@oxlint/plugins": "1.94.0",
-    "@sinonjs/fake-timers": "15.5.0",
     "@types/node": "24.19.2",
     "@univerjs/core": "1.6.3",
     "@univerjs/engine-formula": "1.6.3",

@@ -70,7 +70,7 @@ function pagePolicy(index: string): string {
  * client runs. The pages hold no client data, so reading them needs no sign-in. An address
  * the site doesn't have is not found, instead of opening the app.
  */
-export function mountDocs(app: Express, dist: string): void {
+function mountDocs(app: Express, dist: string): void {
   const policy = [
     "default-src 'none'",
     "base-uri 'none'",
@@ -119,7 +119,7 @@ function builtFiles(
 }
 
 /** The released web build, including pages reached by following a link directly. */
-export function mountBuild(app: Express, dist: string): void {
+function mountBuild(app: Express, dist: string): void {
   const encoded = {
     br: builtFiles(resolve(dist, ".br"), { encoding: "br" }),
     gzip: builtFiles(resolve(dist, ".gzip"), { encoding: "gzip" }),

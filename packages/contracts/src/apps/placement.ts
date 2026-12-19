@@ -75,7 +75,7 @@ function settle(settled: readonly Block[], block: Block): Block {
  * The blocks with `moved` at its place: every block it lands on moves below it, and so on down
  * the page in reading order. Blocks only move down.
  */
-export function pushDown(blocks: readonly Block[], moved: Block): Block[] {
+function pushDown(blocks: readonly Block[], moved: Block): Block[] {
   const settled: Block[] = [moved];
   for (const block of blocks.filter(({ id }) => id !== moved.id).toSorted(byPosition)) {
     settled.push(settle(settled, block));

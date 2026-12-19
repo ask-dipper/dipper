@@ -2,7 +2,6 @@
 // dbt project beside the model, and the drafts the tests start from.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { FakeCube } from "../cube/fake.ts";
 import { copyOfRepo } from "../commands/client-repo.ts";
 import { git } from "../repo/git.ts";
 import { repoWithModel } from "./metric-repo.ts";
@@ -55,99 +54,4 @@ async function buildRepoWithMarts(): Promise<string> {
   const who = ["-c", "user.name=Setup", "-c", "user.email=setup@acme.com"];
   await git(repoDir, [...who, "commit", "--quiet", "--message=Add marts"]);
   return repoDir;
-}
-
-/** A cube on the refunds mart, for finance. */
-export const REFUNDS = {
-  mart: "fct_refunds",
-  title: "Refunds",
-  description: "One row per refund.",
-  date: "refunded_at",
-  sources: ["shopify.refunds"],
-  dimensions: [
-    { column: "refunded_at", title: "Refunded at", type: "time" },
-    { column: "reason", title: "Reason", description: "Why it was refunded.", type: "string" },
-  ],
-  metrics: [
-    {
-      title: "Refund count",
-      description: "Refunds processed.",
-      type: "count",
-      format: "number",
-      better: "lower",
-    },
-    {
-      title: "Refunded amount",
-      description: "The money given back.",
-      type: "sum",
-      sql: "amount",
-      format: "currency",
-      better: "lower",
-      aliases: ["refunds"],
-    },
-  ],
-  groups: ["finance"],
-};
-
-/** A cube on the sales days mart, by its date column, for everyone. */
-export const SALES_DAYS = {
-  mart: "rpt_sales_days",
-  title: "Sales days",
-  description: "One row per calendar day and market.",
-  primary_key: ["calendar_date", "market"],
-  date: "calendar_date",
-  dimensions: [
-    { column: "calendar_date", title: "Calendar date", type: "time" },
-    { column: "market", title: "Market", type: "string" },
-  ],
-  metrics: [
-    {
-      title: "Day revenue",
-      description: "Revenue on the day.",
-      type: "sum",
-      sql: "revenue",
-      format: "currency",
-      better: "higher",
-    },
-  ],
-  groups: ["everyone"],
-};
-
-/** A cube on the events mart, whose key dbt doesn't test. */
-export const EVENTS = {
-  mart: "fct_events",
-  title: "Events",
-  description: "One row per event.",
-  primary_key: "event_id",
-  dimensions: [],
-  metrics: [
-    {
-      title: "Event count",
-      description: "Events.",
-      type: "count",
-      format: "number",
-      better: "higher",
-    },
-  ],
-  groups: ["everyone"],
-};
-
-/** Cube, once it can run these measures for the group: one reply with a number for each. */
-export function cubeAnswers(fake: FakeCube, group: string, numbers: Record<string, number>): void {
-  const names = Object.keys(numbers);
-  const known = fake.members.get(group) ?? [];
-  fake.members.set(group, [
-    ...known,
-    ...names
-      .filter((name) => !known.some((member) => member.name === name))
-      .map((name) => ({ name, kind: "measure" as const })),
-  ]);
-  fake.replies.push({
-    annotation: {
-      measures: Object.fromEntries(names.map((name) => [name, { title: name, type: "number" }])),
-      dimensions: {},
-      timeDimensions: {},
-    },
-    data: [numbers],
-  });
 }

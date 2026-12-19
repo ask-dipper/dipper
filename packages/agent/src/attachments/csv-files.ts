@@ -9,8 +9,6 @@ import { BASE64 } from "./images.ts";
 import { dipperNote } from "../content/notes.ts";
 import { FileRefused } from "../errors.ts";
 
-export { FileRefused };
-
 /** A checked file: the name it was attached with, its size, its text, and its rows. */
 export interface CheckedFile {
   readonly name: string;

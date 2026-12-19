@@ -3,8 +3,7 @@
 // keeps the same browser API. dependency-cruiser.config.js enforces the Node-free boundary.
 export { DynamicSummaryResult } from "./apps/summary-result.ts";
 export { CommandEnvelope } from "./command-envelope.ts";
-export { Audience, audienceText, onlyMe } from "./library/share-schema.ts";
-export { SkillDetail } from "./skills/personal-schema.ts";
+export { Audience, audienceText } from "./library/share-schema.ts";
 export { searchDocs } from "./guide/search.ts";
 export { Overview as ContextOverview, Wording as ContextWording } from "./notes/overview-schema.ts";
 export {
@@ -406,7 +405,7 @@ export {
   styleOf,
   type Formats,
 } from "@dipper/contracts";
-export { says, saysQuoted, VALUE_TAG } from "./chat/number-tags.ts";
+export { saysQuoted, VALUE_TAG } from "./chat/number-tags.ts";
 export { ThinkingLevel } from "./chat/thinking.ts";
 export { parseCsv, SEED_FILE_CAP } from "./dbt/seed-csv.ts";
 export {

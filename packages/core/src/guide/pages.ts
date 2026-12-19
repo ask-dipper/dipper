@@ -35,7 +35,7 @@ export interface GuidePage {
 const SPLIT = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\S]*)$/;
 
 /** A page from its file's text. Throws for a file that isn't a page, which the tests prevent. */
-export function guidePage(name: string, file: string): GuidePage {
+function guidePage(name: string, file: string): GuidePage {
   const [, yaml = "", body = ""] = SPLIT.exec(file) ?? [];
   const checked = checkYaml(FrontMatter, yaml);
   if ("problems" in checked) {

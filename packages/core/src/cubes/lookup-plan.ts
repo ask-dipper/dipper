@@ -91,7 +91,7 @@ const SAME_TYPE: Readonly<Record<string, string>> = {
 };
 
 /** A type as one spelling, so varchar and text, or int and integer, read alike. */
-export function typeKey(type: string): string {
+function typeKey(type: string): string {
   const spaced = lower(type)
     .trim()
     .replace(/\s+/g, " ")

@@ -181,7 +181,7 @@ export function speedConversations(
  * itself before it starts, and the provider call takes the decision, so a request that fails or is
  * aborted in between leaves nothing that a later request could inherit.
  */
-export function requestSpeeds(): {
+function requestSpeeds(): {
   readonly decide: (session: string, speed: Speed) => void;
   readonly take: (session: string | undefined) => Speed;
 } {

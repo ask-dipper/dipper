@@ -407,8 +407,3 @@ export const RULES: readonly Rule[] = [
 
 /** A rule's text, its lines in order. */
 export const ruleText = (rule: Rule): string => rule.lines.map(lineText).join("\n");
-
-/** The rules section's text: every rule, a blank line between each. */
-export function rules(): string {
-  return RULES.map(ruleText).join("\n\n");
-}

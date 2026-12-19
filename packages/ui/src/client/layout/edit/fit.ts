@@ -17,7 +17,7 @@ function contentHeight(scroller: Element): number | undefined {
 }
 
 /** A card height in pixels as rows, rounded up to the two-row step the page resizes by. */
-export function rowsFor(pixels: number, min: Size): number {
+function rowsFor(pixels: number, min: Size): number {
   const rows = Math.ceil((pixels + GAP_PX) / ROW_PX / 2) * 2;
   return Math.min(Math.max(rows, min.h), TALLEST_FIT, MAX_HEIGHT);
 }
