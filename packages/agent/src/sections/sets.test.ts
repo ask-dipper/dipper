@@ -85,4 +85,14 @@ describe("the sets", () => {
       "Only the person decides what is published, removed, renamed, or shared.",
     );
   });
+
+  it("includes custom apps creation, safety, and live table query guidance in the apps set", () => {
+    const apps = setRules("apps");
+    expect(apps).toContain("app.custom.create");
+    expect(apps).toContain("app.custom.check");
+    expect(apps).toContain("app.table.find");
+    expect(apps).toContain("Dipper tokens are optional");
+    expect(shortRules("apps")).toContain("Building a custom app:");
+    expect(shortRules("apps")).toContain("app.table.find");
+  });
 });
