@@ -220,16 +220,13 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
 ]);
 
 /** The command's own wording for this input, or undefined for the plain write question. */
-export function wordingOf(name: string, input: unknown, shown?: WritePreview): Wording | undefined {
+function wordingOf(name: string, input: unknown, shown?: WritePreview): Wording | undefined {
   const worded = WORDINGS.get(name);
   const schema = commandDefinition(name)?.input;
   return worded === undefined || schema === undefined || !Value.Check(schema, input)
     ? undefined
     : worded(input, shown);
 }
-
-/** The commands with words of their own, for the test that each still exists. */
-export const WORDED = [...WORDINGS.keys()];
 
 const SEVERAL_SETTINGS = "Change the settings of";
 

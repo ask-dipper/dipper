@@ -75,9 +75,9 @@ export interface ScatterData {
   readonly note?: string | undefined;
 }
 
-export const MAX_POINTS = 2_000;
+const MAX_POINTS = 2_000;
 /** The most groups a plot colors apart. Past it, as with one point per state, every point takes one color. */
-export const MAX_GROUPS = CHART_SERIES_LIMIT;
+const MAX_GROUPS = CHART_SERIES_LIMIT;
 
 interface Point {
   readonly row: Row;

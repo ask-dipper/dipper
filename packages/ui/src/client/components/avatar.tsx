@@ -9,7 +9,7 @@ const WORD_BREAK = /[^\p{L}\p{N}]+/u;
  * Up to two letters: from the name when there is one ("Sam Lee" is "SL"), else from the email
  * before the @ ("sam.lee@acme.com" is "SL").
  */
-export function initialsOf(email: string | null, name?: string): string {
+function initialsOf(email: string | null, name?: string): string {
   const source = name === undefined || name.trim() === "" ? email?.split("@")[0] : name;
   const words = (source ?? "").split(WORD_BREAK);
   const letters = words.flatMap((word) => Array.from(word).slice(0, 1));

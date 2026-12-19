@@ -14,7 +14,7 @@ export interface Ids {
 type Listed = Pick<AppSummary, "id" | "title" | "archived">;
 
 /** The titles of the person's pinned and recent apps, or of every app when they have neither. */
-export function appsToOpen(apps: readonly Listed[], { pinned, recent }: Ids): readonly string[] {
+function appsToOpen(apps: readonly Listed[], { pinned, recent }: Ids): readonly string[] {
   const live = apps.filter(({ archived }) => archived === undefined);
   const own = new Set([...pinned, ...recent]);
   const known = live.filter(({ id }) => own.has(id));

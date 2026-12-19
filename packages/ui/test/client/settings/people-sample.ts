@@ -1,7 +1,7 @@
 // Made-up Acme people, groups, and scopes, as access.list returns them, for tests and stories.
 import type { AccessList, PersonInfo } from "@dipper/core/browser";
 
-export const SAM: PersonInfo = {
+const SAM: PersonInfo = {
   email: "sam@acme.com",
   role: "viewer",
   admin: false,

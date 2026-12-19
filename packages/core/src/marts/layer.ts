@@ -42,7 +42,7 @@ const ConfigFile = Type.Object({ dbt_layers: Type.Optional(DbtLayersSettings) })
 export type LayerFolders = Readonly<Record<Layer, readonly (readonly string[])[]>>;
 
 /** dbt's own layout, for a client that names no folders. */
-export const DEFAULT_FOLDERS: LayerFolders = {
+const DEFAULT_FOLDERS: LayerFolders = {
   staging: [["staging"]],
   intermediate: [["intermediate"]],
   mart: [["marts"]],

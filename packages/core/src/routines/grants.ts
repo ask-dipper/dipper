@@ -16,7 +16,7 @@ type DeriveTarget = (input: unknown) => RoutineGrantTarget | undefined;
 type MatchTarget = (grantedTarget: string, input: unknown) => boolean;
 
 /** How a command behaves for standing routine permissions: never, or scoped to one target. */
-export type RoutineGrantPolicy =
+type RoutineGrantPolicy =
   | { readonly allow: "never" }
   | {
       readonly allow: "target";
@@ -242,7 +242,7 @@ function sourceTableAddTarget(input: unknown): RoutineGrantTarget | undefined {
  * Exhaustive grantability classification for web.read and every command whose asksFirst check can
  * return true. Enforced against the full registry by grants.test.ts.
  */
-export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> = {
+const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> = {
   "web.read": { allow: "target", derive: webReadTarget, match: webReadMatches },
   "app.add_answer": NEVER,
   "app.summary": NEVER,

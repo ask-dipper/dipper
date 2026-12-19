@@ -6,41 +6,6 @@ import { createServer } from "node:http";
 type FakeReply =
   { readonly status?: number; readonly body: unknown } | { readonly text: string } | "silent";
 
-/** A listing as Dagster answers LIST, recorded in dagster/fixtures. */
-interface Listing {
-  readonly data: {
-    readonly repositoriesOrError: {
-      readonly nodes: readonly {
-        readonly name: string;
-        readonly location: { readonly name: string };
-        readonly pipelines: readonly { readonly name: string; readonly tags: readonly unknown[] }[];
-      }[];
-    };
-  };
-}
-
-/**
- * Dagster's replies to NAMES and then ONE_JOB for one job of a recorded listing: the jobs' names
- * and tags with the repository's partition sets, then that job as the listing has it, as Dagster
- * 1.13.28 answers both.
- */
-export function jobReplies(listing: Listing, name: string): FakeReply[] {
-  const nodes = listing.data.repositoriesOrError.nodes;
-  const names = nodes.map((repository) => ({
-    ...repository,
-    pipelines: repository.pipelines.map((job) => ({ name: job.name, tags: job.tags })),
-  }));
-  const job = nodes
-    .flatMap((repository) => repository.pipelines)
-    .find((each) => each.name === name);
-  return [
-    {
-      body: { data: { repositoriesOrError: { __typename: "RepositoryConnection", nodes: names } } },
-    },
-    { body: { data: { pipelineOrError: { __typename: "Pipeline", ...job } } } },
-  ];
-}
-
 export interface FakeDagster {
   /** The webserver's address, as DIPPER_DAGSTER_URL names it. */
   readonly url: string;

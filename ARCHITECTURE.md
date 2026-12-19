@@ -416,9 +416,8 @@ Node's string limit. Follow `sendDataset` in [commands.ts](packages/server/src/c
 to `downloadDataset` in the registry. It shares `call` and `checkedCall` with ordinary commands
 and streams the [export.dataset](packages/core/src/commands/datasets.ts) result in pieces.
 
-For a complete example, follow `load.start` into [loads.ts](packages/core/src/commands/loads.ts)
-and [its tests](packages/core/src/commands/loads.test.ts). To trace a versioned draft through
-publication, start with the kinds in [draft.ts](packages/core/src/commands/draft.ts) and their
+For a complete example, follow `load.start` into [loads.ts](packages/core/src/commands/loads.ts).
+To trace a versioned draft through publication, start with the kinds in [draft.ts](packages/core/src/commands/draft.ts) and their
 [shared steps](packages/core/src/drafts/kind.ts). [Acme](fixtures/client/context.md) is the
 example client in `fixtures/client`.
 

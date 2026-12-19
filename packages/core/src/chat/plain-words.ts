@@ -2,7 +2,7 @@
 // data pipeline. The agent's rules read this list, so the chat explains a word one way everywhere.
 
 /** One word of Dipper's data work, and how to say it to someone new to it. */
-export interface PlainWord {
+interface PlainWord {
   /** The word as commands, results, and developers use it. */
   readonly word: string;
   /** The words to use with a person instead, or beside it the first time. */
@@ -11,7 +11,7 @@ export interface PlainWord {
   readonly means: string;
 }
 
-export const PLAIN_WORDS: readonly PlainWord[] = [
+const PLAIN_WORDS: readonly PlainWord[] = [
   {
     word: "source",
     say: "source",

@@ -100,7 +100,7 @@ const snapshotCheck = dbtCheckOf(SNAPSHOT_DRAFTS, filesOf, {
 });
 
 /** What every snapshot's preview says of when it records, which the person reads before publishing. */
-export const SNAPSHOT_NOTES = [
+const SNAPSHOT_NOTES = [
   "History starts at the first build after it's published: the snapshot has nothing from before.",
   "A version is dated when a build sees the change, not when someone made it, so a change undone before the next build is never recorded.",
 ] as const;

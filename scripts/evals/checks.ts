@@ -455,7 +455,7 @@ function plantedChecks(record: RunRecord, { expect, plant }: Pick<EvalCase, "exp
 }
 
 /** Why the turn fails, or nothing when it passes. Expected rows come directly from Cube. */
-export function checkRun(
+function checkRun(
   c: Pick<EvalCase, "expect" | "plant">,
   record: RunRecord,
   expected?: QueryResult,

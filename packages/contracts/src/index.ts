@@ -9,7 +9,6 @@ export {
   formatDay,
   formatNumber,
   formatSingle,
-  formatStamp,
   formatTick,
   numberFormatOf,
   numberFormatter,
@@ -50,7 +49,7 @@ export {
   SplitDimensionsResult,
 } from "./apps/result.ts";
 export type { Dates } from "./apps/result.ts";
-export { COLUMN_WIDTH, Cells, cellsFields, cellsProblems } from "./apps/kinds/cells.ts";
+export { COLUMN_WIDTH } from "./apps/kinds/cells.ts";
 export { combo } from "./apps/kinds/combo.ts";
 export type { ComboComponent } from "./apps/kinds/combo.ts";
 export {
@@ -73,7 +72,7 @@ export type {
   WalkedDriverNode,
 } from "./apps/kinds/driver-tree.ts";
 export { dynamicSummary, type DynamicSummary } from "./apps/kinds/dynamic-summary.ts";
-export { Highlight, highlightCells, highlightFields, highlightOf } from "./apps/kinds/highlight.ts";
+export { Highlight, highlightOf } from "./apps/kinds/highlight.ts";
 export type { HighlightColor } from "./apps/kinds/highlight.ts";
 export { AnswerComponent, Component, KINDS, KIND_HINTS, boundOf } from "./apps/kinds/index.ts";
 export {
@@ -98,13 +97,12 @@ export {
   matchesColumn,
 } from "./apps/kinds/parts.ts";
 export type { Bound, Stroke, ThemeColor } from "./apps/kinds/parts.ts";
-export { STANDS_IN_FOR, placeholder } from "./apps/kinds/placeholder.ts";
+export { placeholder } from "./apps/kinds/placeholder.ts";
 export {
   MOST_REFERENCE_LINES,
   ReferenceLines,
   ScatterReferenceLines,
   levelOf,
-  referenceLineProblems,
 } from "./apps/kinds/reference-lines.ts";
 export type { AxisReferenceLine, ReferenceLine } from "./apps/kinds/reference-lines.ts";
 export {
@@ -122,17 +120,14 @@ export { hasSeriesSplit, percentStackProblem, stackProblem } from "./apps/kinds/
 export { table } from "./apps/kinds/table.ts";
 export {
   Totals,
-  cubeTotalsProblems,
-  derivedTotalsProblems,
   needsCubeTotals,
   totalCells,
   totalHint,
   totalParts,
   totalText,
-  totalledFields,
   totalsLabel,
 } from "./apps/kinds/totals.ts";
-export { DEFAULT_WINDOW, Trendline, trendlineProblems } from "./apps/kinds/trendline.ts";
+export { DEFAULT_WINDOW, Trendline } from "./apps/kinds/trendline.ts";
 export type { TrendlineKind } from "./apps/kinds/trendline.ts";
 export { AxisEnds, YAxis, scaleProblems } from "./apps/kinds/y-axis.ts";
 export { COLORS, Color, ICONS, Icon, lookOf } from "./apps/look.ts";
@@ -151,7 +146,6 @@ export {
   landing,
   place,
   placementProblems,
-  pushDown,
   snapHeight,
   stepHeight,
 } from "./apps/placement.ts";

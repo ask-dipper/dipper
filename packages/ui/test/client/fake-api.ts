@@ -121,7 +121,7 @@ export const never = async (): Promise<never> => new Promise<never>(() => undefi
 export const failing = (message: string, code?: string) => async (): Promise<never> =>
   Promise.reject(new ApiError(message, { code }));
 
-export const FAILED_MESSAGE = "Cube didn't answer within 2 minutes.";
+const FAILED_MESSAGE = "Cube didn't answer within 2 minutes.";
 const RESTRICTED_MESSAGE = "You can't query orders.cogs. It is hidden from your groups.";
 
 /** A result with these columns and no rows. */

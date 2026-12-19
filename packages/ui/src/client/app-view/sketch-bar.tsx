@@ -116,7 +116,7 @@ interface SketchBarProps {
   readonly inHeading?: boolean | undefined;
 }
 
-export function SketchBar(props: SketchBarProps): ReactNode {
+function SketchBar(props: SketchBarProps): ReactNode {
   const { app, gaps, promoteAll, edit, inHeading = false } = props;
   if (app.sketch !== true) {
     return null;

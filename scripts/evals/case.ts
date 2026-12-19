@@ -178,7 +178,7 @@ function expectOf(raw: Static<typeof ExpectFile>, file: string): Expect {
 }
 
 /** Reads one case from its file's text. Throws an error naming the file. */
-export function parseCase(file: string, text: string): EvalCase {
+function parseCase(file: string, text: string): EvalCase {
   const parsed = parseYaml(CaseFile, text, file);
   const { expect: raw, follow_up } = parsed;
   const expect = expectOf(raw, file);

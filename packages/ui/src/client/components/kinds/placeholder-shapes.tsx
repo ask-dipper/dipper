@@ -11,7 +11,7 @@ type PlaceholderComponent = Extract<Component, { placeholder: unknown }>;
 const UNNAMED = 6;
 
 /** Heights between 0.25 and 1, the same for the same id each time the page opens. */
-export function shapeOf(id: string, count: number): number[] {
+function shapeOf(id: string, count: number): number[] {
   let seed = Array.from({ length: id.length }, (_, i) => id.charCodeAt(i)).reduce(
     (hash, code) => (hash * 31 + code) >>> 0,
     7,

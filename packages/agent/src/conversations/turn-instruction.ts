@@ -110,7 +110,7 @@ async function newestInstruction(
 }
 
 /** The person's instruction for the newest turn, if it has one. */
-export async function instructionIn(conversation: Transcript): Promise<Instruction | undefined> {
+async function instructionIn(conversation: Transcript): Promise<Instruction | undefined> {
   return (await instructionsIn(conversation, 1))[0];
 }
 

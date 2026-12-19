@@ -50,7 +50,7 @@ interface FieldRole {
 }
 
 /** True when Cube refused the query because the requested members have no join path between them. */
-export function isJoinPathError(error: unknown): boolean {
+function isJoinPathError(error: unknown): boolean {
   return error instanceof CommandError && JOIN_PATH_ERROR.test(error.message);
 }
 

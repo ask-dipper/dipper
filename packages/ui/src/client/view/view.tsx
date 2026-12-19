@@ -25,7 +25,7 @@ import { showHostMode } from "../theme/mode.ts";
 import { QueryView } from "./query-view.tsx";
 
 /** The host, which also tells the model what the person sees. */
-export interface ViewHost extends Host {
+interface ViewHost extends Host {
   readonly updateModelContext: (params: {
     content: { type: "text"; text: string }[];
     structuredContent: Record<string, unknown>;
@@ -52,7 +52,7 @@ export function startView(element: HTMLElement): void {
 }
 
 /** What the view draws in its element as the host tells it what happened. */
-export interface ViewSteps {
+interface ViewSteps {
   /** Draws a tool's result. */
   readonly result: (reply: unknown) => void;
   /** Says the tool call was denied or cancelled, in place of the loading line. */
@@ -62,7 +62,7 @@ export interface ViewSteps {
 }
 
 /** Draws the loading line in the element, and returns what replaces it. */
-export function viewIn(element: HTMLElement, host: ViewHost): ViewSteps {
+function viewIn(element: HTMLElement, host: ViewHost): ViewSteps {
   const root = createRoot(element);
   root.render(<Loaded load={LOADING}>{() => null}</Loaded>);
   return {
@@ -101,7 +101,7 @@ function plainCalendar(): { readonly weekStart: Weekday; readonly timezone: stri
 const queryResponse = Compile(QueryResult);
 
 /** Draws a tool's reply: an app from get_app, or a query's rows. */
-export function ToolView({ reply, host }: { reply: unknown; host: ViewHost }): ReactNode {
+function ToolView({ reply, host }: { reply: unknown; host: ViewHost }): ReactNode {
   const api = useMemo(() => hostApi(host), [host]);
   const load = useLoad(
     useCallback(async () => {

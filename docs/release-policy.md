@@ -63,7 +63,7 @@ backwards, changes `VERSION`, clears the changelog or replaces the latest stable
 **Stable, at 09:47 UTC daily or by starting the workflow on main.** When `## Unreleased` has
 entries, even if the last push was days ago, the workflow:
 
-1. Runs all checks, every unit test with coverage, and every Python test.
+1. Runs all checks, every unit test, and every Python test.
 2. Once all of them pass, `scripts/release.ts` picks the next version from the entries, with the
    rules above, and moves them under `## <version>`, below a new, empty `## Unreleased`.
 3. Commits `VERSION` and `CHANGELOG.md` to `main` as "Release v<version>", tags that commit
@@ -71,7 +71,7 @@ entries, even if the last push was days ago, the workflow:
 
 A push does not cancel a stable run. If `main` moves during its checks, the next scheduled or
 manual run releases the changes together. With no pending entries there is no new version. The
-schedule still runs all unit tests with coverage if `main` changed in the past 25 hours.
+schedule still runs all unit tests if `main` changed in the past 25 hours.
 
 If a publishing job fails, re-run the failed jobs. When `VERSION` has a tag but no GitHub release,
 the next passing run on `main` also recovers the release from the tag's notes. Only the stable

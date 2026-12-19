@@ -8,7 +8,6 @@ import { vi } from "bun:test";
 import { ENCRYPTION, prepareSettings } from "./source-encryption.ts";
 import type { Context } from "../command.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
-import type { runCommand } from "../registry.ts";
 import { clientRepoWith, contextIn } from "../commands/client-repo.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
@@ -71,7 +70,7 @@ const BLOCKS = {
 };
 
 // A made-up slice of Pipelines' contract.json, in its shape.
-export const TEST_ORDER_WARNINGS = [
+const TEST_ORDER_WARNINGS = [
   "An earlier order and its details go even if the order was refunded in the retained period.",
   "Some returning customers will count as new. Order counts restart with retained history, and comparisons against removed years are no longer supported.",
 ];
@@ -288,26 +287,6 @@ async function contractFile(contract: object): Promise<{ folder: string; file: s
   return { folder, file };
 }
 
-export async function setTrimSources(
-  file: string,
-  sources: readonly string[] | Record<string, string>,
-  warnings: Record<string, readonly string[]> | undefined,
-): Promise<void> {
-  await writeFile(
-    file,
-    JSON.stringify({
-      ...CONTRACT,
-      drop_jobs: { jobs: { source_history_trim: { sources, warnings } } },
-    }),
-  );
-}
-
-/** A contract from a Pipelines that publishes no staging tables. */
-export async function contractWithoutStaging(): Promise<string> {
-  const { staging: _staging, ...rest } = CONTRACT;
-  return (await contractFile(rest)).file;
-}
-
 /**
  * Google Sheets' block as Pipelines publishes it: each tab under tables, by the table it loads
  * into, or, in an older Pipelines, in a list of sheets.
@@ -409,67 +388,6 @@ export async function contractWithSheets(listed = true, perTab = false): Promise
   return file;
 }
 
-/**
- * The contract with VeraCore added: a source with named connections whose staging tables Pipelines
- * builds once for every connection, so they are listed under the source's name.
- */
-export async function contractWithVeraCore(): Promise<string> {
-  const {
-    staging,
-    client_yaml: clientYaml,
-    startable_jobs: jobs,
-    secrets_folder: secrets,
-  } = CONTRACT;
-  const veracore: object = {
-    ...CONTRACT,
-    staging: {
-      ...staging,
-      by_source: {
-        ...staging.by_source,
-        veracore: {
-          stg_veracore__offers: [
-            { name: "connection", type: "varchar" },
-            { name: "offer_id", type: "varchar" },
-          ],
-        },
-      },
-    },
-    client_yaml: {
-      ...clientYaml,
-      lanes: { ...clientYaml.lanes, veracore: "daily" },
-      connectors: { ...clientYaml.connectors, veracore: "veracore" },
-      settings: {
-        ...clientYaml.settings,
-        sources: [...clientYaml.settings.sources, "veracore"],
-        "sources.veracore.<connection>": ["history_start", "schedule"],
-      },
-      blocks: {
-        ...BLOCKS,
-        "sources.veracore.<connection>": {
-          type: "object",
-          additionalProperties: false,
-          required: ["history_start"],
-          properties: { history_start: { type: "string" }, schedule: SCHEDULE },
-        },
-      },
-    },
-    startable_jobs: {
-      by_source: { ...jobs.by_source, veracore: { "veracore_<connection>_load": {} } },
-    },
-    secrets_folder: {
-      ...secrets,
-      files: { ...secrets.files, veracore: "veracore_<connection>.json" },
-    },
-  };
-  return (await contractFile(veracore)).file;
-}
-
-/** The contract as a Pipelines that names no connectors publishes it. */
-export function contractWithoutConnectors(): object {
-  const { connectors: _connectors, ...clientYaml } = CONTRACT.client_yaml;
-  return { ...CONTRACT, client_yaml: clientYaml };
-}
-
 /** A client can still have an older toolkit pinned while preparing the upgrade. */
 export async function withEncryption(encryption: unknown): Promise<string> {
   const secrets = { ...CONTRACT.secrets_folder, encryption };
@@ -501,8 +419,3 @@ export const KEY = {
   confirmed: { file: "klaviyo.json", hosts: ["a.klaviyo.com"] },
   values: { api_key: "pk_live_secret" },
 };
-
-/** A failed command's message, or "" for one that succeeded. */
-export function messageOf(result: Awaited<ReturnType<typeof runCommand>>): string {
-  return result.ok ? "" : result.error.message;
-}

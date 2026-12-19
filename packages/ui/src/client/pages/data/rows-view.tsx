@@ -53,7 +53,7 @@ export const columnsOf = (
   Object.entries(columns).map(([name, type]) => ({ name, type }));
 
 /** A warehouse value as the cell shows it: an empty one as a dash, and a nested one as its JSON. */
-export function cellOf(value: unknown): string {
+function cellOf(value: unknown): string {
   if (value === null || value === undefined || value === "") {
     return "–";
   }

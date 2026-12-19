@@ -74,7 +74,7 @@ function filterOf(name: string | null, editor: boolean): QuickFilter {
  * The view an address's query asks for. What a viewer can't see, and what the page doesn't know,
  * reads as every app. The archive and a hub have no filters or search.
  */
-export function viewOf(search: string, editor: boolean): LibraryView {
+function viewOf(search: string, editor: boolean): LibraryView {
   const params = new URLSearchParams(search);
   const place = placeOf(params, editor);
   if (place.kind === "archived" || place.kind === "hub") {

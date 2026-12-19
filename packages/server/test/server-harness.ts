@@ -11,7 +11,7 @@ import { startServer, type ServerOptions } from "../src/server.ts";
 export const repoDir = fileURLToPath(new URL("../../../fixtures/client", import.meta.url));
 
 /** The address of a Cube nothing answers at. */
-export const NO_CUBE_URL = "http://127.0.0.1:1/cubejs-api/v1";
+const NO_CUBE_URL = "http://127.0.0.1:1/cubejs-api/v1";
 
 /** Acme on this machine, with a Cube nothing answers at. `changes` replace or add settings. */
 export function testConfig(changes: Partial<Config> = {}): Config & { readonly webUrl: string } {

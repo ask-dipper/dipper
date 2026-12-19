@@ -8,13 +8,13 @@ import type { Context as PiContext } from "@earendil-works/chord/context";
 import { isShort, lineText, RULES, ruleText } from "./rules.ts";
 
 /** A set of commands, with the rules that go with them, which the prompt lists together. */
-export interface CommandSet {
+interface CommandSet {
   readonly name: string;
   /** The command groups it holds, by the prefix of their names, such as app. */
   readonly groups: readonly string[];
 }
 
-export const COMMAND_SETS: readonly CommandSet[] = [
+const COMMAND_SETS: readonly CommandSet[] = [
   {
     name: "query",
     groups: ["query"],
@@ -69,25 +69,6 @@ export const COMMAND_SETS: readonly CommandSet[] = [
   },
 ];
 
-/** Command groups listed in the shared prompt section rather than a dedicated command set. */
-export const SHARED_GROUPS: readonly string[] = [
-  "discover",
-  "dataset",
-  "export",
-  "calendar",
-  "home",
-  "token",
-  "feedback",
-  "freshness",
-  "warehouse",
-  "stack",
-  "docs",
-  "guide",
-  "usage",
-  "view",
-  "command",
-];
-
 /** Commands every conversation lists, though their group is in a set: reads most answers use. */
 const ALWAYS = new Set(["metric.list", "cube.list", "event.list"]);
 
@@ -117,7 +98,7 @@ export function setRules(set: string): string | undefined {
  * A set's rules in their short form, for the prompt: each rule's first line and the lines it marks
  * kept. Undefined when it has no rules. The rest comes on request (hooks/set-rules.ts).
  */
-export function shortRules(set: string): string | undefined {
+function shortRules(set: string): string | undefined {
   const texts = RULES.filter((rule) => rule.set === set).map((rule) =>
     rule.lines.filter(isShort).map(lineText).join("\n"),
   );

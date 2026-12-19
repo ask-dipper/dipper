@@ -19,13 +19,13 @@ export interface Said extends Exchanged {
 }
 
 /** The most typed messages the decision model reads, the newest among them. */
-export const MOST_MESSAGES = 8;
+const MOST_MESSAGES = 8;
 
 /** The most characters of each of an earlier message and the agent's words before it. */
-export const MOST_EARLIER_CHARACTERS = 4000;
+const MOST_EARLIER_CHARACTERS = 4000;
 
 /** The most characters of every message read and the agent's words before each, together. */
-export const MOST_CHARACTERS_TOGETHER = 16_000;
+const MOST_CHARACTERS_TOGETHER = 16_000;
 
 /** The words the agent showed the person in the entry, or undefined when it showed none. */
 function shownIn(entry: EntryRecord): string | undefined {

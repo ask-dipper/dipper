@@ -41,7 +41,7 @@ const NamesApp = Type.Object({ app: AppId });
  * person can't see, so its `app` is only what the caller typed, and recording it would keep that
  * text in the daily totals for the contract term.
  */
-export function touchedApp(input: unknown, ok: boolean): string | null {
+function touchedApp(input: unknown, ok: boolean): string | null {
   return ok && Value.Check(NamesApp, input) ? input.app : null;
 }
 

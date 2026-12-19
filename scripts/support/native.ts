@@ -10,7 +10,7 @@ import { supportSession } from "./window.ts";
 const LIMIT = 1024 * 1024;
 const invalid = () => new Error("Invalid native message.");
 
-export function packet(value: object): Buffer {
+function packet(value: object): Buffer {
   const json = Buffer.from(JSON.stringify(value));
   if (json.length > LIMIT) {
     throw invalid();
@@ -29,7 +29,7 @@ function parse(data: Buffer): unknown {
   }
 }
 
-export async function messages(pipe: Readable, accept: (record: unknown) => void): Promise<void> {
+async function messages(pipe: Readable, accept: (record: unknown) => void): Promise<void> {
   let data: Buffer = Buffer.alloc(0);
   for await (const chunk of pipe) {
     if (!Buffer.isBuffer(chunk)) {

@@ -12,7 +12,7 @@ import { filesNaming, renameInStores, type Rewritten } from "./model-uses.ts";
 import { applySplices, swap, type Splice } from "./model/write.ts";
 
 /** How a source rename updates Cube views that expose the renamed cube or member. */
-export interface ViewSourceRename {
+interface ViewSourceRename {
   readonly cube: string;
   readonly member?: string;
   readonly to: string;
@@ -134,10 +134,7 @@ function renameInPath(
 /**
  * The view files that must change in the source rename's commit, keeping each view's public names.
  */
-export async function renameViewSources(
-  repoDir: string,
-  rename: ViewSourceRename,
-): Promise<Rewritten[]> {
+async function renameViewSources(repoDir: string, rename: ViewSourceRename): Promise<Rewritten[]> {
   const rest = rename.rest ?? ((text: string) => text);
   return (await modelFiles(repoDir, VIEWS_DIR)).flatMap(({ file, text: before }) => {
     const splices = pathsOf(before).flatMap((path) => renameInPath(before, path, rename));

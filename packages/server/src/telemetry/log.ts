@@ -12,7 +12,7 @@ type Level = "info" | "warn" | "error";
 type Fields = Readonly<Record<string, string | number | boolean>>;
 
 /** One line: the event's name, and its fields with the request's ID among them. */
-export interface LogLine {
+interface LogLine {
   readonly level: Level;
   readonly event: string;
   readonly fields: Fields;
@@ -37,24 +37,10 @@ function writeLine(line: LogLine): void {
 }
 
 /** Every destination receives the same structured line. No exception object leaves the caller. */
-export type LogSink = (line: LogLine) => void;
+type LogSink = (line: LogLine) => void;
 
 /** Where lines go. The container's output is always first. */
 const sinks: LogSink[] = [writeLine];
-
-/** Also sends every later line to `sink`. Returns how to stop. */
-export function addLogSink(sink: LogSink): () => void {
-  const entry: LogSink = (line) => {
-    sink(line);
-  };
-  sinks.push(entry);
-  return () => {
-    const index = sinks.indexOf(entry);
-    if (index !== -1) {
-      sinks.splice(index, 1);
-    }
-  };
-}
 
 /** Logs that `event` happened, with fields that hold no one's data. */
 export function log(level: Level, event: string, fields: Fields = {}): void {

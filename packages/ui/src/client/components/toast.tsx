@@ -4,7 +4,7 @@ import { CheckIcon } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 /** How long a toast stays, unless it is told otherwise. */
-export const TOAST_MS = 4000;
+const TOAST_MS = 4000;
 
 /** Only confirmed actions get a check; warnings and errors use the same toast. */
 export type ShowToast = (text: string, options?: { ms?: number; success?: boolean }) => void;

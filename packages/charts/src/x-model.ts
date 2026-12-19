@@ -43,7 +43,7 @@ export interface CategoryX extends Placed {
 export type XModel = TimeX | NumberX | CategoryX;
 export type XKind = XModel["kind"];
 
-export function timeX(scale: ScaleTime, value: (row: Row) => Date): TimeX {
+function timeX(scale: ScaleTime, value: (row: Row) => Date): TimeX {
   return { kind: "time", scale, value, at: (row) => scale(value(row)) };
 }
 

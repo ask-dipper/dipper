@@ -142,7 +142,7 @@ export async function signInFor(
  * restarts, as an error on the pool, and with no listener Node would stop the web server. It is
  * reported by its class (reportError).
  */
-export function sessionPool(databaseUrl: string): Pool {
+function sessionPool(databaseUrl: string): Pool {
   const pool = new Pool({ connectionString: databaseUrl });
   pool.on("error", (error) => {
     reportError("sign_in_connection_dropped", error);
@@ -170,7 +170,7 @@ type CheckPerson = (
  * access.yaml lists, and from Google only an address Google has verified,
  * since a new account takes the access of whoever access.yaml lists under its email.
  */
-export function checkPerson(isListed: (email: string) => Promise<boolean>): CheckPerson {
+function checkPerson(isListed: (email: string) => Promise<boolean>): CheckPerson {
   return async ({ user, source }) => {
     if (source.method === "oauth" && user.emailVerified !== true) {
       return { error: "unverified", errorDescription: "Google hasn't verified this email." };

@@ -6,7 +6,7 @@ import type { Block, Entry, Message, Thread } from "./thread.ts";
 import { KNOWN_SCHEMA } from "./read.ts";
 
 /** How much of a long tool argument, tool result, or thinking block shows without `full`. */
-export const CUT_AT = 1500;
+const CUT_AT = 1500;
 
 /** How the thread prints. */
 export interface Options {

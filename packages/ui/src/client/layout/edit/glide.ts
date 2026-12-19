@@ -10,7 +10,7 @@ import { letGo } from "./follow.ts";
 import { tilesIn } from "./tiles.ts";
 
 /** A component's box on the page, in pixels from the layout's corner. */
-export interface Box {
+interface Box {
   readonly left: number;
   readonly top: number;
   readonly width: number;
@@ -21,7 +21,7 @@ export interface Box {
 type Boxes = ReadonlyMap<string, Box>;
 
 /** How a component gets to its new place: a slide from this far away, or a fade in. */
-export type Glide = { readonly dx: number; readonly dy: number } | "enter";
+type Glide = { readonly dx: number; readonly dy: number } | "enter";
 
 // A slide is a move and a fade is quick, in the words of DESIGN.md's "Motion".
 const SLIDE: KeyframeAnimationOptions = { duration: MOVE_MS, easing: EASE_CSS };
@@ -34,7 +34,7 @@ const differs = (a: number, b: number): boolean => Math.abs(a - b) >= 1;
  * How each component that moved gets from its old box to its new one. A component that stayed
  * put, even at a new size, and one that wasn't drawn before, get nothing.
  */
-export function deltas(before: Boxes, after: Boxes): Map<string, Glide> {
+function deltas(before: Boxes, after: Boxes): Map<string, Glide> {
   const glides = new Map<string, Glide>();
   for (const [id, to] of after) {
     const from = before.get(id);

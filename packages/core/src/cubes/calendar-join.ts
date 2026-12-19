@@ -101,7 +101,7 @@ export const joinsAs = (cube: ModelCube, sql: string): boolean => {
  * The cube's file with its calendar join as `sql`, or without one when `sql` is undefined. A join
  * that already reads so stays as it is written.
  */
-export function withCalendarJoin(text: string, cube: ModelCube, sql: string | undefined): string {
+function withCalendarJoin(text: string, cube: ModelCube, sql: string | undefined): string {
   const there = joinIn(cube);
   const without = there === undefined ? text : dropJoin(text, cube.name, CALENDAR);
   if (sql === undefined) {

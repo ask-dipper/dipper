@@ -8,7 +8,7 @@ const HOME = "/";
  * `target` when it is a path on this site, else the home page. Refuses other sites written as
  * "https://…", "//host", or "/\host", and anything a browser would resolve off this origin.
  */
-export function sameSitePath(target: string, origin: string = window.location.origin): string {
+function sameSitePath(target: string, origin: string = window.location.origin): string {
   if (!target.startsWith("/") || /^\/[/\\]/.test(target) || /[\\\n\r\t]/.test(target)) {
     return HOME;
   }

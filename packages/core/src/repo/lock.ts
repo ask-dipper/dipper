@@ -16,19 +16,19 @@ import { ifMissing } from "./files.ts";
 import { revParseAtRoot } from "./git.ts";
 
 /** How long a change waits for another process's change before giving up. */
-export const WAIT_MS = 10_000;
+const WAIT_MS = 10_000;
 
 /**
  * A lock this old from another machine, or one Dipper can't read, was left by a process that
  * stopped mid-change. A process on another machine can't be checked from here.
  */
-export const STALE_MS = 5 * 60_000;
+const STALE_MS = 5 * 60_000;
 
 /**
  * A lock this old from a running process on this machine was left by a process that stopped, whose
  * number another process has since. A change that is still running keeps its lock until then.
  */
-export const LIVE_STALE_MS = 60 * 60_000;
+const LIVE_STALE_MS = 60 * 60_000;
 
 /** Removing a stale lock takes a moment, so a mark that one is under way this old was left behind. */
 const BREAKING_STALE_MS = 10_000;
@@ -73,7 +73,7 @@ type RepoOperation = "write" | "history-rebuild";
  * repo is its own git repo; otherwise in the temp folder, named for the repo's real path, so it
  * never sits among the client's files.
  */
-export async function lockFileFor(
+async function lockFileFor(
   repoDir: string,
   operation: RepoOperation = "write",
 ): Promise<{ readonly path: string; readonly gitRoot: boolean }> {

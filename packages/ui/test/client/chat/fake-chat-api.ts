@@ -5,7 +5,7 @@ import type { ChatApi } from "../../../src/client/chat/chat-api.ts";
 import type { ConversationDetail } from "@dipper/agent/browser";
 
 /** A new conversation, with nothing said. */
-export const DETAIL: ConversationDetail = {
+const DETAIL: ConversationDetail = {
   id: "c1",
   title: "",
   createdAt: "2026-11-06T19:00:00.000Z",

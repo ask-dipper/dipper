@@ -44,11 +44,11 @@ function fileOf(sql: string, dimensions: readonly Readonly<Record<string, string
 }
 
 /** Which of the warehouse's tables to list the columns of: a dataset's, or those by one name. */
-export type Listing =
+type Listing =
   { readonly dataset: string } | { readonly table: string; readonly catalog?: string | undefined };
 
 /** The draft cube over every column of a dataset's tables, or of the tables by one name. */
-export function columnsCube(listing: Listing): DraftFile {
+function columnsCube(listing: Listing): DraftFile {
   const [column, name] =
     "dataset" in listing ? ["table_schema", listing.dataset] : ["table_name", listing.table];
   if (!DATASET.test(name)) {
@@ -198,7 +198,7 @@ export function sampleQuery(
 }
 
 /** A raw table preview includes every column Cube can read. */
-export function rawSample(table: FoundTable, asked: RowsAsked): SampleQuery {
+function rawSample(table: FoundTable, asked: RowsAsked): SampleQuery {
   return sampleQuery(`select * from ${quotedTable(table)}`, readableColumns(table), asked);
 }
 
@@ -209,7 +209,7 @@ const cut = (value: unknown, longest: number): unknown =>
  * Build the draft and its row reader together. Read one extra character to distinguish
  * a cut value from an exact fit. Text keeps dates and large identifiers unchanged.
  */
-export function rowsCube({ sql, selected, countAlias, longest = MOST_TEXT }: SampleQuery): {
+function rowsCube({ sql, selected, countAlias, longest = MOST_TEXT }: SampleQuery): {
   draft: DraftFile;
   dimensions: string[];
   columns: Record<string, string>;

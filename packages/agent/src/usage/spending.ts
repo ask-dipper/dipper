@@ -16,8 +16,6 @@ import type { Usage } from "@earendil-works/pi-ai";
 import type { UsageAlert } from "../types.ts";
 import { UsageCeilingReached } from "../errors.ts";
 
-export { UsageCeilingReached };
-
 /** What spend tracking needs from the open agent. */
 export interface Spending {
   readonly ledger: UsageLedger;

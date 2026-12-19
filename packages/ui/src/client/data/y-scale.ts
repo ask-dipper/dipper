@@ -52,7 +52,7 @@ export function sharedDomain(own: ScaleMember, members: readonly ScaleMember[]):
  * The axis' ends: fitted to the extent with headroom and rounded, as Bklit fits one, and then
  * each end the y_axis sets in its place, exactly.
  */
-export function fixedDomain({ min, max }: Extent, ends: Ends): [number, number] {
+function fixedDomain({ min, max }: Extent, ends: Ends): [number, number] {
   const fitted = niceYDomain([
     min < 0 ? min * HEADROOM : 0,
     max > 0 ? max * HEADROOM : min < 0 ? 0 : 1,

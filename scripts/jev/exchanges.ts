@@ -8,7 +8,7 @@ import { Value } from "typebox/value";
 const Exchanged = Type.Object({ person: Type.String(), agentBefore: Type.String() });
 
 /** What a multi-turn exchange is there to test. */
-export const COVERS = [
+const COVERS = [
   "planted",
   "revoked",
   "narrowed",

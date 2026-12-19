@@ -5,8 +5,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { EASE, REVEAL_MS, useReducedMotion } from "../motion.ts";
 
-/** How long a chart takes to draw in. */
-export { REVEAL_MS };
 /** Quick to start and soft to land. */
 export const REVEAL_EASE = EASE;
 

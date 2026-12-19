@@ -33,15 +33,3 @@ export function spyOnGetter<T extends object, K extends keyof T>(
   replace(target, key, { get: getter });
   return getter;
 }
-
-/** Narrow a mock passed through an interface such as ChatApi back to its full type. */
-function isMock<T extends (...args: never[]) => unknown>(fn: T): fn is T & Mock<T> {
-  return "mock" in fn && "mockImplementation" in fn;
-}
-
-export function mocked<T extends (...args: never[]) => unknown>(fn: T): Mock<T> {
-  if (!isMock(fn)) {
-    throw new TypeError("Expected a mock function.");
-  }
-  return fn;
-}

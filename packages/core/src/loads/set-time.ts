@@ -20,7 +20,7 @@ interface TimeInput {
 }
 
 /** The schedule's cron line with the minute and hour of a time of day. */
-export function cronAt(cron: string, at: string): string {
+function cronAt(cron: string, at: string): string {
   const [hour = "0", minute = "0"] = at.split(":");
   const rest = cron.trim().split(/\s+/u).slice(2).join(" ");
   return `${String(Number(minute))} ${String(Number(hour))} ${rest}`;

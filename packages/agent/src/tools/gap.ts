@@ -11,7 +11,7 @@ import { callContext, type GapReports, type Runtime } from "../runtime.ts";
 const REPORT_GAP = "report_gap";
 
 /** When to report, which the AI model reads with the tool. */
-export const GAP_DESCRIPTION = `Report missing metrics, dimensions or data to the Dipper team only after checking with discover and a query where useful. Never report ambiguity (ask), lack of access or command errors. For developers and support, offer to build it instead. Explain what you couldn't answer and what you can.`;
+const GAP_DESCRIPTION = `Report missing metrics, dimensions or data to the Dipper team only after checking with discover and a query where useful. Never report ambiguity (ask), lack of access or command errors. For developers and support, offer to build it instead. Explain what you couldn't answer and what you can.`;
 
 const GapInput = Type.Object(
   {

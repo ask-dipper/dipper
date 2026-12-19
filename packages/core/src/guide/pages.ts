@@ -33,7 +33,7 @@ export interface GuidePage {
 }
 
 /** A page from its file's text. Throws for a file that isn't a page, which the tests prevent. */
-export function guidePage(name: string, file: string): GuidePage {
+function guidePage(name: string, file: string): GuidePage {
   const [, yaml = "", body = ""] = MARKDOWN_PARTS.exec(file) ?? [];
   const checked = checkYaml(FrontMatter, yaml);
   if ("problems" in checked) {
