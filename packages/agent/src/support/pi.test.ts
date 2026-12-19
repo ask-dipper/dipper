@@ -3,6 +3,10 @@ import { startSupportAgent } from "./agent.ts";
 import { openaiCodexProvider } from "@earendil-works/pi-ai/providers/openai-codex";
 import { subscriptionModels } from "./pi.ts";
 
+function unexpectedInference(): never {
+  throw new Error("Unexpected inference");
+}
+
 test("only Pi's configured subscription may handle the chosen model, even if an API provider is available", () => {
   const provider = openaiCodexProvider();
   const [sample] = provider.getModels();
@@ -22,9 +26,8 @@ test("only Pi's configured subscription may handle the chosen model, even if an 
     isUsingOAuth: () => oauth,
     hasConfiguredAuth: () => true,
     getProvider: () => provider,
-    streamSimple: (): never => {
-      throw new Error("Unexpected inference");
-    },
+    stream: unexpectedInference,
+    streamSimple: unexpectedInference,
   };
   expect(() => subscriptionModels(registry, model.id)).toThrow("subscription");
   oauth = true;
@@ -37,8 +40,12 @@ test("only Pi's configured subscription may handle the chosen model, even if an 
   expect(models.getModel(model.provider, model.id)).toBe(model);
   expect(models.getModel("openai", model.id)).toBeUndefined();
   expect(models.getModel(model.provider, "other")).toBeUndefined();
+  expect(() => models.stream({ ...model, id: "other" }, { messages: [] })).toThrow(
+    "Unexpected developer model",
+  );
   oauth = false;
   expect(() => models.streamSimple(model, { messages: [] })).toThrow("subscription");
+  expect(() => models.stream(model, { messages: [] })).toThrow("subscription");
 });
 
 test("each Mac chat keeps its own model and refuses unlisted models", async () => {
@@ -52,9 +59,8 @@ test("each Mac chat keeps its own model and refuses unlisted models", async () =
     modelIds: ["gpt-6.2-sol", "gpt-6.3-astra"],
     models: {
       getModel: (_provider, id) => ({ ...sample, id }),
-      streamSimple: () => {
-        throw new Error("Unexpected inference");
-      },
+      stream: unexpectedInference,
+      streamSimple: unexpectedInference,
     },
     workspace: {
       check: async () => Promise.resolve(),

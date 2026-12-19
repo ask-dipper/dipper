@@ -1,8 +1,9 @@
 import { resolve } from "node:path";
 import { expect, onTestFinished, test, vi } from "bun:test";
 import { commandsFor, contextFor } from "@dipper/core";
-import type { SystemMessage } from "@earendil-works/pi-ai";
+import type { Models, SystemMessage } from "@earendil-works/pi-ai";
 import { createModels } from "@earendil-works/pi-ai/models";
+import { openaiCodexProvider } from "@earendil-works/pi-ai/providers/openai-codex";
 import {
   fauxAssistantMessage,
   fauxProvider,
@@ -13,6 +14,7 @@ import { rulesFirst } from "../test/rules-first.ts";
 import { workspaceBackend } from "./context.ts";
 import { supportOperation } from "./operations.ts";
 import { startSupportAgent } from "./agent.ts";
+import { subscriptionModels } from "./pi.ts";
 import type { Workspace } from "./commands.ts";
 
 const email = "support@dipper.dev";
@@ -291,6 +293,68 @@ test("Pi also offers the deferred publish tool once the chat reads a model draft
   await agent.idle(email, id);
   expect(calls).toEqual([`draft.get ${JSON.stringify(input)}`]);
   expect(tools.has("publish_cube_drafts")).toBe(true);
+});
+
+test("Fast on the Mac uses the checked Pi subscription before and after a tool call", async () => {
+  const provider = openaiCodexProvider();
+  const [model] = provider.getModels();
+  if (!model) {
+    throw new Error("No Codex model");
+  }
+  const faux = fauxProvider();
+  const replies = createModels();
+  replies.setProvider(faux.provider);
+  faux.setResponses([
+    fauxAssistantMessage(fauxToolCall("query_run", { measures: ["sales.net_revenue"] }), {
+      stopReason: "toolUse",
+    }),
+    fauxAssistantMessage("Revenue was 42."),
+  ]);
+  const requests: unknown[] = [];
+  const stream: Models["stream"] = (requested, context, options) => {
+    requests.push({ id: requested.id, options });
+    return replies.streamSimple(faux.getModel(), context);
+  };
+  const registry = {
+    getAvailable: () => [model],
+    find: () => model,
+    isUsingOAuth: () => true,
+    hasConfiguredAuth: () => true,
+    getProvider: () => provider,
+    stream,
+    streamSimple: (): never => {
+      throw new Error("Unexpected Standard request");
+    },
+  };
+  const check = vi.fn(async () => Promise.resolve());
+  const agent = await startSupportAgent({
+    model: `${model.provider}/${model.id}`,
+    models: subscriptionModels(registry, model.id),
+    workspace: {
+      check,
+      post: fixtureSite(async () => Promise.resolve({ ok: true, result: { value: 42 } })),
+    },
+  });
+  onTestFinished(async () => agent.close());
+  const { id } = await agent.create(email, { speed: "fast" });
+  const errors: string[] = [];
+  const stop = await agent.watch(email, id, (event) => {
+    if (event.type === "error") {
+      errors.push(event.message);
+    }
+  });
+  await agent.send(email, id, { text: "How much revenue?" });
+  await agent.idle(email, id);
+  expect(errors).toEqual([]);
+  expect(JSON.stringify((await agent.get(email, id))?.history)).toContain("Revenue was 42.");
+  const fast = { id: model.id, options: { serviceTier: "priority", maxRetries: 0 } };
+  expect(requests).toMatchObject([fast, fast]);
+  check.mockRejectedValue(new Error("Signed out"));
+  await agent.send(email, id, { text: "What about last month?" });
+  await agent.idle(email, id);
+  await stop();
+  expect(errors[0]).toContain("could not verify this developer session");
+  expect(requests).toHaveLength(2);
 });
 
 test("no provider call after the support session ends", async () => {

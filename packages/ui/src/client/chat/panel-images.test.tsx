@@ -90,6 +90,23 @@ describe("images in the chat panel", () => {
     expect(calls[1]?.requestId).toBe(calls[0]?.requestId);
   });
 
+  it("does not offer a text-only PI retry when the failed message includes an image", async () => {
+    spyOnGetter(window, "dipperSupportImage").mockReturnValue(async () =>
+      Promise.resolve(new Blob()),
+    );
+    const chat = chatThat(true);
+    mocked(chat.api.send).mockRejectedValueOnce(new ApiError("Dipper didn't answer."));
+    const box = await pasteInPanel(chat);
+    typeIn(box, "Explain this image.");
+    fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() => {
+      expect(chat.api.watch).toHaveBeenCalled();
+    });
+    chat.open();
+    await screen.findByText("Dipper didn't answer.");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
   it("takes no image when the AI model can't read one", async () => {
     const chat = chatThat(false);
     show(chat);

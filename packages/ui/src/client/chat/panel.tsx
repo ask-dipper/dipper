@@ -22,6 +22,7 @@ import { onDemand } from "../states/on-demand.ts";
 import { LoadingLine } from "../states/skeleton.tsx";
 import { AnsweredQuestions } from "./answered.tsx";
 import type { ChatApi } from "./chat-api.ts";
+import { lastMessage } from "./chat-session.ts";
 import type { DraftPreview } from "@dipper/core/browser";
 import { CubePreviewCard } from "./cube-preview.tsx";
 import { KeyFormCard } from "./key-form.tsx";
@@ -432,6 +433,7 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
       {view.problem === undefined || view.problem === "" ? null : (
         <ProblemLine
           message={view.problem}
+          retryMessage={lastMessage(view)}
           // While the agent works, only a message that waited for it can be sent again.
           onRetry={
             (view.running && view.unsent === undefined) || settingDisabled(chat)

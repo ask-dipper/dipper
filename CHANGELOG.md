@@ -16,6 +16,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Chat now defaults to GPT-6.2 Sol for primary chats and GPT-6 Luna for fast chats and dashboard summaries. Both chat models default to high thinking. Fast chats inherit `models.thinking` unless you set `models.fast_thinking` in `dipper.config.yaml`. To keep Astra as primary, set `models.primary` to `openai/gpt-6.3-astra`. If you already use routing, set `models.fast` to `openai/gpt-6.2-sol` to keep Sol for fast chats and summaries. Upgrade step: none.
 
+- Dipper Pi now uses your Pi subscription in Fast mode, reopens a missing PI tab from the toolbar, and lets you retry a failed text message with **Try again**. Upgrade step: update the workspace, close the PI tab, update the Mac checkout, rerun `pnpm support` with your usual options, and reload the extension.
+
 ## 0.9.2
 
 - Editors can add dynamic summaries to dashboards. The workspace’s fast AI model writes Markdown from selected data and optional chart screenshots. Summaries can update with the data, on a schedule, or by hand, and count toward the monthly AI limit. Upgrade step: none.
