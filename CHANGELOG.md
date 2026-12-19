@@ -14,6 +14,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Table cell bars now draw as a crisp bottom ribbon under each value instead of a wash behind the digits, with a zero axis hairline for negative and mixed-sign columns and a 2px minimum mark for tiny non-zero values. Upgrade step: none.
 
+- The two-month date picker now shows each date only in its own month, so selected dates no longer appear twice. Upgrade step: none.
+
 - Dipper answers simple lookups directly and investigates likely reasons when you ask about a trend or change. Replies can use headings, longer explanations and more than one suggested next step. Upgrade step: none.
 
 - Dipper uses the same rules to list and start loads. When Pipelines declares job roles, only jobs tagged `load` or `build` appear in Loads. A schedule alone can no longer make a maintenance job appear there. Older stacks keep working without role tags. Upgrade step: none.

@@ -86,6 +86,7 @@ export function Between({ form, weekStart, today, onChange }: FieldsProps): Reac
       {...calendarOf(weekStart, today)}
       mode="range"
       numberOfMonths={2}
+      showOutsideDays={false}
       // Last month and this one, so the range calendar ends on today's month.
       defaultMonth={
         from ?? new Date(localDateOf(today).getFullYear(), localDateOf(today).getMonth() - 1)
