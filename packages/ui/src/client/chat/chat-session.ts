@@ -150,7 +150,7 @@ function historyPersonMessage(history: ChatView["history"]): Message | undefined
   };
 }
 
-function lastMessage(
+export function lastMessage(
   view: Pick<ChatView, "unsent" | "sent" | "settled" | "history">,
 ): Message | undefined {
   if (view.settled.length > 0) {

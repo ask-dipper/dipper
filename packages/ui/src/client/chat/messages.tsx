@@ -432,11 +432,13 @@ export function ActivityLine({ steps, ...props }: ActivityProps): ReactNode {
 
 interface ProblemProps {
   readonly message: string;
+  /** The PI tab verifies that a retry sends the same text as the clicked button. */
+  readonly retryText?: string | undefined;
   /** Sends the person's last message again. */
   readonly onRetry?: (() => void) | undefined;
 }
 
-export function ProblemLine({ message, onRetry }: ProblemProps): ReactNode {
+export function ProblemLine({ message, retryText, onRetry }: ProblemProps): ReactNode {
   return (
     <div
       role="alert"
@@ -445,7 +447,13 @@ export function ProblemLine({ message, onRetry }: ProblemProps): ReactNode {
       <CircleAlertIcon className="mt-0.5 size-4 shrink-0" />
       <p className="min-w-0 flex-1 wrap-anywhere">{message}</p>
       {onRetry === undefined ? null : (
-        <Button variant="ghost" size="xs" onClick={onRetry} className="shrink-0 text-bad">
+        <Button
+          variant="ghost"
+          size="xs"
+          data-dipper-next={retryText}
+          onClick={onRetry}
+          className="shrink-0 text-bad"
+        >
           <RotateCwIcon /> Try again
         </Button>
       )}

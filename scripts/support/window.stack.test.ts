@@ -189,6 +189,24 @@ test("the same chat accepts Enter and Send, but a web page cannot initiate follo
   expect(paths.filter((path) => path.startsWith("/api/chat"))).toEqual([]);
 }, 60_000);
 
+test("Try again resends a failed text message from the PI tab without using hosted chat", async () => {
+  const { page, origin, paths } = await acme();
+  const close = await attachChat(
+    page,
+    { email, origin },
+    scriptedSupport([{ error: "Test failure" }, "Answered on this Mac."]),
+  );
+  onTestFinished(close);
+  await page.goto(`${origin}/#dipper-pi`);
+  const editor = page.locator('[contenteditable="true"]').first();
+  await editor.click();
+  await page.keyboard.insertText("How many orders?");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Try again" }).click({ timeout: 10_000 });
+  await page.getByText("Answered on this Mac.").first().waitFor({ timeout: 5000 });
+  expect(paths.filter((path) => path.startsWith("/api/chat"))).toEqual([]);
+}, 60_000);
+
 test("Ask stays in the original tab, uses a workspace command with the session, and ends on sign-out", async () => {
   const { page, origin, paths, context } = await acme();
   const close = await attachChat(
