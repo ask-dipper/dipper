@@ -116,6 +116,7 @@ const salesSplits = [
   },
   { name: "sales.happened_at", title: "Sale date" },
 ];
+const monthlyReview = { id: "monthly-review", title: "Monthly business review" };
 const productPerformance = { id: "products", title: "Product performance" };
 const weeklySales = { id: "weekly-sales", title: "Weekly sales" };
 
@@ -138,7 +139,7 @@ describe("metric.list", () => {
             description: "The monthly revenue target by channel.",
           },
         ],
-        apps: [productPerformance, weeklySales],
+        apps: [monthlyReview, productPerformance, weeklySales],
         splitBy: salesSplits,
       },
       // Wording with typos falls back: the default icon, and no aliases, better, or nuance.
@@ -148,7 +149,7 @@ describe("metric.list", () => {
         title: "Refunds",
         aliases: [],
         targets: [],
-        apps: [weeklySales],
+        apps: [monthlyReview, weeklySales],
         splitBy: salesSplits,
       },
       {
