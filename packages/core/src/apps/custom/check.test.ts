@@ -84,10 +84,10 @@ describe("customAppProblems", () => {
 });
 
 describe("reviewCustomApp", () => {
-  it("passes a complete valid custom app package and reports capabilities and file status", () => {
+  it("accepts a complete valid custom app package including radix-ui and reports capabilities and file status", () => {
     const app = baseCustomApp();
     const files = {
-      "src/App.tsx": VALID_APP_TSX,
+      "src/App.tsx": `import * as Dialog from "radix-ui";\n${VALID_APP_TSX}\nexport const _d = Dialog;`,
       "src/helper.ts": "export const helper = (n: number) => n + 1;",
       "tables/notes.yaml": NOTES_YAML,
       "functions/churn_score.py": CHURN_PY,

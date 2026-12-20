@@ -25,7 +25,7 @@ const Named = Type.Object({ cube: CubeEdit.properties.cube }, { additionalProper
 export const cubeGet: Command = defineCommand({
   name: "cube.get",
   description: `Returns a cube's file from the client repo as published, whole and as written, and the cube's open draft when it has one: the file as the draft would leave it, and the draft's version. ${ONLY} Read it before cube.edit, which replaces text of the draft where there is one, and of the published file where there isn't.`,
-  input: Named,
+  input: Type.Object({ name: CubeEdit.properties.cube }, { additionalProperties: false }),
   output: Type.Object({
     cube: Type.String(),
     file: Type.String({ description: "The file's path in the client repo." }),
@@ -34,8 +34,8 @@ export const cubeGet: Command = defineCommand({
   }),
   effects: "read",
   ...FOR_AUTHORS,
-  example: { cube: "orders" },
-  run: async ({ cube }, context) => {
+  example: { name: "orders" },
+  run: async ({ name: cube }, context) => {
     const { file, text } = await fileOf(context, cube);
     const open = await openDraftOf(CUBE_EDIT_DRAFTS, context, cube);
     return { result: { cube, file, text, ...(open && { draft: open }) } };

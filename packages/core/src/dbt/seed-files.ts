@@ -266,7 +266,22 @@ async function checkedTable(repoDir: string, draft: SeedDraft) {
   return table;
 }
 
-export async function seedFilesOf(repoDir: string, draft: SeedDraft): Promise<SeedFiles> {
+function seedYamlText(yaml: string, before: string | undefined, draft: SeedDraft): string {
+  if (draft.rowEdit?.keepYaml === true && before !== undefined) {
+    return before;
+  }
+  return withEntry(yaml, before, {
+    list: "seeds" as const,
+    name: draft.seed,
+    node: (doc: Document) => entryNodeOf(doc, entryOf(draft)),
+  });
+}
+
+export async function seedFilesOf(
+  repoDir: string,
+  draft: SeedDraft,
+  written?: ReadonlyMap<string, string>,
+): Promise<SeedFiles> {
   const table = await checkedTable(repoDir, draft);
   const [{ folders }, published] = await Promise.all([
     seedFiles(repoDir),
@@ -274,21 +289,10 @@ export async function seedFilesOf(repoDir: string, draft: SeedDraft): Promise<Se
   ]);
   const csv = published?.csv ?? `${folders[0] ?? "transform/seeds"}/${draft.seed}.csv`;
   const yaml = published?.yaml ?? posix.join(posix.dirname(csv), `${draft.seed}.yml`);
-  const before = await repoText(repoDir, yaml);
-  const entry = {
-    list: "seeds" as const,
-    name: draft.seed,
-    node: (doc: Document) => entryNodeOf(doc, entryOf(draft)),
-  };
+  const before = written?.get(yaml) ?? (await repoText(repoDir, yaml));
   const files = {
     csv: { file: csv, text: table.text },
-    yaml: {
-      file: yaml,
-      text:
-        draft.rowEdit?.keepYaml === true && before !== undefined
-          ? before
-          : withEntry(yaml, before, entry),
-    },
+    yaml: { file: yaml, text: seedYamlText(yaml, before, draft) },
   };
   return {
     ...files,

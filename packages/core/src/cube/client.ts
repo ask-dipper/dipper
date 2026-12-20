@@ -138,6 +138,8 @@ const MetaResponse = Type.Object({
           date: Type.Optional(Type.String()),
           /** A Lucide icon's name. People write it by hand, so cube/wording.ts reads it. */
           icon: Type.Optional(Type.Unknown()),
+          /** Set on static reference cubes such as calendar and US geography. */
+          reference: Type.Optional(Type.Unknown()),
         }),
       ),
       measures: Type.Array(

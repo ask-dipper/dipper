@@ -59,4 +59,36 @@ describe("catalog batch lookup", () => {
       await rm(repoDir, { recursive: true, force: true });
     }
   });
+
+  it("includes effects and required keys on command.list without includeInput and gates unavailable integrations", async () => {
+    const fake = await startFakeCube();
+    const repoDir = await clientRepo(false, SALES);
+    try {
+      const dev = {
+        ...contextIn(repoDir, "omar@acme.com", fake.cube),
+        surface: { name: "mcp" as const, scope: "write" as const, profile: "developer" as const },
+      };
+      const martReply = await runCommand("command.list", { group: "mart" }, dev);
+      expect(martReply.ok).toBe(true);
+      const martText = JSON.stringify(martReply);
+      expect(martText).toContain('"name":"mart.get"');
+      expect(martText).toContain('"effects":"read"');
+      expect(martText).toContain('"required":["name"]');
+      const groupsReply = await runCommand("command.list", {}, dev);
+      const groupsText = JSON.stringify(groupsReply);
+      expect(groupsText).not.toContain('"group":"stats"');
+      expect(groupsText).not.toContain('"group":"load"');
+      expect(groupsText).not.toContain('"group":"run"');
+      expect(groupsText).toContain("Use warehouse.query for sample rows");
+      expect(groupsText).toContain("inspect catalog tables");
+      const dbtReply = await runCommand("command.list", { group: "dbt" }, dev);
+      const dbtText = JSON.stringify(dbtReply);
+      expect(dbtText).toContain('"name":"dbt.get"');
+      expect(dbtText).not.toContain('"name":"dbt.draft"');
+      expect(dbtText).not.toContain('"name":"dbt.edit"');
+    } finally {
+      fake.close();
+      await rm(repoDir, { recursive: true, force: true });
+    }
+  });
 });

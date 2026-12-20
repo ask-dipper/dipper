@@ -151,6 +151,26 @@ describe("permission-aware command discovery", () => {
       toolError("unknown_command: The MCP server has no command named routine.list."),
     );
   });
+
+  it("includes a live capability-filtered compact command index in instructions and documents batch lookups", async () => {
+    const initReply = await call({ port }, "/mcp?as=dev@acme.com&profile=developer", "initialize", {
+      protocolVersion: "2025-03-26",
+      capabilities: {},
+      clientInfo: { name: "test", version: "1.0.0" },
+    });
+    const initText = JSON.stringify(initReply.body);
+    expect(initText).toContain("## Available commands");
+    expect(initText).toContain("mart.get(name)");
+    expect(initText).toContain("warehouse.query(sql)");
+    expect(initText).not.toContain("stats.trend");
+    expect(initText).not.toContain("dbt.draft");
+    expect(initText).not.toContain("load.list");
+
+    const listed = await call({ port }, "/mcp?as=dev@acme.com&profile=developer", "tools/list", {});
+    const toolsText = JSON.stringify(listed.body);
+    expect(toolsText).toContain("includeInput");
+    expect(toolsText).toContain("names");
+  });
 });
 
 describe("the MCP tools that change things", () => {

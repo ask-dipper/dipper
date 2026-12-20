@@ -31,7 +31,7 @@ async function readGuide(file: string): Promise<AgentGuide> {
 
 let catalog: Promise<AgentGuide[]> | undefined;
 
-type Reader = Pick<Context, "person" | "surface" | "loads"> & {
+type Reader = Pick<Context, "person" | "surface" | "loads" | "dbtChecks"> & {
   readonly workspaceDagster?: boolean;
 };
 
@@ -45,6 +45,13 @@ function onConnection(guide: AgentGuide, { surface }: Reader): boolean {
     return guide.name !== "build-a-pipeline";
   }
   return guide.for === "editors" && guide.name !== "build-a-custom-app";
+}
+
+function buildsAvailable(guide: AgentGuide, context: Reader): boolean {
+  if (guide.name === "build-a-mart") {
+    return context.workspaceDagster ?? context.dbtChecks !== undefined;
+  }
+  return true;
 }
 
 /** Analysis and personal settings are useful on read-only connections. Other tasks need writes. */
@@ -65,7 +72,7 @@ function available(guide: AgentGuide, context: Reader): boolean {
   if (guide.for === "schedulers") {
     return hasRole(person, "developer") && offersLoads(context);
   }
-  return builds(person);
+  return buildsAvailable(guide, context) && builds(person);
 }
 
 export async function agentGuidesFor(context: Reader): Promise<AgentGuide[]> {

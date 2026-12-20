@@ -2,7 +2,7 @@
 // (docs/cube-conventions.md#lookups-added-from-dipper). The rest of Dipper learns a cube's columns
 // here, so a column a lookup brings reads like one of the mart's own.
 import { invalidInput } from "../errors.ts";
-import { warehouseTable, warehouseMarts, optionalMarts } from "./warehouse.ts";
+import { warehouseTables, warehouseMarts, optionalMarts } from "./warehouse.ts";
 import type { Mart, MartColumn } from "../marts/dbt.ts";
 import type { Located, ModelCube } from "./model.ts";
 import type { Peer } from "./visibility.ts";
@@ -23,10 +23,9 @@ export const unnamedMart = (cube: string): string =>
 export function tablesOf(cube: ModelCube): string[] {
   const reads = lookupsIn(cube);
   if (reads === undefined) {
-    const table = cube.sql_table ?? warehouseTable(cube);
-    return table === undefined ? [] : [table];
+    return cube.sql_table !== undefined ? [cube.sql_table] : warehouseTables(cube);
   }
-  return [reads.table, ...reads.lookups.map(({ table }) => table)];
+  return [reads.table, ...reads.lookups.map(({ table }) => table)].filter((table) => table !== "");
 }
 
 /** The cubes whose table, SQL, meta, or lookups name the mart, as in lake.marts.fct_orders. */

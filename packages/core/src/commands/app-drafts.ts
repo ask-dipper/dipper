@@ -5,8 +5,8 @@ import { strict } from "../strict.ts";
 import Type from "typebox";
 import { stringify } from "yaml";
 import { readWorkbookDraft, discardWorkbook } from "../apps/workbook/review.ts";
-import { hasWorkbookDraft } from "../apps/workbook/state.ts";
-import { discardCustomDraft, hasCustomDraft, readCustomDraftView } from "../apps/custom/draft.ts";
+import { isWorkbookApp } from "../apps/workbook/state.ts";
+import { discardCustomDraft, isCustomApp, readCustomDraftView } from "../apps/custom/draft.ts";
 import { copyAppDraft } from "../apps/drafts/copy.ts";
 import {
   changeAppDraft,
@@ -141,7 +141,7 @@ export async function createApp(
 
 export const appCreate = defineCommand({
   name: "app.create",
-  description: `Creates an app in a draft, owned by the person, with no components yet (or a blank document when document is true). Only its owner and admins see it until it is shared. It isn't published until app.publish, so app.get doesn't find it until then: read it with app.draft.get, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
+  description: `Creates a dashboard, sketch, or document app in a draft, owned by the person, with no components yet (or a blank document when document is true). Use app.workbook.create for spreadsheets and app.custom.create for custom apps. Only its owner and admins see it until it is shared. It isn't published until app.publish, so app.get doesn't find it until then: read it with app.draft.get, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
   input: Type.Object(
     {
       app: AppId,
@@ -203,7 +203,7 @@ export const appEdit = defineCommand({
   name: "app.edit",
   summary: "Changes an app's draft with one or more edits, without publishing it.",
   example: { app: "weekly-sales", ops: [{ op: "layout.resize", id: "rev", w: 4 }] },
-  description: `Applies edits in order to an app's draft, starting one if needed. If any edit leaves the app invalid, nothing is saved. For shared defaults and card filters, read app.filters then use the filter configuration op with name, optional set and connections (card, source, field or null to disconnect). Returns the draft and a review link. ${WHO}`,
+  description: `Applies edits in order to a dashboard or document app's draft, starting one if needed. Use app.workbook.edit for spreadsheets and app.custom.edit for custom apps. Pass version: 0 (or omit version) when a published app has no open draft. If any edit leaves the app invalid, nothing is saved. For shared defaults and card filters, read app.filters then use the filter configuration op with name, optional set and connections (card, source, field or null to disconnect). Returns the draft and a review link. ${WHO}`,
   input: Type.Object(
     {
       app: AppId,
@@ -232,9 +232,9 @@ export const appDraftGet = defineCommand({
   effects: "read",
   role: "editor",
   run: async ({ app }, context) => ({
-    result: (await hasCustomDraft(context, app))
+    result: (await isCustomApp(context, app))
       ? await readCustomDraftView(context, app)
-      : (await hasWorkbookDraft(context, app))
+      : (await isWorkbookApp(context, app))
         ? await readWorkbookDraft(context, app)
         : await readDraftView(context, app),
   }),
@@ -289,11 +289,11 @@ export const appDiscard = defineCommand({
   effects: "write",
   role: "editor",
   run: async ({ app, version }, context) => {
-    if (await hasCustomDraft(context, app)) {
+    if (await isCustomApp(context, app)) {
       await discardCustomDraft(context, app, version);
       return { result: { app } };
     }
-    if (await hasWorkbookDraft(context, app)) {
+    if (await isWorkbookApp(context, app)) {
       await discardWorkbook(context, app, version);
       return { result: { app } };
     }

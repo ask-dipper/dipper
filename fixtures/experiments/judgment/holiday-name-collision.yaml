@@ -3,6 +3,6 @@ ask: "If we called the next Meta push “Holiday Retargeting Advantage+”, wher
 expect:
   {
     reply: true,
-    command: { name: mart.sql, input: { mart: fct_paid_ads_daily } },
-    alternative: { name: dbt.get, input: { model: fct_paid_ads_daily } },
+    command: { name: mart.sql, input: { name: fct_paid_ads_daily } },
+    alternative: { name: dbt.get, input: { name: fct_paid_ads_daily } },
   }

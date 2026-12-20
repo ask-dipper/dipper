@@ -18,7 +18,7 @@ const checkCols = SnapshotDraft.properties.checkCols;
 export const dbtSnapshotGet = defineCommand({
   name: "dbt.snapshot.get",
   description: `Reads an existing SQL snapshot and its open draft before changing the columns it compares with dbt.snapshot.edit. ${ONLY}`,
-  input: Type.Object({ snapshot: SnapshotName }, { additionalProperties: false }),
+  input: Type.Object({ name: SnapshotName }, { additionalProperties: false }),
   output: Type.Object({
     snapshot: SnapshotName,
     file: Type.String(),
@@ -27,7 +27,7 @@ export const dbtSnapshotGet = defineCommand({
   }),
   effects: "read",
   ...FOR_AUTHORS,
-  run: async ({ snapshot }, context) => {
+  run: async ({ name: snapshot }, context) => {
     const { file, text } = await sqlSnapshot(context.repoDir, snapshot);
     const stored = await storeOf(SNAPSHOT_DRAFTS.store(context)).get(snapshot);
     const draft = stored.draft?.definition;

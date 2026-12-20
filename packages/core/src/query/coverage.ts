@@ -9,13 +9,21 @@ import { cubeCouldNotRun, loadMeta, loadQuery } from "../cube/client.ts";
 import { modelGroups, visibleMeta } from "../cube/request.ts";
 import { readModel } from "../model/model.ts";
 import { CommandError } from "../errors.ts";
-import { ManagedView, viewCoverageMeta } from "./view-coverage.ts";
+import { ManagedView, viewCoverageMeta, type CubeCoverageMeta } from "./view-coverage.ts";
 
 const COVERAGE = "coverage";
 const CoverageMeta = Type.Object({
   sources: Type.Optional(Type.Array(Type.String())),
   coverage: Type.Optional(Type.String()),
 });
+const ReferenceMeta = Type.Object({
+  reference: Type.Record(Type.String(), Type.Unknown()),
+});
+
+/** Static reference cubes (calendar, geography) carry no source loads of their own. */
+function isStaticReferenceCube(name: string | undefined, meta: unknown): boolean {
+  return name === "calendar" || Value.Check(ReferenceMeta, meta);
+}
 
 /**
  * The oldest coverage among the sources the members' cubes read, as an ISO instant. Null when a
@@ -61,12 +69,17 @@ export async function reportCoverage(
 
 /** Older generated cubes also point straight at this relation. It is evidence
  * for freshness.list, not for any reporting table built from those sources. */
+const RAW_COVERAGE_TABLE = /(?:^|\.)\s*"?pipelines"?\s*\.\s*"?coverage"?$/iu;
+const RAW_COVERAGE_SQL = /\b"?pipelines"?\s*\.\s*"?coverage"?\b/iu;
+
 async function rawCoverageCubes(repoDir: string): Promise<string[] | undefined> {
   try {
     const model = await readModel(repoDir);
     return model
-      .filter(({ cube }) =>
-        /(?:^|\.)\s*"?pipelines"?\s*\.\s*"?coverage"?$/iu.test(cube.sql_table?.trim() ?? ""),
+      .filter(
+        ({ cube }) =>
+          RAW_COVERAGE_TABLE.test(cube.sql_table?.trim() ?? "") ||
+          RAW_COVERAGE_SQL.test(cube.sql ?? ""),
       )
       .map(({ cube }) => cube.name);
   } catch (error) {
@@ -174,9 +187,26 @@ async function timesIn(
   }
 }
 
+function recordCubeSources(
+  reads: Map<string, Set<string>>,
+  { name, meta }: CubeCoverageMeta,
+): boolean {
+  const { sources = [], coverage = COVERAGE } = Value.Check(CoverageMeta, meta) ? meta : {};
+  if (sources.length === 0) {
+    return isStaticReferenceCube(name, meta);
+  }
+  const needed = reads.get(coverage) ?? new Set<string>();
+  for (const source of sources) {
+    needed.add(source);
+  }
+  reads.set(coverage, needed);
+  return true;
+}
+
 /**
  * The sources the members' cubes read, by coverage cube. A managed view reads from the cubes on
- * its published paths. If any cube is missing or names no sources, freshness is unknown.
+ * its published paths. Static reference cubes add no sources. If any other cube is missing or
+ * names no sources, freshness is unknown.
  */
 async function sourcesOf(
   context: Context,
@@ -188,20 +218,16 @@ async function sourcesOf(
   const cubes = [...names].map((name) => named.get(name));
   const views = cubes.flatMap((cube) => (Value.Check(ManagedView, cube) ? [cube.name] : []));
   const managed = views.length === 0 ? undefined : await viewCoverageMeta(context.repoDir, views);
-  const metadata = cubes.flatMap((cube) =>
-    Value.Check(ManagedView, cube) ? (managed?.get(cube.name) ?? [undefined]) : [cube?.meta],
+  const entries: CubeCoverageMeta[] = cubes.flatMap((cube) =>
+    Value.Check(ManagedView, cube)
+      ? (managed?.get(cube.name) ?? [{ name: cube.name, meta: undefined }])
+      : [{ name: cube?.name, meta: cube?.meta }],
   );
   const reads = new Map<string, Set<string>>();
-  for (const info of metadata) {
-    const { sources = [], coverage = COVERAGE } = Value.Check(CoverageMeta, info) ? info : {};
-    if (sources.length === 0) {
+  for (const entry of entries) {
+    if (!recordCubeSources(reads, entry)) {
       return null;
     }
-    const needed = reads.get(coverage) ?? new Set<string>();
-    for (const source of sources) {
-      needed.add(source);
-    }
-    reads.set(coverage, needed);
   }
   return reads.size === 0 ? null : reads;
 }

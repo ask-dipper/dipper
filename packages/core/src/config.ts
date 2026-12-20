@@ -62,6 +62,8 @@ export interface Config {
    * aren't set up (concept/sandbox.md).
    */
   readonly sandbox?: SandboxConfig;
+  /** Why the sandbox is unavailable when `sandbox` is unset. */
+  readonly sandboxUnavailable?: "no_image" | "no_runtime";
   /** Dipper's web server, such as http://127.0.0.1:5173. export.app opens its pages there. */
   readonly webUrl?: string;
   /**
@@ -259,17 +261,17 @@ const HOST_KERNEL_RUNTIMES = new Set([
 ]);
 
 /** A hosted stack without an isolated runtime can still serve requests that need no sandbox. */
-function sandboxSettings(env: Env, local: boolean): Pick<Config, "sandbox"> {
+function sandboxSettings(env: Env, local: boolean): Pick<Config, "sandbox" | "sandboxUnavailable"> {
   const image = env["DIPPER_SANDBOX_IMAGE"] ?? "";
   if (image === "") {
-    return {};
+    return { sandboxUnavailable: "no_image" };
   }
   if (!DOCKER_NAME.test(image)) {
     throw new Error(`DIPPER_SANDBOX_IMAGE isn't a Docker name: ${image}`);
   }
   const runtime = env["DIPPER_SANDBOX_RUNTIME"] ?? "";
   if (!local && HOST_KERNEL_RUNTIMES.has(runtime)) {
-    return {};
+    return { sandboxUnavailable: "no_runtime" };
   }
   if (runtime !== "") {
     if (!DOCKER_NAME.test(runtime)) {

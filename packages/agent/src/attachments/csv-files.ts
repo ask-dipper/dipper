@@ -56,8 +56,9 @@ function rowsOf(name: string, text: string): string[][] {
     }
     throw error;
   }
-  if (rows.length < 2) {
-    throw new FileRefused(`${name} needs a header row, then a row for each record.`);
+  const [header] = rows;
+  if (header === undefined || header.length === 0 || (header.length === 1 && header[0] === "")) {
+    throw new FileRefused(`${name} needs a header row.`);
   }
   return rows;
 }

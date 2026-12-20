@@ -126,6 +126,7 @@ export {
   downloadDataset,
   runCommand,
 } from "./registry.ts";
+export { compactCommandIndex } from "./commands/catalog.ts";
 export {
   followedNow,
   notFoundLine,

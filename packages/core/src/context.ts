@@ -314,6 +314,8 @@ interface ContextOptions {
   readonly web?: WebReader | undefined;
   /** Runner for starting routine turns in chat conversations. */
   readonly routineRunner?: RoutineRunner | undefined;
+  /** Captures Dipper pages for view.screenshot. Unset, Chromium does. Tests pass a stand-in. */
+  readonly capture?: Context["capture"] | undefined;
 }
 
 /** The address people open Dipper's pages at: the public one, or else the web server's. */
@@ -403,10 +405,15 @@ export async function contextFor(
     surface,
     cube: cubeForRequest(config.cube),
     // Code runs and statistics each start a container (concept/sandbox.md).
-    ...(config.sandbox === undefined ? {} : { sandbox: dockerSandbox(config.sandbox) }),
+    ...(config.sandbox === undefined
+      ? config.sandboxUnavailable === undefined
+        ? {}
+        : { sandboxUnavailable: config.sandboxUnavailable }
+      : { sandbox: dockerSandbox(config.sandbox) }),
     ...clientConfig,
     repoDir: config.repoDir,
     ...renderingOf(config, person.email, surface, now),
+    ...(options.capture === undefined ? {} : { capture: options.capture }),
     pagesUrl,
     now,
     ...draftsOf(config.dataDir, options.report),

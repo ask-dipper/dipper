@@ -3,6 +3,7 @@
 // month each by how long the dates are, and `sparkline: <dataset>` reads a dataset the app
 // declares. The number never comes from the line's points, so a rate or an average stays as the
 // model defines it.
+import { Value } from "typebox/value";
 import { daysBetween, type Unit } from "../dates/calendar.ts";
 import {
   type Resolved,
@@ -128,12 +129,14 @@ function namedProblems(component: KpiComponent, { name, dataset, own }: Named): 
   return [...problems, ...dateRangeProblems(component, { name, dataset, own })];
 }
 
-/** A sparkline dataset reads the KPI's own date input, so the line covers the number's dates. */
+/** A sparkline dataset reads the KPI's own date range, so the line covers the number's dates. */
 function dateRangeProblems(component: KpiComponent, { name, dataset, own }: Named): string[] {
   const ownRange = isDerived(own) ? undefined : own.timeDimension?.dateRange;
-  return ownRange === undefined || dataset.timeDimension?.dateRange === ownRange
-    ? []
-    : [
-        `${component.id}'s sparkline dataset ${name} needs dateRange ${ownRange}, as dataset ${component.dataset} has, so the line covers the number's dates.`,
-      ];
+  if (ownRange === undefined || Value.Equal(dataset.timeDimension?.dateRange, ownRange)) {
+    return [];
+  }
+  const shown = typeof ownRange === "string" ? ownRange : JSON.stringify(ownRange);
+  return [
+    `${component.id}'s sparkline dataset ${name} needs dateRange ${shown}, as dataset ${component.dataset} has, so the line covers the number's dates.`,
+  ];
 }

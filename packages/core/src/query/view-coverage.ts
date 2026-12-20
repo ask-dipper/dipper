@@ -23,11 +23,16 @@ export const ManagedView = Type.Object({
   meta: Managed,
 });
 
+export interface CubeCoverageMeta {
+  readonly name: string | undefined;
+  readonly meta: unknown;
+}
+
 /** Read the current source cubes' metadata for each requested view, including the intermediate hops. */
 export async function viewCoverageMeta(
   repoDir: string,
   names: readonly string[],
-): Promise<Map<string, unknown[]>> {
+): Promise<Map<string, CubeCoverageMeta[]>> {
   const paths = new Map(
     (await modelFiles(repoDir, VIEWS_DIR)).flatMap(({ text }) => {
       const checked = checkYaml(ViewFile, text, {});
@@ -52,6 +57,9 @@ export async function viewCoverageMeta(
   });
   const meta = new Map(cubes.map(({ cube }) => [cube.name, cube.meta]));
   return new Map(
-    [...paths].map(([name, sources]) => [name, [...sources].map((cube) => meta.get(cube))]),
+    [...paths].map(([name, sources]) => [
+      name,
+      [...sources].map((cube) => ({ name: cube, meta: meta.get(cube) })),
+    ]),
   );
 }

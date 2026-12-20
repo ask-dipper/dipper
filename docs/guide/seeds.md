@@ -28,8 +28,9 @@ workspace and with the AI model your chat uses.
 3. Dipper suggests a type and description for each column and flags any that
    look like personal data. It works these out from the header and the first
    few rows, so check them.
-4. Review the test results and the preview, then publish. You can now
-   [build a reporting table](shape-tables.md) that uses the seed.
+4. Review the test results and the preview, then publish — or reference the
+   open seed draft directly from a [reporting table](shape-tables.md) draft,
+   which checks and publishes the seed with it in one commit.
 
 To correct or add a row later, you don’t need to upload the file again. Ask
 for the change, check the draft and publish:
@@ -52,7 +53,7 @@ removes that row. Removing a seed also deletes its table from the warehouse.
 ## Troubleshooting
 
 - **The file was refused.** It needs to be a UTF-8 CSV of 2 MB or less, with
-  a header row and at least one row of data. Pasted tables are limited to
+  a header row (zero data rows are allowed when column types are declared). Pasted tables are limited to
   20,000 characters. Check that every row has the same number of values as the
   header.
 - **“More than one row matches.”** The columns you named don’t identify a row

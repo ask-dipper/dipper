@@ -1,5 +1,5 @@
-# A rate, which the answer says as a percent. People say return rate, an alias of the refund rate.
-ask: What was our return rate in September 2026?
+# A rate, which the answer says as a percent.
+ask: What was our refund rate in September 2026?
 as: priya@acme.com
 expect:
   query:

@@ -98,7 +98,7 @@ async function createAndPublishCrm(): Promise<void> {
 }
 
 describe("app.custom.create, edit, get, and check", () => {
-  it("keeps JSX punctuation in a starter title as literal text", async () => {
+  it("keeps JSX punctuation in a starter title, uses @dipper/app-sdk, and passes app.custom.check", async () => {
     const title = 'Sales < 30 days {region} "East"';
     const app = "title-lab";
     await repo.run("omar@acme.com", "app.custom.create", { app, title });
@@ -106,9 +106,22 @@ describe("app.custom.create, edit, get, and check", () => {
     const Starter = Type.Object({
       result: Type.Object({ files: Type.Object({ "src/App.tsx": Type.String() }) }),
     });
-    expect(Value.Parse(Starter, pkg).result.files["src/App.tsx"]).toContain(
-      `{${JSON.stringify(title)}}`,
+    const source = Value.Parse(Starter, pkg).result.files["src/App.tsx"];
+    expect(source).toContain(`{${JSON.stringify(title)}}`);
+    expect(source).toContain('from "@dipper/app-sdk"');
+    expect(source).toContain("dipper.user.current()");
+    expect(await repo.run("omar@acme.com", "app.custom.check", { app, draft: true })).toMatchObject(
+      { ok: true, result: { ok: true, problems: [] } },
     );
+  });
+
+  it("finds @dipper/app-sdk and dipper.query in docs.search and reads custom-app-sdk", async () => {
+    const byPkg = await repo.run("sam@acme.com", "docs.search", { query: "@dipper/app-sdk" });
+    expect(JSON.stringify(byPkg)).toContain('"name":"custom-app-sdk"');
+    const byMethod = await repo.run("sam@acme.com", "docs.search", { query: "dipper.query" });
+    expect(JSON.stringify(byMethod)).toContain('"name":"custom-app-sdk"');
+    const doc = await repo.run("sam@acme.com", "docs.get", { name: "custom-app-sdk" });
+    expect(doc).toMatchObject({ ok: true, result: { name: "custom-app-sdk" } });
   });
 
   it("creates a private custom app draft visible only to owner and admins until shared", async () => {
@@ -195,6 +208,96 @@ describe("app.custom.create, edit, get, and check", () => {
       draft: true,
     });
     expect(checked).toMatchObject({ ok: true, result: { ok: true, problems: [] } });
+  });
+
+  it("applies targeted patches atomically and refuses missing, unmatched, or ambiguous edits", async () => {
+    await repo.run("omar@acme.com", "app.custom.create", {
+      app: "patch-lab",
+      title: "Patch Lab",
+      files: { "src/App.tsx": "export default function App() { return <div>foo foo bar</div>; }" },
+    });
+    expect(
+      await repo.run("omar@acme.com", "app.custom.edit", {
+        app: "patch-lab",
+        patches: [{ path: "src/missing.tsx", find: "bar", replace: "baz" }],
+      }),
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(
+      await repo.run("omar@acme.com", "app.custom.edit", {
+        app: "patch-lab",
+        patches: [{ path: "src/App.tsx", find: "absent", replace: "baz" }],
+      }),
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(
+      await repo.run("omar@acme.com", "app.custom.edit", {
+        app: "patch-lab",
+        patches: [{ path: "src/App.tsx", find: "foo", replace: "qux" }],
+      }),
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    const patched = await repo.run("omar@acme.com", "app.custom.edit", {
+      app: "patch-lab",
+      patches: [
+        { path: "src/App.tsx", find: "foo", replace: "qux", all: true },
+        { path: "src/App.tsx", find: "bar", replace: "baz" },
+      ],
+    });
+    expect(patched).toMatchObject({ ok: true, result: { version: 2 } });
+    const pkg = await repo.run("omar@acme.com", "app.custom.get", {
+      app: "patch-lab",
+      draft: true,
+    });
+    expect(JSON.stringify(pkg)).toContain("<div>qux qux baz</div>");
+  });
+
+  it("reports not_found from app.draft.get after publish and distinguishes closed, open, and stale draft versions", async () => {
+    await createAndPublishCrm();
+    expect(await repo.run("omar@acme.com", "app.draft.get", { app: "retention-crm" })).toEqual(
+      failed("not_found", "Retention CRM has no draft."),
+    );
+    const closed = await repo.run("omar@acme.com", "app.custom.edit", {
+      app: "retention-crm",
+      version: 1,
+      files: { "src/App.tsx": APP_V2_TSX },
+    });
+    expect(closed).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(JSON.stringify(closed)).toContain("no open draft of retention-crm");
+    expect(JSON.stringify(closed)).toContain("version: 0");
+
+    const started = await repo.run("omar@acme.com", "app.custom.edit", {
+      app: "retention-crm",
+      version: 0,
+      files: { "src/App.tsx": APP_V2_TSX },
+    });
+    expect(started.ok).toBe(true);
+    const currentVersion =
+      started.ok &&
+      typeof started.result === "object" &&
+      started.result !== null &&
+      "version" in started.result &&
+      typeof started.result.version === "number"
+        ? started.result.version
+        : -1;
+    expect(currentVersion).toBeGreaterThan(0);
+
+    const zeroWhenOpen = await repo.run("omar@acme.com", "app.custom.edit", {
+      app: "retention-crm",
+      version: 0,
+      files: { "src/App.tsx": APP_V1_TSX },
+    });
+    expect(zeroWhenOpen).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(JSON.stringify(zeroWhenOpen)).toContain(
+      `already has an open draft (version ${String(currentVersion)})`,
+    );
+
+    const stale = await repo.run("omar@acme.com", "app.custom.edit", {
+      app: "retention-crm",
+      version: currentVersion + 5,
+      files: { "src/App.tsx": APP_V1_TSX },
+    });
+    expect(stale).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(JSON.stringify(stale)).toContain(
+      `Expected version ${String(currentVersion + 5)}, current version is ${String(currentVersion)}`,
+    );
   });
 });
 

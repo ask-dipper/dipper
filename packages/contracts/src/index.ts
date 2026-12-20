@@ -280,6 +280,12 @@ export {
 } from "./dates/calendar.ts";
 export { Compare, DateRangeValue, dateRangeProblems } from "./dates/expression.ts";
 export {
+  DatasetDateRange,
+  fixedDateRangeProblems,
+  isDateInputRef,
+  parseFixedDateRange,
+} from "./dates/fixed.ts";
+export {
   Grain,
   SubDay,
   addMinutes,

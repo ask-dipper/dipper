@@ -4,6 +4,26 @@ import { IsObject, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { taggedProblems } from "./union-errors.ts";
 
+function propertyDescription(schema: TSchema, instancePath: string): string | undefined {
+  if (!IsObject(schema) || !instancePath.startsWith("/")) {
+    return undefined;
+  }
+  const key = instancePath.slice(1);
+  if (key.includes("/")) {
+    return undefined;
+  }
+  const prop: unknown = schema.properties[key];
+  if (
+    typeof prop === "object" &&
+    prop !== null &&
+    "description" in prop &&
+    typeof prop.description === "string"
+  ) {
+    return prop.description;
+  }
+  return undefined;
+}
+
 /**
  * Lists why a value fails a schema, such as "/measures/0 must match pattern ...". Of a union, only
  * the members the value's tag picks speak (union-errors.ts).
@@ -11,7 +31,15 @@ import { taggedProblems } from "./union-errors.ts";
 export function describeErrors(schema: TSchema, value: unknown): string {
   return taggedProblems(schema, value)
     .slice(0, 5)
-    .map((error) => `${error.instancePath === "" ? "input" : error.instancePath} ${error.message}`)
+    .map((error) => {
+      const target = error.instancePath === "" ? "input" : error.instancePath;
+      const hint = error.message.includes("must match pattern")
+        ? propertyDescription(schema, error.instancePath)
+        : undefined;
+      return hint === undefined
+        ? `${target} ${error.message}`
+        : `${target} ${error.message} (${hint})`;
+    })
     .join("; ");
 }
 

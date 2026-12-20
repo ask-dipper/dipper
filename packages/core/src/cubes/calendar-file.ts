@@ -148,7 +148,7 @@ cubes:
     calendar: true
     sql: |-
 ${indented(calendarSql(zone))}
-    meta: { made_in_dipper: true, reference: { id: calendar, version: 1 } }
+    meta: { made_in_dipper: true, date: day, reference: { id: calendar, version: 1 } }
 ${DIMENSIONS}`;
 }
 

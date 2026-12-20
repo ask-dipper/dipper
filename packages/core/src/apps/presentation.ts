@@ -42,6 +42,54 @@ function checkColumn(component: DataComponent, column: Column, warnings: string[
   }
 }
 
+const SERIES_KINDS = new Set<DataComponent["type"]>([
+  "line",
+  "bar",
+  "stacked_bar",
+  "area",
+  "stacked_area",
+]);
+
+function effectiveStyle(component: DataComponent, column: Column): string {
+  return numberFormatOf(component, column.name)?.style ?? styleOf(column.format);
+}
+
+function axisStyles(component: DataComponent, columns: readonly Column[]): string[] {
+  return [...new Set(columns.map((column) => effectiveStyle(component, column)))];
+}
+
+function checkMixedUnits(
+  component: DataComponent,
+  shown: readonly Column[],
+  warnings: string[],
+): void {
+  if (!SERIES_KINDS.has(component.type)) {
+    return;
+  }
+  const numbers = shown.filter((column) => column.type === "number");
+  const rightSet = new Set(
+    component.type === "line" && component.right !== undefined ? component.right : [],
+  );
+  const leftStyles = axisStyles(
+    component,
+    numbers.filter((column) => !rightSet.has(column.name)),
+  );
+  const rightStyles = axisStyles(
+    component,
+    numbers.filter((column) => rightSet.has(column.name)),
+  );
+  const advice =
+    component.type === "line"
+      ? "Put one unit on right or split into separate charts."
+      : "Use a combo chart or split into separate charts.";
+  if (leftStyles.length >= 2) {
+    warnings.push(`Mixes ${leftStyles.join(" and ")} units on the left axis. ${advice}`);
+  }
+  if (rightStyles.length >= 2) {
+    warnings.push(`Mixes ${rightStyles.join(" and ")} units on the right axis. ${advice}`);
+  }
+}
+
 /** Compare only fields actually drawn, in page order rather than query completion order. */
 export function checkPresentation(rows: Drawn[], displays: ReadonlyMap<string, Display>): Drawn[] {
   const seen = new Map<string, { id: string; format: string }>();
@@ -63,6 +111,7 @@ export function checkPresentation(rows: Drawn[], displays: ReadonlyMap<string, D
         compareFormats(component, column, seen, warnings);
       }
     }
+    checkMixedUnits(component, shown, warnings);
     return warnings.length ? { ...row, warnings } : row;
   });
 }

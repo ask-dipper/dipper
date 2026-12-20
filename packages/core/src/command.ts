@@ -139,6 +139,8 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
    * they say so.
    */
   readonly sandbox?: Sandbox | undefined;
+  /** Why `sandbox` is unset, so sandbox-backed commands explain the actual missing setting. */
+  readonly sandboxUnavailable?: "no_image" | "no_runtime" | undefined;
   /** Exact calls from a successful script, for approval before model-facing masking. */
   readonly onCodeAsks?: (asks: readonly RunAsk[]) => void;
   /** Reads web pages for web.read. Unset where nothing reads the web, and web.read says so. */

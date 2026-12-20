@@ -14,7 +14,15 @@ export const navigation = [
   { title: "Explore your data", names: ["metrics", "charts", "analysis", "freshness"] },
   {
     title: "Apps and spreadsheets",
-    names: ["use-an-app", "build-an-app", "custom-apps", "hubs", "share-an-app", "spreadsheets"],
+    names: [
+      "use-an-app",
+      "build-an-app",
+      "custom-apps",
+      "custom-app-sdk",
+      "hubs",
+      "share-an-app",
+      "spreadsheets",
+    ],
   },
   {
     title: "Automate and connect",

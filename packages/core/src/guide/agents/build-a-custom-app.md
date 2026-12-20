@@ -1,7 +1,7 @@
 ---
 description: Design, build and visually review a custom app with Dipper tokens by default.
 for: editors
-commands: [app.custom.create, app.custom.edit, app.custom.check]
+commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.draft.get, view.screenshot]
 ---
 
 Use a custom app when the interaction itself needs custom code: sliders, scenario
@@ -26,13 +26,18 @@ bespoke tools. Keep standard reports as dashboards (`guide.get` with name
    Wrap independent data cards in error boundaries so one failed read never
    blanks the screen.
 5. **Create or edit, then inspect the screenshot.** Use `app.custom.create` for
-   a new private draft and `app.custom.edit` to iterate. In Dipper chat, inspect
-   the fresh draft screenshot returned with each write (or call
-   `view.screenshot` with `draft: true`), run the review checklist below and fix
-   visible issues before finishing. An external assistant gets no picture and
-   has no `view.screenshot`: share the draft's link, ask the person for a
-   screenshot if the layout matters, and say that no visual review happened.
-   Never claim a visual check without a picture.
+   a new private draft and `app.custom.edit` to iterate (use `patches` for
+   targeted search-and-replace edits on large files instead of resending whole
+   files inline, and `app.custom.get` with `paths` to read only specific files).
+   For rolling or fixed windows with no date picker, set `timeDimension.dateRange`
+   directly to a phrase like `"last 12 months"`, a `DateRangeValue` object, or
+   `["YYYY-MM-DD", "YYYY-MM-DD"]` instead of requiring a `$input`. Inspect the
+   fresh draft screenshot returned with each write in chat or over MCP when
+   `DIPPER_WEB_URL` is configured (or call `view.screenshot` with
+   `draft: true`), run the review checklist below and fix visible issues before
+   finishing. When screenshots are unavailable, share the draft's link, ask the
+   person for a screenshot if the layout matters, and say that no visual review
+   happened. Never claim a visual check without a picture.
 6. **Check before publishing.** Run `app.custom.check` with `draft: true`.
    Summarize new capabilities, table schema changes, and check results, then
    publish with `app.publish` and the reviewed version only when asked.
@@ -53,13 +58,29 @@ Declare in `capabilities` only what the app needs, and nothing else:
   `dbt.draft`, `metric.draft`. Dipper asks the person to confirm each one outside
   the app.
 
-Write React, TypeScript and CSS under `src/` against `@dipper/app-sdk`:
-`dipper.dataset`, `dipper.query`, `dipper.user.current`, `dipper.navigate`,
-`dipper.preferences`, `dipper.tables`, `dipper.python.run` and
-`dipper.actions.request`.
-
 Restoring an earlier version with `app.restore_version` reverts the code into a
 draft and preserves operational table schemas and stored records.
+
+### `@dipper/app-sdk` reference
+
+Write React, TypeScript and CSS under `src/` against `@dipper/app-sdk`, a
+**virtual module** injected by Dipper's bundler (it is not on npm and needs no
+install). Import `{ dipper }` from `"@dipper/app-sdk"`. For complete table
+schemas, Python contracts, and edge cases, call `docs.get` with
+`{ "name": "custom-app-sdk" }`.
+
+- `dipper.dataset(dataset, inputs?)` → `Promise<{ columns, current, comparison, note, totals?, asOf }>` (needs `capabilities.datasets` + matching `datasets` entry; read-only safe)
+- `dipper.query(query)` → `Promise<{ columns, rows, total?, truncated }>` (every member must be in `capabilities.queries`; read-only safe)
+- `dipper.user.current()` → `Promise<{ email, name, role }>` (no capability required; read-only safe)
+- `dipper.navigate(path)` → `Promise<{ path }>` (internal `/` path only; blocked in screenshots)
+- `dipper.preferences.get(key)` → `Promise<unknown>` (`null` when unset; needs `capabilities.preferences: true`; draft-isolated; read-only safe)
+- `dipper.preferences.set(key, value)` → `Promise<unknown>` (`null` clears; needs `capabilities.preferences: true`; draft-isolated; blocked in screenshots)
+- `dipper.tables.find(table, filter?, { limit? })` → `Promise<CustomRecord[]>` (needs `capabilities.tables` + `tables/<table>.yaml`; read-only safe)
+- `dipper.tables.insert(table, record)` → `Promise<CustomRecord>` (blocked in screenshots)
+- `dipper.tables.update(table, id, patch, { version? })` → `Promise<CustomRecord>` (blocked in screenshots)
+- `dipper.tables.delete(table, id)` → `Promise<{ deleted: true, id }>` (blocked in screenshots)
+- `dipper.python.run(fn, input?)` → `Promise<{ label: "Analysis", function, draft, output, printed, ms }>` (needs `capabilities.functions` + `functions/<fn>.py` with `def run(input):` + sandbox runtime; blocked in screenshots)
+- `dipper.actions.request(command, payload?)` → `Promise<unknown>` (needs `capabilities.actions` from allowlist; published apps only — blocked in drafts and screenshots)
 
 ## Default design tokens
 

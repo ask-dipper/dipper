@@ -32,7 +32,15 @@ export const WarehouseInput = Type.Object(
       Type.Record(Type.String({ pattern: MODEL_NAME }), Expression, {
         additionalProperties: false,
         description:
-          'Optional SQL by column, each transforming only itself, preserving its type. Example: {"zip":"left(zip, 5)"}.',
+          'Optional SQL by column name, transforming an existing column or defining a new computed column over reviewed source columns. Non-PII expressions cannot read PII columns. Example: {"full_name":"city || \', \' || state"}.',
+      }),
+    ),
+    sql: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: 10_000,
+        description:
+          "Optional read-only SELECT (CTEs, window functions, aggregations, joins) whose output columns match columns. Mutually exclusive with expressions and where.",
       }),
     ),
     where: Type.Optional(

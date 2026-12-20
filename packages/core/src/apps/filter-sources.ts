@@ -7,6 +7,7 @@ import {
   walkDriverNodes,
   kpi,
   mapChart,
+  isDateInputRef,
   isDerived,
   segmentOptions,
   type App,
@@ -124,7 +125,9 @@ function dateProtection(
 ) {
   const time = dataset.timeDimension;
   if (time?.dateRange !== undefined && time.dateRange !== `$${name}`) {
-    return "Already uses another date filter.";
+    return !isDateInputRef(time.dateRange)
+      ? "Uses a fixed date range."
+      : "Already uses another date filter.";
   }
   if (references(dataset, name).length) {
     return "This query reads a date bound directly.";

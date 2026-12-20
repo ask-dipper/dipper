@@ -207,7 +207,7 @@ To update the view, draft the full definition under the same name. If something 
 A view written by hand, or a change `cube.view.draft` can't make, is changed as text. `cube.view.get` returns the view's file, and `cube.view.edit` replaces text in it as a draft:
 
 ```sh
-dipper cube.view.get '{"view":"sales_overview"}'
+dipper cube.view.get '{"name":"sales_overview"}'
 dipper cube.view.edit '{"view":"sales_overview","edits":[{"old":"title: Sales overview","new":"title: Sales at a glance"}]}'
 dipper draft.preview '{"kind":"cube.view.edit","name":"sales_overview"}'
 dipper draft.publish '{"kind":"cube.view.edit","name":"sales_overview","version":1}'

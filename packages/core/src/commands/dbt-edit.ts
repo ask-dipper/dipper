@@ -26,8 +26,6 @@ import { CommandError } from "../errors.ts";
 import { DbtDraftOutput, mustReachStaging } from "./dbt.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
-const Named = Type.Object({ model: ModelName }, { additionalProperties: false });
-
 const ModelFileView = Type.Object({
   sqlFile: Type.String({ description: "The model's SQL file in the client repo." }),
   sql: Type.String({ description: "The SQL file's text." }),
@@ -40,7 +38,7 @@ const ModelFileView = Type.Object({
 export const dbtGet: Command = defineCommand({
   name: "dbt.get",
   description: `Returns a dbt model's published SQL and YAML files from the client repo (where present), and its open dbt draft when it has one: the exact SQL and YAML text that dbt.edit replaces in, plus the draft's version, author, and timestamp. ${ONLY} Read this before calling dbt.edit.`,
-  input: Named,
+  input: Type.Object({ name: ModelName }, { additionalProperties: false }),
   output: Type.Object({
     model: Type.String(),
     published: Type.Optional(ModelFileView),
@@ -55,8 +53,8 @@ export const dbtGet: Command = defineCommand({
   }),
   effects: "read",
   ...FOR_AUTHORS,
-  example: { model: "fct_orders" },
-  run: async ({ model }, context) => {
+  example: { name: "fct_orders" },
+  run: async ({ name: model }, context) => {
     const [published, stored] = await Promise.all([
       publishedModelFiles(context.repoDir, model),
       storeOf(DBT_DRAFTS.store(context)).get(model),
@@ -209,7 +207,7 @@ function buildEditedDraft(
 
 export const dbtEdit: Command = defineCommand({
   name: "dbt.edit",
-  description: `Changes an existing dbt model (or tweaks an open dbt draft) by applying exact-match old -> new replacements to its SQL and/or YAML files, saving into the model's shared 'dbt' draft. ${ONLY} Read the files first with dbt.get. SQL replacements apply before YAML ones; any failed replacement leaves the draft unchanged. Preserves comments, formatting, and YAML keys Dipper has no field for, while refusing edits to other models in a shared YAML file. Runs Pipelines' dbt_rules check on save and chains with open drafts read via ref(). Use dbt.draft to create a brand-new model or add a YAML file to a bare model. Check with draft.check, preview with draft.preview, and publish with draft.publish (kind 'dbt').`,
+  description: `Changes an existing dbt model (or tweaks an open dbt draft) by applying exact-match old -> new replacements to its SQL and/or YAML files, saving into the model's shared 'dbt' draft. ${ONLY} Read the files first with dbt.get. SQL replacements apply before YAML ones; any failed replacement leaves the draft unchanged. Only {% if is_incremental() %}, {% else %}, and {% endif %} blocks are allowed in SQL (no {% set %}, {% for %}, other {% if %}, Jinja filters, or dbt_project.yml vars: — use a dbt.seed for configurable lists). Preserves comments, formatting, and YAML keys Dipper has no field for, while refusing edits to other models in a shared YAML file. Runs Pipelines' dbt_rules check on save and chains with open model, seed, and snapshot drafts read via ref(). Use dbt.draft to create a brand-new model or add a YAML file to a bare model. Check with draft.check, preview with draft.preview, and publish with draft.publish (kind 'dbt').`,
   input: DbtEdit,
   output: DbtDraftOutput,
   effects: "write",

@@ -3,7 +3,7 @@ import Type, { type Static } from "typebox";
 import type { JoinReach, ViewReach } from "../cube/view-reach.ts";
 import { CommandError } from "../errors.ts";
 import { checkYaml } from "../parse.ts";
-import { modelFiles, readModel, type ModelCube } from "./model.ts";
+import { modelFiles, readModel, type ModelCube, type ModelEdits } from "./model.ts";
 import { relationshipOf } from "./relationship.ts";
 
 const LooseInclude = Type.Union([
@@ -324,14 +324,14 @@ function buildModelReach(
 }
 
 /** Reads cubes and views (both managed and hand-written) from the client repo's model folder. */
-export async function readModelReach(repoDir: string): Promise<ModelReach> {
-  const located = await readModel(repoDir).catch((error: unknown) => {
+export async function readModelReach(repoDir: string, edits?: ModelEdits): Promise<ModelReach> {
+  const located = await readModel(repoDir, edits).catch((error: unknown) => {
     if (error instanceof CommandError && error.code === "invalid_file") {
       return [];
     }
     throw error;
   });
-  const files = await modelFiles(repoDir, "model");
+  const files = await modelFiles(repoDir, "model", edits);
   return buildModelReach(
     located.map(({ cube }) => cube),
     files,

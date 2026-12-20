@@ -7,7 +7,7 @@ import { requestFor } from "../query/request.ts";
 import { ROW_LIMIT, SQL_ROW_LIMIT, type Filter, type QueryResult } from "../cube/schema.ts";
 import { todayIn } from "../dates/calendar.ts";
 import { inputDates, resolveComparison } from "../dates/compare.ts";
-import type { Compare } from "../dates/expression.ts";
+import type { Compare, DateRangeValue } from "../dates/expression.ts";
 import {
   periodOf,
   type Resolved,
@@ -15,7 +15,9 @@ import {
   type DatasetSlice,
   type Dates,
   compares,
+  isDateInputRef,
   isDerived,
+  parseFixedDateRange,
   type App,
   type CubeDataset,
 } from "@dipper/contracts";
@@ -24,7 +26,7 @@ import { CommandError } from "../errors.ts";
 import { fillBuckets, zeroEmptySums, type BucketCalendar } from "./buckets.ts";
 import { clockIn } from "../dates/grain.ts";
 import { inputValues, type InputValue } from "./inputs.ts";
-import { cubeQuery, datesOf, type ResolvedValue } from "./query.ts";
+import { cubeQuery, datesOf, FIXED_DATE_KEY, type ResolvedValue } from "./query.ts";
 import { runDerived, type Ran } from "./derived-run.ts";
 import { findDataset } from "./run-find.ts";
 import { sliceFilters, splitDataset, unsplittable } from "./split.ts";
@@ -69,7 +71,7 @@ export function planDataset(
 ): DatasetPlan {
   const values = inputValues(request.app, request.inputs, context.weekStart);
   const today = todayIn(context.timezone, context.now());
-  const current = resolved(values, today, context);
+  const current = resolvedWithFixedDate(dataset, values, today, context);
   const { comparison, note }: Plan = compare
     ? planComparison(dataset, values, today, context)
     : { note: null };
@@ -320,22 +322,52 @@ interface Plan {
   readonly note: string | null;
 }
 
-/** The period the viewer's date input names, for a dataset that compares. */
+function fixedDateOf(dataset: CubeDataset): DateRangeValue | undefined {
+  const ref = dataset.timeDimension?.dateRange;
+  return ref === undefined || isDateInputRef(ref) ? undefined : parseFixedDateRange(ref);
+}
+
+function resolvedWithFixedDate(
+  dataset: CubeDataset,
+  values: Readonly<Record<string, InputValue>>,
+  today: string,
+  context: Context,
+): Record<string, ResolvedValue> {
+  const current = resolved(values, today, context);
+  const fixed = fixedDateOf(dataset);
+  if (fixed !== undefined) {
+    current[FIXED_DATE_KEY] = inputDates(fixed, today, context.weekStart);
+  }
+  return current;
+}
+
+function comparisonValueOf(
+  dataset: CubeDataset,
+  values: Readonly<Record<string, InputValue>>,
+): DateRangeValue | undefined {
+  const ref = dataset.timeDimension?.dateRange;
+  if (ref === undefined) {
+    return undefined;
+  }
+  if (!isDateInputRef(ref)) {
+    return parseFixedDateRange(ref);
+  }
+  const value = values[ref.slice(1)] ?? null;
+  if (typeof value !== "object" || value === null || Array.isArray(value) || "op" in value) {
+    return undefined;
+  }
+  return value;
+}
+
+/** The period the viewer's date input or fixed range names, for a dataset that compares. */
 function planComparison(
   dataset: CubeDataset,
   values: Readonly<Record<string, InputValue>>,
   today: string,
   context: Context,
 ): Plan {
-  const ref = dataset.timeDimension?.dateRange;
-  const value = ref === undefined ? null : (values[ref.slice(1)] ?? null);
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    Array.isArray(value) ||
-    "op" in value ||
-    value.compare === undefined
-  ) {
+  const value = comparisonValueOf(dataset, values);
+  if (value?.compare === undefined) {
     return { note: null };
   }
   const result = resolveComparison(value, value.compare, today, context.weekStart);
@@ -357,10 +389,13 @@ function withDates(
   return { ...values, ...datesFor(dataset, dates) };
 }
 
-/** The dataset's date input, holding these dates. Nothing when it reads no date input. */
+/** The dataset's date input or fixed-range slot, holding these dates. */
 function datesFor(dataset: CubeDataset, dates: Resolved): Record<string, ResolvedValue> {
   const ref = dataset.timeDimension?.dateRange;
-  return ref === undefined ? {} : { [ref.slice(1)]: dates };
+  if (ref === undefined) {
+    return {};
+  }
+  return { [isDateInputRef(ref) ? ref.slice(1) : FIXED_DATE_KEY]: dates };
 }
 
 function describe(dates: Resolved): Dates {

@@ -28,7 +28,8 @@ Cube to the reporting table or view, not permission to change it. Try asking:
 > columns and propose a geography cube for the Commercial group.
 
 Confirm what identifies one row and which fields contain personal information. Review
-any filters, column transformations and matches to other tables. Dipper checks the selected
+any filters, multi-column or computed expressions, validated read-only SQL (for window
+functions, CTEs or aggregations), and matches to other tables. Dipper checks the selected
 columns and types again before publishing. It saves the definition, not a copy of the rows.
 
 ## Define the numbers

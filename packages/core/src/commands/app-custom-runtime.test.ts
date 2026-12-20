@@ -1,6 +1,7 @@
 // Governed custom app runtime commands (concept/custom-apps.md):
 // app.custom.bundle, app.custom.dataset, and app.custom.query capability gates.
 import { beforeEach, describe, expect, it } from "bun:test";
+import Type from "typebox";
 import { Value } from "typebox/value";
 import type { CustomBundler } from "../apps/custom/bundler.ts";
 import { CustomBundleResult } from "../apps/custom/schema.ts";
@@ -129,6 +130,89 @@ describe("app.custom.dataset", () => {
       dataset: "undeclared_ds",
     });
     expect(blocked).toMatchObject({ ok: false, error: { code: "forbidden" } });
+  });
+
+  it("supports fixed dataset date ranges (phrase, DateRangeValue, tuple) with no date_range input", async () => {
+    await repo.run("omar@acme.com", "app.custom.create", {
+      app: "rolling-lab",
+      title: "Rolling Lab",
+      datasets: {
+        l12m: {
+          measures: ["orders.count"],
+          timeDimension: {
+            dimension: "orders.ordered_at",
+            granularity: "month",
+            dateRange: "last 12 months",
+          },
+        },
+        l30d: {
+          measures: ["orders.count"],
+          timeDimension: {
+            dimension: "orders.ordered_at",
+            granularity: "day",
+            dateRange: { operator: "in_last", count: 30, unit: "day" },
+          },
+        },
+        q1: {
+          measures: ["orders.count"],
+          timeDimension: {
+            dimension: "orders.ordered_at",
+            granularity: "month",
+            dateRange: ["2025-01-01", "2025-03-31"],
+          },
+        },
+      },
+      capabilities: { datasets: ["l12m", "l30d", "q1"] },
+      files: { "src/App.tsx": APP_TSX },
+    });
+    expect(
+      await repo.run("omar@acme.com", "app.custom.check", { app: "rolling-lab", draft: true }),
+    ).toMatchObject({ ok: true, result: { ok: true, problems: [] } });
+    expect(
+      await repo.run("omar@acme.com", "app.publish", { app: "rolling-lab", version: 1 }),
+    ).toMatchObject({ ok: true });
+
+    fake.queries.length = 0;
+    fake.replies.push(countReply(10), countReply(5), countReply(20));
+    expect(
+      await repo.run("omar@acme.com", "app.custom.dataset", {
+        app: "rolling-lab",
+        dataset: "l12m",
+      }),
+    ).toMatchObject({ ok: true });
+    expect(
+      await repo.run("omar@acme.com", "app.custom.dataset", {
+        app: "rolling-lab",
+        dataset: "l30d",
+      }),
+    ).toMatchObject({ ok: true });
+    expect(
+      await repo.run("omar@acme.com", "app.custom.dataset", { app: "rolling-lab", dataset: "q1" }),
+    ).toMatchObject({ ok: true });
+    const WireQuery = Type.Object({
+      timeDimensions: Type.Optional(
+        Type.Array(
+          Type.Object({
+            dimension: Type.String(),
+            granularity: Type.Optional(Type.String()),
+            dateRange: Type.Optional(Type.Tuple([Type.String(), Type.String()])),
+          }),
+        ),
+      ),
+    });
+    const parsed = fake.queries.map((query) => Value.Parse(WireQuery, query));
+    expect(parsed).toHaveLength(3);
+    expect(parsed[2]).toMatchObject({
+      timeDimensions: [
+        {
+          dimension: "orders.ordered_at",
+          granularity: "month",
+          dateRange: ["2025-01-01", "2025-03-31"],
+        },
+      ],
+    });
+    expect(parsed[0]?.timeDimensions?.[0]?.dateRange).toHaveLength(2);
+    expect(parsed[1]?.timeDimensions?.[0]?.dateRange).toHaveLength(2);
   });
 });
 

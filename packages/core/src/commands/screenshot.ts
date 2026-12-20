@@ -19,7 +19,7 @@ const NO_SCREENSHOTS =
 export const viewScreenshot = defineCommand({
   name: "view.screenshot",
   description:
-    "Takes a picture of a published app, a custom app draft (draft: true), or one dashboard component, as the person sees it: with their access and the input values given, at a laptop screen's width, in light mode. Use it to check what a chart or the layout actually draws, such as a missing line or an empty card. Pass the page context's input values to see what the person sees. You are sent the picture, and the chat shows it to the person.",
+    "Takes a picture of a published app, a custom app draft (draft: true), or one dashboard component, as the person sees it: with their access and the input values given, at a laptop screen's width, in light mode. Use it to check what a chart or the layout actually draws, such as a missing line or an empty card. Pass the page context's input values to see what the person sees. Returns the picture as an image (and in Dipper chat, shows it to the person too).",
   input: Type.Object(
     {
       app: AppId,
@@ -36,8 +36,6 @@ export const viewScreenshot = defineCommand({
   output: Screenshot,
   effects: "read",
   role: "viewer",
-  // A picture is for the in-app agent's AI model. People download PNGs with export.app.
-  mcp: false,
   run: async (input, context) => {
     const app =
       input.draft === true

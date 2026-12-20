@@ -85,7 +85,7 @@ export async function planDimensionWithDrafts(
   return planDimension(context, draft, planOptionsWithDrafts(context));
 }
 
-type LoadedDraft =
+export type LoadedDraft =
   | {
       readonly kind: "metric";
       readonly name: string;
@@ -107,7 +107,7 @@ type LoadedDraft =
 
 const keyOf = (kind: string, name: string): string => `${kind}:${name}`;
 
-async function loadItem(context: Context, item: BatchDraftItem): Promise<LoadedDraft> {
+export async function loadItem(context: Context, item: BatchDraftItem): Promise<LoadedDraft> {
   if (item.kind === "metric") {
     const kept = await readDraft(METRIC_DRAFTS, context, item.name);
     mustBeVersion(kept, item.version);
@@ -159,31 +159,51 @@ function checkQueryOf(loaded: LoadedDraft, plan: Plan): CubeQuery {
   return segmentCheckQuery(plan);
 }
 
-async function orderByDeps(
+async function collectDependencyMap(
   context: Context,
   loaded: readonly LoadedDraft[],
-): Promise<LoadedDraft[]> {
+  options?: { readonly includeDeps?: boolean; readonly edits?: ReadonlyMap<string, string> },
+): Promise<{
+  readonly included: Map<string, LoadedDraft>;
+  readonly depsOf: Map<string, readonly DraftRef[]>;
+}> {
   const included = new Map(loaded.map((item) => [keyOf(item.kind, item.name), item]));
   const depsOf = new Map<string, readonly DraftRef[]>();
   const resolver = openDraftResolver(context);
-
-  for (const item of loaded) {
-    const plan = await planOne(context, item, { resolveDraft: resolver });
+  const queue = [...loaded];
+  for (const item of queue) {
+    const plan = await planOne(context, item, {
+      resolveDraft: resolver,
+      ...(options?.edits === undefined ? {} : { edits: new Map(options.edits) }),
+    });
     for (const dep of plan.reliesOn) {
-      if (!included.has(keyOf(dep.kind, dep.name))) {
-        throw new CommandError(
-          "conflict",
-          `${item.name} relies on unpublished draft ${dep.kind} ${dep.name}, which isn't in this publish. Include it in drafts.`,
-        );
+      const depKey = keyOf(dep.kind, dep.name);
+      if (included.has(depKey)) {
+        continue;
       }
+      if (options?.includeDeps === true) {
+        const extra = await loadItem(context, { kind: dep.kind, name: dep.name });
+        included.set(depKey, extra);
+        queue.push(extra);
+        continue;
+      }
+      throw new CommandError(
+        "conflict",
+        `${item.name} relies on unpublished draft ${dep.kind} ${dep.name}, which isn't in this publish. Include it in drafts.`,
+      );
     }
     depsOf.set(keyOf(item.kind, item.name), plan.reliesOn);
   }
+  return { included, depsOf };
+}
 
+function sortDependencies(
+  included: ReadonlyMap<string, LoadedDraft>,
+  depsOf: ReadonlyMap<string, readonly DraftRef[]>,
+): LoadedDraft[] {
   const ordered: LoadedDraft[] = [];
   const placed = new Set<string>();
   const visiting = new Set<string>();
-
   const visit = (item: LoadedDraft): void => {
     const key = keyOf(item.kind, item.name);
     if (placed.has(key)) {
@@ -203,11 +223,19 @@ async function orderByDeps(
     placed.add(key);
     ordered.push(item);
   };
-
-  for (const item of loaded) {
+  for (const item of included.values()) {
     visit(item);
   }
   return ordered;
+}
+
+export async function orderByDeps(
+  context: Context,
+  loaded: readonly LoadedDraft[],
+  options?: { readonly includeDeps?: boolean; readonly edits?: ReadonlyMap<string, string> },
+): Promise<LoadedDraft[]> {
+  const { included, depsOf } = await collectDependencyMap(context, loaded, options);
+  return sortDependencies(included, depsOf);
 }
 
 interface BatchPlan {
@@ -216,11 +244,12 @@ interface BatchPlan {
   readonly retires: Term[];
 }
 
-async function planOrderedBatch(
+export async function planOrderedBatch(
   context: Context,
   ordered: readonly LoadedDraft[],
+  baseEdits?: ReadonlyMap<string, string>,
 ): Promise<BatchPlan> {
-  const edits = new Map<string, string>();
+  const edits = new Map<string, string>(baseEdits);
   const entries: { loaded: LoadedDraft; plan: Plan }[] = [];
   const seenTerms = new Set<string>();
   const retires: Term[] = [];

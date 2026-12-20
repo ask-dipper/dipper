@@ -21,6 +21,7 @@ interface Remote extends Pick<
   readonly workspaceEstimates: boolean;
   readonly workspaceDagster: boolean;
   readonly workspaceLakeMoves: boolean;
+  readonly workspaceSandbox: boolean;
   readonly web?: true;
 }
 
@@ -35,6 +36,7 @@ const Profile = Type.Object({
   web: Type.Boolean(),
   estimates: Type.Optional(Type.Boolean()),
   dagster: Type.Optional(Type.Boolean()),
+  sandbox: Type.Optional(Type.Boolean()),
   lakeMoves: Type.Optional(Type.Boolean()),
 });
 
@@ -52,6 +54,7 @@ async function remoteContext(workspace: Workspace, email: string): Promise<Remot
     workspace,
     workspaceEstimates: value.estimates === true,
     workspaceDagster: value.dagster === true,
+    workspaceSandbox: value.sandbox !== false,
     workspaceLakeMoves: value.lakeMoves === true,
     surface: { name: "chat" },
     person: {

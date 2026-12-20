@@ -272,9 +272,16 @@ describe("statistics commands", () => {
   });
   it("does not call Cube without a sandbox to calculate in", async () => {
     const { sandbox: _sandbox, ...without } = context;
-    expect(
-      await runCommand("stats.trend", { query, value: "orders.count" }, without),
-    ).toMatchObject({ ok: false, error: { code: "not_set_up" } });
+    const noImage = await runCommand("stats.trend", { query, value: "orders.count" }, without);
+    expect(noImage).toMatchObject({ ok: false, error: { code: "not_set_up" } });
+    expect(JSON.stringify(noImage)).toContain("DIPPER_SANDBOX_IMAGE");
+    const noRuntime = await runCommand(
+      "stats.trend",
+      { query, value: "orders.count" },
+      { ...without, sandboxUnavailable: "no_runtime" },
+    );
+    expect(noRuntime).toMatchObject({ ok: false, error: { code: "not_set_up" } });
+    expect(JSON.stringify(noRuntime)).toContain("DIPPER_SANDBOX_RUNTIME");
     expect(cube.queries).toEqual([]);
   });
 });
