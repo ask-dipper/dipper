@@ -69,7 +69,7 @@ import {
 import type { ChatController } from "./use-chat.ts";
 import { WaitingLine } from "./waiting.tsx";
 import { useDocks, useWidth } from "./width.tsx";
-import { ResizeHandle } from "./resize-handle.tsx";
+import { ResizeCorner, ResizeHandle } from "./resize-handle.tsx";
 import { starterLabel } from "./skills.ts";
 
 // Keep the chart renderers out of the shell until the conversation shows a visual answer.
@@ -421,9 +421,6 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
   return (
     <ReplyScroller conversation={view.conversation}>
       <RoutineTranscriptBlocks conversation={current} entries={entries} renderEntry={renderEntry} />
-      {view.retrying === undefined ? null : (
-        <ProgressLine text="The AI model is busy. Trying again…" />
-      )}
       {view.questions.map((open) => (
         <QuestionsForm
           key={open.id}
@@ -710,6 +707,7 @@ function useEdges(
       <>
         <ResizeHandle {...handle} />
         <ResizeHandle {...height.handle} />
+        <ResizeCorner width={handle} height={height.handle} />
         <MoveChat panel={panel} onMoved={height.measure} />
       </>
     ),

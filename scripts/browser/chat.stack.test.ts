@@ -4,6 +4,39 @@ import { describe, expect, test } from "bun:test";
 import { copyAcmeRepo, openBrowser } from "../test/browser.ts";
 
 describe("browser chat end-to-end", () => {
+  test("an interrupted reply shows progress and only offers Try again after the last retry", async () => {
+    const dropped = { error: "terminated" };
+    const browser = await openBrowser({
+      email: "maya@acme.com",
+      replies: [dropped, "Six orders.", dropped, dropped, dropped, dropped],
+    });
+    await browser.goto("/");
+    const { page } = browser;
+    await page.locator('button[title^="Ask Dipper"]').click();
+    const panel = page.getByRole("complementary", { name: "Ask Dipper" });
+    const composer = panel.getByRole("textbox");
+    const progress = panel.getByText("Connection interrupted. Trying again…");
+    const problem = panel.getByRole("alert");
+
+    await composer.fill("How many orders came in?");
+    await panel.getByRole("button", { name: "Send" }).click();
+    await progress.waitFor();
+    expect(await panel.getByText("Thinking…").count()).toBe(0);
+    expect(await problem.count()).toBe(0);
+    await panel.getByText("Six orders.").waitFor();
+    expect(await progress.count()).toBe(0);
+    expect(await problem.count()).toBe(0);
+
+    await composer.fill("What about yesterday?");
+    await panel.getByRole("button", { name: "Send" }).click();
+    await progress.waitFor();
+    expect(await problem.count()).toBe(0);
+    await problem.getByRole("button", { name: "Try again" }).waitFor();
+    expect(await problem.innerText()).toContain("The connection to the AI model was interrupted.");
+    expect(await progress.count()).toBe(0);
+    expect(browser.errors).toEqual([]);
+  }, 90_000);
+
   test("streams a live Cube query answer, confirms a write, and persists after reload", async () => {
     const repoDir = await copyAcmeRepo();
     const browser = await openBrowser({

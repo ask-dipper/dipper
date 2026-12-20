@@ -286,8 +286,22 @@ const APPROVALS: Readonly<
 
 const isApprovalMode = (value: string): value is ApprovalMode => value in APPROVALS;
 
+/** One mode in the menu: its icon, the one the header shows while it is on, then its words. */
+function ApprovalItem({ mode }: { readonly mode: ApprovalMode }): ReactNode {
+  const { name, about, Icon } = APPROVALS[mode];
+  return (
+    <DropdownMenuRadioItem value={mode} className="items-start gap-2.5 py-2">
+      <Icon aria-hidden className="mt-0.5 text-fg-2" />
+      <span className="flex flex-col gap-0.5">
+        <span className="text-[13px] font-medium">{name}</span>
+        <span className="text-[12px] text-fg-3">{about}</span>
+      </span>
+    </DropdownMenuRadioItem>
+  );
+}
+
 /** The conversation's approval mode, and a menu to change it. */
-function ApprovalMenu({ mode, modes, disabled, select }: ApprovalControl): ReactNode {
+export function ApprovalMenu({ mode, modes, disabled, select }: ApprovalControl): ReactNode {
   const { name, Icon } = APPROVALS[mode];
   return (
     <DropdownMenu>
@@ -307,7 +321,7 @@ function ApprovalMenu({ mode, modes, disabled, select }: ApprovalControl): React
           <Icon aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className={cn(MENU, "w-80")}>
+      <DropdownMenuContent align="end" className={cn(MENU, "w-88")}>
         <DropdownMenuLabel className="text-[12px] text-fg-3">
           Before Dipper makes a change
         </DropdownMenuLabel>
@@ -320,12 +334,7 @@ function ApprovalMenu({ mode, modes, disabled, select }: ApprovalControl): React
           }}
         >
           {modes.map((each) => (
-            <DropdownMenuRadioItem key={each} value={each} className="items-start py-2">
-              <span className="flex flex-col gap-0.5">
-                <span className="text-[13px] font-medium">{APPROVALS[each].name}</span>
-                <span className="text-[12px] text-fg-3">{APPROVALS[each].about}</span>
-              </span>
-            </DropdownMenuRadioItem>
+            <ApprovalItem key={each} mode={each} />
           ))}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>

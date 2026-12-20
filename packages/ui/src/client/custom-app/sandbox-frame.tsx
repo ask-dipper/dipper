@@ -10,7 +10,13 @@ import { useLoad } from "../data/load.ts";
 import { navigate } from "../navigation/router.tsx";
 import { ActionApprovalDialog } from "./action-approval-dialog.tsx";
 import { AppError } from "./app-error.tsx";
-import { dispatchBridgeCall, SandboxErrorEvent, SandboxRequest, type BridgeApi } from "./bridge.ts";
+import {
+  dispatchBridgeCall,
+  SandboxErrorEvent,
+  SandboxKeyEvent,
+  SandboxRequest,
+  type BridgeApi,
+} from "./bridge.ts";
 
 export type SandboxApi = BridgeApi & Pick<Api, "bundleCustomApp">;
 
@@ -80,6 +86,20 @@ interface ListenerOptions {
   readonly onConfirmAction: (preview: CustomActionPreview) => Promise<boolean>;
 }
 
+/** Presses the app's shortcut on the page, so search and the chat answer as they do elsewhere. */
+function pressOnPage({ key, metaKey, ctrlKey, shiftKey }: SandboxKeyEvent): void {
+  window.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key,
+      metaKey,
+      ctrlKey,
+      shiftKey,
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+}
+
 function useBridgeListener(options: ListenerOptions): void {
   const { dispatch, frameRef, appId, isDraft, api, onNavigate, onRuntimeError, onConfirmAction } =
     options;
@@ -96,6 +116,10 @@ function useBridgeListener(options: ListenerOptions): void {
       }
       if (Value.Check(SandboxErrorEvent, event.data)) {
         onRuntimeError(event.data.message);
+        return;
+      }
+      if (Value.Check(SandboxKeyEvent, event.data)) {
+        pressOnPage(event.data);
         return;
       }
       if (!Value.Check(SandboxRequest, event.data)) {

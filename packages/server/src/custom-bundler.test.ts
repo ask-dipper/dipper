@@ -63,6 +63,7 @@ export default function App() { return <div>Tokens</div>; }
     expect(defaultPos).toBeGreaterThan(-1);
     expect(overridePos).toBeGreaterThan(defaultPos);
     expect(out.code).toContain("dipper:theme");
+    expect(out.code).toContain("dipper:key");
   });
 
   it("returns cached output for identical files without recompiling", async () => {

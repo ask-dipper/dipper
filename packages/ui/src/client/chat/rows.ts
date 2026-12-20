@@ -516,6 +516,9 @@ export function rowsOf(
  * on (concept/chat.md#a-followed-run).
  */
 function lastLine(view: ChatView, live: readonly Row[]): Row | undefined {
+  if (view.retrying !== undefined) {
+    return { kind: "progress", text: view.retrying };
+  }
   if (view.running) {
     return progressOf(live);
   }

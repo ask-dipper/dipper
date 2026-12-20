@@ -28,6 +28,15 @@ Fill in the Snowflake account, warehouse, role, database, user and key in the ge
 The [Snowflake drill](snowflake-check.md) shows the modeled query, group restrictions and
 developer SQL on a separate synthetic development database, with expected results and cleanup.
 
+For MotherDuck, use `--warehouse motherduck --database <database>`, naming the MotherDuck
+database Pipelines loads. Pin a Pipelines toolkit release that has the `motherduck` warehouse in
+`toolkit.env`. In the `.env.example` copy, set `CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN` to a
+[read scaling token](https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/read-scaling/),
+which can't write, never to the token Pipelines writes with. Cube attaches every database the
+token's account can read, so each cube names its table in full, such as
+`<database>.marts.fct_orders`. A read scaling replica can lag the writer by a few minutes. No
+client has run on MotherDuck yet, so check a known row after the first load.
+
 ### Pin a toolkit version
 
 `toolkit.env` pins the Pipelines toolkit version the client runs, and `./check` needs that
