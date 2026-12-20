@@ -53,6 +53,7 @@ import {
 } from "./kinds/driver-tree-math.ts";
 import { driverTreeNote } from "./kinds/driver-tree-hints.ts";
 import { datasetRunner, runSparkline } from "./run.ts";
+import { checkLayout } from "./layout-review.ts";
 import { checkPresentation } from "./presentation.ts";
 import type { Actual, AppCheck, Drawn, Expected } from "./check-result.ts";
 import { inputValues } from "./inputs.ts";
@@ -521,9 +522,9 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
     }
     return drawData(component);
   };
-  const components = checkPresentation(
-    await Promise.all(chosen(app, request.components).map(draw)),
-    displays,
+  const components = checkLayout(
+    checkPresentation(await Promise.all(chosen(app, request.components).map(draw)), displays),
+    app,
   );
   if (expected === undefined || values === undefined) {
     return { components };

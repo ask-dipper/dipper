@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- A dashboard Dipper builds in chat is easier to scan. Dipper keeps the main trend wide, pairs secondary charts side by side at equal height, puts a heading above the cards it names and leaves out a heading that adds nothing. `app.check` now also warns about three or more full-width charts stacked in a row, neighbouring charts of different heights, and a heading with no card under it. The warnings are advice: existing dashboards and layouts you arranged yourself don't change. Upgrade step: none.
+
 - New DuckDB coordinate joins narrow the search by latitude before checking county boundaries, speeding up queries even when the dashboard doesn't group by area. Upgrade step: none. Existing joins keep their original SQL.
 
 - When a custom app fails to build or stops with an error, it now shows a card in the middle of the canvas with the Dipper bird, the error, a Copy error button, Send to Dipper when the chat is available, and a way to reload the app. Upgrade step: none.
