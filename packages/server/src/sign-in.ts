@@ -20,7 +20,7 @@ import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { Pool } from "pg";
 import { API_TOKEN_ROUTES, apiTokenPlugin, apiTokenReader, tokenStore } from "./api-tokens.ts";
-import { currentAccount } from "./app-grants.ts";
+import { currentAccount, forgetWithdrawnGrant } from "./app-grants.ts";
 import { postmark, postmarkMail, type Mail } from "./email.ts";
 import { invitesFor } from "./invites.ts";
 import { authAddress, AUTH_IP_HEADER, linkCap, LINKS_PER_HOUR, RATE_LIMIT } from "./limits.ts";
@@ -295,6 +295,7 @@ function authSettings(options: SignInOptions) {
     // Hash at the adapter so links issued just before an upgrade still work until they expire.
     verification: { storeIdentifier: "hashed" },
     databaseHooks: { account: { create: identityOnly, update: identityOnly } },
+    hooks: { after: forgetWithdrawnGrant },
     // Where a sign-in returns to must be a path on this site. Better Auth checks that, but skips
     // the check under a test runner unless told not to, and the tests should see what runs.
     advanced: { disableOriginCheck: false, ipAddress: { ipAddressHeaders: [AUTH_IP_HEADER] } },

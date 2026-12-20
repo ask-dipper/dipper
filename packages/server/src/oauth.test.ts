@@ -1,5 +1,6 @@
 // An MCP client signing in as a person, through Better Auth's OAuth provider, from the request that
 // starts it to the token /mcp reads. The app's client file is served without the network.
+import { setTimeout as delay } from "node:timers/promises";
 import { exportJWK, generateKeyPair, SignJWT, type JSONWebKeySet } from "jose";
 import { afterEach, describe, expect, it, vi, setSystemTime } from "bun:test";
 import { rejectionOf } from "../../../scripts/test/rejection.ts";
@@ -144,11 +145,58 @@ it("revoking one refresh grant also stops its unexpired MCP access, not the pers
   const refused = await refreshToken(started, refresh);
   expect(refused.status).toBe(400);
   expect(JSON.parse(refused.body)).toMatchObject({ error: "invalid_grant" });
+  expect(await started.signIn.mcpPersonOf(`Bearer ${other.token}`)).toMatchObject({
+    scope: "write",
+  });
   const later = await connect(started, { cookie, asked: "read write developer offline_access" });
   expect(await started.signIn.mcpPersonOf(`Bearer ${later.token}`)).toMatchObject({
     profile: "developer",
   });
   expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toBeUndefined();
+});
+
+it("a repeated revoke and old refresh attempts after rotation leave the other grant usable", async () => {
+  const started = await startWithApp();
+  const first = await connect(started);
+  const rotation = await refreshToken(started, first.refresh);
+  const current = field(JSON.parse(rotation.body), "refresh_token");
+  expect(current).not.toBe("");
+  const other = await connect(started, {
+    cookie: first.cookie,
+    asked: "read write offline_access",
+  });
+  expect((await revoke(started, current)).status).toBe(200);
+  // Better Auth treats the retired token like any unknown token, not as a replay.
+  const repeated = await revoke(started, current);
+  expect(repeated.status).toBe(400);
+  expect(JSON.parse(repeated.body)).toMatchObject({
+    error: "invalid_request",
+    error_description: "token not found",
+  });
+  for (const value of [first.refresh, current]) {
+    expect((await refreshToken(started, value)).status).toBe(400);
+  }
+  expect((await refreshToken(started, other.refresh)).status).toBe(200);
+  expect(await started.signIn.mcpPersonOf(`Bearer ${other.token}`)).toMatchObject({
+    scope: "write",
+  });
+});
+
+it("rechecks a grant between rotation writes without trusting a rotated row alone", async () => {
+  const { signIn, database, ...site } = await startWithApp();
+  const { token, refresh } = await connect(site);
+  const bearer = `Bearer ${token}`;
+  expect((await refreshToken(site, refresh)).status).toBe(200);
+  // Recreate the gap after Better Auth retires the old row and before it inserts its successor.
+  database.exec(`
+    CREATE TEMP TABLE successor AS SELECT * FROM oauthRefreshToken WHERE revoked IS NULL;
+    DELETE FROM oauthRefreshToken WHERE revoked IS NULL;
+  `);
+  expect(await signIn.mcpPersonOf(bearer)).toBeUndefined();
+  const reading = signIn.mcpPersonOf(bearer);
+  await delay(5);
+  database.exec("INSERT INTO oauthRefreshToken SELECT * FROM successor");
+  expect(await reading).toMatchObject({ scope: "read" });
 });
 
 it("accepts a read-only code exchange that never asked for a refresh grant", async () => {

@@ -133,11 +133,19 @@ it("keeps a grant across restarts and rotation, then revokes both generations in
   for (const token of [first.token, second]) {
     expect(await again.mcpPersonOf(`Bearer ${token}`)).toMatchObject({ scope: "read" });
   }
+  const other = await connect(restarted, {
+    cookie: first.cookie,
+    asked: "read write offline_access",
+  });
   expect((await revoke(restarted, refresh)).status).toBe(200);
   for (const token of [first.token, second]) {
     expect(await again.mcpPersonOf(`Bearer ${token}`)).toBeUndefined();
   }
-  expect((await refreshToken(restarted, refresh)).status).toBe(400);
+  for (const denied of [first.refresh, refresh]) {
+    expect((await refreshToken(restarted, denied)).status).toBe(400);
+  }
+  expect((await refreshToken(restarted, other.refresh)).status).toBe(200);
+  expect(await again.mcpPersonOf(`Bearer ${other.token}`)).toMatchObject({ scope: "write" });
 });
 
 it("keeps personal tokens, which read as their owner and list with when they were last used", async () => {

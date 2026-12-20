@@ -1,8 +1,10 @@
 // Membership and connector access end independently. Check both on every MCP request:
 // the account version changes on removal, while each offline grant can be revoked separately.
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { getOAuthProviderApi, type OAuthClaimExtensionInput } from "@better-auth/oauth-provider";
 import type { AuthContext, BetterAuthOptions } from "better-auth";
+import { createAuthMiddleware } from "better-auth/api";
 import Type from "typebox";
 import { Value } from "typebox/value";
 
@@ -50,6 +52,45 @@ export async function grantClaims({
   return {};
 }
 
+const Withdrawal = Type.Object({ token: Type.String() });
+
+/**
+ * Only after Better Auth has revoked a refresh token, forget that grant's spent rows.
+ * Otherwise a retry of the revoke or a failed refresh looks like replay to the provider,
+ * which invalidates every grant for the same user and client. A normal rotation also sets
+ * revoked, but sets rotatedAt too: never discard replay protection for an active grant.
+ */
+export const forgetWithdrawnGrant = createAuthMiddleware(async (ctx) => {
+  const body: unknown = ctx.body;
+  if (ctx.path !== "/oauth2/revoke" || !Value.Check(Withdrawal, body)) {
+    return;
+  }
+  const provider = ctx.context.getPlugin("oauth-provider");
+  if (!provider) {
+    return;
+  }
+  const api = getOAuthProviderApi(ctx, provider.options);
+  const adapter = ctx.context.adapter;
+  const row: unknown = await adapter.findOne({
+    model: "oauthRefreshToken",
+    where: [
+      { field: "token", value: await api.hashToken(body.token, "refresh_token") },
+      { field: "revoked", operator: "ne", value: null },
+      { field: "rotatedAt", value: null },
+    ],
+    select: ["authorizationCodeId"],
+  });
+  if (Value.Check(Grant, row)) {
+    await adapter.deleteMany({
+      model: "oauthRefreshToken",
+      where: [
+        { field: "authorizationCodeId", value: row.authorizationCodeId },
+        { field: "revoked", operator: "ne", value: null },
+      ],
+    });
+  }
+});
+
 export interface AppAccount {
   readonly sub: string;
   readonly azp: string;
@@ -79,18 +120,26 @@ export async function currentAccount<Options extends BetterAuthOptions>(
     // Older offline JWTs have no binding. Their clients can refresh to obtain one.
     return !claims.scope.split(" ").includes("offline_access");
   }
-  const live = await context.adapter.findOne({
-    model: "oauthRefreshToken",
-    where: [
-      { field: "authorizationCodeId", value: claims.grantId },
-      { field: "userId", value: claims.sub },
-      { field: "clientId", value: claims.azp },
-      { field: "revoked", value: null },
-      { field: "expiresAt", operator: "gt", value: new Date() },
-    ],
-    select: ["id"],
-  });
-  return live !== null;
+  const grantId = claims.grantId;
+  const findLive = async () =>
+    context.adapter.findOne({
+      model: "oauthRefreshToken",
+      where: [
+        { field: "authorizationCodeId", value: grantId },
+        { field: "userId", value: claims.sub },
+        { field: "clientId", value: claims.azp },
+        { field: "revoked", value: null },
+        { field: "expiresAt", operator: "gt", value: new Date() },
+      ],
+      select: ["id"],
+    });
+  if ((await findLive()) !== null) {
+    return true;
+  }
+  // Rotation retires the old row just before inserting its successor. Retry a miss
+  // once, but never treat a recently revoked row itself as proof of access.
+  await delay(25);
+  return (await findLive()) !== null;
 }
 
 /** Remove offline access and consent too. A new grant must start with a fresh approval. */
