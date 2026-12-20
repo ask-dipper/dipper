@@ -59,12 +59,16 @@ pnpm web:chat  # the same, with chat on a real AI model (also takes a client nam
 pnpm dipper --as sam@acme.com query.run '{"measures":["orders.count"]}'
 ```
 
-For faster large CSV downloads, numeric queries, customer statistics, and SQL over many Cube rows,
-run `pnpm setup:native` with a stable Rust toolchain in the checkout that runs the server or CLI,
-then restart it. This tests and builds the optional Cube reader for your machine. Repeat after
-changing the Rust sources or lockfile.
-A pinned web release tries this on its first build if Cargo is installed. Dipper uses
-TypeScript when the matching library is absent or a page needs special handling.
+For faster queries, CSV downloads and attachments, seed edits, model and lineage listings,
+large spreadsheets and chat history, run `pnpm setup:native` with stable Rust in the checkout
+that runs the server or CLI. Restart the server after building. The command tests and builds
+the optional library in `packages/core/native` for this machine. Repeat after changing its
+Rust sources, manifest or lockfile. A pinned web release tries this on its first build if
+Cargo is installed. Dipper uses TypeScript when the matching library is absent or an input
+needs special handling.
+
+The statistics library in `packages/data-core/native` builds separately inside the sandbox
+image. Rebuild that image after changing its Rust sources.
 
 ### Try Acme’s promotion plan
 
