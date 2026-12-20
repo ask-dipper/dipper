@@ -55,8 +55,6 @@ import {
 import { QueriesProvider } from "./number-tag.tsx";
 import { queriesOf } from "./numbers.ts";
 import { QuestionsForm } from "./questions.tsx";
-import { InlineSuggestion, ReviewProvider } from "../context/suggestions.tsx";
-import { SourceProvider, AnswerSources } from "./context-sources.tsx";
 import {
   historyRows,
   keyedRows,
@@ -160,17 +158,13 @@ function DraftPreviewCard({ preview }: { readonly preview: DraftPreview }): Reac
 }
 
 /** A card a command's result drew: a draft's preview, a custom app preview, or a source's key form. */
-type CardRow = Extract<
-  Row,
-  { kind: "preview" | "cube" | "customPreview" | "keyForm" | "plan" | "proposal" }
->;
+type CardRow = Extract<Row, { kind: "preview" | "cube" | "customPreview" | "keyForm" | "plan" }>;
 
 const isCard = (row: Row): row is CardRow =>
   row.kind === "preview" ||
   row.kind === "cube" ||
   row.kind === "customPreview" ||
   row.kind === "keyForm" ||
-  row.kind === "proposal" ||
   row.kind === "plan";
 
 function CardView({ row, api }: { readonly row: CardRow; readonly api: CardApi }): ReactNode {
@@ -181,8 +175,6 @@ function CardView({ row, api }: { readonly row: CardRow; readonly api: CardApi }
       return <CubePreviewCard preview={row.preview} />;
     case "customPreview":
       return <CustomPreviewCard preview={row.preview} />;
-    case "proposal":
-      return <InlineSuggestion id={row.id} />;
     case "keyForm":
       return <KeyFormCard form={row.form} setKey={api.setSourceKey} />;
     case "plan":
@@ -242,9 +234,6 @@ function LineView({
   }
 }
 
-function keysOf(row: Row): string[] {
-  return row.kind === "answer" ? (row.keys ?? []) : [];
-}
 function RowView({ row, api, newest, place, onWithdraw, onRunsEnded }: RowViewProps): ReactNode {
   if (isCard(row)) {
     return <CardView row={row} api={api} />;
@@ -261,9 +250,7 @@ function RowView({ row, api, newest, place, onWithdraw, onRunsEnded }: RowViewPr
       return <PersonRowView row={row} onWithdraw={onWithdraw} />;
     case "answer":
       return (
-        <AgentAnswer text={row.text} streaming={row.streaming} newest={newest} place={place}>
-          <AnswerSources keys={keysOf(row)} question={row.question} />
-        </AgentAnswer>
+        <AgentAnswer text={row.text} streaming={row.streaming} newest={newest} place={place} />
       );
     case "steps":
       return <ActivityLine {...row} />;
@@ -806,7 +793,7 @@ function ConversationColumn({
         <Greeting workbook={workbook} chat={chat} starters={starters} />
       ) : (
         <QueriesProvider value={queries}>
-          <ContextTranscript api={api} chat={chat} rows={transcriptRows} />
+          <Transcript key={chat.current} api={api} chat={chat} rows={transcriptRows} />
         </QueriesProvider>
       )}
       <Composer
@@ -891,15 +878,5 @@ export function ChatPanel(props: ChatPanelProps): ReactNode {
         />
       </CustomPreviewProvider>
     </aside>
-  );
-}
-
-function ContextTranscript({ api, chat, rows }: TranscriptProps) {
-  return (
-    <SourceProvider keys={rows.flatMap(keysOf)}>
-      <ReviewProvider active={rows.some((r) => r.kind === "proposal")}>
-        <Transcript key={chat.current} api={api} chat={chat} rows={rows} />
-      </ReviewProvider>
-    </SourceProvider>
   );
 }

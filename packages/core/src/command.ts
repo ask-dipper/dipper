@@ -2,7 +2,6 @@
 // the role check and input check apply on every surface.
 import type { Caps } from "./usage/caps.ts";
 export type { Caps } from "./usage/caps.ts";
-import type { OverviewWriter } from "./notes/writer.ts";
 import type { ChartResult } from "./apps/answer.ts";
 import type { SummaryWriter } from "./apps/summary-writer.ts";
 import type { AttachedFiles } from "./chat/attached-files.ts";
@@ -82,16 +81,12 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly homeMetrics?: readonly string[];
   /** The client repo, which holds apps/<id>/app.yaml. */
   readonly repoDir: string;
-  /** Private skill and Context records, outside the client repo. */
+  /** Private skill records, outside the client repo. */
   readonly libraryDir?: string;
   /** Live index of this caller’s chats. No titles or transcript content crosses this boundary. */
   readonly conversations?: () => Promise<
     readonly { readonly id: string; readonly createdAt: string }[]
   >;
-  /** Only on a retry that explicitly omits one Context note. */
-  readonly withoutNote?: string;
-  readonly models?: { readonly primary: string; readonly overview?: string } | undefined;
-  readonly writer?: OverviewWriter | undefined;
   readonly summaryWriter?: SummaryWriter | undefined;
   /** Dipper's web server, which export.app opens pages on. Unset where nothing serves pages. */
   readonly webUrl?: string;

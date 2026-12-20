@@ -2,9 +2,8 @@
 import { COLORS, type AccessResult, type Color, type GroupInfo } from "@dipper/core/browser";
 import Type from "typebox";
 import { run } from "../api.ts";
-import { Link, navigate } from "../navigation/router.tsx";
+import { navigate } from "../navigation/router.tsx";
 import { reportWrote } from "../data/change-signal.ts";
-import { objectPath } from "../context/notes-api.ts";
 import { BanIcon } from "lucide-react";
 import { RadioGroup as RadixRadioGroup } from "radix-ui";
 import { useCallback, useId, useState, type ReactNode } from "react";
@@ -304,17 +303,6 @@ function VisibilityDialog({ app, api, callbacks, onClose, returnFocusTo }: Dialo
       onClose={onClose}
       returnFocusTo={returnFocusTo}
     >
-      <p className="text-sm leading-6 text-fg-2">
-        Shared notes on this app, its charts and datasets follow the new audience. Personal notes
-        stay private.{" "}
-        <Link
-          href={objectPath(`app:${app.id}`)}
-          className="text-info hover:underline"
-          onClick={onClose}
-        >
-          Review shared notes
-        </Link>
-      </p>
       <RadioGroup
         value={visibility}
         onValueChange={(value) => {

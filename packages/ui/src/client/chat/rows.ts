@@ -1,6 +1,5 @@
 // A conversation as the rows the chat draws: the person's messages, the agent's answers, the
 // commands it ran folded into one line per reply, and one progress line while it works.
-import { citedAnswer } from "@dipper/core/browser";
 import type {
   AnalysisResult,
   CubePreviewResult,
@@ -48,7 +47,6 @@ export type Row =
   /** A custom app draft created or edited in chat, for split-pane live preview. */
   | { readonly kind: "customPreview"; readonly callId: string; readonly preview: CustomAppPreview }
   /** A form for a source's key (concept/connectors.md#the-key), by the call that asked for it. */
-  | { readonly kind: "proposal"; readonly callId: string; readonly id: string }
   | { readonly kind: "keyForm"; readonly callId: string; readonly form: KeyForm }
   /** A screenshot the agent took (concept/chat.md#screenshots), by the address it is drawn from. */
   | { readonly kind: "screenshot"; readonly callId: string; readonly src: string }
@@ -169,9 +167,6 @@ function addShown(
   }
   if (customPreview !== undefined) {
     rows.push({ kind: "customPreview", callId, preview: customPreview });
-  }
-  if (result.suggestionId !== undefined) {
-    rows.push({ kind: "proposal", callId, id: result.suggestionId });
   }
   if (keyForm !== undefined) {
     rows.push({ kind: "keyForm", callId, form: keyForm });
@@ -513,7 +508,7 @@ export function rowsOf(
     waiting: requestId,
   }));
   const last = lastLine(view, live);
-  return [...withSources(settled), ...(last === undefined ? [] : [last]), ...waiting];
+  return [...settled, ...(last === undefined ? [] : [last]), ...waiting];
 }
 
 /**
@@ -624,25 +619,4 @@ export function replyPlaces(rows: readonly Row[]): Map<number, number> {
     }
   });
   return places;
-}
-
-function retryQuestion(row: PersonRow): string | undefined {
-  return row.images || row.files || row.node || row.bar ? undefined : row.text;
-}
-// Resolve the latest actual question once, after combining the streamed and saved rows.
-function withSources(rows: Row[]): Row[] {
-  let question: string | undefined;
-  return rows.map((row) => {
-    if (row.kind === "person") {
-      question = retryQuestion(row);
-    }
-    if (row.kind !== "answer" || !row.text.includes("[[")) {
-      return row;
-    }
-    const { text, keys } = citedAnswer(row.text);
-    if (keys.length === 0 || row.streaming) {
-      return { ...row, text };
-    }
-    return { ...row, text, keys, ...(question === undefined ? {} : { question }) };
-  });
 }

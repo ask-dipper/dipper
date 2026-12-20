@@ -97,14 +97,6 @@ const FIXED: Readonly<Record<Exclude<HomeThingId, Named>, Words>> = {
     press: { goes: "/data-health" },
     doneOnPress: true,
   },
-  context: {
-    title: "Keep a note in Context",
-    about: "Save a private preference or look up a shared decision and its evidence.",
-    icon: PenLineIcon,
-    action: "Open Context",
-    press: { goes: "/context" },
-    doneOnPress: true,
-  },
   ask: {
     title: "Ask a question about your data",
     about: "Plain words in, a number or a chart out.",

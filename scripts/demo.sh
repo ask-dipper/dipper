@@ -45,10 +45,6 @@ Acme demo stack is ready:
              priya@acme.com (editor), dev@acme.com (developer)
   Start as Maya: http://127.0.0.1:5173/apps/promotion-plan?as=maya@acme.com
   Try 25% in Plan B3. Review the staffing change before publishing.
-  Context:   http://127.0.0.1:5173/context?as=maya@acme.com
-  Explore 30 notes. Search for “checkout” across apps, tables and datasets.
-  Compare the stale SoHo stock reserve with the verified Sales reporting convention.
-  Look for the disputed exchange claim on the Retention rate card.
   Hubs:      Sales, Marketing, Retention & Ops
   Data health: /data-health (sample runs and loads)
 EOF

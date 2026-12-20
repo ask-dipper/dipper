@@ -21,7 +21,6 @@ import { useLoad } from "../data/load.ts";
 import { OpenAppProvider, openAppStore, useOpenApp, type OpenAppStore } from "../data/open-app.ts";
 import { download, fromBase64 } from "../download.ts";
 import { useDockSelection, InspectionProvider, type Inspector } from "../inspection.tsx";
-import { ContextSidebar } from "../context/sidebar.tsx";
 import { navigate } from "../navigation/router.tsx";
 import { useDark } from "../theme/mode.ts";
 import { partsOf } from "./add-to-app.tsx";
@@ -454,15 +453,6 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
   };
 }
 
-/** Notes need the same permission-filtered metrics even in a workspace with no chat. */
-function metricSource(dock: Dock, path: string | undefined): ChatApi["metrics"] | undefined {
-  const context =
-    dock.inspector?.reading === true ||
-    path === pathOf({ page: "context" }) ||
-    path === pathOf({ page: "context-health" });
-  return dock.panel !== undefined || context ? dock.listMetrics : undefined;
-}
-
 /** The page and its chat popup share the same app context. */
 export function WithChat({
   dock,
@@ -479,7 +469,7 @@ export function WithChat({
       <PageChatProvider value={dock.page}>
         <ChatLists
           api={panel?.api}
-          listMetrics={metricSource(dock, path)}
+          listMetrics={panel === undefined ? undefined : dock.listMetrics}
           home={path === "/"}
           opened={panel?.opened === true}
         >
@@ -492,9 +482,6 @@ export function WithChat({
               <div className={inspector?.reading === true ? "hidden" : "contents"}>
                 <ChatDock {...panel} />
               </div>
-            )}
-            {inspector?.reading === true && inspector.id !== undefined && (
-              <ContextSidebar viewer={inspector} id={inspector.id} />
             )}
           </div>
         </ChatLists>

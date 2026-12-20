@@ -1,8 +1,5 @@
 export { preparePrivateSqlite } from "./private-files.ts";
-export { Suggestion, SuggestionKey } from "./notes/suggestion-schema.ts";
-export type { OverviewWriter } from "./notes/writer.ts";
 export type { SummaryWriter } from "./apps/summary-writer.ts";
-export { Sources, Source } from "./notes/evidence-schema.ts";
 export { version } from "./version.ts";
 export { maskContacts } from "./privacy/mask.ts";
 
@@ -192,6 +189,3 @@ export { CubeQuery, QueryInput, QueryResult } from "./cube/schema.ts";
 export { says, saysQuoted, VALUE_TAG, type QuotedNumber } from "./chat/number-tags.ts";
 export { DEFAULT_THINKING_LEVEL, THINKING_LEVELS, ThinkingLevel } from "./chat/thinking.ts";
 export { parseYaml } from "./parse.ts";
-export { WorkingKey, WorkingNote } from "./notes/working-schema.ts";
-export { clearConversation } from "./notes/lifecycle.ts";
-export { sweepWorking } from "./notes/working-store.ts";

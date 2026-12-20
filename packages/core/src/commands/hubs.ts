@@ -1,8 +1,6 @@
 // The hub commands (concept/apps.md#hubs): the list the Apps page's rail shows, one hub with the
 // tabs the person can open, and saving or removing a whole hub file. A hub has no draft: a save
 // checks it as dipper validate does and commits it as the person.
-import { removingHub, type AfterRemoval } from "../notes/removal.ts";
-import { changeHomes } from "../notes/lifecycle.ts";
 import { strict } from "../strict.ts";
 import Type from "typebox";
 import { Document, isMap, isNode, parseDocument } from "yaml";
@@ -188,9 +186,7 @@ export const hubSave = defineCommand({
         };
       },
       () => {
-        if (changed) {
-          changeHomes(context, [`hub:${hub.id}`]);
-        }
+        void changed;
       },
     );
     const [summary] = (await listSummaries(context)).filter(({ id }) => id === hub.id);
@@ -210,19 +206,10 @@ export const hubRemove = defineCommand({
   effects: "write",
   role: "editor",
   run: async ({ hub: id }, context) => {
-    let cleanup: AfterRemoval | undefined;
-    await changeRepoFile(
-      context,
-      hubFile(id),
-      async () => {
-        const { hub } = await findHub(context, id);
-        cleanup = await removingHub(context, hub);
-        return { text: undefined, message: `Remove hub "${hub.title}"`, result: undefined };
-      },
-      () => {
-        cleanup?.();
-      },
-    );
+    await changeRepoFile(context, hubFile(id), async () => {
+      const { hub } = await findHub(context, id);
+      return { text: undefined, message: `Remove hub "${hub.title}"`, result: undefined };
+    });
     return { result: { hub: id } };
   },
 });

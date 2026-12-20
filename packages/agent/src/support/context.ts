@@ -14,7 +14,7 @@ import { writePreview as hostedPreview } from "../write-preview.ts";
 
 interface Remote extends Pick<
   Context,
-  "person" | "timezone" | "origin" | "chartResult" | "signal" | "surface" | "withoutNote"
+  "person" | "timezone" | "origin" | "chartResult" | "signal" | "surface"
 > {
   readonly weekStart?: Weekday;
   readonly workspace: Workspace;
@@ -97,7 +97,6 @@ async function runRemote(
     input,
     {
       conversation: as.origin?.conversation,
-      ...(as.withoutNote === undefined ? {} : { withoutNote: as.withoutNote }),
       confirmed: name === "web.read" ? allowedHost(hosts, input) : answered,
       chart,
     },

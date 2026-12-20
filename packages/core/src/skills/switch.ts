@@ -25,7 +25,7 @@ export const SkillsSettings = Type.Object(
   {
     off: Type.Array(Type.String(), {
       uniqueItems: true,
-      description: "The built-in skills this client doesn't want, such as review-context.",
+      description: "The built-in skills this client doesn't want, such as set-up-dipper.",
     }),
   },
   { additionalProperties: false },

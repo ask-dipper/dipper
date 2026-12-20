@@ -82,7 +82,6 @@ Dipper ships two built-in workflows. A person can ask for help getting started, 
 
 | Skill | Who can run it | What it does |
 |---|---|---|
-| `review-context` | Everyone in Dipper chat | Reviews Context health privately, once or on a schedule. |
 | `set-up-dipper` | Admins | Interviews the admin about the brand and drafts the brand context file. Drafting key events and terms in the same interview also needs the editor role. |
 
 - **It names no cube, metric, or dimension,** except that a [plugin](plugins.md) names those its own reference cubes define. It describes the method and tells the agent to find the members with `discover` and the client's own config, so it works on any brand's model. A test checks each one against Acme's model and a made-up one.
@@ -93,7 +92,7 @@ Dipper ships two built-in workflows. A person can ask for help getting started, 
 - **Switch one off** by listing it in `dipper.config.yaml`. A switched-off skill is not listed, not in the prompt, and not an MCP prompt. An unknown name in the list is a validation problem.
 
   ```yaml
-  skills: { off: [review-context] }
+  skills: { off: [set-up-dipper] }
   ```
 
 - **Admins and developers** can also switch built-in skills for the brand with `skill.switch`, which updates the same list. A personal skill’s switch is separate and affects everyone with access to that skill.

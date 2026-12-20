@@ -17,7 +17,6 @@ import { readAccessFile } from "../../access/file.ts";
 import type { Context } from "../../command.ts";
 import { isVersion, stale, storeOf, versionConflict, type Stored } from "../../drafts/store.ts";
 import { CommandError } from "../../errors.ts";
-import { updatePublishedHomes } from "../../notes/lifecycle.ts";
 import { applyRepoChanges, type FileChange } from "../../repo/change.ts";
 import { repoText } from "../../repo/files.ts";
 import { withWriteLock } from "../../repo/lock.ts";
@@ -866,9 +865,6 @@ async function commitCustomPublish(
       );
       if (changes.length > 0) {
         await applyRepoChanges(context, changes, message, gitRoot, false);
-        if (opened.publishedText !== undefined) {
-          await updatePublishedHomes(context, opened.app, app);
-        }
       }
       const warning = await clearPublishedDraft(context, id, marked);
       await context.customState?.clearDraftScope(id);

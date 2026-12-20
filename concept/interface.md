@@ -8,7 +8,7 @@ The web app's frame: the top bar, search, the pages people move between, and the
 - **Dipper's frame is fixed.** Each person picks the accent color from tested presets ([settings](settings.md)) and clients pick the chart palette ([themes](themes.md)), but the top bar, layout, and bird mark don't change.
 - **Color only as accents.** The top bar is white. Brand red never appears in charts or number tiles, and "bad" uses a clearer red with an arrow or sign.
 - **Warm words in greetings, empty states, and loading lines.** Answers about numbers stay plain.
-- **One bird per area of the screen:** the logo in the top bar, the "Ask Dipper:" row in search, and in the chat either the bird at the pond of an empty chat or the bird under the newest reply, where it dips while working. A page with nothing to show has one too: a page that isn't available, a search that found no app or metric, and an empty app, where it sits at the edge of a small pond. While a page opens, the bird dips above a warm loading line in the center of the available page. The mark is `prototypes/look-and-feel/bird/bird.svg`: 32 px in the top bar, 48 px as the chat avatar, 16 px as the tab icon.
+- **One bird per area of the screen:** the logo in the top bar, the "Ask Dipper:" row in search, and in the chat either the bird at the pond of an empty chat or the bird under the newest reply, where it dips while working. A page with nothing to show has one too: a page that isn't available, a search that found no app or metric, and an empty app, where it sits at the edge of a small pond. A query card in an outside chat app such as Claude signs its bottom right corner with a 16 px bird, which blinks and says "Made with Dipper" on hover. While a page opens, the bird dips above a warm loading line in the center of the available page. The mark is `prototypes/look-and-feel/bird/bird.svg`: 32 px in the top bar, 48 px as the chat avatar, 16 px as the tab icon.
 
 ## Top bar
 
@@ -31,7 +31,7 @@ One box both asks and jumps, opened by clicking or ⌘K.
 
 ## Avatar menu
 
-Data, Metrics, Data health, [Context](context.md#notes-and-the-library), Context health, Alerts, Settings, Docs, Light/Dark/System, and Sign out. Docs opens [the docs site](guide.md) this server ships, in a new tab. The agent switches Light/Dark/System too, when asked in the chat ([commands](commands.md)).
+Data, Metrics, Data health, Alerts, Settings, Docs, Light/Dark/System, and Sign out. Docs opens [the docs site](guide.md) this server ships, in a new tab. The agent switches Light/Dark/System too, when asked in the chat ([commands](commands.md)).
 
 ## Home
 

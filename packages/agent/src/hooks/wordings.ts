@@ -28,10 +28,6 @@ import { fieldsOf, writeTarget } from "../conversations/write-input.ts";
 import { batchQuestion, type Worded, type Wording } from "./approval.ts";
 import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
 
-function dateOf(input: unknown) {
-  const date = fieldsOf(input).get("date");
-  return typeof date === "string" ? date : "";
-}
 function timing(input: unknown) {
   const schedule = fieldsOf(input).get("schedule");
   return typeof schedule === "string" ? `${scheduleInWords(schedule)} · workspace time` : "";
@@ -143,75 +139,15 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
   ["app.workbook.create", createWorkbookWording],
   ["app.workbook.edit", editWorkbookWording],
   ["app.workbook.refresh", refreshWorkbookWording],
-  [
-    "working.save",
-    (input) => {
-      const f = fieldsOf(input);
-      return {
-        question: "Keep a private working note for seven days?",
-        allowing: `${String(f.get("topic"))} · ${String(f.get("next"))} ${dateOf(input)}\n\nFrom this chat and ${String(f.get("evidence"))}. Only you can resume it. Removing this chat clears the note.`,
-      };
-    },
-  ],
-  [
-    "working.edit",
-    (input) => ({
-      question: "Update your next check?",
-      allowing: `${String(fieldsOf(input).get("next"))} ${dateOf(input)} · Expiry stays the same.`,
-    }),
-  ],
-  [
-    "working.remove",
-    () => ({
-      question: "Delete this private working note?",
-      allowing: "You won’t be able to resume the investigation from it. Your chat stays in Recent.",
-    }),
-  ],
-  [
-    "suggestion.approve",
-    (input) => {
-      const arg = fieldsOf(input);
-      const fields = fieldsOf(arg.get("wording"));
-      return {
-        question: `Remember “${String(fields.get("title"))}” in Context?`,
-        allowing: `${String(fields.get("body"))}\n\n${String(fields.get("type"))} · ${String(fields.get("home"))} · ${String(arg.get("audience"))} · ${String(fields.get("inclusion"))} · Unverified · Review every ${String(fields.get("days"))} days${fields.get("onChange") === true ? " and on change" : ""}`,
-      };
-    },
-  ],
   ["alert.create", alertWording],
   ["skill.create", skillWording],
   ["skill.edit", skillWording],
   ["skill.share", shareWording],
   [
-    "note.wording",
-    (input) => ({
-      question: "Use a lower-cost model to reword this overview?",
-      allowing: `For ${String(fieldsOf(input).get("id"))}. Sends the readable definitions and verified notes. Counts toward this month’s AI use unless already cached.`,
-    }),
-  ],
-  [
-    "note.save",
-    (input) => {
-      const fields = fieldsOf(input);
-      const home = fields.get("home");
-      const audience =
-        home === "personal"
-          ? "Only you"
-          : home === "standalone"
-            ? "Everyone in this workspace"
-            : "Everyone with access to this object";
-      return {
-        question: `Save “${String(fields.get("title"))}” in Context?`,
-        allowing: `${String(fields.get("body"))}\n\n${String(home)} · ${audience} · ${String(fields.get("inclusion"))} · Unverified`,
-      };
-    },
-  ],
-  [
     "app.remove",
     (input) => ({
       question: `Delete the app ${String(fieldsOf(input).get("app"))}?`,
-      allowing:
-        "This removes the app and its exclusive Context notes. Referenced notes keep their previous audience and move to standalone Context for review. The app file stays in Git history.",
+      allowing: "This removes the app. Its file stays in Git history.",
     }),
   ],
   ["feedback.file", issueWording],

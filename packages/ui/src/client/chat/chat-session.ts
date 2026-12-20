@@ -93,18 +93,13 @@ interface FirstSend {
 
 const refused = (error: unknown): boolean => hasCode(error, "conflict");
 
-function sameSelection(a: Message["working"], b: Message["working"]) {
-  return a?.id === b?.id && a?.version === b?.version;
-}
 const isAgain = (
   before: Unsent,
   conversation: string | undefined,
-  { text, images, files, bar, node, withoutNote, working }: Message,
+  { text, images, files, bar, node }: Message,
 ): before is NonNullable<Unsent> =>
   before !== undefined &&
   before.conversation === conversation &&
-  before.message.withoutNote === withoutNote &&
-  sameSelection(before.message.working, working) &&
   before.message.text === text &&
   before.message.images === images &&
   before.message.files === files &&

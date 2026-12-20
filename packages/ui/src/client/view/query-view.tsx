@@ -1,6 +1,7 @@
 // A query's rows in a chat, drawn as the component their shape calls for (shape.ts), with a switch
 // to the same rows as a table, and the time the data is complete up to, as every chat answer
-// shows it (concept/chat.md). It draws the rows the tool returned, and never queries again.
+// shows it (concept/chat.md). It draws the rows the tool returned, and never queries again. A
+// small bird signs the card's bottom right corner, and says "Made with Dipper" on hover.
 import type { DatasetResult, QueryResult, ThemeResult } from "@dipper/core/browser";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
@@ -10,6 +11,7 @@ import { DataTable } from "../components/data-table.tsx";
 import { Kpi } from "../components/kpi.tsx";
 import { SeriesChart } from "../components/series-chart.tsx";
 import { AsOfTime } from "../components/as-of-time.tsx";
+import { Bird } from "../brand/bird.tsx";
 import { comboData } from "../data/combo.ts";
 import { titleOf } from "../data/format.ts";
 import { chartData } from "../data/series.ts";
@@ -85,7 +87,26 @@ export function QueryView({
       ) : (
         <Drawn shape={shape} result={dataset} slotMap={theme.colors} />
       )}
+      <Signature />
     </section>
+  );
+}
+
+/**
+ * The bird in the card's corner. Only the bird is the hover target; its words show to its left
+ * while it is hovered, and screen readers always read them. The row is reversed so the words can
+ * follow the bird in the markup, as a peer that reacts to its hover.
+ */
+function Signature(): ReactNode {
+  return (
+    <footer className="flex flex-row-reverse items-center gap-1.5">
+      <span className="group/bird peer flex">
+        <Bird size={16} blinksOnHover />
+      </span>
+      <span className="text-xs text-fg-2 opacity-0 transition-opacity peer-hover:opacity-100">
+        Made with Dipper
+      </span>
+    </footer>
   );
 }
 

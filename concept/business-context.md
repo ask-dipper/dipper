@@ -68,5 +68,3 @@ When a person corrects the agent ("when I say sales, I mean net revenue"), the a
 
 - **Past conversations:** nothing from them enters a new conversation unless the person brings it in.
 - **Personal preferences**, such as "I only look at the US store," aren't kept.
-
-The proposed [Context library](context.md) changes this deliberately. Dipper may suggest lasting notes but needs approval, including for explicit personal preferences. Short-lived working notes for unfinished investigations are a separate exploration. Neither replaces definitions, events or brand context.

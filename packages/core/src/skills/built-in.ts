@@ -15,7 +15,6 @@ const FOLDER = fileURLToPath(new URL("built-in/", import.meta.url));
 
 /** Who may run each skill without a reference folder, by the commands its steps need. */
 const BUILT_IN: Readonly<Record<string, Audience>> = {
-  "review-context": "everyone",
   // context.publish is for admins only.
   "set-up-dipper": "admins",
 };
@@ -45,9 +44,6 @@ export function inAudience(audience: Audience, person: Person): boolean {
 export function skillHandoff(skill: Skill, surface: Surface): string | undefined {
   if (skill.kind !== "built-in" || surface.name !== "mcp") {
     return undefined;
-  }
-  if (skill.name === "review-context") {
-    return "Run /review-context privately in Dipper chat.";
   }
   // Plugins that draft models and cubes need the developer profile.
   if (surface.profile !== "developer" && skill.audience === "developers" && skill.builds) {

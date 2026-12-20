@@ -3,7 +3,7 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { Conversation } from "@earendil-works/pi-durable";
-import { escapeClosingTag, type WorkingKey } from "@dipper/core";
+import { escapeClosingTag } from "@dipper/core";
 import { ownConversation, personKey, touch, type Store } from "./conversations.ts";
 import { PageDoc, type PageState } from "./docs.ts";
 import type { Attachment, CsvFile, FileRef, PageContext } from "../browser.ts";
@@ -154,9 +154,6 @@ export interface Message {
   readonly page?: PageContext;
   /** Sending again with the same ID sends nothing twice, as after a dropped connection. */
   readonly requestId?: string;
-  /** Exclude this note only until the next person message. */
-  readonly withoutNote?: string;
-  readonly working?: WorkingKey;
 }
 
 /**
@@ -207,16 +204,6 @@ export async function commitMessage(
     if (message.page !== undefined) {
       delete page.workbook;
       Object.assign(page, pageState(message.page));
-    }
-    if (message.working === undefined) {
-      delete page.working;
-    } else {
-      page.working = message.working;
-    }
-    if (message.withoutNote === undefined) {
-      delete page.withoutNote;
-    } else {
-      page.withoutNote = message.withoutNote;
     }
     return declineQuestions(tx, at, personKey(email));
   }, context);

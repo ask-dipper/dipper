@@ -23,12 +23,6 @@ function pageView<Props extends object>(load: () => Promise<ComponentType<Props>
   return onDemand(load, () => <Dipping />);
 }
 
-const { View: ContextHealthPage } = pageView(
-  async () => (await import("./pages/context/health.tsx")).ContextHealthPage,
-);
-const { View: ContextPage } = pageView(
-  async () => (await import("./pages/context/context.tsx")).ContextPage,
-);
 const { View: AnswerPage } = pageView(
   async () => (await import("./chat/answer-page.tsx")).AnswerPage,
 );
@@ -139,8 +133,6 @@ export function authPage(api: Api, session: Session, pathname: string): ReactEle
 export function appRoutes(session: Session, chat?: Pick<ChatApi, "getAnswer" | "look">): Route[] {
   return [
     page("/", () => <HomePage name={nameOf(session.name, session.current)} />, "home"),
-    page("/context-health", () => <ContextHealthPage />),
-    page("/context", () => <ContextPage />),
     page("/apps", () => <AppsWithMenus />, "apps"),
     page("/apps/:id", ({ id = "" }) => <AppPage id={id} />),
     page("/hubs/:hub", ({ hub = "" }) => <HubPage hub={hub} />),

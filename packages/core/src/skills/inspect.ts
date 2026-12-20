@@ -11,7 +11,7 @@ import type { PersonalSkill, SkillDetail } from "./personal-schema.ts";
 import type { Versioned } from "../library/share-schema.ts";
 import { canRun } from "./repo.ts";
 
-export const managesSkills = (ctx: Pick<Context, "person">): boolean =>
+const managesSkills = (ctx: Pick<Context, "person">): boolean =>
   mayRun(ctx.person, { role: "developer", orAdmin: true }) && !ctx.person.support;
 
 function fromRecord(ctx: Context, row: PersonalSkill): SkillDetail[] {
@@ -88,7 +88,7 @@ function fromFile(ctx: Context, skill: Skill, enabled: boolean): SkillDetail[] {
 }
 
 /** Review grants just the proposed method. Runtime and Context use their own access check. */
-export async function skillDetails(ctx: Context): Promise<SkillDetail[]> {
+async function skillDetails(ctx: Context): Promise<SkillDetail[]> {
   const { skills } = await readSkills(ctx.repoDir);
   const names = new Set(skills.map((s) => s.folder));
   const current = skills.flatMap(({ checked: { skill } }) =>

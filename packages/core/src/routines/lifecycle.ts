@@ -1,5 +1,4 @@
 // Reads and changes routine records with the caller's ownership, timing, and delivery rules.
-import { removeHomes, ownedBy } from "../notes/lifecycle.ts";
 import { randomUUID } from "node:crypto";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -195,9 +194,8 @@ export async function resumeRoutine(context: Context, id: string): Promise<Routi
 }
 
 export async function removeRoutine(context: Context, id: string): Promise<{ id: string }> {
-  const routine = await foundRoutine(context, id);
+  await foundRoutine(context, id);
   await routinesOf(context).remove(id);
-  removeHomes(context, [`routine:${id}`], ownedBy(routine.owner));
   return { id };
 }
 
