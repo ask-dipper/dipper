@@ -68,6 +68,17 @@ describe("catalog batch lookup", () => {
         ...contextIn(repoDir, "omar@acme.com", fake.cube),
         surface: { name: "mcp" as const, scope: "write" as const, profile: "developer" as const },
       };
+      const inspect = { name: "app.custom.interact" };
+      expect(await runCommand("command.describe", inspect, dev)).toMatchObject({
+        ok: false,
+        error: { code: "not_found" },
+      });
+      expect(
+        await runCommand("command.describe", inspect, { ...dev, webUrl: "http://localhost:5100" }),
+      ).toMatchObject({
+        ok: true,
+        result: { name: inspect.name, effects: "read" },
+      });
       const martReply = await runCommand("command.list", { group: "mart" }, dev);
       expect(martReply.ok).toBe(true);
       const martText = JSON.stringify(martReply);

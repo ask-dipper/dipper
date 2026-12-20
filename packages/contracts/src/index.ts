@@ -221,6 +221,7 @@ export {
   CustomCheckItem,
   CustomEntryPath,
   CustomFilePath,
+  CustomInteractionPath,
   CustomFileStatus,
   CustomReview,
   CustomTableSchema,

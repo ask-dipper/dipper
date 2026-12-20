@@ -30,11 +30,17 @@ export const CustomEntryPath = Type.String({
   description: "Relative entry point inside src/, such as src/App.tsx.",
 });
 
+const interactionPath = "tests/[A-Za-z0-9_-]+\\.interaction\\.json";
+export const CustomInteractionPath = Type.String({
+  maxLength: 180,
+  pattern: `^${interactionPath}$`,
+  description: "A saved check in this app, such as tests/period.interaction.json.",
+});
+
 /** Any package file stored alongside app.yaml in apps/<id>/. */
 export const CustomFilePath = Type.String({
   maxLength: 180,
-  pattern:
-    "^(?:src/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\\.(?:tsx|ts|jsx|js|css|json)|functions/[a-z][a-z0-9_]{0,63}\\.py|tables/[a-z][a-z0-9_]{0,63}\\.yaml|tests/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\\.test\\.(?:tsx|ts|jsx|js))$",
+  pattern: `^(?:src/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\\.(?:tsx|ts|jsx|js|css|json)|functions/[a-z][a-z0-9_]{0,63}\\.py|tables/[a-z][a-z0-9_]{0,63}\\.yaml|tests/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\\.test\\.(?:tsx|ts|jsx|js)|${interactionPath})$`,
   description: "Relative file path under src/, functions/, tables/, or tests/.",
 });
 export type CustomFilePath = Static<typeof CustomFilePath>;

@@ -1,6 +1,10 @@
 // Sandboxed iframe host for a custom app (concept/custom-apps.md): mounts a strict-CSP HTML
 // bundle inside <iframe sandbox="allow-scripts"> and mediates @dipper/app-sdk postMessage calls.
-import type { CustomActionPreview } from "@dipper/core/browser";
+import {
+  MAX_INTERACTION_READS,
+  type InteractionTrace,
+  type CustomActionPreview,
+} from "@dipper/core/browser";
 import { Dipping } from "../states/dipping.tsx";
 import { Value } from "typebox/value";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -11,6 +15,7 @@ import { navigate } from "../navigation/router.tsx";
 import { ActionApprovalDialog } from "./action-approval-dialog.tsx";
 import { AppError } from "./app-error.tsx";
 import {
+  captureRead,
   dispatchBridgeCall,
   SandboxErrorEvent,
   SandboxKeyEvent,
@@ -40,17 +45,25 @@ interface PendingAction {
 /** Wait for the frame and its initial SDK reads, including reads chained off earlier results. */
 function useCapture(capture: boolean) {
   // Even a read that starts and ends in the same React batch resets the quiet period.
-  const [reads, setReads] = useState({ pending: 0 });
+  const [reads, setReads] = useState<{ pending: number; trace: InteractionTrace }>({
+    pending: 0,
+    trace: { total: 0, reads: [] },
+  });
   const [loaded, setLoaded] = useState(false);
   const [ready, setReady] = useState(false);
   const dispatch = useCallback<typeof dispatchBridgeCall>(async (call) => {
     setReady(false);
-    setReads(({ pending }) => ({ pending: pending + 1 }));
-    try {
-      return await dispatchBridgeCall({ ...call, capture: true });
-    } finally {
-      setReads(({ pending }) => ({ pending: pending - 1 }));
-    }
+    setReads(({ pending, trace }) => ({ pending: pending + 1, trace }));
+    const response = await dispatchBridgeCall({ ...call, capture: true });
+    const entry = captureRead(call.request, response);
+    setReads(({ pending, trace }) => ({
+      pending: pending - 1,
+      trace: {
+        total: trace.total + 1,
+        reads: [...trace.reads, entry].slice(-MAX_INTERACTION_READS),
+      },
+    }));
+    return response;
   }, []);
   useEffect(() => {
     if (!loaded || reads.pending !== 0) {
@@ -72,11 +85,13 @@ function useCapture(capture: boolean) {
         }
       : undefined,
     ready: ready ? "" : undefined,
+    trace: capture && ready ? JSON.stringify(reads.trace) : undefined,
   };
 }
 
 interface ListenerOptions {
   readonly dispatch: typeof dispatchBridgeCall;
+  readonly capture: boolean;
   readonly frameRef: React.RefObject<HTMLIFrameElement | null>;
   readonly appId: string;
   readonly isDraft: boolean;
@@ -100,9 +115,36 @@ function pressOnPage({ key, metaKey, ctrlKey, shiftKey }: SandboxKeyEvent): void
   );
 }
 
+function handleFrameSignal(
+  data: unknown,
+  capture: boolean,
+  report: (message: string) => void,
+): boolean {
+  if (Value.Check(SandboxErrorEvent, data)) {
+    report(data.message);
+    return true;
+  }
+  if (!Value.Check(SandboxKeyEvent, data)) {
+    return false;
+  }
+  if (!capture) {
+    pressOnPage(data);
+  }
+  return true;
+}
+
 function useBridgeListener(options: ListenerOptions): void {
-  const { dispatch, frameRef, appId, isDraft, api, onNavigate, onRuntimeError, onConfirmAction } =
-    options;
+  const {
+    dispatch,
+    capture,
+    frameRef,
+    appId,
+    isDraft,
+    api,
+    onNavigate,
+    onRuntimeError,
+    onConfirmAction,
+  } = options;
   useEffect(() => {
     const controller = new AbortController();
     const onMessage = (event: MessageEvent<unknown>): void => {
@@ -114,15 +156,10 @@ function useBridgeListener(options: ListenerOptions): void {
       if (event.origin !== "null") {
         return;
       }
-      if (Value.Check(SandboxErrorEvent, event.data)) {
-        onRuntimeError(event.data.message);
-        return;
-      }
-      if (Value.Check(SandboxKeyEvent, event.data)) {
-        pressOnPage(event.data);
-        return;
-      }
-      if (!Value.Check(SandboxRequest, event.data)) {
+      if (
+        handleFrameSignal(event.data, capture, onRuntimeError) ||
+        !Value.Check(SandboxRequest, event.data)
+      ) {
         return;
       }
       const request = event.data;
@@ -145,7 +182,17 @@ function useBridgeListener(options: ListenerOptions): void {
       controller.abort();
       window.removeEventListener("message", onMessage);
     };
-  }, [dispatch, frameRef, appId, isDraft, api, onNavigate, onRuntimeError, onConfirmAction]);
+  }, [
+    dispatch,
+    capture,
+    frameRef,
+    appId,
+    isDraft,
+    api,
+    onNavigate,
+    onRuntimeError,
+    onConfirmAction,
+  ]);
 }
 
 function postTheme(frame: HTMLIFrameElement | null): void {
@@ -249,6 +296,7 @@ function SandboxFrameInner({
   const onFrameLoad = useThemeSync(frameRef, picture.onLoad);
   useBridgeListener({
     dispatch: picture.dispatch,
+    capture,
     frameRef,
     appId,
     isDraft,
@@ -278,6 +326,7 @@ function SandboxFrameInner({
         ref={frameRef}
         onLoad={onFrameLoad}
         data-ready={picture.ready}
+        data-reads={picture.trace}
         key={`${load.value.hash}:${String(runtime.reloads)}`}
         title={title}
         sandbox="allow-scripts"

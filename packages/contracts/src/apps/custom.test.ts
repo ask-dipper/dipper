@@ -66,6 +66,7 @@ describe("CustomApp and CustomFilePath schemas", () => {
       "functions/churn_score.py",
       "tables/customer_notes.yaml",
       "tests/segments.test.ts",
+      "tests/dates.interaction.json",
     ]) {
       expect(Value.Check(CustomFilePath, ok)).toBe(true);
     }
@@ -77,6 +78,8 @@ describe("CustomApp and CustomFilePath schemas", () => {
       "functions/sub/nested.py",
       "tables/nested/notes.yaml",
       "tables/notes.json",
+      "tests/../dates.interaction.json",
+      "tests/dates.json",
       "src/App.sh",
       "src\\App.tsx",
     ]) {

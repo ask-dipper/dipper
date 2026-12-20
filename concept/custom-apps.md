@@ -37,7 +37,8 @@ apps/retention-crm/
   src/...                  # custom components, charts, and CSS (Dipper tokens optional)
   functions/*.py           # optional on-demand Python functions
   tables/*.yaml            # optional typed schemas for shared operational records
-  tests/*.test.ts          # optional representative checks
+  tests/*.test.ts          # small checks of calculations and other business rules
+  tests/*.interaction.json # repeatable actions and expected results in the app
 ```
 
 Live customer records, team notes, saved scenarios, secrets, and warehouse snapshots are **never** committed to Git.
@@ -64,6 +65,20 @@ Dipper host shell (identity, access, draft/publish, capability review, approvals
   3. the signed-in person's current role, groups, and scopes ([access](access.md)).
 - **Host-owned confirmations.** Consequential commands (such as `app.create` or `metric.draft`) always open Dipper's own confirmation dialog outside the iframe, showing the exact command, inputs, and consequences. Generated UI cannot approve itself, and an unpublished draft cannot run production actions or mutate live records merely by rendering.
 - **Immersive full screen.** Any custom app can expand to fill 100% of the viewport (for wallboards, war rooms, or dense tools), leaving only a minimal host exit control to return to Dipper's shell.
+
+## Testing a custom app
+
+Testing is part of building the app, not a task the person takes over after publishing. The agent exercises the primary interactions on a draft. A screenshot shows how the app looks, not whether a button works.
+
+- **Small tests of business rules.** Write examples with made-up inputs for calculations, validation and edge cases. Run these on each edit in isolation, without the client's data, credentials or a way to run code on the host.
+- **Interaction checks.** In a fresh browser, use the same sandbox and controls as the person. Inspect controls by name, fill fields, select options and click buttons. Check what changes on screen, and whether an action causes the expected read. A click alone, an unrelated read on opening, or a successful query that leaves stale figures on screen isn't proof that the interaction works.
+- **Live verification.** When a result depends on live data, check the request and the answer the person may see, including the dates, and compare the displayed figures against that answer where relevant. Don't turn today's sales, private input or customer records into permanent test fixtures. Keep live results separate from repeatable checks with fixed inputs.
+
+For a bug, reproduce it before editing where possible. Save a check alongside the app, fix the problem and replay the same steps. Replayed checks need no AI model. They travel with the app through review, publish, history and restore. A change to expected behaviour can change a test too; call out removed or weakened checks and why. Don't silently change an expectation to get a pass. When a check is missing, add it rather than chasing a coverage percentage.
+
+**Browser boundary.** `app.custom.interact` exercises the published app or its draft as the editor. It takes bounded actions or replays a named interaction file. Dipper, not the app, records each step's visible result, governed reads and errors. Report what was observed separately from expectations that passed, failed or couldn't be checked. The browser can't operate the person's window, leave the app frame, approve actions, write real records or run arbitrary test scripts. Check stateful flows only against disposable state. A person may eventually demonstrate steps for replay explicitly; don't record normal use.
+
+**Review.** Show the checks, when they ran and what failed in plain words. Results apply only to the exact version tested. A failed deterministic check blocks publishing. Report a live check that failed or couldn't run separately and require the person's acknowledgement before publishing; unavailable data isn't a failed calculation. Never claim to have verified a flow that wasn't exercised.
 
 ## On-demand Python functions
 

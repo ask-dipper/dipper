@@ -1,9 +1,11 @@
 // Typed postMessage bridge between Dipper's host shell and a sandboxed custom app iframe
 // (concept/custom-apps.md). Every call is schema-checked and forwarded through Dipper's commands.
 import {
+  MAX_INTERACTION_FIELD,
   QueryInput,
   type CustomActionPreview,
   type CustomPythonResult,
+  type InteractionRead,
 } from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
@@ -135,6 +137,55 @@ export type BridgeResponse =
       readonly ok: false;
       readonly error: string;
     };
+
+const Rows = Type.Object({ rows: Type.Array(Type.Unknown()) });
+const Current = Type.Object({ current: Rows });
+
+function short(value: string): boolean {
+  return value.length <= MAX_INTERACTION_FIELD;
+}
+
+function fitsRange(range: string | readonly string[]): boolean {
+  return typeof range === "string" ? short(range) : range.every(short);
+}
+
+function querySummary({ measures = [], timeDimensions = [] }: QueryInput) {
+  // Omit rather than truncate: a shortened name or range might match a different expectation.
+  return {
+    measures: measures.filter(short).slice(0, 12),
+    timeDimensions: timeDimensions
+      .filter(({ dimension }) => short(dimension))
+      .slice(0, 6)
+      .map(({ dimension, dateRange }) => ({
+        dimension,
+        ...(dateRange !== undefined && fitsRange(dateRange) ? { dateRange } : {}),
+      })),
+  };
+}
+
+/** Summarize the validated host exchange, never a success message supplied by the frame. */
+export function captureRead(request: SandboxRequest, response: BridgeResponse): InteractionRead {
+  const { method, payload } = request;
+  const status = response.ok
+    ? { method, ok: true }
+    : { method, ok: false, error: response.error.slice(0, 240) };
+  const result = response.ok ? response.result : undefined;
+  if (method === "dataset" && Value.Check(DatasetPayload, payload)) {
+    return {
+      ...status,
+      dataset: payload.dataset,
+      ...(Value.Check(Current, result) ? { rows: result.current.rows.length } : {}),
+    };
+  }
+  if (method === "query" && Value.Check(QueryPayload, payload)) {
+    return {
+      ...status,
+      ...querySummary(payload.query),
+      ...(Value.Check(Rows, result) ? { rows: result.rows.length } : {}),
+    };
+  }
+  return status;
+}
 
 async function handleDataset(
   payload: unknown,
