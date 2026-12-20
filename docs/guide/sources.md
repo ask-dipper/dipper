@@ -1,7 +1,7 @@
 ---
 title: Follow a number to its source
 for: everyone
-commands: [note.overview, note.references, note.resolve, note.mentions, note.citations, note.get, note.wording, lineage.get]
+commands: [lineage.get]
 ---
 
 # Follow a number to its source

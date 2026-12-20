@@ -46,7 +46,6 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     web: "Read a web page.",
   }),
   ...cliTask("apps", {
-    working: "Resume unfinished investigations from chat.",
     app: "Read apps and change their settings.",
     hub: "Read hubs, which hold apps as tabs under shared filters, and change them.",
     input: "List the values an app's input can take.",
@@ -60,7 +59,6 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
       "Make, change, pause, run, and remove the person's routines, scheduled prompts or skills that run in chat.",
   }),
   ...cliTask("model", {
-    suggestion: "Review and decide on proposed Context notes.",
     metric: "List the metrics people can query, with their definitions.",
     segment: "Draft and remove Cube segments, reusable filters on a cube's rows.",
     cube: "List cubes, change cube settings, draft cubes and views, join cubes, and manage cube access.",
@@ -70,7 +68,6 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     draft: "Inspect, preview, publish, and discard versioned drafts.",
     term: "List the brand's own words and what they mean.",
     event: "List, preview, publish, and remove brand events on the calendar.",
-    note: "Find, write, verify, and review Context notes.",
     context: "Read and update the brand context file, context.md.",
     skill: "List, load, and write the brand's skills, its written methods for jobs it repeats.",
   }),
