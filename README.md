@@ -73,8 +73,9 @@ Your team keeps its metric definitions, models and published dashboards as reada
 
 ## Contributing
 
-[Report an issue](https://github.com/ask-dipper/dipper/issues), [pick up a task](CONTRIBUTING.md)
-or explore the [developer guide and repo map](DEVELOPMENT.md). See [what’s changed](CHANGELOG.md).
+Dipper isn't accepting outside pull requests right now, but [issues](https://github.com/ask-dipper/dipper/issues)
+are welcome. The team picks up tasks through the [contributing guide](CONTRIBUTING.md)
+and can explore the [developer guide and repo map](DEVELOPMENT.md). See [what’s changed](CHANGELOG.md).
 
 ## License
 
