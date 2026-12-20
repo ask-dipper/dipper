@@ -45,7 +45,7 @@ Principles:
 | Semantic layer | Cube | Metrics, joins, result cache, and each metric's definition; terms not modeled yet in a YAML file |
 | Transform | Client's existing tables or dbt Core | dbt projects Dipper manages use plain SQL for staging and marts |
 | Ingestion | Client's loaders or Pipelines | Pipelines loads and stages source data and publishes coverage |
-| Warehouse | DuckLake or Snowflake | Cube reads the client's warehouse; Acme uses DuckLake with DuckDB for compute |
+| Warehouse | DuckLake, MotherDuck or Snowflake | Cube reads the client's warehouse; Acme uses DuckLake with DuckDB for compute |
 | Local compute | DuckDB (native in Node) | Derived datasets in apps; the Home mirror |
 | Rendering | Headless Chromium via Playwright | PDF and PNG exports |
 | Secrets | A `.env` file per client, never committed | Keys for the lake, sources, and services, kept out of conversations |

@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- A client can keep its data in MotherDuck. `pnpm client:new --warehouse motherduck --database <database>` writes a client whose Cube reads MotherDuck with a read scaling token, and `warehouse.get` names the warehouse MotherDuck, with DuckDB as the SQL its dbt models are written in. `warehouse.query`, `warehouse.catalog`, and plugins work there as they do on DuckLake. It needs a Pipelines toolkit release with the `motherduck` warehouse. No client has run on MotherDuck yet. Upgrade step: none.
+
 - Chat shows when Dipper is retrying an interrupted reply and only reports an error if it can't finish. Failed drafts and tool calls that never ran no longer appear in the conversation. Upgrade step: none.
 
 - Custom apps no longer show a second "Ask Dipper" button in the app header: the top bar's Ask is the one way into the chat. Search (⌘K), the chat (⌘J), and a new conversation (⌘⇧J) now also work while the keyboard is inside a custom app. Upgrade step: none.

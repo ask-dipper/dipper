@@ -31,7 +31,9 @@ const git = (args: readonly string[]) =>
     encoding: "utf8",
   });
 
-async function made(options: { warehouse?: string; adminRole?: string } = {}): Promise<void> {
+async function made(
+  options: { warehouse?: string; adminRole?: string; database?: string } = {},
+): Promise<void> {
   const client = clientFrom({ folder: target, ...ASKED, ...options });
   if (typeof client === "string") {
     throw new Error(client);
@@ -60,6 +62,9 @@ describe("clientFrom", () => {
     [{ admin: "dev" }, /--admin/u],
     [{ offset: "0" }, /--offset/u],
     [{ warehouse: "duckdb" }, /--warehouse/u],
+    [{ warehouse: "motherduck" }, /--database/u],
+    [{ warehouse: "motherduck", database: "md:beta" }, /--database/u],
+    [{ warehouse: "snowflake", database: "beta" }, /--database/u],
     [{ adminRole: "owner" }, /--admin-role/u],
   ])("refuses %o", (change, problem) => {
     expect(clientFrom({ folder: target, ...ASKED, ...change })).toMatch(problem);
@@ -228,6 +233,38 @@ describe("makeClientRepo", () => {
     expect(calendar).toContain("generate_series(DATE '2000-01-01', DATE '2049-12-31'");
     expect(calendar).toContain("timezone('America/Los_Angeles', date_key::TIMESTAMP)");
     expect(calendar).not.toContain("GENERATOR");
+  });
+
+  it("creates a MotherDuck client that Cube reads with a token and no lake to attach", async () => {
+    await made({ warehouse: "motherduck", database: "beta_blankets" });
+    const read = async (file: string) => readFile(join(target, file), "utf8");
+    expect(await read("client.yaml")).toContain("warehouse: motherduck\n");
+    const env = await read(".env.example");
+    expect(env).toContain("CUBEJS_DB_TYPE=duckdb\n");
+    expect(env).toContain("CUBEJS_DB_DUCKDB_EXTENSIONS=motherduck\n");
+    expect(env).toContain("CUBEJS_DB_NAME=beta_blankets\n");
+    expect(env).toContain("CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN=\n");
+    expect(env).not.toContain("SNOWFLAKE");
+    expect(env).not.toContain("PGHOST");
+    expect(env).not.toContain("DIPPER_LAKE");
+    expect(await read("cube.js")).not.toContain("driverFactory");
+    const coverage = await read("model/cubes/coverage.yml");
+    expect(coverage).toContain("sql_table: beta_blankets.pipelines.coverage");
+    expect(coverage).toContain("strftime(timezone('UTC', complete_until)");
+    expect(await read("model/cubes/calendar.yml")).toContain("generate_series(");
+    const config = readConfig({
+      DIPPER_REPO: target,
+      DIPPER_CUBE_URL: "http://127.0.0.1:1/cubejs-api/v1",
+      DIPPER_CUBE_SECRET: "synthetic",
+      CUBEJS_DB_TYPE: "duckdb",
+      CUBEJS_DB_DUCKDB_EXTENSIONS: "motherduck",
+      CUBEJS_DB_NAME: "beta_blankets",
+    });
+    const developer = await contextFor(config, "dev@beta.com", { name: "cli" });
+    expect(await runCommand("warehouse.get", {}, developer)).toMatchObject({
+      ok: true,
+      result: { kind: "motherduck", name: "MotherDuck", sql: "duckdb", database: "beta_blankets" },
+    });
   });
 
   it("refuses a folder that holds files", async () => {

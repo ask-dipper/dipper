@@ -44,10 +44,10 @@ async function checkedSql(context: Context, input: string): Promise<string> {
     const { select, order } = await snowflakeSelect(input);
     return `SELECT ROW_NUMBER() OVER (ORDER BY ${order}) AS dipper_n, TO_JSON(OBJECT_CONSTRUCT_KEEP_NULL(dipper_result.*)) AS dipper_row FROM (${select}) AS dipper_result ORDER BY dipper_n LIMIT ${String(MOST_ROWS + 1)}`;
   }
-  if (kind !== "duckdb" && kind !== "ducklake") {
+  if (dbtSqlOf(kind) !== "duckdb") {
     throw new CommandError(
       "not_set_up",
-      `Dipper can't check ${kind} SQL. warehouse.query supports DuckDB, DuckLake and Snowflake.`,
+      `Dipper can't check ${kind} SQL. warehouse.query supports DuckDB, DuckLake, MotherDuck and Snowflake.`,
     );
   }
   const select = await checkSelect(input);
