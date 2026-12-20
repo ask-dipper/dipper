@@ -9,6 +9,7 @@ import { Value } from "typebox/value";
 import { defineCommand, type Context } from "../command.ts";
 import { mustBeFreeName } from "../dbt/names.ts";
 import { Previewed } from "../dbt/previewed.ts";
+import { previewCsv } from "../dbt/csv-preview.ts";
 import { PASTE_CAP, parseCsv, SEED_FILE_CAP, summaryOf } from "../dbt/seed-csv.ts";
 import { columnChanges, rowChanges } from "../dbt/seed-diff.ts";
 import { SeedDrafted, SeedDraftBody, SeedName, type SeedDraft } from "../dbt/seed.ts";
@@ -163,11 +164,10 @@ function shown(value: unknown): unknown {
     return value;
   }
   const { csv, rowEdit, ...definition } = value.definition;
-  const [header = [], ...rows] = parseCsv(csv);
   return {
     ...value,
     definition,
-    table: { ...summaryOf({ header, rows }), ...(rowEdit && { firstRows: [] }) },
+    table: { ...previewCsv(csv), ...(rowEdit && { firstRows: [] }) },
   };
 }
 

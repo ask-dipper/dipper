@@ -108,3 +108,8 @@ impl Task for Read {
 pub fn trace_workbook(areas: Uint32Array, counts: Uint32Array, changes: u32) -> Option<Uint8Array> {
     super::workbook::affected(&areas, &counts, changes).map(Into::into)
 }
+
+#[napi]
+pub fn preview_csv(text: String, limit: u32) -> Option<super::csv::Preview> {
+    super::csv::preview(&text, limit)
+}

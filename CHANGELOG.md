@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Attaching large CSV files to chat and opening saved seed drafts uses less memory and finishes faster. Rebuild the optional native library with `pnpm setup:native` to enable it.
+
 - Large queries and CSV downloads with true/false fields, such as first-order returns, load faster. Rebuild the optional native reader with `pnpm setup:native` to use it.
 
 - Reviewing edits and warehouse refreshes is faster in large spreadsheets with long chains of formulas. Rebuild the optional native library with `pnpm setup:native` to speed up dependency checks.

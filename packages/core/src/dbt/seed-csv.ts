@@ -17,7 +17,7 @@ export const PASTE_CAP = 20_000;
 export const SEED_FILE_CAP = 2_000_000;
 
 /** How many rows a summary of a table shows. */
-const FIRST_ROWS = 10;
+export const SEED_PREVIEW_ROWS = 10;
 
 /** A column's name as SQL takes it with no quotes. */
 const COLUMN_NAME = /^[a-z_][a-z0-9_]*$/u;
@@ -216,7 +216,7 @@ export interface Summary {
 export function summaryOf({ header, rows }: Table): Summary {
   return {
     header: [...header],
-    firstRows: rows.slice(0, FIRST_ROWS).map((row) => [...row]),
+    firstRows: rows.slice(0, SEED_PREVIEW_ROWS).map((row) => [...row]),
     rows: rows.length,
     columns: header.length,
   };
