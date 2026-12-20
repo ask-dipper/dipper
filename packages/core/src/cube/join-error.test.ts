@@ -81,4 +81,37 @@ describe("translatedJoinError", () => {
         "Can't group orders.count by sales.sales_channel: sales.sales_channel comes from sales, which orders doesn't join. Split or filter it by a shared dimension cube every fact joins (calendar) instead.",
     });
   });
+
+  it("narrows calendar suggestions to calendar.day when calendar lacks meta.date", async () => {
+    const calendarMeta = {
+      cubes: [
+        ...meta.cubes.slice(0, 2),
+        {
+          name: "calendar",
+          measures: [],
+          dimensions: [
+            { name: "calendar.day", type: "time" },
+            { name: "calendar.same_date_last_year", type: "time" },
+            { name: "calendar.same_weekday_last_year", type: "time" },
+          ],
+        },
+      ],
+    };
+    const error = await translatedJoinError(
+      new CommandError("upstream", "Can't find join path to join 'sales', 'orders'"),
+      {
+        query: {
+          measures: ["sales.net_revenue", "orders.count"],
+          timeDimensions: [{ dimension: "sales.happened_at", granularity: "day" }],
+        },
+        readJoinReach: async () => Promise.resolve(reach),
+      },
+      calendarMeta,
+    );
+    expect(error).toMatchObject({
+      code: "invalid_input",
+      message:
+        "Can't group orders.count by sales.happened_at: sales.happened_at comes from sales, which orders doesn't join. Split or filter it by a shared date dimension instead: calendar.day.",
+    });
+  });
 });

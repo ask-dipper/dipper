@@ -34,10 +34,17 @@ export const Previewed = Type.Object({
 });
 
 /** The open drafts a model's draft goes with, in the order they are written. */
-export const WithBelow = Type.Array(Type.Object({ model: Type.String(), version: Version }), {
-  description:
-    "The open drafts of the models it reads with ref(), and theirs in turn, which are checked, previewed, and published with it: the lowest first.",
-});
+export const WithBelow = Type.Array(
+  Type.Object({
+    model: Type.String(),
+    kind: Type.Optional(Type.Enum(["dbt", "dbt.seed", "dbt.snapshot"])),
+    version: Version,
+  }),
+  {
+    description:
+      "The open drafts of the models, seeds, and snapshots it reads with ref(), and theirs in turn, which are checked, previewed, and published with it: the lowest first.",
+  },
+);
 
 /** What draft.preview returns for a dbt model. */
 export const DbtModelPreview = Type.Object({

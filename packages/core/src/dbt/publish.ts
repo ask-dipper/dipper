@@ -109,6 +109,13 @@ const Published = Type.Object({
   ...Cleared.properties,
 });
 
+/** One carried draft to remove from its own store when a publish commits. */
+interface CarriedClear {
+  readonly name: string;
+  readonly version: number;
+  readonly clear: (context: Context, held: Held) => Promise<boolean>;
+}
+
 /** How one kind publishes a draft. */
 export interface Publishing<D extends object, F extends Writes = Writes> {
   /** The key the result names the draft under, such as model. */
@@ -120,7 +127,7 @@ export interface Publishing<D extends object, F extends Writes = Writes> {
   readonly tag: string;
   readonly filesOf: (context: Context, definition: D) => Promise<F>;
   /** The other drafts the publish carries, which go once it is committed. None unless given. */
-  readonly alongside?: (files: F) => readonly { readonly name: string; readonly version: number }[];
+  readonly alongside?: (files: F) => readonly CarriedClear[];
 }
 
 /** What a kind's drafts write when published. */
@@ -167,7 +174,18 @@ async function publishChecked<D extends object, F extends Writes>(
     // lands in between.
     return {
       files: committed,
-      cleared: await clearAll(drafts, context, [current, ...carried], held),
+      cleared: await clearAll(
+        context,
+        [
+          {
+            name: current.name,
+            version: current.version,
+            clear: async (ctx, lock) => clearPublished(drafts, ctx, current, lock),
+          },
+          ...carried,
+        ],
+        held,
+      ),
     };
   });
   // The commit stands, so the build starts whatever clearing the checks runs into.
@@ -184,15 +202,14 @@ async function publishChecked<D extends object, F extends Writes>(
  * Removes each draft a publish committed, under the write lock its caller holds, and names the
  * ones that went. One that changed since or is gone stays, with its checks.
  */
-async function clearAll<D extends object>(
-  drafts: Drafts<D>,
+async function clearAll(
   context: Context,
-  published: readonly { readonly name: string; readonly version: number }[],
+  published: readonly CarriedClear[],
   held: Held,
 ): Promise<string[]> {
   const cleared: string[] = [];
   for (const each of published) {
-    if (await clearPublished(drafts, context, each, held)) {
+    if (await each.clear(context, held)) {
       cleared.push(each.name);
     }
   }

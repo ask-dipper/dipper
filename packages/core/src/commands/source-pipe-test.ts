@@ -9,6 +9,7 @@ import { defineCommand, type Context } from "../command.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { mustBeVersion, readDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
+import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
 import { PIPE_DRAFTS } from "../pipes/stored.ts";
 import { converse } from "../sandbox/converse.ts";
 import { readPipeCodeRules } from "../sources/library.ts";
@@ -123,7 +124,7 @@ export const sourcePipeTest = defineCommand({
   ...FOR_AUTHORS,
   run: async ({ pipe, version: expected, resource, pages, since }, context) => {
     if (context.sandbox === undefined) {
-      throw new CommandError("not_set_up", "Code runs aren't set up here.");
+      throw sandboxUnavailableError(context, "Offline pipe tests");
     }
     const kept = await readDraft(PIPE_DRAFTS, context, pipe);
     mustBeVersion(kept, expected);

@@ -92,7 +92,12 @@ cubes:
         sql: "{refunds} / NULLIF({gross_sales}, 0)"
         type: number
         format: percent
-        meta: { aliases: [return rate], better: lower }
+        meta:
+          better: lower
+          agent_note: >-
+            Measures refunded and canceled sales dollars as a share of gross sales, including
+            cancellations and refunds without a physical return. For physical product returns or
+            exchange retention, check loop_returns.
       - name: discount_rate
         title: Discount rate
         description: Discounts as a share of gross sales.

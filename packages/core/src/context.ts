@@ -403,7 +403,11 @@ export async function contextFor(
     surface,
     cube: cubeForRequest(config.cube),
     // Code runs and statistics each start a container (concept/sandbox.md).
-    ...(config.sandbox === undefined ? {} : { sandbox: dockerSandbox(config.sandbox) }),
+    ...(config.sandbox === undefined
+      ? config.sandboxUnavailable === undefined
+        ? {}
+        : { sandboxUnavailable: config.sandboxUnavailable }
+      : { sandbox: dockerSandbox(config.sandbox) }),
     ...clientConfig,
     repoDir: config.repoDir,
     ...renderingOf(config, person.email, surface, now),

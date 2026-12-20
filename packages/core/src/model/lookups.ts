@@ -209,7 +209,7 @@ export function readsFor({ mart, table, lookups, source }: Reading): {
     },
     meta: {
       mart: any || source !== undefined ? mart : undefined,
-      table: any ? table : undefined,
+      table: any && table !== "" ? table : undefined,
       lookups: any ? [...lookups] : undefined,
     },
   };

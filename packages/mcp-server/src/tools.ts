@@ -140,6 +140,9 @@ function commandTools(table: readonly CommandTool[] = COMMAND_TOOLS): ResolvedTo
 
 const TOOLS = commandTools();
 
+/** Command names already exposed directly as dedicated top-level MCP tools. */
+export const DIRECT_COMMANDS: ReadonlySet<string> = new Set(TOOLS.map(({ command }) => command));
+
 /** The view: one HTML document that draws a query's rows or an app (concept/external-mcp.md). */
 const VIEW = "ui://dipper/view.html";
 
@@ -224,13 +227,13 @@ const RUN_DESCRIPTIONS = {
   read: [
     "Runs one Dipper read command by name with its input. Read commands change nothing.",
     'For questions about Dipper, use docs.search with {"query": "your task"}, then docs.get with {"name": "article-name"}. Check command.describe for what you can do here.',
-    'To find commands, run command.list with this tool: with no input it lists the command groups, and with a group, such as {"group": "app"}, that group\'s commands.',
-    'command.describe, such as {"name": "app.get"}, gives one command\'s input schema and whether it reads or writes.',
+    'To find commands, run command.list with this tool: with no input it lists the command groups, and with a group, such as {"group": "app"}, it lists each command with effects and required keys (add "includeInput": true for compact input schemas).',
+    'command.describe accepts {"name": "app.get"} for one command or {"names": ["app.get", "dataset.run"]} for batch lookups, returning input schemas and whether each reads or writes.',
     "Run write commands with run_write_command.",
   ].join(" "),
   write: [
     "Runs one Dipper write command by name with its input. Write commands change data in Dipper.",
-    "To find them, run command.list and command.describe with run_read_command; command.describe gives a command's input schema and whether it writes.",
+    'To find them, run command.list (use {"group": "...", "includeInput": true} for schemas) and command.describe (supports {"names": [...]}) with run_read_command.',
     "Run read commands with run_read_command.",
   ].join(" "),
 } as const;

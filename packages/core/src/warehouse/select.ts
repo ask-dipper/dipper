@@ -66,10 +66,25 @@ function checkTable(catalog: string, schema: string, table: string): void {
   }
 }
 
+function recordTable(tree: Record<string, unknown>, tables: Set<string>): void {
+  if (!Value.Check(Table, tree)) {
+    return;
+  }
+  checkTable(tree.catalog_name, tree.schema_name, tree.table_name);
+  const full = [tree.catalog_name, tree.schema_name, tree.table_name]
+    .filter((part) => part !== "")
+    .join(".");
+  if (full !== "") {
+    tables.add(full);
+  }
+}
+
 /** Walks the parsed query, refusing anything that reads more than the warehouse's tables. */
-function check(tree: unknown): void {
+function check(tree: unknown, tables: Set<string>): void {
   if (Array.isArray(tree)) {
-    tree.forEach(check);
+    for (const child of tree) {
+      check(child, tables);
+    }
     return;
   }
   if (!Value.Check(Tree, tree)) {
@@ -80,21 +95,21 @@ function check(tree: unknown): void {
   if (read !== undefined) {
     throw refused(read);
   }
-  if (Value.Check(Table, tree)) {
-    checkTable(tree.catalog_name, tree.schema_name, tree.table_name);
-  }
+  recordTable(tree, tables);
   if (Value.Check(Call, tree) && REFUSED_FUNCTIONS.has(tree.function_name.toLowerCase())) {
     throw refused(`calls ${tree.function_name}, which reads the server's settings`);
   }
-  Object.values(tree).forEach(check);
+  for (const child of Object.values(tree)) {
+    check(child, tables);
+  }
 }
 
 /**
- * Reads one SELECT, and returns it as DuckDB writes it back: no comment, no trailing semicolon.
- * Throws invalid_input for SQL that isn't one SELECT, or that reads a file, a table function,
- * DuckDB's own settings, or a table named with anything but plain names.
+ * Reads one SELECT, returning the canonical SQL and the base tables it reads.
  */
-export async function checkSelect(sql: string): Promise<string> {
+export async function checkSelectWithTables(
+  sql: string,
+): Promise<{ readonly select: string; readonly tables: string[] }> {
   const parsed = await parseSql(sql);
   if (Value.Check(ParseError, parsed)) {
     throw refused(`isn't one SELECT DuckDB can read: ${parsed.error_message}`);
@@ -105,11 +120,21 @@ export async function checkSelect(sql: string): Promise<string> {
   if (parsed.statements.length !== 1) {
     throw refused("must be one SELECT, with no second statement");
   }
-  check(parsed.statements);
+  const tables = new Set<string>();
+  check(parsed.statements, tables);
   const select = await renderSql(sql);
   // Cube reads braces in a cube's SQL as its own.
   if (/[{}]/u.test(select)) {
     throw refused("can't hold { or }. Write chr(123) and chr(125) for them in text");
   }
-  return select;
+  return { select, tables: [...tables] };
+}
+
+/**
+ * Reads one SELECT, and returns it as DuckDB writes it back: no comment, no trailing semicolon.
+ * Throws invalid_input for SQL that isn't one SELECT, or that reads a file, a table function,
+ * DuckDB's own settings, or a table named with anything but plain names.
+ */
+export async function checkSelect(sql: string): Promise<string> {
+  return (await checkSelectWithTables(sql)).select;
 }

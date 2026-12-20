@@ -52,6 +52,7 @@ export async function supportOperation(
         weekStart: as.weekStart,
         web: as.web !== undefined,
         dagster: as.loads !== undefined,
+        sandbox: as.sandbox !== undefined,
         lakeMoves: commands.some((command) => command.name === "lake.move.preview"),
         estimates: commands.some((command) => command.name === "source.table.estimate"),
       };

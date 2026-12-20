@@ -2,7 +2,7 @@
 // line each, then one command's details (concept/agent-runtime.md). Each lists only what the
 // person's surface and role allow. The registry hands in its list, so this module needs no import
 // of it.
-import Type from "typebox";
+import Type, { IsObject } from "typebox";
 import { defineCommand, mayRun, type Command, type Context } from "../command.ts";
 import { agentGuidesFor } from "../guide/agent.ts";
 import { CommandError } from "../errors.ts";
@@ -191,11 +191,16 @@ export type CatalogContext = Pick<
   | "dagster"
   | "lakeMoves"
   | "warehouse"
+  | "sandbox"
+  | "dbtChecks"
+  | "pipeChecks"
+  | "drops"
 > & {
   /** Developer chat has the signed-in workspace's offer, not its local adapters. */
   readonly workspaceEstimates?: boolean;
   readonly workspaceDagster?: boolean;
   readonly workspaceLakeMoves?: boolean;
+  readonly workspaceSandbox?: boolean;
 };
 
 function offersLakeMoves(context: CatalogContext): boolean {
@@ -208,11 +213,38 @@ function offersLakeMoves(context: CatalogContext): boolean {
   );
 }
 
-/** Chat advertises configured adapters. A startable tag says nothing about permissions. */
-function connected(name: string, context: CatalogContext): boolean {
-  if (context.surface.name !== "chat") {
-    return true;
+const SANDBOX_COMMANDS = new Set(["code.run", "source.pipe.test", "app.python.run"]);
+const DBT_DRAFT_COMMANDS = new Set([
+  "dbt.draft",
+  "dbt.edit",
+  "dbt.snapshot.draft",
+  "dbt.snapshot.edit",
+  "dbt.seed.draft",
+  "dbt.seed.edit",
+]);
+const CHECK_COMMANDS = new Set(["draft.check", "draft.check.get"]);
+
+function needsSandbox(name: string): boolean {
+  return commandGroup(name) === "stats" || SANDBOX_COMMANDS.has(name);
+}
+
+function dagsterConnected(name: string, context: CatalogContext): boolean {
+  const { workspaceDagster } = context;
+  if (DBT_DRAFT_COMMANDS.has(name)) {
+    return workspaceDagster ?? context.dbtChecks !== undefined;
   }
+  if (name === "dbt.cleanup") {
+    return workspaceDagster ?? context.drops !== undefined;
+  }
+  if (CHECK_COMMANDS.has(name)) {
+    return (
+      workspaceDagster ?? (context.dbtChecks !== undefined || context.pipeChecks !== undefined)
+    );
+  }
+  return true;
+}
+
+function loadOrRunConnected(name: string, context: CatalogContext): boolean {
   const { workspaceDagster } = context;
   switch (commandGroup(name)) {
     case "load":
@@ -227,8 +259,16 @@ function connected(name: string, context: CatalogContext): boolean {
     case "dagster":
       return workspaceDagster ?? context.dagster !== undefined;
     default:
-      return true;
+      return dagsterConnected(name, context);
   }
+}
+
+/** Advertise only commands whose backing runtime integration is configured on this workspace. */
+function connected(name: string, context: CatalogContext): boolean {
+  if (needsSandbox(name)) {
+    return context.workspaceSandbox ?? context.sandbox !== undefined;
+  }
+  return loadOrRunConnected(name, context);
 }
 
 /** The commands this person may run from this surface. */
@@ -246,15 +286,29 @@ export function availableCommands(all: readonly Command[], context: CatalogConte
   );
 }
 
+function groupSummary(group: string, names: ReadonlySet<string>): string {
+  if (group === "mart") {
+    return names.has("mart.rows")
+      ? "List dbt marts and read their definitions, SQL, and sample rows."
+      : "List dbt marts and read their definitions and SQL. Use warehouse.query for sample rows.";
+  }
+  if (group === "warehouse") {
+    return names.has("warehouse.catalog") || names.has("warehouse.query")
+      ? "Read warehouse info, inspect catalog tables and columns, and run read-only SQL queries."
+      : "Say which warehouse or data lake the workspace's data is in.";
+  }
+  return ABOUT.get(group) ?? `The ${group} commands.`;
+}
+
 /** Each group the person can use, with one line about it, in the order commands are listed. */
 function commandGroups(
   all: readonly Command[],
   context: Context,
 ): { group: string; about: string }[] {
-  const groups = [
-    ...new Set(availableCommands(all, context).map((command) => commandGroup(command.name))),
-  ];
-  return groups.map((group) => ({ group, about: ABOUT.get(group) ?? `The ${group} commands.` }));
+  const available = availableCommands(all, context);
+  const names = new Set(available.map(({ name }) => name));
+  const groups = [...new Set(available.map((command) => commandGroup(command.name)))];
+  return groups.map((group) => ({ group, about: groupSummary(group, names) }));
 }
 
 const Group = Type.String({
@@ -319,12 +373,48 @@ const ListOutput = Type.Object({
         name: Type.String(),
         about: Type.String(),
         effects: Type.Optional(Type.String()),
+        required: Type.Optional(Type.Array(Type.String())),
         role: Type.Optional(Type.String()),
         input: Type.Optional(Type.Unknown()),
       }),
     ),
   ),
 });
+
+function requiredKeysOf(command: Command): string[] {
+  if (!IsObject(command.input)) {
+    return [];
+  }
+  return Array.isArray(command.input.required) ? [...command.input.required] : [];
+}
+
+/**
+ * Formats available commands as a compact grouped index for MCP server instructions, marking
+ * write commands with `[w]` and listing required input keys in parentheses.
+ */
+export function compactCommandIndex(
+  commands: readonly Command[],
+  exclude: ReadonlySet<string> = new Set(),
+): string {
+  const byGroup = new Map<string, string[]>();
+  for (const command of commands) {
+    if (
+      exclude.has(command.name) ||
+      command.name === "command.list" ||
+      command.name === "command.describe"
+    ) {
+      continue;
+    }
+    const group = commandGroup(command.name);
+    const req = requiredKeysOf(command);
+    const tag = command.effects === "write" ? "[w]" : "";
+    const args = req.length === 0 ? "" : `(${req.join(", ")})`;
+    const list = byGroup.get(group) ?? [];
+    list.push(`${command.name}${tag}${args}`);
+    byGroup.set(group, list);
+  }
+  return [...byGroup.entries()].map(([group, names]) => `${group}: ${names.join(", ")}`).join("\n");
+}
 
 function listGroupCommands(
   all: readonly Command[],
@@ -338,13 +428,16 @@ function listGroupCommands(
   if (matched.length === 0) {
     throw new CommandError("not_found", `There is no command group named ${group}.`);
   }
-  return matched.map((command) => ({
-    name: command.name,
-    about: commandSummary(command),
-    ...(includeInput
-      ? { effects: command.effects, role: command.role, input: shortInput(all, command) }
-      : {}),
-  }));
+  return matched.map((command) => {
+    const required = requiredKeysOf(command);
+    return {
+      name: command.name,
+      about: commandSummary(command),
+      effects: command.effects,
+      ...(required.length === 0 ? {} : { required }),
+      ...(includeInput ? { role: command.role, input: shortInput(all, command) } : {}),
+    };
+  });
 }
 
 function commandList(all: () => readonly Command[]): Command {

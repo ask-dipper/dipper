@@ -244,7 +244,7 @@ function modelAndRawCommands(run: Run) {
     getLineage: async (): Promise<LineageGraph> => run("lineage.get", {}, LineageGraph),
     /** One of the client's models, with its columns. */
     getModel: async (model: string): Promise<ModelDetail> =>
-      run("mart.get", { mart: model }, ModelDetail),
+      run("mart.get", { name: model }, ModelDetail),
     /** The tables Pipelines cleans for every source, by name, or for one source with their columns. */
     listCleanedTables: async (source?: string): Promise<CleanedTables> =>
       run("source.tables", source === undefined ? {} : { source }, CleanedTables),
@@ -253,7 +253,7 @@ function modelAndRawCommands(run: Run) {
       run("mart.rows", { mart: model, rows: ROWS_SHOWN, characters: LONGEST_TEXT }, ModelRows),
     /** The model’s SQL as written in the dbt project, or null if it has no SQL file. */
     getModelSql: async (model: string): Promise<ModelSql> =>
-      run("mart.sql", { mart: model }, ModelSql),
+      run("mart.sql", { name: model }, ModelSql),
     /** A model's draft as it would write the model, for developers. */
     getModelDraft: async (model: string): Promise<KeptModelDraft> =>
       run("draft.get", { kind: "dbt", name: model }, KeptModelDraft),

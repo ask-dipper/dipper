@@ -2,6 +2,8 @@
 // differ in how long they can reuse a person's access (concept/external-mcp.md#local-mcp).
 import {
   CommandError,
+  commandsFor,
+  compactCommandIndex,
   contextFor,
   readBrandContext,
   version,
@@ -13,7 +15,7 @@ import {
 import { McpServer } from "@modelcontextprotocol/server";
 import { serverInstructions } from "./instructions.ts";
 import { addSkillPrompts } from "./prompts.ts";
-import { registerTools, type McpPerson, type ContextResult } from "./tools.ts";
+import { DIRECT_COMMANDS, registerTools, type McpPerson, type ContextResult } from "./tools.ts";
 
 interface ServerSetup {
   readonly config: Config;
@@ -42,29 +44,23 @@ async function buildServer(
   { config, person, profile, logError, viewHtml }: ServerSetup,
   context: () => Promise<ContextResult>,
 ): Promise<McpServer> {
-  const brandContext = await readBrandContext(config.repoDir);
-  const instructions = serverInstructions(brandContext, person?.scope);
+  const [brandContext, opened] = await Promise.all([readBrandContext(config.repoDir), context()]);
+  const effectiveProfile =
+    profile === "developer" &&
+    !("error" in opened) &&
+    opened.context.surface.name === "mcp" &&
+    opened.context.surface.profile === "developer"
+      ? "developer"
+      : "analyst";
+  const commandIndex =
+    "error" in opened
+      ? undefined
+      : compactCommandIndex(commandsFor(opened.context), DIRECT_COMMANDS);
+  const instructions = serverInstructions(brandContext, person?.scope, commandIndex);
   const server = new McpServer({ name: "dipper", version }, { instructions });
-  const effectiveProfile = await resolveProfile(profile, context);
   registerTools(server, { person, profile: effectiveProfile, context, logError, viewHtml });
   await addSkillPrompts(server, context);
   return server;
-}
-
-async function resolveProfile(
-  requested: McpProfile,
-  context: () => Promise<ContextResult>,
-): Promise<McpProfile> {
-  if (requested !== "developer") {
-    return requested;
-  }
-  const opened = await context();
-  if ("error" in opened) {
-    return "analyst";
-  }
-  return opened.context.surface.name === "mcp" && opened.context.surface.profile === "developer"
-    ? "developer"
-    : "analyst";
 }
 
 const NO_PERSON =

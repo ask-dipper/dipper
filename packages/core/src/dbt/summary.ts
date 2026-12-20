@@ -16,9 +16,11 @@ export const dbtDraftSummary = summaryOf(
     if (below.length === 0) {
       return undefined;
     }
-    const carried = below.map(
-      (each) => `${each.name} (version ${String(each.version)}, last changed by ${each.by})`,
-    );
-    return `Publishes the dbt model ${name}, version ${String(version)}, in one commit with the drafts of the models it reads: ${carried.join(", ")}.`;
+    const carried = below.map(({ kind, kept }) => {
+      const label =
+        kind === "dbt.seed" ? "dbt seed " : kind === "dbt.snapshot" ? "dbt snapshot " : "";
+      return `${label}${kept.name} (version ${String(kept.version)}, last changed by ${kept.by})`;
+    });
+    return `Publishes the dbt model ${name}, version ${String(version)}, in one commit with the drafts it reads: ${carried.join(", ")}.`;
   },
 );

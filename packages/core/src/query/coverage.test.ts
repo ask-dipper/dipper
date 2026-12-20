@@ -304,6 +304,64 @@ describe("asOf", () => {
     ).toMatchObject({ ok: true, asOf: "2026-11-18T06:00:00Z" });
   });
 
+  it("keeps asOf when a query groups or compares by calendar or a static reference cube", async () => {
+    fake.members.set("everyone", [
+      { name: "orders.count", kind: "measure" },
+      { name: "calendar.day", kind: "dimension", type: "time" },
+      { name: "geo.metro_name", kind: "dimension", type: "string" },
+    ]);
+    fake.cubeMeta.set("calendar", { made_in_dipper: true });
+    fake.cubeMeta.set("geo", { reference: { id: "us_metros", version: 1 } });
+    fake.replies.push(coverageReply(COVERAGE), count("12"), count("15"));
+    expect(
+      await runCommand(
+        "query.run",
+        {
+          measures: ["orders.count"],
+          timeDimensions: [
+            {
+              dimension: "calendar.day",
+              compareDateRange: [
+                ["2025-03-01", "2025-03-07"],
+                ["2025-02-22", "2025-02-28"],
+              ],
+            },
+          ],
+        },
+        sam(),
+      ),
+    ).toMatchObject({ ok: true, asOf: COVERAGE["shopify.orders"] });
+    fake.replies.push(coverageReply(COVERAGE), count("12"));
+    expect(
+      await runCommand(
+        "query.run",
+        { measures: ["orders.count"], dimensions: ["geo.metro_name"] },
+        sam(),
+      ),
+    ).toMatchObject({ ok: true, asOf: COVERAGE["shopify.orders"] });
+    fake.replies.push(count("1"));
+    expect(await runCommand("query.run", { dimensions: ["calendar.day"] }, sam())).toMatchObject({
+      ok: true,
+      asOf: null,
+    });
+  });
+
+  it("returns null asOf for a non-reference cube without sources", async () => {
+    fake.members.set("everyone", [
+      { name: "orders.count", kind: "measure" },
+      { name: "notes.topic", kind: "dimension", type: "string" },
+    ]);
+    fake.cubeMeta.set("notes", {});
+    fake.replies.push(count("12"));
+    expect(
+      await runCommand(
+        "query.run",
+        { measures: ["orders.count"], dimensions: ["notes.topic"] },
+        sam(),
+      ),
+    ).toMatchObject({ ok: true, asOf: null });
+  });
+
   it("reads coverage before the data, so the data is at least as complete", async () => {
     fake.replies.push(coverageReply(COVERAGE), count("12"));
     await runCommand("query.run", { measures: ["orders.count"] }, sam());
@@ -520,6 +578,31 @@ describe("a native Cube view's freshness", () => {
       ok: true,
       result: { rows: [{ "order_analysis.order_count": 12 }] },
       asOf: null,
+    });
+  });
+
+  it("keeps freshness when a managed view joins through calendar", async () => {
+    await writeFile(
+      join(repoDir, "model/views/order_analysis.yml"),
+      views.replace(
+        "      - join_path: orders",
+        "      - join_path: orders.calendar\n        includes: [day]\n      - join_path: orders",
+      ),
+    );
+    await writeFile(
+      join(repoDir, "model/cubes/orders.yml"),
+      `${sourceModel}  - name: calendar\n    meta: { made_in_dipper: true }\n`,
+    );
+    fake.replies.push(
+      ...scheduleReplies(
+        { ...COVERAGE, "sheets.suppliers": "2026-11-18T09:00:00Z" },
+        { "shopify.products": "2026-11-17T05:00:00Z" },
+      ),
+      viewRows,
+    );
+    expect(await runCommand("query.run", query, { ...sam(), repoDir })).toMatchObject({
+      ok: true,
+      asOf: "2026-11-17T05:00:00Z",
     });
   });
 

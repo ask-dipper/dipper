@@ -163,10 +163,10 @@ function tableOf(text: string, cap: number): Table {
     );
   }
   const [header, ...rows] = parseCsv(text);
-  if (header === undefined || rows.length === 0) {
+  if (header === undefined || header.length === 0 || (header.length === 1 && header[0] === "")) {
     throw new CommandError(
       "invalid_input",
-      "The CSV has no rows. Give its header row first, then a row for each record.",
+      "The CSV has no header row. Give its column names on the first line, followed by any data rows.",
     );
   }
   mustBeNamed(header);

@@ -5,15 +5,17 @@ import type { DatasetResult, QueryResult, ThemeResult } from "@dipper/core/brows
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { ChartTable } from "../components/chart-table.tsx";
+import { ComboChart } from "../components/combo-chart.tsx";
 import { DataTable } from "../components/data-table.tsx";
 import { Kpi } from "../components/kpi.tsx";
 import { SeriesChart } from "../components/series-chart.tsx";
 import { AsOfTime } from "../components/as-of-time.tsx";
+import { comboData } from "../data/combo.ts";
 import { titleOf } from "../data/format.ts";
 import { chartData } from "../data/series.ts";
 import type { QueryContext } from "../host-api.ts";
 import { QueryDetails } from "./query-details.tsx";
-import { shapeOf, type Shape } from "./shape.ts";
+import { shapeOf, unitSplit, type Shape } from "./shape.ts";
 import { useDark } from "../theme/mode.ts";
 
 interface QueryViewProps {
@@ -96,6 +98,30 @@ function AsOf({ asOf, timezone }: { asOf: string; timezone: string }): ReactNode
   );
 }
 
+function renderChart(
+  shape: Exclude<Shape, "table" | "kpi">,
+  measures: string[],
+  result: DatasetResult,
+  slotMap: ThemeResult["colors"],
+): ReactNode {
+  const split = unitSplit(result.columns);
+  if (shape === "combo" && split.kind === "dual") {
+    const data = comboData({ bars: split.left, lines: split.right }, result, slotMap);
+    return data === null ? <ChartTable result={result} /> : <ComboChart data={data} />;
+  }
+  const right = shape === "line" && split.kind === "dual" ? split.right : undefined;
+  const data = chartData(
+    { y: measures, ...(right === undefined ? {} : { right }) },
+    result,
+    slotMap,
+  );
+  return data === null ? (
+    <ChartTable result={result} />
+  ) : (
+    <SeriesChart kind={shape === "combo" ? "bar" : shape} data={data} />
+  );
+}
+
 function Drawn({
   shape,
   result,
@@ -109,10 +135,5 @@ function Drawn({
   if (shape === "kpi") {
     return <Kpi field={measures[0] ?? ""} result={result} periodUnknown />;
   }
-  const data = chartData({ y: measures }, result, slotMap);
-  return (
-    <div className="h-80">
-      {data === null ? <ChartTable result={result} /> : <SeriesChart kind={shape} data={data} />}
-    </div>
-  );
+  return <div className="h-80">{renderChart(shape, measures, result, slotMap)}</div>;
 }

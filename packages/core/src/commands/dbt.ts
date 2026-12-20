@@ -11,14 +11,14 @@ import { DbtDraft, KeptModelDraft, ModelName, type StoredDbtDraft } from "../dbt
 import { isDbtEditDraft } from "../dbt/edit-draft.ts";
 import { columnsOfEditDraft } from "../dbt/edit-files.ts";
 import { DbtModelPreview, WithBelow } from "../dbt/previewed.ts";
-import { DBT_DRAFTS } from "../dbt/stored.ts";
+import { DBT_DRAFTS, SEED_DRAFTS, SNAPSHOT_DRAFTS } from "../dbt/stored.ts";
 import { dbtDraftSummary } from "../dbt/summary.ts";
 import { chainFiles } from "../dbt/below.ts";
 import { mustBeFreeName } from "../dbt/names.ts";
 import { removalFiles } from "../dbt/remove.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { storeOf } from "../drafts/store.ts";
-import { PREVIEWED, readDraft, saveDraft } from "../drafts/versioned.ts";
+import { clearPublished, PREVIEWED, readDraft, saveDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { projectFiles, readMarts } from "../marts/dbt.ts";
@@ -188,8 +188,12 @@ const dbtPreview: DraftStep = {
     const { files, changes, with: below, below: kept } = await chainFiles(context, definition);
     const flags = [
       ...(await Promise.all(
-        kept.map(async ({ definition: lower }) =>
-          (await unflagged(repoDir, lower)).map((column) => `${lower.model}.${column}`),
+        kept.map(async (item) =>
+          item.kind === "dbt"
+            ? (await unflagged(repoDir, item.kept.definition)).map(
+                (column) => `${item.kept.definition.model}.${column}`,
+              )
+            : [],
         ),
       )),
       await unflagged(repoDir, definition),
@@ -222,7 +226,20 @@ export const { kind: dbtKind, remove: dbtRemove } = removableKind({
     noun: "dbt model",
     tag: "dipper/published-dbt-model",
     filesOf: chainFiles,
-    alongside: (chained) => chained.with.map(({ model, version }) => ({ name: model, version })),
+    alongside: (chained) =>
+      chained.below.map((item) => ({
+        name: item.kept.name,
+        version: item.kept.version,
+        clear: async (ctx, lock) => {
+          if (item.kind === "dbt") {
+            return clearPublished(DBT_DRAFTS, ctx, item.kept, lock);
+          }
+          if (item.kind === "dbt.seed") {
+            return clearPublished(SEED_DRAFTS, ctx, item.kept, lock);
+          }
+          return clearPublished(SNAPSHOT_DRAFTS, ctx, item.kept, lock);
+        },
+      })),
   },
   removal: {
     name: "dbt.remove",
