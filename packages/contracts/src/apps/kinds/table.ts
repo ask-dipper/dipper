@@ -4,6 +4,7 @@ import Type, { type Static, type TSchema } from "typebox";
 import { Member } from "../../cube/schema.ts";
 import {
   answerTitle,
+  columnOf,
   common,
   Field,
   fieldFormatProblems,
@@ -91,7 +92,11 @@ function bind(component: Table): Bound<Static<typeof answer>> {
     fieldProblems: unshown(component),
     datasetProblems: (dataset) => cubeTotalsProblems(component, dataset),
     derivedProblems: derivedTotalsProblems(component),
-    shown: (returned) => (fields.length === 0 ? returned.map(({ name }) => name) : fields),
+    // A time dimension comes back under its bucket, as a chart's x does.
+    shown: (returned) =>
+      fields.length === 0
+        ? returned.map(({ name }) => name)
+        : fields.map((field) => columnOf(returned, field)),
     answer: { type: TYPE, ...(columns === undefined ? {} : { columns }), ...titled(component) },
   };
 }

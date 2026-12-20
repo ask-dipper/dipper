@@ -46,11 +46,19 @@ export type NumberFormat = Static<typeof NumberFormat>;
 export interface Formats {
   readonly format?: NumberFormat | undefined;
   readonly formats?: Readonly<Record<string, NumberFormat>> | undefined;
+  /**
+   * Fields the component's own format leaves alone, such as a chart's x, which isn't one of the
+   * values the format is for. Only a format set for the field itself reaches them.
+   */
+  readonly plain?: readonly string[] | undefined;
 }
 
 /** The format a component sets for a field, with the field's own over the component's. */
 export function numberFormatOf(component: Formats, field: string): NumberFormat | undefined {
   const own = component.formats?.[field];
+  if (component.plain?.includes(field) === true) {
+    return own;
+  }
   return own === undefined ? component.format : { ...component.format, ...own };
 }
 

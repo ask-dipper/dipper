@@ -1,6 +1,7 @@
 import {
   boundOf,
   columnLabel,
+  formatsOf,
   numberFormatOf,
   styleOf,
   withLabels,
@@ -32,7 +33,7 @@ function checkColumn(component: DataComponent, column: Column, warnings: string[
   if (column.type !== "number") {
     return;
   }
-  const set = numberFormatOf(component, column.name);
+  const set = numberFormatOf(formatsOf(component), column.name);
   const unit = suggestedUnit(column.name);
   if (unit !== undefined && set?.style === undefined && column.format === undefined) {
     warnings.push(`${column.name}: no unit declared. Check the source and set ${unit}.`);
@@ -51,7 +52,7 @@ const SERIES_KINDS = new Set<DataComponent["type"]>([
 ]);
 
 function effectiveStyle(component: DataComponent, column: Column): string {
-  return numberFormatOf(component, column.name)?.style ?? styleOf(column.format);
+  return numberFormatOf(formatsOf(component), column.name)?.style ?? styleOf(column.format);
 }
 
 function axisStyles(component: DataComponent, columns: readonly Column[]): string[] {
@@ -66,7 +67,9 @@ function checkMixedUnits(
   if (!SERIES_KINDS.has(component.type)) {
     return;
   }
-  const numbers = shown.filter((column) => column.type === "number");
+  // A numeric x is the axis the values are drawn over, not one of them.
+  const x = "x" in component ? component.x : undefined;
+  const numbers = shown.filter((column) => column.type === "number" && column.name !== x);
   const rightSet = new Set(
     component.type === "line" && component.right !== undefined ? component.right : [],
   );
@@ -123,7 +126,7 @@ function compareFormats(
   warnings: string[],
 ): void {
   const key = column.name.includes(".") ? column.name : `${component.dataset}:${column.name}`;
-  const set = numberFormatOf(component, column.name);
+  const set = numberFormatOf(formatsOf(component), column.name);
   const format = `${set?.style ?? styleOf(column.format)} (${String(set?.decimals ?? "auto")} decimals)`;
   const previous = seen.get(key);
   if (!previous) {

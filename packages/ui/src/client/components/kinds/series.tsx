@@ -1,6 +1,6 @@
 // A series chart on the page: its dataset as a chart of its type, or as a table when it has more
 // series than a chart can hold. How each type is drawn is in series-types.tsx.
-import type { DatasetResult, SeriesComponent } from "@dipper/core/browser";
+import { formatsOf, type DatasetResult, type SeriesComponent } from "@dipper/core/browser";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { useReadingChat } from "../../page-chat.ts";
 import { titleOf } from "../../data/format.ts";
@@ -40,7 +40,7 @@ function SeriesView({ component }: { component: SeriesComponent }): ReactNode {
             hasNoRows(loaded) ? (
               <TileEmpty />
             ) : data === null ? (
-              <ChartTable result={loaded} formats={component} />
+              <ChartTable result={loaded} formats={formatsOf(component)} />
             ) : (
               <SeriesActions component={component} data={data} result={loaded}>
                 <SeriesChart

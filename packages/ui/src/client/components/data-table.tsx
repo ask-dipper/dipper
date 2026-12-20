@@ -2,6 +2,7 @@
 // the rows in view, so 50,000 rows scroll smoothly. Current period only. Its columns resize by hand
 // (concept/apps.md#column-widths-and-wrapping).
 import {
+  matchesColumn,
   numberFormatOf,
   type Column,
   type DatasetResult,
@@ -277,7 +278,12 @@ const RowValues = memo(function RowValues({
 });
 
 function shownColumns(all: readonly Column[], names: readonly string[] | undefined): Column[] {
-  return names === undefined ? [...all] : names.flatMap((n) => all.find((c) => c.name === n) ?? []);
+  // A time dimension comes back under its bucket, such as orders.ordered_at.month.
+  return names === undefined
+    ? [...all]
+    : names.flatMap(
+        (name) => all.find((c) => c.name === name) ?? all.find((c) => matchesColumn(c, name)) ?? [],
+      );
 }
 
 function columnDefs(shown: readonly Column[]): ColumnDef<typeof features, Row>[] {

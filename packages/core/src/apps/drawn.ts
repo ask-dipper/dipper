@@ -14,6 +14,7 @@ import {
   formatSingle,
   numberFormatOf,
   boundOf,
+  formatsOf,
   datasetGrouping,
   mapChart,
   type MapComponent,
@@ -272,6 +273,7 @@ function sampleDrawn(
   }
   // A KPI writes its one value its own way: a date and time with its clock.
   const write = kpi.is(component) ? formatSingle : formatCell;
+  const formats = formatsOf(component);
   const columns = labelled(component, result.columns)
     .filter(({ name }) => names.includes(name))
     .toSorted((a, b) => names.indexOf(a.name) - names.indexOf(b.name))
@@ -280,7 +282,7 @@ function sampleDrawn(
     .slice(0, kpi.is(component) ? 1 : SAMPLE_ROWS)
     .map((row) =>
       columns.map((column) =>
-        write(row[column.name], column, numberFormatOf(component, column.name)),
+        write(row[column.name], column, numberFormatOf(formats, column.name)),
       ),
     );
   const labels = columns.map(columnLabel);

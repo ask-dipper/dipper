@@ -247,6 +247,12 @@ export function datasetAnswer({
   return asOf === undefined ? result : { ...result, asOf };
 }
 
+/** A custom app's ad-hoc query reply, with the time its data is complete up to, as a dataset's. */
+export function queryAnswer({ result, asOf }: { readonly result: unknown } & AsOf): QueryAnswer {
+  const rows = parsed(QueryResult, result);
+  return asOf === undefined ? rows : { ...rows, asOf };
+}
+
 /** A dataset's result, with the time its data is complete up to when the command says. */
 async function runDataset(
   app: string,
@@ -333,6 +339,9 @@ interface AsOf {
 }
 
 export type DatasetAnswer = DatasetResult & AsOf;
+
+/** An ad-hoc query's rows, as dipper.query returns them to a custom app. */
+export type QueryAnswer = QueryResult & AsOf;
 
 /** A Home tile's number, with its value on each day of both periods. */
 export type HomeMetricAnswer = HomeMetricResult & AsOf;
@@ -495,8 +504,8 @@ export const api = {
     datasetAnswer(
       successful(await post("app.custom.dataset", { app, dataset, inputs, ...from(draft) })),
     ),
-  runCustomQuery: async (app: string, query: QueryInput, draft?: boolean): Promise<QueryResult> =>
-    run("app.custom.query", { app, query, ...from(draft) }, QueryResult),
+  runCustomQuery: async (app: string, query: QueryInput, draft?: boolean): Promise<QueryAnswer> =>
+    queryAnswer(successful(await post("app.custom.query", { app, query, ...from(draft) }))),
   runCustomPython: async (
     app: string,
     fn: string,

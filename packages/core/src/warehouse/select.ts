@@ -6,6 +6,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { parseSql, renderSql } from "../db/parse-sql.ts";
 import { CommandError } from "../errors.ts";
+import { eachNode } from "./tree.ts";
 
 /** A name's part SQL takes with no quotes: no path, dot, or space, so never a file. */
 const PLAIN = /^[A-Za-z_][A-Za-z0-9_$]*$/u;
@@ -79,6 +80,23 @@ function recordTable(tree: Record<string, unknown>, tables: Set<string>): void {
   }
 }
 
+const CteMap = Type.Object({
+  cte_map: Type.Object({ map: Type.Array(Type.Object({ key: Type.String() })) }),
+});
+
+/** The names the query gives its own CTEs, which it then reads like tables. */
+function cteNames(tree: unknown): Set<string> {
+  const names = new Set<string>();
+  eachNode(tree, (node) => {
+    if (Value.Check(CteMap, node)) {
+      for (const { key } of node.cte_map.map) {
+        names.add(key.toLowerCase());
+      }
+    }
+  });
+  return names;
+}
+
 /** Walks the parsed query, refusing anything that reads more than the warehouse's tables. */
 function check(tree: unknown, tables: Set<string>): void {
   if (Array.isArray(tree)) {
@@ -127,7 +145,9 @@ export async function checkSelectWithTables(
   if (/[{}]/u.test(select)) {
     throw refused("can't hold { or }. Write chr(123) and chr(125) for them in text");
   }
-  return { select, tables: [...tables] };
+  // A CTE is read by its bare name, and is the query's own, not one of the warehouse's tables.
+  const ctes = cteNames(parsed.statements);
+  return { select, tables: [...tables].filter((table) => !ctes.has(table.toLowerCase())) };
 }
 
 /**

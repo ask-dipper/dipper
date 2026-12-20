@@ -6,6 +6,7 @@ import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
 import { snowflakeOrder } from "./snowflake-order.ts";
+import { eachNode } from "./tree.ts";
 
 const Identifier = Type.Object({
   value: Type.String(),
@@ -178,6 +179,25 @@ function checkTree(node: unknown, tables: Set<string>, depth = 0): void {
 
 const parser = new Parser(new SnowflakeDialect()).withRecursionLimit(64);
 
+const Ctes = Type.Object({
+  cte_tables: Type.Array(
+    Type.Object({ alias: Type.Object({ name: Type.Object({ value: Type.String() }) }) }),
+  ),
+});
+
+/** The names the query gives its own CTEs, which it then reads like tables. */
+function cteNames(query: unknown): Set<string> {
+  const names = new Set<string>();
+  eachNode(query, (node) => {
+    if (Value.Check(Ctes, node)) {
+      for (const { alias } of node.cte_tables) {
+        names.add(alias.name.value.toUpperCase());
+      }
+    }
+  });
+  return names;
+}
+
 function checked(sql: string) {
   const parsed: unknown = parser.parse(sql);
   if (!Value.Check(Statement, parsed)) {
@@ -186,7 +206,9 @@ function checked(sql: string) {
   const { Query: query } = parsed[0];
   const tables = new Set<string>();
   checkTree(query, tables);
-  return { query, tables: [...tables] };
+  // A CTE is read by its bare name, and is the query's own, not one of the warehouse's tables.
+  const ctes = cteNames(query);
+  return { query, tables: [...tables].filter((table) => !ctes.has(table.toUpperCase())) };
 }
 
 /** Parse before formatting, then check exactly the SQL we will embed. */

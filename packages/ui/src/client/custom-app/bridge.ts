@@ -4,11 +4,10 @@ import {
   QueryInput,
   type CustomActionPreview,
   type CustomPythonResult,
-  type QueryResult,
 } from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import type { Api, DatasetAnswer, Inputs } from "../api.ts";
+import type { Api, DatasetAnswer, Inputs, QueryAnswer } from "../api.ts";
 
 export type BridgeApi = Pick<
   Api,
@@ -155,7 +154,7 @@ async function handleQuery(
   appId: string,
   isDraft: boolean,
   api: BridgeApi,
-): Promise<QueryResult> {
+): Promise<QueryAnswer> {
   if (!Value.Check(QueryPayload, payload)) {
     throw new Error("dipper.query requires a valid Cube query.");
   }

@@ -230,6 +230,8 @@ describe("app.custom.query", () => {
       },
     });
     expect(ok).toMatchObject({ ok: true, result: { rows: [{ "orders.count": 17 }] } });
+    // The envelope says how current the rows are, as a dataset's does (null: not known here).
+    expect(ok).toHaveProperty("asOf", null);
 
     const blockedOrder = await repo.run("sam@acme.com", "app.custom.query", {
       app: "margin-lab",

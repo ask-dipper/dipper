@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import { checkSelect } from "./select.ts";
+import { checkSelect, checkSelectWithTables } from "./select.ts";
 
 describe("a developer's query of the warehouse", () => {
   it("takes one SELECT over named tables, and gives it back with no comment or semicolon", async () => {
@@ -68,5 +68,14 @@ describe("a developer's query of the warehouse", () => {
 
   it("refuses braces, which Cube reads as its own", async () => {
     expect((await rejectionOf(checkSelect("select '{CUBE}' as x"))).message).toMatch(/chr\(123\)/u);
+  });
+});
+
+describe("the tables a query reads", () => {
+  it("names the warehouse's tables, never the query's own CTEs", async () => {
+    const { tables } = await checkSelectWithTables(
+      "with qualifying as (select customer_id from lake.marts.fct_orders), summary as (select count(*) as n from qualifying), data_through as (select max(ordered_at) as d from lake.marts.fct_orders) select * from summary cross join data_through join lake.marts.dim_customers c on true",
+    );
+    expect(tables).toEqual(["lake.marts.fct_orders", "lake.marts.dim_customers"]);
   });
 });
