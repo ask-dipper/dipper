@@ -29,7 +29,12 @@ export {
 export { boundOf, formatsOf } from "@dipper/contracts";
 export { previewStructure } from "./apps/workbook/line-preview.ts";
 export { CustomBundleResult, CustomCheckResult, CustomPackageView } from "./apps/custom/schema.ts";
-export { MAX_INTERACTION_READS, type InteractionRead } from "./apps/custom/interaction-read.ts";
+export {
+  MAX_INTERACTION_FIELD,
+  MAX_INTERACTION_READS,
+  type InteractionRead,
+  type InteractionTrace,
+} from "./apps/custom/interaction-read.ts";
 export {
   AppDocument,
   CapabilityListDiff,

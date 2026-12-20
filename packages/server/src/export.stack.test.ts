@@ -1,5 +1,6 @@
 // export.app and view.screenshot end to end: the web server draws the fixture app over the local
 // Cube, and Chromium captures it once the page marks itself ready.
+import { writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, mkdtempDisposable, rm } from "node:fs/promises";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
@@ -396,7 +397,17 @@ export default function App() {
     });
     const run = async (input: object) =>
       runCommand("app.custom.interact", { app, ...input }, context);
-    expect(await run({})).toMatchObject({
+    const inspected = await run({});
+    expect(
+      inspected.ok &&
+        Value.Check(
+          Type.Object({
+            packageHash: Type.String({ pattern: "^[a-f0-9]{64}$" }),
+          }),
+          inspected.result,
+        ),
+    ).toBe(true);
+    expect(inspected).toMatchObject({
       ok: true,
       result: {
         draft: false,
@@ -424,6 +435,83 @@ export default function App() {
       result: { status: "failed", steps: [{ target: "Details" }] },
     });
     expect(JSON.stringify(error)).toContain("cannot open details");
+  }, 120_000);
+
+  it("keeps completed steps when one step exceeds the read limit, even after the trace rolls over", async () => {
+    const context = await contextFor(hostedConfig, "maya@acme.com", { name: "chat" });
+    const app = "many-reads";
+    const source = `
+import { dipper } from "@dipper/app-sdk";
+export default function App() {
+  const run = n => Promise.all(Array.from({length:n}, () => dipper.user.current()));
+  return <main>
+    <button onClick={() => run(17)}>Check</button>
+    <button onClick={() => run(33)}>Overflow</button>
+  </main>;
+}`;
+    expect(
+      await runCommand(
+        "app.custom.create",
+        {
+          app,
+          title: "Many reads",
+          files: { "src/App.tsx": source },
+        },
+        context,
+      ),
+    ).toMatchObject({ ok: true });
+    const steps = [{ click: "Check" }, { click: "Check" }, { click: "Overflow" }];
+    const answer = await runCommand("app.custom.interact", { app, draft: true, steps }, context);
+    const reads = Array.from({ length: 17 }, () => ({ method: "user.current", ok: true }));
+    expect(answer).toMatchObject({
+      ok: true,
+      result: {
+        status: "failed",
+        steps: [
+          { reads, problems: [] },
+          { reads, problems: [] },
+          { target: "Overflow", problems: [expect.stringContaining("32 reads")] },
+        ],
+      },
+    });
+  }, 120_000);
+
+  it("refuses evidence if the published package changed after loading a saved check", async () => {
+    const context = await contextFor(hostedConfig, "maya@acme.com", { name: "chat" });
+    const sign = context.renderToken;
+    if (sign === undefined) {
+      throw new Error("Expected a hosted render token.");
+    }
+    const app = "revision-lab";
+    const test = "tests/status.interaction.json";
+    const check = JSON.stringify({ steps: [{ click: "Try", expect: { text: "Ready" } }] });
+    const files = {
+      "src/App.tsx": "export default function App(){return <main><button>Try</button>Ready</main>}",
+      [test]: check,
+    };
+    expect(
+      await runCommand("app.custom.create", { app, title: "Revision lab", files }, context),
+    ).toMatchObject({ ok: true });
+    expect(await runCommand("app.publish", { app, version: 1 }, context)).toMatchObject({
+      ok: true,
+    });
+    // Token issuance is between reading the check and opening Chromium. Simulate an
+    // update to the saved test in this disposable repo, without relying on a timer.
+    const result = await runCommand(
+      "app.custom.interact",
+      { app, test },
+      {
+        ...context,
+        renderToken: (scope) => {
+          writeFileSync(
+            join(hostedConfig.repoDir, "apps", app, test),
+            check.replace("Ready", "Done"),
+          );
+          return sign(scope);
+        },
+      },
+    );
+    expect(result).toMatchObject({ ok: false, error: { code: "conflict" } });
   }, 120_000);
 
   it("does not accept hidden option text or a failed query as evidence for a saved check", async () => {

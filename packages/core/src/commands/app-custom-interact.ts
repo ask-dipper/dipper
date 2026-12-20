@@ -3,7 +3,9 @@ import { AppId, CustomInteractionPath } from "@dipper/contracts";
 import Type from "typebox";
 import { pageTarget } from "../apps/capture-target.ts";
 import { readCustomPackage } from "../apps/custom/draft.ts";
+import { customFilesHash } from "../apps/custom/files.ts";
 import { interact } from "../apps/custom/interact.ts";
+import type { CustomPackageView } from "../apps/custom/schema.ts";
 import { InteractionReport } from "../apps/custom/interaction-result.ts";
 import { InteractionSteps, parseInteraction } from "../apps/custom/interaction.ts";
 import { FromDraft } from "../apps/drafts/draft.ts";
@@ -28,6 +30,10 @@ function savedSteps(test: string, files: Readonly<Record<string, string>>) {
   return check.steps;
 }
 
+function packageHashOf({ app, files }: CustomPackageView): string {
+  return customFilesHash({ ...files, "app.yaml": JSON.stringify(app) });
+}
+
 async function readVersion(context: Context, app: string, draft: boolean, expected?: number) {
   if (!draft && expected !== undefined) {
     throw new CommandError("invalid_input", "A version needs draft: true.");
@@ -40,14 +46,23 @@ async function readVersion(context: Context, app: string, draft: boolean, expect
       "The draft changed. Read app.draft.get and test the new version.",
     );
   }
-  return { pkg, version };
+  return { pkg, version, packageHash: packageHashOf(pkg) };
 }
 
-async function verifyVersion(context: Context, app: string, version: number | undefined) {
-  if (version !== undefined && (await storeOf(context.drafts).get(app)).version !== version) {
+async function verifyVersion(
+  context: Context,
+  app: string,
+  version: number | undefined,
+  packageHash: string,
+) {
+  const current = await readCustomPackage(context, app, version !== undefined);
+  if (
+    packageHashOf(current) !== packageHash ||
+    (version !== undefined && (await storeOf(context.drafts).get(app)).version !== version)
+  ) {
     throw new CommandError(
       "conflict",
-      "The draft changed during the test. Run it again against the new version.",
+      "The app changed during the test. Run it again against the new version.",
     );
   }
 }
@@ -77,6 +92,9 @@ export const appCustomInteract = defineCommand({
       app: AppId,
       draft: Type.Boolean(),
       version: Version,
+      packageHash: Type.String({
+        description: "Fingerprint of the app definition, files and saved checks that were tested.",
+      }),
       test: Type.Optional(CustomInteractionPath),
       ...InteractionReport.properties,
     },
@@ -92,7 +110,7 @@ export const appCustomInteract = defineCommand({
         "Give steps to try or a saved test to replay, not both.",
       );
     }
-    const { pkg, version } = await readVersion(context, app, draft, expected);
+    const { pkg, version, packageHash } = await readVersion(context, app, draft, expected);
     const actions = test === undefined ? (steps ?? []) : savedSteps(test, pkg.files);
     const target = pageTarget(
       pkg.app,
@@ -104,11 +122,12 @@ export const appCustomInteract = defineCommand({
       { ...target, ...(context.signal === undefined ? {} : { signal: context.signal }) },
       actions,
     );
-    await verifyVersion(context, app, version);
+    await verifyVersion(context, app, version, packageHash);
     return {
       result: {
         app,
         draft,
+        packageHash,
         ...(version === undefined ? {} : { version }),
         ...(test === undefined ? {} : { test }),
         ...report,

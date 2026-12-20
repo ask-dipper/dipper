@@ -1,10 +1,11 @@
 // Typed postMessage bridge between Dipper's host shell and a sandboxed custom app iframe
 // (concept/custom-apps.md). Every call is schema-checked and forwarded through Dipper's commands.
-import type { InteractionRead } from "@dipper/core/browser";
 import {
+  MAX_INTERACTION_FIELD,
   QueryInput,
   type CustomActionPreview,
   type CustomPythonResult,
+  type InteractionRead,
 } from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
@@ -140,13 +141,25 @@ export type BridgeResponse =
 const Rows = Type.Object({ rows: Type.Array(Type.Unknown()) });
 const Current = Type.Object({ current: Rows });
 
+function short(value: string): boolean {
+  return value.length <= MAX_INTERACTION_FIELD;
+}
+
+function fitsRange(range: string | readonly string[]): boolean {
+  return typeof range === "string" ? short(range) : range.every(short);
+}
+
 function querySummary({ measures = [], timeDimensions = [] }: QueryInput) {
+  // Omit rather than truncate: a shortened name or range might match a different expectation.
   return {
-    measures: measures.filter((name) => name.length <= 160).slice(0, 12),
-    timeDimensions: timeDimensions.slice(0, 6).map(({ dimension, dateRange }) => ({
-      dimension,
-      ...(dateRange === undefined ? {} : { dateRange }),
-    })),
+    measures: measures.filter(short).slice(0, 12),
+    timeDimensions: timeDimensions
+      .filter(({ dimension }) => short(dimension))
+      .slice(0, 6)
+      .map(({ dimension, dateRange }) => ({
+        dimension,
+        ...(dateRange !== undefined && fitsRange(dateRange) ? { dateRange } : {}),
+      })),
   };
 }
 

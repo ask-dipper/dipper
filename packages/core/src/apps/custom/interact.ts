@@ -4,11 +4,16 @@ import type { FrameLocator, Page } from "playwright";
 import { Value } from "typebox/value";
 import { CommandError } from "../../errors.ts";
 import { withRenderedPage, type Capture } from "../render.ts";
-import { InteractionReads, type InteractionRead } from "./interaction-read.ts";
+import {
+  InteractionTrace,
+  MAX_INTERACTION_READS,
+  type InteractionRead,
+} from "./interaction-read.ts";
 import { unmet, type InteractionReport, type StepResult } from "./interaction-result.ts";
 import type { InteractionStep } from "./interaction.ts";
 
 const FRAME = '[data-app] iframe[sandbox="allow-scripts"]';
+const RUN_TIMEOUT = 150_000;
 const ACTION = { timeout: 4000 };
 const EXCERPT = 600;
 
@@ -69,38 +74,66 @@ async function act(frame: FrameLocator, step: InteractionStep): Promise<string |
 interface Screen {
   readonly text: string;
   readonly foundText: boolean;
+  readonly total: number;
   readonly reads: InteractionRead[];
   readonly problem?: string;
 }
 
-async function screen(page: Page, wanted?: string): Promise<Screen> {
-  const problem = page.locator("[data-app] [data-app-error]");
-  const frame = page.locator(`${FRAME}[data-ready]`);
-  await frame.or(problem).first().waitFor({ state: "attached", timeout: 30_000 });
-  if (await problem.isVisible()) {
-    return {
-      text: "",
-      foundText: false,
-      reads: [],
-      problem: (await problem.innerText()).slice(0, 300),
-    };
-  }
-  const raw = await frame.getAttribute("data-reads");
-  const reads: unknown = raw === null ? null : JSON.parse(raw);
-  if (!Value.Check(InteractionReads, reads)) {
+function stepReads(raw: string | null, from: number) {
+  const trace: unknown = raw === null ? null : JSON.parse(raw);
+  if (!Value.Check(InteractionTrace, trace) || trace.total < from) {
     throw new CommandError(
       "upstream",
-      "The app's read trace is missing, too large or invalid. Can't verify this interaction.",
+      "The app's read trace is missing or invalid. Can't verify this interaction.",
     );
   }
-  const body = frame.contentFrame().locator("body");
+  const { total, reads } = trace;
+  const start = reads.length - (total - from);
+  if (start < 0) {
+    return {
+      total,
+      reads,
+      problem: `More than ${String(MAX_INTERACTION_READS)} reads in one step. Can't verify all reads.`,
+    };
+  }
+  return { total, reads: reads.slice(start) };
+}
+
+async function visibleResult(page: Page, wanted?: string) {
+  // A read can remove data-ready between locator calls. Keep the body locator
+  // independent of readiness so a slow read never uses the short action timeout.
+  const body = page.frameLocator(FRAME).locator("body");
   const text = (await body.innerText(ACTION)).replace(/\s+/gu, " ").trim();
   // innerText also lists unselected options. Require a visible matching element.
   const foundText =
     wanted === undefined ||
     (text.includes(wanted) &&
       (await body.getByText(wanted).filter({ visible: true }).first().isVisible()));
-  return { text, foundText, reads };
+  return { text, foundText };
+}
+
+async function screen(page: Page, from: number, wanted?: string): Promise<Screen> {
+  const problem = page.locator("[data-app] [data-app-error]");
+  const ready = page.locator(`${FRAME}[data-ready]`).or(problem).first();
+  // Sample the text between two matching host traces. A debounced read may
+  // start during sampling; wait for the host again within the run's deadline.
+  for (;;) {
+    const raw = await ready.getAttribute("data-reads", { timeout: RUN_TIMEOUT });
+    if (await problem.isVisible()) {
+      return {
+        text: "",
+        foundText: false,
+        total: from,
+        reads: [],
+        problem: (await problem.innerText()).slice(0, 300),
+      };
+    }
+    const evidence = stepReads(raw, from);
+    const visible = await visibleResult(page, wanted);
+    if ((await page.locator(FRAME).getAttribute("data-reads")) === raw) {
+      return { ...visible, ...evidence };
+    }
+  }
 }
 
 function failures(reads: InteractionRead[], errors: string[], current: Screen): string[] {
@@ -117,7 +150,7 @@ function failures(reads: InteractionRead[], errors: string[], current: Screen): 
 }
 
 function sameScreen(a: Screen, b: Screen): boolean {
-  return a.text === b.text && a.foundText === b.foundText && a.reads.length === b.reads.length;
+  return a.text === b.text && a.foundText === b.foundText && a.total === b.total;
 }
 
 // A ready frame can still have a pending debounced field handler. Give each screen
@@ -129,9 +162,10 @@ async function settledScreen(
   page: Page,
   errors: string[],
   satisfied: (screen: Screen) => boolean,
+  from = 0,
   wanted?: string,
 ): Promise<Screen> {
-  let current = await screen(page, wanted);
+  let current = await screen(page, from, wanted);
   let quiet = 0;
   for (let i = 0; i < MAX_SAMPLES; i++) {
     if (
@@ -142,7 +176,7 @@ async function settledScreen(
       return current;
     }
     await delay(200);
-    const next = await screen(page, wanted);
+    const next = await screen(page, from, wanted);
     quiet = sameScreen(current, next) ? quiet + 1 : 0;
     current = next;
     if (quiet >= QUIET_SAMPLES && satisfied(current)) {
@@ -160,7 +194,7 @@ async function perform(page: Page, before: Screen, step: InteractionStep, errors
     errors.push(failure);
   }
   const observed = (after: Screen) => {
-    const reads = after.reads.slice(before.reads.length);
+    const { reads } = after;
     const changed = before.text !== after.text;
     const missing = unmet(step.expect ?? {}, after.foundText, changed, reads);
     return { reads, changed, missing };
@@ -169,6 +203,7 @@ async function perform(page: Page, before: Screen, step: InteractionStep, errors
     page,
     errors,
     (current) => observed(current).missing.length === 0,
+    before.total,
     step.expect?.text,
   );
   const { reads, changed, missing } = observed(after);
@@ -237,7 +272,7 @@ export async function interact(
   steps: InteractionStep[],
 ): Promise<InteractionReport> {
   const errors: string[] = [];
-  const deadline = AbortSignal.timeout(150_000);
+  const deadline = AbortSignal.timeout(RUN_TIMEOUT);
   const signal =
     target.signal === undefined ? deadline : AbortSignal.any([target.signal, deadline]);
   try {

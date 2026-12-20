@@ -3,7 +3,8 @@ import Type, { type Static } from "typebox";
 import { strict } from "../../strict.ts";
 
 export const MAX_INTERACTION_READS = 32;
-const Short = Type.String({ maxLength: 160 });
+export const MAX_INTERACTION_FIELD = 160;
+const Short = Type.String({ maxLength: MAX_INTERACTION_FIELD });
 const Time = Type.Object(
   {
     dimension: Short,
@@ -25,3 +26,10 @@ export const InteractionRead = Type.Object(
 );
 export type InteractionRead = Static<typeof InteractionRead>;
 export const InteractionReads = Type.Array(InteractionRead, { maxItems: MAX_INTERACTION_READS });
+
+/** The host retains a bounded tail. The total lets the driver detect missing evidence per step. */
+export const InteractionTrace = Type.Object(
+  { total: Type.Integer({ minimum: 0 }), reads: InteractionReads },
+  strict,
+);
+export type InteractionTrace = Static<typeof InteractionTrace>;

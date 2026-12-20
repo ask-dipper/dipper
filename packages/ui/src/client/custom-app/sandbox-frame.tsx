@@ -2,7 +2,7 @@
 // bundle inside <iframe sandbox="allow-scripts"> and mediates @dipper/app-sdk postMessage calls.
 import {
   MAX_INTERACTION_READS,
-  type InteractionRead,
+  type InteractionTrace,
   type CustomActionPreview,
 } from "@dipper/core/browser";
 import { Dipping } from "../states/dipping.tsx";
@@ -45,21 +45,23 @@ interface PendingAction {
 /** Wait for the frame and its initial SDK reads, including reads chained off earlier results. */
 function useCapture(capture: boolean) {
   // Even a read that starts and ends in the same React batch resets the quiet period.
-  const [reads, setReads] = useState<{ pending: number; log: InteractionRead[] }>({
+  const [reads, setReads] = useState<{ pending: number; trace: InteractionTrace }>({
     pending: 0,
-    log: [],
+    trace: { total: 0, reads: [] },
   });
   const [loaded, setLoaded] = useState(false);
   const [ready, setReady] = useState(false);
   const dispatch = useCallback<typeof dispatchBridgeCall>(async (call) => {
     setReady(false);
-    setReads(({ pending, log }) => ({ pending: pending + 1, log }));
+    setReads(({ pending, trace }) => ({ pending: pending + 1, trace }));
     const response = await dispatchBridgeCall({ ...call, capture: true });
     const entry = captureRead(call.request, response);
-    setReads(({ pending, log }) => ({
+    setReads(({ pending, trace }) => ({
       pending: pending - 1,
-      // One extra entry makes an incomplete trace fail rather than silently pass.
-      log: log.length > MAX_INTERACTION_READS ? log : [...log, entry],
+      trace: {
+        total: trace.total + 1,
+        reads: [...trace.reads, entry].slice(-MAX_INTERACTION_READS),
+      },
     }));
     return response;
   }, []);
@@ -83,7 +85,7 @@ function useCapture(capture: boolean) {
         }
       : undefined,
     ready: ready ? "" : undefined,
-    trace: capture && ready ? JSON.stringify(reads.log) : undefined,
+    trace: capture && ready ? JSON.stringify(reads.trace) : undefined,
   };
 }
 

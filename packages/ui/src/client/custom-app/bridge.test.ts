@@ -44,6 +44,33 @@ it("traces only the host result, measure and dates, never raw filters, rows or p
   });
 });
 
+it("keeps a failed query readable when the request includes oversized fields", () => {
+  const long = "a".repeat(200);
+  const query = {
+    measures: ["orders.count"],
+    timeDimensions: [
+      { dimension: `orders.${long}`, dateRange: "today" },
+      { dimension: "orders.at", dateRange: long },
+      { dimension: "orders.placed", dateRange: "today" },
+    ],
+  };
+  expect(
+    captureRead(
+      { type: "dipper:request", id: "1", method: "query", payload: { query } },
+      { type: "dipper:response", id: "1", ok: false, error: "Invalid date" },
+    ),
+  ).toEqual({
+    method: "query",
+    ok: false,
+    error: "Invalid date",
+    measures: ["orders.count"],
+    timeDimensions: [
+      { dimension: "orders.at" },
+      { dimension: "orders.placed", dateRange: "today" },
+    ],
+  });
+});
+
 describe("dispatchBridgeCall", () => {
   it("keeps screenshots read-only even on the local picker", async () => {
     const api = fakeApi({});
