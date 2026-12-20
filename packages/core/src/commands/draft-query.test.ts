@@ -1,7 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { hashOf } from "../cubes/edit-draft.ts";
+import { CUBE_EDIT_DRAFTS } from "../cubes/stored.ts";
+import { saveDraft } from "../drafts/versioned.ts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { authorIn, BIG, repoWithModel, resetCube } from "../test/metric-repo.ts";
@@ -165,6 +168,186 @@ describe("draft.query", () => {
       expect(await runCommand("draft.query", { measures: ["orders.count"] }, sam)).toMatchObject({
         ok: false,
         error: { code: "forbidden" },
+      });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("evaluates calendar date switching against drafted joins instead of published joins", async () => {
+    const { who, cleanup } = await withDraftDir();
+    try {
+      await writeFile(
+        join(who.repoDir, "model/cubes/orders.yml"),
+        `cubes:
+  - name: orders
+    sql_table: lake.marts.fct_orders
+    meta: { date: ordered_at }
+    joins:
+      - name: calendar
+        sql: "{CUBE}.ordered_at = {calendar}.date_key"
+        relationship: many_to_one
+    measures:
+      - name: count
+        type: count
+    dimensions:
+      - name: id
+        sql: order_id
+        type: string
+        primary_key: true
+      - name: ordered_at
+        sql: ordered_at
+        type: time
+`,
+      );
+      await writeFile(
+        join(who.repoDir, "model/cubes/paid_ads.yml"),
+        `cubes:
+  - name: paid_ads
+    sql_table: lake.marts.fct_paid_ads
+    meta: { date: report_date }
+    joins:
+      - name: calendar
+        sql: "{CUBE}.report_date = {calendar}.date_key"
+        relationship: many_to_one
+    measures:
+      - name: spend
+        sql: spend
+        type: sum
+    dimensions:
+      - name: report_date
+        sql: report_date
+        type: time
+`,
+      );
+      await writeFile(
+        join(who.repoDir, "model/cubes/returns.yml"),
+        `cubes:
+  - name: returns
+    sql_table: lake.marts.fct_returns
+    meta: { date: returned_at }
+    measures:
+      - name: count
+        type: count
+    dimensions:
+      - name: returned_at
+        sql: returned_at
+        type: time
+`,
+      );
+      await writeFile(
+        join(who.repoDir, "model/cubes/calendar.yml"),
+        `cubes:
+  - name: calendar
+    sql_table: lake.marts.dim_calendar
+    meta: { made_in_dipper: true, date: day, reference: { id: calendar, version: 1 } }
+    dimensions:
+      - name: day
+        sql: date_day
+        type: time
+`,
+      );
+      fake.cubeMeta.set("orders", { date: "ordered_at" });
+      fake.cubeMeta.set("paid_ads", { date: "report_date" });
+      fake.cubeMeta.set("returns", { date: "returned_at" });
+      fake.cubeMeta.set("calendar", {
+        made_in_dipper: true,
+        date: "day",
+        reference: { id: "calendar", version: 1 },
+      });
+      fake.draftMembers.set("everyone", [
+        { name: "orders.count", kind: "measure" },
+        { name: "orders.ordered_at", kind: "dimension", type: "time" },
+        { name: "paid_ads.spend", kind: "measure" },
+        { name: "paid_ads.report_date", kind: "dimension", type: "time" },
+        { name: "returns.count", kind: "measure" },
+        { name: "returns.returned_at", kind: "dimension", type: "time" },
+        { name: "calendar.day", kind: "dimension", type: "time" },
+      ]);
+
+      // Published orders and paid_ads both join calendar (so published reach would switch),
+      // but the drafted one_to_one join makes orders.ordered_at reachable from paid_ads.spend.
+      const publishedOrders = await readFile(join(who.repoDir, "model/cubes/orders.yml"), "utf8");
+      await saveDraft(CUBE_EDIT_DRAFTS, who, {
+        definition: {
+          cube: "orders",
+          title: "Orders",
+          file: "model/cubes/orders.yml",
+          text: publishedOrders.replace(
+            "    measures:",
+            `      - name: paid_ads\n        sql: "{CUBE}.ordered_at = {paid_ads}.report_date"\n        relationship: one_to_one\n    measures:`,
+          ),
+          base: hashOf(publishedOrders),
+        },
+        expected: 0,
+      });
+      fake.queries.length = 0;
+      fake.replies.push({
+        annotation: {
+          measures: {
+            "orders.count": { title: "Orders", type: "number" },
+            "paid_ads.spend": { title: "Spend", type: "number" },
+          },
+          dimensions: {},
+          timeDimensions: { "orders.ordered_at.month": { title: "Month", type: "time" } },
+        },
+        data: [],
+      });
+      expect(
+        await runCommand(
+          "draft.query",
+          {
+            measures: ["orders.count", "paid_ads.spend"],
+            timeDimensions: [{ dimension: "orders.ordered_at", granularity: "month" }],
+            drafts: [{ kind: "cube.edit", name: "orders" }],
+          },
+          who,
+        ),
+      ).toMatchObject({ ok: true });
+      expect(fake.queries[0]).toMatchObject({
+        timeDimensions: [{ dimension: "orders.ordered_at", granularity: "month" }],
+      });
+
+      // Published returns has no calendar join, but the draft adds one, enabling the switch.
+      const publishedReturns = await readFile(join(who.repoDir, "model/cubes/returns.yml"), "utf8");
+      await saveDraft(CUBE_EDIT_DRAFTS, who, {
+        definition: {
+          cube: "returns",
+          title: "Returns",
+          file: "model/cubes/returns.yml",
+          text: publishedReturns.replace(
+            "    measures:",
+            `    joins:\n      - name: calendar\n        sql: "{CUBE}.returned_at = {calendar}.date_key"\n        relationship: many_to_one\n    measures:`,
+          ),
+          base: hashOf(publishedReturns),
+        },
+        expected: 0,
+      });
+      fake.queries.length = 0;
+      fake.replies.push({
+        annotation: {
+          measures: {
+            "orders.count": { title: "Orders", type: "number" },
+            "returns.count": { title: "Returns", type: "number" },
+          },
+          dimensions: {},
+          timeDimensions: { "calendar.day.month": { title: "Month", type: "time" } },
+        },
+        data: [],
+      });
+      expect(
+        await runCommand(
+          "draft.query",
+          {
+            measures: ["orders.count", "returns.count"],
+            timeDimensions: [{ dimension: "orders.ordered_at", granularity: "month" }],
+            drafts: [{ kind: "cube.edit", name: "returns" }],
+          },
+          who,
+        ),
+      ).toMatchObject({ ok: true });
+      expect(fake.queries[0]).toMatchObject({
+        timeDimensions: [{ dimension: "calendar.day", granularity: "month" }],
       });
     } finally {
       await cleanup();

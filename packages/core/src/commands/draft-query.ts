@@ -179,7 +179,11 @@ async function applyAudiences(
 async function buildOverlay(
   context: Context,
   requested: readonly SelectedDraft[] | undefined,
-): Promise<{ readonly files: DraftFile[]; readonly drafts: AppliedDraft[] }> {
+): Promise<{
+  readonly files: DraftFile[];
+  readonly edits: ReadonlyMap<string, string>;
+  readonly drafts: AppliedDraft[];
+}> {
   const selected = requested ?? (await allOpenCubeDrafts(context));
   if (selected.length === 0) {
     throw new CommandError(
@@ -213,7 +217,7 @@ async function buildOverlay(
   );
   await applyAudiences(context, pickByKind(selected, "cube.access"), edits, applied);
   const files = [...edits.entries()].map(([file, text]) => ({ file, text }));
-  return { files, drafts: applied };
+  return { files, edits, drafts: applied };
 }
 
 export const draftQuery = defineCommand({
@@ -247,7 +251,12 @@ export const draftQuery = defineCommand({
   run: async ({ drafts: requested, ...query }, context) => {
     const overlay = await buildOverlay(context, requested);
     return withCubeDrafts(context, overlay.files, async (cube) => {
-      const { result, asOf } = await runQuery(query, { ...context, cube });
+      const { result, asOf } = await runQuery(
+        query,
+        { ...context, cube },
+        undefined,
+        overlay.edits,
+      );
       return { result: { ...result, drafts: overlay.drafts }, asOf };
     });
   },

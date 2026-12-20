@@ -253,4 +253,133 @@ describe("withCalendarSwitch", () => {
       timeDimensions: [{ dimension: "orders.ordered_at", granularity: "month" }],
     });
   });
+
+  it("deduplicates two primary dates rewritten to calendar.day in dimensions", async () => {
+    fake.replies.push(COVERAGE_REPLY, ROWS_REPLY);
+    await runCommand(
+      "query.run",
+      {
+        measures: ["orders.count", "paid_ads.spend"],
+        dimensions: ["orders.ordered_at", "paid_ads.report_date"],
+      },
+      contextIn(repoDir, "sam@acme.com", fake.cube),
+    );
+    expect(fake.queries[1]).toMatchObject({
+      dimensions: ["calendar.day"],
+    });
+  });
+
+  it("deduplicates identical rewritten timeDimensions and matching order entries", async () => {
+    fake.replies.push(COVERAGE_REPLY, ROWS_REPLY);
+    await runCommand(
+      "query.run",
+      {
+        measures: ["orders.count", "paid_ads.spend"],
+        timeDimensions: [
+          {
+            dimension: "orders.ordered_at",
+            granularity: "month",
+            dateRange: ["2026-10-01", "2026-10-31"],
+          },
+          {
+            dimension: "paid_ads.report_date",
+            granularity: "month",
+            dateRange: ["2026-10-01", "2026-10-31"],
+          },
+        ],
+        order: [
+          ["orders.ordered_at.month", "asc"],
+          ["paid_ads.report_date.month", "asc"],
+        ],
+      },
+      contextIn(repoDir, "sam@acme.com", fake.cube),
+    );
+    expect(fake.queries[1]).toMatchObject({
+      timeDimensions: [
+        {
+          dimension: "calendar.day",
+          granularity: "month",
+          dateRange: ["2026-10-01", "2026-10-31"],
+        },
+      ],
+      order: [["calendar.day.month", "asc"]],
+    });
+  });
+
+  it("skips rewriting when multiple rewritten dates collide across dimensions and timeDimensions", async () => {
+    fake.replies.push(COVERAGE_REPLY, ROWS_REPLY);
+    await runCommand(
+      "query.run",
+      {
+        measures: ["orders.count", "paid_ads.spend"],
+        dimensions: ["orders.ordered_at"],
+        timeDimensions: [{ dimension: "paid_ads.report_date", granularity: "month" }],
+      },
+      contextIn(repoDir, "sam@acme.com", fake.cube),
+    );
+    expect(fake.queries[1]).toMatchObject({
+      dimensions: ["orders.ordered_at"],
+      timeDimensions: [{ dimension: "paid_ads.report_date", granularity: "month" }],
+    });
+  });
+
+  it("skips rewriting when rewritten timeDimensions differ in granularity or dateRange", async () => {
+    const cases = [
+      [
+        { dimension: "orders.ordered_at", granularity: "day" },
+        { dimension: "paid_ads.report_date", granularity: "month" },
+      ],
+      [
+        {
+          dimension: "orders.ordered_at",
+          granularity: "month",
+          dateRange: ["2026-10-01", "2026-10-31"],
+        },
+        {
+          dimension: "paid_ads.report_date",
+          granularity: "month",
+          dateRange: ["2026-09-01", "2026-09-30"],
+        },
+      ],
+    ];
+    for (const timeDimensions of cases) {
+      fake.queries.length = 0;
+      fake.replies.push(COVERAGE_REPLY, ROWS_REPLY);
+      await runCommand(
+        "query.run",
+        { measures: ["orders.count", "paid_ads.spend"], timeDimensions },
+        contextIn(repoDir, "sam@acme.com", fake.cube),
+      );
+      expect(fake.queries[1]).toMatchObject({ timeDimensions });
+    }
+  });
+
+  it("skips rewriting when rewritten order entries conflict in direction", async () => {
+    fake.replies.push(COVERAGE_REPLY, ROWS_REPLY);
+    await runCommand(
+      "query.run",
+      {
+        measures: ["orders.count", "paid_ads.spend"],
+        timeDimensions: [
+          { dimension: "orders.ordered_at", granularity: "month" },
+          { dimension: "paid_ads.report_date", granularity: "month" },
+        ],
+        order: [
+          ["orders.ordered_at.month", "asc"],
+          ["paid_ads.report_date.month", "desc"],
+        ],
+      },
+      contextIn(repoDir, "sam@acme.com", fake.cube),
+    );
+    expect(fake.queries[1]).toMatchObject({
+      timeDimensions: [
+        { dimension: "orders.ordered_at", granularity: "month" },
+        { dimension: "paid_ads.report_date", granularity: "month" },
+      ],
+      order: [
+        ["orders.ordered_at.month", "asc"],
+        ["paid_ads.report_date.month", "desc"],
+      ],
+    });
+  });
 });

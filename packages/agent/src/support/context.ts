@@ -54,7 +54,7 @@ async function remoteContext(workspace: Workspace, email: string): Promise<Remot
     workspace,
     workspaceEstimates: value.estimates === true,
     workspaceDagster: value.dagster === true,
-    workspaceSandbox: value.sandbox === true,
+    workspaceSandbox: value.sandbox !== false,
     workspaceLakeMoves: value.lakeMoves === true,
     surface: { name: "chat" },
     person: {
