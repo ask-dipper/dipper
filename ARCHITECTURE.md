@@ -56,7 +56,7 @@ flowchart TB
     pg[("Postgres<br/>sign-ins, usage, alerts,<br/>routines, pins, feedback")]
   end
 
-  wh[("Warehouse<br/>DuckLake or Snowflake")]
+  wh[("Warehouse<br/>DuckLake, MotherDuck<br/>or Snowflake")]
   ai(["AI model"])
   sources(["Shopify, Klaviyo,<br/>ad platforms, sheets"])
 
@@ -337,7 +337,8 @@ flowchart LR
 
 ## What the maps show
 
-Observations from drawing these pages on 2026-12-05. Each package page has the measured details.
+Observations from drawing these pages on 2026-12-05. The sizes below were measured again on
+2026-12-20. Each package page has the measured details.
 
 ```mermaid
 flowchart TB
@@ -366,8 +367,9 @@ flowchart TB
   The paths in the diagram show where cross-feature coordination now lives. Dependency-cruiser
   catches file-level cycles.
 - **The weight is lopsided.** Core and the web client were about 70,000 and 65,000 lines in the
-  original audit. The shared packages now hold about 6,900 lines of chart primitives and 5,000
-  lines of app and dataset contracts. The CLI and the MCP server are under 1,000 each.
+  original audit, and are now about 98,000 and 92,000. The shared packages hold about 6,000 lines
+  of chart primitives and 7,800 lines of app and dataset contracts. The CLI and the MCP server are
+  about 1,000 each.
 - **The web server does a lot in one process.** It serves the browser's commands, the chat agent,
   the `/mcp` endpoint, sign-in, and every timer. That fits one stack per client, and it is the
   piece whose failure takes the most down with it.
