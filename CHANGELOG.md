@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Chat now shows when Dipper is retrying an interrupted reply. It only reports a failure if the reply cannot be completed, and leaves unfinished attempts and tool calls that never ran out of the conversation. Upgrade step: none.
+
 - Custom apps over external MCP: enabled `view.screenshot` (returning an MCP image block when `DIPPER_WEB_URL` is set, and attached automatically to `app.custom.create` and `app.custom.edit` drafts); documented the `@dipper/app-sdk` virtual module, table schemas, Python contract, and curated catalog in `docs/guide/custom-app-sdk.md` and `build-a-custom-app`, aligned `radix-ui` in static checks, and updated the starter template to use `@dipper/app-sdk`; allowed fixed `timeDimension.dateRange` values (relative phrases like `"last 12 months"`, `DateRangeValue` objects, or `[start, end]` tuples) on Cube datasets without requiring a `$input`; added incremental `patches` to `app.custom.edit` and raised the `/mcp` JSON body limit to 2 MB; routed `app.draft.get`, `app.publish`, and `app.discard` consistently across custom apps and spreadsheets (returning `not_found` when no draft is open) with clearer app-kind descriptions on top-level MCP tools; and improved draft version conflict messages to distinguish closed drafts (prompting `version: 0` or omit), already-open drafts, and stale versions. Upgrade step: none.
 
 - Breaking: `cube.get`, `cube.view.get`, `mart.get`, `mart.sql`, `dbt.get`, and `dbt.snapshot.get` now take `name` instead of `cube`, `view`, `mart`, `model`, or `snapshot`. Upgrade step: update any scripts or prompts calling those six commands to pass `{"name": "..."}`.

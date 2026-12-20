@@ -77,7 +77,7 @@ export interface ChatView {
   readonly problem?: string | undefined;
   /** Whether sending the last message again addresses the problem. */
   readonly canResend?: boolean | undefined;
-  /** The AI model's failure the agent is retrying after. */
+  /** Progress message while the agent retries the model call. */
   readonly retrying?: string | undefined;
   /** Why the agent stopped before it finished. */
   readonly stopped?: "turn_limit" | undefined;
@@ -212,6 +212,12 @@ function toolsAfter(view: ChatView, event: StreamEvent): readonly Segment[] {
   return event.type === "tool_end" ? endTool(live, event) : live;
 }
 
+/** Drop only the interrupted attempt, never a saved reply or a command that already ran. */
+function withoutPartial(live: readonly Segment[]): readonly Segment[] {
+  const last = live.at(-1);
+  return last?.kind === "text" && last.entryId === undefined ? live.slice(0, -1) : live;
+}
+
 /** The view's run, changed by an event that adds to it. */
 function liveAfter(view: ChatView, event: StreamEvent): readonly Segment[] {
   const { live } = view;
@@ -230,6 +236,9 @@ function liveAfter(view: ChatView, event: StreamEvent): readonly Segment[] {
   }
   if (event.type === "text_saved") {
     return saveText(view, event.entryId);
+  }
+  if (event.type === "retry" || event.type === "error") {
+    return withoutPartial(live);
   }
   return toolsAfter(view, event);
 }
@@ -259,7 +268,11 @@ function runAfter(event: StreamEvent): Partial<ChatView> {
     return { running: true, retrying: undefined };
   }
   if (event.type === "retry") {
-    return { retrying: event.message };
+    const retrying =
+      event.message === "terminated"
+        ? "Connection interrupted. Trying again…"
+        : "The AI model is busy. Trying again…";
+    return { running: true, retrying };
   }
   if (event.type === "error") {
     return { problem: event.message, retrying: undefined };

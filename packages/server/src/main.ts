@@ -28,6 +28,7 @@ import { startSummaries } from "./summaries.ts";
 import { startServer } from "./server.ts";
 import { closeServer, runUntilShutdown } from "./shutdown.ts";
 import { log } from "./telemetry/log.ts";
+import { watchModelStreams } from "./telemetry/model-streams.ts";
 import { openStores, startNightly } from "./usage.ts";
 
 const { values } = parseArgs({
@@ -94,6 +95,11 @@ await runUntilShutdown(async (resources, shutdown) => {
   }
   const agent = await openChat(config, stores, signIn?.tokens);
   if (agent !== undefined) {
+    resources.defer(
+      watchModelStreams((fields) => {
+        log("warn", "model_stream_interrupted", fields);
+      }),
+    );
     resources.defer(async () => agent.close());
   }
   const server = await startServer(config, { agent, dev: values.dev, stores, signIn, shutdown });

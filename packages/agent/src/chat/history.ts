@@ -48,6 +48,10 @@ function historyOf(
     case "user":
       return [legacyPerson(message.content, images, ids.requestId)];
     case "assistant": {
+      // Failed attempts can include partial text and tool calls that never ran.
+      if (message.stopReason === "error") {
+        return [];
+      }
       const text = stripRoutineSummary(messageText(message.content));
       const calls = message.content.flatMap((block) => {
         if (block.type !== "toolCall") {
