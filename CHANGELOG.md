@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- When a custom app fails to build or stops with an error, it now shows a card in the middle of the canvas with the Dipper bird, the error, a Copy error button, Send to Dipper when the chat is available, and a way to reload the app. Upgrade step: none.
+
 - Breaking: Revoking one connector’s refresh grant now stops its current MCP access too, without signing you out of Dipper or disconnecting other grants. Upgrade step: existing offline connectors need to refresh their access token or reconnect.
 
 - Connecting a chat app now shows what it can read separately from what it could change, with the choices side by side when there’s room. The Dipper bird appears in tabs and bookmarks even before the app loads. Upgrade step: none.
