@@ -2,7 +2,7 @@
 // deltas, whole blocks, or the whole message, and a watch can begin mid-answer or fall behind and
 // get a fresh snapshot instead of its missed events. So every update rebuilds the answer so far and
 // sends what the client lacks: an append when it continues what was sent, or a replacement.
-import type { AssistantMessage } from "@earendil-works/pi-ai";
+import type { AssistantMessage, Message } from "@earendil-works/pi-ai";
 import type {
   AgentEvent as PiEvent,
   EntryRecord,
@@ -24,21 +24,15 @@ function textByIndex(content: AssistantMessage["content"]): string[] {
   return content.map((block) => (block.type === "text" ? block.text : ""));
 }
 
-/** The text of a finished answer's entry, or "" for any other entry. */
-function answerText(entry: EntryRecord | undefined): string {
-  const message = entry?.model?.[0];
-  return message?.role === "assistant"
-    ? stripRoutineSummary(textByIndex(message.content).join(""))
-    : "";
+/** Pi can send an entire failed attempt as a message start and end in the retry batch. */
+function answerBlocks(message: Message | undefined): string[] {
+  return message?.role === "assistant" && message.stopReason !== "error"
+    ? textByIndex(message.content)
+    : [];
 }
 
-/** The error of an AI model response that failed, after Pi Durable's retries. */
-function failureOf(entry: EntryRecord): AgentEvent[] {
-  const message = entry.model?.[0];
-  if (message?.role !== "assistant" || message.stopReason !== "error") {
-    return [];
-  }
-  return [{ type: "error", message: message.errorMessage ?? "The AI model failed." }];
+function answerText(entry: EntryRecord | undefined): string {
+  return stripRoutineSummary(answerBlocks(entry?.model?.[0]).join(""));
 }
 
 /** Applies one change to the answer's blocks. Only text blocks count. */
@@ -80,7 +74,13 @@ function finishText(entry: EntryRecord, text: string, streamed: Streamed): Agent
  * be the answer the client was receiving, which ended while it was behind.
  */
 export function fromSnapshot(snapshot: SnapshotEvent, streamed: Streamed): AgentEvent[] {
-  const partial = snapshot.generation?.message;
+  const { generation } = snapshot;
+  if (generation?.retry !== undefined) {
+    streamed.sent = "";
+    streamed.blocks = [];
+    return [{ type: "retry", attempt: generation.attempt, message: generation.retry.error }];
+  }
+  const partial = generation?.message;
   if (partial !== undefined) {
     if (streamed.saved !== undefined) {
       streamed.sent = "";
@@ -94,8 +94,10 @@ export function fromSnapshot(snapshot: SnapshotEvent, streamed: Streamed): Agent
     return [];
   }
   const ended = snapshot.entries.at(-1);
-  const text = answerText(ended);
-  return ended === undefined || text === "" ? [] : finishText(ended, text, streamed);
+  if (ended === undefined || streamed.saved !== undefined) {
+    return [];
+  }
+  return finishText(ended, answerText(ended), streamed);
 }
 
 /** The text events of one Pi event. */
@@ -106,7 +108,7 @@ export function textEvents(event: PiEvent, streamed: Streamed): AgentEvent[] {
   if (event.type === "message_start") {
     // A partial answer may already hold text when its first commit lands.
     const { message } = event;
-    streamed.blocks = message.role === "assistant" ? textByIndex(message.content) : [];
+    streamed.blocks = answerBlocks(message);
     streamed.sent = "";
     streamed.saved = undefined;
     return unsent(streamed, stripStreamingRoutineSummary(streamed.blocks.join("")));
@@ -118,10 +120,9 @@ export function textEvents(event: PiEvent, streamed: Streamed): AgentEvent[] {
     return unsent(streamed, stripStreamingRoutineSummary(streamed.blocks.join("")));
   }
   if (event.type === "message_end") {
-    return [
-      ...finishText(event.entry, answerText(event.entry), streamed),
-      ...failureOf(event.entry),
-    ];
+    // An error has no answer. Withdraw any partial even if Pi compacts instead of retrying.
+    streamed.blocks = [];
+    return finishText(event.entry, answerText(event.entry), streamed);
   }
   return [];
 }

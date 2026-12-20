@@ -225,6 +225,35 @@ function mapEvent(event: PiEvent, streamed: Streamed, sources: Map<string, Calle
   ];
 }
 
+/**
+ * Pi records every interrupted attempt, even ones it retries. Only the run's settlement says
+ * it gave up. All inputs settle together in this batch, so report the first one's failure once.
+ */
+function modelFailure(
+  end: Extract<PiEvent, { type: "run_end" }>,
+  events: readonly PiEvent[],
+): AgentEvent[] {
+  for (const event of events) {
+    if (event.type !== "submission" || event.record.id !== end.inputs[0]) {
+      continue;
+    }
+    const { status, reason, detail } = event.record;
+    if (status === "unanswered" && reason === "model_error") {
+      const message = typeof detail === "string" && detail !== "" ? detail : "The AI model failed.";
+      return [
+        {
+          type: "error",
+          message:
+            message === "terminated"
+              ? "The connection to the AI model was interrupted. Dipper couldn’t finish this reply."
+              : message,
+        },
+      ];
+    }
+  }
+  return [];
+}
+
 /** The run's end: the conversation's use so far, and whether the turn limit stopped it. */
 async function runEnd(runtime: Runtime, conversation: Conversation): Promise<AgentEvent> {
   const { messages } = await conversation.context(context);
@@ -316,6 +345,7 @@ export async function watchConversation(
       }
       mapEvent(event, streamed, sources).forEach(listener);
       if (event.type === "run_end") {
+        modelFailure(event, events).forEach(listener);
         listener(await runEnd(runtime, conversation));
       }
     }
