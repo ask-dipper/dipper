@@ -9,6 +9,7 @@ import {
   type DatasetFilter,
   type Span,
   boundsOf,
+  isDateInputRef,
   parseRef,
   type CubeDataset,
   Filter as CubeFilter,
@@ -53,10 +54,17 @@ export function cubeQuery(
   };
 }
 
-/** The dates of the input the dataset's timeDimension reads, or null for none. */
+/** Synthetic key for resolved fixed dateRange values (cannot collide with [a-z] input names). */
+export const FIXED_DATE_KEY = "__fixed_date__";
+
+/** The dates of the input or fixed range the dataset's timeDimension uses, or null for none. */
 export function datesOf(dataset: CubeDataset, values: Values): Resolved | null {
   const ref = dataset.timeDimension?.dateRange;
-  const value = ref === undefined ? null : (values[ref.slice(1)] ?? null);
+  if (ref === undefined) {
+    return null;
+  }
+  const key = isDateInputRef(ref) ? ref.slice(1) : FIXED_DATE_KEY;
+  const value = values[key] ?? null;
   return typeof value === "object" && value !== null && !Array.isArray(value) && !("op" in value)
     ? value
     : null;

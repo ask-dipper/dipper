@@ -9,6 +9,7 @@ import { addDays, addUnits } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
 import { lastDay } from "../events/event.ts";
 import type { Sandbox } from "../sandbox/sandbox.ts";
+import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
 import { eventsBetween } from "../events/file.ts";
 import { within } from "../upstream.ts";
 import { calculate } from "./client.ts";
@@ -47,10 +48,7 @@ interface PreparedStatistics {
 /** Stop query paging and the calculation together, rather than granting each another 30 seconds. */
 export function bounded(context: Context): BoundedContext {
   if (context.sandbox === undefined) {
-    throw new CommandError(
-      "not_set_up",
-      "Statistics run in the code sandbox, which isn't set up here. Set DIPPER_SANDBOX_IMAGE.",
-    );
+    throw sandboxUnavailableError(context, "Statistics");
   }
   return {
     ...context,

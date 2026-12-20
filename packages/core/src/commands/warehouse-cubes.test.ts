@@ -70,6 +70,28 @@ it("discovers warehouse columns without dbt, only for developers", async () => {
     ok: true,
     result: { columns: [{ name: "zip", type: "VARCHAR" }, { name: "city" }] },
   });
+  metadata();
+  expect(
+    await runCommand(
+      "warehouse.catalog",
+      { database: "lake", schema: "reporting", table: "postal" },
+      who,
+    ),
+  ).toMatchObject({
+    ok: true,
+    result: { columns: [{ name: "zip", type: "VARCHAR" }, { name: "city" }] },
+  });
+  expect(await runCommand("warehouse.catalog", { table: "postal" }, who)).toMatchObject({
+    ok: false,
+    error: { code: "invalid_input" },
+  });
+  const badTable = await runCommand(
+    "warehouse.catalog",
+    { table: "lake.reporting.postal.extra" },
+    who,
+  );
+  expect(badTable).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+  expect(JSON.stringify(badTable)).toContain("unqualified table name");
 });
 it("drafts directly on a table with an untested key", async () => {
   const who = await developer();
@@ -128,12 +150,121 @@ it("checks a warehouse lookup and carries its privacy flag", async () => {
   );
   expect(definition(planned)).toMatch(/LEFT JOIN lake.reporting.locations[^]*pii: true/);
 });
+it("supports multi-column and computed warehouse expressions while protecting PII", async () => {
+  const who = await developer();
+  metadata();
+  const warehouse = {
+    columns: [...columns, { name: "label", type: "VARCHAR", pii: false }],
+    expressions: {
+      city: "city || ', ' || zip",
+      label: "upper(city || ' ' || zip)",
+    },
+  };
+  const planned = await runCommand(
+    "cube.draft",
+    {
+      ...draft,
+      warehouse,
+      dimensions: [{ column: "label", title: "Label", type: "string" }],
+    },
+    who,
+  );
+  expect(definition(planned)).toMatch(/\(\(city \|\| ', '\) \|\| zip\) AS city/i);
+  expect(definition(planned)).toMatch(/AS "?label"?/i);
+
+  // Non-PII expression cannot read a PII column
+  metadata();
+  expect(
+    await runCommand(
+      "cube.draft",
+      {
+        ...draft,
+        warehouse: {
+          columns: [
+            { name: "zip", type: "VARCHAR", pii: true },
+            { name: "city", type: "VARCHAR", pii: false },
+          ],
+          expressions: { city: "zip" },
+        },
+      },
+      who,
+    ),
+  ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+});
+
+it("supports validated read-only warehouse.sql with CTEs, window functions, and Snowflake QUALIFY", async () => {
+  const who = await developer();
+  const sqlDraft = {
+    mart: "ranked_orders",
+    primary_key: "zip",
+    title: "Ranked orders",
+    description: "Top row per zip",
+    groups: ["everyone"],
+    metrics: [],
+    dimensions: [{ column: "zip", title: "ZIP", type: "string" }],
+    warehouse: {
+      columns: [
+        { name: "zip", type: "VARCHAR", pii: false },
+        { name: "rn", type: "BIGINT", pii: false },
+      ],
+      sql: "WITH base AS (SELECT zip, row_number() OVER (PARTITION BY zip ORDER BY zip) AS rn FROM lake.reporting.postal) SELECT zip, rn FROM base",
+    },
+  };
+  const planned = await runCommand("cube.draft", sqlDraft, who);
+  const text = definition(planned);
+  expect(text).toMatch(/SELECT zip, rn FROM \(WITH base/i);
+  expect(text).toContain("sql: true");
+
+  await writeFile(join(who.repoDir, "model/cubes/ranked_orders.yml"), text);
+  expect(
+    await runCommand(
+      "dimension.draft",
+      { cube: "ranked_orders", column: "rn", name: "rank_num", title: "Rank", type: "number" },
+      who,
+    ),
+  ).toMatchObject({ ok: true });
+  metadata();
+  expect(await runCommand("warehouse.catalog", { table }, who)).toMatchObject({
+    ok: true,
+    result: { cubes: ["ranked_orders"] },
+  });
+
+  // Snowflake QUALIFY
+  const sf = { ...who, warehouse: { kind: "snowflake" } };
+  const sfPlanned = await runCommand(
+    "cube.draft",
+    {
+      ...sqlDraft,
+      name: "sf_ranked",
+      warehouse: {
+        ...sqlDraft.warehouse,
+        sql: "SELECT zip, COUNT(*) OVER (PARTITION BY zip) AS rn FROM lake.reporting.postal QUALIFY rn = 1",
+      },
+    },
+    sf,
+  );
+  expect(definition(sfPlanned)).toMatch(/QUALIFY/i);
+
+  // Mutual exclusion and unsafe SQL
+  for (const warehouse of [
+    { ...sqlDraft.warehouse, where: "zip IS NOT NULL" },
+    { ...sqlDraft.warehouse, sql: "SELECT 1; DROP TABLE users" },
+    { ...sqlDraft.warehouse, sql: "SELECT * FROM read_csv('a.csv')" },
+    { ...sqlDraft.warehouse, sql: "SELECT getenv('HOME') AS zip, 1 AS rn" },
+    { ...sqlDraft.warehouse, sql: "SELECT '{x}' AS zip, 1 AS rn" },
+  ]) {
+    expect(
+      await runCommand("cube.draft", { ...sqlDraft, name: "bad_sql", warehouse }, who),
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+  }
+});
+
 it("rejects schema drift and unreviewed or unsafe SQL", async () => {
   const who = await developer();
   for (const warehouse of [
     { columns: [{ name: "zip", type: "INTEGER", pii: false }] },
     { columns, where: "secret IS NOT NULL" },
-    { columns, expressions: { city: "zip" } },
+    { columns, expressions: { city: "secret" } },
     { columns, where: "1=1; DROP TABLE users" },
     { columns, expressions: { zip: "(select 1)" } },
     { columns, where: "getenv('HOME') is null" },

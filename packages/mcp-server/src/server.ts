@@ -2,10 +2,13 @@
 // differ in how long they can reuse a person's access (concept/external-mcp.md#local-mcp).
 import {
   CommandError,
+  commandsFor,
+  compactCommandIndex,
   contextFor,
   readBrandContext,
   version,
   type Config,
+  type Context,
   type McpProfile,
   type Stores,
   type Surface,
@@ -13,7 +16,7 @@ import {
 import { McpServer } from "@modelcontextprotocol/server";
 import { serverInstructions } from "./instructions.ts";
 import { addSkillPrompts } from "./prompts.ts";
-import { registerTools, type McpPerson, type ContextResult } from "./tools.ts";
+import { DIRECT_COMMANDS, registerTools, type McpPerson, type ContextResult } from "./tools.ts";
 
 interface ServerSetup {
   readonly config: Config;
@@ -23,6 +26,7 @@ interface ServerSetup {
   readonly report: ((error: unknown) => void) | undefined;
   readonly logError: ((error: Error) => void) | undefined;
   readonly viewHtml: (() => Promise<string>) | undefined;
+  readonly capture?: Context["capture"] | undefined;
 }
 
 /** Share one read of access.yaml across the prompts and tool calls in this HTTP request. */
@@ -42,29 +46,23 @@ async function buildServer(
   { config, person, profile, logError, viewHtml }: ServerSetup,
   context: () => Promise<ContextResult>,
 ): Promise<McpServer> {
-  const brandContext = await readBrandContext(config.repoDir);
-  const instructions = serverInstructions(brandContext, person?.scope);
+  const [brandContext, opened] = await Promise.all([readBrandContext(config.repoDir), context()]);
+  const effectiveProfile =
+    profile === "developer" &&
+    !("error" in opened) &&
+    opened.context.surface.name === "mcp" &&
+    opened.context.surface.profile === "developer"
+      ? "developer"
+      : "analyst";
+  const commandIndex =
+    "error" in opened
+      ? undefined
+      : compactCommandIndex(commandsFor(opened.context), DIRECT_COMMANDS);
+  const instructions = serverInstructions(brandContext, person?.scope, commandIndex);
   const server = new McpServer({ name: "dipper", version }, { instructions });
-  const effectiveProfile = await resolveProfile(profile, context);
   registerTools(server, { person, profile: effectiveProfile, context, logError, viewHtml });
   await addSkillPrompts(server, context);
   return server;
-}
-
-async function resolveProfile(
-  requested: McpProfile,
-  context: () => Promise<ContextResult>,
-): Promise<McpProfile> {
-  if (requested !== "developer") {
-    return requested;
-  }
-  const opened = await context();
-  if ("error" in opened) {
-    return "analyst";
-  }
-  return opened.context.surface.name === "mcp" && opened.context.surface.profile === "developer"
-    ? "developer"
-    : "analyst";
 }
 
 const NO_PERSON =
@@ -77,13 +75,14 @@ async function personContext({
   stores,
   report,
   profile,
+  capture,
 }: ServerSetup): Promise<ContextResult> {
   if (person === undefined) {
     return { error: NO_PERSON };
   }
   try {
     const surface: Surface = { name: "mcp", scope: person.scope, profile };
-    const opened = await contextFor(config, person.email, surface, { report, stores });
+    const opened = await contextFor(config, person.email, surface, { report, stores, capture });
     const allowed =
       profile === "developer" && opened.person.role !== "developer" && !opened.person.support
         ? { ...opened, surface: { ...surface, profile: "analyst" as const } }

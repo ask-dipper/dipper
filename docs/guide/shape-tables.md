@@ -32,7 +32,11 @@ to leave out.
    > I need one row per order. Use the order ID as the key and the date
    > the customer placed the order, in New York time. Keep amounts in USD.
 
-   To change an existing table, describe only what should change.
+   To change an existing table, describe only what should change. Dipper writes
+   plain SQL with safe dbt Jinja (`ref()`, `source()`, `this`, `config()` without
+   SQL hooks, macros, and incremental blocks). Loops, arbitrary `{% if %}` or
+   `{% set %}` blocks, Jinja filters, and project `vars:` aren't drafted in Dipper;
+   put configurable lists in a [seed](seeds.md) instead.
 3. Read the draft. This is where mistakes are cheapest to catch. Check:
 
    - what makes a row unique, such as the order ID

@@ -16,6 +16,7 @@ import {
   type Surface,
 } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
 import { converse, type Finished } from "../sandbox/converse.ts";
 import { CodeResult, type RunAsk } from "../sandbox/protocol.ts";
 import type { Sandbox } from "../sandbox/sandbox.ts";
@@ -74,7 +75,7 @@ const PRINTED_IN_ERROR = 2000;
 
 function sandboxOf(context: Context): Sandbox {
   if (context.sandbox === undefined) {
-    throw new CommandError("not_set_up", "Code runs aren't set up here.");
+    throw sandboxUnavailableError(context, "Code runs");
   }
   return context.sandbox;
 }

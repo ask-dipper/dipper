@@ -98,6 +98,14 @@ export async function update(
   return saved;
 }
 
-export async function hasWorkbookDraft(context: Context, id: string): Promise<boolean> {
+export async function isWorkbookApp(context: Context, id: string): Promise<boolean> {
+  if (await hasWorkbookDraft(context, id)) {
+    return true;
+  }
+  const app = await openApp(context, id).catch(() => undefined);
+  return app?.workbook !== undefined;
+}
+
+async function hasWorkbookDraft(context: Context, id: string): Promise<boolean> {
   return (await context.drafts?.get(id))?.draft?.workbook !== undefined;
 }

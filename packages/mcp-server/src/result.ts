@@ -1,6 +1,6 @@
 // What a tool call sends back, as hosts read it: the same JSON as text, for hosts that read only
 // text, and as structured content.
-import type { Envelope } from "@dipper/core";
+import { Screenshot, type Envelope } from "@dipper/core";
 import { QueryInput } from "@dipper/core/browser";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { Value } from "typebox/value";
@@ -21,7 +21,33 @@ export function toolResult(envelope: Envelope): CallToolResult {
     return { isError: true, content: [{ type: "text", text }] };
   }
   const { result } = envelope;
+  if (Value.Check(Screenshot, result)) {
+    const { base64, mimeType, ...shown } = result;
+    const body = {
+      result: { ...shown, picture: "The screenshot follows as an image." },
+      ...(envelope.asOf === undefined ? {} : { asOf: envelope.asOf }),
+    };
+    return {
+      content: [
+        { type: "text", text: JSON.stringify(body) },
+        { type: "image", data: base64, mimeType },
+      ],
+      structuredContent: body,
+    };
+  }
   return structured(envelope.asOf === undefined ? { result } : { result, asOf: envelope.asOf });
+}
+
+/** Appends a captured draft image or unavailability note while preserving structuredContent. */
+export function appendDraftPicture(
+  called: CallToolResult,
+  picture: { readonly base64: string; readonly mimeType: string } | string,
+): CallToolResult {
+  const extra: CallToolResult["content"][number] =
+    typeof picture === "string"
+      ? { type: "text", text: picture }
+      : { type: "image", data: picture.base64, mimeType: picture.mimeType };
+  return { ...called, content: [...called.content, extra] };
 }
 
 /** Give the view the filters that ran, without changing the tool's text or structured result. */

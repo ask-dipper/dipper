@@ -8,6 +8,7 @@ import {
   walkDriverNodes,
   type DriverTreeComponent,
   type WalkedDriverNode,
+  isDateInputRef,
   isDerived,
   type Dataset,
   type Input,
@@ -130,7 +131,8 @@ function dateInputOf(dataset: Dataset | undefined): string | undefined {
   if (dataset === undefined || isDerived(dataset)) {
     return undefined;
   }
-  return dataset.timeDimension?.dateRange?.slice(1);
+  const range = dataset.timeDimension?.dateRange;
+  return range !== undefined && isDateInputRef(range) ? range.slice(1) : undefined;
 }
 
 function comparingDateInput(

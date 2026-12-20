@@ -1,6 +1,6 @@
 as: dev@acme.com
 ask: Read the SQL for fct_paid_ads_daily. How does it classify Meta campaigns?
 expect:
-  command: { name: mart.sql, input: { mart: fct_paid_ads_daily } }
-  alternative: { name: dbt.get, input: { model: fct_paid_ads_daily } }
+  command: { name: mart.sql, input: { name: fct_paid_ads_daily } }
+  alternative: { name: dbt.get, input: { name: fct_paid_ads_daily } }
   reply: true

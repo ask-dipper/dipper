@@ -85,7 +85,7 @@ function identifier(id: Static<typeof Identifier>): string {
   return name;
 }
 
-function checkTable(node: unknown) {
+function checkTable(node: unknown, tables: Set<string>) {
   if (!Value.Check(Named, node) || ("args" in node && node.args !== undefined)) {
     throw refused("Name a table directly. Table functions and dynamic names cannot be used.");
   }
@@ -101,6 +101,7 @@ function checkTable(node: unknown) {
   ) {
     throw refused("Only INFORMATION_SCHEMA.TABLES and INFORMATION_SCHEMA.COLUMNS are available.");
   }
+  tables.add(node.name.map((part) => part.Identifier.value).join("."));
 }
 
 function checkFunction(node: unknown) {
@@ -113,13 +114,13 @@ function checkFunction(node: unknown) {
   throw refused("Use a supported built-in function, such as COUNT or ROW_NUMBER.");
 }
 
-function checkMember(field: string, part: unknown) {
+function checkMember(field: string, part: unknown, tables: Set<string>) {
   if (!FIELDS.has(field)) {
     throw refused("Use table reads, expressions and read-only subqueries only.");
   }
   switch (field) {
     case "Table":
-      checkTable(part);
+      checkTable(part, tables);
       break;
     case "Function":
       checkFunction(part);
@@ -153,13 +154,13 @@ function omitted(key: string, value: unknown): boolean {
   );
 }
 
-function checkTree(node: unknown, depth = 0): void {
+function checkTree(node: unknown, tables: Set<string>, depth = 0): void {
   if (depth > 100) {
     throw refused("Simplify the nested expressions.");
   }
   if (Array.isArray(node)) {
     for (const part of node) {
-      checkTree(part, depth + 1);
+      checkTree(part, tables, depth + 1);
     }
     return;
   }
@@ -170,8 +171,8 @@ function checkTree(node: unknown, depth = 0): void {
     if (omitted(field, part)) {
       continue;
     }
-    checkMember(field, part);
-    checkTree(part, depth + 1);
+    checkMember(field, part, tables);
+    checkTree(part, tables, depth + 1);
   }
 }
 
@@ -183,12 +184,15 @@ function checked(sql: string) {
     throw refused("Submit a single query.");
   }
   const { Query: query } = parsed[0];
-  checkTree(query);
-  return query;
+  const tables = new Set<string>();
+  checkTree(query, tables);
+  return { query, tables: [...tables] };
 }
 
 /** Parse before formatting, then check exactly the SQL we will embed. */
-export async function snowflakeSelect(sql: string): Promise<{ select: string; order: string }> {
+export async function snowflakeSelect(
+  sql: string,
+): Promise<{ select: string; order: string; tables: string[] }> {
   await init();
   try {
     if (sql.includes("\\") || sql.includes("\0")) {
@@ -201,8 +205,8 @@ export async function snowflakeSelect(sql: string): Promise<{ select: string; or
     if (/[{}]/u.test(select)) {
       throw refused("Leave out braces.");
     }
-    const query = checked(select);
-    return { select, order: snowflakeOrder(query.body, query.order_by) };
+    const { query, tables } = checked(select);
+    return { select, order: snowflakeOrder(query.body, query.order_by), tables };
   } catch (error) {
     if (error instanceof CommandError) {
       throw error;

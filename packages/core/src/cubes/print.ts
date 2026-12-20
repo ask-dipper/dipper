@@ -48,5 +48,11 @@ export function printCube(cube: Printed): string {
   const text = doc.toString({ lineWidth: 96, flowCollectionPadding: false });
   // A title is one line here, whatever it holds, so the comment can never run into the YAML.
   const also = lookups.length === 0 ? "" : `, with ${lookups.map((each) => each.mart).join(", ")}`;
-  return `# ${title.replace(/\s+/g, " ")}, on ${meta["warehouse"] === undefined ? `the dbt mart ${mart}` : cube.table}${also}. Added from Dipper.\n${text}`;
+  const sourceLabel =
+    meta["warehouse"] === undefined
+      ? `the dbt mart ${mart}`
+      : cube.table === ""
+        ? "custom warehouse SQL"
+        : cube.table;
+  return `# ${title.replace(/\s+/g, " ")}, on ${sourceLabel}${also}. Added from Dipper.\n${text}`;
 }

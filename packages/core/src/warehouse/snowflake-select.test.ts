@@ -10,6 +10,7 @@ describe("checking a Snowflake warehouse query", () => {
     ).toEqual({
       select: `SELECT 'it''s; text' AS "Details" FROM "Data Store".RAW."Sales Orders"`,
       order: "NULL",
+      tables: ["Data Store.RAW.Sales Orders"],
     });
   });
 

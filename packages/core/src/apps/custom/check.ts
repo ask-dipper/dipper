@@ -39,6 +39,7 @@ const CUSTOM_APP_CATALOG = new Set([
   "date-fns",
   "clsx",
   "tailwind-merge",
+  "radix-ui",
 ]);
 
 const CATALOG_PREFIXES = ["@radix-ui/", "date-fns/", "d3-", "echarts/", "lucide-react/"];

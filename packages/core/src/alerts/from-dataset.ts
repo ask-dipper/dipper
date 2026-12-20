@@ -4,7 +4,13 @@
 import { inputValues, type InputValue } from "../apps/inputs.ts";
 import { cubeQuery, type ResolvedValue } from "../apps/query.ts";
 import { findDataset } from "../apps/run.ts";
-import { isDerived, type App, type CubeDataset } from "@dipper/contracts";
+import {
+  isDateInputRef,
+  isDerived,
+  parseFixedDateRange,
+  type App,
+  type CubeDataset,
+} from "@dipper/contracts";
 import type { Weekday } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
 import type { AlertQuery } from "./schema.ts";
@@ -37,6 +43,19 @@ function ungrouped({ measures, segments, filters, segmentInputs }: CubeDataset):
   };
 }
 
+function dateRangeOf(
+  time: CubeDataset["timeDimension"],
+  values: Readonly<Record<string, InputValue>>,
+): InputValue | null {
+  const dateRange = time?.dateRange;
+  if (dateRange === undefined) {
+    return null;
+  }
+  return isDateInputRef(dateRange)
+    ? (values[dateRange.slice(1)] ?? null)
+    : (parseFixedDateRange(dateRange) ?? null);
+}
+
 /**
  * The dataset's measures, filtered as on the page, without its grouping, so the query returns
  * one row. Throws a CommandError for a dataset an alert can't start from.
@@ -51,7 +70,7 @@ export function alertQueryOf(
   const values = inputValues(app, inputs, weekStart);
   const query = cubeQuery(ungrouped(dataset), withoutDates(values), weekStart);
   const time = dataset.timeDimension;
-  const range = time?.dateRange === undefined ? null : (values[time.dateRange.slice(1)] ?? null);
+  const range = dateRangeOf(time, values);
   if (
     time === undefined ||
     range === null ||

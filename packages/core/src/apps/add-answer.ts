@@ -10,6 +10,7 @@ import {
   writeRef,
   type App,
   type CubeDataset,
+  type DatasetDateRange,
   datasetInputs,
   DatasetFilter,
   mapFilterLeaves,
@@ -58,7 +59,12 @@ function reading(dataset: CubeDataset, names: ReadonlyMap<string, string>): Cube
       : { segmentInputs: dataset.segmentInputs.map((ref) => renamed(ref, names)) }),
     ...(timeDimension === undefined || dateRange === undefined
       ? {}
-      : { timeDimension: { ...timeDimension, dateRange: renamed(dateRange, names) } }),
+      : {
+          timeDimension: {
+            ...timeDimension,
+            dateRange: renamed<DatasetDateRange>(dateRange, names),
+          },
+        }),
     ...(filters === undefined
       ? {}
       : {

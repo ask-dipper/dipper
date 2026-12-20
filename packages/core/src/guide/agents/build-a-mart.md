@@ -41,13 +41,20 @@ the cube owns what people can count, split, filter, and see.
    in output order and uses their min/max bounds to skip data outside a query's date filter,
    which keeps time-range queries fast, especially over remote object storage. Small dimension
    tables and views don't need sorting.
+6. Keep Jinja within Dipper's supported subset: drafted models allow only
+   `{% if is_incremental() %}`, `{% else %}`, and `{% endif %}` blocks, along with `ref()`,
+   `source()`, `this`, `config()` without SQL hooks, macros, and `{# comments #}`. Blocks such
+   as `{% set %}`, `{% for %}`, other `{% if %}` conditions, Jinja filters (`|`), and
+   `dbt_project.yml` `vars:` aren't available. Put configurable lists or lookup values in a
+   `dbt.seed` (header-only empty seeds are allowed) and join it with `ref()`.
 
 ## Check it and make the result reviewable
 
 1. Read the shape-tables article with `docs.get` and the input with `command.describe`.
    Use the exact dbt references from `mart.get` or `source.tables`; for a raw table, use
-   the expression from `source.declare` only in staging. Draft dependencies first: a draft reads the
-   open drafts below it, so check and publish only the top one, which carries them in one commit.
+   the expression from `source.declare` only in staging. Draft dependencies first: a model draft
+   reads the open model, seed, and snapshot drafts below it via `ref()`, so check and publish only
+   the top one, which carries them in one commit.
 2. Use `dbt.draft` to save a new model (its SQL and descriptions for all output columns), or
    `dbt.edit` to change an existing model or open draft (naming the version from `dbt.get` when
    editing an open draft). Use `draft.check` with the dbt kind for that version. End the

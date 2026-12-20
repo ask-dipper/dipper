@@ -16,7 +16,14 @@ import { accessNames, hasRole } from "../../access/access.ts";
 import { readAccessFile } from "../../access/file.ts";
 import type { Context } from "../../command.ts";
 import { fileStore, type Report } from "../../drafts/file.ts";
-import { isVersion, memoryDrafts, stale, storeOf, type Stored } from "../../drafts/store.ts";
+import {
+  isVersion,
+  memoryDrafts,
+  stale,
+  storeOf,
+  versionConflict,
+  type Stored,
+} from "../../drafts/store.ts";
 import { CommandError } from "../../errors.ts";
 import { commitOrUndo } from "../../repo/change.ts";
 import { repoText } from "../../repo/files.ts";
@@ -394,7 +401,10 @@ export async function changeAppDraft(
     async () => {
       const opened = await openedAs(context, id, true, true);
       if (expected !== undefined && !isVersion(opened.stored, expected)) {
-        throw stale(id);
+        throw versionConflict(id, opened.stored, expected, {
+          action: "edit",
+          readWith: "app.draft.get",
+        });
       }
       const draft = current(context, opened, id);
       if (draft === undefined) {
@@ -522,7 +532,10 @@ export async function publishAppDraft(
 ): Promise<PublishedApp> {
   const checked = await openAppDraft(context, id, { change: true });
   if (expected !== undefined && !isVersion(checked.stored, expected)) {
-    throw publishConflict(id);
+    throw versionConflict(id, checked.stored, expected, {
+      action: "publish",
+      readWith: "app.draft.get",
+    });
   }
   const draft = draftIn(checked);
   const state = stateOf(context, checked, draft);
@@ -599,6 +612,12 @@ export async function onlyADraft(context: Context, id: string): Promise<CommandE
   const { draft } = await context.drafts.get(id);
   if (draft?.base.hash !== null || editableApp(context, draft) === undefined) {
     return undefined;
+  }
+  if (draft.custom !== undefined) {
+    return new CommandError(
+      "not_found",
+      `App ${id} is an unpublished custom app draft. Read its review status with app.draft.get ${JSON.stringify({ app: id })} or its files with app.custom.get ${JSON.stringify({ app: id, draft: true })}, and publish it with app.publish.`,
+    );
   }
   return new CommandError(
     "not_found",

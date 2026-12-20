@@ -395,6 +395,7 @@ async function sqlFilesOf(repoDir: string, draft: SqlSnapshot): Promise<Snapshot
 export async function snapshotFilesOf(
   repoDir: string,
   draft: StoredSnapshot,
+  written?: ReadonlyMap<string, string>,
 ): Promise<SnapshotFiles> {
   if ("file" in draft) {
     return sqlFilesOf(repoDir, draft);
@@ -410,7 +411,7 @@ export async function snapshotFilesOf(
     mustKeepHistory(published, draft);
   }
   const file = published?.file ?? `${folders[0] ?? "transform/snapshots"}/${draft.snapshot}.yml`;
-  const before = await repoText(repoDir, file);
+  const before = written?.get(file) ?? (await repoText(repoDir, file));
   const entry = {
     list: "snapshots" as const,
     name: draft.snapshot,

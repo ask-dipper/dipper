@@ -54,6 +54,17 @@ const UniqueCombination = Type.Object({
   unique_combination: Type.Union([Columns, Type.Object({ arguments: Columns })]),
 });
 
+const SourceTable = Type.Object({
+  name: Type.String(),
+  description: Type.Optional(Type.String()),
+  columns: Type.Optional(Type.Array(Column)),
+});
+const Source = Type.Object({
+  name: Type.String(),
+  tables: Type.Optional(Type.Array(SourceTable)),
+});
+const SourceFile = Type.Object({ sources: Type.Optional(Type.Array(Source)) });
+
 const SchemaFile = Type.Object({ models: Type.Optional(Type.Array(Model)) });
 
 /** A seed or snapshot in YAML: a model's entry, with the schema its config may name. */
@@ -370,8 +381,63 @@ export async function readSchemas(repoDir: string): Promise<Map<string, string>>
   return new Map([...built, ...named.flat()].map(({ name, schema }) => [name, schema]));
 }
 
+const PASS_THROUGH_SOURCE =
+  /^\s*select\s+\*\s+from\s+\{\{-?\s*source\s*\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]\s*\)\s*-?\}\}\s*;?\s*$/iu;
+
+function stripLeadingNoise(sql: string): string {
+  return sql
+    .replace(/\{#[\s\S]*?#\}/gu, " ")
+    .replace(/\/\*[\s\S]*?\*\//gu, " ")
+    .replace(/--[^\n]*/gu, " ")
+    .replace(/\{\{-?\s*config\s*\([\s\S]*?\)\s*-?\}\}/giu, " ");
+}
+
+function sourceKeyFromSql(sql: string): string | undefined {
+  const match = PASS_THROUGH_SOURCE.exec(stripLeadingNoise(sql));
+  return match?.[1] === undefined || match[2] === undefined ? undefined : `${match[1]}.${match[2]}`;
+}
+
+function sourceColumnsIn(text: string): [string, MartColumn[]][] {
+  const checked = checkYaml(SourceFile, text, {});
+  if ("problems" in checked) {
+    return [];
+  }
+  return (checked.value.sources ?? []).flatMap((source) =>
+    (source.tables ?? []).map((table): [string, MartColumn[]] => [
+      `${source.name}.${table.name}`,
+      (table.columns ?? []).map(columnOf),
+    ]),
+  );
+}
+
+async function inheritSourceColumns(
+  repoDir: string,
+  marts: Mart[],
+  sqlByName: ReadonlyMap<string, string>,
+  sourceColumns: ReadonlyMap<string, MartColumn[]>,
+): Promise<Mart[]> {
+  if (sourceColumns.size === 0) {
+    return marts;
+  }
+  return Promise.all(
+    marts.map(async (mart) => {
+      if (mart.columns.length > 0) {
+        return mart;
+      }
+      const sqlFile = sqlByName.get(mart.name);
+      if (sqlFile === undefined) {
+        return mart;
+      }
+      const key = sourceKeyFromSql(await readFile(join(repoDir, sqlFile), "utf8"));
+      const columns = key === undefined ? undefined : sourceColumns.get(key);
+      return columns === undefined || columns.length === 0 ? mart : { ...mart, columns };
+    }),
+  );
+}
+
 /**
- * Every model in the client repo's dbt project, by name. A model no YAML describes has no columns.
+ * Every model in the client repo's dbt project, by name. A model no YAML describes has no columns,
+ * unless its SQL is a pass-through select * from a declared source whose YAML lists columns.
  * Throws not_found when the repo has no dbt project.
  */
 export async function readMarts(repoDir: string): Promise<Mart[]> {
@@ -387,22 +453,28 @@ export async function readMarts(repoDir: string): Promise<Mart[]> {
     readLayerFolders(repoDir),
   ]);
   const sql = files.filter(({ file }) => file.endsWith(".sql"));
+  const sqlByName = new Map(sql.map(({ file }) => [basename(file, ".sql"), file]));
   // A model's layer is where its SQL sits; a model with no SQL file goes by its YAML's folder.
   const layers = new Map(
     sql.map(({ file, inFolder }) => [basename(file, ".sql"), layerOf(inFolder, folders)]),
   );
-  const described = await Promise.all(
+  const yamlTexts = await Promise.all(
     files
       .filter(({ file }) => /\.ya?ml$/.test(file))
-      .map(async ({ file, inFolder }) =>
-        martsIn(file, await readFile(join(repoDir, file), "utf8")).map((mart) => ({
-          ...mart,
-          layer: layers.get(mart.name) ?? layerOf(inFolder, folders),
-        })),
-      ),
+      .map(async ({ file, inFolder }) => ({
+        file,
+        inFolder,
+        text: await readFile(join(repoDir, file), "utf8"),
+      })),
   );
-  const marts = described.flat();
-  const names = new Set(marts.map(({ name }) => name));
+  const described = yamlTexts.flatMap(({ file, inFolder, text }) =>
+    martsIn(file, text).map((mart) => ({
+      ...mart,
+      layer: layers.get(mart.name) ?? layerOf(inFolder, folders),
+    })),
+  );
+  const sourceColumns = new Map(yamlTexts.flatMap(({ text }) => sourceColumnsIn(text)));
+  const names = new Set(described.map(({ name }) => name));
   const bare = sql
     .map(({ file, inFolder }) => ({
       name: basename(file, ".sql"),
@@ -411,5 +483,11 @@ export async function readMarts(repoDir: string): Promise<Mart[]> {
       columns: [],
     }))
     .filter(({ name }) => !names.has(name));
-  return [...marts, ...bare].sort((a, b) => a.name.localeCompare(b.name));
+  const all = await inheritSourceColumns(
+    repoDir,
+    [...described, ...bare],
+    sqlByName,
+    sourceColumns,
+  );
+  return all.sort((a, b) => a.name.localeCompare(b.name));
 }

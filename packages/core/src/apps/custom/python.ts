@@ -5,6 +5,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context, Envelope } from "../../command.ts";
 import { CommandError } from "../../errors.ts";
+import { sandboxUnavailableError } from "../../sandbox/unavailable.ts";
 import { converse } from "../../sandbox/converse.ts";
 import { LIMITS, type Limits } from "../../sandbox/limits.ts";
 import { readCustomPackage } from "./draft.ts";
@@ -114,7 +115,7 @@ export async function runCustomPython(
     throw new CommandError("not_found", `${path} wasn't found in ${pkg.app.title}.`);
   }
   if (context.sandbox === undefined) {
-    throw new CommandError("not_set_up", "Python sandbox isn't configured in this process.");
+    throw sandboxUnavailableError(context, "Custom app Python");
   }
   const inputJson = JSON.stringify(input.input ?? {});
   if (Buffer.byteLength(inputJson, "utf8") > MAX_INPUT_BYTES) {

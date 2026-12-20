@@ -50,12 +50,29 @@ function withLink(
   return pagesUrl === undefined ? { ...view, path } : { ...view, path, url: pagesUrl + path };
 }
 
+const CustomFilePatch = Type.Object(
+  {
+    path: CustomFilePath,
+    find: Type.String({ minLength: 1, description: "Exact text to locate in the file." }),
+    replace: Type.String({ description: "Replacement text (empty string to delete)." }),
+    all: Type.Optional(
+      Type.Boolean({
+        description: "Replace every occurrence. Default false requires one unique match.",
+      }),
+    ),
+  },
+  strict,
+);
+
+const InlineFilesDescription =
+  "Inline UTF-8 file contents keyed by package path (not local filesystem paths or file references).";
+
 export const appCustomCreate = defineCommand({
   name: "app.custom.create",
   summary: "Creates a new custom app in a private draft with starter code and capabilities.",
   example: { app: "retention-crm", title: "Retention CRM" },
   description:
-    "Creates a custom app in a private draft owned by the caller, with a pinned runtime, entry file, optional datasets, capabilities, and package files under src/, functions/, tables/, and tests/. Only its owner and admins see it until shared with app.set after app.publish. An id already taken by an app or draft is a conflict.",
+    "Creates a custom app in a private draft owned by the caller, with a pinned runtime, entry file, optional datasets, capabilities, and inline UTF-8 package files under src/, functions/, tables/, and tests/. Only its owner and admins see it until shared with app.set after app.publish. An id already taken by an app or draft is a conflict.",
   input: Type.Object(
     {
       app: AppId,
@@ -63,7 +80,12 @@ export const appCustomCreate = defineCommand({
       entry: Type.Optional(CustomEntryPath),
       capabilities: Type.Optional(CustomCapabilities),
       datasets: Type.Optional(Type.Record(Name, Dataset, strict)),
-      files: Type.Optional(Type.Record(CustomFilePath, Type.String(), strict)),
+      files: Type.Optional(
+        Type.Record(CustomFilePath, Type.String(), {
+          ...strict,
+          description: InlineFilesDescription,
+        }),
+      ),
     },
     strict,
   ),
@@ -88,7 +110,7 @@ export const appCustomEdit = defineCommand({
     files: { "src/App.tsx": "export default function App() { return <main>Hello</main>; }\n" },
   },
   description:
-    "Changes a custom app's shared draft atomically: write or remove package files under src/, functions/, tables/, and tests/ (pass null to remove a file), update declared capabilities or datasets, or change the entry point. Starts a draft from the published package if none exists. Any editor who can see the app can edit it unless locked. Viewers keep seeing the published app until app.publish.",
+    "Changes a custom app's shared draft atomically: write or remove inline UTF-8 package files under src/, functions/, tables/, and tests/ (pass null to remove a file), apply targeted search-and-replace edits via patches without resending whole files, update declared capabilities or datasets, or change the entry point. Starts a draft from the published package if none exists. Any editor who can see the app can edit it unless locked. Viewers keep seeing the published app until app.publish.",
   input: Type.Object(
     {
       app: AppId,
@@ -104,7 +126,18 @@ export const appCustomEdit = defineCommand({
       capabilities: Type.Optional(CustomCapabilities),
       datasets: Type.Optional(Type.Record(Name, Type.Union([Dataset, Type.Null()]), strict)),
       files: Type.Optional(
-        Type.Record(CustomFilePath, Type.Union([Type.String(), Type.Null()]), strict),
+        Type.Record(CustomFilePath, Type.Union([Type.String(), Type.Null()]), {
+          ...strict,
+          description: `${InlineFilesDescription} Pass null to delete a file. For small changes to large files, prefer patches.`,
+        }),
+      ),
+      patches: Type.Optional(
+        Type.Array(CustomFilePatch, {
+          minItems: 1,
+          maxItems: 50,
+          description:
+            "Targeted search-and-replace edits on existing files so you don't need to resend whole files inline.",
+        }),
       ),
     },
     strict,

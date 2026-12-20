@@ -5,6 +5,7 @@ import {
   draft2020,
   failure,
   runCommand,
+  Screenshot,
   shortInput,
   type Context,
   type McpProfile,
@@ -21,7 +22,7 @@ import type {
 } from "@modelcontextprotocol/server";
 import Type, { type TSchema } from "typebox";
 import { withHubs, type Follow } from "./hubs.ts";
-import { toolResult, withQueryContext } from "./result.ts";
+import { appendDraftPicture, toolResult, withQueryContext } from "./result.ts";
 import { Value } from "typebox/value";
 
 /** The commands the external MCP reaches on a profile, which the command layer decides. */
@@ -105,15 +106,30 @@ const COMMAND_TOOLS: readonly CommandTool[] = [
     hint: "The answer's hubs lists the hubs the person can see, each with its apps in tab order, or hubsError says why they couldn't be listed.",
     adds: withHubs,
   },
-  { tool: "get_app", command: "app.get", view: true },
-  { tool: "create_app", command: "app.create", does: "draft" },
+  {
+    tool: "get_app",
+    command: "app.get",
+    view: true,
+    hint: "Reads published dashboards, documents, spreadsheets, and custom-app manifests (not custom-app source files). For custom-app files or draft files, run app.custom.get; for any app's draft review/version, run app.draft.get.",
+  },
+  {
+    tool: "create_app",
+    command: "app.create",
+    does: "draft",
+    hint: "Creates dashboard, sketch, or document apps. Use app.workbook.create for spreadsheets and app.custom.create for custom apps.",
+  },
   {
     tool: "edit_app",
     command: "app.edit",
     does: "draft",
-    hint: "Pass the draft version get_app or a previous edit_app returned.",
+    hint: "Edits dashboard and document apps only (use app.workbook.edit for spreadsheets and app.custom.edit for custom apps). Pass the draft version get_app, app.draft.get, or a previous edit returned, or 0 / omit when no draft is open.",
   },
-  { tool: "publish_app", command: "app.publish", does: "publish" },
+  {
+    tool: "publish_app",
+    command: "app.publish",
+    does: "publish",
+    hint: "Publishes drafts for any app kind (dashboard, document, spreadsheet, or custom app).",
+  },
 ];
 
 /** A tool from COMMAND_TOOLS with its command's description and compact input schema. */
@@ -139,6 +155,9 @@ function commandTools(table: readonly CommandTool[] = COMMAND_TOOLS): ResolvedTo
 }
 
 const TOOLS = commandTools();
+
+/** Command names already exposed directly as dedicated top-level MCP tools. */
+export const DIRECT_COMMANDS: ReadonlySet<string> = new Set(TOOLS.map(({ command }) => command));
 
 /** The view: one HTML document that draws a query's rows or an app (concept/external-mcp.md). */
 const VIEW = "ui://dipper/view.html";
@@ -224,13 +243,13 @@ const RUN_DESCRIPTIONS = {
   read: [
     "Runs one Dipper read command by name with its input. Read commands change nothing.",
     'For questions about Dipper, use docs.search with {"query": "your task"}, then docs.get with {"name": "article-name"}. Check command.describe for what you can do here.',
-    'To find commands, run command.list with this tool: with no input it lists the command groups, and with a group, such as {"group": "app"}, that group\'s commands.',
-    'command.describe, such as {"name": "app.get"}, gives one command\'s input schema and whether it reads or writes.',
+    'To find commands, run command.list with this tool: with no input it lists the command groups, and with a group, such as {"group": "app"}, it lists each command with effects and required keys (add "includeInput": true for compact input schemas).',
+    'command.describe accepts {"name": "app.get"} for one command or {"names": ["app.get", "dataset.run"]} for batch lookups, returning input schemas and whether each reads or writes.',
     "Run write commands with run_write_command.",
   ].join(" "),
   write: [
     "Runs one Dipper write command by name with its input. Write commands change data in Dipper.",
-    "To find them, run command.list and command.describe with run_read_command; command.describe gives a command's input schema and whether it writes.",
+    'To find them, run command.list (use {"group": "...", "includeInput": true} for schemas) and command.describe (supports {"names": [...]}) with run_read_command.',
     "Run read commands with run_read_command.",
   ].join(" "),
 } as const;
@@ -295,6 +314,35 @@ export function jsonSchema(schema: TSchema): StandardSchemaWithJSON<unknown, unk
   return standardJsonSchema(() => draft2020(schema));
 }
 
+const CustomWrite = Type.Object({ id: Type.String() });
+
+/** Attach a draft screenshot after custom app writes without ever failing the write itself. */
+async function withMcpDraftPicture(
+  id: string,
+  context: Context,
+  called: CallToolResult,
+): Promise<CallToolResult> {
+  if (context.webUrl === undefined) {
+    return appendDraftPicture(
+      called,
+      "Draft screenshot unavailable: Dipper's web server (DIPPER_WEB_URL) isn't configured on this connection.",
+    );
+  }
+  const shot = await runCommand("view.screenshot", { app: id, draft: true }, context).catch(
+    (error: unknown) => {
+      if (context.signal?.aborted === true) {
+        throw error;
+      }
+      return failure("upstream", "The browser couldn't capture the draft.");
+    },
+  );
+  if (shot.ok && Value.Check(Screenshot, shot.result)) {
+    return appendDraftPicture(called, shot.result);
+  }
+  const reason = shot.ok ? "Invalid image result." : shot.error.message;
+  return appendDraftPicture(called, `Draft screenshot unavailable: ${reason}`);
+}
+
 /**
  * Runs a command as the person. The command layer masks contact details for anyone without the
  * pii scope, since the result goes to a model, and refuses a change to a person whose sign-in only reads.
@@ -308,5 +356,14 @@ async function runAs(
   if ("error" in opened) {
     return toolResult(failure("forbidden", opened.error));
   }
-  return toolResult(await runCommand(name, input, opened.context));
+  const envelope = await runCommand(name, input, opened.context);
+  const called = toolResult(envelope);
+  if (
+    (name === "app.custom.create" || name === "app.custom.edit") &&
+    envelope.ok &&
+    Value.Check(CustomWrite, envelope.result)
+  ) {
+    return withMcpDraftPicture(envelope.result.id, opened.context, called);
+  }
+  return called;
 }

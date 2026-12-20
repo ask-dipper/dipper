@@ -20,6 +20,7 @@ import { dbtSeedKind } from "./dbt-seed.ts";
 import { dbtSnapshotKind } from "./dbt-snapshot.ts";
 import { dimensionKept } from "./dimension-commands.ts";
 import { metricKept } from "./metric-drafts.ts";
+import { draftQuery } from "./draft-query.ts";
 import { publishDraftBatch } from "./model-batch.ts";
 import { Planned } from "./model-drafts.ts";
 import type { DraftCheck, DraftKindMeta, DraftStep, KeptKind } from "../drafts/kind.ts";
@@ -279,7 +280,7 @@ const BatchPublishResult = Type.Object({
 
 const draftPreview = defineCommand({
   name: "draft.preview",
-  description: `Returns what publishing a draft would do, and its version to publish, without saving or publishing anything. ${ONLY} A metric, segment, or cube runs in Cube from a draft the live model never holds, with the person's own groups: someone whose groups wouldn't see it gets why, and no numbers. A metric returns its description and SQL, the groups that would see it, and its numbers, the last 30 completed days as one number and the last 12 completed months by month, or one all-time number for a cube with no date, beside up to two existing metrics, and under before the metric as it is now when the draft changes one. A segment returns the cube's count of rows and first metric over the rows it matches beside every row, for the last 30 completed days. A cube returns its file, who would see each metric and dimension, and its metrics' numbers, with the mart's rows and the key's distinct values for a key dbt doesn't test. Who sees a cube returns who would see each metric and dimension before and after, who gains and who loses the cube, and what uses it. A Cube view is checked in Cube and returns its fields, join paths, audience, and what uses it, but no data. A dbt model returns each file as it is now and as publishing would write it, its latest check and whether that built this version, what reads the model, and the columns it stops flagging as personal data. A dbt snapshot returns the same, but for the columns, with notes that its history starts at the first build after it's published and that a version is dated when a build sees the change. A dbt seed returns its YAML file the same way, but of its CSV, now and as publishing would write it, only the header, the first ten rows, and counts, and for a change to a published seed, the rows it adds, removes, and changes and the columns it adds, removes, retypes, or flags differently as personal data. A dimension and a pipe have no preview: draft.publish has Cube run a dimension first, and draft.check.get shows what a pipe's check loaded.`,
+  description: `Returns what publishing a draft would do, and its version to publish, without saving or publishing anything. ${ONLY} Use draft.query to split or filter open Cube drafts by dimensions, dates, or filters. A metric, segment, or cube runs in Cube from a draft the live model never holds, with the person's own groups: someone whose groups wouldn't see it gets why, and no numbers. A metric returns its description and SQL, the groups that would see it, and its numbers, the last 30 completed days as one number and the last 12 completed months by month, or one all-time number for a cube with no date, beside up to two existing metrics, and under before the metric as it is now when the draft changes one. A segment returns the cube's count of rows and first metric over the rows it matches beside every row, for the last 30 completed days. A cube returns its file, who would see each metric and dimension, and its metrics' numbers, with the mart's rows and the key's distinct values for a key dbt doesn't test. Who sees a cube returns who would see each metric and dimension before and after, who gains and who loses the cube, and what uses it. A Cube view is checked in Cube and returns its fields, join paths, audience, and what uses it, but no data. A dbt model returns each file as it is now and as publishing would write it, its latest check and whether that built this version, what reads the model, and the columns it stops flagging as personal data. A dbt snapshot returns the same, but for the columns, with notes that its history starts at the first build after it's published and that a version is dated when a build sees the change. A dbt seed returns its YAML file the same way, but of its CSV, now and as publishing would write it, only the header, the first ten rows, and counts, and for a change to a published seed, the rows it adds, removes, and changes and the columns it adds, removes, retypes, or flags differently as personal data. A dimension and a pipe have no preview: draft.publish has Cube run a dimension first, and draft.check.get shows what a pipe's check loaded.`,
   input: stepInput(Named.properties, "preview"),
   output: outputs("preview"),
   effects: "read",
@@ -358,6 +359,7 @@ export const draftKeptCommands = [
   draftCheck,
   draftCheckGet,
   draftPreview,
+  draftQuery,
   draftSummary,
   draftPublish,
   draftDiscard,

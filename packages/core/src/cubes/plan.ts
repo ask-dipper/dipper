@@ -117,7 +117,8 @@ function readingOf(
     warehouse: context.cube.warehouse,
   });
   return {
-    table: tableOf(known, draft),
+    table:
+      draft.warehouse?.sql !== undefined && draft.table === undefined ? "" : tableOf(known, draft),
     looked,
     mart: withLookups(base, looked.lookups, known.marts),
   };

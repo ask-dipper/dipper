@@ -156,7 +156,7 @@ export function cubeSteps({ draft, metric, expected }: Cube): Step[] {
       name: `Draft the cube ${cube} on ${mart}`,
       run: async (kit) => {
         const as = kit.people.developer;
-        const read = await kit.ok({ as, command: "mart.get", input: { mart } });
+        const read = await kit.ok({ as, command: "mart.get", input: { name: mart } });
         const input = { ...draft, table: `${kit.marts}.${mart}` };
         const saved = await kit.ok({ as, command: "cube.draft", input });
         version = numberAt(saved, "version") ?? 0;

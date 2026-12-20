@@ -1,13 +1,13 @@
-import type { Workbook, WorkbookReview } from "@dipper/contracts";
+import type { App, Workbook, WorkbookReview } from "@dipper/contracts";
 import type { Context } from "../../command.ts";
 import { changeHomes } from "../../notes/lifecycle.ts";
 import { changeRepoFile } from "../../change-repo.ts";
-import { stale } from "../../drafts/store.ts";
+import { isVersion, versionConflict, type Stored } from "../../drafts/store.ts";
 import { CommandError } from "../../errors.ts";
 import { withWriteLock } from "../../repo/lock.ts";
 import type { PublishedApp } from "../drafts/draft.ts";
 import { hashOf } from "../drafts/replay.ts";
-import type { DraftView } from "../drafts/schema.ts";
+import type { DraftBody, DraftView } from "../drafts/schema.ts";
 import { editYaml } from "../edit.ts";
 import { appFile, openApp } from "../files.ts";
 import { appCan, mustEdit } from "../permissions.ts";
@@ -48,7 +48,7 @@ async function formattedReview(data: WorkbookReview, before: Workbook, after: Wo
 async function review(context: Context, state: State): Promise<DraftView> {
   const { app, published, working, draft, version } = state;
   if (!draft?.workbook) {
-    throw stale(app.id);
+    throw new CommandError("not_found", `${app.title} has no draft.`);
   }
   const links = await consumers(context, app.id);
   const first = await evaluate(await materialize(context, app.id, published));
@@ -86,9 +86,16 @@ export async function publishWorkbook(
     context,
     appFile(id),
     async (before) => {
-      const state = await editState(context, id, expected);
+      const state = await editState(context, id);
+      const current = { version: state.version, draft: state.draft?.workbook };
+      if (expected !== undefined && !isVersion(current, expected)) {
+        throw versionConflict(id, current, expected, {
+          action: "publish",
+          readWith: "app.draft.get",
+        });
+      }
       if (before === undefined || !state.draft?.workbook) {
-        throw stale(id);
+        throw new CommandError("not_found", `${state.app.title} has no draft.`);
       }
       const view = await review(context, state);
       if (view.problems.length) {
@@ -122,6 +129,29 @@ export async function publishWorkbook(
   return warning !== undefined ? { ...result, warning } : result;
 }
 
+function assertDiscardable(
+  id: string,
+  app: App,
+  stored: Stored<DraftBody> | undefined,
+  expected: number | undefined,
+): number {
+  if (app.workbook === undefined) {
+    throw new CommandError("invalid_input", "Choose a spreadsheet app.");
+  }
+  const version = stored?.version ?? 0;
+  const draft = stored?.draft?.workbook;
+  if (expected !== undefined && !isVersion({ version, draft }, expected)) {
+    throw versionConflict(id, { version, draft }, expected, {
+      action: "discard",
+      readWith: "app.draft.get",
+    });
+  }
+  if (draft === undefined) {
+    throw new CommandError("not_found", `${app.title} has no draft.`);
+  }
+  return version;
+}
+
 export async function discardWorkbook(
   context: Context,
   id: string,
@@ -132,15 +162,8 @@ export async function discardWorkbook(
     async () => {
       const app = await openApp(context, id);
       mustEdit(app, context.person);
-      const stored = await context.drafts?.get(id);
-      if (
-        !app.workbook ||
-        !stored?.draft?.workbook ||
-        (expected !== undefined && stored.version !== expected)
-      ) {
-        throw stale(id);
-      }
-      await update(context, id, stored.version, null);
+      const version = assertDiscardable(id, app, await context.drafts?.get(id), expected);
+      await update(context, id, version, null);
     },
     { signal: context.signal },
   );

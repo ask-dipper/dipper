@@ -15,13 +15,25 @@ const READ_ONLY =
 export function serverInstructions(
   brandContext: string | undefined,
   scope: "read" | "write" = "read",
+  commandIndex?: string,
 ): string {
   const skills = scope === "write" ? SKILLS : `${SKILLS}\n\n${READ_ONLY}`;
+  const sections = [skills];
+  if (commandIndex !== undefined && commandIndex !== "") {
+    sections.push(
+      "",
+      "## Available commands",
+      "",
+      "Commands already exposed as top-level tools are omitted. `[w]` marks write commands (`run_write_command`); others use `run_read_command`. Required input keys appear in parentheses.",
+      "",
+      commandIndex,
+    );
+  }
   if (brandContext === undefined) {
-    return skills;
+    return sections.join("\n");
   }
   return [
-    skills,
+    ...sections,
     "",
     "## The brand's own description",
     "",

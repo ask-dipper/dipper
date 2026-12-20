@@ -20,12 +20,10 @@ import { managedViewIn } from "../model/view-check.ts";
 import { fileEditKind } from "./file-edit.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
-const Named = Type.Object({ view: ViewName }, { additionalProperties: false });
-
 export const cubeViewGet: Command = defineCommand({
   name: "cube.view.get",
   description: `Returns a Cube view's file from the client repo as published, whole and as written, whether Dipper made the view, and the view's open edit when it has one: the file as the draft would leave it, and the draft's version. ${ONLY} Read it before cube.view.edit, which replaces text of the draft where there is one, and of the published file where there isn't.`,
-  input: Named,
+  input: Type.Object({ name: ViewName }, { additionalProperties: false }),
   output: Type.Object({
     view: Type.String(),
     file: Type.String({ description: "The file's path in the client repo." }),
@@ -38,8 +36,8 @@ export const cubeViewGet: Command = defineCommand({
   }),
   effects: "read",
   ...FOR_AUTHORS,
-  example: { view: "sales_overview" },
-  run: async ({ view }, context) => {
+  example: { name: "sales_overview" },
+  run: async ({ name: view }, context) => {
     const { file, text } = await viewFileOf(context.repoDir, view);
     const managed = managedViewIn(text, view) !== undefined;
     const open = await openDraftOf(VIEW_EDIT_DRAFTS, context, view);

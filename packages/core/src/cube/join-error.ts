@@ -57,6 +57,18 @@ function isJoinPathError(error: unknown): boolean {
   return error instanceof CommandError && JOIN_PATH_ERROR.test(error.message);
 }
 
+function primaryDateOf(cube: JoinErrorMeta["cubes"][number], times: readonly string[]): string[] {
+  const configured =
+    typeof cube.meta?.date === "string" ? `${cube.name}.${cube.meta.date}` : undefined;
+  if (configured !== undefined && times.includes(configured)) {
+    return [configured];
+  }
+  if (cube.name === "calendar" && times.includes("calendar.day")) {
+    return ["calendar.day"];
+  }
+  return [...times];
+}
+
 function visibleFromMeta(meta: JoinErrorMeta): VisibleSets {
   const timeDimensions = new Set<string>();
   const cubeDates = new Map<string, string[]>();
@@ -68,9 +80,7 @@ function visibleFromMeta(meta: JoinErrorMeta): VisibleSets {
     if (times.length === 0) {
       continue;
     }
-    const primary =
-      typeof cube.meta?.date === "string" ? `${cube.name}.${cube.meta.date}` : undefined;
-    cubeDates.set(cube.name, primary !== undefined && times.includes(primary) ? [primary] : times);
+    cubeDates.set(cube.name, primaryDateOf(cube, times));
   }
   return {
     measures: new Set(meta.cubes.flatMap((cube) => cube.measures.map(({ name }) => name))),
@@ -81,12 +91,12 @@ function visibleFromMeta(meta: JoinErrorMeta): VisibleSets {
   };
 }
 
-function splitMember(member: string): readonly [string, string] {
+export function splitMember(member: string): readonly [string, string] {
   const dot = member.indexOf(".");
   return dot === -1 ? [member, ""] : [member.slice(0, dot), member.slice(dot + 1)];
 }
 
-function collectFilterMembers(filter: QueryFilter): string[] {
+export function collectFilterMembers(filter: QueryFilter): string[] {
   if ("or" in filter) {
     return filter.or.flatMap(collectFilterMembers);
   }
@@ -162,7 +172,10 @@ function classifyQuery(
   return { measures: [...state.measures], roles: state.roles };
 }
 
-function requiredFactsFor(measure: string, reach: JoinReach): ReadonlySet<string> | undefined {
+export function requiredFactsFor(
+  measure: string,
+  reach: JoinReach,
+): ReadonlySet<string> | undefined {
   const [owner, short] = splitMember(measure);
   const view = reach.views.get(owner);
   if (view !== undefined) {
@@ -172,7 +185,7 @@ function requiredFactsFor(measure: string, reach: JoinReach): ReadonlySet<string
   return reach.cubes.has(owner) ? new Set([owner]) : undefined;
 }
 
-function checkFactReach(
+export function checkFactReach(
   field: string,
   measureOwner: string,
   fact: string,

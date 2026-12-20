@@ -1,7 +1,10 @@
 // References between an app's parts: datasets read inputs, and components read datasets.
 import {
   filterLeaves,
+  fixedDateRangeProblems,
   acceptsSegments,
+  isDateInputRef,
+  parseFixedDateRange,
   segmentOptions,
   Member,
   derivedProblems,
@@ -49,7 +52,7 @@ export function bindingProblems(app: App, weekStart: Weekday): string[] {
       ...nameProblems("Dataset", name),
       ...(isDerived(dataset)
         ? [...derivedProblems(name, datasets, inputs), ...derivedCompareProblems(name, datasets)]
-        : datasetProblems(name, dataset, inputs)),
+        : datasetProblems(name, dataset, inputs, weekStart)),
     ]),
     ...placedComponents(app).flatMap(({ component }) => {
       if (driverTree.is(component)) {
@@ -153,6 +156,7 @@ function datasetProblems(
   name: string,
   dataset: CubeDataset,
   inputs: Readonly<Record<string, Input>>,
+  weekStart: Weekday,
 ): string[] {
   const { measures = [], dimensions = [], timeDimension } = dataset;
   const problems: string[] = [];
@@ -162,15 +166,39 @@ function datasetProblems(
   return [
     ...problems,
     ...segmentProblems(name, dataset, inputs),
-    ...dateProblems(name, dataset, inputs),
+    ...dateProblems(name, dataset, inputs, weekStart),
     ...filterProblems(name, dataset, inputs),
   ];
+}
+
+function fixedDateProblems(
+  name: string,
+  dataset: CubeDataset,
+  dateRange: NonNullable<CubeDataset["timeDimension"]>["dateRange"],
+  weekStart: Weekday,
+): string[] {
+  if (dateRange === undefined) {
+    return [];
+  }
+  const problems = fixedDateRangeProblems(dateRange, weekStart).map(
+    (p) => `Dataset ${name}'s dateRange: ${p}`,
+  );
+  if (problems.length > 0) {
+    return problems;
+  }
+  const parsed = parseFixedDateRange(dateRange);
+  return dataset.compare === true && parsed?.compare === undefined
+    ? [
+        `Dataset ${name} sets compare: true with a fixed dateRange that has no compare period. Use a structured dateRange object with compare, or bind a date_range input.`,
+      ]
+    : [];
 }
 
 function dateProblems(
   name: string,
   dataset: CubeDataset,
   inputs: Readonly<Record<string, Input>>,
+  weekStart: Weekday,
 ): string[] {
   const dateRange = dataset.timeDimension?.dateRange;
   if (dateRange === undefined) {
@@ -178,9 +206,12 @@ function dateProblems(
       ? [`Dataset ${name} compares periods, so its timeDimension needs a dateRange.`]
       : [];
   }
-  return inputs[dateRange.slice(1)]?.type === "date_range"
-    ? []
-    : [`Dataset ${name}'s dateRange, ${dateRange}, isn't a date_range input.`];
+  if (isDateInputRef(dateRange)) {
+    return inputs[dateRange.slice(1)]?.type === "date_range"
+      ? []
+      : [`Dataset ${name}'s dateRange, ${dateRange}, isn't a date_range input.`];
+  }
+  return fixedDateProblems(name, dataset, dateRange, weekStart);
 }
 
 function filterProblems(
