@@ -37,7 +37,7 @@ async function checkUse(ctx: Context, id: string): Promise<void> {
 export const appRemove = defineCommand({
   name: "app.remove",
   description:
-    "Deletes an editable app from Apps and commits the removal. Review once before confirming. Removes exclusive notes and keeps referenced notes with their original restrictions. A draft, a dependent hub or a linked spreadsheet blocks deletion. Use app.set to archive instead for a temporary change.",
+    "Deletes an editable app from Apps and commits the removal. Review once before confirming. A draft, a dependent hub or a linked spreadsheet blocks deletion. Use app.set to archive instead for a temporary change.",
   input: Type.Object({ app: AppId, confirm: Type.Literal(true) }, strict),
   output: Type.Object({ app: AppId }, strict),
   effects: "write",
