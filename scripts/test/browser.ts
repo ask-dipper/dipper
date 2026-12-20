@@ -1,5 +1,5 @@
 // Shared Playwright harness for browser E2E tests against the disposable Acme stack.
-import { cp, mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, onTestFinished } from "bun:test";
@@ -8,6 +8,7 @@ import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
 import { readTestStack, toolEnv } from "@dipper/core";
 import { closeServers, fakeSignIn, startTestServer } from "@dipper/server/testing";
 import { destinationOf, watchRequestFailures } from "./browser-network.ts";
+import { copyRepoSnapshot } from "./browser-repo.ts";
 
 // One test can open several sessions. Stop all clients before closeServers tears down
 // their shared connections, and before onTestFinished removes the temporary folders.
@@ -98,7 +99,7 @@ async function createAgent(
 export async function copyAcmeRepo(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "dipper-browser-repo-"));
   onTestFinished(async () => rm(dir, { recursive: true, force: true }));
-  await cp(readTestStack().repoDir, dir, { recursive: true });
+  await copyRepoSnapshot(readTestStack().repoDir, dir, { includeGit: true });
   return dir;
 }
 

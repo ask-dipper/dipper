@@ -1,6 +1,6 @@
 // export.app and view.screenshot end to end: the web server draws the fixture app over the local
 // Cube, and Chromium captures it once the page marks itself ready.
-import { mkdtempDisposable } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, mkdtempDisposable, rm } from "node:fs/promises";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,6 +21,18 @@ import { fakeSignIn } from "../test/sign-in-harness.ts";
 import { startServer } from "./server.ts";
 
 const settings = readTestStack();
+
+async function isolatedDirs(root: string): Promise<{ dataDir: string; repoDir: string }> {
+  const dataDir = join(root, "data");
+  const repoDir = join(root, "repo");
+  const gitDir = join(settings.repoDir, ".git");
+  await mkdir(dataDir, { recursive: true });
+  await cp(settings.repoDir, repoDir, {
+    recursive: true,
+    filter: (source) => source !== gitDir,
+  });
+  return { dataDir, repoDir };
+}
 
 const File = Type.Object({ filename: Type.String(), type: Type.String(), base64: Type.String() });
 // Three weeks of Acme's made-up orders (`pnpm acme`).
@@ -107,8 +119,9 @@ describe("view.screenshot", () => {
 });
 
 it("summarizes Acme's chart in a private draft with real rows and a Chromium capture", async () => {
-  await using privateData = await mkdtempDisposable(join(tmpdir(), "summary-draft-"));
-  const local = { ...settings, dataDir: privateData.path, webUrl: "http://127.0.0.1:0" };
+  await using privateRoot = await mkdtempDisposable(join(tmpdir(), "summary-draft-"));
+  const { dataDir, repoDir } = await isolatedDirs(privateRoot.path);
+  const local = { ...settings, dataDir, repoDir, webUrl: "http://127.0.0.1:0" };
   const preview = await startServer(local, { dev: false });
   try {
     const ctx = await contextFor(
@@ -168,7 +181,8 @@ it("summarizes Acme's chart in a private draft with real rows and a Chromium cap
 }, 120_000);
 
 describe("hosted mode (render tokens)", () => {
-  let hostedServer: Server;
+  let hostedRoot = "";
+  let hostedServer: Server | undefined;
   let hostedConfig: Config;
 
   beforeAll(async () => {
@@ -176,9 +190,13 @@ describe("hosted mode (render tokens)", () => {
       secret: "hosted-stack-test-secret-with-32-plus-chars",
       databaseUrl: settings.databaseUrl,
     };
+    hostedRoot = await mkdtemp(join(tmpdir(), "hosted-export-"));
+    const { dataDir, repoDir } = await isolatedDirs(hostedRoot);
     hostedServer = await startServer(
       {
         ...settings,
+        dataDir,
+        repoDir,
         webUrl: "http://127.0.0.1:0",
         publicUrl: "https://acme.dipper.example",
         auth,
@@ -188,14 +206,19 @@ describe("hosted mode (render tokens)", () => {
     const port = portOf(hostedServer);
     hostedConfig = {
       ...settings,
+      dataDir,
+      repoDir,
       webUrl: `http://127.0.0.1:${String(port)}`,
       publicUrl: "https://acme.dipper.example",
       auth,
     };
   }, 60_000);
 
-  afterAll(() => {
-    hostedServer.close();
+  afterAll(async () => {
+    hostedServer?.close();
+    if (hostedRoot !== "") {
+      await rm(hostedRoot, { recursive: true, force: true });
+    }
   });
 
   it("draws the current custom draft in its sandbox rather than a blank frame", async () => {
