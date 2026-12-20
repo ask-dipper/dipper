@@ -98,7 +98,7 @@ interface AskRowProps {
   readonly onPick: () => void;
 }
 
-/** "Ask dipper: …" with what was typed, or before anything is, what it can be asked. */
+/** "Ask Dipper: …" with what was typed, or before anything is, what it can be asked. */
 export function AskRow({ value, question, onPick, selected }: AskRowProps): ReactNode {
   return (
     <CommandItem
@@ -112,7 +112,7 @@ export function AskRow({ value, question, onPick, selected }: AskRowProps): Reac
       ) : null}
       <Bird size={22} />
       <span className="min-w-0 flex-1 truncate">
-        <span className="font-semibold text-brand-strong">Ask dipper:</span>{" "}
+        <span className="font-semibold text-brand-strong">Ask Dipper:</span>{" "}
         {question === "" ? (
           <span className="text-fg-3">anything about your numbers</span>
         ) : (

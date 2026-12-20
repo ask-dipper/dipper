@@ -1,5 +1,5 @@
 // The chat in the shell: the top bar's button and ⌘J open and close the popup, which stays
-// open as pages change under it, and ⌘⇧J opens it on a new conversation. Search's "Ask dipper:" row opens it on a new conversation
+// open as pages change under it, and ⌘⇧J opens it on a new conversation. Search's "Ask Dipper:" row opens it on a new conversation
 // with the question sent, and so does Home's ask box. Home's recent conversations open here too.
 // Without chat set up, there is no button and no panel.
 import { useCurrent, useFocusCount } from "../data/current.ts";

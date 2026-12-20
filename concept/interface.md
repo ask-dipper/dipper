@@ -8,14 +8,14 @@ The web app's frame: the top bar, search, the pages people move between, and the
 - **Dipper's frame is fixed.** Each person picks the accent color from tested presets ([settings](settings.md)) and clients pick the chart palette ([themes](themes.md)), but the top bar, layout, and bird mark don't change.
 - **Color only as accents.** The top bar is white. Brand red never appears in charts or number tiles, and "bad" uses a clearer red with an arrow or sign.
 - **Warm words in greetings, empty states, and loading lines.** Answers about numbers stay plain.
-- **One bird per area of the screen:** the logo in the top bar, the "Ask dipper:" row in search, and in the chat either the bird at the pond of an empty chat or the bird under the newest reply, where it dips while working. A page with nothing to show has one too: a page that isn't available, a search that found no app or metric, and an empty app, where it sits at the edge of a small pond. While a page opens, the bird dips above a warm loading line in the center of the available page. The mark is `prototypes/look-and-feel/bird/bird.svg`: 32 px in the top bar, 48 px as the chat avatar, 16 px as the tab icon.
+- **One bird per area of the screen:** the logo in the top bar, the "Ask Dipper:" row in search, and in the chat either the bird at the pond of an empty chat or the bird under the newest reply, where it dips while working. A page with nothing to show has one too: a page that isn't available, a search that found no app or metric, and an empty app, where it sits at the edge of a small pond. While a page opens, the bird dips above a warm loading line in the center of the available page. The mark is `prototypes/look-and-feel/bird/bird.svg`: 32 px in the top bar, 48 px as the chat avatar, 16 px as the tab icon.
 
 ## Top bar
 
 56 px tall, with 32 px controls.
 
 - **Left:** the bird mark, which links to Home, then Home and Apps, then on a hub the hub's name as a plain title and a "⋯" menu ([below](#app-and-hub-pages)). An app's page names the app in its own heading instead. The current page gets accent text and a 2 px underline. When the names won't fit beside search, the links keep their icons, tooltips and screen-reader names.
-- **Center:** the "Ask dipper or search… ⌘K" box ([search](#search)).
+- **Center:** the "Ask Dipper or search… ⌘K" box ([search](#search)).
 - **Right:** Ask, which opens the [chat](chat.md) and lists its conversations, and the avatar.
 - Without the chat, there is no Ask and the box only searches.
 
@@ -23,7 +23,7 @@ The web app's frame: the top bar, search, the pages people move between, and the
 
 One box both asks and jumps, opened by clicking or ⌘K.
 
-- "Ask dipper: …" is always the first row, so asking is always in view. Enter picks the best match when something matches, and the ask row is one ↑ away; with no match, or nothing typed, Enter asks in a new conversation. Without the chat, the row is hidden and Enter opens the first match.
+- "Ask Dipper: …" is always the first row, so asking is always in view. Enter picks the best match when something matches, and the ask row is one ↑ away; with no match, or nothing typed, Enter asks in a new conversation. Without the chat, the row is hidden and Enter opens the first match.
 - Below it: pinned and recent apps, then matching apps, hubs, and metrics with their one-line definitions, each app and hub with its [icon and color](apps.md#icon-and-color), then actions such as "Open settings," which go to the same addresses as the agent's `view.open` ([commands](commands.md)). The arrow keys reach them, and each row shows its key hint.
 - Matching covers app, hub, component, and metric titles and aliases, allows one typo, and runs in the browser with `cmdk`, the same scorer the chat's metric menu uses ([chat](chat.md#metric-names-while-typing)).
 - An action with questions, such as a skill with [inputs](skills.md#inputs), asks them in the box before it runs: one at a time under the action's title, each answered with Enter. A required question waits for an answer, Enter skips an optional one, and the last Enter runs the action. Escape closes the box without running it; there is no step back to the list.
