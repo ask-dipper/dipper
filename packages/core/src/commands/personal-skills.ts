@@ -63,21 +63,21 @@ export const personalSkillCommands = [
   ),
   writeSkill(
     "skill.share",
-    "Shares your live personal method and shared notes with the chosen people or groups. Use workspace false and empty lists to revoke.",
+    "Shares your live personal method with the chosen people or groups. Use workspace false and empty lists to revoke.",
     Share,
     SkillDetail,
     sharePersonal,
   ),
   writeSkill(
     "skill.delete",
-    "Deletes a personal skill you own and its exclusive notes. Independent copies remain.",
+    "Deletes a personal skill you own. Independent copies remain.",
     Versioned,
     ItemKey,
     deletePersonal,
   ),
   writeSkill(
     "skill.copy",
-    "Copies an accessible method and inputs privately, without files, notes, readers, checks or future changes.",
+    "Copies an accessible method and inputs privately, without files, readers, checks or future changes.",
     CopySkill,
     SkillDetail,
     createPersonal,
@@ -114,7 +114,7 @@ export const personalSkillCommands = [
     ...review,
     name: "skill.review",
     description:
-      "Approves a submitted method for the entire workspace or declines it. Review the method first. Shared notes follow the method. Admins and developers only.",
+      "Approves a submitted method for the entire workspace or declines it. Review the method first. Admins and developers only.",
     input: ReviewSkill,
     output: ItemKey,
     effects: "write",

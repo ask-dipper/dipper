@@ -128,7 +128,7 @@ const SAVING: Rule = {
   set: "skills",
   lines: [
     `Saving a skill privately is open to everyone. Only admins and developers manage workspace skill files.`,
-    `- Save a skill privately with skill.create. Agree on its name, when to use it, steps and intended audience first. Use the method, not results. Inspect the latest version with skill.inspect for edits, copies and sharing. Show changes and affected readers before skill.edit, skill.share or skill.switch. A personal skill belongs to its author. Only skill.request followed by skill.review can move it to the workspace. Explain the reviewer audience, method and shared notes before submission or approval. A skill.copy is private and independent.`,
+    `- Save a skill privately with skill.create. Agree on its name, when to use it, steps and intended audience first. Use the method, not results. Inspect the latest version with skill.inspect for edits, copies and sharing. Show changes and affected readers before skill.edit, skill.share or skill.switch. A personal skill belongs to its author. Only skill.request followed by skill.review can move it to the workspace. Explain the reviewer audience and method before submission or approval. A skill.copy is private and independent.`,
     `- Only when explicitly asked to publish a brand skill file, write a SKILL.md from the steps you took that worked: the metrics, commands, and order, never the numbers they returned. Check it with skill.preview, show the person the whole file, and publish it with skill.publish in the same turn: Dipper always asks them first, and their Allow is their yes.`,
   ],
 };

@@ -69,7 +69,7 @@ function RemoveDialog({ app, onClose, returnFocusTo }: DialogProps): ReactNode {
   return (
     <ActionDialog
       title={`Delete ${app.title}?`}
-      description="This removes the app and its exclusive notes. Notes referenced elsewhere move to standalone Context with the same access and a review flag. Git keeps the app file."
+      description="This removes the app. Git keeps the app file."
       submit={{ label: "Delete app", busy: "Deleting…" }}
       destructive
       onSubmit={async () => {

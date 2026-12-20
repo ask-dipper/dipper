@@ -42,7 +42,7 @@ export async function reviewSkill(ctx: Context, input: ReviewSkill): Promise<{ i
       await checkPublication(ctx, name, text, true, true);
       return { text, message: `Approve workspace skill ${name}`, result: undefined };
     });
-    // An approved skill lives in the repository. Its identity and attached notes stay in place.
+    // An approved skill lives in the repository.
     changeLibrary(ctx, (db) => {
       personalSkills.remove(db, id);
     });

@@ -26,7 +26,7 @@ a skill an official workspace method needs approval from an admin or developer.
    The skill starts private.
 3. Type `/` in chat and pick the skill to try it with your access.
 4. Ask Dipper to share the skill with specific people or groups. Check the
-   audience before confirming. They get the method and its shared notes.
+   audience before confirming. They get the method.
 5. For workspace approval, ask Dipper to submit the skill for review. Give the
    skill ID to an admin or developer so they can ask Dipper to review it.
    You can withdraw a pending request. Editing the skill also withdraws it.
@@ -46,7 +46,7 @@ files. Admins and developers manage it from then on.
 ## Troubleshooting
 
 - **You want to change a skill you don’t own.** Ask Dipper to make a private
-  copy. You get the method and its questions. Files, access, notes, approval
+  copy. You get the method and its questions. Files, access, approval
   and future edits stay with the original.
 - **You don’t want a built-in skill.** An admin or developer can switch it off
   for the workspace.

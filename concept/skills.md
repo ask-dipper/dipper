@@ -60,7 +60,7 @@ Anyone can write a personal skill in chat. Admins and developers manage publishe
 
 - Admins and developers write, change, and remove workspace skills from the chat or the CLI, and publish with no approval (`skill.list`, `skill.get`, `skill.preview`, `skill.publish`, `skill.remove`). Each change commits like a publish.
 - Every published skill is shared with everyone its `access` allows.
-- A personal skill starts private. Its owner can share the live method with people and groups. They run it with their own access. A private copy starts without the original’s audience, notes, files or future changes.
+- A personal skill starts private. Its owner can share the live method with people and groups. They run it with their own access. A private copy starts without the original’s audience, files or future changes.
 - The owner can submit a personal skill for workspace approval. An admin or developer reviews the submitted version before it becomes a workspace skill.
 - An answer doesn't announce the skill it used. Reading a skill's steps is a step under "View activity," so an answer that doesn't match an app can be traced to the skill.
 - After a conversation that went well, an admin or developer can ask the agent to "save this as a skill." The agent drafts the file from the steps it took, and they review and publish it.

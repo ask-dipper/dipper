@@ -70,7 +70,7 @@ function shareWording(input: unknown): Wording | undefined {
   }
   return {
     question: "Change who can use this skill?",
-    allowing: `${String(data.get("id"))}\n${audienceText(sharing)} · Includes shared notes. No data access is granted.`,
+    allowing: `${String(data.get("id"))}\n${audienceText(sharing)} · No data access is granted.`,
   };
 }
 
