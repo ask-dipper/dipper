@@ -56,10 +56,5 @@ export interface Lookups {
     signal?: AbortSignal,
   ) => Promise<LoadRun>;
   /** The run as it stands with its metadata entry, or undefined when Dagster has no such run. */
-  readonly read: (
-    run: string,
-    entry: string,
-    signal?: AbortSignal,
-    job?: NonLoadJob,
-  ) => Promise<Looked | undefined>;
+  readonly read: (run: string, entry: string, signal?: AbortSignal) => Promise<Looked | undefined>;
 }

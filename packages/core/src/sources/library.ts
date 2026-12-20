@@ -33,7 +33,6 @@ export type Staging = Static<typeof Staging>;
 /** The parts of contract.json Dipper reads. Pipelines may add more. */
 const Contract = Type.Object({
   staging: Type.Optional(Staging),
-  bigquery_estimate: Type.Optional(Type.Unknown()),
   ducklake_relocation: Type.Optional(Type.Unknown()),
   client_yaml: Type.Object({
     cadences: Type.Array(Type.String()),
@@ -114,8 +113,6 @@ export interface SourceSetup {
   readonly contract: string;
   /** Pipelines' settings folder, as this machine sees it. */
   readonly settingsDir: string;
-  /** The pinned toolkit advertises the full estimate job when Dipper starts. */
-  readonly estimates?: boolean;
   /** Pipelines advertises its two confirmed lake preparation jobs. */
   readonly lakeMoves?: boolean;
 }
@@ -206,23 +203,6 @@ function parseContract(text: string): Contract {
   return value;
 }
 
-const EstimateInput = Type.Object({ type: Type.Literal("String"), required: Type.Literal(true) });
-const EstimateJob = Type.Object({
-  name: Type.Literal("bigquery_estimate"),
-  tag: Type.Object({ "analytics/startable": Type.Literal("true") }),
-  settings: Type.Object({
-    estimate: Type.Object({
-      connection: EstimateInput,
-      table: EstimateInput,
-      start: EstimateInput,
-      end: EstimateInput,
-    }),
-  }),
-  metadata: Type.Array(Type.String()),
-  estimate: Type.Array(Type.String()),
-  scan: Type.Array(Type.String()),
-});
-
 const Relocation = Type.Object({
   move_job: Type.Literal("lake_move"),
   rollback_job: Type.Literal("lake_rollback"),
@@ -237,33 +217,13 @@ export async function canMoveLake(setup: SourceSetup): Promise<boolean> {
 
 /** Read once at startup for the synchronous catalog. An unavailable toolkit
  * must not prevent Dipper starting. Dispatch checks the current file again. */
-export function toolkitFeatures(
-  path: string,
-): Required<Pick<SourceSetup, "estimates" | "lakeMoves">> {
+export function toolkitFeatures(path: string): { lakeMoves: boolean } {
   try {
     const contract = parseContract(readFileSync(path, "utf8"));
-    return {
-      estimates: supportsEstimates(contract),
-      lakeMoves: Value.Check(Relocation, contract.ducklake_relocation),
-    };
+    return { lakeMoves: Value.Check(Relocation, contract.ducklake_relocation) };
   } catch {
-    return { estimates: false, lakeMoves: false };
+    return { lakeMoves: false };
   }
-}
-
-export async function canEstimate(setup: SourceSetup): Promise<boolean> {
-  return supportsEstimates(await readContract(setup));
-}
-
-function supportsEstimates({ bigquery_estimate: capability }: Contract): boolean {
-  return (
-    Value.Check(EstimateJob, capability) &&
-    capability.metadata.includes("estimate") &&
-    ["connection", "table", "read", "start", "end", "time_zone", "data", "keys"].every((name) =>
-      capability.estimate.includes(name),
-    ) &&
-    ["bytes", "accuracy"].every((name) => capability.scan.includes(name))
-  );
 }
 
 /** Only older contracts need source job templates to identify untagged loads. */

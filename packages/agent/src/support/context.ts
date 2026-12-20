@@ -18,7 +18,6 @@ interface Remote extends Pick<
 > {
   readonly weekStart?: Weekday;
   readonly workspace: Workspace;
-  readonly workspaceEstimates: boolean;
   readonly workspaceDagster: boolean;
   readonly workspaceLakeMoves: boolean;
   readonly workspaceSandbox: boolean;
@@ -34,7 +33,6 @@ const Profile = Type.Object({
   timezone: Type.String(),
   weekStart: Type.Optional(Weekday),
   web: Type.Boolean(),
-  estimates: Type.Optional(Type.Boolean()),
   dagster: Type.Optional(Type.Boolean()),
   sandbox: Type.Optional(Type.Boolean()),
   lakeMoves: Type.Optional(Type.Boolean()),
@@ -52,7 +50,6 @@ async function remoteContext(workspace: Workspace, email: string): Promise<Remot
   const { role, admin, support, groups, timezone, web } = value;
   return {
     workspace,
-    workspaceEstimates: value.estimates === true,
     workspaceDagster: value.dagster === true,
     workspaceSandbox: value.sandbox !== false,
     workspaceLakeMoves: value.lakeMoves === true,
