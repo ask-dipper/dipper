@@ -8,8 +8,8 @@ import { cn } from "../../vendor/shadcn/utils.ts";
 import type { Api } from "../api.ts";
 import { useLoad } from "../data/load.ts";
 import { navigate } from "../navigation/router.tsx";
-import { CardError } from "../states/tile-states.tsx";
 import { ActionApprovalDialog } from "./action-approval-dialog.tsx";
+import { AppError } from "./app-error.tsx";
 import { dispatchBridgeCall, SandboxErrorEvent, SandboxRequest, type BridgeApi } from "./bridge.ts";
 
 export type SandboxApi = BridgeApi & Pick<Api, "bundleCustomApp">;
@@ -195,12 +195,15 @@ function useActionConfirmation(): {
   return { preview: pending?.preview ?? null, confirm, finish };
 }
 
-function FrameError({ message }: { readonly message: string }): ReactNode {
-  return (
-    <div role="alert" className="border-b bg-warning-bg px-4 py-2 text-[13px] text-foreground">
-      Custom app error: {message}
-    </div>
-  );
+/** The error the app reported, and a reload that starts its frame again from the top. */
+function useRuntimeError() {
+  const [message, setMessage] = useState<string>();
+  const [reloads, setReloads] = useState(0);
+  const reload = useCallback(() => {
+    setMessage(undefined);
+    setReloads((count) => count + 1);
+  }, []);
+  return { message, report: setMessage, reloads, reload };
 }
 
 function SandboxFrameInner({
@@ -213,7 +216,7 @@ function SandboxFrameInner({
   capture = false,
 }: Omit<SandboxFrameProps, "versionKey">): ReactNode {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
-  const [runtimeError, setRuntimeError] = useState<string>();
+  const runtime = useRuntimeError();
   const action = useActionConfirmation();
   const load = useLoad(
     useCallback(async () => api.bundleCustomApp(appId, isDraft), [api, appId, isDraft]),
@@ -227,7 +230,7 @@ function SandboxFrameInner({
     isDraft,
     api,
     onNavigate,
-    onRuntimeError: setRuntimeError,
+    onRuntimeError: runtime.report,
     onConfirmAction: action.confirm,
   });
 
@@ -236,27 +239,26 @@ function SandboxFrameInner({
   }
   if (load.state === "failed") {
     return (
-      <div data-ready={capture ? "" : undefined} className="p-6">
-        <CardError
-          message={load.message}
-          onRetry={load.retry}
-          heading="Couldn’t build the custom app."
-        />
+      <div data-ready={capture ? "" : undefined} className={cn("flex min-h-0 flex-1", className)}>
+        <AppError title={title} kind="build" message={load.message} onRetry={load.retry} />
       </div>
     );
   }
   const { frameUrl } = load.value;
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col", className)}>
-      {runtimeError === undefined ? null : <FrameError message={runtimeError} />}
+      {runtime.message === undefined ? null : (
+        <AppError title={title} kind="runtime" message={runtime.message} onRetry={runtime.reload} />
+      )}
       <iframe
         ref={frameRef}
         onLoad={onFrameLoad}
         data-ready={picture.ready}
-        key={load.value.hash}
+        key={`${load.value.hash}:${String(runtime.reloads)}`}
         title={title}
         sandbox="allow-scripts"
         {...(frameUrl === undefined ? { srcDoc: load.value.html } : { src: frameUrl })}
+        hidden={runtime.message !== undefined}
         className="min-h-0 w-full flex-1 border-0 bg-background"
       />
       <ActionApprovalDialog preview={action.preview} onDecision={action.finish} />

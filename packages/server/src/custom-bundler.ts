@@ -121,15 +121,8 @@ class DipperErrorBoundary extends Component {
     window.parent.postMessage({ type: "dipper:error", message }, "*");
   }
   render() {
-    if (this.state.error) {
-      const msg = this.state.error instanceof Error ? this.state.error.message : String(this.state.error);
-      return (
-        <div style={{ padding: 24, fontFamily: "system-ui, sans-serif", color: "#991b1b" }}>
-          <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>Custom app runtime error</h2>
-          <pre style={{ whiteSpace: "pre-wrap", fontSize: 13 }}>{msg}</pre>
-        </div>
-      );
-    }
+    // The host draws the error over the frame, with a copy button and a way to send it to Dipper.
+    if (this.state.error) return null;
     return this.props.children;
   }
 }

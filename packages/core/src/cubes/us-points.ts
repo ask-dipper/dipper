@@ -33,18 +33,33 @@ function numberField(warehouse: Warehouse, column: string) {
   return warehouse === "snowflake" ? `TRY_TO_DOUBLE(${field})` : `TRY_CAST(${field} AS DOUBLE)`;
 }
 
+// Keep Snowflake and already-installed coordinate wrappers byte-for-byte
+// stable. The caller checks the complete SQL before sharing an existing lookup.
+const originalBand = `p.dipper_country='US'
+      AND FLOOR(p.dipper_lat*64)=FLOOR(s.band*64/s.steps)
+      AND FLOOR(p.dipper_lat*s.steps)=s.band`;
+
+// Every condition must compare a point expression to a span expression for
+// DuckDB to hash on the coarse band. A non-US point has no join key. The
+// half-open interval is exact: steps is always a power of two (64 to 512).
+const duckBand = `CASE WHEN p.dipper_country='US' THEN FLOOR(p.dipper_lat*64) END=FLOOR(s.band*64/s.steps)
+      AND p.dipper_lat >= s.band/s.steps AND p.dipper_lat < (s.band+1)/s.steps`;
+
 export function pointSql(
   warehouse: Warehouse,
   from: string,
   location: Pair,
   nation: string,
+  installedSql?: string,
 ): string {
   const { latitude, longitude } = location;
   const field = (column: string) =>
     `f.${quotedName(warehouse === "snowflake" ? column.toUpperCase() : column)}`;
   const missing = (column: string) => `NULLIF(TRIM(CAST(${field(column)} AS VARCHAR)), '') IS NULL`;
-  // All steps are multiples of 64. The coarse band is an equality key; the
-  // exact band and longitude checks cannot match two disjoint rectangles.
+  const band =
+    warehouse === "snowflake" || installedSql?.includes(originalBand) === true
+      ? originalBand
+      : duckBand;
   return `WITH ${interiors(warehouse)},
   dipper_points AS (
     SELECT f.*, ${nation} AS dipper_country,
@@ -62,9 +77,7 @@ export function pointSql(
         WHEN dipper_lat IS NULL OR dipper_lng IS NULL OR NOT (dipper_lat BETWEEN -90 AND 90 AND dipper_lng BETWEEN -180 AND 180) THEN 'Invalid coordinates'
         WHEN s.fips IS NULL THEN 'Unmatched'
         ELSE 'Coordinates' END AS dipper_county_match
-    FROM dipper_points p LEFT JOIN dipper_spans s ON p.dipper_country='US'
-      AND FLOOR(p.dipper_lat*64)=FLOOR(s.band*64/s.steps)
-      AND FLOOR(p.dipper_lat*s.steps)=s.band
+    FROM dipper_points p LEFT JOIN dipper_spans s ON ${band}
       AND p.dipper_lng*2000 BETWEEN s.x_min AND s.x_max
   )
   SELECT *, dipper_county_match AS dipper_state_match,
