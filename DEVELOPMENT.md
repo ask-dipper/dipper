@@ -163,7 +163,7 @@ The proxy must pass the request's `Host` header through unchanged, so the server
 hostname. Dipper serves a page only when its `Origin` and the `Host` it calls name the same
 configured address, and refuses a page at the public address whose requests arrive with the
 listener's `Host`. Cloudflare Tunnel, Tailscale Funnel and Caddy keep `Host` by default. nginx
-needs `proxy_set_header Host $host;`. Dipper never reads `X-Forwarded-Host`.
+needs `proxy_set_header Host $http_host;`. Dipper never reads `X-Forwarded-Host`.
 
 The proxy must also replace `X-Forwarded-For` with the client's IP address, not pass through or append
 to the incoming header. Dipper uses that single address for sign-in limits. Without a trusted
