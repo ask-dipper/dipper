@@ -83,6 +83,7 @@ describe("code runs in Docker", () => {
   it("disables the development exception on public and remote servers", () => {
     const hosted = { ...localDocker, DIPPER_PUBLIC_URL: "https://app.example.org" };
     expect(readConfig(hosted).sandbox).toBeUndefined();
+    expect(readConfig({ ...hosted, DIPPER_SANDBOX_ALLOW_NO_RUNTIME: "0" }).sandbox).toBeUndefined();
     expect(
       readConfig({ ...localDocker, DIPPER_WEB_URL: "https://app.example.org" }).sandbox,
     ).toBeUndefined();

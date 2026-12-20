@@ -58,8 +58,9 @@ and the monthly spend ceiling. Use dedicated API keys, never a developer subscri
   changes in Auto mode. Account for its charges separately from the chat ceiling.
 - Chat and queries work without code execution. Leave `DIPPER_SANDBOX_RUNTIME` unset and set
   `DIPPER_SANDBOX_ALLOW_NO_RUNTIME=0` unless you have separately approved and verified an
-  [isolated runtime](new-client.md#isolate-code-runs). Never give the web account access to the
-  stack’s Docker daemon.
+  [isolated runtime](new-client.md#isolate-code-runs). The launcher supplies a default image,
+  but with a public URL and no isolated runtime Dipper disables code runs even with that image.
+  Never give the web account access to the stack’s Docker daemon.
 - Restart only this workspace’s web service. Check that `/api/chat` reports `available: true`
   but `/api/chat/conversations` still refuses anonymous access. As an invited user, check a
   streamed reply and confirm the cost appears in Usage. To disable chat again, restore the
@@ -182,9 +183,11 @@ magic links, tokens, cookies, prompts or data. Check the proxy and tunnel separa
   choose OAuth and **Claude's OAuth client (CIMD)**, not DCR or a pasted key. Follow the
   [connector guide](guide/external-chat.md). As an editor, allow reading only, list the apps,
   and compare one metric with identical dates and filters. A write must be refused, even if
-  visible. Verify revocation of the refresh grant stops both new tokens and reads with the old
-  token. Simply hiding a tool or turning off a connector isn't proof of revocation. Test ChatGPT
-  separately if available. Record untested paths explicitly.
+  visible. Revoke the **current** refresh token of a disposable grant. Verify reads and refresh
+  now fail for it, while the browser session and an independent connection keep working.
+  Don't replay spent tokens from a live grant: the provider's replay protection can end all
+  connections for that person and app. Simply hiding a tool or turning off a connector isn't
+  proof of revocation. Test ChatGPT separately if available. Record untested paths explicitly.
 - Monitor both health routes independently and check discovery and sign-in after upgrades.
   Compare the private listener, proxy and external results. If only the public address fails,
   check the tunnel's connector status, DNS, certificate and edge decisions. Error 1033 means
