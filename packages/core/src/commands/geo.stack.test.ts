@@ -9,7 +9,8 @@ import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";
 import { repoWithModel } from "../test/metric-repo.ts";
 
-it("proposes named state and city joins on a non-order cube without a count or any postal data", async () => {
+// Run each warehouse preview in its own draft with a fresh, count-free source.
+async function officePreview(to: string, us_location?: { state: string; country: string }) {
   const context = await contextFor(readTestStack(), "dev@acme.com", { name: "cli" });
   const repoDir = await repoWithModel();
   const columns = ["office_state", "office_city", "office_country", "revenue"].map((name) => ({
@@ -45,38 +46,38 @@ it("proposes named state and city joins on a non-order cube without a count or a
         member_level: { includes: "*" }
 `,
   );
-  for (const [to, matched] of [
-    ["geo_states", 4],
-    ["geo_cities", 3],
-  ] as const) {
-    const response = await runCommand(
-      "cube.join.preview",
-      { cube: "offices", to },
-      { ...context, repoDir },
-    );
-    if (!response.ok) {
-      throw new Error(response.error.message);
-    }
-    const matchedRows: unknown = expect.arrayContaining([
-      { count: matched, status: to === "geo_states" ? "State" : "City and state" },
-    ]);
-    expect(response.result).toMatchObject({
-      suggested: { state: "office_state", country: "office_country" },
-      coverage: matchedRows,
-    });
-  }
-  const explicit = await runCommand(
+  const response = await runCommand(
     "cube.join.preview",
-    {
-      cube: "offices",
-      to: "geo_states",
-      us_location: { state: "region", country: "office_country" },
-    },
+    { cube: "offices", to, ...(us_location ? { us_location } : {}) },
     { ...context, repoDir },
   );
-  expect(explicit.ok).toBe(true);
+  if (!response.ok) {
+    throw new Error(response.error.message);
+  }
   expect(await readFile(join(repoDir, "model/cubes/offices.yml"), "utf8")).not.toContain("dipper_");
+  return response.result;
+}
+
+for (const [to, status, count] of [
+  ["geo_states", "State", 4],
+  ["geo_cities", "City and state", 3],
+] as const) {
+  it(`proposes a join to ${to} without a count or postal data`, async () => {
+    const result = await officePreview(to);
+    const coverage: unknown = expect.arrayContaining([{ status, count }]);
+    expect(result).toMatchObject({
+      suggested: { state: "office_state", country: "office_country" },
+      coverage,
+    });
+  });
+}
+
+it("previews a state join using a dimension alias", async () => {
+  const result = await officePreview("geo_states", { state: "region", country: "office_country" });
+  const coverage: unknown = expect.arrayContaining([{ status: "State", count: 4 }]);
+  expect(result).toMatchObject({ coverage });
 });
+
 it("checks both geographic levels against the warehouse before installing them", async () => {
   const context = await contextFor(readTestStack(), "dev@acme.com", { name: "cli" });
   const repoDir = await repoWithModel();
