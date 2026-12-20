@@ -34,13 +34,16 @@ create a second app to make a small change to an existing one.
    For a sketch that appears one tile at a time, send one `app.edit` call per tile. Without at,
    a tile takes the first free place at its usual size: 4 columns by 8 rows for a plain KPI,
    12 by 22 for a chart or table. For a custom row, set at on each component.add op,
-   alongside component. Count columns and rows from zero. Before designing a driver tree,
+   alongside component. Count columns and rows from zero. Left at their usual size, charts
+   stack at full width: set at to pair them as the checklist's layout rows describe. Before designing a driver tree,
    use `guide.get` with name build-a-driver-tree. For filter connections or segment
    controls use name work-with-filters.
 8. Read what came back. Each change returns check, with each component's state. Fix a failed
    component with a component.update op, or take the change back with `app.draft.undo`, and
    check again with `app.check`: { "app": "the-app-id", "draft": true }. Review each component's
-   warnings. Fix raw labels, excessive precision and inconsistent formats. Verify missing units
+   warnings. Fix raw labels, excessive precision and inconsistent formats. Fix layout warnings
+   on tiles you placed: stacked full-width charts, uneven neighbours and a heading with nothing
+   under it. Keep a layout the person asked for or arranged by hand, and say what you left. Verify missing units
    against the metric or SQL before setting formats: a ratio isn't always a percent. Keep deliberate
    differences the person requested. Read the draft with
    `app.draft.get`: { "app": "the-app-id" }. Its problems must be empty, and keep its version.
@@ -111,10 +114,21 @@ private values into the prompt; app readers see it.
   the table of items needing action. Omit tiles that don't help the decision.
 - **Is each section easy to find?** When the question changes, add a section component with
   a short heading like “Revenue by channel”. It draws a full-width divider. Keep related tiles
-  together and skip the divider when the whole app answers one question.
+  together and skip the divider when the whole app answers one question. Place a heading
+  above the tiles it names, never under them: add its op before theirs, or set at. Don't head
+  the opening row of KPIs: “Headline KPIs” over four numbers says nothing. A heading and a
+  title must name what the tile shows. A chart of ad spend alone isn't “Revenue and ad spend”.
 - **Does each row use the space well?** Aim for 12 columns: three KPIs at 4 each, four at 3,
   two equal charts at 6 each, or an 8-column trend beside a 4-column ranking. Align tops and
   heights. Widen a crowded chart rather than adding a filler tile or squeezing its labels.
+  Give the main trend the full width, then pair the secondary charts beneath it at 6 columns
+  and the same h. Don't stack three full-width charts: a week of daily points doesn't need
+  12 columns each. A narrow window stacks a pair by itself, so don't lay out for a phone.
+- **Does the page fit a glance?** A founder's brief, for example: four KPIs at 3 columns each
+  in the top row; daily revenue and gross profit together on one full-width line chart;
+  platform spend and customer mix side by side at 6 columns and equal height; then product
+  changes as a full-width table. No heading over the KPIs, and one only where the question
+  changes. A reader should reach the last chart without scrolling past filler.
 - **Does the chart fit the question?** For a difficult choice read `guide.get` with
   name choose-a-visualisation. Use a line for change over time, bars from zero for
   comparing categories or discrete totals, and a table for exact values. Sort rankings by

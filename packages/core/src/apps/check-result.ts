@@ -62,7 +62,7 @@ const Drawn = Type.Object(
     warnings: Type.Optional(
       Type.Array(Type.String(), {
         description:
-          "Presentation issues to review before sharing. They do not stop the component drawing.",
+          "Presentation and layout issues to review before sharing, such as a raw label, charts stacked where two would pair, or a heading with no card under it. They do not stop the component drawing.",
       }),
     ),
     problem: Type.Optional(Type.String({ description: "Why it failed, and what would fix it." })),
