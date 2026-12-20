@@ -25,6 +25,8 @@ const SAM = { email: "sam@acme.com", scope: "read", via: "app" } as const;
 const reads = async (started: Started, token: string) =>
   started.signIn.mcpPersonOf(`Bearer ${token}`);
 
+const DAY = 24 * 60 * 60;
+
 /** Moves the clock on. */
 function later(seconds: number): void {
   setSystemTime(new Date(Date.now() + seconds * 1000));
@@ -235,5 +237,18 @@ describe("a connection nobody revoked", () => {
 
     expect(await reads(started, second.token)).toBeUndefined();
     expect((await refreshToken(started, second.refresh)).status).toBe(400);
+  });
+
+  it("stands when a spent refresh token is sent again after it expired", async () => {
+    const started = await startWithApp();
+    const first = await connect(started);
+    later(20 * DAY);
+    const second = await refreshed(started, first.refresh);
+    later(11 * DAY);
+
+    expect((await refreshToken(started, first.refresh)).status).toBe(400);
+
+    const third = await refreshed(started, second.refresh);
+    expect(await reads(started, third.token)).toEqual(SAM);
   });
 });

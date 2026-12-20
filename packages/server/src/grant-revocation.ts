@@ -31,6 +31,7 @@ const RefreshRow = Type.Object({
   authorizationCodeId: Type.String({ minLength: 1 }),
   clientId: Type.String(),
   revoked: Type.Optional(Type.Unknown()),
+  expiresAt: Type.Optional(Type.Unknown()),
   rotationReplayExpiresAt: Type.Optional(Type.Unknown()),
 });
 
@@ -41,6 +42,8 @@ interface Held {
   readonly clientId: string;
   /** Whether the token was already traded for a new one, or revoked. */
   readonly used: boolean;
+  /** Whether the token is past its 30 days, when Better Auth refuses it and does no more. */
+  readonly expired: boolean;
   /** Whether Better Auth still answers a retry of that trade, for half a minute after it. */
   readonly retrying: boolean;
 }
@@ -54,12 +57,14 @@ async function refreshTokenHeld(adapter: Adapter, token: string): Promise<Held |
   if (!Value.Check(RefreshRow, row)) {
     return undefined;
   }
+  const now = Date.now();
   const retryUntil = row.rotationReplayExpiresAt;
   return {
     grant: row.authorizationCodeId,
     clientId: row.clientId,
     used: row.revoked !== null && row.revoked !== undefined,
-    retrying: retryUntil instanceof Date && retryUntil.getTime() >= Date.now(),
+    expired: row.expiresAt instanceof Date && row.expiresAt.getTime() < now,
+    retrying: retryUntil instanceof Date && retryUntil.getTime() >= now,
   };
 }
 
@@ -128,8 +133,8 @@ async function giveUp(adapter: Adapter, body: unknown): Promise<boolean> {
 
 /**
  * An app trades a refresh token for new tokens. Refuses a revoked connection, before Better Auth
- * can answer a retry with the tokens it gave out last. A used token, past its retry, is taken for
- * stolen: end its connection, and leave the person's other connections with the app standing,
+ * can answer a retry with the tokens it gave out last. A used token, past its retry and not yet
+ * expired, is taken for stolen: end its connection, and leave the person's other connections with the app standing,
  * which Better Auth would end too.
  */
 async function checkRefresh(adapter: Adapter, body: unknown): Promise<void> {
@@ -143,7 +148,7 @@ async function checkRefresh(adapter: Adapter, body: unknown): Promise<void> {
   if (await isRevoked(adapter, held.grant)) {
     throw refused();
   }
-  if (held.used && !held.retrying) {
+  if (held.used && !held.retrying && !held.expired) {
     await revoke(adapter, held.grant);
     throw refused();
   }
