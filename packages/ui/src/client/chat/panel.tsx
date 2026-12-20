@@ -71,7 +71,7 @@ import {
 import type { ChatController } from "./use-chat.ts";
 import { WaitingLine } from "./waiting.tsx";
 import { useDocks, useWidth } from "./width.tsx";
-import { ResizeHandle } from "./resize-handle.tsx";
+import { ResizeCorner, ResizeHandle } from "./resize-handle.tsx";
 import { starterLabel } from "./skills.ts";
 
 // Keep the chart renderers out of the shell until the conversation shows a visual answer.
@@ -720,6 +720,7 @@ function useEdges(
       <>
         <ResizeHandle {...handle} />
         <ResizeHandle {...height.handle} />
+        <ResizeCorner width={handle} height={height.handle} />
         <MoveChat panel={panel} onMoved={height.measure} />
       </>
     ),

@@ -8,7 +8,11 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
-- Chat now shows when Dipper is retrying an interrupted reply. It only reports a failure if the reply cannot be completed, and leaves unfinished attempts and tool calls that never ran out of the conversation. Upgrade step: none.
+- Chat shows when Dipper is retrying an interrupted reply and only reports an error if it can’t finish. Unfinished attempts and tool calls that never ran no longer appear in the conversation. Upgrade step: none.
+
+- The chat popup resizes from its top left corner: drag it to change the width and the height in one move, and double-click it to reset both. The grip on the popup's left edge now shows only on hover, on keyboard focus, or during a drag, like the corner. Upgrade step: none.
+
+- The chat's approval menu shows each mode's icon beside its name, the same shield the header shows while that mode is on. Upgrade step: none.
 
 - Custom apps over external MCP: enabled `view.screenshot` (returning an MCP image block when `DIPPER_WEB_URL` is set, and attached automatically to `app.custom.create` and `app.custom.edit` drafts); documented the `@dipper/app-sdk` virtual module, table schemas, Python contract, and curated catalog in `docs/guide/custom-app-sdk.md` and `build-a-custom-app`, aligned `radix-ui` in static checks, and updated the starter template to use `@dipper/app-sdk`; allowed fixed `timeDimension.dateRange` values (relative phrases like `"last 12 months"`, `DateRangeValue` objects, or `[start, end]` tuples) on Cube datasets without requiring a `$input`; added incremental `patches` to `app.custom.edit` and raised the `/mcp` JSON body limit to 2 MB; routed `app.draft.get`, `app.publish`, and `app.discard` consistently across custom apps and spreadsheets (returning `not_found` when no draft is open) with clearer app-kind descriptions on top-level MCP tools; and improved draft version conflict messages to distinguish closed drafts (prompting `version: 0` or omit), already-open drafts, and stale versions. Upgrade step: none.
 
@@ -27,6 +31,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - MCP Apps `query` views now render two-unit results as dual-axis line charts (over time) or combo charts (over a category), with percent placed on the right axis, and fall back to tables for three or more unit styles. `app.check` warns when a single chart axis mixes unit styles. Acme's `sales.refund_rate` drops the misleading `return rate` alias in favor of an `agent_note`. Upgrade step: none.
 
 - Totals, trends and other queries that don't use geography skip automatic US location matching. Maps and coverage still share one lookup. Upgrade step: restart Cube with the updated Dipper stack. Existing generated joins need no model edits.
+
+- A dashboard Dipper builds in chat is easier to scan. Dipper keeps the main trend wide, pairs secondary charts side by side at equal height, puts a heading above the cards it names and leaves out a heading that adds nothing. `app.check` now also warns about three or more full-width charts stacked in a row, neighbouring charts of different heights, and a heading with no card under it. The warnings are advice: existing dashboards and layouts you arranged yourself don't change. Upgrade step: none.
 
 - New DuckDB coordinate joins narrow the search by latitude before checking county boundaries, speeding up queries even when the dashboard doesn't group by area. Upgrade step: none. Existing joins keep their original SQL.
 
