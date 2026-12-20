@@ -92,14 +92,20 @@ export function QueryView({
   );
 }
 
-/** The bird in the card's corner. Its words show on hover, and screen readers always read them. */
+/**
+ * The bird in the card's corner. Only the bird is the hover target; its words show to its left
+ * while it is hovered, and screen readers always read them. The row is reversed so the words can
+ * follow the bird in the markup, as a peer that reacts to its hover.
+ */
 function Signature(): ReactNode {
   return (
-    <footer className="group/bird flex items-center justify-end gap-1.5">
-      <span className="text-xs text-fg-2 opacity-0 transition-opacity group-hover/bird:opacity-100">
+    <footer className="flex flex-row-reverse items-center gap-1.5">
+      <span className="group/bird peer flex">
+        <Bird size={16} blinksOnHover />
+      </span>
+      <span className="text-xs text-fg-2 opacity-0 transition-opacity peer-hover:opacity-100">
         Made with Dipper
       </span>
-      <Bird size={16} blinksOnHover />
     </footer>
   );
 }
