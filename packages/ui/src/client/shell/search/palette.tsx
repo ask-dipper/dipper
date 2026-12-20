@@ -26,7 +26,7 @@ import { skillActions } from "./skill-actions.ts";
 
 /** What the box says before anything is typed, without the chat and with it. */
 export const SEARCH_PROMPT = "Search apps and metrics…";
-export const ASK_PROMPT = "Ask dipper or search…";
+export const ASK_PROMPT = "Ask Dipper or search…";
 
 const HEADING =
   "p-0 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-[12px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:tracking-wide [&_[cmdk-group-heading]]:text-fg-3 [&_[cmdk-group-heading]]:uppercase";
@@ -96,7 +96,7 @@ function KeyHints({ asking }: { readonly asking: boolean }): ReactNode {
         <Kbd>↓</Kbd> move
       </span>
       <span className="flex items-center gap-1.5">
-        <Kbd>↵</Kbd> {asking ? "ask dipper" : "open"}
+        <Kbd>↵</Kbd> {asking ? "ask Dipper" : "open"}
       </span>
       <span className="flex items-center gap-1.5">
         <Kbd>esc</Kbd> close

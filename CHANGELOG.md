@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- The search box in the top bar reads "Ask Dipper or search…", and the search list and the docs header also write Dipper with a capital. A lint rule, `dipper/capital-dipper`, now fails the check when the web app's text names the product in lowercase. Upgrade step: none.
+
 - Breaking: removed the Context library system (notes, working notes, suggestions, object overviews/references, Context health, the built-in `review-context` skill, and the `/context` and `/context-health` pages). Brand context (`context.md`, `context.get`, and `context.publish`), events, and dynamic app summaries stay unchanged. Upgrade step: remove any scripts or prompts calling the retired `note.*`, `suggestion.*`, or `working.*` commands, and remove `review-context` from `skills.off` in `dipper.config.yaml` if present. Existing Context records in `library.sqlite` (`notes`, `note-links`, `broken-links`, `suggestions`, `working`, `overview-wording`, `object-changes`) are no longer read and can be deleted while keeping `app-summary` and `personal-skills`.
 
 - Query cards in Claude and ChatGPT show a small Dipper bird in their bottom right corner. Hovering it makes the bird blink and shows "Made with Dipper". Upgrade step: none.

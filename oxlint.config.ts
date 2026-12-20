@@ -477,6 +477,16 @@ export default defineConfig({
       rules: { ...REACT_HOOKS, "react/purity": "off" },
     },
     {
+      // The web app's own words, where the product is always "Dipper". Elsewhere `dipper` is as
+      // often the command, and a test may name a thing in code.
+      files: ["packages/ui/src/**/*.{ts,tsx}"],
+      rules: { "dipper/capital-dipper": "error" },
+    },
+    {
+      files: ["packages/ui/src/**/*.test.{ts,tsx}"],
+      rules: { "dipper/capital-dipper": "off" },
+    },
+    {
       files: ["packages/cli/src/**/*.ts", "scripts/**/*.ts"],
       rules: { "no-console": "off", "no-restricted-properties": ["error", NO_ENV] },
     },

@@ -20,9 +20,50 @@ function forbid(selector: string, message: string): Rule {
 const ID_REFERENCE =
   "^(htmlFor|aria-labelledby|aria-describedby|aria-controls|aria-owns|aria-activedescendant)$";
 
+/** The product's name as a word of its own, without its capital, and not a key in printed code. */
+const LOWERCASE_NAME = /(?<![\w@/.:"'`~-])dipper(?![\w/"'`-]|[.:]\w|: \{)/u;
+
+/**
+ * Whether text a person reads names the product without its capital. One word alone is a name in
+ * code, such as an event's type, and a line with a `--` flag is a command, where `dipper` is the
+ * program.
+ */
+function namesProductInLowercase(text: string, alone: boolean): boolean {
+  if (!LOWERCASE_NAME.test(text) || text.includes(" --")) {
+    return false;
+  }
+  return alone || /\s/u.test(text.trim());
+}
+
+// The product is Dipper, with a capital, wherever a person reads its name.
+const capitalDipper = defineRule({
+  meta: { type: "problem" },
+  create(context) {
+    const message = 'Write the product\'s name with a capital: "Dipper".';
+    const check = (node: ESTree.Node, text: unknown, alone: boolean): void => {
+      if (typeof text === "string" && namesProductInLowercase(text, alone)) {
+        context.report({ node, message });
+      }
+    };
+    return {
+      // Search keywords are matched in lowercase and never shown.
+      ":not(Property[key.name='keywords']) > Literal"(node: ESTree.StringLiteral) {
+        check(node, node.value, false);
+      },
+      TemplateElement(node: ESTree.TemplateElement) {
+        check(node, node.value.cooked, false);
+      },
+      JSXText(node: ESTree.JSXText) {
+        check(node, node.value, true);
+      },
+    };
+  },
+});
+
 export default definePlugin({
   meta: { name: "dipper" },
   rules: {
+    "capital-dipper": capitalDipper,
     // Bun has no test-local expect for snapshots in concurrent tests.
     "no-concurrent-snapshots": forbid(
       "CallExpression[callee.property.name=/^concurrent(If)?$/] " +

@@ -48,7 +48,7 @@ You get a number or a chart, with the dates it covers and an **As of** time that
 tells you how current the data is. [Ask your first question](ask-a-question.md)
 walks you through checking an answer and following up.
 
-To jump anywhere quickly, click **Ask dipper or search…** in the top bar (or
+To jump anywhere quickly, click **Ask Dipper or search…** in the top bar (or
 press **⌘K** / **Ctrl+K**). From one box you can open apps, hubs and metrics,
 run saved skills, or send a question straight to chat. Press **?** on any page
 to see all keyboard shortcuts.

@@ -35,7 +35,7 @@ export const WithName: Story = {
   render: () => (
     <div className="flex items-center gap-2 text-lg font-semibold">
       <Bird />
-      dipper
+      Dipper
     </div>
   ),
 };

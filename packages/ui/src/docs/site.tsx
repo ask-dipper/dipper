@@ -81,7 +81,7 @@ function Header() {
       <div>
         <a className="brand" href={urlFor("welcome")} aria-label="Dipper Docs">
           <Bird size={35} />
-          dipper<span>Docs</span>
+          Dipper<span>Docs</span>
         </a>
         <search hidden>
           <Search size={17} aria-hidden="true" />

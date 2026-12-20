@@ -11,6 +11,7 @@ const RULES = [
   "no-native-date-inputs",
   "no-fixed-element-ids",
   "no-browser-time-zone-dates",
+  "capital-dipper",
 ];
 
 /** The Dipper rules oxlint reports in this code, as rule(line). */
@@ -166,4 +167,38 @@ test("the repo lint rules recognize tests imported from bun:test", async () => {
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
+});
+
+test("reports the product's name written without its capital", async () => {
+  const code = [
+    'const a = "Ask dipper or search…";',
+    "const b = <span>Ask dipper:</span>;",
+    'const c = <span>{asking ? "ask dipper" : "open"}</span>;',
+    "const d = `Ask dipper about ${name}`;",
+    "const e = <a>dipper</a>;",
+    'const f = <input placeholder="Tell dipper what changed." />;',
+  ].join("\n");
+  expect(await reported(code, "code.tsx")).toEqual([
+    "capital-dipper(1)",
+    "capital-dipper(2)",
+    "capital-dipper(3)",
+    "capital-dipper(4)",
+    "capital-dipper(5)",
+    "capital-dipper(6)",
+  ]);
+});
+
+test("accepts Dipper with its capital, and dipper as a name in code or a command", async () => {
+  const code = [
+    'const a = "Ask Dipper or search…";',
+    'const b = { type: "dipper", event: "dipper:request", group: "dipper" };',
+    'import { dipper } from "@dipper/app-sdk";',
+    "const c = `claude mcp add --transport http dipper ${origin}/mcp`;",
+    'const d = "Run dipper --help.";',
+    'const e = { label: "Ask Dipper", keywords: "ask dipper chart table ai" };',
+    'const f = "Files live in ~/.dipper/acme and stack/cube/dipper.js";',
+    "const g = <span>Ask Dipper:</span>;",
+    "const h = `MODULE {\\n  dipper: {\\n    query: fn(1)`;",
+  ].join("\n");
+  expect(await reported(code, "code.tsx")).toEqual([]);
 });
