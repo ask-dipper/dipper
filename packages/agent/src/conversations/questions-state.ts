@@ -212,7 +212,7 @@ function settle(
  */
 function callsOf(open: OpenSet): CommandCall[] {
   const asking = open.calls ?? (open.call === undefined ? [] : [open.call]);
-  return asking.map(({ command, input }) => ({ command, input }));
+  return asking.map((call) => ({ ...call }));
 }
 
 /**

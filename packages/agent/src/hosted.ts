@@ -1,4 +1,10 @@
-import { runCommand, skillsFor, type Context, type RoutineRunner } from "@dipper/core";
+import {
+  feedbackFooter,
+  runCommand,
+  skillsFor,
+  type Context,
+  type RoutineRunner,
+} from "@dipper/core";
 import { keepFiles } from "./attachments/csv-files.ts";
 import { skillBlock } from "./conversations/skill-run.ts";
 import { HOSTED } from "./sections/rules.ts";
@@ -21,13 +27,30 @@ export function hostedBackend(
     routineContext: contextOf,
     offerGapTool: false,
     conversationRemoved: async () => Promise.resolve(),
-    contextOf: async (email) => {
+    contextOf: async (email, _hosts, conversation) => {
       const owner = await contextOf(email);
       return {
         ...owner,
         run: async (name, input, call) => runCommand(name, input, { ...owner, ...call }),
         prompt: () => promptContent(owner),
-        preview: async (name, input, detail) => writePreview(owner, name, input, detail),
+        preview: async (name, input, detail) => {
+          if (
+            name === "feedback.file" &&
+            conversation !== undefined &&
+            owner.issues !== undefined
+          ) {
+            return {
+              title: undefined,
+              summary: [
+                feedbackFooter({ ...owner, origin: { conversation } }),
+                owner.issues.destination,
+              ]
+                .filter(Boolean)
+                .join("\n\n"),
+            };
+          }
+          return writePreview(owner, name, input, detail);
+        },
       };
     },
     keepFiles: async (email, conversation, checked) =>

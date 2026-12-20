@@ -14,6 +14,10 @@ import { ranCommand } from "../command-runtime/run.ts";
 import { labeledText } from "../command-runtime/result-label.ts";
 import type { Ran, RunAllowed } from "../conversations/write-answer.ts";
 
+function matchesFeedback(call: CommandCall, summary: string | undefined): boolean {
+  return call.feedback !== undefined && call.feedback === summary;
+}
+
 /**
  * Runs the call as the conversation's owner, from that conversation, through the registry, so role
  * checks and usage events apply as when the AI model runs a command.
@@ -31,6 +35,18 @@ async function ran(
     return { ok: false, result: labeledText(call.command, `invalid_input: ${missingVersion}`) };
   }
   const owner = await ownerContext(runtime, runtime.harness(), conversationId, BACKGROUND_CONTEXT);
+  if (call.command === "feedback.file") {
+    const current = await owner.preview(call.command, input);
+    if (!matchesFeedback(call, current.summary)) {
+      return {
+        ok: false,
+        result: labeledText(
+          call.command,
+          "Feedback details changed. Ask again for approval before sending.",
+        ),
+      };
+    }
+  }
   const as = { ...owner, origin: { conversation: String(conversationId) } };
   const allowed = { name: call.command, input, as, answered: true };
   const { envelope, result } = await ranCommand(runtime, allowed);

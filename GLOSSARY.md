@@ -45,7 +45,7 @@ A flag on a person, with any role, that lets them manage people, groups, setting
 _Avoid_: admin role
 
 **Support account**:
-My own account in a client's Dipper, a person marked `support: true` in `access.yaml`. The flag allows two things more than the account's role and groups do: filing feedback about Dipper with `feedback.file`, and building what a developer builds in the Cube model, the client's dbt models, and pipes, whatever the account's role. A support account is never an admin.
+My own account in a client's Dipper, a person marked `support: true` in `access.yaml`. The flag allows two things more than the account's role and groups do: filing feedback about Dipper in chat with `feedback.file` (as developers and admins can), and building what a developer builds in the Cube model, the client's dbt models, and pipes, whatever the account's role. A support account is never an admin.
 _Avoid_: super admin, support role, owner
 
 **Group**:

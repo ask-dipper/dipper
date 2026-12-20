@@ -115,14 +115,16 @@ const homeWording: Worded = (input) => {
  * An issue for the Dipper team, as its own text: the person reads the title and the body as they
  * will be sent, not as the call's input.
  */
-const issueWording: Worded = (input) => {
+function issueWording(input: unknown, shown?: WritePreview): Wording {
   const fields = fieldsOf(input);
   const text = [fields.get("title"), fields.get("body")].filter((each) => typeof each === "string");
   return {
     question: "File this issue with the Dipper team?",
-    allowing: [...text, "Goes to Dipper's GitHub."].join("\n\n"),
+    allowing: [...text, shown?.summary, "Goes to the Dipper team’s private GitHub inbox."]
+      .filter(Boolean)
+      .join("\n\n"),
   };
-};
+}
 
 /** Deleting a removed dbt model's leftover table, which can't be undone. */
 const dbtCleanupWording: Worded = (input) => ({
