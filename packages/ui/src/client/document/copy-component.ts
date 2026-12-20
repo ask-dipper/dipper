@@ -163,7 +163,7 @@ function rewriteCubeDataset(
   const dateRange = timeDimension?.dateRange;
   return {
     ...dataset,
-    ...(timeDimension !== undefined && typeof dateRange === "string"
+    ...(timeDimension !== undefined && typeof dateRange === "string" && dateRange.startsWith("$")
       ? { timeDimension: { ...timeDimension, dateRange: rewriteInputRef(dateRange, inputRenames) } }
       : {}),
     ...(filters !== undefined

@@ -15,7 +15,7 @@ import { parse, parseDocument, stringify, type Document } from "yaml";
 import { accessNames, hasRole } from "../../access/access.ts";
 import { readAccessFile } from "../../access/file.ts";
 import type { Context } from "../../command.ts";
-import { isVersion, stale, storeOf, type Stored } from "../../drafts/store.ts";
+import { isVersion, stale, storeOf, versionConflict, type Stored } from "../../drafts/store.ts";
 import { CommandError } from "../../errors.ts";
 import { updatePublishedHomes } from "../../notes/lifecycle.ts";
 import { applyRepoChanges, type FileChange } from "../../repo/change.ts";
@@ -37,7 +37,31 @@ type StoredDraft = Stored<DraftBody>;
 const RESTORE_SETTINGS: readonly string[] = ["id", "owner", "locked", "access", "archived"];
 
 function starterEntry(title: string): string {
-  return `export default function App() {
+  return `import { useEffect, useState } from "react";
+import { dipper } from "@dipper/app-sdk";
+
+interface Viewer {
+  readonly email: string;
+  readonly name: string;
+  readonly role: string;
+}
+
+export default function App() {
+  const [viewer, setViewer] = useState<Viewer | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void dipper.user.current().then(
+      (current) => {
+        if (active) setViewer(current);
+      },
+      () => {},
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <main
       style={{
@@ -64,6 +88,11 @@ function starterEntry(title: string): string {
         <p style={{ margin: 0, fontSize: 14, color: "var(--theme-text-2)" }}>
           Ask Dipper to build your custom interface, datasets, and shared tables.
         </p>
+        {viewer === null ? null : (
+          <p style={{ margin: "12px 0 0", fontSize: 12, color: "var(--theme-text-3)" }}>
+            Signed in as {viewer.name} ({viewer.role})
+          </p>
+        )}
       </section>
     </main>
   );
@@ -121,7 +150,7 @@ async function cubeProblems(context: Context, app: App): Promise<string[]> {
 }
 
 /** True when the app currently has an open custom app draft. */
-export async function hasCustomDraft(context: Context, id: string): Promise<boolean> {
+async function hasCustomDraft(context: Context, id: string): Promise<boolean> {
   const stored = await context.drafts?.get(id);
   return stored?.draft?.custom !== undefined;
 }
@@ -368,6 +397,13 @@ function buildCreatedBody(
   };
 }
 
+interface CustomFilePatchInput {
+  readonly path: string;
+  readonly find: string;
+  readonly replace: string;
+  readonly all?: boolean | undefined;
+}
+
 export interface EditCustomInput {
   readonly app: string;
   readonly version?: number | undefined;
@@ -376,6 +412,7 @@ export interface EditCustomInput {
   readonly capabilities?: CustomCapabilities | undefined;
   readonly datasets?: Readonly<Record<string, Dataset | null>> | undefined;
   readonly files?: Readonly<Record<string, string | null>> | undefined;
+  readonly patches?: readonly CustomFilePatchInput[] | undefined;
 }
 
 function applyDatasetPatch(doc: Document, patch: Readonly<Record<string, Dataset | null>>): void {
@@ -435,6 +472,44 @@ function applyFilePatch(
   return { next, touched: touched.toSorted() };
 }
 
+function replaceInFile(current: string, patch: CustomFilePatchInput): string {
+  const parts = current.split(patch.find);
+  const count = parts.length - 1;
+  if (count === 0) {
+    throw new CommandError(
+      "invalid_input",
+      `Cannot patch ${patch.path}: target text was not found. Read the latest file with app.custom.get.`,
+    );
+  }
+  if (count > 1 && patch.all !== true) {
+    throw new CommandError(
+      "invalid_input",
+      `Cannot patch ${patch.path}: target text matched ${String(count)} times. Include more surrounding context or pass all: true.`,
+    );
+  }
+  return parts.join(patch.replace);
+}
+
+function applyFilePatches(
+  files: Readonly<Record<string, string>>,
+  patches: readonly CustomFilePatchInput[] | undefined,
+): { readonly next: Record<string, string>; readonly touched: CustomFilePath[] } {
+  const next: Record<string, string> = { ...files };
+  const touched = new Set<CustomFilePath>();
+  for (const patch of patches ?? []) {
+    const current = Object.hasOwn(next, patch.path) ? next[patch.path] : undefined;
+    if (current === undefined) {
+      throw new CommandError(
+        "invalid_input",
+        `Cannot patch ${patch.path}: file does not exist in this app.`,
+      );
+    }
+    next[patch.path] = replaceInFile(current, patch);
+    touched.add(patch.path);
+  }
+  return { next, touched: [...touched].toSorted() };
+}
+
 function defaultEditSummary(input: EditCustomInput, touched: readonly string[]): string {
   if (input.summary !== undefined) {
     return input.summary;
@@ -462,7 +537,8 @@ function hasEditPatch(input: EditCustomInput): boolean {
     input.entry !== undefined ||
     input.capabilities !== undefined ||
     input.datasets !== undefined ||
-    (input.files !== undefined && Object.keys(input.files).length > 0)
+    (input.files !== undefined && Object.keys(input.files).length > 0) ||
+    (input.patches !== undefined && input.patches.length > 0)
   );
 }
 
@@ -485,7 +561,10 @@ function buildEditedBody(
   if (checked.app === undefined) {
     throw new CommandError("invalid_input", checked.problems.join(" "));
   }
-  const { next: nextFiles, touched } = applyFilePatch(baseCustom.files, input.files);
+  const fileStep = applyFilePatch(baseCustom.files, input.files);
+  const patchStep = applyFilePatches(fileStep.next, input.patches);
+  const nextFiles = patchStep.next;
+  const touched = [...new Set([...fileStep.touched, ...patchStep.touched])].toSorted();
   const nextCustom: CustomDraft = {
     ...baseCustom,
     appYaml: nextYaml,
@@ -526,7 +605,7 @@ export async function editCustomAppDraft(
   if (!hasEditPatch(input)) {
     throw new CommandError(
       "invalid_input",
-      "Provide at least one change to files, capabilities, datasets, or entry.",
+      "Provide at least one change to files, patches, capabilities, datasets, or entry.",
     );
   }
   const store = storeOf(context.drafts);
@@ -536,7 +615,10 @@ export async function editCustomAppDraft(
     async () => {
       const opened = await openCustom(context, input.app, { change: true });
       if (input.version !== undefined && !isVersion(opened.stored, input.version)) {
-        throw stale(input.app);
+        throw versionConflict(input.app, opened.stored, input.version, {
+          action: "edit",
+          readWith: "app.draft.get",
+        });
       }
       const body = buildEditedBody(context, opened, input, now);
       if ((await store.update(input.app, opened.stored.version, body)) === undefined) {
@@ -710,7 +792,10 @@ export async function publishCustomDraft(
 ): Promise<PublishedApp> {
   const checked = await openCustom(context, id, { change: true });
   if (expected !== undefined && !isVersion(checked.stored, expected)) {
-    throw publishConflict(id);
+    throw versionConflict(id, checked.stored, expected, {
+      action: "publish",
+      readWith: "app.draft.get",
+    });
   }
   const draft = checked.stored.draft;
   if (draft?.custom === undefined) {
@@ -803,11 +888,14 @@ export async function discardCustomDraft(
     context.repoDir,
     async () => {
       const opened = await openCustom(context, id, { change: true });
+      if (expected !== undefined && !isVersion(opened.stored, expected)) {
+        throw versionConflict(id, opened.stored, expected, {
+          action: "discard",
+          readWith: "app.draft.get",
+        });
+      }
       if (opened.stored.draft?.custom === undefined) {
         throw new CommandError("not_found", `${opened.app.title} has no draft.`);
-      }
-      if (expected !== undefined && !isVersion(opened.stored, expected)) {
-        throw stale(id);
       }
       if ((await storeOf(context.drafts).update(id, opened.stored.version, null)) === undefined) {
         throw stale(id);
@@ -908,7 +996,10 @@ export async function restoreCustomVersion(
     async () => {
       const current = await openCustom(context, id, { change: true });
       if (expected !== undefined && !isVersion(current.stored, expected)) {
-        throw stale(id);
+        throw versionConflict(id, current.stored, expected, {
+          action: "edit",
+          readWith: "app.draft.get",
+        });
       }
       const existingChanges = current.stored.draft?.custom?.changes.length ?? 0;
       if (existingChanges > 0 && !replace) {

@@ -8,6 +8,7 @@ import {
   readBrandContext,
   version,
   type Config,
+  type Context,
   type McpProfile,
   type Stores,
   type Surface,
@@ -25,6 +26,7 @@ interface ServerSetup {
   readonly report: ((error: unknown) => void) | undefined;
   readonly logError: ((error: Error) => void) | undefined;
   readonly viewHtml: (() => Promise<string>) | undefined;
+  readonly capture?: Context["capture"] | undefined;
 }
 
 /** Share one read of access.yaml across the prompts and tool calls in this HTTP request. */
@@ -73,13 +75,14 @@ async function personContext({
   stores,
   report,
   profile,
+  capture,
 }: ServerSetup): Promise<ContextResult> {
   if (person === undefined) {
     return { error: NO_PERSON };
   }
   try {
     const surface: Surface = { name: "mcp", scope: person.scope, profile };
-    const opened = await contextFor(config, person.email, surface, { report, stores });
+    const opened = await contextFor(config, person.email, surface, { report, stores, capture });
     const allowed =
       profile === "developer" && opened.person.role !== "developer" && !opened.person.support
         ? { ...opened, surface: { ...surface, profile: "analyst" as const } }

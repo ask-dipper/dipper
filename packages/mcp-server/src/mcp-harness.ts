@@ -1,7 +1,7 @@
 // The MCP endpoint for tests: served over real HTTP on a free port, and called with JSON-RPC.
 import { createServer, request as httpRequest, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { Config, Stores } from "@dipper/core";
+import type { Config, Context, Stores } from "@dipper/core";
 import { mcpHandler } from "./handler.ts";
 
 /** Stands in for the view's HTML, which the UI package builds. */
@@ -26,12 +26,14 @@ interface ListenOptions {
   readonly logError?: (error: Error) => void;
   /** Reads who a request is made as, in place of ?as=. */
   readonly personOf?: Parameters<typeof mcpHandler>[1];
+  /** Replaces headless Chromium for view.screenshot in tests. */
+  readonly capture?: Context["capture"] | undefined;
 }
 
 /** Serves the endpoint with this config on a free port, and returns the port. */
 export async function listen(
   config: Config,
-  { challenge, stores, logError, personOf }: ListenOptions = {},
+  { challenge, stores, logError, personOf, capture }: ListenOptions = {},
 ): Promise<number> {
   const handle = mcpHandler(
     config,
@@ -51,7 +53,7 @@ export async function listen(
         );
       }),
     async () => Promise.resolve(VIEW_HTML),
-    { challenge, stores, logError },
+    { challenge, stores, logError, capture },
   );
   const server = createServer((request, response) => {
     // Express always sets these. Plain Node leaves them optional.

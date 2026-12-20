@@ -41,6 +41,18 @@ function checkFields(dataset: CubeDataset) {
   }
 }
 
+function checkDates(
+  timeDimension: CubeDataset["timeDimension"],
+  dates: WarehouseSource["dates"],
+): void {
+  if (dates && !timeDimension) {
+    throw invalidInput("Choose a date dimension for this range, or leave dates out.");
+  }
+  if (dates && timeDimension?.dateRange !== undefined) {
+    throw invalidInput("Set dates on the source and omit dataset.timeDimension.dateRange.");
+  }
+}
+
 function checkSource({ dataset, layout, dates }: WarehouseSource) {
   checkFields(dataset);
   const { timeDimension } = dataset;
@@ -49,9 +61,7 @@ function checkSource({ dataset, layout, dates }: WarehouseSource) {
       "A monthly pivot needs a time dimension grouped by month. Use a flat table for undated data.",
     );
   }
-  if (dates && !timeDimension) {
-    throw invalidInput("Choose a date dimension for this range, or leave dates out.");
-  }
+  checkDates(timeDimension, dates);
   if (dataset.compare === true || dates?.compare !== undefined) {
     throw invalidInput("Leave out comparisons. Calculate differences on an editable tab.");
   }

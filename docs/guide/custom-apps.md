@@ -14,7 +14,10 @@ conversation, and publish it to **Apps** when it’s ready.
 
 A custom app owns the page below Dipper’s header (and can expand to full screen)
 and may use its own layout and visual styling while still reading governed
-metrics, keeping team records, and running isolated Python analysis.
+metrics, keeping team records, and running isolated Python analysis. Developers
+and agents writing custom app code can read the full `@dipper/app-sdk` method
+signatures, table schema format, and Python contract in the
+[Custom app SDK](custom-app-sdk.md) guide.
 
 **Who can do this:** Viewers can open custom apps shared with them, interact
 with controls, save their own personal preferences, and run allowed Python

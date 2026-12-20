@@ -3,7 +3,7 @@
 // the web server's address in DIPPER_WEB_URL, and the public address in DIPPER_PUBLIC_URL that
 // `pnpm tunnel` serves (concept/external-mcp.md).
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { serverAddresses, type Config, type Stores } from "@dipper/core";
+import { serverAddresses, type Config, type Context, type Stores } from "@dipper/core";
 import {
   hostHeaderValidation,
   localhostOriginValidation,
@@ -46,17 +46,18 @@ export function mcpHandler<R extends McpRequest>(
     stores,
     report,
     logError,
+    capture,
   }: {
     readonly challenge?: string | undefined;
     readonly stores?: Stores | undefined;
     readonly report?: (error: unknown) => void;
     readonly logError?: ((error: Error) => void) | undefined;
+    readonly capture?: Context["capture"] | undefined;
   } = {},
 ): (request: R, response: ServerResponse) => Promise<void> {
   const ownHosts = serverAddresses(config).map((url) => new URL(url).hostname);
   const hostIsAllowed = hostHeaderValidation([...localhostAllowedHostnames(), ...ownHosts]);
   const originIsLocal = localhostOriginValidation();
-  // The SDK hands it every error, including one thrown while the server is built.
   const handlerOptions = logError === undefined ? {} : { onerror: logError };
   return async (request, response) => {
     if (request.url.split("?")[0] !== "/mcp") {
@@ -77,18 +78,9 @@ export function mcpHandler<R extends McpRequest>(
         .end(JSON.stringify(SIGN_IN_FIRST));
       return;
     }
-    const handler = createMcpHandler(
-      serverForRequest({
-        config,
-        person,
-        profile: person?.profile ?? "analyst",
-        stores,
-        report,
-        logError,
-        viewHtml,
-      }),
-      handlerOptions,
-    );
+    const profile = person?.profile ?? "analyst";
+    const setup = { config, person, profile, stores, report, logError, viewHtml, capture };
+    const handler = createMcpHandler(serverForRequest(setup), handlerOptions);
     try {
       await privateReplies(handler)(request, response, request.body);
     } finally {

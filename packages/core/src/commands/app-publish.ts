@@ -15,13 +15,8 @@ import {
   withEntries,
 } from "../apps/drafts/draft.ts";
 import { publishWorkbook } from "../apps/workbook/review.ts";
-import { hasWorkbookDraft } from "../apps/workbook/state.ts";
-import {
-  hasCustomDraft,
-  isCustomApp,
-  publishCustomDraft,
-  restoreCustomVersion,
-} from "../apps/custom/draft.ts";
+import { isWorkbookApp } from "../apps/workbook/state.ts";
+import { isCustomApp, publishCustomDraft, restoreCustomVersion } from "../apps/custom/draft.ts";
 import { hashOf } from "../apps/drafts/replay.ts";
 import { DraftView, Published, SeenVersion, type DraftEntry } from "../apps/drafts/schema.ts";
 import { appFile, findApp } from "../apps/files.ts";
@@ -38,7 +33,7 @@ export const appPublish = defineCommand({
   summary: "Publishes an app's draft and commits it to the workspace repo.",
   example: { app: "weekly-sales", version: 3 },
   description:
-    "Publishes an app's whole draft: checks it, writes the app file, and commits it as the person with a message made from the changes. A draft with problems isn't published, and the error lists them. Where the app file changed outside the draft since it began, publishing replaces those changes with the draft, keeping only the file's settings; app.draft.get says so under drift. With version, a draft that changed since that version is refused too. Any editor who can see the app can, unless it is locked.",
+    "Publishes an app's whole draft for any app kind (dashboard, document, spreadsheet, or custom app): checks it, writes the app file, and commits it as the person with a message made from the changes. A draft with problems isn't published, and the error lists them. Where the app file changed outside the draft since it began, publishing replaces those changes with the draft, keeping only the file's settings; app.draft.get says so under drift. With version, a draft that changed since that version is refused too. Any editor who can see the app can, unless it is locked.",
   input: Type.Object(
     {
       app: AppId,
@@ -56,9 +51,9 @@ export const appPublish = defineCommand({
   effects: "write",
   role: "editor",
   run: async ({ app: id, version }, context) => {
-    const { app, ...published } = (await hasCustomDraft(context, id))
+    const { app, ...published } = (await isCustomApp(context, id))
       ? await publishCustomDraft(context, id, version)
-      : (await hasWorkbookDraft(context, id))
+      : (await isWorkbookApp(context, id))
         ? await publishWorkbook(context, id, version)
         : await publishAppDraft(context, id, version);
     const summary = await summarize(context, app);

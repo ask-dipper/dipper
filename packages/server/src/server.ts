@@ -110,6 +110,27 @@ function webApp() {
   return app;
 }
 
+function mountMcp(
+  app: express.Express,
+  config: Config,
+  signIn: SignIn | undefined,
+  stores: Stores,
+  capture: ServerOptions["capture"],
+): void {
+  app.all(
+    "/mcp{/*rest}",
+    express.json({ limit: "2mb" }),
+    keepMcpReply,
+    mcpHandler<Request>(config, identifyMcp(config, signIn), viewHtml(), {
+      stores,
+      report: reportDraft,
+      logError: reportMcpError,
+      challenge: signIn?.mcpChallenge,
+      capture,
+    }),
+  );
+}
+
 /** Starts the server on the port in config.webUrl. */
 export async function startServer(config: Config, options: ServerOptions): Promise<Server> {
   const { agent, signIn, stores = memoryOnly() } = options;
@@ -118,17 +139,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
   warnIfUnsandboxed(config.sandbox);
   const app = webApp();
   // MCP checks its own host, origin, and tokens, outside the browser boundary.
-  app.all(
-    "/mcp{/*rest}",
-    express.json({ limit: "1mb" }),
-    keepMcpReply,
-    mcpHandler<Request>(config, identifyMcp(config, signIn), viewHtml(), {
-      stores,
-      report: reportDraft,
-      logError: reportMcpError,
-      challenge: signIn?.mcpChallenge,
-    }),
-  );
+  mountMcp(app, config, signIn, stores, options.capture);
   app.use(requestBoundary(serverAddresses(config)));
   requestBodies(app, signIn);
   app.use(personRoutes(config, signIn));

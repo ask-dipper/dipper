@@ -1,6 +1,7 @@
 import Type, { type Static } from "typebox";
 import { strict } from "../strict.ts";
-import { filterTree, FilterOperator, Member } from "../cube/schema.ts";
+import { FilterOperator, filterTree, Member } from "../cube/schema.ts";
+import { DatasetDateRange } from "../dates/fixed.ts";
 import { Grain } from "../dates/grain.ts";
 
 // Datasets (concept/datasets.md): Cube datasets, and derived datasets over them.
@@ -46,9 +47,7 @@ export const CubeDataset = Type.Object(
         {
           dimension: Member,
           granularity: Type.Optional(Grain),
-          dateRange: Type.Optional(
-            Type.String({ pattern: "^\\$[a-z][a-z0-9_]*$", description: "A date_range input." }),
-          ),
+          dateRange: Type.Optional(DatasetDateRange),
         },
         strict,
       ),

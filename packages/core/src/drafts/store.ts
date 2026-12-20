@@ -55,6 +55,35 @@ export const stale = (id: string): CommandError =>
     `The draft of ${id} changed since you read it. Read it again, then make your change.`,
   );
 
+/** Clear conflict message distinguishing closed drafts, existing drafts (expected 0), and stale versions. */
+export function versionConflict(
+  id: string,
+  stored: { readonly version: number; readonly draft: unknown },
+  expected: number,
+  options: { readonly action?: "edit" | "publish" | "discard"; readonly readWith?: string } = {},
+): CommandError {
+  const { action = "edit", readWith = "draft.get" } = options;
+  if (stored.draft === undefined) {
+    const suffix =
+      action === "edit"
+        ? " (the previous draft was published or discarded). Pass version: 0 (or omit version) to start a new draft."
+        : " (it was already published or discarded).";
+    return new CommandError("conflict", `There is no open draft of ${id}${suffix}`);
+  }
+  const read = `Read it again with ${readWith}`;
+  if (expected === 0) {
+    return new CommandError(
+      "conflict",
+      `${id} already has an open draft (version ${String(stored.version)}). ${read}, then retry with version ${String(stored.version)}.`,
+    );
+  }
+  const verb = action === "publish" ? "publish" : action === "discard" ? "discard" : "use";
+  return new CommandError(
+    "conflict",
+    `The draft of ${id} changed since you read it. Expected version ${String(expected)}, current version is ${String(stored.version)}. ${read}, then ${verb} version ${String(stored.version)}.`,
+  );
+}
+
 /** Drafts that last as long as the process, for tests and a web server with nowhere to keep them. */
 export function memoryDrafts<B>(): Store<B> {
   const kept = new Map<string, Stored<B>>();

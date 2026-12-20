@@ -195,6 +195,7 @@ export type CatalogContext = Pick<
   | "dbtChecks"
   | "pipeChecks"
   | "drops"
+  | "webUrl"
 > & {
   /** Developer chat has the signed-in workspace's offer, not its local adapters. */
   readonly workspaceEstimates?: boolean;
@@ -265,6 +266,9 @@ function loadOrRunConnected(name: string, context: CatalogContext): boolean {
 
 /** Advertise only commands whose backing runtime integration is configured on this workspace. */
 function connected(name: string, context: CatalogContext): boolean {
+  if (name === "view.screenshot" && context.surface.name === "mcp") {
+    return context.webUrl !== undefined;
+  }
   if (needsSandbox(name)) {
     return context.workspaceSandbox ?? context.sandbox !== undefined;
   }
@@ -296,6 +300,11 @@ function groupSummary(group: string, names: ReadonlySet<string>): string {
     return names.has("warehouse.catalog") || names.has("warehouse.query")
       ? "Read warehouse info, inspect catalog tables and columns, and run read-only SQL queries."
       : "Say which warehouse or data lake the workspace's data is in.";
+  }
+  if (group === "view" && !names.has("view.set")) {
+    return names.has("view.screenshot")
+      ? "Open links to apps or pages in Dipper's web app, and take screenshots of apps and custom app drafts."
+      : "Open links to apps or pages in Dipper's web app.";
   }
   return ABOUT.get(group) ?? `The ${group} commands.`;
 }
