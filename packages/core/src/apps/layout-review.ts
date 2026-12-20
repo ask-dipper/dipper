@@ -4,6 +4,8 @@
 import {
   COLUMNS,
   combo,
+  mapChart,
+  sankey,
   scatter,
   section,
   series,
@@ -20,7 +22,11 @@ const STACK = 3;
 const isPlaced = (component: Component): component is Placed => component.at !== undefined;
 
 const isChart = (component: Component): boolean =>
-  series.is(component) || combo.is(component) || scatter.is(component);
+  series.is(component) ||
+  combo.is(component) ||
+  scatter.is(component) ||
+  mapChart.is(component) ||
+  sankey.is(component);
 
 const byPosition = (a: Placed, b: Placed): number => a.at.y - b.at.y || a.at.x - b.at.x;
 
@@ -46,12 +52,13 @@ function* stacked(placed: readonly Placed[]): Generator<[string, string]> {
   }
 }
 
+/** Both charts of an uneven pair hear of it, so a check of either one alone still says so. */
 function* uneven(placed: readonly Placed[]): Generator<[string, string]> {
   const charts = placed.filter(isChart);
-  for (const [index, chart] of charts.entries()) {
-    const beside = charts
-      .slice(0, index)
-      .find((other) => other.at.y === chart.at.y && other.at.h !== chart.at.h);
+  for (const chart of charts) {
+    const beside = charts.find(
+      (other) => other.id !== chart.id && other.at.y === chart.at.y && other.at.h !== chart.at.h,
+    );
     if (beside !== undefined) {
       yield [
         chart.id,

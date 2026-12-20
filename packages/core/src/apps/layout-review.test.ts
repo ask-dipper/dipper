@@ -86,8 +86,9 @@ it("flags charts side by side at different heights", () => {
       chart("customer_mix", { x: 6, y: 0, w: 6, h: 16 }, "bar"),
     ]),
   );
-  expect([...notes.keys()]).toEqual(["customer_mix"]);
+  expect([...notes.keys()]).toEqual(["platform_spend", "customer_mix"]);
   expect(notes.get("customer_mix")?.[0]).toContain("platform_spend");
+  expect(notes.get("platform_spend")?.[0]).toContain("customer_mix");
 });
 
 it("lets a KPI sit beside a taller trend", () => {
@@ -112,4 +113,23 @@ it("flags a heading with no card under it", () => {
 it("says nothing of a page one component fills, or a document", () => {
   const fill = chart("revenue", { x: 0, y: 0, w: 12, h: 22 });
   expect([...reviewLayout({ id: "a", title: "A", layout: { fill } })]).toEqual([]);
+});
+
+it("counts a map among the charts", () => {
+  const map: Component = {
+    id: "by_state",
+    type: "map",
+    dataset: "states",
+    geography: "sales.state",
+    value: "sales.revenue",
+    at: { x: 0, y: 22, w: 12, h: 22 },
+  };
+  const notes = reviewLayout(
+    app([
+      chart("revenue", { x: 0, y: 0, w: 12, h: 22 }),
+      map,
+      chart("mix", { x: 0, y: 44, w: 12, h: 22 }, "bar"),
+    ]),
+  );
+  expect([...notes.keys()]).toEqual(["by_state", "mix"]);
 });
