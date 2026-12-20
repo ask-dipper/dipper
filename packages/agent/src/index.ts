@@ -54,6 +54,8 @@ export interface AgentOptions {
   readonly experimentInstructions?: string;
   /** Use only installed model definitions in Acme experiments. */
   readonly installedModelsOnly?: boolean;
+  /** The server can observe connection failures on hosted OpenAI responses. */
+  readonly observeOpenAI?: (transport: typeof globalThis.fetch) => typeof globalThis.fetch;
   /** A person's command context. Left out, built from the config as the CLI builds it. */
   readonly contextOf?: (email: string) => Promise<Context>;
   /**
@@ -178,12 +180,13 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
   ]);
   const [storage, models] = await Promise.all([
     openStorage(config.dataDir),
-    openModels(config.piAuthFile, options.installedModelsOnly),
+    openModels(config.piAuthFile, options.installedModelsOnly, options.observeOpenAI),
   ]);
   const {
     model: _named,
     thinking: _thinking,
     installedModelsOnly: _installed,
+    observeOpenAI: _observe,
     contextOf,
     ...rest
   } = options;

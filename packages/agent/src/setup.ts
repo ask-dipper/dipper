@@ -50,7 +50,10 @@ const EXTRA_OPENAI_MODELS: readonly {
  * Adds default OpenAI models newer than the installed pi-ai catalog snapshot by cloning their
  * closest built-in predecessor. Once a newer pi-ai ships them natively, this is a no-op.
  */
-function withDefaultOpenAIModels(models: ReturnType<typeof builtinModels>): Models {
+function withDefaultOpenAIModels(
+  models: ReturnType<typeof builtinModels>,
+  openAIFetch: typeof globalThis.fetch | undefined,
+): Models {
   const provider: Provider | undefined =
     typeof models.getProvider === "function" ? models.getProvider("openai") : undefined;
   if (provider === undefined) {
@@ -67,12 +70,18 @@ function withDefaultOpenAIModels(models: ReturnType<typeof builtinModels>): Mode
       added.push({ ...template, id: spec.id, name: spec.name });
     }
   }
-  if (added.length === 0) {
+  if (added.length === 0 && openAIFetch === undefined) {
     return models;
   }
   const getAll = provider.getAllModels?.bind(provider);
   models.setProvider({
     ...provider,
+    streamSimple: (model, transcript, options) =>
+      provider.streamSimple(
+        model,
+        transcript,
+        openAIFetch === undefined ? options : { fetch: openAIFetch, ...options },
+      ),
     getModels: () => [...provider.getModels(), ...added],
     ...(getAll === undefined ? {} : { getAllModels: () => [...getAll(), ...added] }),
   });
@@ -82,9 +91,10 @@ function withDefaultOpenAIModels(models: ReturnType<typeof builtinModels>): Mode
 export async function openModels(
   piAuthFile: string | undefined,
   installedOnly = false,
+  observeOpenAI?: (transport: typeof globalThis.fetch) => typeof globalThis.fetch,
 ): Promise<Models> {
   if (piAuthFile === undefined) {
-    return withDefaultOpenAIModels(builtinModels());
+    return withDefaultOpenAIModels(builtinModels(), observeOpenAI?.(globalThis.fetch));
   }
   // Hosted chat needs only the providers above. Keep the developer credential runtime local.
   const { ModelRuntime } = await import("@earendil-works/pi-coding-agent");

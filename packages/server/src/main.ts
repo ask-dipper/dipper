@@ -28,6 +28,7 @@ import { startSummaries } from "./summaries.ts";
 import { startServer } from "./server.ts";
 import { closeServer, runUntilShutdown } from "./shutdown.ts";
 import { log } from "./telemetry/log.ts";
+import { watchModelStreams } from "./telemetry/model-streams.ts";
 import { openStores, startNightly } from "./usage.ts";
 
 const { values } = parseArgs({
@@ -54,17 +55,30 @@ function thinkingArg(value: string | undefined): ThinkingLevel | undefined {
  * developer's machine, or else the client's primary one. Without either, chat is off. Its runs
  * are written to the usage ledger, and its commands reach the drafts and stores as the web's do.
  */
-async function openChat(settings: Config, kept: Stores, tokens: TokenStore | undefined) {
+async function openChat(
+  settings: Config,
+  kept: Stores,
+  tokens: TokenStore | undefined,
+  resources: AsyncDisposableStack,
+) {
   const configured =
     values.model !== undefined || (await readClientConfig(settings.repoDir)).models !== undefined;
   const thinking = thinkingArg(values.thinking);
-  return configured
-    ? openAgent(settings, {
-        ...(values.model === undefined ? {} : { model: values.model }),
-        ...(thinking === undefined ? {} : { thinking }),
-        ...chatAgentOptions(settings, kept, tokens),
-      })
-    : undefined;
+  if (!configured) {
+    return undefined;
+  }
+  return openAgent(settings, {
+    ...(values.model === undefined ? {} : { model: values.model }),
+    ...(thinking === undefined ? {} : { thinking }),
+    ...chatAgentOptions(settings, kept, tokens),
+    observeOpenAI: (transport) => {
+      const streams = watchModelStreams((fields) => {
+        log("warn", "model_stream_interrupted", fields);
+      }, transport);
+      resources.defer(streams.close);
+      return streams.fetch;
+    },
+  });
 }
 
 /** A local server using the person picker needs none of the sign-in providers. */
@@ -92,7 +106,7 @@ await runUntilShutdown(async (resources, shutdown) => {
   if (signIn !== undefined) {
     resources.defer(signIn.close);
   }
-  const agent = await openChat(config, stores, signIn?.tokens);
+  const agent = await openChat(config, stores, signIn?.tokens, resources);
   if (agent !== undefined) {
     resources.defer(async () => agent.close());
   }

@@ -434,9 +434,6 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
   return (
     <ReplyScroller conversation={view.conversation}>
       <RoutineTranscriptBlocks conversation={current} entries={entries} renderEntry={renderEntry} />
-      {view.retrying === undefined ? null : (
-        <ProgressLine text="The AI model is busy. Trying again…" />
-      )}
       {view.questions.map((open) => (
         <QuestionsForm
           key={open.id}
