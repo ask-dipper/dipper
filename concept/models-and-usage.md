@@ -16,7 +16,7 @@ models:
   fast: openai/gpt-<version>              # optional: a cheaper model for simple chats and summaries
   fallback: anthropic/claude-<version>
   thinking: high
-  fast_thinking: low                      # optional: the fast model's default thinking level
+  # fast_thinking: medium                 # optional: leave out to follow thinking; set only to run the fast model at a different level
   router: { sample_rate: 1, threshold: 0.5 }
 usage: { fair_use: 50, ceiling: 150 }   # AI model cost in USD per month
 ```
