@@ -48,7 +48,7 @@ export const Field = Type.String({
 export const format = Type.Optional({
   ...NumberFormat,
   description:
-    "How the component writes every number it shows, in place of each column's format from the model: a KPI's value and previous value, a chart's axis and hover values, and a table's number columns. Currency is written in whole dollars from $100 up and with cents below, such as $41,280 and $12.50: cents everywhere is { decimals: 2 }, whole dollars everywhere { decimals: 0 }, and $1.2M { compact: true, decimals: 1 }. Plain numbers from 1,000 use whole units unless you set decimals. Simple SQL aliases and operations like ROUND and SUM on one table inherit the source format. Check the units of other calculations and set their formats where needed. A format changes how a number is written, never the number: sorting, changes, and downloads use the full value. Round in the dataset's SQL only when the value itself should change. Set it with component.update, and take it off by setting it to null.",
+    "How the component writes every number it shows, in place of each column's format from the model: a KPI's value and previous value, a chart's value axis and hover values, and a table's number columns. A chart's x keeps its own format unless formats names it. Currency is written in whole dollars from $100 up and with cents below, such as $41,280 and $12.50: cents everywhere is { decimals: 2 }, whole dollars everywhere { decimals: 0 }, and $1.2M { compact: true, decimals: 1 }. Plain numbers from 1,000 use whole units unless you set decimals. Simple SQL aliases and operations like ROUND and SUM on one table inherit the source format. Check the units of other calculations and set their formats where needed. A format changes how a number is written, never the number: sorting, changes, and downloads use the full value. Round in the dataset's SQL only when the value itself should change. Set it with component.update, and take it off by setting it to null.",
 });
 export const formats = Type.Optional(
   Type.Record(Field, NumberFormat, {
@@ -193,7 +193,9 @@ export function matchesColumn(column: Column, name: string): boolean {
 
 /** The name of the column a grouping dimension came back as, or the dimension's own when none did. */
 export const columnOf = (columns: readonly Column[], name: string): string =>
-  columns.find((column) => matchesColumn(column, name))?.name ?? name;
+  columns.some((column) => column.name === name)
+    ? name
+    : (columns.find((column) => matchesColumn(column, name))?.name ?? name);
 
 /** The columns a chart over x buckets shows: its x and its measures, after its groups when it names no x. */
 export function chartShown(

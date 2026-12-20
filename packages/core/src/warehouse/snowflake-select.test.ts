@@ -14,6 +14,13 @@ describe("checking a Snowflake warehouse query", () => {
     });
   });
 
+  it("names the warehouse's tables, never the query's own CTEs", async () => {
+    const { tables } = await snowflakeSelect(
+      "with qualifying as (select id from dev.marts.orders), summary as (select count(*) as n from qualifying) select * from summary",
+    );
+    expect(tables).toEqual(["dev.marts.orders"]);
+  });
+
   it.each([
     [
       "select a.id, b.id as alt from aa a join bb b on a.ref=b.id order by b.id, a.id desc",

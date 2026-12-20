@@ -26,7 +26,7 @@ export {
   CHART_SERIES_LIMIT,
   type AnswerParts,
 } from "./apps/answer.ts";
-export { boundOf } from "@dipper/contracts";
+export { boundOf, formatsOf } from "@dipper/contracts";
 export { previewStructure } from "./apps/workbook/line-preview.ts";
 export { CustomBundleResult, CustomCheckResult, CustomPackageView } from "./apps/custom/schema.ts";
 export {

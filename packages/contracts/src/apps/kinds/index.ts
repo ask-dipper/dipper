@@ -2,6 +2,7 @@
 // kind's own file. Adding a kind is a file here and a line in each list below, and the compiler
 // then names every other place that has to know about it.
 import Type, { type Static } from "typebox";
+import type { Formats } from "../format.ts";
 import { combo } from "./combo.ts";
 import { driverTree } from "./driver-tree.ts";
 import { dynamicSummary } from "./dynamic-summary.ts";
@@ -83,6 +84,17 @@ export function boundOf(component: DataComponent): Bound<AnswerComponent> {
     return sankey.bind(component);
   }
   return table.bind(component);
+}
+
+/**
+ * The formats a component writes its numbers with. A chart over x sets its format for the values
+ * it draws, so a numeric x, such as days since a first order, keeps its own.
+ */
+export function formatsOf(component: DataComponent): Formats {
+  if (!(series.is(component) || combo.is(component)) || component.x === undefined) {
+    return component;
+  }
+  return { format: component.format, formats: component.formats, plain: [component.x] };
 }
 
 /** When to pick each of them, as the agent's rules say it, with the ones most often right first. */

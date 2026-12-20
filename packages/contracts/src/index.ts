@@ -74,7 +74,14 @@ export type {
 export { dynamicSummary, type DynamicSummary } from "./apps/kinds/dynamic-summary.ts";
 export { Highlight, highlightOf } from "./apps/kinds/highlight.ts";
 export type { HighlightColor } from "./apps/kinds/highlight.ts";
-export { AnswerComponent, Component, KINDS, KIND_HINTS, boundOf } from "./apps/kinds/index.ts";
+export {
+  AnswerComponent,
+  Component,
+  KINDS,
+  KIND_HINTS,
+  boundOf,
+  formatsOf,
+} from "./apps/kinds/index.ts";
 export {
   TRENDED_KPI,
   compareDataset,

@@ -86,4 +86,27 @@ describe("checkPresentation mixed units", () => {
     );
     expect(line?.warnings).toBeUndefined();
   });
+  it("leaves a numeric x out of the axis units, and out of the chart's own format", () => {
+    const days = { name: "repeat.days_since_first", title: "Days", type: "number" as const };
+    const rate = {
+      name: "repeat.rate",
+      title: "Repeat rate",
+      type: "number" as const,
+      format: "percent" as const,
+    };
+    const curve = {
+      id: "c4",
+      type: "line" as const,
+      dataset: "d1",
+      x: "repeat.days_since_first",
+      y: ["repeat.rate"],
+    };
+    const check = (component: typeof curve & { format?: { style: "percent" } }) =>
+      checkPresentation(
+        [{ id: "c4", type: "line", state: "drawn" }],
+        new Map([["c4", { component, columns: [days, rate] }]]),
+      )[0]?.warnings;
+    expect(check(curve)).toBeUndefined();
+    expect(check({ ...curve, format: { style: "percent" } })).toBeUndefined();
+  });
 });

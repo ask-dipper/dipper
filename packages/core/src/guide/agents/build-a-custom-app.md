@@ -70,7 +70,7 @@ schemas, Python contracts, and edge cases, call `docs.get` with
 `{ "name": "custom-app-sdk" }`.
 
 - `dipper.dataset(dataset, inputs?)` → `Promise<{ columns, current, comparison, note, totals?, asOf }>` (needs `capabilities.datasets` + matching `datasets` entry; read-only safe)
-- `dipper.query(query)` → `Promise<{ columns, rows, total?, truncated }>` (every member must be in `capabilities.queries`; read-only safe)
+- `dipper.query(query)` → `Promise<{ columns, rows, total?, truncated, asOf }>` (every member must be in `capabilities.queries`; read-only safe)
 - `dipper.user.current()` → `Promise<{ email, name, role }>` (no capability required; read-only safe)
 - `dipper.navigate(path)` → `Promise<{ path }>` (internal `/` path only; blocked in screenshots)
 - `dipper.preferences.get(key)` → `Promise<unknown>` (`null` when unset; needs `capabilities.preferences: true`; draft-isolated; read-only safe)

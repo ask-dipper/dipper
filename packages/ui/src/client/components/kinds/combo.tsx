@@ -1,6 +1,6 @@
 // A combo chart on the page: its dataset as bars and lines on two axes, or as a table when it has
 // more than a chart can hold.
-import type { ComboComponent } from "@dipper/core/browser";
+import { formatsOf, type ComboComponent } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { comboData, seriesSpecOf } from "../../data/combo.ts";
 import { titleOf } from "../../data/format.ts";
@@ -27,7 +27,7 @@ function ComboView({ component }: { component: ComboComponent }): ReactNode {
             hasNoRows(loaded) ? (
               <TileEmpty />
             ) : data === null ? (
-              <ChartTable result={loaded} formats={component} />
+              <ChartTable result={loaded} formats={formatsOf(component)} />
             ) : (
               <ComboChart
                 id={component.id}

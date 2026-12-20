@@ -3,7 +3,7 @@
 // code reads this too.
 import Type, { type Static } from "typebox";
 import type { Column } from "../../cube/schema.ts";
-import { Field, Title } from "./parts.ts";
+import { Field, matchesColumn, Title } from "./parts.ts";
 
 export const Labels = Type.Record(Field, Title, {
   description:
@@ -17,7 +17,11 @@ export function withLabels(columns: readonly Column[], labels: Labels | undefine
     return [...columns];
   }
   return columns.map((column) => {
-    const label = Object.hasOwn(labels, column.name) ? labels[column.name] : undefined;
+    // A time dimension is labelled by its own name, and comes back under its bucket.
+    const field = Object.hasOwn(labels, column.name)
+      ? column.name
+      : Object.keys(labels).find((name) => matchesColumn(column, name));
+    const label = field === undefined ? undefined : labels[field];
     return label === undefined ? column : { ...column, title: label, shortTitle: label };
   });
 }

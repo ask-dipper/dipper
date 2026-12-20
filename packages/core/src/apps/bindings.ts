@@ -276,13 +276,26 @@ function componentProblems(
     ...(dataset.dimensions ?? []),
     ...(dataset.timeDimension === undefined ? [] : [dataset.timeDimension.dimension]),
   ]);
+  const bucketed = bucketedColumn(dataset);
   const missing = bound.fields
     .filter((field) => !fields.has(field))
-    .map(
-      (field) => `${component.id} shows ${field}, which dataset ${component.dataset} doesn't have.`,
+    .map((field) =>
+      field === bucketed?.column
+        ? `${component.id} shows ${field}, which dataset ${component.dataset} returns for ${bucketed.dimension}: name ${bucketed.dimension} instead.`
+        : `${component.id} shows ${field}, which dataset ${component.dataset} doesn't have.`,
     );
   if (missing.length > 0) {
     return missing;
   }
   return bound.datasetProblems(groupedOf(dataset));
+}
+
+/** The column a dataset's time dimension comes back as, such as orders.ordered_at.month. */
+function bucketedColumn(
+  dataset: CubeDataset,
+): { readonly column: string; readonly dimension: string } | undefined {
+  const { dimension, granularity } = dataset.timeDimension ?? {};
+  return dimension === undefined || granularity === undefined
+    ? undefined
+    : { column: `${dimension}.${granularity}`, dimension };
 }

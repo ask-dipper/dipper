@@ -37,7 +37,7 @@ mutating methods reject with an error so capturing an image never writes data.
 - **`dipper.query(query)`**
   - Runs an ad-hoc Cube `QueryInput` (`measures`, `dimensions`, `segments`, `timeDimensions`, `filters`, `order`, `limit`).
   - Every referenced member (including filter, segment, time-dimension, and order members) must be listed in `capabilities.queries`.
-  - Returns `Promise<{ columns, rows, total?, truncated }>`.
+  - Returns `Promise<{ columns, rows, total?, truncated, asOf }>`. `asOf` is the time the data is complete up to, as an ISO instant, or `null` when Dipper doesn't know, as for `dipper.dataset`.
   - Allowed in read-only screenshots.
 
 ### Viewer and navigation

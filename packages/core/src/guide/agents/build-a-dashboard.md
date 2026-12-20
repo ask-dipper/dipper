@@ -56,8 +56,9 @@ create a second app to make a small change to an existing one.
    Say what remains unverified if a value isn't available. Never publish to verify.
 9. Review the draft against the quality checklist. Fix any misses and repeat step 8 after edits.
    Show the person the draft and explain who can see it. For a visual review before publishing,
-   ask them to paste a screenshot of the draft. Dipper can only capture published apps.
-   Never publish just to take a screenshot. Publish only when they ask.
+   take and inspect a picture of the draft with `view.screenshot`:
+   { "app": "the-app-id", "draft": true }. If it can't be captured, ask them to paste a
+   screenshot of the draft. Never publish just to take a screenshot. Publish only when they ask.
 10. Publish with `app.publish`: { "app": "the-app-id", "version": 3 }, with the version you read.
     In Dipper chat, Dipper asks the person first, so end your turn. If they allow it, Dipper
     runs the call once and their answer arrives with its result: don't run it again. In an external
