@@ -254,7 +254,14 @@ export async function load<T = never>(
     for (;;) {
       const response = await call(
         cube,
-        { path: "/load", groups, body, signal, raw: direct !== undefined },
+        {
+          path: "/load",
+          groups,
+          body,
+          signal,
+          raw: direct !== undefined,
+          inlineLocation: filteredLocation(request.query),
+        },
         deadline,
       );
       noteRollup(cube, response);
@@ -589,9 +596,43 @@ function invalidJson(status: number, cause: unknown): CommandError {
   });
 }
 
+// For a filtered map, matching only the surviving facts can be much cheaper
+// than building a distinct lookup over the whole source. Use the original
+// model in that case. This hint never determines what members are accessible.
+function filteredLocation(query: CubeQuery) {
+  const filtered =
+    (query.filters?.length ?? 0) > 0 ||
+    (query.segments?.length ?? 0) > 0 ||
+    query.timeDimensions?.some((time) => time.dateRange !== undefined) === true;
+  return (
+    filtered &&
+    membersOf(query).some((member) =>
+      /^(?:geo|geo_counties|geo_states)\.|\.(?:state|county|metro)_match$/u.test(member),
+    )
+  );
+}
+
+/** Stack tests inspect the actual SQL Cube plans. Never return warehouse SQL to a caller. */
+export async function plannedSql(cube: CubeConnection, query: CubeQuery): Promise<string> {
+  const path = `/sql?query=${encodeURIComponent(JSON.stringify(query))}` as const;
+  const body = await call(
+    cube,
+    { path, groups: ["everyone"], inlineLocation: filteredLocation(query) },
+    Date.now() + TIMEOUT_MS,
+  );
+  const response = Type.Object({
+    sql: Type.Object({ sql: Type.Tuple([Type.String(), Type.Array(Type.Unknown())]) }),
+  });
+  if (!Value.Check(response, body)) {
+    throw new Error("Expected a compiled Cube query.");
+  }
+  return body.sql.sql[0];
+}
+
 interface CallRequest {
+  readonly inlineLocation?: boolean;
   readonly raw?: boolean;
-  readonly path: "/meta" | "/load";
+  readonly path: "/meta" | "/load" | `/sql?query=${string}`;
   readonly groups: readonly string[];
   /** Sent as JSON in a POST. Without a body, the request is a GET. */
   readonly body?: object;
@@ -637,7 +678,7 @@ async function send(
   return fetch(`${cube.apiUrl}${request.path}`, {
     method: request.body === undefined ? "GET" : "POST",
     headers: {
-      authorization: token(cube, request.groups),
+      authorization: token(cube, request),
       "content-type": "application/json",
     },
     body: request.body === undefined ? null : JSON.stringify(request.body),
@@ -766,9 +807,9 @@ function typed(value: Static<typeof Cell>, type: Static<typeof ColumnType>): Sta
 }
 
 /** A short-lived HS256 JWT. Cube verifies it with its API secret and reads the groups. */
-function token({ secret, draft }: CubeConnection, groups: readonly string[]): string {
+function token({ secret, draft }: CubeConnection, { groups, inlineLocation }: CallRequest): string {
   const now = Math.floor(Date.now() / 1000);
   const part = (value: object): string => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const unsigned = `${part({ alg: "HS256", typ: "JWT" })}.${part({ groups, ...(draft === undefined ? {} : { draft }), iat: now, exp: now + TOKEN_LIFETIME_S })}`;
+  const unsigned = `${part({ alg: "HS256", typ: "JWT" })}.${part({ groups, ...(draft === undefined ? {} : { draft }), ...(inlineLocation === true ? { inlineLocation: true } : {}), iat: now, exp: now + TOKEN_LIFETIME_S })}`;
   return `${unsigned}.${createHmac("sha256", secret).update(unsigned).digest("base64url")}`;
 }

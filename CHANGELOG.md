@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Totals, trends and other queries that don't use geography skip automatic US location matching. Maps and coverage still share one lookup. Upgrade step: restart Cube with the updated Dipper stack. Existing generated joins need no model edits.
+
 - New DuckDB coordinate joins narrow the search by latitude before checking county boundaries, speeding up queries even when the dashboard doesn't group by area. Upgrade step: none. Existing joins keep their original SQL.
 
 - When a custom app fails to build or stops with an error, it now shows a card in the middle of the canvas with the Dipper bird, the error, a Copy error button, Send to Dipper when the chat is available, and a way to reload the app. Upgrade step: none.
