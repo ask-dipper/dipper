@@ -134,7 +134,8 @@ describe("cube.remove against Cube", () => {
 });
 
 describe("cube.join against Cube", () => {
-  const JOIN = { cube: "sales", to: "orders" };
+  // Margins reads the same fct_sales mart but, unlike sales, has no orders join yet.
+  const JOIN = { cube: "margins", to: "orders" };
 
   afterEach(async () => {
     // Refused as not found when the test took the join out itself.
@@ -152,12 +153,12 @@ describe("cube.join against Cube", () => {
     });
     expect(await lastCommit()).toBe(commit);
     expect(await run("dev@acme.com", "cube.join.add", JOIN)).toMatchObject({ ok: true });
-    expect(await lastCommit()).toBe("Join sales to orders");
+    expect(await lastCommit()).toBe("Join margins to orders");
     expect(await run("dev@acme.com", "cube.join.remove", JOIN)).toMatchObject({
       ok: true,
-      result: { file: "model/cubes/sales.yml" },
+      result: { file: "model/cubes/margins.yml" },
     });
-    expect(await lastCommit()).toBe("Remove the join from sales to orders");
+    expect(await lastCommit()).toBe("Remove the join from margins to orders");
   });
 });
 

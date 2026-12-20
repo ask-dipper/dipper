@@ -455,7 +455,7 @@ function Geography({ view, select, card, switchable }: ReturnType<typeof useGeog
                 key={key}
                 ref={key === "state" ? focus : undefined}
                 aria-pressed={level === key}
-                className="rounded-md px-3 py-1.5 text-fg-2 hover:text-fg aria-pressed:bg-card aria-pressed:text-fg aria-pressed:shadow-sm pointer-coarse:py-2.5"
+                className="rounded-md px-3 py-1.5 text-fg-2 hover:text-fg aria-pressed:bg-card aria-pressed:text-fg aria-pressed:shadow-card pointer-coarse:py-2.5"
                 onClick={() => {
                   select(key);
                 }}
