@@ -1,7 +1,7 @@
 ---
 title: Build and use a custom app
 for: everyone
-commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.table.find, app.draft.get, app.publish, app.discard, app.history, app.restore_version, app.set]
+commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.interact, app.table.find, app.draft.get, app.publish, app.discard, app.history, app.restore_version, app.set]
 ---
 
 # Build and use a custom app
@@ -48,9 +48,27 @@ edits to the owner and admins).
 5. [Choose who can open the app](share-an-app.md). A new custom app starts
    private to you and workspace admins until you share it.
 
+## Test a custom app's controls
+
+Editors can ask Dipper to try a custom app's buttons, fields and filters, on a
+draft or on the published app. On Home, choose **Test a custom app**, or ask in
+chat, for example:
+
+> Try the Count button on the retention workbench and tell me what changed.
+
+Dipper opens the app in a fresh read-only browser as you, takes the steps, and
+reports for each one the text on screen, the data the app read and any error.
+Nothing is saved: the test can't write records, run Python, leave the app or
+approve an action.
+
+To keep a test, ask Dipper to save it with the app. Saved checks live in the
+app's files and Dipper replays them when you ask, such as after a fix.
+Publishing doesn't replay them for you, so ask Dipper to run them on the draft
+before you publish.
+
 ## Edit a published custom app and restore safely
 
-Once published, open the app and choose **Ask Dipper** in the header to iterate
+Once published, open the app and choose **Ask** in the top bar to iterate
 inside the full-page app shell while keeping full width. Every change goes into
 the app’s shared draft; viewers keep seeing the published version until someone
 publishes.
