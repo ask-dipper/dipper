@@ -213,7 +213,6 @@ function LivePageBody({
         heading={heading}
         timezone={page.timezone}
         draft={draftState}
-        editor={app.can.edit}
         api={api}
       />
     );
@@ -305,7 +304,6 @@ function UnpublishedPage(props: DraftPageProps & { readonly id: string }): React
           heading={heading}
           timezone={page.timezone}
           draft={draft}
-          editor
           api={api}
         />
       ) : (

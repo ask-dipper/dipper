@@ -102,6 +102,24 @@ export const dipper = {
 };
 `;
 
+// A frame keeps its key presses, so it hands Dipper's own shortcuts (search and the chat) to the host.
+const KEY_RELAY_SOURCE = `  window.addEventListener("keydown", (event) => {
+    const key = event.key.toLowerCase();
+    if (event.altKey || !(event.metaKey || event.ctrlKey) || (key !== "k" && key !== "j")) return;
+    event.preventDefault();
+    window.parent.postMessage(
+      {
+        type: "dipper:key",
+        key,
+        metaKey: event.metaKey,
+        ctrlKey: event.ctrlKey,
+        shiftKey: event.shiftKey,
+      },
+      "*",
+    );
+  });
+`;
+
 function entryWrapperSource(entry: string): string {
   return `
 import { Component } from "react";
@@ -142,7 +160,7 @@ if (rootEl) {
       html.removeAttribute("data-accent");
     }
   });
-  createRoot(rootEl).render(
+${KEY_RELAY_SOURCE}  createRoot(rootEl).render(
     <DipperErrorBoundary>
       <App />
     </DipperErrorBoundary>
