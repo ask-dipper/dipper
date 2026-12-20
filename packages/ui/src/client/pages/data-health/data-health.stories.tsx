@@ -150,7 +150,7 @@ export const MaintenanceJobsHidden: Story = {
       listLoads: async () =>
         Promise.resolve({
           loads: [
-            ...["bigquery_estimate", "lake_move", "lake_rollback"].map((name) => ({
+            ...["google_sheets_tabs", "lake_move", "lake_rollback"].map((name) => ({
               name,
               title: name,
               location: "ops",
