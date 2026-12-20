@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { expect } from "bun:test";
 import type { Reply } from "./http-harness.ts";
-import { call, signInAs, start, type Started, type Ways } from "./sign-in-harness.ts";
+import { call, signInAs, start, type Site, type Started, type Ways } from "./sign-in-harness.ts";
 
 /** An MCP client, named by the address of the client file it publishes. */
 export interface App {
@@ -31,7 +31,7 @@ const VERIFIER = "a-code-verifier-that-is-long-enough-for-pkce-0123456789";
 const APPS = [TEST_APP];
 
 /** Serves an app's client file, as the app publishes it at its client ID. */
-async function clientFile(input: string | URL | Request): Promise<Response> {
+export async function clientFile(input: string | URL | Request): Promise<Response> {
   const url = input instanceof Request ? input.url : String(input);
   const app = APPS.find(({ clientId }) => clientId === url);
   if (app === undefined) {
@@ -54,7 +54,7 @@ export const startWithApp = async (ways: Ways = {}): Promise<Started> =>
 
 /** The path of the request an app sends a person's browser to, to start sign-in. */
 export function authorizePath(
-  started: Started,
+  started: Site,
   scope = "read offline_access",
   app: App = TEST_APP,
 ): string {
@@ -89,7 +89,7 @@ export function next(reply: Reply): URL {
 
 /** Trades the code in the app's callback for an access and a refresh token, as the app does. */
 export async function exchangeCode(
-  started: Started,
+  started: Site,
   callback: URL,
   app: App = TEST_APP,
 ): Promise<Reply> {
@@ -106,7 +106,7 @@ export async function exchangeCode(
 
 /** Trades the app's refresh token for a new access token, as the app does when one expires. */
 export async function refreshToken(
-  started: Started,
+  started: Site,
   refresh: string,
   app: App = TEST_APP,
 ): Promise<Reply> {
@@ -119,7 +119,17 @@ export async function refreshToken(
   return call(started.port, "/api/auth/oauth2/token", form.toString());
 }
 
-async function tokensFor(started: Started, callback: URL, app: App): Promise<[string, string]> {
+/** Withdraws one offline grant through the provider's public revocation endpoint. */
+export async function revoke(started: Site, refresh: string): Promise<Reply> {
+  const request = new URLSearchParams({
+    token: refresh,
+    token_type_hint: "refresh_token",
+    client_id: CLIENT_ID,
+  });
+  return call(started.port, "/api/auth/oauth2/revoke", request.toString());
+}
+
+async function tokensFor(started: Site, callback: URL, app: App): Promise<[string, string]> {
   const reply = await exchangeCode(started, callback, app);
   expect(reply.status).toBe(200);
   const tokens: unknown = JSON.parse(reply.body);
@@ -144,7 +154,7 @@ export interface Asked {
  * `asked` scopes, and Sam allows `granted`, or all of them.
  */
 export async function approve(
-  started: Started,
+  started: Site,
   scopes: Asked = {},
 ): Promise<{ cookie: string; callback: URL }> {
   const app = scopes.app ?? TEST_APP;
@@ -168,7 +178,7 @@ export async function approve(
 
 /** Connects the app as Sam: the session that allowed it, its access token and its refresh token. */
 export async function connect(
-  started: Started,
+  started: Site,
   scopes: Asked = {},
 ): Promise<{ cookie: string; token: string; refresh: string }> {
   const { cookie, callback } = await approve(started, scopes);

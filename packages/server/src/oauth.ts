@@ -3,7 +3,7 @@
 // (CIMD), and nobody can register an app by asking (no DCR). A person signs in at /connect and allows
 // the app on the consent page at /connect/allow, and the app then sends a short-lived access
 // token, a JWT for /mcp alone, with every request.
-import { accountClaims, type AppAccount } from "./app-grants.ts";
+import { accountClaims, grantClaims, type AppAccount } from "./app-grants.ts";
 import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { mcp } from "@better-auth/mcp";
@@ -66,6 +66,7 @@ export function oauthPlugins({
       clientPrivileges: () => false,
       resourcePrivileges: () => false,
       customAccessTokenClaims: ({ user }) => (user ? accountClaims(user) : {}),
+      extensions: [{ claims: { accessToken: grantClaims } }],
     }),
     cimd({
       fetchClientMetadataResource: fetchClientFile ?? fetchClientMetadataResource,
@@ -162,6 +163,7 @@ const Claims = Type.Object({
   sub: Identity,
   scope: Type.String(),
   accessVersion: Type.Optional(Identity),
+  grantId: Type.Optional(Identity),
   // Dipper cannot verify a proof of possession. Never accept a token bound to one.
   cnf: Type.Optional(Type.Never()),
 });

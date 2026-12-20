@@ -14,6 +14,7 @@ import {
   field,
   next,
   refreshToken,
+  revoke,
   startWithApp,
 } from "../test/oauth-harness.ts";
 import { call, closeServers, signInAs } from "../test/sign-in-harness.ts";
@@ -126,6 +127,38 @@ describe("signing key cache", () => {
     expect(await read(rotated.bearer)).toBeDefined();
     expect(keys).toHaveBeenCalledTimes(4);
   });
+});
+
+it("revoking one refresh grant also stops its unexpired MCP access, not the person's session", async () => {
+  const started = await startWithApp();
+  const { token, refresh, cookie } = await connect(started);
+  const other = await connect(started, { cookie, asked: "read write offline_access" });
+  expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toMatchObject({ scope: "read" });
+  const result = await revoke(started, refresh);
+  expect(result.status).toBe(200);
+  expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toBeUndefined();
+  expect(await started.signIn.emailOf({ cookie })).toBe("sam@acme.com");
+  expect(await started.signIn.mcpPersonOf(`Bearer ${other.token}`)).toMatchObject({
+    scope: "write",
+  });
+  const refused = await refreshToken(started, refresh);
+  expect(refused.status).toBe(400);
+  expect(JSON.parse(refused.body)).toMatchObject({ error: "invalid_grant" });
+  const later = await connect(started, { cookie, asked: "read write developer offline_access" });
+  expect(await started.signIn.mcpPersonOf(`Bearer ${later.token}`)).toMatchObject({
+    profile: "developer",
+  });
+  expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toBeUndefined();
+});
+
+it("accepts a read-only code exchange that never asked for a refresh grant", async () => {
+  const started = await startWithApp();
+  const { callback } = await approve(started, { asked: "read" });
+  const result = await exchangeCode(started, callback);
+  const reply: unknown = JSON.parse(result.body);
+  expect(field(reply, "refresh_token")).toBe("");
+  const token = field(reply, "access_token");
+  expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toMatchObject({ scope: "read" });
 });
 
 describe("an MCP client signing in as a person", () => {
