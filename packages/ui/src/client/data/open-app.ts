@@ -30,14 +30,9 @@ export interface OpenApp {
   readonly apply: (inputs: Inputs) => void;
 }
 
-export type OpenAppStore = Store<OpenApp | undefined> & {
-  readonly inspected: Store<string | undefined>;
-};
+export type OpenAppStore = Store<OpenApp | undefined>;
 
-export const openAppStore = (): OpenAppStore => ({
-  ...store<OpenApp | undefined>(undefined),
-  inspected: store<string | undefined>(undefined),
-});
+export const openAppStore = (): OpenAppStore => store<OpenApp | undefined>(undefined);
 
 /** The app open on the page now, for what the chat offers there. */
 export function useOpenApp(open: OpenAppStore): OpenApp | undefined {

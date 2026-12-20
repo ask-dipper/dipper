@@ -7,28 +7,23 @@ commands: [lineage.get]
 # Follow a number to its source
 
 Before you put a number in front of your board, you want to know where it came
-from. Dipper lets you trace any chart or chat answer back through the metric it
-uses, the data that feeds the metric and the notes that shaped the answer. You
-can also go the other way and see which reports depend on a number before
-someone changes it.
+from. Dipper lets you trace a chart or metric back through the model, cube and
+source that feed it, and see what depends on a number before someone changes it.
 
-**Who can do this:** Everyone can follow the trail as far as their access allows. Correcting a note
-takes permission to edit that note.
+**Who can do this:** Everyone can ask Dipper in chat about a chart or metric or
+view a metric's definition on the Metrics page. Developers can also inspect
+end-to-end lineage on the **Data** page.
 
 ## Check a chart or metric
 
-1. On an app, open **App context** or click the book icon on a single chart. On
-   the Metrics page, choose **Metric context**.
-2. Read the factual overview that opens in the side panel. It gathers the
-   definition, what the number depends on, any assumptions behind it and recent
-   changes — assembled directly from your saved definitions and notes, without
-   calling an AI model.
-3. Follow **Depends on** to walk from the chart to its dataset, then its metric,
-   then the source the data came from. **Used by** goes the other way, and the
-   back arrow retraces your steps.
-4. If you want to ask a question about what you’re looking at, switch to the
-   **Ask Dipper** tab at the top of the panel — your selection carries over, and
-   nothing is sent until you type.
+1. On a chart's **⋯** menu, choose **Ask about this** to open chat with that
+   chart selected and ask where the number comes from or what feeds it.
+2. On the **Metrics** page, select a metric to read its definition, source and
+   guidance.
+3. If you are a developer, open **Data** from the account menu (or press **G**
+   then **D**) and switch the view toggle to **lineage** to trace connections
+   from raw tables through staging, intermediate, models, cubes, apps, alerts
+   and Home. See [Explore tables and lineage on the Data page](browse-data.md).
 
 ## Troubleshooting
 

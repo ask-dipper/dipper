@@ -269,7 +269,7 @@ function filterBarTools(
   docMode: DocumentViewMode,
   onDocModeChange: (next: DocumentViewMode) => void,
 ): ReactNode {
-  // While editing, the exports go, and App context stays.
+  // While editing, the exports go.
   const baseTools = editable ? (actions ?? null) : pageTools(api, actions);
   if (app.document === undefined) {
     return baseTools;

@@ -2,7 +2,6 @@
 // names, whether higher or lower is better, what its cube splits it by, its targets, and the apps
 // that use it. Definitions only, with no live values. An
 // admin or a developer gets a button that opens the dialog for its title, description, aliases, and icon.
-import { InspectButton } from "../../inspection.tsx";
 import { pathOf, type Metric } from "@dipper/core/browser";
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon, TriangleAlertIcon } from "lucide-react";
 import { useId, type ReactNode } from "react";
@@ -194,9 +193,6 @@ export function MetricDetail({ metric, source, onEdit }: MetricDetailProps): Rea
       {onEdit === undefined || metric.sharesTitleWith === undefined ? null : (
         <SharedTitle metric={metric} />
       )}
-      <div>
-        <InspectButton id={`metric:${metric.name}`} label="Metric context" />
-      </div>
       <Fields metric={metric} source={source} />
       {onEdit === undefined ? null : (
         <div>

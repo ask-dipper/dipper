@@ -1,7 +1,6 @@
 // The row under the top bar (concept/interface.md#app-and-hub-pages). Inputs wrap on the
 // left. "As of" and the page's buttons stay together on the right and wrap below the inputs
 // only when the two columns can't fit. "As of" opens Data health.
-import { InspectButton } from "../inspection.tsx";
 import { pathOf, type App } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { AsOfTime } from "../components/as-of-time.tsx";
@@ -41,7 +40,6 @@ export function FilterBar(props: FilterBarProps): ReactNode {
   const tools =
     actions === undefined ? null : (
       <div data-export-hidden data-tools className="flex items-center gap-0.5 empty:hidden">
-        <InspectButton id={`app:${app.id}`} label="App context" />
         {actions}
       </div>
     );

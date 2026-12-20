@@ -1,9 +1,8 @@
-// A card's viewing actions in one quiet "⋯" menu at the top right: Ask about this, Context,
-// Alert me, and Export (CSV / PNG). Hidden until the card is hovered or focused so a page of
-// cards stays calm at rest, and left out of PNG exports.
+// A card's viewing actions in one quiet "⋯" menu at the top right: Ask about this, Alert me, and
+// Export (CSV / PNG). Hidden until the card is hovered or focused so a page of cards stays calm at
+// rest, and left out of PNG exports.
 import {
   BellIcon,
-  BookOpen,
   DownloadIcon,
   EllipsisIcon,
   LoaderCircleIcon,
@@ -19,9 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "../../vendor/shadcn/dropdown-menu.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
-import { useInspector, type Inspector } from "../inspection.tsx";
 import { usePageChat } from "../page-chat.ts";
-import { usePage } from "../page.ts";
 import { AlertMeDialog, useAlertApi } from "./alert/alert-me.tsx";
 import { type Download, useComponentDownloads, useExports } from "./exports.tsx";
 import { MENU_ITEM } from "./more-menu.tsx";
@@ -65,16 +62,10 @@ function ExportItems({
 }
 
 function PrimaryItems({
-  id,
-  appId,
   onAsk,
-  inspector,
   onAlert,
 }: {
-  readonly id: string;
-  readonly appId: string;
   readonly onAsk?: (() => void) | undefined;
-  readonly inspector?: Inspector | undefined;
   readonly onAlert?: (() => void) | undefined;
 }): ReactNode {
   return (
@@ -83,17 +74,6 @@ function PrimaryItems({
         <DropdownMenuItem className={MENU_ITEM} onSelect={onAsk}>
           <MessageCircleIcon aria-hidden="true" className="size-4 text-fg-2" />
           Ask about this
-        </DropdownMenuItem>
-      ) : null}
-      {inspector !== undefined ? (
-        <DropdownMenuItem
-          className={MENU_ITEM}
-          onSelect={() => {
-            inspector.inspect(`component:${appId}:${id}`);
-          }}
-        >
-          <BookOpen aria-hidden="true" className="size-4 text-fg-2" />
-          Context
         </DropdownMenuItem>
       ) : null}
       {onAlert !== undefined ? (
@@ -226,9 +206,7 @@ function ActionsMenu({
 }
 
 export function CardActions({ id, title, dataset }: CardActionsProps): ReactNode {
-  const { app } = usePage();
   const askAbout = usePageChat()?.askAbout;
-  const inspector = useInspector();
   const alertApi = useAlertApi(dataset);
   const downloads = useComponentDownloads(id, dataset);
   const { problem, working, run } = useExports();
@@ -236,7 +214,7 @@ export function CardActions({ id, title, dataset }: CardActionsProps): ReactNode
   const triggerRef = useRef<HTMLButtonElement>(null);
   const { defer, onCloseAutoFocus } = useAfterMenuClose();
 
-  const hasTop = [askAbout, inspector, alertApi].some((value) => value !== undefined);
+  const hasTop = [askAbout, alertApi].some((value) => value !== undefined);
   if (!hasTop && downloads.length === 0) {
     return null;
   }
@@ -251,15 +229,12 @@ export function CardActions({ id, title, dataset }: CardActionsProps): ReactNode
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <PrimaryItems
-          id={id}
-          appId={app.id}
           onAsk={
             askAbout &&
             defer(() => {
               askAbout({ id, title: title ?? id });
             })
           }
-          inspector={inspector}
           onAlert={
             alertApi &&
             defer(() => {
