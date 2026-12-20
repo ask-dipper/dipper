@@ -80,6 +80,10 @@ function applyChange(doc: Document, settings: YAMLMap, { key, value }: KeyChange
   }
   // The comment on the value's line stays with the new value.
   node.comment = isNode(pair.value) ? (pair.value.comment ?? null) : null;
+  // YAML stores a comment on the workbook: line before the block map.
+  if (key === "workbook" && isNode(pair.value)) {
+    node.commentBefore = pair.value.commentBefore ?? null;
+  }
   pair.value = node;
 }
 
