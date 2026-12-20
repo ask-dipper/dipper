@@ -182,6 +182,10 @@ A name that formulas can use to refer to a block of cells in a workbook.
 A window over apps, shown as tabs with shared filters. It has no visibility, draft, or owner of its own.
 _Avoid_: folder, collection, workspace
 
+**Dynamic summary**:
+A component whose text an AI model writes from an app's other components, on a schedule or when the data changes. The app keeps its instructions, not the text.
+_Avoid_: AI summary, briefing, insight
+
 **Dataset**:
 Named, reusable data inside an app: a Cube or derived dataset.
 _Avoid_: query (for a named dataset), data source
@@ -307,7 +311,14 @@ _Avoid_: suggestion
 ## Agent
 
 **Thinking level**:
-How much reasoning the AI model uses before it answers. Anyone can choose a supported level for their conversation. This is separate from Speed.
+How much reasoning the AI model uses before it answers. Anyone can choose a supported level for their conversation. This is separate from Speed. The agent can change it until the person's next message, unless the person chose it.
+
+**Fast model**:
+A client's cheaper AI model. It writes dynamic summaries, and answers conversations whose first message routing judged simple.
+_Avoid_: small model, cheap model (as a name); Fast, which is a Speed
+
+**Routing**:
+Choosing, on the first message of a new conversation, whether it runs on the primary or the fast model. The choice holds for the conversation.
 
 **Speed**:
 How soon a Developer asks the provider to answer a conversation on local Codex: Standard, Fast (the provider’s priority service), or Ultrafast on the models that offer it where `DIPPER_ULTRAFAST` turns it on. It does not change the thinking level, switch models, or bypass usage caps.
