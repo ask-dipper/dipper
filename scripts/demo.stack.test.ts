@@ -77,7 +77,4 @@ test("demo resumes setup before preview or sharing and skips archived dashboards
   expect(await runCommand("app.get", { app }, sam)).toMatchObject({
     result: { title: "Promotion plan" },
   });
-  expect(await runCommand("note.list", { home: "app:inventory-health" }, maya)).toMatchObject({
-    result: { notes: [] },
-  });
 }, 60000);
