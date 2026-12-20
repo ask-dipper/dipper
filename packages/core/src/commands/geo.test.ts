@@ -2,7 +2,13 @@ import { expect, it } from "bun:test";
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { stringify } from "yaml";
 import { geoCubeText, isBuiltinMetro } from "../cubes/geo-file.ts";
+import { locationJoin } from "../cubes/location-join.ts";
+import { usLocationSql } from "../cubes/us-location.ts";
+import { hashOf } from "../drafts/text-edit.ts";
+import { cubesIn } from "../model/model.ts";
+import { relationMart } from "../model/warehouse.ts";
 import { runCommand } from "../registry.ts";
 import { authorIn, ordersIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
@@ -143,6 +149,58 @@ it("only accepts reviewed location inputs and never treats arbitrary PII or a hi
     );
     expect(response).toMatchObject({ ok: false, error: { code: "forbidden" } });
   }
+});
+
+it("shares a previously installed coordinate lookup without rewriting its SQL", () => {
+  const fields = { latitude: "lat", longitude: "lng", country: "country" };
+  // Reconstruct the released wrapper without duplicating the 2 MB Census reference.
+  const sql = usLocationSql({ warehouse: "duckdb", from: "facts", location: fields }).replace(
+    /LEFT JOIN dipper_spans s ON [\s\S]*?(?=\n {6}AND p\.dipper_lng)/,
+    `LEFT JOIN dipper_spans s ON p.dipper_country='US'
+      AND FLOOR(p.dipper_lat*64)=FLOOR(s.band*64/s.steps)
+      AND FLOOR(p.dipper_lat*s.steps)=s.band`,
+  );
+  const sql_hash = "c317345e17bfd2b0dbd6ee7ece11a65669781a1bab4ded92a38cf48c09c9fe28";
+  expect(hashOf(sql)).toBe(sql_hash);
+  const us_match = {
+    version: 2,
+    levels: ["county"],
+    table: true,
+    sql_hash,
+    source_start: sql.indexOf("FROM facts f") + 5,
+    source_length: "facts".length,
+  };
+  const path = "model/cubes/facts.yml";
+  const text = stringify(
+    {
+      cubes: [
+        {
+          name: "facts",
+          sql,
+          meta: { mart: "facts", us_match },
+          dimensions: [{ name: "county_match", type: "string", sql: "dipper_county_match" }],
+        },
+      ],
+    },
+    { lineWidth: 0 },
+  );
+  const [facts] = cubesIn(path, text);
+  const [states] = cubesIn("model/cubes/geo_states.yml", geoCubeText("geo_states"));
+  if (!facts || !states) {
+    throw new Error("Missing coordinate test cubes");
+  }
+  const columns = ["lat", "lng", "country", "other_lat"].map((name) => ({
+    name,
+    pii: name !== "country",
+    type: "VARCHAR",
+  }));
+  const mart = relationMart({ table: "facts", columns }, path);
+  const extend = (latitude: string) =>
+    locationJoin("duckdb", [facts, states], facts, states, mart, { ...fields, latitude });
+  const [extended] = cubesIn(path, extend("lat").text);
+  expect(hashOf(extended?.cube.sql ?? "")).toBe(sql_hash);
+  expect(extended?.cube.meta).toMatchObject({ us_match: { levels: ["county", "state"] } });
+  expect(() => extend("other_lat")).toThrow("same location columns");
 });
 
 it("rejects incomplete or disguised coordinate pairs before a warehouse query", async () => {
