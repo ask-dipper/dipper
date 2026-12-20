@@ -87,15 +87,6 @@ _Avoid_: annotation, campaign
 A short written description of the brand and how its team talks, in `context.md`.
 _Avoid_: memory, profile, system prompt
 
-**Context note**:
-A piece of knowledge with one home, a type and a record of who last checked it. It can link to other notes and objects without changing who can read it.
-
-**Context health**:
-The view of knowledge that needs attention, including stale notes, disputed claims, broken links and suggested changes.
-
-**References**:
-The links, mentions and dependencies a person can see for an object or **Context note**. A mention does not by itself mean something depends on the object.
-
 **Cube model**:
 The client's governed definitions and calculations in Cube.
 _Avoid_: bare "model", semantic model, ontology
