@@ -4,7 +4,7 @@ import type { Context } from "../command.ts";
 import type { Meta } from "../cube/client.ts";
 import { visibleMeta } from "../cube/request.ts";
 import { freshnessOf, type SourceCoverage } from "../query/coverage.ts";
-import { cubesOn } from "../model/reads.ts";
+import { cubesByMart } from "../model/reads.ts";
 import type { DraftBodies } from "../drafts/stores.ts";
 import { CommandError } from "../errors.ts";
 import { DBT_BUILD_JOB } from "../loads/pipelines-jobs.ts";
@@ -465,11 +465,13 @@ function connectCubeMarts(
 ): Map<string, Set<string>> {
   const origin: LineageEdgeOrigin = "cube";
   const martsOf = new Map<string, Set<string>>();
-  for (const node of nodes.values()) {
-    if (!isModelLayer(node.layer)) {
-      continue;
-    }
-    for (const cube of cubesOn(located, node.name)) {
+  const models = [...nodes.values()].filter((node) => isModelLayer(node.layer));
+  const readers = cubesByMart(
+    located,
+    models.map(({ name }) => name),
+  );
+  for (const node of models) {
+    for (const cube of readers.get(node.name) ?? []) {
       addEdge(edges, nodes, { from: node.id, to: `cube:${cube.name}`, origin });
       const set = martsOf.get(cube.name) ?? new Set<string>();
       set.add(node.name);

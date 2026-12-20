@@ -8,7 +8,7 @@ import { CommandError } from "../errors.ts";
 import { readRelations, type Mart } from "../marts/dbt.ts";
 import { feedsOf, readFeeds } from "../marts/feeds.ts";
 import { ModelDetail, ModelSummary } from "../marts/results.ts";
-import { cubesOn } from "../model/reads.ts";
+import { cubesByMart, cubesOn } from "../model/reads.ts";
 import { readModel } from "../model/model.ts";
 import { martRows } from "./mart-rows.ts";
 import { martSql } from "./mart-sql.ts";
@@ -42,15 +42,18 @@ const martList = defineCommand({
       readFeeds(repoDir),
     ]);
     const word = search?.trim().toLowerCase() ?? "";
+    const selected = marts.filter((mart) => holds(mart, word));
+    const readers = cubesByMart(
+      model,
+      selected.map(({ name }) => name),
+    );
     return {
-      result: marts
-        .filter((mart) => holds(mart, word))
-        .map(({ uniqueTogether: _together, ...mart }) => ({
-          ...mart,
-          columns: mart.columns.length,
-          cubes: cubesOn(model, mart.name).map(({ name }) => name),
-          ...feedsOf(feeds, mart.name),
-        })),
+      result: selected.map(({ uniqueTogether: _together, ...mart }) => ({
+        ...mart,
+        columns: mart.columns.length,
+        cubes: (readers.get(mart.name) ?? []).map(({ name }) => name),
+        ...feedsOf(feeds, mart.name),
+      })),
     };
   },
 });

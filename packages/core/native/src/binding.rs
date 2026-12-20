@@ -193,3 +193,8 @@ pub fn read_cells(text: String) -> Option<super::cells::Block> {
 pub fn sql_times(values: BigInt64Array, unit: String) -> Option<String> {
     super::sql_time::format(&values, &unit)
 }
+
+#[napi]
+pub fn mart_words(sql: napi::bindgen_prelude::Utf16String, names: Vec<String>) -> Vec<String> {
+    super::mart_words::matches(&sql, &names)
+}

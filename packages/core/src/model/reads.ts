@@ -7,6 +7,7 @@ import type { Mart, MartColumn } from "../marts/dbt.ts";
 import type { Located, ModelCube } from "./model.ts";
 import type { Peer } from "./visibility.ts";
 import { declaredMartOf, lookupsIn, nameOfPicked, type StoredLookup } from "./lookups.ts";
+import { martWords } from "./mart-words.ts";
 
 /**
  * The dbt mart a cube is on: by its table, its lookups' meta, or the meta.mart that SQL written by
@@ -28,19 +29,52 @@ export function tablesOf(cube: ModelCube): string[] {
   return [reads.table, ...reads.lookups.map(({ table }) => table)].filter((table) => table !== "");
 }
 
+/** Metadata and lookup names are exact. SQL words match every spelling
+ * in the catalog, including when the catalog itself differs only in case. */
+function matchesIn(
+  cube: ModelCube,
+  names: ReadonlyMap<string, string[]>,
+  words: (sql: string) => string[],
+): Set<string> {
+  const matches = new Set(lookupsIn(cube)?.lookups.map(({ mart }) => mart));
+  const declared = declaredMartOf(cube);
+  if (declared !== undefined) {
+    matches.add(declared);
+  }
+  for (const word of words(`${cube.sql_table ?? ""} ${cube.sql ?? ""}`)) {
+    for (const name of names.get(word) ?? []) {
+      matches.add(name);
+    }
+  }
+  return matches;
+}
+
+/** Match the table and SQL once per cube, even for a list of hundreds of
+ * models. Return each matching cube once in model order. */
+export function cubesByMart(
+  model: readonly Located[],
+  marts: readonly string[],
+): ReadonlyMap<string, ModelCube[]> {
+  const on = new Map<string, ModelCube[]>();
+  for (const name of marts) {
+    on.set(name, []);
+  }
+  if (on.size === 0) {
+    return on;
+  }
+  const names = Map.groupBy(on.keys(), (name) => name.toLowerCase());
+  const words = martWords([...names.keys()]);
+  for (const { cube } of model) {
+    for (const name of matchesIn(cube, names, words)) {
+      on.get(name)?.push(cube);
+    }
+  }
+  return on;
+}
+
 /** The cubes whose table, SQL, meta, or lookups name the mart, as in lake.marts.fct_orders. */
 export function cubesOn(model: readonly Located[], mart: string): ModelCube[] {
-  return model
-    .map(({ cube }) => cube)
-    .filter(
-      (cube) =>
-        (lookupsIn(cube)?.lookups ?? []).some((lookup) => lookup.mart === mart) ||
-        declaredMartOf(cube) === mart ||
-        `${cube.sql_table ?? ""} ${cube.sql ?? ""}`
-          .toLowerCase()
-          .split(/[^a-z0-9_]+/)
-          .includes(mart.toLowerCase()),
-    );
+  return cubesByMart(model, [mart]).get(mart) ?? [];
 }
 
 /** A column a cube reads, with the mart and column it comes from. */
@@ -145,15 +179,15 @@ function nameIn(cube: ModelCube, mart: string, column: string): string | undefin
  */
 export function peersOf(model: readonly Located[], reading: Reading): Peer[] {
   const marts = [reading.mart, ...reading.lookups.map(({ mart }) => mart)];
-  const on = new Map(marts.map((mart) => [mart, cubesOn(model, mart).map(({ name }) => name)]));
-  const cubes = [...new Map(marts.flatMap((mart) => cubesOn(model, mart)).map((c) => [c.name, c]))];
+  const on = cubesByMart(model, marts);
+  const cubes = [...new Map(marts.flatMap((mart) => on.get(mart) ?? []).map((c) => [c.name, c]))];
   return cubes
     .filter(([name]) => name !== reading.name)
     .map(([name, cube]) => ({
       cube,
       nameOf: (column: string): string | undefined => {
         const from = originOf(reading, column);
-        return on.get(from.mart)?.includes(name) === true
+        return on.get(from.mart)?.some((peer) => peer.name === name) === true
           ? nameIn(cube, from.mart, from.column)
           : undefined;
       },

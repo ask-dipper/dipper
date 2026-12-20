@@ -10,6 +10,7 @@ use serde_json::value::RawValue;
 mod cells;
 mod csv;
 mod declarations;
+mod mart_words;
 mod rows;
 mod seed;
 mod sql_time;
