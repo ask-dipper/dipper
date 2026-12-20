@@ -12,7 +12,7 @@ describe("browser chat end-to-end", () => {
     });
     await browser.goto("/");
     const { page } = browser;
-    await page.locator('button[title^="Ask Dipper"]').click();
+    await page.locator('button[title^="Ask Dipper ("]').click();
     const panel = page.getByRole("complementary", { name: "Ask Dipper" });
     const composer = panel.getByRole("textbox");
     const progress = panel.getByText("Connection interrupted. Trying again…");
@@ -68,7 +68,7 @@ describe("browser chat end-to-end", () => {
     const { page } = browser;
 
     await browser.goto("/");
-    const ask = page.locator('button[title^="Ask Dipper"]');
+    const ask = page.locator('button[title^="Ask Dipper ("]');
     await ask.waitFor({ timeout: 45_000 });
     await ask.click();
 
@@ -136,7 +136,7 @@ describe("browser chat end-to-end", () => {
     const { page } = browser;
 
     await browser.goto("/");
-    const ask = page.locator('button[title^="Ask Dipper"]');
+    const ask = page.locator('button[title^="Ask Dipper ("]');
     await ask.waitFor({ timeout: 45_000 });
     await ask.click();
 
@@ -194,7 +194,7 @@ describe("browser chat end-to-end", () => {
     const { page } = browser;
 
     await browser.goto("/");
-    const ask = page.locator('button[title^="Ask Dipper"]');
+    const ask = page.locator('button[title^="Ask Dipper ("]');
     await ask.waitFor({ timeout: 45_000 });
     await ask.click();
 

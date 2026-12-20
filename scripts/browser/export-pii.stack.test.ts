@@ -62,7 +62,7 @@ describe("browser CSV export and PII scope boundaries", () => {
       replies: [chartReply, "Charted VIP orders."],
     });
     await priya.goto("/");
-    const priyaAsk = priya.page.locator('button[title^="Ask Dipper"]');
+    const priyaAsk = priya.page.locator('button[title^="Ask Dipper ("]');
     await priyaAsk.waitFor({ timeout: 45_000 });
     await priyaAsk.click();
     const priyaPanel = priya.page.getByRole("complementary", { name: "Ask Dipper" });
@@ -79,7 +79,7 @@ describe("browser CSV export and PII scope boundaries", () => {
       replies: [chartReply, "Charted VIP orders."],
     });
     await maya.goto("/");
-    const mayaAsk = maya.page.locator('button[title^="Ask Dipper"]');
+    const mayaAsk = maya.page.locator('button[title^="Ask Dipper ("]');
     await mayaAsk.waitFor({ timeout: 45_000 });
     await mayaAsk.click();
     const mayaPanel = maya.page.getByRole("complementary", { name: "Ask Dipper" });
