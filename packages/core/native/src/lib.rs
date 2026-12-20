@@ -24,6 +24,7 @@ pub struct Column {
 #[napi(object)]
 pub struct Page {
     pub annotation: String,
+    pub used_rollup: bool,
     pub count: u32,
     pub chunks: Vec<String>,
 }
@@ -34,9 +35,23 @@ struct Reply<'a> {
     #[serde(borrow)]
     data: Rows<'a>,
     error: Option<IgnoredAny>,
+    #[serde(default, rename = "usedPreAggregations")]
+    rollups: serde_json::Value,
     // Later pages don't request a total. Still check its type if Cube sends one.
     #[serde(default, rename = "total")]
     _total: f64,
+}
+
+impl Reply<'_> {
+    // Match Object.keys on a non-null object in client.ts. Cube can send an
+    // empty object even on a miss.
+    fn used_rollup(&self) -> bool {
+        match &self.rollups {
+            serde_json::Value::Object(fields) => !fields.is_empty(),
+            serde_json::Value::Array(items) => !items.is_empty(),
+            _ => false,
+        }
+    }
 }
 
 fn object<'a, T: Deserialize<'a>>(input: &'a [u8]) -> Option<T> {
@@ -89,6 +104,7 @@ fn render(input: &[u8], columns: &[Column], period: Option<&str>) -> Option<Page
         .collect();
     let mut page = Page {
         annotation: reply.annotation.get().into(),
+        used_rollup: reply.used_rollup(),
         count: reply.data.count.try_into().ok()?,
         chunks: Vec::new(),
     };
@@ -151,6 +167,7 @@ pub enum Values {
 
 pub struct Batch {
     pub annotation: String,
+    pub used_rollup: bool,
     pub count: u32,
     pub fields: Vec<Values>,
 }
@@ -184,6 +201,7 @@ fn read_columns(input: &[u8], columns: &[Column]) -> Option<Batch> {
     }
     Some(Batch {
         annotation: reply.annotation.get().into(),
+        used_rollup: reply.used_rollup(),
         count: reply.data.count.try_into().ok()?,
         fields,
     })

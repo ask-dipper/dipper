@@ -67,6 +67,7 @@ pub struct Read {
 #[napi(object, object_from_js = false)]
 pub struct Table {
     pub annotation: String,
+    pub used_rollup: bool,
     pub count: u32,
     pub fields: Vec<Either<Float64Array, String>>,
 }
@@ -87,6 +88,7 @@ impl Task for Read {
     fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
         Ok(output.map(|batch| Table {
             annotation: batch.annotation,
+            used_rollup: batch.used_rollup,
             count: batch.count,
             fields: batch
                 .fields

@@ -16,6 +16,7 @@ const rendered = Compile(
   Type.Object({
     count: Type.Integer({ minimum: 0 }),
     annotation: Type.String(),
+    usedRollup: Type.Boolean(),
     chunks: Type.Array(Type.String()),
   }),
 );
@@ -43,6 +44,10 @@ export function csvReader(
       return undefined;
     }
     const annotation: unknown = JSON.parse(result.annotation);
-    return { annotation, page: { count: result.count, chunks: result.chunks } };
+    return {
+      annotation,
+      usedRollup: result.usedRollup,
+      page: { count: result.count, chunks: result.chunks },
+    };
   };
 }

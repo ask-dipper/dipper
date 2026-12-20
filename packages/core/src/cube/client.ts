@@ -16,7 +16,7 @@ import {
 } from "./schema.ts";
 import { displayFor, maskedMembers, memberOf, refuseProbes } from "./personal.ts";
 import { queryReader } from "./column-page.ts";
-import type { DirectPage, FirstPageReader } from "./native-reader.ts";
+import type { DecodedPage, DirectPage, FirstPageReader } from "./native-reader.ts";
 import { CommandError } from "../errors.ts";
 import { refuseMissingGranularities } from "./granularities.ts";
 import type { JoinReach } from "./view-reach.ts";
@@ -214,19 +214,14 @@ function cachePolicy(cube: CubeConnection) {
   return cube.freshRows === undefined ? {} : { cache: "no-cache" };
 }
 
-/** Cube omits this field on a rollup miss, or may send an empty object. Check it even on native
- * pages without decoding large results that don't have it. */
-function noteRollup({ freshRows }: CubeConnection, response: unknown): void {
-  if (freshRows === undefined || freshRows.usedRollup) {
-    return;
+/** One page served from a rollup makes the whole result's coverage unknown. */
+function noteRollup({ freshRows }: CubeConnection, used: boolean): void {
+  if (freshRows !== undefined && used) {
+    freshRows.usedRollup = true;
   }
-  if (response instanceof RawPage && !response.bytes.includes('"usedPreAggregations"')) {
-    return;
-  }
-  const reply = response instanceof RawPage ? response.json() : response;
-  freshRows.usedRollup = usedPreAggregation(reply);
 }
 
+/** Cube omits this field on a miss, or may send an empty object. */
 function usedPreAggregation(reply: unknown): boolean {
   if (typeof reply !== "object" || reply === null || !("usedPreAggregations" in reply)) {
     return false;
@@ -266,14 +261,15 @@ export async function load<T = never>(
         },
         deadline,
       );
-      noteRollup(cube, response);
       if (direct !== undefined && response instanceof RawPage) {
         const result = await readDirect(response.bytes, direct, request.query, facts);
         if (result !== undefined) {
-          return result;
+          noteRollup(cube, result.usedRollup);
+          return result.page;
         }
       }
       const reply = response instanceof RawPage ? response.json() : response;
+      noteRollup(cube, usedPreAggregation(reply));
       if (!(Value.Check(ErrorResponse, reply) && reply.error === CONTINUE_WAIT)) {
         return toResult(reply, request.query, facts);
       }
@@ -289,7 +285,7 @@ async function readDirect<T>(
   reader: DirectPage<T> | FirstPageReader<T>,
   query: CubeQuery,
   facts: Facts,
-): Promise<T | undefined> {
+): Promise<DecodedPage<T> | undefined> {
   const direct = "columns" in reader ? reader : await prepareFirst(bytes, reader, query, facts);
   // A direct reader has no masking step. A restricted column needs the normal reader.
   if (
@@ -303,7 +299,7 @@ async function readDirect<T>(
     return undefined;
   }
   const checked = toResult({ annotation: decoded.annotation, data: [] }, query, facts);
-  return Value.Equal(checked.columns, direct.columns) ? decoded.page : undefined;
+  return Value.Equal(checked.columns, direct.columns) ? decoded : undefined;
 }
 
 async function prepareFirst<T>(

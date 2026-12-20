@@ -230,3 +230,32 @@ fn reads_only_the_header_before_choosing_columns() {
         assert!(read_header(body.as_bytes()).is_none(), "{body}");
     }
 }
+
+#[test]
+fn reports_rollup_use_on_both_paths_without_reading_it_from_the_rows() {
+    for (extra, used) in [
+        ("", false),
+        (r#","usedPreAggregations":{}"#, false),
+        (r#","usedPreAggregations":null"#, false),
+        (r#","usedPreAggregations":"none""#, false),
+        (r#","usedPreAggregations":[]"#, false),
+        (r#","usedPreAggregations":[{}]"#, true),
+        (
+            r#","usedPreAggregations":{"totals":{"lastUpdatedAt":1}}"#,
+            true,
+        ),
+        (r#","usedPre\u0041ggregations":{"totals":null}"#, true),
+    ] {
+        let body =
+            format!(r#"{{"annotation":{{}},"data":[{{"sku":"usedPreAggregations"}}]{extra}}}"#);
+        let csv = render(body.as_bytes(), &columns(), None).unwrap();
+        let batch = read_columns(body.as_bytes(), &columns()).unwrap();
+        assert_eq!(csv.used_rollup, used, "{body}");
+        assert_eq!(batch.used_rollup, used, "{body}");
+    }
+    // Defer duplicate metadata to JSON.parse, which uses the last value.
+    let repeated =
+        br#"{"annotation":{},"data":[],"usedPreAggregations":{},"usedPreAggregations":{"x":1}}"#;
+    assert!(render(repeated, &columns(), None).is_none());
+    assert!(read_columns(repeated, &columns()).is_none());
+}

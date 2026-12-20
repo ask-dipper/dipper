@@ -124,7 +124,7 @@ function firstReader<T>(
         return result === undefined
           ? undefined
           : {
-              annotation: result.annotation,
+              ...result,
               page: { ...result.page, columns, total },
             };
       };

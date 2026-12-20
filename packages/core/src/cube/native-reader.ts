@@ -6,11 +6,17 @@ import { Compile } from "typebox/compile";
 import { nativeFile, target } from "./native-file.ts";
 import type { Column } from "./schema.ts";
 
-/** A page reader may decline any reply. It must validate the rows and return the
+/** Keep freshness evidence with the checked rows, so the caller never needs to
+ * decode the entire response a second time to find out if it came from a rollup. */
+export interface DecodedPage<T> {
+  readonly annotation: unknown;
+  readonly usedRollup: boolean;
+  readonly page: T;
+}
+
+/** A reader may decline any reply. It must validate the rows and return the
  * original annotation so the client can check it against the expected columns. */
-export type PageReader<T> = (
-  bytes: Buffer,
-) => Promise<{ annotation: unknown; page: T } | undefined>;
+export type PageReader<T> = (bytes: Buffer) => Promise<DecodedPage<T> | undefined>;
 
 export interface DirectPage<T> {
   readonly columns: readonly Column[];

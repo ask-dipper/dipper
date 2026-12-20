@@ -42,6 +42,7 @@ export function countedColumns(): FirstPageReader<CountedPage> | undefined {
 const table = Compile(
   Type.Object({
     annotation: Type.String(),
+    usedRollup: Type.Boolean(),
     count: Type.Integer({ minimum: 0 }),
     fields: Type.Array(Type.Unknown()),
   }),
@@ -118,7 +119,11 @@ export function columnReader(
       }
       const annotation: unknown = JSON.parse(result.annotation);
       const count = total === undefined ? {} : { total };
-      return { annotation, page: { columns, rows, truncated: false, ...count } };
+      return {
+        annotation,
+        usedRollup: result.usedRollup,
+        page: { columns, rows, truncated: false, ...count },
+      };
     },
   };
 }
@@ -170,7 +175,7 @@ const interactive: FirstPageReader<Omit<QueryResult, "truncated">> = {
       appendTo(rows, decoded.page);
       const count = total === undefined ? {} : { total };
       return {
-        annotation: decoded.annotation,
+        ...decoded,
         page: { columns, rows, ...count },
       };
     };
