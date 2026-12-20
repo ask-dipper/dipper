@@ -1,13 +1,7 @@
 // Full-page host shell for a custom app (concept/custom-apps.md): app header with Custom app chip,
 // Data & safety dialog, immersive full screen toggle, draft/publish lifecycle, and live sandboxed iframe.
 import type { App } from "@dipper/core/browser";
-import {
-  AppWindowIcon,
-  Maximize2Icon,
-  MessageCircleIcon,
-  Minimize2Icon,
-  ShieldCheckIcon,
-} from "lucide-react";
+import { AppWindowIcon, Maximize2Icon, Minimize2Icon, ShieldCheckIcon } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
@@ -16,7 +10,6 @@ import { STATUS_CHIP } from "../components/status-chip.tsx";
 import { useLoad } from "../data/load.ts";
 import { DraftHeading } from "../drafts/heading.tsx";
 import type { DraftOnPage } from "../drafts/use-draft.ts";
-import { usePageChat } from "../page-chat.ts";
 import { DataSafetyDialog } from "./data-safety-dialog.tsx";
 import { SandboxFrame, type SandboxApi } from "./sandbox-frame.tsx";
 
@@ -26,7 +19,6 @@ export interface CustomAppPageProps {
   readonly heading: ReactNode;
   readonly timezone: string;
   readonly draft: DraftOnPage;
-  readonly editor: boolean;
   readonly api: SandboxApi & Pick<Api, "getCustomApp">;
 }
 
@@ -48,33 +40,14 @@ function useEscapeExit(active: boolean, onExit: () => void): void {
 }
 
 function HeaderControls({
-  title,
-  editor,
   onSafety,
   onFullscreen,
 }: {
-  readonly title: string;
-  readonly editor: boolean;
   readonly onSafety: () => void;
   readonly onFullscreen: () => void;
 }): ReactNode {
-  const ask = usePageChat()?.ask;
   return (
     <div className="flex items-center gap-1">
-      {editor && ask !== undefined ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="gap-1.5 text-fg-2 hover:text-foreground"
-          onClick={() => {
-            ask({ text: `Let's edit the custom app ${title}.` });
-          }}
-        >
-          <MessageCircleIcon aria-hidden="true" className="size-3.5" />
-          Ask Dipper
-        </Button>
-      ) : null}
       <Button
         type="button"
         size="sm"
@@ -200,7 +173,6 @@ export function CustomAppPage({
   heading,
   timezone,
   draft,
-  editor,
   api,
 }: CustomAppPageProps): ReactNode {
   const [safetyOpen, setSafetyOpen] = useState(false);
@@ -228,8 +200,6 @@ export function CustomAppPage({
   }
   const controls = (
     <HeaderControls
-      title={title}
-      editor={editor}
       onSafety={() => {
         setSafetyOpen(true);
       }}
