@@ -10,6 +10,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Custom apps no longer show a second "Ask Dipper" button in the app header: the top bar's Ask is the one way into the chat. Search (⌘K), the chat (⌘J), and a new conversation (⌘⇧J) now also work while the keyboard is inside a custom app. Upgrade step: none.
 
+- The chat popup resizes from its top left corner: drag it to change the width and the height in one move, and double-click it to reset both. The grip on the popup's left edge now shows only on hover, on keyboard focus, or during a drag, like the corner. Upgrade step: none.
+
+- The chat's approval menu shows each mode's icon beside its name, the same shield the header shows while that mode is on. Upgrade step: none.
+
 - Custom apps over external MCP: enabled `view.screenshot` (returning an MCP image block when `DIPPER_WEB_URL` is set, and attached automatically to `app.custom.create` and `app.custom.edit` drafts); documented the `@dipper/app-sdk` virtual module, table schemas, Python contract, and curated catalog in `docs/guide/custom-app-sdk.md` and `build-a-custom-app`, aligned `radix-ui` in static checks, and updated the starter template to use `@dipper/app-sdk`; allowed fixed `timeDimension.dateRange` values (relative phrases like `"last 12 months"`, `DateRangeValue` objects, or `[start, end]` tuples) on Cube datasets without requiring a `$input`; added incremental `patches` to `app.custom.edit` and raised the `/mcp` JSON body limit to 2 MB; routed `app.draft.get`, `app.publish`, and `app.discard` consistently across custom apps and spreadsheets (returning `not_found` when no draft is open) with clearer app-kind descriptions on top-level MCP tools; and improved draft version conflict messages to distinguish closed drafts (prompting `version: 0` or omit), already-open drafts, and stale versions. Upgrade step: none.
 
 - Breaking: `cube.get`, `cube.view.get`, `mart.get`, `mart.sql`, `dbt.get`, and `dbt.snapshot.get` now take `name` instead of `cube`, `view`, `mart`, `model`, or `snapshot`. Upgrade step: update any scripts or prompts calling those six commands to pass `{"name": "..."}`.

@@ -1,9 +1,9 @@
 // Open Context from the app, then exercise the actual command API and private note store.
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readTestStack, toolEnv } from "@dipper/core";
-import { closeServers, startTestServer } from "@dipper/server/testing";
+import { closeServers, copyRepoSnapshot, startTestServer } from "@dipper/server/testing";
 import { expect, onTestFinished, test } from "bun:test";
 import { chromium, type Page } from "playwright";
 
@@ -29,9 +29,14 @@ async function verifyDecision(page: Page) {
 }
 
 test("a viewer can reach Context from the account menu and verify a private decision", async () => {
-  const dataDir = await mkdtemp(join(tmpdir(), "dipper-context-"));
-  onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
-  const config = { ...readTestStack(), dataDir, webUrl: "http://127.0.0.1:0" };
+  const stack = readTestStack();
+  const workDir = await mkdtemp(join(tmpdir(), "dipper-context-"));
+  onTestFinished(async () => rm(workDir, { recursive: true, force: true }));
+  const dataDir = join(workDir, "data");
+  const repoDir = join(workDir, "repo");
+  await mkdir(dataDir, { recursive: true });
+  await copyRepoSnapshot(stack.repoDir, repoDir);
+  const config = { ...stack, dataDir, repoDir, webUrl: "http://127.0.0.1:0" };
   const { origin } = await startTestServer({}, config);
   onTestFinished(closeServers);
   const browser = await chromium.launch({ env: toolEnv("chromium") });
