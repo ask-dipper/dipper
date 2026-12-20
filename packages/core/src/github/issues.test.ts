@@ -33,6 +33,7 @@ it("checks private visibility before every issue and sends no report to a public
     await rejects(filer.file(issue), /private/);
     expect(requests).toEqual([
       "GET /repos/team/inbox",
+      "GET /repos/team/inbox/labels/feedback",
       "POST /repos/team/inbox/issues",
       "GET /repos/team/inbox",
     ]);

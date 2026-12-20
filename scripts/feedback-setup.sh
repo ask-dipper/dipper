@@ -37,7 +37,7 @@ configure() {
   [[ ! -L $dir && ! -L $drop && -O $dir && -O $drop ]] || exit 1
   trap 'rm -f -- "$tmp"' EXIT
   tmp=$(mktemp "$dir/.feedback.XXXXXXXX")
-  printf 'DIPPER_FEEDBACK_GITHUB_REPO=%s\nDIPPER_FEEDBACK_GITHUB_TOKEN=%s\n' "$3" "$secret" > "$tmp"
+  printf 'DIPPER_PRIVATE_FEEDBACK_REPO=%s\nDIPPER_PRIVATE_FEEDBACK_TOKEN=%s\n' "$3" "$secret" > "$tmp"
   unset secret
   [[ ! -d $dir/feedback.env ]] || exit 1
   mv -f "$tmp" "$dir/feedback.env"
@@ -73,9 +73,15 @@ for host in "$@"; do
   done <<< "$found"
 done
 if $list; then exit 0; fi
-printf 'Replace feedback settings for all %s services with %s? Type APPLY: ' "${#targets[@]}" "$repo"
-read -r answer
-[[ $answer == APPLY ]] || exit 0
+echo "Only approve Dipper web services you manage. Older releases ignore these settings."
+approved=()
+for target in "${targets[@]}"; do
+  printf 'Allow %s to use %s? Type the service name, or Enter to skip: ' "$target" "$repo"
+  read -r answer
+  if [[ $answer == "${target##* }" ]]; then approved+=("$target"); fi
+done
+[[ ${#approved[@]} -gt 0 ]] || exit 0
+targets=("${approved[@]}")
 printf 'Fine-grained GitHub token (hidden, Issues read/write on %s only): ' "$repo"
 IFS= read -rs token
 printf '\n'

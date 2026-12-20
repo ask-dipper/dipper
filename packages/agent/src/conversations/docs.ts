@@ -134,6 +134,8 @@ export const ClockDoc = defineDoc<Static<typeof Clock>>({
 
 const Call = Type.Object({
   command: Type.String(),
+  /** Hosted feedback approval also binds the identifying details and private destination. */
+  feedback: Type.Optional(Type.String()),
   /** The input as canonical JSON, so the same input always gives the same text. */
   input: Type.String(),
 });

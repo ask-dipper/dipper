@@ -86,6 +86,7 @@ export function githubIssues(settings: GithubSettings, url = GITHUB_URL): IssueF
       throw noReply(GITHUB, error, signal);
     });
   return {
+    destination: settings.repo,
     details: [
       ...(client === undefined ? [] : [`Client: ${client}`]),
       ...(release === undefined ? [] : [`Release: ${release}`]),
@@ -93,6 +94,13 @@ export function githubIssues(settings: GithubSettings, url = GITHUB_URL): IssueF
     file: async (issue, signal): Promise<FiledIssue> => {
       const check = await request("", signal);
       await requirePrivate(check);
+      const label = await request(`/labels/${LABEL}`, signal);
+      if (!label.ok) {
+        throw new CommandError(
+          "upstream",
+          "Feedback wasn't sent. Check the feedback label in the private inbox.",
+        );
+      }
       const response = await request(
         "/issues",
         signal,

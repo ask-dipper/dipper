@@ -34,10 +34,19 @@ export function hostedBackend(
         run: async (name, input, call) => runCommand(name, input, { ...owner, ...call }),
         prompt: () => promptContent(owner),
         preview: async (name, input, detail) => {
-          if (name === "feedback.file" && conversation !== undefined) {
+          if (
+            name === "feedback.file" &&
+            conversation !== undefined &&
+            owner.issues !== undefined
+          ) {
             return {
               title: undefined,
-              summary: feedbackFooter({ ...owner, origin: { conversation } }),
+              summary: [
+                feedbackFooter({ ...owner, origin: { conversation } }),
+                owner.issues.destination,
+              ]
+                .filter(Boolean)
+                .join("\n\n"),
             };
           }
           return writePreview(owner, name, input, detail);
