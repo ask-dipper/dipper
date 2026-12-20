@@ -1,5 +1,5 @@
 import type { App, CustomPackageView, CustomReview } from "@dipper/core/browser";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "bun:test";
 import { draftView, fakeApi, liveApp, THEME } from "../../../test/client/fake-api.ts";
 import { PageChatProvider, type PageChat } from "../page-chat.ts";
@@ -122,7 +122,8 @@ describe("CustomAppPage", () => {
     expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
     expect(frame.getAttribute("srcdoc")).toContain("Retention CRM Sandbox");
     expect(screen.getByText("Custom app")).toBeDefined();
-    expect(screen.getByRole("button", { name: /Ask Dipper/ })).toBeDefined();
+    // The top bar's Ask is the one way into the chat: the app's header adds no second button.
+    expect(screen.queryByRole("button", { name: /Ask Dipper/ })).toBeNull();
 
     // Open Data & safety dialog and verify capabilities and tables show up.
     fireEvent.click(screen.getByRole("button", { name: /Data & safety/ }));
@@ -196,21 +197,39 @@ describe("CustomAppPage", () => {
     expect(within(dialog).getByText("tables/wholesale.yaml")).toBeDefined();
   });
 
-  it("hides editor Ask Dipper button for viewers", async () => {
-    const chat: PageChat = { conversations: [], ask: vi.fn(), open: vi.fn() };
+  it("presses Dipper's shortcuts on the page when the app's frame holds the keyboard", async () => {
     render(
-      <PageChatProvider value={chat}>
-        <OpenedApp
-          id="retention-crm"
-          opened={{ app: liveApp(CRM_APP, { edit: false }), draft: undefined }}
-          api={pageApi()}
-          reopen={vi.fn()}
-          setting={SETTING}
-        />
-      </PageChatProvider>,
+      <OpenedApp
+        id="retention-crm"
+        opened={{ app: liveApp(CRM_APP, { edit: true }), draft: undefined }}
+        api={pageApi()}
+        reopen={vi.fn()}
+        setting={SETTING}
+      />,
     );
-
-    expect(await screen.findByTitle("Retention CRM")).toBeDefined();
-    expect(screen.queryByRole("button", { name: /Ask Dipper/ })).toBeNull();
+    const frame = await screen.findByTitle("Retention CRM");
+    if (!(frame instanceof HTMLIFrameElement)) {
+      throw new Error("Expected the app's frame.");
+    }
+    const pressed: string[] = [];
+    const onKey = (event: KeyboardEvent): void => {
+      pressed.push(`${event.metaKey ? "meta+" : ""}${event.shiftKey ? "shift+" : ""}${event.key}`);
+    };
+    window.addEventListener("keydown", onKey);
+    const say = (data: unknown): void => {
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent("message", { data, origin: "null", source: frame.contentWindow }),
+        );
+      });
+    };
+    const key = { type: "dipper:key", metaKey: true, ctrlKey: false, shiftKey: false };
+    say({ ...key, key: "j" });
+    say({ ...key, key: "k" });
+    say({ ...key, key: "j", shiftKey: true });
+    // Only Dipper's own shortcuts cross: an app can't press any other key on the page.
+    say({ ...key, key: "z" });
+    window.removeEventListener("keydown", onKey);
+    expect(pressed).toEqual(["meta+j", "meta+k", "meta+shift+j"]);
   });
 });

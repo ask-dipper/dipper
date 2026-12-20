@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Custom apps no longer show a second "Ask Dipper" button in the app header: the top bar's Ask is the one way into the chat. Search (⌘K), the chat (⌘J), and a new conversation (⌘⇧J) now also work while the keyboard is inside a custom app. Upgrade step: none.
+
 - The chat popup resizes from its top left corner: drag it to change the width and the height in one move, and double-click it to reset both. The grip on the popup's left edge now shows only on hover, on keyboard focus, or during a drag, like the corner. Upgrade step: none.
 
 - The chat's approval menu shows each mode's icon beside its name, the same shield the header shows while that mode is on. Upgrade step: none.

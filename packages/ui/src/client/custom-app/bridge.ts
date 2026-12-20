@@ -39,6 +39,19 @@ export const SandboxErrorEvent = Type.Object({
   message: Type.String(),
 });
 
+/**
+ * A shortcut pressed while the app's frame holds the keyboard. A frame keeps its key presses to
+ * itself, so the app hands over the ones that are Dipper's: ⌘ or Ctrl with K or J.
+ */
+export const SandboxKeyEvent = Type.Object({
+  type: Type.Literal("dipper:key"),
+  key: Type.Union([Type.Literal("k"), Type.Literal("j")]),
+  metaKey: Type.Boolean(),
+  ctrlKey: Type.Boolean(),
+  shiftKey: Type.Boolean(),
+});
+export type SandboxKeyEvent = Static<typeof SandboxKeyEvent>;
+
 const DatasetPayload = Type.Object({
   dataset: Type.String({ minLength: 1, maxLength: 64 }),
   inputs: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
