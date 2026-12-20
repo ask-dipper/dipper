@@ -7,6 +7,7 @@ use serde::de::IgnoredAny;
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
+mod cells;
 mod csv;
 mod declarations;
 mod rows;

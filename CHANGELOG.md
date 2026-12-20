@@ -10,7 +10,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Dipper opens chats with large query results faster, previews large CSV attachments sooner and spends less time preparing, editing and comparing large seed drafts. Follow-up charts still use all the saved rows.
 - Large queries with true/false fields or freshness details load faster, and large time series CSV downloads start sooner. Dipper also recognizes summary information when Cube escapes a letter in the field name.
-- The Data page opens models and lineage faster in projects with large generated dbt source declarations. Reviewing changes is faster in spreadsheets with long chains of formulas. To enable these speedups and the chat, seed and query improvements above, rebuild the optional native library with `pnpm setup:native`.
+- The Data page opens models and lineage faster in projects with large generated dbt source declarations. Large spreadsheets open and save faster, especially when changes affect long chains of formulas. To enable these speedups and the chat, seed and query improvements above, rebuild the optional native library with `pnpm setup:native`.
 
 - Saving a spreadsheet now keeps a YAML comment written on the `workbook:` line. No upgrade steps are needed.
 

@@ -181,3 +181,8 @@ pub fn source_declarations(text: String) -> Option<String> {
 pub fn query_preview(text: String, limit: u32) -> Option<String> {
     super::transcript::checked(&text, limit)
 }
+
+#[napi]
+pub fn read_cells(text: String) -> Option<super::cells::Block> {
+    super::cells::read(&text)
+}
