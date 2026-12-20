@@ -65,13 +65,6 @@ export function mentionNamed(name: string): Pick<Mention, "kind" | "id"> | undef
   return isMentionKind(kind) ? { kind, id: rest.join(":") } : undefined;
 }
 
-/** The tags in a text, in the order they are written. */
-export function mentionsIn(text: string): Mention[] {
-  return [...text.matchAll(MENTION_TAGS)].flatMap(([, words = "", kind, id = ""]) =>
-    isMentionKind(kind) ? [{ words, kind, id }] : [],
-  );
-}
-
 /** The text with each tag as its words alone, as the person reads it. */
 export const withoutTags = (text: string): string => text.replaceAll(MENTION_TAGS, "$1");
 
@@ -82,12 +75,10 @@ export function mentionPath({ kind, id }: Pick<Mention, "kind" | "id">): string 
       return pathOf({ page: "app", app: id });
     case "hub":
       return pathOf({ page: "hub", hub: id });
-    case "note":
-      return `${pathOf({ page: "context" })}?${new URLSearchParams({ note: `note:${id}` }).toString()}`;
-    case "context":
-      return `${pathOf({ page: "context" })}?${new URLSearchParams({ object: id }).toString()}`;
     case "page":
       return findTopPage(id)?.path;
+    case "note":
+    case "context":
     case "metric":
     case "component":
       return undefined;

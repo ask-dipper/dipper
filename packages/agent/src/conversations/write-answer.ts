@@ -1,6 +1,5 @@
 // The answer about a write belongs to the conversation. The chat shows the choice while the
 // model also receives a note about the calls that ran or the scope of a refusal.
-import { contextCommand } from "../command-runtime/context.ts";
 import { escapeClosingTag } from "@dipper/core";
 import type { ConversationId } from "@earendil-works/pi-durable";
 import type { Answer } from "../browser.ts";
@@ -21,9 +20,7 @@ export interface AskedWrite {
 
 /** A call as the note names it. A closing tag inside the input is broken up, so the note ends where Dipper ends it. */
 export const whatOf = (call: CommandCall): string =>
-  contextCommand(call.command)
-    ? call.command
-    : escapeClosingTag(`${call.command} with ${call.input}`, "dipper-note");
+  escapeClosingTag(`${call.command} with ${call.input}`, "dipper-note");
 
 /** The person's choice as the chat shows it, then what it means for the AI model, in a note. */
 function noted({ question }: AskedWrite, choice: string, note: string) {

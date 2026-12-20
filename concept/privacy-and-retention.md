@@ -60,7 +60,6 @@ history or use this operation to process a shopper's deletion request.
 - Its text and images, including the agent's screenshots, stay in the Pi Durable store until the client leaves. Pi Durable's transcript entries are append-only, and it has no way to remove one.
 - Removing the text would need one storage file per conversation, deleted with it. That is not built.
 
-The proposed [working notes](context.md#chat-and-working-memory) have their own short lifetime. They cannot be a way to retrieve a deleted conversation. Removing a conversation clears its working notes and cuts off evidence available only through it. Approved notes follow the [Context deletion rules](context.md#access-and-lifecycle): keep a note owned by that conversation only if another surviving object references it. Never retain the transcript as evidence in its place.
 
 ## Agreements
 

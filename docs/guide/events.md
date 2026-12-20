@@ -64,9 +64,7 @@ chat and shares it with [Claude or ChatGPT](external-chat.md) when connected.
 
 Keep numbers and percentages out of brand context — Dipper warns you if it spots
 currency amounts or percentages, because live warehouse queries always win over
-static text. For a specific explanation tied to one dashboard or metric (such as
-“March includes a late wholesale invoice”), write a [Context note](context.md)
-instead.
+static text.
 
 ## Common questions
 
@@ -77,7 +75,3 @@ instead.
 - **Did an event cause the jump in sales?** Dipper flags that an event coincided
   with a change, never that it proved cause and effect. Pair the timeline with
   [sales analysis](analysis.md) to dig deeper.
-- **When should I use brand context vs. a Context note?** Use brand context for
-  short, enduring background that applies across the whole company. Use a
-  [Context note](context.md) for a specific observation, decision or rule that
-  needs a review date or belongs to one dashboard.

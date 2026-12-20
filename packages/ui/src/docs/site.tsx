@@ -30,7 +30,7 @@ export const navigation = [
   },
   {
     title: "Notes and lineage",
-    names: ["context", "events", "sources", "working-notes", "context-health"],
+    names: ["events", "sources"],
   },
   {
     title: "Your workspace",

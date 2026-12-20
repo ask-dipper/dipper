@@ -4,9 +4,8 @@ import { personOf } from "../access/person.ts";
 import { CommandError } from "../errors.ts";
 import { changeLibrary } from "../library/db.ts";
 import { withWriteLock } from "../repo/lock.ts";
-import { keepReaders, checkAudience } from "../library/audience.ts";
+import { checkAudience } from "../library/audience.ts";
 import { onlyMe, type Share, type Versioned } from "../library/share-schema.ts";
-import { changeHomes, removeOwned } from "../notes/lifecycle.ts";
 import { checkSteps } from "./file.ts";
 import { inspectSkill, selectedSkill, unavailable, checkVersion } from "./inspect.ts";
 import { personalSkills } from "./personal.ts";
@@ -110,7 +109,6 @@ export function revisePersonal(
 }
 export function changePersonalMethod(ctx: Context, input: EditSkill): void {
   revisePersonal(ctx, input, { ...checkedMethod(input), pending: false });
-  changeHomes(ctx, [input.id]);
 }
 
 export async function sharePersonal(ctx: Context, input: Share): Promise<SkillDetail> {
@@ -162,12 +160,10 @@ export async function deletePersonal(ctx: Context, input: Versioned): Promise<{ 
         throw unavailable();
       }
       checkVersion(row, input);
-      const rights = await keepReaders(ctx, row);
       changeLibrary(ctx, (db) => {
         personalSkills.remove(db, row.id);
-        removeOwned(db, [row.id], rights);
       });
-      return { id: row.id };
+      return await Promise.resolve({ id: row.id });
     },
     { signal: ctx.signal },
   );

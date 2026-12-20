@@ -13,7 +13,7 @@ import {
   type RoutineRunner,
   type RunAsk,
 } from "@dipper/core";
-import { DatasetResult, NoteId } from "@dipper/core/browser";
+import { DatasetResult } from "@dipper/core/browser";
 import { Router, type Request } from "express";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
@@ -36,7 +36,6 @@ const Operation = Type.Object(
     input: Type.Object({}),
     conversation: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
     chart: Type.Optional(Chart),
-    withoutNote: Type.Optional(NoteId),
     ticket: Type.Optional(Type.String({ maxLength: 64 })),
   },
   { additionalProperties: false },
@@ -86,12 +85,13 @@ function forConversation(as: Context, site: Site, body: Operation): Context | un
   if (role !== "developer" || !(support || admin)) {
     return undefined;
   }
-  const conversation =
-    body.conversation === undefined ? undefined : `pi-${digest([email, body.conversation])}`;
+  const origin =
+    body.conversation === undefined
+      ? undefined
+      : { conversation: `pi-${digest([email, body.conversation])}` };
   return {
     ...as,
-    ...(conversation === undefined ? {} : { origin: { conversation } }),
-    ...(body.withoutNote === undefined ? {} : { withoutNote: body.withoutNote }),
+    ...(origin === undefined ? {} : { origin }),
     ...(site.routineRunner === undefined ? {} : { routineRunner: site.routineRunner }),
     ...(body.chart === undefined ? {} : { chartResult: async () => Promise.resolve(body.chart) }),
   };
@@ -108,18 +108,7 @@ async function contextForWindow(
   }
   try {
     const as = await site.contextOf(account.email);
-    const ctx = forConversation(as, site, body);
-    const { conversations } = site;
-    if (!ctx || !conversations || request.params["name"] !== "working.resume") {
-      return ctx;
-    }
-    // The workspace validates the lead's original home. No hosted messages or
-    // conversation titles are passed to the developer window.
-    return {
-      ...ctx,
-      conversations: async () =>
-        (await conversations(account.email)).map(({ id, createdAt }) => ({ id, createdAt })),
-    };
+    return forConversation(as, site, body);
   } catch (error) {
     if (error instanceof CommandError && error.code === "forbidden") {
       return undefined;
@@ -145,7 +134,7 @@ async function operate(
       return invalid;
     }
     const next = review(
-      digest([session, as.person.email, as.origin.conversation, as.withoutNote, name, input]),
+      digest([session, as.person.email, as.origin.conversation, name, input]),
       ticket,
     );
     if (next !== undefined) {

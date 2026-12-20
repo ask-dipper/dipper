@@ -358,7 +358,7 @@ function RemoveDialog({
   return (
     <ActionDialog
       title="Remove this conversation from history?"
-      description={`${description} Its private working notes will be removed. Approved notes stay private and survive only if another item links to them.`}
+      description={description}
       submit={{ label: "Remove from history", busy: "Removing…" }}
       destructive
       onSubmit={async () => chat.remove(id)}

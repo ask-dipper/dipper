@@ -10,7 +10,7 @@ import {
 } from "@dipper/agent";
 import { Answer, NewMessage, PageContext, Speed, ThinkingLevel } from "@dipper/agent/browser";
 import { failure, maskContacts, type Envelope } from "@dipper/core";
-import { CommandEnvelope, Rating, WorkingNote } from "@dipper/core/browser";
+import { CommandEnvelope, Rating } from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 
@@ -64,22 +64,6 @@ function requestOf(body: Ask) {
 
 type Submission = ReturnType<typeof requestOf>;
 
-async function selectedLead(chat: Chat, id: string, selection: NonNullable<Ask["working"]>) {
-  const reply = await chat.post("working.resume", selection, { conversation: id });
-  if (
-    !Value.Check(CommandEnvelope, reply) ||
-    !reply.ok ||
-    !Value.Check(WorkingNote, reply.result)
-  ) {
-    return undefined;
-  }
-  const { result } = reply;
-  if (selection.id !== result.id || selection.version !== result.version) {
-    return undefined;
-  }
-  return result;
-}
-
 async function submit(
   chat: Chat,
   receiptsByChat: Receipts,
@@ -90,9 +74,6 @@ async function submit(
   const accepted = receiptsByChat.get(id);
   if (!accepted && !(await chat.agent.get(chat.email, id))) {
     return failure("not_found", "Start a new conversation on this Mac.");
-  }
-  if (message.working && !(await selectedLead(chat, id, message.working))) {
-    return failure("not_found", "Reopen the working note in your workspace chat to check access.");
   }
   await chat.check();
   await chat.agent.send(chat.email, id, message);

@@ -1,7 +1,6 @@
 // The chat's calls to Dipper's server (packages/server/src/chat.ts): JSON routes through api.ts,
 // and a conversation's events through the browser's EventSource, which reconnects by itself.
 import {
-  MentionTargets,
   ExportedFile,
   Rated,
   type AnswerParts,
@@ -10,7 +9,7 @@ import {
   type SkillSummary,
 } from "@dipper/core/browser";
 import Type from "typebox";
-import { api, run, callRoute, parsed, watchRoute, type AddTo, type Api } from "../api.ts";
+import { api, callRoute, parsed, watchRoute, type AddTo, type Api } from "../api.ts";
 import type { Message } from "../page-chat.ts";
 import type { EditableApp, Look } from "./answer-tools.ts";
 import { placesOf, type Places, type ReadMentions } from "./chat-catalog.ts";
@@ -243,14 +242,7 @@ export const chatApi: ChatApi = {
     const [apps, hubs] = await Promise.all([api.listApps(), api.listHubs()]);
     return placesOf(apps, hubs);
   },
-  mentions: async (signal) => {
-    const targets = await run("note.mentions", {}, MentionTargets, signal);
-    const notes = targets
-      .filter((t) => t.kind === "Note")
-      .map((t) => ({ id: t.id.slice(5), title: t.title }));
-    const objects = targets.filter((t) => !["Note", "App", "Hub", "Metric"].includes(t.kind));
-    return { notes, objects };
-  },
+  mentions: async () => Promise.resolve({ notes: [], objects: [] }),
   skills: api.listSkills,
   answerPng: async (id, callId) =>
     parsed(

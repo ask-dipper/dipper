@@ -3,8 +3,6 @@
 // publish with no approval. They manage every skill, even one whose access leaves them out. Each
 // change commits like a publish.
 import { checkPublication } from "../skills/publication.ts";
-import { removingSkill, type AfterRemoval } from "../notes/removal.ts";
-import { changeHomes } from "../notes/lifecycle.ts";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
@@ -85,9 +83,7 @@ export const skillPublish = defineCommand({
           };
         },
         () => {
-          if (changed) {
-            changeHomes(context, [`skill:${skill}`]);
-          }
+          void changed;
         },
       ),
     };
@@ -105,27 +101,18 @@ export const skillRemove = defineCommand({
   mcp: "developer",
   run: async ({ skill }, context) => {
     const file = skillFile(skill);
-    let cleanup: AfterRemoval | undefined;
     return {
-      result: await changeRepoFile(
-        context,
-        file,
-        async (before) => {
-          if (before === undefined) {
-            throw BUILT_IN_NAMES.includes(skill)
-              ? new CommandError(
-                  "invalid_input",
-                  `${skill} is built into Dipper, so it can't be removed. To stop offering it, add it to skills.off in dipper.config.yaml.`,
-                )
-              : new CommandError("not_found", `There is no skill named ${skill}.`);
-          }
-          cleanup = await removingSkill(context, skill, before);
-          return { text: undefined, message: `Remove skill ${skill}`, result: { file } };
-        },
-        () => {
-          cleanup?.();
-        },
-      ),
+      result: await changeRepoFile(context, file, (before) => {
+        if (before === undefined) {
+          throw BUILT_IN_NAMES.includes(skill)
+            ? new CommandError(
+                "invalid_input",
+                `${skill} is built into Dipper, so it can't be removed. To stop offering it, add it to skills.off in dipper.config.yaml.`,
+              )
+            : new CommandError("not_found", `There is no skill named ${skill}.`);
+        }
+        return { text: undefined, message: `Remove skill ${skill}`, result: { file } };
+      }),
     };
   },
 });

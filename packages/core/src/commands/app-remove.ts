@@ -8,7 +8,6 @@ import { withRepoChange } from "../change-repo.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { appsNamedIn, hubFile, listHubIds } from "../hubs/files.ts";
-import { appRestrictions, appHomes, removeHomes } from "../notes/lifecycle.ts";
 import { repoText } from "../repo/files.ts";
 import { strict } from "../strict.ts";
 
@@ -49,7 +48,6 @@ export const appRemove = defineCommand({
       const app = await findApp(ctx, id);
       mustEdit(app, ctx.person);
       await checkUse(ctx, id);
-      const rights = await appRestrictions(ctx, app);
       const primary = appFile(id);
       const extra =
         app.custom === undefined
@@ -63,7 +61,6 @@ export const appRemove = defineCommand({
         message: `Remove app "${app.title}"`,
         result: undefined,
       }));
-      removeHomes(ctx, appHomes(app), rights);
       if (app.custom !== undefined) {
         await ctx.customState?.clearApp(id);
       }

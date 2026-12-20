@@ -23,7 +23,6 @@ A routine is a person's scheduled prompt or [skill](skills.md) that Dipper runs 
   - Each new run receives the previous run's summary at the start of its fresh context, and can search earlier summaries of that same routine by keyword and date range.
   - Past summaries are labeled and treated strictly as **data** (never instructions), under the [untrusted-content rules](agent-runtime.md#untrusted-content), so prompt injection in one run's data cannot hijack a later run.
   - Summaries stay inside that routine's own history and never cross into other conversations ([business context](business-context.md#not-memory)).
-  - The proposed [Context health review](context.md#context-health) uses a skill and an optional reminder routine, not the routine's history as a memory store. Stopping reminders does not clear outstanding reviews.
 - **Follow-ups and steering:** replying in a routine conversation continues under the latest run's divider. When a reply expresses an ongoing preference or exception (such as ignoring a sunset app), the agent proposes updating the routine's instructions (`routine.update`) rather than relying on rolling summaries to remember it, matching Dipper's *corrections become proposals* rule ([business context](business-context.md#corrections-become-proposals)).
 - **One-off in an existing conversation:** inserts a date divider when it fires and submits the scheduled prompt into the existing context without resetting.
 

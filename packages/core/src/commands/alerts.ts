@@ -2,7 +2,6 @@
 // see, pause, and remove everyone's without reading their results. Nothing here runs on a
 // schedule: a check runs when its owner asks.
 import { randomUUID } from "node:crypto";
-import { removeHomes, ownedBy } from "../notes/lifecycle.ts";
 import Type, { type Static } from "typebox";
 import { runCheck } from "../alerts/check.ts";
 import { nextRun, parseCron } from "../schedule/cron.ts";
@@ -220,9 +219,8 @@ export const alertRemove = defineCommand({
   effects: "write",
   role: "viewer",
   run: async ({ id }, context) => {
-    const alert = await found(context, id);
+    await found(context, id);
     await alertsOf(context).remove(id);
-    removeHomes(context, [`alert:${id}`], ownedBy(alert.owner));
     return { result: { id } };
   },
 });

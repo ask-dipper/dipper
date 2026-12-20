@@ -66,7 +66,6 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Connectors](concept/connectors.md) | External loading and staging; adding an API source from the chat, with its key form and check |
 | | [Metrics, dimensions, and terms](concept/metrics.md) | Definitions in the Cube model, targets, terms with no data yet, `discover`, who changes what, the Metrics page |
 | | [Business context](concept/business-context.md) | Today’s events, brand context file and corrections as proposals |
-| | [Context](concept/context.md) | Planned notes, references, verification and Context health. Storybook design, not yet shipped |
 | | [Skills](concept/skills.md) | Written methods for repeated jobs: the skill file, who writes them, how they run on every surface, built-in skills |
 | | [The guide](concept/guide.md) | Public articles for people and separate task guides for agents |
 | | [Plugins](concept/plugins.md) | Built-in skill folders with instructions for Dipper to set one thing up: a data source, models and cubes, or a skill. Standard dbt models and cubes come as reference files, set up and kept up to date with the usual dbt and cube commands |
@@ -106,8 +105,6 @@ These are planned checks and improvements, not prerequisites for using Dipper.
 4. **Prove model portability.** Run the client's model in a separate Cube deployment against the same tables. Compare a filtered metric and a joined breakdown, verify group restrictions and test the same personal field with and without the `pii` permission, and document what must move besides the [model files](concept/metrics.md#portability).
 
 ### Planned Context work
-
-[Context](concept/context.md) ([#279](https://github.com/ask-dipper/dipper/issues/279)) extends today’s business context. Start with approved notes, references, verification and Context health. No new profiles or group context.
 
 ## Open questions
 

@@ -1,6 +1,6 @@
 // The copy button under an answer, beside its thumbs: the answer's Markdown goes to the clipboard
 // with each tag as the words it shows, and the button says so for a moment.
-import { MENTION_KINDS, citedAnswer } from "@dipper/core/browser";
+import { MENTION_KINDS } from "@dipper/core/browser";
 import { CheckIcon, CopyIcon, XIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
@@ -14,8 +14,7 @@ const TAG = new RegExp(
 );
 
 /** The answer as Markdown someone can paste anywhere: each tag is the words it shows. */
-const copiedText = (answer: string): string =>
-  citedAnswer(answer).text.replaceAll(TAG, "$1").trim();
+const copiedText = (answer: string): string => answer.replaceAll(TAG, "$1").trim();
 
 type Copy = "idle" | "copied" | "failed";
 

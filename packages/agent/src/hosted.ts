@@ -1,10 +1,4 @@
-import {
-  clearConversation,
-  runCommand,
-  skillsFor,
-  type Context,
-  type RoutineRunner,
-} from "@dipper/core";
+import { runCommand, skillsFor, type Context, type RoutineRunner } from "@dipper/core";
 import { keepFiles } from "./attachments/csv-files.ts";
 import { skillBlock } from "./conversations/skill-run.ts";
 import { HOSTED } from "./sections/rules.ts";
@@ -26,14 +20,11 @@ export function hostedBackend(
     follow: contextOf,
     routineContext: contextOf,
     offerGapTool: false,
-    conversationRemoved: async (email, id) => {
-      clearConversation(await contextOf(email), id);
-    },
+    conversationRemoved: async () => Promise.resolve(),
     contextOf: async (email) => {
       const owner = await contextOf(email);
       return {
         ...owner,
-        ...(owner.libraryDir === undefined ? {} : { notes: "automatic" as const }),
         run: async (name, input, call) => runCommand(name, input, { ...owner, ...call }),
         prompt: () => promptContent(owner),
         preview: async (name, input, detail) => writePreview(owner, name, input, detail),

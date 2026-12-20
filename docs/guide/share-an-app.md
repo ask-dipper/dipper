@@ -42,9 +42,7 @@ chart’s own **Export** icon and choose **CSV** for the underlying rows or
 ## Before you share
 
 A visibility change applies straight away. It doesn’t wait for a draft to be
-published. Before you widen an app’s audience, read the shared
-[Context notes](context.md) on it, because they become visible to the same
-people. Your personal notes stay private.
+published.
 
 A downloaded file leaves Dipper. Anyone who has a copy can read it, even if you
 restrict the app later. Check a download for customer details before you send it.

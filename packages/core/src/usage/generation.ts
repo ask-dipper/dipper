@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { personOf } from "../access/person.ts";
 import type { Context } from "../command.ts";
 import { inTurn } from "../in-turn.ts";
-import type { OverviewWriter } from "../notes/writer.ts";
+import type { SummaryWriter } from "../apps/summary-writer.ts";
 import { alertsCrossed, ceilingCheck } from "./caps.ts";
 import { monthIn, type LedgerTotals, type UsageLedger } from "./ledger.ts";
 
@@ -32,7 +32,7 @@ export async function bookGeneration(
   }: {
     ctx: Context;
     ledger: UsageLedger;
-    writer: Pick<OverviewWriter, "alert">;
+    writer: Pick<SummaryWriter, "alert">;
     model: string;
   },
   kind: "overview" | "summary",

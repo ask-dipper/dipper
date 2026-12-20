@@ -3,15 +3,14 @@ import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { personOf } from "../access/person.ts";
 import { CommandError } from "../errors.ts";
-import { personal, audienceText, type Audience } from "./share-schema.ts";
-import type { Retained } from "../notes/schema.ts";
+import { audienceText, type Audience } from "./share-schema.ts";
 interface Shared {
   owner: string;
   audience: Audience;
 }
 
 /** Scopes are for data, never teams. Don't reveal the directory to a viewer. */
-export function included(person: Person, audience: Audience): boolean {
+function included(person: Person, audience: Audience): boolean {
   if (person.support) {
     return false;
   }
@@ -51,16 +50,4 @@ export async function checkAudience(ctx: Context, input: Audience): Promise<Audi
     );
   }
   return { ...input, people: normalized };
-}
-export async function keepReaders(ctx: Context, row: Shared): Promise<Omit<Retained, "home">> {
-  const { owner, audience } = row;
-  const { people } = parseAccess(await readAccessFile(ctx.repoDir));
-  const readers = people.filter((p) => included(p, audience)).map((p) => p.email.toLowerCase());
-  return {
-    readers: [...new Set([owner, ...readers])],
-    editors: [owner],
-    private: personal(audience),
-    audience: personal(audience) ? "Only you" : "Former readers",
-    sharing: { owner, audience },
-  };
 }

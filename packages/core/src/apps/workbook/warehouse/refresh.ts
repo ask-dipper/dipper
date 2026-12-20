@@ -4,7 +4,6 @@ import {
   type WarehouseRefresh,
   type Workbook,
 } from "@dipper/contracts";
-import { changeHomes } from "../../../notes/lifecycle.ts";
 import { changeRepoFile } from "../../../change-repo.ts";
 import type { Context } from "../../../command.ts";
 import { cubeCouldNotRun } from "../../../cube/client.ts";
@@ -234,9 +233,6 @@ export async function refresh(context: Context, input: Request): Promise<Warehou
     async () => {
       if (loaded) {
         remember(context, app, loaded.tab, loaded.result);
-        if (loaded.published) {
-          changeHomes(context, [`app:${app}`]);
-        }
       }
       return Promise.resolve();
     },

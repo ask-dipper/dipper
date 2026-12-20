@@ -32,7 +32,6 @@ function usesBrowser(file: string): boolean {
     file.startsWith("scripts/browser/") ||
     file.startsWith("scripts/support/") ||
     file.startsWith("scripts/workbook/") ||
-    file === "scripts/context.stack.test.ts" ||
     file === "packages/core/src/apps/render.stack.test.ts" ||
     file === "packages/server/src/driver-tree.stack.test.ts" ||
     file === "packages/server/src/export.stack.test.ts"

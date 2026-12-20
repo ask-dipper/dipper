@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Breaking: removed the Context library system (notes, working notes, suggestions, object overviews/references, Context health, the built-in `review-context` skill, and the `/context` and `/context-health` pages). Brand context (`context.md`, `context.get`, and `context.publish`), events, and dynamic app summaries stay unchanged. Upgrade step: remove any scripts or prompts calling the retired `note.*`, `suggestion.*`, or `working.*` commands, and remove `review-context` from `skills.off` in `dipper.config.yaml` if present. Existing Context records in `library.sqlite` (`notes`, `note-links`, `broken-links`, `suggestions`, `working`, `overview-wording`, `object-changes`) are no longer read and can be deleted while keeping `app-summary` and `personal-skills`.
+
 - Query cards in Claude and ChatGPT show a small Dipper bird in their bottom right corner. Hovering it makes the bird blink and shows "Made with Dipper". Upgrade step: none.
 
 - A client can keep its data in MotherDuck. `pnpm client:new --warehouse motherduck --database <database>` writes a client whose Cube reads MotherDuck with a read scaling token, and `warehouse.get` names the warehouse MotherDuck, with DuckDB as the SQL its dbt models are written in. `warehouse.query`, `warehouse.catalog`, and plugins work there as they do on DuckLake. It needs a Pipelines toolkit release with the `motherduck` warehouse. No client has run on MotherDuck yet. Upgrade step: none.

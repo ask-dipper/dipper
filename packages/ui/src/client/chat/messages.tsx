@@ -263,7 +263,7 @@ const COMPONENTS = {
 
 // Answers and notes share the same safe links and metric cards. Load the renderer
 // and parser together on first use so even the first render leaves code spans alone.
-export const { View: AnswerMarkdown } = onDemand(async () => {
+const { View: AnswerMarkdown } = onDemand(async () => {
   const [{ Streamdown }] = await Promise.all([import("streamdown"), loadAnswerParser()]);
   return function AnswerText({ text, streaming = false, className }: MarkdownProps): ReactNode {
     return (

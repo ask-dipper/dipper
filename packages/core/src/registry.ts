@@ -80,13 +80,7 @@ import {
   openDatasetDownload,
   type DatasetDownload,
 } from "./commands/datasets.ts";
-import { evidenceCommands } from "./commands/note-evidence.ts";
-import { noteCommands } from "./commands/notes.ts";
-import { suggestionsCommands } from "./commands/suggestions.ts";
-import { healthCommands } from "./commands/context-health.ts";
-import { overviewsCommands } from "./commands/overviews.ts";
 import { personalSkillCommands } from "./commands/personal-skills.ts";
-import { workingCommands } from "./commands/working.ts";
 import { discover } from "./commands/discover.ts";
 import { eventPreview, eventList, eventPublish, eventRemove } from "./commands/events.ts";
 import { exportApp } from "./commands/export.ts";
@@ -186,13 +180,7 @@ import { recorded } from "./usage/record.ts";
 /** Every command, in the order surfaces list them. */
 export const commands: readonly Command[] = [
   discover,
-  ...workingCommands,
   ...personalSkillCommands,
-  ...overviewsCommands,
-  ...healthCommands,
-  ...suggestionsCommands,
-  ...noteCommands,
-  ...evidenceCommands,
   queryRun,
   answerShow,
   answerChart,
