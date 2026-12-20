@@ -371,6 +371,7 @@ A dynamic summary is a component whose text an AI model writes from the app's ot
 ```yaml
 - id: week_in_brief
   type: dynamic_summary
+  at: { x: 0, y: 0, w: 12, h: 10 }
   prompt: Compare revenue and orders with the previous period and flag one change to investigate.
   context: [revenue_trend, orders_by_channel]
   fixed: { channel: Online }
@@ -379,11 +380,11 @@ A dynamic summary is a component whose text an AI model writes from the app's ot
 
 - **What it reads.** `context` is `app` (the default), `section`, or a list of component ids. It reads data components only, never Markdown or another summary. Dipper sends the `prompt`, a sample of those components' rows and their comparisons to the client's fast AI model ([AI models](models-and-usage.md#ai-models)), which answers in Markdown. A colored line marks the text as written by AI.
 - **Screenshots.** `screenshots: true` adds up to three pictures of those components. Dipper sends data alone when it can't take them, when the model reads only text, or when the viewer lacks the `pii` scope.
-- **Inputs.** A summary follows the app's inputs. `fixed` sets an input's value for this summary alone, and null clears one.
-- **When it updates.** `refresh` is `freshness` (the default), `manual`, `interval` (every so many hours, or days at a time), `daily` at a time, or `weekly` on a weekday at a time. Times are in the client's time zone. `freshness` follows the publish times Cube reports for the data. Without them, Dipper checks the figures every five minutes. `manual` writes the first answer, then waits for Refresh.
-- **Who it runs as.** The published app's default view updates in the background as the app's owner. Any other view, such as different input values, a draft, or a person with different access, is written when someone opens it, as that person. Dipper keeps each result apart by access, settings, draft and input values, and reuses it for the same view. A summary reads only data its viewer may see. For a viewer without the `pii` scope, email addresses and phone numbers are masked in the prompt and in the answer. Drafts, archived apps and `manual` summaries never update in the background.
+- **Inputs.** A summary follows the app's inputs. `fixed` sets an input's value for this summary alone, and null clears one that is optional and unlocked. A fixed value is checked as any input value is.
+- **When it updates.** `refresh` is `freshness` (the default), `manual`, `interval` (every so many hours, or days at a time), `daily` at a time, or `weekly` on a weekday at a time. Times are in the client's time zone. `freshness` follows the publish times Cube reports for the data. Without them, Dipper reads the figures again when the summary is next asked for, at most once every five minutes. `manual` writes the first answer, then waits for Refresh.
+- **Who it runs as.** The published app's default view updates in the background as the app's owner. Any other view, such as different input values, a draft, or a person with different access, is written when someone opens it, as that person. Dipper keeps each result apart by access, settings, draft and input values, and reuses it for the same view. A summary reads only data its viewer may see. For a viewer without the `pii` scope, Dipper masks what it recognizes as an email address or a phone number in the prompt and in the answer. Drafts, archived apps and `manual` summaries never update in the background.
 - **Cost and failure.** Each answer counts toward the client's monthly AI amount ([caps](models-and-usage.md#caps)). Dipper checks access and the ceiling before it asks the model, runs overlapping requests for one view once, and keeps the last result when a request fails. An export reads the saved result and never asks the model.
-- **Commands.** `app.summary` shows a summary, asking the model when it is missing or due, or at once with `refresh: true`. `app.summary.get` reads the saved result without asking the model. Only the web app has them: the in-app agent and an external connection can add or change the component with `app.edit`, but can't read or refresh its text.
+- **Commands.** `app.summary` shows a summary, asking the model when it is missing or due, or at once with `refresh: true`. `app.summary.get` reads the saved result without asking the model. The in-app agent and an external connection have neither command: they can add or change the component with `app.edit`, but can't read or refresh its text. Writing an answer needs the web server. The CLI can read a saved one.
 - **The prompt isn't private.** Anyone who can open the app can read the component's settings.
 
 ## Sketches
