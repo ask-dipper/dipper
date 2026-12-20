@@ -108,6 +108,7 @@ it("creates the tables MCP clients sign in with", async () => {
       "oauthAccessToken",
       "oauthRefreshToken",
       "oauthConsent",
+      "oauthRevokedGrant",
       "apikey",
     ]),
   );

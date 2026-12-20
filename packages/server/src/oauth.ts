@@ -3,7 +3,8 @@
 // (CIMD), and nobody can register an app by asking (no DCR). A person signs in at /connect and allows
 // the app on the consent page at /connect/allow, and the app then sends a short-lived access
 // token, a JWT for /mcp alone, with every request.
-import { accountClaims, type AppAccount, type AppGrant } from "./app-grants.ts";
+import { accountClaims, type AppAccount } from "./app-grants.ts";
+import { grantClaim, storedToken } from "./grant-revocation.ts";
 import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { mcp } from "@better-auth/mcp";
@@ -66,6 +67,8 @@ export function oauthPlugins({
       clientPrivileges: () => false,
       resourcePrivileges: () => false,
       customAccessTokenClaims: ({ user }) => (user ? accountClaims(user) : {}),
+      storeTokens: { hash: storedToken },
+      extensions: [grantClaim],
     }),
     cimd({
       fetchClientMetadataResource: fetchClientFile ?? fetchClientMetadataResource,
@@ -161,7 +164,8 @@ const Claims = Type.Object({
   azp: Identity,
   sub: Identity,
   scope: Type.String(),
-  iat: Type.Number(),
+  // The app's connection, which tokens signed before Dipper named connections lack.
+  grant: Type.Optional(Identity),
   accessVersion: Type.Optional(Identity),
   // Dipper cannot verify a proof of possession. Never accept a token bound to one.
   cnf: Type.Optional(Type.Never()),
@@ -187,7 +191,7 @@ function personFromScopes(email: string, scopes: readonly string[]): McpPerson {
 export function tokenReader(
   baseUrl: string,
   keys: () => Promise<JSONWebKeySet>,
-  isCurrent: (token: AppAccount & AppGrant) => Promise<boolean>,
+  isCurrent: (token: AppAccount & { readonly grant?: string }) => Promise<boolean>,
 ): (authorization: string | undefined) => Promise<McpPerson | undefined> {
   const options = {
     issuer: `${baseUrl}/api/auth`,
@@ -215,7 +219,7 @@ export function tokenReader(
       return undefined;
     }
     const scopes = payload.scope.split(" ");
-    if (!scopes.includes(READ) || !(await isCurrent({ ...payload, scopes }))) {
+    if (!scopes.includes(READ) || !(await isCurrent(payload))) {
       return undefined;
     }
     return personFromScopes(payload.email, scopes);

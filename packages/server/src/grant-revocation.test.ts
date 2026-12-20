@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, setSystemTime } from "bun:test";
 import {
   approve,
+  CLIENT_ID,
   connect,
   connectAgain,
   exchangeCode,
@@ -24,7 +25,7 @@ const SAM = { email: "sam@acme.com", scope: "read", via: "app" } as const;
 const reads = async (started: Started, token: string) =>
   started.signIn.mcpPersonOf(`Bearer ${token}`);
 
-/** A later second, since two connections made in the same one can't be told apart. */
+/** Moves the clock on. */
 function later(seconds: number): void {
   setSystemTime(new Date(Date.now() + seconds * 1000));
 }
@@ -64,6 +65,28 @@ describe("an app's revoked connection", () => {
     expect(await reads(started, second.token)).toBeUndefined();
   });
 
+  it("stops access the app narrowed to reading alone when it refreshed", async () => {
+    const started = await startWithApp();
+    const first = await connect(started, { asked: "read write offline_access" });
+    const form = new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: first.refresh,
+      client_id: CLIENT_ID,
+      resource: `${started.baseUrl}/mcp`,
+      scope: "read",
+    });
+    const reply = await call(started.port, "/api/auth/oauth2/token", form.toString());
+    expect(reply.status).toBe(200);
+    const narrowed: unknown = JSON.parse(reply.body);
+    expect(field(narrowed, "scope")).toBe("read");
+    expect(await reads(started, field(narrowed, "access_token"))).toEqual(SAM);
+
+    await revokeToken(started, field(narrowed, "refresh_token"));
+
+    expect(await reads(started, field(narrowed, "access_token"))).toBeUndefined();
+    expect(await reads(started, first.token)).toBeUndefined();
+  });
+
   it("leaves the person signed in to the web app", async () => {
     const started = await startWithApp();
     const { cookie, refresh } = await connect(started);
@@ -75,7 +98,6 @@ describe("an app's revoked connection", () => {
   it("leaves another app's connection reading and refreshing", async () => {
     const started = await startWithApp();
     const mine = await connect(started);
-    later(1);
     const other = await connect(started, { app: OTHER_APP, cookie: mine.cookie });
 
     await revokeToken(started, mine.refresh);
@@ -90,7 +112,6 @@ describe("an app's revoked connection", () => {
   it("leaves the same app's connection on another device reading and refreshing", async () => {
     const started = await startWithApp();
     const laptop = await connect(started);
-    later(1);
     const desktop = await connectAgain(started, laptop.cookie);
 
     await revokeToken(started, laptop.refresh);
@@ -108,12 +129,10 @@ describe("an app's revoked connection", () => {
     const old = await connect(started);
     await revokeToken(started, old.refresh);
 
-    later(1);
     const again = await connectAgain(started, old.cookie);
     expect(await reads(started, again.token)).toEqual(SAM);
     expect(await reads(started, old.token)).toBeUndefined();
 
-    later(1);
     // Asking for more than was allowed brings the consent page back.
     const wider = await connect(started, {
       asked: "read write offline_access",
