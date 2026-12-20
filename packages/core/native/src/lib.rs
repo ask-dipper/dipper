@@ -1,13 +1,21 @@
-//! Read one regular Cube /load page directly into CSV or SQL columns. TypeScript checks
-//! the annotation and decides which columns may be read. Anything outside this subset
-//! goes back through the usual reader with the original bytes.
+//! Optional operations for large Cube replies, chat, workbooks and dbt files.
+//! TypeScript retains access checks and falls back to the original input
+//! whenever an operation declines a document or an unsupported value.
 use napi_derive::napi;
 use rows::{Cell, Rows};
 use serde::de::IgnoredAny;
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
+mod cells;
+mod csv;
+mod declarations;
+mod mart_words;
 mod rows;
+mod seed;
+mod sql_time;
+mod transcript;
+mod workbook;
 
 #[cfg(not(test))]
 mod binding;
@@ -24,6 +32,7 @@ pub struct Column {
 #[napi(object)]
 pub struct Page {
     pub annotation: String,
+    pub used_rollup: bool,
     pub count: u32,
     pub chunks: Vec<String>,
 }
@@ -34,9 +43,23 @@ struct Reply<'a> {
     #[serde(borrow)]
     data: Rows<'a>,
     error: Option<IgnoredAny>,
+    #[serde(default, rename = "usedPreAggregations")]
+    rollups: serde_json::Value,
     // Later pages don't request a total. Still check its type if Cube sends one.
     #[serde(default, rename = "total")]
     _total: f64,
+}
+
+impl Reply<'_> {
+    // Match Object.keys on a non-null object in client.ts. Cube can send an
+    // empty object even on a miss.
+    fn used_rollup(&self) -> bool {
+        match &self.rollups {
+            serde_json::Value::Object(fields) => !fields.is_empty(),
+            serde_json::Value::Array(items) => !items.is_empty(),
+            _ => false,
+        }
+    }
 }
 
 fn object<'a, T: Deserialize<'a>>(input: &'a [u8]) -> Option<T> {
@@ -49,6 +72,7 @@ fn object<'a, T: Deserialize<'a>>(input: &'a [u8]) -> Option<T> {
 
 #[napi(object, object_from_js = false)]
 pub struct Header {
+    pub count: u32,
     pub annotation: String,
     pub total: Option<u32>,
 }
@@ -63,6 +87,8 @@ fn present_total<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<u3
 fn read_header(input: &[u8]) -> Option<Header> {
     #[derive(Deserialize)]
     struct Preview<'a> {
+        #[serde(rename = "data", deserialize_with = "rows::count")]
+        count: u32,
         #[serde(borrow)]
         annotation: &'a RawValue,
         #[serde(default, deserialize_with = "present_total")]
@@ -71,6 +97,7 @@ fn read_header(input: &[u8]) -> Option<Header> {
     }
     let reply: Preview = object(input)?;
     reply.error.is_none().then(|| Header {
+        count: reply.count,
         annotation: reply.annotation.get().into(),
         total: reply.total,
     })
@@ -89,6 +116,7 @@ fn render(input: &[u8], columns: &[Column], period: Option<&str>) -> Option<Page
         .collect();
     let mut page = Page {
         annotation: reply.annotation.get().into(),
+        used_rollup: reply.used_rollup(),
         count: reply.data.count.try_into().ok()?,
         chunks: Vec::new(),
     };
@@ -107,6 +135,7 @@ fn render(input: &[u8], columns: &[Column], period: Option<&str>) -> Option<Page
                 Cell::Null if column.zero => chunk.push('0'),
                 Cell::Null => (),
                 cell if column.numeric => chunk.push_str(number.format_finite(cell.number()?)),
+                Cell::Boolean(value) => chunk.push_str(if *value { "true" } else { "false" }),
                 Cell::Text(text) => field(&mut chunk, text),
                 Cell::Number(_) => return None,
             }
@@ -143,14 +172,15 @@ fn field(out: &mut String, text: &str) {
 }
 
 // One Node-API value per column. All Cube numbers must be finite, so NaN is
-// unambiguous as a null. Text travels as a single JSON array, including its nulls.
+// unambiguous as a null. Text and booleans travel as JSON arrays with nulls.
 pub enum Values {
     Numbers(Vec<f64>),
-    Text(String),
+    Json(String),
 }
 
 pub struct Batch {
     pub annotation: String,
+    pub used_rollup: bool,
     pub count: u32,
     pub fields: Vec<Values>,
 }
@@ -179,11 +209,12 @@ fn read_columns(input: &[u8], columns: &[Column]) -> Option<Batch> {
                 // A missing field is null in every row. Serde encodes () as JSON null.
                 None => serde_json::to_string(&vec![(); reply.data.count]),
             };
-            fields.push(Values::Text(text.ok()?));
+            fields.push(Values::Json(text.ok()?));
         }
     }
     Some(Batch {
         annotation: reply.annotation.get().into(),
+        used_rollup: reply.used_rollup(),
         count: reply.data.count.try_into().ok()?,
         fields,
     })

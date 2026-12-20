@@ -46,7 +46,7 @@ def _imports_without_clustering_or_seasons() -> set[str]:
     return {"sklearn", "statsmodels"}.intersection(sys.modules)
 
 
-def _imports_without_season_detection_or_ranking() -> set[str]:
+def _imports_without_exact_tests() -> set[str]:
     weekly = Request(
         method="anomaly",
         rows=[{"value": n * 3} for n in range(52)],
@@ -65,6 +65,31 @@ def _imports_without_season_detection_or_ranking() -> set[str]:
         traits=["trait"],
     )
     assert Result.model_validate_json(answer(drivers.model_dump_json())).strength.value == 0
+    numeric = Request(
+        method="drivers",
+        rows=[{"segment": n < 30, "orders": n} for n in range(60)],
+        group="segment",
+        group_value=True,
+        traits=["orders"],
+    )
+    assert Result.model_validate_json(answer(numeric.model_dump_json())).strength.value == -1
+    comparison = Request(
+        method="compare",
+        rows=[{"orders": n} for n in range(30)],
+        baseline=[{"orders": n - 1} for n in range(30)],
+        value="orders",
+    )
+    assert Result.model_validate_json(answer(comparison.model_dump_json())).strength.value == 1
+    series = Request(
+        method="trend",
+        rows=[{"x": n % 5, "y": n % 3} for n in range(50)],
+        value="x",
+        candidate_seasons=[7],
+    )
+    assert Result.model_validate_json(answer(series.model_dump_json())).strength.value == 0
+    series.method = "correlate"
+    series.other = "y"
+    assert Result.model_validate_json(answer(series.model_dump_json())).strength.value is not None
     return {"scipy.signal", "scipy.stats"}.intersection(sys.modules)
 
 
@@ -76,7 +101,7 @@ def test_only_load_the_libraries_each_method_uses(
     monkeypatch.setattr(sys, "path", [str(Path(__file__).parents[3]), *sys.path])
     fresh = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(max_workers=1, mp_context=fresh) as pool:
-        assert pool.submit(_imports_without_season_detection_or_ranking).result() == set()
+        assert pool.submit(_imports_without_exact_tests).result() == set()
         assert pool.submit(_imports_without_clustering_or_seasons).result() == set()
 
 

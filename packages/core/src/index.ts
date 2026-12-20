@@ -1,6 +1,7 @@
 export { preparePrivateSqlite } from "./private-files.ts";
 export type { SummaryWriter } from "./apps/summary-writer.ts";
 export { version } from "./version.ts";
+export { queryPreview } from "./chat/query-preview.ts";
 export { maskContacts } from "./privacy/mask.ts";
 
 export {
@@ -159,7 +160,8 @@ export { escapeAttribute, escapeClosingTag } from "./chat/closing-tag.ts";
 export { appEditHelp, type AppEditHelpQuery } from "./commands/app-edit-help.ts";
 export { firstSentence } from "./commands/describe-input.ts";
 export { type AttachedFiles } from "./chat/attached-files.ts";
-export { csvRow, parseCsv } from "./dbt/seed-csv.ts";
+export { previewCsv } from "./dbt/csv-preview.ts";
+export { csvRow } from "./dbt/seed-csv.ts";
 export { withoutTags } from "./chat/mentions.ts";
 export { Day } from "./dates/calendar.ts";
 export type { Caps } from "./command.ts";

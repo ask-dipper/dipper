@@ -4,12 +4,13 @@ use serde::de::{DeserializeSeed, Error, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::{borrow::Cow, fmt};
 
-// Only text columns cross the Node boundary as JSON. A number in one must
+// Non-numeric columns cross the Node boundary as JSON. A number in one must
 // defer the page to TypeScript, which preserves the original value's type.
 #[derive(Serialize)]
 #[serde(untagged)]
 pub enum Cell<'a> {
     Null,
+    Boolean(bool),
     Text(Cow<'a, str>),
     #[serde(skip_serializing)]
     Number(f64),
@@ -18,7 +19,7 @@ pub enum Cell<'a> {
 impl Cell<'_> {
     pub fn number(&self) -> Option<f64> {
         let value = match self {
-            Self::Null => return None,
+            Self::Null | Self::Boolean(_) => return None,
             Self::Text(text) => text.parse().ok()?,
             Self::Number(value) => *value,
         };
@@ -39,11 +40,15 @@ impl<'de> Visitor<'de> for ReadCell {
     type Value = Cell<'de>;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-        formatter.write_str("a string, number or null")
+        formatter.write_str("a string, number, boolean or null")
     }
 
     fn visit_unit<E>(self) -> Result<Self::Value, E> {
         Ok(Cell::Null)
+    }
+
+    fn visit_bool<E>(self, value: bool) -> Result<Self::Value, E> {
+        Ok(Cell::Boolean(value))
     }
 
     fn visit_borrowed_str<E>(self, text: &'de str) -> Result<Self::Value, E> {
@@ -121,7 +126,7 @@ impl<'de> Visitor<'de> for &mut Rows<'de> {
     type Value = ();
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-        formatter.write_str("an object of strings, numbers and nulls")
+        formatter.write_str("an object of strings, numbers, booleans and nulls")
     }
 
     fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<(), M::Error> {
@@ -145,4 +150,30 @@ impl<'de> Visitor<'de> for &mut Rows<'de> {
         }
         Ok(())
     }
+}
+
+// A time-based export can bypass gap filling only if its first page is
+// actually full. Count array entries while skipping them, without retaining
+// rows or inspecting column values before access has been checked.
+pub fn count<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+    struct Count;
+
+    impl<'de> Visitor<'de> for Count {
+        type Value = u32;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+            formatter.write_str("an array of Cube rows")
+        }
+
+        fn visit_seq<S: SeqAccess<'de>>(self, mut seq: S) -> Result<u32, S::Error> {
+            let mut count = 0_u32;
+            while seq.next_element::<serde::de::IgnoredAny>()?.is_some() {
+                count = count
+                    .checked_add(1)
+                    .ok_or_else(|| S::Error::custom("too many rows"))?;
+            }
+            Ok(count)
+        }
+    }
+    deserializer.deserialize_seq(Count)
 }

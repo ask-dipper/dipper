@@ -8,7 +8,8 @@ import { ROW_LIMIT } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { startDownload, type OpenedQuery } from "../cube/download.ts";
 import { csvChunks, csvHeader, type Period } from "./csv.ts";
-import { csvReader, type CsvPage } from "./native-csv.ts";
+import { mayFillBuckets } from "./buckets.ts";
+import { csvReader, fullPageHeader, type CsvPage } from "./native-csv.ts";
 import type { ResolvedValue } from "./query.ts";
 import { type DatasetResult, isDerived, type CubeDataset } from "@dipper/contracts";
 import {
@@ -52,7 +53,7 @@ export async function openDatasetCsv(
         ];
   const open = startDownload();
   // A single page of time buckets can need missing dates inserted before it is written.
-  const header = dataset.timeDimension?.granularity === undefined ? readHeader : undefined;
+  const header = mayFillBuckets(dataset) ? fullPageHeader : readHeader;
   const opened = await Promise.all(
     periods.map(async ({ period, inputs }) => ({
       period,

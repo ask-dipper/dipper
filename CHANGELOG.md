@@ -8,6 +8,14 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Dipper opens chats with large query results faster, previews large CSV attachments sooner and spends less time preparing, editing and comparing large seed drafts. Follow-up charts still use all the saved rows.
+- Large queries with true/false fields or freshness details and SQL results with dates and timestamps load faster. Large time series CSV downloads start sooner. Dipper also recognizes summary information when Cube escapes a letter in the field name.
+- The Data page opens models and lineage faster in projects with large dbt source declarations or long Cube SQL, including US geography lookups. Large spreadsheets open and save faster, especially when changes affect long chains of formulas. For these improvements and those above, rebuild the optional native library with `pnpm setup:native` and restart the server.
+
+- Saving a spreadsheet now keeps a YAML comment written on the `workbook:` line. No upgrade steps are needed.
+
+- Dipper answers questions about trends, correlations, comparisons and customer traits faster. The statistical tests and the numbers they report are unchanged. Rebuild the sandbox image to pick up the speedup.
+
 - Fixes from agents building in Dipper. A custom app's `dipper.query` now returns `asOf`, the time its data is complete up to, as `dipper.dataset` does. `view.screenshot` with `draft: true` draws a dashboard's draft, so an editor can see it before publishing. A table that names its dataset's time dimension, such as `orders.ordered_at`, shows the bucketed column the dataset returns for it, with the label set for it, and an edit that names the bucketed column, such as `orders.ordered_at.month`, says to name the dimension instead. A chart's own `format` no longer reaches a numeric x, which showed 15 days as "1,500%" in `app.check` and in the chart's table view, and a numeric x no longer counts toward the mixed-units warning. A warehouse SQL cube no longer saves the names of its query's CTEs among its source tables: save the cube again to clear ones already saved. Upgrade step: none.
 
 - The search box in the top bar reads "Ask Dipper or search…", and the search list and the docs header also write Dipper with a capital. A lint rule, `dipper/capital-dipper`, now fails the check when the web app's text names the product in lowercase. Upgrade step: none.

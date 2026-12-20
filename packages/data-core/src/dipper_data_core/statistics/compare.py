@@ -3,7 +3,6 @@
 from typing import TYPE_CHECKING
 
 import numpy as np
-from scipy import stats
 
 from dipper_data_core.statistics.common import (
     MIN_POINTS,
@@ -16,6 +15,7 @@ from dipper_data_core.statistics.common import (
     result,
     table,
 )
+from dipper_data_core.statistics.ranks import mann_whitney
 
 if TYPE_CHECKING:
     from dipper_data_core.statistics.schema import Request, Result
@@ -43,7 +43,7 @@ def compare(request: Request) -> Result:
     ]
     lower, upper = np.quantile(draws, [0.025, 0.975])
     difference = float(current.mean() - baseline.mean())
-    p = float(stats.mannwhitneyu(current, baseline).pvalue)
+    _, p = mann_whitney(current, baseline)
     answer.strength, answer.confidence = evidence(
         "Difference in averages", difference, p, ("Clear difference", "Could be chance")
     )

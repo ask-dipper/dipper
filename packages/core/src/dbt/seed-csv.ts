@@ -17,7 +17,7 @@ export const PASTE_CAP = 20_000;
 export const SEED_FILE_CAP = 2_000_000;
 
 /** How many rows a summary of a table shows. */
-const FIRST_ROWS = 10;
+export const SEED_PREVIEW_ROWS = 10;
 
 /** A column's name as SQL takes it with no quotes. */
 const COLUMN_NAME = /^[a-z_][a-z0-9_]*$/u;
@@ -29,7 +29,7 @@ export interface Table {
 }
 
 /** A seed's table, with its CSV as Dipper writes it. */
-export interface SeedTable extends Table {
+interface SeedTable extends Table {
   readonly text: string;
 }
 
@@ -121,7 +121,7 @@ export function parseCsv(text: string, { strictQuotes = false } = {}): string[][
 }
 
 /** Refuses a header whose names aren't plain, distinct snake_case column names. */
-function mustBeNamed(header: readonly string[]): void {
+export function mustBeNamed(header: readonly string[]): void {
   const odd = header.filter((name) => !COLUMN_NAME.test(name) || name.length > 60);
   if (odd.length > 0) {
     throw new CommandError(
@@ -152,7 +152,7 @@ function mustBeEven(header: readonly string[], rows: readonly (readonly string[]
 
 /**
  * The table in CSV text, header row first, once it is at most cap characters, its header names
- * plain distinct column names, it has a row, and every row has a value for each column. Throws
+ * plain distinct column names, and every row has a value for each column. Throws
  * invalid_input naming what is wrong.
  */
 function tableOf(text: string, cap: number): Table {
@@ -216,7 +216,7 @@ export interface Summary {
 export function summaryOf({ header, rows }: Table): Summary {
   return {
     header: [...header],
-    firstRows: rows.slice(0, FIRST_ROWS).map((row) => [...row]),
+    firstRows: rows.slice(0, SEED_PREVIEW_ROWS).map((row) => [...row]),
     rows: rows.length,
     columns: header.length,
   };

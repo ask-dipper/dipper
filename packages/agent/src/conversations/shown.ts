@@ -15,6 +15,7 @@ import {
   DraftPreview,
   KeyForm,
   QueryResult,
+  queryPreview,
 } from "@dipper/core";
 import { Compile } from "typebox/schema";
 import { Value } from "typebox/value";
@@ -39,7 +40,7 @@ const SAVED_ROWS = 500;
 
 const isAnalysis = (value: unknown): value is AnalysisResult => Value.Check(AnalysisResult, value);
 const isAnswer = (value: unknown): value is Answer => Value.Check(Answer, value);
-// Check all of the rows, including those past the display cap, once per read of the transcript.
+// Query previews may already have validated and discarded the rows past the display cap.
 const queryRows = Compile(QueryResult);
 const isQuery = (value: unknown): value is QueryResult => queryRows.Check(value);
 const isPreview = (value: unknown): value is DraftPreview => Value.Check(DraftPreview, value);
@@ -135,8 +136,14 @@ function answerOf(tool: string, blocks: readonly string[]): { answer?: ShownAnsw
 
 function queryOf(tool: string, blocks: readonly string[]): { query?: SavedQuery } {
   const name = resultNameIn(blocks);
-  const found = tool === QUERY && name !== undefined ? resultIn(blocks, isQuery) : undefined;
-  if (found === undefined || name === undefined) {
+  if (tool !== QUERY || name === undefined) {
+    return {};
+  }
+  const found = resultIn(
+    blocks.map((block) => queryPreview(block, SAVED_ROWS)),
+    isQuery,
+  );
+  if (found === undefined) {
     return {};
   }
   const { columns, rows } = found.result;

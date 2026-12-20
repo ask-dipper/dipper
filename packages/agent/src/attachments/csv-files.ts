@@ -3,19 +3,24 @@
 // ID, name, size, row count, header, and first rows, never the rest. dbt.seed.draft reads the rest
 // by the ID. The history shows each file by its name and size, read back from that note.
 import type { TextContent } from "@earendil-works/pi-ai";
-import { CommandError, csvRow, escapeClosingTag, parseCsv, type AttachedFiles } from "@dipper/core";
+import {
+  CommandError,
+  csvRow,
+  escapeClosingTag,
+  previewCsv,
+  type AttachedFiles,
+} from "@dipper/core";
 import { MAX_FILE_BYTES, MAX_FILES, type CsvFile, type FileRef } from "../browser.ts";
 import { BASE64 } from "./images.ts";
 import { dipperNote } from "../content/notes.ts";
 import { FileRefused } from "../errors.ts";
 
-/** A checked file: the name it was attached with, its size, its text, and its rows. */
+/** A checked file: the name it was attached with, its size, its text, and a bounded preview. */
 export interface CheckedFile {
   readonly name: string;
   readonly bytes: number;
   readonly text: string;
-  /** Every row, header first. */
-  readonly rows: readonly (readonly string[])[];
+  readonly preview: ReturnType<typeof previewCsv>;
 }
 
 /** How many of a file's first rows the AI model is sent. */
@@ -45,27 +50,27 @@ function textOf({ name, base64 }: CsvFile): { bytes: number; text: string } {
   }
 }
 
-/** The file's rows, once it reads as CSV with a header row and at least one row after it. */
-function rowsOf(name: string, text: string): string[][] {
-  let rows: string[][];
+/** A header alone is valid, so a person can add the first record later. */
+function previewOf(name: string, text: string) {
+  let preview: ReturnType<typeof previewCsv>;
   try {
-    rows = parseCsv(text);
+    preview = previewCsv(text, FIRST_ROWS);
   } catch (error) {
     if (error instanceof CommandError) {
       throw new FileRefused(`${name} doesn't read as CSV. ${error.message}`);
     }
     throw error;
   }
-  const [header] = rows;
-  if (header === undefined || header.length === 0 || (header.length === 1 && header[0] === "")) {
+  const { header } = preview;
+  if (header.length === 0 || (header.length === 1 && header[0] === "")) {
     throw new FileRefused(`${name} needs a header row.`);
   }
-  return rows;
+  return preview;
 }
 
 function checkFile(file: CsvFile): CheckedFile {
   const { bytes, text } = textOf(file);
-  return { name: file.name, bytes, text, rows: rowsOf(file.name, text) };
+  return { name: file.name, bytes, text, preview: previewOf(file.name, text) };
 }
 
 /** Refuses a message's CSV files when there are too many or one of them is wrong. */
@@ -89,14 +94,14 @@ const shortened = (value: string): string =>
   value.length > VALUE_CHARS ? `${value.slice(0, VALUE_CHARS)}…` : value;
 
 /** The note the AI model is sent for a kept file: its ID, name, size, header, and first rows. */
-function fileBlock(id: string, { name, bytes, rows }: CheckedFile): TextContent {
-  const [header = [], ...records] = rows;
-  const first = records.slice(0, FIRST_ROWS).map((row) => csvRow(row.map(shortened)));
+function fileBlock(id: string, { name, bytes, preview }: CheckedFile): TextContent {
+  const { header, firstRows, rows } = preview;
+  const first = firstRows.map((row) => csvRow(row.map(shortened)));
   const lines = [
     `id: ${id}`,
     `name: ${name}`,
     `bytes: ${String(bytes)}`,
-    `rows: ${String(records.length)}, besides the header`,
+    `rows: ${String(rows)}, besides the header`,
     `header: ${csvRow(header.map(shortened))}`,
     `first ${String(first.length)} rows:`,
     ...first,

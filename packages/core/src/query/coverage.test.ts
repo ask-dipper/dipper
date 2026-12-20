@@ -13,6 +13,7 @@ import { coverageCubeText } from "../cubes/coverage-file.ts";
 import { runCommand } from "../registry.ts";
 import * as client from "../cube/client.ts";
 import { coverageReply, startFakeCube, type FakeCube } from "../cube/fake.ts";
+import { requestFor } from "./request.ts";
 
 const fixtureDir = fileURLToPath(new URL("../../../../fixtures/client", import.meta.url));
 let fake: FakeCube;
@@ -159,6 +160,49 @@ describe("published data", () => {
       result: { rows: [{ "orders.count": 12 }] },
     });
   });
+
+  it.each([true, false])(
+    "keeps evidence from an escaped rollup key across pages (direct read: %s)",
+    async (direct) => {
+      let first = true;
+      const local = await startFakeCube({
+        load(_query, response) {
+          const usedPreAggregations = first ? { totals: {} } : {};
+          first = false;
+          const body = JSON.stringify({ ...count("12"), usedPreAggregations });
+          response.end(body.replace("usedPreAggregations", "usedPre\\u0041ggregations"));
+        },
+      });
+      try {
+        local.members.set("everyone", [{ name: "orders.count", kind: "measure" }]);
+        const cube = { ...local.cube, freshRows: { usedRollup: false } };
+        const request = requestFor(sam(), { measures: ["orders.count"] });
+        const facts = await client.checkMembers(cube, request);
+        const annotation = count("12").annotation;
+        const columns = [
+          { name: "orders.count", title: "Orders", type: "number" },
+        ] satisfies client.Loaded["columns"];
+        const page = { columns, rows: [{ "orders.count": 12 }] };
+        for (const usedRollup of [true, false]) {
+          const result = await client.load(
+            cube,
+            request,
+            facts,
+            {},
+            {
+              columns,
+              read: async () =>
+                Promise.resolve(direct ? { annotation, usedRollup, page } : undefined),
+            },
+          );
+          expect(result).toEqual(page);
+          expect(cube.freshRows.usedRollup).toBe(true);
+        }
+      } finally {
+        local.close();
+      }
+    },
+  );
 
   it("keeps asOf on compareDateRange queries across both periods", async () => {
     fake.members.set("everyone", [

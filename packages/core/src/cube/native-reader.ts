@@ -1,16 +1,20 @@
 // The optional Node-API module for large Cube replies.
-import { existsSync } from "node:fs";
-import { createRequire } from "node:module";
 import Type, { type Static } from "typebox";
 import { Compile } from "typebox/compile";
-import { nativeFile, target } from "./native-file.ts";
+import { nativeBinding } from "../native/file.ts";
 import type { Column } from "./schema.ts";
 
-/** A page reader may decline any reply. It must validate the rows and return the
+/** Keep freshness evidence with the checked rows, so the caller never needs to
+ * decode the entire response a second time to find out if it came from a rollup. */
+export interface DecodedPage<T> {
+  readonly annotation: unknown;
+  readonly usedRollup: boolean;
+  readonly page: T;
+}
+
+/** A reader may decline any reply. It must validate the rows and return the
  * original annotation so the client can check it against the expected columns. */
-export type PageReader<T> = (
-  bytes: Buffer,
-) => Promise<{ annotation: unknown; page: T } | undefined>;
+export type PageReader<T> = (bytes: Buffer) => Promise<DecodedPage<T> | undefined>;
 
 export interface DirectPage<T> {
   readonly columns: readonly Column[];
@@ -34,24 +38,11 @@ const Binding = Type.Object({
 });
 const binding = Compile(Binding);
 
-/** A cached binary may belong to a different system library, even on the same architecture. */
-function loadBinding(file: string): unknown {
-  try {
-    return createRequire(import.meta.url)(file);
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ERR_DLOPEN_FAILED") {
-      return undefined;
-    }
-    throw error;
-  }
-}
-
 export function nativeReader(columns: readonly Column[]): Static<typeof Binding> | undefined {
-  if (!existsSync(target) || new Set(columns.map(({ name }) => name)).size !== columns.length) {
+  if (new Set(columns.map(({ name }) => name)).size !== columns.length) {
     return undefined;
   }
-  const file = nativeFile();
-  const addon = existsSync(file) ? loadBinding(file) : undefined;
+  const addon = nativeBinding();
   return binding.Check(addon) ? addon : undefined;
 }
 
@@ -59,18 +50,22 @@ export function nativeReader(columns: readonly Column[]): Static<typeof Binding>
 export const MIN_NATIVE_BYTES = 128 * 1024;
 
 const header = Compile(
-  Type.Object({ annotation: Type.String(), total: Type.Optional(Type.Integer({ minimum: 0 })) }),
+  Type.Object({
+    annotation: Type.String(),
+    count: Type.Integer({ minimum: 0 }),
+    total: Type.Optional(Type.Integer({ minimum: 0 })),
+  }),
 );
 
 /** Inspect the first reply without building a JavaScript object for every row. */
-export const readHeader: HeaderReader = async (bytes) => {
+export async function readHeader(bytes: Buffer, minRows = 0): ReturnType<HeaderReader> {
   if (bytes.byteLength < MIN_NATIVE_BYTES) {
     return undefined;
   }
   const result = await nativeReader([])?.readHeader(bytes);
-  if (!header.Check(result)) {
+  if (!header.Check(result) || result.count < minRows) {
     return undefined;
   }
   const annotation: unknown = JSON.parse(result.annotation);
   return result.total === undefined ? { annotation } : { annotation, total: result.total };
-};
+}

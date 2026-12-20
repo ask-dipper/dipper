@@ -2,11 +2,9 @@
 
 from collections import Counter
 from dataclasses import dataclass
-from math import sqrt
 from typing import TYPE_CHECKING
 
 import numpy as np
-import scipy
 
 from dipper_data_core.statistics.common import (
     CAUSATION,
@@ -14,12 +12,12 @@ from dipper_data_core.statistics.common import (
     SIGNIFICANCE,
     Categories,
     evidence,
-    normal_p_value,
     result,
     table,
     trait_values,
     trait_words,
 )
+from dipper_data_core.statistics.ranks import mann_whitney, u_p_value
 
 if TYPE_CHECKING:
     from numpy.typing import NDArray
@@ -56,18 +54,11 @@ def _binary_effect(name: str, inside: int, total: int, sizes: tuple[int, int]) -
     """
     left, right = sizes
     n = left + right
-    if total == n:
-        # A constant indicator has zero variance and no finite test result.
-        msg = "A categorical trait must have more than one value."
-        raise ValueError(msg)
     pairs = left * right
     difference = inside * right - (total - inside) * left
     u = (pairs + difference) / 2
     ties = (total**3 - total) + ((n - total) ** 3 - (n - total))
-    deviation = sqrt(pairs / 12 * ((n + 1) - ties / (n * (n - 1))))
-    # Continuity correction moves U half a step toward its mean.
-    z = max(0.0, abs(u - pairs / 2) - 0.5) / deviation
-    return Effect(name, 2 * u / pairs - 1, normal_p_value(z))
+    return Effect(name, 2 * u / pairs - 1, u_p_value(u, sizes, ties))
 
 
 def drivers(request: Request) -> Result:
@@ -95,9 +86,9 @@ def drivers(request: Request) -> Result:
         if isinstance(column, Categories):
             effects.extend(_categorical(trait, column, selected, sizes))
         else:
-            test = scipy.stats.mannwhitneyu(column[selected], column[~selected])
-            effect = 2 * float(test.statistic) / (sizes[0] * sizes[1]) - 1
-            effects.append(Effect(trait, effect, float(test.pvalue)))
+            u, p = mann_whitney(column[selected], column[~selected])
+            effect = 2 * u / (sizes[0] * sizes[1]) - 1
+            effects.append(Effect(trait, effect, p))
     previous = 0.0
     for rank, item in enumerate(sorted(effects, key=lambda item: item.p_value)):
         previous = min(1.0, max(previous, item.p_value * (len(effects) - rank)))

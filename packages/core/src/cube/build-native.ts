@@ -1,8 +1,8 @@
-// pnpm setup:native builds and tests the optional Cube page reader for this machine.
+// pnpm setup:native builds and tests the optional native library for this machine.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
-import { crate, nativeFile, target } from "./native-file.ts";
+import { crate, nativeFile, target } from "../native/file.ts";
 
 const options = ["--locked", "--release", "--target-dir", target];
 for (const command of ["test", "build"]) {

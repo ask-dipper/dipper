@@ -1,7 +1,7 @@
 // App files in the client repo: apps/<id>/app.yaml.
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { parseDocument } from "yaml";
+import { workbookDocument } from "./workbook/file.ts";
 import type { Context } from "../command.ts";
 import type { Weekday } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
@@ -47,7 +47,7 @@ export async function readApp(
 }
 
 function checkedFile(id: string, text: string, weekStart: Weekday): Checked {
-  const document = parseDocument(text);
+  const document = workbookDocument(text);
   if (document.errors.length > 0) {
     return { ok: false, problems: document.errors.map((error) => error.message) };
   }

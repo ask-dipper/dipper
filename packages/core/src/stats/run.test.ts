@@ -393,6 +393,7 @@ it("keeps the customer total and missing traits when reading a page as columns",
   cube.replies.push({ annotation, data, total });
   const readTable = vi.fn(() => ({
     annotation: JSON.stringify(annotation),
+    usedRollup: false,
     count: ids.length,
     fields: [JSON.stringify(ids), Float64Array.from(ids, (_, i) => (i === 0 ? Number.NaN : i))],
   }));

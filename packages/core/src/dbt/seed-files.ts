@@ -13,7 +13,8 @@ import { repoText } from "../repo/files.ts";
 import { seedFiles } from "../marts/dbt.ts";
 import { entryNodeOf, typedColumn, withEntry } from "./files.ts";
 import { withoutEntry } from "./remove.ts";
-import { PASTE_CAP, readSeedCsv, SEED_FILE_CAP, type SeedTable } from "./seed-csv.ts";
+import { prepareSeedCsv, type PreparedSeed } from "./csv-preview.ts";
+import { PASTE_CAP, SEED_FILE_CAP } from "./seed-csv.ts";
 import { SeedDraft } from "./seed.ts";
 import { ColumnYaml, piiOf } from "./watched.ts";
 
@@ -247,7 +248,7 @@ export interface SeedFiles {
   readonly yaml: SeedFile;
   /** Its CSV, then its YAML. */
   readonly files: readonly SeedFile[];
-  readonly table: SeedTable;
+  readonly table: PreparedSeed;
   readonly changes: boolean;
 }
 
@@ -261,7 +262,7 @@ async function checkedTable(repoDir: string, draft: SeedDraft) {
     verifySeedBase((await seedBase(repoDir, draft.seed)).hash, draft.rowEdit.base);
   }
   const cap = draft.file === undefined && !draft.rowEdit ? PASTE_CAP : SEED_FILE_CAP;
-  const table = readSeedCsv(draft.csv, { columns: draft.columns.map(({ name }) => name), cap });
+  const table = prepareSeedCsv(draft.csv, { columns: draft.columns.map(({ name }) => name), cap });
   mustHaveKey(draft);
   return table;
 }

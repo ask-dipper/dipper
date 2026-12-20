@@ -6,6 +6,7 @@ import type { Workbook } from "@dipper/contracts";
 import { isMap, isNode, isScalar, parseDocument, type Document, type YAMLMap } from "yaml";
 import { CommandError } from "../errors.ts";
 import { keepFormat } from "../repo/yaml-print.ts";
+import { workbookDocument } from "./workbook/file.ts";
 
 /** A setting's value: text, a flag, or a map of text and lists of text, written on one line. */
 type SettingValue =
@@ -39,7 +40,10 @@ const KEY_ORDER = [
  * unless the file is YAML with one top-level key on each line.
  */
 export function editYaml(text: string, changes: readonly KeyChange[]): string {
-  const doc = parseDocument(text);
+  // A settings-only edit still needs every original cell node and comment.
+  const doc = changes.some(({ key }) => key === "workbook")
+    ? workbookDocument(text)
+    : parseDocument(text);
   const settings = settingsOf(doc, changes);
   const before: unknown = doc.toJS();
   for (const change of changes) {
@@ -80,6 +84,10 @@ function applyChange(doc: Document, settings: YAMLMap, { key, value }: KeyChange
   }
   // The comment on the value's line stays with the new value.
   node.comment = isNode(pair.value) ? (pair.value.comment ?? null) : null;
+  // YAML stores a comment on the workbook: line before the block map.
+  if (key === "workbook" && isNode(pair.value)) {
+    node.commentBefore = pair.value.commentBefore ?? null;
+  }
   pair.value = node;
 }
 
