@@ -57,7 +57,7 @@ function pluginSqlOf(context: Context): DbtTarget["sql"] {
   }
   throw new CommandError(
     "not_set_up",
-    `Plugins are written for DuckDB, DuckLake, and Snowflake, and this warehouse is ${kind}.`,
+    `Plugins are written for DuckDB, DuckLake, MotherDuck, and Snowflake, and this warehouse is ${kind}.`,
   );
 }
 

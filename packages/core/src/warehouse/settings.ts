@@ -6,14 +6,15 @@
 
 /** The warehouse by kind and name, with no way in. */
 export interface WarehouseFacts {
-  /** The warehouse as Cube names it, such as snowflake, or ducklake for a lake. */
+  /** The warehouse as Cube names it, such as snowflake, or ducklake or motherduck for DuckDB reading one. */
   readonly kind: string;
   /** The database Cube reads, where the warehouse has named databases. */
   readonly database?: string;
 }
 
-/** The SQL a dbt model is written in: DuckDB for DuckLake, otherwise the warehouse’s own. */
-export const dbtSqlOf = (kind: string): string => (kind === "ducklake" ? "duckdb" : kind);
+/** The SQL a dbt model is written in: DuckDB for DuckLake and MotherDuck, otherwise the warehouse’s own. */
+export const dbtSqlOf = (kind: string): string =>
+  kind === "ducklake" || kind === "motherduck" ? "duckdb" : kind;
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -23,10 +24,23 @@ const KIND = /^[a-z][a-z0-9-]*$/u;
 /** A database's name and nothing more: no address, port, login, or space. */
 const NAME = /^[A-Za-z_][A-Za-z0-9_$-]*$/u;
 
-/** DuckDB reading a DuckLake is a lake; DuckDB alone is DuckDB. */
-function duckKind(env: Env): string {
+/** A plain database name from CUBEJS_DB_NAME, or nothing. */
+function databaseOf(env: Env): { database?: string } {
+  const database = (env["CUBEJS_DB_NAME"] ?? "").trim();
+  return NAME.test(database) ? { database } : {};
+}
+
+/**
+ * DuckDB with the motherduck extension is MotherDuck, with the database the client names. DuckDB
+ * reading a DuckLake is a lake; DuckDB alone is DuckDB. The extension's name says which, so
+ * nothing reads MotherDuck's token.
+ */
+function duck(env: Env): WarehouseFacts {
   const extensions = (env["CUBEJS_DB_DUCKDB_EXTENSIONS"] ?? "").toLowerCase().split(/[\s,]+/u);
-  return extensions.includes("ducklake") ? "ducklake" : "duckdb";
+  if (extensions.includes("motherduck")) {
+    return { kind: "motherduck", ...databaseOf(env) };
+  }
+  return { kind: extensions.includes("ducklake") ? "ducklake" : "duckdb" };
 }
 
 /**
@@ -36,8 +50,7 @@ function duckKind(env: Env): string {
 export function warehouseSettings(env: Env): WarehouseFacts {
   const type = (env["CUBEJS_DB_TYPE"] ?? "").trim().toLowerCase();
   if (type === "" || type === "duckdb" || !KIND.test(type)) {
-    return { kind: duckKind(env) };
+    return duck(env);
   }
-  const database = (env["CUBEJS_DB_NAME"] ?? "").trim();
-  return { kind: type, ...(NAME.test(database) ? { database } : {}) };
+  return { kind: type, ...databaseOf(env) };
 }

@@ -22,7 +22,9 @@ export interface NewClient {
   readonly dipper: string;
   /** The short host name of the one machine that runs the client's stack, as `hostname -s` gives it. */
   readonly host: string;
-  readonly warehouse: "ducklake" | "snowflake";
+  readonly warehouse: "ducklake" | "motherduck" | "snowflake";
+  /** The MotherDuck database the client's data is in. Only a MotherDuck client has one. */
+  readonly database?: string;
   readonly adminRole: "developer" | "editor" | "viewer";
 }
 
@@ -252,18 +254,53 @@ PGPASSWORD=
 # DIPPER_READY_QUERY={"dimensions":["orders.order_id"],"filters":[{"member":"orders.order_id","operator":"equals","values":["known-id"]}],"limit":1}
 `;
 
-const ENV_EXAMPLE = ({
-  offset,
-  warehouse,
-}: NewClient) => `# Copy to .env, which git ignores, and fill it in. Cube and Dipper's stack scripts read it.
+const MOTHERDUCK_ENV = (
+  database: string,
+) => `# MotherDuck, read by Cube's DuckDB with a read scaling token, which can't write. Pipelines
+# writes with its own token, which never goes here. The extension's name tells Dipper the
+# warehouse is MotherDuck, and the database's name is the one the cubes' tables start with.
+CUBEJS_DB_TYPE=duckdb
+CUBEJS_DB_DUCKDB_EXTENSIONS=motherduck
+CUBEJS_DB_NAME=${database}
+CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN=
+`;
+
+/** The warehouse's part of .env.example. */
+function warehouseEnv({ warehouse, database = "" }: NewClient): string {
+  if (warehouse === "motherduck") {
+    return MOTHERDUCK_ENV(database);
+  }
+  return warehouse === "ducklake" ? DUCKLAKE_ENV : SNOWFLAKE_ENV;
+}
+
+/** A note for the warehouse that needs one before Dipper starts. */
+const WAREHOUSE_NOTE: Readonly<Record<NewClient["warehouse"], string>> = {
+  ducklake:
+    "\nStart Pipelines' DuckLake stack before Dipper. Match the lake volume and network in `.env` to\nthat stack and use its read-only catalog login.\n",
+  motherduck:
+    "\nThe data is in MotherDuck. Pin a Pipelines toolkit release that has the `motherduck` warehouse in\n`toolkit.env`, and give Cube a read scaling token in `.env`. Name each cube's table in full, starting\nwith the database.\n",
+  snowflake: "",
+};
+
+/** Where the coverage cube reads coverage, and in which SQL. */
+function coverageFor({ warehouse, database }: NewClient): Parameters<typeof coverageCubeText>[0] {
+  if (warehouse === "snowflake") {
+    return { warehouse };
+  }
+  return { table: `${warehouse === "ducklake" ? "lake" : (database ?? "")}.pipelines.coverage` };
+}
+
+const ENV_EXAMPLE = (
+  client: NewClient,
+) => `# Copy to .env, which git ignores, and fill it in. Cube and Dipper's stack scripts read it.
 # Pipelines reads its own env file, outside this repo.
 
 # Cube's secret, which Dipper signs requests with: \`openssl rand -hex 32\`.
 CUBEJS_API_SECRET=
 
-${warehouse === "ducklake" ? DUCKLAKE_ENV : SNOWFLAKE_ENV}
+${warehouseEnv(client)}
 # Added to Acme's ports, so this stack runs beside every other client's.
-DIPPER_PORT_OFFSET=${String(offset)}
+DIPPER_PORT_OFFSET=${String(client.offset)}
 
 # Pipelines, for loads, schedules, and sources: its Dagster, the contract.json of the toolkit
 # version this client pins, and the folder its loaders read keys from.
@@ -288,7 +325,7 @@ Dipper joins each cube with a date to it. \`model/cubes/geo.yml\` has one row pe
 with Census population estimates. \`geo_cities\` has US Census places, not metros.
 \`geo_states\` and \`geo_counties\` cover the 50 states and DC.
 A developer can ask Dipper to build reporting tables and define metrics on them.
-${warehouse === "ducklake" ? "\nStart Pipelines' DuckLake stack before Dipper. Match the lake volume and network in `.env` to\nthat stack and use its read-only catalog login.\n" : ""}
+${WAREHOUSE_NOTE[warehouse]}
 Secrets stay out of git: \`.env\` here for Cube and Dipper (\`.env.example\`), and Pipelines' own
 env file and source settings folder on the machine that runs the loads.
 `;
@@ -310,18 +347,14 @@ export function filesFor(client: NewClient): Readonly<Record<string, string>> {
     "transform/macros/generate_schema_name.sql": SCHEMA_MACRO,
     "transform/models/marts/.gitkeep": "",
     "cube.js": CUBE_JS(client),
-    "model/cubes/coverage.yml": coverageCubeText(
-      client.warehouse === "ducklake"
-        ? { table: "lake.pipelines.coverage" }
-        : { warehouse: "snowflake" },
-    ),
+    "model/cubes/coverage.yml": coverageCubeText(coverageFor(client)),
     "model/cubes/geo.yml": geoCubeText(),
     "model/cubes/geo_cities.yml": geoCubeText("geo_cities"),
     "model/cubes/geo_states.yml": geoCubeText("geo_states"),
     "model/cubes/geo_counties.yml": geoCubeText("geo_counties"),
     "model/cubes/calendar.yml": calendarCubeText({
       timezone: client.timezone,
-      warehouse: client.warehouse === "ducklake" ? "duckdb" : "snowflake",
+      warehouse: client.warehouse === "snowflake" ? "snowflake" : "duckdb",
     }),
     "dipper.config.yaml": CONFIG,
     "access.yaml": ACCESS(client),
