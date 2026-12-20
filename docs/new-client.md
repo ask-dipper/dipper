@@ -379,6 +379,9 @@ machine, and `pnpm client:restart` keeps it on the pinned release too:
 3. Add `DIPPER_WEB_SERVICE=<client>-web.service` to the client's `dipper.env` and commit it.
 4. Run `pnpm client:restart <client>`.
 
+The proxy in front of the service must keep the public `Host` header and replace
+`X-Forwarded-For` ([proxy requirements](../DEVELOPMENT.md#cli-chat-and-hosting)).
+
 While `pnpm client:restart` replaces the stacks, a temporary page with Dipper’s pond takes
 over the running web app’s `http://127.0.0.1:<port>` address. It says Dipper is updating if
 the previous release differs from the pin, or restarting otherwise. After ten minutes it
