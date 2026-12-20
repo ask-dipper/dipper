@@ -36,11 +36,16 @@ function loadBinding(file: string): unknown {
   }
 }
 
+// A running server keeps the TypeScript readers it started with. Resolve
+// their Rust build once, even if a request reads many files or result pages.
+// Still notice a matching binary built after startup.
+let expectedFile: string | undefined;
+
 /** Each caller checks the operations it needs before using the optional library. */
 export function nativeBinding(): unknown {
   if (!existsSync(target)) {
     return undefined;
   }
-  const file = nativeFile();
-  return existsSync(file) ? loadBinding(file) : undefined;
+  expectedFile ??= nativeFile();
+  return existsSync(expectedFile) ? loadBinding(expectedFile) : undefined;
 }
