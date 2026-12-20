@@ -5,43 +5,6 @@ export { DynamicSummaryResult } from "./apps/summary-result.ts";
 export { CommandEnvelope } from "./command-envelope.ts";
 export { Audience, audienceText } from "./library/share-schema.ts";
 export { searchDocs } from "./guide/search.ts";
-export { Overview as ContextOverview, Wording as ContextWording } from "./notes/overview-schema.ts";
-export {
-  HealthEntry,
-  HealthEntries,
-  reviewReasons,
-  needsReview,
-  fieldClaim,
-  fieldOf,
-  FieldRefs,
-  type HealthFilter,
-  type Acknowledge,
-} from "./notes/health-schema.ts";
-export {
-  Suggestion,
-  Suggestions,
-  SuggestionKey,
-  SuggestionId,
-  type Approval as NoteApproval,
-} from "./notes/suggestion-schema.ts";
-export { Sources, Source, MentionTargets, citedAnswer } from "./notes/evidence-schema.ts";
-export {
-  NoteId,
-  noteTypes,
-  noteStates,
-  NoteDetail,
-  NoteView,
-  NoteDownload,
-  NoteList,
-  RemovedNote,
-  matchesNote,
-  type CheckNote,
-  type SaveNote,
-  type NoteInput,
-  type NoteType,
-  type NoteFilter,
-} from "./notes/schema.ts";
-export { NoteObject, NoteObjects, References, type LinkNote } from "./notes/object-schema.ts";
 export type { ErrorCode } from "./errors.ts";
 export {
   AccessEdited,
@@ -458,11 +421,3 @@ export {
   CustomActionRunResult,
   CustomPythonResult,
 } from "./apps/custom/schema.ts";
-export {
-  WorkingKey,
-  WorkingNotes,
-  WorkingNote,
-  nextChecks,
-  workingTitle,
-  type ChangeWorking,
-} from "./notes/working-schema.ts";

@@ -31,7 +31,7 @@ One box both asks and jumps, opened by clicking or ⌘K.
 
 ## Avatar menu
 
-Data, Metrics, Data health, [Context](context.md#notes-and-the-library), Context health, Alerts, Settings, Docs, Light/Dark/System, and Sign out. Docs opens [the docs site](guide.md) this server ships, in a new tab. The agent switches Light/Dark/System too, when asked in the chat ([commands](commands.md)).
+Data, Metrics, Data health, Alerts, Settings, Docs, Light/Dark/System, and Sign out. Docs opens [the docs site](guide.md) this server ships, in a new tab. The agent switches Light/Dark/System too, when asked in the chat ([commands](commands.md)).
 
 ## Home
 

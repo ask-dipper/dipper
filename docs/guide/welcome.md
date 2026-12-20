@@ -88,8 +88,7 @@ crosses a threshold, or a [routine](routines.md) for a regular briefing in chat.
 
 Check **Apps** for dashboards your team already uses. Type `/` in chat to
 find [skills](skills.md) that repeat a familiar analysis. When a number needs
-extra explanation, like a late wholesale invoice or a flash sale, save a note
-in [Context](context.md) or [record an event](events.md).
+extra explanation, like a flash sale, [record an event](events.md).
 
 ## See where your data comes from
 

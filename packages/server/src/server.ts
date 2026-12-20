@@ -2,7 +2,6 @@
 import { createServer, type Server } from "node:http";
 import {
   pickerIsOn,
-  sweepWorking,
   serverAddresses,
   signRenderToken,
   type Capture,
@@ -24,7 +23,7 @@ import { identify, identifyMcp, personRoutes } from "./person.ts";
 import { requestBoundary } from "./request-boundary.ts";
 import type { SignIn } from "./sign-in.ts";
 import { memoryOnly } from "./usage.ts";
-import { errorName, log } from "./telemetry/log.ts";
+import { log } from "./telemetry/log.ts";
 import { requestId } from "./telemetry/request-id.ts";
 import { healthRoutes } from "./telemetry/routes.ts";
 import { viewHtml } from "./view.ts";
@@ -164,7 +163,6 @@ export async function startServer(config: Config, options: ServerOptions): Promi
       signIn,
       stores,
       ...shared,
-      writer: agent?.writer,
       summaryWriter: agent?.summaryWriter,
       bundleCustomApp,
     }),
@@ -180,7 +178,6 @@ export async function startServer(config: Config, options: ServerOptions): Promi
   const server = createServer(app);
   await mountClient(app, options.dev ? server : undefined);
   app.use(answerError);
-  cleanWorking(server, config);
   return listen(server, webPort(new URL(webUrl)));
 }
 
@@ -208,24 +205,6 @@ function requestBodies(app: express.Express, signIn: SignIn | undefined): void {
   app.use(express.json({ limit: "1mb" }));
 }
 
-function cleanWorking(server: Server, config: Config) {
-  if (config.dataDir === undefined) {
-    return;
-  }
-  const sweep = () => {
-    try {
-      sweepWorking(config.dataDir, () => new Date());
-    } catch (error) {
-      log("warn", "working_expiry_failed", { error: errorName(error) });
-    }
-  };
-  sweep();
-  const timer = setInterval(sweep, 60000);
-  timer.unref();
-  server.once("close", () => {
-    clearInterval(timer);
-  });
-}
 async function listen(server: Server, port: number): Promise<Server> {
   return new Promise((resolve, reject) => {
     const failed = (error: Error) => {

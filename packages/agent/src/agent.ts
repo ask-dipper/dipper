@@ -2,11 +2,9 @@
 // a chat server makes. One process owns the storage at a time (concept/agent-runtime.md).
 import {
   DEFAULT_THINKING_LEVEL,
-  CommandError,
   type Context,
   type Decider,
   type FeedbackStore,
-  type OverviewWriter,
   type RoutineRunner,
   type RoutineStore,
   type SummaryWriter,
@@ -61,12 +59,10 @@ import { dipperExtension } from "./extension.ts";
 import { historyFor } from "./chat/history.ts";
 import { refreshKeyForms } from "./chat/key-forms.ts";
 import { usageOf } from "./usage/conversation.ts";
-import { overviewWriter } from "./usage/overview-writer.ts";
 import { summaryWriter } from "./usage/summary-writer.ts";
 import { baselinesFor } from "./usage/baselines.ts";
 import { allowedRunner } from "./hooks/allowed.ts";
 import { hostedBackend } from "./hosted.ts";
-import { runAs } from "./command-runtime/run-as.ts";
 import { checkFiles, type CheckedFile } from "./attachments/csv-files.ts";
 import { checkImages, imageOf, type StoredImage } from "./attachments/images.ts";
 import { answerQuestions } from "./conversations/answer-questions.ts";
@@ -112,7 +108,6 @@ const context = BACKGROUND_CONTEXT;
 /** Dipper's in-app agent. Every call names the person, whose conversations alone it reaches. */
 export interface Agent {
   readonly modelChoices?: ChatStatus["models"];
-  readonly writer?: OverviewWriter;
   readonly summaryWriter?: SummaryWriter;
   create(email: string, options?: CreateConversationOptions): Promise<ConversationSummary>;
   /** The speeds the person can choose for a new conversation, slowest first. Empty for no choice. */
@@ -272,7 +267,7 @@ function runtimeOf(
   harnessOf: () => Harness,
   seesImages: boolean,
   deps: {
-    readonly writers: Pick<Agent, "writer" | "summaryWriter">;
+    readonly writers: Pick<Agent, "summaryWriter">;
     readonly now: () => Date;
     readonly late: { runner?: RoutineRunner };
   },
@@ -313,12 +308,10 @@ export async function startAgent(setup: Setup): Promise<Agent> {
   checkPhrases();
   const routingByConversation = new Map<string, RoutingRecord>();
   const late: { runner?: RoutineRunner } = {};
-  const writers = {
-    writer: overviewWriter(setup.models, setup.model, setup.onAlert),
-    ...(setup.summaryModel === undefined
+  const writers =
+    setup.summaryModel === undefined
       ? {}
-      : { summaryWriter: summaryWriter(setup.models, setup.summaryModel, setup.onAlert) }),
-  };
+      : { summaryWriter: summaryWriter(setup.models, setup.summaryModel, setup.onAlert) };
   const runtime = runtimeOf(setup, harnessOf, seesImages, { now, late, writers });
   const harness = await openHarness(setup, runtime, (id) => routingByConversation.get(id));
   opened.harness = harness;
@@ -589,7 +582,6 @@ async function sendChatMessage(
   await checkCeiling(accounts.spending, args.email);
   await accounts.beforeRun(args.id);
   if (
-    args.message.working !== undefined ||
     args.message.bar !== undefined ||
     args.message.node !== undefined ||
     !(await settlePhrase(runtime, store, { email: args.email, id: args.id, message: args.message }))
@@ -724,16 +716,6 @@ interface Sending {
  * CSV files, which are kept for the person in their conversation first.
  */
 async function outgoing(runtime: Runtime, store: Store, { email, id, message, files }: Sending) {
-  if (message.working !== undefined) {
-    const checked = await runAs(
-      "working.resume",
-      message.working,
-      await runtime.backend.contextOf(email),
-    );
-    if (!checked.ok) {
-      throw new CommandError(checked.error.code, checked.error.message);
-    }
-  }
   const prompt = await withSkill(runtime, email, message.text);
   if (files.length === 0) {
     return { ...message, prompt };

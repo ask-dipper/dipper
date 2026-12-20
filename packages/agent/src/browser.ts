@@ -9,15 +9,12 @@ import {
   CubePreviewResult,
   DraftPreview,
   KeyForm,
-  SuggestionId,
   QueryResult,
   ModeSet,
-  NoteId,
   SEED_FILE_CAP,
   ThinkingLevel,
   ViewOpened,
   WorkbookSelection,
-  WorkingKey,
   WarehouseSource,
 } from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
@@ -260,7 +257,6 @@ export const ToolDisplay = Type.Object({
   customPreview: Type.Optional(CustomAppPreview),
   /** A source's key form, from source.key.form (concept/connectors.md#the-key). */
   keyForm: Type.Optional(KeyForm),
-  suggestionId: Type.Optional(SuggestionId),
   /** The plan as a `plan` call left it (concept/chat.md#plans). */
   plan: Type.Optional(Plan),
   /** A screenshot the agent took with view.screenshot, by reference. */
@@ -500,8 +496,6 @@ export const NewMessage = Type.Object(
   {
     text: Type.String({ maxLength: 20_000 }),
     typed: Type.Optional(Type.String({ maxLength: 20_000 })),
-    withoutNote: Type.Optional(NoteId),
-    working: Type.Optional(WorkingKey),
     images: Type.Optional(Type.Array(Attachment, { maxItems: MAX_IMAGES })),
     files: Type.Optional(Type.Array(CsvFile, { maxItems: MAX_FILES })),
     bar: Type.Optional(BarSelection),

@@ -1,6 +1,5 @@
 import type { App, Workbook, WorkbookReview } from "@dipper/contracts";
 import type { Context } from "../../command.ts";
-import { changeHomes } from "../../notes/lifecycle.ts";
 import { changeRepoFile } from "../../change-repo.ts";
 import { isVersion, versionConflict, type Stored } from "../../drafts/store.ts";
 import { CommandError } from "../../errors.ts";
@@ -115,7 +114,6 @@ export async function publishWorkbook(
       return { text, message, result: { app: { ...state.app, workbook }, message } };
     },
     async () => {
-      changeHomes(context, [`app:${id}`]);
       try {
         await update(context, id, marked, null);
       } catch (error) {

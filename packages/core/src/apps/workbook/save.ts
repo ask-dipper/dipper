@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { changeHomes } from "../../notes/lifecycle.ts";
 import type { Workbook, WorkbookOp, WorkbookSaved } from "@dipper/contracts";
 import { Value } from "typebox/value";
 import type { Context } from "../../command.ts";
@@ -216,9 +215,7 @@ export async function saveWorkbook(
       };
     },
     () => {
-      if (publishedEdit) {
-        changeHomes(context, [`app:${id}`]);
-      }
+      void publishedEdit;
     },
   );
 }

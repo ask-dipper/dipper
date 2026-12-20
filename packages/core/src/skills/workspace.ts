@@ -4,7 +4,6 @@ import type { Context } from "../command.ts";
 import { checkPublication } from "./publication.ts";
 import { CommandError } from "../errors.ts";
 import { changeLibrary } from "../library/db.ts";
-import { changeHomes } from "../notes/lifecycle.ts";
 import { MARKDOWN_PARTS } from "../parse.ts";
 import { skillFile } from "./file.ts";
 import { MAX_SKILLS, readSkills } from "./repo.ts";
@@ -47,7 +46,6 @@ export async function reviewSkill(ctx: Context, input: ReviewSkill): Promise<{ i
     changeLibrary(ctx, (db) => {
       personalSkills.remove(db, id);
     });
-    changeHomes(ctx, [id]);
     return { id };
   });
 }
@@ -124,7 +122,6 @@ export async function updateSkill(
         await checkPublication(ctx, s.name, text, false);
         return { text, message: `Update skill ${s.name}`, result: undefined };
       });
-      changeHomes(ctx, [s.id]);
     }
     return inspectSkill(ctx, s.id);
   });

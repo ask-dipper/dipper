@@ -2,15 +2,8 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { contextFor, readConfig, runCommand, type Context } from "@dipper/core";
-import {
-  NoteDetail,
-  NoteList,
-  LiveApp,
-  WarehousePreview,
-  WorkbookSaved,
-} from "@dipper/core/browser";
+import { LiveApp, WarehousePreview, WorkbookSaved } from "@dipper/core/browser";
 import { Value } from "typebox/value";
-import { notes } from "./demo-notes.ts";
 
 const app = "promotion-plan";
 // Only the final, atomic rename and share removes this setup marker.
@@ -144,34 +137,8 @@ async function finishPlan(context: Context, opened: LiveApp, ready: boolean) {
   await command(context, "app.set", { app, title: "Promotion plan", visibility: "workspace" });
 }
 
-async function addNote(context: Context, { check, ...note }: (typeof notes)[number]) {
-  // Recreate Acme’s history through the normal commands. Dipper computes expiry
-  // using today's date when the library opens, just as it does for any other note.
-  const at = context.now().getTime() - (check?.daysAgo ?? 0) * 86400000;
-  const then = { ...context, now: () => new Date(at) };
-  const saved = await runCommand("note.save", note, then);
-  if (!saved.ok) {
-    if (saved.error.code === "not_found" || saved.error.code === "forbidden") {
-      console.warn(`Skipping “${note.title}”: ${note.home} is unavailable.`);
-      return;
-    }
-    throw new Error(saved.error.message);
-  }
-  const { id, version } = Value.Parse(NoteDetail, saved.result);
-  if (check) {
-    await command(then, check.command, { id, version, evidence: check.evidence });
-  }
-}
-
 export async function seedDemo(context: Context, { reset = false } = {}): Promise<void> {
   await ensurePlan(context, reset);
-  const library = Value.Parse(NoteList, await command(context, "note.list", {}));
-  for (const note of notes) {
-    if (library.notes.some((item) => item.home === note.home && item.title === note.title)) {
-      continue;
-    }
-    await addNote(context, note);
-  }
 }
 
 if (import.meta.main) {

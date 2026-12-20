@@ -4,10 +4,8 @@ import {
   ActivityIcon,
   BellIcon,
   BookOpenIcon,
-  ClipboardCheckIcon,
   HouseIcon,
   LayoutGridIcon,
-  NotebookTextIcon,
   SettingsIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -16,10 +14,8 @@ import {
 export const PAGE_ICONS: Readonly<Record<TopPageId, LucideIcon>> = {
   home: HouseIcon,
   apps: LayoutGridIcon,
-  context: NotebookTextIcon,
   metrics: BookOpenIcon,
   settings: SettingsIcon,
   "data-health": ActivityIcon,
-  "context-health": ClipboardCheckIcon,
   alerts: BellIcon,
 };

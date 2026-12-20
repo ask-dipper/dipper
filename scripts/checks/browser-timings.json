@@ -10,7 +10,6 @@
     "scripts/browser/export-pii.stack.test.ts": 7500,
     "scripts/browser/filters-hubs.stack.test.ts": 4800,
     "scripts/browser/navigation.stack.test.ts": 6200,
-    "scripts/context.stack.test.ts": 24700,
     "scripts/support/composer.stack.test.ts": 1100,
     "scripts/support/window.stack.test.ts": 72800,
     "scripts/workbook/operating-plan.stack.test.ts": 98000

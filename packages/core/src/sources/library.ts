@@ -281,14 +281,6 @@ export async function pipelineJobs(setup: SourceSetup): Promise<PipelineJobs> {
   };
 }
 
-/** Read the connector names and the field declarations from the same installed revision. */
-export async function installedSources(
-  setup: SourceSetup,
-): Promise<{ presets: Preset[]; staging: Staging | undefined }> {
-  const contract = await readContract(setup);
-  return { presets: presetsOf(contract), staging: contract.staging };
-}
-
 /** The library's presets, from the contract file. */
 export async function readLibrary(
   setup: SourceSetup,

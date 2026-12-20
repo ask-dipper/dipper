@@ -13,7 +13,7 @@ export const Audience = Type.Object(
 );
 export type Audience = Static<typeof Audience>;
 export const onlyMe = (): Audience => ({ people: [], groups: [], workspace: false });
-export function personal(a: Audience): boolean {
+function personal(a: Audience): boolean {
   return !a.workspace && a.people.length === 0 && a.groups.length === 0;
 }
 export function audienceText(a: Audience): string {

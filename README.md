@@ -28,7 +28,7 @@
 - **Bring your data together.** [Connect your tools](docs/guide/connect-a-tool.md), [load historical data](docs/guide/load-data.md) into your warehouse and [schedule updates](docs/guide/schedules.md).
 - **Ask about a change.** Revenue is up 9%, but orders are down 7%. [Ask Dipper](docs/guide/ask-a-question.md) which products or sales channels explain the difference.
 - **Build a dashboard from an answer.** [Save the chart](docs/guide/build-an-app.md), add filters and share it with your team. Changes stay in a draft until you publish.
-- **Check what a number means.** [Trace net revenue](docs/guide/sources.md) back to the orders and refunds behind it. Add a [team note](docs/guide/context.md) explaining when refunds count.
+- **Check what a number means.** [Trace net revenue](docs/guide/sources.md) back to the orders and refunds behind it.
 - **Plan in a connected spreadsheet.** [Test different scenarios](docs/guide/spreadsheets.md) against the latest numbers from your warehouse without exporting a fresh report each time.
 
 ## Ask once or every Monday
