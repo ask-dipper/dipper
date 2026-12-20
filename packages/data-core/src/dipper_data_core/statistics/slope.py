@@ -2,19 +2,16 @@
 
 import ctypes
 import math
-import sys
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
+
+from dipper_data_core.statistics.native import LIBRARY
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from dipper_data_core.statistics.common import Vector
-
-# The sandbox image builds this library. Offline Python runs also work without a Rust toolchain.
-_LIBRARY = Path(sys.prefix) / "lib" / "libdipper_slope.so"
 
 
 def sen_slope(values: Vector, period: int) -> float:
@@ -22,8 +19,8 @@ def sen_slope(values: Vector, period: int) -> float:
     if not 0 < period < len(values):
         msg = "A slope needs at least one pair of observations."
         raise ValueError(msg)
-    if _LIBRARY.is_file():
-        native = ctypes.CDLL(str(_LIBRARY)).dipper_sen_slope
+    if LIBRARY is not None:
+        native = LIBRARY.dipper_sen_slope
         native.argtypes = [ctypes.POINTER(ctypes.c_double), ctypes.c_size_t, ctypes.c_size_t]
         native.restype = ctypes.c_double
         data = (ctypes.c_double * len(values)).from_buffer_copy(values.tobytes())
@@ -66,9 +63,9 @@ class _Kendall(ctypes.Structure):
 
 
 def _scorer() -> Callable[[Vector], tuple[float, float]]:
-    if not _LIBRARY.is_file():
+    if LIBRARY is None:
         return _numpy_score
-    native = ctypes.CDLL(str(_LIBRARY)).dipper_kendall
+    native = LIBRARY.dipper_kendall
     native.argtypes = [ctypes.POINTER(ctypes.c_double), ctypes.c_size_t]
     native.restype = _Kendall
 
