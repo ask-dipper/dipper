@@ -255,7 +255,7 @@ function joinedOf(
   for (const join of draft.joins ?? []) {
     const home = cubesIn(file, joined).map((located) => ({ ...located, text: joined }));
     const plan = planJoinIn(
-      context,
+      context.cube.warehouse,
       { model: [...model, ...home], marts },
       { ...join, cube: name },
     );

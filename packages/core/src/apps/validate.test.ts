@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +11,7 @@ import type { Weekday } from "../dates/calendar.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { validateApps } from "./validate.ts";
 
-const fixtureRepo = fileURLToPath(new URL("../../../../fixtures/client", import.meta.url));
+const copyAcme = fileURLToPath(new URL("../../../../scripts/acme-repo.ts", import.meta.url));
 const GROUPS = ["everyone", "pii", "lake", "finance", "marketing"];
 let fake: FakeCube;
 
@@ -91,7 +92,7 @@ const CubeDoc = Type.Object({
   ),
 });
 
-async function fixtureEveryoneMembers() {
+async function fixtureEveryoneMembers(fixtureRepo: string) {
   const dir = join(fixtureRepo, "model", "cubes");
   const files = (await readdir(dir)).filter((file) => file.endsWith(".yml")).toSorted();
   const docs = await Promise.all(
@@ -118,27 +119,35 @@ async function fixtureEveryoneMembers() {
 
 describe("validateApps", () => {
   it("passes the fixture apps", async () => {
-    fake.members.set("everyone", await fixtureEveryoneMembers());
-    expect(
-      await validateApps({
-        repoDir: fixtureRepo,
-        cube: fake.cube,
-        weekStart: "monday",
-        groups: GROUPS,
-      }),
-    ).toEqual([
-      { file: "apps/customer-retention/app.yaml", problems: [] },
-      { file: "apps/executive-overview/app.yaml", problems: [] },
-      { file: "apps/inventory-health/app.yaml", problems: [] },
-      { file: "apps/margins/app.yaml", problems: [] },
-      { file: "apps/market-reach/app.yaml", problems: [] },
-      { file: "apps/monthly-review/app.yaml", problems: [] },
-      { file: "apps/paid-acquisition/app.yaml", problems: [] },
-      { file: "apps/products/app.yaml", problems: [] },
-      { file: "apps/returns-exchanges/app.yaml", problems: [] },
-      { file: "apps/storefront-funnel/app.yaml", problems: [] },
-      { file: "apps/weekly-sales/app.yaml", problems: [] },
-    ]);
+    // Validate the same model Acme starts with, including generated geographic joins.
+    const home = await mkdtemp(join(tmpdir(), "dipper-validate-acme-"));
+    const fixtureRepo = join(home, "repo");
+    try {
+      execFileSync("node", [copyAcme, fixtureRepo]);
+      fake.members.set("everyone", await fixtureEveryoneMembers(fixtureRepo));
+      expect(
+        await validateApps({
+          repoDir: fixtureRepo,
+          cube: fake.cube,
+          weekStart: "monday",
+          groups: GROUPS,
+        }),
+      ).toEqual([
+        { file: "apps/customer-retention/app.yaml", problems: [] },
+        { file: "apps/executive-overview/app.yaml", problems: [] },
+        { file: "apps/inventory-health/app.yaml", problems: [] },
+        { file: "apps/margins/app.yaml", problems: [] },
+        { file: "apps/market-reach/app.yaml", problems: [] },
+        { file: "apps/monthly-review/app.yaml", problems: [] },
+        { file: "apps/paid-acquisition/app.yaml", problems: [] },
+        { file: "apps/products/app.yaml", problems: [] },
+        { file: "apps/returns-exchanges/app.yaml", problems: [] },
+        { file: "apps/storefront-funnel/app.yaml", problems: [] },
+        { file: "apps/weekly-sales/app.yaml", problems: [] },
+      ]);
+    } finally {
+      await rm(home, { recursive: true, force: true });
+    }
   });
 
   it("reports members that aren't in the model", async () => {

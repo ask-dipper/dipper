@@ -63,7 +63,7 @@ export function summaryOptions(page: Page): Option[] {
     .filter(readsDataset);
   const choices = cards.map((card) => {
     if (card.type === "map") {
-      return { id: card.id, kind: "map", title: card.title ?? "US metro areas" };
+      return { id: card.id, kind: "map", title: card.title ?? "US map" };
     }
     const kind = card.type === "kpi" ? "KPI" : card.type.replaceAll("_", " ");
     return { id: card.id, kind, title: card.title ?? automatic(card, page) ?? kind };

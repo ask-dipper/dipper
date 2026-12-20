@@ -1,56 +1,71 @@
-"""Where Acme's customers live: a shipping address for each, kept across their orders.
-
-Countries follow about the shares of Acme's sessions (sessions.py): 88% United States, 8%
-Canada, 4% United Kingdom. Regions within each follow population, roughly, and each has one
-large city. Addresses carry no name, company, street, or postal code.
-"""
+"""Stable, invented destinations for Acme's customers, shared across orders."""
 
 from typing import TYPE_CHECKING
 
+from acme_seed.destinations import COUNTRYSIDE, DESTINATIONS, DIVIDED
 from acme_seed.dice import Dice
 
 if TYPE_CHECKING:
     from acme_seed.rows import JsonObject
 
-# (country code, country, region code, region, city), with each place's share of customers.
-PLACES = (
-    (("US", "United States", "CA", "California", "Los Angeles"), 0.105),
-    (("US", "United States", "TX", "Texas", "Houston"), 0.08),
-    (("US", "United States", "FL", "Florida", "Miami"), 0.06),
-    (("US", "United States", "NY", "New York", "New York"), 0.07),
-    (("US", "United States", "PA", "Pennsylvania", "Philadelphia"), 0.035),
-    (("US", "United States", "IL", "Illinois", "Chicago"), 0.035),
-    (("US", "United States", "OH", "Ohio", "Columbus"), 0.03),
-    (("US", "United States", "GA", "Georgia", "Atlanta"), 0.03),
-    (("US", "United States", "NC", "North Carolina", "Charlotte"), 0.03),
-    (("US", "United States", "MI", "Michigan", "Detroit"), 0.025),
-    (("US", "United States", "WA", "Washington", "Seattle"), 0.03),
-    (("US", "United States", "MA", "Massachusetts", "Boston"), 0.03),
-    (("US", "United States", "CO", "Colorado", "Denver"), 0.025),
-    (("US", "United States", "VA", "Virginia", "Richmond"), 0.025),
-    (("US", "United States", "NJ", "New Jersey", "Newark"), 0.025),
-    (("US", "United States", "AZ", "Arizona", "Phoenix"), 0.02),
-    (("US", "United States", "OR", "Oregon", "Portland"), 0.02),
-    (("US", "United States", "MN", "Minnesota", "Minneapolis"), 0.02),
-    (("US", "United States", "TN", "Tennessee", "Nashville"), 0.02),
-    (("US", "United States", "UT", "Utah", "Salt Lake City"), 0.015),
-    (("US", "United States", "WI", "Wisconsin", "Milwaukee"), 0.015),
-    (("US", "United States", "MD", "Maryland", "Baltimore"), 0.015),
-    (("US", "United States", "MO", "Missouri", "St. Louis"), 0.015),
-    (("US", "United States", "VT", "Vermont", "Burlington"), 0.005),
-    (("US", "United States", "ME", "Maine", "Portland"), 0.005),
-    (("CA", "Canada", "ON", "Ontario", "Toronto"), 0.035),
-    (("CA", "Canada", "QC", "Quebec", "Montreal"), 0.02),
-    (("CA", "Canada", "BC", "British Columbia", "Vancouver"), 0.015),
-    (("CA", "Canada", "AB", "Alberta", "Calgary"), 0.01),
-    (("GB", "United Kingdom", "ENG", "England", "London"), 0.035),
-    (("GB", "United Kingdom", "SCT", "Scotland", "Edinburgh"), 0.005),
+# Keep the original country draw so Canadian, British and US sales don't change.
+COUNTRIES = (("US", 785), ("CA", 80), ("GB", 40))
+CANADA = (
+    (("ON", "Ontario", "Toronto"), 35),
+    (("QC", "Quebec", "Montreal"), 20),
+    (("BC", "British Columbia", "Vancouver"), 15),
+    (("AB", "Alberta", "Calgary"), 10),
 )
+BRITAIN = ((("ENG", "England", "London"), 35), (("SCT", "Scotland", "Edinburgh"), 5))
+
+# An outdoor brand with stronger markets in the West and northern New England.
+STRONG = {"CO", "ID", "ME", "MT", "OR", "UT", "VT", "WA", "WY"}
+MARKETS = [
+    (place, size * (1.7 if place[0] in STRONG else 1) * Dice(place).between("affinity", 0.6, 1.4))
+    for place, size in DESTINATIONS
+]
+# Some orders ship outside metros. Others lack a field or have a stale postal code.
+CASES = (
+    ("complete", 68),
+    ("no_zip", 19),
+    ("rural", 6),
+    ("divided", 3),
+    ("no_city", 2),
+    ("conflict", 1),
+    ("incomplete", 1),
+)
+
+
+def _us(dice: Dice) -> tuple[str, str, str | None, str | None]:
+    case = dice.pick("quality", CASES)
+    if case == "rural":
+        return dice.pick("destination", COUNTRYSIDE)
+    if case in {"no_city", "divided"}:
+        state, region, city, postal = dice.pick("destination", DIVIDED)
+        return state, region, None if case == "no_city" else city, postal
+    state, region, city, postal = dice.pick("destination", MARKETS)
+    if case == "incomplete":
+        return state, region, None, None
+    if case == "conflict":
+        postal = "02108" if state != "MA" else "10001"
+    if case == "no_zip":
+        return state, region, city, None
+    if dice.chance("extended", 0.15):
+        postal += f"-{int(dice.roll('extension') * 10000):04d}"
+    return state, region, city, postal
 
 
 def address(customer: int) -> JsonObject:
     """The customer's shipping address, the same on every order, as Admin GraphQL gives it."""
-    code, country, region_code, region, city = Dice(("address", customer)).pick("place", PLACES)
+    dice = Dice(("address", customer))
+    code = dice.pick("place", COUNTRIES)
+    if code == "US":
+        country = "United States"
+        region_code, region, city, postal = _us(dice)
+    else:
+        country = "Canada" if code == "CA" else "United Kingdom"
+        region_code, region, city = dice.pick("destination", CANADA if code == "CA" else BRITAIN)
+        postal = None
     return {
         "firstName": None,
         "lastName": None,
@@ -58,7 +73,7 @@ def address(customer: int) -> JsonObject:
         "city": city,
         "province": region,
         "provinceCode": region_code,
-        "zip": None,
+        "zip": postal,
         "country": country,
         "countryCodeV2": code,
     }

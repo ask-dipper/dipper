@@ -11,6 +11,8 @@ import {
   rewriteDerivedSql,
   series,
   sparklineSource,
+  mapChart,
+  type MapComponent,
   type App,
   type AppOp,
   type Component,
@@ -32,7 +34,7 @@ const KIND_LABELS: Readonly<Record<Component["type"], string>> = {
   kpi: "KPI",
   line: "Line chart",
   markdown: "Note",
-  map: "US metro map",
+  map: "US map",
   sankey: "Sankey",
   scatter: "Scatter plot",
   section: "Section",
@@ -76,7 +78,15 @@ function rootDatasetsOf(component: Component): string[] {
   if (!readsDataset(component)) {
     return [];
   }
-  const names = [component.dataset, sparklineSource(component)?.dataset, compareDataset(component)];
+  const layers = mapChart.is(component)
+    ? mapChart.layers(component).map(({ component: layer }) => layer.dataset)
+    : [];
+  const names = [
+    component.dataset,
+    ...layers,
+    sparklineSource(component)?.dataset,
+    compareDataset(component),
+  ];
   return [...new Set(names.filter((name): name is string => name !== undefined))];
 }
 
@@ -214,6 +224,22 @@ function renameKpi(
   };
 }
 
+function renameMap(
+  component: MapComponent,
+  id: string,
+  renames: ReadonlyMap<string, string>,
+): Component {
+  const { at: _at, states, counties, ...base } = component;
+  const rename = (name: string) => renames.get(name) ?? name;
+  return {
+    ...base,
+    id,
+    dataset: rename(base.dataset),
+    ...(states ? { states: { ...states, dataset: rename(states.dataset) } } : {}),
+    ...(counties ? { counties: { ...counties, dataset: rename(counties.dataset) } } : {}),
+  };
+}
+
 function renameComponentDatasets(
   component: Component,
   id: string,
@@ -221,6 +247,9 @@ function renameComponentDatasets(
 ): Component {
   if (component.type === "kpi" && !placeholder.is(component)) {
     return renameKpi(component, id, renames);
+  }
+  if (mapChart.is(component)) {
+    return renameMap(component, id, renames);
   }
   if (series.is(component)) {
     const cleaned = withoutSharedScale(component);

@@ -1,9 +1,9 @@
 // The files `pnpm client:new` writes: a client repo that Pipelines' toolkit and Dipper both run
 // (concept/client-zero.md#a-new-client). Pipelines reads client.yaml, toolkit.env, and the dbt
 // project in transform/. Dipper reads the same client.yaml and transform/, and its own files beside
-// them. The repo starts with no source or mart, and three cubes: the coverage cube, which reads how
+// them. The repo starts with no source or mart, and six cubes: the coverage cube, which reads how
 // far Pipelines has loaded each source, so freshness shows once a load has run, and the calendar
-// cube, one row per day, and the US metro reference cube shared with Acme.
+// cube, one row per day, and US geography references shared with Acme.
 import { calendarCubeText, coverageCubeText, geoCubeText } from "@dipper/core";
 
 /** What the person chose for the new client. */
@@ -282,11 +282,12 @@ the same \`client.yaml\` and \`transform/\`, and \`dipper.config.yaml\`, \`acces
 the Cube model in \`model/\`. \`toolkit.env\` pins the Pipelines release the client runs, and
 \`dipper.env\` pins the Dipper release.
 
-It starts with no source or mart, and with three cubes. \`model/cubes/coverage.yml\` lets Dipper say
+It starts with no source or mart, and with six cubes. \`model/cubes/coverage.yml\` lets Dipper say
 how fresh the data is once a load has run. \`model/cubes/calendar.yml\` has one row per day, and
 Dipper joins each cube with a date to it. \`model/cubes/geo.yml\` has one row per US metro
-with Census population estimates. A developer can ask Dipper to build reporting tables
-and define metrics on them.
+with Census population estimates. \`geo_cities\` has US Census places, not metros.
+\`geo_states\` and \`geo_counties\` cover the 50 states and DC.
+A developer can ask Dipper to build reporting tables and define metrics on them.
 ${warehouse === "ducklake" ? "\nStart Pipelines' DuckLake stack before Dipper. Match the lake volume and network in `.env` to\nthat stack and use its read-only catalog login.\n" : ""}
 Secrets stay out of git: \`.env\` here for Cube and Dipper (\`.env.example\`), and Pipelines' own
 env file and source settings folder on the machine that runs the loads.
@@ -315,6 +316,9 @@ export function filesFor(client: NewClient): Readonly<Record<string, string>> {
         : { warehouse: "snowflake" },
     ),
     "model/cubes/geo.yml": geoCubeText(),
+    "model/cubes/geo_cities.yml": geoCubeText("geo_cities"),
+    "model/cubes/geo_states.yml": geoCubeText("geo_states"),
+    "model/cubes/geo_counties.yml": geoCubeText("geo_counties"),
     "model/cubes/calendar.yml": calendarCubeText({
       timezone: client.timezone,
       warehouse: client.warehouse === "ducklake" ? "duckdb" : "snowflake",

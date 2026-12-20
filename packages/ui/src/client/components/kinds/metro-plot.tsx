@@ -1,10 +1,12 @@
-import { MessageCircleIcon, PinIcon, XIcon } from "lucide-react";
+import { ArrowRightIcon, MessageCircleIcon, PinIcon, XIcon } from "lucide-react";
+import { MapViewport } from "./map-viewport.tsx";
 import type { MetroQuestion } from "./metro-question.ts";
 import { TooltipContent } from "@dipper/charts";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { formatCount } from "../../data/format.ts";
 import {
   statePaths,
+  states,
   type Linked,
   type Metro,
   type Selection,
@@ -121,19 +123,30 @@ function useAskFocus(clear: () => void) {
 const FOOTER =
   "flex min-w-56 items-center gap-1 border-t border-chart-tooltip-border p-1 pointer-coarse:min-w-60";
 const ACTION =
-  "inline-flex h-8 flex-1 items-center gap-2 rounded-md px-2 text-chart-body font-medium whitespace-nowrap pointer-coarse:h-10";
+  "inline-flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-chart-body font-medium whitespace-nowrap pointer-coarse:h-10";
 
-function AskMetro({
-  action,
-  clear,
-  code,
-  description,
-}: {
+interface Actions {
   description: string;
-  action: ReturnType<MetroQuestion>;
+  action: ReturnType<MetroQuestion> | undefined;
+  drill: Linked["drill"];
+  level: Linked["level"];
   clear: () => void;
   code: string;
-}): ReactNode {
+}
+function Dismiss({ level, close }: { level: Linked["level"]; close: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={`Close ${level}`}
+      onClick={close}
+      className="grid size-8 place-items-center rounded-md text-chart-tooltip-muted hover:bg-hover hover:text-chart-tooltip-foreground pointer-coarse:size-10"
+    >
+      <XIcon className="size-4" />
+    </button>
+  );
+}
+function AskMetro(props: Actions): ReactNode {
+  const { action, clear, code, drill, level, description } = props;
   const { ref, close } = useAskFocus(clear);
   return (
     <div
@@ -157,27 +170,37 @@ function AskMetro({
         }
       }}
     >
-      <button
-        type="button"
-        ref={ref}
-        aria-describedby={description}
-        onClick={() => {
-          clear();
-          action.ask();
-        }}
-        className={`${ACTION} hover:bg-hover focus-visible:bg-hover`}
-      >
-        <MessageCircleIcon className="size-4" />
-        Ask Dipper about this
-      </button>
-      <button
-        type="button"
-        aria-label="Close metro"
-        onClick={close}
-        className="grid size-8 place-items-center rounded-md text-chart-tooltip-muted hover:bg-hover hover:text-chart-tooltip-foreground pointer-coarse:size-10"
-      >
-        <XIcon className="size-4" />
-      </button>
+      <div className="flex flex-1 flex-col">
+        {drill && (
+          <button
+            type="button"
+            ref={ref}
+            className={`${ACTION} hover:bg-hover focus-visible:bg-hover`}
+            aria-describedby={description}
+            onClick={() => {
+              drill(code);
+            }}
+          >
+            <ArrowRightIcon className="size-4" /> View counties
+          </button>
+        )}
+        {action && (
+          <button
+            type="button"
+            ref={drill ? undefined : ref}
+            aria-describedby={description}
+            onClick={() => {
+              clear();
+              action.ask();
+            }}
+            className={`${ACTION} hover:bg-hover focus-visible:bg-hover`}
+          >
+            <MessageCircleIcon className="size-4" />
+            Ask Dipper about this
+          </button>
+        )}
+      </div>
+      <Dismiss level={level} close={close} />
     </div>
   );
 }
@@ -209,13 +232,13 @@ function useCalloutPosition(code: string) {
 
 function comparisonRows(
   metro: Metro,
-  { main, fields, fill, metros }: Linked,
+  { main, fields, fill, metros, level }: Linked,
   action: ReturnType<MetroQuestion> | undefined,
 ) {
   const benchmark =
     action && metros.length > 1
       ? {
-          label: `${formatCount(metros.length)}-metro average`,
+          label: `${formatCount(metros.length)}-${level} average`,
           value: action.average,
           color: "transparent",
         }
@@ -236,6 +259,25 @@ function comparisonRows(
   return { benchmark, rows };
 }
 
+function PinHint({ drill, ask }: { drill: boolean; ask: boolean }) {
+  return (
+    <div className={FOOTER}>
+      <div className="flex flex-col">
+        {drill && ask && (
+          <span className={`${ACTION} text-chart-tooltip-muted`}>
+            <ArrowRightIcon className="size-4" />
+            View counties
+          </span>
+        )}
+        <span className={`${ACTION} text-chart-tooltip-muted`}>
+          <PinIcon className="size-4" />
+          Select to keep open
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function Callout({
   metro,
   link,
@@ -248,7 +290,8 @@ function Callout({
   const ref = useCalloutPosition(metro.code);
   const description = useId();
   const action = question?.(metro, link);
-  const pinned = link.pinned === metro.code ? action : undefined;
+  const interactive = Boolean(action ?? link.drill);
+  const pinned = interactive && link.pinned === metro.code;
   const { main, fields, fill } = link;
   const { benchmark, rows } = comparisonRows(metro, link, action);
   return (
@@ -271,22 +314,19 @@ function Callout({
           <TooltipContent title={metro.full} rows={rows} />
         </div>
       </div>
-      {action &&
+      {interactive &&
         (pinned ? (
           <AskMetro
             key={metro.code}
-            action={pinned}
+            action={action}
+            drill={link.drill}
+            level={link.level}
             clear={link.clear}
             code={metro.code}
             description={description}
           />
         ) : (
-          <div className={FOOTER}>
-            <span className={`${ACTION} text-chart-tooltip-muted`}>
-              <PinIcon className="size-4" />
-              Select to keep open
-            </span>
-          </div>
+          <PinHint drill={Boolean(link.drill)} ask={Boolean(action)} />
         ))}
     </div>
   );
@@ -299,9 +339,10 @@ function Region({ m, link }: { m: Metro; link: Linked }): ReactNode {
     <path
       data-metro={m.code}
       d={m.path}
+      transform={m.transform}
       fill={fill(m)}
       stroke="var(--theme-card)"
-      strokeWidth={1}
+      strokeWidth={m.transform === undefined ? 1 : 1.8}
       tabIndex={0}
       role="button"
       aria-label={`${m.full}, ${main.label} ${main.write(m)}`}
@@ -332,11 +373,27 @@ function Region({ m, link }: { m: Metro; link: Linked }): ReactNode {
   );
 }
 
+function Outlines({ state, artwork }: Pick<Linked, "state" | "artwork">) {
+  if (state === undefined) {
+    return <StateOutlines />;
+  }
+  const fips = states.get(state)?.fips;
+  return (
+    <g className="fill-sunken stroke-line-strong" strokeWidth={1.3}>
+      {[...artwork].map(([code, m]) =>
+        code.slice(0, 2) === fips ? <path key={code} d={m.path} /> : null,
+      )}
+    </g>
+  );
+}
+
 export function MetroPlot({
+  toolbar,
   link,
   scale,
   question,
 }: {
+  toolbar: HTMLDivElement | null;
   link: Linked;
   scale: Scale;
   question: MetroQuestion | undefined;
@@ -345,19 +402,15 @@ export function MetroPlot({
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2">
       <div className="relative min-h-0 flex-1">
-        <svg
-          viewBox="0 0 1000 630"
-          fillRule="evenodd"
-          aria-label={link.main.title}
-          className="block size-full"
-        >
-          <StateOutlines />
+        <MapViewport toolbar={toolbar} title={link.main.title} clear={link.clear}>
+          <Outlines state={link.state} artwork={link.artwork} />
           {link.metros.map((m) => (
             <Region key={m.code} m={m} link={link} />
           ))}
           {chosen && (
             <path
               d={chosen.path}
+              transform={chosen.transform}
               pointerEvents="none"
               fill="none"
               stroke="currentColor"
@@ -366,7 +419,7 @@ export function MetroPlot({
               strokeLinejoin="round"
             />
           )}
-        </svg>
+        </MapViewport>
         {chosen && <Callout metro={chosen} link={link} question={question} />}
       </div>
       <Legend scale={scale} />

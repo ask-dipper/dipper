@@ -23,7 +23,35 @@ async function run(email: string, name: string, input: unknown) {
 }
 
 describe("app commands against Cube", () => {
-  it("maps all 25 US shipping cities into 24 distinct metros without multiplying orders", async () => {
+  it("reports true sales by state, county and city without multiplying any sale or refund line", async () => {
+    const read = async (dimensions: string[]) => {
+      const result = await run("sam@acme.com", "query.run", {
+        measures: ["sales.net_revenue"],
+        dimensions,
+      });
+      if (!result.ok) {
+        throw new Error(result.error.message);
+      }
+      return Value.Parse(
+        Type.Object({ rows: Type.Array(Type.Record(Type.String(), Type.Unknown())) }),
+        result.result,
+      ).rows;
+    };
+    const total = Number((await read([]))[0]?.["sales.net_revenue"]);
+    for (const field of [
+      "geo_states.state_code",
+      "geo_counties.county_code",
+      "geo_cities.city_code",
+    ]) {
+      const rows = await read([field]);
+      expect(rows.length).toBeGreaterThan(40);
+      expect(rows.reduce((sum, row) => sum + Number(row["sales.net_revenue"]), 0)).toBeCloseTo(
+        total,
+        2,
+      );
+    }
+  });
+  it("maps hundreds of US metros and accounts for every included and excluded order", async () => {
     const app = "market-reach";
     const inputs = { range: { operator: "between", start: "2025-01-01", end: "2025-12-31" } };
     const read = async (dataset: string) => {
@@ -33,23 +61,46 @@ describe("app commands against Cube", () => {
       }
       return Value.Parse(DatasetRows, response.result).current.rows;
     };
+    const matches = await read("coverage");
     const markets = await read("markets");
     const totals = await read("totals");
-    expect(markets).toHaveLength(24);
+    const counts = new Map(
+      matches.map((row) => [row["orders.metro_match"], Number(row["orders.count"])]),
+    );
+    const sum = (labels: string[]) => labels.reduce((n, label) => n + Number(counts.get(label)), 0);
+    const mapped = sum(["ZIP", "ZIP and city", "City and state"]);
+    const excluded = sum(["Outside metro", "Ambiguous", "Conflicting", "Unmatched"]);
+    const us = Number(totals[0]?.["orders.count"]);
+    expect(mapped + excluded).toBe(us);
+    expect(counts.size).toBe(9);
+    expect([...counts.values()].every((n) => n > 0)).toBe(true);
+    expect(counts.has("Outside US") && counts.has("Missing country")).toBe(true);
+    expect(Number((await read("map_rate"))[0]?.["mapped_share"])).toBeCloseTo(mapped / us, 5);
+    expect(markets.length).toBeGreaterThan(300);
     const codes = new Set(markets.map((row) => row["geo.metro_code"]));
-    expect(codes.size).toBe(24);
+    expect(codes.size).toBe(markets.length);
+    expect(markets.every((row) => /^\d{5}$/.test(String(row["geo.metro_code"])))).toBe(true);
     expect(codes.has("38860") && codes.has("38900")).toBe(true);
     expect(markets.every((row) => Number(row["geo.population_2024"]) > 0)).toBe(true);
-    expect(markets.reduce((n, row) => n + Number(row["orders.count"]), 0)).toBe(
-      Number(totals[0]?.["orders.count"]),
-    );
+    expect(markets.reduce((n, row) => n + Number(row["orders.count"]), 0)).toBe(mapped);
+    for (const [dataset, key] of [
+      ["states", "geo_states.state_code"],
+      ["counties", "geo_counties.county_code"],
+    ] as const) {
+      const rows = await read(dataset);
+      expect(new Set(rows.map((row) => row[key])).size).toBe(rows.length);
+      const covered = rows.reduce((n, row) => n + Number(row["orders.count"]), 0);
+      expect(covered).toBeLessThanOrEqual(us);
+      expect(covered).toBeGreaterThan(dataset === "states" ? mapped : 0);
+      expect(rows.length).toBeGreaterThan(dataset === "states" ? 40 : 300);
+    }
     const check = await run("sam@acme.com", "app.check", { app, inputs, components: ["reach"] });
     const shows: unknown = expect.arrayContaining([
       expect.arrayContaining(["Order value", "Relative to population"]),
     ]);
     expect(check).toMatchObject({
       ok: true,
-      result: { components: [{ id: "reach", state: "drawn", rows: 24, shows }] },
+      result: { components: [{ id: "reach", state: "drawn", rows: markets.length, shows }] },
     });
   });
   it("runs a dataset and its comparison as two labelled periods", async () => {

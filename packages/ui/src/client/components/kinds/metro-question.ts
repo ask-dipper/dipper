@@ -1,5 +1,5 @@
 import type { BarSelection } from "@dipper/agent/browser";
-import { formatCell, type DatasetResult, type MapComponent } from "@dipper/core/browser";
+import { mapChart, formatCell, type DatasetResult, type MapComponent } from "@dipper/core/browser";
 import type { Page } from "../../page.ts";
 import type { PageChat } from "../../page-chat.ts";
 import { datesLabel } from "../../data/periods.ts";
@@ -62,10 +62,14 @@ export function metroQuestion(
       dates,
       ...period,
       metric,
-      metro,
-      categories: [{ member: c.metro, value: market.code }],
+      metro: {
+        ...metro,
+        ...(link.level === "metro" ? {} : { level: link.level }),
+        ...(link.state !== undefined ? { state: link.state } : {}),
+      },
+      categories: [{ member: mapChart.fieldOf(c), value: market.code }],
       label: [
-        `${market.name} · ${caption} · ${link.main.write(market)}`,
+        `${link.level === "county" ? market.full : market.name} · ${caption} · ${link.main.write(market)}`,
         dates === null ? undefined : datesLabel(dates),
       ]
         .filter(Boolean)

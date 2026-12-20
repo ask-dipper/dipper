@@ -11,37 +11,82 @@ datasets:
     measures: [orders.count, orders.order_value, orders.average_order_value]
     timeDimension: { dimension: orders.ordered_at, dateRange: $range }
     filters: [{ member: orders.shipping_country, operator: equals, values: [US] }]
+  coverage:
+    measures: [orders.count]
+    dimensions: [orders.metro_match]
+    timeDimension: { dimension: orders.ordered_at, dateRange: $range }
+    order: [[orders.count, desc]]
+  breakdown:
+    source: derived
+    sql: >-
+      SELECT orders_metro_match, orders_count,
+      CASE WHEN orders_metro_match IN ('ZIP', 'ZIP and city', 'City and state') THEN 'Yes'
+      WHEN orders_metro_match IN ('Missing country', 'Outside US') THEN 'N/A'
+      ELSE 'No' END AS on_map
+      FROM coverage ORDER BY on_map DESC, orders_count DESC
+  map_rate:
+    source: derived
+    sql: >-
+      SELECT sum(CASE WHEN on_map = 'Yes' THEN orders_count ELSE 0 END)
+      / nullif(sum(CASE WHEN on_map != 'N/A' THEN orders_count ELSE 0 END), 0) AS mapped_share
+      FROM breakdown
   markets:
     measures: [orders.count, orders.order_value]
     dimensions: [geo.metro_code, geo.metro, geo.population_2024, geo.population_2020]
     timeDimension: { dimension: orders.ordered_at, dateRange: $range }
-    filters: [{ member: orders.shipping_country, operator: equals, values: [US] }]
+    filters:
+      - { member: orders.shipping_country, operator: equals, values: [US] }
+      - { member: geo.metro_code, operator: set }
     order: [[orders.count, desc]]
+  states:
+    measures: [orders.count, orders.order_value]
+    dimensions: [geo_states.state_code, geo_states.population_2024]
+    timeDimension: { dimension: orders.ordered_at, dateRange: $range }
+    filters: [{ member: geo_states.state_code, operator: set }]
+  counties:
+    measures: [orders.count, orders.order_value]
+    dimensions: [geo_counties.county_code, geo_counties.population_2024]
+    timeDimension: { dimension: orders.ordered_at, dateRange: $range }
+    filters: [{ member: geo_counties.county_code, operator: set }]
 layout:
   - id: volume
     type: kpi
     title: US orders
-    at: { x: 0, y: 0, w: 4, h: 7 }
+    at: { x: 0, y: 0, w: 3, h: 7 }
     dataset: totals
     field: orders.count
   - id: sales
     type: kpi
     title: US order value
-    at: { x: 4, y: 0, w: 4, h: 7 }
+    at: { x: 3, y: 0, w: 3, h: 7 }
     dataset: totals
     field: orders.order_value
   - id: basket
     type: kpi
     title: Average US order
-    at: { x: 8, y: 0, w: 4, h: 7 }
+    at: { x: 6, y: 0, w: 3, h: 7 }
     dataset: totals
     field: orders.average_order_value
+  - id: mapped
+    type: kpi
+    title: US orders in metros
+    at: { x: 9, y: 0, w: 3, h: 7 }
+    dataset: map_rate
+    field: mapped_share
+    format: { style: percent, decimals: 1 }
   - id: reach
     type: map
     title: Where do we get more orders than population would suggest?
     at: { x: 0, y: 7, w: 12, h: 26 }
     dataset: markets
     metro: geo.metro_code
+    states: { dataset: states, code: geo_states.state_code, population: geo_states.population_2024 }
+    counties:
+      {
+        dataset: counties,
+        code: geo_counties.county_code,
+        population: geo_counties.population_2024,
+      }
     value: orders.count
     population: geo.population_2024
     metrics: [orders.order_value]
@@ -50,12 +95,19 @@ layout:
     type: markdown
     at: { x: 0, y: 33, w: 12, h: 6 }
     text: |
-      **How to read this:** 2× means twice as many orders per resident as the mapped markets combined.
-      Acme ships to 25 simulated US cities in 24 metros. We match by city and state and use the whole
-      metro's July 2024 population. Unshipped orders and international destinations are excluded.
+      **How to read this:** 2× means twice the orders per resident of the mapped areas combined.
+      Counties compare only with other mapped counties in the same state. ZIP areas and city names can
+      cross boundaries, so an order may have a clear state but no clear county. Rural orders can count outside metros.
   - id: detail
     type: table
-    title: US destinations by order volume
-    at: { x: 0, y: 39, w: 12, h: 22 }
+    title: US metros by order volume
+    at: { x: 0, y: 39, w: 8, h: 24 }
     dataset: markets
-    columns: [geo.metro, orders.count, orders.order_value, geo.population_2024, geo.population_2020]
+    columns: [geo.metro, orders.count, orders.order_value, geo.population_2024]
+  - id: matching
+    type: table
+    title: Which orders matched a metro?
+    at: { x: 8, y: 39, w: 4, h: 24 }
+    dataset: breakdown
+    columns: [orders.metro_match, on_map, orders.count]
+    labels: { on_map: On map }

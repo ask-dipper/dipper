@@ -5,7 +5,7 @@
 # ///
 """Rebuild the starter Cube model and SVG artwork together. No runtime downloads.
 
-Run uv run scripts/metros.py DIRECTORY with the three original Census releases from
+Run uv run scripts/metros.py DIRECTORY with the four original Census releases from
 https://www2.census.gov/geo/tiger/GENZ2024/shp/ and
 https://www2.census.gov/programs-surveys/popest/datasets/2020-2024/metro/totals/.
 Use the population series' universe (50 states and DC), not the additional Puerto Rico
@@ -31,9 +31,11 @@ if TYPE_CHECKING:
 
 ROOT = Path(__file__).resolve().parents[1]
 METROS = "cb_2024_us_cbsa_5m.zip"
+COUNTIES = "cb_2024_us_county_5m.zip"
 STATES = "cb_2024_us_state_5m.zip"
 PEOPLE = "cbsa-est2024-alldata.csv"
 CHECKSUMS = {
+    COUNTIES: "a867f8734059b45d1d54a0ba56189dd7e73c42eb451418fa56de44c35232614b",
     METROS: "94b5bdbb8990eabb66e9c1450731858607e2c02489bcf669f546aa477b9caca8",
     STATES: "c9db0e395c11a1f94a8017fde4f4c7cbee1dca6eb37ba8f1ccaab927df70885f",
     PEOPLE: "8bb9e59c3193ce1fc4f1bd08308fe435b2840d0a80a521f51db99b4185d28ea0",
@@ -63,7 +65,11 @@ def _rings(geometry: BaseGeometry) -> Iterator[list[tuple[float, float]]]:
 def _path(geometry: BaseGeometry, region: str) -> str:
     layout = {"AK": ALASKA, "HI": HAWAII}.get(region, MAIN)
     _, scale, left, top = layout
-    projected = transform(PROJECTIONS[layout].transform, geometry).simplify(scale * 0.55)
+    return _draw(transform(PROJECTIONS[layout].transform, geometry), scale, left, top)
+
+
+def _draw(geometry: BaseGeometry, scale: float, left: float, top: float) -> str:
+    projected = geometry.simplify(scale * 0.55)
     paths = []
     for ring in _rings(projected):
         points = [(round(left + x / scale), round(top - y / scale)) for x, y in ring[:-1]]
@@ -78,7 +84,11 @@ def _artwork(folder: Path, names: dict[str, str]) -> str:
         for item in states.iterShapeRecords():
             if item.record.STATEFP <= "56":
                 path = _path(shape(item.shape), item.record.STUSPS)
-                lines.append(f'<path d="{path}"/>')
+                r = item.record
+                lines.append(
+                    f'<path id="s{r.STUSPS}" data-fips="{r.STATEFP}" '
+                    f'aria-label="{escape(r.NAME)}" d="{path}"/>'
+                )
     paths = {}
     with shapefile.Reader(str(folder / METROS)) as metros:
         for item in metros.iterShapeRecords():
@@ -90,6 +100,49 @@ def _artwork(folder: Path, names: dict[str, str]) -> str:
             raise ValueError(code)
         lines.append(f'<path id="m{code}" aria-label="{escape(name)}" d="{paths[code]}"/>')
     return "\n".join([*lines, "</svg>", ""])
+
+
+def _county_art(folder: Path, out: Path) -> None:
+    # Fit every state's counties into a fresh viewport. These paths are for rendering
+    # only, never for deciding which county contains a customer's location.
+    by_state: dict[str, list[tuple[str, str, BaseGeometry]]] = {}
+    with shapefile.Reader(str(folder / COUNTIES)) as counties:
+        for item in counties.iterShapeRecords():
+            r = item.record
+            if r.STATEFP > "56":
+                continue
+            layout = {"02": ALASKA, "15": HAWAII}.get(r.STATEFP, MAIN)
+            area = transform(PROJECTIONS[layout].transform, shape(item.shape))
+            by_state.setdefault(r.STATEFP, []).append((r.GEOID, r.NAMELSAD, area))
+    groups: dict[int, list[str]] = {}
+    for state, areas in sorted(by_state.items()):
+        bounds = [area.bounds for _, _, area in areas]
+        x, y, right, top = zip(*bounds, strict=True)
+        scale = max((max(right) - min(x)) / 975, (max(top) - min(y)) / 605)
+        left = 500 - (min(x) + max(right)) / (2 * scale)
+        offset = 315 + (min(y) + max(top)) / (2 * scale)
+        lines = groups.setdefault(int(state) // 10, [])
+        _, national, west, north = {"02": ALASKA, "15": HAWAII}.get(state, MAIN)
+        ratio = scale / national
+        # The national view reuses each local outline with an inverse viewport transform.
+        lines.append(
+            f'<g id="s{state}" transform="translate({west - left * ratio:.4f} '
+            f'{north - offset * ratio:.4f}) scale({ratio:.7f})">'
+        )
+        for code, name, area in sorted(areas):
+            path = _draw(area, scale, left, offset)
+            if not path:
+                raise ValueError(code)
+            lines.append(f'<path id="c{code}" aria-label="{escape(name)}" d="{path}"/>')
+        lines.append("</g>")
+    for group, paths in groups.items():
+        lines = [
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 630">',
+            *paths,
+            "</svg>",
+            "",
+        ]
+        (out / f"us-counties-{group}.svg").write_text("\n".join(lines), encoding="utf-8")
 
 
 def _model(rows: list[dict[str, str]]) -> str:
@@ -104,6 +157,7 @@ def _model(rows: list[dict[str, str]]) -> str:
 cubes:
   - name: geo
     title: US metros
+    meta: { reference: { id: us_metros, version: 1, vintage: 2024 } }
     description: One row per metropolitan statistical area in the 50 states and DC.
     sql: |-
       SELECT * FROM (VALUES
@@ -153,6 +207,7 @@ def main(folder: Path) -> None:
     (ROOT / "packages/core/src/cubes/geo.yml").write_text(model, encoding="utf-8")
     (ROOT / "fixtures/client/model/cubes/geo.yml").write_text(model, encoding="utf-8")
     art = ROOT / "packages/ui/src/client/components/kinds/us-metros.svg"
+    _county_art(folder, art.parent)
     art.write_text(svg, encoding="utf-8")
 
 

@@ -27,6 +27,87 @@ function result(rows: DatasetResult["current"]["rows"], truncated = false): Data
   };
 }
 
+it("binds any numeric measure to one geographic field in apps and chat", () => {
+  const base = { id: "rev", type: "map", dataset: "regional", value: "orders" } as const;
+  for (const [geography, code] of [
+    ["geo_states.state_code", "NY"],
+    ["geo_counties.county_code", "01001"],
+    ["geo_cities.city_code", "3651000"],
+    ["geo.metro_code", "31080"],
+  ] as const) {
+    const c = { ...base, geography };
+    const data = result([{ [geography]: code, orders: -40 }]);
+    data.columns[0] = { name: geography, title: "Area", type: "string" };
+    const binding = mapChart.bind(c);
+    expect(binding.fieldProblems).toEqual([]);
+    expect(binding.fields).toEqual([geography, "orders"]);
+    expect(binding.answer).toEqual({ type: "map", value: "orders", geography });
+    expect(prepare(c, data, new Set<string>([code]))).toMatchObject({
+      markets: [{ code, value: -40 }],
+    });
+  }
+  expect(mapChart.bind(base).fieldProblems).not.toHaveLength(0);
+  expect(mapChart.bind({ ...chart, geography: "code" }).fieldProblems).not.toHaveLength(0);
+  expect(mapChart.bind({ ...base, geography: "region" }).fieldProblems).not.toHaveLength(0);
+  expect(mapChart.bind({ ...base, geography: "region", level: "state" }).fieldProblems).toEqual([]);
+});
+it("indexes standalone county maps across the whole returned set, not each state", () => {
+  const c = {
+    id: "counties",
+    type: "map",
+    dataset: "all",
+    geography: "code",
+    level: "county",
+    value: "orders",
+    population: "residents",
+  } as const;
+  expect(
+    prepare(
+      c,
+      result([
+        { ...first, code: "01001" },
+        { ...second, code: "06001" },
+      ]),
+      new Set(["01001", "06001"]),
+    ),
+  ).toMatchObject({
+    markets: [
+      { code: "01001", score: 2 },
+      { code: "06001", score: 2 / 3 },
+    ],
+  });
+});
+it("checks each layer independently and compares counties only within their own state", () => {
+  const codes = new Set(["CA", "06001", "06003", "01001"]);
+  const states = result([{ ...first, code: "CA" }]);
+  expect(prepare(chart, states, codes, "state")).toMatchObject({
+    markets: [{ code: "CA", score: 1 }],
+  });
+  expect(prepare(chart, states, codes, "county")).toHaveProperty("problem");
+  const counties = result([
+    { ...first, code: "06001" },
+    { ...second, code: "06003" },
+    { ...second, code: "01001", orders: 900 },
+  ]);
+  expect(prepare(chart, counties, codes, "county", "06")).toMatchObject({
+    markets: [
+      { code: "06001", score: 2 },
+      { code: "06003", score: 2 / 3 },
+    ],
+  });
+  expect(prepare(chart, counties, codes, "county", "01")).toMatchObject({
+    markets: [{ code: "01001", score: 1 }],
+  });
+  expect(
+    prepare(
+      chart,
+      { ...counties, current: { ...counties.current, truncated: true } },
+      codes,
+      "county",
+      "06",
+    ),
+  ).toHaveProperty("problem");
+});
 it("compares each rate with the population-weighted rate of matched markets", () => {
   const data = prepareMap(
     chart,

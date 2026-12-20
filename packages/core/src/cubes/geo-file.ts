@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { hashOf } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
 import type { Mart } from "../marts/dbt.ts";
 import { membersOf, type Located, type ModelCube } from "../model/model.ts";
@@ -8,11 +9,45 @@ import { peersFlag, peersShow, readersOf } from "../model/visibility.ts";
 import type { DraftFile } from "../model/cube-draft.ts";
 import { repoText } from "../repo/files.ts";
 
-const FILE = "model/cubes/geo.yml";
+type Geography = "geo" | "geo_states" | "geo_counties" | "geo_cities";
+
+export function isGeography(name: string): name is Geography {
+  return (
+    name === "geo" || name === "geo_states" || name === "geo_counties" || name === "geo_cities"
+  );
+}
+
+export function geographyKey(name: Geography): string {
+  if (name === "geo_cities") {
+    return "city_code";
+  }
+  if (name === "geo_states") {
+    return "state_code";
+  }
+  return name === "geo_counties" ? "county_code" : "metro_code";
+}
 
 /** Pinned, public reference SQL. Works on read-only warehouses, without a load or API key. */
-export function geoCubeText(): string {
-  return readFileSync(new URL("./geo.yml", import.meta.url), "utf8");
+export function geoCubeText(name: Geography = "geo"): string {
+  const text = readFileSync(new URL(`./${name}.yml`, import.meta.url), "utf8");
+  if (name !== "geo_cities") {
+    return text;
+  }
+  const blocks = Array.from({ length: 5 }, (_, i) => {
+    const rows = readFileSync(
+      new URL(`./us-places-${String(i)}.sql`, import.meta.url),
+      "utf8",
+    ).trim();
+    return `SELECT * FROM (VALUES\n${rows}\n) AS places(city_code, city, state_code, city_key)`;
+  });
+  return text.replace("@places@", () => blocks.join("\nUNION ALL\n").replaceAll("\n", "\n      "));
+}
+
+// The original untagged 2024 release remains usable without rewriting client files.
+// Check the actual content, never just the metadata a client can edit.
+const ORIGINAL_METROS = "a8af63930bea453f5aba5f0ef8b80ab74b986a4856813d65de20efe7823fdeb4";
+export function isBuiltinMetro(text: string): boolean {
+  return text === geoCubeText() || hashOf(text) === ORIGINAL_METROS;
 }
 
 // app.check uses the same release as the map, even for datasets on a client's own model.
@@ -22,9 +57,19 @@ export function metroCodes(): ReadonlySet<string> {
   return codes;
 }
 
-// Grouping measures by geo.metro_code exposes the source key even if the source
+export function areaCodes(level: "state" | "county" | "city" | "metro"): ReadonlySet<string> {
+  if (level === "metro") {
+    return metroCodes();
+  }
+  const text = geoCubeText(
+    level === "city" ? "geo_cities" : level === "state" ? "geo_states" : "geo_counties",
+  );
+  return new Set([...text.matchAll(/\('([A-Z]{2}|\d{5}|\d{7})',/g)].map((match) => match[1] ?? ""));
+}
+
+// Grouping measures by a geography exposes the source key even if the source
 // dimension itself is masked or hidden. Check the column before running a draft.
-export function checkMetroAccess(
+export function checkGeoAccess(
   model: readonly Located[],
   home: ModelCube,
   mart: Mart | undefined,
@@ -40,7 +85,7 @@ export function checkMetroAccess(
   if (flagged === true || matching.some((m) => isPersonal(m.meta)) || peersFlag(peers, column)) {
     throw new CommandError(
       "forbidden",
-      `${home.name}.${column} is marked as personal data. Join geo only on a non-personal metro CBSA code, never a postal code.`,
+      `${home.name}.${column} is marked as personal data. Join on a non-personal geographic code, never on a postal code.`,
     );
   }
   const groups = home.access_policy?.map((entry) => entry.group) ?? [EVERYONE];
@@ -53,7 +98,7 @@ export function checkMetroAccess(
   if (!allowed || home.extends !== undefined) {
     throw new CommandError(
       "forbidden",
-      `Joining geo could expose ${home.name}.${column} to people who cannot see it. Use a metro code visible to every group that can read this cube.`,
+      `Joining geo could expose ${home.name}.${column} to people who cannot see it. Use a geographic code visible to every group that can read this cube.`,
     );
   }
 }
@@ -62,12 +107,14 @@ export function checkMetroAccess(
 export async function missingGeoCube(
   repoDir: string,
   model: readonly Located[],
+  name: Geography,
 ): Promise<DraftFile | undefined> {
+  const file = `model/cubes/${name}.yml`;
   if (
-    model.some(({ cube }) => cube.name === "geo") ||
-    (await repoText(repoDir, FILE)) !== undefined
+    model.some(({ cube }) => cube.name === name) ||
+    (await repoText(repoDir, file)) !== undefined
   ) {
     return undefined;
   }
-  return { file: FILE, text: geoCubeText() };
+  return { file, text: geoCubeText(name) };
 }

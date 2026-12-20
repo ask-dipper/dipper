@@ -167,6 +167,24 @@ def test_most_shipped_orders_go_to_the_us_and_california_leads(lake: Path) -> No
     assert orders["California"] > orders["Texas"] > orders["Vermont"] > 0
 
 
+def test_destinations_include_hundreds_of_zip_areas_and_city_fallbacks(lake: Path) -> None:
+    counts = answer(
+        lake,
+        "select shipping_country_code, count(distinct shipping_zip)"
+        " from lake.marts.fct_orders group by 1",
+    )
+    assert counts["US"] > 300
+    assert counts["CA"] == counts["GB"] == counts[None] == 0
+    missing = answer(
+        lake,
+        "select shipping_region_code, count(*) from lake.marts.fct_orders"
+        " where shipping_country_code='US' and shipping_zip is null and shipping_city='Portland'"
+        " group by 1",
+    )
+    assert missing["ME"] > 0
+    assert missing["OR"] > 0
+
+
 def test_in_store_orders_ship_nowhere(lake: Path) -> None:
     shipped = answer(
         lake,

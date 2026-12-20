@@ -125,27 +125,26 @@ export const COMPONENT_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
     ],
   },
   map: {
-    app: "market-reach",
+    app: "sales-by-area",
     ops: [
       {
         op: "dataset.add",
-        name: "markets",
+        name: "by_state",
         dataset: {
-          measures: ["orders.count", "orders.order_value"],
-          dimensions: ["geo.metro_code", "geo.population_2024"],
+          measures: ["sales.net_revenue"],
+          dimensions: ["geo_states.state_code"],
+          filters: [{ member: "geo_states.state_code", operator: "set" }],
         },
       },
       {
         op: "component.add",
         component: {
-          id: "reach",
+          id: "revenue",
           type: "map",
-          dataset: "markets",
-          title: "Orders relative to population",
-          metro: "geo.metro_code",
-          value: "orders.count",
-          population: "geo.population_2024",
-          metrics: ["orders.order_value"],
+          dataset: "by_state",
+          title: "Net revenue by state",
+          geography: "geo_states.state_code",
+          value: "sales.net_revenue",
         },
       },
     ],

@@ -301,6 +301,7 @@ def customer_rows(plans: list[OrderPlan]) -> Iterator[StagedRow]:
                 "address_id": addr_id,
                 "city": place.get("city"),
                 "province_name": place.get("province"),
+                "postal_code": place.get("zip"),
                 "province_code": place.get("provinceCode"),
                 "country_code": place.get("countryCodeV2"),
                 "is_default_address": True,

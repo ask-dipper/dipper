@@ -43,6 +43,46 @@ export const JoinInput = Type.Object(
         },
       ),
     ),
+    us_location: Type.Optional(
+      Type.Object(
+        {
+          country: Type.Optional(
+            Column(
+              "Country code column. Required for postal matching. US, USA or United States match.",
+            ),
+          ),
+          latitude: Type.Optional(
+            Column(
+              "Reviewed private latitude column in decimal degrees. Supply with longitude instead of postal inputs.",
+            ),
+          ),
+          longitude: Type.Optional(
+            Column(
+              "Reviewed private longitude column in decimal degrees. No raw coordinate members.",
+            ),
+          ),
+          zip: Type.Optional(
+            Column(
+              "Private source ZIP or postal code marked pii: true. Census areas only approximate postal ZIPs.",
+            ),
+          ),
+          city: Type.Optional(Column("City column. Supply together with state.")),
+          state: Type.Optional(
+            Column(
+              "State name, two-letter abbreviation or state FIPS. Match it alone to geo_states or pair with city.",
+            ),
+          ),
+          county_fips: Type.Optional(
+            Column("Five-digit US county FIPS text. Can resolve state, county or metro."),
+          ),
+        },
+        {
+          additionalProperties: false,
+          description:
+            "For a US geography instead of explicit columns: match a state, county FIPS, city and state, ZIP, both postal keys, or private coordinates. City geography needs city, state and country. Omit country for state or county codes only on US-only data.",
+        },
+      ),
+    ),
     relationship: JoinRelationship,
   },
   { additionalProperties: false },
@@ -62,7 +102,7 @@ const Joined = {
 };
 
 const HOW =
-  "The join is many rows of cube to one row of to, or one to one with relationship one_to_one, on matching columns of the two cubes. A single pair can come from a dbt relationships test when both cubes read dbt marts; otherwise name column and to_column. For a US metro CBSA column use to: geo and to_column: metro_code. If absent, preview checks the built-in US metro cube and add installs it alongside the join. Never join a ZIP directly to this code. For a composite join, give every pair in columns. Cube checks that the joined key is unique unless dbt already tests the single joined column for uniqueness.";
+  "Use column and to_column for a many-to-one join, or relationship one_to_one for unique keys on both sides. A dbt relationships test can supply a single pair. For composite keys give every pair in columns. Cube checks uniqueness unless dbt already does. For US geography, preview with just cube and to for a suggestion, or supply us_location using source columns or simple dimension names. Confirm the location and coverage, then pass explicit fields to add. Use geo_states for states, geo_counties for counties, geo_cities for Census places, geo for metros. For existing US-only codes join directly to state_code, county_code, city_code or metro_code respectively. Never join ZIPs as geographic codes. Missing built-in references install alongside the first join. ZIP and coordinate lookups share their source fields across levels.";
 
 const preview: Command = defineCommand({
   name: "cube.join.preview",
@@ -70,6 +110,11 @@ const preview: Command = defineCommand({
   input: JoinInput,
   output: Type.Object({
     ...Joined,
+    suggested: JoinInput.properties.us_location,
+    coverageMeasure: Type.Optional(Type.String()),
+    coverage: Type.Optional(
+      Type.Array(Type.Object({ status: Type.String(), count: Type.Number() })),
+    ),
     key: Type.Object({
       column: Type.String({
         description: "The joined mart's key columns, separated by commas for a composite key.",

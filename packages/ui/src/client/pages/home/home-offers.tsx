@@ -74,7 +74,7 @@ const FIXED: Readonly<Record<Exclude<HomeThingId, Named>, Words>> = {
     action: "Check my markets",
     press: {
       sends:
-        "Can we map orders by US metro area relative to population? Check for a metro CBSA code and population first. If we don't have them, tell me what's missing.",
+        "Can we map orders by US metro area relative to population? Check for a metro code first. Otherwise preview matching by private ZIP and city/state, show coverage and exclusions, and ask before changing the model.",
     },
     doneOnPress: true,
   },

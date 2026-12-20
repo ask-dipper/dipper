@@ -23,15 +23,21 @@ const VERIFY_DERIVED =
 
 export function barBlock(bar: BarSelection): TextContent {
   if (bar.metro !== undefined) {
+    const level = bar.metro.level ?? "metro";
     const benchmark =
       "index" in bar.metro
-        ? "For this population index, compare the selected metric per resident to the sum of that metric divided by total population across mapped metros (1×). Count residents once per metro."
-        : "For this raw metric, use the arithmetic mean of its values across mapped metros, including zeroes. Do not weight by population.";
+        ? `For this population index, compare the selected metric per resident to the sum of that metric divided by total population across mapped areas (1×). Count residents once per ${level}.`
+        : `For this raw metric, use the arithmetic mean of its values across mapped areas, including zeroes. Do not weight by population.`;
     const instructions = [
       NOTE,
-      "This is one metro on a map. Verify with dataset.run on the published dataset for the attached inputs and exact dates before filtering to the selected CBSA. Match the category by code, not by name.",
+      `This is one ${level} on a map. Verify with dataset.run on the published dataset for the attached inputs and exact dates before filtering to the selected code. Match the category by code, not by name.`,
       ...(bar.derivedPeriod === undefined ? [] : [VERIFY_DERIVED]),
-      "Reproduce the complete mapped set, including the selected metro and excluding rows without a code. Do not substitute a national average. If the original period, rows, metric or benchmark cannot be verified, explain the limitation rather than guess.",
+      `Reproduce the complete mapped set, including the selected ${level} and excluding rows without a code. Do not substitute a national average. If the original period, rows, metric or benchmark cannot be verified, explain the limitation rather than guess.`,
+      ...(level === "county" && bar.metro.state !== undefined
+        ? [
+            "Restrict the benchmark to counties whose five-digit FIPS starts with the same two state digits as the selected county. Do not compare with counties in other states.",
+          ]
+        : []),
       benchmark,
       "Quantify the gap. For a why question, check relevant breakdowns in the data, distinguishing measured contributions from hypotheses. Do not infer causation from a difference alone.",
     ];

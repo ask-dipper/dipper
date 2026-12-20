@@ -63,7 +63,7 @@ interface BarChipProps {
 export function BarChip({ bar, onRemove }: BarChipProps): ReactNode {
   const [Icon, kind] =
     bar.metro !== undefined
-      ? ([MapPinIcon, "metro"] as const)
+      ? ([MapPinIcon, bar.metro.level ?? "metro"] as const)
       : bar.point === undefined
         ? ([ChartNoAxesColumnIcon, "bar"] as const)
         : ([ChartLineIcon, "point"] as const);

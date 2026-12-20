@@ -1,0 +1,26 @@
+# US Census Bureau 2024 Places Gazetteer. See scripts/us_places.py.
+cubes:
+  - name: geo_cities
+    title: US cities and places
+    description: Census places including cities, towns and census-designated places. Not metros.
+    meta: { reference: { id: us_places, version: 1, vintage: 2024 } }
+    sql: |-
+      @places@
+    dimensions:
+      - name: city_code
+        title: Place FIPS
+        type: string
+        sql: city_code
+        primary_key: true
+        public: true
+      - name: city
+        title: City or place
+        type: string
+        sql: city
+      - name: state_code
+        title: State
+        type: string
+        sql: state_code
+    access_policy:
+      - group: everyone
+        member_level: { includes: "*" }

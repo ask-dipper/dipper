@@ -165,6 +165,7 @@ describe("makeClientRepo", () => {
     await made();
     const cube = await readFile(join(target, "model/cubes/geo.yml"), "utf8");
     expect(cube).toContain("  - name: geo\n");
+    expect(cube).toContain("reference: { id: us_metros, version: 1, vintage: 2024 }");
     const codes = [...cube.matchAll(/\('(\d{5})',/g)].map((match) => match[1]);
     expect(codes).toHaveLength(387);
     expect(new Set(codes).size).toBe(codes.length);
@@ -172,6 +173,15 @@ describe("makeClientRepo", () => {
     expect([...artwork.matchAll(/id="m(\d{5})"/g)].map((m) => m[1])).toEqual(codes);
     expect(cube).toContain("population_2020");
     expect(cube).toContain("population_2024");
+  });
+
+  it("ships separate state and county population references", async () => {
+    await made();
+    for (const level of ["states", "counties"]) {
+      const cube = await readFile(join(target, `model/cubes/geo_${level}.yml`), "utf8");
+      expect(cube).toContain(`id: us_${level}, version: 1, vintage: 2024`);
+      expect(cube).toContain("population_2024");
+    }
   });
 
   it("starts with the coverage cube, so freshness shows once a load has run", async () => {
@@ -187,6 +197,7 @@ describe("makeClientRepo", () => {
     const cube = await readFile(join(target, "model/cubes/calendar.yml"), "utf8");
     expect(cube).toContain("  - name: calendar\n");
     expect(cube).toContain("    calendar: true\n");
+    expect(cube).toContain("reference: { id: calendar, version: 1 }");
     // Snowflake's SQL, as the client's cube.js reads Snowflake.
     expect(cube).toContain("TABLE(GENERATOR(ROWCOUNT => 18263))");
     expect(cube).toContain("America/Los_Angeles");
@@ -213,6 +224,7 @@ describe("makeClientRepo", () => {
     expect(coverage).toContain("strftime(timezone('UTC', complete_until)");
     const calendar = await read("model/cubes/calendar.yml");
     expect(calendar).toContain("    calendar: true\n");
+    expect(calendar).toContain("reference: { id: calendar, version: 1 }");
     expect(calendar).toContain("generate_series(DATE '2000-01-01', DATE '2049-12-31'");
     expect(calendar).toContain("timezone('America/Los_Angeles', date_key::TIMESTAMP)");
     expect(calendar).not.toContain("GENERATOR");

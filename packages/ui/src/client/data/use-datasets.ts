@@ -10,6 +10,7 @@ import {
   placedComponents,
   readsDataset,
   sparklineSource,
+  mapChart,
   type App,
   type Component,
   type SparklineSource,
@@ -49,6 +50,12 @@ function readsOf(component: Component): string[] {
   }
   if (!readsDataset(component)) {
     return [];
+  }
+  if (mapChart.is(component)) {
+    return [
+      component.dataset,
+      ...mapChart.layers(component).map(({ component: layer }) => layer.dataset),
+    ];
   }
   const more = [sparklineRead(component), compareDataset(component)];
   return [component.dataset, ...more.filter((name) => name !== undefined)];
