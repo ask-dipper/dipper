@@ -279,3 +279,20 @@ fn boolean_dimensions_keep_false_null_and_literal_text_distinct() {
     };
     assert_eq!(values, r#"[false,null,true,"=false"]"#);
 }
+
+#[test]
+fn distinguishes_current_page_length_from_the_total_before_rendering() {
+    let header = read_header(
+        br#"{"total":90000,"data":[{"name":"},["},{"ignored":{"nested":[1, 2]}}],"annotation":{}}"#,
+    )
+    .unwrap();
+    assert_eq!(header.count, 2);
+    assert_eq!(header.total, Some(90000));
+    assert_eq!(
+        read_header(br#"{"data":[],"annotation":{}}"#)
+            .unwrap()
+            .count,
+        0
+    );
+    assert!(read_header(br#"{"data":{},"annotation":{}}"#).is_none());
+}

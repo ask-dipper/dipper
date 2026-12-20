@@ -135,9 +135,18 @@ function boundsOf(
   return { first, last };
 }
 
+/** Only an unbounded, unordered set of buckets may need gaps filled. */
+export function mayFillBuckets(dataset: CubeDataset): boolean {
+  return (
+    dataset.timeDimension?.granularity !== undefined &&
+    dataset.order === undefined &&
+    dataset.limit === undefined
+  );
+}
+
 /** The periods to fill, or undefined for none. Without dates, Cube's rows set both ends. */
 function periodsOf(dataset: CubeDataset, dates: Resolved | null): Period[] | undefined {
-  if (dataset.order !== undefined || dataset.limit !== undefined) {
+  if (!mayFillBuckets(dataset)) {
     return undefined;
   }
   if (dates === null) {

@@ -50,18 +50,22 @@ export function nativeReader(columns: readonly Column[]): Static<typeof Binding>
 export const MIN_NATIVE_BYTES = 128 * 1024;
 
 const header = Compile(
-  Type.Object({ annotation: Type.String(), total: Type.Optional(Type.Integer({ minimum: 0 })) }),
+  Type.Object({
+    annotation: Type.String(),
+    count: Type.Integer({ minimum: 0 }),
+    total: Type.Optional(Type.Integer({ minimum: 0 })),
+  }),
 );
 
 /** Inspect the first reply without building a JavaScript object for every row. */
-export const readHeader: HeaderReader = async (bytes) => {
+export async function readHeader(bytes: Buffer, minRows = 0): ReturnType<HeaderReader> {
   if (bytes.byteLength < MIN_NATIVE_BYTES) {
     return undefined;
   }
   const result = await nativeReader([])?.readHeader(bytes);
-  if (!header.Check(result)) {
+  if (!header.Check(result) || result.count < minRows) {
     return undefined;
   }
   const annotation: unknown = JSON.parse(result.annotation);
   return result.total === undefined ? { annotation } : { annotation, total: result.total };
-};
+}

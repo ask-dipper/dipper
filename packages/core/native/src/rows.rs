@@ -151,3 +151,29 @@ impl<'de> Visitor<'de> for &mut Rows<'de> {
         Ok(())
     }
 }
+
+// A time-based export can bypass gap filling only if its first page is
+// actually full. Count array entries while skipping them, without retaining
+// rows or inspecting column values before access has been checked.
+pub fn count<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+    struct Count;
+
+    impl<'de> Visitor<'de> for Count {
+        type Value = u32;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+            formatter.write_str("an array of Cube rows")
+        }
+
+        fn visit_seq<S: SeqAccess<'de>>(self, mut seq: S) -> Result<u32, S::Error> {
+            let mut count = 0_u32;
+            while seq.next_element::<serde::de::IgnoredAny>()?.is_some() {
+                count = count
+                    .checked_add(1)
+                    .ok_or_else(|| S::Error::custom("too many rows"))?;
+            }
+            Ok(count)
+        }
+    }
+    deserializer.deserialize_seq(Count)
+}

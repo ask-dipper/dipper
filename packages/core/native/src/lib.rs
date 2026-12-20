@@ -67,6 +67,7 @@ fn object<'a, T: Deserialize<'a>>(input: &'a [u8]) -> Option<T> {
 
 #[napi(object, object_from_js = false)]
 pub struct Header {
+    pub count: u32,
     pub annotation: String,
     pub total: Option<u32>,
 }
@@ -81,6 +82,8 @@ fn present_total<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<u3
 fn read_header(input: &[u8]) -> Option<Header> {
     #[derive(Deserialize)]
     struct Preview<'a> {
+        #[serde(rename = "data", deserialize_with = "rows::count")]
+        count: u32,
         #[serde(borrow)]
         annotation: &'a RawValue,
         #[serde(default, deserialize_with = "present_total")]
@@ -89,6 +92,7 @@ fn read_header(input: &[u8]) -> Option<Header> {
     }
     let reply: Preview = object(input)?;
     reply.error.is_none().then(|| Header {
+        count: reply.count,
         annotation: reply.annotation.get().into(),
         total: reply.total,
     })
