@@ -2,7 +2,8 @@
 // adds, removes, and changes, and the columns it adds, removes, retypes, or flags differently as
 // personal data. A seed changes only by replacing its whole table, so this is all a person reads
 // of the change before publishing it.
-import type { Table } from "./seed-csv.ts";
+import { compareMatchingCsv, type PreparedSeed } from "./csv-preview.ts";
+import { parseCsv, summaryOf, type Summary, type Table } from "./seed-csv.ts";
 import type { SeedColumn } from "./seed.ts";
 import type { DescribedColumn } from "./seed-files.ts";
 
@@ -79,7 +80,7 @@ function keyedRows(
  * The rows the new table adds, removes, and changes, compared on the columns both tables have. By
  * the key, where both tables have its columns, or else row by row, so none counts as changed.
  */
-export function rowChanges(before: Table, after: Table, key?: readonly string[]): RowChanges {
+function rowChanges(before: Table, after: Table, key?: readonly string[]): RowChanges {
   const shared = after.header.filter((name) => before.header.includes(name));
   const rows = { before: project(before, shared), after: project(after, shared) };
   if (key === undefined || key.some((name) => !shared.includes(name))) {
@@ -89,6 +90,29 @@ export function rowChanges(before: Table, after: Table, key?: readonly string[])
     { keys: project(before, key), rows: rows.before },
     { keys: project(after, key), rows: rows.after },
   );
+}
+
+function readTable(text: string): Table {
+  const [header = [], ...rows] = parseCsv(text);
+  return { header, rows };
+}
+
+/** A comparison needs every record. Drafting and publishing only need the sample. */
+export async function compareCsv(
+  source: string,
+  after: PreparedSeed,
+  key?: readonly string[],
+): Promise<{ before: Summary; rows: RowChanges }> {
+  const native = await compareMatchingCsv(source, after, key);
+  if (native) {
+    const { before, added, removed, changed } = native;
+    return { before, rows: { added, removed, changed, byKey: key !== undefined } };
+  }
+  const before = readTable(source);
+  return {
+    before: summaryOf(before),
+    rows: rowChanges(before, after.parsed ?? readTable(after.text), key),
+  };
 }
 
 /**

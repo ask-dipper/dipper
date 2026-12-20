@@ -10,8 +10,8 @@ import { defineCommand, type Context } from "../command.ts";
 import { mustBeFreeName } from "../dbt/names.ts";
 import { Previewed } from "../dbt/previewed.ts";
 import { previewCsv } from "../dbt/csv-preview.ts";
-import { PASTE_CAP, parseCsv, SEED_FILE_CAP, summaryOf } from "../dbt/seed-csv.ts";
-import { columnChanges, rowChanges } from "../dbt/seed-diff.ts";
+import { PASTE_CAP, SEED_FILE_CAP, type Summary } from "../dbt/seed-csv.ts";
+import { columnChanges, compareCsv } from "../dbt/seed-diff.ts";
 import { SeedDrafted, SeedDraftBody, SeedName, type SeedDraft } from "../dbt/seed.ts";
 import { publishedSeed, seedFilesOf, seedRemoval, type SeedFiles } from "../dbt/seed-files.ts";
 import { SEED_DRAFTS } from "../dbt/stored.ts";
@@ -114,7 +114,7 @@ export const dbtSeedDraft = defineCommand({
     await mustBeFreeName(context, "seed", seed);
     const { csv, yaml, files, table, changes } = await seedFilesOf(context.repoDir, draft);
     const saved = await saveRuled(context, SEED_DRAFTS, { name: seed, files, draft, expected });
-    const summary = { file: csv.file, ...summaryOf(table) };
+    const summary = { file: csv.file, ...table.summary };
     return { result: { seed, changes, files: [yaml], table: summary, ...saved } };
   },
 });
@@ -229,21 +229,19 @@ async function tableChange(
   table: { file: string; before?: Static<typeof TableSummary>; after: Static<typeof TableSummary> };
   change?: Static<typeof Change>;
 }> {
-  const summarize = (
-    table: typeof planned.table | Pick<typeof planned.table, "header" | "rows">,
-  ) => ({ ...summaryOf(table), ...(draft.rowEdit && { firstRows: [] }) });
-  const after = planned.table;
+  const summarize = (table: Summary) => (draft.rowEdit ? { ...table, firstRows: [] } : table);
+  const file = planned.csv.file;
+  const after = summarize(planned.table.summary);
   const published = await publishedSeed(repoDir, draft.seed);
   if (published === undefined) {
-    return { table: { file: planned.csv.file, after: summarize(after) } };
+    return { table: { file, after } };
   }
-  const [header = [], ...rows] = parseCsv(published.csv);
-  const before = { header, rows };
+  const { before, rows } = await compareCsv(published.csv, planned.table, draft.key);
   return {
-    table: { file: planned.csv.file, before: summarize(before), after: summarize(after) },
+    table: { file, before: summarize(before), after },
     change: {
-      rows: rowChanges(before, after, draft.key),
-      columns: columnChanges({ header, columns: published.columns }, draft.columns),
+      rows,
+      columns: columnChanges({ header: before.header, columns: published.columns }, draft.columns),
     },
   };
 }

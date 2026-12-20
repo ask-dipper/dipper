@@ -9,6 +9,7 @@ use serde_json::value::RawValue;
 
 mod csv;
 mod rows;
+mod seed;
 mod workbook;
 
 #[cfg(not(test))]

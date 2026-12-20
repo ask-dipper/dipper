@@ -29,7 +29,7 @@ export interface Table {
 }
 
 /** A seed's table, with its CSV as Dipper writes it. */
-export interface SeedTable extends Table {
+interface SeedTable extends Table {
   readonly text: string;
 }
 
@@ -121,7 +121,7 @@ export function parseCsv(text: string, { strictQuotes = false } = {}): string[][
 }
 
 /** Refuses a header whose names aren't plain, distinct snake_case column names. */
-function mustBeNamed(header: readonly string[]): void {
+export function mustBeNamed(header: readonly string[]): void {
   const odd = header.filter((name) => !COLUMN_NAME.test(name) || name.length > 60);
   if (odd.length > 0) {
     throw new CommandError(
@@ -152,7 +152,7 @@ function mustBeEven(header: readonly string[], rows: readonly (readonly string[]
 
 /**
  * The table in CSV text, header row first, once it is at most cap characters, its header names
- * plain distinct column names, it has a row, and every row has a value for each column. Throws
+ * plain distinct column names, and every row has a value for each column. Throws
  * invalid_input naming what is wrong.
  */
 function tableOf(text: string, cap: number): Table {

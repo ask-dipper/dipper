@@ -113,3 +113,50 @@ pub fn trace_workbook(areas: Uint32Array, counts: Uint32Array, changes: u32) -> 
 pub fn preview_csv(text: String, limit: u32) -> Option<super::csv::Preview> {
     super::csv::preview(&text, limit)
 }
+
+#[napi]
+pub fn prepare_seed(text: String, limit: u32) -> Option<super::csv::Prepared> {
+    super::csv::prepare(&text, limit)
+}
+
+// A comparison may index two full attachments. Run it off the event loop
+// so other conversations and requests can continue while the draft opens.
+pub struct Compare {
+    before: String,
+    after: String,
+    limit: u32,
+    key: Option<Vec<u32>>,
+}
+
+#[napi]
+pub fn compare_seeds(
+    before: String,
+    after: String,
+    limit: u32,
+    key: Option<Vec<u32>>,
+) -> AsyncTask<Compare> {
+    AsyncTask::new(Compare {
+        before,
+        after,
+        key,
+        limit,
+    })
+}
+
+impl Task for Compare {
+    type Output = Option<super::seed::Comparison>;
+    type JsValue = Option<super::seed::Comparison>;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        Ok(super::seed::compare(
+            &self.before,
+            &self.after,
+            self.key.as_deref(),
+            self.limit,
+        ))
+    }
+
+    fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(output)
+    }
+}
