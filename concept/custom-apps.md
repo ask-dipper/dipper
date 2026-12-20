@@ -62,7 +62,7 @@ Dipper host shell (identity, access, draft/publish, capability review, approvals
   1. Dipper's platform allowlist for custom apps,
   2. the app's declared capabilities in `app.yaml`, and
   3. the signed-in person's current role, groups, and scopes ([access](access.md)).
-- **Host-owned confirmations.** Consequential commands (such as `app.create_report` or `model.propose`) always open Dipper's own confirmation dialog outside the iframe, showing the exact command, inputs, and consequences. Generated UI cannot approve itself, and an unpublished draft cannot run production actions or mutate live records merely by rendering.
+- **Host-owned confirmations.** Consequential commands (such as `app.create` or `metric.draft`) always open Dipper's own confirmation dialog outside the iframe, showing the exact command, inputs, and consequences. Generated UI cannot approve itself, and an unpublished draft cannot run production actions or mutate live records merely by rendering.
 - **Immersive full screen.** Any custom app can expand to fill 100% of the viewport (for wallboards, war rooms, or dense tools), leaving only a minimal host exit control to return to Dipper's shell.
 
 ## On-demand Python functions

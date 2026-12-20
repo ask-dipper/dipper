@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Dipper now reads its steps for building a document or a custom app from two task guides, `build-a-document` and `build-a-custom-app`, instead of carrying them in every chat about apps. A connected assistant such as Claude or ChatGPT can read the same guides with `guide.get`, so it builds these apps the way Dipper chat does. Upgrade step: none.
+
 - Breaking: Revoking one connector’s refresh grant now stops its current MCP access too, without signing you out of Dipper or disconnecting other grants. Upgrade step: existing offline connectors need to refresh their access token or reconnect.
 
 - Connecting a chat app now shows what it can read separately from what it could change, with the choices side by side when there’s room. The Dipper bird appears in tabs and bookmarks even before the app loads. Upgrade step: none.

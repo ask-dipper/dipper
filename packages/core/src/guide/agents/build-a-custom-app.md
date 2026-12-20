@@ -1,7 +1,7 @@
 ---
 description: Design, build and visually review a custom app with Dipper tokens by default.
 for: editors
-commands: [app.custom.create, app.custom.edit, app.custom.check]
+commands: [app.custom.create, app.custom.edit, app.custom.check, app.table.find]
 ---
 
 Use a custom app when the interaction itself needs custom code: sliders, scenario
@@ -33,6 +33,32 @@ bespoke tools. Keep standard reports as dashboards (`guide.get` with name
 6. **Check before publishing.** Run `app.custom.check` with `draft: true`.
    Summarize new capabilities, table schema changes, and check results, then
    publish with `app.publish` and the reviewed version only when asked.
+
+## Capabilities, files and the SDK
+
+Declare in `capabilities` only what the app needs, and nothing else:
+
+- **Datasets and Cube query members** the app reads.
+- **Personal preferences**, read and written with `dipper.preferences`.
+- **Shared operational tables**, one `tables/<name>.yaml` each. Key them by stable
+  entity IDs (such as `customer_key`) and never duplicate governed tables. Never
+  combine pii-scoped reads with shared tables on an app shared with people who
+  lack pii.
+- **On-demand Python functions**, one `functions/<name>.py` each, defining
+  `def run(input):`.
+- **Actions** from the allowlist: `app.create`, `alert.create`, `routine.create`,
+  `dbt.draft`, `metric.draft`. Dipper asks the person to confirm each one outside
+  the app.
+
+Write React, TypeScript and CSS under `src/` against `@dipper/app-sdk`:
+`dipper.dataset`, `dipper.query`, `dipper.user.current`, `dipper.navigate`,
+`dipper.preferences`, `dipper.tables`, `dipper.python.run` and
+`dipper.actions.request`.
+
+Restoring an earlier version with `app.restore_version` reverts the code into a
+draft and preserves operational table schemas and stored records. To answer a
+question about records an app stored, such as team notes, assignments, stages or
+saved scenarios, read them with `app.table.find`.
 
 ## Default design tokens
 
