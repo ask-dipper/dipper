@@ -59,6 +59,7 @@ export interface ChatBackend {
   readonly contextOf: (
     email: string,
     hosts?: () => Promise<readonly string[]>,
+    conversation?: string,
   ) => Promise<AgentContext>;
   readonly keepFiles: (
     email: string,
@@ -158,5 +159,5 @@ export async function ownerContext(
   if (info === undefined || info.owner === "") {
     throw new Error("This conversation has no owner.");
   }
-  return runtime.backend.contextOf(info.owner, hosts);
+  return runtime.backend.contextOf(info.owner, hosts, String(conversationId));
 }

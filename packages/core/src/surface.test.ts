@@ -114,13 +114,37 @@ describe("on the web", () => {
 describe("an external command", () => {
   const input = { title: "The chart is blank", body: "Weekly sales drew nothing." };
 
-  it("is refused for a personal or render token, which only read", async () => {
-    expect(
-      await runCommand("feedback.file", input, contextAs("support@dipper.dev", TOKEN)),
-    ).toEqual(forbidden(SIGN_IN));
-    expect(
-      await runCommand("feedback.file", input, contextAs("support@dipper.dev", RENDER)),
-    ).toEqual(forbidden(SIGN_IN));
+  it("only files in chat for developers, admins and support", async () => {
+    const sent: string[] = [];
+    const issues = {
+      file: async ({ body }: { body: string }) => {
+        sent.push(body);
+        return Promise.resolve({ url: "https://example.org/issues/1", number: 1 });
+      },
+    };
+    for (const email of ["dev@acme.com", "maya@acme.com", "support@dipper.dev"]) {
+      const owner = contextAs(email, CHAT);
+      const person = owner.person.support
+        ? { ...owner.person, role: "viewer" as const }
+        : owner.person;
+      const result = await runCommand("feedback.file", input, { ...owner, person, issues });
+      expect(result.ok).toBe(true);
+      expect(sent.at(-1)).toContain(email);
+    }
+    for (const email of ["sam@acme.com", "priya@acme.com"]) {
+      expect(
+        await runCommand("feedback.file", input, { ...contextAs(email, CHAT), issues }),
+      ).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    }
+    for (const surface of [CLI, MCP, SESSION, PICKER, TOKEN, RENDER]) {
+      expect(
+        await runCommand("feedback.file", input, {
+          ...contextAs("support@dipper.dev", surface),
+          issues,
+        }),
+      ).toMatchObject({ ok: false, error: { code: "unknown_command" } });
+    }
+    expect(sent).toHaveLength(3);
   });
 });
 

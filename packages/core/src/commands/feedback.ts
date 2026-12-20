@@ -1,4 +1,4 @@
-// feedback.file: Dipper's support account files an issue with the Dipper team about Dipper itself.
+// feedback.file: a developer, admin or support account files an issue with the Dipper team about Dipper itself.
 // The text leaves this Dipper for GitHub, so the in-app agent asks the person before it is sent.
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
@@ -24,16 +24,20 @@ function conversationLine({ origin, pagesUrl }: Context): string[] {
   return [`Conversation: ${origin.conversation}${where}`];
 }
 
-/** The body as it is filed: the text, then who filed it and from which conversation. */
-function filedBody(body: string, context: Context): string {
-  const footer = [`Filed by ${context.person.email}`, ...conversationLine(context)];
-  return `${body}\n\n---\n${footer.join("\n")}`;
+/** The same identifying details appear in the approval and the filed issue. */
+export function feedbackFooter(context: Context): string {
+  return [
+    "---",
+    `Filed by ${context.person.email}`,
+    ...conversationLine(context),
+    ...(context.issues?.details ?? []),
+  ].join("\n");
 }
 
 export const feedbackFile = defineCommand({
   name: "feedback.file",
   description:
-    "Files an issue with the Dipper team about a problem in Dipper itself. Use it when the person asks to file feedback or report a bug. Write the title and body in your own words: what happened, what was expected, and the steps. Name the app when one is open. Leave out the brand's figures and customer details: the text leaves this Dipper for GitHub.",
+    "Sends product feedback, bug reports and feature requests to the Dipper team's private GitHub inbox. Only when asked, describe the goal, what happened and what should change. Include steps to reproduce a bug when known. Leave out secrets, client figures and customer details. After filing, give the issue number, not a private link.",
   input: Type.Object(
     {
       title: Type.String({
@@ -41,21 +45,26 @@ export const feedbackFile = defineCommand({
         maxLength: 120,
         // One line, so the person sees where the title ends before allowing it.
         pattern: "^[^\\n\\r]+$",
-        description: "The problem in one line.",
+        description: "The problem or suggestion in one line.",
       }),
       body: Type.String({
         minLength: 1,
         maxLength: 4000,
-        description: "What happened, what was expected, and the steps.",
+        description: "The goal, what happened and what should change.",
       }),
     },
     { additionalProperties: false },
   ),
   output: Type.Object({ url: Type.String(), number: Type.Number() }),
   effects: "external",
-  role: "viewer",
-  support: true,
+  role: "developer",
+  orAdmin: true,
+  orSupport: true,
+  chatOnly: true,
   run: async ({ title, body }, context) => ({
-    result: await filerOf(context).file({ title, body: filedBody(body, context) }, context.signal),
+    result: await filerOf(context).file(
+      { title, body: `${body}\n\n${feedbackFooter(context)}` },
+      context.signal,
+    ),
   }),
 });
