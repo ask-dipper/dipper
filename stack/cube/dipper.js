@@ -16,6 +16,139 @@ const DRAFTS = "/cube/conf/drafts";
 // Dipper names a draft with a random id. Anything else in a token names no draft.
 const DRAFT_ID = /^[a-z0-9-]{8,64}$/;
 
+// Dipper stores a self-contained SQL lookup in the model. Give Cube an
+// optional path through it instead, so queries on ordinary measures never
+// read a location column or run the lookup. Never change the file on disk.
+const { createHash } = process.getBuiltinModule("node:crypto");
+const geographyTargets = new Map([
+  ["metro", "geo"],
+  ["county", "geo_counties"],
+  ["state", "geo_states"],
+]);
+
+function generatedLevel(cube, level) {
+  const target = geographyTargets.get(level);
+  const link = cube.joins?.find((j) => j.name === target);
+  const status = cube.dimensions?.find((d) => d.name === `${level}_match`);
+  return (
+    target !== undefined &&
+    link?.relationship === "many_to_one" &&
+    link.sql === `{CUBE}.dipper_${level}_code = {${target}}.${level}_code` &&
+    status?.sql === `dipper_${level}_match`
+  );
+}
+
+function generatedLookup(cube, match) {
+  return (
+    match?.version === 2 &&
+    typeof cube.sql === "string" &&
+    Array.isArray(match.levels) &&
+    match.levels.length > 0 &&
+    match.levels.every((level) => generatedLevel(cube, level)) &&
+    createHash("sha256").update(cube.sql).digest("hex") === match.sql_hash
+  );
+}
+
+function lookupSource(sql, match) {
+  const { source_start: start, source_length: length } = match;
+  if (!Number.isInteger(start) || !Number.isInteger(length) || length <= 0) {
+    return undefined;
+  }
+  const before = sql.slice(0, start);
+  const after = sql.slice(start + length);
+  if (!before.endsWith("FROM ") || !after.startsWith(" f")) {
+    return undefined;
+  }
+  const from = sql.slice(start, start + length);
+  // Only inspect generated expressions outside the original source. Version
+  // 2 qualifies each reviewed input as f."column" and passes rows via f.*.
+  const generated = before + after;
+  const fields = generated.matchAll(/\bf\.("[A-Za-z_][A-Za-z0-9_]*")/gu);
+  const inputs = [...new Set(Array.from(fields, (field) => field[1]))];
+  if (inputs.length === 0) {
+    return undefined;
+  }
+  // One row per input tuple, not per order. Keep the original source's
+  // filters on both sides. Nulls must rejoin to report missing data.
+  const keys = `(SELECT DISTINCT ${inputs.join(", ")} FROM ${from} dipper_source)`;
+  return { from, inputs, lookup: before + keys + after };
+}
+
+function privatePath(cube, match, source) {
+  const name = `dipper_us_${cube.name}_${match.sql_hash.slice(0, 10)}`;
+  const targets = match.levels.map((level) => geographyTargets.get(level));
+  const statuses = match.levels.map((level) => `${level}_match`);
+  const sql = source.inputs
+    .map((col) => `{CUBE}.${col} IS NOT DISTINCT FROM {${name}}.${col}`)
+    .join(" AND ");
+  const joins = cube.joins.filter((j) => !targets.includes(j.name));
+  const dimensions = cube.dimensions.filter((d) => !statuses.includes(d.name));
+  // A custom member may read an internal column of the wrapper directly.
+  // It must keep the original model, not a changed meaning or broken query.
+  const { sql: _wrapper, meta: _metadata, ...rest } = cube;
+  if (/\bdipper_(?!preview_rows\b)/iu.test(JSON.stringify({ ...rest, joins, dimensions }))) {
+    return undefined;
+  }
+  return {
+    sql: match.table ? `SELECT * FROM ${source.from}` : source.from.slice(1, -1),
+    joins: [...joins, { name, sql, relationship: "many_to_one" }],
+    dimensions: cube.dimensions.map((d) =>
+      statuses.includes(d.name) ? { ...d, sql: `{${name}.${d.name}}` } : d,
+    ),
+    helper: {
+      name,
+      public: false,
+      sql: source.lookup,
+      ...(cube.data_source ? { data_source: cube.data_source } : {}),
+      joins: cube.joins.filter((j) => targets.includes(j.name)),
+      dimensions: statuses.map((status) => ({
+        name: status,
+        sql: `dipper_${status}`,
+        type: "string",
+        public: false,
+      })),
+    },
+  };
+}
+
+function splitLocation(cube) {
+  const match = cube.meta?.us_match;
+  if (!generatedLookup(cube, match)) {
+    return undefined;
+  }
+  const source = lookupSource(cube.sql, match);
+  return source && privatePath(cube, match, source);
+}
+
+function compileModel(fileName, content) {
+  if (!/\.ya?ml$/u.test(fileName) || !content.includes("us_match")) {
+    return content;
+  }
+  const yaml = createRequire("/cube/conf/cube.js")("yaml");
+  const doc = yaml.parseDocument(content);
+  const cubes = doc.get("cubes");
+  if (doc.errors.length || !yaml.isSeq(cubes)) {
+    return content;
+  }
+  let changed = false;
+  for (const node of [...cubes.items]) {
+    if (!yaml.isMap(node) || !node.hasIn(["meta", "us_match"])) {
+      continue;
+    }
+    const path = splitLocation(node.toJSON());
+    if (path) {
+      node.set("sql", path.sql);
+      node.set("joins", doc.createNode(path.joins));
+      node.set("dimensions", doc.createNode(path.dimensions));
+      cubes.add(doc.createNode(path.helper));
+      changed = true;
+    }
+  }
+  return changed
+    ? doc.toString({ lineWidth: 0, defaultStringType: "QUOTE_DOUBLE", defaultKeyType: "PLAIN" })
+    : content;
+}
+
 /** Every file under a folder, by its full path. */
 const filesIn = (folder) =>
   readdirSync(folder, { recursive: true, withFileTypes: true })
@@ -71,7 +204,10 @@ const dipper = ({ model }) => {
         const files = new Map(
           sources(context).map(({ path, name }) => [name, readFileSync(path, "utf8")]),
         );
-        return [...files].map(([fileName, content]) => ({ fileName, content }));
+        return [...files].map(([fileName, content]) => ({
+          fileName,
+          content: compileModel(fileName, content),
+        }));
       },
     }),
   };

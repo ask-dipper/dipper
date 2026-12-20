@@ -280,6 +280,20 @@ Snowflake [recommends limiting statements to 1 MB after compression](https://doc
 Large inline place or coordinate queries can exceed this recommendation. Snowflake can
 execute them but may truncate the stored text, preventing retries from query history.
 
+### When location matching runs
+
+Dipper's Cube configuration compiles a generated US lookup as a private many-to-one
+relationship. A total, time series or product breakdown doesn't run the lookup. A query
+that uses a matched area or a match status, including a filter, does. Multiple levels
+share one lookup. A direct city or state join doesn't need that lookup.
+
+The private side reads the same filtered source, once per distinct tuple of location
+fields. Nulls match nulls so rows with missing inputs keep their coverage status.
+Neither the private cube nor the raw keys are public members. The client files stay
+self-contained: the adapter checks the saved SQL fingerprint, joins and status
+dimensions at compile time. An edited lookup or a model used without Dipper's Cube
+configuration keeps its original inline SQL.
+
 ### Matching private coordinates
 
 For reviewed decimal-degree source columns use, for example,

@@ -589,9 +589,22 @@ function invalidJson(status: number, cause: unknown): CommandError {
   });
 }
 
+/** Stack tests inspect the actual SQL Cube plans. Never return warehouse SQL to a caller. */
+export async function plannedSql(cube: CubeConnection, query: CubeQuery): Promise<string> {
+  const path = `/sql?query=${encodeURIComponent(JSON.stringify(query))}` as const;
+  const body = await call(cube, { path, groups: ["everyone"] }, Date.now() + TIMEOUT_MS);
+  const response = Type.Object({
+    sql: Type.Object({ sql: Type.Tuple([Type.String(), Type.Array(Type.Unknown())]) }),
+  });
+  if (!Value.Check(response, body)) {
+    throw new Error("Expected a compiled Cube query.");
+  }
+  return body.sql.sql[0];
+}
+
 interface CallRequest {
   readonly raw?: boolean;
-  readonly path: "/meta" | "/load";
+  readonly path: "/meta" | "/load" | `/sql?query=${string}`;
   readonly groups: readonly string[];
   /** Sent as JSON in a POST. Without a body, the request is a GET. */
   readonly body?: object;
