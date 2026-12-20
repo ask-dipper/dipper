@@ -20,6 +20,8 @@ from dipper_data_core.statistics.common import (
     result,
     table,
 )
+from dipper_data_core.statistics.ranks import spearman
+from dipper_data_core.statistics.seasons import detrend
 from dipper_data_core.statistics.slope import seasonal_score, sen_slope
 
 if TYPE_CHECKING:
@@ -28,6 +30,7 @@ if TYPE_CHECKING:
 
 CONSTANT_TOLERANCE = 1e-10
 STRONG, MODERATE = 0.7, 0.3
+EXACT_LIMIT = 33
 
 
 def correlate(request: Request) -> Result:
@@ -42,7 +45,7 @@ def correlate(request: Request) -> Result:
     answer.method.settings = {"lag": request.lag, "detrend": "linear", "minimum": MIN_POINTS}
     if len(a) - abs(request.lag) < MIN_POINTS:
         return answer
-    a, b = scipy.signal.detrend(a), scipy.signal.detrend(b)
+    a, b = detrend(a), detrend(b)
     if request.lag > 0:
         a, b = a[: -request.lag], b[request.lag :]
     elif request.lag < 0:
@@ -51,8 +54,7 @@ def correlate(request: Request) -> Result:
     if np.ptp(a) < CONSTANT_TOLERANCE or np.ptp(b) < CONSTANT_TOLERANCE:
         answer.verdict = "One of these doesn't change over the period, so there is no link to find."
         return answer
-    test = scipy.stats.spearmanr(a, b)
-    rho, p = float(test.statistic), float(test.pvalue)
+    rho, p = spearman(a, b)
     size = "strong" if abs(rho) >= STRONG else "moderate" if abs(rho) >= MODERATE else "weak"
     answer.strength, answer.confidence = evidence(
         "Spearman correlation", rho, p, (f"{size.capitalize()} link", "No clear link")
@@ -98,6 +100,21 @@ def _seasonal(values: Vector, period: int) -> tuple[float, float]:
     return sen_slope(values, period), normal_p_value(float(z))
 
 
+def _trend_p_value(values: Vector) -> float:
+    """Use the same pair counter as seasonal trends, without continuity correction."""
+    score, variance = seasonal_score(values, 1)
+    if variance == 0:
+        return 1.0
+    # SciPy selects an exact test for short untied samples and for untied samples
+    # with at most one pair out of order. Each reversed pair changes the score by two.
+    n = len(values)
+    pairs = n * (n - 1) // 2
+    reversals = (pairs - abs(score)) / 2
+    if (n <= EXACT_LIMIT or reversals <= 1) and len(np.unique(values)) == n:
+        return float(scipy.stats.kendalltau(np.arange(n), values).pvalue)
+    return normal_p_value(score / math.sqrt(variance))
+
+
 def trend(request: Request) -> Result:
     """Require eight periods, or three full seasons, before giving a trend verdict."""
     values = numbers(request.rows, request.value)
@@ -115,11 +132,7 @@ def trend(request: Request) -> Result:
         slope, p = _seasonal(values, period)
     else:
         slope = sen_slope(values, period)
-        p = (
-            1.0
-            if np.ptp(values) == 0
-            else float(scipy.stats.kendalltau(np.arange(len(values)), values).pvalue)
-        )
+        p = _trend_p_value(values)
     answer.strength, answer.confidence = evidence(
         "Typical change per period", slope, p, ("Clear trend", "No clear trend")
     )

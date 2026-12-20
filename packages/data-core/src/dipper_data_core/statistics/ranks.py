@@ -56,3 +56,15 @@ def mann_whitney(left: Vector, right: Vector) -> tuple[float, float]:
     ranks, ties = ranked(np.concatenate((left, right)))
     u = float(ranks[: len(left)].sum()) - len(left) * (len(left) + 1) / 2
     return u, u_p_value(u, sizes, ties)
+
+
+def spearman(left: Vector, right: Vector) -> tuple[float, float]:
+    """Correlate paired midranks and use SciPy's two-sided Student t tail."""
+    x, _ = ranked(left)
+    y, _ = ranked(right)
+    rho = float(np.corrcoef(x, y)[1, 0])
+    if abs(rho) == 1:
+        return rho, 0.0
+    degrees = len(left) - 2
+    t = abs(rho) * sqrt(degrees / ((rho + 1) * (1 - rho)))
+    return rho, float(2 * scipy.special.stdtr(degrees, -t))

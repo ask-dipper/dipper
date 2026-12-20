@@ -8,11 +8,23 @@ import scipy
 from dipper_data_core.statistics.common import numbers
 
 if TYPE_CHECKING:
+    from dipper_data_core.statistics.common import Vector
     from dipper_data_core.statistics.schema import Request
 
 CONSTANT_TOLERANCE = 1e-8
 MIN_SEASONS = 3
 MIN_CORRELATION = 0.5
+
+
+def detrend(values: Vector) -> Vector:
+    """Fit one line with SciPy's least squares, without loading the signal package."""
+    # Match signal.detrend's scaled time axis and single-column solve: even a small
+    # rounding change to the residuals can reorder tied observations in a correlation.
+    n = len(values)
+    design = np.ones((n, 2))
+    design[:, 0] = np.arange(1, n + 1, dtype=np.float64) / n
+    coefficients = scipy.linalg.lstsq(design, values[:, None])[0]
+    return values - (design @ coefficients)[:, 0]
 
 
 def with_seasons(request: Request) -> Request:
@@ -24,8 +36,7 @@ def with_seasons(request: Request) -> Request:
     ]
     if not candidates:
         return request
-    # SciPy imports signal on first use. A short history needs no trend removal here.
-    residual = scipy.signal.detrend(numbers(request.rows, request.value))
+    residual = detrend(numbers(request.rows, request.value))
     if float(np.ptp(residual)) < CONSTANT_TOLERANCE:
         return request
     seasons: list[int] = []

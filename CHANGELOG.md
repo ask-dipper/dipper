@@ -8,7 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
-- Dipper answers comparisons and questions about which traits set a group of customers apart faster. The tests and the numbers they report are unchanged. Rebuild the sandbox image to pick up the speedup.
+- Dipper answers questions about trends, correlations, comparisons and customer traits faster. The statistical tests and the numbers they report are unchanged. Rebuild the sandbox image to pick up the speedup.
 
 - Fixes from agents building in Dipper. A custom app's `dipper.query` now returns `asOf`, the time its data is complete up to, as `dipper.dataset` does. `view.screenshot` with `draft: true` draws a dashboard's draft, so an editor can see it before publishing. A table that names its dataset's time dimension, such as `orders.ordered_at`, shows the bucketed column the dataset returns for it, with the label set for it, and an edit that names the bucketed column, such as `orders.ordered_at.month`, says to name the dimension instead. A chart's own `format` no longer reaches a numeric x, which showed 15 days as "1,500%" in `app.check` and in the chart's table view, and a numeric x no longer counts toward the mixed-units warning. A warehouse SQL cube no longer saves the names of its query's CTEs among its source tables: save the cube again to clear ones already saved. Upgrade step: none.
 
