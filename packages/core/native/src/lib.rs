@@ -12,6 +12,7 @@ mod csv;
 mod declarations;
 mod rows;
 mod seed;
+mod sql_time;
 mod transcript;
 mod workbook;
 

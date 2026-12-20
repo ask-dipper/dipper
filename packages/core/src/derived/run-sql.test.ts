@@ -95,6 +95,33 @@ describe("runSql", () => {
     ]);
   });
 
+  it("formats all timestamp precisions across chunks without rounding into the next day", async () => {
+    const result = await runSql(
+      weeks,
+      `
+      SELECT i, DATE '2000-02-29' AS leap,
+        TIMESTAMP_S '1900-03-01 01:02:03' AS seconds,
+        TIMESTAMP_MS '1969-12-31 23:59:59.999' AS millis,
+        CASE WHEN i % 3 = 1 THEN NULL ELSE make_timestamp((i-1)::BIGINT) END AS micros,
+        make_timestamp_ns((i-1)::BIGINT) AS nanos
+      FROM range(10001) x(i) ORDER BY i`,
+    );
+    expect(result.rows).toHaveLength(10_000);
+    expect(result.truncated).toBe(true);
+    expect(result.rows[0]).toEqual({
+      i: 0,
+      leap: "2000-02-29T00:00:00.000",
+      seconds: "1900-03-01T01:02:03.000",
+      millis: "1969-12-31T23:59:59.999",
+      micros: "1969-12-31T23:59:59.999",
+      nanos: "1969-12-31T23:59:59.999",
+    });
+    expect(result.rows[1]?.["micros"]).toBeNull();
+    expect(result.rows[2048]?.["micros"]).toBe("1970-01-01T00:00:00.002");
+    expect(result.rows.at(-1)?.["micros"]).toBe("1970-01-01T00:00:00.009");
+    expect(result.rows.at(-1)?.["nanos"]).toBe("1970-01-01T00:00:00.000");
+  });
+
   it("returns no number for a division by zero", async () => {
     const result = await runSql(
       weeks,

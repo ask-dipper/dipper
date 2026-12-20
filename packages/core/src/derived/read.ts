@@ -5,6 +5,7 @@ import { CommandError } from "../errors.ts";
 import { ROW_LIMIT, type Column, type QueryResult } from "../cube/schema.ts";
 import { keptColumns } from "./columns.ts";
 import type { LoadedTable } from "./tables.ts";
+import { timeColumns } from "./time-column.ts";
 import { projectedUnits } from "./units.ts";
 import { cell, outputColumn } from "./output.ts";
 
@@ -23,22 +24,28 @@ export async function readResult(
   // Define every alias once as an own property, including names like "__proto__".
   const empty = Object.fromEntries<Row[string]>(columns.map(({ name }) => [name, null]));
   const rows: Row[] = [];
+  const times = timeColumns(columns);
   let text = 0;
   for await (const chunk of result) {
     // Use DuckDB's JSON conversion directly on each vector. Building a second table of
     // converted rows would also decode the unused tail of the last chunk.
+    const count = chunk.rowCount;
+    const wanted = Math.min(count, ROW_LIMIT - rows.length);
     const fields = columns.map((column, index) => {
       const vector = chunk.getColumnVector(index);
-      return { column, vector, type: vector.type };
+      const type = vector.type;
+      const formatted = column.type === "time" ? times(vector, wanted) : undefined;
+      const read =
+        formatted ?? ((i: number) => cell(toJson(vector.getItem(i), type, toJson), column));
+      return { column, read };
     });
-    const count = chunk.rowCount;
     for (let index = 0; index < count; index += 1) {
       if (rows.length === ROW_LIMIT) {
         return { columns, rows, truncated: true };
       }
       const row = { ...empty };
-      for (const { column, vector, type } of fields) {
-        const value = cell(toJson(vector.getItem(index), type, toJson), column);
+      for (const { column, read } of fields) {
+        const value = read(index);
         row[column.name] = value;
         if (typeof value === "string") {
           text += value.length;

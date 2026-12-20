@@ -2,7 +2,9 @@
 // alive until Node gets the chunks, and is still available for the TypeScript fallback.
 use super::{read_columns, render, Batch, Column, Header, Page, Values};
 use napi::{
-    bindgen_prelude::{AsyncTask, Buffer, Either, Float64Array, Uint32Array, Uint8Array},
+    bindgen_prelude::{
+        AsyncTask, BigInt64Array, Buffer, Either, Float64Array, Uint32Array, Uint8Array,
+    },
     Env, Result, Task,
 };
 use napi_derive::napi;
@@ -185,4 +187,9 @@ pub fn query_preview(text: String, limit: u32) -> Option<String> {
 #[napi]
 pub fn read_cells(text: String) -> Option<super::cells::Block> {
     super::cells::read(&text)
+}
+
+#[napi]
+pub fn sql_times(values: BigInt64Array, unit: String) -> Option<String> {
+    super::sql_time::format(&values, &unit)
 }

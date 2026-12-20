@@ -8,7 +8,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-napi = "=3.7.0"
+napi = { version = "=3.7.0", features = ["napi6"] }
 napi-derive = "=3.4.0"
 ryu-js = "=1.0.2"
 serde = { version = "=1.0.228", features = ["derive"] }
