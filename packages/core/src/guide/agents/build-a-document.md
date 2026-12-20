@@ -12,7 +12,9 @@ before creating a duplicate.
 
 ## Start from the right version
 
-- New: `app.create` with document: true starts a private draft with no blocks.
+- New: `app.create` with document: true starts a private draft holding one empty
+  text block, b1. Write the opening into it with document.block.update, or remove it,
+  so the page doesn't start with a blank paragraph.
 - Existing: read the open draft with `app.draft.get`, or `app.get` when there is none.
   Note each block's id and order before changing anything.
 - Find metrics and dimensions with `discover`. Reuse the app's datasets and inputs
@@ -32,7 +34,10 @@ layout.move and layout.resize don't apply.
 - document.block.move moves a block to another position.
 - document.block.remove removes a block by id.
 - document.block.replace swaps the whole list, and only if the block ids still match
-  expected in order. Use it for a restructure, not a small edit.
+  expected in order. Use it for a restructure, not a small edit. The ids don't show
+  that someone reworded a block, so also send `app.edit` the version you read from
+  the draft, or 0 when the app had none. On a conflict, read the draft again and
+  rebuild the replacement from it.
 - dataset.\*, input.\* and component.update (by component id) work as they do on a
   grid app.
 
@@ -71,7 +76,13 @@ For an interactive scenario, such as growth and retention or a target calculator
 ## Check and report
 
 Each `app.edit` returns check with each component's state. Fix a failed component, or
-take the change back with `app.draft.undo`, before answering. To verify numbers, run
-`app.check` with draft: true and expected values from an independent `query.run`.
-Say which blocks you added or changed. Publish only the reviewed version, and only
-when asked.
+take the change back with `app.draft.undo`, before answering.
+
+- For a KPI, run `app.check` with draft: true, the same inputs and expected values
+  from an independent `query.run`.
+- `app.check` doesn't compare a chart, a table or a metric token. For those, read the
+  bound fields with `dataset.run` on the draft and compare them with the independent
+  calculation.
+
+Say which blocks you added or changed and what remains unverified. Publish only the
+reviewed version, and only when asked.

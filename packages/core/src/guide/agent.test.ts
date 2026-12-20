@@ -35,7 +35,14 @@ it("names only commands that exist", async () => {
 it("teaches the document steps the chat prompt no longer carries", async () => {
   const guides = await agentGuidesFor(person("editor"));
   const document = guides.find(({ name }) => name === "build-a-document")?.instructions ?? "";
-  for (const step of ["document: true", "document.block.add", "{{metric:", "position"]) {
+  for (const step of [
+    "document: true",
+    "document.block.add",
+    "{{metric:",
+    "position",
+    "b1",
+    "dataset.run",
+  ]) {
     expect(document).toContain(step);
   }
   const custom = guides.find(({ name }) => name === "build-a-custom-app")?.instructions ?? "";
@@ -47,4 +54,16 @@ it("teaches the document steps the chat prompt no longer carries", async () => {
   ]) {
     expect(custom).toContain(step);
   }
+});
+
+it("offers the custom app guide to an external assistant only where it can write the code", async () => {
+  const over = async (profile: "analyst" | "developer"): Promise<string[]> => {
+    const surface = { name: "mcp" as const, profile, scope: "write" as const };
+    const guides = await agentGuidesFor({ ...person("developer"), surface });
+    return guides.map(({ name }) => name);
+  };
+  expect(await over("analyst")).toContain("build-a-document");
+  expect(await over("analyst")).not.toContain("build-a-custom-app");
+  expect(await over("developer")).toContain("build-a-custom-app");
+  expect(await over("developer")).not.toContain("build-a-pipeline");
 });

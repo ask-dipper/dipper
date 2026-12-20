@@ -1,7 +1,7 @@
 ---
 description: Design, build and visually review a custom app with Dipper tokens by default.
 for: editors
-commands: [app.custom.create, app.custom.edit, app.custom.check, app.table.find]
+commands: [app.custom.create, app.custom.edit, app.custom.check]
 ---
 
 Use a custom app when the interaction itself needs custom code: sliders, scenario
@@ -26,10 +26,13 @@ bespoke tools. Keep standard reports as dashboards (`guide.get` with name
    Wrap independent data cards in error boundaries so one failed read never
    blanks the screen.
 5. **Create or edit, then inspect the screenshot.** Use `app.custom.create` for
-   a new private draft and `app.custom.edit` to iterate. Inspect the fresh draft
-   screenshot returned with each write (or call `view.screenshot` with
-   `draft: true`). Run the review checklist below and fix visible issues before
-   finishing.
+   a new private draft and `app.custom.edit` to iterate. In Dipper chat, inspect
+   the fresh draft screenshot returned with each write (or call
+   `view.screenshot` with `draft: true`), run the review checklist below and fix
+   visible issues before finishing. An external assistant gets no picture and
+   has no `view.screenshot`: share the draft's link, ask the person for a
+   screenshot if the layout matters, and say that no visual review happened.
+   Never claim a visual check without a picture.
 6. **Check before publishing.** Run `app.custom.check` with `draft: true`.
    Summarize new capabilities, table schema changes, and check results, then
    publish with `app.publish` and the reviewed version only when asked.
@@ -56,9 +59,7 @@ Write React, TypeScript and CSS under `src/` against `@dipper/app-sdk`:
 `dipper.actions.request`.
 
 Restoring an earlier version with `app.restore_version` reverts the code into a
-draft and preserves operational table schemas and stored records. To answer a
-question about records an app stored, such as team notes, assignments, stages or
-saved scenarios, read them with `app.table.find`.
+draft and preserves operational table schemas and stored records.
 
 ## Default design tokens
 

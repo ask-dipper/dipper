@@ -35,13 +35,16 @@ type Reader = Pick<Context, "person" | "surface" | "loads"> & {
   readonly workspaceDagster?: boolean;
 };
 
-/** The analyst profile can edit apps, but not schedules or access. Setting up a pipeline
- * also needs the secure key form, which neither external profile can present. */
+/** The analyst profile can edit apps, but not schedules, access or a custom app's code. Setting
+ * up a pipeline also needs the secure key form, which neither external profile can present. */
 function onConnection(guide: AgentGuide, { surface }: Reader): boolean {
-  if (surface.name !== "mcp" || guide.for === "editors") {
+  if (surface.name !== "mcp") {
     return true;
   }
-  return surface.profile === "developer" && guide.name !== "build-a-pipeline";
+  if (surface.profile === "developer") {
+    return guide.name !== "build-a-pipeline";
+  }
+  return guide.for === "editors" && guide.name !== "build-a-custom-app";
 }
 
 /** Analysis and personal settings are useful on read-only connections. Other tasks need writes. */
