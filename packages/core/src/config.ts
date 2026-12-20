@@ -213,8 +213,8 @@ function requiredConnection(env: Env) {
 export function readConfig(env: Env = process.env, { development = true } = {}): Config {
   const { repoDir, apiUrl, secret } = requiredConnection(env);
   const origins = {
-    ...optionalUrl(env, "DIPPER_WEB_URL", "webUrl", browserOrigin),
-    ...optionalUrl(env, "DIPPER_PUBLIC_URL", "publicUrl", browserOrigin),
+    ...optionalUrl(env, "DIPPER_WEB_URL", "webUrl", listenerOrigin),
+    ...optionalUrl(env, "DIPPER_PUBLIC_URL", "publicUrl", publicOrigin),
   };
   const local = development && localOrigins(origins);
   const warehouse = warehouseSettings(env);
@@ -420,16 +420,37 @@ function httpUrl(name: string, url: string): string {
   return url.replace(/\/+$/, "");
 }
 
-/** These origins carry sign-in links and tokens. Only the loopback listener can use HTTP. */
-function browserOrigin(name: string, value: string): string {
+const BARE_ORIGIN = /^https?:\/\/[^/?#@\\\s]+\/*$/iu;
+
+/** The origin of a URL that is only a scheme, a host and an optional port. */
+function bareOrigin(value: string): URL | undefined {
   const url = URL.parse(value);
-  if (
-    url === null ||
-    !/^https?:\/\/[^/?#@\\\s]+\/*$/iu.test(value) ||
-    (url.protocol !== "https:" && !LOCAL_HOSTS.has(url.hostname))
-  ) {
+  return url === null || !BARE_ORIGIN.test(value) ? undefined : url;
+}
+
+/**
+ * The address the web server listens on, which carries sign-in links and tokens when no public
+ * address stands in front of it. Only this machine can use HTTP.
+ */
+function listenerOrigin(name: string, value: string): string {
+  const url = bareOrigin(value);
+  if (url === undefined || (url.protocol !== "https:" && !LOCAL_HOSTS.has(url.hostname))) {
     throw new Error(
       `${name} must be an HTTPS origin without credentials, a path, a query or a fragment. Only loopback can use HTTP.`,
+    );
+  }
+  return url.origin;
+}
+
+/**
+ * The one address people and MCP clients reach a hosted workspace at (concept/hosting.md). It is
+ * always HTTPS, on this machine too: HTTP belongs to the listener behind the proxy.
+ */
+function publicOrigin(name: string, value: string): string {
+  const url = bareOrigin(value);
+  if (url?.protocol !== "https:") {
+    throw new Error(
+      `${name} must be an HTTPS origin without credentials, a path, a query or a fragment. HTTP is only for DIPPER_WEB_URL on loopback.`,
     );
   }
   return url.origin;

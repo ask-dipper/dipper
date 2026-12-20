@@ -155,8 +155,9 @@ The external MCP view builds as a standalone `packages/ui/dist/view.html`. Both 
 
 For hosted sign-in, put the web server behind a proxy on the same machine. Set
 `DIPPER_PUBLIC_URL` to its HTTPS origin, such as `https://dipper.example`, and
-`DIPPER_WEB_URL` to the listener, such as `http://127.0.0.1:5173`. Use HTTP only for loopback.
-Both addresses take just a scheme, host and optional port.
+`DIPPER_WEB_URL` to the listener, such as `http://127.0.0.1:5173`. Only the listener can use HTTP,
+and only on loopback: the server refuses to start with an `http://` `DIPPER_PUBLIC_URL`, even one
+that names this machine. Both addresses take just a scheme, host and optional port.
 
 The proxy must replace `X-Forwarded-For` with the client's IP address, not pass through or append
 to the incoming header. Dipper uses that single address for sign-in limits. Without a trusted

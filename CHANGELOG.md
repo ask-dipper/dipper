@@ -14,6 +14,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Map US metro areas in chat and apps. Switch metrics, compare markets in a sortable table, or see how each market's share compares with its share of residents. Select a metro in a published app and choose “Ask Dipper about this” to compare it with the mapped average in chat. New clients start with a `geo` cube of 2020 and 2024 Census estimates. For existing clients, a developer's first explicit join to `geo.metro_code` can add the cube without replacing existing files. Acme's Market reach app compares orders across its shipping destinations. Upgrade step: none.
 
+- Breaking: `DIPPER_PUBLIC_URL` must be an HTTPS origin, including on loopback, and the web server refuses to start otherwise. HTTP remains available to the `DIPPER_WEB_URL` listener on this machine. Upgrade step: if a hosted stack sets `DIPPER_PUBLIC_URL` to an `http://` address, change it to the HTTPS address its proxy or tunnel serves, or remove it for local development.
+
 - Active chat plans now dock above the message box as a compact expanding chip so they stay visible while replies stream, expanding in place into a height-capped checklist card. Upgrade step: none.
 
 - Developers can organize cubes into shared sections in Data or chat with `cube.organize`. Data and Metrics follow that order. Each section can sort alphabetically or manually. External MCP connections need the developer profile to organize cubes. Upgrade step: none.

@@ -22,11 +22,13 @@ export function closeServers(): void {
   }
 }
 
+const localOrigin = (port: number): string => `http://127.0.0.1:${String(port)}`;
+
 export interface Started {
   readonly signIn: SignIn;
   readonly database: DatabaseSync;
   readonly port: number;
-  /** The server's address, such as http://127.0.0.1:1234. */
+  /** The address sign-in names: the server's, such as http://127.0.0.1:1234, or the public one. */
   readonly baseUrl: string;
   /** The last link sent to each email. */
   readonly sent: Map<string, string>;
@@ -44,6 +46,31 @@ export interface Ways {
   /** Sends a link in place of recording it. */
   readonly send?: (email: string, link: string) => Promise<void>;
   readonly fetchClientFile?: SignInOptions["fetchClientFile"];
+  /**
+   * The public HTTPS origin a proxy serves this sign-in at, such as https://acme.askdipper.com.
+   * Left out, sign-in names the local server's own address.
+   */
+  readonly baseUrl?: string;
+}
+
+interface Site {
+  /** The origin a browser names when it posts to the server. */
+  readonly origin: string;
+  /** What a proxy in front of the server sends with every request. */
+  readonly headers: Record<string, string>;
+}
+
+/** How `call` reaches the server on each port, when not as a page at the port's own address. */
+const sites = new Map<number, Site>();
+
+/**
+ * Makes `call` reach the server on this port as a proxy serving `origin` would: with the public
+ * Host, the visitor's address in X-Forwarded-For, and `origin` as the page's site on a POST.
+ */
+export function behindProxy(port: number, origin: string): void {
+  clients += 1;
+  const headers = { host: new URL(origin).host, "x-forwarded-for": `10.0.0.${String(clients)}` };
+  sites.set(port, { origin, headers });
 }
 
 /**
@@ -64,7 +91,8 @@ export async function start(ways: Ways = {}): Promise<Started> {
   servers.push(http);
   await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", resolve));
   const port = portOf(http);
-  const baseUrl = `http://127.0.0.1:${String(port)}`;
+  const baseUrl = ways.baseUrl ?? localOrigin(port);
+  sites.set(port, { origin: baseUrl, headers: {} });
   const sent = new Map<string, string>();
   const sentTo: string[] = [];
   const listed = new Set(["sam@acme.com"]);
@@ -97,8 +125,9 @@ export async function call(
 ): Promise<Reply> {
   const type = typeof body === "string" ? "application/x-www-form-urlencoded" : "application/json";
   // A browser names the page's site on every POST, and Better Auth refuses one from elsewhere.
-  const origin = body === undefined ? {} : { origin: `http://127.0.0.1:${String(port)}` };
-  const headers = { "content-type": type, ...origin, ...extra };
+  const site = sites.get(port);
+  const origin = body === undefined ? {} : { origin: site?.origin ?? localOrigin(port) };
+  const headers = { "content-type": type, ...origin, ...site?.headers, ...extra };
   return callServer(port, path, { body, headers });
 }
 
