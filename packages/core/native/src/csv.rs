@@ -172,6 +172,60 @@ pub fn prepare(text: &str, limit: u32) -> Option<Prepared> {
     })
 }
 
+#[napi(object, object_from_js = false)]
+#[derive(Default)]
+pub struct Matches {
+    pub count: u32,
+    pub offset: u32,
+    pub values: Vec<String>,
+}
+
+// Search an already normalized seed for an exact record. Save only the first
+// match and its position in the JS string. Offset zero is always the header.
+// A duplicate check may omit the record the caller is editing.
+pub fn find(text: &str, fields: &[u32], expected: &[String], omit: u32) -> Option<Matches> {
+    let mut row = Vec::new();
+    let mut input = read_row(text, &mut row)?;
+    let width = row.len();
+    if fields.is_empty()
+        || fields.len() != expected.len()
+        || fields.iter().any(|&i| i as usize >= width)
+    {
+        return None;
+    }
+    let mut found = Matches::default();
+    let (mut last, mut offset) = (0, 0);
+    while !input.is_empty() {
+        let start = text.len() - input.len();
+        input = read_row(input, &mut row)?;
+        if row.len() != width {
+            return None;
+        }
+        if !fields
+            .iter()
+            .zip(expected)
+            .all(|(&i, value)| row[i as usize].decoded() == *value)
+        {
+            continue;
+        }
+        // Only count a prefix once, even when thousands of rows match.
+        offset += u32::try_from(text[last..start].encode_utf16().count()).ok()?;
+        last = start;
+        if offset == omit {
+            continue;
+        }
+        if found.count == 0 {
+            found.offset = offset;
+            found.values = row
+                .iter()
+                .map(|field| field.decoded().into_owned())
+                .collect();
+        }
+        found.count += 1;
+    }
+    Some(found)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,6 +272,29 @@ mod seed_tests {
             [["ordinary", "a\"b", "x,\"y\"\r\nz"]]
         );
         assert_eq!(prepare("tag\n", 5).unwrap().text, "tag\n");
+    }
+
+    #[test]
+    fn locates_a_single_record_with_javascript_string_offsets() {
+        let text = "id,area,note\n🍊,a,\"up\nthere\"\n2,b,\"a\"\"b\"\n2,c,new\n";
+        let first = find(text, &[0], &["2".into()], 0).unwrap();
+        assert_eq!(first.count, 2);
+        assert_eq!(first.values, ["2", "b", "a\"b"]);
+        assert_eq!(
+            first.offset as usize,
+            "id,area,note\n🍊,a,\"up\nthere\"\n".encode_utf16().count()
+        );
+        let other = find(text, &[0], &["2".into()], first.offset).unwrap();
+        assert_eq!(other.count, 1);
+        assert_eq!(other.values, ["2", "c", "new"]);
+        assert_eq!(
+            find(text, &[0], &["2".into()], other.offset).unwrap().count,
+            1
+        );
+        let empty = find(text, &[0, 1], &["2".into(), "c".into()], other.offset).unwrap();
+        assert_eq!(empty.count, 0);
+        assert!(find(text, &[3], &["no".into()], 0).is_none());
+        assert!(find(text, &[0], &[], 0).is_none());
     }
 
     #[test]

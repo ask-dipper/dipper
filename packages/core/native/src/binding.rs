@@ -119,6 +119,16 @@ pub fn prepare_seed(text: String, limit: u32) -> Option<super::csv::Prepared> {
     super::csv::prepare(&text, limit)
 }
 
+#[napi]
+pub fn find_seed_rows(
+    text: String,
+    fields: Vec<u32>,
+    expected: Vec<String>,
+    omit: u32,
+) -> Option<super::csv::Matches> {
+    super::csv::find(&text, &fields, &expected, omit)
+}
+
 // A comparison may index two full attachments. Run it off the event loop
 // so other conversations and requests can continue while the draft opens.
 pub struct Compare {

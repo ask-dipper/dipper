@@ -4,6 +4,7 @@ import Type from "typebox";
 import { Compile } from "typebox/compile";
 import { nativeBinding } from "../native/file.ts";
 import {
+  csvRow,
   mustBeNamed,
   parseCsv,
   readSeedCsv,
@@ -19,6 +20,10 @@ const binding = Compile(
   Type.Object({
     previewCsv: scan,
     prepareSeed: scan,
+    findSeedRows: Type.Function(
+      [Type.String(), Type.Unknown(), Type.Unknown(), Type.Integer()],
+      Type.Unknown(),
+    ),
     compareSeeds: Type.Function(
       [Type.String(), Type.String(), Type.Integer(), Type.Unknown()],
       Type.Unknown(),
@@ -94,6 +99,81 @@ export function prepareSeedCsv(
 }
 
 const count = Type.Integer({ minimum: 0 });
+const matches = Compile(Type.Object({ count, offset: count, values: row }));
+
+interface Matches {
+  count: number;
+  offset: number;
+  values: readonly string[];
+}
+
+/** Read the rows the JavaScript writer already parsed. Only count characters
+ * up to a match, in the same normalized format as the text we will edit. */
+function matchingRows(
+  table: PreparedSeed,
+  fields: number[],
+  expected: string[],
+  omit: number,
+): Matches {
+  const rows = table.parsed?.rows ?? parseCsv(table.text).slice(1);
+  const result: Matches = { count: 0, offset: 0, values: [] };
+  let offset = csvRow(table.summary.header).length + 1;
+  let previous = 0;
+  for (const [index, values] of rows.entries()) {
+    if (!fields.every((field, i) => values[field] === expected[i])) {
+      continue;
+    }
+    while (previous < index) {
+      offset += csvRow(rows[previous++] ?? []).length + 1;
+    }
+    if (offset === omit) {
+      continue;
+    }
+    if (result.count === 0) {
+      result.offset = offset;
+      result.values = values;
+    }
+    result.count += 1;
+  }
+  return result;
+}
+
+/** Do not splice the text unless the returned position holds the expected row. */
+function checkedMatch(result: unknown, table: PreparedSeed, omit: number): result is Matches {
+  if (!matches.Check(result) || result.count > table.summary.rows) {
+    return false;
+  }
+  return (
+    result.count === 0 ||
+    (result.offset > 0 &&
+      result.offset !== omit &&
+      result.values.length === table.summary.columns &&
+      table.text.startsWith(`${csvRow(result.values)}\n`, result.offset))
+  );
+}
+
+/** Count every match, but bring back only the first record. Each lookup uses
+ * the same normalized text so offsets remain valid for duplicate checks. */
+export function findSeedRows(
+  table: PreparedSeed,
+  match: Record<string, string>,
+  omit = 0,
+): Matches {
+  const {
+    text,
+    summary: { header },
+  } = table;
+  const fields = Object.keys(match).map((name) => header.indexOf(name));
+  const expected = Object.values(match);
+  const result = expected.every((value) => value.isWellFormed())
+    ? scanner(text)?.findSeedRows(text, fields, expected, omit)
+    : undefined;
+  if (checkedMatch(result, table, omit)) {
+    return result;
+  }
+  return matchingRows(table, fields, expected, omit);
+}
+
 const difference = Compile(
   Type.Object({ before: Type.Unknown(), added: count, removed: count, changed: count }),
 );

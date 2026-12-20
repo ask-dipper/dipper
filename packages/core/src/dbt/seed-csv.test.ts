@@ -93,3 +93,49 @@ it("counts duplicate records and compares by name if the seed columns were reord
     byKey: true,
   });
 });
+
+describe("a row edit in a large attached seed", () => {
+  const prefix = `key,region,note\n${'other,west,"🧶, ""blue""\nquoted"\n'.repeat(6000)}`;
+  const draft = {
+    seed: "areas",
+    description: "Regions and delivery notes.",
+    columns: ["key", "region", "note"].map((name) => ({
+      name,
+      description: name,
+      type: "varchar",
+      pii: name === "note",
+    })),
+    csv: `\uFEFF${prefix.replaceAll("\n", "\r\n")}last,east,"tail, 1"\r\nlast,west,private\r\n`,
+    key: ["key", "region"],
+  };
+  const match = { key: "last", region: "east" };
+  const update = (values: Record<string, string>) =>
+    editSeedRow(draft, { kind: "update", match, values }, false);
+
+  it("updates just the exact record after multiline Unicode fields and masks both summaries", () => {
+    const changed = update({ note: 'new, "quoted"\nline' });
+    const before = prefix.replaceAll('blue""\n', 'blue""\r\n');
+    expect(changed.csv).toBe(`${before}last,east,"new, ""quoted""\nline"\nlast,west,private\n`);
+    expect(changed.before).toEqual({ note: "[personal data]" });
+    expect(changed.after).toEqual({ note: "[personal data]" });
+    const added = editSeedRow(
+      draft,
+      {
+        kind: "add",
+        values: { region: "south", note: "new", key: "last" },
+      },
+      true,
+    );
+    expect(added.csv.endsWith("last,west,private\nlast,south,new\n")).toBe(true);
+  });
+
+  it("counts every match, excludes just the edited record and preserves identity checks", () => {
+    const editBy = (cells: Record<string, string>) =>
+      editSeedRow(draft, { kind: "update", match: cells, values: { note: "new" } }, false);
+    expect(() => editBy({ key: "other" })).toThrow(/6000 rows match/);
+    expect(() => editBy({ key: "missing" })).toThrow(/No row matches/);
+    expect(() => editBy({ note: "private" })).toThrow(/personal-data access/);
+    expect(() => update({ region: "west" })).toThrow(/already exists.*\[personal data\]/);
+    expect(() => update({ key: "" })).toThrow(/nonempty/);
+  });
+});
