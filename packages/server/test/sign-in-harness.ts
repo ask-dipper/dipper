@@ -1,14 +1,13 @@
 // Sign-in for tests: Better Auth behind a local server, with sessions in an in-memory SQLite
 // database instead of Postgres, and links recorded instead of sent. Also a stand-in that signs
 // nobody in, for tests that never reach Better Auth.
+import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { call as callServer, portOf, type Reply } from "./http-harness.ts";
 import { startSignIn, type SignIn, type SignInOptions } from "../src/sign-in.ts";
 
 const GOOGLE = { clientId: "google-id", clientSecret: "secret" };
-
-const SECRET = "a-test-secret-that-is-at-least-32-characters";
 
 const servers: Server[] = [];
 
@@ -40,6 +39,8 @@ export interface Started {
 
 export interface Ways {
   readonly google?: boolean;
+  /** Use a real fixture allowlist instead of the mutable set. */
+  readonly isListed?: SignInOptions["isListed"];
   readonly email?: boolean;
   /** Defaults to simulating a loopback proxy, to give each server a separate address bucket. */
   readonly proxied?: boolean;
@@ -53,7 +54,10 @@ export interface Ways {
   readonly baseUrl?: string;
 }
 
-interface Site {
+/** The sign-in endpoints shared by the SQLite and Postgres tests. */
+export type Site = Pick<Started, "port" | "baseUrl" | "sent">;
+
+interface ProxySite {
   /** The origin a browser names when it posts to the server. */
   readonly origin: string;
   /** What a proxy in front of the server sends with every request. */
@@ -61,7 +65,7 @@ interface Site {
 }
 
 /** How `call` reaches the server on each port, when not as a page at the port's own address. */
-const sites = new Map<number, Site>();
+const sites = new Map<number, ProxySite>();
 
 /**
  * Makes `call` reach the server on this port as a proxy serving `origin` would: with the public
@@ -103,13 +107,13 @@ export async function start(ways: Ways = {}): Promise<Started> {
   };
   const database = new DatabaseSync(":memory:");
   const signIn = await startSignIn({
-    secret: SECRET,
+    secret: randomUUID(),
     baseUrl,
     database,
     ...(proxied ? { trustLoopbackProxy: true } : {}),
     ...(ways.google === true ? { google: GOOGLE } : {}),
     ...(ways.email === false ? {} : { sendLink: ways.send ?? record }),
-    isListed: async (email) => Promise.resolve(listed.has(email)),
+    isListed: ways.isListed ?? (async (email) => Promise.resolve(listed.has(email))),
     fetchClientFile: ways.fetchClientFile,
   });
   mounted.signIn = signIn;
@@ -140,7 +144,7 @@ export function cookiesOf(reply: Reply): string {
 }
 
 /** Asks for a link for this email, and returns the path the link opens, if one was sent. */
-async function askForLink(started: Started, email: string): Promise<string | undefined> {
+async function askForLink(started: Site, email: string): Promise<string | undefined> {
   const reply = await call(started.port, "/api/auth/sign-in/magic-link", {
     email,
     callbackURL: "/apps/weekly-sales",
@@ -153,7 +157,7 @@ async function askForLink(started: Started, email: string): Promise<string | und
 }
 
 /** Signs a listed person in with an emailed link, and returns their session cookie. */
-export async function signInAs(started: Started, email: string): Promise<string> {
+export async function signInAs(started: Site, email: string): Promise<string> {
   const opened = await call(started.port, (await askForLink(started, email)) ?? "");
   return cookiesOf(opened);
 }

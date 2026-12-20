@@ -8,6 +8,10 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Breaking: Revoking one connector’s refresh grant now stops its current MCP access too, without signing you out of Dipper or disconnecting other grants. Upgrade step: existing offline connectors need to refresh their access token or reconnect.
+
+- Connecting a chat app now shows what it can read separately from what it could change, with the choices side by side when there’s room. The Dipper bird appears in tabs and bookmarks even before the app loads. Upgrade step: none.
+
 - Breaking: the web app now answers a browser only when the page's `Origin` and the request's `Host` name the same configured address. A page at the public address can no longer reach the loopback listener's address, or the reverse. Dipper's own screenshots and exports, sign-in and MCP connections are unchanged. Upgrade step: if a hosted stack's proxy rewrites `Host` to the listener's address, make it pass the public `Host` through, such as `proxy_set_header Host $http_host;` in nginx. Cloudflare Tunnel, Tailscale Funnel and Caddy already do.
 
 - Hosted `/mcp` now supports the `developer` OAuth scope on the same connector URL and fixed tool list: developers (and Dipper's support account) can explicitly approve data-stack access on `/connect/allow` (with disclosure covering model, dbt, source, access, routine, and theme changes plus unmasked warehouse SQL reads), while non-developers never see that option and downgraded accounts fall back to the `analyst` profile on every call. Upgrade step: none; already-connected developers keep analyst access until they reconnect and approve data-stack changes.

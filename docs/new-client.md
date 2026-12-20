@@ -350,6 +350,9 @@ keep the old service offline until it can use a private credential.
 
 ### Run the live web app as a service
 
+For access without a VPN, follow [public hosting](public-hosting.md) as well. Configure sign-in
+and test the private listener before publishing the web app and MCP on the same HTTPS origin.
+
 Run the CLI and web app under the same dedicated account. Keep `DIPPER_DATA_DIR` on an
 encrypted volume and encrypt backups. Dipper stores conversations, chat attachments and draft
 content there. It restricts their own folders to the account (mode `0700`) and their files to

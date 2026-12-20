@@ -1,6 +1,6 @@
 // Build the public site separately from the signed-in app. No client configuration,
 // server, workspace data or command catalog is needed to read the output.
-import { writeFile } from "node:fs/promises";
+import { copyFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { guidePages } from "@dipper/core";
 import tailwindcss from "@tailwindcss/vite";
@@ -43,6 +43,7 @@ const stylesheet = assets.output.find((file) => file.fileName.endsWith(".css"));
 if (!script || !stylesheet) {
   throw new Error("Missing docs script or stylesheet.");
 }
+await copyFile("public/favicon.ico", `${outDir}/favicon.ico`);
 for (const { name, title, url } of articles) {
   const html = renderToStaticMarkup(
     <html lang="en">
@@ -50,7 +51,7 @@ for (const { name, title, url } of articles) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{`${title} · Dipper Docs`}</title>
-        <link rel="icon" href="data:," />
+        <link rel="icon" href="favicon.ico" />
         <link rel="stylesheet" href={stylesheet.fileName} />
         <script type="module" src={script.fileName} />
       </head>

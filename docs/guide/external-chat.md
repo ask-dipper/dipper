@@ -29,7 +29,9 @@ a laptop or desktop.
 2. In Claude or ChatGPT, add a custom connector. The setting may be called
    a custom MCP connector. MCP is the standard these apps use to talk to tools
    like Dipper. For the connector’s address, use your workspace address followed
-   by `/mcp`, for example `https://dipper.example/mcp`.
+   by `/mcp`, for example `https://dipper.example/mcp`. In Claude, choose **OAuth** and
+   **Claude's OAuth client (CIMD)**. Dipper doesn't use automatic registration (DCR).
+   Claude needs to reach that address from its servers, not just from your browser.
 3. Sign in to Dipper when asked. Dipper shows which app is connecting and what
    it can do as you. Read the summary, then choose:
 
@@ -37,7 +39,11 @@ a laptop or desktop.
      you just want to ask questions and read apps. This is the right default for
      most people.
    - **Allow reading and changes** only if you want the chat app to make changes
-     for you, such as editing a dashboard.
+     for you, such as editing a dashboard. If you see a separate data-stack option,
+     choose **Allow reading and app changes** for this level of access.
+   - **Allow reading, app changes, and data-stack changes** only if you’re a developer
+     and want the app to manage your data stack and access settings. This also lets it
+     query unmasked personal data in the warehouse.
 
 4. Try it. In a chat with Dipper switched on, ask “Use Dipper to list the apps
    I can open.” Then ask for a number from one of them.

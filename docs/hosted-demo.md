@@ -2,6 +2,9 @@
 
 The goal is a public HTTPS address where invited guests can explore synthetic data and build reports. This is a hosting experiment, not a public signup service. Keep the address, operator scripts, account list and credentials outside this repository.
 
+For a new deployment, follow [the public hosting runbook](public-hosting.md). The notes below
+describe a past experiment, not the current health of any service.
+
 ## What worked
 
 - A separate Acme repo, warehouse, sign-in database and chat storage, served by a pinned Dipper release. The local `pnpm demo` command is for development. Never expose its persona picker to the internet.

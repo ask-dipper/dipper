@@ -2,18 +2,23 @@
 // passes requests for that address to the loopback listener. Sign-in, its links, the metadata MCP
 // clients discover, and sessions all belong to that address alone, on Dipper's reference hostname
 // and on a self-hoster's own.
-import { afterEach, describe, expect, it } from "bun:test";
-import type { Reply } from "../test/http-harness.ts";
-import { connect, startWithApp } from "../test/oauth-harness.ts";
-import { closeServers, startTestServer, testConfig } from "../test/server-harness.ts";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fixtureRepo, pagesUrlOf, readConfig, writeMessage } from "@dipper/core";
+import { afterEach, describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../scripts/test/rejection.ts";
+import { call as request, type Reply } from "../test/http-harness.ts";
+import { connect, next, revoke, startWithApp } from "../test/oauth-harness.ts";
+import { closeServers, repoDir, startTestServer, testConfig } from "../test/server-harness.ts";
 import {
   behindProxy,
   call,
   closeServers as closeSignIns,
   cookiesOf,
+  signInAs,
   type Started,
 } from "../test/sign-in-harness.ts";
-import { signInBaseUrl } from "./sign-in.ts";
+import { listedIn, signInBaseUrl } from "./sign-in.ts";
 
 afterEach(async () => {
   await closeServers();
@@ -34,9 +39,13 @@ interface Workspace {
  * Starts a workspace's web server behind its public address, with real sign-in at the address the
  * hosted config names. Every call reaches the loopback listener as the proxy sends it.
  */
-async function host(origin: string): Promise<Workspace> {
-  const config = testConfig({ publicUrl: origin });
-  const signIn = await startWithApp({ baseUrl: signInBaseUrl(config) ?? "" });
+async function host(origin: string, dir = repoDir): Promise<Workspace> {
+  const config = testConfig({ publicUrl: origin, repoDir: dir });
+  const signIn = await startWithApp({
+    baseUrl: signInBaseUrl(config) ?? "",
+    google: true,
+    isListed: listedIn(dir),
+  });
   const { port } = await startTestServer({ signIn: signIn.signIn }, config);
   behindProxy(port, origin);
   return { origin, started: { ...signIn, port } };
@@ -92,7 +101,104 @@ function urlsIn(value: unknown): string[] {
   return Object.values(value).flatMap(urlsIn);
 }
 
+const SAM = "sam@acme.com";
+const FORWARDED = { "x-forwarded-host": "wrong.example", "x-forwarded-proto": "http" };
+
+/** Remote MCP clients send a Bearer token, not a browser Origin or session. */
+async function tool(site: Started, authorization: string, name = "list_apps", args: object = {}) {
+  return request(site.port, "/mcp?as=maya@acme.com", {
+    headers: {
+      ...FORWARDED,
+      cookie: "dipper_as=maya%40acme.com",
+      host: new URL(site.baseUrl).host,
+      accept: "application/json, text/event-stream",
+      authorization,
+    },
+    body: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
+  });
+}
+
+it("requires sign-in even when the tunnel connects to loopback, but keeps a local picker", async () => {
+  const env = {
+    DIPPER_REPO: repoDir,
+    DIPPER_CUBE_URL: "http://127.0.0.1:1",
+    DIPPER_CUBE_SECRET: "test",
+    DIPPER_WEB_URL: "http://127.0.0.1:0",
+    DIPPER_PUBLIC_URL: REFERENCE,
+  };
+  for (const url of [...ORIGINS, "https://example.ts.net"]) {
+    const config = readConfig({ ...env, DIPPER_PUBLIC_URL: url });
+    expect((await rejectionOf(startTestServer({}, config))).message).toContain("needs sign-in");
+  }
+  expect(() => readConfig({ ...env, DIPPER_AUTH_SECRET: "short" })).toThrow("32 characters");
+  const secret = { ...env, DIPPER_AUTH_SECRET: "this-is-a-fake-secret-for-a-test-only" };
+  expect(() => readConfig(secret)).toThrow("DIPPER_AUTH_DATABASE_URL");
+  expect(() =>
+    readConfig({ ...secret, DIPPER_AUTH_DATABASE_URL: "postgres://localhost/test" }),
+  ).toThrow("way to sign in");
+  const local = await startTestServer();
+  const session = await request(local.port, `/api/session?as=${SAM}`);
+  expect(JSON.parse(session.body)).toMatchObject({ current: SAM, picked: true });
+});
+
 describe.each(ORIGINS)("a workspace hosted at %s", (origin) => {
+  it("uses the configured origin for Google, shares and alerts, not forwarded headers", async () => {
+    const { started: site } = await host(origin);
+    const google = await call(
+      site.port,
+      "/api/auth/sign-in/social",
+      { provider: "google", callbackURL: "/" },
+      FORWARDED,
+    );
+    expect(next(google).searchParams.get("redirect_uri")).toBe(
+      `${origin}/api/auth/callback/google`,
+    );
+    const headers = { ...FORWARDED, cookie: await signInAs(site, SAM) };
+    const share = await call(
+      site.port,
+      "/api/commands/view.open",
+      { page: "app", app: "weekly-sales" },
+      headers,
+    );
+    expect(JSON.parse(share.body)).toMatchObject({
+      ok: true,
+      result: { url: `${origin}/apps/weekly-sales` },
+    });
+    const mail = writeMessage(
+      {
+        kind: "paused",
+        reason: "test",
+        alert: {
+          id: "check",
+          name: "Check",
+          owner: SAM,
+          channel: "email",
+          note: null,
+          state: "paused",
+          app: "weekly-sales",
+        },
+      },
+      { timezone: "UTC", pagesUrl: pagesUrlOf(testConfig({ publicUrl: origin })) },
+    );
+    expect(mail.text).toContain(`${origin}/alerts`);
+    expect(mail.text).toContain(`${origin}/apps/weekly-sales`);
+  });
+
+  it("does not reveal who is invited, or mail a link to an unlisted address", async () => {
+    const { started: site } = await host(origin);
+    const link = async (email: string) =>
+      call(
+        site.port,
+        "/api/auth/sign-in/magic-link",
+        { email, callbackURL: "/apps/weekly-sales" },
+        FORWARDED,
+      );
+    const stranger = await link("unlisted@example.org");
+    const invited = await link(SAM);
+    expect([stranger.status, stranger.body]).toEqual([invited.status, invited.body]);
+    expect(site.sentTo).toEqual([SAM]);
+  });
+
   it("emails a link at its public address, which signs the person in there alone", async () => {
     const workspace = await host(origin);
     const { link, opened } = await openLink(workspace);
@@ -127,6 +233,7 @@ describe.each(ORIGINS)("a workspace hosted at %s", (origin) => {
       const reply = await visit(workspace, path, { headers });
       expect(reply.status).toBe(200);
       expect(reply.headers["set-cookie"]).toBeUndefined();
+      expect(reply.headers["cache-control"]).toBe("no-store");
       expect(JSON.parse(reply.body)).toMatchObject({ current: null, picked: false, people: [] });
     }
     const command = await visit(workspace, "/api/commands/app.list?as=sam@acme.com", { body: {} });
@@ -145,6 +252,8 @@ describe.each(ORIGINS)("a workspace hosted at %s", (origin) => {
       issuer: `${origin}/api/auth`,
       authorization_endpoint: `${origin}/api/auth/oauth2/authorize`,
       token_endpoint: `${origin}/api/auth/oauth2/token`,
+      revocation_endpoint: `${origin}/api/auth/oauth2/revoke`,
+      client_id_metadata_document_supported: true,
     });
     for (const reply of [resource, server]) {
       const urls = urlsIn(JSON.parse(reply.body));
@@ -167,6 +276,90 @@ describe.each(ORIGINS)("a workspace hosted at %s", (origin) => {
     });
     expect(reply.status).toBe(403);
   });
+});
+
+it("limits login attempts per proxy-verified address, not per claimed sender", async () => {
+  const { started: site } = await host(SELF_HOSTED);
+  const attempt = async (index: number, address: string) =>
+    call(
+      site.port,
+      "/api/auth/sign-in/magic-link",
+      { email: `person${String(index)}@example.org` },
+      { "x-forwarded-for": address, "x-dipper-auth-ip": `192.0.2.${String(index)}` },
+    );
+  for (const index of [1, 2, 3]) {
+    expect((await attempt(index, "198.51.100.1")).status).toBe(200);
+  }
+  expect((await attempt(4, "198.51.100.1")).status).toBe(429);
+  expect((await attempt(5, "198.51.100.2")).status).toBe(200);
+  expect(site.sentTo).toEqual([]);
+});
+
+it("never echoes a rejected request's private parameters to the HTTP client or log", async () => {
+  const { started: site } = await host(SELF_HOSTED);
+  const privateValue = "synthetic-private-marker";
+  const recorded = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+  try {
+    const bad = await request(site.port, `/api/commands/app.list?key=${privateValue}`, {
+      body: `not json: ${privateValue}`,
+      headers: { host: new URL(SELF_HOSTED).host, authorization: `Bearer ${privateValue}` },
+    });
+    expect(bad.status).toBe(400);
+    expect(bad.body).not.toContain(privateValue);
+    const lines = JSON.stringify(recorded.mock.calls);
+    expect(lines).toContain("request_rejected");
+    expect(lines).not.toContain(privateValue);
+  } finally {
+    recorded.mockRestore();
+  }
+});
+
+it("shows a viewer the same permitted apps on both surfaces and stops a revoked connection", async () => {
+  const workspace = await host(REFERENCE);
+  const { started } = workspace;
+  const { token, refresh, cookie } = await connect(started);
+  const access = `Bearer ${token}`;
+  const browser = await visit(workspace, "/api/commands/app.list", {
+    body: {},
+    headers: { cookie },
+  });
+  for (const reply of [browser, await tool(started, access)]) {
+    expect(reply.status).toBe(200);
+    expect(reply.body).toContain("weekly-sales");
+    expect(reply.body).not.toContain('"margins"');
+  }
+  expect((await revoke(started, refresh)).status).toBe(200);
+  expect((await tool(started, access)).status).toBe(401);
+  const session = await visit(workspace, "/api/session", { headers: { cookie } });
+  expect(JSON.parse(session.body)).toMatchObject({ current: SAM, role: "viewer" });
+});
+
+it("enforces the same role and Lock on both surfaces, and read-only consent even for an editor", async () => {
+  const dir = await fixtureRepo();
+  const file = join(dir, "apps/weekly-sales/app.yaml");
+  await writeFile(file, `${await readFile(file, "utf8")}\nlocked: true\nowner: maya@acme.com\n`);
+  const { started: site } = await host(REFERENCE, dir);
+  const input = { app: "weekly-sales", title: "Rename" };
+  const asked = "read write offline_access";
+  const rename = async (token: string) =>
+    tool(site, `Bearer ${token}`, "run_write_command", { command: "app.set", input });
+  for (const [email, reason] of [
+    [SAM, "editor"],
+    ["priya@acme.com", "locked"],
+  ] as const) {
+    const { token, cookie } = await connect(site, { cookie: await signInAs(site, email), asked });
+    const web = await call(site.port, "/api/commands/app.set", input, { cookie });
+    expect(JSON.parse(web.body)).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(web.body).toContain(reason);
+    expect((await rename(token)).body).toContain(reason);
+  }
+  const { token } = await connect(site, {
+    cookie: await signInAs(site, "maya@acme.com"),
+    asked,
+    granted: "read offline_access",
+  });
+  expect((await tool(site, `Bearer ${token}`)).body).toContain('"margins"');
+  expect((await rename(token)).body).toContain("This connection to Dipper only reads");
 });
 
 describe("two hosted workspaces", () => {

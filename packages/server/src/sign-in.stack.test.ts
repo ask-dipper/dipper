@@ -4,7 +4,8 @@ import { readTestStack } from "@dipper/core";
 import { Pool } from "pg";
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { call, portOf } from "../test/http-harness.ts";
-import { cookiesOf } from "../test/sign-in-harness.ts";
+import { clientFile, connect, field, refreshToken, revoke } from "../test/oauth-harness.ts";
+import { behindProxy, cookiesOf } from "../test/sign-in-harness.ts";
 import { startSignIn, type SignIn } from "./sign-in.ts";
 
 const ADMIN_URL = readTestStack().databaseUrl;
@@ -30,11 +31,13 @@ function testPool(): Pool {
 }
 
 /** Starts sign-in over the test database, as each start of the web server does. */
-async function start(sent: Map<string, string>): Promise<SignIn> {
+async function start(sent: Map<string, string>, baseUrl = "http://127.0.0.1"): Promise<SignIn> {
   const pool = testPool();
   return startSignIn({
     secret: "a-test-secret-that-is-at-least-32-characters",
-    baseUrl: "http://127.0.0.1",
+    baseUrl,
+    fetchClientFile: clientFile,
+    trustLoopbackProxy: true,
     database: pool,
     sendLink: async (email, link) => {
       sent.set(email, link);
@@ -109,6 +112,40 @@ it("creates the tables MCP clients sign in with", async () => {
       "apikey",
     ]),
   );
+});
+
+it("keeps a grant across restarts and rotation, then revokes both generations in Postgres", async () => {
+  const baseUrl = "https://analytics.example.com";
+  const sent = new Map<string, string>();
+  const signIn = await start(sent, baseUrl);
+  const site = { baseUrl, sent, port: await serve(signIn) };
+  behindProxy(site.port, baseUrl);
+  const first = await connect(site);
+  const again = await start(sent, baseUrl);
+  const restarted = { ...site, port: await serve(again) };
+  behindProxy(restarted.port, baseUrl);
+  const rotation = await refreshToken(restarted, first.refresh);
+  expect(rotation.status).toBe(200);
+  const tokens: unknown = JSON.parse(rotation.body);
+  const second = field(tokens, "access_token");
+  const refresh = field(tokens, "refresh_token");
+  expect(refresh).not.toBe(first.refresh);
+  for (const token of [first.token, second]) {
+    expect(await again.mcpPersonOf(`Bearer ${token}`)).toMatchObject({ scope: "read" });
+  }
+  const other = await connect(restarted, {
+    cookie: first.cookie,
+    asked: "read write offline_access",
+  });
+  expect((await revoke(restarted, refresh)).status).toBe(200);
+  for (const token of [first.token, second]) {
+    expect(await again.mcpPersonOf(`Bearer ${token}`)).toBeUndefined();
+  }
+  for (const denied of [first.refresh, refresh]) {
+    expect((await refreshToken(restarted, denied)).status).toBe(400);
+  }
+  expect((await refreshToken(restarted, other.refresh)).status).toBe(200);
+  expect(await again.mcpPersonOf(`Bearer ${other.token}`)).toMatchObject({ scope: "write" });
 });
 
 it("keeps personal tokens, which read as their owner and list with when they were last used", async () => {

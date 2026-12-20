@@ -36,7 +36,10 @@ export function showTabIcon(): void {
   if (accent === "") {
     return;
   }
-  const link = document.querySelector("link[rel='icon']") ?? document.createElement("link");
+  // Keep the static bird for clients that don't support SVG or data URLs.
+  const link =
+    document.querySelector("link[rel='icon'][type='image/svg+xml']") ??
+    document.createElement("link");
   link.setAttribute("rel", "icon");
   link.setAttribute("type", "image/svg+xml");
   link.setAttribute("sizes", "any");

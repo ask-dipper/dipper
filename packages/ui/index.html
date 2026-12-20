@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dipper</title>
-    <!-- The bird, which src/client/brand/tab-icon.ts draws in the theme's accent color. -->
-    <link rel="icon" href="data:," />
+    <!-- The default bird also works before JavaScript and in clients that fetch /favicon.ico. -->
+    <link rel="icon" href="/favicon.ico" />
     <!-- Shows the person's light or dark mode and accent color before the first paint, so the page
          never flashes the wrong ones. src/client/theme/mode.ts and accent.ts keep them up to date
          after, and their tests check that each agrees with this script. -->
