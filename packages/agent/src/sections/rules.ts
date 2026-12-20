@@ -303,6 +303,7 @@ const CUSTOM_APPS: Rule = {
       `- Before creating or redesigning a custom app, read build-a-custom-app with guide.get. Create a custom app in a private draft with app.custom.create and iterate with app.custom.edit. Creating or editing opens a live isolated preview beside chat immediately. Inspect the fresh draft screenshot returned with each write when available. Fix visible layout or rendering problems before finishing. Use view.screenshot with draft: true to recheck, or omit draft for the published app. Never claim a visual check without a picture.`,
     ),
     `- Declare only the capabilities the app needs. Never combine pii-scoped reads with shared tables on an app shared with people who lack pii.`,
+    `- For custom app controls, use app.custom.interact to reproduce a problem before editing, then replay the same steps on the draft. Save regression checks as described in build-a-custom-app. Test primary interactions before publishing. A screenshot, a separate query or a click alone never proves a fix. Say what passed, failed or couldn't be tested.`,
     `- Run app.custom.check with draft: true before publishing. Summarize any new capabilities, table migrations, and check results, then publish with app.publish and the reviewed version only when asked.`,
     kept(
       `- Use app.table.find to query live operational records stored by a custom app alongside Cube metrics when answering questions about team notes, assignments, stages, or saved scenarios.`,

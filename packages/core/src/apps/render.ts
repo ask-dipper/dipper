@@ -1,6 +1,5 @@
-// The only module that drives a headless browser (concept/apps.md#headless-rendering). It opens a
-// Dipper page, waits until the page marks itself ready, and captures it. Playwright loads only when
-// a page is captured, since loading it would slow every CLI start.
+// The one place that launches a headless browser for captures and custom app interactions
+// (concept/apps.md#headless-rendering). Load Playwright lazily to keep CLI startup fast.
 import type { errors, Page } from "playwright";
 import { toolEnv } from "../config.ts";
 import { CommandError } from "../errors.ts";
@@ -38,6 +37,15 @@ export interface Capture {
 
 /** Opens the page in Chromium and returns the PDF, PNG, or JPEG bytes. */
 export async function capturePage(capture: Capture): Promise<Buffer> {
+  return withRenderedPage(capture, async (page) => captured(page, capture));
+}
+
+/** The same private page, render identity, network limits and cleanup for every read. */
+export async function withRenderedPage<T>(
+  capture: Pick<Capture, "url" | "renderToken" | "signal">,
+  read: (page: Page) => Promise<T>,
+  observe?: (page: Page) => void,
+): Promise<T> {
   const { chromium, errors } = await import("playwright");
   const browser = await chromium.launch({ env: toolEnv("chromium") }).catch((error: unknown) => {
     throw new CommandError(
@@ -71,8 +79,9 @@ export async function capturePage(capture: Capture): Promise<Buffer> {
     if (target.searchParams.has("customCapture")) {
       await restrictCustomFrame(page, target);
     }
+    observe?.(page);
     await untilAborted(waitUntilReady(page, capture.url, errors.TimeoutError), capture.signal);
-    return await untilAborted(captured(page, capture), capture.signal);
+    return await untilAborted(read(page), capture.signal);
   } finally {
     await browser.close();
   }

@@ -1,5 +1,6 @@
 // Typed postMessage bridge between Dipper's host shell and a sandboxed custom app iframe
 // (concept/custom-apps.md). Every call is schema-checked and forwarded through Dipper's commands.
+import type { InteractionRead } from "@dipper/core/browser";
 import {
   QueryInput,
   type CustomActionPreview,
@@ -135,6 +136,43 @@ export type BridgeResponse =
       readonly ok: false;
       readonly error: string;
     };
+
+const Rows = Type.Object({ rows: Type.Array(Type.Unknown()) });
+const Current = Type.Object({ current: Rows });
+
+function querySummary({ measures = [], timeDimensions = [] }: QueryInput) {
+  return {
+    measures: measures.filter((name) => name.length <= 160).slice(0, 12),
+    timeDimensions: timeDimensions.slice(0, 6).map(({ dimension, dateRange }) => ({
+      dimension,
+      ...(dateRange === undefined ? {} : { dateRange }),
+    })),
+  };
+}
+
+/** Summarize the validated host exchange, never a success message supplied by the frame. */
+export function captureRead(request: SandboxRequest, response: BridgeResponse): InteractionRead {
+  const { method, payload } = request;
+  const status = response.ok
+    ? { method, ok: true }
+    : { method, ok: false, error: response.error.slice(0, 240) };
+  const result = response.ok ? response.result : undefined;
+  if (method === "dataset" && Value.Check(DatasetPayload, payload)) {
+    return {
+      ...status,
+      dataset: payload.dataset,
+      ...(Value.Check(Current, result) ? { rows: result.current.rows.length } : {}),
+    };
+  }
+  if (method === "query" && Value.Check(QueryPayload, payload)) {
+    return {
+      ...status,
+      ...querySummary(payload.query),
+      ...(Value.Check(Rows, result) ? { rows: result.rows.length } : {}),
+    };
+  }
+  return status;
+}
 
 async function handleDataset(
   payload: unknown,

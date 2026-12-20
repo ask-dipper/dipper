@@ -263,7 +263,10 @@ function loadOrRunConnected(name: string, context: CatalogContext): boolean {
 
 /** Advertise only commands whose backing runtime integration is configured on this workspace. */
 function connected(name: string, context: CatalogContext): boolean {
-  if (name === "view.screenshot" && context.surface.name === "mcp") {
+  if (
+    (name === "view.screenshot" || name === "app.custom.interact") &&
+    context.surface.name === "mcp"
+  ) {
     return context.webUrl !== undefined;
   }
   if (needsSandbox(name)) {

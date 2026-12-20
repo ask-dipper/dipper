@@ -17,6 +17,7 @@ import {
 import { Value } from "typebox/value";
 import { parseDocument } from "yaml";
 import { describeErrors } from "../../schema/describe.ts";
+import { interactionProblems } from "./interaction.ts";
 
 /** Curated package catalog available to custom app browser code (concept/custom-apps.md). */
 const CUSTOM_APP_CATALOG = new Set([
@@ -414,7 +415,12 @@ export function reviewCustomApp({
     migrationChanges: migrations.changes.length,
     preservedTables: declarations.preserved,
   });
+  const tests = interactionProblems(files);
+  if (tests.length > 0) {
+    checks.push({ name: "Interaction files", status: "fail", detail: tests.join(" ") });
+  }
   const problems = [
+    ...tests,
     ...limitProblems,
     ...manifestProblems,
     ...parsed.problems,

@@ -1,6 +1,48 @@
 import { describe, expect, it, vi } from "bun:test";
 import { fakeApi } from "../../../test/client/fake-api.ts";
-import { dispatchBridgeCall } from "./bridge.ts";
+import { captureRead, dispatchBridgeCall } from "./bridge.ts";
+
+it("traces only the host result, measure and dates, never raw filters, rows or preference values", () => {
+  const dateRange: [string, string] = ["2025-01-01", "2025-02-01"];
+  const time = { dimension: "orders.at", dateRange };
+  const query = {
+    measures: ["orders.count"],
+    timeDimensions: [time],
+    filters: [{ member: "orders.label", operator: "equals", values: ["private"] }],
+  };
+  const rows = [{ "orders.label": "private" }];
+  const request = { type: "dipper:request", id: "1" } as const;
+  const response = { type: "dipper:response", id: "1", ok: true } as const;
+  expect(
+    captureRead(
+      { ...request, method: "query", payload: { query } },
+      { ...response, result: { rows } },
+    ),
+  ).toEqual({
+    method: "query",
+    ok: true,
+    measures: ["orders.count"],
+    timeDimensions: [time],
+    rows: 1,
+  });
+  expect(
+    captureRead(
+      { ...request, method: "dataset", payload: { dataset: "week", inputs: { code: "private" } } },
+      { ...response, result: { current: { rows } } },
+    ),
+  ).toEqual({
+    method: "dataset",
+    ok: true,
+    dataset: "week",
+    rows: 1,
+  });
+  expect(
+    captureRead({ ...request, method: "preferences.get" }, { ...response, result: "private" }),
+  ).toEqual({
+    method: "preferences.get",
+    ok: true,
+  });
+});
 
 describe("dispatchBridgeCall", () => {
   it("keeps screenshots read-only even on the local picker", async () => {

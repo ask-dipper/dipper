@@ -26,6 +26,7 @@ const FOR: Readonly<Record<HomeThingId, Gate>> = {
   spreadsheet: { role: "editor" },
   "metro-map": { role: "developer" },
   "dynamic-summary": { role: "editor" },
+  "test-custom-app": { role: "editor" },
   schedules: { role: "developer" },
 };
 

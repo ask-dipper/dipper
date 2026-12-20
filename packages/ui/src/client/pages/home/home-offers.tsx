@@ -18,6 +18,7 @@ import {
   CheckIcon,
   LayoutGridIcon,
   MessageCircleIcon,
+  MousePointerClickIcon,
   PenLineIcon,
   PinIcon,
   RepeatIcon,
@@ -67,6 +68,17 @@ type Named = "skill" | "repeat";
 
 /** The words that never change. */
 const FIXED: Readonly<Record<Exclude<HomeThingId, Named>, Words>> = {
+  "test-custom-app": {
+    title: "Test a custom app",
+    about: "Try a button or filter and see what changes, without saving anything.",
+    icon: MousePointerClickIcon,
+    action: "Choose an app",
+    press: {
+      sends:
+        "Ask me which custom app and control to test. Try it in a read-only browser with app.custom.interact and tell me what happened. Don't edit the app.",
+    },
+    doneOnPress: true,
+  },
   "metro-map": {
     title: "Compare US markets",
     about: "See where orders outpace population on a metro map.",
