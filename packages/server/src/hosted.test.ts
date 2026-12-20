@@ -3,10 +3,17 @@
 // clients discover, and sessions all belong to that address alone, on Dipper's reference hostname
 // and on a self-hoster's own.
 import { afterEach, describe, expect, it } from "bun:test";
-import { call, type CallOptions, type Reply } from "../test/http-harness.ts";
+import type { Reply } from "../test/http-harness.ts";
 import { connect, startWithApp } from "../test/oauth-harness.ts";
 import { closeServers, startTestServer, testConfig } from "../test/server-harness.ts";
-import { closeServers as closeSignIns, cookiesOf, type Started } from "../test/sign-in-harness.ts";
+import {
+  behindProxy,
+  call,
+  closeServers as closeSignIns,
+  cookiesOf,
+  type Started,
+} from "../test/sign-in-harness.ts";
+import { signInBaseUrl } from "./sign-in.ts";
 
 afterEach(async () => {
   await closeServers();
@@ -19,36 +26,29 @@ const ORIGINS = [REFERENCE, SELF_HOSTED];
 
 interface Workspace {
   readonly origin: string;
-  readonly port: number;
+  /** Sign-in as the hosted listener serves it, for the harnesses that sign in and connect apps. */
   readonly started: Started;
 }
 
-/** A proxy's address for each workspace, so one doesn't use up another's sign-in attempts. */
-let proxies = 0;
-
-/** Starts a workspace's web server behind its public address, with real sign-in. */
+/**
+ * Starts a workspace's web server behind its public address, with real sign-in at the address the
+ * hosted config names. Every call reaches the loopback listener as the proxy sends it.
+ */
 async function host(origin: string): Promise<Workspace> {
-  const started = await startWithApp({ baseUrl: origin });
   const config = testConfig({ publicUrl: origin });
-  const { port } = await startTestServer({ signIn: started.signIn }, config);
-  return { origin, port, started };
+  const signIn = await startWithApp({ baseUrl: signInBaseUrl(config) ?? "" });
+  const { port } = await startTestServer({ signIn: signIn.signIn }, config);
+  behindProxy(port, origin);
+  return { origin, started: { ...signIn, port } };
 }
 
 /** Calls the workspace as its proxy does: the public Host, and the page's Origin on a POST. */
 async function visit(
   workspace: Workspace,
   path: string,
-  options: CallOptions = {},
+  options: { readonly body?: unknown; readonly headers?: Record<string, string> } = {},
 ): Promise<Reply> {
-  const { origin, port } = workspace;
-  proxies += 1;
-  const headers = {
-    host: new URL(origin).host,
-    "x-forwarded-for": `10.1.0.${String(proxies)}`,
-    ...(options.body === undefined ? {} : { origin }),
-    ...options.headers,
-  };
-  return call(port, path, { ...options, headers });
+  return call(workspace.started.port, path, options.body, options.headers);
 }
 
 /** The cookies a reply sets, each as the browser was sent it. */
@@ -189,6 +189,7 @@ describe("two hosted workspaces", () => {
   it("keep an app's access token to the workspace that gave it", async () => {
     const acme = await host(REFERENCE);
     const other = await host(SELF_HOSTED);
+    // Sam signs in, allows the app, and the app trades its code, all through the public address.
     const { token } = await connect(acme.started);
     expect((await listTools(acme, token)).status).toBe(200);
     expect((await listTools(other, token)).status).toBe(401);
