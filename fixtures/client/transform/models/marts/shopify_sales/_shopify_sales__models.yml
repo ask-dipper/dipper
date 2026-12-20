@@ -195,6 +195,10 @@ models:
         description: "The shipping address's city."
         data_type: varchar
         config: { meta: { "pii": false } }
+      - name: shipping_zip
+        description: "Private shipping postal code. Match to a metro in the warehouse; never expose the raw ZIP."
+        data_type: varchar
+        config: { meta: { "pii": true } }
       - name: net_revenue_amount
         description: "The order's net revenue to date: product sales after discounts and refunds, plus shipping, before tax, whatever day each happened. A later refund or edit changes it. Average order value divides its sum by the count of orders."
         data_type: decimal(38,9)

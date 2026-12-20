@@ -11,6 +11,10 @@ cubes:
     # `date` is the time dimension its metrics are counted by, as on Home (concept/metrics.md).
     meta: { sources: [shopify_orders], date: happened_at }
     joins:
+      # Sales and later refunds inherit the shipping destination of their order.
+      - name: orders
+        sql: "{CUBE}.shopify_order_id = {orders}.shopify_order_id"
+        relationship: many_to_one
       - name: products
         sql: "{CUBE}.shopify_variant_id = {products.variant_id}"
         relationship: many_to_one

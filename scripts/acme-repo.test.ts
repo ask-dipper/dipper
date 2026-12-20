@@ -33,6 +33,13 @@ describe("makeAcmeRepo", () => {
       expect.arrayContaining(["access.yaml", "dipper.config.yaml", "apps", "transform"]),
     );
     expect(files).not.toContain("generator");
+    const orders = await readFile(join(target, "model/cubes/orders.yml"), "utf8");
+    expect(orders).toContain('f."shipping_zip"');
+    expect(orders).toContain("name: metro_match");
+    expect(orders).toContain("name: state_match");
+    expect(orders).toContain("name: county_match");
+    expect(orders.match(/WITH cities AS/g)).toHaveLength(1);
+    expect(orders).not.toContain("name: shipping_zip");
     // The dbt project, whose YAML mart.list and cube.draft read.
     expect(await readdir(join(target, "transform"))).toContain("dbt_project.yml");
     expect(logOf()).toEqual(["setup@acme.com setup@acme.com: Copy Acme from fixtures/client"]);

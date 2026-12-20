@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { DatasetResult } from "@dipper/core/browser";
+import type { DatasetResult, MapComponent } from "@dipper/core/browser";
 import { comparisonColumns } from "./metro-comparison.tsx";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import type { BarSelection } from "@dipper/agent/browser";
@@ -34,6 +34,31 @@ const result: DatasetResult = {
   note: null,
 };
 
+it("draws standalone state, nationwide county and city maps without metro data", async () => {
+  for (const [level, code, label] of [
+    ["state", "OR", "Oregon"],
+    ["county", "06001", "Alameda County, CA"],
+    ["city", "3651000", "New York, NY"],
+  ] as const) {
+    const card = {
+      id: "sales",
+      type: "map",
+      dataset: "revenue",
+      geography: "region",
+      level,
+      value: "orders",
+    } as const;
+    const data: DatasetResult = {
+      ...result,
+      columns: [...result.columns, { name: "region", title: "Region", type: "string" }],
+      current: { ...result.current, rows: [{ region: code, orders: 100 }] },
+    };
+    const drawn = render(<MapContent result={data} component={card} />);
+    expect(await screen.findByRole("button", { name: label })).toBeTruthy();
+    expect(screen.queryByText("Metros")).toBeNull();
+    drawn.unmount();
+  }
+});
 it("fits the comparison to the card interior, not the browser window", () => {
   expect([365, 647, 648, 780, 818, 988, 1210, 1800].map(comparisonColumns)).toEqual([
     0, 0, 1, 1, 2, 3, 3, 4,
@@ -80,6 +105,92 @@ it("keeps additional metrics in the callout and full table with the sidebar off"
   fireEvent.click(screen.getByRole("button", { name: "Map" }));
   expect(screen.queryByRole("table")).toBeNull();
 });
+it("zooms only the artwork, preserves the view across metrics and resets to the full map", async () => {
+  const { container } = render(<MapContent component={component} result={result} />);
+  const map = container.querySelector("svg[aria-label='Orders relative to population']");
+  if (!map) {
+    throw new Error("missing map");
+  }
+  const ranking = container.querySelector("tbody")?.textContent;
+  const initial = map.getAttribute("viewBox");
+  fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+  const closer = map.getAttribute("viewBox");
+  expect(closer).not.toBe(initial);
+  expect(container.querySelector("tbody")?.textContent).toBe(ranking);
+  expect(screen.getByText(/2 mapped metros/)).toBeTruthy();
+  fireEvent.keyDown(map, { key: "ArrowLeft" });
+  const moved = map.getAttribute("viewBox");
+  expect(moved).not.toBe(closer);
+  fireEvent.keyDown(screen.getByRole("button", { name: "Orders relative to population" }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Orders by metro" }));
+  expect(map.getAttribute("viewBox")).toBe(moved);
+  fireEvent.click(screen.getByRole("button", { name: "Reset map view" }));
+  expect(map.getAttribute("viewBox")).toBe(initial);
+  expect(screen.getByRole("button", { name: "Zoom out" }).hasAttribute("disabled")).toBe(true);
+});
+it("keeps a pinch anchored to its target and bounds panning and magnification", () => {
+  const { container } = render(<MapContent component={component} result={result} />);
+  const map = container.querySelector("svg[aria-label='Orders relative to population']");
+  if (!map) {
+    throw new Error("missing map");
+  }
+  map.getBoundingClientRect = () => new DOMRect(10, 20, 1000, 830);
+  // happy-dom's WheelEvent drops mouse coordinates and modifier keys.
+  const pinch = new MouseEvent("wheel", {
+    ctrlKey: true,
+    clientX: 210,
+    clientY: 320,
+    cancelable: true,
+  });
+  expect(fireEvent(map, Object.assign(pinch, { deltaY: -1000 }))).toBe(false);
+  expect(map.getAttribute("viewBox")).toBe("175 175 125 78.75");
+  expect(screen.getByRole("button", { name: "Zoom in" }).hasAttribute("disabled")).toBe(true);
+  for (let i = 0; i < 16; i += 1) {
+    fireEvent.keyDown(map, { key: "ArrowLeft" });
+  }
+  expect(map.getAttribute("viewBox")).toBe("0 175 125 78.75");
+});
+
+it("pans in both axes when zoomed and hands scrolling back at the edges", () => {
+  const { container } = render(<MapContent component={component} result={result} />);
+  const map = container.querySelector("svg[aria-label='Orders relative to population']");
+  if (!map) {
+    throw new Error("missing map");
+  }
+  map.getBoundingClientRect = () => new DOMRect(0, 0, 500, 315);
+  const pan = (deltaX: number, deltaY: number) =>
+    fireEvent.wheel(map, { deltaX, deltaY, cancelable: true });
+  fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+  expect(pan(30, -20)).toBe(false);
+  expect(map.getAttribute("viewBox")).toBe("280 137.5 500 315");
+  expect(pan(0, 500)).toBe(false);
+  expect(pan(0.4, 40)).toBe(true);
+  expect(map.getAttribute("viewBox")).toBe("280 315 500 315");
+  expect(pan(0, -500)).toBe(false);
+  expect(pan(0, -20)).toBe(true);
+  expect(pan(-600, 0)).toBe(false);
+  expect(pan(-10, 0)).toBe(true);
+  expect(map.getAttribute("viewBox")).toBe("0 0 500 315");
+  expect(pan(30, 20)).toBe(false);
+  expect(map.getAttribute("viewBox")).toBe("30 20 500 315");
+});
+it("does not hijack ordinary dashboard scrolling", () => {
+  const { container } = render(<MapContent component={component} result={result} />);
+  const map = container.querySelector("svg[aria-label='Orders relative to population']");
+  if (!map) {
+    throw new Error("missing map");
+  }
+  const start = map.getAttribute("viewBox");
+  expect(fireEvent.wheel(map, { deltaY: -100, cancelable: true })).toBe(true);
+  expect(map.getAttribute("viewBox")).toBe(start);
+  fireEvent.doubleClick(map);
+  expect(map.getAttribute("viewBox")).not.toBe(start);
+  fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+  expect(map.getAttribute("viewBox")).toBe(start);
+});
+
 it("keeps the chosen metric first when switching to the full table", async () => {
   const { container } = render(<MapContent component={component} result={result} />);
   fireEvent.keyDown(screen.getByRole("button", { name: "Orders relative to population" }), {
@@ -118,7 +229,7 @@ const page: Page = {
   ]),
 };
 
-function appMap(current: Page, picked: BarSelection[]) {
+function appMap(current: Page, picked: BarSelection[], map: MapComponent = component) {
   return (
     <PageChatProvider
       value={{
@@ -130,10 +241,67 @@ function appMap(current: Page, picked: BarSelection[]) {
         askAboutBar: (bar) => picked.push(bar),
       }}
     >
-      <PageProvider value={current}>{drawMap(component).view}</PageProvider>
+      <PageProvider value={current}>{drawMap(map).view}</PageProvider>
     </PageChatProvider>
   );
 }
+it("drills into one state's counties, preserving the selected scope in the chat draft", async () => {
+  const picked: BarSelection[] = [];
+  const map = {
+    ...component,
+    states: { dataset: "states", code: "abbr", population: "residents" },
+    counties: { dataset: "counties", code: "fips", population: "residents" },
+  };
+  const layer = (name: string, codes: string[]) => ({
+    state: "loaded" as const,
+    value: {
+      ...result,
+      columns: [...result.columns, { name, title: name, type: "string" as const }],
+      current: {
+        ...result.current,
+        dates,
+        rows: codes.map((code, i) => ({ [name]: code, orders: i + 1, residents: 100 })),
+      },
+    },
+  });
+  const datasets = new Map(page.datasets);
+  datasets.set("states", layer("abbr", ["CA", "AL"]));
+  datasets.set("counties", layer("fips", ["06001", "06003", "01001"]));
+  const current = {
+    ...page,
+    datasets,
+    app: {
+      ...page.app,
+      layout: [map],
+      datasets: {
+        ...page.app.datasets,
+        states: { dimensions: ["abbr", "residents"], measures: ["orders"] },
+        counties: { dimensions: ["fips", "residents"], measures: ["orders"] },
+      },
+    },
+  };
+  const { container } = render(appMap(current, picked, map));
+  fireEvent.click(screen.getByRole("button", { name: "States" }));
+  fireEvent.click(screen.getByRole("button", { name: "California" }));
+  fireEvent.click(screen.getByRole("button", { name: "View counties" }));
+  const back = screen.getByRole("button", { name: "Back to states" });
+  expect(document.activeElement).toBe(back);
+  const county = await screen.findByRole("button", { name: "Alameda County" });
+  expect(container.querySelectorAll("path[data-metro]")).toHaveLength(2);
+  fireEvent.click(county);
+  expect(picked).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "Ask Dipper about this" }));
+  expect(picked).toMatchObject([
+    {
+      dataset: "counties",
+      categories: [{ member: "fips", value: "06001" }],
+      metro: { level: "county", state: "CA", markets: 2, index: { score: 0.01 / 0.015 } },
+    },
+  ]);
+  fireEvent.click(back);
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "States" }));
+  expect(screen.getByRole("button", { name: "California" })).toBeTruthy();
+});
 it("asks about a pinned ranking row, keeping the metro, period and weighted benchmark", () => {
   const picked: BarSelection[] = [];
   render(appMap(page, picked));

@@ -229,11 +229,84 @@ Two cubes counted by day need no shared dimension of their own: every cube with 
 
 Use `multi_fact: {}` to show the facts side by side with nothing calculated. A calculated measure names the selected measures in braces by their names in the view, including any aliases. When a query uses both facts, group or filter by their shared dimensions. A filter that applies to only one fact belongs in its measure definition. See [multi-fact views](../concept/metrics.md#multi-fact-views) for the calculation and access rules.
 
+## Reference versions
+
+Dipper stamps new calendar and geography definitions with `meta.reference.id` and a numeric `version`. The version identifies the definition, not the Dipper release. Geography also records the Census data year as `vintage`. The ZIP and city lookup lives on the fact cube, so its version is separate, in `meta.us_match.version`. Existing files stay as they are. A tag is not proof that a client has kept the original SQL.
+
+## US states and counties
+
+`geo_states` has one row for each state and DC. `geo_counties` has 3,144 counties and equivalents, including independent cities and Connecticut planning regions. Both use the Census Bureau's Vintage 2024 population series and [matching boundary keys](../scripts/us_areas.py). Keep codes as text, including leading zeros. Use `population_2020` or `population_2024` as a dimension at the selected level, never summed over orders.
+
+For an existing US-only code, preview a many-to-one join with `cube.join.preview`: use `to: geo_states` and `to_column: state_code` for a two-letter abbreviation, or `to: geo_counties` and `to_column: county_code` for five-digit county FIPS. The first `cube.join.add` installs a missing reference alongside the join. Existing client files are not replaced. Don't use ZIP or metro codes for either key. A metro can cross states, and some counties lie outside every metro.
+
+Maps need a geographic code and a numeric column, not a metro or population dataset.
+For example, group `sales.net_revenue` by `geo_states.state_code` and bind
+`geography: geo_states.state_code` and `value: sales.net_revenue`. For a compatible
+text column on another cube, also set `level` to `state`, `county`, `metro` or `city`.
+Use a derived dataset for revenue shares and define the denominator before filtering:
+all revenue and revenue with a matched state are different totals.
+
+Preview with just the source cube and geography target to suggest fields by name.
+Dipper never adds a suggested join until the caller supplies explicit fields. For custom
+names, pass source columns or simple dimensions as `us_location` fields. Names, abbreviations
+and two-digit FIPS work for states. A state alone or county FIPS without a country column
+requires a US-only source. Review coverage and confirm the address role, not just the spelling.
+Without a count measure, the preview counts rows in its draft only.
+
+`geo_cities.city_code` is a seven-digit Census place FIPS, not a postal area or CBSA.
+The [place generator](../scripts/us_places.py) uses 2024 Gazetteer names and public internal
+points for 32,041 places. Match city and state with country, or use a place code. Repeated
+normalized names within a state have no name join key. Markers never represent customer points.
+
+State and nationwide county maps work independently. A state map can optionally add
+`counties` for drill-down. A map can also switch from metros to states and then to counties.
+Keep the original `dataset`, `geography` (legacy `metro`), `value` and optional `population` bindings. Add:
+
+```yaml
+states: { dataset: states, code: geo_states.state_code, population: geo_states.population_2024 }
+counties: { dataset: counties, code: geo_counties.county_code, population: geo_counties.population_2024 }
+```
+
+Each dataset groups the same measures over the same period by its own code and population,
+without a time bucket or top-N limit. Omit population at every level for raw measures only.
+Do not roll up metros or drop rural orders. County comparisons use only mapped counties in
+the selected state. For an example, see [Market reach](../fixtures/client/apps/market-reach/app.yaml).
+
+For a shared postal lookup, an unambiguous state still counts when the city is unknown
+or missing. A ZIP that contradicts it remains a conflict. A ZIP spanning states can be
+narrowed by the state without assigning a county or metro.
+
+Snowflake [recommends limiting statements to 1 MB after compression](https://docs.snowflake.com/en/user-guide/query-size-limits).
+Large inline place or coordinate queries can exceed this recommendation. Snowflake can
+execute them but may truncate the stored text, preventing retries from query history.
+
+### Matching private coordinates
+
+For reviewed decimal-degree source columns use, for example,
+`{"cube":"orders","to":"geo_counties","us_location":{"latitude":"shipping_latitude","longitude":"shipping_longitude"}}`
+with `cube.join.preview`. Give column names, never sample addresses or points. Use named
+latitude/lat and longitude/lon/lng/long columns, optionally prefixed, not exposed as members.
+A country column is optional. As for postal matching, `US`, `USA`, `United States` and
+`United States of America` match. Use coordinates instead of
+postal fields. Raw values stay in the warehouse. Do not expose them through model members.
+
+[The generator](../scripts/us_points.py) uses the Census Bureau's full-resolution
+[2024 TIGER/Line county polygons](https://www2.census.gov/geo/tiger/TIGER2024/COUNTY/),
+not the simplified paths shown on the map. Each non-overlapping strip is checked to lie strictly
+inside one county, including around holes. The lookup deliberately leaves gaps: even valid points
+near boundaries can be unmatched. It is not a survey, an address verifier or evidence that an
+unmatched point is outside the US. Show coverage, including missing, invalid and unmatched
+coordinates and, for metros, points outside metros, before adding a join.
+
 ## US metros
 
 New clients get `model/cubes/geo.yml`. The `geo` cube uses inline SQL values, so a read-only warehouse needs no new table. Its 387 metropolitan areas in the 50 states and DC match the bundled 2024 US Census boundaries. The public reference is visible to `everyone`.
 
 - Join many-to-one on `metro_code`, the five-digit metropolitan CBSA code as text. Use a non-personal column visible to all groups that can read the source cube. A ZIP code is not a CBSA code.
+- Without a CBSA, use `cube.join.preview` with, for example, `{"cube":"orders","to":"geo","us_location":{"country":"shipping_country_code","zip":"shipping_zip","city":"shipping_city","state":"shipping_region_code"}}`. Omit the ZIP or the city/state pair if absent. Use a table with documented dbt columns or a reviewed warehouse cube, and a count measure. The ZIP must be a private source column marked `pii: true`, not a member. Supply text to preserve leading zeroes. Five digits, ZIP+4 and nine digits are accepted; never pad a damaged ZIP.
+- Show the preview's count measure and coverage before `cube.join.add`. For shared postal or coordinate matching use the same `us_location` fields for `geo`, `geo_states` and `geo_counties`. Preview and add each independently. They share one warehouse query, without a new table. A ZIP can identify a metro but not a county. Each join adds only its own match status dimension (`metro_match`, `state_match` or `county_match`). Removing the last unchanged automatic join restores the original source.
+- [Census relationships](https://www.census.gov/geographies/reference-files/time-series/geo/relationship-files.2020.html) approximate ZIPs with same-number 2020 ZCTAs, not the USPS directory. [The generator](../scripts/us_markets.py) uses Census places by state, Connecticut towns and the 2024 metro counties. It keeps all land overlaps including non-metro areas. One recognized key can fill in for a missing or unknown key. Two recognized keys must agree; their intersection must give one answer. No largest-share assignment. City names are Census names, not all postal aliases.
+- For coverage, count by `metro_match` without a metro filter. Divide ZIP, ZIP and city, and City and state matches together by all US orders including Outside metro, Unmatched, Ambiguous and Conflicting. Report Missing country and Outside US separately. For the map only, filter `geo.metro_code` with `operator: set`.
 - Group by `geo.metro_code` and optionally `geo.metro` (the area name), `geo.population_2020` and `geo.population_2024` (July 1 estimates from Census Vintage 2024). Use population as a dimension, never a sum over orders.
 - A map needs one row per metro. Filter to the period without grouping by date. For a population index, 1× means total mapped value divided by total mapped population. A raw metric compares with the arithmetic mean across mapped metros.
 
@@ -257,7 +330,7 @@ cubes:
         SELECT CAST(d AS DATE) AS date_key
         FROM generate_series(DATE '2000-01-01', DATE '2049-12-31', INTERVAL 1 DAY) AS days(d)
       ) AS calendar_days
-    meta: { made_in_dipper: true }
+    meta: { made_in_dipper: true, reference: { id: calendar, version: 1 } }
     dimensions:
       - name: date_key
         sql: date_key

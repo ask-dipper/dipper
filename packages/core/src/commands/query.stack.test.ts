@@ -236,8 +236,8 @@ describe("query.run against Cube", () => {
       ok: true,
       result: {
         rows: [
-          { "orders.shipping_region": "California", "orders.order_value": 120.7 },
-          { "orders.shipping_region": "Tennessee", "orders.order_value": 96 },
+          { "orders.shipping_region": "North Carolina", "orders.order_value": 120.7 },
+          { "orders.shipping_region": "New York", "orders.order_value": 96 },
         ],
         total: 21,
       },

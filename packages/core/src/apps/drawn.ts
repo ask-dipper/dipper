@@ -2,7 +2,7 @@
 // (concept/agent-runtime.md#checking-an-edit): whether it drew, came back empty, or failed and
 // why, and its first rows as the page writes them. A change to an app is checked against this, so
 // a component that stopped drawing is seen by whoever made the change.
-import { metroCodes } from "../cubes/geo-file.ts";
+import { areaCodes } from "../cubes/geo-file.ts";
 import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { loadMembers, type Members } from "../cube/client.ts";
@@ -173,7 +173,8 @@ function stackNote(
 }
 
 function drawnMap(component: MapComponent, result: DatasetResult): Omit<Drawn, "id" | "type"> {
-  const data = prepareMap(component, result, metroCodes());
+  const level = mapChart.levelOf(component);
+  const data = prepareMap(component, result, areaCodes(level));
   if ("problem" in data) {
     return { state: "failed", problem: data.problem };
   }
@@ -199,14 +200,14 @@ function drawnMap(component: MapComponent, result: DatasetResult): Omit<Drawn, "
     rows: data.markets.length,
     shows: [
       [
-        "CBSA",
+        { metro: "CBSA", state: "State", county: "County FIPS", city: "Place FIPS" }[level],
         ...columns.map(({ name, column }) => component.labels?.[name] ?? column?.title ?? name),
         ...(component.population !== undefined ? ["Relative to population"] : []),
       ],
       ...sample,
     ],
     ...(data.unmatched
-      ? { note: `${String(data.unmatched)} rows without metro codes excluded.` }
+      ? { note: `${String(data.unmatched)} rows without ${level} codes excluded.` }
       : {}),
   };
 }
@@ -452,6 +453,29 @@ async function drawDriverTree(
   };
 }
 
+async function mapProblem(component: DataComponent, load: (name: string) => Promise<Loaded>) {
+  if (!mapChart.is(component)) {
+    return undefined;
+  }
+  for (const { level, component: layer } of mapChart.layers(component)) {
+    const loaded = await load(layer.dataset);
+    if ("problem" in loaded) {
+      return loaded.problem;
+    }
+    const result = prepareMap(
+      layer,
+      loaded.result,
+      areaCodes(level),
+      level,
+      level === "county" ? "each" : undefined,
+    );
+    if ("problem" in result) {
+      return `${layer.dataset}: ${result.problem}`;
+    }
+  }
+  return undefined;
+}
+
 /** What each component would show, in the order asked for. */
 export async function drawComponents(context: Context, request: DrawRequest): Promise<AppCheck> {
   const { app, inputs, expected } = request;
@@ -463,10 +487,11 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
   const displays = new Map<string, { component: DataComponent; columns: readonly Column[] }>();
   const drawData = async (component: DataComponent): Promise<Drawn> => {
     const { id, type } = component;
-    const [loaded, sparkline, compare] = await Promise.all([
+    const [loaded, sparkline, compare, geography] = await Promise.all([
       load(component.dataset),
       sparklineOf(component, { load, context, app, inputs }),
       compareOf(component, load),
+      mapProblem(component, load),
     ]);
     if ("problem" in loaded) {
       return { id, type, state: "failed", problem: loaded.problem };
@@ -476,7 +501,7 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
     if (kpi.is(component)) {
       values?.set(id, kpiValues(component, loaded.result, compare));
     }
-    return { id, type, ...withProblem(drawn, sparkline ?? compare.problem) };
+    return { id, type, ...withProblem(drawn, geography ?? sparkline ?? compare.problem) };
   };
   const draw = async (component: Component): Promise<Drawn> => {
     const { id, type } = component;

@@ -32,6 +32,7 @@ describe("cube.list against Cube", () => {
     expect(orders?.segments.map((segment) => segment.name)).toContain("orders.returning_customers");
     const sales = cubes.find((cube) => cube.name === "sales");
     expect(sales?.joins).toEqual([
+      { cube: "orders", relationship: "many_to_one" },
       { cube: "products", relationship: "many_to_one" },
       { cube: "calendar", relationship: "many_to_one" },
     ]);

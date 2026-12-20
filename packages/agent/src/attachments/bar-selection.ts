@@ -29,6 +29,10 @@ const Point = Type.Object(
 );
 
 const market = {
+  level: Type.Optional(
+    Type.Union([Type.Literal("state"), Type.Literal("county"), Type.Literal("city")]),
+  ),
+  state: Type.Optional(Type.String({ pattern: "^[A-Z]{2}$" })),
   name: Name,
   value: Type.Number(),
   markets: Type.Integer({ minimum: 1 }),

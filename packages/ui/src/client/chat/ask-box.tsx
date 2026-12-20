@@ -165,13 +165,14 @@ function attachmentFrom(about: About | undefined): AttachedSelection | undefined
 }
 
 function metroStarter(metro: NonNullable<BarSelection["metro"]>): string {
+  const level = metro.level ?? "metro";
   const gap = "index" in metro ? metro.index.score - 1 : metro.value - metro.average;
   if (metro.markets === 1 || gap === 0) {
-    return "What explains this metro’s performance?";
+    return `What explains this ${level}’s performance?`;
   }
   return gap > 0
-    ? "Why is this metro above the mapped average?"
-    : "Why is this metro below the mapped average?";
+    ? `Why is this ${level} above the mapped average?`
+    : `Why is this ${level} below the mapped average?`;
 }
 
 // Only retract text we supplied. A person's edits belong to them even if they change the chip.

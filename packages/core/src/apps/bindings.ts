@@ -7,6 +7,7 @@ import {
   derivedProblems,
   readsDateRange,
   boundOf,
+  mapChart,
   driverTree,
   walkDriverNodes,
   NAME,
@@ -69,8 +70,13 @@ export function bindingProblems(app: App, weekStart: Weekday): string[] {
       if (!readsDataset(component)) {
         return [];
       }
-      const bound = boundOf(component);
-      return [...componentProblems(component, bound, datasets), ...bound.fieldProblems];
+      const cards = mapChart.is(component)
+        ? [component, ...mapChart.layers(component).map((layer) => layer.component)]
+        : [component];
+      return cards.flatMap((card) => {
+        const bound = boundOf(card);
+        return [...componentProblems(card, bound, datasets), ...bound.fieldProblems];
+      });
     }),
     ...sparklineProblems(app),
     ...compareProblems(app),

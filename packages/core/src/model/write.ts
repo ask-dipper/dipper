@@ -54,6 +54,13 @@ export function dropJoin(text: string, cubeName: string, to: string): string {
   return applySplices(text, [dropSplice(text, findItem(cubeNode(text, cubeName), "joins", to))]);
 }
 
+/** Remove a generated dimension along with the join that provided it. */
+export function dropDimension(text: string, cubeName: string, name: string): string {
+  return applySplices(text, [
+    dropSplice(text, findItem(cubeNode(text, cubeName), "dimensions", name)),
+  ]);
+}
+
 /** A member of a cube by where it is and its name there. */
 export interface MemberRef {
   readonly place: Place;

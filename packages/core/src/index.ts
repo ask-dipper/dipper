@@ -26,6 +26,7 @@ export type { Session } from "./access/result.ts";
 export { agentGuidesFor } from "./guide/agent.ts";
 export { builds, guidePages, type GuidePage } from "./guide/pages.ts";
 export { readAccessFile } from "./access/file.ts";
+export { starterMetroJoin } from "./cubes/join.ts";
 export { geoCubeText } from "./cubes/geo-file.ts";
 export { calendarCubeText } from "./cubes/calendar-file.ts";
 export { coverageCubeText } from "./cubes/coverage-file.ts";

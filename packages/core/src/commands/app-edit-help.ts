@@ -42,7 +42,7 @@ const COMPONENT_SUMMARIES: Readonly<Record<string, string>> = {
   stacked_area:
     "Stacked area chart showing composition over time (set percent: true for 100% stacked).",
   combo: "Combined bars and lines on shared or dual axes.",
-  map: "US metro map. Bind metro to a five-digit metropolitan CBSA code, value to a number, and optionally population to index each per-capita rate against all returned metros. Supply one row per metro. Compare up to two more numeric fields with metrics, or set sidebar: false for a map without the linked table.",
+  map: "US map. Bind geography to a text code and value to any numeric field, one row per area. Infer level from geo_states.state_code, geo_counties.county_code, geo_cities.city_code or geo.metro_code. For another field specify level: state (two letters), county (5-digit FIPS), city (7-digit place FIPS) or metro (5-digit CBSA). Optional: metrics for up to two more fields, sidebar: false to hide the ranking, population for a per-resident index. A state map can drill into counties with counties: {dataset, code}. A metro map can add states and then counties. Group each dataset independently.",
   sankey:
     "Branching paths from observed transition rows. Use bars for straight funnels. Filter the underlying cohort before counting a whole path.",
   scatter: "Scatter plot comparing two measures per entity.",

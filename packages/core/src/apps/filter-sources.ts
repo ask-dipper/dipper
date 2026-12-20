@@ -6,6 +6,7 @@ import {
   driverTree,
   walkDriverNodes,
   kpi,
+  mapChart,
   isDerived,
   segmentOptions,
   type App,
@@ -27,6 +28,14 @@ export function cardReads(component: Component): { name: string; path: (string |
     return [];
   }
   const reads = [{ name: component.dataset, path: ["dataset"] }];
+  if (mapChart.is(component)) {
+    for (const key of ["states", "counties"] as const) {
+      const layer = component[key];
+      if (layer) {
+        reads.push({ name: layer.dataset, path: [key, "dataset"] });
+      }
+    }
+  }
   if (kpi.is(component)) {
     if (component.compare?.dataset !== undefined) {
       reads.push({ name: component.compare.dataset, path: ["compare", "dataset"] });

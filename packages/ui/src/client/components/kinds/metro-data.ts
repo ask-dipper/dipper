@@ -10,30 +10,42 @@ import {
   type DatasetResult,
 } from "@dipper/core/browser";
 import { colorOf } from "../../data/series.ts";
-import artwork from "./us-metros.svg?raw";
+import national from "./us-metros.svg?raw";
 
 // Read only labels and projected paths from our own artwork. No markup or remote tiles.
-export const statePaths = [...artwork.matchAll(/<path d="([^"]+)"\/>/g)].map((match) => match[1]);
-interface Shape {
+export type Level = NonNullable<MapComponent["level"]>;
+export const titles = { metro: "Metro", state: "State", county: "County", city: "City" };
+export const plurals = { metro: "metros", state: "states", county: "counties", city: "cities" };
+export const states = new Map<string, Shape & { fips: string }>();
+for (const [, code, fips, name, path] of national.matchAll(
+  /<path id="s([A-Z]+)" data-fips="(\d+)" aria-label="([^"]+)" d="([^"]+)"\/>/g,
+)) {
+  if (code !== undefined && fips !== undefined && name !== undefined && path !== undefined) {
+    states.set(code, { name, full: name, path, fips });
+  }
+}
+export const statePaths = [...states.values()].map((state) => state.path);
+export interface Shape {
+  transform?: string;
   full: string;
   name: string;
   path: string;
 }
 export const shapes = new Map<string, Shape>();
-for (const [, code, title, path] of artwork.matchAll(
+for (const [, code, title, path] of national.matchAll(
   /<path id="m(\d+)" aria-label="([^"]+)" d="([^"]+)"\/>/g,
 )) {
   if (code !== undefined && title !== undefined && path !== undefined) {
     const full = title.replaceAll("&#x27;", "'");
-    const [places = "", states = ""] = full.split(", ");
+    const [places = "", abbreviations = ""] = full.split(", ");
     const first = places.split(places.includes("--") ? "--" : "-")[0] ?? places;
-    const name = `${first}, ${states.split("-")[0] ?? states}`;
+    const name = `${first}, ${abbreviations.split("-")[0] ?? abbreviations}`;
     shapes.set(code, { full, name, path });
   }
 }
 export type Metro = Market & Shape;
-export function withShape(m: Market): Metro {
-  const shape = shapes.get(m.code);
+export function withShape(m: Market, artwork: ReadonlyMap<string, Shape>): Metro {
+  const shape = artwork.get(m.code);
   if (!shape) {
     throw new Error("Missing checked metro shape.");
   }
@@ -50,10 +62,10 @@ export interface Metric {
   write: (m: Market) => string;
 }
 
-function measure(c: MapComponent, columns: Column[], key: string, i: number): Metric {
+function measure(c: MapComponent, columns: Column[], key: string, i: number, level: Level): Metric {
   const column = columns.find((col) => col.name === key);
   if (!column) {
-    throw new Error("Missing checked metro measure.");
+    throw new Error("Missing checked map measure.");
   }
   const format = numberFormatOf(c, key) ?? {};
   const label = c.labels?.[key] ?? columnLabel(column);
@@ -67,7 +79,7 @@ function measure(c: MapComponent, columns: Column[], key: string, i: number): Me
   return {
     key,
     label,
-    title: `${label} by metro`,
+    title: `${label} by ${level}`,
     column: { ...column, shortTitle: label },
     format,
     read,
@@ -75,8 +87,10 @@ function measure(c: MapComponent, columns: Column[], key: string, i: number): Me
   };
 }
 
-export function mapMetrics(c: MapComponent, columns: Column[]): Metric[] {
-  const values = [c.value, ...(c.metrics ?? [])].map((name, i) => measure(c, columns, name, i));
+export function mapMetrics(c: MapComponent, columns: Column[], level: Level): Metric[] {
+  const values = [c.value, ...(c.metrics ?? [])].map((name, i) =>
+    measure(c, columns, name, i, level),
+  );
   if (c.population !== undefined) {
     const primary = values[0]?.label ?? c.value;
     values.unshift({
@@ -97,6 +111,10 @@ export interface Selection {
   source: "map" | "row";
 }
 export interface Linked {
+  artwork: ReadonlyMap<string, Shape>;
+  level: Level;
+  state: string | undefined;
+  drill: ((code: string) => void) | undefined;
   active: Selection | undefined;
   pinned: string | undefined;
   clear: () => void;
@@ -141,8 +159,9 @@ export function tableData(
   metros: Metro[],
   metrics: Metric[],
   population: Column | undefined,
+  level: Level,
 ): DatasetResult {
-  const name: Column = { name: "$name", title: "Metro", type: "string" };
+  const name: Column = { name: "$name", title: titles[level], type: "string" };
   const rows = metros.map((m) => ({
     [name.name]: m.full,
     ...Object.fromEntries(metrics.map((field) => [field.key, field.read(m)])),

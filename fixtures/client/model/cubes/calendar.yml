@@ -22,7 +22,7 @@ cubes:
         SELECT CAST(d AS DATE) AS date_key
         FROM generate_series(DATE '2000-01-01', DATE '2049-12-31', INTERVAL 1 DAY) AS days(d)
       ) AS calendar_days
-    meta: { made_in_dipper: true }
+    meta: { made_in_dipper: true, reference: { id: calendar, version: 1 } }
     dimensions:
       - name: date_key
         sql: date_key

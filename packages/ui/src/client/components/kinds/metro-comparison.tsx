@@ -9,7 +9,7 @@ import {
 } from "../../../vendor/shadcn/table.tsx";
 import { formatCount } from "../../data/format.ts";
 import { PaintedCell } from "../table-cell.tsx";
-import type { Linked, Metro, Metric, Selection } from "./metro-data.ts";
+import { titles, type Linked, type Metro, type Metric, type Selection } from "./metro-data.ts";
 
 // Width inside the card padding. Allow room for a readable map beside every layout.
 export function comparisonColumns(width: number): number {
@@ -63,7 +63,7 @@ function Heading({
       className={`h-9 text-xs text-fg-2 ${name ? "" : "text-right"}`}
     >
       <button
-        className="inline-flex h-8 max-w-32 items-center gap-1 hover:text-foreground"
+        className="inline-flex h-8 max-w-full items-center gap-1 hover:text-foreground"
         title={label}
         type="button"
         onClick={() => {
@@ -94,7 +94,7 @@ function MetricCells({ metro, link, fields }: ComparisonProps): ReactNode {
       <PaintedCell
         key={field.key}
         paint={paint}
-        className={`py-1 text-right ${primary ? "font-semibold" : "text-fg-2"}`}
+        className={`truncate py-1 text-right ${primary ? "font-semibold" : "text-fg-2"}`}
       >
         {field.write(metro)}
       </PaintedCell>
@@ -136,7 +136,7 @@ function ComparisonRow({ metro, link, fields }: ComparisonProps): ReactNode {
             show(hit);
           }}
           onBlur={clear}
-          className="flex h-6 items-center gap-2"
+          className="flex h-6 max-w-full items-center gap-2"
         >
           <span className="size-2.5 shrink-0 rounded-sm" style={{ background: color }} />
           <span className="max-w-40 truncate" title={metro.full}>
@@ -187,14 +187,22 @@ export function MetroComparison({ link, count }: { link: Linked; count: number }
       style={{ width: comparisonWidth(fields.length) }}
     >
       <table
-        className="w-full whitespace-nowrap text-sm tabular-nums"
-        aria-label="Metro comparison"
+        className="w-full table-fixed whitespace-nowrap text-sm tabular-nums"
+        aria-label={`${titles[link.level]} comparison`}
       >
+        <colgroup>
+          <col
+            style={{ width: fields.length === 1 ? "59%" : fields.length === 2 ? "42%" : "32%" }}
+          />
+          {fields.map((field) => (
+            <col key={field.key} />
+          ))}
+        </colgroup>
         <TableHeader className="sticky top-0 z-10 bg-card">
           <TableRow className="border-line-strong hover:bg-card">
             <Heading
               field="$name"
-              label={`Metro (${formatCount(metros.length)})`}
+              label={`${titles[link.level]} (${formatCount(metros.length)})`}
               sort={sort}
               change={change}
             />

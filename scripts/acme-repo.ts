@@ -4,6 +4,7 @@
 // so changes made while testing commit there. The copy is throwaway: `pnpm acme:repo` keeps one
 // that is there, with its commits, and `pnpm acme:reset` deletes it and copies the fixture again.
 // Nothing else in the folder above it, such as the lake, changes.
+import { geoCubeText, starterMetroJoin } from "@dipper/core";
 import { execFileSync } from "node:child_process";
 import { cp, mkdir, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -119,7 +120,22 @@ export async function makeAcmeRepo(
   }
   const skipped = new Set(DATA_CODE.map((dir) => join(FIXTURE, dir)));
   await cp(FIXTURE, target, { recursive: true, filter: (source) => !skipped.has(source) });
-  await writeFiles(target, files);
+  // Generate the nationwide references once in the copy, not a second time in Git.
+  await writeFiles(target, {
+    "model/cubes/geo_cities.yml": geoCubeText("geo_cities"),
+    "model/cubes/geo_states.yml": geoCubeText("geo_states"),
+    "model/cubes/geo_counties.yml": geoCubeText("geo_counties"),
+  });
+  const orders = await starterMetroJoin(target, "orders", {
+    country: "shipping_country_code",
+    state: "shipping_region_code",
+    city: "shipping_city",
+    zip: "shipping_zip",
+  });
+  await writeFiles(target, {
+    [orders.file]: orders.text,
+    ...files,
+  });
   git(target, ["init", "--quiet", "--initial-branch=main"]);
   git(target, ["add", "--all"]);
   git(target, ["commit", "--quiet", `--message=${MESSAGE}`]);

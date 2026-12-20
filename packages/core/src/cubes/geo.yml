@@ -3,6 +3,7 @@
 cubes:
   - name: geo
     title: US metros
+    meta: { reference: { id: us_metros, version: 1, vintage: 2024 } }
     description: One row per metropolitan statistical area in the 50 states and DC.
     sql: |-
       SELECT * FROM (VALUES

@@ -14,6 +14,16 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 - Breaking: the web app now answers a browser only when the page's `Origin` and the request's `Host` name the same configured address. A page at the public address can no longer reach the loopback listener's address, or the reverse. Dipper's own screenshots and exports, sign-in and MCP connections are unchanged. Upgrade step: if a hosted stack's proxy rewrites `Host` to the listener's address, make it pass the public `Host` through, such as `proxy_set_header Host $http_host;` in nginx. Cloudflare Tunnel, Tailscale Funnel and Caddy already do.
 
+- Zoom and pan maps without changing the underlying values, rankings or geographic level. Upgrade step: none.
+
+- Map a measure by US state, county, city or metro without a population dataset. Preview geographic joins from matching fields on other cubes. Acme sales and refunds now use their order’s shipping destination. Upgrade step: none.
+
+- Switch from metros to states on a US map, select a state to compare its counties, and ask about a selected area. Match reviewed private latitude/longitude pairs or postal fields inside the warehouse. Coordinates near boundaries can remain unmatched. Upgrade step: none. Existing maps and client files stay unchanged.
+
+- Compare existing US state or county codes with 2020 and 2024 Census populations using `geo_states` and `geo_counties`. New calendar and geographic references record their version. Upgrade step: none. Existing clients can preview and add a join without replacing a custom model.
+
+- Match US orders to metros by private ZIP, city and state, or both. Preview coverage and exclusions before adding a join. Acme’s Market reach dashboard now shows hundreds of metros and the percentage of US orders mapped, with a breakdown of matches and exclusions. Upgrade step: none. Existing joins stay unchanged.
+
 - Hosted `/mcp` now supports the `developer` OAuth scope on the same connector URL and fixed tool list: developers (and Dipper's support account) can explicitly approve data-stack access on `/connect/allow` (with disclosure covering model, dbt, source, access, routine, and theme changes plus unmasked warehouse SQL reads), while non-developers never see that option and downgraded accounts fall back to the `analyst` profile on every call. Upgrade step: none; already-connected developers keep analyst access until they reconnect and approve data-stack changes.
 
 - External MCP and command discovery improvements: `app.list` now includes each app's `datasets`, missing dataset errors list valid dataset names, `discover` reports `match` (`exact`, `partial`, or `none`) so hosts don't substitute loose hits for missing metrics, join-path errors on dates now suggest the shared date dimension name (such as `calendar.date`), `query.run` preserves `asOf` when Cube returns an empty `usedPreAggregations` object, `metric.list` accepts `include_calculation: true` to return each metric's SQL calculation and declared cube sources for any viewer, `command.describe` accepts `names` for batch lookups, `command.list` accepts `includeInput: true` with a `group`, Acme's `loop_returns.retention_rate` no longer carries the misleading `exchange rate` alias, and `sales.refund_rate` clarifies that it includes cancellations and refunds without a return. Upgrade step: none.

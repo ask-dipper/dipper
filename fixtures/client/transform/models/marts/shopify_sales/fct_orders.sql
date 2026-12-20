@@ -40,6 +40,7 @@ select
     orders.shipping_address_province_code as shipping_region_code,
     orders.shipping_address_province as shipping_region,
     orders.shipping_address_city as shipping_city,
+    orders.shipping_address_zip as shipping_zip,
     sales.net_revenue_amount,
     orders.cancelled_at is not null as is_cancelled,
     sha256(lower(trim(orders.order_email))) as email_hash,

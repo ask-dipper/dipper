@@ -125,6 +125,7 @@ def _order(plan: OrderPlan, now: datetime, tz: ZoneInfo) -> JsonObject:
         "shipping_address_province": place.get("province"),
         "shipping_address_province_code": place.get("provinceCode"),
         "shipping_address_city": place.get("city"),
+        "shipping_address_zip": place.get("zip"),
         "transactions_count": 2 if refunded > 0 or cancelled else 1,
         "transactions_count_precision": "EXACT",
     }

@@ -3,6 +3,7 @@
 // column types on composite keys, counting untested keys and running crossing queries in a private
 // Cube draft, and previewing, adding, or removing joins (including joins declared on a drafted cube).
 import type { Context } from "../command.ts";
+import type { Warehouse } from "../cube/client.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import { optionalMarts } from "../model/warehouse.ts";
@@ -18,12 +19,15 @@ import {
 } from "../model/model.ts";
 import { runInCube, writeChecked } from "../model/publish.ts";
 import { refuseUsedJoin } from "../model-uses.ts";
-import { addJoin, dropJoin } from "../model/write.ts";
+import { addJoin, dropJoin, addMember } from "../model/write.ts";
 import { readTablesNamed } from "../warehouse/tables.ts";
 import { calendarJoinIsDippers, isCalendar } from "./calendar-file.ts";
-import { checkMetroAccess, missingGeoCube } from "./geo-file.ts";
+import { checkGeoAccess, geographyKey, isGeography, missingGeoCube } from "./geo-file.ts";
 import { countKey, withKeyCounts, type KeyCheck } from "./key-count.ts";
 import { keySql, testsKey } from "./key-sql.ts";
+import { locationJoin, matchCounts, matchLevel, removeMatching } from "./location-join.ts";
+import { suggestLocation } from "./location-fields.ts";
+import type { USLocation } from "./us-location.ts";
 import { columnsOf, tablesOf } from "../model/reads.ts";
 
 interface ColumnPair {
@@ -35,6 +39,7 @@ interface ColumnPair {
 export interface JoinAsk {
   readonly cube: string;
   readonly to: string;
+  readonly us_location?: USLocation | undefined;
   readonly column?: string | undefined;
   readonly to_column?: string | undefined;
   readonly columns?: readonly ColumnPair[] | undefined;
@@ -50,7 +55,11 @@ interface JoinTypes {
 
 /** A join worked out and not yet made. */
 export interface JoinPlan {
+  readonly suggested?: USLocation;
+  readonly previewCount?: boolean;
+  readonly namedJoin?: boolean;
   readonly also?: readonly DraftFile[];
+  readonly coverageMeasure?: string;
   readonly cube: string;
   readonly to: string;
   readonly file: string;
@@ -81,6 +90,9 @@ export interface Joined {
 
 /** A join before it is made, with what tells the joined side's rows apart. */
 export interface JoinPreview extends Joined {
+  readonly suggested?: USLocation;
+  readonly coverage?: { status: string; count: number }[];
+  readonly coverageMeasure?: string;
   readonly key: {
     readonly column: string;
     readonly tested: boolean;
@@ -377,9 +389,86 @@ function mustBeUniqueHere(from: Side, pairs: readonly Columns[]): void {
   }
 }
 
+function locationWarnings(location: USLocation, level: string, warehouse: Warehouse | undefined) {
+  const warnings = [`For the map, exclude missing ${level} codes. Report exclusions separately.`];
+  if (warehouse === "snowflake" && (level === "city" || location.latitude !== undefined)) {
+    warnings.push(
+      "Large inline geography queries can exceed Snowflake’s recommended 1 MB compressed query size. They may be truncated in query history and unavailable for retry.",
+    );
+  }
+  if (location.latitude !== undefined) {
+    warnings.push(
+      "Coordinate matches use conservative county interiors. Boundary gaps and points outside coverage are unmatched.",
+    );
+  }
+  if (location.zip !== undefined) {
+    warnings.push("ZIP matches approximate Census ZIP areas, not USPS delivery addresses.");
+  }
+  if (location.country === undefined && location.latitude === undefined) {
+    warnings.push("No country field. Use only with US locations.");
+  }
+  if (level === "city") {
+    warnings.push("City names must match one Census place within their state.");
+  }
+  return warnings;
+}
+
+function automaticJoin(
+  warehouse: Warehouse | undefined,
+  model: readonly Located[],
+  home: Located,
+  other: Located,
+  mart: Mart | undefined,
+  ask: JoinAsk,
+  location: USLocation,
+): JoinPlan {
+  if (
+    !isGeography(ask.to) ||
+    ask.column !== undefined ||
+    ask.to_column !== undefined ||
+    ask.columns ||
+    ask.relationship === "one_to_one"
+  ) {
+    throw invalidInput(
+      "Use us_location only for a many-to-one join to geo, geo_states, geo_cities or geo_counties, instead of explicit join columns.",
+    );
+  }
+  const { text, coverageMeasure, direct } = locationJoin(
+    warehouse,
+    model,
+    home,
+    other,
+    mart,
+    location,
+  );
+  const key = geographyKey(ask.to);
+  const level = matchLevel(ask.to);
+  const sql = direct ?? `{CUBE}.dipper_${key} = {${ask.to}}.${key}`;
+  const [first] = runnableMembersOf(home.cube, "measures");
+  const measure = coverageMeasure ?? first;
+  return {
+    cube: ask.cube,
+    to: ask.to,
+    file: home.file,
+    text: addJoin(text, ask.cube, { name: ask.to, sql, relationship: "many_to_one" }),
+    sql,
+    coverageMeasure: coverageMeasure ?? `${ask.cube}.dipper_preview_rows`,
+    previewCount: coverageMeasure === undefined,
+    namedJoin: direct !== undefined,
+    toColumns: [key],
+    tested: false,
+    check:
+      measure === undefined
+        ? crossingQuery(home.cube, other.cube)
+        : { measures: [measure], dimensions: [`${ask.to}.${level}`], limit: 1 },
+    keyCheck: withKeyCounts(other, key),
+    warnings: locationWarnings(location, level, warehouse),
+  };
+}
+
 /** The join as planned in this model, which may hold a cube not yet written. */
 export function planJoinIn(
-  context: Context,
+  warehouse: Warehouse | undefined,
   { model, marts }: { readonly model: readonly Located[]; readonly marts: readonly Mart[] },
   ask: JoinAsk,
 ): JoinPlan {
@@ -388,6 +477,9 @@ export function planJoinIn(
   mustBeJoinable(home.cube, other.cube);
   const sides = { from: sideOf(home, marts), to: sideOf(other, marts) };
   const { from, to } = sides;
+  if (ask.us_location !== undefined) {
+    return automaticJoin(warehouse, model, home, other, from.mart, ask, ask.us_location);
+  }
   const pairs = pairsOf(ask, from, to);
   const types = pairs.length > 1 ? typesOfSides(sides, ask, pairs) : undefined;
   const toColumns = pairs.map(({ toColumn }) => toColumn);
@@ -397,8 +489,14 @@ export function planJoinIn(
   );
   checkSideColumns(to, toColumns);
   for (const pair of pairs) {
-    if (ask.to === "geo" && pair.toColumn.toLowerCase() === "metro_code") {
-      checkMetroAccess(model, home.cube, from.mart, pair.column);
+    if (isGeography(ask.to)) {
+      checkGeoAccess(model, home.cube, from.mart, pair.column);
+      if (/(?:^|_)(?:zip|postal)(?:_?code)?$/i.test(pair.column)) {
+        throw new CommandError(
+          "forbidden",
+          "A ZIP is not a metro, county or state code. For metro matching, use us_location instead.",
+        );
+      }
     }
   }
   const tested = isUniqueTested(to.mart, toColumns);
@@ -420,35 +518,83 @@ export function planJoinIn(
     tested,
     warnings: warningsOf(from, to, pairs, tested),
     check: crossingQuery(home.cube, other.cube),
-    ...(tested
-      ? {}
-      : { keyCheck: withKeyCounts(other, keySql(toColumns, context.cube.warehouse)) }),
+    ...(tested ? {} : { keyCheck: withKeyCounts(other, keySql(toColumns, warehouse)) }),
     ...(types === undefined ? {} : { types }),
   };
 }
 
+/** Build a new starter model with the same reference SQL and access checks as
+ * cube.join.add. Only for initial generation, before the repo has a live Cube. */
+export async function starterMetroJoin(
+  repoDir: string,
+  cube: string,
+  location: Required<Pick<USLocation, "city" | "state" | "country">> & USLocation,
+): Promise<DraftFile> {
+  const [model, marts] = await Promise.all([readModel(repoDir), optionalMarts(repoDir)]);
+  let home = findCube(model, cube);
+  for (const to of ["geo", "geo_states", "geo_counties", "geo_cities"]) {
+    const { file, text } = planJoinIn(
+      "duckdb",
+      { model: [...model.filter((m) => m.cube.name !== cube), home], marts },
+      {
+        cube,
+        to,
+        us_location:
+          to === "geo_cities"
+            ? { city: location.city, state: location.state, country: location.country }
+            : location,
+      },
+    );
+    home = findCube(cubesIn(file, text), cube);
+  }
+  return { file: home.file, text: home.text };
+}
+
+function propose(ask: JoinAsk, model: readonly Located[], marts: readonly Mart[]) {
+  if (
+    !isGeography(ask.to) ||
+    ask.column !== undefined ||
+    ask.to_column !== undefined ||
+    ask.columns ||
+    ask.us_location
+  ) {
+    return undefined;
+  }
+  const { cube } = findCube(model, ask.cube);
+  return suggestLocation(cube, columnsOf(cube, marts), ask.to);
+}
+
+async function installableReference(context: Context, model: readonly Located[], ask: JoinAsk) {
+  const reference =
+    isGeography(ask.to) &&
+    (ask.us_location !== undefined || ask.to_column?.toLowerCase() === geographyKey(ask.to))
+      ? await missingGeoCube(context.repoDir, model, ask.to)
+      : undefined;
+
+  return reference;
+}
+
 /** The join as planned from the client repo. Throws when it can't be made. */
-async function planJoin(context: Context, ask: JoinAsk): Promise<JoinPlan> {
+async function planJoin(context: Context, input: JoinAsk, preview = false): Promise<JoinPlan> {
   const [model, marts] = await Promise.all([
     readModel(context.repoDir),
     optionalMarts(context.repoDir),
   ]);
-  const reference =
-    ask.to === "geo" && ask.to_column?.toLowerCase() === "metro_code"
-      ? await missingGeoCube(context.repoDir, model)
-      : undefined;
+  const suggested = preview ? propose(input, model, marts) : undefined;
+  const ask = suggested ? { ...input, us_location: suggested } : input;
+  const reference = await installableReference(context, model, ask);
   if (reference === undefined) {
-    return planJoinIn(context, { model, marts }, ask);
+    const plan = planJoinIn(context.cube.warehouse, { model, marts }, ask);
+    return suggested ? { ...plan, suggested } : plan;
   }
+  const label = ask.to === "geo" ? "US metro" : ask.to;
   const withGeo = [...model, ...cubesIn(reference.file, reference.text)];
-  const plan = planJoinIn(context, { model: withGeo, marts }, ask);
+  const plan = planJoinIn(context.cube.warehouse, { model: withGeo, marts }, ask);
   return {
     ...plan,
     also: [reference],
-    warnings: [
-      ...plan.warnings,
-      "Adding this join also installs the US metro reference cube. Match five-digit metropolitan CBSA codes, not ZIPs.",
-    ],
+    ...(suggested ? { suggested } : {}),
+    warnings: [...plan.warnings, `Adding this join also installs the ${label} reference cube.`],
   };
 }
 
@@ -489,21 +635,49 @@ const crossing = (plan: JoinPlan): { what: string; query: CubeQuery } | undefine
     ? undefined
     : { what: `${plan.cube} joined to ${plan.to}`, query: plan.check };
 
+function previewText(plan: JoinPlan) {
+  if (plan.previewCount !== true) {
+    return plan.text;
+  }
+  return addMember(
+    plan.text,
+    { cube: plan.cube, list: "measures" },
+    { name: "dipper_preview_rows", type: "count" },
+  );
+}
+
 /** The join as it would be, checked by Cube, with nothing written. */
 export async function previewJoin(context: Context, ask: JoinAsk): Promise<JoinPreview> {
-  const plan = await planJoin(context, ask);
+  const plan = await planJoin(context, ask, true);
   const count = await counted(context, plan);
   const check = crossing(plan);
+  let coverage: JoinPreview["coverage"];
   if (check !== undefined) {
-    await withCubeDraft(
+    coverage = await withCubeDraft(
       context,
-      { ...plan, ...(plan.also ? { beside: plan.also } : {}) },
-      async (cube) => runInCube(context, cube, { ...check, done: "changed" }),
+      { ...plan, text: previewText(plan), ...(plan.also ? { beside: plan.also } : {}) },
+      async (cube) => {
+        await runInCube(context, cube, { ...check, done: "changed" });
+        return plan.coverageMeasure === undefined
+          ? undefined
+          : matchCounts(
+              context,
+              cube,
+              plan.cube,
+              plan.coverageMeasure,
+              plan.to,
+              plan.namedJoin === true,
+            );
+      },
     );
   }
   const repeated = count !== undefined && count.rows !== count.values;
   return {
     ...told(plan),
+    ...(plan.suggested ? { suggested: plan.suggested } : {}),
+    ...(coverage && plan.coverageMeasure !== undefined
+      ? { coverage, coverageMeasure: plan.coverageMeasure }
+      : {}),
     warnings: repeated ? [repeats(plan, count)] : plan.warnings,
     key: { column: plan.toColumns.join(", "), tested: plan.tested, ...count },
   };
@@ -536,9 +710,10 @@ async function planUnjoin(context: Context, name: string, to: string): Promise<U
   }
   await refuseUsedJoin(context, model, name, to);
   const [measure] = home.cube.measures ?? [];
+  const text = dropJoin(home.text, name, to);
   return {
     file: home.file,
-    text: dropJoin(home.text, name, to),
+    text: isGeography(to) ? await removeMatching(context, model, home, text, to) : text,
     check: measure === undefined ? undefined : { measures: [`${name}.${measure.name}`], limit: 1 },
   };
 }
