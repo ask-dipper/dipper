@@ -1,5 +1,11 @@
 # Contributing to Dipper
 
+> [!NOTE]
+> Dipper isn't accepting outside contributions right now, so we close pull requests from
+> people outside the team without review. You're welcome to
+> [open an issue](https://github.com/ask-dipper/dipper/issues/new/choose) to report a bug or
+> suggest a feature. The rest of this guide is for the team.
+
 The [roadmap](https://github.com/orgs/ask-dipper/projects/1/views/1) shows features.
 Open a card to discuss the goal and follow its sub-issues. The
 [developer table](https://github.com/orgs/ask-dipper/projects/1/views/2) shows open
