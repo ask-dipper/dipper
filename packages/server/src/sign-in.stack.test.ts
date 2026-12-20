@@ -115,7 +115,7 @@ it("creates the tables MCP clients sign in with", async () => {
 
 it("reads an app's access until the app revokes its connection, and across a refresh", async () => {
   const started = await startWithApp({ database: testPool() });
-  const sam = { email: "sam@acme.com", scope: "read", via: "app" };
+  const sam = { email: "sam@acme.com", scope: "read", via: "app" } as const;
   const first = await connect(started);
   expect(await started.signIn.mcpPersonOf(`Bearer ${first.token}`)).toEqual(sam);
 

@@ -26,7 +26,8 @@ const localOrigin = (port: number): string => `http://127.0.0.1:${String(port)}`
 
 export interface Started {
   readonly signIn: SignIn;
-  readonly database: SignInOptions["database"];
+  /** Sign-in's tables in memory, which stay empty when the test names another database. */
+  readonly database: DatabaseSync;
   readonly port: number;
   /** The address sign-in names: the server's, such as http://127.0.0.1:1234, or the public one. */
   readonly baseUrl: string;
@@ -103,11 +104,11 @@ export async function start(ways: Ways = {}): Promise<Started> {
     sentTo.push(email);
     return Promise.resolve();
   };
-  const database = ways.database ?? new DatabaseSync(":memory:");
+  const database = new DatabaseSync(":memory:");
   const signIn = await startSignIn({
     secret: SECRET,
     baseUrl,
-    database,
+    database: ways.database ?? database,
     ...(proxied ? { trustLoopbackProxy: true } : {}),
     ...(ways.google === true ? { google: GOOGLE } : {}),
     ...(ways.email === false ? {} : { sendLink: ways.send ?? record }),
