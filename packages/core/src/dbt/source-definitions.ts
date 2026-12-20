@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { parse } from "yaml";
+import { parseDbtFile } from "./declarations.ts";
 
 const Sources = Type.Object({
   sources: Type.Array(
@@ -22,7 +22,7 @@ export async function declaredSources(
   const yaml = files.filter((file) => /\.ya?ml$/.test(file));
   const read = await Promise.all(
     yaml.map(async (file) => {
-      const value: unknown = parse(await readFile(join(repoDir, file), "utf8"));
+      const value = parseDbtFile(await readFile(join(repoDir, file), "utf8"));
       return Value.Check(Sources, value) ? value.sources : [];
     }),
   );

@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- The Data page opens models and lineage faster in projects with large dbt source declarations. Rebuild the optional native library with `pnpm setup:native` to speed up generated declarations.
+
 - Dipper uses less memory and finishes faster when you attach large CSV files in chat or prepare, open and compare seed drafts. Rebuild the optional native library with `pnpm setup:native` to enable it.
 
 - Large queries and CSV downloads with true/false fields load faster. Large time-based CSV downloads also start sooner. Rebuild the optional native reader with `pnpm setup:native` to use it.

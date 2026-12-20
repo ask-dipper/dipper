@@ -7,6 +7,7 @@ import { join } from "node:path";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
+import { parseDbtFile } from "./declarations.ts";
 import { projectFiles } from "../marts/dbt.ts";
 import { CommandError } from "../errors.ts";
 import type { Watched } from "./snapshot.ts";
@@ -100,7 +101,7 @@ export async function watchedColumns(repoDir: string, watched: Watched): Promise
   const { files } = await projectFiles(repoDir);
   const yaml = files.filter((file) => /\.ya?ml$/.test(file));
   for (const file of yaml) {
-    const value: unknown = parse(await readFile(join(repoDir, file), "utf8"));
+    const value = parseDbtFile(await readFile(join(repoDir, file), "utf8"));
     const entry = Value.Check(DescribingFile, value) ? describedIn(value, watched) : undefined;
     if (entry !== undefined) {
       return (entry.columns ?? []).map(columnOf);

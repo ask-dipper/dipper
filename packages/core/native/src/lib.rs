@@ -8,6 +8,7 @@ use serde::Deserialize;
 use serde_json::value::RawValue;
 
 mod csv;
+mod declarations;
 mod rows;
 mod seed;
 mod workbook;

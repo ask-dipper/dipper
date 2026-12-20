@@ -160,3 +160,9 @@ impl Task for Compare {
         Ok(output)
     }
 }
+
+// Return one JSON value. The caller applies the same schema as for hand-written YAML.
+#[napi]
+pub fn source_declarations(text: String) -> Option<String> {
+    super::declarations::read(&text)
+}

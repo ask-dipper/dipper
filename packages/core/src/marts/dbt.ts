@@ -6,6 +6,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { basename, join, sep } from "node:path";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
+import { checkDbtFile } from "../dbt/declarations.ts";
 import { CommandError } from "../errors.ts";
 import { ifMissing, repoText } from "../repo/files.ts";
 import { checkYaml } from "../parse.ts";
@@ -201,16 +202,21 @@ function columnOf(column: Static<typeof Column>): MartColumn {
 /** A model as one YAML file describes it, before its layer is known. */
 export type Described = Omit<Mart, "layer">;
 
-/** The models one YAML file describes. Throws when it can't be read as dbt's. */
-export function martsIn(file: string, text: string): Described[] {
-  const checked = checkYaml(SchemaFile, text, {});
+function modelFile(file: string, text: string) {
+  const checked = checkDbtFile(SchemaFile, text, {});
   if ("problems" in checked) {
     throw new CommandError(
       "invalid_file",
       `${file} has problems, so Dipper can't read the marts: ${checked.problems.join("; ")}`,
     );
   }
-  return (checked.value.models ?? []).map((model) => describedOf(file, model));
+  const models = (checked.value.models ?? []).map((model) => describedOf(file, model));
+  return { models, value: checked.value };
+}
+
+/** The models one YAML file describes. Throws when it can't be read as dbt's. */
+export function martsIn(file: string, text: string): Described[] {
+  return modelFile(file, text).models;
 }
 
 /** A model, seed, or snapshot as its YAML entry describes it. */
@@ -397,12 +403,11 @@ function sourceKeyFromSql(sql: string): string | undefined {
   return match?.[1] === undefined || match[2] === undefined ? undefined : `${match[1]}.${match[2]}`;
 }
 
-function sourceColumnsIn(text: string): [string, MartColumn[]][] {
-  const checked = checkYaml(SourceFile, text, {});
-  if ("problems" in checked) {
+function sourceColumnsIn(value: unknown): [string, MartColumn[]][] {
+  if (!Value.Check(SourceFile, value)) {
     return [];
   }
-  return (checked.value.sources ?? []).flatMap((source) =>
+  return (value.sources ?? []).flatMap((source) =>
     (source.tables ?? []).map((table): [string, MartColumn[]] => [
       `${source.name}.${table.name}`,
       (table.columns ?? []).map(columnOf),
@@ -458,6 +463,8 @@ export async function readMarts(repoDir: string): Promise<Mart[]> {
   const layers = new Map(
     sql.map(({ file, inFolder }) => [basename(file, ".sql"), layerOf(inFolder, folders)]),
   );
+  // A single file can describe both models and sources. Parse once, then
+  // check the two schemas independently so a bad source still leaves the models.
   const yamlTexts = await Promise.all(
     files
       .filter(({ file }) => /\.ya?ml$/.test(file))
@@ -467,13 +474,17 @@ export async function readMarts(repoDir: string): Promise<Mart[]> {
         text: await readFile(join(repoDir, file), "utf8"),
       })),
   );
-  const described = yamlTexts.flatMap(({ file, inFolder, text }) =>
-    martsIn(file, text).map((mart) => ({
+  const yaml = yamlTexts.map(({ file, inFolder, text }) => ({
+    inFolder,
+    ...modelFile(file, text),
+  }));
+  const described = yaml.flatMap(({ inFolder, models }) =>
+    models.map((mart) => ({
       ...mart,
       layer: layers.get(mart.name) ?? layerOf(inFolder, folders),
     })),
   );
-  const sourceColumns = new Map(yamlTexts.flatMap(({ text }) => sourceColumnsIn(text)));
+  const sourceColumns = new Map(yaml.flatMap(({ value }) => sourceColumnsIn(value)));
   const names = new Set(described.map(({ name }) => name));
   const bare = sql
     .map(({ file, inFolder }) => ({

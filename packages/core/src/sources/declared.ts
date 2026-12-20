@@ -7,7 +7,7 @@ import Type, { type Static } from "typebox";
 import { ColumnYaml, piiOf } from "../dbt/watched.ts";
 import { CommandError } from "../errors.ts";
 import { projectFiles } from "../marts/dbt.ts";
-import { checkYaml } from "../parse.ts";
+import { checkDbtFile } from "../dbt/declarations.ts";
 import { ifMissing } from "../repo/files.ts";
 
 const SourceTable = Type.Object({
@@ -72,7 +72,7 @@ function tableOf(table: Static<typeof SourceTable>): DeclaredSourceTable {
 }
 
 function sourcesIn(file: string, text: string): DeclaredSourceEntry[] {
-  const checked = checkYaml(SourcesFile, text, {});
+  const checked = checkDbtFile(SourcesFile, text, {});
   if ("problems" in checked) {
     throw new CommandError(
       "invalid_file",
