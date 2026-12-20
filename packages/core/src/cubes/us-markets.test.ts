@@ -84,6 +84,23 @@ it("resolves full state names, abbreviations and scoped county FIPS from unrelat
     ).getRows(),
   ).toEqual([["25025", "14460"]]);
 });
+it("hashes the coordinate join by latitude band instead of scanning every span per fact", async () => {
+  using resources = new DisposableStack();
+  const connection = await openDuckDB(resources, ":memory:", {});
+  const sql = usLocationSql({
+    warehouse: "duckdb",
+    location: { latitude: "lat", longitude: "lng", country: "country" },
+    from: "(SELECT i / 1000 AS lat, -i / 1000 AS lng, if(i%2=0,'US','CA') AS country FROM range(15000) t(i))",
+  });
+  const result = await connection.runAndReadAll(
+    `EXPLAIN (FORMAT JSON) SELECT dipper_county_code, count(*) FROM (${sql}) GROUP BY 1`,
+  );
+  // The outermost join matches facts to spans. Unpacking the reference also
+  // uses a hash join, so searching for one anywhere in the plan isn't enough.
+  const plan = String(result.getRows()[0]?.[1]);
+  expect(/"name":\s*"(\w+JOIN)"/.exec(plan)?.[1]).toBe("HASH_JOIN");
+});
+
 it("returns only safe interiors for coordinates, including rural points, Alaska, DC and Hawaii", async () => {
   using resources = new DisposableStack();
   const connection = await openDuckDB(resources, ":memory:", {});
@@ -92,7 +109,8 @@ it("returns only safe interiors for coordinates, including rural points, Alaska,
     (1,'40.7484','-73.9857'),(2,'37.7749','-122.4194'),(3,'38.9072','-77.0369'),
     (4,'58.3019','-134.4197'),(5,'21.3099','-157.8581'),(6,NULL,'-87'),
     (7,'99','-40'),(8,'0','0'),(9,'NaN','-73'),(10,'40.7484','-73.9857'),
-    (11,'40.7484','not-a-number'),(12,'39.0','-102.04635')) f(id,lat,lng))`;
+    (11,'40.7484','not-a-number'),(12,'39.0','-102.04635'),
+    (13,'37.71484375','-122.4')) f(id,lat,lng))`;
   const sql = usLocationSql({ warehouse: "duckdb", location, from });
   const result = await connection.runAndReadAll(
     `SELECT id,dipper_state_code,dipper_county_code,dipper_metro_code,dipper_metro_match FROM (${sql}) ORDER BY id`,
@@ -110,6 +128,8 @@ it("returns only safe interiors for coordinates, including rural points, Alaska,
     [10, "NY", "36061", "35620", "Coordinates"],
     [11, null, null, null, "Invalid coordinates"],
     [12, null, null, null, "Unmatched"],
+    // Exactly 9655/256: two adjacent San Francisco spans share this edge.
+    [13, "CA", "06075", "41860", "Coordinates"],
   ]);
   const countries = usLocationSql({
     warehouse: "duckdb",

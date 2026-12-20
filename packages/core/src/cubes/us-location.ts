@@ -180,10 +180,16 @@ ${readFileSync(new URL("./us-fips.sql", import.meta.url), "utf8").trim()}
 }
 
 /** Each referenced token occurs once; neither left join can drop or multiply a fact. */
-export function usLocationSql(source: Source): string {
+export function usLocationSql(source: Source, installedSql?: string): string {
   const { latitude, longitude } = source.location;
   if (latitude !== undefined && longitude !== undefined) {
-    return pointSql(source.warehouse, source.from, { latitude, longitude }, nation(source));
+    return pointSql(
+      source.warehouse,
+      source.from,
+      { latitude, longitude },
+      nation(source),
+      installedSql,
+    );
   }
   if (
     source.location.county_fips !== undefined ||

@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- New DuckDB coordinate joins narrow the search by latitude before checking county boundaries, speeding up queries even when the dashboard doesn't group by area. Upgrade step: none. Existing joins keep their original SQL.
+
 - When a custom app fails to build or stops with an error, it now shows a card in the middle of the canvas with the Dipper bird, the error, a Copy error button, Send to Dipper when the chat is available, and a way to reload the app. Upgrade step: none.
 
 - Breaking: Revoking one connector’s refresh grant now stops its current MCP access too, without signing you out of Dipper or disconnecting other grants. Upgrade step: existing offline connectors need to refresh their access token or reconnect.

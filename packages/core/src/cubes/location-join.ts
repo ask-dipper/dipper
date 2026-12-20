@@ -197,7 +197,7 @@ function martMetadata(mart: Mart | undefined) {
 }
 function lookupText(
   home: Located,
-  warehouse: Warehouse | undefined,
+  warehouse: Warehouse,
   location: USLocation,
   mart: Mart | undefined,
   level: string,
@@ -205,11 +205,7 @@ function lookupText(
   const { cube } = home;
   const existing = matching(cube);
   const from = existing?.from ?? sourceOf(cube);
-  const sql = usLocationSql({
-    warehouse: warehouse ?? "duckdb",
-    from,
-    location,
-  });
+  const sql = usLocationSql({ warehouse, from, location }, existing ? cube.sql : undefined);
   if (existing && sql !== cube.sql) {
     throw invalidInput(
       "Use the same location columns and lookup version for every automatic geography join.",
@@ -305,7 +301,7 @@ export function locationJoin(
       `Matching needs the ${dimension} dimension name and the dipper_ column prefix to be free.`,
     );
   }
-  const edited = lookupText(home, warehouse, location, mart, level);
+  const edited = lookupText(home, warehouse ?? "duckdb", location, mart, level);
   const text = addMember(
     edited,
     { cube: cube.name, list: "dimensions" },
