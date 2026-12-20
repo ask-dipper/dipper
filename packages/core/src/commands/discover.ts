@@ -31,7 +31,7 @@ export const discover = defineCommand({
   summary: "Finds metrics, dimensions, and apps by the words people use.",
   example: { text: "net revenue" },
   description:
-    "Searches Cube metrics, dimensions, and segments, the brand's terms, and the apps the person's groups can see. Scores one point per whole word in name, title, description, or aliases (singular matches plural). Exact title or alias matches come first, then highest scores. Empty text lists everything. Words naming more than one entry appear under ambiguous.",
+    "Searches Cube metrics, dimensions, and segments, the brand's terms, and the apps the person's groups can see. Scores one point per whole word in name, title, description, or aliases (singular matches plural). Exact title or alias matches come first, then highest scores. Empty text lists everything. Words naming more than one entry appear under ambiguous, and match reports exact, partial, or none for non-empty searches.",
   input: Type.Object(
     {
       text: Type.Optional(
@@ -53,6 +53,12 @@ export const discover = defineCommand({
     { additionalProperties: false },
   ),
   output: Type.Object({
+    match: Type.Optional(
+      Type.Enum(["exact", "partial", "none"], {
+        description:
+          "Whether the search text matched a title or alias exactly (exact), only matched loose keywords (partial), or found nothing (none). Omitted when text is empty.",
+      }),
+    ),
     definitions: Type.Array(Definition, {
       description: "The metrics, dimensions, and segments that match.",
     }),
@@ -107,16 +113,34 @@ export const discover = defineCommand({
     const markedTerms = terms.map((term): FoundTerm =>
       exact.has(term.id) ? { ...term, exact: true } : term,
     );
+    const matchedTerms = ranked(markedTerms, words, (term) => term.id);
+    const matchedApps = ranked(apps, words, (app) => app.id);
+    const match = matchKind(words.length, exact.size, [matches, matchedTerms, matchedApps]);
     return {
       result: {
+        ...(match === undefined ? {} : { match }),
         definitions: matches,
-        terms: ranked(markedTerms, words, (term) => term.id),
-        apps: ranked(apps, words, (app) => app.id),
+        terms: matchedTerms,
+        apps: matchedApps,
         ambiguous,
       },
     };
   },
 });
+
+function matchKind(
+  wordCount: number,
+  exactCount: number,
+  lists: readonly (readonly unknown[])[],
+): "exact" | "partial" | "none" | undefined {
+  if (wordCount === 0) {
+    return undefined;
+  }
+  if (exactCount > 0) {
+    return "exact";
+  }
+  return lists.some((list) => list.length > 0) ? "partial" : "none";
+}
 
 /** In chat, keep date choices beside the metrics they filter, including summary copies. */
 function includeDates(matches: Definition[], definitions: readonly Definition[]): void {

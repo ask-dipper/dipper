@@ -126,7 +126,12 @@ export function authPage(api: Api, session: Session, pathname: string): ReactEle
     return <SignInPage api={api} methods={session.methods} error={error} />;
   }
   if (connecting) {
-    return pathname === "/connect" ? <ResumeConnectPage api={api} /> : <ConsentPage api={api} />;
+    const canUseDeveloper = session.role === "developer" || session.support === true;
+    return pathname === "/connect" ? (
+      <ResumeConnectPage api={api} />
+    ) : (
+      <ConsentPage api={api} canUseDeveloper={canUseDeveloper} />
+    );
   }
   return undefined;
 }

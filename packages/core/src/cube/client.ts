@@ -212,8 +212,8 @@ function cachePolicy(cube: CubeConnection) {
   return cube.freshRows === undefined ? {} : { cache: "no-cache" };
 }
 
-/** Cube omits this field on a rollup miss. Check it even on native pages
- * without decoding large results that don't have it. */
+/** Cube omits this field on a rollup miss, or may send an empty object. Check it even on native
+ * pages without decoding large results that don't have it. */
 function noteRollup({ freshRows }: CubeConnection, response: unknown): void {
   if (freshRows === undefined || freshRows.usedRollup) {
     return;
@@ -222,8 +222,15 @@ function noteRollup({ freshRows }: CubeConnection, response: unknown): void {
     return;
   }
   const reply = response instanceof RawPage ? response.json() : response;
-  freshRows.usedRollup =
-    typeof reply === "object" && reply !== null && "usedPreAggregations" in reply;
+  freshRows.usedRollup = usedPreAggregation(reply);
+}
+
+function usedPreAggregation(reply: unknown): boolean {
+  if (typeof reply !== "object" || reply === null || !("usedPreAggregations" in reply)) {
+    return false;
+  }
+  const used = reply.usedPreAggregations;
+  return typeof used === "object" && used !== null && Object.keys(used).length > 0;
 }
 
 /**

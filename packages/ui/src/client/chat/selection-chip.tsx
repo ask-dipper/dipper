@@ -1,5 +1,5 @@
 import type { BarSelection, DriverNodeSelection } from "@dipper/agent/browser";
-import { ChartLineIcon, ChartNoAxesColumnIcon, GitForkIcon, XIcon } from "lucide-react";
+import { MapPinIcon, ChartLineIcon, ChartNoAxesColumnIcon, GitForkIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { CHIP_CLASS } from "./chip-class.ts";
 
@@ -7,22 +7,45 @@ interface SelectionChipProps {
   readonly icon: ReactNode;
   readonly label: string;
   readonly removeLabel: string;
+  readonly wrap?: boolean;
   readonly onRemove?: (() => void) | undefined;
 }
 
-function SelectionChip({ icon, label, removeLabel, onRemove }: SelectionChipProps): ReactNode {
+function SelectionChip({
+  icon,
+  label,
+  removeLabel,
+  onRemove,
+  wrap = false,
+}: SelectionChipProps): ReactNode {
+  const split = wrap ? label.lastIndexOf("\n") : -1;
+  const summary = split < 0 ? label : label.slice(0, split);
   return (
     <span className={`${CHIP_CLASS} inline-flex max-w-full items-center gap-1.5 text-[13px]`}>
       {icon}
-      <span className="min-w-0 truncate" title={label}>
-        {label}
+      <span
+        className={
+          wrap
+            ? "min-w-0 py-0.5 whitespace-normal tabular-nums [overflow-wrap:anywhere]"
+            : "min-w-0 truncate"
+        }
+        title={label}
+      >
+        {summary}
+        {split >= 0 && (
+          <span className="block text-xs font-normal text-fg-2">{label.slice(split + 1)}</span>
+        )}
       </span>
       {onRemove === undefined ? null : (
         <button
           type="button"
           aria-label={removeLabel}
           onClick={onRemove}
-          className="shrink-0 rounded p-0.5 hover:bg-hover"
+          className={
+            wrap
+              ? "grid size-7 shrink-0 place-items-center rounded-md hover:bg-hover"
+              : "shrink-0 rounded p-0.5 hover:bg-hover"
+          }
         >
           <XIcon aria-hidden className="size-3.5" />
         </button>
@@ -38,12 +61,18 @@ interface BarChipProps {
 
 /** The chart supplies a readable label that already names the selection and period. */
 export function BarChip({ bar, onRemove }: BarChipProps): ReactNode {
-  const Icon = bar.point === undefined ? ChartNoAxesColumnIcon : ChartLineIcon;
+  const [Icon, kind] =
+    bar.metro !== undefined
+      ? ([MapPinIcon, "metro"] as const)
+      : bar.point === undefined
+        ? ([ChartNoAxesColumnIcon, "bar"] as const)
+        : ([ChartLineIcon, "point"] as const);
   return (
     <SelectionChip
       icon={<Icon aria-hidden className="size-3.5 shrink-0" />}
       label={bar.label}
-      removeLabel={bar.point === undefined ? "Remove bar selection" : "Remove point selection"}
+      wrap={bar.metro !== undefined}
+      removeLabel={`Remove ${kind} selection`}
       onRemove={onRemove}
     />
   );

@@ -9,6 +9,9 @@ import { runCommand } from "../registry.ts";
 import { validateRepo } from "../validate-repo.ts";
 
 const config = readTestStack();
+const DatasetRows = Type.Object({
+  current: Type.Object({ rows: Type.Array(Type.Record(Type.String(), Type.Unknown())) }),
+});
 
 // Acme's made-up orders (`pnpm acme`) never change once their day has passed.
 const MARCH_1 = { operator: "between", start: "2025-03-01", end: "2025-03-01" };
@@ -20,6 +23,35 @@ async function run(email: string, name: string, input: unknown) {
 }
 
 describe("app commands against Cube", () => {
+  it("maps all 25 US shipping cities into 24 distinct metros without multiplying orders", async () => {
+    const app = "market-reach";
+    const inputs = { range: { operator: "between", start: "2025-01-01", end: "2025-12-31" } };
+    const read = async (dataset: string) => {
+      const response = await run("sam@acme.com", "dataset.run", { app, dataset, inputs });
+      if (!response.ok) {
+        throw new Error(response.error.message);
+      }
+      return Value.Parse(DatasetRows, response.result).current.rows;
+    };
+    const markets = await read("markets");
+    const totals = await read("totals");
+    expect(markets).toHaveLength(24);
+    const codes = new Set(markets.map((row) => row["geo.metro_code"]));
+    expect(codes.size).toBe(24);
+    expect(codes.has("38860") && codes.has("38900")).toBe(true);
+    expect(markets.every((row) => Number(row["geo.population_2024"]) > 0)).toBe(true);
+    expect(markets.reduce((n, row) => n + Number(row["orders.count"]), 0)).toBe(
+      Number(totals[0]?.["orders.count"]),
+    );
+    const check = await run("sam@acme.com", "app.check", { app, inputs, components: ["reach"] });
+    const shows: unknown = expect.arrayContaining([
+      expect.arrayContaining(["Order value", "Relative to population"]),
+    ]);
+    expect(check).toMatchObject({
+      ok: true,
+      result: { components: [{ id: "reach", state: "drawn", rows: 24, shows }] },
+    });
+  });
   it("runs a dataset and its comparison as two labelled periods", async () => {
     const input = {
       app: "weekly-sales",
@@ -172,9 +204,6 @@ describe("app commands against Cube", () => {
   });
 
   it("runs datasets from the new demo apps", async () => {
-    const DatasetRows = Type.Object({
-      current: Type.Object({ rows: Type.Array(Type.Record(Type.String(), Type.Unknown())) }),
-    });
     const targets = [
       ["executive-overview", "totals"],
       ["paid-acquisition", "by_platform"],
@@ -200,6 +229,7 @@ describe("dipper validate against Cube", () => {
         "apps/executive-overview/app.yaml",
         "apps/inventory-health/app.yaml",
         "apps/margins/app.yaml",
+        "apps/market-reach/app.yaml",
         "apps/monthly-review/app.yaml",
         "apps/paid-acquisition/app.yaml",
         "apps/products/app.yaml",

@@ -115,7 +115,7 @@ async function acme(plan: Plan) {
     },
   });
   const settings = { ...config, repoDir, dataDir, webUrl: "http://127.0.0.1:0" };
-  const { origin } = await startTestServer({ agent, dev: true }, settings);
+  const { origin } = await startTestServer({ agent }, settings);
   onTestFinished(closeServers);
   const browser = await chromium.launch({ env: toolEnv("chromium") });
   onTestFinished(async () => browser.close());

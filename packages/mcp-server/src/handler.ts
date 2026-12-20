@@ -78,7 +78,15 @@ export function mcpHandler<R extends McpRequest>(
       return;
     }
     const handler = createMcpHandler(
-      serverForRequest({ config, person, profile: "analyst", stores, report, logError, viewHtml }),
+      serverForRequest({
+        config,
+        person,
+        profile: person?.profile ?? "analyst",
+        stores,
+        report,
+        logError,
+        viewHtml,
+      }),
       handlerOptions,
     );
     try {

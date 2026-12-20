@@ -1,0 +1,61 @@
+id: market-reach
+title: Market reach
+access: { visibility: workspace }
+inputs:
+  range:
+    type: date_range
+    label: Dates
+    default: { operator: in_last, count: 12, unit: month, completed: true }
+datasets:
+  totals:
+    measures: [orders.count, orders.order_value, orders.average_order_value]
+    timeDimension: { dimension: orders.ordered_at, dateRange: $range }
+    filters: [{ member: orders.shipping_country, operator: equals, values: [US] }]
+  markets:
+    measures: [orders.count, orders.order_value]
+    dimensions: [geo.metro_code, geo.metro, geo.population_2024, geo.population_2020]
+    timeDimension: { dimension: orders.ordered_at, dateRange: $range }
+    filters: [{ member: orders.shipping_country, operator: equals, values: [US] }]
+    order: [[orders.count, desc]]
+layout:
+  - id: volume
+    type: kpi
+    title: US orders
+    at: { x: 0, y: 0, w: 4, h: 7 }
+    dataset: totals
+    field: orders.count
+  - id: sales
+    type: kpi
+    title: US order value
+    at: { x: 4, y: 0, w: 4, h: 7 }
+    dataset: totals
+    field: orders.order_value
+  - id: basket
+    type: kpi
+    title: Average US order
+    at: { x: 8, y: 0, w: 4, h: 7 }
+    dataset: totals
+    field: orders.average_order_value
+  - id: reach
+    type: map
+    title: Where do we get more orders than population would suggest?
+    at: { x: 0, y: 7, w: 12, h: 26 }
+    dataset: markets
+    metro: geo.metro_code
+    value: orders.count
+    population: geo.population_2024
+    metrics: [orders.order_value]
+    labels: { orders.order_value: Order value }
+  - id: scope
+    type: markdown
+    at: { x: 0, y: 33, w: 12, h: 6 }
+    text: |
+      **How to read this:** 2× means twice as many orders per resident as the mapped markets combined.
+      Acme ships to 25 simulated US cities in 24 metros. We match by city and state and use the whole
+      metro's July 2024 population. Unshipped orders and international destinations are excluded.
+  - id: detail
+    type: table
+    title: US destinations by order volume
+    at: { x: 0, y: 39, w: 12, h: 22 }
+    dataset: markets
+    columns: [geo.metro, orders.count, orders.order_value, geo.population_2024, geo.population_2020]

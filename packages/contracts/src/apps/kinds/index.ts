@@ -9,6 +9,7 @@ import { kpi } from "./kpi.ts";
 import { markdown } from "./markdown.ts";
 import { placeholder } from "./placeholder.ts";
 import type { Bound, KindFacts } from "./parts.ts";
+import { mapChart } from "./map.ts";
 import { sankey } from "./sankey.ts";
 import { scatter } from "./scatter.ts";
 import { section } from "./section.ts";
@@ -20,6 +21,7 @@ export const Component = Type.Union([
   series.schema,
   combo.schema,
   scatter.schema,
+  mapChart.schema,
   sankey.schema,
   driverTree.schema,
   table.schema,
@@ -39,6 +41,7 @@ export const AnswerComponent = Type.Union([
   series.answer,
   combo.answer,
   scatter.answer,
+  mapChart.answer,
   sankey.answer,
   table.answer,
 ]);
@@ -50,6 +53,7 @@ export const KINDS: Readonly<Record<Component["type"], KindFacts>> = {
   ...series.types,
   ...combo.types,
   ...scatter.types,
+  ...mapChart.types,
   ...sankey.types,
   ...driverTree.types,
   ...table.types,
@@ -72,6 +76,9 @@ export function boundOf(component: DataComponent): Bound<AnswerComponent> {
   if (scatter.is(component)) {
     return scatter.bind(component);
   }
+  if (mapChart.is(component)) {
+    return mapChart.bind(component);
+  }
   if (sankey.is(component)) {
     return sankey.bind(component);
   }
@@ -79,6 +86,6 @@ export function boundOf(component: DataComponent): Bound<AnswerComponent> {
 }
 
 /** When to pick each of them, as the agent's rules say it, with the ones most often right first. */
-export const KIND_HINTS = [series, combo, scatter, sankey, table, kpi]
+export const KIND_HINTS = [series, combo, scatter, mapChart, sankey, table, kpi]
   .flatMap((kind) => Object.values(kind.types).map(({ hint }) => hint))
   .join(", ");

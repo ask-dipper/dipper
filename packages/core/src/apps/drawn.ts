@@ -2,6 +2,7 @@
 // (concept/agent-runtime.md#checking-an-edit): whether it drew, came back empty, or failed and
 // why, and its first rows as the page writes them. A change to an app is checked against this, so
 // a component that stopped drawing is seen by whoever made the change.
+import { metroCodes } from "../cubes/geo-file.ts";
 import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { loadMembers, type Members } from "../cube/client.ts";
@@ -14,6 +15,9 @@ import {
   numberFormatOf,
   boundOf,
   datasetGrouping,
+  mapChart,
+  type MapComponent,
+  prepareMap,
   sankey,
   prepareSankey,
   defaultDriverExpandedIds,
@@ -168,11 +172,53 @@ function stackNote(
     : undefined;
 }
 
+function drawnMap(component: MapComponent, result: DatasetResult): Omit<Drawn, "id" | "type"> {
+  const data = prepareMap(component, result, metroCodes());
+  if ("problem" in data) {
+    return { state: "failed", problem: data.problem };
+  }
+  if (data.markets.length === 0) {
+    return { state: "empty", rows: 0 };
+  }
+  const columns = [component.value, ...(component.metrics ?? [])].map((name) => ({
+    name,
+    column: result.columns.find((col) => col.name === name),
+  }));
+  const sample = data.markets.slice(0, SAMPLE_ROWS).map((m) => [
+    m.code,
+    ...[m.value, ...m.extra].map((n, i) => {
+      const field = columns[i];
+      return field?.column
+        ? formatCell(n, field.column, numberFormatOf(component, field.name))
+        : String(n);
+    }),
+    ...(component.population !== undefined ? [`${m.score.toFixed(2)}×`] : []),
+  ]);
+  return {
+    state: "drawn",
+    rows: data.markets.length,
+    shows: [
+      [
+        "CBSA",
+        ...columns.map(({ name, column }) => component.labels?.[name] ?? column?.title ?? name),
+        ...(component.population !== undefined ? ["Relative to population"] : []),
+      ],
+      ...sample,
+    ],
+    ...(data.unmatched
+      ? { note: `${String(data.unmatched)} rows without metro codes excluded.` }
+      : {}),
+  };
+}
+
 function drawnFrom(
   component: DataComponent,
   result: DatasetResult,
   dataset: Dataset | undefined,
 ): Omit<Drawn, "id" | "type"> {
+  if (mapChart.is(component)) {
+    return drawnMap(component, result);
+  }
   if (sankey.is(component)) {
     const flow = prepareSankey(component, result);
     if ("problem" in flow) {

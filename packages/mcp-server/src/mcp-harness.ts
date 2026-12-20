@@ -43,7 +43,12 @@ export async function listen(
         const scope = query.get("scope") === "read" ? "read" : "write";
         // An app signed them in, unless ?via=token says they send a personal token.
         const via = query.get("via") === "token" ? "token" : "app";
-        return Promise.resolve(as === null ? undefined : { email: as, scope, via });
+        const profile = query.get("profile") === "developer" ? "developer" : undefined;
+        return Promise.resolve(
+          as === null
+            ? undefined
+            : { email: as, scope, via, ...(profile === undefined ? {} : { profile }) },
+        );
       }),
     async () => Promise.resolve(VIEW_HTML),
     { challenge, stores, logError },

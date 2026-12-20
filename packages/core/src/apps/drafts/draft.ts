@@ -621,6 +621,7 @@ function newSummary(context: Context, draft: Draft): AppSummary[] {
       ...(app.owner === undefined ? {} : { owner: app.owner }),
       locked: app.locked ?? false,
       components: placedComponents(app).flatMap(({ component }) => component.title ?? []),
+      datasets: Object.keys(app.datasets ?? {}).toSorted(),
       createdAt: draft.createdAt,
       updatedAt: draft.updatedAt,
       can: appCan(app, context.person),

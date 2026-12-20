@@ -198,17 +198,8 @@ jobs:
   stack:
     needs: last-pass
     if: needs.last-pass.outputs.scope != 'skip'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-node-pnpm
-      - *setup-uv
-      - *duckdb-extensions
-      - run: pnpm setup:duckdb
-      - run: pnpm --filter @dipper/core exec playwright install --with-deps chromium-headless-shell
-      - name: Run stack and browser E2E tests
-        run: pnpm test:stack
+    # Both release jobs require the whole matrix to pass.
+    uses: ./.github/workflows/stack.yml
 
   nightly:
     # Serialize the tag and its notes across fresh pushes and retries.

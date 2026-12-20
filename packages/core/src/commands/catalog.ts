@@ -257,17 +257,6 @@ function commandGroups(
   return groups.map((group) => ({ group, about: ABOUT.get(group) ?? `The ${group} commands.` }));
 }
 
-/** Every command the person may run from this surface, each with the first sentence about it. */
-function commandLines(
-  all: readonly Command[],
-  context: CatalogContext,
-): { name: string; about: string }[] {
-  return availableCommands(all, context).map((command) => ({
-    name: command.name,
-    about: commandSummary(command),
-  }));
-}
-
 const Group = Type.String({
   pattern: "^[a-z][a-z_]*$",
   description: "A group, such as app. Leave it out to list the groups.",
@@ -275,7 +264,17 @@ const Group = Type.String({
 
 const DescribeInput = Type.Object(
   {
-    name: Type.String({ minLength: 1, description: "The command, such as app.get." }),
+    name: Type.Optional(
+      Type.String({ minLength: 1, description: "The command, such as app.get." }),
+    ),
+    names: Type.Optional(
+      Type.Array(Type.String({ minLength: 1 }), {
+        minItems: 1,
+        maxItems: 20,
+        description:
+          "Several commands to describe in one call, such as [app.get, dataset.run]. Give name or names, not both.",
+      }),
+    ),
     type: Type.Optional(
       Type.String({
         description:
@@ -296,35 +295,139 @@ const DescribeInput = Type.Object(
   { additionalProperties: false },
 );
 
+const CommandDetails = Type.Object({
+  name: Type.String(),
+  description: Type.String(),
+  guidance: Type.Optional(Type.String()),
+  guides: Type.Optional(Type.Array(Type.String())),
+  effects: Type.String(),
+  role: Type.String(),
+  input: Type.Optional(Type.Unknown()),
+  component: Type.Optional(Type.Unknown()),
+});
+
+const BatchDetails = Type.Object({
+  commands: Type.Array(CommandDetails),
+  missing: Type.Optional(Type.Array(Type.String())),
+});
+
+const ListOutput = Type.Object({
+  groups: Type.Optional(Type.Array(Type.Object({ group: Type.String(), about: Type.String() }))),
+  commands: Type.Optional(
+    Type.Array(
+      Type.Object({
+        name: Type.String(),
+        about: Type.String(),
+        effects: Type.Optional(Type.String()),
+        role: Type.Optional(Type.String()),
+        input: Type.Optional(Type.Unknown()),
+      }),
+    ),
+  ),
+});
+
+function listGroupCommands(
+  all: readonly Command[],
+  group: string,
+  includeInput: boolean,
+  context: Context,
+) {
+  const matched = availableCommands(all, context).filter(
+    ({ name }) => commandGroup(name) === group,
+  );
+  if (matched.length === 0) {
+    throw new CommandError("not_found", `There is no command group named ${group}.`);
+  }
+  return matched.map((command) => ({
+    name: command.name,
+    about: commandSummary(command),
+    ...(includeInput
+      ? { effects: command.effects, role: command.role, input: shortInput(all, command) }
+      : {}),
+  }));
+}
+
 function commandList(all: () => readonly Command[]): Command {
   return defineCommand({
     name: "command.list",
     description:
-      "Lists the command groups you can use, one line each. With a group, lists its commands, each with its name and one line about it. command.describe gives one command's details.",
-    input: Type.Object({ group: Type.Optional(Group) }, { additionalProperties: false }),
-    output: Type.Object({
-      groups: Type.Optional(
-        Type.Array(Type.Object({ group: Type.String(), about: Type.String() })),
-      ),
-      commands: Type.Optional(
-        Type.Array(Type.Object({ name: Type.String(), about: Type.String() })),
-      ),
-    }),
+      "Lists the command groups you can use, one line each. With a group, lists its commands, each with its name and one line about it. Pass includeInput: true with a group to include each command's compact input schema, effects, and role. command.describe gives one or more commands' details.",
+    input: Type.Object(
+      {
+        group: Type.Optional(Group),
+        includeInput: Type.Optional(
+          Type.Boolean({
+            description:
+              "With group, include each command's compact input JSON Schema, effects, and role so you don't need a follow-up command.describe call for each one.",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
+    output: ListOutput,
     effects: "read",
     role: "viewer",
-    run: async ({ group }, context) => {
+    run: async ({ group, includeInput }, context) => {
       if (group === undefined) {
+        if (includeInput === true) {
+          throw new CommandError("invalid_input", "Pass group with includeInput.");
+        }
         return Promise.resolve({ result: { groups: commandGroups(all(), context) } });
       }
-      const commands = commandLines(all(), context).filter(
-        ({ name }) => commandGroup(name) === group,
-      );
-      if (commands.length === 0) {
-        throw new CommandError("not_found", `There is no command group named ${group}.`);
-      }
-      return Promise.resolve({ result: { commands } });
+      return Promise.resolve({
+        result: { commands: listGroupCommands(all(), group, includeInput === true, context) },
+      });
     },
   });
+}
+
+async function describeBatch(all: readonly Command[], names: readonly string[], context: Context) {
+  const available = availableCommands(all, context);
+  const guides = await agentGuidesFor(context);
+  const commands = [];
+  const missing: string[] = [];
+  for (const name of new Set(names)) {
+    const command = available.find((each) => each.name === name);
+    if (command === undefined) {
+      missing.push(name);
+      continue;
+    }
+    const details = shortDescription(all, command, undefined);
+    const related = guides
+      .filter((guide) => guide.commands.includes(name))
+      .map((guide) => guide.name);
+    commands.push(related.length === 0 ? details : { ...details, guides: related });
+  }
+  return missing.length === 0 ? { commands } : { commands, missing };
+}
+
+async function describeSingle(
+  all: readonly Command[],
+  {
+    name,
+    op,
+    type,
+    field,
+  }: {
+    name: string;
+    op?: string | undefined;
+    type?: string | undefined;
+    field?: string | undefined;
+  },
+  context: Context,
+) {
+  const command = availableCommands(all, context).find((each) => each.name === name);
+  if (command === undefined) {
+    throw new CommandError("not_found", `There is no command named ${name} that you can run.`);
+  }
+  const details =
+    type !== undefined || field !== undefined
+      ? { ...metadata(command), component: componentHelp(name, op, type, field) }
+      : shortDescription(all, command, op);
+  const guides = (await agentGuidesFor(context))
+    .filter((guide) => guide.commands.includes(name))
+    .map((guide) => guide.name);
+  return guides.length === 0 ? details : { ...details, guides };
 }
 
 /** command.list and command.describe over the registry's commands. */
@@ -332,33 +435,25 @@ export function catalogCommands(all: () => readonly Command[]): Command[] {
   const describe = defineCommand({
     name: "command.describe",
     description:
-      "Describes one command: what it does, when to use it over a command like it, whether it reads or writes, the lowest role that may run it, the JSON Schema 2020-12 of its input and related agent guides to read with guide.get. A command whose input is a list of ops, such as app.edit, lists its ops by name with a line each: give op for one op's fields. For app.edit component.add or component.update, give type to list its fields and field for one setting's schema instead of the whole input.",
+      "Describes one command (with name) or several commands in one call (with names): what each does, when to use it over a command like it, whether it reads or writes, the lowest role that may run it, the JSON Schema 2020-12 of its input and related agent guides to read with guide.get. A command whose input is a list of ops, such as app.edit, lists its ops by name with a line each: give op for one op's fields. For app.edit component.add or component.update, give type to list its fields and field for one setting's schema instead of the whole input.",
     input: DescribeInput,
-    output: Type.Object({
-      name: Type.String(),
-      description: Type.String(),
-      guidance: Type.Optional(Type.String()),
-      guides: Type.Optional(Type.Array(Type.String())),
-      effects: Type.String(),
-      role: Type.String(),
-      input: Type.Optional(Type.Unknown()),
-      component: Type.Optional(Type.Unknown()),
-    }),
+    output: Type.Union([CommandDetails, BatchDetails]),
     effects: "read",
     role: "viewer",
-    run: async ({ name, op, type, field }, context) => {
-      const command = availableCommands(all(), context).find((each) => each.name === name);
-      if (command === undefined) {
-        throw new CommandError("not_found", `There is no command named ${name} that you can run.`);
+    run: async ({ name, names, op, type, field }, context) => {
+      if (name !== undefined && names !== undefined) {
+        throw new CommandError("invalid_input", "Give name or names, not both.");
       }
-      const details =
-        type !== undefined || field !== undefined
-          ? { ...metadata(command), component: componentHelp(name, op, type, field) }
-          : shortDescription(all(), command, op);
-      const guides = (await agentGuidesFor(context))
-        .filter((guide) => guide.commands.includes(name))
-        .map((guide) => guide.name);
-      return { result: guides.length === 0 ? details : { ...details, guides } };
+      if (names !== undefined) {
+        if (op !== undefined || type !== undefined || field !== undefined) {
+          throw new CommandError("invalid_input", "Use op, type, or field only with name.");
+        }
+        return { result: await describeBatch(all(), names, context) };
+      }
+      if (name === undefined) {
+        throw new CommandError("invalid_input", "Give name or names to describe.");
+      }
+      return { result: await describeSingle(all(), { name, op, type, field }, context) };
     },
   });
   return [commandList(all), describe];

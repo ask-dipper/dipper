@@ -65,7 +65,7 @@ cubes:
         sql: "{retained_revenue} / NULLIF({return_total}, 0)"
         type: number
         format: percent
-        meta: { aliases: [save rate, exchange rate], better: higher }
+        meta: { aliases: [save rate], better: higher }
     dimensions:
       - name: return_id
         sql: return_id

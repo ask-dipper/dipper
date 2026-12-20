@@ -73,6 +73,22 @@ describe("tokenReader", () => {
     });
   });
 
+  it("grants the developer profile only when both write and developer scopes are present", async () => {
+    const full = await token({ claims: { scope: "read write developer offline_access" } });
+    expect(await read(`Bearer ${full}`)).toEqual({
+      email: "sam@acme.com",
+      scope: "write",
+      via: "app",
+      profile: "developer",
+    });
+    const readOnly = await token({ claims: { scope: "read developer offline_access" } });
+    expect(await read(`Bearer ${readOnly}`)).toEqual({
+      email: "sam@acme.com",
+      scope: "read",
+      via: "app",
+    });
+  });
+
   it.each([
     ["signed with another key", { key: "other" }],
     ["not an access token", { typ: "JWT" }],

@@ -111,6 +111,13 @@ export {
   type SankeyComponent,
   type SankeyLink,
 } from "./apps/kinds/sankey.ts";
+export {
+  mapChart,
+  prepareMap,
+  type MapComponent,
+  type Market,
+  type MetroMap,
+} from "./apps/kinds/map.ts";
 export { scatter } from "./apps/kinds/scatter.ts";
 export type { AxisScale, ScatterComponent } from "./apps/kinds/scatter.ts";
 export { section } from "./apps/kinds/section.ts";

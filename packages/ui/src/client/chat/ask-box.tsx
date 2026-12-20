@@ -68,7 +68,7 @@ interface AskBoxProps {
   readonly className?: string;
   /** The person's earlier questions in the conversation, whose tags hold what they chose. */
   readonly said?: readonly string[] | undefined;
-  /** A component, bar, or driver-tree node to put in the box as a chip. */
+  /** A component, chart selection or driver-tree node to put in the box as a chip. */
   readonly about?: About | undefined;
   /** Puts the keyboard in the box when it first shows, and each time this changes. */
   readonly focusOn?: string | undefined;
@@ -164,8 +164,39 @@ function attachmentFrom(about: About | undefined): AttachedSelection | undefined
   return "node" in about ? { kind: "node", node: about.node } : undefined;
 }
 
+function metroStarter(metro: NonNullable<BarSelection["metro"]>): string {
+  const gap = "index" in metro ? metro.index.score - 1 : metro.value - metro.average;
+  if (metro.markets === 1 || gap === 0) {
+    return "What explains this metro’s performance?";
+  }
+  return gap > 0
+    ? "Why is this metro above the mapped average?"
+    : "Why is this metro below the mapped average?";
+}
+
+// Only retract text we supplied. A person's edits belong to them even if they change the chip.
+function useSuggestedQuestion(editor: Editor) {
+  const starter = useRef<string | undefined>(undefined);
+  function retract() {
+    if (starter.current !== undefined && typedIn(editor.state.doc) === starter.current) {
+      editor.commands.clearContent();
+    }
+    starter.current = undefined;
+  }
+  function replace(about: About) {
+    retract();
+    if ("bar" in about && about.bar.metro !== undefined && typedIn(editor.state.doc) === "") {
+      starter.current = metroStarter(about.bar.metro);
+      editor.chain().focus("end").insertContent(starter.current).run();
+    } else {
+      editor.chain().focus("end").run();
+    }
+  }
+  return { retract, replace };
+}
+
 /**
- * Component mentions go in the editor; bar or driver-node data stays with the unsent question as
+ * Component mentions go in the editor; chart or driver-node data stays with the unsent question as
  * an attachment. A component asked about after a data selection leaves the chip intact, while a
  * new bar or node replaces the previous one.
  */
@@ -179,20 +210,22 @@ function useAbout(editor: Editor, about: About | undefined) {
       setSelection(next);
     }
   }
+  const suggestion = useSuggestedQuestion(editor);
   const last = useRef<About>(undefined);
   useEffect(() => {
     if (about === undefined || about === last.current) {
       return;
     }
     last.current = about;
-    const insert = editor.chain().focus("end");
     if ("component" in about) {
-      insert.insertContent(componentChip(about.component));
+      editor.chain().focus("end").insertContent(componentChip(about.component)).run();
+    } else {
+      suggestion.replace(about);
     }
-    insert.run();
     about.taken();
-  }, [editor, about]);
+  }, [editor, about, suggestion]);
   const clearSelection = (): void => {
+    suggestion.retract();
     setSelection(undefined);
   };
   return {

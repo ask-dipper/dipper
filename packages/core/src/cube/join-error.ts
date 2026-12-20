@@ -12,8 +12,9 @@ const MAX_SUGGESTIONS = 6;
 export interface JoinErrorMeta {
   readonly cubes: readonly {
     readonly name: string;
+    readonly meta?: { readonly date?: unknown } | undefined;
     readonly measures: readonly { readonly name: string }[];
-    readonly dimensions: readonly { readonly name: string }[];
+    readonly dimensions: readonly { readonly name: string; readonly type?: string }[];
     readonly segments?: readonly { readonly name: string }[];
   }[];
 }
@@ -42,6 +43,8 @@ export interface VisibleSets {
   readonly measures: ReadonlySet<string>;
   readonly dimensions: ReadonlySet<string>;
   readonly cubes: ReadonlySet<string>;
+  readonly timeDimensions?: ReadonlySet<string>;
+  readonly cubeDates?: ReadonlyMap<string, readonly string[]>;
 }
 
 interface FieldRole {
@@ -55,10 +58,26 @@ function isJoinPathError(error: unknown): boolean {
 }
 
 function visibleFromMeta(meta: JoinErrorMeta): VisibleSets {
+  const timeDimensions = new Set<string>();
+  const cubeDates = new Map<string, string[]>();
+  for (const cube of meta.cubes) {
+    const times = cube.dimensions.filter(({ type }) => type === "time").map(({ name }) => name);
+    for (const time of times) {
+      timeDimensions.add(time);
+    }
+    if (times.length === 0) {
+      continue;
+    }
+    const primary =
+      typeof cube.meta?.date === "string" ? `${cube.name}.${cube.meta.date}` : undefined;
+    cubeDates.set(cube.name, primary !== undefined && times.includes(primary) ? [primary] : times);
+  }
   return {
     measures: new Set(meta.cubes.flatMap((cube) => cube.measures.map(({ name }) => name))),
     dimensions: new Set(meta.cubes.flatMap((cube) => cube.dimensions.map(({ name }) => name))),
     cubes: new Set(meta.cubes.map(({ name }) => name)),
+    timeDimensions,
+    cubeDates,
   };
 }
 
@@ -205,8 +224,24 @@ function formatSharedList(names: readonly string[]): string {
   return `${names.slice(0, MAX_SUGGESTIONS).join(", ")}, and ${rest} more`;
 }
 
+function sharedCubeHint(
+  field: string,
+  pronoun: string,
+  sharedCubes: readonly string[],
+  visible: VisibleSets,
+): string {
+  if (visible.timeDimensions?.has(field) === true) {
+    const sharedDates = sharedCubes.flatMap((cube) => visible.cubeDates?.get(cube) ?? []);
+    if (sharedDates.length > 0) {
+      return `Split or filter ${pronoun} by a shared date dimension instead: ${formatSharedList(sharedDates)}.`;
+    }
+  }
+  return `Split or filter ${pronoun} by a shared dimension cube every fact joins (${listed(sharedCubes)}) instead.`;
+}
+
 function alternativesText(
   context: {
+    readonly field: string;
     readonly view: ViewReach | undefined;
     readonly sameView: boolean;
     readonly facts: ReadonlySet<string>;
@@ -215,7 +250,7 @@ function alternativesText(
   visible: VisibleSets,
   reach: JoinReach,
 ): string {
-  const { view, sameView, facts, pronoun } = context;
+  const { field, view, sameView, facts, pronoun } = context;
   if (view !== undefined && sameView) {
     const shared = sharedViewAlternatives(view, facts, visible);
     if (shared.length > 0) {
@@ -225,7 +260,7 @@ function alternativesText(
   const target = view !== undefined && sameView && facts.size <= 1 ? view.facts : facts;
   const sharedCubes = reach.sharedDimensionCubes(target).filter((cube) => visible.cubes.has(cube));
   if (sharedCubes.length > 0) {
-    return `Split or filter ${pronoun} by a shared dimension cube every fact joins (${listed(sharedCubes)}) instead.`;
+    return sharedCubeHint(field, pronoun, sharedCubes, visible);
   }
   return `Only fields from a shared dimension cube every fact joins (such as a calendar cube) can split ${pronoun}.`;
 }
@@ -294,7 +329,7 @@ function problemForField(check: CompatibilityCheck): string | undefined {
   const pronoun = incompatible.length === 1 ? "it" : "them";
   const reason = `${field} comes from ${sourceCube}, which ${missingList} ${doesNot} join.`;
   const hint = alternativesText(
-    { view: reach.views.get(fieldOwner), sameView, facts: allFacts, pronoun },
+    { field, view: reach.views.get(fieldOwner), sameView, facts: allFacts, pronoun },
     visible,
     reach,
   );

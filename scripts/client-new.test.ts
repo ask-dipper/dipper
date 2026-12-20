@@ -161,6 +161,19 @@ describe("makeClientRepo", () => {
     );
   });
 
+  it("includes a US metro reference cube with two population estimates", async () => {
+    await made();
+    const cube = await readFile(join(target, "model/cubes/geo.yml"), "utf8");
+    expect(cube).toContain("  - name: geo\n");
+    const codes = [...cube.matchAll(/\('(\d{5})',/g)].map((match) => match[1]);
+    expect(codes).toHaveLength(387);
+    expect(new Set(codes).size).toBe(codes.length);
+    const artwork = await readFile("packages/ui/src/client/components/kinds/us-metros.svg", "utf8");
+    expect([...artwork.matchAll(/id="m(\d{5})"/g)].map((m) => m[1])).toEqual(codes);
+    expect(cube).toContain("population_2020");
+    expect(cube).toContain("population_2024");
+  });
+
   it("starts with the coverage cube, so freshness shows once a load has run", async () => {
     await made();
     const cube = await readFile(join(target, "model/cubes/coverage.yml"), "utf8");

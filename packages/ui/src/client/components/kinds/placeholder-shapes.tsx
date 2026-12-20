@@ -2,6 +2,7 @@
 // Every shape is filled with the faintest hatch (sketch-hatch in styles.css), lists only the labels
 // the component names, and draws no axis values, so nothing on it could pass for a real number.
 import type { Component } from "@dipper/core/browser";
+import { StateOutlines } from "./metro-plot.tsx";
 import type { ReactNode } from "react";
 import { memberLabel } from "./placeholder-labels.ts";
 
@@ -186,6 +187,13 @@ export function PlaceholderChart({ component }: { component: PlaceholderComponen
   }
   if (type === "table") {
     return <Table wants={placeholder.wants ?? []} rows={names} />;
+  }
+  if (type === "map") {
+    return (
+      <svg viewBox="0 0 1000 630" className="h-full w-full" aria-hidden>
+        <StateOutlines />
+      </svg>
+    );
   }
   if (type === "sankey") {
     return (

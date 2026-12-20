@@ -62,7 +62,7 @@ const Joined = {
 };
 
 const HOW =
-  "The join is many rows of cube to one row of to, or one to one with relationship one_to_one, on matching columns of the two cubes. A single pair can come from a dbt relationships test when both cubes read dbt marts; otherwise name column and to_column. For a composite join, give every pair in columns. Cube checks that the joined key is unique unless dbt already tests the single joined column for uniqueness.";
+  "The join is many rows of cube to one row of to, or one to one with relationship one_to_one, on matching columns of the two cubes. A single pair can come from a dbt relationships test when both cubes read dbt marts; otherwise name column and to_column. For a US metro CBSA column use to: geo and to_column: metro_code. If absent, preview checks the built-in US metro cube and add installs it alongside the join. Never join a ZIP directly to this code. For a composite join, give every pair in columns. Cube checks that the joined key is unique unless dbt already tests the single joined column for uniqueness.";
 
 const preview: Command = defineCommand({
   name: "cube.join.preview",

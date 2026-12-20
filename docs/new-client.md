@@ -19,7 +19,7 @@ pnpm client:new ../clients/<client> --warehouse ducklake --timezone America/Los_
 ```
 
 Pick an `--offset` that no other client's stack on this machine uses. The repo starts with no
-source, mart, or cube of its own, only the coverage cube and the calendar cube
+source, mart, or cube of its own, only the coverage, calendar, and US metro reference cubes
 ([client-zero.md](../concept/client-zero.md#a-new-client)).
 
 For Snowflake, use `--warehouse snowflake`. Set up a dedicated read-only Cube user and role.

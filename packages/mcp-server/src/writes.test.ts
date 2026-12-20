@@ -125,6 +125,32 @@ describe("permission-aware command discovery", () => {
     );
     expect(await toolNames(READS_ONLY)).toEqual(ALL_TOOLS);
   });
+
+  it("offers developer commands to a developer with the developer profile and downgrades non-developers", async () => {
+    const groups = { command: "command.list", input: {} };
+    const devGroups = JSON.stringify(
+      await callTool("/mcp?as=dev@acme.com&profile=developer", "run_read_command", groups),
+    );
+    expect(devGroups).toContain('"group":"warehouse"');
+    expect(devGroups).toContain('"group":"lineage"');
+    expect(devGroups).toContain('"group":"routine"');
+
+    const samGroups = JSON.stringify(
+      await callTool("/mcp?as=sam@acme.com&profile=developer", "run_read_command", groups),
+    );
+    expect(samGroups).not.toContain('"group":"warehouse"');
+    expect(samGroups).not.toContain('"group":"lineage"');
+    expect(samGroups).not.toContain('"group":"routine"');
+
+    expect(
+      await callTool("/mcp?as=sam@acme.com&profile=developer", "run_read_command", {
+        command: "routine.list",
+        input: {},
+      }),
+    ).toMatchObject(
+      toolError("unknown_command: The MCP server has no command named routine.list."),
+    );
+  });
 });
 
 describe("the MCP tools that change things", () => {

@@ -28,11 +28,35 @@ const Point = Type.Object(
   { additionalProperties: false },
 );
 
-/** Published chart selection. The existing bar envelope also carries a line's date bucket. */
+const market = {
+  name: Name,
+  value: Type.Number(),
+  markets: Type.Integer({ minimum: 1 }),
+};
+const Metro = Type.Union([
+  Type.Object({ ...market, average: Type.Number() }, { additionalProperties: false }),
+  Type.Object(
+    {
+      ...market,
+      index: Type.Object(
+        {
+          population: Name,
+          residents: Type.Number({ exclusiveMinimum: 0 }),
+          score: Type.Number({ minimum: 0 }),
+        },
+        { additionalProperties: false },
+      ),
+    },
+    { additionalProperties: false },
+  ),
+]);
+
+/** Published chart selection. Bars, dated line points and metros share the same envelope. */
 export const BarSelection = Type.Object(
   {
     derivedPeriod: Type.Optional(Type.Union([Type.Literal("current"), Type.Literal("comparison")])),
     point: Type.Optional(Point),
+    metro: Type.Optional(Metro),
     label: Type.String({ minLength: 1, maxLength: 2000 }),
     app: Name,
     component: Name,
