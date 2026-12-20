@@ -83,7 +83,7 @@ const LEFT =
 const LIT =
   "group-hover:bg-brand group-focus-visible:bg-brand group-data-[dragging]:bg-brand motion-reduce:transition-none";
 const LINE = `absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-transparent transition-colors ${LIT}`;
-const PILL = `absolute top-1/2 left-1/2 h-10 w-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-line-strong transition-colors ${LIT}`;
+const PILL = `absolute top-1/2 left-1/2 h-10 w-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-transparent transition-colors ${LIT}`;
 
 const TOP =
   "group absolute inset-x-3 -top-[7px] z-10 h-[10px] cursor-row-resize touch-none outline-none select-none";
