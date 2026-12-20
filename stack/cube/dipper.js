@@ -126,10 +126,11 @@ function modelEdges(files, yaml) {
     graph.get(a).add(b);
   };
   for (const [file, content] of files) {
-    if (!/\.ya?ml$/u.test(file) || !/joins|join_path|extends|\}\.dipper_/u.test(content)) {
+    if (!/\.ya?ml$/u.test(file) || !/joins|join_path|extends|dipper_/iu.test(content)) {
       continue;
     }
-    for (const [, owner] of content.matchAll(/\{(\w+)\}\.dipper_/gu)) {
+    // Double-quoted YAML scalars escape the SQL identifier's quotes.
+    for (const [, owner] of content.matchAll(/\{(\w+)\}\s*\.\s*(?:\\?")?dipper_/giu)) {
       pinned.add(owner);
     }
     const doc = yaml.parseDocument(content);

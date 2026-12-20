@@ -175,6 +175,31 @@ it("does not reroute order geography through a customer's state", async () => {
   );
 });
 
+it("keeps a quoted lookup column used by another cube's join", async () => {
+  const context = await contextFor(config, "dev@acme.com", { name: "cli" });
+  const file = "model/cubes/regions.yml";
+  const text = `cubes:
+  - name: regions
+    sql: "SELECT 'AK' AS code"
+    dimensions:
+      - {name: code, type: string, sql: code, primary_key: true, public: true}
+    joins:
+      - name: orders
+        relationship: one_to_many
+        sql: '{CUBE}.code = {orders}."DIPPER_STATE_CODE"'
+    access_policy:
+      - group: everyone
+        member_level: { includes: "*" }
+`;
+  await withCubeDraft(context, { file, text }, async (connection) => {
+    const query = { measures: ["orders.count"], dimensions: ["regions.code"] };
+    const sql = await plannedSql(connection, query);
+    expect(sql.includes("dipper_candidates")).toBe(true);
+    const { rows } = await loadQuery(connection, requestFor(context, query));
+    expect(rows.some((row) => row["regions.code"] === "AK")).toBe(true);
+  });
+});
+
 it("preserves the direct state edge for multi-fact views", async () => {
   const context = await contextFor(config, "dev@acme.com", { name: "cli" });
   const text = `${secondPath}
