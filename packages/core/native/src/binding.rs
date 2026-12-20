@@ -95,7 +95,7 @@ impl Task for Read {
                 .into_iter()
                 .map(|values| match values {
                     Values::Numbers(numbers) => Either::A(numbers.into()),
-                    Values::Text(text) => Either::B(text),
+                    Values::Json(json) => Either::B(json),
                 })
                 .collect(),
         }))

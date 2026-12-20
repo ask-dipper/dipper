@@ -124,6 +124,7 @@ fn render(input: &[u8], columns: &[Column], period: Option<&str>) -> Option<Page
                 Cell::Null if column.zero => chunk.push('0'),
                 Cell::Null => (),
                 cell if column.numeric => chunk.push_str(number.format_finite(cell.number()?)),
+                Cell::Boolean(value) => chunk.push_str(if *value { "true" } else { "false" }),
                 Cell::Text(text) => field(&mut chunk, text),
                 Cell::Number(_) => return None,
             }
@@ -160,10 +161,10 @@ fn field(out: &mut String, text: &str) {
 }
 
 // One Node-API value per column. All Cube numbers must be finite, so NaN is
-// unambiguous as a null. Text travels as a single JSON array, including its nulls.
+// unambiguous as a null. Text and booleans travel as JSON arrays with nulls.
 pub enum Values {
     Numbers(Vec<f64>),
-    Text(String),
+    Json(String),
 }
 
 pub struct Batch {
@@ -197,7 +198,7 @@ fn read_columns(input: &[u8], columns: &[Column]) -> Option<Batch> {
                 // A missing field is null in every row. Serde encodes () as JSON null.
                 None => serde_json::to_string(&vec![(); reply.data.count]),
             };
-            fields.push(Values::Text(text.ok()?));
+            fields.push(Values::Json(text.ok()?));
         }
     }
     Some(Batch {

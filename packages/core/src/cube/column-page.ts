@@ -11,7 +11,7 @@ import {
 } from "./native-reader.ts";
 import type { CubeQuery, QueryResult } from "./schema.ts";
 
-type Series = Float64Array | (string | null)[];
+type Series = Float64Array | (string | boolean | null)[];
 type Columns = QueryResult["columns"];
 
 export interface ColumnBatch {
@@ -48,50 +48,54 @@ const table = Compile(
   }),
 );
 const text = Compile(Type.Array(Type.Union([Type.String(), Type.Null()])));
+const booleans = Compile(Type.Array(Type.Union([Type.Boolean(), Type.String(), Type.Null()])));
 
-function seriesOf(number: boolean, raw: unknown): Series | undefined {
-  if (number) {
+function seriesOf(type: Columns[number]["type"], raw: unknown): Series | undefined {
+  if (type === "number") {
     return raw instanceof Float64Array ? raw : undefined;
   }
   if (typeof raw !== "string") {
     return undefined;
   }
   const values: unknown = JSON.parse(raw);
-  return text.Check(values) ? values : undefined;
+  const schema = type === "boolean" ? booleans : text;
+  return schema.Check(values) ? values : undefined;
 }
 
 /** Check every column and its length before handing the page to the caller. */
-function batchOf(columns: Columns, count: number, raw: unknown[]): ColumnBatch | undefined {
+function batchOf(columns: Columns, count: number, raw: unknown[]): SqlPage["rows"] | undefined {
   if (raw.length !== columns.length) {
     return undefined;
   }
   const fields = new Map<string, Series>();
+  let needsCast = false;
   for (const [i, column] of columns.entries()) {
-    const values = seriesOf(column.type === "number", raw[i]);
+    const values = seriesOf(column.type, raw[i]);
     if (values?.length !== count) {
       return undefined;
     }
+    // A text "false" needs DuckDB's normal row cast. A boolean vector would
+    // otherwise treat it as truthy. Keep the original values for other readers.
+    if (column.type === "boolean" && values.some((value) => typeof value === "string")) {
+      needsCast = true;
+    }
     fields.set(column.name, values);
   }
-  return { length: count, fields };
+  const batch = { length: count, fields };
+  return needsCast ? unpack([], batch) : batch;
 }
 
-/** Booleans can arrive as strings that DuckDB needs to cast through its row appender. */
 export function columnReader(
   columns: Columns | undefined,
   total?: number,
 ): DirectPage<CountedPage> | undefined {
-  if (
-    columns === undefined ||
-    columns.length === 0 ||
-    columns.some(({ type }) => type === "boolean")
-  ) {
+  if (columns === undefined || columns.length === 0) {
     return undefined;
   }
   // A text column needs JS strings as well as a DuckDB write per value. Keep the
-  // ordinary reader when fewer than a third of the columns can cross as doubles.
-  const numeric = columns.filter(({ type }) => type === "number").length;
-  if (numeric * 3 < columns.length) {
+  // ordinary reader when fewer than a third are numbers or booleans.
+  const fixed = columns.filter(({ type }) => type === "number" || type === "boolean").length;
+  if (fixed * 3 < columns.length) {
     return undefined;
   }
   const addon = nativeReader(columns);
@@ -129,7 +133,7 @@ export function columnReader(
 }
 
 /** Only finite numbers are valid in Cube. Rust uses NaN for a missing number. */
-export function cellAt(values: Series, i: number): string | number | null {
+export function cellAt(values: Series, i: number): string | number | boolean | null {
   const value = values[i];
   return value === undefined || Number.isNaN(value) ? null : value;
 }
@@ -141,16 +145,21 @@ export function appendTo(rows: QueryResult["rows"], page: SqlPage): void {
     }
     return;
   }
+  unpack(rows, page.rows);
+}
+
+function unpack(rows: QueryResult["rows"], batch: ColumnBatch) {
   // Unpack the map entries once per column instead of once per cell.
-  const entries = Array.from(page.rows.fields, ([name, values]) => ({ name, values }));
+  const entries = Array.from(batch.fields, ([name, values]) => ({ name, values }));
   const empty = Object.fromEntries<null>(entries.map(({ name }) => [name, null]));
-  for (let i = 0; i < page.rows.length; i += 1) {
+  for (let i = 0; i < batch.length; i += 1) {
     const row: QueryResult["rows"][number] = { ...empty };
     for (const { name, values } of entries) {
       row[name] = cellAt(values, i);
     }
     rows.push(row);
   }
+  return rows;
 }
 
 // Inspecting a reply and rebuilding named rows costs more than the ordinary

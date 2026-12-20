@@ -134,7 +134,7 @@ fn sql_reads_nulls_unmodified_and_keeps_text_as_data() {
     ]}"#;
     let batch = read_columns(input.as_bytes(), &columns()).unwrap();
     assert_eq!(batch.count, 2);
-    let [Values::Text(sku), Values::Numbers(sum), Values::Numbers(avg)] = &batch.fields[..] else {
+    let [Values::Json(sku), Values::Numbers(sum), Values::Numbers(avg)] = &batch.fields[..] else {
         panic!("wrong column order")
     };
     assert_eq!(sku, r#"["=A1,\"🌙\"\n",null]"#);
@@ -197,7 +197,7 @@ fn missing_text_is_null_for_every_row_and_empty_pages_still_have_columns() {
     for (rows, expected) in [("[]", "[]"), ("[{},{}]", "[null,null]")] {
         let input = format!(r#"{{"annotation":{{}},"data":{rows}}}"#);
         let page = read_columns(input.as_bytes(), &columns()).unwrap();
-        let [Values::Text(sku), Values::Numbers(sum), Values::Numbers(avg)] = &page.fields[..]
+        let [Values::Json(sku), Values::Numbers(sum), Values::Numbers(avg)] = &page.fields[..]
         else {
             panic!("wrong column order")
         };
@@ -258,4 +258,24 @@ fn reports_rollup_use_on_both_paths_without_reading_it_from_the_rows() {
         br#"{"annotation":{},"data":[],"usedPreAggregations":{},"usedPreAggregations":{"x":1}}"#;
     assert!(render(repeated, &columns(), None).is_none());
     assert!(read_columns(repeated, &columns()).is_none());
+}
+
+#[test]
+fn boolean_dimensions_keep_false_null_and_literal_text_distinct() {
+    let input = br#"{"annotation":{},"data":[
+        {"sku":false,"sum":"3"},
+        {"sku":null,"sum":"2"},
+        {"sku":true,"sum":"1"},
+        {"sku":"=false","sum":null}
+    ]}"#;
+    let page = render(input, &columns(), None).unwrap();
+    assert_eq!(
+        page.chunks.concat(),
+        "false,3,\r\n,2,\r\ntrue,1,\r\n'=false,0,\r\n"
+    );
+    let batch = read_columns(input, &columns()).unwrap();
+    let Values::Json(values) = &batch.fields[0] else {
+        panic!("expected the original non-numeric values");
+    };
+    assert_eq!(values, r#"[false,null,true,"=false"]"#);
 }
