@@ -1,17 +1,15 @@
-import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
+import { makeAcmeRepo } from "../../../../scripts/acme-repo.ts";
 import type { Weekday } from "../dates/calendar.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { validateApps } from "./validate.ts";
 
-const copyAcme = fileURLToPath(new URL("../../../../scripts/acme-repo.ts", import.meta.url));
 const GROUPS = ["everyone", "pii", "lake", "finance", "marketing"];
 let fake: FakeCube;
 
@@ -123,7 +121,7 @@ describe("validateApps", () => {
     const home = await mkdtemp(join(tmpdir(), "dipper-validate-acme-"));
     const fixtureRepo = join(home, "repo");
     try {
-      execFileSync("node", [copyAcme, fixtureRepo]);
+      await makeAcmeRepo(fixtureRepo);
       fake.members.set("everyone", await fixtureEveryoneMembers(fixtureRepo));
       expect(
         await validateApps({
