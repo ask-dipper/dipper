@@ -124,6 +124,59 @@ describe("an app's revoked connection", () => {
     expect(await reads(started, laptop.token)).toBeUndefined();
   });
 
+  it("leaves the other device connected when the app revokes twice or its spent token is sent again", async () => {
+    const started = await startWithApp();
+    const laptop = await connect(started);
+    const desktop = await connectAgain(started, laptop.cookie);
+    const phone = await connectAgain(started, laptop.cookie);
+
+    expect((await revokeToken(started, laptop.refresh)).status).toBe(200);
+    expect((await revokeToken(started, laptop.refresh)).status).toBe(200);
+    later(60);
+    const rotated = await refreshed(started, phone.refresh);
+    later(60);
+    expect((await refreshToken(started, phone.refresh)).status).toBe(400);
+    expect(await reads(started, rotated.token)).toBeUndefined();
+
+    expect(await reads(started, desktop.token)).toEqual(SAM);
+    const next = await refreshed(started, desktop.refresh);
+    expect(await reads(started, next.token)).toEqual(SAM);
+  });
+
+  it("refuses a retried refresh once the connection is revoked", async () => {
+    const started = await startWithApp();
+    const first = await connect(started);
+    const second = await refreshed(started, first.refresh);
+    await revokeToken(started, second.refresh);
+
+    const retry = await refreshToken(started, first.refresh);
+    expect(retry.status).toBe(400);
+    expect(JSON.parse(retry.body)).toMatchObject({ error: "invalid_grant" });
+  });
+
+  it("takes the token with the Bearer scheme in front, as Better Auth does", async () => {
+    const started = await startWithApp();
+    const { token, refresh } = await connect(started);
+    expect((await revokeToken(started, `Bearer ${refresh}`)).status).toBe(200);
+    expect(await reads(started, token)).toBeUndefined();
+    expect((await refreshToken(started, refresh)).status).toBe(400);
+  });
+
+  it("stands when another app sends its refresh token, or the app calls it an access token", async () => {
+    const started = await startWithApp();
+    const { token, refresh } = await connect(started);
+    await revokeToken(started, refresh, OTHER_APP);
+    const hinted = new URLSearchParams({
+      token: refresh,
+      client_id: CLIENT_ID,
+      token_type_hint: "access_token",
+    });
+    await call(started.port, "/api/auth/oauth2/revoke", hinted.toString());
+
+    expect(await reads(started, token)).toEqual(SAM);
+    expect(await reads(started, (await refreshed(started, refresh)).token)).toEqual(SAM);
+  });
+
   it("isn't revived when the person connects the app again, with or without a new consent", async () => {
     const started = await startWithApp();
     const old = await connect(started);

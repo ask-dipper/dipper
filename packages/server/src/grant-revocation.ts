@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import type { OAuthProviderExtension } from "@better-auth/oauth-provider";
 import type { AuthContext, BetterAuthOptions, BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
+import { stripAccessTokenAuthorizationScheme } from "better-auth/oauth2";
 import Type from "typebox";
 import { Value } from "typebox/value";
 
@@ -28,6 +29,7 @@ type Adapter = Pick<AuthContext["adapter"], "findOne" | "count" | "create" | "de
 
 const RefreshRow = Type.Object({
   authorizationCodeId: Type.String({ minLength: 1 }),
+  clientId: Type.String(),
   revoked: Type.Optional(Type.Unknown()),
   rotationReplayExpiresAt: Type.Optional(Type.Unknown()),
 });
@@ -35,11 +37,12 @@ const RefreshRow = Type.Object({
 interface Held {
   /** The connection the refresh token belongs to. */
   readonly grant: string;
-  /**
-   * Whether the token was already traded or revoked, and the half minute in which Better Auth
-   * answers a retry of that trade is over. Better Auth then takes it for stolen.
-   */
-  readonly spent: boolean;
+  /** The app the connection is with. */
+  readonly clientId: string;
+  /** Whether the token was already traded for a new one, or revoked. */
+  readonly used: boolean;
+  /** Whether Better Auth still answers a retry of that trade, for half a minute after it. */
+  readonly retrying: boolean;
 }
 
 /** What Better Auth still has of a refresh token. */
@@ -52,9 +55,12 @@ async function refreshTokenHeld(adapter: Adapter, token: string): Promise<Held |
     return undefined;
   }
   const retryUntil = row.rotationReplayExpiresAt;
-  const retrying = retryUntil instanceof Date && retryUntil.getTime() >= Date.now();
-  const spent = row.revoked !== null && row.revoked !== undefined && !retrying;
-  return { grant: row.authorizationCodeId, spent };
+  return {
+    grant: row.authorizationCodeId,
+    clientId: row.clientId,
+    used: row.revoked !== null && row.revoked !== undefined,
+    retrying: retryUntil instanceof Date && retryUntil.getTime() >= Date.now(),
+  };
 }
 
 async function isRevoked(adapter: Adapter, grant: string): Promise<boolean> {
@@ -68,12 +74,24 @@ async function revoke(adapter: Adapter, grant: string): Promise<void> {
     model: REVOKED,
     where: [{ field: "revokedAt", operator: "lt", value: new Date(now - KEEP_MS) }],
   });
-  if (!(await isRevoked(adapter, grant))) {
+  if (await isRevoked(adapter, grant)) {
+    return;
+  }
+  try {
     await adapter.create({ model: REVOKED, data: { grant, revokedAt: new Date(now) } });
+  } catch (error) {
+    // Another request listed it between the check and the write.
+    if (!(await isRevoked(adapter, grant))) {
+      throw error;
+    }
   }
 }
 
-const Revocation = Type.Object({ token: Type.String({ minLength: 1 }) });
+const Revocation = Type.Object({
+  token: Type.String({ minLength: 1 }),
+  token_type_hint: Type.Optional(Type.String()),
+  client_id: Type.Optional(Type.String()),
+});
 const Refresh = Type.Object({
   grant_type: Type.Literal("refresh_token"),
   refresh_token: Type.String(),
@@ -83,23 +101,55 @@ const TokenRequest = Type.Union([
   Refresh,
 ]);
 
-/** The refresh token a request to this route hands over, to give up or, if spent, to misuse. */
-function refreshTokenSent(path: string | undefined, body: unknown): [string, "any" | "spent"] | [] {
-  if (path === "/oauth2/revoke" && Value.Check(Revocation, body)) {
-    return [body.token, "any"];
+const refused = (): APIError =>
+  new APIError("BAD_REQUEST", {
+    error: "invalid_grant",
+    error_description: "invalid refresh token",
+  });
+
+/**
+ * An app gives up a refresh token. Whoever holds the token holds the connection, so list the
+ * connection before Better Auth revokes the token: a refresh that is under way then can't leave
+ * a working token behind. Returns whether the token was used before, when Better Auth would end
+ * every connection the person has with the app, not this one alone.
+ */
+async function giveUp(adapter: Adapter, body: unknown): Promise<boolean> {
+  if (!Value.Check(Revocation, body) || body.token_type_hint === "access_token") {
+    return false;
   }
-  if (path === "/oauth2/token" && Value.Check(Refresh, body)) {
-    return [body.refresh_token, "spent"];
+  const held = await refreshTokenHeld(adapter, stripAccessTokenAuthorizationScheme(body.token));
+  // Better Auth revokes nothing for another app, or for one that doesn't name itself here.
+  if (held === undefined || (body.client_id !== undefined && body.client_id !== held.clientId)) {
+    return false;
   }
-  return [];
+  await revoke(adapter, held.grant);
+  return held.used;
 }
 
 /**
- * Keeps the list of revoked connections. Whoever sends a refresh token to the revocation route
- * holds the connection, so list it before Better Auth answers: a refresh that is under way then
- * can't leave a working token behind. A spent refresh token sent for a new one ends its
- * connection too, as Better Auth already ends the refresh tokens.
+ * An app trades a refresh token for new tokens. Refuses a revoked connection, before Better Auth
+ * can answer a retry with the tokens it gave out last. A used token, past its retry, is taken for
+ * stolen: end its connection, and leave the person's other connections with the app standing,
+ * which Better Auth would end too.
  */
+async function checkRefresh(adapter: Adapter, body: unknown): Promise<void> {
+  if (!Value.Check(Refresh, body)) {
+    return;
+  }
+  const held = await refreshTokenHeld(adapter, body.refresh_token);
+  if (held === undefined) {
+    return;
+  }
+  if (await isRevoked(adapter, held.grant)) {
+    throw refused();
+  }
+  if (held.used && !held.retrying) {
+    await revoke(adapter, held.grant);
+    throw refused();
+  }
+}
+
+/** Keeps the list of revoked connections, ahead of Better Auth's revocation and token routes. */
 export function grantRevocation(): BetterAuthPlugin {
   return {
     id: "dipper-grant-revocation",
@@ -114,17 +164,17 @@ export function grantRevocation(): BetterAuthPlugin {
     hooks: {
       before: [
         {
-          matcher: (context) => refreshTokenSent(context.path, context.body).length > 0,
+          matcher: (context) => context.path === "/oauth2/revoke",
           handler: createAuthMiddleware(async (context) => {
-            const [token, when] = refreshTokenSent(context.path, context.body);
-            if (token === undefined) {
-              return;
-            }
-            const { adapter } = context.context;
-            const held = await refreshTokenHeld(adapter, token);
-            if (held !== undefined && (when === "any" || held.spent)) {
-              await revoke(adapter, held.grant);
-            }
+            const usedBefore = await giveUp(context.context.adapter, context.body);
+            // Revoking twice succeeds, as RFC 7009 has it.
+            return usedBefore ? context.json({}) : undefined;
+          }),
+        },
+        {
+          matcher: (context) => context.path === "/oauth2/token",
+          handler: createAuthMiddleware(async (context) => {
+            await checkRefresh(context.context.adapter, context.body);
           }),
         },
       ],
@@ -153,11 +203,9 @@ export const grantClaim: OAuthProviderExtension = {
         return {};
       }
       const { grant } = held;
+      // Again, for a connection revoked since the route's check.
       if (await isRevoked(adapter, grant)) {
-        throw new APIError("BAD_REQUEST", {
-          error: "invalid_grant",
-          error_description: "invalid refresh token",
-        });
+        throw refused();
       }
       return { grant };
     },
