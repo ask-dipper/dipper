@@ -1,6 +1,6 @@
 // export.app and view.screenshot end to end: the web server draws the fixture app over the local
 // Cube, and Chromium captures it once the page marks itself ready.
-import { cp, mkdir, mkdtemp, mkdtempDisposable, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, mkdtempDisposable, rm } from "node:fs/promises";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +17,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { portOf } from "../test/http-harness.ts";
+import { copyRepoSnapshot } from "../test/repo-copy.ts";
 import { fakeSignIn } from "../test/sign-in-harness.ts";
 import { startServer } from "./server.ts";
 
@@ -25,12 +26,8 @@ const settings = readTestStack();
 async function isolatedDirs(root: string): Promise<{ dataDir: string; repoDir: string }> {
   const dataDir = join(root, "data");
   const repoDir = join(root, "repo");
-  const gitDir = join(settings.repoDir, ".git");
   await mkdir(dataDir, { recursive: true });
-  await cp(settings.repoDir, repoDir, {
-    recursive: true,
-    filter: (source) => source !== gitDir,
-  });
+  await copyRepoSnapshot(settings.repoDir, repoDir);
   return { dataDir, repoDir };
 }
 

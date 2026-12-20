@@ -3,10 +3,9 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readTestStack, toolEnv } from "@dipper/core";
-import { closeServers, startTestServer } from "@dipper/server/testing";
+import { closeServers, copyRepoSnapshot, startTestServer } from "@dipper/server/testing";
 import { expect, onTestFinished, test } from "bun:test";
 import { chromium, type Page } from "playwright";
-import { copyRepoSnapshot } from "./test/browser-repo.ts";
 
 function button(page: Page, name: string) {
   return page.getByRole("button", { name, exact: true });

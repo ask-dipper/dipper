@@ -6,9 +6,13 @@ import { afterEach, onTestFinished } from "bun:test";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
 import { readTestStack, toolEnv } from "@dipper/core";
-import { closeServers, fakeSignIn, startTestServer } from "@dipper/server/testing";
+import {
+  closeServers,
+  copyRepoSnapshot,
+  fakeSignIn,
+  startTestServer,
+} from "@dipper/server/testing";
 import { destinationOf, watchRequestFailures } from "./browser-network.ts";
-import { copyRepoSnapshot } from "./browser-repo.ts";
 
 // One test can open several sessions. Stop all clients before closeServers tears down
 // their shared connections, and before onTestFinished removes the temporary folders.
@@ -99,7 +103,7 @@ async function createAgent(
 export async function copyAcmeRepo(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "dipper-browser-repo-"));
   onTestFinished(async () => rm(dir, { recursive: true, force: true }));
-  await copyRepoSnapshot(readTestStack().repoDir, dir, { includeGit: true });
+  await copyRepoSnapshot(readTestStack().repoDir, dir);
   return dir;
 }
 
