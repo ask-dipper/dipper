@@ -23,6 +23,17 @@ it("a retry drops only the unfinished text and keeps working until the new answe
   expect(resumed.live).toEqual([saved, { kind: "text", text: "There were three." }]);
 });
 
+it("withdrawing text removes the partial without clearing a retry that Pi announced first", () => {
+  const view = { ...EMPTY_VIEW, running: true, live: [{ kind: "text" as const, text: "Partial" }] };
+  const withdraw = { type: "event", event: { type: "text_replace", text: "" } } as const;
+  expect(chatReducer(view, withdraw).live).toEqual([]);
+  const retry = chatReducer(view, {
+    type: "event",
+    event: { type: "retry", message: "terminated", attempt: 1 },
+  });
+  expect(chatReducer(retry, withdraw)).toEqual(retry);
+});
+
 it("a retry replaces the thinking line without showing the provider's own words", () => {
   const retry = chatReducer(EMPTY_VIEW, {
     type: "event",

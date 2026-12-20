@@ -54,7 +54,8 @@ function historyOf(
       }
       const text = stripRoutineSummary(messageText(message.content));
       const calls = message.content.flatMap((block) => {
-        if (block.type !== "toolCall") {
+        // Stop commits the partial reply, but its pending tools were never dispatched.
+        if (block.type !== "toolCall" || message.stopReason === "aborted") {
           return [];
         }
         const called = calledOf(block);

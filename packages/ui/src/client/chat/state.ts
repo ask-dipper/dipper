@@ -232,7 +232,7 @@ function liveAfter(view: ChatView, event: StreamEvent): readonly Segment[] {
     return addText(live, event.delta, false);
   }
   if (event.type === "text_replace") {
-    return addText(live, event.text, true);
+    return event.text === "" ? withoutPartial(live) : addText(live, event.text, true);
   }
   if (event.type === "text_saved") {
     return saveText(view, event.entryId);
@@ -264,7 +264,8 @@ function runAfter(event: StreamEvent): Partial<ChatView> {
   if (event.type === "run_start") {
     return { running: true, problem: undefined, retrying: undefined, stopped: undefined };
   }
-  if (WORKING.has(event.type)) {
+  // Pi announces a retry before it closes the failed message. Its withdrawal isn't new work.
+  if (WORKING.has(event.type) && !(event.type === "text_replace" && event.text === "")) {
     return { running: true, retrying: undefined };
   }
   if (event.type === "retry") {

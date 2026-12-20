@@ -94,8 +94,10 @@ export function fromSnapshot(snapshot: SnapshotEvent, streamed: Streamed): Agent
     return [];
   }
   const ended = snapshot.entries.at(-1);
-  const text = answerText(ended);
-  return ended === undefined || text === "" ? [] : finishText(ended, text, streamed);
+  if (ended === undefined || streamed.saved !== undefined) {
+    return [];
+  }
+  return finishText(ended, answerText(ended), streamed);
 }
 
 /** The text events of one Pi event. */
@@ -118,12 +120,8 @@ export function textEvents(event: PiEvent, streamed: Streamed): AgentEvent[] {
     return unsent(streamed, stripStreamingRoutineSummary(streamed.blocks.join("")));
   }
   if (event.type === "message_end") {
-    const message = event.entry.model?.[0];
-    if (message?.role === "assistant" && message.stopReason === "error") {
-      streamed.sent = "";
-      streamed.blocks = [];
-      return [];
-    }
+    // An error has no answer. Withdraw any partial even if Pi compacts instead of retrying.
+    streamed.blocks = [];
     return finishText(event.entry, answerText(event.entry), streamed);
   }
   return [];

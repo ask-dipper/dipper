@@ -61,6 +61,92 @@ it("retries an interrupted tool call without showing an error, a duplicate answe
   expect(history?.at(-1)).toMatchObject({ text: "Six orders." });
 });
 
+it("withdraws a partial reply when the model recovers by compacting instead of retrying", async () => {
+  const { agent } = await testAgent({
+    repoDir,
+    apiUrl: cube.cube.apiUrl,
+    tokensPerSecond: 100,
+    responses: [
+      fauxAssistantMessage("Ready."),
+      fauxAssistantMessage("An unfinished answer about last month's sales.".repeat(3), {
+        stopReason: "error",
+        errorMessage: "Input exceeds the context window.",
+      }),
+      fauxAssistantMessage("Sales summary."),
+      fauxAssistantMessage("Six."),
+    ],
+  });
+  try {
+    const { id } = await agent.create(email);
+    await agent.send(email, id, { text: "Let's discuss sales." });
+    await agent.idle(email, id);
+    const events: AgentEvent[] = [];
+    const done = Promise.withResolvers<undefined>();
+    const leave = await agent.watch(email, id, (event) => {
+      events.push(event);
+      if (event.type === "run_end") {
+        done.resolve(undefined);
+      }
+    });
+    // Keep enough recent context for Pi to compact the previous exchange.
+    await agent.send(email, id, { text: "orders: ".repeat(10_000) });
+    await done.promise;
+    await leave();
+    expect(events.some((event) => event.type === "retry" || event.type === "error")).toBe(false);
+    const text = events.filter((event) => event.type === "text" || event.type === "text_replace");
+    expect(text[0]?.type).toBe("text");
+    expect(text.slice(-2)).toEqual([
+      { type: "text_replace", text: "" },
+      { type: "text", delta: "Six." },
+    ]);
+  } finally {
+    await agent.close();
+  }
+});
+
+it("Stop keeps completed steps but not an undispatched call in the committed partial", async () => {
+  const { agent } = await testAgent({
+    repoDir,
+    apiUrl: cube.cube.apiUrl,
+    tokensPerSecond: 100,
+    responses: [
+      fauxAssistantMessage(
+        fauxToolCall("query_run", { measures: ["orders.count"] }, { id: "ran" }),
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage(
+        [
+          fauxToolCall("query_run", {}, { id: "pending" }),
+          { type: "text", text: "Checking the next month. ".repeat(60) },
+        ],
+        { stopReason: "toolUse" },
+      ),
+    ],
+  });
+  try {
+    const { id } = await agent.create(email);
+    const writing = Promise.withResolvers<undefined>();
+    const leave = await agent.watch(email, id, (event) => {
+      // Text follows the tool block, so seeing it means the partial includes the call.
+      if (event.type === "text") {
+        writing.resolve(undefined);
+      }
+    });
+    await agent.send(email, id, { text: "Check order counts." });
+    await writing.promise;
+    await agent.abort(email, id);
+    await agent.idle(email, id);
+    await leave();
+    const history = (await agent.get(email, id))?.history ?? [];
+    expect(history.filter((item) => item.type === "tool").map((item) => item.callId)).toEqual([
+      "ran",
+    ]);
+    expect(history.at(-1)).toMatchObject({ type: "agent" });
+  } finally {
+    await agent.close();
+  }
+});
+
 it("shows a final model failure once, before the run ends", async () => {
   const { events } = await chat([
     fauxAssistantMessage("", { stopReason: "error", errorMessage: "Model not available." }),
