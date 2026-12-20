@@ -26,13 +26,40 @@ bespoke tools. Keep standard reports as dashboards (`guide.get` with name
    Wrap independent data cards in error boundaries so one failed read never
    blanks the screen.
 5. **Create or edit, then inspect the screenshot.** Use `app.custom.create` for
-   a new private draft and `app.custom.edit` to iterate. Inspect the fresh draft
-   screenshot returned with each write (or call `view.screenshot` with
-   `draft: true`). Run the review checklist below and fix visible issues before
-   finishing.
+   a new private draft and `app.custom.edit` to iterate. In Dipper chat, inspect
+   the fresh draft screenshot returned with each write (or call
+   `view.screenshot` with `draft: true`), run the review checklist below and fix
+   visible issues before finishing. An external assistant gets no picture and
+   has no `view.screenshot`: share the draft's link, ask the person for a
+   screenshot if the layout matters, and say that no visual review happened.
+   Never claim a visual check without a picture.
 6. **Check before publishing.** Run `app.custom.check` with `draft: true`.
    Summarize new capabilities, table schema changes, and check results, then
    publish with `app.publish` and the reviewed version only when asked.
+
+## Capabilities, files and the SDK
+
+Declare in `capabilities` only what the app needs, and nothing else:
+
+- **Datasets and Cube query members** the app reads.
+- **Personal preferences**, read and written with `dipper.preferences`.
+- **Shared operational tables**, one `tables/<name>.yaml` each. Key them by stable
+  entity IDs (such as `customer_key`) and never duplicate governed tables. Never
+  combine pii-scoped reads with shared tables on an app shared with people who
+  lack pii.
+- **On-demand Python functions**, one `functions/<name>.py` each, defining
+  `def run(input):`.
+- **Actions** from the allowlist: `app.create`, `alert.create`, `routine.create`,
+  `dbt.draft`, `metric.draft`. Dipper asks the person to confirm each one outside
+  the app.
+
+Write React, TypeScript and CSS under `src/` against `@dipper/app-sdk`:
+`dipper.dataset`, `dipper.query`, `dipper.user.current`, `dipper.navigate`,
+`dipper.preferences`, `dipper.tables`, `dipper.python.run` and
+`dipper.actions.request`.
+
+Restoring an earlier version with `app.restore_version` reverts the code into a
+draft and preserves operational table schemas and stored records.
 
 ## Default design tokens
 
