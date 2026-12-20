@@ -26,6 +26,8 @@ const geographyTargets = new Map([
   ["state", "geo_states"],
 ]);
 
+const geographyNames = new Set(geographyTargets.values());
+
 function generatedLevel(cube, level) {
   const target = geographyTargets.get(level);
   const link = cube.joins?.find((j) => j.name === target);
@@ -63,9 +65,9 @@ function lookupSource(sql, match) {
   // Only inspect generated expressions outside the original source. Version
   // 2 qualifies each reviewed input as f."column" and passes rows via f.*.
   const generated = before + after;
-  const fields = generated.matchAll(/\bf\.("[A-Za-z_][A-Za-z0-9_]*")/gu);
-  const inputs = [...new Set(Array.from(fields, (field) => field[1]))];
-  if (inputs.length === 0) {
+  const fields = Array.from(generated.matchAll(/\bf\.("(?:[^"]|"")+")/gu), (field) => field[1]);
+  const inputs = [...new Set(fields)];
+  if (inputs.length === 0 || fields.length !== generated.split('f."').length - 1) {
     return undefined;
   }
   // One row per input tuple, not per order. Keep the original source's
@@ -111,16 +113,87 @@ function privatePath(cube, match, source) {
   };
 }
 
-function splitLocation(cube) {
+// A new hop must not change which address Cube chooses. Keep the direct
+// edge for explicit view paths, inherited models and connected facts with
+// competing routes to the same area. Ignore unrelated draft cubes.
+function modelEdges(files, yaml) {
+  const graph = new Map();
+  const pinned = new Set();
+  const edge = (a, b) => {
+    if (!graph.has(a)) {
+      graph.set(a, new Set());
+    }
+    graph.get(a).add(b);
+  };
+  for (const [file, content] of files) {
+    if (!/\.ya?ml$/u.test(file) || !/joins|join_path|extends|\}\.dipper_/u.test(content)) {
+      continue;
+    }
+    for (const [, owner] of content.matchAll(/\{(\w+)\}\.dipper_/gu)) {
+      pinned.add(owner);
+    }
+    const doc = yaml.parseDocument(content);
+    if (!doc.errors.length) {
+      recordPaths(doc, yaml, edge, pinned);
+    }
+  }
+  return { graph, pinned };
+}
+
+function recordPaths(doc, yaml, edge, pinned) {
+  const maps = (node) => (yaml.isSeq(node) ? node.items.filter((item) => yaml.isMap(item)) : []);
+  for (const cube of maps(doc.get("cubes"))) {
+    const name = cube.get("name");
+    if (cube.has("extends")) {
+      pinned.add(cube.get("extends"));
+    }
+    for (const link of maps(cube.get("joins"))) {
+      const to = link.get("name");
+      edge(name, to);
+      edge(to, name);
+    }
+  }
+  for (const view of maps(doc.get("views"))) {
+    for (const ref of maps(view.get("cubes"))) {
+      for (const target of String(ref.get("join_path")).split(".")) {
+        if (geographyNames.has(target)) {
+          pinned.add(target);
+        }
+      }
+    }
+  }
+}
+
+function pinnedRoute(cube, match, { graph, pinned }) {
+  const targets = match.levels.map((level) => geographyTargets.get(level));
+  if (pinned.has(cube.name) || targets.some((name) => pinned.has(name))) {
+    return true;
+  }
+  const seen = new Set([cube.name]);
+  for (const owner of seen) {
+    for (const next of graph.get(owner) ?? []) {
+      if (targets.includes(next)) {
+        if (owner !== cube.name) {
+          return true;
+        }
+      } else {
+        seen.add(next);
+      }
+    }
+  }
+  return false;
+}
+
+function splitLocation(cube, edges) {
   const match = cube.meta?.us_match;
-  if (!generatedLookup(cube, match)) {
+  if (!generatedLookup(cube, match) || pinnedRoute(cube, match, edges)) {
     return undefined;
   }
   const source = lookupSource(cube.sql, match);
   return source && privatePath(cube, match, source);
 }
 
-function compileModel(fileName, content) {
+function compileModel(fileName, content, getEdges) {
   if (!/\.ya?ml$/u.test(fileName) || !content.includes("us_match")) {
     return content;
   }
@@ -135,7 +208,7 @@ function compileModel(fileName, content) {
     if (!yaml.isMap(node) || !node.hasIn(["meta", "us_match"])) {
       continue;
     }
-    const path = splitLocation(node.toJSON());
+    const path = splitLocation(node.toJSON(), getEdges(yaml));
     if (path) {
       node.set("sql", path.sql);
       node.set("joins", doc.createNode(path.joins));
@@ -188,7 +261,10 @@ const dipper = ({ model }) => {
     // Each draft compiles apart from the model everyone else queries.
     contextToAppId: (context) => {
       const draft = draftOf(context);
-      return draft === undefined ? "dipper_live" : `dipper_draft_${relative(DRAFTS, draft)}`;
+      // Filtered map queries keep location matching inside the fact query
+      // for predicate pushdown. Do not reuse that compiler for ordinary reads.
+      const id = draft === undefined ? "dipper_live" : `dipper_draft_${relative(DRAFTS, draft)}`;
+      return context?.securityContext?.inlineLocation === true ? `${id}_inline` : id;
     },
     // Every file with its size and the time it last changed. Cube compiles again when it differs.
     schemaVersion: (context) =>
@@ -204,9 +280,14 @@ const dipper = ({ model }) => {
         const files = new Map(
           sources(context).map(({ path, name }) => [name, readFileSync(path, "utf8")]),
         );
+        let edges;
+        const getEdges = (yaml) => (edges ??= modelEdges(files, yaml));
         return [...files].map(([fileName, content]) => ({
           fileName,
-          content: compileModel(fileName, content),
+          content:
+            context?.securityContext?.inlineLocation === true
+              ? content
+              : compileModel(fileName, content, getEdges),
         }));
       },
     }),

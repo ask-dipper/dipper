@@ -287,6 +287,12 @@ relationship. A total, time series or product breakdown doesn't run the lookup. 
 that uses a matched area or a match status, including a filter, does. Multiple levels
 share one lookup. A direct city or state join doesn't need that lookup.
 
+For an explicitly filtered map or coverage query, Dipper requests the original
+model so the warehouse can filter the source before matching. Cube caches this
+plan separately. Where another route to the same area, an inherited cube or a
+view relies on the original join path, Dipper conservatively keeps the inline
+model even for totals. That avoids silently switching to another address.
+
 The private side reads the same filtered source, once per distinct tuple of location
 fields. Nulls match nulls so rows with missing inputs keep their coverage status.
 Neither the private cube nor the raw keys are public members. The client files stay
