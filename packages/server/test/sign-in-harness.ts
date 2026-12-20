@@ -26,7 +26,7 @@ const localOrigin = (port: number): string => `http://127.0.0.1:${String(port)}`
 
 export interface Started {
   readonly signIn: SignIn;
-  readonly database: DatabaseSync;
+  readonly database: SignInOptions["database"];
   readonly port: number;
   /** The address sign-in names: the server's, such as http://127.0.0.1:1234, or the public one. */
   readonly baseUrl: string;
@@ -46,6 +46,8 @@ export interface Ways {
   /** Sends a link in place of recording it. */
   readonly send?: (email: string, link: string) => Promise<void>;
   readonly fetchClientFile?: SignInOptions["fetchClientFile"];
+  /** Where sign-in keeps its tables, such as a stack's Postgres. Left out, SQLite in memory. */
+  readonly database?: SignInOptions["database"];
   /**
    * The public HTTPS origin a proxy serves this sign-in at, such as https://acme.askdipper.com.
    * Left out, sign-in names the local server's own address.
@@ -101,7 +103,7 @@ export async function start(ways: Ways = {}): Promise<Started> {
     sentTo.push(email);
     return Promise.resolve();
   };
-  const database = new DatabaseSync(":memory:");
+  const database = ways.database ?? new DatabaseSync(":memory:");
   const signIn = await startSignIn({
     secret: SECRET,
     baseUrl,

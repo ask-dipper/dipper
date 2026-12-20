@@ -28,7 +28,10 @@ export const CLIENT_ID = TEST_APP.clientId;
 export const CALLBACK = TEST_APP.callback;
 const VERIFIER = "a-code-verifier-that-is-long-enough-for-pkce-0123456789";
 
-const APPS = [TEST_APP];
+/** A second app, for tests where one app's access must not touch another's. */
+export const OTHER_APP = appAt("other.example", "Other App");
+
+const APPS = [TEST_APP, OTHER_APP];
 
 /** Serves an app's client file, as the app publishes it at its client ID. */
 async function clientFile(input: string | URL | Request): Promise<Response> {
@@ -119,6 +122,16 @@ export async function refreshToken(
   return call(started.port, "/api/auth/oauth2/token", form.toString());
 }
 
+/** Gives up a token at the revocation route, as an app does when the person disconnects it. */
+export async function revokeToken(
+  started: Started,
+  token: string,
+  app: App = TEST_APP,
+): Promise<Reply> {
+  const form = new URLSearchParams({ token, client_id: app.clientId });
+  return call(started.port, "/api/auth/oauth2/revoke", form.toString());
+}
+
 async function tokensFor(started: Started, callback: URL, app: App): Promise<[string, string]> {
   const reply = await exchangeCode(started, callback, app);
   expect(reply.status).toBe(200);
@@ -164,6 +177,22 @@ export async function approve(
   expect(callback.origin + callback.pathname).toBe(app.callback);
   expect(callback.searchParams.get("state")).toBe("app-state");
   return { cookie, callback };
+}
+
+/**
+ * Connects an app the person already allowed, as on a second device: the browser goes straight
+ * back to the app, with no consent page.
+ */
+export async function connectAgain(
+  started: Started,
+  cookie: string,
+  app: App = TEST_APP,
+): Promise<{ token: string; refresh: string }> {
+  const path = authorizePath(started, undefined, app);
+  const callback = next(await call(started.port, path, undefined, { cookie }));
+  expect(callback.origin + callback.pathname).toBe(app.callback);
+  const [token, refresh] = await tokensFor(started, callback, app);
+  return { token, refresh };
 }
 
 /** Connects the app as Sam: the session that allowed it, its access token and its refresh token. */

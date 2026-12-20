@@ -38,6 +38,7 @@ async function signedToken(kid: string) {
     .setProtectedHeader({ alg: "ES256", kid, typ: "at+jwt" })
     .setIssuer(`${ISSUER}/api/auth`)
     .setAudience(`${ISSUER}/mcp`)
+    .setIssuedAt()
     .setExpirationTime("1h")
     .sign(privateKey);
   return { key, bearer: `Bearer ${jwt}` };

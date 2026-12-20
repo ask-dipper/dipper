@@ -32,9 +32,25 @@ interface Changes {
   readonly issuer?: string;
   readonly audience?: string;
   readonly expires?: string | null;
+  /** Null leaves out when the token was signed. */
+  readonly issued?: null;
   readonly subject?: string | null;
   /** Signs with a key /mcp doesn't know. */
   readonly key?: "other";
+}
+
+/** The claims a change leaves out with null are set here. */
+function withTimesAndSubject(signed: SignJWT, changes: Changes): SignJWT {
+  if (changes.issued !== null) {
+    signed.setIssuedAt();
+  }
+  if (changes.subject !== null) {
+    signed.setSubject(changes.subject ?? "sam");
+  }
+  if (changes.expires !== null) {
+    signed.setExpirationTime(changes.expires ?? "1h");
+  }
+  return signed;
 }
 
 /** An access token as Better Auth signs it, with these changes. */
@@ -42,15 +58,8 @@ async function token(changes: Changes = {}): Promise<string> {
   const signed = new SignJWT({ ...CLAIMS, ...changes.claims })
     .setProtectedHeader({ alg: "EdDSA", kid: KEY_ID, typ: changes.typ ?? "at+jwt" })
     .setIssuer(changes.issuer ?? `${BASE}/api/auth`)
-    .setAudience(changes.audience ?? `${BASE}/mcp`)
-    .setIssuedAt();
-  if (changes.subject !== null) {
-    signed.setSubject(changes.subject ?? "sam");
-  }
-  if (changes.expires !== null) {
-    signed.setExpirationTime(changes.expires ?? "1h");
-  }
-  return signed.sign(
+    .setAudience(changes.audience ?? `${BASE}/mcp`);
+  return withTimesAndSubject(signed, changes).sign(
     changes.key === "other" ? (await generateKeyPair("EdDSA")).privateKey : keys.privateKey,
   );
 }
@@ -95,6 +104,7 @@ describe("tokenReader", () => {
     ["from another issuer", { issuer: "https://evil.example/api/auth" }],
     ["for another audience", { audience: `${BASE}/api/commands` }],
     ["without a lifetime", { expires: null }],
+    ["without the time it was signed", { issued: null }],
     ["expired", { expires: "1 minute ago" }],
     ["without the read scope", { claims: { scope: "offline_access" } }],
     ["with write but not read", { claims: { scope: "write" } }],

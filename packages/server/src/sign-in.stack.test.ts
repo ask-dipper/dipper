@@ -4,7 +4,8 @@ import { readTestStack } from "@dipper/core";
 import { Pool } from "pg";
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { call, portOf } from "../test/http-harness.ts";
-import { cookiesOf } from "../test/sign-in-harness.ts";
+import { connect, field, refreshToken, revokeToken, startWithApp } from "../test/oauth-harness.ts";
+import { closeServers, cookiesOf } from "../test/sign-in-harness.ts";
 import { startSignIn, type SignIn } from "./sign-in.ts";
 
 const ADMIN_URL = readTestStack().databaseUrl;
@@ -20,6 +21,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   server?.close();
+  closeServers();
   await Promise.all([...pools, admin].map(async (pool) => pool.end()));
 });
 
@@ -109,6 +111,24 @@ it("creates the tables MCP clients sign in with", async () => {
       "apikey",
     ]),
   );
+});
+
+it("reads an app's access until the app revokes its connection, and across a refresh", async () => {
+  const started = await startWithApp({ database: testPool() });
+  const sam = { email: "sam@acme.com", scope: "read", via: "app" };
+  const first = await connect(started);
+  expect(await started.signIn.mcpPersonOf(`Bearer ${first.token}`)).toEqual(sam);
+
+  const reply = await refreshToken(started, first.refresh);
+  expect(reply.status).toBe(200);
+  const second: unknown = JSON.parse(reply.body);
+  const token = field(second, "access_token");
+  expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toEqual(sam);
+  expect(await started.signIn.mcpPersonOf(`Bearer ${first.token}`)).toEqual(sam);
+
+  expect((await revokeToken(started, field(second, "refresh_token"))).status).toBe(200);
+  expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toBeUndefined();
+  expect(await started.signIn.mcpPersonOf(`Bearer ${first.token}`)).toBeUndefined();
 });
 
 it("keeps personal tokens, which read as their owner and list with when they were last used", async () => {

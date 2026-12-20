@@ -20,7 +20,7 @@ import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { Pool } from "pg";
 import { API_TOKEN_ROUTES, apiTokenPlugin, apiTokenReader, tokenStore } from "./api-tokens.ts";
-import { currentAccount } from "./app-grants.ts";
+import { currentAccount, currentGrant } from "./app-grants.ts";
 import { postmark, postmarkMail, type Mail } from "./email.ts";
 import { invitesFor } from "./invites.ts";
 import { authAddress, AUTH_IP_HEADER, linkCap, LINKS_PER_HOUR, RATE_LIMIT } from "./limits.ts";
@@ -332,7 +332,10 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
   const readToken = tokenReader(
     baseUrl,
     async () => auth.api.getJwks(),
-    async (claims) => currentAccount(await auth.$context, claims),
+    async (token) => {
+      const context = await auth.$context;
+      return (await currentAccount(context, token)) && (await currentGrant(context, token));
+    },
   );
   const tokens = tokenStore(auth, isListed);
   const listed = listedIdentity(isListed, tokens);
