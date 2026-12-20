@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Reviewing edits and warehouse refreshes is faster in large spreadsheets with long chains of formulas. Rebuild the optional native library with `pnpm setup:native` to speed up dependency checks.
+
 - Large queries that show when their data was last updated can load faster. Dipper now checks for a separately built summary while reading the rows, including when Cube escapes a letter in the field name. Rebuild the optional native reader with `pnpm setup:native` to use the faster path.
 
 - Dipper answers questions about trends, correlations, comparisons and customer traits faster. The statistical tests and the numbers they report are unchanged. Rebuild the sandbox image to pick up the speedup.

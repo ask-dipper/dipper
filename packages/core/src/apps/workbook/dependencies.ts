@@ -11,6 +11,7 @@ import {
 import { Value } from "typebox/value";
 import { CommandError } from "../../errors.ts";
 import { calculate, impactOf, type Calculated, type Reference } from "./calculate.ts";
+import { traceWorkbook } from "./trace.ts";
 
 export interface Evaluated {
   readonly book: Workbook;
@@ -137,11 +138,13 @@ export async function checkTabRemoval(
   }
 }
 
+type Formulas = ReturnType<typeof formulas>;
+
 /** Follow the engine's references even if a formula rounds the change away. A dynamic
  * address cannot prove independence, so treat changes upstream of it conservatively. */
-function affected(snapshot: Evaluated, initial: Reference[], names: NamedRange[]) {
+function affected(cells: Formulas, initial: Reference[], names: NamedRange[]) {
   const touched = [...initial];
-  const pending = new Set(formulas(snapshot));
+  const pending = new Set(cells);
   for (const item of pending) {
     if (
       (item.uncertain && (initial.length > 0 || names.length > 0)) ||
@@ -151,7 +154,19 @@ function affected(snapshot: Evaluated, initial: Reference[], names: NamedRange[]
       pending.delete(item);
     }
   }
-  for (const part of touched) {
+  return follow(touched, pending);
+}
+
+function follow(touched: Reference[], pending: Set<Formulas[number]>) {
+  for (const [index, part] of touched.entries()) {
+    // A single pass often reaches every dependent or none. Only build a
+    // reverse index when many formulas remain after several such passes.
+    if (index === 8 && pending.size >= 256) {
+      const reached = traceWorkbook(touched.slice(index), [...pending]);
+      if (reached) {
+        return touched.concat(reached);
+      }
+    }
     for (const item of pending) {
       if (item.inputs.some((source) => overlaps(source, part))) {
         pending.delete(item);
@@ -171,19 +186,25 @@ export function referencesTo(
   links: Links,
 ): string[] {
   const changes = locations.map((address) => point(source, address));
-  const reaches = affected(snapshot, changes, []);
+  const cells = formulas(snapshot);
+  const reaches = affected(cells, changes, []);
+  // Every reached location outside the source belongs to one of these formulas.
+  const reached = new Set(reaches);
   const used = (area: Reference) => reaches.some((cell) => overlaps(cell, area));
   const found = new Set<string>();
   const sheet = snapshot.book.sheets.find((s) => s.id === source);
   function report(area: Reference) {
+    if (area.sheetId !== source) {
+      return;
+    }
     for (const [index, cell] of changes.entries()) {
       if (overlaps(area, cell)) {
         found.add(`${sheet?.name ?? source}!${locations[index] ?? ""}`);
       }
     }
   }
-  for (const { location, name, inputs } of formulas(snapshot)) {
-    if (location.sheetId !== source && used(location)) {
+  for (const { location, name, inputs } of cells) {
+    if (location.sheetId !== source && reached.has(location)) {
       found.add(name);
       for (const input of inputs) {
         report(input);
@@ -206,8 +227,11 @@ export function referencesTo(
 export type Links = ReadonlyMap<string, readonly string[]>;
 
 export function outputsOf(snapshot: Evaluated, links: Links): OutputInfo[] {
-  const cells = formulas(snapshot);
-  return (snapshot.book.ranges ?? []).map((named) => {
+  return describeOutputs(snapshot.book, formulas(snapshot), links);
+}
+
+function describeOutputs(book: Workbook, cells: Formulas, links: Links): OutputInfo[] {
+  return (book.ranges ?? []).map((named) => {
     const area = bounds(named);
     const used = cells.filter(
       (cell) =>
@@ -257,8 +281,9 @@ export function assess(before: Evaluated, after: Evaluated, links: Links): Workb
   const names = changedNames(before.book, after.book);
   const guarded = new Map<string, OutputInfo>();
   for (const snapshot of [before, after]) {
-    const impact = affected(snapshot, changed, names);
-    for (const output of outputsOf(snapshot, links)) {
+    const cells = formulas(snapshot);
+    const impact = affected(cells, changed, names);
+    for (const output of describeOutputs(snapshot.book, cells, links)) {
       if (!output.protected && !links.has(output.id)) {
         continue;
       }
