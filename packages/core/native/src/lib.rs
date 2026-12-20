@@ -1,6 +1,6 @@
-//! Native operations for workbook reviews and large Cube pages. TypeScript checks
-//! the annotation and decides which columns may be read. Anything outside this subset
-//! goes back through the usual reader with the original bytes.
+//! Optional operations for large Cube replies, chat, workbooks and dbt files.
+//! TypeScript retains access checks and falls back to the original input
+//! whenever an operation declines a document or an unsupported value.
 use napi_derive::napi;
 use rows::{Cell, Rows};
 use serde::de::IgnoredAny;
@@ -11,6 +11,7 @@ mod csv;
 mod declarations;
 mod rows;
 mod seed;
+mod transcript;
 mod workbook;
 
 #[cfg(not(test))]

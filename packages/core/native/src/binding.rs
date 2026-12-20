@@ -166,3 +166,8 @@ impl Task for Compare {
 pub fn source_declarations(text: String) -> Option<String> {
     super::declarations::read(&text)
 }
+
+#[napi]
+pub fn query_preview(text: String, limit: u32) -> Option<String> {
+    super::transcript::checked(&text, limit)
+}

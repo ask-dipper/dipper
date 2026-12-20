@@ -8,15 +8,9 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
-- The Data page opens models and lineage faster in projects with large dbt source declarations. Rebuild the optional native library with `pnpm setup:native` to speed up generated declarations.
-
-- Dipper uses less memory and finishes faster when you attach large CSV files in chat or prepare, open and compare seed drafts. Rebuild the optional native library with `pnpm setup:native` to enable it.
-
-- Large queries and CSV downloads with true/false fields load faster. Large time-based CSV downloads also start sooner. Rebuild the optional native reader with `pnpm setup:native` to use it.
-
-- Reviewing edits and warehouse refreshes is faster in large spreadsheets with long chains of formulas. Rebuild the optional native library with `pnpm setup:native` to speed up dependency checks.
-
-- Large queries that show when their data was last updated can load faster. Dipper now checks for a separately built summary while reading the rows, including when Cube escapes a letter in the field name. Rebuild the optional native reader with `pnpm setup:native` to use the faster path.
+- Dipper opens chats with large query results faster, previews large CSV attachments sooner and spends less time preparing and comparing seed drafts. Follow-up charts still use all the saved rows.
+- Large queries with true/false fields or freshness details load faster, and large time series CSV downloads start sooner. Dipper also recognizes summary information when Cube escapes a letter in the field name.
+- The Data page opens models and lineage faster in projects with large generated dbt source declarations. Reviewing changes is faster in spreadsheets with long chains of formulas. To enable these speedups and the chat, seed and query improvements above, rebuild the optional native library with `pnpm setup:native`.
 
 - Dipper answers questions about trends, correlations, comparisons and customer traits faster. The statistical tests and the numbers they report are unchanged. Rebuild the sandbox image to pick up the speedup.
 
