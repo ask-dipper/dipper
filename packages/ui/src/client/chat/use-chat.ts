@@ -34,13 +34,12 @@ function placeOf(): PageContext {
 
 /** The page the person is on, with the first named component of the open app selected. */
 function pageOf(store: OpenAppStore, text: string): PageContext {
-  const inspected = store.inspected.get();
-  const place = inspected === undefined ? placeOf() : { ...placeOf(), inspected };
+  const place = placeOf();
   const open = store.get();
   if (open === undefined) {
     return place;
   }
-  const selected = selectedComponent(open, text, inspected);
+  const selected = selectedComponent(open, text);
   const documentFocus = open.document?.focus();
   return {
     ...place,
@@ -192,10 +191,8 @@ export function useChat(
   return { chat, sendNew };
 }
 
-function selectedComponent(open: OpenApp, text: string, inspected: string | undefined) {
-  const named =
-    selectedIn(text) ??
-    open.components?.find(({ id }) => `component:${open.app.id}:${id}` === inspected)?.id;
+function selectedComponent(open: OpenApp, text: string) {
+  const named = selectedIn(text);
   const selected = open.components?.some(({ id }) => id === named) === true ? named : undefined;
   return selected;
 }
