@@ -1,6 +1,7 @@
 // A query's rows in a chat, drawn as the component their shape calls for (shape.ts), with a switch
 // to the same rows as a table, and the time the data is complete up to, as every chat answer
-// shows it (concept/chat.md). It draws the rows the tool returned, and never queries again.
+// shows it (concept/chat.md). It draws the rows the tool returned, and never queries again. A
+// small bird signs the card's bottom right corner, and says "Made with Dipper" on hover.
 import type { DatasetResult, QueryResult, ThemeResult } from "@dipper/core/browser";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
@@ -10,6 +11,7 @@ import { DataTable } from "../components/data-table.tsx";
 import { Kpi } from "../components/kpi.tsx";
 import { SeriesChart } from "../components/series-chart.tsx";
 import { AsOfTime } from "../components/as-of-time.tsx";
+import { Bird } from "../brand/bird.tsx";
 import { comboData } from "../data/combo.ts";
 import { titleOf } from "../data/format.ts";
 import { chartData } from "../data/series.ts";
@@ -85,7 +87,20 @@ export function QueryView({
       ) : (
         <Drawn shape={shape} result={dataset} slotMap={theme.colors} />
       )}
+      <Signature />
     </section>
+  );
+}
+
+/** The bird in the card's corner. Its words show on hover, and screen readers always read them. */
+function Signature(): ReactNode {
+  return (
+    <footer className="group/bird flex items-center justify-end gap-1.5">
+      <span className="text-xs text-fg-2 opacity-0 transition-opacity group-hover/bird:opacity-100">
+        Made with Dipper
+      </span>
+      <Bird size={16} blinksOnHover />
+    </footer>
   );
 }
 

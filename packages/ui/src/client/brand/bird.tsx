@@ -10,7 +10,8 @@
 // a tilt and there is no ripple.
 //
 // The chat's idle birds, the big one of an empty chat and the one under the newest reply, blink
-// now and then. The logo and search's bird hold still.
+// now and then. The logo and search's bird hold still. The bird that signs a query card in an
+// outside chat app blinks once when the signature is hovered.
 //
 // The moves are loops of keyframes in styles.css ("The working bird"). The dips, the glances, and
 // the blinks each loop at a different length, so they drift against each other, and each bird
@@ -58,6 +59,8 @@ interface BirdProps {
   readonly blinks?: boolean;
   /** Gently tracks a nearby pointer and blinks once on hover, as the top-bar bird does. */
   readonly followsPointer?: boolean;
+  /** Blinks once while a parent marked `group/bird` is hovered, as a query card's signature does. */
+  readonly blinksOnHover?: boolean;
   readonly className?: string;
 }
 
@@ -159,11 +162,13 @@ function useBird(props: BirdProps) {
   const still = useReducedMotion();
   const follow = followsPointer && !working && !still;
   const name = title === undefined ? { "aria-hidden": true } : { role: "img", "aria-label": title };
-  return { size, working, blinks, follow, name, className };
+  // A working bird's own blink wins over the hover one (eyeLook).
+  const hoverBlink = follow || props.blinksOnHover === true;
+  return { size, working, blinks, follow, hoverBlink, name, className };
 }
 
 export function Bird(props: BirdProps): ReactNode {
-  const { size, working, blinks, follow, name, className } = useBird(props);
+  const { size, working, blinks, follow, hoverBlink, name, className } = useBird(props);
   const { svg, head, pupil } = useFollowPointer(follow, size);
   const start = useStart(working || blinks);
   return (
@@ -196,7 +201,7 @@ export function Bird(props: BirdProps): ReactNode {
       >
         <polygon points={MARK.beak} className="fill-brand" />
         <circle {...MARK.center} r={MARK.head} className="fill-brand" />
-        <g className={eyeLook(working, blinks, follow)} style={start} data-bird-eye>
+        <g className={eyeLook(working, blinks, hoverBlink)} style={start} data-bird-eye>
           <circle {...MARK.center} r={MARK.eye} className="fill-bird-eye" />
           <circle
             ref={pupil}
