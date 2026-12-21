@@ -17,7 +17,7 @@ import {
   XAxis,
   YAxis,
 } from "@dipper/charts";
-import { columnLabel, formatNumber, formatTick } from "../data/format.ts";
+import { columnLabel, counted, formatNumber, formatTick } from "../data/format.ts";
 import { NO_OVERLAYS, type ScatterOverlays } from "../data/scatter-overlays.ts";
 import type { ScatterAxis, ScatterData } from "../data/scatter.ts";
 import { ChartLegend } from "./chart-legend.tsx";
@@ -166,7 +166,7 @@ function XTitle({ data }: { readonly data: ScatterData }): ReactNode {
 function summaryOf(data: ScatterData, overlays: ScatterOverlays): string {
   return [
     `${columnLabel(data.y.column)} by ${columnLabel(data.x.column)}`,
-    `${String(data.rows.length)} points`,
+    counted(data.rows.length, "point"),
     ...(data.logX === true ? ["logarithmic x axis"] : []),
     ...(data.logY === true ? ["logarithmic y axis"] : []),
     ...overlaySummary(overlays),

@@ -11,6 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/pop
 import { CalloutDialog } from "../components/callout-dialog.tsx";
 import { useSketchAsks } from "../components/sketch-asks.ts";
 import type { SendOp } from "../data/app-edit.ts";
+import { counted } from "../data/format.ts";
 import type { Gaps } from "../data/use-gaps.ts";
 import { usePage } from "../page.ts";
 import { BADGE, Counts, placeholdersLeft, sketchCounts, sketchLabel } from "./sketch-bar.tsx";
@@ -29,7 +30,7 @@ function ChipWords({ badge, left }: { badge: boolean | undefined; left: number }
     );
   }
   if (badge === false) {
-    return left === 1 ? "1 placeholder" : `${String(left)} placeholders`;
+    return counted(left, "placeholder");
   }
   return "Sketch";
 }

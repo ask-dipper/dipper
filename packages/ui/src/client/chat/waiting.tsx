@@ -11,6 +11,7 @@ import {
 import { HourglassIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { Bird } from "../brand/bird.tsx";
+import { formatCount } from "../data/format.ts";
 import { inFlight } from "../data/run-status.ts";
 import { Link } from "../navigation/router.tsx";
 import type { ChatApi } from "./chat-api.ts";
@@ -99,7 +100,9 @@ function shownHistory(history: History, load: HistoryLoad | undefined): Shown | 
     key: history.id,
     name: `History load of ${loadTitle(history.load)}`,
     status:
-      load === undefined ? undefined : `${String(load.loaded)} of ${String(load.days)} days loaded`,
+      load === undefined
+        ? undefined
+        : `${formatCount(load.loaded)} of ${formatCount(load.days)} days loaded`,
   };
 }
 

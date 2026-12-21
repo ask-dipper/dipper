@@ -2,6 +2,7 @@ import type { Question } from "@dipper/agent/browser";
 import { addressOf, type WarehousePreview } from "@dipper/core/browser";
 import { useMemo, type ReactNode } from "react";
 import { api, ApiError } from "../api.ts";
+import { counted } from "../data/format.ts";
 import { useLoad } from "../data/load.ts";
 
 function Sample({ preview }: { readonly preview: WarehousePreview }) {
@@ -33,7 +34,7 @@ function Sample({ preview }: { readonly preview: WarehousePreview }) {
         </table>
       </div>
       <p className="text-xs text-fg-2">
-        {preview.columns.length} columns
+        {counted(preview.columns.length, "column")}
         {preview.rowCount > preview.sample.length
           ? ` · First ${String(preview.sample.length)} rows shown`
           : ""}

@@ -1,19 +1,10 @@
 // Formats scheduled routine timestamps in the client's time zone for header strips and
 // pending one-off follow-up bars.
-import { daysBetween, todayIn } from "@dipper/core/browser";
+import { daysBetween, formatterIn, todayIn } from "@dipper/core/browser";
+import { clockTime } from "../data/as-of.ts";
 import { dayOf } from "../data/when.ts";
 
-const LOCALE = "en-US";
-
-function timeText(at: Date, timezone: string): string {
-  return new Intl.DateTimeFormat(LOCALE, {
-    timeZone: timezone,
-    hour: "numeric",
-    minute: "2-digit",
-  })
-    .format(at)
-    .replaceAll("\u202f", " ");
-}
+const weekdayIn = formatterIn({ weekday: "short" });
 
 /**
  * Formats an upcoming scheduled run relative to `now` in `timezone`, such as "Today, 9:00 AM",
@@ -24,7 +15,7 @@ export function formatNextRun(iso: string, now: Date, timezone: string): string 
   if (Number.isNaN(at.getTime())) {
     return iso;
   }
-  const time = timeText(at, timezone);
+  const time = clockTime(at, timezone);
   const diff = daysBetween(todayIn(timezone, now), todayIn(timezone, at));
   if (diff === 0) {
     return `Today, ${time}`;
@@ -33,11 +24,7 @@ export function formatNextRun(iso: string, now: Date, timezone: string): string 
     return `Tomorrow, ${time}`;
   }
   if (diff > 1 && diff < 7) {
-    const weekday = new Intl.DateTimeFormat(LOCALE, {
-      timeZone: timezone,
-      weekday: "short",
-    }).format(at);
-    return `${weekday}, ${time}`;
+    return `${weekdayIn(timezone).format(at)}, ${time}`;
   }
   return `${dayOf(iso, now, timezone)}, ${time}`;
 }
