@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+## 0.10.0
+
 - Breaking: Dipper no longer previews how much data a BigQuery query would scan. BigQuery loads and schedules are unchanged. Upgrade step: remove calls to `source.table.estimate` from scripts and routines.
 - Developers, admins and support accounts can ask in chat to send feedback, report bugs or request features. Review the full issue before it goes to the Dipper team's private GitHub inbox. Breaking: `feedback.file` no longer runs outside chat or files in public repos. Create a `feedback` label in the private inbox. Run `pnpm feedback:setup [ssh-host ...]` for managed web services, or set `DIPPER_PRIVATE_FEEDBACK_REPO` and `DIPPER_PRIVATE_FEEDBACK_TOKEN` with metadata read and issues write access. Older settings still work.
 
