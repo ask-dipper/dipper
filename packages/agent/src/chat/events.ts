@@ -249,9 +249,9 @@ function modelFailure(
 }
 
 /** The run's end: the conversation's use so far, and whether the turn limit stopped it. */
-async function runEnd(runtime: Runtime, conversation: Conversation): Promise<AgentEvent> {
+async function runEnd(conversation: Conversation): Promise<AgentEvent> {
   const { messages } = await conversation.context(context);
-  const cut = stoppedAtLimit(messages, runtime.maxTurns);
+  const cut = stoppedAtLimit(messages);
   return cut ? { type: "run_end", stopped: "turn_limit" } : { type: "run_end" };
 }
 
@@ -340,7 +340,7 @@ export async function watchConversation(
       mapEvent(event, streamed, sources).forEach(listener);
       if (event.type === "run_end") {
         modelFailure(event, events).forEach(listener);
-        listener(await runEnd(runtime, conversation));
+        listener(await runEnd(conversation));
       }
     }
   });

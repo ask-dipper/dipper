@@ -81,7 +81,6 @@ import { saveRoutineGrant } from "./routines/routine-grants.ts";
 import { finishWaiting } from "./routines/settled.ts";
 import { createRoutineRunner } from "./routines/runner.ts";
 import { runRecorder, type RunRecorder } from "./usage/run-recorder.ts";
-import { MAX_TURNS } from "./hooks/run-limits.ts";
 import { runStopper, throwLater, type ChatBackend, type Runtime } from "./runtime.ts";
 import type { Judge } from "./hooks/judge.ts";
 import { checkCeiling, overCeiling, type Spending } from "./usage/spending.ts";
@@ -173,7 +172,6 @@ interface CommonSetup {
   readonly modelIds?: readonly string[] | undefined;
   /** Whether a local Codex chat offers Ultrafast on the AI models that have it. Defaults to no. */
   readonly ultrafast?: boolean;
-  readonly maxTurns?: number;
   readonly now?: () => Date;
   /**
    * Where a failure in the background goes, such as stopping or recording a run, for the host to
@@ -286,7 +284,6 @@ function runtimeOf(
             deps.late,
           ),
     harness: harnessOf,
-    maxTurns: setup.maxTurns ?? MAX_TURNS,
     stopRun: runStopper(harnessOf, setup.onError),
     ...(setup.feedback === undefined ? {} : { gaps: { feedback: setup.feedback, now: deps.now } }),
     onCommand: setup.onCommand,
