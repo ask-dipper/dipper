@@ -7,7 +7,6 @@
 // the component "Ask about this" was chosen on. Typing / at the start
 // lists the skills the person can run, and picking one runs it (concept/skills.md#how-they-run).
 // Where the box can start a new chat, /new does that instead of being sent.
-import { useCurrent } from "../data/current.ts";
 import { useChatCatalog } from "./chat-catalog.ts";
 import { phraseOf } from "@dipper/core/browser";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
@@ -236,17 +235,9 @@ function useFocus(editor: Editor, on: string | undefined): void {
 /** What the person can name, while the caret types after an @: components, apps, hubs, and more. */
 function useMentions(editor: Editor) {
   const components = useMentionables();
-  const { places: known, mentions } = useChatCatalog();
+  const { places } = useChatCatalog();
   const metrics = useListedMetrics();
   const at = mentionAt(editor.state);
-  const open = at !== undefined;
-  // A fresh read for each opening. Never show a past title while its access is being rechecked.
-  const read = useMemo(
-    () => (open && mentions ? async (signal: AbortSignal) => mentions(signal) : undefined),
-    [open, mentions],
-  );
-  const current = useCurrent(read);
-  const places = current.state === "loaded" ? { ...known, ...current.value } : known;
   const options = at === undefined ? [] : atOptions({ components, places, metrics }, at.typed);
   const pick = (option: AtOption): void => {
     if (at !== undefined) {
