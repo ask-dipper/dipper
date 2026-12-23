@@ -1,13 +1,14 @@
 // A number the agent quoted from a query (concept/chat.md#numbers): its words, with a
 // card that says which metric it is, the row it is from, the query, and the "as of" time. A tag
 // whose words aren't the stored value, or that points at nothing, shows as its words alone.
+import { saysQuoted } from "@dipper/core/browser";
 import { createContext, useContext, type ReactNode } from "react";
 import { AsOfTime } from "../components/as-of-time.tsx";
 import { columnLabel, formatCell } from "../data/format.ts";
 import { PLAIN_LOOK, useAnswerTools } from "./answer-tools.ts";
 import { TagCard, useMetrics } from "../components/metric-card.tsx";
 import { NUMBER_WORDS } from "./metric-tag.tsx";
-import { quotedAt, saysQuoted, splitsOf, type Queries, type Quoted } from "./numbers.ts";
+import { quotedAt, splitsOf, type Queries, type Quoted } from "./numbers.ts";
 
 const NONE: Queries = new Map();
 const QueriesContext = createContext<Queries>(NONE);

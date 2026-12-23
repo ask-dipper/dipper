@@ -8,7 +8,7 @@ import type {
 } from "@dipper/core/browser";
 import { bytesOf } from "./csv-files.ts";
 import { dataUrl, imagePath } from "./images.ts";
-import type { Message } from "./chat-api.ts";
+import type { Message } from "../page-chat.ts";
 import type { Segment, ChatView } from "./state.ts";
 import { workingText } from "./steps.ts";
 import type {
@@ -329,8 +329,8 @@ export interface ActivePlan {
 
 /**
  * Separates the newest unfinished plan to dock above the composer when it belongs to the current
- * reply (no later message from the person has superseded it). Earlier, stalled, or finished plans
- * stay inline in the transcript.
+ * reply (no later message from the person has superseded it). Earlier, stalled, finished, or
+ * dismissed plans stay inline in the transcript.
  */
 export function splitActivePlan(
   rows: readonly Row[],
@@ -340,26 +340,19 @@ export function splitActivePlan(
   readonly activePlan: ActivePlan | undefined;
 } {
   const index = rows.findLastIndex((row) => row.kind === "plan" && !isFinished(row.plan));
-  if (index === -1) {
-    return { rows: [...rows], activePlan: undefined };
-  }
   const active = rows[index];
-  if (active === undefined || active.kind !== "plan") {
-    return { rows: [...rows], activePlan: undefined };
-  }
-  const superseded = rows.slice(index + 1).some(startsReply);
-  if (superseded) {
-    return { rows: [...rows], activePlan: undefined };
+  const inline = { rows: [...rows], activePlan: undefined };
+  if (active?.kind !== "plan" || rows.slice(index + 1).some(startsReply)) {
+    return inline;
   }
   const finishedBefore = rows.slice(0, index).filter((row) => row.kind === "plan").length;
   const key = `plan-${String(finishedBefore)}`;
-  const activePlan: ActivePlan = { key, callId: active.callId, plan: active.plan };
   if (key === dismissedKey) {
-    return { rows: [...rows], activePlan };
+    return inline;
   }
   return {
     rows: rows.filter((_, at) => at !== index),
-    activePlan,
+    activePlan: { key, callId: active.callId, plan: active.plan },
   };
 }
 

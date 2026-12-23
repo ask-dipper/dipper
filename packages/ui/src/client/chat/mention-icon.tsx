@@ -1,7 +1,7 @@
 // The icon beside a mention, in the @ menu and on its chip (concept/chat.md#mentions), so people
 // tell an app from a hub, a metric, or a page at a glance: an app's or a hub's own icon in its own
 // color, a metric's icon, a page's icon as the menus show it, and one icon for a component.
-import { useChatCatalog } from "./chat-catalog.ts";
+import { useChatCatalog, type Named } from "./chat-catalog.ts";
 import {
   DEFAULT_METRIC_ICON,
   findTopPage,
@@ -15,7 +15,6 @@ import { MetricIcon } from "../components/metric-icon.tsx";
 import { useMetrics } from "../components/metric-card.tsx";
 import { iconOf, inkOf } from "../components/look.tsx";
 import { PAGE_ICONS } from "../navigation/pages.ts";
-import type { Named } from "./at-menu.ts";
 
 const PLAIN = "text-fg-3";
 

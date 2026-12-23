@@ -26,9 +26,9 @@ import { useDark } from "../theme/mode.ts";
 import { partsOf } from "./add-to-app.tsx";
 import { AnswerToolsProvider, type AddToApp, type AnswerTools } from "./answer-tools.ts";
 import type { About } from "./ask-box.tsx";
-import type { ChatApi, Message } from "./chat-api.ts";
+import type { ChatApi } from "./chat-api.ts";
 import { FeedbackProvider, useConversationFeedback } from "./feedback-tools.ts";
-import { MentionablesProvider, type Mentionable } from "./mentions.ts";
+import { MentionablesProvider } from "./mentions.ts";
 import { DrawnProvider } from "../components/draw-in.tsx";
 import {
   MetricsProvider,
@@ -36,7 +36,7 @@ import {
   useListedMetrics,
   type Metrics,
 } from "../components/metric-card.tsx";
-import { PageChatProvider, type PageChat } from "../page-chat.ts";
+import { PageChatProvider, type Mentionable, type Message, type PageChat } from "../page-chat.ts";
 import type { BarSelection, DriverNodeSelection } from "@dipper/agent/browser";
 import { useStarterApps, type Ids } from "./starter-apps.ts";
 import { metricsToAsk, startersFor, type OpenForStarters } from "./starters.ts";
@@ -228,7 +228,8 @@ function ChatDock({
   onCurrent,
 }: DockProps): ReactNode {
   const { chat, sendNew } = useChat(api, store, list);
-  const { current, select, startNew, refresh } = chat;
+  const { current, select, startNew } = chat;
+  const { refresh } = list;
   const openedApp = useOpenApp(store);
   const components = openedApp?.components ?? NO_COMPONENTS;
   useLayoutEffect(() => {

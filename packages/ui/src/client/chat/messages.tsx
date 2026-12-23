@@ -3,7 +3,7 @@
 // for what went wrong.
 import { counted } from "../data/format.ts";
 import { useChatImage } from "./images.ts";
-import type { Message } from "./chat-api.ts";
+import type { Message } from "../page-chat.ts";
 import { useChatCatalog } from "./chat-catalog.ts";
 import { MENTION_TAGS, type AnalysisResult } from "@dipper/core/browser";
 import {
@@ -286,7 +286,6 @@ const { View: AnswerMarkdown } = onDemand(async () => {
 }, PendingAnswer);
 
 interface AnswerProps {
-  readonly children?: ReactNode;
   readonly text: string;
   /** The newest answer speaks from the bird's beak. */
   readonly newest?: boolean;
@@ -297,8 +296,12 @@ interface AnswerProps {
 }
 
 /** The agent's answer, in Markdown. */
-export function AgentAnswer(props: AnswerProps): ReactNode {
-  const { text, newest = false, streaming = false, place } = props;
+export function AgentAnswer({
+  text,
+  newest = false,
+  streaming = false,
+  place,
+}: AnswerProps): ReactNode {
   return (
     // At most 48rem wide, so its lines stay easy to read in the chat as a full page.
     <div className="flex min-w-0 max-w-3xl flex-col">
@@ -306,7 +309,6 @@ export function AgentAnswer(props: AnswerProps): ReactNode {
         <AnswerPlaceProvider value={place}>
           <AnswerMarkdown text={text} streaming={streaming} />
         </AnswerPlaceProvider>
-        {props.children}
         {newest ? <Tail /> : null}
       </article>
       {/* The bird's beak tip meets the tail's tip. */}
@@ -343,23 +345,13 @@ export function DipperLine({ text }: { readonly text: string }): ReactNode {
 interface ActivityProps {
   readonly steps: readonly Step[];
   /** What the statistics commands among the steps found. */
-  readonly analyses?: readonly AnalysisResult[] | undefined;
+  readonly analyses?: readonly AnalysisResult[];
   /** The code runs among the steps, with their scripts. */
-  readonly scripts?: readonly Script[] | undefined;
-}
-
-interface Found {
-  readonly analyses: readonly AnalysisResult[];
-  readonly scripts: readonly Script[];
-}
-
-/** What the steps found, none when they found nothing. */
-function foundIn({ analyses = [], scripts = [] }: Omit<ActivityProps, "steps">): Found {
-  return { analyses, scripts };
+  readonly scripts?: readonly Script[];
 }
 
 /** What the steps found, each on a card: statistics commands' results, then code runs'. */
-function ActivityCards({ analyses, scripts }: Found): ReactNode {
+function ActivityCards({ analyses, scripts }: Required<Omit<ActivityProps, "steps">>): ReactNode {
   return (
     <>
       {analyses.map((analysis) => (
@@ -391,15 +383,14 @@ function Unasked(): ReactNode {
   );
 }
 
-export function ActivityLine({ steps, ...props }: ActivityProps): ReactNode {
+export function ActivityLine({ steps, analyses = [], scripts = [] }: ActivityProps): ReactNode {
   const [open, setOpen] = useState(false);
-  const found = foundIn(props);
   const unasked = steps.flatMap((step) => (step.unasked === undefined ? [] : [step.unasked]));
   return (
     <div
       className={cn(
         "flex min-w-0 max-w-full flex-col gap-1",
-        open && found.analyses.length + found.scripts.length > 0 ? "" : "self-start",
+        open && analyses.length + scripts.length > 0 ? "" : "self-start",
       )}
     >
       <button
@@ -429,7 +420,7 @@ export function ActivityLine({ steps, ...props }: ActivityProps): ReactNode {
           ))}
         </ul>
       ) : null}
-      {open ? <ActivityCards {...found} /> : null}
+      {open ? <ActivityCards analyses={analyses} scripts={scripts} /> : null}
     </div>
   );
 }

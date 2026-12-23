@@ -11,13 +11,13 @@ import {
   subscribeRoutinesChanged,
 } from "../data/change-signal.ts";
 import type { OpenApp, OpenAppStore } from "../data/open-app.ts";
+import type { Message } from "../page-chat.ts";
 import { navigate } from "../navigation/router.tsx";
 import { pageTitleNow } from "../states/title.ts";
 import { setAccent } from "../theme/accent.ts";
 import { setMode } from "../theme/mode.ts";
-import type { ChatApi, Message } from "./chat-api.ts";
+import type { ChatApi } from "./chat-api.ts";
 import type { ChatController } from "./chat-controller.ts";
-export type { ChatController } from "./chat-controller.ts";
 import { createChatSession, type ChatHost } from "./chat-session.ts";
 import { selectedIn } from "./mentions.ts";
 import { askPanel } from "./panel-size.ts";
@@ -128,34 +128,12 @@ function browserChatHost(store: OpenAppStore): ChatHost {
   };
 }
 
-interface NewChat {
-  readonly replace: boolean;
-  readonly startNew: () => void;
-}
-
-function useSend(
-  deliver: (message: Message, fresh?: boolean) => void,
-  fresh?: NewChat,
-): ChatController["send"] {
-  const replace = fresh?.replace;
-  const startNew = fresh?.startNew;
-  return useCallback(
-    (message: Message) => {
-      if (replace === true) {
-        startNew?.();
-      }
-      deliver(message, replace);
-    },
-    [deliver, replace, startNew],
-  );
-}
-
 export function useChat(
   api: ChatApi,
   store: OpenAppStore,
   list: Listing,
 ): { chat: ChatController; sendNew: ChatController["send"] } {
-  const { conversations, failure: listFailure, refresh } = list;
+  const { conversations, refresh } = list;
   const session = useMemo(
     () =>
       createChatSession({
@@ -167,18 +145,23 @@ export function useChat(
   );
   useLayoutEffect(() => session.connect(), [session]);
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
-  const send = useSend(session.send);
-  const replace = snapshot.current !== undefined || snapshot.view.starting === true;
-  const sendNew = useSend(session.send, { replace, startNew: session.startNew });
+  const sendNew = useCallback(
+    (message: Message) => {
+      const { current, view } = session.getSnapshot();
+      const replace = current !== undefined || view.starting === true;
+      if (replace) {
+        session.startNew();
+      }
+      session.send(message, replace);
+    },
+    [session],
+  );
   const chat: ChatController = useMemo(
     () => ({
       conversations: conversations ?? NO_CONVERSATIONS,
-      listed: conversations !== undefined,
-      listFailure,
-      refresh,
       readAgain: session.readAgain,
       ...snapshot,
-      send,
+      send: session.send,
       answer: session.answer,
       stop: session.stop,
       withdraw: session.withdraw,
@@ -186,13 +169,12 @@ export function useChat(
       startNew: session.startNew,
       remove: session.remove,
     }),
-    [conversations, listFailure, refresh, session, snapshot, send],
+    [conversations, session, snapshot],
   );
   return { chat, sendNew };
 }
 
 function selectedComponent(open: OpenApp, text: string) {
   const named = selectedIn(text);
-  const selected = open.components?.some(({ id }) => id === named) === true ? named : undefined;
-  return selected;
+  return open.components?.some(({ id }) => id === named) === true ? named : undefined;
 }

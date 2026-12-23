@@ -28,8 +28,6 @@ import {
   type ThinkingOptions,
 } from "@dipper/agent/browser";
 
-export type { Message } from "../page-chat.ts";
-
 interface OutgoingMessage extends Message {
   readonly page?: PageContext;
   /** Sending again with the same ID sends nothing twice. */
@@ -78,10 +76,10 @@ export interface ChatApi extends Pick<
   readonly approvals: () => Promise<ChatStatus["approvals"]>;
   readonly list: () => Promise<ConversationSummary[]>;
   readonly create: (options?: {
-    readonly model?: string;
-    readonly speed?: Speed;
-    readonly thinking?: ThinkingLevel;
-    readonly approval?: ApprovalMode;
+    readonly model?: string | undefined;
+    readonly speed?: Speed | undefined;
+    readonly thinking?: ThinkingLevel | undefined;
+    readonly approval?: ApprovalMode | undefined;
   }) => Promise<ConversationSummary>;
   readonly setSpeed: (id: string, speed: Speed) => Promise<void>;
   readonly setThinking: (id: string, thinking: ThinkingLevel) => Promise<void>;
@@ -185,15 +183,8 @@ export const chatApi: ChatApi = {
   approvals: async () => (await status()).approvals,
   list: async () =>
     parsed(Type.Array(ConversationSummary), await callRoute("/api/chat/conversations", "GET")),
-  create: async (options = {}) => {
-    const body = {
-      ...(options.model === undefined ? {} : { model: options.model }),
-      ...(options.speed === undefined ? {} : { speed: options.speed }),
-      ...(options.thinking === undefined ? {} : { thinking: options.thinking }),
-      ...(options.approval === undefined ? {} : { approval: options.approval }),
-    };
-    return parsed(ConversationSummary, await callRoute("/api/chat/conversations", "POST", body));
-  },
+  create: async (options = {}) =>
+    parsed(ConversationSummary, await callRoute("/api/chat/conversations", "POST", options)),
   setSpeed: async (id, speed) => {
     await callRoute(path(id), "PATCH", { speed });
   },
