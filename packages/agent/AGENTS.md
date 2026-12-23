@@ -51,7 +51,6 @@ exports names a Pi type, so Pi can be swapped without touching the rest. The rep
 ## Tests
 
 - `src/test/fixtures.ts` runs the agent on pi-ai's faux AI model, which plays a script of
-  replies, over a copy of Acme and a fake Cube. `src/test/fixture-hooks.ts` shares one Cube, or
-  a repo and a Cube, across a file, and `openChat` closes a chat when its test ends.
+  replies, over a copy of Acme and a fake Cube.
 - A unit test sits beside its module. Chat behaviour tests are in `src/chat/`, named for what
-  they cover, such as `metric-chat.test.ts`.
+  they cover, such as `retry.test.ts`.

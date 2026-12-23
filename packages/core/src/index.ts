@@ -143,10 +143,8 @@ export type { WebReader } from "./web/reader.ts";
 export { feedbackFooter } from "./commands/feedback.ts";
 export type { IssueFiler } from "./feedback/issue-filer.ts";
 export { proxyWebReader } from "./web/proxy-reader.ts";
-export type { Sandbox } from "./sandbox/sandbox.ts";
 export { cadenceInWords } from "./loads/cadence.ts";
 export { KeyForm } from "./sources/schemas.ts";
-export type { SourceSetup } from "./sources/library.ts";
 export { CubePreviewResult } from "./cubes/preview-result.ts";
 export { DraftPreview } from "./metrics/segment-preview-result.ts";
 export { reviewSince, reviewText } from "./feedback/review.ts";
@@ -165,7 +163,6 @@ export { previewCsv } from "./dbt/csv-preview.ts";
 export { csvRow } from "./dbt/seed-csv.ts";
 export { withoutTags } from "./chat/mentions.ts";
 export { Day } from "./dates/calendar.ts";
-export type { Caps } from "./command.ts";
 export { alertsCrossed, ceilingCheck, ceilingMessage, type CapAlert } from "./usage/caps.ts";
 export {
   monthIn,

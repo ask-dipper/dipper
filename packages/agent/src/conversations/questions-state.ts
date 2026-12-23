@@ -11,10 +11,17 @@ import {
   type Conversation,
   type ConversationId,
 } from "@earendil-works/pi-durable";
+import { Value } from "typebox/value";
 import type { Draft } from "@earendil-works/chord";
-import { QuestionsDoc } from "./questions-doc.ts";
 import { interrupted, type RunningIn } from "./running.ts";
-import type { CommandCall, OpenSet, PendingGrant, QuestionsState } from "./docs.ts";
+import {
+  latestDoc,
+  Questions,
+  type CommandCall,
+  type OpenSet,
+  type PendingGrant,
+  type QuestionsState,
+} from "./docs.ts";
 import { allowedAnswer, refusedAnswer, type AskedWrite, type Ran } from "./write-answer.ts";
 import { grantChosen, permissionAnswer, type PermissionAnswer } from "./permission-choices.ts";
 import type { AnswerOutcome } from "../types.ts";
@@ -23,6 +30,10 @@ import type { Answer } from "../browser.ts";
 import { messageEntry } from "./message-entry.ts";
 
 const context = BACKGROUND_CONTEXT;
+
+const QuestionsDoc = latestDoc<QuestionsState>("dipper.questions", "initial", () =>
+  Value.Create(Questions),
+);
 
 export async function initializeQuestions(tx: Tx, id: ConversationId): Promise<void> {
   await tx.doc(QuestionsDoc, id);

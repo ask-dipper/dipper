@@ -3,8 +3,8 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { Conversation } from "@earendil-works/pi-durable";
-import { escapeClosingTag } from "@dipper/core";
-import { ownConversation, personKey, touch, type Store } from "./conversations.ts";
+import { escapeClosingTag, personKey } from "@dipper/core";
+import { ownConversation, touch, type Store } from "./conversations.ts";
 import { PageDoc, type PageState } from "./docs.ts";
 import type { Attachment, CsvFile, FileRef, PageContext } from "../browser.ts";
 import { BAR_IMAGE_NOTE, barBlock } from "../attachments/bar-message.ts";
@@ -217,18 +217,6 @@ function selectionAttachments(message: Outgoing): TextContent[] {
   ];
 }
 
-function entryFields(message: Outgoing) {
-  const files = message.shownFiles;
-  return {
-    ...(message.requestId === undefined ? {} : { requestId: message.requestId }),
-    text: message.text,
-    ...(message.typed === undefined ? {} : { typed: message.typed }),
-    ...(files === undefined || files.length === 0 ? {} : { files: [...files] }),
-    ...(message.bar === undefined ? {} : { bar: message.bar }),
-    ...(message.node === undefined ? {} : { node: message.node }),
-  };
-}
-
 /**
  * Sends the person's message to the AI model. A message sent while the agent works joins its run:
  * the agent reads it after the current step, and until then the person can take it back
@@ -253,7 +241,14 @@ export async function sendMessage(
       ),
       whenBusy: "steer",
       ...(message.requestId === undefined ? {} : { requestId: message.requestId }),
-      entry: messageEntry(entryFields(message)),
+      entry: messageEntry({
+        requestId: message.requestId,
+        text: message.text,
+        typed: message.typed,
+        files: message.shownFiles?.length === 0 ? undefined : message.shownFiles,
+        bar: message.bar,
+        node: message.node,
+      }),
     },
     context,
   );

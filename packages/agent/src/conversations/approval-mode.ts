@@ -6,10 +6,8 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
 import type { ApprovalMode } from "../browser.ts";
 import { ApprovalRefused } from "../errors.ts";
-import { ConversationNotFound, findConversation, personKey, type Store } from "./conversations.ts";
+import { changeOwn, ownConversation, type Store } from "./conversations.ts";
 import { InfoDoc } from "./docs.ts";
-
-export { ApprovalRefused };
 
 const context = BACKGROUND_CONTEXT;
 
@@ -46,20 +44,6 @@ function checkApproval(mode: ApprovalMode, hasJudge: boolean): void {
   }
 }
 
-async function saveApproval(
-  conversation: Conversation,
-  email: string,
-  mode: ApprovalMode,
-): Promise<void> {
-  await conversation.commit(async (tx) => {
-    const info = await tx.doc(InfoDoc, conversation.id);
-    if (info.owner !== personKey(email)) {
-      throw new ConversationNotFound(String(conversation.id));
-    }
-    info.approval = mode;
-  }, context);
-}
-
 export interface ApprovalConversations {
   /** The modes the person can choose, with the one a new conversation starts in. */
   readonly approvals: () => { readonly default: ApprovalMode; readonly modes: ApprovalMode[] };
@@ -80,12 +64,11 @@ export function approvalConversations(store: Store, hasJudge: boolean): Approval
       modes: [...offeredApprovals(hasJudge)],
     }),
     setApproval: async (email, id, mode) => {
-      const conversation = await findConversation(store, email, id);
-      if (conversation === undefined) {
-        throw new ConversationNotFound(id);
-      }
+      const conversation = await ownConversation(store, email, id);
       checkApproval(mode, hasJudge);
-      await saveApproval(conversation, email, mode);
+      await changeOwn(conversation, email, (info) => {
+        info.approval = mode;
+      });
     },
     checked: (options) => {
       if (options.approval !== undefined) {

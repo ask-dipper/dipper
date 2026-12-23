@@ -2,6 +2,7 @@
 import {
   ceilingMessage,
   CommandError,
+  personKey,
   savedRoutineSkill,
   type Context,
   type Routine,
@@ -25,7 +26,6 @@ import {
   findConversation,
   markUnread,
   ownConversation,
-  personKey,
   touch,
   type Store,
 } from "../conversations/conversations.ts";

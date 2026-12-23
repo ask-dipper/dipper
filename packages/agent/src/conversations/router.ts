@@ -20,15 +20,13 @@ export interface ModelRouterConfig {
   readonly threshold: number;
   readonly decide: Decider;
   readonly report: (error: unknown) => void;
-  readonly random?: () => number;
 }
 
-export interface RouteInput {
+interface RouteInput {
   readonly text: string;
-  readonly hasAttachments?: boolean;
-  readonly hasImages?: boolean;
-  readonly fastSeesImages?: boolean;
-  readonly role?: string;
+  readonly hasAttachments: boolean;
+  readonly hasImages: boolean;
+  readonly role: string;
 }
 
 interface RouteDecision {
@@ -57,34 +55,25 @@ function primaryRecord(
   };
 }
 
-function shouldFallbackToPrimary(trimmed: string, input: RouteInput): boolean {
-  return (
-    trimmed === "" ||
-    trimmed.length > MOST_CHARACTERS ||
-    (input.hasImages === true && input.fastSeesImages === false)
-  );
-}
-
 /** Decides whether Turn 1 stays on the primary model or routes to the fast model. Never throws. */
 async function routeTurnOne(
   config: ModelRouterConfig,
   input: RouteInput,
-  signal?: AbortSignal,
+  fastSeesImages: boolean,
 ): Promise<RouteDecision> {
-  const roll = (config.random ?? Math.random)();
-  if (roll >= config.sampleRate) {
+  if (Math.random() >= config.sampleRate) {
     return { record: primaryRecord(config, { cohort: "control" }) };
   }
   const trimmed = input.text.trim();
-  if (shouldFallbackToPrimary(trimmed, input)) {
+  if (trimmed === "" || trimmed.length > MOST_CHARACTERS || (input.hasImages && !fastSeesImages)) {
     return { record: primaryRecord(config, { cohort: "routed", fallback: true }) };
   }
   const state = {
     person_message: trimmed,
-    has_attachments: input.hasAttachments === true,
-    ...(input.role === undefined ? {} : { person_role: input.role }),
+    has_attachments: input.hasAttachments,
+    person_role: input.role,
   };
-  const decided = await config.decide({ state, questions: ROUTER_QUESTIONS }, signal);
+  const decided = await config.decide({ state, questions: ROUTER_QUESTIONS });
   if (!decided.ok) {
     config.report(
       new Error(
@@ -140,7 +129,7 @@ async function configureRoutedModel(
 }
 
 /**
- * Routes a conversation on its first message if routing is configured and hasn't run yet.
+ * Routes a conversation on its first message if routing hasn't run yet.
  * Commits the routing record onto InfoDoc so later turns skip routing and traces can read it.
  */
 export async function applyTurnOneRouting(
@@ -148,12 +137,9 @@ export async function applyTurnOneRouting(
   conversation: Conversation,
   models: Models,
   defaultThinking: ThinkingLevel,
-  router: ModelRouterConfig | undefined,
+  router: ModelRouterConfig,
   input: RouteInput,
-): Promise<RoutingRecord | undefined> {
-  if (router === undefined) {
-    return undefined;
-  }
+): Promise<RoutingRecord> {
   const existing = await harness.snapshot(InfoDoc, conversation.id, context);
   if (existing?.routing !== undefined) {
     return existing.routing;
@@ -165,7 +151,7 @@ export async function applyTurnOneRouting(
   }
   const fastSeesImages =
     models.getModel(router.fast.provider, router.fast.modelId)?.input.includes("image") ?? false;
-  const decision = await routeTurnOne(router, { ...input, fastSeesImages });
+  const decision = await routeTurnOne(router, input, fastSeesImages);
   if (decision.model !== undefined) {
     await configureRoutedModel(
       conversation,
