@@ -17,6 +17,12 @@ interface Limits {
 
 const LIMITS: Limits = { startMs: 15_000, runMs: 15_000, idleMs: 5 * 60_000 };
 
+/**
+ * How long a job runs before the next worker starts to load beside it. Loading takes a second of
+ * CPU, so a short job ends sooner without it, and the job after a long one needn't wait for it.
+ */
+const SPARE_AFTER_MS = 500;
+
 export interface Job<T> {
   readonly data: unknown;
   readonly parse: (raw: unknown) => T;
@@ -66,6 +72,24 @@ function start(url: URL, startMs: number): Started {
   // a listener it would stop the whole server.
   child.on("error", () => undefined);
   return { child, loaded: reply(child, startMs, NOT_STARTED) };
+}
+
+/** The spare once it has loaded, or nothing when it couldn't, and the job starts its own worker. */
+async function onceLoaded(
+  worker: Started,
+  signal: AbortSignal | undefined,
+): Promise<Started | undefined> {
+  worker.child.ref();
+  try {
+    await untilAborted(worker.loaded, signal);
+    return worker;
+  } catch (error) {
+    await worker.child.terminate();
+    if (signal?.aborted === true) {
+      throw error;
+    }
+    return undefined;
+  }
 }
 
 /** Runs one job in the worker, then stops it, so nothing of one workbook reaches the next. */
@@ -127,30 +151,21 @@ export function readyWorkers(
     void next.loaded.catch(dropNext);
   }
 
-  /** The spare once it has loaded. A job without one only takes longer, as it starts its own. */
-  async function takeSpare(signal: AbortSignal | undefined): Promise<Started | undefined> {
-    const worker = spare;
-    if (worker === undefined) {
-      return undefined;
-    }
-    spare = undefined;
-    worker.child.ref();
-    try {
-      await untilAborted(worker.loaded, signal);
-      return worker;
-    } catch (error) {
-      await worker.child.terminate();
-      if (signal?.aborted === true) {
-        throw error;
-      }
-      return undefined;
-    }
-  }
-
   return {
     run: async (job) => {
-      const worker = (await takeSpare(job.signal)) ?? start(url, startMs);
-      return serve(worker, job, runMs, keepSpare);
+      const taken = spare;
+      spare = undefined;
+      const ready = taken === undefined ? undefined : await onceLoaded(taken, job.signal);
+      const worker = ready ?? start(url, startMs);
+      let long: NodeJS.Timeout | undefined;
+      try {
+        return await serve(worker, job, runMs, () => {
+          long = setTimeout(keepSpare, SPARE_AFTER_MS);
+        });
+      } finally {
+        clearTimeout(long);
+        keepSpare();
+      }
     },
   };
 }
