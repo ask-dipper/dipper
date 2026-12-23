@@ -268,7 +268,9 @@ describe("a custom component's frame", () => {
     await serving(answer, async (origin) =>
       capturePage({ url: `${origin}/apps/ratios`, format: "pdf" }),
     );
-    expect(heard).toEqual(["/heard/print2"]);
+    // The page can still settle its size before the PDF, and its code may hear of that.
+    const printed = heard.indexOf("/heard/print2");
+    expect(heard.slice(printed)).toEqual(["/heard/print2"]);
   }, 30_000);
 });
 
