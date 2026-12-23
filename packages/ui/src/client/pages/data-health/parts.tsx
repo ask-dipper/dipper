@@ -9,6 +9,10 @@ import { Block } from "../../states/skeleton.tsx";
 import { type Failed, Loaded } from "../../states/loaded.tsx";
 import { CARD } from "../../components/card-style.ts";
 
+/** Where the stack has no Dagster, load.list and run.history both fail with this code. Only
+ * load.list does for a toolkit whose contract Dipper can't read. */
+export const NOT_SET_UP = "not_set_up";
+
 interface HealthCardProps {
   /** The card's heading, which also names its region. */
   readonly title: string;
@@ -51,7 +55,7 @@ export function Quiet({ children }: { readonly children: ReactNode }): ReactNode
 const ROWS = ["first", "second", "third"];
 
 /** A few rows' worth of gray bars, while a card loads. */
-function RowsSkeleton({ label }: { readonly label: string }): ReactNode {
+export function RowsSkeleton({ label }: { readonly label: string }): ReactNode {
   return (
     <div role="status" aria-label={label} className="flex flex-col divide-y">
       {ROWS.map((row) => (
