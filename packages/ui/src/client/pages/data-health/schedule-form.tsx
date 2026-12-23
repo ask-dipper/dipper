@@ -150,8 +150,8 @@ function ResumeTime({
         <DayPopover
           day={form.day || undefined}
           defaultMonth={now}
-          startMonth={new Date(now.getFullYear(), 0, 1)}
-          endMonth={new Date(now.getFullYear() + 10, 11, 31)}
+          first={new Date(now.getFullYear(), 0, 1)}
+          last={new Date(now.getFullYear() + 10, 11, 31)}
           trigger={form.day || "Choose a day"}
           onChange={(day) => {
             update({ day });

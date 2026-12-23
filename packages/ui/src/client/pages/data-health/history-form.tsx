@@ -25,15 +25,11 @@ interface DayPillProps {
 
 /** One end of the span, as a pill that opens a calendar of the days the load can hold. */
 function DayPill({ name, day, days, onChange }: DayPillProps): ReactNode {
-  const first = localDateOf(days.first);
-  const last = localDateOf(days.last);
   return (
     <DayPopover
       day={day}
-      defaultMonth={localDateOf(day)}
-      startMonth={first}
-      endMonth={last}
-      disabled={[{ before: first }, { after: last }]}
+      first={localDateOf(days.first)}
+      last={localDateOf(days.last)}
       onChange={onChange}
       trigger={
         <>

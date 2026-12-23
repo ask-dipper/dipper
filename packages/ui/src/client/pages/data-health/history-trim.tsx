@@ -213,19 +213,10 @@ function CutoffPicker(props: CutoffPickerProps): ReactNode {
     <DayPopover
       id={id}
       day={cutoff === "" ? undefined : cutoff}
-      defaultMonth={last}
-      startMonth={first}
-      endMonth={last}
-      disabled={[{ before: first }, { after: last }]}
+      first={first}
+      last={last}
       locked={locked || pending === true}
       onChange={onPick}
-      trigger={
-        cutoff === "" ? (
-          <span className="font-normal text-fg-3">Choose a date</span>
-        ) : (
-          formatDay(cutoff)
-        )
-      }
     />
   );
 }
