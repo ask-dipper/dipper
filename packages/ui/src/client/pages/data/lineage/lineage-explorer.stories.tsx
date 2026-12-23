@@ -43,7 +43,7 @@ export const WholeStack: Story = {
 
 export const FreshnessIssue: Story = {
   args: {
-    focusId: "staging:shopify_costs:stg_shopify_costs__sale_costs",
+    focusId: "model:stg_shopify_costs__sale_costs",
     initialShowFreshness: true,
   },
 };
