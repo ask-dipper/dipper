@@ -57,17 +57,27 @@ export function cubeQuery(
 /** Synthetic key for resolved fixed dateRange values (cannot collide with [a-z] input names). */
 export const FIXED_DATE_KEY = "__fixed_date__";
 
-/** The dates of the input or fixed range the dataset's timeDimension uses, or null for none. */
-export function datesOf(dataset: CubeDataset, values: Values): Resolved | null {
+/** The key the dataset's dates are under: its date input's name, or the fixed range's. Undefined for no dates. */
+export function dateKey(dataset: CubeDataset): string | undefined {
   const ref = dataset.timeDimension?.dateRange;
   if (ref === undefined) {
-    return null;
+    return undefined;
   }
-  const key = isDateInputRef(ref) ? ref.slice(1) : FIXED_DATE_KEY;
-  const value = values[key] ?? null;
-  return typeof value === "object" && value !== null && !Array.isArray(value) && !("op" in value)
-    ? value
-    : null;
+  return isDateInputRef(ref) ? ref.slice(1) : FIXED_DATE_KEY;
+}
+
+/** Whether an input's value is dates, resolved or not, and not text, a number, choices, or a filter rule. */
+export function isDates<T>(
+  value: T,
+): value is Exclude<T, FilterChoice | string | string[] | number | null | undefined> {
+  return typeof value === "object" && value !== null && !Array.isArray(value) && !("op" in value);
+}
+
+/** The dates of the input or fixed range the dataset's timeDimension uses, or null for none. */
+export function datesOf(dataset: CubeDataset, values: Values): Resolved | null {
+  const key = dateKey(dataset);
+  const value = key === undefined ? undefined : values[key];
+  return isDates(value) ? value : null;
 }
 
 function timeParts(

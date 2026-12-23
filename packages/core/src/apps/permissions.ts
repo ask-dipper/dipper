@@ -1,11 +1,10 @@
-// Who can see and change an app or a hub (concept/access.md, concept/edit-lifecycle.md). Every
-// surface gets these rules from the command layer, which also tells the page what to offer
-// (AppCan). A hub has an app's owner, lock, archive, and sharing, so the same rules judge both.
+// Who can see and change an app (concept/access.md, concept/edit-lifecycle.md). Every surface gets
+// these rules from the command layer, which also tells the page what to offer (AppCan).
 import { hasRole, type Person } from "../access/access.ts";
 import { CommandError } from "../errors.ts";
 import type { App, AppCan } from "@dipper/contracts";
 
-/** The settings of an app or a hub that decide who sees and changes it. */
+/** The settings of an app that decide who sees and changes it. */
 export type Shared = Pick<App, "owner" | "locked" | "archived" | "access">;
 
 function isOwner(app: Shared, person: Person): boolean {

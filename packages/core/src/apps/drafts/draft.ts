@@ -318,6 +318,19 @@ export async function appToRead(context: Context, id: string, draft = false): Pr
   return app;
 }
 
+/** A draft with no changes yet, on this base. */
+function started(context: Context, id: string, base: DraftBody["base"]): DraftBody {
+  const now = context.now().toISOString();
+  return {
+    app: id,
+    base,
+    entries: [],
+    createdAt: now,
+    createdBy: context.person.email,
+    updatedAt: now,
+  };
+}
+
 /** Starts a new never-published app draft under the repo's write lock. */
 export async function createAppDraft(
   context: Context,
@@ -325,7 +338,6 @@ export async function createAppDraft(
   text: string | (() => Promise<string>),
 ): Promise<void> {
   const store = draftsOf(context);
-  const now = context.now().toISOString();
   await withWriteLock(
     context.repoDir,
     async () => {
@@ -334,32 +346,13 @@ export async function createAppDraft(
         throw new CommandError("conflict", `There is already an app ${id}. Pick another id.`);
       }
       const content = typeof text === "string" ? text : await text();
-      const body: DraftBody = {
-        app: id,
-        base: { text: content, hash: null },
-        entries: [],
-        createdAt: now,
-        createdBy: context.person.email,
-        updatedAt: now,
-      };
+      const body = started(context, id, { text: content, hash: null });
       if ((await store.update(id, stored.version, body)) === undefined) {
         throw new CommandError("conflict", `Someone created ${id} just now. Pick another id.`);
       }
     },
     { signal: context.signal },
   );
-}
-
-function started(context: Context, text: string, id: string): DraftBody {
-  const now = context.now().toISOString();
-  return {
-    app: id,
-    base: { text, hash: hashOf(text) },
-    entries: [],
-    createdAt: now,
-    createdBy: context.person.email,
-    updatedAt: now,
-  };
 }
 
 /**
@@ -374,10 +367,13 @@ function caughtUp(draft: DraftBody, text: string): DraftBody {
 
 function current(context: Context, opened: OpenedAppDraft, id: string): DraftBody | undefined {
   const { draft } = opened.stored;
-  if (opened.text === undefined) {
+  const { text } = opened;
+  if (text === undefined) {
     return draft;
   }
-  return draft === undefined ? started(context, opened.text, id) : caughtUp(draft, opened.text);
+  return draft === undefined
+    ? started(context, id, { text, hash: hashOf(text) })
+    : caughtUp(draft, text);
 }
 
 /**
@@ -545,10 +541,17 @@ export async function publishAppDraft(
   );
 }
 
+/** The changes of a workbook's or a custom app's draft, which it keeps in place of entries. */
+function receiptsOf(
+  draft: DraftBody | undefined,
+): readonly { readonly summary: string }[] | undefined {
+  return draft?.workbook?.changes ?? draft?.custom?.changes;
+}
+
 function infoOf(draft: Draft): DraftInfo {
   return {
     version: draft.version,
-    changes: draft.custom?.changes.length ?? draft.workbook?.changes.length ?? draft.entries.length,
+    changes: (receiptsOf(draft) ?? draft.entries).length,
     updatedAt: draft.updatedAt,
     published: draft.base.hash !== null,
   };
@@ -645,52 +648,19 @@ export async function withDrafts(
   ];
 }
 
-async function workbookDraftSummary(
+/** What the changes to a workbook's or a custom app's draft did, for someone who may edit the app. */
+async function receiptSummary(
   context: Context,
   id: string,
-  version: number,
-  stored: StoredDraft,
+  draft: DraftBody,
+  receipts: readonly { readonly summary: string }[],
 ): Promise<string | undefined> {
-  const app = await openApp(context, id);
-  mustEdit(app, context.person);
-  return stored.version === version
-    ? stored.draft?.workbook?.changes.map((line) => line.summary).join(", ")
-    : undefined;
-}
-
-async function customDraftSummary(
-  context: Context,
-  id: string,
-  version: number,
-  stored: StoredDraft,
-): Promise<string | undefined> {
-  const draft = stored.draft;
-  if (draft?.custom === undefined) {
-    return undefined;
-  }
   const app = draft.base.hash === null ? editableApp(context, draft) : await openApp(context, id);
   if (app === undefined) {
     return undefined;
   }
   mustEdit(app, context.person);
-  return stored.version === version
-    ? draft.custom.changes.map((line) => line.summary).join(", ")
-    : undefined;
-}
-
-async function specialDraftSummary(
-  context: Context,
-  id: string,
-  version: number,
-  stored: StoredDraft | undefined,
-): Promise<string | undefined | null> {
-  if (stored?.draft?.workbook !== undefined) {
-    return workbookDraftSummary(context, id, version, stored);
-  }
-  if (stored?.draft?.custom !== undefined) {
-    return customDraftSummary(context, id, version, stored);
-  }
-  return null;
+  return receipts.map(({ summary }) => summary).join(", ");
 }
 
 /**
@@ -703,9 +673,12 @@ export async function draftSummary(
   version: number,
 ): Promise<string | undefined> {
   try {
-    const special = await specialDraftSummary(context, id, version, await context.drafts?.get(id));
-    if (special !== null) {
-      return special;
+    const stored = await draftsOf(context).get(id);
+    const receipts = receiptsOf(stored.draft);
+    if (stored.draft !== undefined && receipts !== undefined) {
+      return isVersion(stored, version)
+        ? await receiptSummary(context, id, stored.draft, receipts)
+        : undefined;
     }
     const opened = await openAppDraft(context, id, { change: false });
     const { draft } = opened.stored;

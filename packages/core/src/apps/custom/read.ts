@@ -6,7 +6,8 @@ import type { QueryInput, QueryResult } from "../../cube/schema.ts";
 import { CommandError } from "../../errors.ts";
 import { afterCoverage, coverageOf } from "../../query/coverage.ts";
 import { runQuery } from "../../query/run.ts";
-import { findDataset, runDataset } from "../run.ts";
+import { runDataset } from "../run.ts";
+import { findDataset } from "../run-find.ts";
 import { readCustomPackage } from "./draft.ts";
 
 async function loadCustomApp(context: Context, id: string, draft = false): Promise<App> {
