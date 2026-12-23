@@ -4,13 +4,14 @@
 // YAML that gives each column its type, description, and pii decision. It goes the way a model's
 // draft does (dbt.ts): Pipelines' rules check as it is saved, and its dbt_check, which builds the
 // whole project, when asked, under the seed's name.
-import Type, { type Static } from "typebox";
+import Type from "typebox";
 import { Value } from "typebox/value";
 import { defineCommand, type Context } from "../command.ts";
 import { mustBeFreeName } from "../dbt/names.ts";
 import { Previewed } from "../dbt/previewed.ts";
 import { previewCsv } from "../dbt/csv-preview.ts";
-import { PASTE_CAP, SEED_FILE_CAP, type Summary } from "../dbt/seed-csv.ts";
+import { PASTE_CAP, SEED_FILE_CAP } from "../dbt/seed-csv.ts";
+import { SeedChange, TableSummary } from "../dbt/seed-change.ts";
 import { columnChanges, compareCsv } from "../dbt/seed-diff.ts";
 import { SeedDrafted, SeedDraftBody, SeedName, type SeedDraft } from "../dbt/seed.ts";
 import { publishedSeed, seedFilesOf, seedRemoval, type SeedFiles } from "../dbt/seed-files.ts";
@@ -27,14 +28,6 @@ import type { DraftStep, KeptKind } from "../drafts/kind.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const Kept = Type.Object({ ...SeedDraftBody.properties, version: Version });
-
-/** A table without its every row: its header, its first rows, and how many rows and columns. */
-const TableSummary = Type.Object({
-  header: Type.Array(Type.String(), { description: "The names in its header row." }),
-  firstRows: Type.Array(Type.Array(Type.String()), { description: "Its first ten rows." }),
-  rows: Type.Integer({ description: "How many rows it has, besides the header." }),
-  columns: Type.Integer({ description: "How many columns it has." }),
-});
 
 /**
  * The draft's table: pasted text, or the text of a file the person attached in this conversation,
@@ -173,57 +166,16 @@ const dbtSeedKept: KeptKind = {
   check: seedCheck,
 };
 
-/** A column whose type changes, from what the published seed's YAML says to the draft's. */
-const Retyped = Type.Object({
-  name: Type.String(),
-  before: Type.Optional(Type.String()),
-  after: Type.String(),
-});
-
-/** A column whose pii decision changes, from what the published seed's YAML says to the draft's. */
-const Reflagged = Type.Object({
-  name: Type.String(),
-  before: Type.Optional(Type.Boolean()),
-  after: Type.Boolean(),
-});
-
-const Change = Type.Object(
-  {
-    rows: Type.Object({
-      added: Type.Integer(),
-      removed: Type.Integer(),
-      changed: Type.Integer({
-        description: "Rows whose key stays but whose other values change. 0 without a key.",
-      }),
-      byKey: Type.Boolean({
-        description:
-          "True when rows were matched by the draft's key. Otherwise they were compared whole, so a changed row counts as one removed and one added.",
-      }),
-    }),
-    columns: Type.Object({
-      added: Type.Array(Type.String()),
-      removed: Type.Array(Type.String()),
-      retyped: Type.Array(Retyped, {
-        description: "Columns whose warehouse type changes.",
-      }),
-      pii: Type.Array(Reflagged, {
-        description: "Columns whose pii decision changes. Name each to the person.",
-      }),
-    }),
-  },
-  { description: "What publishing changes in the published seed. Unset for a new seed." },
-);
-
 /** The seed's table now and as publishing would write it, and what changes between them. */
 async function tableChange(
   repoDir: string,
   draft: SeedDraft,
   planned: SeedFiles,
 ): Promise<{
-  table: { file: string; before?: Static<typeof TableSummary>; after: Static<typeof TableSummary> };
-  change?: Static<typeof Change>;
+  table: { file: string; before?: TableSummary; after: TableSummary };
+  change?: SeedChange;
 }> {
-  const summarize = (table: Summary) => (draft.rowEdit ? { ...table, firstRows: [] } : table);
+  const summarize = (table: TableSummary) => (draft.rowEdit ? { ...table, firstRows: [] } : table);
   const file = planned.csv.file;
   const after = summarize(planned.table.summary);
   const published = await publishedSeed(repoDir, draft.seed);
@@ -259,7 +211,7 @@ const seedPreview: DraftStep = {
       },
       { description: "The CSV now, for a published seed, and as publishing would write it." },
     ),
-    change: Type.Optional(Change),
+    change: Type.Optional(SeedChange),
   }),
   run: async ({ name: seed }, context) => {
     const { repoDir } = context;
