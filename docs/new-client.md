@@ -11,6 +11,13 @@ issue for it.
 
 ## 1. Hosting
 
+### Install what the machine needs
+
+The [tools Dipper itself needs](../DEVELOPMENT.md#run-it) are Node 24.11 or later, pnpm, uv, Git and Docker with
+Compose v2. A client also needs `jq`, `lsof`, `curl`, `python3`, and `flock`
+or `lockf`. macOS comes with `lockf`, and most Linux systems with `flock`, in `util-linux`.
+`pnpm client:restart` lists everything missing before it stops or changes anything.
+
 ### Make the client's repo
 
 ```sh
@@ -36,6 +43,8 @@ which can't write, never to the token Pipelines writes with. Cube attaches every
 token's account can read, so each cube names its table in full, such as
 `<database>.marts.fct_orders`. A read scaling replica can lag the writer by a few minutes. No
 client has run on MotherDuck yet, so check a known row after the first load.
+`pnpm client:restart` can't restart a MotherDuck client yet, so
+[start its Pipelines](https://github.com/ask-dipper/pipelines#readme) and Dipper by hand.
 
 ### Pin a toolkit version
 

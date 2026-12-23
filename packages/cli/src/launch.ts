@@ -1,7 +1,9 @@
 // `pnpm dipper` adds local stack settings. Anonymous help doesn't need them.
 import { spawnSync } from "node:child_process";
+import { enableCompileCache } from "node:module";
 import { fileURLToPath } from "node:url";
 import { needsStack, wantsJson } from "./arguments.ts";
+import { compileCacheDir } from "./compile-cache.ts";
 import { runCli, terminal } from "./main.ts";
 
 const setup = fileURLToPath(new URL("../../../stack/client.sh", import.meta.url));
@@ -36,5 +38,13 @@ async function launch(args: string[]): Promise<number> {
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
-  process.exitCode = needsStack(args) ? await launch(args) : await runCli(args);
+  if (needsStack(args)) {
+    process.exitCode = await launch(args);
+  } else {
+    const cache = compileCacheDir();
+    if (cache !== undefined) {
+      enableCompileCache(cache);
+    }
+    process.exitCode = await runCli(args);
+  }
 }

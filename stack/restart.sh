@@ -97,7 +97,9 @@ export DIPPER_CLIENT_DIR=$dir
 # shellcheck source=stack/web-service.sh
 source "$root/stack/web-service.sh"
 web_service=$(web_service_of "$dir")
-# stack/client.sh checks the folder and reads its settings, without printing any secret.
+# stack/client.sh checks the folder and reads its settings, without printing any secret. Nothing
+# before the first of these changes anything, so a missing tool is known before a restart begins.
+"$root/stack/client.sh" "$root/scripts/preflight.sh" client
 data_dir=$("$root/stack/client.sh" printenv DIPPER_DATA_DIR)
 prepare_web_files "$data_dir" web.log web.listener web.lock || exit 2
 
@@ -157,7 +159,17 @@ elif [[ $(git -C "$pipelines" show "$revision:VERSION") != "$version" ]]; then
   exit 2
 fi
 warehouse=$(sed -n "s/^warehouse:[[:space:]]*[\"']\{0,1\}\\([a-z]*\\).*/\\1/p" "$dir/client.yaml")
-case $warehouse in ducklake|snowflake) ;; *) echo 'Unknown warehouse in client.yaml.' >&2; exit 2 ;; esac
+case $warehouse in
+  ducklake | snowflake) ;;
+  motherduck)
+    echo "pnpm client:restart can't restart a MotherDuck client yet." >&2
+    exit 2
+    ;;
+  *)
+    echo 'Unknown warehouse in client.yaml.' >&2
+    exit 2
+    ;;
+esac
 # Keep pinned Compose bind mounts and the contract available after this command exits.
 release=$data_dir/toolkit/$revision
 if [[ ! -d $release ]]; then
@@ -207,7 +219,6 @@ fi
 # Only stop a listener that this command started for this client. Include the start
 # time so that an old record cannot identify a process that reused the same PID.
 owner=$data_dir/web.listener
-command -v lsof >/dev/null
 listener() { lsof -nP -ti "tcp:$web_port" -sTCP:LISTEN; }
 identity() { ps -p "$1" -o pid=,lstart=; }
 descends_from_web() {

@@ -15,9 +15,9 @@ runs against a client. The repo's [AGENTS.md](../AGENTS.md) rules apply here too
   `DIPPER_STACK_WAIT_SECONDS`, it first waits that long for the client's Postgres.
 - `env.sh` loads the client's `.env`, then this repo's. Only the child process sees the values:
   never print them or read `.env` yourself.
-- `up.sh` is `pnpm stack`: for Acme it rebuilds the lake and the repo copy first, then starts
-  `compose.yaml` (at the repo root) and builds the sandbox image, which code runs and the
-  statistics commands start from.
+- `up.sh` is `pnpm stack`: for Acme it brings the lake up to date and makes the repo copy first, then
+  starts `compose.yaml` (at the repo root) and builds the sandbox image, which code runs and the
+  statistics commands start from. `pnpm demo` builds that image in the background instead.
 - `restart.sh` is `pnpm client:restart <client>`: it restarts a client's Pipelines stack, its
   Dipper stack, and the web app with chat, in the background, unless a load is running. Dipper
   runs from a checkout of the release tag the client's `dipper.env` pins, in

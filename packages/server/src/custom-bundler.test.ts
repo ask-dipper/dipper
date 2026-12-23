@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "bun:test";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -97,6 +98,30 @@ export default function App() { return <div>Tokens</div>; }
     expect(String(pathErr)).toMatch(/outside/i);
   });
 });
+
+it("leaves Vite unloaded until an app compiles, so the server starts sooner", () => {
+  // In Node, as the server runs, where a hook sees each module that loads.
+  const script = `
+    import { registerHooks } from "node:module";
+    const loaded = [];
+    registerHooks({
+      resolve(name, context, next) {
+        loaded.push(name);
+        return next(name, context);
+      },
+    });
+    const { createCustomBundler } = await import(${JSON.stringify(import.meta.resolve("./custom-bundler.ts"))});
+    const atStart = loaded.includes("vite");
+    const files = { "src/App.tsx": "export default () => null;" };
+    await createCustomBundler()({ id: "small", entry: "src/App.tsx", files });
+    console.log(JSON.stringify({ atStart, afterCompile: loaded.includes("vite") }));
+  `;
+  const { stdout, stderr } = spawnSync("node", ["--input-type=module", "--eval", script], {
+    encoding: "utf8",
+  });
+  expect(stderr).toBe("");
+  expect(JSON.parse(stdout)).toEqual({ atStart: false, afterCompile: true });
+}, 30_000);
 
 describe("createCustomBundler outside files", () => {
   const bundle = createCustomBundler();

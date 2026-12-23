@@ -48,8 +48,19 @@ them, in `packages/core`, and every way in runs the same list:
 
 ## Run it
 
-You need Node 24, the pnpm version in `package.json`, uv, and Docker.
-`pnpm install` also installs the pinned Bun runtime for TypeScript tests.
+You need:
+
+- [Node](https://nodejs.org/en/download) 24.11 or later, and [Git](https://git-scm.com/downloads)
+- [pnpm](https://pnpm.io/installation), which switches to the version in `package.json` itself
+- [uv](https://docs.astral.sh/uv/getting-started/installation), which gets Python
+- [Docker](https://docs.docker.com/get-started/get-docker), running, with Compose v2
+- About 8 GB of free disk space, and ports 4000, 4750 and 5432
+
+`pnpm check` also needs `shellcheck` and `gitleaks`. Running a client needs
+[a few more tools](docs/new-client.md#1-hosting). `pnpm install`, `pnpm demo` and
+`pnpm client:restart` first check for what they need and list everything missing at once.
+`pnpm install` also installs the pinned Bun runtime for TypeScript tests. If it can't reach
+`extensions.duckdb.org`, it warns and goes on: run `pnpm setup:duckdb` once you're online.
 
 ```sh
 pnpm install
@@ -58,6 +69,13 @@ pnpm web       # the web app on http://127.0.0.1:5173 (add --chat or a client na
 pnpm web:chat  # the same, with chat on a real AI model (also takes a client name/folder)
 pnpm dipper --as sam@acme.com query.run '{"measures":["orders.count"]}'
 ```
+
+`pnpm stack` loads Acme's data once a day, and again when `fixtures/client` or `uv.lock` changes.
+In between it keeps the data, along with any changes you made in the local warehouse.
+`pnpm acme --fresh` loads it again.
+
+Node keeps compiled code in `~/.dipper/cache/node`, which makes commands and the web server start
+sooner. You can delete the folder at any time. It is skipped if another account can write to it.
 
 For faster queries, CSV downloads and attachments, seed edits, model and lineage listings,
 large spreadsheets and chat history, run `pnpm setup:native` with stable Rust in the checkout
@@ -76,8 +94,10 @@ Run `pnpm demo` for the interactive demo, or `pnpm demo --chat` to use a real mo
 For invited guests, see the [hosted demo handoff](docs/hosted-demo.md). Do not expose the local demo.
 The demo adds a shared spreadsheet to local Acme, not to client stacks.
 Run it again to finish a plan that is missing without resetting one that is ready.
-Use `pnpm demo --reset` only to replace Acme’s local repo and
+Use `pnpm demo --reset` only to replace Acme’s local repo, load its data again and
 discard the Promotion plan draft. It keeps other drafts.
+The demo opens before the image for code runs and statistics is built. That goes on in the
+background, and its log is `~/.dipper/acme/sandbox-build.log`.
 
 1. As **Maya**, open **Weekly sales**. Select **web** and the last complete week, the plan's baseline.
 2. Open [Promotion plan](http://127.0.0.1:5173/apps/promotion-plan?as=maya@acme.com).
