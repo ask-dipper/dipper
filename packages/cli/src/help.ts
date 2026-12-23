@@ -9,6 +9,7 @@ import {
   type CliTaskId,
   type Command,
 } from "@dipper/core";
+import { HOST_HELP } from "./host.ts";
 
 export const USAGE = `Usage:
   dipper --as <email> <command> [<JSON> | --input-file <path|->] [--json] [--wait]
@@ -17,6 +18,7 @@ export const USAGE = `Usage:
   dipper mcp --as <email> [--profile analyst|developer] [--read-only]
   dipper validate
   dipper feedback-review [--days <days>]
+  dipper host <verb> [...]
   dipper --version`;
 
 const VALIDATE = "validate: Check a workspace repo's files.";
@@ -26,6 +28,9 @@ const MCP =
 
 const REVIEW =
   "feedback-review: Print chat ratings and questions left unanswered from the stack's database. Covers 30 days unless --days is given.";
+
+const HOST =
+  "host: Run this machine's operator scripts, such as restarting a client or backing up its stack. dipper host lists them.";
 
 const TASKS = [
   [
@@ -53,7 +58,7 @@ function index(): string {
   const groups = TASKS.map(
     ([id, title, start]) => `  ${title}: ${start}\n    ${namespacesOf(id).join(", ")}`,
   );
-  return `${USAGE}\n\nTasks (use dipper help <namespace> to browse):\n${groups.join("\n")}\n\n${VALIDATE}\n\n${MCP}\n\n${REVIEW}`;
+  return `${USAGE}\n\nTasks (use dipper help <namespace> to browse):\n${groups.join("\n")}\n\n${VALIDATE}\n\n${MCP}\n\n${REVIEW}\n\n${HOST}`;
 }
 
 function heading({ name, effects, role }: Command): string {
@@ -189,7 +194,7 @@ export function help(
   if (local !== undefined) {
     return scoped === undefined
       ? { text: local }
-      : { error: "validate and feedback-review do not take --as." };
+      : { error: "validate, feedback-review, and host do not take --as." };
   }
   return workspaceHelp(target, all, scoped ?? commandsOn({ name: "cli" }), editHelp);
 }
@@ -200,6 +205,8 @@ function localHelp(target: string | undefined): string | undefined {
       return REVIEW;
     case "validate":
       return VALIDATE;
+    case "host":
+      return HOST_HELP;
     case undefined:
     default:
       return undefined;

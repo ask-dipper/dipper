@@ -29,6 +29,8 @@ runs against a client. The repo's [AGENTS.md](../AGENTS.md) rules apply here too
 - `web.sh` is `pnpm web [--chat] [client]` and `pnpm web:chat [client]`: it resolves a client
   folder or name in `../clients`, builds the MCP view, and starts the dev web server through
   `client.sh`.
+- `backup.sh` is `pnpm dipper host backup`: it copies a stack's database and data folder into a private
+  folder outside every repo, with the steps to restore them.
 - `e2e.sh` is `pnpm e2e` ([docs/end-to-end-check.md](../docs/end-to-end-check.md)); `e2e/client`
   is the scratch client repo it starts from, and `e2e-bucket.sh` runs its bucket-backed lake path.
 - `snowflake.sh` is the opt-in `pnpm e2e:snowflake` drill ([docs/snowflake-check.md](../docs/snowflake-check.md)),

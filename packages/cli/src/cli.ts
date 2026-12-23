@@ -29,6 +29,7 @@ import {
 import { parse, REVIEW, wantsJson, type Arguments } from "./arguments.ts";
 import { writeExportFile } from "./export-out.ts";
 import { help, USAGE } from "./help.ts";
+import { host, type HostIo } from "./host.ts";
 import { allSucceeded, pauseFor, waitOnRuns } from "./wait.ts";
 
 /** Where the CLI reads its settings and prints. */
@@ -41,6 +42,8 @@ export interface Io {
   readonly pause?: (ms: number) => Promise<void>;
   /** Where `dipper mcp` reads and writes JSON-RPC: the process's stdin and stdout. */
   readonly streams?: { readonly input: Readable; readonly output: Writable };
+  /** How `dipper host` starts a script. Left out, it starts it on this terminal. */
+  readonly start?: HostIo["start"] | undefined;
 }
 
 async function showHelp(
@@ -424,6 +427,9 @@ async function runWorkspace({ values, positionals }: Arguments, io: Output): Pro
 
 /** Runs the CLI on its arguments, and returns its exit code. */
 export async function main(args: string[], io: Io): Promise<number> {
+  if (args[0] === "host") {
+    return host(args.slice(1), io);
+  }
   let parsed;
   try {
     parsed = parse(args);

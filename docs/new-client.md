@@ -4,9 +4,10 @@ The steps we follow to take a new client from an empty repo to a source loading 
 Keep each real client's checklist in a private issue. This page says how to get through each part
 of it. Add general lessons here without including client details.
 
-Part 1 is hosting: work for whoever runs the client's machine. Every step after it is done by the
-client's developer in Dipper's chat or app, never from the CLI, Dagster, or by editing the
-client's files. A step that works only outside Dipper is a gap: note it in the issue and open an
+Part 1 is hosting: work for whoever runs the client's machine. `pnpm dipper host` lists its scripts, such
+as `host new`, `host restart`, and `host backup`, which run the `pnpm` scripts below. Every step after it is done by the
+client's developer with Dipper's own commands, in its chat, its app, or the CLI, never in Dagster or by
+editing the client's files. A step that works only outside Dipper is a gap: note it in the issue and open an
 issue for it.
 
 ## 1. Hosting
@@ -367,6 +368,15 @@ port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<clie
    and roll forward.
 5. Restore the prior schedule state and confirm the next scheduled run succeeds. Until it runs,
    record that check as pending.
+
+### Back up a stack
+
+`pnpm dipper host backup --client <client>` copies the stack's database and Dipper's data folder into
+`~/.dipper/backups/<stack>/<time>/`, or a new folder under `--to <folder>`. The stack must be running, and
+nothing stops. Only you can read the copy, and the command refuses a folder inside a git repo. The copy holds
+conversations and accounts, so keep it on encrypted storage. Its `RESTORE.md` has the steps to restore it:
+try them on an isolated stack. It leaves out the client's repo, `.env` files, passwords, source keys, a lake
+outside the data folder, and Pipelines.
 
 ### Upgrade the sign-in database
 

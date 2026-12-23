@@ -1,0 +1,214 @@
+// `dipper host <verb>`: what whoever runs a client's machine does there, as one list. Each verb
+// starts the script `pnpm` also runs, in this checkout, and passes the rest of the line through
+// unread. None is a workspace command: they need this machine, and no person in access.yaml.
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { basename, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+
+/** A program to start on this machine, and the folder it starts in. */
+export interface HostRun {
+  readonly program: string;
+  readonly args: readonly string[];
+  readonly cwd: string;
+}
+
+export interface HostIo {
+  readonly out: (text: string) => void;
+  readonly err: (text: string) => void;
+  /** Starts the program on this terminal and gives its exit code. Left out, it really does. */
+  readonly start?: ((run: HostRun) => Promise<number>) | undefined;
+}
+
+interface Verb {
+  readonly usage: string;
+  readonly about: string;
+  readonly run: readonly [program: string, ...args: string[]];
+  /** Whether the script acts on the client DIPPER_CLIENT_DIR names, so --client may name it. */
+  readonly picksClient?: true;
+}
+
+const VERBS: ReadonlyMap<string, Verb> = new Map<string, Verb>([
+  [
+    "new",
+    {
+      usage: "new <folder> --warehouse <warehouse> --timezone <zone> --admin <email> --offset <n>",
+      about: "Make a new client's repo.",
+      run: ["node", "scripts/client-new.ts"],
+    },
+  ],
+  [
+    "restart",
+    {
+      usage: "restart <client> [--nightly-commit <full SHA>]",
+      about: "Restart a client's Pipelines, stack, and web app at the releases it pins.",
+      run: ["stack/restart.sh"],
+    },
+  ],
+  [
+    "stack",
+    {
+      usage: "stack [--client <client>]",
+      about: "Start the local stack.",
+      run: ["stack/client.sh", "stack/up.sh"],
+      picksClient: true,
+    },
+  ],
+  [
+    "web",
+    {
+      usage: "web [--built] [--chat] [<client>]",
+      about: "Start the web app over a running stack.",
+      run: ["stack/web.sh"],
+    },
+  ],
+  [
+    "tunnel",
+    {
+      usage: "tunnel [--client <client>]",
+      about: "Serve the web app on the internet through Tailscale Funnel while this runs.",
+      run: ["scripts/tunnel.sh"],
+      picksClient: true,
+    },
+  ],
+  [
+    "backup",
+    {
+      usage: "backup [--client <client>] [--to <folder>]",
+      about:
+        "Copy the stack's database and Dipper's data folder into a private folder, with the steps to restore them.",
+      run: ["stack/client.sh", "bash", "stack/backup.sh"],
+      picksClient: true,
+    },
+  ],
+  [
+    "support",
+    {
+      usage: "support <workspace address> --as <email>",
+      about: "Open a developer window on a client's workspace, on macOS.",
+      run: ["node", "scripts/support.ts"],
+    },
+  ],
+  [
+    "thread",
+    {
+      usage: "thread <id> [--client <name>] [--ssh <host> --data-dir <path>] [--full]",
+      about: "Print a chat conversation from a stack on this machine or over SSH.",
+      run: ["node", "scripts/thread/main.ts"],
+    },
+  ],
+  [
+    "feedback-setup",
+    {
+      usage: "feedback-setup",
+      about: "Set up where feedback.report files its issues.",
+      run: ["bash", "scripts/feedback-setup.sh"],
+    },
+  ],
+]);
+
+const CHECK = {
+  usage: "check <client>",
+  about: "Run a client repo's own ./check, which builds nothing live.",
+};
+
+const LINES = [...VERBS.values(), CHECK].map(({ usage, about }) => `  ${usage}\n    ${about}`);
+
+export const HOST_HELP = `Usage: dipper host <verb> [...]
+
+Runs this machine's operator scripts from this checkout of Dipper. <client> is a client's folder, or its name in the clients/ folder beside this checkout. A relative path starts at the checkout.
+
+${LINES.join("\n")}
+
+Moving a lake to a bucket has a host step too: lake.prepare copies and verifies it, then docs/new-client.md says which settings to change before host restart.`;
+
+/** The client's folder, as stack/restart.sh finds it, or undefined when there is none. */
+function clientDir(client: string): string | undefined {
+  const named = resolve(ROOT, client);
+  const beside = resolve(ROOT, "../clients", client);
+  return [named, ...(basename(client) === client ? [beside] : [])].find((dir) => existsSync(dir));
+}
+
+const missing = (client: string) => ({
+  error: `${client} is not a client folder, and there is no ${client} in the clients/ folder beside this checkout.`,
+});
+
+/**
+ * The script with its settings. `pnpm dipper` sets DIPPER_WEB_URL for commands, and a setting in
+ * the environment wins over a client's .env, so the script never sees it.
+ */
+const scriptRun = (run: readonly string[], settings: readonly string[] = []): HostRun => ({
+  program: "env",
+  args: ["-u", "DIPPER_WEB_URL", ...settings, ...run],
+  cwd: ROOT,
+});
+
+function checkRun(args: readonly string[]): HostRun | { readonly error: string } {
+  const [client] = args;
+  if (client === undefined || args.length > 1) {
+    return { error: `Usage: dipper host ${CHECK.usage}` };
+  }
+  const dir = clientDir(client);
+  return dir === undefined ? missing(client) : { ...scriptRun(["./check"]), cwd: dir };
+}
+
+function verbRun(verb: Verb, args: readonly string[]): HostRun | { readonly error: string } {
+  if (verb.picksClient !== true || args[0] !== "--client") {
+    return scriptRun([...verb.run, ...args]);
+  }
+  const [, client, ...rest] = args;
+  if (client === undefined) {
+    return { error: `Usage: dipper host ${verb.usage}` };
+  }
+  const dir = clientDir(client);
+  return dir === undefined
+    ? missing(client)
+    : scriptRun([...verb.run, ...rest], [`DIPPER_CLIENT_DIR=${dir}`]);
+}
+
+/**
+ * Starts the program on this terminal and waits for it. A script such as the tunnel's cleans up on
+ * Ctrl-C, which reaches both, so this process outlives it.
+ */
+async function startHere({ program, args, cwd }: HostRun): Promise<number> {
+  const child = spawn(program, args, { cwd, stdio: "inherit" });
+  const wait = () => undefined;
+  const stop = () => child.kill("SIGTERM");
+  process.on("SIGINT", wait);
+  process.on("SIGTERM", stop);
+  try {
+    return await new Promise((done, failed) => {
+      child.once("error", failed);
+      child.once("close", (code) => {
+        done(code ?? 1);
+      });
+    });
+  } finally {
+    process.off("SIGINT", wait);
+    process.off("SIGTERM", stop);
+  }
+}
+
+/** Runs one verb, and returns the script's own exit code. */
+export async function host(
+  [name, ...args]: readonly string[],
+  { out, err, start = startHere }: HostIo,
+): Promise<number> {
+  if (name === undefined || name === "help" || name === "--help" || name === "-h") {
+    out(HOST_HELP);
+    return 0;
+  }
+  const verb = VERBS.get(name);
+  if (verb === undefined && name !== "check") {
+    err(`dipper: There is no host verb named ${name}.\n\n${HOST_HELP}`);
+    return 2;
+  }
+  const run = verb === undefined ? checkRun(args) : verbRun(verb, args);
+  if ("error" in run) {
+    err(`dipper: ${run.error}`);
+    return 2;
+  }
+  return start(run);
+}

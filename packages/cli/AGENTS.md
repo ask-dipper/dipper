@@ -13,6 +13,8 @@ envelope as JSON. The repo's [AGENTS.md](../../AGENTS.md) rules apply here too.
   pnpm's own line off stdout, which carries only MCP messages. `--profile analyst` and
   `--read-only` narrow it. The server itself is in `packages/mcp-server`.
 - A new command needs nothing here: add it to the registry in `packages/core`. Only the few
-  operator commands that are not registry commands (`validate`, `feedback-review`) live in this
-  package.
+  operator commands that are not registry commands (`validate`, `feedback-review`, `host`) live in this
+  package. `validate` also has a registry command, `workspace.validate`.
+- `src/host.ts` is `dipper host <verb>`: each verb starts a script in `scripts/` or `stack/` with the
+  arguments given. Put the work in the script, and only the verb here.
 - The CLI is the one place, with the web server's logger, allowed to print.

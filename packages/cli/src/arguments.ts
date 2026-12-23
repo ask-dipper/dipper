@@ -57,6 +57,10 @@ export function parse(args: string[]): Arguments {
 
 /** Report parse errors and anonymous help before the local stack launcher reads its settings. */
 export function needsStack(args: string[]): boolean {
+  // Each host script reads the settings it needs itself.
+  if (args[0] === "host") {
+    return false;
+  }
   try {
     const { action, unsupportedJsonFlag, values, positionals } = parse(args);
     if (action === "version" || unsupportedJsonFlag) {
