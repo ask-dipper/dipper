@@ -72,13 +72,29 @@ async function resolveTargetConversation(
   return ownConversation(store, routine.owner, created.id);
 }
 
+/** What every routine entry keeps about its run, whether or not it ran. */
+function entryData(
+  routine: Routine,
+  timezone: string,
+  { requestId, at }: { readonly requestId: string; readonly at: Date },
+) {
+  return {
+    routineId: routine.id,
+    routineName: routine.name,
+    kind: routine.kind,
+    requestId,
+    at: at.toISOString(),
+    line: routineLine(routine, timezone, at),
+  };
+}
+
 interface UnrunDetails {
   readonly routine: Routine;
   readonly timezone: string;
   readonly requestId: string;
   readonly at: Date;
-  readonly lineSuffix: string;
-  readonly note: string;
+  readonly did: "skipped" | "could not run" | "paused";
+  readonly reason: string;
   readonly displayOnly?: boolean;
 }
 
@@ -87,21 +103,15 @@ async function writeUnrunNote(
   conversation: Conversation,
   details: UnrunDetails,
 ): Promise<void> {
-  const { routine, timezone, requestId, at, lineSuffix, note, displayOnly } = details;
-  const line = `${routineLine(routine, timezone, at)} — ${lineSuffix}`;
-  const said = { role: "user" as const, content: note, timestamp: at.getTime() };
+  const { routine, timezone, requestId, at, did, reason, displayOnly } = details;
+  const content = `<dipper-note>\nDipper ${did} the scheduled routine "${routine.name}": ${reason}\n</dipper-note>`;
+  const said = { role: "user" as const, content, timestamp: at.getTime() };
+  const data = entryData(routine, timezone, details);
+  const stopped = did === "skipped" ? "skipped" : "paused";
   const entry = {
     kind: ROUTINE_ENTRY,
     ...(displayOnly === true ? {} : { model: [said] }),
-    data: {
-      routineId: routine.id,
-      routineName: routine.name,
-      kind: routine.kind,
-      requestId,
-      at: at.toISOString(),
-      line,
-      ran: false,
-    },
+    data: { ...data, line: `${data.line} — ${stopped}: ${reason}`, ran: false },
   };
   await conversation.submit({ type: "write", entry, requestId }, bgContext);
   await markUnread(store, conversation.id, true);
@@ -178,14 +188,13 @@ async function checkRunAvailability(
     return { as, conversation, skill, duplicate: true };
   }
   if (await overCeiling(parts.spending, routine.owner)) {
-    const error = ceilingMessage();
     await writeUnrunNote(parts.store, conversation, {
       routine,
       timezone: as.timezone,
       requestId: options.requestId,
       at: options.at,
-      lineSuffix: `skipped: ${error}`,
-      note: `<dipper-note>\nDipper skipped the scheduled routine "${routine.name}": ${error}\n</dipper-note>`,
+      did: "skipped",
+      reason: ceilingMessage(),
     });
     return { outcome: "skipped", conversation: id, reason: "ceiling" };
   }
@@ -225,8 +234,8 @@ async function prepareRun(
       timezone: as.timezone,
       requestId: options.requestId,
       at: options.at,
-      lineSuffix: `paused: ${skillResult.error}`,
-      note: `<dipper-note>\nDipper could not run the scheduled routine "${routine.name}": ${skillResult.error}\n</dipper-note>`,
+      did: "could not run",
+      reason: skillResult.error,
     });
     return {
       outcome: "failed",
@@ -295,12 +304,7 @@ async function submitRoutineInput(
         entry: {
           kind: ROUTINE_ENTRY,
           data: {
-            routineId: routine.id,
-            routineName: routine.name,
-            kind: routine.kind,
-            requestId: options.requestId,
-            at: options.at.toISOString(),
-            line: routineLine(routine, as.timezone, options.at),
+            ...entryData(routine, as.timezone, options),
             ran: true,
             beforeCost,
             ...(routine.kind === "one_off" && routine.prompt !== null
@@ -338,10 +342,8 @@ async function postPauseNote(
   await writeUnrunNote(parts.store, conversation, {
     routine,
     timezone,
-    requestId: note.requestId,
-    at: note.at,
-    lineSuffix: `paused: ${note.reason}`,
-    note: `<dipper-note>\nDipper paused the scheduled routine "${routine.name}": ${note.reason}\n</dipper-note>`,
+    ...note,
+    did: "paused",
     displayOnly: live?.run !== undefined,
   });
 }

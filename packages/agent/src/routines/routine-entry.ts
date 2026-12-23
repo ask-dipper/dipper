@@ -3,7 +3,6 @@
 import {
   escapeAttribute,
   escapeClosingTag,
-  formatQuietRoutineDivider,
   formatRoutineDivider,
   formatScheduledTime,
   skillAnswers,
@@ -74,11 +73,6 @@ export function routineLine(routine: Routine, timezone: string, at: Date): strin
   return routine.kind === "recurring"
     ? formatRoutineDivider(at.toISOString(), timezone)
     : `Scheduled run: ${routine.name} (${formatScheduledTime(at.toISOString(), timezone)})`;
-}
-
-/** The collapsed divider line shown when a quiet recurring run finds nothing new. */
-export function quietRoutineLine(timezone: string, at: Date): string {
-  return formatQuietRoutineDivider(at.toISOString(), timezone);
 }
 
 function recurringTurnNote(routine: Routine, hasPrevious: boolean): string {

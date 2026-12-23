@@ -14,29 +14,23 @@ import {
   asksFirst,
   canonical,
   grantMatches,
-  grantTargetOf,
   mayRun,
   type Command,
   type Routine,
-  type RoutineGrantTarget,
   type RunAsk,
 } from "@dipper/core";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
+import { withText } from "../content/blocks.ts";
 import { whatOf } from "../conversations/write-answer.ts";
 import { openQuestions } from "../conversations/questions-state.ts";
-import type { CommandCall, PendingGrant } from "../conversations/docs.ts";
+import type { CommandCall, OpenSet } from "../conversations/docs.ts";
 import { CODE_ASKS, type CommandResult } from "../command-runtime/run.ts";
 import { checkSetRules } from "./set-rules.ts";
 import { batchProblem, chatWrite, selectionProblem, writeRefusal } from "./write-checks.ts";
-import {
-  pendingGrantOf,
-  recurringRoutineFor,
-  routineGrantOption,
-} from "../routines/routine-grants.ts";
+import { grantOffer, recurringRoutineFor, withGrantOption } from "../routines/routine-grants.ts";
 import { ownerContext, type AgentContext, type Runtime, type WritePreview } from "../runtime.ts";
 import { CODE_RUN, inputOf, sourceOf } from "../command-runtime/command-names.ts";
-import { ALLOW_ONCE } from "../conversations/permission-choices.ts";
 import { fieldsOf } from "../conversations/write-input.ts";
 import { runsUnasked } from "./auto-allow.ts";
 import { routineCreateQuestion, runQuestion, writeQuestion } from "./wordings.ts";
@@ -53,7 +47,7 @@ async function writeOf(
 ): Promise<
   { readonly command: Command; readonly input: unknown; readonly as: AgentContext } | undefined
 > {
-  const command = chatWrite(call);
+  const command = chatWrite(sourceOf(call));
   if (command === undefined) {
     return undefined;
   }
@@ -70,36 +64,17 @@ function isRecurringRoutineCreate(command: string, input: unknown): boolean {
   return command === "routine.create" && typeof fieldsOf(input).get("schedule") === "string";
 }
 
-function routineWriteQuestion(
-  base: Question,
-  routine: Routine,
-  target: RoutineGrantTarget,
-): Question {
-  const first = base.options[0];
-  const refuse = base.options[1] ?? { label: "Don't allow", description: "Don't run it." };
-  return {
-    ...base,
-    options: [
-      { label: ALLOW_ONCE, description: first?.description ?? "Run it once." },
-      routineGrantOption(routine, target),
-      refuse,
-    ],
-  };
-}
-
-interface WriteOpenSpec {
+/** A write's question, with what the person's answer to it runs or saves. */
+type WriteSpec = Pick<OpenSet, "call" | "calls" | "routineGrant" | "testRun"> & {
   readonly question: Question;
-  readonly feedback?: string;
-  readonly routineGrant?: PendingGrant;
-  readonly testRun?: true;
-}
+};
 
 function writeOpenSpec(
   key: CommandCall,
   input: unknown,
   shown: WritePreview,
   routine: Routine | undefined,
-): WriteOpenSpec | { block: string } {
+): WriteSpec | { block: string } {
   if (key.command === "load.schedule.apply" && shown.summary === undefined) {
     return {
       block:
@@ -107,22 +82,18 @@ function writeOpenSpec(
     };
   }
   if (isRecurringRoutineCreate(key.command, input)) {
-    return { question: routineCreateQuestion(key.command, input), testRun: true };
+    return { call: key, question: routineCreateQuestion(key.command, input), testRun: true };
   }
   const base = writeQuestion(key.command, input, shown);
   if (key.command === "feedback.file") {
     return shown.summary === undefined
       ? { block: "Use hosted Dipper chat with a configured private inbox to send feedback." }
-      : { question: base, feedback: shown.summary };
+      : { call: { ...key, feedback: shown.summary }, question: base };
   }
-  const grantable = routine === undefined ? undefined : grantTargetOf(key.command, input);
-  if (routine === undefined || grantable === undefined) {
-    return { question: base };
-  }
-  return {
-    question: routineWriteQuestion(base, routine, grantable),
-    routineGrant: pendingGrantOf(routine, key.command, grantable),
-  };
+  const offer = grantOffer(routine, key.command, input);
+  return offer === undefined
+    ? { call: key, question: base }
+    : { call: key, question: withGrantOption(base, offer), routineGrant: offer.grant };
 }
 
 /**
@@ -155,7 +126,6 @@ export async function checkWrite(
   ) {
     return undefined;
   }
-  const id = `write-${call.id}`;
   const shown = await write.as.preview(key.command, write.input);
   const spec = writeOpenSpec(key, write.input, shown, routine);
   if ("block" in spec) {
@@ -166,26 +136,30 @@ export async function checkWrite(
   if (routine === undefined && (await runsUnasked(runtime, judged, api, context))) {
     return undefined;
   }
-  await openWrite(runtime, { id, key, spec }, api, context);
+  await openWrite(runtime, { conversationId: api.conversationId, callId: call.id }, spec, context);
   return {
     block: `Dipper asked the person whether to run ${whatOf(key)}. End your turn now. If they allow it, Dipper runs it itself, and their answer arrives as their next message with the result. Don't run it again.`,
   };
 }
 
+/** The call that asks, whose ID names the open question. */
+interface AskingCall {
+  readonly conversationId: ConversationId;
+  readonly callId: string;
+}
+
 async function openWrite(
   runtime: Runtime,
-  { id, key, spec }: { id: string; key: CommandCall; spec: WriteOpenSpec },
-  api: HookApi,
+  { conversationId, callId }: AskingCall,
+  { question, ...set }: WriteSpec,
   context: PiContext,
 ): Promise<void> {
   await runtime.harness().commit(async (tx) => {
-    await openQuestions(tx, api.conversationId, {
-      id,
+    await openQuestions(tx, conversationId, {
+      ...set,
+      id: `write-${callId}`,
       kind: "write",
-      call: spec.feedback === undefined ? key : { ...key, feedback: spec.feedback },
-      questions: [spec.question],
-      ...(spec.routineGrant === undefined ? {} : { routineGrant: spec.routineGrant }),
-      ...(spec.testRun === undefined ? {} : { testRun: true }),
+      questions: [question],
     });
   }, context);
 }
@@ -193,15 +167,12 @@ async function openWrite(
 /** Keeps the exact calls the person can allow, whether from a code run, ask_together, or a cube draft batch. */
 export async function keepBatch(
   runtime: Runtime,
-  { conversationId, callId }: { readonly conversationId: ConversationId; readonly callId: string },
+  from: AskingCall,
   { asks, question }: { readonly asks: readonly RunAsk[]; readonly question: Question },
   context: PiContext,
 ): Promise<void> {
   const calls = asks.map(({ command, input }) => ({ command, input: canonical(input) }));
-  const id = `write-${callId}`;
-  await runtime.harness().commit(async (tx) => {
-    await openQuestions(tx, conversationId, { id, kind: "write", calls, questions: [question] });
-  }, context);
+  await openWrite(runtime, from, { calls, question }, context);
 }
 
 /** Scripted writes always wait for an answer, even when a routine has a grant. */
@@ -221,6 +192,7 @@ async function askScript(
   if (problem !== undefined) {
     return `No changes listed under asks were queued for approval. ${problem}`;
   }
+  const asking = { conversationId: api.conversationId, callId: call.id };
   const [only] = asks;
   if (only !== undefined && asks.length === 1) {
     const { command, input } = only;
@@ -231,15 +203,9 @@ async function askScript(
     if ("block" in spec) {
       return spec.block;
     }
-    await openWrite(runtime, { id: `write-${call.id}`, key, spec }, api, context);
+    await openWrite(runtime, asking, spec, context);
   } else {
-    const question = await runQuestion(as, asks);
-    await keepBatch(
-      runtime,
-      { conversationId: api.conversationId, callId: call.id },
-      { asks, question },
-      context,
-    );
+    await keepBatch(runtime, asking, { asks, question: await runQuestion(as, asks) }, context);
   }
   return "Dipper asked the person about the changes the script listed under asks. End your turn now. If they allow them, Dipper runs them itself and their answer arrives as their next message with each result. Don't run them yourself.";
 }
@@ -260,5 +226,5 @@ export async function askBatch(
     return shown;
   }
   const note = await askScript(runtime, call, asks, api, context);
-  return { ...shown, output: [...(shown.output ?? []), { type: "text", text: note }] };
+  return withText(shown, note);
 }

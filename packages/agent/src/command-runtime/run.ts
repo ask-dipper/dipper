@@ -2,6 +2,7 @@
 import { runAs } from "./run-as.ts";
 import { failure, type Envelope, type RunAsk } from "@dipper/core";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
+import { failed, said } from "../content/blocks.ts";
 import { keepStarted } from "../follow/follow.ts";
 import type { AgentContext, Runtime } from "../runtime.ts";
 import { checkAfter } from "./checked.ts";
@@ -15,7 +16,7 @@ export type CommandResult = ToolExecutionResult & { readonly [CODE_ASKS]?: reado
 export function toolResult(envelope: Envelope, check?: unknown): ToolExecutionResult {
   if (!envelope.ok) {
     const { code, message } = envelope.error;
-    return { output: [{ type: "text", text: `${code}: ${message}` }], isError: true };
+    return failed(`${code}: ${message}`);
   }
   const { result, asOf } = envelope;
   const picture = screenshotOutput(result, asOf);
@@ -23,8 +24,7 @@ export function toolResult(envelope: Envelope, check?: unknown): ToolExecutionRe
     return picture;
   }
   // `check` is what the app's components show after a change to its draft (checked.ts).
-  const body = { result, asOf, check };
-  return { output: [{ type: "text", text: JSON.stringify(body) }] };
+  return said(JSON.stringify({ result, asOf, check }));
 }
 
 /** A command to run as a person, by its name, with its input. */

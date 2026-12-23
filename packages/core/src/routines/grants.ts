@@ -7,7 +7,7 @@ import { changesWhoSees } from "../auto-allow.ts";
 import type { RoutineGrant } from "./schema.ts";
 
 /** The concrete resource target derived from an eligible command call. */
-export interface RoutineGrantTarget {
+interface RoutineGrantTarget {
   readonly target: string;
   readonly label: string;
 }

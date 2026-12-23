@@ -35,31 +35,23 @@ export interface Spending {
   readonly baseline?: (conversation: string) => Promise<ConversationUsage | undefined>;
 }
 
-/** Throws UsageCeilingReached when the month's spend is at or over the client's ceiling. */
-export async function checkCeiling(spending: Spending | undefined, email: string): Promise<void> {
+/** Whether the month's spend is at or over the client's ceiling. */
+export async function overCeiling(spending: Spending | undefined, email: string): Promise<boolean> {
   if (spending === undefined) {
-    return;
+    return false;
   }
   const { caps, timezone } = await spending.contextOf(email);
   if (caps === undefined) {
-    return;
+    return false;
   }
   const month = monthIn(timezone, spending.now());
-  if ((await ceilingCheck(spending.ledger, caps, month)).reached) {
-    throw new UsageCeilingReached(ceilingMessage());
-  }
+  return (await ceilingCheck(spending.ledger, caps, month)).reached;
 }
 
-/** Whether the month's spend is at or over the client's ceiling, as checkCeiling refuses it. */
-export async function overCeiling(spending: Spending | undefined, email: string): Promise<boolean> {
-  try {
-    await checkCeiling(spending, email);
-    return false;
-  } catch (error) {
-    if (error instanceof UsageCeilingReached) {
-      return true;
-    }
-    throw error;
+/** Throws UsageCeilingReached when the month's spend is at or over the client's ceiling. */
+export async function checkCeiling(spending: Spending | undefined, email: string): Promise<void> {
+  if (await overCeiling(spending, email)) {
+    throw new UsageCeilingReached(ceilingMessage());
   }
 }
 

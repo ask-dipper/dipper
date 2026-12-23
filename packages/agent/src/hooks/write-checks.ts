@@ -17,13 +17,11 @@ import { Value } from "typebox/value";
 import type { AgentContext } from "../runtime.ts";
 import { PageDoc } from "../conversations/docs.ts";
 import { fieldsOf } from "../conversations/write-input.ts";
-import { sourceOf, type Call } from "../command-runtime/command-names.ts";
 
 const CHAT: Surface = { name: "chat" };
 
-/** The chat's write or external command a call runs, if it runs one. */
-export function chatWrite(call: Call): Command | undefined {
-  const name = sourceOf(call);
+/** The chat's write or external command of this name, if it is one. */
+export function chatWrite(name: string): Command | undefined {
   const command = commandsOn(CHAT).find((each) => each.name === name);
   return command === undefined || command.effects === "read" ? undefined : command;
 }
