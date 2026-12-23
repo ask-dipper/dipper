@@ -38,8 +38,13 @@ export async function listen(config: Config, capture?: Context["capture"]): Prom
       const scope = query.get("scope") === "read" ? "read" : "write";
       // An app signed them in, unless ?via=token says they send a personal token.
       const via = query.get("via") === "token" ? "token" : "app";
-      const profile = query.get("profile") === "developer" ? "developer" : "analyst";
-      return Promise.resolve(as === null ? undefined : { email: as, scope, via, profile });
+      // Sign-in names no profile for an analyst, so the server's default has to hold.
+      const profile = query.get("profile") === "developer" ? "developer" : undefined;
+      return Promise.resolve(
+        as === null
+          ? undefined
+          : { email: as, scope, via, ...(profile === undefined ? {} : { profile }) },
+      );
     },
     async () => Promise.resolve(VIEW_HTML),
     { capture },

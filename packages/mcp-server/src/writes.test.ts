@@ -123,6 +123,12 @@ describe("permission-aware command discovery", () => {
     expect(devGroups).toContain('"group":"lineage"');
     expect(devGroups).toContain('"group":"routine"');
 
+    // A connection that names no profile, as sign-in gives an analyst's, gets the analyst's commands.
+    const unnamed = JSON.stringify(
+      await callTool("/mcp?as=dev@acme.com", "run_read_command", groups),
+    );
+    expect(unnamed).not.toContain('"group":"warehouse"');
+
     const samGroups = JSON.stringify(
       await callTool("/mcp?as=sam@acme.com&profile=developer", "run_read_command", groups),
     );
