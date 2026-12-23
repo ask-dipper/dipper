@@ -1,0 +1,230 @@
+import type { AppOp, DocumentBlock } from "@dipper/core/browser";
+import { act, cleanup, render } from "@testing-library/react";
+import { it, mock } from "bun:test";
+import { readFileSync, existsSync } from "node:fs";
+import { sampleApi } from "../../../stories/sample.ts";
+import { THEME } from "../../../test/client/fake-api.ts";
+import { caretIn, leave, page, press, type } from "../../../test/client/document-page.ts";
+import { useDraft } from "../drafts/use-draft.ts";
+import { moveBlock, removeBlock } from "./document-edits.ts";
+import { blocksOf } from "./document-schema.ts";
+
+if (process.env["FUZZ_PATCH"]) {
+  const patched = await import(process.env["FUZZ_PATCH"]!);
+  void mock.module("./use-document-saves.ts", () => patched);
+}
+const { AppView } = await import("../app-view/app-view.tsx");
+type B = any;
+const env = process.env;
+const text = (id: string, t: string): B => ({ id, type: "text", text: t });
+const START: B[] = [text("a", "w900"), text("t1", "their1"), text("b", "w901"), text("c", "w902"), { id: "d", type: "divider" }, text("e", "w903"), text("t2", "their2")];
+const isTheirs = (id: string) => id.startsWith("t") || id.startsWith("x");
+
+function apply(blocks: B[], ops: readonly AppOp[]): B[] {
+  const l = blocks.map((b) => ({ ...b }));
+  const at = (id: string) => { const i = l.findIndex((b) => b.id === id); if (i < 0) throw new Error(`no ${id}`); return i; };
+  for (const op of ops as any[]) {
+    switch (op.op) {
+      case "document.block.add":
+        if (l.some((b) => b.id === op.block.id)) throw new Error("dup id");
+        if (op.position > l.length) throw new Error("range");
+        l.splice(op.position ?? l.length, 0, { ...op.block }); break;
+      case "document.block.update": {
+        const b = l[at(op.id)];
+        for (const [k, v] of Object.entries(op.set)) { if (v === null) delete b[k]; else b[k] = v; }
+        break; }
+      case "document.block.move": {
+        const i = at(op.id); if (op.position >= l.length) throw new Error("range");
+        const [m] = l.splice(i, 1); l.splice(op.position, 0, m); break; }
+      case "document.block.remove": l.splice(at(op.id), 1); break;
+      default: throw new Error(`op ${op.op}`);
+    }
+  }
+  return l;
+}
+const show = (bs: readonly B[]) => (bs.length ? bs : [text("b1", "")]).map((b) => `${b.id}|${b.type}${b.level ?? ""}|${b.text ?? ""}`);
+const words = (bs: readonly B[]) => bs.flatMap((b) => String(b.text ?? "").match(/w\d+/g) ?? []);
+
+type Act = [string, number, number];
+interface Result { fail?: string; soft?: string; log: string[] }
+const realSet = globalThis.setTimeout, realClear = globalThis.clearTimeout;
+
+async function session(acts: readonly Act[]): Promise<Result> {
+  const log: string[] = [];
+  let server: B[] = START.map((b) => ({ ...b }));
+  let version = 1, poison: string | undefined, n = 0, tn = 0, stop = false;
+  const theirs = new Map(START.filter((b) => isTheirs(b.id)).map((b) => [b.id, b.text]));
+  const net: { ops: AppOp[]; ok: (v: any) => void; no: (e: Error) => void }[] = [];
+  const everRefused = new Set<string>();
+  let refusedJoin = false, lose = false;
+  let pend: (() => void) | undefined;
+  (globalThis as any).setTimeout = (f: any, ms?: number, ...r: any[]) => {
+    if (ms === 600) { pend = f; return 987654 as any; }
+    return realSet(f, ms, ...r);
+  };
+  (globalThis as any).clearTimeout = (t: any) => { if (t === 987654) pend = undefined; else realClear(t); };
+  const view = (): any => ({ id: "notes", version, published: true, changes: [], changed: [], drift: false, problems: [], can: {}, app: { id: "notes", title: "Notes", document: { blocks: server.map((b) => ({ ...b })) }, layout: [] } });
+  const sendOps = (ops: AppOp[]) => new Promise<any>((ok, no) => { log.push(`      -> sent ${JSON.stringify(ops).replaceAll("document.block.", "")}`); net.push({ ops, ok, no }); });
+  const api: any = { getDraft: async () => view(), editApp: async (_: string, ops: AppOp[]) => sendOps([...ops]), editAppBatch: async (_: string, ops: AppOp[]) => sendOps([...ops]) };
+  const start = view();
+  const base = sampleApi();
+  const onEnd = () => { log.push("END!"); };
+  function Page() {
+    const d = useDraft({ api, app: "notes", start, editor: true, onEnd });
+    return <AppView app={d.view!.app as any} theme={THEME} weekStart="monday" timezone="America/New_York" api={base} edit={d.actions.edit} editBatch={d.actions.editBatch} canEdit />;
+  }
+  render(<Page />);
+  const screen = (): B[] => blocksOf(page().state.doc);
+  const tick = () => new Promise<void>((r) => realSet(r, 0));
+  const refresh = async () => { await act(async () => { window.dispatchEvent(new Event("focus")); await tick(); }); };
+  const must = new Set<string>(["w900","w901","w902","w903"]); const everSaved = new Set<string>(must);
+  const answer = async (refuse: boolean, during?: () => void) => {
+    const head = net.shift();
+    if (!head) return;
+    let next: B[] | undefined;
+    const touches = JSON.stringify(head.ops);
+    if (!refuse && !(poison && touches.includes(`"id":"${poison}"`))) {
+      try { next = apply(server, head.ops); } catch (e) { log.push(`      server itself refuses: ${String(e)}`); }
+    }
+    await act(async () => {
+      if (next && lose) { server = next; version += 1; for (const w of words(server)) everSaved.add(w); head.no(new Error("lost")); }
+      else if (next) { server = next; for (const w of words(server)) everSaved.add(w); version += 1; log.push(`      <- ok`); head.ok(view()); }
+      else {
+        log.push(`      <- refused`);
+        for (const w of touches.match(/w\d+/g) ?? []) if (!words(server).includes(w)) everRefused.add(w);
+        if (touches.includes("block.remove")) refusedJoin = true;
+        head.no(new Error("no"));
+      }
+      if (during) { for (let i = 0; i < 6; i++) await Promise.resolve(); during(); }
+      await tick();
+    });
+    await act(tick);
+  };
+  const mineOf = (f: (b: B) => boolean = () => true) => screen().filter((b) => !isTheirs(b.id) && f(b));
+  const pick = <T,>(l: T[], r: number): T | undefined => l[Math.floor(r * l.length)];
+  const typeIn = (x: number, y: number) => {
+    const b = pick(mineOf((k) => "text" in k), x);
+    if (!b) return false;
+    const w = `w${++n}`;
+    const atStart = y < 0.2;
+    if (atStart) { caretIn(b.id, 0); type(`${w} `); } else { caretIn(b.id); type(` ${w}`); }
+    log.push(`type ${w} ${atStart ? "at start" : "at end"} of ${b.id}`);
+    must.add(w); return true;
+  };
+  const person = (f: () => void) => {
+    const before = words(screen()); f(); const after = words(screen());
+    for (const w of before) if (!after.includes(w)) must.delete(w);
+    for (const w of after) if (!before.includes(w)) must.add(w);
+  };
+  const run = async ([kind, x, y]: Act) => {
+    if (env["FUZZ_SYNC"] && /leave|pause|enter|join|remove|move|hash|undo|redo/.test(kind)) for (let i = 0; net.length && i < 20; i++) { const r = (x * 1000 + i * 0.37) % 1 < 0.35; log.push(r ? "answer no" : "answer yes"); await answer(r); }
+    switch (kind) {
+      case "type": person(() => typeIn(x, y)); break;
+      case "leave": log.push("leave"); act(() => page().view.focus()); leave(); break;
+      case "pause": log.push("pause"); { const f = pend; pend = undefined; act(() => f?.()); } break;
+      case "enter": {
+        const b = pick(mineOf((k) => "text" in k), x); if (!b) break;
+        const spots = [0, b.text.length, b.text.length, ...[...b.text.matchAll(/ /g)].map((m: any) => m.index)];
+        const o = pick(spots, y)!;
+        log.push(`Enter in ${b.id} at ${o}`); person(() => { caretIn(b.id, o); press("Enter"); }); break; }
+      case "join": {
+        const all = screen();
+        const b = pick(all.filter((k, i) => i > 0 && !isTheirs(k.id) && k.type === "text" && !isTheirs(all[i - 1].id) && "text" in all[i - 1]), x); if (!b) break;
+        log.push(`Backspace at start of ${b.id}`);
+        person(() => { caretIn(b.id, 0); if (press("Backspace")) act(() => { page().commands.joinBackward(); }); }); break; }
+      case "remove": { const b = pick(mineOf(), x); if (!b || screen().length < 3) break;
+        log.push(`remove ${b.id}`); person(() => act(() => page().view.dispatch(removeBlock(page().state, b.id)))); break; }
+      case "move": { const b = pick(mineOf(), x); if (!b) break;
+        log.push(`move ${b.id} ${y < 0.5 ? "up" : "down"}`); person(() => act(() => page().view.dispatch(moveBlock(page().state, b.id, y < 0.5 ? -1 : 1)))); break; }
+      case "hash": { const b = pick(mineOf((k) => k.type === "text"), x); if (!b) break;
+        log.push(`"# " in ${b.id}`); person(() => { caretIn(b.id, 0); type("# "); }); break; }
+      case "undo": log.push("undo"); person(() => press("z", { ctrlKey: true })); break;
+      case "redo": log.push("redo"); person(() => press("y", { ctrlKey: true })); break;
+      case "ok": if (net.length) { log.push("answer yes"); await answer(false); } break;
+      case "okType": if (net.length) { log.push("answer yes, typing before it is drawn"); await answer(false, () => person(() => typeIn(x, y))); } break;
+      case "drop": if (net.length) { log.push("saved, but the answer is lost"); lose = true; await answer(false); lose = false; } break;
+      case "no": if (net.length) { log.push("answer no"); await answer(true); } break;
+      case "poison": { const b = pick(mineOf(), x); poison = poison === undefined || y < 0.5 ? b?.id : undefined; log.push(`server refuses anything touching ${poison}`); break; }
+      case "refresh": log.push("page reads the draft"); await refresh(); break;
+      case "other": {
+        const ids = [...theirs.keys()]; const id = pick(ids, x);
+        const op = y < 0.45 ? "edit" : y < 0.75 ? "add" : y < 0.9 ? "move" : "remove";
+        tn += 1;
+        if (op === "add") { const nid = `x${tn}`; const p = Math.floor(x * (server.length + 1)); server.splice(p, 0, text(nid, `o${tn}`)); theirs.set(nid, `o${tn}`); log.push(`other adds ${nid} at ${p}`); }
+        else if (id) {
+          const i = server.findIndex((b) => b.id === id); if (i < 0) break;
+          server = server.map((b) => ({ ...b }));
+          if (op === "edit") { server[i].text += ` o${tn}`; theirs.set(id, server[i].text); }
+          else if (op === "move") { const [m] = server.splice(i, 1); server.splice(Math.floor(y * 97) % (server.length + 1), 0, m); }
+          else { server.splice(i, 1); theirs.delete(id); }
+          log.push(`other ${op}s ${id}`);
+        }
+        version += 1; break; }
+    }
+  };
+  let fail: string | undefined, soft: string | undefined;
+  try {
+    for (const a of acts) {
+      const l0 = log.length;
+      await run(a);
+      if (log.length > l0) log.push(`      screen ${JSON.stringify(show(screen()))}`);
+    }
+    stop = true; poison = undefined;
+    log.push("--- stop refusing");
+    const drain = async () => { for (let i = 0; net.length > 0; i++) { if (i > 40) throw new Error("never settles"); await answer(false); } };
+    if (env["FUZZ_DRAIN"]) await drain();
+    if (mineOf((k) => "text" in k).length === 0) return { log };
+    person(() => typeIn(0, 1));
+    act(() => page().view.focus()); leave();
+    await drain(); await refresh(); await drain(); await refresh();
+    let late = false;
+    if (JSON.stringify(show(screen())) !== JSON.stringify(show(server))) { late = true; log.push("--- differs until one more edit"); person(() => typeIn(0, 1)); act(() => page().view.focus()); leave(); await drain(); await refresh(); await drain(); await refresh(); }
+    const s = show(screen()), v = show(server);
+    log.push(`screen ${JSON.stringify(s)}`, `server ${JSON.stringify(v)}`, `must ${[...must].join(" ")}`);
+    const on = words(screen());
+    const dup = on.filter((w, i) => on.indexOf(w) !== i);
+    const lost = [...must].filter((w) => !on.includes(w));
+    const origDup = ["w900", "w901", "w902", "w903"].filter((o) => screen().filter((b) => (b.text ?? "").includes(o)).length > 1);
+    const badTheirs = [...theirs].filter(([id, t]) => server.find((b) => b.id === id)?.text !== t);
+    if (JSON.stringify(s) !== JSON.stringify(v)) fail = "DIFFER screen/server";
+    else if (badTheirs.length) fail = `THEIRS wrong ${JSON.stringify(badTheirs)}`;
+    else if (lost.length) { if (refusedJoin && lost.every((w) => everRefused.has(w) && !everSaved.has(w))) soft = `lost refused ${lost.join()}`; else fail = `${lost.some((w) => everSaved.has(w)) ? "LOSTSAVED" : "LOST"} ${lost.join()}`; }
+    else if (dup.length || origDup.length) fail = `${refusedJoin ? "DUPJOIN" : "DUP"} ${[...dup, ...origDup].join()}`;
+    if (late && !fail) soft = `LATE ${soft ?? ""}`;
+    if (env["FUZZ_SOFT"] && soft && !fail && (env["FUZZ_SOFT"] !== "2" || !late)) fail = `SOFT${late ? "LATE" : ""} ${soft}`;
+  } catch (e) { fail = `THROW ${e instanceof Error ? e.stack?.slice(0, 600) : String(e)}`; }
+  finally { cleanup(); globalThis.setTimeout = realSet; globalThis.clearTimeout = realClear; }
+  return { log, ...(fail ? { fail } : {}), ...(soft ? { soft } : {}) };
+}
+
+function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const KINDS = (env["FUZZ_KINDS"] ?? "type*8,leave*3,pause*2,enter*3,join*2,remove*1,move*1,hash*1,undo*1,redo*1,ok*6,okType*1,no*3,poison*1,refresh*2,other*2").split(",").flatMap((k) => { const [a, c] = k.split("*"); return Array.from({ length: Number(c ?? 1) }, () => a!); });
+
+it("fuzz", async () => {
+  const f = env["FUZZ_FILE"];
+  if (f && existsSync(f)) {
+    for (const acts of JSON.parse(readFileSync(f, "utf8"))) { const r = await session(acts); console.log(`${r.fail ?? r.soft ?? "PASS"}\n${r.log.join("\n")}\n`); }
+    return;
+  }
+  const from = Number(env["FUZZ_FROM"] ?? 1), len = Number(env["FUZZ_LEN"] ?? 25);
+  const until = Date.now() + Number(env["FUZZ_MS"] ?? 25000);
+  let seed = from, pass = 0, softs = 0; const fails = new Map<string, Act[]>(); const count: Record<string, number> = {};
+  for (; Date.now() < until; seed++) {
+    const r = rng(seed); const acts: Act[] = Array.from({ length: 3 + Math.floor(r() * len) }, () => [KINDS[Math.floor(r() * KINDS.length)]!, r(), r()]);
+    const res = await session(acts);
+    if (res.soft) softs++;
+    if (!res.fail) { pass++; continue; }
+    const cls = res.fail.split(" ")[0]!; count[cls] = (count[cls] ?? 0) + 1;
+    const old = fails.get(cls); if (!old || acts.length < old.length) fails.set(cls, acts);
+  }
+  console.log(`seeds ${from}..${seed - 1}: pass ${pass} (soft ${softs}) fail ${JSON.stringify(count)}`);
+  const shrinkUntil = Date.now() + Number(env["FUZZ_SHRINK_MS"] ?? 20000);
+  for (const [cls, first] of fails) {
+    if ((env["FUZZ_SKIP"] ?? "").split(",").includes(cls)) continue;
+    let cur = first, again = true;
+    while (again && Date.now() < shrinkUntil) { again = false;
+      for (let i = cur.length - 1; i >= 0 && Date.now() < shrinkUntil; i--) { const t = cur.filter((_, j) => j !== i); if ((await session(t)).fail?.startsWith(cls)) { cur = t; again = true; } } }
+    const r = await session(cur);
+    console.log(`\n=== ${r.fail}\n${JSON.stringify(cur)}\n${r.log.join("\n")}`);
+  }
+}, 100000);
