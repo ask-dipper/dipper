@@ -195,6 +195,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      # The checks read the Compose files, which the runner's own Compose 2 rejects.
+      - uses: ./pipelines/deploy/actions/setup-stack
       - run: sh scripts/check-alone.sh
 
   # The checks, side by side: each package, the stack, and the upgrade
