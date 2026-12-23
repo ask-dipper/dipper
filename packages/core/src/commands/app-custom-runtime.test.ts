@@ -1,8 +1,10 @@
 // Governed custom app runtime commands (concept/custom-apps.md):
 // app.custom.bundle, app.custom.dataset, and app.custom.query capability gates.
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
+import { sandboxFrameCsp } from "../apps/custom/bundle.ts";
 import type { CustomBundler } from "../apps/custom/bundler.ts";
 import { CustomBundleResult } from "../apps/custom/schema.ts";
 import { runCommand } from "../registry.ts";
@@ -56,29 +58,26 @@ beforeEach(async () => {
 });
 
 describe("app.custom.bundle", () => {
-  it("renders sandboxed HTML with strict no-network CSP, unique nonce, escaped script end, and CSS", async () => {
+  it("renders sandboxed HTML with a strict no-network CSP that allows only its own script, escaped script end, and CSS", async () => {
     const ctx = { ...repo.as("sam@acme.com"), bundleCustomApp: stubBundler };
     const first = await runCommand("app.custom.bundle", { app: "margin-lab" }, ctx);
-    const second = await runCommand("app.custom.bundle", { app: "margin-lab" }, ctx);
     expect(first).toMatchObject({
       ok: true,
       result: { id: "margin-lab", draft: false, runtime: "v1", hash: "hash-1" },
     });
-    if (
-      !first.ok ||
-      !second.ok ||
-      !Value.Check(CustomBundleResult, first.result) ||
-      !Value.Check(CustomBundleResult, second.result)
-    ) {
-      throw new Error("Expected both bundles to succeed.");
+    if (!first.ok || !Value.Check(CustomBundleResult, first.result)) {
+      throw new Error("Expected the bundle to succeed.");
     }
-    const html1 = first.result.html;
-    const html2 = second.result.html;
-    expect(html1).toContain("default-src 'none'");
-    expect(html1).toContain("connect-src 'none'");
-    expect(html1).toContain(".custom-root { color: #ff5a1f; }");
-    expect(html1).toContain("<\\/script>");
-    expect(html1).not.toBe(html2); // Fresh cryptographic nonce on each render.
+    const { html, scriptHash } = first.result;
+    expect(html).toContain("default-src 'none'");
+    expect(html).toContain("connect-src 'none'");
+    expect(html).toContain(".custom-root { color: #ff5a1f; }");
+    expect(html).toContain("<\\/script>");
+    const script = /<script>(.*?)<\/script>/su.exec(html)?.[1] ?? "";
+    expect(scriptHash).toBe(`sha256-${createHash("sha256").update(script).digest("base64")}`);
+    expect(html).toContain(`script-src '${scriptHash}'`);
+    expect(sandboxFrameCsp(scriptHash)).toContain(`script-src '${scriptHash}'`);
+    expect(html).not.toContain("nonce"); // The app's code could read one and use it.
   });
 
   it("allows editors to bundle drafts and blocks viewers from reading drafts", async () => {

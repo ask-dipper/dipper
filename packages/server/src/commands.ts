@@ -316,8 +316,8 @@ function frameErrorStatus(code: string): number {
 
 /**
  * Serves a custom app's sandboxed HTML document from its own URL with its own HTTP CSP header
- * (sandbox allow-scripts; script-src 'nonce-...'; connect-src 'none'; frame-ancestors 'self'),
- * so the built client's stricter page CSP never blocks the app's nonce script.
+ * (sandbox allow-scripts; script-src 'sha256-...'; connect-src 'none'; frame-ancestors 'self'),
+ * so the built client's stricter page CSP never blocks the app's script.
  */
 async function sendCustomAppFrame(
   request: Request,
@@ -347,7 +347,7 @@ async function sendCustomAppFrame(
     return;
   }
   response.setHeader("x-frame-options", "SAMEORIGIN");
-  response.setHeader("content-security-policy", sandboxFrameCsp(answer.result.nonce));
+  response.setHeader("content-security-policy", sandboxFrameCsp(answer.result.scriptHash));
   response.setHeader("content-type", "text/html; charset=utf-8");
   response.send(answer.result.html);
 }

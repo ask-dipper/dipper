@@ -98,7 +98,8 @@ function webApp() {
     // A page address can hold an invitation, a sign-in link, or dashboard filters.
     response.setHeader("referrer-policy", "no-referrer");
     response.setHeader("x-frame-options", "DENY");
-    response.setHeader("content-security-policy", "frame-ancestors 'none'");
+    // Nor may a custom app's frame take data to another site by going there.
+    response.setHeader("content-security-policy", "frame-ancestors 'none'; frame-src 'self'");
     next();
   });
   // A browser may change accounts between visits. Only static assets can be reused that way.
