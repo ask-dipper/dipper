@@ -15,6 +15,10 @@ import {
   CalendarApplied,
   CalendarPreview,
   type CalendarRequest,
+  ConnectionInfo,
+  NamedPerson,
+  RevokedAccess,
+  SessionInfo,
   CheckResult,
   CleanedTables,
   CubeDetails,
@@ -446,6 +450,26 @@ function tokenCommands(run: Run) {
   };
 }
 
+/** Connected apps and sign-ins: the person's own, or everyone's for an admin. */
+function accountCommands(run: Run) {
+  return {
+    listConnections: async (everyone: boolean): Promise<ConnectionInfo[]> =>
+      run("connection.list", { everyone }, Type.Array(ConnectionInfo)),
+    revokeConnection: async (id: string): Promise<void> => {
+      await run("connection.revoke", { id }, RevokedAccess);
+    },
+    listSessions: async (everyone: boolean): Promise<SessionInfo[]> =>
+      run("session.list", { everyone }, Type.Array(SessionInfo)),
+    revokeSession: async (id: string): Promise<void> => {
+      await run("session.revoke", { id }, RevokedAccess);
+    },
+    /** Changes the person's own name. */
+    updateName: async (name: string): Promise<void> => {
+      await run("person.name.set", { name }, NamedPerson);
+    },
+  };
+}
+
 function routineCommands(run: Run) {
   return {
     /** The signed-in person's routines, or everyone's summaries for an admin. */
@@ -475,6 +499,7 @@ function buildStackCommands(run: Run) {
     ...healthCommands(run),
     ...peopleCommands(run),
     ...tokenCommands(run),
+    ...accountCommands(run),
   };
 }
 

@@ -6,6 +6,7 @@ import {
   CircleUserIcon,
   GaugeIcon,
   KeyRoundIcon,
+  MonitorSmartphoneIcon,
   PaletteIcon,
   ServerIcon,
   TagsIcon,
@@ -15,6 +16,7 @@ import type { ReactNode } from "react";
 import { api as serverApi, type Session } from "../../api.ts";
 import { NotHere } from "../../states/not-here.tsx";
 import { usePageTitle } from "../../states/title.ts";
+import { AccountAccessSection, type AccountAccessApi } from "./account-access.tsx";
 import { AllAlertsSection } from "./alerts.tsx";
 import { AppearanceSection } from "./appearance.tsx";
 import type { AlertApi } from "../../alerts/table.tsx";
@@ -26,7 +28,13 @@ import { StackSection, type StackApi } from "./stack.tsx";
 import { AllTokensSection, TokensSection, type TokenApi } from "./tokens.tsx";
 import { UsageSection, type UsageApi } from "./usage.tsx";
 
-type SettingsApi = ProfileApi & TokenApi & UsageApi & AlertApi & PeopleApi & StackApi;
+type SettingsApi = ProfileApi &
+  TokenApi &
+  AccountAccessApi &
+  UsageApi &
+  AlertApi &
+  PeopleApi &
+  StackApi;
 
 interface PanelProps {
   readonly session: Session;
@@ -38,7 +46,7 @@ interface SettingsSection extends SectionLink {
   readonly Panel: (props: PanelProps) => ReactNode;
 }
 
-// Tokens belong to the signed-in person, not someone picked in development.
+// Tokens, connected apps, and sign-ins belong to the signed-in person, not someone picked in development.
 const own = (session: Session): boolean => session.signedIn && !session.picked;
 const admin = (session: Session): boolean => session.admin;
 const stackViewer = (session: Session): boolean =>
@@ -70,6 +78,14 @@ const SECTIONS: readonly SettingsSection[] = [
     Panel: ({ api, session }) => <TokensSection api={api} admin={session.admin} />,
   },
   {
+    id: "devices",
+    label: "Apps and devices",
+    icon: MonitorSmartphoneIcon,
+    half: "account",
+    offered: own,
+    Panel: ({ api, session }) => <AccountAccessSection api={api} admin={session.admin} />,
+  },
+  {
     id: "people",
     label: "People",
     icon: UsersIcon,
@@ -92,6 +108,14 @@ const SECTIONS: readonly SettingsSection[] = [
     half: "workspace",
     offered: (session) => admin(session) && own(session),
     Panel: AllTokensSection,
+  },
+  {
+    id: "all-devices",
+    label: "All apps and devices",
+    icon: MonitorSmartphoneIcon,
+    half: "workspace",
+    offered: (session) => admin(session) && own(session),
+    Panel: ({ api }) => <AccountAccessSection api={api} admin everyone />,
   },
   {
     id: "all-alerts",

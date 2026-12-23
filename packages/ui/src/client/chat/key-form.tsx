@@ -3,7 +3,7 @@
 // source.key.set, straight to Pipelines' settings folder. It never reaches the agent, and it is
 // never shown again: the card then says only that a key is set, by whom, and when.
 import { Problem } from "../states/problem.tsx";
-import { publicHostField, type KeyForm, type KeySet, type KeyStatus } from "@dipper/core/browser";
+import { displayedHosts, type KeyForm, type KeySet, type KeyStatus } from "@dipper/core/browser";
 import {
   useId,
   useRef,
@@ -37,20 +37,6 @@ function statusText(key: KeyStatus, timezone: string): string {
   }
   const when = key.setAt === undefined ? "" : ` on ${dayOf(key.setAt, new Date(), timezone)}`;
   return `A key is set${key.setBy === undefined ? "" : ` by ${key.setBy}`}${when}.`;
-}
-
-/** Resolve the destination once for both display and submission. Old cards may have unsafe fields. */
-function displayedHosts(form: KeyForm, values: Readonly<Record<string, string>>): string[] {
-  return form.hosts.map((host) => {
-    const match = /^the (\w[\w ]*) you enter((?:\.[a-zA-Z0-9-]+)*)$/u.exec(host);
-    const name = match?.[1]?.replaceAll(" ", "_");
-    const field = publicHostField(form.fields, name);
-    if (field === undefined) {
-      return host;
-    }
-    const typed = values[field.name]?.trim();
-    return typed === undefined || typed === "" ? host : typed + (match?.[2] ?? "");
-  });
 }
 
 function ChooseKeyFile({

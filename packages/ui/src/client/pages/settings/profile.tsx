@@ -2,7 +2,7 @@
 // read-only, their role and groups with the admins who can change them. Only someone who signed
 // in renames themselves. The email comes from sign-in, and the picture from Google.
 import { useCallback, useState, type ReactNode } from "react";
-import { listed } from "@dipper/core/browser";
+import { listed, NAME_LIMIT } from "@dipper/core/browser";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
 import type { Api, Session } from "../../api.ts";
@@ -18,8 +18,6 @@ import { PanelHeader, Row, Rows, Section } from "./parts.tsx";
 
 export type ProfileApi = Pick<Api, "session" | "updateName">;
 
-/** Better Auth keeps any length. This keeps a name to what fits a page. */
-const NAME_LIMIT = 80;
 /** How many admins "can change them" names before it counts the rest. */
 const ADMINS_SHOWN = 3;
 

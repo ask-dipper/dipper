@@ -1,5 +1,5 @@
 // Settings at laptop size, drawn from made-up Acme people through a fake API (stories/sample.ts).
-import type { NewToken, TokenInfo } from "@dipper/core/browser";
+import type { ConnectionInfo, NewToken, SessionInfo, TokenInfo } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 import type { Api, Session } from "../../api.ts";
@@ -36,6 +36,45 @@ const MADE: NewToken = {
   token: "dipper_Wx9PmadeUpTokenForStoriesOnly7d1f",
 };
 
+const CLAUDE: ConnectionInfo = {
+  id: "c1",
+  app: "Claude",
+  site: "claude.ai",
+  owner: "sam@acme.com",
+  scopes: ["read", "write", "offline_access"],
+  grantedAt: "2026-10-20T15:00:00.000Z",
+  lastUsedAt: "2026-11-10T14:00:00.000Z",
+};
+
+const CONNECTIONS: ConnectionInfo[] = [
+  CLAUDE,
+  {
+    ...CLAUDE,
+    id: "c2",
+    app: "ChatGPT",
+    site: "chatgpt.com",
+    scopes: ["read"],
+    grantedAt: "2026-11-02T15:00:00.000Z",
+    lastUsedAt: null,
+  },
+];
+
+const BROWSER: SessionInfo = {
+  id: "s1",
+  kind: "browser",
+  device: "Chrome on macOS",
+  owner: "sam@acme.com",
+  signedInAt: "2026-11-08T15:00:00.000Z",
+  lastUsedAt: "2026-11-10T14:00:00.000Z",
+  expiresAt: "2026-11-17T14:00:00.000Z",
+  current: true,
+};
+
+const SESSIONS: SessionInfo[] = [
+  BROWSER,
+  { ...BROWSER, id: "s2", kind: "cli", device: "Dipper CLI on sams-laptop", current: false },
+];
+
 /** An Api whose session is this one, and whose tokens are these. */
 function apiFor(session: Session, tokens: TokenInfo[] = TOKENS, more: Partial<Api> = {}): Api {
   return sampleApi({
@@ -47,6 +86,18 @@ function apiFor(session: Session, tokens: TokenInfo[] = TOKENS, more: Partial<Ap
       ),
     createToken: async () => Promise.resolve(MADE),
     revokeToken: async () => Promise.resolve(),
+    listConnections: async (everyone) =>
+      Promise.resolve(
+        everyone ? [...CONNECTIONS, { ...CLAUDE, id: "c9", owner: "maya@acme.com" }] : CONNECTIONS,
+      ),
+    revokeConnection: async () => Promise.resolve(),
+    listSessions: async (everyone) =>
+      Promise.resolve(
+        everyone
+          ? [...SESSIONS, { ...BROWSER, id: "s9", owner: "maya@acme.com", current: false }]
+          : SESSIONS,
+      ),
+    revokeSession: async () => Promise.resolve(),
     usageStatus: async () =>
       Promise.resolve({
         month: "2026-11",
@@ -169,6 +220,21 @@ export const TokensJustMade: Story = {
 /** Every person's tokens, for an admin. */
 export const AllTokens: Story = {
   args: { section: "all-tokens", session: MAYA, api: apiFor(MAYA) },
+};
+
+/** The apps that act as Sam, and where Sam is signed in. */
+export const Devices: Story = { args: { section: "devices" } };
+
+export const DevicesNoApps: Story = {
+  args: {
+    section: "devices",
+    api: apiFor(EDITOR, TOKENS, { listConnections: async () => Promise.resolve([]) }),
+  },
+};
+
+/** Every person's apps and sign-ins, for an admin. */
+export const AllDevices: Story = {
+  args: { section: "all-devices", session: MAYA, api: apiFor(MAYA) },
 };
 
 /** The month's AI spend for an admin, past fair use, with each person's share. */
