@@ -15,29 +15,21 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState, type ReactNode } from "react";
 import { comboData } from "../../data/combo.ts";
 import { chartData } from "../../data/series.ts";
-import { resultOf, REVENUE, REVENUE_WEEKLY } from "../../../../stories/sample.ts";
+import {
+  CUMULATIVE,
+  PARETO,
+  resultOf,
+  RETURN_RATE,
+  REVENUE,
+  REVENUE_WEEKLY,
+  WEEKLY_WITH_RATE,
+} from "../../../../stories/sample.ts";
 import { SamplePage } from "../../../../stories/sample-page.tsx";
 import { ComboChart } from "../combo-chart.tsx";
 import { SeriesChart } from "../series-chart.tsx";
 import { SharedScalesProvider } from "../shared-scales.tsx";
 import { updated } from "./ahead.ts";
 import { ComponentForm } from "./form.tsx";
-
-const RATE: Column = {
-  name: "sales.return_rate",
-  title: "Return Rate",
-  shortTitle: "Return Rate",
-  type: "number",
-  format: "percent",
-};
-
-const CUMULATIVE: Column = {
-  name: "sales.cumulative_share",
-  title: "Cumulative Share",
-  shortTitle: "Cumulative %",
-  type: "number",
-  format: "percent",
-};
 
 const UNITS_A: Column = {
   name: "sales.small_units",
@@ -51,25 +43,6 @@ const UNITS_B: Column = {
   type: "number",
   aggType: "sum",
 };
-
-const WEEKLY_WITH_RATE: DatasetResult = resultOf(
-  [...REVENUE_WEEKLY.columns, RATE],
-  REVENUE_WEEKLY.current.rows.map((row, index) => ({
-    ...row,
-    [RATE.name]: 0.05 + ((index * 3) % 7) / 100,
-  })),
-);
-
-const PARETO_RESULT: DatasetResult = resultOf(
-  [{ name: "orders.channel", title: "Channel", type: "string" }, REVENUE, CUMULATIVE],
-  [
-    { "orders.channel": "Direct", [REVENUE.name]: 420_000, [CUMULATIVE.name]: 0.42 },
-    { "orders.channel": "Paid Search", [REVENUE.name]: 260_000, [CUMULATIVE.name]: 0.68 },
-    { "orders.channel": "Social", [REVENUE.name]: 170_000, [CUMULATIVE.name]: 0.85 },
-    { "orders.channel": "Email", [REVENUE.name]: 100_000, [CUMULATIVE.name]: 0.95 },
-    { "orders.channel": "Referral", [REVENUE.name]: 50_000, [CUMULATIVE.name]: 1 },
-  ],
-);
 
 const STACKED_RESULT: DatasetResult = resultOf(
   [{ name: "orders.week", title: "Week", type: "string" }, UNITS_A, UNITS_B],
@@ -202,7 +175,7 @@ export const DualAxisCombo: Story = {
       lines: [CUMULATIVE.name],
       right_axis: { min: 0, max: 1 },
     },
-    result: PARETO_RESULT,
+    result: PARETO,
   },
 };
 
@@ -214,8 +187,8 @@ export const DualAxisLine: Story = {
       type: "line",
       title: "Revenue and return rate",
       dataset: "weekly_rate",
-      y: [REVENUE.name, RATE.name],
-      right: [RATE.name],
+      y: [REVENUE.name, RETURN_RATE.name],
+      right: [RETURN_RATE.name],
       y_axis: { min: 0, max: 60_000 },
       right_axis: { min: 0, max: 0.2 },
     },

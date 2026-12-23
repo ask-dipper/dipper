@@ -24,16 +24,13 @@ import {
 } from "../../../../stories/sample-runs.ts";
 import { DataHealthPage } from "./data-health.tsx";
 
-const calendar = async () =>
-  Promise.resolve({ weekStart: "monday" as const, timezone: "America/New_York" });
-
 const meta = {
   title: "Pages/Data health",
   component: DataHealthPage,
   parameters: { layout: "fullscreen" },
   args: { now: HEALTH_NOW },
   render: function Render(args) {
-    const [api] = useState(() => sampleApi({ calendar }));
+    const [api] = useState(() => sampleApi());
     return (
       <div className="min-h-screen bg-background">
         <DataHealthPage api={api} {...args} />
@@ -58,7 +55,6 @@ export const ManageSchedules: Story = {
   args: {
     runsLoads: true,
     api: sampleApi({
-      calendar,
       listLoads: async () =>
         Promise.resolve({
           loads: ACME_LOADS.loads.map((load) => ({
@@ -88,7 +84,6 @@ export const ManageSchedules: Story = {
 const pipeDraft = (check = KLAVIYO_CHECK) => ({
   runsLoads: true,
   api: sampleApi({
-    calendar,
     listKeptDrafts: async () => Promise.resolve([KLAVIYO_DRAFT]),
     getPipeDraft: async () => Promise.resolve(KLAVIYO_KEPT),
     getPipeCheck: async () => Promise.resolve(check),
@@ -119,7 +114,7 @@ export const PipeDraftCheckFailed: Story = {
 
 /** A load that runs every five minutes, over the last hour, where its runs stand apart. */
 export const FiveMinuteLoads: Story = {
-  args: { api: sampleApi({ calendar, runHistory: async () => Promise.resolve(FIVE_MINUTE_RUNS) }) },
+  args: { api: sampleApi({ runHistory: async () => Promise.resolve(FIVE_MINUTE_RUNS) }) },
   play: async ({ canvasElement }) => {
     await userEvent.click(await within(canvasElement).findByRole("radio", { name: "1 hour" }));
   },
@@ -128,7 +123,7 @@ export const FiveMinuteLoads: Story = {
 /** Hundreds of batches from a single history load stay in one row until opened. */
 export const ManyHistoryBatches: Story = {
   args: {
-    api: sampleApi({ calendar, runHistory: async () => Promise.resolve(MANY_HISTORY_BATCHES) }),
+    api: sampleApi({ runHistory: async () => Promise.resolve(MANY_HISTORY_BATCHES) }),
   },
 };
 
@@ -136,7 +131,6 @@ export const ManyHistoryBatches: Story = {
 export const LoadsNotConnected: Story = {
   args: {
     api: sampleApi({
-      calendar,
       listLoads: failing("Loads aren't set up here. Set DIPPER_DAGSTER_URL.", "not_set_up"),
     }),
   },
@@ -146,7 +140,6 @@ export const LoadsNotConnected: Story = {
 export const MaintenanceJobsHidden: Story = {
   args: {
     api: sampleApi({
-      calendar,
       listLoads: async () =>
         Promise.resolve({
           loads: [
@@ -168,7 +161,6 @@ export const MaintenanceJobsHidden: Story = {
 export const NothingToList: Story = {
   args: {
     api: sampleApi({
-      calendar,
       listLoads: async () => Promise.resolve({ loads: [] }),
     }),
   },
@@ -176,13 +168,12 @@ export const NothingToList: Story = {
 
 /** The loads while they load. */
 export const Loading: Story = {
-  args: { api: sampleApi({ calendar, listLoads: never }) },
+  args: { api: sampleApi({ listLoads: never }) },
 };
 
 /** Acme with Shopify orders' days in one state, and its history load's run in flight if one runs. */
 const withHistory = (state: HistoryState) =>
   sampleApi({
-    calendar,
     ...sampleHistory(state),
     runHistory: async () => Promise.resolve(state === "running" ? RUNS_WITH_HISTORY : ACME_RUNS),
   });

@@ -4,7 +4,7 @@ import type { ListedCube } from "@dipper/core/browser";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 import { PageChatProvider } from "../../page-chat.ts";
-import { CALENDAR, failing, never } from "../../../../test/client/fake-api.ts";
+import { failing, never } from "../../../../test/client/fake-api.ts";
 import {
   BIG_ORDERS_SEGMENT_PREVIEW,
   CUBE_DRAFTS,
@@ -44,7 +44,6 @@ const withDrafts = {
     previewCubeAccessDraft: async () => Promise.resolve(ORDERS_ACCESS_PREVIEW),
     previewCubeEditDraft: async () => Promise.resolve(ORDERS_EDIT_PREVIEW),
     keptDraftSummary: async () => Promise.resolve(null),
-    calendar: async () => Promise.resolve(CALENDAR),
   }),
 };
 
