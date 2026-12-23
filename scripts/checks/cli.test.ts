@@ -25,7 +25,10 @@ const SMALL: Readonly<Record<string, string>> = {
     export interface OpenStores extends CommandStores { readonly rollUp: () => Promise<void> }`,
   "packages/core/src/command.ts": `
     import type { CommandStores } from "./store-types.ts";
-    export interface Context extends Partial<CommandStores> { readonly repoDir: string }
+    export interface Context extends Partial<CommandStores> {
+      readonly repoDir: string;
+      readonly publish?: (app: string) => Promise<void>;
+    }
     export interface Command {
       readonly name: string;
       readonly execute: (input: unknown, context: Context) => Promise<unknown>;
@@ -44,7 +47,7 @@ const SMALL: Readonly<Record<string, string>> = {
     }`,
   "packages/core/src/index.ts": `
     export type { Command, Context } from "./command.ts";
-    export type { PinStore } from "./store-types.ts";
+    export type { OpenStores, PinStore } from "./store-types.ts";
     export { commands, runCommand, saveApp, tidyPins } from "./pins.ts";
     export { total } from "./math.ts";`,
   "packages/core/src/math.ts": `
@@ -80,6 +83,7 @@ test("Every address the server mounts is listed with commands there are, and non
         app.get(/^\\/assets\\/x$/u, pages);
         router.get(KNOWN, list);
         router.put(base + "/hidden", add);
+        app.use(\`\${base}/more\`, add);
         fields.get("title");`,
     }),
   );
@@ -92,6 +96,7 @@ test("Every address the server mounts is listed with commands there are, and non
     String.raw`GET /^\/assets\/x$/u`,
     "GET /known",
     'PUT base + "/hidden"',
+    "USE `${base}/more`",
   ]);
 
   const table = Object.fromEntries(at.map((each) => [each, { runs: "any" } as const]));
@@ -104,10 +109,12 @@ test("Every address the server mounts is listed with commands there are, and non
     ...table,
     "GET /api/pins": { runs: ["pin.list"] },
     "POST /api/pins": { runs: ["pin.add"] },
+    "POST /api/pin": { runs: [] },
     "GET /gone": { why: "It was here." },
   };
   expect([...routeProblems(mounted, wrong, commands).values()]).toEqual([
     "POST /api/pins is listed as running pin.add, which isn't a command.",
+    "POST /api/pin is listed as running a command, but names none.",
     "packages/server/src/routes.ts lists GET /gone, which the server doesn't have.",
   ]);
 });
@@ -194,6 +201,17 @@ test("The server, the agent, and the MCP server change nothing outside a command
         import { rm as remove } from "node:fs/promises";
         import type { PinStore } from "@dipper/core";
         export const taken = async ({ pin: keep }: PinStore) => { await keep("x"); await remove("y"); };`,
+      "packages/server/src/direct.ts": `
+        import * as fs from "node:fs";
+        import files from "node:fs/promises";
+        import type { Context, OpenStores } from "@dipper/core";
+        export const direct = async (stores: OpenStores, context: Context) => {
+          setInterval(stores.rollUp, 1000);
+          await context.publish?.("sales");
+          await files.readFile("x");
+          await files.writeFile("x", "");
+          await fs.promises.rm("x");
+        };`,
     }),
   );
   expect(names(problems)).toEqual([
@@ -203,6 +221,10 @@ test("The server, the agent, and the MCP server change nothing outside a command
     "packages/server/src/bad.ts saveApp",
     "packages/agent/src/taken.ts PinStore.pin",
     "packages/agent/src/taken.ts node:fs rm",
+    "packages/server/src/direct.ts OpenStores.rollUp",
+    "packages/server/src/direct.ts Context.publish",
+    "packages/server/src/direct.ts node:fs writeFile",
+    "packages/server/src/direct.ts node:fs rm",
   ]);
   expect(problems.get("packages/server/src/bad.ts tidyPins")).toContain(
     "tidyPins > keep > PinStore.pin",

@@ -34,8 +34,9 @@ interface Mounted {
 const unreadable = (receiver: ts.Expression, method: string, path: ts.Expression): boolean =>
   ts.isIdentifier(receiver) &&
   ROUTER.test(receiver.text) &&
-  method !== "use" &&
-  !ts.isStringLiteralLike(path);
+  !ts.isStringLiteralLike(path) &&
+  // What `use` takes first is often a handler, so only text put together counts as a path there.
+  (method !== "use" || ts.isTemplateExpression(path) || ts.isBinaryExpression(path));
 
 function mountsAt(tree: Tree, node: ts.Node, file: string): Mounted[] {
   if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) {
@@ -94,6 +95,9 @@ export function routeProblems(
       continue;
     }
     const missing = route === undefined ? [] : missingCommands(route, commands);
+    if (route !== undefined && "runs" in route && route.runs.length === 0) {
+      problems.set(at, `${at} is listed as running a command, but names none.`);
+    }
     if (missing.length > 0) {
       problems.set(at, `${at} is listed as running ${missing.join(", ")}, which isn't a command.`);
     }

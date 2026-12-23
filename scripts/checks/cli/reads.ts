@@ -35,6 +35,12 @@ const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   PipeChecks: ["latest"],
   RoutineRunner: ["hasConversation"],
   WebReader: ["read"],
+  // Functions of the process itself.
+  Context: [
+    ...["bundleCustomApp", "capture", "chartResult", "checkCode", "conversations", "drawCheck"],
+    ...["now", "onCodeAsks"],
+  ],
+  OpenStores: ["close", "settled"],
 };
 
 /** Each member that only reads, such as PinStore.list. */

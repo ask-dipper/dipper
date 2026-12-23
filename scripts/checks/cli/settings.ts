@@ -1,6 +1,7 @@
 // Every key of dipper.config.yaml, and each of client.yaml's own that Dipper reads, is one
 // settings.list lists. The keys come from the schemas the code parses those files with, so a key
 // added to one needs no line here.
+import { rm } from "node:fs/promises";
 import { contextFor, fixtureRepo, readConfig, runCommand } from "@dipper/core";
 import ts from "typescript";
 import type { Problems } from "./exceptions.ts";
@@ -72,8 +73,11 @@ const CLI = { name: "cli", via: "process", scope: "write" } as const;
 
 /** What settings.list answers for Acme's developer. Nothing, while there is no such command. */
 export async function settingsServed(): Promise<ReadonlySet<string>> {
+  const repoDir = await fixtureRepo();
+  await using cleanup = new AsyncDisposableStack();
+  cleanup.defer(async () => rm(repoDir, { recursive: true, force: true }));
   const config = readConfig({
-    DIPPER_REPO: await fixtureRepo(),
+    DIPPER_REPO: repoDir,
     DIPPER_CUBE_URL: "http://127.0.0.1:1",
     DIPPER_CUBE_SECRET: "unused",
   });

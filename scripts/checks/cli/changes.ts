@@ -11,7 +11,8 @@ import { inPackages, referredTo, type Tree } from "./tree.ts";
 /** node:fs functions that change a file. */
 const FILE_WRITES = new Set([
   ...["writeFile", "appendFile", "copyFile", "rename", "rm", "unlink", "link", "symlink"],
-  ...["writeFileSync", "appendFileSync", "copyFileSync", "renameSync", "rmSync", "unlinkSync"],
+  ...["cp", "truncate", "createWriteStream", "writeFileSync", "appendFileSync", "copyFileSync"],
+  ...["renameSync", "rmSync", "unlinkSync", "linkSync", "symlinkSync", "cpSync", "truncateSync"],
 ]);
 
 /** What other packages may call although something it uses changes a workspace further down. */
@@ -20,6 +21,7 @@ const DOORS: ReadonlyMap<string, string> = new Map([
   ["downloadDataset", "runs export.dataset, with its checks and usage record"],
   ["contextFor", "makes a command's context, and only opens the stores in it"],
   ["openMcpServers", "opens the MCP servers, whose own members count"],
+  ["offersLakeMoves", "says whether a lake move can start here"],
   ["aiKeysOf", "opens the AI keys, whose own members count"],
   // The words of an approval read a draft from the same table of kinds its commands write with.
   ["DRAFT_KINDS", "names the kinds of draft"],
@@ -64,7 +66,7 @@ function callableMembers(tree: Tree): ReadonlyMap<ts.Declaration, string> {
         if (depth < 2) {
           visit(held, held.getSymbol()?.name ?? member.name, depth + 1);
         }
-      } else if (depth > 0) {
+      } else {
         keep(member, declaration, owner);
       }
     }
@@ -88,19 +90,37 @@ export function readProblems(tree: Tree): Problems {
   );
 }
 
-/** The file change a name stands for, when it is imported from node:fs. */
-function fileWrite({ checker }: Tree, name: ts.Identifier): string | undefined {
-  const [declaration] = checker.getSymbolAtLocation(name)?.declarations ?? [];
-  if (declaration === undefined || !ts.isImportSpecifier(declaration)) {
-    return undefined;
+const fromFiles = ({ moduleSpecifier }: Pick<ts.ImportDeclaration, "moduleSpecifier">): boolean =>
+  ts.isStringLiteral(moduleSpecifier) && /^(?:node:)?fs(?:\/promises)?$/.test(moduleSpecifier.text);
+
+/** Whether an expression is node:fs itself, or its promises: fs, or fs.promises. */
+function isFiles({ checker }: Tree, node: ts.Expression): boolean {
+  const held =
+    ts.isPropertyAccessExpression(node) && node.name.text === "promises" ? node.expression : node;
+  const [declaration] = checker.getSymbolAtLocation(held)?.declarations ?? [];
+  const from =
+    declaration === undefined ? undefined : ts.findAncestor(declaration, ts.isImportDeclaration);
+  return from !== undefined && fromFiles(from);
+}
+
+/** The node:fs function a name stands for, imported by itself or taken from the whole module. */
+function fileFunction(tree: Tree, name: ts.Identifier): string | undefined {
+  const { parent } = name;
+  if (ts.isPropertyAccessExpression(parent) && parent.name === name) {
+    return isFiles(tree, parent.expression) ? name.text : undefined;
   }
-  const module = declaration.parent.parent.parent.moduleSpecifier;
-  const imported = (declaration.propertyName ?? declaration.name).text;
-  return ts.isStringLiteral(module) &&
-    module.text.startsWith("node:fs") &&
-    FILE_WRITES.has(imported)
-    ? `node:fs ${imported}`
+  const [declaration] = tree.checker.getSymbolAtLocation(name)?.declarations ?? [];
+  return declaration !== undefined &&
+    ts.isImportSpecifier(declaration) &&
+    fromFiles(declaration.parent.parent.parent)
+    ? (declaration.propertyName ?? declaration.name).text
     : undefined;
+}
+
+/** The file change a name stands for. */
+function fileWrite(tree: Tree, name: ts.Identifier): string | undefined {
+  const called = fileFunction(tree, name);
+  return called !== undefined && FILE_WRITES.has(called) ? `node:fs ${called}` : undefined;
 }
 
 /** A member taken out of a store by destructuring, such as setState in `{ setState } = routines`. */
