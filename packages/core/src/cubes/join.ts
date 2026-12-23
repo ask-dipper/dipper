@@ -22,11 +22,17 @@ import { refuseUsedJoin } from "../model-uses.ts";
 import { addJoin, dropJoin, addMember } from "../model/write.ts";
 import { readTablesNamed } from "../warehouse/tables.ts";
 import { calendarJoinIsDippers, isCalendar } from "./calendar-file.ts";
-import { checkGeoAccess, geographyKey, isGeography, missingGeoCube } from "./geo-file.ts";
+import {
+  checkGeoAccess,
+  geographyKey,
+  isGeography,
+  matchLevel,
+  missingGeoCube,
+} from "./geo-file.ts";
 import { countKey, withKeyCounts, type KeyCheck } from "./key-count.ts";
 import { keySql, testsKey } from "./key-sql.ts";
-import { locationJoin, matchCounts, matchLevel, removeMatching } from "./location-join.ts";
-import { suggestLocation } from "./location-fields.ts";
+import { locationJoin, matchCounts, removeMatching } from "./location-join.ts";
+import { suggestLocation, ZIP } from "./location-fields.ts";
 import type { USLocation } from "./us-location.ts";
 import { columnsOf, tablesOf } from "../model/reads.ts";
 
@@ -491,7 +497,7 @@ export function planJoinIn(
   for (const pair of pairs) {
     if (isGeography(ask.to)) {
       checkGeoAccess(model, home.cube, from.mart, pair.column);
-      if (/(?:^|_)(?:zip|postal)(?:_?code)?$/i.test(pair.column)) {
+      if (ZIP.test(pair.column)) {
         throw new CommandError(
           "forbidden",
           "A ZIP is not a metro, county or state code. For metro matching, use us_location instead.",
@@ -565,13 +571,10 @@ function propose(ask: JoinAsk, model: readonly Located[], marts: readonly Mart[]
 }
 
 async function installableReference(context: Context, model: readonly Located[], ask: JoinAsk) {
-  const reference =
-    isGeography(ask.to) &&
+  return isGeography(ask.to) &&
     (ask.us_location !== undefined || ask.to_column?.toLowerCase() === geographyKey(ask.to))
-      ? await missingGeoCube(context.repoDir, model, ask.to)
-      : undefined;
-
-  return reference;
+    ? missingGeoCube(context.repoDir, model, ask.to)
+    : undefined;
 }
 
 /** The join as planned from the client repo. Throws when it can't be made. */
@@ -583,17 +586,20 @@ async function planJoin(context: Context, input: JoinAsk, preview = false): Prom
   const suggested = preview ? propose(input, model, marts) : undefined;
   const ask = suggested ? { ...input, us_location: suggested } : input;
   const reference = await installableReference(context, model, ask);
+  const installed = reference === undefined ? [] : cubesIn(reference.file, reference.text);
+  const planned = planJoinIn(
+    context.cube.warehouse,
+    { model: [...model, ...installed], marts },
+    ask,
+  );
+  const plan = suggested ? { ...planned, suggested } : planned;
   if (reference === undefined) {
-    const plan = planJoinIn(context.cube.warehouse, { model, marts }, ask);
-    return suggested ? { ...plan, suggested } : plan;
+    return plan;
   }
   const label = ask.to === "geo" ? "US metro" : ask.to;
-  const withGeo = [...model, ...cubesIn(reference.file, reference.text)];
-  const plan = planJoinIn(context.cube.warehouse, { model: withGeo, marts }, ask);
   return {
     ...plan,
     also: [reference],
-    ...(suggested ? { suggested } : {}),
     warnings: [...plan.warnings, `Adding this join also installs the ${label} reference cube.`],
   };
 }
@@ -621,8 +627,14 @@ async function counted(
   return { rows, values: keys };
 }
 
-/** Why a key with repeated or missing values can't be joined on. */
-function repeats(plan: JoinPlan, count: { rows: number; values: number }): string {
+/** Why a counted key can't be joined on: it has repeated or missing values. Nothing when it can. */
+function repeats(
+  plan: JoinPlan,
+  count: { rows: number; values: number } | undefined,
+): string | undefined {
+  if (count === undefined || count.rows === count.values) {
+    return undefined;
+  }
   const columns = plan.toColumns.join(", ");
   if (plan.toColumns.length > 1) {
     return `The key (${columns}) of ${plan.to} has repeated or missing values: its ${String(count.rows)} rows hold ${String(count.values)} values. The join wasn't added. Choose columns that together identify every row of ${plan.to}.`;
@@ -671,14 +683,14 @@ export async function previewJoin(context: Context, ask: JoinAsk): Promise<JoinP
       },
     );
   }
-  const repeated = count !== undefined && count.rows !== count.values;
+  const repeated = repeats(plan, count);
   return {
     ...told(plan),
     ...(plan.suggested ? { suggested: plan.suggested } : {}),
     ...(coverage && plan.coverageMeasure !== undefined
       ? { coverage, coverageMeasure: plan.coverageMeasure }
       : {}),
-    warnings: repeated ? [repeats(plan, count)] : plan.warnings,
+    warnings: repeated === undefined ? plan.warnings : [repeated],
     key: { column: plan.toColumns.join(", "), tested: plan.tested, ...count },
   };
 }
@@ -689,9 +701,9 @@ export async function addJoinTo(context: Context, ask: JoinAsk): Promise<Joined>
     done: "changed",
     plan: async () => planJoin(context, ask),
     first: async (plan) => {
-      const count = await counted(context, plan);
-      if (count !== undefined && count.rows !== count.values) {
-        throw new CommandError("conflict", repeats(plan, count));
+      const repeated = repeats(plan, await counted(context, plan));
+      if (repeated !== undefined) {
+        throw new CommandError("conflict", repeated);
       }
     },
     check: crossing,
@@ -744,9 +756,9 @@ export async function joinRepeats(
   const found: string[] = [];
   // One at a time, so Cube is asked for one draft's counts after another.
   for (const join of plan.joins) {
-    const count = await counted(context, join);
-    if (count !== undefined && count.rows !== count.values) {
-      found.push(repeats(join, count));
+    const repeated = repeats(join, await counted(context, join));
+    if (repeated !== undefined) {
+      found.push(repeated);
     }
   }
   return found;

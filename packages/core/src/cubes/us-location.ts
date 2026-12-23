@@ -2,8 +2,7 @@
 import { readFileSync } from "node:fs";
 import type { Warehouse } from "../cube/client.ts";
 import { geoCubeText } from "./geo-file.ts";
-import { pointSql } from "./us-points.ts";
-import { quotedName } from "../warehouse/sql-text.ts";
+import { pointSql, sourceField } from "./us-points.ts";
 
 export interface USLocation {
   readonly country?: string;
@@ -48,12 +47,10 @@ export function countrySql(value: string): string {
 }
 
 function normalizedField(warehouse: Warehouse) {
-  const field = (column: string) =>
-    `f.${quotedName(warehouse === "snowflake" ? column.toUpperCase() : column)}`;
   return (column: string | undefined) =>
     column === undefined
       ? "CAST(NULL AS VARCHAR)"
-      : `NULLIF(UPPER(TRIM(CAST(${field(column)} AS VARCHAR))), '')`;
+      : `NULLIF(UPPER(TRIM(CAST(${sourceField(warehouse, column)} AS VARCHAR))), '')`;
 }
 
 function nation({ warehouse, location }: Source) {

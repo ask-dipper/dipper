@@ -4,7 +4,6 @@
 import Type, { type Static } from "typebox";
 import { MODEL_NAME } from "../model/names.ts";
 
-/** A cube's or a dimension's name in the model. */
 /** A column's name as SQL takes it with no quotes, so it is safe inside Cube's SQL. */
 const COLUMN = "^[A-Za-z_][A-Za-z0-9_]*$";
 

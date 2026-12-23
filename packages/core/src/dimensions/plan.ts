@@ -213,71 +213,42 @@ export interface DimensionPlan extends Plan {
   readonly cautions: string[];
 }
 
-async function dimensionWarnings(
-  context: Context,
-  {
-    cube,
-    named,
-    was,
-    cautions,
-    name,
-    draft,
-    retires,
-  }: {
-    cube: ModelCube;
-    named: { readonly noun: "dimension"; readonly list: typeof LIST; readonly short: string };
-    was: Existing | undefined;
-    cautions: readonly string[];
-    name: string;
-    draft: DimensionDraft;
-    retires: Awaited<ReturnType<typeof termsReplacedBy>>;
-  },
-): Promise<string[]> {
-  return [
-    ...changeNotes(cube, named, was),
-    ...cautions,
-    ...(await aliasWarnings(context, { name, aliases: draft.aliases ?? [] })),
-    ...retireNotes(retires, draft, "dimension"),
-  ];
-}
-
+/** The plan once the dimension has its place in the cube's file, with what to warn about. */
 async function finalizeDimensionPlan(
   context: Context,
-  input: {
-    home: Awaited<ReturnType<typeof overlayModel>>["home"];
-    named: { readonly noun: "dimension"; readonly list: typeof LIST; readonly short: string };
+  draft: DimensionDraft,
+  {
+    overlay: { home, reliesOn, beside },
+    named,
+    was,
+    drafted: { member, flag },
+    planned,
+  }: {
+    overlay: Awaited<ReturnType<typeof overlayModel>>;
+    named: Parameters<typeof changeNotes>[1];
     was: Existing | undefined;
-    name: string;
-    draft: DimensionDraft;
-    member: Measure;
-    flag: Flag;
+    drafted: ReturnType<typeof written>;
     planned: ReturnType<typeof planMember>;
-    reliesOn: Awaited<ReturnType<typeof overlayModel>>["reliesOn"];
-    beside: Awaited<ReturnType<typeof overlayModel>>["beside"];
   },
 ): Promise<DimensionPlan> {
-  const { home, named, was, name, draft, member, flag, planned, reliesOn, beside } = input;
+  const name = fullName(draft);
   const retires = await termsReplacedBy(context, draft);
   const cautions = [
     ...dateNotes(draft, was),
     ...(flag.unflag ? [unflagNote(draft, planned.visibleTo)] : []),
   ];
-  const warnings = await dimensionWarnings(context, {
-    cube: home.cube,
-    named,
-    was,
-    cautions,
-    name,
-    draft,
-    retires,
-  });
   return {
     cautions,
     name,
     file: home.file,
     ...planned,
     definition: printMeasure(member),
-    warnings,
+    warnings: [
+      ...changeNotes(home.cube, named, was),
+      ...cautions,
+      ...(await aliasWarnings(context, { name, aliases: draft.aliases ?? [] })),
+      ...retireNotes(retires, draft, "dimension"),
+    ],
     retires,
     changes: was !== undefined,
     uses: was?.uses ?? [],
@@ -300,21 +271,22 @@ export async function planDimension(
     readAccessFile(context.repoDir),
   ]);
   const short = shortName(draft);
-  const name = `${draft.cube}.${short}`;
-  const { model, home, reliesOn, beside } = await overlayModel({
+  const name = fullName(draft);
+  const overlay = await overlayModel({
     context,
     cubeName: draft.cube,
     self: name,
     refs: reads.refs,
     options,
   });
+  const { model, home } = overlay;
   const refs = dimensionRefs(model, home, name, reads.refs);
   const named = { noun: "dimension" as const, list: LIST, short } as const;
   const was = await changeable(context, model, home, named);
   const others = peersAround(model, home.cube);
   const mart = martOf(marts, home.cube);
   const zone = { timezone: context.timezone, warehouse: context.cube.warehouse };
-  const { member, flag } = written(
+  const drafted = written(
     { home: home.cube, others, mart, draft, columns: reads.columns, zone, byRefs: refs.personal },
     reads.sql,
     was,
@@ -324,7 +296,7 @@ export async function planDimension(
   const planned = planMember({
     home,
     target: named,
-    member,
+    member: drafted.member,
     changes: was !== undefined,
     model,
     sources: { columns: reads.columns, members: refs.members },
@@ -333,16 +305,5 @@ export async function planDimension(
     dimension: true,
     peers: others,
   });
-  return finalizeDimensionPlan(context, {
-    home,
-    named,
-    was,
-    name,
-    draft,
-    member,
-    flag,
-    planned,
-    reliesOn,
-    beside,
-  });
+  return finalizeDimensionPlan(context, draft, { overlay, named, was, drafted, planned });
 }

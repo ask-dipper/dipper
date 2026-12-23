@@ -11,6 +11,8 @@ import { repoText } from "../repo/files.ts";
 import { readRelations, readSchemas, type Mart } from "../marts/dbt.ts";
 import { nameOf } from "../metrics/draft.ts";
 import { cubesIn, readModel, type Located, type ModelCube } from "../model/model.ts";
+import { mustKnowGroups } from "../model/member-plan.ts";
+import { EVERYONE } from "../model/policy.ts";
 import { peersFlag } from "../model/visibility.ts";
 import { wordingWarnings } from "../model/wording-check.ts";
 import { accessOf, type Readable } from "./access.ts";
@@ -24,8 +26,6 @@ import { peersOf, tablesOf, withLookups } from "../model/reads.ts";
 import { isModelName } from "../model/names.ts";
 import { planJoinIn, type JoinPlan } from "./join.ts";
 import { datedCube, type Dated } from "./calendar-join.ts";
-
-const EVERYONE = "everyone";
 
 /** A member of the planned cube, as its author is told of it. */
 interface PlannedMember {
@@ -85,15 +85,6 @@ async function placeOf(
     );
   }
   return { name, file };
-}
-
-/** Throws when the draft names a group access.yaml doesn't have. */
-async function mustBeGroups(context: Context, groups: readonly string[]): Promise<void> {
-  const known = listGroups(await readAccessFile(context.repoDir));
-  const unknown = groups.filter((group) => !known.includes(group));
-  if (unknown.length > 0) {
-    throw invalidInput(`access.yaml has no group ${unknown.join(", ")}.`);
-  }
 }
 
 /** Warnings about each metric's names. Throws when another metric has a title. */
@@ -182,7 +173,7 @@ export async function planCube(context: Context, draft: CubeDraft): Promise<Cube
     draft,
   );
   const groups = [...new Set(draft.groups)];
-  await mustBeGroups(context, groups);
+  mustKnowGroups(listGroups(await readAccessFile(context.repoDir)), groups);
   const others = peersOf(model, { name, mart: draft.mart, lookups: looked.lookups });
   await checkFilter(context, draft, others);
   // A column another cube on its mart flags as personal data is personal here too.

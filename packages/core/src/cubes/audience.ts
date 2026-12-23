@@ -9,11 +9,11 @@ import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { listed } from "../listed.ts";
 import { editPolicy, printPolicy } from "../model/member-edit.ts";
+import { mustKnowGroups } from "../model/member-plan.ts";
 import {
   findCube,
   membersOf,
   readModel,
-  type Located,
   type ModelCube,
   type ModelMember,
   type PolicyEntry,
@@ -23,7 +23,7 @@ import { peersShow, type Peer } from "../model/visibility.ts";
 import { EVERYONE, sees } from "../model/policy.ts";
 import type { AudienceDraft } from "./audience-draft.ts";
 import { checkOf } from "./change.ts";
-import { peersOf, readingOf } from "../model/reads.ts";
+import { peersAround } from "../model/reads.ts";
 
 /** One of the cube's members, with the groups that see it now and once published. */
 interface Seen {
@@ -68,11 +68,7 @@ function groupsNow(cube: ModelCube): string[] {
 /** The groups asked for, once each. Throws when they change nothing or can't be as asked. */
 async function asked(context: Context, draft: AudienceDraft, now: string[]): Promise<string[]> {
   const groups = [...new Set(draft.groups)];
-  const every = listGroups(await readAccessFile(context.repoDir));
-  const unknown = groups.filter((group) => !every.includes(group));
-  if (unknown.length > 0) {
-    throw new CommandError("invalid_input", `access.yaml has no group ${unknown.join(", ")}.`);
-  }
+  mustKnowGroups(listGroups(await readAccessFile(context.repoDir)), groups);
   const added = groups.filter((group) => !now.includes(group));
   if (added.length === 0 && groups.length === now.length) {
     throw new CommandError(
@@ -205,19 +201,13 @@ function seenIn(before: ModelCube, after: ModelCube, groups: readonly string[]):
   }));
 }
 
-/** The cubes that read a mart this one reads. None for a cube with SQL of its own. */
-function othersOn(model: readonly Located[], cube: ModelCube): Peer[] {
-  const reading = readingOf(cube);
-  return reading === undefined ? [] : peersOf(model, reading);
-}
-
 /** The change that shows the cube to the groups asked for. Throws when it can't be as asked. */
 export async function planAudience(context: Context, draft: AudienceDraft): Promise<AudiencePlan> {
   const model = await readModel(context.repoDir);
   const { cube, file, text } = findCube(model, draft.cube);
   const now = groupsNow(cube);
   const groups = await asked(context, draft, now);
-  const others = othersOn(model, cube);
+  const others = peersAround(model, cube);
   const shown = groups
     .filter((group) => !now.includes(group))
     .map((group) => shownTo(group, cube, others));

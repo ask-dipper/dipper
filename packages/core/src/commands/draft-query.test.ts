@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { hashOf } from "../cubes/edit-draft.ts";
+import { hashOf } from "../drafts/text-edit.ts";
 import { CUBE_EDIT_DRAFTS } from "../cubes/stored.ts";
 import { saveDraft } from "../drafts/versioned.ts";
 import { runCommand } from "../registry.ts";
