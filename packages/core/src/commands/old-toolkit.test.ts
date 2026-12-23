@@ -35,11 +35,14 @@ const fake = fakeCube((cube) => {
   });
 });
 
+/** Where no Dagster answers. */
+const DOWN = "http://127.0.0.1:1";
+
 /** The context the server builds for a developer of a client with this pin and contract. */
 async function pinning(
   version: string,
   published: object = OLD,
-  dagsterUrl = "http://127.0.0.1:1",
+  dagsterUrl = DOWN,
 ): Promise<{ context: Context; contract: string }> {
   const repoDir = await clientRepoWith("toolkit.env", `TOOLKIT_VERSION=${version}\n`, false);
   await writeFile(
@@ -123,6 +126,22 @@ describe("a client below the oldest toolkit Dipper reads", () => {
       ["raw:raw/klaviyo/events", undefined],
       ["model:stg_klaviyo__events", undefined],
     ]);
+  });
+
+  it.each([
+    ["isn't set up", undefined, undefined],
+    ["is down", DOWN, `Can't reach Dagster at ${DOWN}.`],
+  ])("lineage.get says why staging is missing when Dagster %s", async (_, url, dagsterWarning) => {
+    const { context } = await pinning("7.2.0");
+    const { dagster: _dagster, ...withoutDagster } = context;
+    const answer = await runCommand(
+      "lineage.get",
+      {},
+      url === undefined ? withoutDagster : context,
+    );
+    const graph = Value.Parse(Type.Object({ result: LineageGraph }), answer).result;
+    expect(graph.dagsterWarning).toBe(dagsterWarning);
+    expect(graph.stagingWarning).toContain("This workspace runs Pipelines toolkit 7.2.0");
   });
 
   it("points at the file when the pin has moved on and the contract hasn't", async () => {

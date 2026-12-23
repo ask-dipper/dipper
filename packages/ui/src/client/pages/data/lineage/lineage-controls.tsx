@@ -25,16 +25,26 @@ function RefreshButton({ onRefresh }: { readonly onRefresh: (() => void) | undef
   );
 }
 
-// Says in plain words why raw tables are missing, with Dagster's own reason when it gave one.
-function dagsterNote({ dagsterConnected, dagsterWarning }: LineageGraph): string | undefined {
-  if (dagsterConnected) {
-    return dagsterWarning === undefined
-      ? undefined
-      : `Load health is hidden, and staging tables may be missing: ${dagsterWarning}`;
+/** Says in plain words what the graph lacks, with the server's own reason when it gave one. */
+function missingNotes(graph: LineageGraph): string[] {
+  const { dagsterConnected, dagsterWarning, stagingWarning } = graph;
+  if (dagsterConnected && dagsterWarning !== undefined && dagsterWarning === stagingWarning) {
+    return [`Load health is hidden, and staging tables may be missing: ${dagsterWarning}`];
   }
-  return dagsterWarning === undefined
+  const dagster = dagsterNote(dagsterConnected, dagsterWarning);
+  return [
+    ...(dagster === undefined ? [] : [dagster]),
+    ...(stagingWarning === undefined ? [] : [`Staging tables may be missing: ${stagingWarning}`]),
+  ];
+}
+
+function dagsterNote(connected: boolean, warning: string | undefined): string | undefined {
+  if (connected) {
+    return warning === undefined ? undefined : `Load health is hidden: ${warning}`;
+  }
+  return warning === undefined
     ? "Raw tables are hidden because Dagster isn't connected. This shows lineage from your files."
-    : `Raw tables are hidden because Dagster didn't answer: ${dagsterWarning}`;
+    : `Raw tables are hidden because Dagster didn't answer: ${warning}`;
 }
 
 export function LineageControls({
@@ -45,7 +55,6 @@ export function LineageControls({
   readonly onRefresh: (() => void) | undefined;
 }): ReactNode {
   const { graph, scope, showFreshness } = explorer;
-  const note = dagsterNote(graph);
   return (
     <div className="flex flex-wrap items-center gap-2.5 border-b border-border bg-card px-4 py-2.5">
       <Segmented
@@ -83,7 +92,11 @@ export function LineageControls({
 
       <RefreshButton onRefresh={onRefresh} />
 
-      {note === undefined ? null : <p className="basis-full text-[12.5px] text-fg-2">{note}</p>}
+      {missingNotes(graph).map((note) => (
+        <p key={note} className="basis-full text-[12.5px] text-fg-2">
+          {note}
+        </p>
+      ))}
     </div>
   );
 }
