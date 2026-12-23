@@ -14,6 +14,7 @@ import express, { type Request } from "express";
 import { supportRoutes } from "./support.ts";
 import { chatAgentOptions } from "./chat-agent.ts";
 import { chatRoutes } from "./chat.ts";
+import { cliDownloadRoutes } from "./cli-download.ts";
 import { mountClient } from "./client.ts";
 import { commandRoutes, reportDraft } from "./commands.ts";
 import { createCustomBundler } from "./custom-bundler.ts";
@@ -175,6 +176,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
       shutdown: options.shutdown,
     }),
   );
+  app.use(cliDownloadRoutes(config));
   const server = createServer(app);
   await mountClient(app, options.dev ? server : undefined);
   app.use(answerError);

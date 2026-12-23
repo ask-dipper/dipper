@@ -9,20 +9,12 @@ import {
   type CliTaskId,
   type Command,
 } from "@dipper/core";
-
-export const USAGE = `Usage:
-  dipper --as <email> <command> [<JSON> | --input-file <path|->] [--json] [--wait]
-  dipper help [--as <email>] [<namespace> | <command> | --all]
-  dipper <command> --help
-  dipper mcp --as <email> [--profile analyst|developer] [--read-only]
-  dipper validate
-  dipper feedback-review [--days <days>]
-  dipper --version`;
+import { USAGE } from "./usage.ts";
 
 const VALIDATE = "validate: Check a workspace repo's files.";
 
 const MCP =
-  "mcp: Serve Dipper's MCP tools over stdio to an agent on this machine, such as Claude Code or Cursor, as one person. The developer profile adds the data stack, modeling, automation, and access commands; --profile analyst offers what Claude and ChatGPT get, and --read-only changes nothing.";
+  "mcp: Serve Dipper's MCP tools over stdio to an agent on this machine, such as Claude Code or Cursor, as one person. The developer profile adds the data stack, modeling, automation, and access commands; --profile analyst offers what Claude and ChatGPT get, and --read-only changes nothing. Without --as it connects the agent to the Dipper you signed in to with dipper login.";
 
 const REVIEW =
   "feedback-review: Print chat ratings and questions left unanswered from the stack's database. Covers 30 days unless --days is given.";
@@ -85,8 +77,11 @@ function effect({ effects }: Command): string {
 const WAIT =
   "It starts a run: with --wait, the CLI waits until the run ends, prints how it ended, and exits with an error unless it succeeded.";
 
-const EXPORT_OUT =
-  "With --out <path>, writes the decoded PNG or PDF directly to that path and prints its path, type, size, and dimensions without base64.";
+const OUT =
+  "With --out <path>, a file in the result, such as a CSV, PNG, PDF or screenshot, is written to that path, and its path, type and size are printed in its place. --out - writes the file itself to stdout.";
+
+/** The commands whose help mentions --out, which works on any command whose result holds a file. */
+const HOLDS_FILE = new Set(["export.app", "export.dataset", "view.screenshot"]);
 
 const EXPORT_OUT_EXAMPLE =
   'dipper --as <email> export.app \'{"app":"weekly-sales","format":"png"}\' --out weekly-sales.png';
@@ -99,9 +94,12 @@ function usageLines({ name, starts, example }: Command): string[] {
     usage.push("[--wait]");
     notes.push(WAIT);
   }
+  if (HOLDS_FILE.has(name)) {
+    usage.push("[--out <path|->]");
+    notes.push(OUT);
+  }
   if (name === "export.app") {
-    usage.push("[--out <path>]");
-    notes.push(EXPORT_OUT, `Example: ${EXPORT_OUT_EXAMPLE}`);
+    notes.push(`Example: ${EXPORT_OUT_EXAMPLE}`);
   } else if (example !== undefined) {
     const json = JSON.stringify(example).replaceAll("'", "'\\''");
     notes.push(`Example: ${invocation} '${json}'`);

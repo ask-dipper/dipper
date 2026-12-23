@@ -3,8 +3,15 @@
 The `dipper` command: a thin adapter that runs a command from `@dipper/core` and prints its
 envelope as JSON. The repo's [AGENTS.md](../../AGENTS.md) rules apply here too.
 
-- `src/cli.ts` parses arguments and runs the command; `src/main.ts` only wires it to the process.
-  Tests call `main` in `cli.ts` with a fake output, since a process per test is slow.
+- `src/shared-main.ts` parses arguments and picks where a call goes. `src/remote/` is everything about
+  a Dipper on another machine: sign-in, HTTP, its help, and the MCP bridge. `src/local.ts` runs a
+  command on this machine's stack, on its web server or in this process. `src/execute.ts` prints the
+  result either way ([concept/commands.md](../../concept/commands.md#the-cli)).
+- `src/cli.ts` is the CLI in this repo, and `src/main.ts` only wires it to the process. Tests call
+  `main` in `cli.ts` through `test/fake-host.ts`, since a process per test is slow.
+- `src/remote-main.ts` is the client people install, which the web server bundles into one file
+  (`packages/server/src/cli-download.ts`). What it reaches may use nothing of core that needs a
+  stack; that package's test fails on any module that slips in.
 - Run it from the repo root as `pnpm dipper --as <email> <command> '<input as JSON>'`. The person
   comes from the client repo's `access.yaml`. `pnpm dipper --help` lists every command with its
   role.

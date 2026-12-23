@@ -1,0 +1,228 @@
+// dipper login, logout, hosts, and status: the Dippers this computer is signed in to.
+import { hostname } from "node:os";
+import {
+  readHosts,
+  removeHost,
+  saveHost,
+  useHost,
+  version,
+  type ClientSettings,
+  type SavedHost,
+  type SavedHosts,
+} from "@dipper/core";
+import type { Arguments, HostAction } from "../arguments.ts";
+import {
+  argumentError,
+  CallError,
+  messageOf,
+  outputEnvelope,
+  pauseFor,
+  reportFailure,
+  say,
+  type Output,
+} from "../io.ts";
+import type { Caller } from "../caller.ts";
+import { originOf } from "./address.ts";
+import { deviceLogin } from "./device-login.ts";
+import { ServerError } from "./errors.ts";
+import { openPage } from "./open-page.ts";
+import { serverCaller } from "./server.ts";
+import { emailOf, endSession, serverVersion } from "./session.ts";
+import { addressOf, settingsOf, type RemoteHost, targetOf } from "./target.ts";
+
+const NAME = /^[a-z0-9][a-z0-9_-]{0,39}$/i;
+
+/** What the server's list of sign-ins shows for this one. Only characters a header may hold. */
+const userAgent = (): string =>
+  `dipper-cli/${version} (${hostname()
+    .replaceAll(/[^\w.-]/g, "-")
+    .slice(0, 60)})`;
+
+function showApproval(settings: ClientSettings, io: Output) {
+  return (page: string, code: string) => {
+    io.err(
+      `Approve this sign-in in your browser:\n  ${page}\nCheck that the page shows this code:\n  ${code}`,
+    );
+    if (settings.hasDisplay) {
+      (io.openPage ?? openPage)(page, settings);
+    }
+  };
+}
+
+/** Ends a sign-in the CLI no longer needs. The new one works either way. */
+async function endOld(url: string, token: string, io: Output): Promise<void> {
+  try {
+    await endSession(url, token);
+  } catch (error) {
+    say(io, `couldn't end the earlier sign-in at ${url}: ${messageOf(error)}`);
+  }
+}
+
+/** A sign-in with the short name and the email it has, if any. */
+const named = (
+  host: Omit<SavedHost, "name" | "email">,
+  name: string | undefined,
+  email: string | undefined,
+): SavedHost => ({
+  ...host,
+  ...(name === undefined ? {} : { name }),
+  ...(email === undefined ? {} : { email }),
+});
+
+async function login({ values, positionals }: Arguments, io: Output): Promise<number> {
+  const [, typed] = positionals;
+  if (typed === undefined || positionals.length > 2) {
+    return argumentError(io, "Name the Dipper to sign in to: dipper login <address>.");
+  }
+  if (values.name !== undefined && !NAME.test(values.name)) {
+    return argumentError(io, "--name takes up to 40 letters, digits, hyphens and underscores.");
+  }
+  const settings = settingsOf(io);
+  const url = originOf(typed);
+  const before = (await readHosts(settings.configDir)).hosts.find((host) => host.url === url);
+  const granted = await deviceLogin(url, values["read-only"] === true ? "read" : "write", {
+    pause: io.pause ?? pauseFor,
+    now: Date.now,
+    show: showApproval(settings, io),
+    userAgent: userAgent(),
+  });
+  const email = await emailOf(url, granted.token);
+  const signedInAt = new Date().toISOString();
+  const host = named({ url, ...granted, signedInAt }, values.name ?? before?.name, email);
+  await saveHost(settings.configDir, host);
+  if (before !== undefined) {
+    await endOld(url, before.token, io);
+  }
+  return outputEnvelope(io, { ok: true, result: { ...shown(host), current: true } });
+}
+
+/** A saved sign-in without its credential. */
+const shown = ({ url, name, email, scope, signedInAt }: SavedHost) => ({
+  url,
+  ...(name === undefined ? {} : { name }),
+  ...(email === undefined ? {} : { email }),
+  scope,
+  signedInAt,
+});
+
+function savedAt(saved: SavedHosts, typed: string | undefined): SavedHost {
+  const url = typed === undefined ? saved.current : addressOf(saved, typed);
+  const found = saved.hosts.find((host) => host.url === url);
+  if (found === undefined) {
+    throw new CallError(
+      "not_found",
+      url === undefined ? "You aren't signed in to a Dipper." : `You aren't signed in to ${url}.`,
+    );
+  }
+  return found;
+}
+
+async function logout({ values, positionals }: Arguments, io: Output): Promise<number> {
+  const { configDir, host } = settingsOf(io);
+  const { url, token } = savedAt(await readHosts(configDir), positionals[1] ?? values.host ?? host);
+  let ended = false;
+  try {
+    ended = await endSession(url, token);
+  } catch (error) {
+    if (!(error instanceof ServerError)) {
+      throw error;
+    }
+    say(io, error.message);
+  }
+  await removeHost(configDir, url);
+  if (!ended) {
+    say(
+      io,
+      `this computer forgot its sign-in to ${url}, but the server didn't confirm that it ended. End it from your sign-ins in Dipper.`,
+    );
+  }
+  return outputEnvelope(io, { ok: true, result: { url, signedOut: true, endedOnServer: ended } });
+}
+
+async function hosts({ positionals }: Arguments, io: Output): Promise<number> {
+  const [, verb = "list", typed] = positionals;
+  const { configDir } = settingsOf(io);
+  if (verb === "use" && typed !== undefined && positionals.length === 3) {
+    await useHost(configDir, savedAt(await readHosts(configDir), typed).url);
+  } else if (verb !== "list" || positionals.length > 2) {
+    return argumentError(io, "Use dipper hosts list, or dipper hosts use <address or name>.");
+  }
+  const saved = await readHosts(configDir);
+  const list = saved.hosts.map((host) => ({ ...shown(host), current: host.url === saved.current }));
+  return outputEnvelope(io, { ok: true, result: { hosts: list } });
+}
+
+/** Commands on the host, with a hint that says how to sign in there again. */
+export const callerAt = ({ url, credential, via }: RemoteHost): Caller =>
+  serverCaller({
+    url,
+    credential: () => credential,
+    signInHint:
+      via === "token"
+        ? `${url} doesn't accept the token in DIPPER_TOKEN. It may have expired or been revoked.`
+        : `Your sign-in to ${url} has ended. Run dipper login ${url}.`,
+  });
+
+/** Whether the server accepts the credential, and its release beside this CLI's. */
+async function status(args: Arguments, io: Output): Promise<number> {
+  if (args.positionals.length > 1) {
+    return argumentError(io, "dipper status takes only --host.");
+  }
+  const target = await targetOf(args, settingsOf(io));
+  if (target.kind !== "remote") {
+    throw new CallError(
+      "forbidden",
+      "You aren't signed in to a Dipper. Run dipper login <address>.",
+    );
+  }
+  const { host } = target;
+  const server = await serverVersion(host.url);
+  // Any read proves the credential, and every server has this one.
+  const answer = await callerAt(host).call("command.list", {});
+  if (!answer.ok) {
+    return outputEnvelope(io, answer);
+  }
+  return outputEnvelope(io, {
+    ok: true,
+    result: {
+      url: host.url,
+      via: host.via,
+      ...(host.email === undefined ? {} : { email: host.email }),
+      scope: await scopeOf(host, io),
+      ...(server === undefined ? {} : { serverVersion: server }),
+      cliVersion: version,
+    },
+  });
+}
+
+async function scopeOf({ url, via }: RemoteHost, io: Output): Promise<"read" | "write"> {
+  const { hosts: saved } = await readHosts(settingsOf(io).configDir);
+  return via === "token" ? "read" : (saved.find((each) => each.url === url)?.scope ?? "read");
+}
+
+const RUN: Readonly<Record<HostAction, (args: Arguments, io: Output) => Promise<number>>> = {
+  login,
+  logout,
+  hosts,
+  status,
+};
+
+/** Runs one of them, and prints an envelope that never holds a credential. */
+export async function runHostAction(
+  action: HostAction,
+  args: Arguments,
+  io: Output,
+): Promise<number> {
+  const { as, local, wait, out, "input-file": file } = args.values;
+  if (as !== undefined || local === true || wait === true || (out ?? file) !== undefined) {
+    return argumentError(io, `dipper ${action} doesn't take those options.`);
+  }
+  try {
+    return await RUN[action](args, io);
+  } catch (error) {
+    if (error instanceof CallError) {
+      return reportFailure(io, error.code, error.message);
+    }
+    return reportFailure(io, "not_set_up", messageOf(error));
+  }
+}
