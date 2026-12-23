@@ -242,13 +242,16 @@ models: { fast: openai/gpt-6-luna }
   it("doesn't call a model unknown where there is no catalog to look in", async () => {
     const config = `${PLAIN}models: {}\n`;
     const admin = await aiAdmin(config, SERVER);
-    const cli = { surface: { name: "cli" as const }, aiCatalog: undefined };
+    const cli = {
+      surface: { name: "cli", via: "process", scope: "write" } as const,
+      aiCatalog: undefined,
+    };
     for (const details of [{}, { details: { price: { input: 1, output: 2 } } }]) {
       const input = { regular: { ...CLAUDE, ...details } };
       expect(await admin.run("ai.models.set", input, cli)).toEqual(
         failed(
           "not_set_up",
-          "The command line can't look up AI models. Choose this one in Dipper's Settings or in chat.",
+          "Looking up an AI model needs Dipper's running web server. Start it, or run dipper login to use a hosted one.",
         ),
       );
     }

@@ -8,7 +8,7 @@ import { Link, navigate } from "../../navigation/router.tsx";
 import { Dipping } from "../../states/dipping.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { usePageTitle } from "../../states/title.ts";
-import { Card } from "./consent.tsx";
+import { Card } from "./connect-card.tsx";
 
 /** What the provider put in the address, or undefined when this isn't the way back from one. */
 function answerIn(search: string): McpSignInAnswer | undefined {

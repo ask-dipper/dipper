@@ -33,7 +33,11 @@ async function configWithEmail(): Promise<Config> {
 
 it("lists which features are set up and the settings' names, never a value", async () => {
   const config = await configWithEmail();
-  const context = await contextFor(config, DEVELOPER, { name: "cli" });
+  const context = await contextFor(config, DEVELOPER, {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const reply = await runCommand("stack.config", {}, context);
   const features = answer(Type.Array(Feature), reply);
   const setUp = features.filter((feature) => feature.setUp).map(({ name }) => name);
@@ -46,7 +50,11 @@ it("updates the tables before any store could be opened, for developers and admi
   const config = await configWithEmail();
   const migrateStores = async () => Promise.resolve({ from: 0, to: 7 });
   const as = async (email: string, options = {}) =>
-    runCommand("stack.migrate", {}, await contextFor(config, email, { name: "cli" }, options));
+    runCommand(
+      "stack.migrate",
+      {},
+      await contextFor(config, email, { name: "cli", via: "process", scope: "write" }, options),
+    );
   expect(await as(DEVELOPER, { migrateStores })).toMatchObject({ result: { from: 0, to: 7 } });
   expect(await as("nia@acme.com", { migrateStores })).toMatchObject({ ok: true });
   expect(await as("li@acme.com", { migrateStores })).toMatchObject({ ok: false });

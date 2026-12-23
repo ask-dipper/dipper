@@ -48,7 +48,17 @@ type Effects = "read" | "write" | "external";
  * developer on this machine may use the picker. The rules for each surface are in surface.ts.
  */
 export type Surface =
-  | { readonly name: "cli" }
+  | {
+      readonly name: "cli";
+      /**
+       * How the CLI reached the command: in its own process beside the client repo, through the
+       * web server with an operator credential (operator-token.ts), or from another machine with
+       * `dipper login` ("signin") or a personal token.
+       */
+      readonly via: "process" | "operator" | "signin" | "token";
+      /** `dipper login --read-only` and every personal token only read. */
+      readonly scope: "read" | "write";
+    }
   | {
       readonly name: "mcp";
       /**
@@ -105,6 +115,11 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
     readonly { readonly id: string; readonly createdAt: string }[]
   >;
   readonly summaryWriter?: SummaryWriter | undefined;
+  /**
+   * True in the web server, whatever surface the call came from, so a refusal can say what the
+   * server lacks. Unset in any other process, which has none of the server's services.
+   */
+  readonly served?: boolean | undefined;
   /** The keys admins entered for AI providers, and whether the server has one (ai/keys.ts). */
   readonly aiKeys?: AiKeys | undefined;
   /** What whoever hosts Dipper lets the server's own AI keys be used for (ai/host.ts). */
@@ -125,13 +140,13 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   /** The current instant. Tests pass a fixed one. */
   readonly now: () => Date;
   /**
-   * Personal API tokens, which sign-in keeps. Unset where nobody signs in, as in the CLI. Only
-   * someone signed in to the web app reaches them, whatever the surface passes.
+   * Personal API tokens, which sign-in keeps. Unset where nobody signs in, and outside the web
+   * server. The token commands also check the surface (signedIn in surface.ts).
    */
   readonly tokens?: TokenStore | undefined;
   /**
-   * Invite emails, and who has signed in, which sign-in keeps. Unset where Dipper sends no email
-   * or nobody signs in, as in the CLI.
+   * Invite emails, and who has signed in, which sign-in keeps. Unset where nobody signs in, and
+   * outside the web server.
    */
   readonly invites?: Invites | undefined;
   /** The workspace's quiet period for alerts, from dipper.config.yaml. Unset, there is none. */
@@ -256,11 +271,11 @@ interface CommandSpec<I extends TSchema, O extends TSchema> {
   readonly mcp?: false | "developer";
   /** False for a command the in-app agent leaves out, such as token.create (concept/commands.md). */
   readonly agent?: false;
-  /** True for a command only the in-app agent runs, such as answer.chart. */
+  /** True for a command only the in-app agent and the CLI run, such as answer.chart. */
   readonly chatOnly?: true;
-  /** True for a command only agents run, in the chat or over MCP, such as code.run. */
+  /** True for a command only agents, in the chat or over MCP, and the CLI run, such as code.run. */
   readonly agentsOnly?: true;
-  /** True for commands that discovery should offer only in a signed-in web session. */
+  /** True for commands offered only to someone signed in to the web app, or on a CLI that may write. */
   readonly webSession?: true;
   /** True for a command only a support account may run. */
   readonly support?: true;

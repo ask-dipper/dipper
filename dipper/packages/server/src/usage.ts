@@ -8,13 +8,13 @@ import { reportError } from "./telemetry/log.ts";
  * A usage write nothing waits on failed, or Postgres dropped an idle connection. Logged by its
  * class, and reported (reportError).
  */
-function report(error: unknown): void {
+export function reportStores(error: unknown): void {
   reportError("usage_store_failed", error);
 }
 
 /** Stores that last as long as the server, for one with no database. */
 export function memoryOnly(): OpenStores {
-  return memoryStores(report);
+  return memoryStores(reportStores);
 }
 
 /**
@@ -25,5 +25,5 @@ export function memoryOnly(): OpenStores {
 export async function openStores(config: Config): Promise<OpenStores> {
   return config.auth === undefined
     ? memoryOnly()
-    : postgresStores(config.auth.databaseUrl, report, { makeTables: true });
+    : postgresStores(config.auth.databaseUrl, reportStores, { makeTables: true });
 }

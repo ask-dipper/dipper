@@ -64,7 +64,11 @@ async function showHelp(
   let scoped;
   try {
     if (email !== undefined) {
-      const context = await contextFor(readConfig(io.env), email, { name: "cli" });
+      const context = await contextFor(readConfig(io.env), email, {
+        name: "cli",
+        via: "process",
+        scope: "write",
+      });
       scoped = commandsFor(context);
     }
   } catch (error) {
@@ -231,7 +235,7 @@ async function run({ email, name, text, wait, out }: Call, io: Output): Promise<
     context = await contextFor(
       config,
       email,
-      { name: "cli" },
+      { name: "cli", via: "process", scope: "write" },
       { report, stores, ...operationsOf(config, stores, report) },
     );
   } catch (error) {
@@ -313,6 +317,7 @@ async function runMcp(args: Arguments, io: Io): Promise<number> {
     const mcp = localMcp(config, connection, {
       ...io.streams,
       stores,
+      operations: operationsOf(config, stores, say),
       report: say,
       logError: say,
     });

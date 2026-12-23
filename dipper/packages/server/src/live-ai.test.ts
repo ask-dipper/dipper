@@ -4,12 +4,12 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ModelNotReady, openAgent } from "@dipper/agent";
-import { fixtureRepo, openSchedule } from "@dipper/core";
+import { fixtureRepo } from "@dipper/core";
 import { afterEach, expect, it } from "bun:test";
 import { call } from "../test/http-harness.ts";
 import { closeServers, startTestServer, testConfig } from "../test/server-harness.ts";
 import { portsOf } from "./agent-ports.ts";
-import { scheduleServices } from "./timers.ts";
+import { openPasses } from "./timers.ts";
 import { memoryOnly } from "./usage.ts";
 
 afterEach(closeServers);
@@ -43,11 +43,7 @@ async function start() {
     const reply: unknown = JSON.parse(text);
     return { status, reply };
   };
-  const passes = openSchedule(
-    config,
-    memoryOnly(),
-    scheduleServices(config, portsOf(agent), undefined),
-  );
+  const passes = openPasses(config, memoryOnly(), portsOf(agent));
   /** Which of the passes that need an AI model are waiting for one. */
   const waiting = async () =>
     (await passes.status()).passes

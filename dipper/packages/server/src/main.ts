@@ -7,28 +7,27 @@
 // --model, in Settings, or in dipper.config.yaml, with no restart.
 // `pnpm web:chat` names one and signs in to it with the developer's own Pi login.
 import { parseArgs } from "node:util";
-import { openAgent } from "@dipper/agent";
+import { openAgent, type Agent } from "@dipper/agent";
 import {
   openMcpServers,
-  openSchedule,
   readConfig,
   THINKING_LEVELS,
   ThinkingLevel,
   type Config,
   type McpServers,
   type Stores,
-  type TokenStore,
 } from "@dipper/core";
 import { Value } from "typebox/value";
 import { openHomeMirror } from "./home-mirror.ts";
 import { chatAgentOptions, warnNoHostLimit } from "./chat-agent.ts";
 import { onFreePort } from "./free-port.ts";
 import { portsOf } from "./agent-ports.ts";
+import { servicesFor, type Services } from "./services.ts";
 import { startServer } from "./server.ts";
 import { closeServer, runUntilShutdown } from "./shutdown.ts";
 import { log } from "./telemetry/log.ts";
 import { watchModelStreams } from "./telemetry/model-streams.ts";
-import { scheduleServices, startTimers } from "./timers.ts";
+import { openPasses, startTimers } from "./timers.ts";
 import { openStores } from "./usage.ts";
 
 const { values } = parseArgs({
@@ -58,14 +57,14 @@ function thinkingArg(value: string | undefined): ThinkingLevel | undefined {
 async function openChat(
   settings: Config,
   kept: Stores,
-  { tokens, mcp }: { readonly tokens: TokenStore | undefined; readonly mcp: McpServers },
+  services: Services,
   resources: AsyncDisposableStack,
 ) {
   const thinking = thinkingArg(values.thinking);
   return openAgent(settings, {
     ...(values.model === undefined ? {} : { model: values.model }),
     ...(thinking === undefined ? {} : { thinking }),
-    ...chatAgentOptions(settings, kept, { tokens, mcp }),
+    ...chatAgentOptions(settings, kept, services),
     observeOpenAI: (transport) => {
       const streams = watchModelStreams((fields) => {
         log("warn", "model_stream_interrupted", fields);
@@ -103,13 +102,19 @@ await runUntilShutdown(async (resources, shutdown) => {
   if (signIn !== undefined) {
     resources.defer(signIn.close);
   }
-  const agent = await openChat(config, stores, { tokens: signIn?.tokens, mcp }, resources);
+  const running: { agent?: Agent } = {};
+  const ports = async () => portsOf(running.agent)();
+  const schedule = openPasses(config, stores, ports);
+  const services = servicesFor(config, { stores, mcp, signIn, agent: ports, schedule });
+  const agent = await openChat(config, stores, services, resources);
+  running.agent = agent;
   resources.defer(async () => agent.close());
   const server = await startServer(config, {
     agent,
     dev: values.dev,
     stores,
     mcp,
+    services,
     signIn,
     shutdown,
   });
@@ -126,8 +131,7 @@ await runUntilShutdown(async (resources, shutdown) => {
       throw new AggregateError(failures, "Could not stop the web server or its schedules.");
     }
   });
-  const passes = openSchedule(config, stores, scheduleServices(config, portsOf(agent), homeMirror));
-  stops.push(...startTimers(passes, config.client));
+  stops.push(...startTimers(schedule, config.client));
   if (config.webUrl !== undefined) {
     log("info", "web_server_started", { url: config.webUrl });
   }

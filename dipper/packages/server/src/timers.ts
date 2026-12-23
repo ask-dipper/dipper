@@ -2,7 +2,13 @@
 // Dipper's scheduled passes, since a stack has one web server and nothing else that wakes. What a
 // pass does lives in core, where schedule.run makes the same ones. Here is only when each is made
 // and what the log says of it.
-import type { Config, HomeMirror, OpenSchedule, PassName, ScheduleServices } from "@dipper/core";
+import {
+  openSchedule,
+  type Config,
+  type OpenSchedule,
+  type OpenStores,
+  type PassName,
+} from "@dipper/core";
 import { postmarkMail } from "./email.ts";
 import type { AgentPorts } from "./agent-ports.ts";
 import { MINUTE_MS, startEvery, startMinuteSchedule } from "./schedule.ts";
@@ -39,16 +45,12 @@ const TIMED = [
   "usage_rollup",
 ] as const satisfies readonly PassName[];
 
-/** What this process gives the passes: its agent, asked at each pass, its mirror, email, and log. */
-export function scheduleServices(
-  { auth }: Pick<Config, "auth">,
-  agent: AgentPorts,
-  homeMirror: HomeMirror | undefined,
-): ScheduleServices {
-  const email = auth?.email;
-  return {
+/** Opens the passes over this server's stores, agent, Home mirror, email, and log. */
+export function openPasses(config: Config, stores: OpenStores, agent: AgentPorts): OpenSchedule {
+  const email = config.auth?.email;
+  return openSchedule(config, stores, {
     agent,
-    homeMirror,
+    homeMirror: stores.homeMirror,
     mail: email === undefined ? undefined : postmarkMail(email.postmarkToken, email.from),
     report: (pass, error) => {
       reportError(EVENTS[pass].failed, error);
@@ -56,7 +58,7 @@ export function scheduleServices(
     log: (event, fields) => {
       log("info", event, fields);
     },
-  };
+  });
 }
 
 /** Waits for the schedule to stop, but no longer than the limit. */
