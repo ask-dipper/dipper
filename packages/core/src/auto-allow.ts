@@ -80,6 +80,18 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "source.remove": NEVER,
   "source.data.remove": NEVER,
   "source.table.data.remove": NEVER,
+  // Outside services: what the chat may reach there, and with whose sign-in.
+  "mcp.server.add": NEVER,
+  "mcp.server.edit": NEVER,
+  "mcp.server.remove": NEVER,
+  "mcp.limit.set": NEVER,
+  "mcp.choice.set": NEVER,
+  "mcp.call": NEVER,
+  "mcp.signin.start": NEVER,
+  "mcp.signin.finish": NEVER,
+  "mcp.signout": NEVER,
+  "mcp.secret.set": NEVER,
+  "mcp.secret.remove": NEVER,
   // Who gets in, and with what.
   "access.edit": NEVER,
   "access.person.invite": NEVER,

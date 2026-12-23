@@ -18,6 +18,7 @@ import {
   queryPreview,
 } from "@dipper/core";
 import { Compile } from "typebox/schema";
+import type { McpToolUsed } from "../browser.ts";
 import { Value } from "typebox/value";
 import { CODE_RUN, PLAN, QUERY } from "../command-runtime/command-names.ts";
 import {
@@ -143,6 +144,8 @@ export function chartTableOf(
 /** A call as the chat remembers it until its result comes: its command, and a code run's script. */
 export interface Called {
   readonly tool: string;
+  /** The tool of an MCP server it calls, by the server's ID and the tool's own name. */
+  readonly mcp?: McpToolUsed;
   readonly code?: string;
 }
 

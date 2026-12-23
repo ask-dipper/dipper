@@ -84,6 +84,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Routines](concept/routines.md) | A person's scheduled prompts and skills: recurring routine conversations, one-off follow-ups, quiet runs, rolling summaries, and target-scoped routine grants. Designed, build order in the spec |
 | | [Settings](concept/settings.md) | Your account, and the workspace pages for admins |
 | | [External MCP](concept/external-mcp.md) | Tools for Claude and ChatGPT, the command tools, API tokens, MCP Apps views |
+| | [MCP servers](concept/mcp-servers.md) | Outside services whose tools the chat can use: what may run, signing in, shared keys, calling a tool |
 | Operations | [Clients and hosting](concept/hosting.md) | One stack per client, auth, repos, client config |
 | | [Privacy and retention](concept/privacy-and-retention.md) | PII flags and masking, the retention schedule |
 | | [Logs and measurement](concept/measurement.md) | Errors, logs, and traces in the container's output; uptime and missed schedules; usage events; reading conversations |

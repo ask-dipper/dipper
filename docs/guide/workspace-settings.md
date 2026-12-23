@@ -7,13 +7,15 @@ commands: [access.list, access.edit, access.person.invite, alert.list, alert.pau
 # Manage workspace settings
 
 Settings is split into two halves: **Your account**, where anyone updates their
-own name, appearance and personal API tokens, and **Workspace**, where admins
-manage people, groups, scopes, alerts and monthly AI spend.
+own name, appearance, personal API tokens and sign-ins to outside services, and
+**Workspace**, where admins manage people, groups, scopes, alerts, MCP servers
+and monthly AI spend.
 
 **Who can do this:** Everyone can open **Settings** from the account menu to
-manage **Profile**, **Appearance** and **Tokens**. The **Workspace** pages
+manage **Profile**, **Appearance**, **Tokens** and **MCP sign-ins**. The **Workspace** pages
 (**People**, **Groups and scopes**, **All tokens**, **All alerts** and
-**Usage**) are for admins. Developers and admins can also open **Stack**.
+**Usage**) are for admins. Developers and admins can also open
+**MCP servers** and **Stack**.
 
 ## Your account settings
 
@@ -28,6 +30,9 @@ Open your account menu in the top right corner and choose **Settings**:
   for local tools like Claude Code, or revoke tokens you no longer need. Each
   token is shown only once when you choose **Make token**, and can only read
   data you already have access to.
+- **MCP sign-ins:** Sign in as yourself to the outside services your workspace
+  added, such as Gorgias or Gmail, and choose what Dipper may do there for you.
+  See [Use other services in chat](mcp-servers.md).
 
 ## Manage people, groups and scopes
 
@@ -69,6 +74,9 @@ conversations:
   never what anyone asked). Above **Fair use**, chat keeps running and tracks
   overage; at the **Ceiling**, new in-app chat runs pause until next month while
   apps and [Claude or ChatGPT connections](external-chat.md) keep working.
+- **MCP servers:** Admins and developers add the outside services chat can use,
+  save their keys and set [what their tools may do](mcp-servers.md#choose-what-tools-may-do)
+  for everyone.
 - **Stack:** Admins and developers can check the workspace’s Dipper and
   Pipelines versions and see whether newer Pipelines releases are available.
 

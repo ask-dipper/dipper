@@ -191,9 +191,7 @@ function SlashMenu({ role }: { readonly role: Role }): ReactNode {
             <PenLineIcon aria-hidden="true" className="size-4 text-brand-strong" />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="text-[13px] font-medium text-brand-strong">Write a new skill</span>
-              <span className="text-[12.5px] text-fg-2">
-                Teach Dipper a job your team repeats.
-              </span>
+              <span className="text-[12.5px] text-fg-2">Teach Dipper a job your team repeats.</span>
             </span>
           </button>
         ) : (
