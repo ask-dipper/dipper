@@ -25,7 +25,8 @@ const config: KnipConfig = {
     "packages/app-kit": { includeEntryExports: false, ignoreDependencies: [/.*/] },
     "packages/*": {},
   },
-  ignore: ["prototypes/**"],
+  // Dipper compiles and loads Acme's custom components while it runs, so nothing imports them.
+  ignore: ["prototypes/**", "fixtures/client/apps/*/components/**"],
   // A package's index.ts exports only what another package imports. Without this, knip treats
   // everything an entry file exports as public and never reports it unused.
   includeEntryExports: true,

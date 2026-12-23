@@ -132,6 +132,7 @@ describe("validateApps", () => {
           groups: GROUPS,
         }),
       ).toEqual([
+        { file: "apps/component-lab/app.yaml", problems: [] },
         { file: "apps/customer-retention/app.yaml", problems: [] },
         { file: "apps/executive-overview/app.yaml", problems: [] },
         { file: "apps/inventory-health/app.yaml", problems: [] },
