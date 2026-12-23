@@ -287,7 +287,9 @@ const block = (name: string, content: string) =>
 const ParagraphBlock = block("paragraph", "inline*").extend({
   priority: 1000, // The first block defined is the one a cleared page is left with.
 });
-const HeadingBlock = block("heading", "text*").extend({
+// A metric among its words becomes plain Markdown at once (document-keys.ts). A heading that could
+// not hold one would lose it to a join.
+const HeadingBlock = block("heading", "inline*").extend({
   marks: "",
   addAttributes: () => ({ id: { default: null }, level: { default: null } }),
   renderHTML: ({ node }) => {

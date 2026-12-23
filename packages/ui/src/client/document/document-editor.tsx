@@ -167,9 +167,12 @@ function ChipMenu({ editing: { editor, saveWith }, at, open }: MetricPopoverProp
         saveWith([], () => editor.commands.deleteSelection());
         editor.commands.focus();
       }}
-      onClose={() => {
+      onClose={(restoreFocus) => {
         open(undefined);
         leaveChip(editor);
+        if (restoreFocus) {
+          editor.commands.focus(null, { scrollIntoView: false });
+        }
       }}
     />
   );

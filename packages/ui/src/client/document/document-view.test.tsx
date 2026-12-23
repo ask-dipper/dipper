@@ -18,6 +18,7 @@ import {
 } from "../../../test/client/document-page.ts";
 import type { AppApi } from "../api.ts";
 import { AppView } from "../app-view/app-view.tsx";
+import { findBlock } from "./document-schema.ts";
 import { OpenAppProvider, openAppStore } from "../data/open-app.ts";
 import { PageChatProvider, type Message, type PageChat } from "../page-chat.ts";
 
@@ -269,6 +270,98 @@ describe("DocumentView", () => {
       vi.fn(async () => Promise.resolve()),
     );
     expect(page().view.dom.getAttribute("contenteditable")).toBe("false");
+  });
+
+  it("takes typing again once a page of charts alone has words", () => {
+    const chart = DOC_APP.document?.blocks.find(({ type: kind }) => kind === "component");
+    if (chart?.type !== "component") {
+      throw new Error("The sample document has no chart");
+    }
+    const { aside: _aside, ...bare } = chart;
+    show(
+      { ...DOC_APP, document: { blocks: [bare] } },
+      vi.fn(async () => Promise.resolve()),
+    );
+    openTools(bare.id, "Insert block");
+    fireEvent.click(screen.getByRole("option", { name: "Text" }));
+    expect(page().view.dom.getAttribute("contenteditable")).toBe("true");
+    type("Words");
+    expect(lines().at(-1)).toBe("text: Words");
+  });
+
+  const paste = (words: string): void => {
+    act(() => {
+      fireEvent.paste(page().view.dom, { clipboardData: { getData: () => words } });
+    });
+  };
+
+  it("keeps a metric when its paragraph is joined to a heading", () => {
+    const metric = "{{metric:totals:sales.net_revenue}}";
+    const blocks: DocumentBlock[] = [
+      { id: "h", type: "heading", level: 2, text: "Title " },
+      { id: "t", type: "text", text: `Now ${metric}` },
+    ];
+    show(
+      { ...DOC_APP, document: { blocks } },
+      vi.fn(async () => Promise.resolve()),
+    );
+    caretIn("t", 0);
+    press("Backspace");
+    expect(lines()).toEqual([`heading: Title Now ${metric}`]);
+  });
+
+  it("changes nothing when the clipboard holds no text", () => {
+    show(
+      DOC_APP,
+      vi.fn(async () => Promise.resolve()),
+    );
+    const before = lines();
+    act(() => {
+      page().commands.selectAll();
+    });
+    paste("");
+    expect(lines()).toEqual(before);
+  });
+
+  it("copies words from a commentary without its chart", () => {
+    const chart = DOC_APP.document?.blocks.find(({ type: kind }) => kind === "component");
+    show(
+      DOC_APP,
+      vi.fn(async () => Promise.resolve()),
+    );
+    caretIn(chart?.id ?? "", 0);
+    press("a", { ctrlKey: true });
+    const setData = vi.fn();
+    fireEvent.copy(page().view.dom, { clipboardData: { setData, clearData: () => undefined } });
+    const words = chart?.type === "component" ? chart.aside : undefined;
+    expect(setData).toHaveBeenCalledWith("text/plain", words);
+    const before = lines();
+    caretIn("intro");
+    paste(words ?? "");
+    expect(lines()).toHaveLength(before.length);
+    expect(lines()[0]).toBe(`${before[0] ?? ""}${words ?? ""}`);
+  });
+
+  it("pastes a copied chart into a commentary as words", () => {
+    const chart = DOC_APP.document?.blocks.find(({ type: kind }) => kind === "component");
+    show(
+      DOC_APP,
+      vi.fn(async () => Promise.resolve()),
+    );
+    const before = lines();
+    let copied = "";
+    act(() => {
+      const { state, view, commands } = page();
+      commands.setNodeSelection(findBlock(state.doc, chart?.id ?? "")?.pos ?? 0);
+      const setData = (kind: string, words: string) => {
+        copied = kind === "text/plain" ? words : copied;
+      };
+      fireEvent.copy(view.dom, { clipboardData: { setData, clearData: () => undefined } });
+    });
+    expect(copied).not.toBe("");
+    caretIn(chart?.id ?? "", 0);
+    paste(copied);
+    expect(lines()).toHaveLength(before.length);
   });
 
   it("shows the handles of a chart that has the keyboard's focus", () => {

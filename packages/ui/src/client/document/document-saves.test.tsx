@@ -1,6 +1,6 @@
 // Tests for typing in a document while saves, refusals, and other people's edits come back.
 import type { App, AppOp, DocumentBlock } from "@dipper/core/browser";
-import { act, render } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "bun:test";
 import { sampleApi } from "../../../stories/sample.ts";
 import { THEME } from "../../../test/client/fake-api.ts";
@@ -15,7 +15,7 @@ import {
   type,
 } from "../../../test/client/document-page.ts";
 import { AppView } from "../app-view/app-view.tsx";
-import { moveBlock } from "./document-edits.ts";
+import { moveBlock, removeBlock } from "./document-edits.ts";
 
 interface Save {
   readonly ops: readonly AppOp[];
@@ -56,6 +56,12 @@ function open(start: readonly DocumentBlock[]) {
       await act(async () => {
         rerender(view(blocks));
         await Promise.resolve();
+      });
+    },
+    settle: async (index: number, saved: boolean) => {
+      await act(async () => {
+        saves[index]?.settle(saved);
+        await new Promise((resolve) => setTimeout(resolve, 0));
       });
     },
     answer: async (saved: boolean) => {
@@ -258,24 +264,102 @@ describe("typing in a document while the server answers", () => {
   });
 
   it("saves the other words when the server refuses one block's", async () => {
-    const { saves } = open([text("a", "One"), text("b", "Two")]);
+    const { saves, settle } = open([text("a", "One"), text("b", "Two")]);
     caretIn("a");
     type("!");
     caretIn("b");
     type("?");
     leave();
     expect(saves[0]?.ops).toHaveLength(2);
-    for (const saved of [false, false, true]) {
-      await act(async () => {
-        saves.at(-1)?.settle(saved);
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      });
-    }
+    await settle(0, false);
     expect(saves.slice(1).map((save) => save.ops)).toEqual([
       [setText("a", "One!")],
       [setText("b", "Two?")],
     ]);
+    await settle(1, false);
+    await settle(2, true);
+    expect(saves).toHaveLength(3);
     expect(lines()).toEqual(["text: One!", "text: Two?"]);
+  });
+
+  it("never sends older words after newer ones when a save is refused", async () => {
+    const { saves, settle, serve } = open([text("a", "One"), text("b", "Two")]);
+    caretIn("a");
+    type("!");
+    caretIn("b");
+    type("?");
+    leave();
+    caretIn("b");
+    type(" and more");
+    leave();
+    await settle(0, false);
+    expect(saves).toHaveLength(2);
+    await serve([text("a", "One"), text("b", "Two? and more")]);
+    await settle(1, true);
+    expect(saves.slice(2).map((save) => save.ops)).toEqual([[setText("a", "One!")]]);
+    expect(lines()).toEqual(["text: One!", "text: Two? and more"]);
+  });
+
+  it("keeps words typed just before a removal the server refuses", async () => {
+    const { saves, settle, serve } = open([text("a", "One"), { id: "d", type: "divider" }]);
+    caretIn("a");
+    type(" typed");
+    act(() => {
+      page().view.dispatch(removeBlock(page().state, "d"));
+    });
+    expect(saves.map((save) => save.ops)).toEqual([
+      [setText("a", "One typed")],
+      [{ op: "document.block.remove", id: "d" }],
+    ]);
+    await serve([text("a", "One typed"), { id: "d", type: "divider" }]);
+    await settle(0, true);
+    await settle(1, false);
+    expect(lines()).toEqual(["text: One typed", "divider:"]);
+  });
+
+  it("keeps unsaved words and paragraphs when every save is refused", async () => {
+    const { saves, settle } = open([text("a", "One"), { id: "d", type: "divider" }]);
+    caretIn("a");
+    type(" typed");
+    press("Enter");
+    type("New");
+    act(() => {
+      page().view.dispatch(removeBlock(page().state, "d"));
+    });
+    for (let index = 0; index < saves.length; index += 1) {
+      await settle(index, false);
+    }
+    expect(lines()).toEqual(["text: One typed", "text: New", "divider:"]);
+  });
+
+  it("never cuts words from the server when it refuses the block a split made", async () => {
+    const { saves, settle } = open([text("a", "One Two")]);
+    caretIn("a", 4);
+    press("Enter");
+    await settle(0, false);
+    expect(saves).toHaveLength(1);
+    expect(lines()).toEqual(["text: One", "text: Two"]);
+  });
+
+  it("adds no block past the most a page may have", () => {
+    const full = Array.from({ length: 200 }, (_, index) => text(`t${String(index)}`, "x"));
+    const { saves } = open(full);
+    caretIn("t0");
+    press("Enter");
+    expect(lines()).toHaveLength(200);
+    expect(saves).toEqual([]);
+  });
+
+  it("offers no undo for a chart that someone else removed", async () => {
+    const chart: DocumentBlock = {
+      id: "c",
+      type: "component",
+      component: { id: "kpi", type: "kpi", dataset: "totals", field: "sales.net_revenue" },
+    };
+    const { serve } = open([text("a", "One"), chart]);
+    await serve([text("a", "One")]);
+    expect(lines()).toEqual(["text: One"]);
+    expect(screen.queryByText("Component removed")).toBeNull();
   });
 
   it("never undoes someone's later change to a block that was moved", async () => {

@@ -1,7 +1,7 @@
 // Tests for reading a document into the editor and back, and for showing another person's blocks.
 import type { DocumentBlock } from "@dipper/core/browser";
 import { getSchema } from "@tiptap/core";
-import { EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { AllSelection, EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { describe, expect, it } from "bun:test";
 import { dropBlock, duplicate, insertBlock, pasteText, showBlocks } from "./document-edits.ts";
 import {
@@ -169,6 +169,22 @@ describe("editing blocks", () => {
     expect(pasted("", "- one")).toEqual(["bullet  one"]);
     expect(pasted("Start ", "- one")).toEqual(["text  Start - one"]);
     expect(pasted("Start ", "one\n# Two")).toEqual(["text  Start one", "heading 1 Two"]);
+  });
+
+  it("reads Markdown pasted over the whole page or into an empty list item", () => {
+    const all = open([text("a", "A"), chart("b")]);
+    const selected = all.apply(all.tr.setSelection(new AllSelection(all.doc)));
+    const types = (state: EditorState) => blocksOf(state.doc).map(({ type }) => type);
+    expect(types(selected.apply(pasteText(selected, "# Title\n- one\ntwo")))).toEqual([
+      "heading",
+      "bullet",
+      "text",
+    ]);
+    const list = open([{ id: "l", type: "bullet", text: "" }]);
+    const caret = list.apply(list.tr.setSelection(TextSelection.create(list.doc, 1)));
+    expect(blocksOf(caret.apply(pasteText(caret, "- x")).doc)).toEqual([
+      { id: "l", type: "bullet", text: "x" },
+    ]);
   });
 
   it("pastes more lines than a page may have blocks as one block", () => {

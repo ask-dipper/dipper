@@ -22,6 +22,9 @@ import {
 } from "./document-schema.ts";
 import { duplicateBlock, newBlockId } from "./blocks.ts";
 
+/** Marks a transaction that shows the server's blocks, which is nothing to save or undo. */
+export const FROM_SERVER = "documentFromServer";
+
 /** Puts the caret in the block at `pos`. A chart or divider without words is selected whole. */
 function caretIn(tr: Transaction, pos: number, atEnd = false): Transaction {
   const node = tr.doc.nodeAt(pos);
@@ -169,8 +172,11 @@ export function unwrapLine(state: EditorState): Transaction | undefined {
 const LINE = /^(?:(#{1,3})|([-*])|(\d+[.)]))\s+(.+)$/;
 
 /** The block a line of pasted Markdown stands for. */
-function pastedBlock(line: string, plain: "text" | "bullet" | "numbered"): DocumentBlock {
-  const id = newBlockId();
+function pastedBlock(
+  line: string,
+  plain: "text" | "bullet" | "numbered",
+  id: string,
+): DocumentBlock {
   if (/^-{3,}$/.test(line)) {
     return { id, type: "divider" };
   }
@@ -191,34 +197,50 @@ function pasteWords({ schema, selection, tr }: EditorState, text: string): Trans
     : tr.replaceSelection(new Slice(Fragment.from(words), 0, 0)).scrollIntoView();
 }
 
+/** The blocks a paste takes the place of: an empty line, or blocks that are selected whole. */
+function replacedBy({ selection }: EditorState): { from: number; to: number } | undefined {
+  const { $from, from, to, empty } = selection;
+  if ($from.depth === 0) {
+    return { from, to };
+  }
+  const { parent } = $from;
+  return empty && $from.depth === 1 && parent.childCount === 0 && parent.type.name !== "heading"
+    ? { from: $from.before(), to: $from.after() }
+    : undefined;
+}
+
 /** Pasted Markdown, a block for each line. In a list each plain line is an item. */
 export function pasteText(state: EditorState, pasted: string): Transaction {
   const text = pasted.replaceAll(/\r\n?/g, "\n");
   const lines = text.split(/\n+/).filter((line) => line !== "");
-  const at = caretBlock(state);
-  const empty = isBlankText(at && blockOf(at.node)) ? at : undefined;
+  const place = replacedBy(state);
   const fits = state.doc.childCount + lines.length <= MAX_DOCUMENT_BLOCKS;
-  if (state.selection.$from.depth !== 1 || !fits || lines.length < (empty === undefined ? 2 : 1)) {
+  if (state.selection.$from.depth > 1 || !fits || lines.length < (place === undefined ? 2 : 1)) {
     return pasteWords(state, text);
   }
-  return pasteLines(state, lines, empty?.pos);
+  return pasteLines(state, lines, place);
 }
 
-/** Puts lines in place of the blank paragraph at `empty`, or among the words at the caret. */
-function pasteLines(state: EditorState, lines: readonly string[], empty?: number): Transaction {
-  const { schema, selection, tr } = state;
-  const { name } = selection.$from.parent.type;
+/** Puts lines in place of whole blocks, or among the words at the caret. */
+function pasteLines(
+  { schema, selection: { $from }, tr }: EditorState,
+  lines: readonly string[],
+  place: { from: number; to: number } | undefined,
+): Transaction {
+  const { name } = $from.parent.type;
   const plain = name === "bullet" || name === "numbered" ? name : "text";
-  const nodes = lines.map((line) => blockNode(schema, pastedBlock(line, plain)));
-  const last = nodes.at(-1);
-  if (empty !== undefined) {
-    const end = empty + Fragment.from(nodes).size;
-    tr.replaceWith(empty, selection.$from.after(), nodes);
-    return caretIn(tr, end - (last?.nodeSize ?? 0), true);
+  // An empty line keeps its ID.
+  const kept = place !== undefined && $from.depth === 1 ? idOf($from.parent) : newBlockId();
+  const nodes = lines.map((line, index) =>
+    blockNode(schema, pastedBlock(line, plain, index === 0 ? kept : newBlockId())),
+  );
+  if (place !== undefined) {
+    tr.replaceWith(place.from, place.to, nodes);
+    return caretIn(tr, place.from + Fragment.from(nodes.slice(0, -1)).size, true);
   }
   // The first line goes on from the words before the caret, whatever it starts with.
-  const first = blockNode(schema, { id: newBlockId(), type: plain, text: lines[0] ?? "" });
-  const openEnd = last?.isTextblock === true ? 1 : 0;
+  const first = blockNode(schema, { id: kept, type: plain, text: lines[0] ?? "" });
+  const openEnd = nodes.at(-1)?.isTextblock === true ? 1 : 0;
   const slice = new Slice(Fragment.from([first, ...nodes.slice(1)]), 1, openEnd);
   return tr.replaceSelection(slice).scrollIntoView();
 }
@@ -334,5 +356,5 @@ export function showBlocks(state: EditorState, blocks: readonly DocumentBlock[])
     pos += tr.doc.child(index).nodeSize;
   }
   rememberBlocks(tr.doc, blocks);
-  return tr.docChanged ? putCaret(tr, caretOf(state)) : tr;
+  return tr.docChanged ? putCaret(tr.setMeta(FROM_SERVER, true), caretOf(state)) : tr;
 }

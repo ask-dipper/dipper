@@ -5,7 +5,14 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { GripVerticalIcon, PlusIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { blockAttributes, blockOf, findBlock } from "./document-schema.ts";
+import {
+  blockAttributes,
+  blockOf,
+  blocksOf,
+  findBlock,
+  hasWords,
+  idOf,
+} from "./document-schema.ts";
 import type { SelectedSourceComponent } from "./from-app-dialog.tsx";
 import { BlockActionsMenu, SlashMenu, type SlashAction } from "./menus.tsx";
 import type { DocumentAsk } from "./use-document-ask.ts";
@@ -99,6 +106,7 @@ function useBlockDrag({ editor, drop }: DocumentEditing) {
       const next = landingAt(editor, event.clientY);
       if (event.type === "drop") {
         drop(dragged, next.index);
+        end();
       } else {
         setLanding((last) => (last?.top === next.top ? last : next));
       }
@@ -120,7 +128,7 @@ function useBlockDrag({ editor, drop }: DocumentEditing) {
     }
     setDragged(id);
   };
-  return { landing, start, end };
+  return { dragged, landing, start, end };
 }
 
 type BlockDrag = ReturnType<typeof useBlockDrag>;
@@ -296,8 +304,13 @@ export function BlockTools({
     equalityFn: (a, b) => a.doc === b?.doc && a.current === b.current,
   });
   const caret = doc.maybeChild(current);
-  // The caret's block has its tools while it is not in use too, unseen, for the keyboard to reach.
-  const ids = [caret === null ? undefined : blockOf(caret).id, near, menu?.blockId];
+  // The block with the caret has its tools while it is not in use too, unseen, and last, so that
+  // Shift+Tab from the words goes to them. A page with no words for a caret has them all. A dragged
+  // block keeps the handle that is being dragged.
+  const inUse = [near, menu?.blockId, drag.dragged];
+  const ids = hasWords(doc)
+    ? [...inUse, caret === null ? undefined : idOf(caret)]
+    : [...inUse, ...blocksOf(doc).map(({ id }) => id)];
   const tools = [...new Set(ids)].map((id) =>
     id === undefined ? null : (
       <ToolsAt

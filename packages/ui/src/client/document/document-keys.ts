@@ -1,10 +1,11 @@
 // How the Notebook editor reads the keyboard and the clipboard: Markdown as it is typed, Enter,
 // Backspace, select all, bold, italic, and code, and plain-text paste.
+import { MAX_DOCUMENT_BLOCKS } from "@dipper/core/browser";
 import { Extension, InputRule, type Editor } from "@tiptap/core";
 import { Slice, type Node } from "@tiptap/pm/model";
 import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
 import { blocksToMarkdown, duplicateBlock } from "./blocks.ts";
-import { pasteBlocks, pasteText, splitLine, unwrapLine } from "./document-edits.ts";
+import { FROM_SERVER, pasteBlocks, pasteText, splitLine, unwrapLine } from "./document-edits.ts";
 import {
   blockNode,
   blockOf,
@@ -120,32 +121,43 @@ const uniqueIds = new Plugin({
   },
 });
 
-/** A selection that ends before the first word of a block doesn't take that block. */
+/**
+ * A selection that ends before the first word of a block doesn't take that block, and one inside a
+ * commentary doesn't take its chart.
+ */
 function wholeBlocks(slice: Slice): Slice {
-  const { content, openStart } = slice;
+  const { content, openStart, openEnd } = slice;
+  if (openStart > 1 && openEnd > 1 && content.childCount === 1) {
+    return new Slice(content.firstChild?.content ?? content, openStart - 1, openEnd - 1);
+  }
   const last = content.childCount > 1 ? content.lastChild : null;
   return last?.isTextblock === true && last.content.size === 0
     ? new Slice(content.cut(0, content.size - last.nodeSize), openStart, 0)
     : slice;
 }
 
+/** Whether a copy holds only words from one block. */
+const isOneBlock = ({ content }: Slice): boolean =>
+  content.childCount < 2 && content.firstChild?.isTextblock !== false;
+
 /** The blocks last copied from this page, so cutting and pasting them here loses nothing. */
 function clipboard(editor: Editor, words: MetricWords): Plugin {
   let copied: { readonly text: string; readonly slice: Slice } | undefined;
   const paste = (text: string): boolean => {
     const { state, view } = editor;
-    view.dispatch(
-      text === copied?.text ? pasteBlocks(state, copied.slice) : pasteText(state, text),
-    );
+    // A commentary holds words alone, and a clipboard with only a picture has none.
+    const same = text === copied?.text ? copied.slice : undefined;
+    const blocks = same && (isOneBlock(same) || state.selection.$from.depth < 2) ? same : undefined;
+    if (text !== "") {
+      view.dispatch(blocks ? pasteBlocks(state, blocks) : pasteText(state, text));
+    }
     return true;
   };
   return new Plugin({
     props: {
       clipboardTextSerializer: (taken) => {
         const slice = wholeBlocks(taken);
-        const { childCount, firstChild } = slice.content;
-        const oneBlock = childCount < 2 && firstChild?.isTextblock !== false;
-        const text = oneBlock
+        const text = isOneBlock(slice)
           ? slice.content.textBetween(0, slice.content.size, "\n", (leaf) =>
               words(metricToken(leaf)),
             )
@@ -167,14 +179,56 @@ function clipboard(editor: Editor, words: MetricWords): Plugin {
   });
 }
 
-/** A selected chart or divider takes no typing, and a page with no words takes none at all. */
+/** Writes a metric that a join or a paste put in a heading as its Markdown, as headings are saved. */
+const plainHeadings = new Plugin({
+  appendTransaction: (transactions, _before, { doc, tr, schema }) => {
+    if (!transactions.some((transaction) => transaction.docChanged)) {
+      return null;
+    }
+    doc.descendants((node, pos, parent) => {
+      if (node.type.name === "metric" && parent?.type.name === "heading") {
+        const at = tr.mapping.map(pos);
+        tr.replaceWith(at, at + node.nodeSize, schema.text(metricToken(node)));
+      }
+      return !node.isTextblock || node.type.name === "heading";
+    });
+    return tr.docChanged ? tr : null;
+  },
+});
+
+/**
+ * A selected chart or divider takes no typing, a page with no words takes none at all, and a full
+ * page takes no more blocks.
+ */
 const keepBlocks = new Plugin({
+  filterTransaction: (tr, { doc }) =>
+    tr.doc.childCount <= Math.max(MAX_DOCUMENT_BLOCKS, doc.childCount) ||
+    tr.getMeta(FROM_SERVER) === true,
   props: {
     editable: ({ doc }) => hasWords(doc),
     handleTextInput: ({ state: { selection } }) =>
       selection instanceof NodeSelection && selection.node.isBlock,
   },
 });
+
+/**
+ * An arrow key at the edge of a block selects a chart without commentary next to it, which the
+ * caret would otherwise pass over, so its handles can be reached.
+ */
+function selectChart(editor: Editor, key: "up" | "down" | "left" | "right"): boolean {
+  const { state, view, commands } = editor;
+  const { doc, selection } = state;
+  const { $from } = selection;
+  const whole = selection instanceof NodeSelection && $from.depth === 0;
+  if (!whole && !(selection.empty && view.endOfTextblock(key))) {
+    return false;
+  }
+  const next = $from.index(0) + (key === "up" || key === "left" ? -1 : 1);
+  const chart = doc.maybeChild(next);
+  return chart?.type.name === "component" && chart.childCount === 0
+    ? commands.setNodeSelection($from.posAtIndex(next, 0))
+    : false;
+}
 
 /** Selects the words of the block first, and the whole page once they all are. */
 function selectMore({ state, commands }: Editor): boolean {
@@ -216,6 +270,10 @@ export const DocumentKeys = Extension.create<{ readonly words: MetricWords }>({
       state.selection.$from.parent.childCount === 0;
     return {
       Enter: enter,
+      ArrowUp: () => selectChart(editor, "up"),
+      ArrowDown: () => selectChart(editor, "down"),
+      ArrowLeft: () => selectChart(editor, "left"),
+      ArrowRight: () => selectChart(editor, "right"),
       Delete: () => stay(),
       "Mod-Delete": () => stay(),
       "Shift-Enter": enter,
@@ -227,7 +285,13 @@ export const DocumentKeys = Extension.create<{ readonly words: MetricWords }>({
       "Mod-e": () => editor.commands.toggleMark("code"),
     };
   },
+  /** Tiptap remembers that a page without words took no typing, so it is told once there are some. */
+  onTransaction({ editor }) {
+    if (!editor.options.editable) {
+      editor.setEditable(true, false);
+    }
+  },
   addProseMirrorPlugins() {
-    return [uniqueIds, keepBlocks, clipboard(this.editor, this.options.words)];
+    return [plainHeadings, uniqueIds, keepBlocks, clipboard(this.editor, this.options.words)];
   },
 });

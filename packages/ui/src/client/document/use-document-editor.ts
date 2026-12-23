@@ -13,6 +13,7 @@ import type { BlockMenuState, DocumentEditing } from "./block-tools.tsx";
 import { newBlockId } from "./blocks.ts";
 import { planComponentCopy } from "./copy-component.ts";
 import {
+  FROM_SERVER,
   dropBlock,
   duplicate,
   insertBlock,
@@ -121,7 +122,7 @@ function useUndoNotice(editor: Editor) {
       const after = blocksOf(editor.state.doc);
       const removed = removalOf(before, after);
       before = after;
-      if (transaction.getMeta("addToHistory") === false || isHistoryTransaction(transaction)) {
+      if (transaction.getMeta(FROM_SERVER) === true || isHistoryTransaction(transaction)) {
         setNotice(undefined);
       } else if (removed !== undefined) {
         setNotice(removed);
