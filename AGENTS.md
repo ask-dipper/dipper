@@ -44,8 +44,8 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
   the CLI and the server's logger print. *(check: `oxlint.config.ts`, `pyproject.toml`)*
 - Keep function complexity at or below 10. *(check: `oxlint.config.ts`, `pyproject.toml`)*
 - Choose parameters for clarity at the call site. Split files by responsibility, not line count. *(advice)*
-- Import another package by its name, never by a relative path, and create no import cycles.
-  *(check: `dependency-cruiser.config.js`, `pyproject.toml`)*
+- Import another package by its name, never by a relative path, and create no import cycles. Use only what Pipelines publishes: `boundary-allowances.json` counts the places that name its folder or modules, and only the user raises a count.
+  *(check: `dependency-cruiser.config.js`, `pyproject.toml`, `scripts/checks/boundary.ts`)*
 - Browser code imports core only from `@dipper/core/browser`, and nothing it reaches imports a
   Node built-in module, even for types. *(check: `dependency-cruiser.config.js`)*
 - Code copied from a registry (Bklit, shadcn, Dice UI) goes in `packages/ui/src/vendor/`. Lint

@@ -4,7 +4,7 @@
 // last commit that passed there. On a laptop main differs from nothing, so nothing runs: only CI
 // runs every test. `--all` runs every test whatever changed, as CI does before a release.
 import { spawnSync } from "node:child_process";
-import { git } from "./files.ts";
+import { git, OWN_PATHS } from "./files.ts";
 import { changedPaths } from "./last-pass.ts";
 
 /** Folders the Python tests read: the Python package, Acme's generator, and its dbt project. */
@@ -47,13 +47,14 @@ function baseOrThrow(): string {
   return pushedFrom() ?? git(["merge-base", "origin/main", "HEAD"], { quiet: true }).trim();
 }
 
-/** Every path that differs from the base: committed since it, changed, or untracked. */
+/** Every path of Dipper's that differs from the base: committed since it, changed, or untracked. */
 export function changedSinceBase(): string[] | undefined {
   try {
     const base = baseOrThrow();
-    const committed = git(["diff", "--name-only", base, "HEAD"], { quiet: true }).split("\n");
-    const uncommitted = changedPaths(git(["status", "--porcelain", "-uall"], { quiet: true }));
-    return [...committed, ...uncommitted].filter((path) => path !== "");
+    const own = ["--", ...OWN_PATHS];
+    const committed = git(["diff", "--name-only", base, "HEAD", ...own], { quiet: true });
+    const uncommitted = git(["status", "--porcelain", "-uall", ...own], { quiet: true });
+    return [...committed.split("\n"), ...changedPaths(uncommitted)].filter((path) => path !== "");
   } catch {
     // No origin/main in this checkout, so there is nothing to compare with.
     return undefined;

@@ -20,7 +20,8 @@ helpers. The repo's [AGENTS.md](../AGENTS.md) rules apply here too.
   command shapes and new client repos.
 - `release.ts` chooses the release channel and writes the notes for the `check` workflow.
   Only a stable release moves the changelog under a new version
-  ([docs/release-policy.md](../docs/release-policy.md)). Only CI cuts a release.
+  ([docs/release-policy.md](../docs/release-policy.md)), and `release-push.sh` puts it on `main`.
+  Only CI cuts a release.
 - `thread/` (`pnpm thread <id>`) prints a chat conversation by its ID, from a stack on this
   machine or over ssh, reading the stack's Pi Durable SQLite file read-only. The
   `dipper-thread` skill in `.agents/skills/` tells agents how to use it.

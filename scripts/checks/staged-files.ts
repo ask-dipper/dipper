@@ -4,8 +4,8 @@ import { git, report } from "./files.ts";
 
 const DATA = /\.(?:parquet|duckdb|wal|db|sqlite3?|csv|tsv|xlsx?|arrow|feather|avro|orc)$/i;
 // Small, made-up test data may use data formats here.
-const FIXTURES = "fixtures/";
-const LOCKFILES = new Set(["pnpm-lock.yaml", "uv.lock"]);
+const FIXTURES = /^(?:pipelines\/packages\/[^/]+\/tests\/)?fixtures\//;
+const LOCKFILE = /^pnpm-lock\.yaml$|(?:^|\/)uv\.lock$/;
 const MAX_BYTES = 500 * 1024;
 
 interface Staged {
@@ -17,10 +17,10 @@ interface Staged {
 export function stagedProblems(files: readonly Staged[]): string[] {
   const problems: string[] = [];
   for (const { path, bytes } of files) {
-    if (DATA.test(path) && !path.startsWith(FIXTURES)) {
+    if (DATA.test(path) && !FIXTURES.test(path)) {
       problems.push(`${path} is a data file. Keep data out of git; test data goes in fixtures/.`);
     }
-    if (bytes > MAX_BYTES && !LOCKFILES.has(path)) {
+    if (bytes > MAX_BYTES && !LOCKFILE.test(path)) {
       problems.push(`${path} is ${String(Math.ceil(bytes / 1024))} KB. The limit is 500 KB.`);
     }
   }

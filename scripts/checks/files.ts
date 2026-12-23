@@ -35,9 +35,28 @@ export function gitCheck(args: readonly string[]): void {
   });
 }
 
-/** Files git tracks or would add, relative to the root. Deleted files and prototypes/ are left out. */
+/**
+ * Dipper's own files, as git pathspecs. Pipelines, in its own folder, has its own checks, tests and
+ * releases, and contract.yml tests both sides together. check.yml repeats this list.
+ */
+export const OWN_PATHS = [
+  ".",
+  ":!pipelines",
+  ":!.github/workflows/pipelines.yml",
+  ":!.github/workflows/contract.yml",
+] as const;
+
+/** Dipper's files git tracks or would add, relative to the root, without deleted ones and prototypes/. */
 export function repoFiles(): string[] {
-  const output = git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
+  const output = git([
+    "ls-files",
+    "-z",
+    "--cached",
+    "--others",
+    "--exclude-standard",
+    "--",
+    ...OWN_PATHS,
+  ]);
   const files = new Set(output.split("\0"));
   return [...files].filter(
     (file) => file !== "" && !file.startsWith("prototypes/") && existsSync(resolve(ROOT, file)),
