@@ -1,4 +1,5 @@
 // Top toolbar for the Layered Columns lineage explorer.
+import type { LineageGraph } from "@dipper/core/browser";
 import { AlertTriangleIcon, RefreshCwIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
@@ -25,14 +26,15 @@ function RefreshButton({ onRefresh }: { readonly onRefresh: (() => void) | undef
 }
 
 // Says in plain words why raw tables are missing, with Dagster's own reason when it gave one.
-function DagsterNote({ warning }: { readonly warning: string | undefined }): ReactNode {
-  return (
-    <p className="basis-full text-[12.5px] text-fg-2">
-      {warning === undefined
-        ? "Raw tables are hidden because Dagster isn't connected. This shows lineage from your files."
-        : `Raw tables are hidden because Dagster didn't answer: ${warning}`}
-    </p>
-  );
+function dagsterNote({ dagsterConnected, dagsterWarning }: LineageGraph): string | undefined {
+  if (dagsterConnected) {
+    return dagsterWarning === undefined
+      ? undefined
+      : `Load health is hidden, and staging tables may be missing: ${dagsterWarning}`;
+  }
+  return dagsterWarning === undefined
+    ? "Raw tables are hidden because Dagster isn't connected. This shows lineage from your files."
+    : `Raw tables are hidden because Dagster didn't answer: ${dagsterWarning}`;
 }
 
 export function LineageControls({
@@ -43,6 +45,7 @@ export function LineageControls({
   readonly onRefresh: (() => void) | undefined;
 }): ReactNode {
   const { graph, scope, showFreshness } = explorer;
+  const note = dagsterNote(graph);
   return (
     <div className="flex flex-wrap items-center gap-2.5 border-b border-border bg-card px-4 py-2.5">
       <Segmented
@@ -80,7 +83,7 @@ export function LineageControls({
 
       <RefreshButton onRefresh={onRefresh} />
 
-      {graph.dagsterConnected ? null : <DagsterNote warning={graph.dagsterWarning} />}
+      {note === undefined ? null : <p className="basis-full text-[12.5px] text-fg-2">{note}</p>}
     </div>
   );
 }

@@ -4,9 +4,13 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
+import Type from "typebox";
+import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { readConfig } from "../config.ts";
 import { contextFor } from "../context.ts";
+import { startFakeDagster } from "../dagster/fake.ts";
+import { LineageGraph } from "../lineage/schema.ts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { NO_SOURCES } from "../test/sources.ts";
@@ -35,6 +39,7 @@ const fake = fakeCube((cube) => {
 async function pinning(
   version: string,
   published: object = OLD,
+  dagsterUrl = "http://127.0.0.1:1",
 ): Promise<{ context: Context; contract: string }> {
   const repoDir = await clientRepoWith("toolkit.env", `TOOLKIT_VERSION=${version}\n`, false);
   await writeFile(
@@ -48,7 +53,7 @@ async function pinning(
     DIPPER_REPO: repoDir,
     DIPPER_CUBE_URL: fake.cube.apiUrl,
     DIPPER_CUBE_SECRET: fake.cube.secret,
-    DIPPER_DAGSTER_URL: "http://127.0.0.1:1",
+    DIPPER_DAGSTER_URL: dagsterUrl,
     DIPPER_PIPELINES_CONTRACT: contract,
     DIPPER_SOURCE_SETTINGS_DIR: folder,
     CUBEJS_DB_DUCKDB_EXTENSIONS: "ducklake",
@@ -84,6 +89,40 @@ describe("a client below the oldest toolkit Dipper reads", () => {
   ])("%s still works", async (command, input) => {
     const { context } = await pinning("7.2.0");
     expect(await runCommand(command, input, context)).toMatchObject({ ok: true });
+  });
+
+  it("lineage.get says why load health is missing, and calls no source fresh", async () => {
+    const dagster = await startFakeDagster();
+    const asset = (key: string, kind: string, job: string) => ({
+      assetKey: { path: key.split("/") },
+      groupName: "klaviyo",
+      description: null,
+      kinds: [kind],
+      jobNames: [job],
+      dependencyKeys: [],
+      assetMaterializations: [{ runId: "run", timestamp: String(Date.now()), metadataEntries: [] }],
+    });
+    dagster.replies.push({
+      body: {
+        data: {
+          assetNodes: [
+            asset("raw/klaviyo/events", "dlt", "klaviyo_load"),
+            asset("staging/stg_klaviyo__events", "dbt", "dbt_build"),
+          ],
+        },
+      },
+    });
+    const { context } = await pinning("7.2.0", OLD, dagster.url);
+    const answer = await runCommand("lineage.get", {}, context);
+    dagster.close();
+    const graph = Value.Parse(Type.Object({ result: LineageGraph }), answer).result;
+    expect(graph.dagsterConnected).toBe(true);
+    expect(graph.dagsterWarning).toContain("This workspace runs Pipelines toolkit 7.2.0");
+    const built = graph.nodes.filter((node) => node.dagster !== undefined);
+    expect(built.map(({ id, freshness }) => [id, freshness])).toEqual([
+      ["raw:raw/klaviyo/events", undefined],
+      ["model:stg_klaviyo__events", undefined],
+    ]);
   });
 
   it("points at the file when the pin has moved on and the contract hasn't", async () => {

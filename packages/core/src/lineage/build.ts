@@ -21,7 +21,7 @@ import {
   assetLeaf,
   buildRawNode,
   dagsterMetaOf,
-  healthOfAsset,
+  healthAmong,
   inferAssetLayer,
   isRawAsset,
   loadOfAsset,
@@ -273,9 +273,8 @@ function mergeNonRawAsset(
 ): void {
   const id = `model:${assetLeaf(asset.key)}`;
   const existing = nodes.get(id);
-  const load = loadOfAsset(asset, context.dagster.loadsByName);
   const meta = dagsterMetaOf(asset);
-  const health = healthOfAsset(asset, load, context.now);
+  const health = healthAmong(context.dagster.loadsByName, asset, context.now);
 
   if (existing === undefined) {
     const created = buildNonRawNode(asset, dependedOn, health);

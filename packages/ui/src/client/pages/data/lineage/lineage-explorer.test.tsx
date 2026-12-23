@@ -178,6 +178,16 @@ test("says why raw tables are missing without Dagster", () => {
   expect(screen.getByText(/^Raw tables are hidden because Dagster didn't answer: /)).not.toBeNull();
 });
 
+test("says why load health is missing when Dagster answered but its loads couldn't be read", () => {
+  explore({ graph: { ...SAMPLE_LINEAGE, dagsterWarning: "The toolkit is too old." } });
+  expect(screen.getByRole("region", { name: "Raw" })).not.toBeNull();
+  expect(
+    screen.getByText(
+      "Load health is hidden, and staging tables may be missing: The toolkit is too old.",
+    ),
+  ).not.toBeNull();
+});
+
 test("on the Data page, Refresh reads again, and Focus and Open lead to the item's page", async () => {
   const getLineage = mock(async () => Promise.resolve(SAMPLE_LINEAGE));
   navigate("/data/orders?view=lineage");
