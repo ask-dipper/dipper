@@ -1,5 +1,5 @@
-// Needs Chromium, but no Dipper server. Runs hostile code in the page custom code gets, and listens
-// on this machine for anything that leaves it.
+// Needs Chromium (pnpm exec playwright install chromium), but no Dipper server. Runs hostile code in
+// the page custom code gets, and listens on this machine for anything that leaves it.
 import { createSocket } from "node:dgram";
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
@@ -123,7 +123,8 @@ async function leaks(protect: Protect, without: readonly string[] = []): Promise
     );
     response.writeHead(200, headers).end(html);
   });
-  const browser = await chromium.launch();
+  // Full Chromium, as people have: Playwright's headless shell never fetches prerender links.
+  const browser = await chromium.launch({ channel: "chromium" });
   try {
     const page = await browser.newPage();
     await page.goto(await portOf(app));
