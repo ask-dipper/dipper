@@ -1,0 +1,95 @@
+// A client that pins a toolkit older than Dipper reads (concept/connectors.md#the-standard-library):
+// source and load commands name the version and the fix, and everything else runs as before.
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "bun:test";
+import type { Context } from "../command.ts";
+import { readConfig } from "../config.ts";
+import { contextFor } from "../context.ts";
+import { runCommand } from "../registry.ts";
+import { fakeCube } from "../test/fake-cube.ts";
+import { clientRepoWith } from "./client-repo.ts";
+
+/** The parts of an older toolkit's contract.json that Dipper read, whose jobs have no role tag. */
+const OLD = {
+  client_yaml: { cadences: ["daily"], lanes: {}, settings: { sources: [] } },
+  startable_jobs: { by_source: {} },
+  secrets_folder: { files: {} },
+};
+
+const fake = fakeCube((cube) => {
+  cube.members.set("everyone", [{ name: "orders.count", kind: "measure", type: "number" }]);
+  cube.replies.push({
+    annotation: {
+      measures: { "orders.count": { title: "Orders", type: "number" } },
+      dimensions: {},
+      timeDimensions: {},
+    },
+    data: [{ "orders.count": "3" }],
+  });
+});
+
+/** The context the server builds for a developer of a client with this pin and the old contract. */
+async function pinning(version: string): Promise<{ context: Context; contract: string }> {
+  const repoDir = await clientRepoWith("toolkit.env", `TOOLKIT_VERSION=${version}\n`, false);
+  await writeFile(
+    join(repoDir, "dipper.config.yaml"),
+    "timezone: America/New_York\nweek_start: monday\n",
+  );
+  const folder = await mkdtemp(join(tmpdir(), "dipper-old-toolkit-"));
+  const contract = join(folder, "contract.json");
+  await writeFile(contract, JSON.stringify(OLD));
+  const config = readConfig({
+    DIPPER_REPO: repoDir,
+    DIPPER_CUBE_URL: fake.cube.apiUrl,
+    DIPPER_CUBE_SECRET: fake.cube.secret,
+    DIPPER_DAGSTER_URL: "http://127.0.0.1:1",
+    DIPPER_PIPELINES_CONTRACT: contract,
+    DIPPER_SOURCE_SETTINGS_DIR: folder,
+    CUBEJS_DB_DUCKDB_EXTENSIONS: "ducklake",
+  });
+  const context = await contextFor(config, "omar@acme.com", { name: "web", via: "session" });
+  return { context, contract };
+}
+
+describe("a client below the oldest toolkit Dipper reads", () => {
+  it.each([
+    ["source.list", {}],
+    ["source.tables", {}],
+    ["source.add", { source: "klaviyo" }],
+    ["load.list", {}],
+    ["load.start", { load: "klaviyo_load" }],
+    ["lake.move.preview", { direction: "bucket" }],
+  ])("%s names the client's version and the fix", async (command, input) => {
+    const { context } = await pinning("7.2.0");
+    expect(await runCommand(command, input, context)).toMatchObject({
+      ok: false,
+      error: {
+        code: "not_set_up",
+        message:
+          "This workspace runs Pipelines toolkit 7.2.0, and Dipper's source and load commands need 7.3.0 or later. Whoever hosts the workspace builds a newer toolkit, sets TOOLKIT_VERSION to it in the client repo's toolkit.env and restarts. Queries and apps still work.",
+      },
+    });
+  });
+
+  it.each([
+    ["query.run", { measures: ["orders.count"] }],
+    ["lineage.get", {}],
+    ["toolkit.get", {}],
+  ])("%s still works", async (command, input) => {
+    const { context } = await pinning("7.2.0");
+    expect(await runCommand(command, input, context)).toMatchObject({ ok: true });
+  });
+
+  it("points at the file when the pin has moved on and the contract hasn't", async () => {
+    const { context, contract } = await pinning("8.1.0");
+    expect(await runCommand("source.list", {}, context)).toMatchObject({
+      ok: false,
+      error: {
+        code: "not_set_up",
+        message: `The contract at ${contract} is from a Pipelines toolkit before 7.3.0, the oldest Dipper's source and load commands can use. Point DIPPER_PIPELINES_CONTRACT at the contract.json of the toolkit that toolkit.env pins, as pnpm client:restart does. Queries and apps still work.`,
+      },
+    });
+  });
+});

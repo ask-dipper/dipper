@@ -1,28 +1,29 @@
-// Clients pin the two products apart, so Dipper reads the contract of every Pipelines release. The
-// releases come from this repo's tags, taken out with the function a client's restart uses.
+// Clients pin the two products apart, so Dipper reads the contract of every Pipelines release from
+// OLDEST_TOOLKIT on, and refuses an older one with the way to fix it. The releases come from this
+// repo's tags, taken out with the function a client's restart uses.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
-import { readLibrary } from "../sources/library.ts";
-import { contractProblems, missingParts } from "./contract.ts";
+import { byVersion, OLDEST_TOOLKIT } from "../toolkit/releases.ts";
+import { contractProblems } from "./contract.ts";
 
 const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 const TAGS = "refs/tags/pipelines-v*";
-/** Released before Pipelines had a contract. */
-const WITHOUT_CONTRACT = "pipelines-v0.1.0";
-/** A release that has every part Dipper reads. */
-const COMPLETE = "pipelines-v8.1.0";
+/** A release this test needs, which a clone without the tags lacks. */
+const KNOWN = "8.1.0";
 
 let work: string;
-let releases: readonly string[];
+/** The releases Dipper reads, and the last one before them. */
+let supported: readonly string[];
+let tooOld: string;
 
-const contractOf = (tag: string): string => join(work, tag, "contract.json");
+const contractOf = (version: string): string => join(work, version, "contract.json");
 
 function run(command: string, ...args: string[]): string {
   const { status, stdout, stderr } = spawnSync(command, args, { cwd: ROOT, encoding: "utf8" });
@@ -34,18 +35,24 @@ function run(command: string, ...args: string[]): string {
 
 beforeAll(() => {
   work = mkdtempSync(join(tmpdir(), "dipper-contracts-"));
-  releases = run("git", "for-each-ref", "--format=%(refname:strip=2)", TAGS)
+  const releases = run("git", "for-each-ref", "--format=%(refname:strip=2)", TAGS)
     .split("\n")
-    .filter((tag) => tag !== "" && tag !== WITHOUT_CONTRACT);
-  if (!releases.includes(COMPLETE)) {
+    .filter(Boolean)
+    .map((tag) => tag.replace("pipelines-v", ""))
+    .toSorted(byVersion);
+  const oldest = releases.indexOf(OLDEST_TOOLKIT);
+  if (oldest < 1 || !releases.includes(KNOWN)) {
     throw new Error(
       "This clone lacks Pipelines' release tags, whose contracts this test reads. " +
         `Run git fetch --no-tags origin '${TAGS}:${TAGS}'`,
     );
   }
-  for (const tag of releases) {
+  supported = releases.slice(oldest);
+  tooOld = releases[oldest - 1] ?? "";
+  for (const version of [tooOld, ...supported]) {
     const script = 'source "$0"; toolkit_files "$@"';
-    run("bash", "-euo", "pipefail", "-c", script, "stack/toolkit.sh", ROOT, tag, join(work, tag));
+    const args = [ROOT, `pipelines-v${version}`, join(work, version)];
+    run("bash", "-euo", "pipefail", "-c", script, "stack/toolkit.sh", ...args);
   }
 }, 60_000);
 
@@ -53,30 +60,22 @@ afterAll(() => {
   rmSync(work, { recursive: true, force: true });
 });
 
-/** Reads a release's contract, and its key format where it has one. */
-async function read(tag: string): Promise<void> {
-  const setup = { contract: contractOf(tag), settingsDir: "" };
-  if ((await missingParts(setup)).includes("any source")) {
-    throw new Error("Dipper finds no source in it.");
-  }
-  if (readFileSync(setup.contract, "utf8").includes('"encryption"')) {
-    await readLibrary(setup, { forKeyWrite: true });
-  }
-}
-
-test("the parser reads every released contract", async () => {
-  const problems: string[] = [];
-  for (const tag of releases) {
-    await read(tag).catch((error: unknown) => problems.push(`${tag}: ${String(error)}`));
-  }
-  expect(problems).toEqual([]);
+test("every release from the oldest supported one has all Dipper uses", async () => {
+  const problems = await Promise.all(
+    supported.map(async (version) => [version, await contractProblems(contractOf(version))]),
+  );
+  expect(problems).toEqual(supported.map((version) => [version, []]));
 }, 30_000);
 
-describe("the names Dipper uses", () => {
-  test("are the ones a complete contract publishes", async () => {
-    expect(await contractProblems(contractOf(COMPLETE))).toEqual([]);
-  });
+test("the release before it is refused, naming the client's version and the oldest that works", async () => {
+  const contract = contractOf(tooOld);
+  writeFileSync(join(dirname(contract), "toolkit.env"), `TOOLKIT_VERSION=${tooOld}\n`);
+  expect((await contractProblems(contract)).join("\n")).toContain(
+    `toolkit ${tooOld}, and Dipper's source and load commands need ${OLDEST_TOOLKIT} or later`,
+  );
+});
 
+describe("the names Dipper uses", () => {
   test.each([
     ["a removed job", '"source_drop": {', '"source_remove": {', "It has no source_drop job."],
     [
@@ -119,7 +118,7 @@ describe("the names Dipper uses", () => {
       "Pipelines' contract.json lacks the sources Dipper reads.",
     ],
   ])("differ from a contract with %s", async (_, from, to, problem) => {
-    const text = readFileSync(contractOf(COMPLETE), "utf8");
+    const text = readFileSync(contractOf(KNOWN), "utf8");
     expect(text).toContain(from);
     const path = join(work, "changed.json");
     writeFileSync(path, text.replaceAll(from, to));

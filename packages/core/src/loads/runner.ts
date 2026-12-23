@@ -131,7 +131,7 @@ export const Load = Type.Object({
       },
       {
         description:
-          "The outside tool a library load's source belongs to, as Pipelines' contract names it. Every Shopify source's load names Shopify. Unset for a pipe, and where the contract names none.",
+          "The outside tool a library load's source belongs to, as Pipelines' contract names it. Every Shopify source's load names Shopify. Unset for a pipe.",
       },
     ),
   ),

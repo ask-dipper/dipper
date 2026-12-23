@@ -23,6 +23,12 @@ export async function pinnedVersion(repoDir: string): Promise<string | undefined
   return PIN.exec((await repoText(repoDir, "toolkit.env")) ?? "")?.[1];
 }
 
+/**
+ * The oldest toolkit whose contract Dipper reads: the first whose jobs all carry a role
+ * (JOB_ROLE_TAG). Raising it makes a client on an older one upgrade before it uses sources or loads.
+ */
+export const OLDEST_TOOLKIT = "7.3.0";
+
 /** Orders versions oldest first, comparing each part as a number. */
 export function byVersion(a: string, b: string): number {
   const [left, right] = [a, b].map((version) => version.split(".").map(Number));

@@ -103,8 +103,10 @@ first. The changes follow.
 The two products meet at Pipelines' `contract.json`. On each push to `main` that changes it or the
 code that reads it, the [contract workflow](../.github/workflows/contract.yml) checks that Dipper
 can use it as it is there. No release waits for that, because a client runs the contract of the
-Pipelines version it pins. Dipper's own unit tests read the contract of every released version from
-its tag.
+Pipelines version it pins. Dipper's own unit tests read the contract of every released version it
+supports from its tag, and check that the one before those is refused with a clear message. The
+oldest is `OLDEST_TOOLKIT` in `packages/core/src/toolkit/releases.ts`. Raising it is a breaking
+change with an upgrade step.
 
 The release commit lands on `main` after your PR merges. Update your branch from `main` before
 opening the next PR.

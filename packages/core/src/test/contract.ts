@@ -1,8 +1,9 @@
 // Whether Dipper can use a Pipelines contract.json: its parser reads every part, and the jobs and
 // tags Dipper names in its own code are the ones the file publishes. contract.yml runs this, with
 // the file's path, on the contract Pipelines has in this repo now. contract.test.ts covers the
-// released ones.
+// released ones Dipper supports.
 import { readFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { startables } from "../dagster/jobs.ts";
@@ -12,15 +13,7 @@ import { DROPS, TRIM_CHECK_JOB, TRIM_JOB } from "../loads/drop-runner.ts";
 import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "../loads/pipelines-jobs.ts";
 import { checkDataset, PIPE_CHECK_JOB } from "../pipes/checks.ts";
 import { pipeLoad } from "../pipes/turn-on.ts";
-import {
-  canMoveLake,
-  pipelineJobs,
-  readLibrary,
-  readPipeCodeRules,
-  readStaging,
-  type SourceSetup,
-  trimRule,
-} from "../sources/library.ts";
+import { canMoveLake, readLibrary, type SourceSetup, trimWarnings } from "../sources/library.ts";
 import { sheetTabs } from "../sources/sheet-tabs.ts";
 
 /** A job's settings, by the step that takes them. */
@@ -58,9 +51,8 @@ const Published = Type.Object({
 });
 type Published = Static<typeof Published>;
 
-/** Every job Dipper names, without the one that only an older Pipelines still has. */
-const { google_sheets_tab_drop: _, ...current } = NON_LOAD_JOBS;
-const NAMED = [DBT_BUILD_JOB, ...Object.keys(current)];
+/** Every job Dipper names. */
+const NAMED = [DBT_BUILD_JOB, ...Object.keys(NON_LOAD_JOBS)];
 
 /** The settings Dipper gives each job it starts. */
 const STARTS: readonly (readonly [string, readonly string[]])[] = [
@@ -165,23 +157,16 @@ function tagProblems({ startable_jobs: job, schedule_tags: schedule }: Published
   return seen.flatMap(([tag, known]) => (known ? [] : [`Dipper doesn't know the tag ${tag}.`]));
 }
 
-/**
- * Reads every part Dipper reads, as its commands do, and names the parts it doesn't find. An older
- * release lacks some. Throws a CommandError for a contract the parser refuses.
- */
-export async function missingParts(setup: SourceSetup): Promise<string[]> {
-  const presets = await readLibrary(setup);
-  const { rolesRequired } = await pipelineJobs(setup);
+/** What the parser accepts and Dipper still can't use. */
+async function missingParts(setup: SourceSetup): Promise<string[]> {
+  const presets = await readLibrary(setup, { forKeyWrite: true });
   const read: readonly (readonly [string, boolean])[] = [
     ["any source", presets.length > 0],
     ["a load for every source", presets.every(({ loads }) => loads.length > 0)],
-    ["the job role tag", rolesRequired],
     ["the lake move jobs", await canMoveLake(setup)],
-    ["the rules for a pipe's Python", (await readPipeCodeRules(setup)) !== undefined],
-    ["the staging tables", (await readStaging(setup)) !== undefined],
     [
       "the trim of Shopify's orders",
-      (await trimRule(setup, TRIM_JOB, "shopify_orders")) !== undefined,
+      (await trimWarnings(setup, TRIM_JOB, "shopify_orders")) !== undefined,
     ],
   ];
   return read.flatMap(([part, found]) => (found ? [] : [part]));
@@ -189,9 +174,7 @@ export async function missingParts(setup: SourceSetup): Promise<string[]> {
 
 async function parserProblems(setup: SourceSetup): Promise<string[]> {
   try {
-    const missing = await missingParts(setup);
-    await readLibrary(setup, { forKeyWrite: true });
-    return missing.map((part) => `Dipper's parser doesn't find ${part}.`);
+    return (await missingParts(setup)).map((part) => `Dipper's parser doesn't find ${part}.`);
   } catch (error) {
     if (error instanceof CommandError) {
       return [error.message];
@@ -200,9 +183,13 @@ async function parserProblems(setup: SourceSetup): Promise<string[]> {
   }
 }
 
-/** Why Dipper can't use the current contract.json at this path. Empty when it can. */
+/** Why Dipper can't use the contract.json at this path. Empty when it can. */
 export async function contractProblems(path: string): Promise<string[]> {
-  const problems = await parserProblems({ contract: path, settingsDir: "" });
+  const problems = await parserProblems({
+    contract: path,
+    settingsDir: "",
+    repoDir: dirname(path),
+  });
   const contract: unknown = JSON.parse(await readFile(path, "utf8"));
   if (!Value.Check(Published, contract)) {
     const errors = Value.Errors(Published, contract);

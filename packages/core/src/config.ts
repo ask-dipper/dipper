@@ -18,7 +18,7 @@
 // Dipper writes into the model, and is DuckDB's when unset. With CUBEJS_DB_NAME and
 // CUBEJS_DB_DUCKDB_EXTENSIONS, also Cube's own, it is what warehouse.get says of the warehouse.
 import type { CubeConnection, Warehouse } from "./cube/client.ts";
-import { toolkitFeatures, type SourceSetup } from "./sources/library.ts";
+import type { SourceSetup } from "./sources/library.ts";
 import { databaseConnection } from "./stack-database.ts";
 import { warehouseSettings, type WarehouseFacts } from "./warehouse/settings.ts";
 
@@ -240,7 +240,7 @@ export function readConfig(env: Env = process.env, { development = true } = {}):
     ...(sampleDataHealth ? { sampleDataHealth: true } : {}),
     ...feedbackSettings(env),
     ...decisionSettings(env),
-    ...sourceSettings(env),
+    ...sourceSettings(env, repoDir),
     ...changelogSettings(env),
     ...sandboxSettings(env, local),
     warehouse,
@@ -288,13 +288,13 @@ function sandboxSettings(env: Env, local: boolean): Pick<Config, "sandbox" | "sa
 }
 
 /** Pipelines' library and settings folder, left out unless both are set. */
-function sourceSettings(env: Env): Pick<Config, "sources"> {
+function sourceSettings(env: Env, repoDir: string): Pick<Config, "sources"> {
   const found = pair(env, "DIPPER_PIPELINES_CONTRACT", "DIPPER_SOURCE_SETTINGS_DIR");
   if (found === undefined) {
     return {};
   }
   const [contract, settingsDir] = found;
-  return { sources: { contract, settingsDir, ...toolkitFeatures(contract) } };
+  return { sources: { contract, settingsDir, repoDir } };
 }
 
 /** Pipelines' release notes, left out when unset. */

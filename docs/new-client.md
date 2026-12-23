@@ -45,7 +45,8 @@ client has run on MotherDuck yet, so check a known row after the first load.
 version's images on this machine. A new repo pins the toolkit release that was the latest when its
 Dipper version was released. Check [`pipelines/VERSION`](../pipelines/VERSION) for a newer one.
 
-Pin a released version, `MAJOR.MINOR.PATCH`. Its
+Pin a released version, `MAJOR.MINOR.PATCH`, 7.3.0 or later. On an older one Dipper starts and
+answers queries, but its source and load commands refuse and name the version to move to. Its
 [GitHub release](https://github.com/ask-dipper/dipper/releases?q=pipelines-v) and its tag are named
 `pipelines-v<version>`. From this repo, fetch that one tag and build its images in `pipelines/`:
 
@@ -90,15 +91,18 @@ keeps running it with the images it has, so keep those images. In this order:
 1. Update the Dipper checkout you run `pnpm client:restart` from. A client that pins `nightly`
    can't restart on images from the old repo: build them again from `pipelines-nightly`, or pin a
    release ([Pin a toolkit version](#pin-a-toolkit-version)).
-2. Run `pnpm client:restart <client>`. It no longer reads the old Pipelines checkout or
+2. If the client pins a toolkit before 7.3.0, move it to a newer one as part of this restart: build
+   the images and change the pin ([Pin a toolkit version](#pin-a-toolkit-version)). Dipper's source
+   and load commands refuse an older toolkit.
+3. Run `pnpm client:restart <client>`. It no longer reads the old Pipelines checkout or
    `DIPPER_PIPELINES_DIR`, and puts the pinned toolkit's contract in the client's data folder.
-3. In the client's `.env`, set `DIPPER_PIPELINES_CONTRACT` to the full path of
+4. In the client's `.env`, set `DIPPER_PIPELINES_CONTRACT` to the full path of
    `toolkit/current/contract.json` in that folder
    ([Fill in the client's `.env`](#fill-in-the-clients-env)). `pnpm dipper` and `pnpm web` run by
    hand read this setting, which may still name a file in the old checkout.
-4. Move any settings or secret files out of the old checkout, and change every path in `.env` and
+5. Move any settings or secret files out of the old checkout, and change every path in `.env` and
    `pipelines.env` that names it. If you changed `pipelines.env`, restart again.
-5. Remove the old checkout and `DIPPER_PIPELINES_DIR`.
+6. Remove the old checkout and `DIPPER_PIPELINES_DIR`.
 
 To move to a newer toolkit later, build its images from this repo, change the pin, and restart.
 
@@ -277,7 +281,7 @@ In `pipelines.env`, point `SOURCE_SETTINGS_HOST_DIR` at the prepared folder and
 ingestion's ownership with mode `0400` or `0600`. Give Dipper only the folder through
 `DIPPER_SOURCE_SETTINGS_DIR` and the matching contract through `DIPPER_PIPELINES_CONTRACT`.
 Confirm ingestion can load the sources before reopening the form. A missing public key or
-an older contract prevents a save. Installing Dipper alone never converts existing files.
+a contract with another key format prevents a save. Installing Dipper alone never converts existing files.
 
 Protect the volume and any backups with encryption and limit who can restore them. Keep both
 the settings directory and its parent under trusted ownership. Only the owner may write the directory. Use regular files and real directories,
@@ -355,7 +359,8 @@ port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<clie
    (`load.list`). A passing model check does not prove those controls work.
 3. Pause source key changes and scheduled launches. Wait for Dagster to drain queued and running
    work. If the new contract requires a newer Dipper, verify that Dipper with the old toolkit
-   first, keeping saves closed. For encrypted settings, check that the pinned contract declares
+   first, keeping saves closed. From a toolkit before 7.3.0, change both pins and restart once
+   instead, since Dipper's source and load commands refuse the old one. For encrypted settings, check that the pinned contract declares
    `secrets_folder.encryption.format` as `compact-jwe-v1` and
    `secrets_folder.encryption.pipe_hosts` as `required-for-client-pipes`. Follow the
    [offline preparation and switch instructions](#share-source-credentials-with-dagster).

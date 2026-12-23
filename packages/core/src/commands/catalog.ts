@@ -203,7 +203,7 @@ function offersLakeMoves(context: CatalogContext): boolean {
   return (
     context.workspaceLakeMoves ??
     (context.warehouse?.kind === "ducklake" &&
-      context.sources?.lakeMoves === true &&
+      context.sources !== undefined &&
       context.lakeMoves !== undefined &&
       context.runs !== undefined)
   );
