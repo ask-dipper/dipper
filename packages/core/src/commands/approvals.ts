@@ -7,21 +7,18 @@ import { snapshotRemoveSummary } from "../dbt/snapshot-history.ts";
 import type { DraftPublishApproval } from "../drafts/versioned.ts";
 import { KINDS } from "./draft.ts";
 
-/** The input's fields and their values. None when it isn't an object. */
-const entriesOf = (input: unknown): [string, unknown][] =>
-  typeof input === "object" && input !== null ? Object.entries(input) : [];
+/** The value of one of the input's fields. Undefined when it isn't an object. */
+const fieldOf = (input: unknown, field: string): unknown =>
+  typeof input === "object" && input !== null
+    ? Object.entries(input).find(([key]) => key === field)?.[1]
+    : undefined;
 
-/** Approvals require these publishes to name a version and show its changes in place of the counter. */
-const DRAFT_PUBLISH_APPROVALS: ReadonlyMap<string, DraftPublishApproval> = new Map([
-  [
-    "app.publish",
-    {
-      guidance:
-        "Read the draft with app.draft.get, tell the person what it changes, then run app.publish with that version.",
-      summary: draftSummary,
-    },
-  ],
-]);
+/** Approvals require app.publish to name a version and show its changes in place of the counter. */
+const APP_PUBLISH_APPROVAL: DraftPublishApproval = {
+  guidance:
+    "Read the draft with app.draft.get, tell the person what it changes, then run app.publish with that version.",
+  summary: draftSummary,
+};
 
 /** The same for draft.publish, by the kind of draft its input names. */
 const KIND_PUBLISH_APPROVALS: ReadonlyMap<string, DraftPublishApproval> = new Map(
@@ -36,7 +33,7 @@ export function draftsIn(name: string, input: unknown): readonly unknown[] | und
   if (name !== "draft.publish") {
     return undefined;
   }
-  const drafts = entriesOf(input).find(([key]) => key === "drafts")?.[1];
+  const drafts = fieldOf(input, "drafts");
   return Array.isArray(drafts) ? drafts : undefined;
 }
 
@@ -46,15 +43,11 @@ export function draftPublishApproval(
   input: unknown,
 ): DraftPublishApproval | undefined {
   if (name !== "draft.publish") {
-    return DRAFT_PUBLISH_APPROVALS.get(name);
+    return name === "app.publish" ? APP_PUBLISH_APPROVAL : undefined;
   }
-  const kind = entriesOf(input).find(([key]) => key === "kind")?.[1];
+  const kind = fieldOf(input, "kind");
   return typeof kind === "string" ? KIND_PUBLISH_APPROVALS.get(kind) : undefined;
 }
-
-/** The value of one of the input's fields. */
-const fieldOf = (input: unknown, field: string): unknown =>
-  entriesOf(input).find(([key]) => key === field)?.[1];
 
 /**
  * Whether the call throws away the changes in an app's draft: a discard, or a restore that
@@ -77,26 +70,6 @@ async function discardSummary(as: Context, input: unknown): Promise<string | und
   return changes === undefined ? undefined : `Throws away these changes: ${changes}`;
 }
 
-/** What a remove whose question says what it deletes reads, by the command, given its input. */
-const REMOVE_SUMMARIES: ReadonlyMap<
-  string,
-  (as: Context, input: unknown) => Promise<string | undefined>
-> = new Map([
-  ["app.discard", discardSummary],
-  [
-    "app.restore_version",
-    async (as: Context, input: unknown) =>
-      discardsAppDraft("app.restore_version", input) ? discardSummary(as, input) : undefined,
-  ],
-  [
-    "dbt.snapshot.remove",
-    async (as: Context, input: unknown) => {
-      const name = entriesOf(input).find(([key]) => key === "snapshot")?.[1];
-      return typeof name === "string" ? snapshotRemoveSummary(as, name) : undefined;
-    },
-  ],
-]);
-
 /**
  * What the call deletes, in Dipper's own words, for a remove whose question says so, such as a
  * dbt snapshot's history or the changes in an app's draft. Undefined for any other call.
@@ -106,7 +79,11 @@ export async function removeSummary(
   name: string,
   input: unknown,
 ): Promise<string | undefined> {
-  return REMOVE_SUMMARIES.get(name)?.(as, input);
+  if (discardsAppDraft(name, input)) {
+    return discardSummary(as, input);
+  }
+  const snapshot = name === "dbt.snapshot.remove" ? fieldOf(input, "snapshot") : undefined;
+  return typeof snapshot === "string" ? snapshotRemoveSummary(as, snapshot) : undefined;
 }
 
 /**
@@ -123,13 +100,10 @@ function unreadPublish(name: string, input: unknown): string | undefined {
       .find((unread) => unread !== undefined);
   }
   const approval = draftPublishApproval(name, input);
-  if (
-    approval === undefined ||
-    entriesOf(input).some(([key, value]) => key === "version" && typeof value === "number")
-  ) {
+  if (approval === undefined || typeof fieldOf(input, "version") === "number") {
     return undefined;
   }
-  const named = entriesOf(input).find(([key]) => key === "name")?.[1];
+  const named = fieldOf(input, "name");
   const which = name === "draft.publish" && typeof named === "string" ? ` of ${named}` : "";
   return `Publish needs the draft's version${which}. ${approval.guidance}`;
 }

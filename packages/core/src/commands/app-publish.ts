@@ -18,15 +18,20 @@ import { publishWorkbook } from "../apps/workbook/review.ts";
 import { isWorkbookApp } from "../apps/workbook/state.ts";
 import { isCustomApp, publishCustomDraft, restoreCustomVersion } from "../apps/custom/draft.ts";
 import { hashOf } from "../apps/drafts/replay.ts";
-import { DraftView, Published, SeenVersion, type DraftEntry } from "../apps/drafts/schema.ts";
+import {
+  DraftView,
+  Published,
+  PublishedVersion,
+  SeenVersion,
+  type DraftEntry,
+} from "../apps/drafts/schema.ts";
 import { appFile, findApp } from "../apps/files.ts";
 import { canLock } from "../apps/permissions.ts";
-import { fileAt, isGitRoot } from "../repo/git.ts";
+import { fileAt, fileLog, isGitRoot } from "../repo/git.ts";
 import { AppId, type App } from "@dipper/contracts";
 import { summarize } from "../apps/summary.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { historyCommand } from "./app-or-hub.ts";
 
 export const appPublish = defineCommand({
   name: "app.publish",
@@ -71,9 +76,19 @@ export const appPublish = defineCommand({
   },
 });
 
-export const appHistory = historyCommand("app", async (context, id) => {
-  const app = await findApp(context, id);
-  return app.custom !== undefined ? join("apps", id) : appFile(id);
+export const appHistory = defineCommand({
+  name: "app.history",
+  description:
+    "Lists each published version of an app, newest first: its commit, who published it, when, and the message made from its changes. Empty where the client repo keeps no history.",
+  input: Type.Object({ app: AppId }, strict),
+  output: Type.Array(PublishedVersion),
+  effects: "read",
+  role: "viewer",
+  run: async ({ app: id }, context) => {
+    const { custom } = await findApp(context, id);
+    const file = custom === undefined ? appFile(id) : join("apps", id);
+    return { result: await fileLog(context.repoDir, file) };
+  },
 });
 
 /** The app file at the commit, for an app the person can see. */

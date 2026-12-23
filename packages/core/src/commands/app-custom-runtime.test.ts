@@ -6,7 +6,7 @@ import { Value } from "typebox/value";
 import type { CustomBundler } from "../apps/custom/bundler.ts";
 import { CustomBundleResult } from "../apps/custom/schema.ts";
 import { runCommand } from "../registry.ts";
-import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
+import { draftsRepo, salesCube, shareCustomApp, type DraftsRepo } from "../test/drafts-repo.ts";
 
 const fake = salesCube();
 let repo: DraftsRepo;
@@ -29,7 +29,7 @@ beforeEach(async () => {
     { name: "orders.ordered_at", kind: "dimension" },
   ]);
   repo = await draftsRepo(fake.cube);
-  await repo.run("omar@acme.com", "app.custom.create", {
+  await shareCustomApp(repo, {
     app: "margin-lab",
     title: "Margin Lab",
     datasets: {
@@ -42,17 +42,6 @@ beforeEach(async () => {
     },
     files: { "src/App.tsx": APP_TSX },
   });
-  const pub = await repo.run("omar@acme.com", "app.publish", { app: "margin-lab", version: 1 });
-  if (!pub.ok) {
-    throw new Error("Setup publish failed");
-  }
-  const shared = await repo.run("omar@acme.com", "app.set", {
-    app: "margin-lab",
-    visibility: "workspace",
-  });
-  if (!shared.ok) {
-    throw new Error("Setup share failed");
-  }
 });
 
 describe("app.custom.bundle", () => {
