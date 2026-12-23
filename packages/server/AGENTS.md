@@ -13,6 +13,7 @@ too. [ARCHITECTURE.md](ARCHITECTURE.md) draws how the parts connect. The client 
 - `src/commands.ts` is the one JSON endpoint that runs a command as the signed-in person.
   `src/chat.ts` is the chat's routes, which run core's `conversation.*` commands and stream events,
   and `src/agent-ports.ts` is what commands and timers may ask of the agent, on only while chat is.
+  `src/held-answers.ts` lends a chart in no conversation a page while its PNG is drawn.
   `/mcp` mounts `@dipper/mcp-server`.
   *(advice)*
 - `src/person.ts` decides who is asking: a sign-in, a token, or `?as=` on this machine.
