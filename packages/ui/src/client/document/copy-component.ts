@@ -323,8 +323,6 @@ export interface CopyComponentRequest {
   readonly targetBlocks: readonly DocumentBlock[];
   readonly sourceApp: App;
   readonly component: Component;
-  readonly insertIndex: number;
-  readonly replaceEmpty: boolean;
 }
 
 export interface CopyComponentPlan {
@@ -333,8 +331,8 @@ export interface CopyComponentPlan {
 }
 
 /**
- * Builds the ordered list of `input.add`, `dataset.add`, and `document.block.*` ops needed to
- * insert an independent live copy of `component` from `sourceApp` into `targetApp`.
+ * Plans an independent live copy of `component` from `sourceApp` in `targetApp`: its block, and
+ * the ordered `input.add` and `dataset.add` ops it needs.
  */
 export function planComponentCopy(req: CopyComponentRequest): CopyComponentPlan {
   const sourceDatasets = req.sourceApp.datasets ?? {};
@@ -367,13 +365,5 @@ export function planComponentCopy(req: CopyComponentRequest): CopyComponentPlan 
     type: "component",
     component: copiedComponent,
   };
-  const existing = req.replaceEmpty ? req.targetBlocks[req.insertIndex] : undefined;
-  const blockOps: AppOp[] =
-    existing !== undefined
-      ? [
-          { op: "document.block.remove", id: existing.id },
-          { op: "document.block.add", position: req.insertIndex, block },
-        ]
-      : [{ op: "document.block.add", position: req.insertIndex + 1, block }];
-  return { ops: [...inputs.ops, ...datasets.ops, ...blockOps], block };
+  return { ops: [...inputs.ops, ...datasets.ops], block };
 }

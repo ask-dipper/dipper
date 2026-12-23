@@ -15,18 +15,6 @@ export interface OutlineEntry {
   readonly level: DocumentHeadingLevel;
 }
 
-/** Whether a block carries editable inline prose text. */
-export function isEditableTextBlock(
-  block: DocumentBlock,
-): block is Extract<DocumentBlock, { type: "text" | "heading" | "bullet" | "numbered" }> {
-  return (
-    block.type === "text" ||
-    block.type === "heading" ||
-    block.type === "bullet" ||
-    block.type === "numbered"
-  );
-}
-
 /** 1-based ordinal for a `numbered` block by counting consecutive preceding numbered blocks. */
 export function numberedIndexAt(blocks: readonly DocumentBlock[], index: number): number {
   let count = 1;
