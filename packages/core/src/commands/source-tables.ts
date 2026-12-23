@@ -78,12 +78,6 @@ export const sourceTables = defineCommand({
       readStaging(sourcesOf(context)),
       readClientYaml(context),
     ]);
-    if (staging === undefined) {
-      throw new CommandError(
-        "not_set_up",
-        "This Pipelines version doesn't publish its sources' tables. Upgrade Pipelines to see them.",
-      );
-    }
     const asked = { source, word: search?.trim().toLowerCase() ?? "" };
     const blocks = clientBlocks(clientYaml);
     const sources = sourcesAsked(staging, source)

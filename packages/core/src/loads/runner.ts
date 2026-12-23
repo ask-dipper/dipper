@@ -24,7 +24,7 @@ const LoadSetting = Type.Object({
 });
 
 /** What role a schedule plays for its job (Pipelines ADR 0077). */
-const ScheduleRole = Type.Union(
+export const ScheduleRole = Type.Union(
   [Type.Literal("refresh"), Type.Literal("daily_audit"), Type.Literal("weekly_audit")],
   { description: "Role the schedule plays for its job: refresh, daily_audit, or weekly_audit." },
 );
@@ -131,7 +131,7 @@ export const Load = Type.Object({
       },
       {
         description:
-          "The outside tool a library load's source belongs to, as Pipelines' contract names it. Every Shopify source's load names Shopify. Unset for a pipe, and where the contract names none.",
+          "The outside tool a library load's source belongs to, as Pipelines' contract names it. Every Shopify source's load names Shopify. Unset for a pipe.",
       },
     ),
   ),

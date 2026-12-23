@@ -5,7 +5,7 @@
 // passes here isn't refused there for an import or for reaching into Python.
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { defineCommand, type Context } from "../command.ts";
+import { defineCommand } from "../command.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { mustBeVersion, readDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
@@ -85,18 +85,6 @@ function triedOf(answer: string | undefined): Static<typeof Tried> {
   return value;
 }
 
-/** The modules Pipelines lets a pipe's code import, or why Python isn't run here. */
-async function importsOf(context: Context): Promise<readonly string[]> {
-  const rules = await readPipeCodeRules(sourcesOf(context));
-  if (rules === undefined) {
-    throw new CommandError(
-      "not_set_up",
-      "This Pipelines version runs a pipe's settings only, not Python.",
-    );
-  }
-  return rules.imports;
-}
-
 export const sourcePipeTest = defineCommand({
   name: "source.pipe.test",
   description: `Tries one Python resource of a pipe's draft offline and returns the rows its function yields. ${ONLY} It runs in the sandbox with no network and no key: each request the code makes is answered by the first unused page you give with that method, path, and params, and a request no page answers stops the trial. Save the pages from the API's docs or from an earlier check's sample rows, never from the API itself. The code runs under Pipelines' rules, so an import or a name Pipelines would refuse fails here first. since is what the function gets as the cursor's last value. Nothing loads: draft.check does that, against the API.`,
@@ -145,7 +133,7 @@ export const sourcePipeTest = defineCommand({
       pages,
       since: since ?? null,
       settings: python?.settings ?? [],
-      imports: await importsOf(context),
+      imports: (await readPipeCodeRules(sourcesOf(context))).imports,
     };
     const { done } = await converse(context.sandbox, {
       code: scriptFor(trial),
