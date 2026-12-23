@@ -46,6 +46,9 @@ commands, hosts chat, and serves external MCP is [packages/server](../server/AGE
 
 ## Rules
 
+- Anything a page can do, the CLI can do: call a command through `api.ts`, never a new address. Work
+  a result out in the command, not on the page, unless it only draws. `pnpm check:cli` enforces this
+  ([command conventions](../../docs/command-conventions.md#everything-is-a-command)).
 - Browser code imports core only from `@dipper/core/browser`, and nothing it reaches imports a Node
   module. `dependency-cruiser.config.js` enforces this.
 - A new thing the page needs from the server is a command in `packages/core`, called through

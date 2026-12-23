@@ -14,8 +14,8 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
 - [README.md](README.md) maps the repo. Each package and top-level folder has an `AGENTS.md` (its
   `CLAUDE.md` imports it) saying where things are in it; read it before you change that folder.
   `prototypes/` holds throwaway spikes outside every check. *(advice)*
-- Use Node 24, pinned pnpm, and uv from the repo root. Node runs TypeScript directly.
-  pnpm installs the pinned Bun runtime for tests. *(check: `package.json`, `pyproject.toml`)*
+- Everything Dipper does is a command the CLI offers, and every other surface only carries commands. What isn't is in `cli-exceptions.json` with its reason, and only the user adds to it ([command conventions](docs/command-conventions.md#everything-is-a-command)). *(check: `scripts/checks/cli.ts`)*
+- Use Node 24, pinned pnpm, and uv from the repo root. Node runs TypeScript directly. pnpm installs the pinned Bun runtime for tests. *(check: `package.json`, `pyproject.toml`)*
 - `pnpm stack` loads Acme, the made-up client in `fixtures/client`, into `~/.dipper/acme`, copies it once to `repo/` there, its own git repo
   (`pnpm acme:reset` copies it again), then starts Cube, Postgres for sign-ins, and Smokescreen, the proxy `web.read` reads pages through (`pnpm web:chat` adds chat on a real AI model). `pnpm dipper --as sam@acme.com query.run '{"measures":["orders.count"]}'`
   then runs a command as a person from that repo's `access.yaml`, and changes commit there. Set `DIPPER_CLIENT_DIR` to another
