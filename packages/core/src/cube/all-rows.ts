@@ -8,7 +8,7 @@ import { appendTo, columnReader, type SqlPage } from "./column-page.ts";
 import { checkedPaging, PAGE_SIZE } from "./download.ts";
 import { SQL_ROW_LIMIT, type QueryResult } from "./schema.ts";
 
-/** The longest reading a query's rows for SQL may take. */
+/** The longest reading a query's rows for SQL may take, each page's wait for its turn included. */
 export const SQL_READ_TIME_LIMIT_MS = 2 * 60_000;
 
 export interface SqlRead {

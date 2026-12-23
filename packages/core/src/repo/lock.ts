@@ -14,6 +14,7 @@ import { CommandError } from "../errors.ts";
 import { callerStopped, inTurn } from "../in-turn.ts";
 import { ifMissing } from "./files.ts";
 import { revParseAtRoot } from "./git.ts";
+import { repoWriteEnded } from "./writes.ts";
 
 /** How long a change waits for another process's change before giving up. */
 const WAIT_MS = 10_000;
@@ -120,6 +121,9 @@ export async function withRepoOperationLock<T>(
     try {
       return await work({ gitRoot });
     } finally {
+      if (operation === "write") {
+        repoWriteEnded();
+      }
       await release(path, mine);
     }
   });
