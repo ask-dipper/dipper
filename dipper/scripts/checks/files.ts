@@ -51,16 +51,29 @@ export const OWN_PATHS = [
   ":/.github/workflows/stack.yml",
 ] as const;
 
-/** The files in dipper/ git tracks or would add, relative to it, without deleted ones and prototypes/. */
-export function repoFiles(): string[] {
-  const output = git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
+/** The files git tracks or would add, relative to dipper/, without deleted ones and prototypes/. */
+function listedFiles(paths: readonly string[]): string[] {
+  const output = git([
+    ...["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--"],
+    ...paths,
+  ]);
   const files = new Set(output.split("\0"));
   return [...files].filter(
     (file) => file !== "" && !file.startsWith("prototypes/") && existsSync(resolve(ROOT, file)),
   );
 }
 
-/** The names of the root package's scripts. */
+/** The files in dipper/, relative to it. */
+export function repoFiles(): string[] {
+  return listedFiles(["."]);
+}
+
+/** Dipper's files: those in dipper/, and those of `OWN_PATHS` at the root, such as ../.githooks/pre-push. */
+export function ownFiles(): string[] {
+  return listedFiles(OWN_PATHS);
+}
+
+/** The names of the scripts in dipper/package.json. */
 export function packageScripts(): string[] {
   const parsed: unknown = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8"));
   if (typeof parsed !== "object" || parsed === null || !("scripts" in parsed)) {

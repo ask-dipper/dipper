@@ -1,8 +1,8 @@
 // Dipper uses only what Pipelines publishes, so it doesn't read, run, or import anything under
 // pipelines/. Import rules miss paths built from parts, Compose files, and shell scripts, so this
-// scans the text of every file. boundary-allowances.json lists how many times each file still
-// does, or names the folder to keep a check out of it. The numbers only go down: after removing
-// one, run `pnpm fix`.
+// scans the text of every file, Dipper's hooks and workflows at the root included.
+// boundary-allowances.json lists how many times each file still does, or names the folder to keep
+// a check out of it. The numbers only go down: after removing one, run `pnpm fix`.
 import { compareCounts, runRatchet } from "./ratchet.ts";
 
 // This file names the patterns, docs may name a path, recorded test data may use the word, the
@@ -13,7 +13,7 @@ const SKIPPED = new RegExp(
     String.raw`\.mdx?$`,
     String.raw`(?:^|/)fixtures/.*\.(?:csv|jsonl?|ya?ml)$`,
     String.raw`^scripts/checks/[^/]+\.test\.ts$`,
-    String.raw`^\.(?:prettierignore|remarkignore|gitleaks\.toml)$`,
+    String.raw`^(?:\.prettierignore|\.remarkignore|\.\./\.gitleaks\.toml)$`,
   ].join("|"),
 );
 

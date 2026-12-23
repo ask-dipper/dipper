@@ -1,9 +1,9 @@
-// A ratchet: a file at the root lists how many times each file may do something, such as switch a
+// A ratchet: a file in dipper/ lists how many times each file may do something, such as switch a
 // check off. The numbers only go down. `--tighten`, which `pnpm fix` runs, lowers them to what the
 // code does now.
 import { lstatSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { repoFiles, report, ROOT } from "./files.ts";
+import { ownFiles, report, ROOT } from "./files.ts";
 
 type Allowances = Readonly<Record<string, number>>;
 
@@ -61,7 +61,7 @@ function textOf(file: string): string {
 
 interface Ratchet {
   readonly check: string;
-  /** The file of allowances, at the root. */
+  /** The file of allowances, in dipper/. */
   readonly allowances: string;
   readonly scanned: (file: string) => boolean;
   readonly count: (text: string, file: string) => number;
@@ -71,7 +71,7 @@ interface Ratchet {
 /** Checks every scanned file, or with `--tighten` lowers the allowances. */
 export function runRatchet({ check, allowances: name, scanned, count, compare }: Ratchet): void {
   const counts = new Map(
-    repoFiles()
+    ownFiles()
       .filter(scanned)
       .map((file) => [file, count(textOf(file), file)] as const)
       .filter(([, found]) => found > 0),

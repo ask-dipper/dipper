@@ -1,5 +1,11 @@
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { expect, test } from "bun:test";
+import { NODE } from "../test/node.ts";
 import { countReaches, scanned } from "./boundary.ts";
+import { ROOT } from "./files.ts";
 
 test.each([
   ['import contract from "../../../pipelines/contract.json";', 1],
@@ -74,4 +80,34 @@ test("prose, fixture data, and the check itself are not scanned", () => {
     "stack/e2e.sh",
   ];
   expect(files.filter(scanned)).toEqual(files.slice(4));
+});
+
+test("Dipper's hooks and workflows at the root are scanned, and Pipelines' are not", () => {
+  const repo = mkdtempSync(join(tmpdir(), "dipper-boundary-"));
+  try {
+    const cwd = join(repo, "dipper");
+    const write = (path: string, text: string) => {
+      mkdirSync(dirname(join(repo, path)), { recursive: true });
+      writeFileSync(join(repo, path), text);
+    };
+    for (const name of ["boundary.ts", "ratchet.ts", "files.ts"]) {
+      cpSync(resolve(ROOT, "scripts/checks", name), join(cwd, "scripts/checks", name));
+    }
+    write("dipper/boundary-allowances.json", "{}\n");
+    write(".githooks/pre-push", "sh pipelines/scripts/x.sh\n");
+    write(".github/workflows/dipper.yml", "- run: cat ../pipelines/contract.json\n");
+    write(".github/workflows/pipelines.yml", "- run: cat pipelines/contract.json\n");
+    expect(spawnSync("git", ["init", "--quiet", repo]).status).toBe(0);
+    const { status, stderr } = spawnSync(NODE, ["scripts/checks/boundary.ts"], {
+      cwd,
+      encoding: "utf8",
+    });
+    expect(status).toBe(1);
+    expect([...stderr.matchAll(/^boundary: (\S+)/gm)].map(([, file]) => file)).toEqual([
+      "../.githooks/pre-push",
+      "../.github/workflows/dipper.yml",
+    ]);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
 });
