@@ -3,6 +3,9 @@
 // keeps the same browser API. dependency-cruiser.config.js enforces the Node-free boundary.
 export { DynamicSummaryResult } from "./apps/summary-result.ts";
 export { CommandEnvelope } from "./command-envelope.ts";
+export { RemoteCommand, RemoteCommands, RemoteGroups } from "./hosts/catalog.ts";
+export { fits } from "./schema/fits.ts";
+export { DeviceCode, DeviceError, DeviceToken, SignedInAs } from "./hosts/device.ts";
 export { Audience, audienceText } from "./library/share-schema.ts";
 export { searchDocs } from "./guide/search.ts";
 export type { ErrorCode } from "./errors.ts";

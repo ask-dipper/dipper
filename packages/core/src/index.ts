@@ -125,14 +125,27 @@ export {
   runCommand,
 } from "./registry.ts";
 export { compactCommandIndex } from "./commands/catalog.ts";
+export { followedNow } from "./loads/followed.ts";
 export {
-  followedNow,
+  followedThrough,
   notFoundLine,
   startedRuns,
   type Followed,
   type FollowedEnd,
   type FollowedNow,
-} from "./loads/followed.ts";
+  type ReadsCommand,
+} from "./loads/following.ts";
+export { signOperatorToken, verifyOperatorToken } from "./access/operator-token.ts";
+export { readServerAddress, writeServerAddress } from "./web/server-address.ts";
+export {
+  readHosts,
+  removeHost,
+  saveHost,
+  useHost,
+  type SavedHost,
+  type SavedHosts,
+} from "./hosts/credentials.ts";
+export { clientSettings, type ClientSettings } from "./config.ts";
 export type { Invite, Invites } from "./access/invites.ts";
 export type { TokenDays, TokenInfo, TokenStore } from "./access/tokens.ts";
 export type { Skill } from "./skills/file.ts";

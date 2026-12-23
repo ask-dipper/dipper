@@ -17,6 +17,9 @@
 // toolkit.get gives the pinned version and no release notes. CUBEJS_DB_TYPE, Cube's own, says which warehouse's SQL
 // Dipper writes into the model, and is DuckDB's when unset. With CUBEJS_DB_NAME and
 // CUBEJS_DB_DUCKDB_EXTENSIONS, also Cube's own, it is what warehouse.get says of the warehouse.
+// DIPPER_HOST_URL and DIPPER_TOKEN are the CLI's own, for a Dipper on another machine.
+import { homedir } from "node:os";
+import { isAbsolute, join } from "node:path";
 import type { CubeConnection, Warehouse } from "./cube/client.ts";
 import { toolkitFeatures, type SourceSetup } from "./sources/library.ts";
 import { databaseConnection } from "./stack-database.ts";
@@ -474,6 +477,48 @@ function optionalUrl<K extends string>(
     set[key] = parse(name, url);
   }
   return set;
+}
+
+/** What the CLI reads to find the Dipper its commands go to (concept/commands.md#the-cli). */
+export interface ClientSettings {
+  /** Where the CLI keeps its sign-ins, such as ~/.config/dipper. */
+  readonly configDir: string;
+  /** DIPPER_HOST_URL: the Dipper to use, by address or saved name, in place of the saved one. */
+  readonly host?: string;
+  /** DIPPER_TOKEN: a personal token to send in place of a saved sign-in, such as in CI. */
+  readonly token?: string;
+  /** The environment for a browser or another program the CLI opens, without Dipper's settings. */
+  readonly programEnv: Env;
+  /** Whether a browser the CLI opens would show on this person's screen. */
+  readonly hasDisplay: boolean;
+}
+
+export function clientSettings(
+  env: Env = process.env,
+  platform: NodeJS.Platform = process.platform,
+): ClientSettings {
+  const { DIPPER_HOST_URL: host = "", DIPPER_TOKEN: token = "" } = env;
+  const { XDG_CONFIG_HOME: xdg = "" } = env;
+  // The XDG spec says to ignore a relative folder.
+  const base = isAbsolute(xdg) ? xdg : join(env["HOME"] ?? homedir(), ".config");
+  return {
+    configDir: join(base, "dipper"),
+    ...(host === "" ? {} : { host }),
+    ...(token === "" ? {} : { token }),
+    programEnv: Object.fromEntries(
+      Object.entries(env).filter(([name]) => !name.startsWith("DIPPER_")),
+    ),
+    hasDisplay: hasDisplay(env, platform),
+  };
+}
+
+/** Over SSH, or on a Linux server, a browser would open where nobody looks. */
+function hasDisplay(env: Env, platform: NodeJS.Platform): boolean {
+  const set = (name: string) => (env[name] ?? "") !== "";
+  if (set("CI") || set("SSH_CONNECTION")) {
+    return false;
+  }
+  return platform === "darwin" || platform === "win32" || set("DISPLAY") || set("WAYLAND_DISPLAY");
 }
 
 /** The disposable Acme that stack/test.sh prepared for this test run. */

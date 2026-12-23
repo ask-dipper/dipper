@@ -1,7 +1,7 @@
 // The web addresses readConfig accepts: the listener may use HTTP on this machine, and the public
 // address people and MCP clients reach is HTTPS only (concept/hosting.md).
 import { describe, expect, it } from "bun:test";
-import { pickerIsOn, readConfig, serverAddresses } from "./config.ts";
+import { clientSettings, pickerIsOn, readConfig, serverAddresses } from "./config.ts";
 
 const BASE = { DIPPER_REPO: "/repo", DIPPER_CUBE_URL: "http://cube", DIPPER_CUBE_SECRET: "s" };
 const LISTENER = "http://127.0.0.1:5173";
@@ -61,4 +61,29 @@ describe("DIPPER_WEB_URL", () => {
     const config = readConfig({ ...BASE, DIPPER_WEB_URL: "https://acme.askdipper.com" });
     expect(pickerIsOn(config)).toBe(false);
   });
+});
+
+describe("clientSettings", () => {
+  it("reads the CLI's own settings without needing a stack's", () => {
+    const env = { HOME: "/home/sam", DISPLAY: ":0", DIPPER_TOKEN: "t", DIPPER_AUTH_SECRET: "s" };
+    expect(clientSettings(env, "linux")).toEqual({
+      configDir: "/home/sam/.config/dipper",
+      token: "t",
+      hasDisplay: true,
+      programEnv: { HOME: "/home/sam", DISPLAY: ":0" },
+    });
+    const xdg = { HOME: "/home/sam", XDG_CONFIG_HOME: "/config", DIPPER_HOST_URL: "acme" };
+    expect(clientSettings(xdg, "darwin")).toMatchObject({
+      configDir: "/config/dipper",
+      host: "acme",
+      hasDisplay: true,
+    });
+  });
+
+  it.each([{}, { DISPLAY: ":0", SSH_CONNECTION: "a" }, { DISPLAY: ":0", CI: "1" }])(
+    "opens no browser where nobody would see it: %o",
+    (env) => {
+      expect(clientSettings({ HOME: "/home/sam", ...env }, "linux").hasDisplay).toBe(false);
+    },
+  );
 });

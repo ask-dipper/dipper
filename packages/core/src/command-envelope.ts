@@ -1,5 +1,5 @@
 // A web reply before the caller checks the result against a particular command's schema.
-import Type from "typebox";
+import Type, { type Static } from "typebox";
 
 export const CommandEnvelope = Type.Union([
   Type.Object({
@@ -12,3 +12,4 @@ export const CommandEnvelope = Type.Union([
     error: Type.Object({ code: Type.String(), message: Type.String() }),
   }),
 ]);
+export type CommandEnvelope = Static<typeof CommandEnvelope>;
