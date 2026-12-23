@@ -58,7 +58,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 |---|---|---|
 | Core | [Command registry](concept/commands.md) | One typed definition per action, the `effects` flag, role checks, generated adapters |
 | | [Agent runtime](concept/agent-runtime.md) | Pi Durable, the in-app and repo agents, untrusted content, `web.read`, constraints |
-| | [Sandbox and code](concept/sandbox.md) | One execution model: commands as the only writes, code that calls them, analysis, isolation and limits, custom components later |
+| | [Sandbox and code](concept/sandbox.md) | One execution model: commands as the only writes, code that calls them, analysis, isolation and limits |
 | | [Statistics](concept/statistics.md) | Commands for correlation, trend, anomalies, comparison, customer groups, and drivers; their rules and runtime |
 | | [AI models and usage](concept/models-and-usage.md) | AI model providers, metering, caps |
 | | [Personal AI](concept/personal-ai.md) | Proposed: ChatGPT on a person's own plan in Dipper chat, workspace controls and support |
@@ -75,6 +75,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Document apps](concept/documents.md) | Narrative reviews and interactive notebooks with prose and live governed components |
 | | [Spreadsheet apps](concept/spreadsheets.md) | Workbooks, Ask Dipper, warehouse tabs, named ranges and review |
 | | [Custom apps](concept/custom-apps.md) | Full-page bespoke UI, isolated runtime, shared app tables, on-demand Python, and host-owned approvals |
+| | [Custom components](concept/custom-components.md) | Designed: a card in a grid app drawn by its own code, with the app's data, filters, and downloads |
 | | [Themes](concept/themes.md) | The palette, series colors, validation |
 | | [Edit lifecycle](concept/edit-lifecycle.md) | Drafts, publish, drift, history |
 | | [Access](concept/access.md) | Roles (viewer, editor, developer, admin), groups, `access.yaml`, column rules in Cube, Restricted and Workspace visibility |
@@ -120,7 +121,7 @@ Set aside on purpose. Each could become a feature later, designed then:
 - **More for the sandbox:** scripts in skills, SQL of the agent's own beyond derived datasets and a developer's [warehouse queries](concept/data-stack.md#querying-the-warehouse), and model change proposals ([sandbox](concept/sandbox.md)).
 - **More for routines, and Slack:** reports, data-health alerts, chatting in Slack, Slack and email as channels for [alerts](concept/alerts.md) and [routines](concept/routines.md) (with other recipients and shared Slack channels), a dedicated Routines page, and shared routines.
 - **More for alerts:** a metric's target as a threshold in the alert form, the form's options to repeat, expire, and say when it clears, a new alert from the Alerts page, alerts that start from a derived dataset, and checks backed by `stats.anomaly` ([alerts](concept/alerts.md)).
-- **Custom components:** agent-written components (outlined in [sandbox](concept/sandbox.md#later-custom-components)), MCP datasets, and agent-made themes.
+- **More for components:** a library of [custom components](concept/custom-components.md) shared between apps, MCP datasets, and agent-made themes.
 - **Saved scenarios and the planner app,** and the `table` input.
 - **Workspace admin pages:** Approvals, Privacy, and the audit log, with retention jobs and client exit.
 - **Checked questions from brands:** editors pin a question and its expected answer, rerun after each AI model change.

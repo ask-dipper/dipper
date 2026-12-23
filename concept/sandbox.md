@@ -1,6 +1,6 @@
 # Sandbox and code
 
-Being built. The in-app agent runs scripts that read and edit drafts, and asks once for the changes a script lists, and a pipe's draft can hold Python (phases 3 to 5). Custom components come later.
+Being built. The in-app agent runs scripts that read and edit drafts, and asks once for the changes a script lists, and a pipe's draft can hold Python (phases 3 to 5). [Custom components](custom-components.md) are designed separately: their code runs in the browser, not here.
 
 Some work has no command to do it, or needs more than one command at a time: a forecast over a query's rows, the same tile made twelve times, or a loader for a tool no pipe covers. The sandbox runs code for that. It sits on top of commands and never goes around them, so Dipper keeps one way to change a workspace.
 
@@ -9,7 +9,7 @@ Some work has no command to do it, or needs more than one command at a time: a f
 - **Commands are the only way to change the workspace.** Apps, hubs, the Cube model, dbt models, `access.yaml`, and every other file in the client repo change only through typed commands ([commands](commands.md)). Neither the in-app agent nor code it writes edits a file directly. Role checks, the Allow question, commits as the person, the page changing live, [phrases](agent-runtime.md#phrases), and the [evals](evals.md) all live in commands, and a direct file write would skip every one of them at once.
 - **Code in the sandbox calls the same commands.** It has `dipper`, a Python module that runs commands as the person, so a script that makes twelve tiles makes twelve `app.edit` calls, each checked as if the agent had made it.
 - **Reading and math are free.** A script may read through any read command the person may run and compute what it likes over the rows ([below](#analysis)).
-- **Raw code only where no command fits.** Today that is a [pipe's loader](connectors.md#adding-an-api-source). Later it may be a [custom component](#later-custom-components). Raw code always goes through a draft, a check, and a publish, like the Cube model and dbt models.
+- **Raw code only where no command fits.** Today that is a [pipe's loader](connectors.md#adding-an-api-source). A [custom app](custom-apps.md) is code too, and so is a [custom component](custom-components.md), designed but not built. Raw code always goes through a draft, a check, and a publish, like the Cube model and dbt models.
 
 ## The sandbox
 
@@ -38,15 +38,6 @@ The sandbox runs code an AI model wrote, possibly after reading text someone out
 - **What a run costs.** Compute only: a container for up to 60 seconds. The AI model's tokens for writing the script and the queries the script runs are counted as they are today ([AI models and usage](models-and-usage.md)). Runs don't count against the monthly caps; each run's time is recorded with its usage event, so a cap can come later if runs prove costly.
 - **Who.** Anyone who can chat. A code run is one `code.run` call: the agent writes a script and it runs once. Questions, queries, and edits made through commands are not code runs; the agent reaches for one only when a statistics command or a single command won't do. A run can do only what the person can, and each command it calls checks its own role.
 
-## Later: custom components
-
-Agent-written components are deferred today ([overview](../CONCEPT.md#deferred)). When they come, they follow the same rule as a loader:
-
-- **A draft** holds one component's React code, beside the app's draft.
-- **The check** type-checks it and draws it in headless Chromium with sample rows, in the sandbox, and says whether it drew, as `app.check` does.
-- **It runs in a sandboxed frame** with no network and no access to the page, and gets its rows only from governed datasets the app already has.
-- **Publish** takes a developer, and the component is labeled as custom, never governed.
-
 ## Phases
 
 1. **Secrets and presets.** Built. The key form, and adding a preset from Pipelines' standard library from the chat ([connectors](connectors.md#adding-an-api-source)). No sandbox yet.
@@ -54,7 +45,6 @@ Agent-written components are deferred today ([overview](../CONCEPT.md#deferred))
 3. **The sandbox for analysis.** Built. `code.run` with read commands only.
 4. **Python resources for custom pipes.** Built. For APIs the REST API settings can't describe, written in the draft and tried here offline with `source.pipe.test` ([connectors](connectors.md#the-draft)).
 5. **Scripts that edit drafts.** Built. Draft-edit commands open to runs, and one question for a batch of writes.
-6. **Custom components.**
 
 ## Open questions
 
