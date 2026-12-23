@@ -265,8 +265,10 @@ function heldLimitBeside(folder: string | undefined): HeldLimit {
     folder === undefined
       ? undefined
       : {
-          read: async () =>
-            parseJson(Type.Unknown(), (await keyFileText(folder, HELD_LIMIT)) ?? ""),
+          read: async () => {
+            const text = await keyFileText(folder, HELD_LIMIT);
+            return text === undefined ? undefined : { said: parseJson(Type.Unknown(), text) };
+          },
           write: async (text) => writeKeyFile(folder, HELD_LIMIT, text),
           forget: async () => removeKeyFile(folder, HELD_LIMIT),
         },

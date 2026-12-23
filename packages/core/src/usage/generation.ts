@@ -4,11 +4,11 @@ import { randomUUID } from "node:crypto";
 import { personOf } from "../access/person.ts";
 import type { Context } from "../command.ts";
 import { hostLimitUsd } from "../ai/host.ts";
-import { onHostKey } from "../ai/host-key.ts";
+import { heldLimitUsd, onHostKey } from "../ai/host-key.ts";
 import { readClientConfig } from "../context.ts";
 import { inTurn } from "../in-turn.ts";
 import type { SummaryWriter } from "../apps/summary-writer.ts";
-import { alertsCrossed, limitCheck, type LimitReached } from "./caps.ts";
+import { alertsCrossed, limitCheck, type HostKeyLimits, type LimitReached } from "./caps.ts";
 import { monthIn, type LedgerTotals, type UsageLedger } from "./ledger.ts";
 
 export async function withWriter<T>(
@@ -19,15 +19,15 @@ export async function withWriter<T>(
   return inTurn(`writer:${libraryDir}`, signal, run);
 }
 
-/** The host's limit, when the model would run on their key now. */
-async function limitOnHostKey(ctx: Context, model: string): Promise<number | undefined> {
-  const limit = hostLimitUsd(ctx.aiHost);
-  if (limit === undefined) {
-    return undefined;
+/** What holds for the host's keys, when the model would run on one now. */
+async function limitsOnHostKey(ctx: Context, model: string): Promise<HostKeyLimits> {
+  const limits = { limitUsd: hostLimitUsd(ctx.aiHost), heldUsd: await heldLimitUsd(ctx) };
+  if (limits.limitUsd === undefined && limits.heldUsd === undefined) {
+    return {};
   }
   // Read again, as the key and address may have changed since the context was made.
   const { aiProviders } = await readClientConfig(ctx.repoDir);
-  return (await onHostKey(ctx, aiProviders, model)) ? limit : undefined;
+  return (await onHostKey(ctx, aiProviders, model)) ? limits : {};
 }
 
 /** The limit that stops a call to the model as this person: any of the three, if one does. */
@@ -37,7 +37,7 @@ export async function atLimit(
   model: string,
 ): Promise<LimitReached | undefined> {
   const month = monthIn(ctx.timezone, ctx.now());
-  return limitCheck(ledger, ctx.caps, month, personOf(ctx), await limitOnHostKey(ctx, model));
+  return limitCheck(ledger, ctx.caps, month, personOf(ctx), await limitsOnHostKey(ctx, model));
 }
 
 export async function bookGeneration(

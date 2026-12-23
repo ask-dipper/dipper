@@ -5,6 +5,7 @@ import {
   aiKeysOf,
   aiNetworkOf,
   contextFor,
+  heldLimitUsd,
   hostLimitUsd,
   jevModel,
   readClientConfig,
@@ -123,9 +124,11 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
   const { base, builtin } = await openModels(config.piAuthFile, installedModelsOnly, observeOpenAI);
   // Read each time, as contextFor reads it, so a raised limit counts at once.
   const clientOf = async () => readClientConfig(config.repoDir);
+  const keys = aiKeysOf(config);
+  const aiHost = aiHostOf(config);
   const live = await openSettings({
     read: clientOf,
-    keys: aiKeysOf(config),
+    keys,
     network: aiNetworkOf(config),
     base,
     builtin,
@@ -142,7 +145,8 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     ...live.now(),
     localCodex,
     ultrafast: config.ultrafast === true,
-    hostLimitUsd: hostLimitUsd(aiHostOf(config)),
+    hostLimitUsd: hostLimitUsd(aiHost),
+    heldLimitUsd: async () => heldLimitUsd({ aiKeys: keys, aiHost }),
     contextOf: contextOf ?? (async (email) => contextFor(config, email, { name: "chat" })),
     clientOf,
     ...(options.onError === undefined ? {} : { onError: options.onError }),

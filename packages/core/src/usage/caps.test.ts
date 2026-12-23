@@ -64,20 +64,30 @@ describe("limitCheck", () => {
   it("stops a run on the host's key at the host's limit, whoever spent it", async () => {
     const ledger = await spent([SAM, 3, true], [MAYA, 50]);
     const caps = { ceilingUsd: 100, perPersonUsd: 60, people: {} };
-    expect(await limitCheck(ledger, caps, MONTH, MAYA, 3)).toBe("host");
-    expect(await limitCheck(ledger, undefined, MONTH, "new@acme.com", 3)).toBe("host");
-    expect(await limitCheck(ledger, caps, MONTH, MAYA, 3.01)).toBeUndefined();
-    expect(await limitCheck(ledger, caps, "2026-07", MAYA, 3)).toBeUndefined();
-    expect(await limitCheck(memoryLedger(), caps, MONTH, MAYA, 0)).toBe("host");
+    expect(await limitCheck(ledger, caps, MONTH, MAYA, { limitUsd: 3 })).toBe("host");
+    expect(await limitCheck(ledger, undefined, MONTH, "new@acme.com", { limitUsd: 3 })).toBe(
+      "host",
+    );
+    expect(await limitCheck(ledger, caps, MONTH, MAYA, { limitUsd: 3.01 })).toBeUndefined();
+    expect(await limitCheck(ledger, caps, "2026-07", MAYA, { limitUsd: 3 })).toBeUndefined();
+    expect(await limitCheck(memoryLedger(), caps, MONTH, MAYA, { limitUsd: 0 })).toBe("host");
     // On the workspace's own key no host's limit is given.
     expect(await limitCheck(ledger, caps, MONTH, MAYA)).toBeUndefined();
+  });
+
+  it("stops a run on the host's key once the month passes the limit held there", async () => {
+    const ledger = await spent([SAM, 3, true], [MAYA, 47]);
+    expect(await limitCheck(ledger, undefined, MONTH, MAYA, { heldUsd: 50 })).toBe("host");
+    expect(await limitCheck(ledger, undefined, MONTH, MAYA, { heldUsd: 51 })).toBeUndefined();
   });
 
   it("names the workspace's before the host's, and the host's before the person's", async () => {
     const ledger = await spent([SAM, 5, true]);
     const all = { ceilingUsd: 5, perPersonUsd: 5, people: {} };
-    expect(await limitCheck(ledger, all, MONTH, SAM, 5)).toBe("workspace");
-    expect(await limitCheck(ledger, { ...all, ceilingUsd: 6 }, MONTH, SAM, 5)).toBe("host");
+    expect(await limitCheck(ledger, all, MONTH, SAM, { limitUsd: 5 })).toBe("workspace");
+    expect(await limitCheck(ledger, { ...all, ceilingUsd: 6 }, MONTH, SAM, { limitUsd: 5 })).toBe(
+      "host",
+    );
   });
 
   it("takes zero as no AI use, even before any", async () => {

@@ -69,12 +69,15 @@ developer subscription.
   `host_limit` at the limit. A run under way finishes, so the month can end a little over. Unset,
   the server warns with `ai_host_limit_not_set` as it starts, and admins can lower the workspace's
   limit but not raise it while Dipper runs on your key. On their own key they can raise it, and
-  Dipper then goes back to yours only once it is no higher than it last was there. Someone who
-  edits the client's repo by hand isn't held to that, so set a limit here, and a spending cap with
-  the provider as well.
+  Dipper then goes back to yours only once it is no higher than it last was there. Until then that
+  earlier limit still holds for anything that runs on your key, such as an old chat: once the month's
+  spend reaches it, the chat goes on with the regular model or stops. Dipper keeps it in
+  `ai-keys/_workspace-limit.json` in `DIPPER_DATA_DIR`. If that file is damaged, nothing runs on your
+  key until you put the limit back, such as `{"usd":150}`. Someone who edits the client's repo by hand
+  isn't held to all of this, so set a limit here, and a spending cap with the provider as well.
 - An answer that is stopped or cut off on your key counts as about its size, since most providers
-  say what an answer used only at its end. One stopped before any of it showed counts as nothing,
-  and thinking Dipper never saw isn't counted.
+  say what an answer used only at its end. One stopped before any of it showed counts for the text
+  it was sent. Thinking Dipper never saw isn't counted.
 - On your keys Dipper runs only models whose price it knows. A model an admin priced by hand, a free
   one, or a router such as `openrouter/auto` needs the workspace's own key.
 - For optional first-message routing, the admin adds Jev's key on the same page, or you supply

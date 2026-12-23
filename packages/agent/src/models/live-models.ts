@@ -138,13 +138,13 @@ interface HostParts {
 /** Notes the requests on a host's key: the workspace's providers say so, pi-ai's own always are. */
 function noter({ use, onServer }: HostParts, has: Routes["has"]): Routes["noted"] {
   return (model, { context, session }, ask) =>
-    use.request(`${model.provider}/${model.id}`, session, (asked) =>
+    use.request(`${model.provider}/${model.id}`, session, (asked, ended) =>
       // Inside the stream, so a refusal ends it as any other failure does.
       lazyStream(model, async () => {
         if (!has(model.provider) && onServer) {
           await use.using();
         }
-        return countingCutOff(ask(), { model, context, asked });
+        return countingCutOff(ask(), { model, context, asked, ended });
       }),
     );
 }

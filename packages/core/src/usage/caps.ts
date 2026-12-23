@@ -65,25 +65,47 @@ const mostFor = (caps: Caps | undefined, email: string) => ({
 const reaches = (people: readonly PersonSpend[], limit: number): boolean =>
   people.reduce((sum, { costUsd }) => sum + costUsd, 0) >= limit;
 
+/** What holds for the host's keys alone, in US dollars a month. One left out doesn't. */
+export interface HostKeyLimits {
+  /** The host's own limit, for what is spent on their keys. */
+  readonly limitUsd?: number | undefined;
+  /**
+   * The workspace's limit as it last was on the host's key (ai/host-key.ts), for the whole month's
+   * spend.
+   */
+  readonly heldUsd?: number | undefined;
+}
+
+/** Whether nothing more may be spent on the host's keys this month. */
+export async function hostKeysUsedUp(
+  ledger: Pick<UsageLedger, "spend" | "hostSpend">,
+  month: string,
+  { limitUsd, heldUsd }: HostKeyLimits,
+): Promise<boolean> {
+  return (
+    (limitUsd !== undefined && (await ledger.hostSpend(month)) >= limitUsd) ||
+    (heldUsd !== undefined && reaches(await ledger.spend(month), heldUsd))
+  );
+}
+
 /**
  * The limit that stops the person's next run this month, or undefined when none does. When several
  * are reached it is the workspace's, then the host's, since raising the person's alone wouldn't
- * help. `hostLimitUsd` is the host's limit, given only for a run on the host's key.
+ * help. `onHostKey` is what holds for the host's keys, given only for a run on one.
  */
 export async function limitCheck(
   ledger: Pick<UsageLedger, "spend" | "hostSpend">,
   caps: Caps | undefined,
   month: string,
   email: string,
-  hostLimitUsd = Infinity,
+  onHostKey: HostKeyLimits = {},
 ): Promise<LimitReached | undefined> {
   const { ceiling, own } = mostFor(caps, email);
   const people = ceiling === Infinity && own === Infinity ? [] : await ledger.spend(month);
   if (reaches(people, ceiling)) {
     return "workspace";
   }
-  const onHost = hostLimitUsd === Infinity ? 0 : await ledger.hostSpend(month);
-  if (onHost >= hostLimitUsd) {
+  if (await hostKeysUsedUp(ledger, month, onHostKey)) {
     return "host";
   }
   const key = personKey(email);

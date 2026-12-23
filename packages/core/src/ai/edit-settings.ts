@@ -8,7 +8,14 @@ import { readClientConfig } from "../context.ts";
 import { CommandError } from "../errors.ts";
 import { checkBaseUrl } from "./base-url.ts";
 import { pricedByDipper } from "./ai-catalog.ts";
-import { checkReturn, forgetHeldOnHost, needsOwnKey, onHostKey, withoutSaved } from "./host-key.ts";
+import {
+  checkReturn,
+  forgetHeldOnHost,
+  holdOnLeaving,
+  needsOwnKey,
+  onHostKey,
+  withoutSaved,
+} from "./host-key.ts";
 import { PUBLIC_ONLY } from "./network.ts";
 import { aiPreset, customProviderId, RESERVED_PROVIDERS, type AiPreset } from "./presets.ts";
 import { resolveProvider } from "./providers.ts";
@@ -392,8 +399,10 @@ export async function setModels(context: Context, input: AiModelsInput): Promise
     return { message: "Change AI models", result: undefined };
   };
   await editClientConfig(context, edit, {
-    check: async (after, before) =>
-      checkReturn(context, before, { config: after, aiKeys: context.aiKeys }),
+    check: async (after, before) => {
+      await checkReturn(context, before, { config: after, aiKeys: context.aiKeys });
+      await holdOnLeaving(context, before, after);
+    },
     afterWrite: async () => forgetHeldOnHost(context, await readClientConfig(context.repoDir)),
   });
 }

@@ -1,4 +1,4 @@
-import type { LedgerTotals } from "@dipper/core";
+import { CommandError, type LedgerTotals } from "@dipper/core";
 import type { Model, Models, UserMessage } from "@earendil-works/pi-ai";
 import { calculateCost } from "@earendil-works/pi-ai/models";
 import { textBlocks } from "../content/blocks.ts";
@@ -24,8 +24,12 @@ export async function writeOnce(
       { maxTokens, maxRetries: 0, cacheRetention: "none", signal: AbortSignal.timeout(30000) },
     );
   // Where nothing tells whose key a request used, it counts as the host's.
-  const { value: message, hostKey } =
-    during === undefined ? { value: await ask(), hostKey: true } : await during(ask);
+  const answered = during === undefined ? { value: await ask(), hostKey: true } : await during(ask);
+  const { value: message, hostKey } = answered;
+  if ("refused" in answered && !hostKey) {
+    // It never went out: a chat still running used up the host's limit since it was checked.
+    throw new CommandError("not_set_up", answered.refused);
+  }
   const text = message.stopReason === "stop" ? textBlocks(message.content).join("\n") : "";
   const { usage } = message;
   const cost = calculateCost(model, usage);

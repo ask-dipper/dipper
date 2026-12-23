@@ -18,8 +18,10 @@ import { readUsage } from "./conversation.ts";
 import {
   newUse,
   recordRun,
+  uncounted,
   type ConversationUsage,
   type Ended,
+  type Rows,
   type Spending,
   type Unbooked,
 } from "./spending.ts";
@@ -54,8 +56,12 @@ interface Used {
   readonly usage: ConversationUsage | undefined;
   /** Whether any of a row's use ran on a host's key. */
   readonly onHost?: Ended["onHost"];
-  /** Forgets what is now in the ledger. */
-  readonly booked: () => void;
+  /** What stopped requests used on a host's key, beside the use Pi Durable kept. */
+  readonly dropped: NonNullable<Ended["dropped"]>;
+  /** Whether nothing ran as it was read, so what isn't kept by now never will be. */
+  readonly idle: boolean;
+  /** Forgets what is now in the ledger, given the use that Pi Durable kept. */
+  readonly booked: (kept: Rows) => void;
 }
 
 /** What a tool spent doesn't say on which model, so any use of a host's key makes it theirs. */
@@ -63,6 +69,12 @@ const rowsOn =
   (models: ReadonlySet<string>): NonNullable<Ended["onHost"]> =>
   (row) =>
     row.startsWith("tool:") ? models.size > 0 : models.has(row);
+
+/** The summaries of a long conversation still being written, which can outlast the run that began them. */
+async function compactionsOf(harness: Harness, conversation: ConversationId) {
+  const live = await harness.snapshot(LiveDoc, conversation, context);
+  return (live?.compactions ?? []).map(({ taskId }) => taskId);
+}
 
 async function isIdle(harness: Harness, conversation: ConversationId): Promise<boolean> {
   const live = await harness.snapshot(LiveDoc, conversation, context);
@@ -72,7 +84,8 @@ async function isIdle(harness: Harness, conversation: ConversationId): Promise<b
 /**
  * Reads the use and the requests noted on a host's key. The order matters: a request made meanwhile
  * may count as the host's both now and with its own record, and is never missed. Its note is only
- * forgotten when nothing ran after the notes were read and before the use was.
+ * forgotten when nothing ran after the notes were read and before the use was. What the noted
+ * requests used beyond what Pi Durable kept, it dropped.
  */
 async function readUsed(
   { harness, hostKeys }: Pick<RecorderParts, "harness" | "hostKeys">,
@@ -80,16 +93,21 @@ async function readUsed(
   isLeftOver: boolean,
 ): Promise<Used> {
   if (hostKeys === undefined) {
-    return { usage: await readUsage(harness, conversation), booked: () => undefined };
+    return {
+      usage: await readUsage(harness, conversation),
+      dropped: () => [],
+      idle: true,
+      booked: () => undefined,
+    };
   }
   const { use, held } = hostKeys;
   const sessionOf = async () =>
     (await harness.snapshot(ProviderDoc, conversation, context))?.sessionId ?? "";
   const session = await sessionOf();
-  const noted = use.marks(session);
+  const noted = use.noted(session);
   const idle = await isIdle(harness, conversation);
   const usage = await readUsage(harness, conversation);
-  const models = new Set(use.marks(await sessionOf()).keys());
+  const models = new Set(use.noted(await sessionOf()).marks.keys());
   if (isLeftOver) {
     const names = Object.keys(usage?.models ?? {});
     names
@@ -99,10 +117,10 @@ async function readUsed(
   return {
     usage,
     onHost: rowsOn(models),
-    booked: () => {
-      if (idle) {
-        use.booked(session, noted);
-      }
+    dropped: (kept) => uncounted(noted.ended, kept).filter(([model]) => models.has(model)),
+    idle,
+    booked: (kept) => {
+      use.booked(session, { noted, kept, idle });
     },
   };
 }
@@ -121,15 +139,39 @@ async function unbookedOf(
   { conversation, person, at }: Waiting,
   isLeftOver: boolean,
 ): Promise<Unbooked> {
-  const { usage, onHost = () => true } = await readUsed(parts, conversation.id, isLeftOver);
+  const used = await readUsed(parts, conversation.id, isLeftOver);
+  const { usage, onHost = () => true } = used;
   const rows = await newUse(parts.spending, { conversation: String(conversation.id), usage });
-  const cost = (of: typeof rows) => of.reduce((sum, [, { costUsd }]) => sum + costUsd, 0);
+  const dropped = used.dropped(rows);
+  const cost = (of: Rows) => of.reduce((sum, [, { costUsd }]) => sum + costUsd, 0);
   return {
     person,
     at,
-    costUsd: cost(rows),
-    hostUsd: cost(rows.filter(([row]) => onHost(row))),
+    costUsd: cost([...rows, ...dropped]),
+    hostUsd: cost([...rows.filter(([row]) => onHost(row)), ...dropped]),
   };
+}
+
+/** Writes what the ledger lacks of the conversation now. */
+async function recordNow(
+  parts: RecorderParts,
+  { conversation, person, at }: Omit<Waiting, "done">,
+  leftOver: Set<string>,
+): Promise<void> {
+  const id = String(conversation.id);
+  const used = await readUsed(parts, conversation.id, leftOver.has(id));
+  const { usage, onHost, dropped, idle, booked } = used;
+  const ended: Ended = {
+    conversation: id,
+    person,
+    usage,
+    onHost,
+    // While another run goes on, Pi Durable may still be about to keep it. Its record has the rest.
+    ...(idle ? { dropped } : {}),
+    ...(at === undefined ? {} : { at }),
+  };
+  booked(await recordRun(parts.spending, ended));
+  leftOver.delete(id);
 }
 
 export function runRecorder(parts: RecorderParts): RunRecorder {
@@ -137,15 +179,17 @@ export function runRecorder(parts: RecorderParts): RunRecorder {
   const leftOver = new Set(parts.leftOver);
   const chains = new Map<string, Waiting>();
   let closed = false;
-  const record = async (conversation: Conversation, person: string, at?: Date): Promise<void> => {
+  const record = async (run: Omit<Waiting, "done">): Promise<void> => {
+    const { conversation } = run;
     await conversation.waitForIdle(context);
-    const id = String(conversation.id);
-    await recordAndClear(harness, id, async () => {
-      const { usage, onHost, booked } = await readUsed(parts, conversation.id, leftOver.has(id));
-      const ended = { conversation: id, person, usage, onHost };
-      await recordRun(spending, at === undefined ? ended : { ...ended, at });
-      booked();
-      leftOver.delete(id);
+    await recordAndClear(harness, String(conversation.id), async () => {
+      const compactions = await compactionsOf(harness, conversation.id);
+      await recordNow(parts, run, leftOver);
+      if (compactions.length > 0) {
+        // Their use comes after the run's. Until it is written too, it counts as a run's under way.
+        await Promise.all(compactions.map(async (task) => harness.waitForTask(task, context)));
+        await recordNow(parts, run, leftOver);
+      }
     });
   };
   const queue = (conversation: Conversation, person: string, at?: Date): void => {
@@ -154,7 +198,7 @@ export function runRecorder(parts: RecorderParts): RunRecorder {
     }
     const key = String(conversation.id);
     const next: Promise<void> = (chains.get(key)?.done ?? Promise.resolve())
-      .then(async () => record(conversation, person, at))
+      .then(async () => record({ conversation, person, at }))
       .catch((error: unknown) => {
         // Once the agent closes, a record cut off is no loss: the conversation's next row
         // holds its use, since rows are read against what the ledger already has.

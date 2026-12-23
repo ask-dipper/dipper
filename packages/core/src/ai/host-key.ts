@@ -49,8 +49,19 @@ export async function usesHostKey(context: Context, config: AiConfig): Promise<b
 }
 
 /** Whether the workspace's limit is all that stands between the host's key and any spend. */
-const undecided = ({ aiHost }: Context): boolean =>
-  aiHost?.limit === undefined && aiHost?.local !== true;
+const undecided = ({ aiHost }: Pick<Context, "aiHost">): boolean =>
+  aiHost?.limit === undefined && aiHost?.local !== true && aiHost?.login !== true;
+
+/**
+ * The workspace's limit as it was when Dipper last ran on the host's key, in US dollars a month. While
+ * the host hasn't decided, the month's spend may not pass it on that key, whatever models Dipper has
+ * now and however far the limit went up since. Undefined where nothing is held, and 0 where Dipper
+ * can't read it.
+ */
+export async function heldLimitUsd(context: HostParts): Promise<number | undefined> {
+  const held = undecided(context) ? await context.aiKeys?.heldLimit.read() : undefined;
+  return held === "unreadable" ? 0 : (held ?? undefined);
+}
 
 /**
  * Whether an admin may raise or clear the workspace's limit. While the host hasn't said what they
@@ -76,9 +87,34 @@ export async function holdLimit(context: Context, config: LimitedConfig): Promis
     return;
   }
   if (await usesHostKey(context, config)) {
-    await aiKeys.heldLimit.forget();
-  } else if ((await aiKeys.heldLimit.read()) === undefined) {
-    await aiKeys.heldLimit.keep(config.caps?.ceilingUsd ?? null);
+    await forgetHeldOnHost(context, config);
+  } else {
+    await holdNow(aiKeys, config);
+  }
+}
+
+/** Holds the limit as it is, unless one is held since before it changed. */
+async function holdNow({ heldLimit }: AiKeys, { caps }: LimitedConfig): Promise<void> {
+  if ((await heldLimit.read()) === undefined) {
+    await heldLimit.keep(caps?.ceilingUsd ?? null);
+  }
+}
+
+/**
+ * As a change of models takes Dipper off the host's key, remembers the limit it leaves with. Once it
+ * has left, nothing says that a key only the server can hold, such as Google's, was in use.
+ */
+export async function holdOnLeaving(
+  context: Context,
+  before: LimitedConfig,
+  after: LimitedConfig,
+): Promise<void> {
+  const { aiKeys } = context;
+  if (aiKeys?.canSave !== true || !undecided(context)) {
+    return;
+  }
+  if ((await usesHostKey(context, before)) && !(await usesHostKey(context, after))) {
+    await holdNow(aiKeys, before);
   }
 }
 
@@ -102,24 +138,34 @@ export async function checkReturn(
   before: LimitedConfig,
   after: { readonly config: LimitedConfig; readonly aiKeys: AiKeys | undefined },
 ): Promise<void> {
-  const held = undecided(context) ? await context.aiKeys?.heldLimit.read() : undefined;
-  if (held === undefined || held === null || (after.config.caps?.ceilingUsd ?? Infinity) <= held) {
+  const held = await heldLimitUsd(context);
+  if (held === undefined || isWithin(after.config, held)) {
     return;
   }
   const returns =
     !(await usesHostKey(context, before)) &&
     (await usesHostKey({ ...context, aiKeys: after.aiKeys }, after.config));
   if (returns) {
+    const isLost = (await context.aiKeys?.heldLimit.read()) === "unreadable";
     throw new CommandError(
       "conflict",
-      `This puts Dipper back on your host's AI key, where the workspace limit was $${String(held)}. Lower the workspace limit to that first, or ask your host to raise it.`,
+      isLost
+        ? "This puts Dipper back on your host's AI key, but it can't read what the workspace limit was there. Ask your host to check Dipper's data folder, or keep your own key."
+        : `This puts Dipper back on your host's AI key, where the workspace limit was $${String(held)}. Lower the workspace limit to that first, or ask your host to raise it.`,
     );
   }
 }
 
-/** Once a change is made: on the host's key, the workspace's limit is again the one that holds. */
+const isWithin = ({ caps }: LimitedConfig, held: number): boolean =>
+  (caps?.ceilingUsd ?? Infinity) <= held;
+
+/**
+ * Once Dipper is on the host's key under a limit no higher than the one held, that limit is again
+ * the one that holds. A higher one, as a file changed by hand can have, leaves the held one in place.
+ */
 export async function forgetHeldOnHost(context: Context, config: LimitedConfig): Promise<void> {
-  if (await usesHostKey(context, config)) {
+  const held = (await heldLimitUsd(context)) ?? Infinity;
+  if (isWithin(config, held) && (await usesHostKey(context, config))) {
     await context.aiKeys?.heldLimit.forget();
   }
 }

@@ -5,10 +5,12 @@
 // The ledger books one record of a month at a time, from any process, so each alert fires once.
 import {
   alertsCrossed,
+  hostKeysUsedUp,
   limitCheck,
   limitMessage,
   monthIn,
   type Context,
+  type HostKeyLimits,
   type LedgerRun,
   type LedgerTotals,
   type LimitReached,
@@ -32,6 +34,11 @@ export interface Spending {
   readonly now: () => Date;
   /** The host's limit for their own AI keys, in US dollars a month. Left out, there is none. */
   readonly hostLimitUsd?: number | undefined;
+  /**
+   * The workspace's limit from when Dipper last ran on the host's key, which still holds for it
+   * while the host set none of their own. Left out, there is none.
+   */
+  readonly heldLimitUsd?: (() => Promise<number | undefined>) | undefined;
   /** Whether the model's next request would go out on a host's key. Left out, none does. */
   readonly onHostKey?: ((model: ModelRef) => boolean) | undefined;
   /** What runs still under way used that isn't in the ledger yet. Left out, nothing. */
@@ -82,13 +89,14 @@ function spendNow(
   };
 }
 
-/** The host's limit, when it holds for this model: only a host's key counts against it. */
-function limitFor(
-  { hostLimitUsd, onHostKey }: Spending,
-  model: ModelRef | undefined,
-): number | undefined {
-  return model !== undefined && onHostKey?.(model) === true ? hostLimitUsd : undefined;
+/** What holds for the host's keys now. */
+async function hostKeyLimits({ hostLimitUsd, heldLimitUsd }: Spending): Promise<HostKeyLimits> {
+  return { limitUsd: hostLimitUsd, heldUsd: await heldLimitUsd?.() };
 }
+
+/** Whether the model's next request would go out on a host's key, whose limits then hold. */
+const isOnHostKey = ({ onHostKey }: Spending, model: ModelRef | undefined): boolean =>
+  model !== undefined && onHostKey?.(model) === true;
 
 /**
  * The limit that stops the person's next run on the model: the workspace's, the host's, or theirs.
@@ -104,7 +112,8 @@ export async function reachedLimit(
   }
   const { caps, timezone } = await spending.contextOf(email);
   const month = monthIn(timezone, spending.now());
-  return limitCheck(spendNow(spending, timezone), caps, month, email, limitFor(spending, model));
+  const onHostKey = isOnHostKey(spending, model) ? await hostKeyLimits(spending) : {};
+  return limitCheck(spendNow(spending, timezone), caps, month, email, onHostKey);
 }
 
 /** Whether the model would run on a host's key that has nothing left to spend this month. */
@@ -113,20 +122,16 @@ export async function hostUsedUp(
   model: ModelRef,
 ): Promise<boolean> {
   return (
-    spending !== undefined &&
-    limitFor(spending, model) !== undefined &&
-    (await hostLimitReached(spending))
+    spending !== undefined && isOnHostKey(spending, model) && (await hostLimitReached(spending))
   );
 }
 
 /** Whether nothing more may be spent on the host's keys this month. */
 export async function hostLimitReached(spending: Spending): Promise<boolean> {
-  const { hostLimitUsd, clientOf, now } = spending;
-  if (hostLimitUsd === undefined) {
-    return false;
-  }
+  const { clientOf, now } = spending;
   const { timezone } = await clientOf();
-  return (await spendNow(spending, timezone).hostSpend(monthIn(timezone, now()))) >= hostLimitUsd;
+  const month = monthIn(timezone, now());
+  return hostKeysUsedUp(spendNow(spending, timezone), month, await hostKeyLimits(spending));
 }
 
 /** What the person is told of the limit that stopped them, and what an admin can do about it. */
@@ -233,6 +238,28 @@ export async function newUse(
     .filter(([, totals]) => used(totals));
 }
 
+/** Use by AI model, and by tool as tool:<name>. */
+export type Rows = readonly (readonly [string, LedgerTotals])[];
+
+/**
+ * What was used and isn't in what was counted, by AI model. An amount counted for more than it came
+ * to leaves nothing.
+ */
+export function uncounted(all: ReadonlyMap<string, LedgerTotals>, counted: Rows): Rows {
+  const known = new Map(counted);
+  return [...all]
+    .map(([model, totals]) => [model, atLeastNone(combine(totals, known.get(model), -1))] as const)
+    .filter(([, { costUsd: _cost, ...tokens }]) => Object.values(tokens).some((each) => each > 0));
+}
+
+const atLeastNone = (totals: LedgerTotals): LedgerTotals => ({
+  costUsd: Math.max(0, totals.costUsd),
+  inputTokens: Math.max(0, totals.inputTokens),
+  outputTokens: Math.max(0, totals.outputTokens),
+  cacheReadTokens: Math.max(0, totals.cacheReadTokens),
+  cacheWriteTokens: Math.max(0, totals.cacheWriteTokens),
+});
+
 /** A conversation whose run just ended, with its use so far. */
 export interface Ended {
   readonly conversation: string;
@@ -244,6 +271,11 @@ export interface Ended {
    * Left out, all of it counts as the host's.
    */
   readonly onHost?: ((row: string) => boolean) | undefined;
+  /**
+   * What stopped requests used on a host's key that Pi Durable dropped, given the use it kept since
+   * the last ledger rows. Left out, nothing.
+   */
+  readonly dropped?: ((kept: Rows) => Rows) | undefined;
   /** When the run happened, for one recorded late. Left out, now. */
   readonly at?: Date;
 }
@@ -251,32 +283,40 @@ export interface Ended {
 /**
  * Writes the rows of the run that just ended, and sends the alerts its spend crossed. The ledger
  * books them against the month's spend just before, as no other record of the month comes in
- * between, so each crossing is seen once.
+ * between, so each crossing is seen once. Dropped use goes under a name of its own, as the next
+ * record is read against the conversation's rows. Returns the use that Pi Durable kept.
  */
-export async function recordRun(spending: Spending | undefined, ended: Ended): Promise<void> {
+export async function recordRun(spending: Spending | undefined, ended: Ended): Promise<Rows> {
   if (spending === undefined) {
-    return;
+    return [];
   }
   const { ledger } = spending;
   const { conversation, person, onHost = () => true } = ended;
   const rows = await newUse(spending, ended);
-  if (rows.length === 0) {
-    return;
+  const dropped = ended.dropped?.(rows) ?? [];
+  if (rows.length + dropped.length === 0) {
+    return rows;
   }
   const { caps, timezone } = await spending.clientOf();
   const at = ended.at ?? spending.now();
   const month = monthIn(timezone, at);
-  const runs = rows.map(([model, totals]): LedgerRun => ({
-    at: at.toISOString(),
-    month,
-    person,
-    surface: "chat",
-    conversation,
-    model,
-    ...totals,
-    hostKey: onHost(model),
-  }));
-  const booked = await ledger.book(runs);
+  const shared = { at: at.toISOString(), month, person, surface: "chat" } as const;
+  const booked = await ledger.book([
+    ...rows.map(([model, totals]): LedgerRun => ({
+      ...shared,
+      conversation,
+      model,
+      ...totals,
+      hostKey: onHost(model),
+    })),
+    ...dropped.map(([model, totals]): LedgerRun => ({
+      ...shared,
+      conversation: `stopped:${conversation}`,
+      model,
+      ...totals,
+      hostKey: true,
+    })),
+  ]);
   for (const alert of alertsCrossed(booked, caps, {
     month,
     email: person,
@@ -284,4 +324,5 @@ export async function recordRun(spending: Spending | undefined, ended: Ended): P
   })) {
     spending.onAlert?.(alert);
   }
+  return rows;
 }

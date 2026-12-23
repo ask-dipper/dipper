@@ -230,6 +230,11 @@ export interface AgentSetup extends CommonSetup {
   readonly ledger?: UsageLedger;
   /** The host's limit for their own AI keys, in US dollars a month. Left out, there is none. */
   readonly hostLimitUsd?: number | undefined;
+  /**
+   * The workspace's limit from when Dipper last ran on the host's key, read each time, while it still
+   * holds for that key. Left out, there is none.
+   */
+  readonly heldLimitUsd?: (() => Promise<number | undefined>) | undefined;
 }
 
 type Setup =
@@ -436,6 +441,7 @@ function spendingOf(
     now,
     onAlert: setup.onAlert,
     hostLimitUsd: setup.hostLimitUsd,
+    heldLimitUsd: setup.heldLimitUsd,
     onHostKey: hostKeys?.on,
     mayRaise: async (email) => {
       const person = await setup.contextOf(email);

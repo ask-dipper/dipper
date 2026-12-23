@@ -1,5 +1,7 @@
 // The host's AI keys and the host's limit (concept/models-and-usage.md#caps): what an admin can and
 // can't do while Dipper runs on a key in the server's environment, which only its host changes.
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import type { AiCatalog } from "../ai/ai-catalog.ts";
 import type { Context } from "../command.ts";
@@ -211,6 +213,71 @@ describe("going back to the host's key after the workspace's limit was raised of
     await limit(500);
     expect(await run("ai.key.remove", OF_OPENAI)).toMatchObject({ ok: true });
   });
+});
+
+describe("a limit held from the host's key", () => {
+  const LUNA = { model: "openai/gpt-6-luna" };
+  const USED_UP = failed("conflict", limitMessage("host"));
+  const OFF_HOST = `ai_providers:
+  mine: { api: openai-completions, base_url: "https://ai.acme.com/v1", keyless: true, models: [{ id: large, price: { input: 0, output: 0 } }] }
+`;
+  const mine = { regular: { model: "mine/large" }, fast: { model: "mine/large" } };
+
+  /** Dipper moved off the host's key, with its limit then cleared. */
+  async function moved(server: Parameters<typeof aiAdmin>[1] = SERVER, config = CONFIG) {
+    const found = await admin(server, config + OFF_HOST);
+    expect(await found.run("ai.models.set", mine)).toMatchObject({ ok: true });
+    expect(await found.limit(null)).toMatchObject({ ok: true });
+    return found;
+  }
+
+  it("still stops what runs on that key, whatever models Dipper has now", async () => {
+    const { run, spent, ownKey } = await moved();
+    await spent(49, true);
+    expect(await run("ai.model.test", LUNA)).toMatchObject({ result: { ok: true } });
+    await spent(1, false);
+    expect(await run("ai.model.test", LUNA)).toEqual(USED_UP);
+    await ownKey();
+    expect(await run("ai.model.test", LUNA)).toMatchObject({ result: { ok: true } });
+  });
+
+  it.each([
+    ["the host said what they pay for", { ...SERVER, aiHostLimit: "none" as const }, CONFIG],
+    ["Dipper runs in local development", { ...SERVER, aiLocal: true as const }, CONFIG],
+    ["there was no limit to hold", SERVER, CONFIG.replace("ceiling: 50, ", "")],
+  ])("stops nothing when %s", async (_why, server, config) => {
+    const { run, spent } = await moved(server, config);
+    await spent(500, true);
+    expect(await run("ai.model.test", LUNA)).toMatchObject({ result: { ok: true } });
+  });
+
+  it("is held for a provider only the server's settings reach, such as Google's", async () => {
+    const google = CONFIG.replace("openai/gpt-6.2-sol", "google/gemini-9, fast: google/gemini-9");
+    const { run, spent, context } = await moved({}, google);
+    expect(await context.aiKeys?.heldLimit.read()).toBe(50);
+    await spent(50, true);
+    expect(await run("ai.model.test", { model: "google/gemini-9" })).toEqual(USED_UP);
+  });
+
+  it.each([["garbage"], ['{"usd":"x"}'], ['{"usd":-1}'], [""]])(
+    "lets nothing on that key when its file reads %j",
+    async (text) => {
+      const { run, limit, ownKey, dataDir, context } = await admin();
+      await ownKey();
+      await limit(9000);
+      await writeFile(join(dataDir, "ai-keys", "_workspace-limit.json"), text);
+      expect(await run("ai.key.remove", { provider: "openai" })).toEqual(
+        failed(
+          "conflict",
+          "This puts Dipper back on your host's AI key, but it can't read what the workspace limit was there. Ask your host to check Dipper's data folder, or keep your own key.",
+        ),
+      );
+      expect(await context.aiKeys?.status("openai", OPENAI)).toMatchObject({ source: "saved" });
+      const { run: other, dataDir: folder } = await moved();
+      await writeFile(join(folder, "ai-keys", "_workspace-limit.json"), text);
+      expect(await other("ai.model.test", LUNA)).toEqual(USED_UP);
+    },
+  );
 });
 
 it("says which saved key has the host's behind it", async () => {

@@ -83,7 +83,11 @@ async function ask(
   signal?: AbortSignal,
 ): Promise<AiTrial> {
   const timeout = AbortSignal.timeout(TRIAL_MS);
-  const { value: reply, hostKey } = await during(async () =>
+  const {
+    value: reply,
+    hostKey,
+    refused,
+  } = await during(async () =>
     models.completeSimple(
       model,
       { messages: [{ role: "user", content: "Reply with the word OK.", timestamp: Date.now() }] },
@@ -100,9 +104,10 @@ async function ask(
   if (reply.stopReason === "stop" || reply.stopReason === "length") {
     return { ok: true, usage, hostKey };
   }
-  const problem = timeout.aborted
-    ? "The model didn't answer in 30 seconds."
-    : reasonFor(reply.errorMessage);
+  // Dipper itself may refuse the host's key, as a chat still running can use up its limit.
+  const problem =
+    refused ??
+    (timeout.aborted ? "The model didn't answer in 30 seconds." : reasonFor(reply.errorMessage));
   return {
     ok: false,
     problem,

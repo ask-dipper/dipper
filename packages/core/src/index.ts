@@ -44,7 +44,7 @@ export { contextFor, isTimeZone, pagesUrlOf, readClientConfig } from "./context.
 export { pricedByDipper, type AiCatalog, type AiTrial } from "./ai/ai-catalog.ts";
 export { aiKeysOf, TYPESAFE_ORIGIN, type AiKeys } from "./ai/keys.ts";
 export { aiHostOf, hostLimitUsd } from "./ai/host.ts";
-export { mayRaiseWorkspace, needsOwnKey } from "./ai/host-key.ts";
+export { heldLimitUsd, mayRaiseWorkspace, needsOwnKey } from "./ai/host-key.ts";
 export { guardedFetch } from "./ai/guarded-fetch.ts";
 export { AI_PRESETS, RESERVED_PROVIDERS } from "./ai/presets.ts";
 export { resolveProviders, type ResolvedProvider } from "./ai/providers.ts";
@@ -191,8 +191,10 @@ export { Day } from "./dates/calendar.ts";
 export type { Caps } from "./command.ts";
 export {
   alertsCrossed,
+  hostKeysUsedUp,
   limitCheck,
   limitMessage,
+  type HostKeyLimits,
   type LimitReached,
   type UsageAlert,
 } from "./usage/caps.ts";
