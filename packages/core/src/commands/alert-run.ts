@@ -21,9 +21,12 @@ async function unsent(context: Context, { run, message }: AlertRunNow): Promise<
     return null;
   }
   const { email } = await scheduleOf(context).status();
-  return email
-    ? "The email couldn't be sent. The alert tries again the next time it is true."
-    : "This Dipper has no email set up, so nothing was sent. stack.config names the settings.";
+  if (!email) {
+    return "This Dipper has no email set up, so nothing was sent. stack.config names the settings.";
+  }
+  // Only a true check is told again: a message that it cleared or failed goes out once or never.
+  const again = run?.outcome === "true" ? " The alert tries again the next time it is true." : "";
+  return `The email couldn't be sent.${again}`;
 }
 
 /** The run as the person may see it: only its owner sees what the check read. */

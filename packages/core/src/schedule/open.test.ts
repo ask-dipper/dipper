@@ -289,6 +289,26 @@ describe("alert.run", () => {
     });
   });
 
+  it("promises another try only for a true check, the one message Dipper sends again", async () => {
+    await stores.alerts.create({ ...LOW, options: { notifyWhenClear: true } });
+    ordersAre(3);
+    ordersAre(50);
+    const mail = async () => Promise.reject(new Error("Postmark refused it"));
+    const [fired, cleared] = [
+      await run("sam@acme.com", { mail }),
+      await run("sam@acme.com", { mail }),
+    ];
+    expect(fired).toMatchObject({
+      result: {
+        ran: { outcome: "true", sent: false },
+        problem: "The email couldn't be sent. The alert tries again the next time it is true.",
+      },
+    });
+    expect(cleared).toMatchObject({
+      result: { ran: { outcome: "false", sent: false }, problem: "The email couldn't be sent." },
+    });
+  });
+
   it("refuses where the stack sends email and this process can't", async () => {
     await stores.alerts.create(LOW);
     const email = { postmarkToken: "token", from: "Dipper <sign-in@example.com>" };
