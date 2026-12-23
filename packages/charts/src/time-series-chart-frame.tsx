@@ -4,7 +4,14 @@ import { ParentSize } from "@visx/responsive";
 import type { Transition } from "motion/react";
 import { type ComponentType, type CSSProperties, type ReactNode, useRef } from "react";
 import { twMerge } from "tailwind-merge";
-import { useMargin, type LineConfig, type Margin } from "./chart-context.tsx";
+import {
+  type ChartContextValue,
+  type LineConfig,
+  type Margin,
+  type TooltipState,
+  useMargin,
+} from "./chart-context.tsx";
+import type { ChartReveal } from "./use-chart-reveal.ts";
 import type { XKind } from "./x-model.ts";
 
 export interface TimeSeriesChartProps {
@@ -49,6 +56,31 @@ export interface TimeSeriesChartInnerProps {
   readonly enterTransition?: Transition | undefined;
   readonly children: ReactNode;
   readonly containerRef: React.RefObject<HTMLDivElement | null>;
+}
+
+/** The context of a chart with a time or number x, for its marks, axes, and tooltip. */
+export function buildPlotContext(
+  props: TimeSeriesChartInnerProps & { readonly lines: LineConfig[] },
+  scales: Pick<ChartContextValue, "x" | "yScale" | "yScales" | "xLabels">,
+  interaction: TooltipState,
+  reveal: ChartReveal,
+): ChartContextValue {
+  const { width, height, data, margin, animationDuration, lines } = props;
+  return {
+    ...scales,
+    ...interaction,
+    ...reveal,
+    data,
+    width,
+    height,
+    innerWidth: width - margin.left - margin.right,
+    innerHeight: height - margin.top - margin.bottom,
+    margin,
+    containerRef: props.containerRef,
+    lines,
+    animationDuration,
+    enterTransition: props.enterTransition,
+  };
 }
 
 export function TimeSeriesChartFrame({
