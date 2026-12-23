@@ -85,6 +85,18 @@ it("puts a limit back, and says why, when it isn't saved", async () => {
   expect(await usedBy("Reads of Klaviyo")).toBe("Always allow");
 });
 
+it("shows what the server says after a save, even when someone else changed it back", async () => {
+  // Saved, and changed back before the list is read again, so the answer equals the first one.
+  const setMcpLimit = vi.fn<Api["setMcpLimit"]>(async () => Promise.resolve());
+  show("mcp-servers", { setMcpLimit });
+  await press("Tools of Klaviyo");
+  await set("Changes of Klaviyo", "Never allow");
+  await waitFor(async () => {
+    expect(setMcpLimit).toHaveBeenCalledTimes(1);
+    expect(await usedBy("Changes of Klaviyo")).toBe("Ask first");
+  });
+});
+
 it("saves quick changes one at a time, and shows them all", async () => {
   const waiting: (() => void)[] = [];
   const setMcpLimit = vi.fn(
@@ -109,8 +121,9 @@ it("saves quick changes one at a time, and shows them all", async () => {
 });
 
 it("gives one tool its own setting, and puts it back to its group's", async () => {
-  const setMcpLimit = vi.fn<Api["setMcpLimit"]>(async () => Promise.resolve());
-  show("mcp-servers", { setMcpLimit });
+  const api = mcpApi();
+  const setMcpLimit = vi.fn(api.setMcpLimit);
+  show("mcp-servers", { ...api, setMcpLimit });
   await press("Tools of Gorgias");
   await press("Changes: 4 tools");
   expect(await usedBy("add_tag")).toBe("Ask first");

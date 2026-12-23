@@ -4,6 +4,7 @@ import {
   changedUses,
   type McpPage,
   type McpServerList,
+  type McpServerView,
   type McpUses,
   type McpChoiceChange,
 } from "@dipper/core/browser";
@@ -18,24 +19,32 @@ export interface McpServers {
   readonly load: Load<McpServerList>;
   /** Reads the list again, quietly, after a change. */
   readonly reload: () => void;
+  /** Changes one server on screen to what was just saved, before the list is read again. */
+  readonly patch: PatchServer;
 }
+
+export type PatchServer = (id: string, edit: (server: McpServerView) => McpServerView) => void;
 
 export function useMcpServers(api: McpApi): McpServers {
   const [changes, setChanges] = useState(0);
   const load = useLoad(
     useCallback(async () => api.listMcpServers(), [api]),
-    // Edits made here go once a fresh answer comes, even one equal to the last.
-    { again: changes, keepEqual: false },
+    { again: changes },
   );
+  const { change } = load;
   const reload = useCallback(() => {
     setChanges((count) => count + 1);
   }, []);
-  return { load, reload };
-}
-
-interface Edit {
-  readonly change: McpChoiceChange;
-  readonly saved: boolean;
+  const patch = useCallback<PatchServer>(
+    (id, edit) => {
+      change((list) => ({
+        ...list,
+        servers: list.servers.map((server) => (server.id === id ? edit(server) : server)),
+      }));
+    },
+    [change],
+  );
+  return { load, reload, patch };
 }
 
 export interface EditedUses {
@@ -46,43 +55,40 @@ export interface EditedUses {
   readonly change: (change: McpChoiceChange) => void;
 }
 
+interface Saving {
+  readonly save: (change: McpChoiceChange) => Promise<void>;
+  /** Puts a saved change into the list on screen. */
+  readonly onSaved: (change: McpChoiceChange) => void;
+  /** Reads the list again, whether or not the change was saved. */
+  readonly onSettled: () => void;
+}
+
 /**
  * Settings that change on screen at once and are saved behind it, one at a time, since each save
  * writes them all. A change that fails goes back.
  */
-export function useEditedUses(
-  from: McpUses,
-  save: (change: McpChoiceChange) => Promise<void>,
-  onSettled: () => void,
-): EditedUses {
-  const [seen, setSeen] = useState(from);
-  const [edits, setEdits] = useState<readonly Edit[]>([]);
+export function useEditedUses(from: McpUses, { save, onSaved, onSettled }: Saving): EditedUses {
+  const [edits, setEdits] = useState<readonly McpChoiceChange[]>([]);
   const [problem, setProblem] = useState<string>();
   const last = useRef(Promise.resolve());
-  if (seen !== from) {
-    // A fresh list already holds what was saved.
-    setSeen(from);
-    setEdits(edits.filter(({ saved }) => !saved));
-  }
-  const send = async (edit: Edit): Promise<void> => {
+  const send = async (edit: McpChoiceChange): Promise<void> => {
     try {
-      await save(edit.change);
-      setEdits((now) => now.map((each) => (each === edit ? { ...each, saved: true } : each)));
+      await save(edit);
+      onSaved(edit);
     } catch (error) {
-      setEdits((now) => now.filter((each) => each !== edit));
       setProblem(errorMessage(error));
     }
+    setEdits((now) => now.filter((each) => each !== edit));
     // After a failure too: a limit may have changed elsewhere, or the save may have worked.
     onSettled();
   };
   return {
-    uses: edits.reduce((uses, { change }) => changedUses(uses, change), from),
+    uses: edits.reduce(changedUses, from),
     problem,
     change: (change) => {
-      const edit: Edit = { change, saved: false };
       setProblem(undefined);
-      setEdits((now) => [...now, edit]);
-      last.current = last.current.then(async () => send(edit));
+      setEdits((now) => [...now, change]);
+      last.current = last.current.then(async () => send(change));
     },
   };
 }

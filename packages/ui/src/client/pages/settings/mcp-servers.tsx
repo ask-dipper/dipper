@@ -1,6 +1,6 @@
 // MCP servers, where developers and admins add the outside servers the chat can use, save their
 // keys, and set what their tools may do for everyone (concept/mcp-servers.md).
-import { listed, type McpServerList, type McpServerView } from "@dipper/core/browser";
+import { changedUses, listed, type McpServerList, type McpServerView } from "@dipper/core/browser";
 import { KeyRoundIcon, PencilLineIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -11,7 +11,7 @@ import { useClock, type Clock } from "../../data/clock.ts";
 import { dayOf } from "../../data/when.ts";
 import { Link } from "../../navigation/router.tsx";
 import { Loaded } from "../../states/loaded.tsx";
-import { useEditedUses, useMcpServers, type McpApi } from "./mcp-changes.ts";
+import { useEditedUses, useMcpServers, type McpApi, type PatchServer } from "./mcp-changes.ts";
 import { AddServer, EditServer } from "./mcp-server-form.tsx";
 import { McpServerRow, Unreachable } from "./mcp-server-row.tsx";
 import { SaveSecret, secretName } from "./mcp-secret.tsx";
@@ -27,7 +27,7 @@ type Open =
     };
 
 export function McpServersSection({ api }: { readonly api: McpApi }): ReactNode {
-  const { load, reload } = useMcpServers(api);
+  const { load, reload, patch } = useMcpServers(api);
   const clock = useClock(api);
   const [open, setOpen] = useState<Open>();
   const adding = useRef<HTMLButtonElement>(null);
@@ -63,7 +63,14 @@ export function McpServersSection({ api }: { readonly api: McpApi }): ReactNode 
         <Loaded load={load}>
           {(list) => (
             <>
-              <Servers list={list} api={api} clock={clock} onOpen={setOpen} onChanged={reload} />
+              <Servers
+                list={list}
+                api={api}
+                clock={clock}
+                onOpen={setOpen}
+                onChanged={reload}
+                patch={patch}
+              />
               <Dialogs
                 open={open}
                 list={list}
@@ -86,6 +93,7 @@ interface ServersProps {
   readonly clock: Clock | undefined;
   readonly onOpen: (open: Open | undefined) => void;
   readonly onChanged: () => void;
+  readonly patch: PatchServer;
 }
 
 function Servers({ list: { servers }, ...props }: ServersProps): ReactNode {
@@ -160,13 +168,16 @@ function WorkspaceServer({
   clock,
   onOpen,
   onChanged,
+  patch,
 }: Omit<ServersProps, "list"> & { readonly server: McpServerView }): ReactNode {
   const back = useRef<HTMLButtonElement>(null);
-  const edited = useEditedUses(
-    server.limits,
-    async (change) => api.setMcpLimit(server.id, change),
-    onChanged,
-  );
+  const edited = useEditedUses(server.limits, {
+    save: async (change) => api.setMcpLimit(server.id, change),
+    onSaved: (change) => {
+      patch(server.id, (now) => ({ ...now, limits: changedUses(now.limits, change) }));
+    },
+    onSettled: onChanged,
+  });
   const missing = missingFrom(server);
   const { kind, label } = missing;
   return (

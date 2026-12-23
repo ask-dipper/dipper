@@ -1,6 +1,6 @@
 // MCP sign-ins, where everyone signs in to the workspace's MCP servers as themselves and may
 // tighten what the servers' tools do in their own chats and routines (concept/mcp-servers.md).
-import type { McpServerView } from "@dipper/core/browser";
+import { changedUses, type McpServerView } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { useAction } from "../../data/action.ts";
@@ -8,12 +8,12 @@ import { useClock, type Clock } from "../../data/clock.ts";
 import { dayOf } from "../../data/when.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { Problem } from "../../states/problem.tsx";
-import { useEditedUses, useMcpServers, type McpApi } from "./mcp-changes.ts";
+import { useEditedUses, useMcpServers, type McpApi, type PatchServer } from "./mcp-changes.ts";
 import { McpServerRow, SignInButton, Unreachable } from "./mcp-server-row.tsx";
 import { PanelHeader, Section } from "./parts.tsx";
 
 export function McpSignInsSection({ api }: { readonly api: McpApi }): ReactNode {
-  const { load, reload } = useMcpServers(api);
+  const { load, reload, patch } = useMcpServers(api);
   const clock = useClock(api);
   return (
     <div className="flex flex-col gap-5">
@@ -39,6 +39,7 @@ export function McpSignInsSection({ api }: { readonly api: McpApi }): ReactNode 
                       api={api}
                       clock={clock}
                       onChanged={reload}
+                      patch={patch}
                     />
                   ))}
                 </ul>
@@ -75,18 +76,22 @@ function OwnServer({
   api,
   clock,
   onChanged,
+  patch,
 }: {
   readonly server: McpServerView;
   readonly api: McpApi;
   readonly clock: Clock | undefined;
   readonly onChanged: () => void;
+  readonly patch: PatchServer;
 }): ReactNode {
   const { state } = server.status;
-  const edited = useEditedUses(
-    server.mine,
-    async (change) => api.setMcpChoice(server.id, change),
-    onChanged,
-  );
+  const edited = useEditedUses(server.mine, {
+    save: async (change) => api.setMcpChoice(server.id, change),
+    onSaved: (change) => {
+      patch(server.id, (now) => ({ ...now, mine: changedUses(now.mine, change) }));
+    },
+    onSettled: onChanged,
+  });
   const signedIn = server.signIn === "person" && state === "ready";
   return (
     <McpServerRow
