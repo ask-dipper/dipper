@@ -3,6 +3,7 @@ import {
   contextFor,
   readClientConfig,
   type Capture,
+  type Caps,
   type Context,
   type IssueFiler,
 } from "@dipper/core";
@@ -23,7 +24,9 @@ export interface TestAgent {
   readonly faux: FauxProviderHandle;
 }
 
-export interface TestAgentOptions {
+export interface TestAgentOptions extends Pick<AgentSetup, "ledger" | "onError"> {
+  /** The client's monthly amounts, in place of the repo's. */
+  readonly caps?: Caps;
   readonly repoDir: string;
   readonly apiUrl: string;
   /** A synthetic stack can use the same Cube connection as the web commands. */
@@ -64,6 +67,8 @@ export async function testAgent({
   onCommand,
   judge,
   captureContext,
+  caps,
+  ...setup
 }: TestAgentOptions): Promise<TestAgent> {
   const faux = fauxProvider({
     ...(tokensPerSecond === undefined ? {} : { tokensPerSecond }),
@@ -73,7 +78,9 @@ export async function testAgent({
   const models = createModels();
   models.setProvider(faux.provider);
   const config = { repoDir, cube, ...(dataDir === undefined ? {} : { dataDir }) };
+  const monthly = caps === undefined ? {} : { caps };
   const agent = await startAgent({
+    ...setup,
     storage: file === undefined ? new MemoryStorage() : await openNodeSqliteStorage(file),
     models,
     model: "faux/faux-1",
@@ -82,10 +89,11 @@ export async function testAgent({
       captureContext ??
       (async (email) => ({
         ...(await contextFor(config, email, { name: "chat" })),
+        ...monthly,
         ...(issues === undefined ? {} : { issues }),
         ...(capture === undefined ? {} : { capture, webUrl: "http://127.0.0.1:5173" }),
       })),
-    clientOf: async () => readClientConfig(repoDir),
+    clientOf: async () => ({ ...(await readClientConfig(repoDir)), ...monthly }),
     // 9 a.m. in New York.
     now: () => new Date("2026-11-18T14:00:00.000Z"),
     onCommand,

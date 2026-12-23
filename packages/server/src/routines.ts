@@ -1,12 +1,13 @@
 // Runs routines on their schedules (concept/routines.md#schedule-and-guardrails).
+import type { Agent } from "@dipper/agent";
 import {
   ownerContext,
   readClientConfig,
   runDueRoutines,
   type Config,
-  type RoutineRunner,
   type Stores,
 } from "@dipper/core";
+import { whileOn } from "./agent-ports.ts";
 import { startMinuteSchedule } from "./schedule.ts";
 import { reportError } from "./telemetry/log.ts";
 
@@ -19,17 +20,17 @@ const STOP_WAIT_MS = 5_000;
 export function startRoutines(
   config: Config,
   stores: Stores,
-  runner: RoutineRunner,
+  agent: Pick<Agent, "refresh" | "available" | "routineRunner">,
 ): () => Promise<void> {
   const failed = "routine_scheduler_failed";
   const inFlight = new Map<string, Promise<void>>();
   const shutdown = new AbortController();
   const stop = startMinuteSchedule(
-    async () =>
+    whileOn(agent, async () =>
       runDueRoutines(
         {
           store: stores.routines,
-          runner,
+          runner: agent.routineRunner,
           settings: async () => {
             const { timezone } = await readClientConfig(config.repoDir);
             return { timezone };
@@ -43,6 +44,7 @@ export function startRoutines(
         },
         inFlight,
       ),
+    ),
     { alive: "routine_scheduler_ran", failed },
     config.client,
   );

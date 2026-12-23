@@ -49,6 +49,9 @@ function inWords(snake: string, everyWord = false): string {
 /** A connector's name for people, from the name Pipelines' contract gives it: "Google Sheets". */
 export const connectorTitle = (connector: string): string => inWords(connector, true);
 
+/** A setting's name for people, such as "API token" for api_token. */
+export const settingTitle = (setting: string): string => inWords(setting);
+
 /** A load's name for people, from its Dagster job's name. */
 export function loadTitle(job: string): string {
   const subject = subjectOf(job);

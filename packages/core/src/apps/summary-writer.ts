@@ -10,6 +10,11 @@ export interface SummaryWriter {
     readonly data: string;
     /** JPEG screenshots as raw base64. */
     readonly images: readonly string[];
-  }): Promise<{ text: string; usage: LedgerTotals }>;
+  }): Promise<{
+    readonly text: string;
+    readonly usage: LedgerTotals;
+    /** Whether the request went out on the host's key. */
+    readonly hostKey: boolean;
+  }>;
   alert?(event: UsageAlert): void;
 }

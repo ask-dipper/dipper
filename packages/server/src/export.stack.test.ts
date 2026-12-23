@@ -151,6 +151,7 @@ it("summarizes Acme's chart in a private draft with real rows and a Chromium cap
             cacheReadTokens: 0,
             cacheWriteTokens: 0,
           },
+          hostKey: false,
         });
       },
     };

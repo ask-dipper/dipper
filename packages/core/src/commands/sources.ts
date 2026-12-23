@@ -15,7 +15,7 @@ import {
 } from "../sources/client-yaml.ts";
 import { hostsOf, keyStatus } from "../sources/keys.ts";
 import { readLibrary, unknownSource, type Preset } from "../sources/library.ts";
-import { findPresetOrPipe } from "../pipes/keys.ts";
+import { findKeyed, findPresetOrPipe } from "../pipes/keys.ts";
 import { placementOf, type Placement } from "../sources/placement.ts";
 import { addSchedule } from "../sources/schedule.ts";
 import { AddedSchedule, AddedSource, Connection, KeyForm, SourceList } from "../sources/schemas.ts";
@@ -105,24 +105,26 @@ async function placementFor(
   context: Context,
   source: string,
   connection: string | undefined,
+  find = findPresetOrPipe,
 ): Promise<{ placement: Placement; all: Preset[] }> {
   const all = await readLibrary(sourcesOf(context));
-  const preset = (await findPresetOrPipe(context, all, source)) ?? unknownSource(all, source);
+  const preset = (await find(context, all, source)) ?? unknownSource(all, source);
   return { placement: placementOf(preset, connection), all };
 }
 
 export const sourceKeyForm = defineCommand({
   name: "source.key.form",
   description:
-    "Shows the person a form for a source's key, for developers. The form names the hosts the key goes to, and what they enter goes straight to Pipelines' settings folder: never to you, the chat, or Dipper's storage. Returns the form's fields and whether a key is set, never a key.",
+    "Shows the person a form for a source's key, for developers and admins. The form names the hosts the key goes to, and what they enter goes straight to Pipelines' settings folder: never to you, the chat, or Dipper's storage. Returns the form's fields and whether a key is set, never a key.",
   guidance:
     "Use to get a source's key: never ask for a key, token, or password in the chat. The person fills in the form themselves.",
   input: NamedSource,
   output: KeyForm,
   effects: "read",
   ...FOR_DEVELOPERS,
+  orAdmin: true,
   run: async ({ source, connection }, context) => {
-    const { placement, all } = await placementFor(context, source, connection);
+    const { placement, all } = await placementFor(context, source, connection, findKeyed);
     const { form } = placement.preset;
     if (form === undefined) {
       throw new CommandError(

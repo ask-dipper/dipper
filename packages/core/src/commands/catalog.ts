@@ -92,7 +92,8 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
   }),
   ...cliTask("access", {
     access: "Read people, roles, and groups.",
-    usage: "Read this month's AI model spend against the client's caps.",
+    ai: "Read and choose the AI models the workspace uses, and manage their providers.",
+    usage: "Read this month's AI model spend, and set where it stops.",
     feedback: "File an issue with the Dipper team about a problem in Dipper.",
   }),
   ...cliTask("guide", {

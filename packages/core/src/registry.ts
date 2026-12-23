@@ -26,6 +26,13 @@ import {
   routineRuns,
   routineUpdate,
 } from "./commands/routines.ts";
+import { aiModelList, aiModelsSet, aiModelTest, aiSettingsGet } from "./commands/ai.ts";
+import {
+  aiKeyRemove,
+  aiKeySet,
+  aiProviderRemove,
+  aiProviderSave,
+} from "./commands/ai-providers.ts";
 import { answerChart } from "./commands/answer-chart.ts";
 import { answerShow } from "./commands/answer.ts";
 import { appAddAnswer } from "./commands/answer-add.ts";
@@ -140,7 +147,7 @@ import {
 } from "./commands/mcp-sign-in.ts";
 import { mcpCall, mcpToolFind, mcpToolGet, mcpToolList } from "./commands/mcp-tools.ts";
 import { tokenCreate, tokenList, tokenRevoke } from "./commands/tokens.ts";
-import { usageStatus } from "./commands/usage.ts";
+import { usageLimitsSet, usageStatus } from "./commands/usage.ts";
 import { viewScreenshot } from "./commands/screenshot.ts";
 import { viewOpen, viewSet } from "./commands/view.ts";
 import { webRead } from "./commands/web.ts";
@@ -165,7 +172,7 @@ import { loadList, loadSchedule, loadStart } from "./commands/loads.ts";
 import { sourceDataRemove } from "./commands/source-data-remove.ts";
 import { sourceDeclare } from "./commands/source-declare.ts";
 import { sourceDeclared } from "./commands/source-declared.ts";
-import { sourceKeyRemove, sourceKeySet } from "./commands/source-keys.ts";
+import { sourceKeyList, sourceKeyRemove, sourceKeySet } from "./commands/source-keys.ts";
 import {
   sourcePipeDiagnose,
   sourcePipeDiagnoseGet,
@@ -392,6 +399,7 @@ export const commands: readonly Command[] = [
   sourceRawLook,
   sourceDeclare,
   sourceDeclared,
+  sourceKeyList,
   sourceKeyForm,
   sourceKeySet,
   sourceKeyRemove,
@@ -414,6 +422,15 @@ export const commands: readonly Command[] = [
   sourcePipeDiagnoseGet,
   sourcePipeRemove,
   usageStatus,
+  usageLimitsSet,
+  aiSettingsGet,
+  aiModelList,
+  aiModelsSet,
+  aiModelTest,
+  aiKeySet,
+  aiKeyRemove,
+  aiProviderSave,
+  aiProviderRemove,
   viewOpen,
   viewScreenshot,
   viewSet,

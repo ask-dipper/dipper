@@ -3,6 +3,22 @@
 // no line here. dependency-cruiser.config.js enforces the Node-free boundary.
 export * from "@dipper/contracts";
 export { DynamicSummaryResult } from "./apps/summary-result.ts";
+export {
+  AiApi,
+  AiKeySaved,
+  AiModelList,
+  AiModelTested,
+  AiSettings,
+  TYPESAFE,
+  type AiChosenModel,
+  type AiKeyStatus,
+  type AiModel,
+  type AiModelDetails,
+  type AiModelsInput,
+  type AiProvider,
+  type AiProviderInput,
+  type AiRole,
+} from "./ai/schemas.ts";
 export { CommandEnvelope } from "./command-envelope.ts";
 export { Audience, audienceText } from "./library/share-schema.ts";
 export { searchDocs } from "./guide/search.ts";
@@ -170,7 +186,7 @@ export { COMPARISONS, presetSql, type Comparison } from "./alerts/preset.ts";
 export { clockTime } from "./schedule/clock.ts";
 export { loadScheduleInWords } from "./schedule/load-words.ts";
 export { RecentApp } from "./usage/events.ts";
-export { UsageStatus } from "./usage/status.ts";
+export { UsageStatus, type UsageLimitsInput } from "./usage/status.ts";
 export { PipelinesVersion, StackInfo, ToolkitRelease } from "./toolkit/schema.ts";
 export { Rated, Rating } from "./feedback/feedback.ts";
 export {
@@ -223,7 +239,15 @@ export { CleanedTables } from "./sources/tables-result.ts";
 export { RawTables, type RawTable } from "./sources/raw-result.ts";
 export { LONGEST_TEXT } from "./warehouse/sample-rows.ts";
 export { KeptPipeDraft } from "./pipes/schema.ts";
-export { AddedSchedule, KeyForm, KeySet, KeyStatus, publicHostField } from "./sources/schemas.ts";
+export {
+  AddedSchedule,
+  KeyForm,
+  KeySet,
+  KeyStatus,
+  publicHostField,
+  type SourceKey,
+  SourceKeyList,
+} from "./sources/schemas.ts";
 export {
   ACCENTS,
   AccentSet,

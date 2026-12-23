@@ -49,7 +49,7 @@ describe("access.get", () => {
 
   it("refuses a viewer, who changes no app's settings", async () => {
     expect(await accessAs("sam@acme.com")).toEqual(
-      failed("forbidden", "access.get needs the editor role or higher, an admin."),
+      failed("forbidden", "access.get needs the editor role or higher, or an admin."),
     );
   });
 });

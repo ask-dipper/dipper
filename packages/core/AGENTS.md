@@ -22,6 +22,11 @@ rules apply here too.
 - `home/offers.ts` is the catalog behind Home's list of things to do. A pull request that adds
   something people would want to try adds a dated thing to it, by the steps written on
   `HOME_THINGS` there.
+- `ai/` holds the AI providers and models an admin sets: `presets.ts` (the providers Dipper comes
+  with), `settings-file.ts` (what `dipper.config.yaml` says of them), `keys.ts` (keys at rest),
+  `catalog.ts` (a provider's own list of models), and `guarded-fetch.ts`, which every request to an
+  address an admin can set goes through. `usage/` counts spend and checks the limits.
+  `client-config.ts` edits `dipper.config.yaml` and refuses a change that wouldn't load.
 - `loads/` defines the load, history, and drop ports. `dagster/` holds the run and Dagster read
   ports alongside their adapters.
 - `chat/` holds attachments, mentions, and text shared with the agent. `feedback/` holds ratings,

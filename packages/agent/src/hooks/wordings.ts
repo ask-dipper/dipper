@@ -27,6 +27,8 @@ import {
 import { ALLOW, CREATE_AND_TEST, CREATE_ONLY } from "../conversations/permission-choices.ts";
 import { writeTarget } from "../conversations/write-input.ts";
 import { batchQuestion, type Worded, type Wording } from "./approval.ts";
+import { modelsWording } from "./ai-wording.ts";
+import { limitsWording } from "./limits-wording.ts";
 import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
 import { MCP_WORDINGS } from "./mcp-wording.ts";
 
@@ -141,6 +143,8 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
   ...Object.entries(ACCESS_WORDINGS),
   ...Object.entries(MCP_WORDINGS),
   ["home.set", homeWording],
+  ["usage.limits.set", limitsWording],
+  ["ai.models.set", modelsWording],
   ["app.workbook.create", createWorkbookWording],
   ["app.workbook.edit", editWorkbookWording],
   ["app.workbook.refresh", refreshWorkbookWording],

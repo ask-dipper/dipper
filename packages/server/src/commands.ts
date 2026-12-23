@@ -19,13 +19,13 @@ import {
   type Envelope,
   type RenderScope,
   type McpServers,
-  type RoutineRunner,
   type Stores,
   type Surface,
 } from "@dipper/core";
 import { codeTools } from "./code-tools.ts";
 import { Value } from "typebox/value";
 import { Router, type NextFunction, type Request, type Response } from "express";
+import type { AgentPorts } from "./agent-ports.ts";
 import { isInteractive, refuseNobody, type RequestPerson } from "./person.ts";
 import type { SignIn } from "./sign-in.ts";
 import { errorName, log } from "./telemetry/log.ts";
@@ -37,8 +37,9 @@ import { errorName, log } from "./telemetry/log.ts";
 async function contextOf(
   config: Config,
   person: RequestPerson,
-  { signIn, stores, mcp, routineRunner, summaryWriter, conversations }: Kept,
+  { signIn, stores, mcp, agent }: Kept,
 ) {
+  const { routineRunner, summaryWriter, conversations, aiCatalog } = await agent();
   const surface: Surface = { name: "web", via: person.via };
   const context = await contextFor(config, person.email, surface, {
     report: reportDraft,
@@ -47,6 +48,7 @@ async function contextOf(
     invites: signIn?.invites,
     mcp,
     routineRunner,
+    aiCatalog,
     code: codeTools,
   });
   if (!isInteractive(person)) {
@@ -71,16 +73,13 @@ export function reportDraft(error: unknown): void {
 
 /** What the server keeps between requests and hands to commands. */
 interface Kept {
-  readonly conversations?:
-    ((email: string) => Promise<readonly { id: string; createdAt: string }[]>) | undefined;
-  readonly summaryWriter?: Context["summaryWriter"];
+  /** What the chat's agent offers, as it is at each request. */
+  readonly agent: AgentPorts;
   readonly signIn: SignIn | undefined;
   /** Usage events, pins, alerts, and routines. */
   readonly stores: Stores;
   /** The MCP servers, which hold the sign-ins in progress. */
   readonly mcp: McpServers;
-  /** What triggers an immediate routine run from web commands, when chat is enabled. */
-  readonly routineRunner?: RoutineRunner | undefined;
 }
 
 type PersonHandler = (

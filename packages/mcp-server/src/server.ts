@@ -20,11 +20,12 @@ import { DIRECT_COMMANDS, registerTools, type McpPerson, type ContextResult } fr
 interface ServerSetup {
   readonly config: Config;
   readonly person: McpPerson | undefined;
-  readonly stores: Stores | undefined;
-  readonly report: ((error: unknown) => void) | undefined;
+  readonly stores?: Stores | undefined;
+  readonly report?: ((error: unknown) => void) | undefined;
   /** Reads the view's HTML. Left out, tools answer with no view. */
   readonly viewHtml?: () => Promise<string>;
   readonly capture?: Context["capture"] | undefined;
+  readonly aiCatalog?: Context["aiCatalog"] | undefined;
   readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
   readonly mcp?: Context["mcp"];
   readonly tokens?: Context["tokens"];
@@ -72,6 +73,7 @@ async function personContext({
   stores,
   report,
   capture,
+  aiCatalog,
   code,
   mcp,
   tokens,
@@ -86,6 +88,7 @@ async function personContext({
       report,
       stores,
       capture,
+      aiCatalog,
       code,
       mcp,
       tokens,

@@ -88,14 +88,21 @@ function withDefaultOpenAIModels(
   return models;
 }
 
+/** Opens pi-ai's models, and its own providers, which a workspace's keys and addresses go on. */
 export async function openModels(
   piAuthFile: string | undefined,
   installedOnly = false,
   observeOpenAI?: (transport: typeof globalThis.fetch) => typeof globalThis.fetch,
-): Promise<Models> {
-  if (piAuthFile === undefined) {
-    return withDefaultOpenAIModels(builtinModels(), observeOpenAI?.(globalThis.fetch));
-  }
+): Promise<{ readonly base: Models; readonly builtin: Models }> {
+  const builtin = withDefaultOpenAIModels(builtinModels(), observeOpenAI?.(globalThis.fetch));
+  return {
+    builtin,
+    base: piAuthFile === undefined ? builtin : await piLogin(piAuthFile, installedOnly),
+  };
+}
+
+/** The models a developer's own Pi login reaches. */
+async function piLogin(piAuthFile: string, installedOnly: boolean): Promise<Models> {
   // Hosted chat needs only the providers above. Keep the developer credential runtime local.
   const { ModelRuntime } = await import("@earendil-works/pi-coding-agent");
   if (installedOnly) {

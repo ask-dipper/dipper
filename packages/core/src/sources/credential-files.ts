@@ -1,7 +1,17 @@
 // The only credential bytes Dipper handles are the ones a person is saving. Status reads
 // the private note, never the settings file Pipelines uses.
 import { constants, type Stats } from "node:fs";
-import { chmod, lstat, mkdir, mkdtemp, open, rename, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  lstat,
+  mkdir,
+  mkdtemp,
+  open,
+  readdir,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { CommandError } from "../errors.ts";
 import { encryptSettings } from "./encrypt.ts";
@@ -44,9 +54,22 @@ async function regularFile(path: string): Promise<Stats | undefined> {
   return entry;
 }
 
+/** A settings file's name, never a path. */
+const FILE_NAME = /^[a-z][a-z0-9_]*\.json$/u;
+
+/** The settings files in the folder, by name, or none where there is no folder yet. */
+export async function credentialFiles(settingsDir: string): Promise<string[]> {
+  const entries = await readdir(resolve(settingsDir), { withFileTypes: true }).catch(
+    ifMissing(undefined),
+  );
+  return (entries ?? [])
+    .filter((entry) => entry.isFile() && FILE_NAME.test(entry.name))
+    .map(({ name }) => name);
+}
+
 /** Check both destinations before changing either. Neither the contract nor a link can redirect a note. */
 async function locations(settingsDir: string, file: string) {
-  if (!/^[a-z][a-z0-9_]*\.json$/u.test(file)) {
+  if (!FILE_NAME.test(file)) {
     throw new CommandError("invalid_file", "Expected a single source settings filename.");
   }
   const folder = resolve(settingsDir);

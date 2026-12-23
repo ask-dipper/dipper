@@ -1,10 +1,10 @@
+import type { Agent } from "@dipper/agent";
 import {
   ownerContext,
   readClientConfig,
   runDueSummaries,
   type Config,
   type Stores,
-  type SummaryWriter,
 } from "@dipper/core";
 import { startMinuteSchedule } from "./schedule.ts";
 import { reportError } from "./telemetry/log.ts";
@@ -13,11 +13,17 @@ import { reportError } from "./telemetry/log.ts";
 export function startSummaries(
   config: Config,
   stores: Stores,
-  summaryWriter: SummaryWriter,
+  agent: Pick<Agent, "refresh" | "summaryWriter">,
 ): () => Promise<void> {
   const failed = "summary_scheduler_failed";
   return startMinuteSchedule(
     async () => {
+      await agent.refresh();
+      const { summaryWriter } = agent;
+      // No model chosen, or its key is missing: nothing is due until an admin sets it.
+      if (summaryWriter === undefined) {
+        return 0;
+      }
       const { weekStart } = await readClientConfig(config.repoDir);
       return runDueSummaries({
         repoDir: config.repoDir,

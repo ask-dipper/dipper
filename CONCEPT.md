@@ -24,7 +24,7 @@ Principles:
 - Aim to make every data operation available in Dipper, without requiring clients to hand over control. Dipper changes the warehouse only by starting a named job the connected stack exposes, saying what to do and never how. What can't be undone requires the developer role, the person's confirmation, and a refusal while something still uses it ([data stack](concept/data-stack.md)).
 - Typed everywhere, parsed at every boundary: input from people, files, Cube results, dbt manifest, Dagster API, MCP.
 - One chat interface across every surface.
-- Clients choose which AI providers may handle their data. Within those limits, people should be able to bring their own AI connection without giving the workspace their credentials ([Personal AI proposal](concept/personal-ai.md)).
+- Clients choose which AI providers may handle their data, and can run Dipper on [keys of their own](concept/models-and-usage.md#providers-and-keys). Within those limits, people should be able to bring their own AI connection without giving the workspace their credentials ([Personal AI proposal](concept/personal-ai.md)).
 - No subagents.
 - Governed components.
 - Governed metrics. Results from statistics commands are labeled Analysis.
@@ -41,14 +41,14 @@ Principles:
 | Identity | Better Auth | Sign-in for the UI and OAuth for external MCP, with one set of roles and groups |
 | Agent | Pi Durable | Chat, drafts, multiplayer |
 | Statistics | Python (SciPy, statsmodels, scikit-learn) | Fixed methods for correlation, trend, anomaly, comparison, clustering, and drivers on governed data |
-| AI models | pi-ai: my ChatGPT subscription locally; DeepSeek on Fireworks or Claude on the Anthropic API for clients | The in-app agent's AI model, metered against monthly caps |
+| AI models | pi-ai: my ChatGPT subscription locally; for clients, DeepSeek on Fireworks, Claude on the Anthropic API, or any provider an admin adds that takes OpenAI's or Anthropic's request format | The in-app agent's AI model, metered against monthly caps for the workspace and each person |
 | Semantic layer | Cube | Metrics, joins, result cache, and each metric's definition; terms not modeled yet in a YAML file |
 | Transform | Client's existing tables or dbt Core | dbt projects Dipper manages use plain SQL for staging and marts |
 | Ingestion | Client's loaders or Pipelines | Pipelines loads and stages source data and publishes coverage |
 | Warehouse | DuckLake, MotherDuck or Snowflake | Cube reads the client's warehouse; Acme uses DuckLake with DuckDB for compute |
 | Local compute | DuckDB (native in Node) | Derived datasets in apps; the Home mirror |
 | Rendering | Headless Chromium via Playwright | PDF and PNG exports |
-| Secrets | A `.env` file per client, never committed | Keys for the lake, sources, and services, kept out of conversations |
+| Secrets | A `.env` file per client, and keys admins enter, encrypted in the stack's data folder; never committed | Keys for the lake, sources, AI providers, and services, kept out of conversations |
 
 ## Spec files
 
@@ -60,7 +60,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Agent runtime](concept/agent-runtime.md) | Pi Durable, the in-app and repo agents, untrusted content, `web.read`, constraints |
 | | [Sandbox and code](concept/sandbox.md) | One execution model: commands as the only writes, code that calls them, analysis, isolation and limits |
 | | [Statistics](concept/statistics.md) | Commands for correlation, trend, anomalies, comparison, customer groups, and drivers; their rules and runtime |
-| | [AI models and usage](concept/models-and-usage.md) | AI model providers, metering, caps |
+| | [AI models and usage](concept/models-and-usage.md) | AI model providers and their keys, choosing models, metering, caps |
 | | [Personal AI](concept/personal-ai.md) | Proposed: ChatGPT on a person's own plan in Dipper chat, workspace controls and support |
 | Data | [Data stack](concept/data-stack.md) | Pipelines, client dbt marts, Cube, and optional Dagster; freshness |
 | | [Connectors](concept/connectors.md) | External loading and staging; adding an API source from the chat, with its key form and check |
@@ -84,7 +84,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Chat](concept/chat.md) | The chat panel, kinds of agent action, answers, `ask`, metric hover cards, home page |
 | | [Alerts](concept/alerts.md) | A person's scheduled checks on data: the check's SQL, schedules and the quiet period, sending, failed runs |
 | | [Routines](concept/routines.md) | A person's scheduled prompts and skills: recurring routine conversations, one-off follow-ups, quiet runs, rolling summaries, and target-scoped routine grants. Designed, build order in the spec |
-| | [Settings](concept/settings.md) | Your account, and the workspace pages for admins |
+| | [Settings](concept/settings.md) | Your account, and the workspace pages for admins, AI and API keys included |
 | | [External MCP](concept/external-mcp.md) | Tools for Claude and ChatGPT, the command tools, API tokens, MCP Apps views |
 | | [MCP servers](concept/mcp-servers.md) | Outside services whose tools the chat can use: what may run, signing in, shared keys, calling a tool |
 | Operations | [Clients and hosting](concept/hosting.md) | One stack per client, auth, repos, client config |
@@ -111,7 +111,7 @@ These are planned checks and improvements, not prerequisites for using Dipper.
 
 ## Open questions
 
-- **[AI models and usage](concept/models-and-usage.md):** which AI model is primary for each client, after measuring cost and feedback on the first brand.
+- **[AI models and usage](concept/models-and-usage.md):** which AI model to suggest as each client's primary, after measuring cost and feedback on the first brand.
 - **[Sandbox](concept/sandbox.md#open-questions) and [API sources](concept/connectors.md#open-questions):** who stages a custom pipe, the kernel sandbox, and the rest listed there.
 
 ## Deferred

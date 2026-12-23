@@ -122,16 +122,37 @@ const readStatus = async (): Promise<ChatStatus> =>
 let reading: Promise<ChatStatus> | undefined;
 
 /**
- * Whether chat is set up, reads images, and offers faster speeds, read once for the page and shared by
- * everything that asks: it changes only with a new page, as switching people loads one. A read
- * that failed is asked again.
+ * Whether chat is set up, reads images, and offers faster speeds, read once and shared by everything
+ * that asks, until Settings changes it (`forgetStatus`) or a new page loads, as when switching
+ * people. A read that failed is asked again, and so is chat that was off, which an admin may have
+ * turned on elsewhere.
  */
 async function status(): Promise<ChatStatus> {
-  reading ??= readStatus().catch((error: unknown) => {
-    reading = undefined;
+  if (reading !== undefined) {
+    return reading;
+  }
+  const asked = readStatus();
+  reading = asked;
+  const forget = (): void => {
+    if (reading === asked) {
+      reading = undefined;
+    }
+  };
+  try {
+    const answer = await asked;
+    if (!answer.available) {
+      forget();
+    }
+    return answer;
+  } catch (error) {
+    forget();
     throw error;
-  });
-  return reading;
+  }
+}
+
+/** Has the next question about chat's status ask the server, after its models or keys changed. */
+export function forgetStatus(): void {
+  reading = undefined;
 }
 
 const path = (id: string, rest = ""): string =>
