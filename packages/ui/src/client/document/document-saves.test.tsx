@@ -272,12 +272,12 @@ describe("typing in a document while the server answers", () => {
     leave();
     expect(saves[0]?.ops).toHaveLength(2);
     await settle(0, false);
+    await settle(1, false);
+    await settle(2, true);
     expect(saves.slice(1).map((save) => save.ops)).toEqual([
       [setText("a", "One!")],
       [setText("b", "Two?")],
     ]);
-    await settle(1, false);
-    await settle(2, true);
     expect(saves).toHaveLength(3);
     expect(lines()).toEqual(["text: One!", "text: Two?"]);
   });
@@ -293,28 +293,68 @@ describe("typing in a document while the server answers", () => {
     type(" and more");
     leave();
     await settle(0, false);
-    expect(saves).toHaveLength(2);
-    await serve([text("a", "One"), text("b", "Two? and more")]);
     await settle(1, true);
-    expect(saves.slice(2).map((save) => save.ops)).toEqual([[setText("a", "One!")]]);
+    await serve([text("a", "One!"), text("b", "Two")]);
+    await settle(2, true);
+    await serve([text("a", "One!"), text("b", "Two? and more")]);
+    expect(saves.slice(1).map((save) => save.ops)).toEqual([
+      [setText("a", "One!")],
+      [setText("b", "Two? and more")],
+    ]);
     expect(lines()).toEqual(["text: One!", "text: Two? and more"]);
   });
 
   it("keeps words typed just before a removal the server refuses", async () => {
-    const { saves, settle, serve } = open([text("a", "One"), { id: "d", type: "divider" }]);
+    const { saves, settle } = open([text("a", "One"), { id: "d", type: "divider" }]);
     caretIn("a");
     type(" typed");
     act(() => {
       page().view.dispatch(removeBlock(page().state, "d"));
     });
-    expect(saves.map((save) => save.ops)).toEqual([
-      [setText("a", "One typed")],
-      [{ op: "document.block.remove", id: "d" }],
-    ]);
-    await serve([text("a", "One typed"), { id: "d", type: "divider" }]);
+    await settle(0, false);
+    expect(lines()).toEqual(["text: One typed", "divider:"]);
+    expect(saves.at(-1)?.ops).toEqual([setText("a", "One typed")]);
+  });
+
+  it("keeps words typed while a removal waits for another save", async () => {
+    const { saves, settle, serve } = open([text("a", "One"), text("b", "Two"), text("c", "Three")]);
+    caretIn("a");
+    type("!");
+    leave();
+    act(() => {
+      page().view.dispatch(removeBlock(page().state, "c"));
+    });
+    caretIn("b");
+    type(" typed");
+    await serve([text("a", "One!"), text("b", "Two"), text("c", "Three")]);
     await settle(0, true);
     await settle(1, false);
-    expect(lines()).toEqual(["text: One typed", "divider:"]);
+    expect(lines()).toEqual(["text: One!", "text: Two typed", "text: Three"]);
+    expect(saves.at(-1)?.ops).toEqual([setText("b", "Two typed")]);
+  });
+
+  it("keeps the server's words when it refuses a split and then a join", async () => {
+    const { saves, settle } = open([text("b", "B words"), text("c", "C")]);
+    caretIn("b", 2);
+    press("Enter");
+    caretIn("c", 0);
+    press("Backspace");
+    expect(saves).toHaveLength(1);
+    await settle(0, false);
+    await settle(1, false);
+    expect(lines().join(" ")).toContain("words");
+    expect(lines().at(-1)).toBe("text: C");
+  });
+
+  it("keeps only the new words of a refused join", async () => {
+    const { saves, settle } = open([text("b", "B"), text("c", "C")]);
+    caretIn("c", 0);
+    press("Backspace");
+    caretIn("b");
+    type(" more");
+    await settle(0, false);
+    expect(lines()).toEqual(["text: B more", "text: C"]);
+    expect(saves.at(-1)?.ops).toEqual([setText("b", "B more")]);
   });
 
   it("keeps unsaved words and paragraphs when every save is refused", async () => {

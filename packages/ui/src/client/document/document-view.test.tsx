@@ -91,6 +91,12 @@ function openTools(id: string, tool: "Insert block" | "Block actions"): void {
   fireEvent.click(within(tools).getByRole("button", { name: tool }));
 }
 
+/** Lets the server answer, as the next save goes out only then. */
+const answered = async (): Promise<void> =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
 describe("DocumentView", () => {
   it("opens in Reader mode without edit handles and switches to Present mode with slides", () => {
     show(DOC_APP);
@@ -115,7 +121,7 @@ describe("DocumentView", () => {
     expect(screen.getByRole("navigation", { name: "Document outline" })).toBeDefined();
   });
 
-  it("edits text on blur, inserts blocks via the + menu, and supports block actions", () => {
+  it("edits text on blur, inserts blocks via the + menu, and supports block actions", async () => {
     const edit = vi.fn(async () => Promise.resolve());
     show(DOC_APP, edit);
 
@@ -133,6 +139,7 @@ describe("DocumentView", () => {
       id: "intro",
       set: { text: "Revenue rose in March. Again." },
     });
+    await answered();
 
     openTools("intro", "Insert block");
     fireEvent.click(screen.getByRole("option", { name: /Heading 2/ }));
@@ -141,6 +148,7 @@ describe("DocumentView", () => {
       position: 1,
       block: { id: caret()[0], type: "heading", level: 2, text: "" },
     });
+    await answered();
 
     openTools("chart_block", "Block actions");
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove commentary" }));
@@ -170,7 +178,7 @@ describe("DocumentView", () => {
     expect(hint(caret()[0])).toBe("");
   });
 
-  it("turns Notion markdown prefixes into headings, lists, and dividers", () => {
+  it("turns Notion markdown prefixes into headings, lists, and dividers", async () => {
     const edit = vi.fn(async () => Promise.resolve());
     const editBatch = vi.fn(async () => Promise.resolve());
     show(BLANK_DOC, edit, { editBatch });
@@ -182,6 +190,7 @@ describe("DocumentView", () => {
     expect(editBatch).toHaveBeenLastCalledWith([
       { op: "document.block.update", id: "b1", set: { type: "heading", level: 1 } },
     ]);
+    await answered();
 
     // Backspace at the start of a heading makes it plain text.
     caretIn("b1", 0);
@@ -194,9 +203,11 @@ describe("DocumentView", () => {
         set: { type: "text", text: "March summary", level: null },
       },
     ]);
+    await answered();
 
     // `1. ` starts a numbered list, and Enter goes on with it.
     type("1. ");
+    await answered();
     caretIn("b1");
     press("Enter");
     expect(lines()).toEqual(["numbered: March summary", "numbered:"]);
@@ -207,6 +218,7 @@ describe("DocumentView", () => {
         block: { id: caret()[0], type: "numbered", text: "" },
       },
     ]);
+    await answered();
 
     // Enter on an empty item leaves the list.
     const [added] = caret();
@@ -214,6 +226,7 @@ describe("DocumentView", () => {
     expect(editBatch).toHaveBeenLastCalledWith([
       { op: "document.block.update", id: added, set: { type: "text" } },
     ]);
+    await answered();
 
     // `---` becomes a divider with a fresh paragraph below, where typing goes on.
     type("---After");
@@ -504,7 +517,7 @@ describe("DocumentView", () => {
     ]);
   });
 
-  it("clears, undoes and redoes a full document within the edit batch limit", () => {
+  it("clears, undoes and redoes a full document within the edit batch limit", async () => {
     const blocks = Array.from({ length: 200 }, (_, i): DocumentBlock => ({
       id: `b${String(i + 1)}`,
       type: "text",
@@ -520,8 +533,10 @@ describe("DocumentView", () => {
     press("a", { ctrlKey: true });
     press("Backspace");
     expect(lines()).toEqual(["text:"]);
+    await answered();
     press("z", { ctrlKey: true });
     expect(lines()).toHaveLength(200);
+    await answered();
     press("y", { ctrlKey: true });
     expect(lines()).toEqual(["text:"]);
     expect(editBatch).toHaveBeenCalledTimes(3);

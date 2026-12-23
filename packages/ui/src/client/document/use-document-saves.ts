@@ -7,70 +7,36 @@ import { useCallback, useLayoutEffect, useState } from "react";
 import { Value } from "typebox/value";
 import type { SendBatch, SendOp } from "../data/app-edit.ts";
 import { diffBlockOps } from "./block-history.ts";
-import { FROM_SERVER, isBlankText, showBlocks } from "./document-edits.ts";
+import { FROM_SERVER, showBlocks } from "./document-edits.ts";
+import { byId, mergeBlocks, sameShape, withWords, wordsOf } from "./document-merge.ts";
 import { blocksOf } from "./document-schema.ts";
 
 const SAVE_DELAY_MS = 600;
 
+const onlyWords = (op: AppOp): boolean =>
+  op.op === "document.block.update" && op.set["type"] === undefined;
+
+/** Whether the op leaves every block on the page, and needs no other op. */
+const keepsBlocks = ({ op }: AppOp): boolean =>
+  op === "document.block.add" || op === "document.block.update" || op === "document.block.move";
+
 /** Whether the op saves words, or adds a block the person may already be typing in. */
 function savesWords(op: AppOp): boolean {
-  return (
-    op.op === "document.block.add" ||
-    (op.op === "document.block.update" && op.set["type"] === undefined)
-  );
-}
-
-function wordsOf(block: DocumentBlock | undefined): string | undefined {
-  return block?.type === "component" ? block.aside : block && "text" in block ? block.text : "";
-}
-
-/** The server's block, with the person's words where they changed them since `base`. */
-function withWords(
-  theirs: DocumentBlock,
-  mine: DocumentBlock | undefined,
-  base: DocumentBlock | undefined,
-): DocumentBlock {
-  const words = wordsOf(mine);
-  if (mine === undefined || words === undefined || words === wordsOf(base)) {
-    return theirs;
-  }
-  if (theirs.type === "component") {
-    return mine.type === "component" ? { ...theirs, aside: words } : theirs;
-  }
-  return theirs.type === "divider" || mine.type === "component"
-    ? theirs
-    : { ...theirs, text: words };
-}
-
-/**
- * What to show when the server's blocks come back while some of the person's are not yet saved:
- * the server's, with the words typed and the blocks added since `base`.
- */
-function mergeBlocks(
-  server: readonly DocumentBlock[],
-  base: readonly DocumentBlock[],
-  mine: readonly DocumentBlock[],
-): DocumentBlock[] {
-  const byId = (blocks: readonly DocumentBlock[]) => new Map(blocks.map((b) => [b.id, b]));
-  const [theirs, before, local] = [byId(server), byId(base), byId(mine)];
-  const merged = server.map((b) => withWords(b, local.get(b.id), before.get(b.id)));
-  for (const [index, block] of mine.entries()) {
-    if (!theirs.has(block.id) && !before.has(block.id) && !isBlankText(block)) {
-      const above = mine[index - 1]?.id;
-      merged.splice(merged.findIndex(({ id }) => id === above) + 1, 0, block);
-    }
-  }
-  return merged;
+  return op.op === "document.block.add" || onlyWords(op);
 }
 
 /** Whether only words differ, so the change can wait for a pause in typing. */
-const sameBlocks = (a: readonly DocumentBlock[], b: readonly DocumentBlock[]): boolean => {
-  const shape = (block: DocumentBlock): unknown =>
-    block.type === "component"
-      ? [block.id, block.component, block.aside === undefined]
-      : [block.id, block.type, block.type === "heading" ? block.level : undefined];
-  return a.length === b.length && Value.Equal(a.map(shape), b.map(shape));
-};
+const sameBlocks = (a: readonly DocumentBlock[], b: readonly DocumentBlock[]): boolean =>
+  a.length === b.length &&
+  a.every((block, index) => {
+    const other = b[index];
+    const hasWords = wordsOf(block) === undefined;
+    return (
+      other?.id === block.id &&
+      sameShape(block, other) &&
+      hasWords === (wordsOf(other) === undefined)
+    );
+  });
 
 interface SavesOptions {
   readonly editor: Editor;
@@ -113,34 +79,41 @@ function clearHistory(editor: Editor): void {
 
 type Shown = Pick<DocumentSaves, "blocks" | "saving">;
 
+type Blocks = readonly DocumentBlock[];
+
 interface Save {
   readonly ops: readonly AppOp[];
-  /** The blocks it adds or changes, as it leaves them. */
-  readonly changed: readonly DocumentBlock[];
-  /** Whether it already sends again what a refusal left. */
-  readonly again: boolean;
+  /** The page as the save leaves it. */
+  readonly after: Blocks;
+  readonly removal: Removal | undefined;
 }
 
-/** Whether a refused save goes back whole: it moved words between blocks, or needs its other ops. */
-const goesBack = ({ ops }: Save): boolean =>
-  ops.some(({ op }) => op === "document.block.remove" || !op.startsWith("document."));
+/** The page on each side of a removal, so that a refusal takes back the removal and no other edit. */
+interface Removal {
+  readonly before: Blocks;
+  readonly after: Blocks;
+}
 
-/** Sends the editor's changes, and puts what the server answers in the editor. */
+/**
+ * Sends the editor's changes, and puts what the server answers in the editor. One save is on its
+ * way at a time, and the next is worked out from what the server then has, so a save never builds
+ * on one that was refused.
+ */
 class SaveQueue {
   private options: SavesOptions;
   private readonly show: (shown: Shown) => void;
-  /** The blocks the server has, once every save so far is accepted. */
+  /** The blocks the server has. */
   private sent: readonly DocumentBlock[];
-  /** The server's blocks last shown. Left out after a refusal, so they are shown again. */
-  private seen: readonly DocumentBlock[] | undefined;
-  /**
-   * What to compare each block of a refused save with, to tell which words to keep: the server's
-   * block to keep them all, or the refused one to keep only those typed since.
-   */
-  private readonly refused = new Map<string, DocumentBlock | undefined>();
-  private behind = false;
-  private resend = false;
-  private inFlight = 0;
+  /** The server's blocks last shown. */
+  private seen: readonly DocumentBlock[];
+  private inFlight: Save | undefined;
+  private refused: Save | undefined;
+  /** Whether to save again after the save on its way, with these ops and this removal. */
+  private waiting = false;
+  private needs: readonly AppOp[] = [];
+  private removal: Removal | undefined;
+  /** Blocks whose words were refused together, to send each on its own. */
+  private apart: readonly string[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(options: SavesOptions, show: (shown: Shown) => void) {
@@ -154,37 +127,42 @@ class SaveQueue {
     this.options = options;
   }
 
-  /** Catches up with the server's blocks, unless a save still on its way will change them. */
+  private page(): readonly DocumentBlock[] {
+    return blocksOf(this.options.editor.state.doc);
+  }
+
+  /** Catches up with the server's blocks once no save is on its way, and saves what waited. */
   readonly showServer = (): void => {
-    const { editor, serverBlocks: server } = this.options;
-    if (this.inFlight > 0 || (this.seen === server && !this.behind)) {
+    const { serverBlocks: server } = this.options;
+    if (this.inFlight !== undefined) {
       return;
     }
-    if (this.seen !== server) {
+    if (this.refused !== undefined || this.seen !== server) {
       this.draw(server);
+      // Only once they are shown, so blocks that never were can't be saved over.
+      this.seen = server;
+      this.sent = server;
+      this.refused = undefined;
+      this.show({ blocks: this.page(), saving: false });
     }
-    // Only once they are shown, so blocks that never were can't be saved over.
-    this.seen = server;
-    this.sent = server;
-    this.behind = false;
-    this.refused.clear();
-    this.show({ blocks: blocksOf(editor.state.doc), saving: false });
-    if (this.resend) {
-      this.resend = false;
+    if (this.apart.length > 0) {
       this.sendApart();
+    } else if (this.waiting) {
+      this.flush();
     }
   };
 
-  private draw(server: readonly DocumentBlock[]): void {
+  private draw(server: Blocks): void {
     const { editor, onOutside } = this.options;
-    const mine = blocksOf(editor.state.doc);
-    const base = this.sent.filter(({ id }) => !this.refused.has(id));
-    for (const block of this.refused.values()) {
-      if (block !== undefined) {
-        base.push(block);
-      }
+    const { removal } = this;
+    const mine = this.page();
+    const next = this.onServer(server, mine);
+    if (removal !== undefined) {
+      this.removal = {
+        before: this.onServer(server, removal.before),
+        after: this.onServer(server, removal.after),
+      };
     }
-    const next = mergeBlocks(server, base, mine);
     // The server writes a block's fields in its own order, which is no change.
     if (!Value.Equal(next, mine)) {
       editor.view.dispatch(showBlocks(editor.state, next));
@@ -193,44 +171,67 @@ class SaveQueue {
     }
   }
 
-  private settle(save: Save, saved: boolean): void {
-    this.inFlight = Math.max(0, this.inFlight - 1);
-    if (!saved) {
-      // Words whose save failed stay on screen, as nothing else holds them. Any other refused edit
-      // goes back to what is saved.
-      const server = new Map(this.options.serverBlocks.map((block) => [block.id, block]));
-      for (const block of save.changed) {
-        this.refused.set(block.id, goesBack(save) ? block : server.get(block.id));
-      }
-      if (!save.ops.every(savesWords)) {
-        this.seen = undefined;
-      }
-      this.behind = true;
-      this.resend ||= !save.again && (save.ops.length > 1 || this.inFlight > 0);
+  /** The server's blocks with what the person did on a page, less what the server refused. */
+  private onServer(server: Blocks, page: Blocks): DocumentBlock[] {
+    const { refused, sent } = this;
+    if (refused?.removal !== undefined) {
+      const { before, after } = refused.removal;
+      return mergeBlocks(mergeBlocks(server, sent, before), after, page, { onlyEdits: true });
     }
-    this.show({ blocks: blocksOf(this.options.editor.state.doc), saving: this.inFlight > 0 });
+    if (refused === undefined || refused.ops.every(savesWords)) {
+      return mergeBlocks(server, sent, page); // Refused words stay, as nothing else holds them.
+    }
+    // A block's type or place goes back, and its words stay.
+    const was = byId(sent);
+    const base = refused.after.flatMap((block) => {
+      const old = was.get(block.id);
+      return old === undefined ? [] : [withWords(block, wordsOf(old))];
+    });
+    return mergeBlocks(server, base, page);
+  }
+
+  private settle(save: Save, saved: boolean): void {
+    this.inFlight = undefined;
+    if (saved) {
+      this.sent = save.after;
+    } else {
+      this.refused = save;
+      // The words that a removal was sent with are still to save.
+      this.waiting ||= save.removal !== undefined;
+      if (save.ops.length > 1 && save.ops.every(onlyWords)) {
+        this.apart = save.ops.flatMap((op) => ("id" in op ? [op.id] : []));
+      }
+    }
+    this.show({ blocks: this.page(), saving: false });
   }
 
   /**
-   * Sends the words a refusal left, as they are now and each block's on its own, so one block the
-   * server can't take doesn't hold back the others.
+   * Sends refused words again, as they are now and each block's on its own, so one block the server
+   * can't take doesn't hold back the others.
    */
   private sendApart(): void {
-    const mine = blocksOf(this.options.editor.state.doc);
-    const ops = diffBlockOps(this.sent, mine);
-    if (ops.every((op) => op.op === "document.block.update" && savesWords(op))) {
-      this.sent = mine;
-      for (const op of ops) {
-        const changed = mine.filter(({ id }) => "id" in op && id === op.id);
-        this.start({ ops: [op], changed, again: true });
-      }
+    const mine = byId(this.page());
+    const [id, ...others] = this.apart;
+    this.apart = others;
+    if (!diffBlockOps(this.sent, this.page()).every(onlyWords)) {
+      this.apart = [];
+      this.flush();
+      return;
+    }
+    const after = this.sent.map((block) => (block.id === id ? (mine.get(id) ?? block) : block));
+    this.start({ ops: diffBlockOps(this.sent, after), after, removal: undefined });
+    if (this.inFlight === undefined) {
+      this.showServer();
     }
   }
 
   private start(save: Save): void {
     const { edit, editBatch } = this.options;
-    this.inFlight += 1;
-    this.show({ blocks: this.sent, saving: true });
+    if (save.ops.length === 0 || (edit === undefined && editBatch === undefined)) {
+      return;
+    }
+    this.inFlight = save;
+    this.show({ blocks: this.page(), saving: true });
     void send(save.ops, edit, editBatch).then(
       (saved) => {
         this.settle(save, saved !== false);
@@ -241,22 +242,52 @@ class SaveQueue {
     );
   }
 
-  /** Saves what changed up to these blocks, in one batch after any ops the change needs. */
-  private save(mine: readonly DocumentBlock[], needs: readonly AppOp[] = []): void {
+  /** Saves the page, in one batch after any ops it needs, once the last save has its answer. */
+  readonly flush = (): void => {
     clearTimeout(this.timer);
-    const { edit, editBatch } = this.options;
-    const ops = [...needs, ...diffBlockOps(this.sent, mine)];
-    if (ops.length === 0 || (edit === undefined && editBatch === undefined)) {
-      return;
+    this.waiting = this.inFlight !== undefined || this.refused !== undefined;
+    if (!this.waiting) {
+      const after = this.page();
+      const ops = [...this.needs, ...diffBlockOps(this.sent, after)];
+      const removal = ops.every(keepsBlocks) ? undefined : this.removal;
+      this.needs = [];
+      this.removal = undefined;
+      this.start({ ops, after, removal });
     }
-    const before = new Map(this.sent.map((block) => [block.id, block]));
-    const changed = mine.filter((block) => !Value.Equal(block, before.get(block.id)));
-    this.sent = mine;
-    this.start({ ops, changed, again: false });
+  };
+
+  /** Notes a removal, on top of any that is still to save. */
+  private removed(before: Blocks, after: Blocks): void {
+    const { removal } = this;
+    this.removal = {
+      before:
+        removal === undefined
+          ? before
+          : mergeBlocks(removal.before, removal.after, before, { onlyEdits: true }),
+      after,
+    };
   }
 
-  readonly flush = (needs?: readonly AppOp[]): void => {
-    this.save(blocksOf(this.options.editor.state.doc), needs);
+  /** Makes a change that only holds together with these ops. */
+  readonly saveWith = (ops: readonly AppOp[], change: () => void): void => {
+    const before = this.page();
+    change();
+    this.removed(before, this.page());
+    this.needs = [...this.needs, ...ops];
+    this.flush();
+  };
+
+  /** Sends what is left as the page closes, when no answer can be waited for. */
+  readonly close = (): void => {
+    clearTimeout(this.timer);
+    const { edit, editBatch } = this.options;
+    const last = this.inFlight?.after ?? this.sent;
+    const ops = [...this.needs, ...diffBlockOps(last, this.page())];
+    if (ops.length > 0) {
+      this.needs = [];
+      this.sent = this.page();
+      void send(ops, edit, editBatch).catch(() => false);
+    }
   };
 
   readonly onUpdate = ({ transaction }: { transaction: Transaction }): void => {
@@ -264,22 +295,17 @@ class SaveQueue {
       return;
     }
     clearTimeout(this.timer);
-    const mine = blocksOf(this.options.editor.state.doc);
-    if (sameBlocks(this.sent, mine)) {
-      this.timer = setTimeout(this.saveNow, SAVE_DELAY_MS);
-      return;
+    const mine = this.page();
+    const was = blocksOf(transaction.before);
+    const kept = byId(mine);
+    if (was.some(({ id }) => !kept.has(id))) {
+      this.removed(was, mine);
     }
-    // Words typed before a removal are saved on their own, so refusing it can't take them back.
-    const before = blocksOf(transaction.before);
-    const kept = new Set(mine.map(({ id }) => id));
-    if (before.some(({ id }) => !kept.has(id))) {
-      this.save(before);
+    if (sameBlocks(this.inFlight?.after ?? this.sent, mine)) {
+      this.timer = setTimeout(this.flush, SAVE_DELAY_MS);
+    } else {
+      this.flush();
     }
-    this.save(mine);
-  };
-
-  readonly saveNow = (): void => {
-    this.flush();
   };
 }
 
@@ -299,21 +325,19 @@ export function useDocumentSaves(options: SavesOptions): DocumentSaves {
   // A layout effect, as its cleanup saves what was typed while the page can still send it.
   useLayoutEffect(() => {
     editor.on("update", queue.onUpdate);
-    editor.on("blur", queue.saveNow);
+    editor.on("blur", queue.flush);
     return () => {
       editor.off("update", queue.onUpdate);
-      editor.off("blur", queue.saveNow);
-      queue.flush();
+      editor.off("blur", queue.flush);
+      queue.close();
     };
   }, [editor, queue]);
 
   const saveWith = useCallback(
     (ops: readonly AppOp[], change: () => void) => {
-      queue.flush();
       editor.off("update", queue.onUpdate);
-      change();
+      queue.saveWith(ops, change);
       editor.on("update", queue.onUpdate);
-      queue.flush(ops);
     },
     [editor, queue],
   );
