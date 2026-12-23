@@ -257,7 +257,8 @@ describe("source.key.list", () => {
     const { sources: _sources, ...bare } = admin;
     const empty = { set_up: false, connections: [], others: [] };
     expect(await listed(bare)).toEqual(empty);
-    const missing = { contract: "/nowhere/contract.json", settingsDir: "/nowhere" };
+    const setup = { contract: "/nowhere/contract.json", settingsDir: "/nowhere" };
+    const missing = { ...setup, repoDir: admin.repoDir };
     expect(await listed({ ...admin, sources: missing })).toEqual(empty);
   });
 });

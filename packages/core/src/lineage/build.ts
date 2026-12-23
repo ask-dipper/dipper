@@ -21,7 +21,7 @@ import {
   assetLeaf,
   buildRawNode,
   dagsterMetaOf,
-  healthOfAsset,
+  healthAmong,
   inferAssetLayer,
   isRawAsset,
   loadOfAsset,
@@ -104,18 +104,24 @@ async function safeFeeds(repoDir: string): Promise<Map<string, Feeds>> {
   }
 }
 
-async function safeStaging(context: Context): Promise<Staging | undefined> {
+interface StagingRead {
+  readonly staging?: Staging;
+  /** Why the contract couldn't be read, such as a toolkit too old for Dipper. */
+  readonly warning?: string;
+}
+
+async function safeStaging(context: Context): Promise<StagingRead> {
   if (context.sources === undefined) {
-    return undefined;
+    return {};
   }
   try {
-    return await readStaging(context.sources);
+    return { staging: await readStaging(context.sources) };
   } catch (error) {
     if (
       error instanceof CommandError &&
       (error.code === "not_set_up" || error.code === "upstream")
     ) {
-      return undefined;
+      return { warning: error.message };
     }
     throw error;
   }
@@ -273,9 +279,8 @@ function mergeNonRawAsset(
 ): void {
   const id = `model:${assetLeaf(asset.key)}`;
   const existing = nodes.get(id);
-  const load = loadOfAsset(asset, context.dagster.loadsByName);
   const meta = dagsterMetaOf(asset);
-  const health = healthOfAsset(asset, load, context.now);
+  const health = healthAmong(context.dagster.loadsByName, asset, context.now);
 
   if (existing === undefined) {
     const created = buildNonRawNode(asset, dependedOn, health);
@@ -512,19 +517,29 @@ function sortNodes(nodes: Iterable<LineageNode>): LineageNode[] {
 
 /** Builds the caller-scoped end-to-end workspace lineage graph. */
 export async function buildLineage(context: Context): Promise<LineageGraph> {
-  const [relations, feeds, staging, clientYaml, meta, located, reach, freshness, dagster, drafts] =
-    await Promise.all([
-      safeRelations(context.repoDir),
-      safeFeeds(context.repoDir),
-      safeStaging(context),
-      readClientYaml(context),
-      visibleMeta(context),
-      safeModel(context.repoDir),
-      safeReach(context.repoDir),
-      freshnessOf(context).catch(() => []),
-      readDagsterSnapshot(context),
-      readDraftMarks(context),
-    ]);
+  const [
+    relations,
+    feeds,
+    pipelines,
+    clientYaml,
+    meta,
+    located,
+    reach,
+    freshness,
+    dagster,
+    drafts,
+  ] = await Promise.all([
+    safeRelations(context.repoDir),
+    safeFeeds(context.repoDir),
+    safeStaging(context),
+    readClientYaml(context),
+    visibleMeta(context),
+    safeModel(context.repoDir),
+    safeReach(context.repoDir),
+    freshnessOf(context).catch(() => []),
+    readDagsterSnapshot(context),
+    readDraftMarks(context),
+  ]);
 
   const consumers = await buildConsumers(context, meta, located);
   const consumerCubes = new Set(consumers.edges.map((edge) => edge.from.slice("cube:".length)));
@@ -532,7 +547,7 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
   const edges = new Map<string, LineageEdge>();
 
   addDbtNodes(nodes, relations, drafts);
-  addStagingNodes(nodes, staging, clientYaml, referencedTableNames(feeds, dagster));
+  addStagingNodes(nodes, pipelines.staging, clientYaml, referencedTableNames(feeds, dagster));
   const rawKeys = mergeDagsterNodes(nodes, dagster, context.now());
   addCubeNodes(nodes, {
     meta,
@@ -557,5 +572,6 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
     edges: [...edges.values()].toSorted((a, b) => a.id.localeCompare(b.id)),
     dagsterConnected: dagster.connected,
     ...(dagster.warning === undefined ? {} : { dagsterWarning: dagster.warning }),
+    ...(pipelines.warning === undefined ? {} : { stagingWarning: pipelines.warning }),
   };
 }

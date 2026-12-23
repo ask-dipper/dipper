@@ -248,6 +248,7 @@ The same path is meant to grow into a whole new pipe drafted from the chat, as M
 - **Sources combined:** Dagster assets (when Dagster is configured and reachable), Pipelines cleaned staging tables, the dbt project's models and SQL `source()`/`ref()` relations, Cube models, views, and coverage freshness, plus live consumers visible to the caller (non-archived apps, caller-visible alerts, and Home).
 - **Focused slices:** called without arguments it returns the full graph; given `node` (with optional `direction` and `hops`), it returns the connected neighborhood around that node.
 - **When Dagster is off or unreachable:** `lineage.get` marks `dagsterConnected: false` with a plain explanation and still returns file-based dbt, Pipelines, Cube, and consumer lineage instead of failing.
+- **When Dagster answers but its loads can't be read,** such as on a toolkit older than Dipper supports, `dagsterWarning` gives the reason and no node built in Dagster gets a health, rather than one that looks fine.
 
 ## Python/TS boundary
 

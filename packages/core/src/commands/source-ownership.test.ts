@@ -26,7 +26,7 @@ async function setup(short: string, long: string) {
   if (base.context.sources === undefined) {
     throw new Error("No source fixture");
   }
-  await copyFile(await contractWithSheets(true, true), base.context.sources.contract);
+  await copyFile(await contractWithSheets(), base.context.sources.contract);
   const path = join(base.repoDir, "client.yaml");
   const yaml = JSON.stringify({
     sources: {

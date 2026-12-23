@@ -65,7 +65,8 @@ shows whether a key is set, who set it and when. It never shows the key itself.
 - **The first load finishes with no rows.** The source’s start date may be in
   the future. Moving a start date later needs whoever hosts your workspace.
   To go earlier, [extend the history](load-history.md).
-- **You’re told to upgrade Pipelines first.** The connector needs a newer
-  version of the loading service. Ask whoever hosts your workspace to update it.
+- **You’re told your Pipelines toolkit is too old.** Dipper’s source and load
+  commands need a newer version of the loading service. Ask whoever hosts your
+  workspace to update it. Your queries and apps still work.
 - **You want to back out.** [Turn off or remove the source](remove-a-source.md).
   Turning it off keeps your data and the key.

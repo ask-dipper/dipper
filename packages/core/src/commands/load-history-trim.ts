@@ -30,14 +30,13 @@ import { historySetting, planHistoryTrim } from "../loads/history-settings.ts";
 
 const Inputs = { load: Type.String(), cutoff: Day };
 const RunInput = { run: Type.String({ description: "The history trim run's ID." }) };
-const Exclusive = "analytics/exclusive-resource";
 const REVIEW_MS = 15 * 60_000;
 async function trimOf(context: Context, load: string) {
   const found = await namedLoad(context, load);
   const history = await historiesOf(context).read(load, context.signal);
   const setting = await historySetting(context, history);
   const support = await trimSupport(context, history, setting?.source.label);
-  if (support.rule === undefined || setting === undefined) {
+  if (support.warnings === undefined || setting === undefined) {
     throw new CommandError("invalid_input", support.reason ?? "This load has no source settings.");
   }
   if (history.historyLoads.some(historyGoing)) {
@@ -50,14 +49,7 @@ async function trimOf(context: Context, load: string) {
   if (active?.runs.some((each) => each.job === load) === true) {
     throw new CommandError("conflict", "Wait for this source's queued or running loads to finish.");
   }
-  return { ...setting, ...support.rule, found };
-}
-
-function trimTags(
-  tags: Readonly<Record<string, string>>,
-  resource: string | undefined,
-): Readonly<Record<string, string>> {
-  return resource === undefined ? tags : { ...tags, [Exclusive]: resource };
+  return { ...setting, warnings: support.warnings, found };
 }
 
 async function revisionOf(context: Context) {
@@ -82,7 +74,7 @@ export const loadHistoryTrimPreview = defineCommand({
   role: "developer",
   mcp: "developer",
   run: async ({ load, cutoff }, context) => {
-    const { source, resource, warnings } = await trimOf(context, load);
+    const { source, warnings } = await trimOf(context, load);
     const revision = await revisionOf(context);
     const tags = actor(context);
     const start = trimJobsOf(context).startTrim;
@@ -94,7 +86,7 @@ export const loadHistoryTrimPreview = defineCommand({
       {
         job: TRIM_JOB,
         settings: { source: source.label, cutoff, mode: "preview" },
-        tags: trimTags({ ...tags, [TRIM_WARNINGS]: warningsDigest(warnings) }, resource),
+        tags: { ...tags, [TRIM_WARNINGS]: warningsDigest(warnings) },
       },
       context.signal,
     );
@@ -184,7 +176,7 @@ export const loadHistoryTrimApply = defineCommand({
   run: async ({ load, cutoff, preview, projectCheck }, context) => {
     const setting = await trimOf(context, load);
     const edit = planHistoryTrim(setting, cutoff);
-    const { source, resource, warnings } = setting;
+    const { source, warnings } = setting;
     const confirm = { source, cutoff, preview, projectCheck, warnings };
     const start = trimJobsOf(context).startTrim;
     await verified(context, confirm);
@@ -202,7 +194,7 @@ export const loadHistoryTrimApply = defineCommand({
           project_check_run_id: projectCheck,
         },
         tags: {
-          ...trimTags(actor(context), resource),
+          ...actor(context),
           [TRIM_APPLY]: trimApplyKey(source.label, cutoff),
         },
       },

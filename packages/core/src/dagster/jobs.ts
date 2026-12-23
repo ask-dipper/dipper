@@ -2,7 +2,7 @@
 // Dagster takes (docs/dagster-conventions.md). Loads are a subset of startable jobs.
 import Type, { type Static } from "typebox";
 import { CommandError } from "../errors.ts";
-import { JOB_ROLE_TAG } from "../loads/pipelines-jobs.ts";
+import { JOB_ROLE_TAG, LISTED_ROLES } from "../loads/pipelines-jobs.ts";
 import type { Load, SettingValue } from "../loads/runner.ts";
 import { loadAbout, loadTitle } from "../loads/titles.ts";
 import { recentOf, Run } from "./job-runs.ts";
@@ -17,8 +17,8 @@ function roleOf(tags: Static<typeof Tags>): Load["jobRole"] {
   if (roles.length === 0) {
     return undefined;
   }
-  const role = roles[0]?.value;
-  return roles.length === 1 && (role === "load" || role === "build") ? role : "other";
+  const listed = LISTED_ROLES.find((role) => role === roles[0]?.value);
+  return roles.length === 1 && listed !== undefined ? listed : "other";
 }
 
 /** The tag that names the dataset a load's rows land in (docs/dagster-conventions.md). */
