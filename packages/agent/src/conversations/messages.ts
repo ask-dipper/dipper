@@ -19,13 +19,7 @@ import { messageEntry } from "./message-entry.ts";
 
 const context = BACKGROUND_CONTEXT;
 
-export async function alreadySent(
-  conversation: Conversation,
-  requestId: string | undefined,
-): Promise<boolean> {
-  if (requestId === undefined) {
-    return false;
-  }
+export async function alreadySent(conversation: Conversation, requestId: string): Promise<boolean> {
   return conversation.commit(
     async (tx) => (await tx.submissionByRequest(conversation.id, requestId)) !== undefined,
     context,

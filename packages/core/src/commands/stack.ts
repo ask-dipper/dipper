@@ -2,27 +2,10 @@
 // workspace, for Settings -> Stack (concept/settings.md). Visible to developers, admins, and
 // Dipper's support account.
 import { defineCommand } from "../command.ts";
-import { ifRefused } from "../errors.ts";
 import { NOTHING } from "../strict.ts";
-import { byVersion, NIGHTLY, pinnedVersion, readReleases } from "../toolkit/releases.ts";
+import { newerThan, pinnedVersion, readReleases } from "../toolkit/releases.ts";
 import { StackInfo, type PipelinesVersion } from "../toolkit/schema.ts";
 import { version as dipperVersion } from "../version.ts";
-
-function summarizePipelines(
-  pinned: string,
-  changelog: Awaited<ReturnType<typeof readReleases>>,
-): PipelinesVersion {
-  const { releases, unreleased } = changelog;
-  if (pinned === NIGHTLY) {
-    const latest = releases.at(-1)?.version;
-    return { pinned, ...(latest === undefined ? {} : { latest }), newer: [], unreleased };
-  }
-  if (!releases.some(({ version }) => version === pinned)) {
-    return { pinned };
-  }
-  const newer = releases.filter(({ version }) => byVersion(version, pinned) > 0);
-  return { pinned, latest: newer.at(-1)?.version ?? pinned, newer };
-}
 
 async function readPipelines(
   repoDir: string,
@@ -32,11 +15,8 @@ async function readPipelines(
   if (pinned === undefined) {
     return undefined;
   }
-  if (toolkitNotes === undefined) {
-    return { pinned };
-  }
-  const changelog = await readReleases(toolkitNotes).catch(ifRefused(undefined, "not_set_up"));
-  return changelog === undefined ? { pinned } : summarizePipelines(pinned, changelog);
+  const changelog = toolkitNotes === undefined ? undefined : await readReleases(toolkitNotes);
+  return (changelog && newerThan(pinned, changelog)) ?? { pinned };
 }
 
 export const stackGet = defineCommand({

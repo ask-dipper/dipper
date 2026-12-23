@@ -26,35 +26,15 @@ const RoutineOutcomeData = Type.Object({
   line: Type.String(),
 });
 
-interface RoutineEntryInfo {
-  readonly text: string;
-  readonly ran: boolean;
-  readonly beforeCost: number | undefined;
-  readonly at?: string | undefined;
-  readonly requestId?: string | undefined;
-}
-
-/** Extracts the display text, timestamp, and requestId from a `dipper.routine` entry. */
-export function routineInfoOf(entry: EntryRecord | undefined): RoutineEntryInfo | undefined {
+/** What a `dipper.routine` entry keeps, or undefined for any other entry. */
+export function routineInfoOf(
+  entry: EntryRecord | undefined,
+): Static<typeof RoutineEntryData> | undefined {
   if (entry?.kind !== ROUTINE_ENTRY) {
     return undefined;
   }
   const data: unknown = entry.data;
-  if (!Value.Check(RoutineEntryData, data)) {
-    return undefined;
-  }
-  return {
-    text: data.line,
-    ran: data.ran,
-    beforeCost: data.beforeCost,
-    at: data.at,
-    ...(data.requestId === undefined ? {} : { requestId: data.requestId }),
-  };
-}
-
-/** What the chat shows for a routine entry, or undefined for any other entry. */
-export function routineOf(entry: EntryRecord | undefined): string | undefined {
-  return routineInfoOf(entry)?.text;
+  return Value.Check(RoutineEntryData, data) ? data : undefined;
 }
 
 /** Reads the saved cost and divider for a settled routine. */

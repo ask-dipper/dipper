@@ -14,17 +14,11 @@ export {
   type McpProfile,
   type Surface,
 } from "./command.ts";
-export {
-  listPeople,
-  parseAccess,
-  policyNamesOf,
-  type Access,
-  type Person,
-} from "./access/access.ts";
+export { parseAccess, policyNamesOf, type Access, type Person } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
 export { agentGuidesFor } from "./guide/agent.ts";
 export { builds, guidePages, type GuidePage } from "./guide/pages.ts";
-export { readAccessFile } from "./access/file.ts";
+export { accessLists, readAccessFile } from "./access/file.ts";
 export { starterMetroJoin } from "./cubes/join.ts";
 export { geoCubeText } from "./cubes/geo-file.ts";
 export { calendarCubeText } from "./cubes/calendar-file.ts";
@@ -158,7 +152,7 @@ export { previewCsv } from "./dbt/csv-preview.ts";
 export { csvRow } from "./dbt/seed-csv.ts";
 export { withoutTags } from "./chat/mentions.ts";
 export { Day } from "./dates/calendar.ts";
-export { alertsCrossed, ceilingCheck, ceilingMessage, type CapAlert } from "./usage/caps.ts";
+export { alertsCrossed, ceilingCheck, ceilingMessage, type UsageAlert } from "./usage/caps.ts";
 export {
   monthIn,
   personKey,
@@ -174,6 +168,7 @@ export { Rating, type FeedbackStore } from "./feedback/feedback.ts";
 export { AnalysisResult } from "./stats/schema.ts";
 export { CodeResult, type RunAsk } from "./sandbox/protocol.ts";
 export { Screenshot } from "@dipper/contracts";
+export { draftPicture } from "./commands/screenshot.ts";
 export { ANSWER, Answer, type ChartResult } from "./apps/answer.ts";
 export { KIND_HINTS } from "@dipper/contracts";
 export { plainWordLines } from "./chat/plain-words.ts";

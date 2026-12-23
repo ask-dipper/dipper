@@ -75,7 +75,6 @@ export function registeredChatSteps(): string[] {
     backend: hostedBackend(unavailable, {}),
     harness: unavailable,
     seesImages: true,
-    maxTurns: 1,
     stopRun: unavailable,
     gaps: { feedback: { reportGap: unavailable }, now: unavailable },
   });

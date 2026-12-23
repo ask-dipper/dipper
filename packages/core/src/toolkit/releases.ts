@@ -3,9 +3,8 @@
 // refuses a version without a "## <version>" section there, so each release has one. A client may
 // pin "nightly" instead, which carries the changes under "## Unreleased" beyond the newest release.
 import { readFile } from "node:fs/promises";
-import { CommandError } from "../errors.ts";
 import { ifMissing, repoText } from "../repo/files.ts";
-import type { ToolkitRelease } from "./schema.ts";
+import type { PipelinesVersion, ToolkitRelease } from "./schema.ts";
 
 const PIN = /^TOOLKIT_VERSION=(\d+\.\d+\.\d+|nightly)[ \t]*$/mu;
 const RELEASE = /^## (\d+\.\d+\.\d+)[ \t]*$/u;
@@ -17,7 +16,7 @@ export async function pinnedVersion(repoDir: string): Promise<string | undefined
 }
 
 /** Orders versions oldest first, comparing each part as a number. */
-export function byVersion(a: string, b: string): number {
+function byVersion(a: string, b: string): number {
   const [left, right] = [a, b].map((version) => version.split(".").map(Number));
   for (const [at, part] of (left ?? []).entries()) {
     const difference = part - (right?.[at] ?? 0);
@@ -29,7 +28,7 @@ export function byVersion(a: string, b: string): number {
 }
 
 /** The pin that follows Pipelines' nightly tag instead of a release. */
-export const NIGHTLY = "nightly";
+const NIGHTLY = "nightly";
 
 /** Every release a changelog has a section for, oldest first, and its unreleased notes. */
 function releasesIn(changelog: string): Releases {
@@ -64,14 +63,24 @@ interface Releases {
   readonly unreleased: string;
 }
 
-/** The releases in the changelog at a path. */
-export async function readReleases(path: string): Promise<Releases> {
+/** The releases in the changelog at a path, or undefined when no file is there. */
+export async function readReleases(path: string): Promise<Releases | undefined> {
   const text = await readFile(path, "utf8").catch(ifMissing(undefined));
-  if (text === undefined) {
-    throw new CommandError(
-      "not_set_up",
-      "The toolkit's release notes aren't where DIPPER_PIPELINES_CHANGELOG says they are.",
-    );
+  return text === undefined ? undefined : releasesIn(text);
+}
+
+/** What the changelog has beyond the pinned version, or undefined when it lacks that version. */
+export function newerThan(
+  pinned: string,
+  { releases, unreleased }: Releases,
+): PipelinesVersion | undefined {
+  if (pinned === NIGHTLY) {
+    const latest = releases.at(-1)?.version;
+    return { pinned, ...(latest === undefined ? {} : { latest }), newer: [], unreleased };
   }
-  return releasesIn(text);
+  if (!releases.some(({ version }) => version === pinned)) {
+    return undefined;
+  }
+  const newer = releases.filter(({ version }) => byVersion(version, pinned) > 0);
+  return { pinned, latest: newer.at(-1)?.version ?? pinned, newer };
 }

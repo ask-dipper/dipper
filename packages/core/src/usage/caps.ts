@@ -12,7 +12,19 @@ export interface Caps {
 }
 
 /** A line of spend crossed: 80% or 100% of fair use, or the ceiling. */
-export type CapAlert = "fair_use_80" | "fair_use_100" | "ceiling";
+type CapAlert = "fair_use_80" | "fair_use_100" | "ceiling";
+
+/**
+ * A month's AI model spend crossed a line: 80% or 100% of the client's fair-use amount, or its
+ * ceiling. The host logs it (concept/models-and-usage.md#caps).
+ */
+export interface UsageAlert extends Caps {
+  readonly alert: CapAlert;
+  /** The month, in the client's time zone, such as 2026-11. */
+  readonly month: string;
+  /** The month's spend so far, in US dollars. */
+  readonly spentUsd: number;
+}
 
 /** The month's spend so far, and whether it has reached the ceiling. */
 export async function ceilingCheck(
