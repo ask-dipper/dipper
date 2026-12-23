@@ -32,11 +32,6 @@ const SYSTEM_SCHEMA = "pg_catalog";
 /** DuckDB's own views, by the start of their names, such as duckdb_settings or pg_settings. */
 const SYSTEM_TABLE = /^(duckdb|pragma|sqlite|pg)_/iu;
 
-const Parsed = Type.Object({
-  error: Type.Literal(false),
-  statements: Type.Array(Type.Unknown()),
-});
-const ParseError = Type.Object({ error: Type.Literal(true), error_message: Type.String() });
 const Table = Type.Object({
   type: Type.Literal("BASE_TABLE"),
   catalog_name: Type.String(),
@@ -110,11 +105,8 @@ export async function checkSelectWithTables(
   sql: string,
 ): Promise<{ readonly select: string; readonly tables: string[] }> {
   const parsed = await parseSql(sql);
-  if (Value.Check(ParseError, parsed)) {
+  if (parsed.error) {
     throw refused(`isn't one SELECT DuckDB can read: ${parsed.error_message}`);
-  }
-  if (!Value.Check(Parsed, parsed)) {
-    throw new CommandError("upstream", "DuckDB couldn't read the query.");
   }
   if (parsed.statements.length !== 1) {
     throw refused("must be one SELECT, with no second statement");
