@@ -12,7 +12,10 @@ import { git, ROOT } from "./checks/files.ts";
 import { filesFor, type NewClient } from "./client-new/files.ts";
 import { generateAtRelease } from "./client-new/released.ts";
 
-/** The Pipelines toolkit a new client pins until it upgrades: the latest release here. */
+/**
+ * The Pipelines toolkit a new client pins until it upgrades: the latest release at the Dipper
+ * release it pins, whose generator writes the files.
+ */
 const readToolkit = async (): Promise<string> =>
   readVersion(await readFile(resolve(import.meta.dirname, "../pipelines/VERSION"), "utf8"));
 /**
@@ -179,9 +182,7 @@ const USAGE =
 const NEXT = (folder: string) => `Made ${folder} and committed it. What is left:
   1. Copy ${folder}/.env.example to .env and fill it in.
   2. Put pipelines.env in place (docs/new-client.md) and run
-     pnpm client:restart ${folder} (or start Pipelines directly with
-     CLIENT_DIR=${folder} CLIENT_REPO_HOST_DIR=${folder}, and Dipper with
-     DIPPER_CLIENT_DIR=${folder} pnpm stack).
+     pnpm client:restart ${folder}
   3. Have a developer ask Dipper to build a reporting table and define its metrics.`;
 
 async function main(args: readonly string[]): Promise<void> {

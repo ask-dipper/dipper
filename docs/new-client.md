@@ -42,8 +42,8 @@ client has run on MotherDuck yet, so check a known row after the first load.
 ### Pin a toolkit version
 
 `toolkit.env` pins the Pipelines toolkit version the client runs, and `./check` needs that
-version's images on this machine. A new repo pins [`pipelines/VERSION`](../pipelines/VERSION), the
-latest toolkit release, which may be older than the code in `pipelines/`.
+version's images on this machine. A new repo pins the toolkit release that was the latest when its
+Dipper version was released. Check [`pipelines/VERSION`](../pipelines/VERSION) for a newer one.
 
 Pin a released version, `MAJOR.MINOR.PATCH`. Its
 [GitHub release](https://github.com/ask-dipper/dipper/releases?q=pipelines-v) and its tag are named
@@ -85,13 +85,22 @@ steps above.
 
 Pipelines had its own repo, now archived, up to the versions in
 [`release-commits.txt`](../pipelines/deploy/release-commits.txt). A client that pins one of those
-keeps running it with the images it has. Update the Dipper checkout you run `pnpm client:restart`
-from, and keep those images. Nothing reads the old Pipelines checkout beside it, or
-`DIPPER_PIPELINES_DIR`, any more: remove both.
+keeps running it with the images it has, so keep those images. In this order:
 
-To move to a newer toolkit, build its images from this repo and change the pin
-([Pin a toolkit version](#pin-a-toolkit-version)), then restart. A client that pins `nightly` can't
-restart on images from the old repo. Build them again from `pipelines-nightly`, or pin a release.
+1. Update the Dipper checkout you run `pnpm client:restart` from. A client that pins `nightly`
+   can't restart on images from the old repo: build them again from `pipelines-nightly`, or pin a
+   release ([Pin a toolkit version](#pin-a-toolkit-version)).
+2. Run `pnpm client:restart <client>`. It no longer reads the old Pipelines checkout or
+   `DIPPER_PIPELINES_DIR`, and puts the pinned toolkit's contract in the client's data folder.
+3. In the client's `.env`, set `DIPPER_PIPELINES_CONTRACT` to the full path of
+   `toolkit/current/contract.json` in that folder
+   ([Fill in the client's `.env`](#fill-in-the-clients-env)). `pnpm dipper` and `pnpm web` run by
+   hand read this setting, which may still name a file in the old checkout.
+4. Move any settings or secret files out of the old checkout, and change every path in `.env` and
+   `pipelines.env` that names it. If you changed `pipelines.env`, restart again.
+5. Remove the old checkout and `DIPPER_PIPELINES_DIR`.
+
+To move to a newer toolkit later, build its images from this repo, change the pin, and restart.
 
 ### Pin a Dipper version
 
