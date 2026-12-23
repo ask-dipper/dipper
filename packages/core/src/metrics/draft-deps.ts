@@ -13,7 +13,7 @@ export const DraftRef = Type.Object({
 });
 export type DraftRef = Static<typeof DraftRef>;
 
-export interface PlanState {
+interface PlanState {
   readonly edits: Map<string, string>;
   readonly visiting: Set<string>;
 }

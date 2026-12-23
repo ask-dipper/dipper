@@ -7,17 +7,14 @@ import { unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Value } from "typebox/value";
 import { afterEach, describe, expect, it } from "bun:test";
-import { readTestStack } from "../config.ts";
-import { contextFor } from "../context.ts";
 import { QueryResult } from "../cube/schema.ts";
 import type { CubeDraft } from "../cubes/draft.ts";
-import { commitFile, git } from "../repo/git.ts";
-import { runCommand } from "../registry.ts";
+import { resultOf } from "../test/result.ts";
+import { lastCommit, removeCommitted, runAs as run, stackConfig } from "../test/stack.ts";
 
 const FILE = "model/cubes/stack_test_catalog.yml";
 
-const config = readTestStack();
-const REPO = config.repoDir;
+const REPO = stackConfig.repoDir;
 
 /** A second cube on Acme's products mart, for everyone. */
 const CATALOG = {
@@ -42,17 +39,8 @@ const CUBE = { cube: "stack_test_catalog" };
 const CUBE_DRAFT = { kind: "cube", name: CUBE.cube };
 const VARIANTS = "stack_test_catalog.stack_test_variants";
 
-async function run(email: string, command: string, input: unknown) {
-  return runCommand(command, input, await contextFor(config, email, { name: "cli" }));
-}
-
-const lastCommit = async () => (await git(REPO, ["log", "-1", "--format=%s"])).trim();
-
 afterEach(async () => {
-  if (existsSync(join(REPO, FILE))) {
-    await unlink(join(REPO, FILE));
-    await commitFile(REPO, FILE, { author: "setup@acme.com", message: "Undo the stack test" });
-  }
+  await removeCommitted(FILE);
   // A draft a test left, such as one Cube refused. One that was published is gone already.
   await run("dev@acme.com", "draft.discard", { kind: "cube", name: CUBE.cube });
 });
@@ -178,34 +166,15 @@ describe("cube.join on a composite key against Cube", () => {
   ];
 
   async function publish(draft: CubeDraft): Promise<void> {
-    const drafted = await run("dev@acme.com", "cube.draft", draft);
-    if (!drafted.ok) {
-      throw new Error(drafted.error.message);
-    }
-    const published = await run("dev@acme.com", "draft.publish", {
-      kind: "cube",
-      name: draft.name,
-    });
-    if (!published.ok) {
-      throw new Error(published.error.message);
-    }
+    resultOf(await run("dev@acme.com", "cube.draft", draft));
+    resultOf(await run("dev@acme.com", "draft.publish", { kind: "cube", name: draft.name }));
   }
 
   afterEach(async () => {
-    if (existsSync(join(REPO, VIEW_FILE))) {
-      await unlink(join(REPO, VIEW_FILE));
-      await commitFile(REPO, VIEW_FILE, {
-        author: "setup@acme.com",
-        message: "Undo the stack view",
-      });
-    }
+    await removeCommitted(VIEW_FILE);
     await run("dev@acme.com", "draft.discard", { kind: "cube.view", name: VIEW });
     for (const cube of [SHIPMENTS, SERVICES, REGIONS]) {
-      const file = `model/cubes/${cube}.yml`;
-      if (existsSync(join(REPO, file))) {
-        await unlink(join(REPO, file));
-        await commitFile(REPO, file, { author: "setup@acme.com", message: "Undo the stack test" });
-      }
+      await removeCommitted(`model/cubes/${cube}.yml`);
       await run("dev@acme.com", "draft.discard", { kind: "cube", name: cube });
     }
     if (existsSync(join(REPO, MARTS))) {
@@ -251,14 +220,9 @@ describe("cube.join on a composite key against Cube", () => {
         ],
       }),
     ).toMatchObject({ ok: true });
-    const published = await run("dev@acme.com", "draft.publish", {
-      kind: "cube.view",
-      name: VIEW,
-      version: 1,
-    });
-    if (!published.ok) {
-      throw new Error(published.error.message);
-    }
+    resultOf(
+      await run("dev@acme.com", "draft.publish", { kind: "cube.view", name: VIEW, version: 1 }),
+    );
     const total = `${VIEW}.total`;
     const region = `${VIEW}.region_name`;
     expect(
@@ -419,10 +383,7 @@ describe("a managed view against Cube", () => {
       kind: "cube.view",
       name: named.view,
     });
-    if (!preview.ok) {
-      throw new Error(preview.error.message);
-    }
-    expect(preview.result).toMatchObject({ version: 1, changes: false, groups: ["finance"] });
+    expect(resultOf(preview)).toMatchObject({ version: 1, changes: false, groups: ["finance"] });
     expect(existsSync(join(REPO, viewFile))).toBe(false);
     expect(
       await run("dev@acme.com", "draft.publish", {

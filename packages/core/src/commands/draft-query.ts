@@ -120,7 +120,7 @@ async function applyMembers(
     return;
   }
   const ordered = await orderByDeps(context, loaded, { includeDeps, edits });
-  const planned = await planOrderedBatch(context, ordered, edits);
+  const planned = await planOrderedBatch(ordered, edits);
   for (const [file, text] of planned.edits) {
     edits.set(file, text);
   }

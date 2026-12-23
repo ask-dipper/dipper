@@ -4,8 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { Context } from "../command.ts";
 import { withRepoChange } from "../change-repo.ts";
 import type { CubeQuery } from "../cube/schema.ts";
-import type { DimensionDraft } from "../dimensions/draft.ts";
-import { planDimension, type DimensionPlan } from "../dimensions/plan.ts";
+import { planDimension } from "../dimensions/plan.ts";
 import { DIMENSION_DRAFTS } from "../dimensions/stored.ts";
 import { isVersion, stale, storeOf } from "../drafts/store.ts";
 import {
@@ -16,16 +15,15 @@ import {
   type Kept,
 } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
-import type { MetricDraft } from "../metrics/draft.ts";
-import type { DraftRef, DraftResolver, PlanOptions, PlanState } from "../metrics/draft-deps.ts";
+import type { DraftRef, DraftResolver, PlanOptions } from "../metrics/draft-deps.ts";
 import { planMetric, planSegment, type Plan } from "../metrics/plan.ts";
-import { plannedOf, type Planned } from "../metrics/publish.ts";
+import { plannedOf, type Planned, type Publishing } from "../metrics/publish.ts";
 import { withoutTerms } from "../metrics/retire.ts";
-import type { SegmentDraft } from "../metrics/segment-draft.ts";
 import { METRIC_DRAFTS, SEGMENT_DRAFTS } from "../metrics/stored.ts";
 import { withCubeDrafts } from "../model/cube-draft.ts";
 import { runInCube } from "../model/publish.ts";
 import { refuseBrokenViews } from "../model/view-check.ts";
+import type { Held } from "../repo/lock.ts";
 import type { Term } from "../terms/term.ts";
 
 type BatchDraftKind = "metric" | "segment" | "dimension";
@@ -36,29 +34,102 @@ export interface BatchDraftItem {
   readonly version?: number | undefined;
 }
 
+/** A draft read for a publish, which knows its own kind's store, plan, and check. */
+export interface LoadedDraft {
+  readonly kind: BatchDraftKind;
+  readonly name: string;
+  readonly kept: Kept<{ readonly title: string }>;
+  readonly plan: (options?: PlanOptions) => Promise<Plan>;
+  readonly check: (plan: Plan) => CubeQuery;
+  /** Throws when the stored draft is no longer the version read. */
+  readonly verify: () => Promise<void>;
+  readonly clear: (held: Held) => Promise<boolean>;
+}
+
+/** What one kind of member draft brings to a publish, alone or with others. */
+interface Member<D extends { readonly cube: string; readonly title: string }> {
+  readonly publishing: Publishing<D>;
+  readonly load: (context: Context, item: Omit<BatchDraftItem, "kind">) => Promise<LoadedDraft>;
+  /** Plans the open draft kept by this name. Undefined when there is none. */
+  readonly planOpen: (
+    context: Context,
+    name: string,
+    options: PlanOptions,
+  ) => Promise<Plan | undefined>;
+}
+
+function member<D extends { readonly cube: string; readonly title: string }>(
+  kind: BatchDraftKind,
+  drafts: Drafts<D>,
+  plan: (context: Context, draft: D, options?: PlanOptions) => Promise<Plan>,
+  check: (plan: Plan) => CubeQuery,
+): Member<D> {
+  return {
+    publishing: {
+      drafts,
+      plan: async (context, draft) => plan(context, draft, planOptionsWithDrafts(context)),
+      check,
+    },
+    load: async (context, { name, version }) => {
+      const kept = await readDraft(drafts, context, name);
+      mustBeVersion(kept, version);
+      return {
+        kind,
+        name,
+        kept,
+        plan: async (options) => plan(context, kept.definition, options),
+        check,
+        verify: async () => {
+          if (!isVersion(await storeOf(drafts.store(context)).get(name), kept.version)) {
+            throw stale(name);
+          }
+        },
+        clear: async (held) => clearPublished(drafts, context, kept, held),
+      };
+    },
+    planOpen: async (context, name, options) => {
+      const stored = await drafts.store(context)?.get(name);
+      return stored?.draft && plan(context, stored.draft.definition, options);
+    },
+  };
+}
+
+/**
+ * Asks for the segment beside the cube's first metric, or failing that its first dimension, so
+ * Cube compiles the segment and runs it.
+ */
+function segmentCheck({ name, home }: Plan): CubeQuery {
+  const metric = home.measures?.[0]?.name;
+  const dimension = home.dimensions?.[0]?.name;
+  const beside =
+    metric !== undefined
+      ? { measures: [`${home.name}.${metric}`] }
+      : dimension !== undefined
+        ? { dimensions: [`${home.name}.${dimension}`] }
+        : {};
+  return { ...beside, segments: [name], limit: 1 };
+}
+
+export const MEMBERS = {
+  metric: member("metric", METRIC_DRAFTS, planMetric, ({ name }) => ({
+    measures: [name],
+    limit: 1,
+  })),
+  segment: member("segment", SEGMENT_DRAFTS, planSegment, segmentCheck),
+  dimension: member("dimension", DIMENSION_DRAFTS, planDimension, ({ name }) => ({
+    dimensions: [name],
+    limit: 1,
+  })),
+};
+
 /** Resolves a missing member name against open metric and dimension drafts in this workspace. */
 function openDraftResolver(context: Context): DraftResolver {
-  const resolve: DraftResolver = async (memberName: string, state: PlanState) => {
-    const metricStore = METRIC_DRAFTS.store(context);
-    if (metricStore !== undefined) {
-      const { draft } = await metricStore.get(memberName);
-      if (draft !== undefined) {
-        const plan = await planMetric(context, draft.definition, {
-          ...state,
-          resolveDraft: resolve,
-        });
-        return { kind: "metric", file: plan.file, text: plan.text, reliesOn: plan.reliesOn };
-      }
-    }
-    const dimStore = DIMENSION_DRAFTS.store(context);
-    if (dimStore !== undefined) {
-      const { draft } = await dimStore.get(memberName);
-      if (draft !== undefined) {
-        const plan = await planDimension(context, draft.definition, {
-          ...state,
-          resolveDraft: resolve,
-        });
-        return { kind: "dimension", file: plan.file, text: plan.text, reliesOn: plan.reliesOn };
+  const resolve: DraftResolver = async (memberName, state) => {
+    for (const kind of ["metric", "dimension"] as const) {
+      const options = { ...state, resolveDraft: resolve };
+      const plan = await MEMBERS[kind].planOpen(context, memberName, options);
+      if (plan !== undefined) {
+        return { kind, file: plan.file, text: plan.text, reliesOn: plan.reliesOn };
       }
     }
     return undefined;
@@ -70,93 +141,10 @@ export function planOptionsWithDrafts(context: Context): PlanOptions {
   return { resolveDraft: openDraftResolver(context) };
 }
 
-export async function planMetricWithDrafts(context: Context, draft: MetricDraft): Promise<Plan> {
-  return planMetric(context, draft, planOptionsWithDrafts(context));
-}
-
-export async function planSegmentWithDrafts(context: Context, draft: SegmentDraft): Promise<Plan> {
-  return planSegment(context, draft, planOptionsWithDrafts(context));
-}
-
-export async function planDimensionWithDrafts(
-  context: Context,
-  draft: DimensionDraft,
-): Promise<DimensionPlan> {
-  return planDimension(context, draft, planOptionsWithDrafts(context));
-}
-
-export type LoadedDraft =
-  | {
-      readonly kind: "metric";
-      readonly name: string;
-      readonly kept: Kept<MetricDraft>;
-      readonly drafts: Drafts<MetricDraft>;
-    }
-  | {
-      readonly kind: "segment";
-      readonly name: string;
-      readonly kept: Kept<SegmentDraft>;
-      readonly drafts: Drafts<SegmentDraft>;
-    }
-  | {
-      readonly kind: "dimension";
-      readonly name: string;
-      readonly kept: Kept<DimensionDraft>;
-      readonly drafts: Drafts<DimensionDraft>;
-    };
-
 const keyOf = (kind: string, name: string): string => `${kind}:${name}`;
 
 export async function loadItem(context: Context, item: BatchDraftItem): Promise<LoadedDraft> {
-  if (item.kind === "metric") {
-    const kept = await readDraft(METRIC_DRAFTS, context, item.name);
-    mustBeVersion(kept, item.version);
-    return { kind: "metric", name: item.name, kept, drafts: METRIC_DRAFTS };
-  }
-  if (item.kind === "segment") {
-    const kept = await readDraft(SEGMENT_DRAFTS, context, item.name);
-    mustBeVersion(kept, item.version);
-    return { kind: "segment", name: item.name, kept, drafts: SEGMENT_DRAFTS };
-  }
-  const kept = await readDraft(DIMENSION_DRAFTS, context, item.name);
-  mustBeVersion(kept, item.version);
-  return { kind: "dimension", name: item.name, kept, drafts: DIMENSION_DRAFTS };
-}
-
-async function planOne(
-  context: Context,
-  loaded: LoadedDraft,
-  options?: PlanOptions,
-): Promise<Plan> {
-  if (loaded.kind === "metric") {
-    return planMetric(context, loaded.kept.definition, options);
-  }
-  if (loaded.kind === "segment") {
-    return planSegment(context, loaded.kept.definition, options);
-  }
-  return planDimension(context, loaded.kept.definition, options);
-}
-
-function segmentCheckQuery(plan: Plan): CubeQuery {
-  const metric = (plan.home.measures ?? [])[0]?.name;
-  const dimension = (plan.home.dimensions ?? [])[0]?.name;
-  const beside =
-    metric !== undefined
-      ? { measures: [`${plan.home.name}.${metric}`] }
-      : dimension !== undefined
-        ? { dimensions: [`${plan.home.name}.${dimension}`] }
-        : {};
-  return { ...beside, segments: [plan.name], limit: 1 };
-}
-
-function checkQueryOf(loaded: LoadedDraft, plan: Plan): CubeQuery {
-  if (loaded.kind === "metric") {
-    return { measures: [plan.name], limit: 1 };
-  }
-  if (loaded.kind === "dimension") {
-    return { dimensions: [plan.name], limit: 1 };
-  }
-  return segmentCheckQuery(plan);
+  return MEMBERS[item.kind].load(context, item);
 }
 
 async function collectDependencyMap(
@@ -172,7 +160,7 @@ async function collectDependencyMap(
   const resolver = openDraftResolver(context);
   const queue = [...loaded];
   for (const item of queue) {
-    const plan = await planOne(context, item, {
+    const plan = await item.plan({
       resolveDraft: resolver,
       ...(options?.edits === undefined ? {} : { edits: new Map(options.edits) }),
     });
@@ -245,27 +233,24 @@ interface BatchPlan {
 }
 
 export async function planOrderedBatch(
-  context: Context,
   ordered: readonly LoadedDraft[],
   baseEdits?: ReadonlyMap<string, string>,
 ): Promise<BatchPlan> {
   const edits = new Map<string, string>(baseEdits);
   const entries: { loaded: LoadedDraft; plan: Plan }[] = [];
-  const seenTerms = new Set<string>();
-  const retires: Term[] = [];
+  const retires = new Map<string, Term>();
 
   for (const loaded of ordered) {
-    const plan = await planOne(context, loaded, { edits });
+    const plan = await loaded.plan({ edits });
     edits.set(plan.file, plan.text);
     entries.push({ loaded, plan });
     for (const term of plan.retires) {
-      if (!seenTerms.has(term.id)) {
-        seenTerms.add(term.id);
-        retires.push(term);
+      if (!retires.has(term.id)) {
+        retires.set(term.id, term);
       }
     }
   }
-  return { edits, entries, retires };
+  return { edits, entries, retires: [...retires.values()] };
 }
 
 function batchCommitMessage(entries: readonly { loaded: LoadedDraft; plan: Plan }[]): string {
@@ -276,32 +261,6 @@ function batchCommitMessage(entries: readonly { loaded: LoadedDraft; plan: Plan 
   return parts.length <= 3
     ? parts.join("; ")
     : `Publish ${String(parts.length)} drafts: ${parts.slice(0, 2).join(", ")} and ${String(parts.length - 2)} more`;
-}
-
-async function verifyVersion(context: Context, item: LoadedDraft): Promise<void> {
-  const current =
-    item.kind === "metric"
-      ? await storeOf(item.drafts.store(context)).get(item.name)
-      : item.kind === "segment"
-        ? await storeOf(item.drafts.store(context)).get(item.name)
-        : await storeOf(item.drafts.store(context)).get(item.name);
-  if (!isVersion(current, item.kept.version)) {
-    throw stale(item.name);
-  }
-}
-
-async function clearLoaded(
-  context: Context,
-  item: LoadedDraft,
-  held: Parameters<typeof clearPublished>[3],
-): Promise<void> {
-  if (item.kind === "metric") {
-    await clearPublished(item.drafts, context, item.kept, held);
-  } else if (item.kind === "segment") {
-    await clearPublished(item.drafts, context, item.kept, held);
-  } else {
-    await clearPublished(item.drafts, context, item.kept, held);
-  }
 }
 
 async function commitBatch(
@@ -317,9 +276,9 @@ async function commitBatch(
   return withRepoChange(context, async (change, held) => {
     const result = await change(firstFile, async () => {
       for (const item of ordered) {
-        await verifyVersion(context, item);
+        await item.verify();
       }
-      const again = await planOrderedBatch(context, ordered);
+      const again = await planOrderedBatch(ordered);
       const againTerms = await withoutTerms(context, again.retires);
       if (
         !isDeepStrictEqual([...again.edits.entries()], [...initial.edits.entries()]) ||
@@ -341,7 +300,7 @@ async function commitBatch(
       };
     });
     for (const item of ordered) {
-      await clearLoaded(context, item, held);
+      await item.clear(held);
     }
     return result;
   });
@@ -369,7 +328,7 @@ export async function publishDraftBatch(
 
   const loaded = await Promise.all(items.map(async (item) => loadItem(context, item)));
   const ordered = await orderByDeps(context, loaded);
-  const initial = await planOrderedBatch(context, ordered);
+  const initial = await planOrderedBatch(ordered);
   const alsoTerms = await withoutTerms(context, initial.retires);
 
   await refuseBrokenViews(
@@ -382,7 +341,7 @@ export async function publishDraftBatch(
     for (const { loaded: item, plan } of initial.entries) {
       await runInCube(context, cube, {
         what: plan.name,
-        query: checkQueryOf(item, plan),
+        query: item.check(plan),
         done: "published",
       });
     }

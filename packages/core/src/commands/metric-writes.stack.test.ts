@@ -5,15 +5,12 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "bun:test";
-import { readTestStack } from "../config.ts";
-import { contextFor } from "../context.ts";
-import { commitFile, git } from "../repo/git.ts";
-import { runCommand } from "../registry.ts";
+import { commitFile } from "../repo/git.ts";
+import { lastCommit, runAs as run, stackConfig } from "../test/stack.ts";
 
 const FILE = "model/cubes/orders.yml";
 
-const config = readTestStack();
-const REPO = config.repoDir;
+const REPO = stackConfig.repoDir;
 
 const BIG = {
   cube: "orders",
@@ -25,10 +22,6 @@ const BIG = {
   format: "number",
   better: "higher",
 };
-
-async function run(email: string, command: string, input: unknown) {
-  return runCommand(command, input, await contextFor(config, email, { name: "cli" }));
-}
 
 const METRIC = { metric: "orders.stack_test_big_orders" };
 const SEGMENT = { segment: "orders.stack_test_big" };
@@ -42,7 +35,6 @@ async function draft(definition: unknown) {
 }
 
 const fileNow = async () => readFile(join(REPO, FILE), "utf8");
-const lastCommit = async () => (await git(REPO, ["log", "-1", "--format=%s"])).trim();
 
 let before: string | undefined;
 

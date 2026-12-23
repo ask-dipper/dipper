@@ -21,7 +21,7 @@ import { CommandError } from "../errors.ts";
 import { DBT_CHECKS, dbtCheckOf, saveRuled } from "../dbt/draft-checks.ts";
 import { developerKept } from "../drafts/checks.ts";
 import { previewed } from "../dbt/publish.ts";
-import { removableKind } from "./dbt-kind.ts";
+import { removableKind, WholeFile } from "./dbt-kind.ts";
 import { RulesResult } from "../dbt/rules-check.ts";
 import type { DraftStep, KeptKind } from "../drafts/kind.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
@@ -34,12 +34,6 @@ const TableSummary = Type.Object({
   firstRows: Type.Array(Type.Array(Type.String()), { description: "Its first ten rows." }),
   rows: Type.Integer({ description: "How many rows it has, besides the header." }),
   columns: Type.Integer({ description: "How many columns it has." }),
-});
-
-/** A file with its whole text. */
-const WholeFile = Type.Object({
-  file: Type.String({ description: "The file's path in the client repo." }),
-  text: Type.String({ description: "The file's whole text as publishing would write it." }),
 });
 
 /**

@@ -90,24 +90,17 @@ export const metricSetWording = defineCommand({
 });
 
 /** The wording with no space at either end and each alias once. */
-function tidy({ title, description, aliases, icon, unlisted }: Wording): Wording {
-  const trimmed = {
-    title: title.trim(),
-    description: description.trim(),
-    aliases: aliases.map((alias) => alias.trim()),
-  };
-  if ([trimmed.title, trimmed.description, ...trimmed.aliases].includes("")) {
+function tidy(wording: Wording): Wording {
+  const title = wording.title.trim();
+  const description = wording.description.trim();
+  const aliases = wording.aliases.map((alias) => alias.trim());
+  if ([title, description, ...aliases].includes("")) {
     throw new CommandError(
       "invalid_input",
       "A title, a description, and an alias each need some words.",
     );
   }
-  return {
-    ...trimmed,
-    aliases: [...new Set(trimmed.aliases)],
-    ...(icon === undefined ? {} : { icon }),
-    ...(unlisted === undefined ? {} : { unlisted }),
-  };
+  return { ...wording, title, description, aliases: [...new Set(aliases)] };
 }
 
 /** The metric's title. Throws not_found when the person's groups can't query the metric. */
