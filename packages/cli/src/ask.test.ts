@@ -74,6 +74,30 @@ it("prints the exact command for each answer to a question, quoted for the shell
   expect(out).toContain("conversation.wait");
 });
 
+it("prints how to see the warehouse rows an answer would add, as the page shows them", async () => {
+  const source = { layout: "monthly" as const, dataset: { measures: ["orders.order_value"] } };
+  const options = [{ label: "Allow", description: "Add the tab" }];
+  const warehouse = [{ app: "plan", revision: 3, source, preview: "p1" }];
+  const questions = [
+    {
+      id: "q1",
+      kind: "write" as const,
+      questions: [{ header: "App", question: "OK?", options, warehouse }],
+    },
+  ];
+  const { out } = await asked([{ questions }]);
+  expect(out).toContain(
+    `dipper --as sam@acme.com app.workbook.preview '${JSON.stringify({ app: "plan", revision: 3, source })}'`,
+  );
+  expect(out.indexOf("app.workbook.preview")).toBeLessThan(out.indexOf("conversation.answer"));
+});
+
+it("keeps control characters in a reply from reaching the terminal", async () => {
+  const text = "Up\u001b]52;c;aGk=\u0007 2%\u009b2J\nDone";
+  const { out } = await asked([{ messages: [{ type: "agent", text }] }]);
+  expect(out).toBe("Up]52;c;aGk= 2%2J\nDone");
+});
+
 it("fails when the reply ended unfinished, in JSON too", async () => {
   const plain = await asked([{ problem: "The AI model failed." }]);
   expect(plain).toMatchObject({ code: 1, out: "" });

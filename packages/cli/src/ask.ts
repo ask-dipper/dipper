@@ -99,13 +99,18 @@ function questionText({ id, questions }: OpenSet, conversation: string, run: str
     commandLine(`${run} conversation.answer`, { conversation, questionsId: id, answers });
   const [only, ...more] = questions;
   const single = only !== undefined && more.length === 0;
-  const asked = questions.map(({ question, options, multiSelect }, place) => {
+  const asked = questions.map(({ question, options, multiSelect, warehouse = [] }, place) => {
+    // The page shows these rows before anyone can allow them.
+    const previews = warehouse.flatMap(({ app, revision, source }) => [
+      "  See the warehouse rows it would add first:",
+      `    ${commandLine(`${run} app.workbook.preview`, { app, revision, source })}`,
+    ]);
     const choices = options.flatMap(({ label, description }) => [
       `  - ${label}: ${description}`,
       ...(single ? [`    ${command([{ question: place, picked: [label] }])}`] : []),
     ]);
     const several = multiSelect === true ? " (picked can hold several)" : "";
-    return [`Dipper asks: ${question}${several}`, ...choices].join("\n");
+    return [`Dipper asks: ${question}${several}`, ...previews, ...choices].join("\n");
   });
   if (single) {
     return asked.join("\n");
@@ -119,9 +124,21 @@ function questionText({ id, questions }: OpenSet, conversation: string, run: str
   );
 }
 
+/**
+ * Text without control characters but line breaks and tabs. A reply can quote a web page or a
+ * customer's words, which must not drive the terminal.
+ */
+const printable = (text: string): string => text.replaceAll(/(?![\n\t])\p{Cc}/gu, "");
+
 /** Sends the message and prints the reply. Returns the exit code: 1 when it ended unfinished. */
 export async function ask({ text, conversation, attach = [] }: Ask, io: AskIo): Promise<number> {
-  const { call, out, err, json } = io;
+  const { call, json } = io;
+  const out = (words: string): void => {
+    io.out(printable(words));
+  };
+  const err = (words: string): void => {
+    io.err(printable(words));
+  };
   const run = `dipper --as ${io.as}`;
   const attached = await attachmentsOf(attach);
   const messages: Item[] = [];

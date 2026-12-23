@@ -178,7 +178,12 @@ export const conversationSend = defineCommand({
       text: words,
       requestId: message,
     });
-    return { result: { conversation, message, cursor: history.length } };
+    // Sent again under the same ID, it is in the history already, perhaps with its reply.
+    const earlier = history.findIndex(
+      (item) => item.type === "person" && item.requestId === message,
+    );
+    const cursor = earlier === -1 ? history.length : earlier;
+    return { result: { conversation, message, cursor } };
   },
 });
 

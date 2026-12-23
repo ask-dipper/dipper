@@ -88,6 +88,19 @@ it("sends, waits for the reply, and reads on from the cursor", async () => {
   expect(nothing.messages).toEqual([]);
 });
 
+it("gives a message sent twice under one ID the cursor of its first send", async () => {
+  const { run } = await open({ responses: [fauxAssistantMessage("Net revenue was $5.")] });
+  const { id: conversation } = await run("conversation.create", {}, Started);
+  const message = { conversation, text: "Revenue?", requestId: "r1" };
+  const first = await run("conversation.send", message, Sent);
+  await run("conversation.wait", { conversation }, Waited);
+  // A caller that lost the first reply sends again, and still reads the answer.
+  const again = await run("conversation.send", message, Sent);
+  expect(again).toEqual(first);
+  const reply = await run("conversation.wait", { conversation, after: again.cursor }, Waited);
+  expect(said(reply.messages)).toEqual(["Net revenue was $5."]);
+});
+
 it("returns while Dipper is still working once the time is up, and when the caller leaves", async () => {
   const { run, codeOf, context } = await open({
     tokensPerSecond: 5,
