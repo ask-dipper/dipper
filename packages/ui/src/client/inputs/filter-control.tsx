@@ -41,15 +41,15 @@ interface Props {
 /** The values a select offers, its own or Cube's. Other inputs have none. */
 export function useInputOptions(name: string, input: Input): Load<string[]> {
   const { app, api } = usePage();
+  // Only new options load again, not another change to the input.
+  const listed = input.type === "select" ? input.options : undefined;
   const load = useLoad(
     useCallback(async () => {
-      if (input.type !== "select") {
+      if (listed === undefined) {
         return [];
       }
-      return Array.isArray(input.options)
-        ? input.options
-        : (await api.options(app.id, name)).options;
-    }, [api, app.id, name, input]),
+      return Array.isArray(listed) ? listed : (await api.options(app.id, name)).options;
+    }, [api, app.id, name, listed]),
   );
   useReportDrawn(inputId(name), load.state !== "loading");
   return load;
