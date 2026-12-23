@@ -12,7 +12,7 @@ const BUNDLE = {
   draft: true,
   runtime: "v1" as const,
   hash: "abc123",
-  nonce: "test-nonce",
+  scriptHash: "sha256-test",
   html: "<!doctype html><html><body><div id='root'>Planner</div></body></html>",
 };
 
