@@ -1,6 +1,7 @@
 // The one place that launches a headless browser for captures and custom app interactions
 // (concept/apps.md#headless-rendering). Load Playwright lazily to keep CLI startup fast.
 import type { errors, Page } from "playwright";
+import { setTimeout as delay } from "node:timers/promises";
 import { toolEnv } from "../config.ts";
 import { CommandError } from "../errors.ts";
 import { untilAborted } from "../in-turn.ts";
@@ -17,6 +18,10 @@ const VIEWPORT = { width: 1280, height: 800 };
  * doesn't reach a sandboxed frame, which then measures itself at half its size.
  */
 const SCALE = 2;
+/** How long the custom components' frames may take to paint, once all of them are on the screen. */
+const PAINT_TIMEOUT_MS = 10_000;
+/** Where the server sends a custom component's frame from. */
+const COMPONENT_FRAMES = "/api/app-components/";
 
 /** The largest picture the AI model is sent, in bytes, as for an image a person pastes. */
 export const MAX_SCREENSHOT_BYTES = 1_500_000;
@@ -90,6 +95,7 @@ export async function withRenderedPage<T>(
     }
     observe?.(page);
     await untilAborted(waitUntilReady(page, capture.url, errors.TimeoutError), capture.signal);
+    await untilAborted(paintFrames(page, errors.TimeoutError), capture.signal);
     return await untilAborted(read(page), capture.signal);
   } finally {
     await browser.close();
@@ -139,7 +145,7 @@ async function restrictComponentFrames(page: Page, origin: string): Promise<void
       return route.fallback();
     }
     const url = new URL(request.url());
-    return url.origin === origin && url.pathname.startsWith("/api/app-components/")
+    return url.origin === origin && url.pathname.startsWith(COMPONENT_FRAMES)
       ? route.fallback()
       : route.abort();
   });
@@ -159,6 +165,10 @@ async function waitUntilReady(
         { cause: error },
       );
     });
+  await waitUntilDrawn(page, TimeoutError);
+}
+
+async function waitUntilDrawn(page: Page, TimeoutError: typeof errors.TimeoutError): Promise<void> {
   await page
     .waitForSelector("[data-ready]", { state: "attached", timeout: DRAW_TIMEOUT_MS })
     .catch((error: unknown) => {
@@ -173,13 +183,57 @@ async function waitUntilReady(
     });
 }
 
+/** Runs in a frame: long enough for its code to measure itself and draw again. */
+const PAINTED = `(async () => {
+  for (let count = 0; count < 4; count += 1) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+})()`;
+
+const componentFrames = (page: Page) =>
+  page
+    .frames()
+    .filter((frame) => new URL(frame.url(), page.url()).pathname.startsWith(COMPONENT_FRAMES));
+
+async function heightOf(page: Page): Promise<number> {
+  const box = await page.locator("body").boundingBox();
+  return Math.max(Math.ceil(box?.height ?? 0), VIEWPORT.height);
+}
+
+/**
+ * Chromium neither sizes nor paints a sandboxed frame that is off the screen, so an app with custom
+ * components gets a screen as tall as the page. Its code may then draw again at its real size.
+ */
+async function paintFrames(page: Page, TimeoutError: typeof errors.TimeoutError): Promise<void> {
+  const frames = componentFrames(page);
+  if (frames.length === 0) {
+    return;
+  }
+  await page.setViewportSize({ ...VIEWPORT, height: await heightOf(page) });
+  const painted = async () =>
+    // Code that never lets go of its frame would hold this open, so it gives up in the end.
+    Promise.race([
+      delay(PAINT_TIMEOUT_MS, undefined, { ref: false }),
+      Promise.all(frames.map(async (frame) => frame.evaluate(PAINTED))),
+    ]);
+  await painted();
+  await waitUntilDrawn(page, TimeoutError);
+  await painted();
+}
+
 /** One page as tall as the app, at screen width, so charts keep the layout they drew. */
 async function pdfOf(page: Page): Promise<Buffer> {
   await page.emulateMedia({ media: "screen" });
-  const box = await page.locator("body").boundingBox();
+  // Printing sets a frame's pixel ratio to 1, which makes a chart library resize its canvas. That
+  // clears it, and the page prints before it is drawn again, so the ratio is held still.
+  for (const frame of componentFrames(page)) {
+    await frame.evaluate(
+      `Object.defineProperty(window, "devicePixelRatio", { value: devicePixelRatio })`,
+    );
+  }
   return page.pdf({
     width: `${String(VIEWPORT.width)}px`,
-    height: `${String(Math.ceil(box?.height ?? VIEWPORT.height))}px`,
+    height: `${String(await heightOf(page))}px`,
     printBackground: true,
   });
 }

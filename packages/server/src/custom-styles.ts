@@ -20,7 +20,7 @@ const TEXT = "color:var(--theme-text);font-family:var(--theme-font);";
 /** A component sits on a card, and an app on the page. */
 const RESET: Readonly<Record<CodeKind, string>> = {
   app: `${BOX}html,body,#root{background:var(--theme-page);${TEXT}}`,
-  component: `${BOX}html,body{background:var(--theme-card);${TEXT}font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;}`,
+  component: `${BOX}html,body{background:var(--theme-card);${TEXT}font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;}*{print-color-adjust:exact;}`,
 };
 
 const FONT = "@fontsource-variable/plus-jakarta-sans/index.css";

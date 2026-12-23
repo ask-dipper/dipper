@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { describe, expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { interact } from "./custom/interact.ts";
-import { capturePage } from "./render.ts";
+import { capturePage, withRenderedPage } from "./render.ts";
 
 it("waits through a debounced read longer than the action timeout and keeps the previous step", async () => {
   const server = createServer((_request, response) => {
@@ -43,6 +43,38 @@ it("waits through a debounced read longer than the action timeout and keeps the 
         { target: "Load", reads: [{ dataset: "orders" }] },
       ],
     });
+  } finally {
+    server.close();
+  }
+}, 30_000);
+
+it("paints a component's frame far down a long app before reading it", async () => {
+  const server = createServer(({ url = "" }, response) => {
+    response.setHeader("Content-Type", "text/html");
+    response.end(
+      url.startsWith("/api/app-components/")
+        ? "<body>Chart</body>"
+        : `<body style="margin:0"><main data-app data-ready><div style="height:5000px"></div>
+            <iframe sandbox="allow-scripts" src="/api/app-components/long/frame"></iframe>
+          </main>`,
+    );
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const address = server.address();
+    if (address === null || typeof address === "string") {
+      throw new Error("No test server port.");
+    }
+    const url = `http://127.0.0.1:${String(address.port)}/apps/long`;
+    // Chromium runs no animation frames, and paints nothing, in a frame that is off the screen.
+    const painting = await withRenderedPage({ url }, async (page) => {
+      const frame = page.frames().find((each) => each !== page.mainFrame());
+      return frame?.evaluate(`new Promise((resolve) => setTimeout(() => {
+        requestAnimationFrame(() => resolve(true));
+        setTimeout(() => resolve(false), 500);
+      }, 500))`);
+    });
+    expect(painting).toBe(true);
   } finally {
     server.close();
   }
