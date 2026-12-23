@@ -2,17 +2,14 @@
 // run: starting a load or a check, and reading a check or a run.
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
-import { CommandError } from "../errors.ts";
+import { CommandError, required } from "../errors.ts";
 import type { HistoryLoad } from "./history.ts";
 import { EndStatus, type LoadRun } from "./run.ts";
 import type { OneRun, Runs } from "./run-reader.ts";
 
 /** Dagster's runs, or not_set_up where there is no Dagster. */
 export function runsOf(context: Context): Runs {
-  if (context.runs === undefined) {
-    throw new CommandError("not_set_up", "Runs aren't set up here. Set DIPPER_DAGSTER_URL.");
-  }
-  return context.runs;
+  return required(context.runs, "Runs aren't set up here. Set DIPPER_DAGSTER_URL.");
 }
 
 function found(run: OneRun | undefined, id: string): OneRun {

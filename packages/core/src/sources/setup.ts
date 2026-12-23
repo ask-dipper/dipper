@@ -3,18 +3,15 @@ import { realpath } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 import { ifMissing } from "../repo/files.ts";
 import type { Context } from "../command.ts";
-import { CommandError } from "../errors.ts";
+import { CommandError, required } from "../errors.ts";
 import type { SourceSetup } from "./library.ts";
 
 /** The library and settings folder, or not_set_up where there are none. */
 export function sourcesOf(context: Context): SourceSetup {
-  if (context.sources === undefined) {
-    throw new CommandError(
-      "not_set_up",
-      "Sources aren't set up here. Set DIPPER_PIPELINES_CONTRACT and DIPPER_SOURCE_SETTINGS_DIR.",
-    );
-  }
-  return context.sources;
+  return required(
+    context.sources,
+    "Sources aren't set up here. Set DIPPER_PIPELINES_CONTRACT and DIPPER_SOURCE_SETTINGS_DIR.",
+  );
 }
 
 /** Check the nearest existing ancestor before creating or modifying anything in the settings folder. */

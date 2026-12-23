@@ -4,7 +4,7 @@
 // answer is each option's title and the settings that list it under the connection's tables, so
 // nobody types an ID.
 import type { Context } from "../command.ts";
-import { CommandError } from "../errors.ts";
+import { CommandError, required } from "../errors.ts";
 import type { LoadRun } from "../loads/runner.ts";
 import { pause, runEnded } from "../loads/waiting.ts";
 import type { Asked, Looked, TableLookup, TableOption } from "./table-option.ts";
@@ -20,10 +20,7 @@ export interface Lookup {
 
 /** Starts the lookup and reads it until it ends, the wait runs out, or the caller stops waiting. */
 async function readLookup(context: Context, lookup: TableLookup, asked: Asked): Promise<Looked> {
-  const port = context.lookups;
-  if (port === undefined) {
-    throw new CommandError("not_set_up", "This lookup needs Dagster. Set DIPPER_DAGSTER_URL.");
-  }
+  const port = required(context.lookups, "This lookup needs Dagster. Set DIPPER_DAGSTER_URL.");
   const tags = {
     "dipper/started-by": context.person.email,
     "dipper/surface": context.surface.name,

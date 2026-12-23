@@ -8,7 +8,7 @@ import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import type { Context } from "../command.ts";
 import type { CubeConnection } from "../cube/client.ts";
-import { CommandError } from "../errors.ts";
+import { required } from "../errors.ts";
 import { ifMissing } from "../repo/files.ts";
 
 /** The model folder in a client repo. Cube names a model file by its path inside it. */
@@ -24,6 +24,14 @@ export interface DraftFile {
    * beside the first cube that joins it.
    */
   readonly beside?: readonly { readonly file: string; readonly text: string }[];
+}
+
+/** Refuses work that Cube runs as a draft where the stack keeps none. `doing` starts the sentence. */
+export function requireCubeDrafts(context: Context, doing: string): void {
+  required(
+    context.cubeDrafts,
+    `${doing} needs a folder Cube reads drafts from. Set DIPPER_DATA_DIR and have Cube mount its cube-drafts folder.`,
+  );
 }
 
 /**
@@ -44,15 +52,13 @@ export async function withCubeDrafts<T>(
   files: readonly DraftFile[],
   run: (cube: CubeConnection) => Promise<T>,
 ): Promise<T> {
-  if (context.cubeDrafts === undefined) {
-    throw new CommandError(
-      "not_set_up",
-      "This Dipper has nowhere to keep a draft for Cube to run, so it can't check a new metric. Set DIPPER_DATA_DIR and have Cube mount its cube-drafts folder.",
-    );
-  }
-  await sweep(context.cubeDrafts, context.now().getTime());
+  const drafts = required(
+    context.cubeDrafts,
+    "This Dipper has nowhere to keep a draft for Cube to run, so it can't check a new metric. Set DIPPER_DATA_DIR and have Cube mount its cube-drafts folder.",
+  );
+  await sweep(drafts, context.now().getTime());
   const draft = randomUUID();
-  const folder = join(context.cubeDrafts, draft);
+  const folder = join(drafts, draft);
   try {
     for (const { file, text } of files) {
       const path = join(folder, relative(MODEL, file));

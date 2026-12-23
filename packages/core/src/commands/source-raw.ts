@@ -4,6 +4,7 @@
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { requireCubeDrafts } from "../model/cube-draft.ts";
 import { datasetOf } from "../loads/guard.ts";
 import { RawTables } from "../sources/raw-result.ts";
 import { charactersAsked, FEW_ROWS, MOST_ROWS, MOST_TEXT } from "../warehouse/sample-rows.ts";
@@ -58,12 +59,7 @@ export const sourceRawLook = defineCommand({
   effects: "read",
   ...FOR_DEVELOPERS_ONLY,
   run: async ({ load, table, rows, characters }, context) => {
-    if (context.cubeDrafts === undefined) {
-      throw new CommandError(
-        "not_set_up",
-        "Looking at raw tables needs a folder Cube reads drafts from. Set DIPPER_DATA_DIR and have Cube mount its cube-drafts folder.",
-      );
-    }
+    requireCubeDrafts(context, "Looking at raw tables");
     const dataset = await datasetOf(context, load);
     const tables = await readRawTables(context, dataset);
     const name = table?.trim();

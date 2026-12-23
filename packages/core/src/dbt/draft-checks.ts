@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import type { Context } from "../command.ts";
 import { CHECK_TAGS, checkBranch, DbtCheck, type DbtChecks } from "./checks.ts";
 import { mustBeVersion, readDraft, saveDraft, type Drafts } from "../drafts/versioned.ts";
-import { CommandError } from "../errors.ts";
+import { required } from "../errors.ts";
 import { DROPS } from "../loads/drop-runner.ts";
 import { withWaiting } from "../loads/waiting.ts";
 import { runRules, type RulesResult } from "./rules-check.ts";
@@ -37,13 +37,10 @@ export const DBT_CHECKS: Checking = {
 };
 
 export function checksOf(context: Context): DbtChecks {
-  if (context.dbtChecks === undefined) {
-    throw new CommandError(
-      "not_set_up",
-      "Checking dbt drafts needs Pipelines' Dagster. Set DIPPER_DAGSTER_URL.",
-    );
-  }
-  return context.dbtChecks;
+  return required(
+    context.dbtChecks,
+    "Checking dbt drafts needs Pipelines' Dagster. Set DIPPER_DAGSTER_URL.",
+  );
 }
 
 /**
