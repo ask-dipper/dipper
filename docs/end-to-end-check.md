@@ -18,7 +18,7 @@ Use a local Docker engine and Python 3. The check builds Pipelines from this che
 pnpm e2e                  # all paths
 pnpm e2e --path petstore      # just the custom pipe
 pnpm e2e --path history-trim  # just Shopify history trim
-pnpm e2e --bucket         # bucket-backed reader at a pinned Pipelines commit
+pnpm e2e --bucket         # bucket-backed reader at a pinned Pipelines release
 pnpm e2e --keep           # leave this run's local stacks up for inspection
 ```
 
@@ -26,8 +26,8 @@ Run `pnpm e2e` to check changes that cross the Dipper–Pipelines boundary. Use 
 
 Each run gets unique Compose project names, fresh volumes, and automatically assigned loopback ports. It normally removes its containers, network, and volumes on exit. The runner prints the scratch folder, where it writes `report.md` and, on failure, service logs. With `--keep`, it prints the two project names; remove only those projects when done inspecting them. Rerunning the check does not replace a kept run.
 
-The bucket run builds the loader from the Pipelines commit that `stack/e2e-bucket.sh` names, so
-the checkout needs this repo's full history. It writes 3,000 made-up rows through Pipelines into a local S3 service.
+The bucket run builds the loader from the Pipelines release that `stack/e2e-bucket.sh` names, so
+the checkout needs that release's tag. It writes 3,000 made-up rows through Pipelines into a local S3 service.
 Cube reads a known row from Parquet. The developer SQL command and the Data page’s
 `mart.rows` read the same table. The check tries to overwrite and delete an object with
 the reader identity, then restarts Cube with a bad key and verifies readiness fails.
