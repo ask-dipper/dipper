@@ -10,8 +10,9 @@ import type {
   ThinkingLevel,
   ThinkingOptions,
 } from "@dipper/agent/browser";
+import type { Message } from "../page-chat.ts";
 import { errorMessage, hasCode, settle } from "../data/load.ts";
-import type { ChatApi, Message } from "./chat-api.ts";
+import type { ChatApi } from "./chat-api.ts";
 import { readKept, writeKept } from "../browser/stored.ts";
 import type {
   ModelControl,
@@ -118,22 +119,11 @@ async function whenOpen(opened: Promise<undefined>): Promise<void> {
   }
 }
 
-function createOptionsOf(
-  view: ChatView,
-  fresh: boolean,
-  modelDefault: ThinkingLevel | undefined,
-):
-  | { readonly speed?: Speed; readonly thinking?: ThinkingLevel; readonly approval?: ApprovalMode }
-  | undefined {
+function createOptionsOf(view: ChatView, fresh: boolean, modelDefault: ThinkingLevel | undefined) {
   // A fresh chat ignores what the last one was set to. An approval mode left out starts the
   // conversation in the workspace's own default.
   const { speed = "standard", thinking = modelDefault, approval } = fresh ? {} : view;
-  const options = {
-    ...(speed === "standard" ? {} : { speed }),
-    ...(thinking === undefined ? {} : { thinking }),
-    ...(approval === undefined ? {} : { approval }),
-  };
-  return Object.keys(options).length === 0 ? undefined : options;
+  return { speed: speed === "standard" ? undefined : speed, thinking, approval };
 }
 
 function historyPersonMessage(history: ChatView["history"]): Message | undefined {
@@ -159,21 +149,15 @@ export function lastMessage(
   return view.unsent ?? view.sent?.message ?? historyPersonMessage(view.history);
 }
 
-function newChatThinking(
+/**
+ * The thinking level in force and the levels to offer. A new conversation goes by the defaults until
+ * the server sends its own. None when there is no choice.
+ */
+function activeThinking(
   view: ChatView,
   defaults: ThinkingOptions | undefined,
 ): { readonly level: ThinkingLevel; readonly levels: readonly ThinkingLevel[] } | undefined {
-  if (defaults === undefined || defaults.levels.length <= 1) {
-    return undefined;
-  }
-  return { level: view.thinking ?? defaults.default, levels: defaults.levels };
-}
-
-function openChatThinking(
-  view: ChatView,
-  defaults: ThinkingOptions | undefined,
-): { readonly level: ThinkingLevel; readonly levels: readonly ThinkingLevel[] } | undefined {
-  const fallback = view.starting === true ? defaults : undefined;
+  const fallback = view.conversation === undefined || view.starting === true ? defaults : undefined;
   const levels = view.thinkingLevels ?? fallback?.levels;
   const level = view.thinking ?? fallback?.default;
   if (levels === undefined || levels.length <= 1 || level === undefined) {
@@ -182,24 +166,11 @@ function openChatThinking(
   return { level, levels };
 }
 
-function activeThinking(
-  view: ChatView,
-  defaults: ThinkingOptions | undefined,
-): { readonly level: ThinkingLevel; readonly levels: readonly ThinkingLevel[] } | undefined {
-  return view.conversation === undefined
-    ? newChatThinking(view, defaults)
-    : openChatThinking(view, defaults);
-}
+/** The settings a person changes in an open conversation, each saved on its own. */
+type Setting = "speed" | "thinking" | "approval";
 
-interface SettingSpec<T> {
-  readonly label: string;
-  readonly save: (conversation: string, value: T) => Promise<void>;
-  readonly actionOf: (conversation: string | undefined, value: T) => ChatAction;
-  readonly isSaving: () => boolean;
-  readonly setSaving: (saving: boolean) => void;
-}
-
-class SessionState {
+/** Its public actions are arrow functions, since React and the controls call them unbound. */
+class SessionState implements ChatSession {
   readonly api: ChatApi;
   readonly refreshConversations: () => void;
   readonly host: ChatHost;
@@ -214,79 +185,23 @@ class SessionState {
   pendingFirst: FirstSend | undefined = undefined;
   watched: ConversationWatch | undefined = undefined;
 
+  /** The settings being saved. Each locks only its own control. */
+  readonly saving = new Set<Setting>();
+
   newSpeeds: readonly Speed[] = [];
-  speedSaving = false;
   models: ChatStatus["models"];
   preferred: string | undefined;
   thinkingDefaults: ThinkingOptions | undefined = undefined;
-  thinkingSaving = false;
   approvalDefaults: ChatStatus["approvals"] = undefined;
-  approvalSaving = false;
 
   readonly routines: ChatRoutines;
 
   snapshot: ChatSessionSnapshot;
 
-  readonly send: ChatSession["send"];
-  readonly answer: ChatSession["answer"];
-  readonly stop: ChatSession["stop"];
-  readonly withdraw: ChatSession["withdraw"];
-  readonly select: ChatSession["select"];
-  readonly startNew: ChatSession["startNew"];
-  readonly remove: ChatSession["remove"];
-  readonly readAgain: ChatSession["readAgain"];
-  readonly retryAction: () => void;
-  readonly cycleSpeed: () => void;
-  readonly selectThinking: (next: ThinkingLevel) => void;
-  readonly selectApproval: (next: ApprovalMode) => void;
   constructor({ api, refreshConversations = () => undefined, host = {} }: ChatSessionOptions) {
     this.api = api;
     this.refreshConversations = refreshConversations;
     this.host = host;
-
-    this.send = (message, fresh = false) => {
-      this.deliverMessage(message, fresh);
-    };
-    this.answer = async (questionsId, answers) => this.submitAnswer(questionsId, answers);
-    this.stop = () => {
-      this.stopRun();
-    };
-    this.withdraw = (requestId) => {
-      this.withdrawMessage(requestId);
-    };
-    this.select = (id) => {
-      this.resetConversation(id);
-    };
-    this.startNew = () => {
-      this.resetConversation(undefined);
-    };
-    this.remove = async (id) => this.removeConversation(id);
-    this.readAgain = () => {
-      this.readCurrent();
-      this.refreshAll();
-    };
-    this.retryAction = () => {
-      const last = lastMessage(this.view);
-      if (last !== undefined) {
-        this.deliverMessage(last, false);
-      }
-    };
-    this.cycleSpeed = () => {
-      const speeds = this.offeredSpeeds();
-      const next = speeds[(speeds.indexOf(this.view.speed ?? "standard") + 1) % speeds.length];
-      if (next !== undefined) {
-        this.applySpeed(next);
-      }
-    };
-    this.selectThinking = (next) => {
-      const active = activeThinking(this.view, this.thinkingDefaults);
-      if (active !== undefined && next !== active.level) {
-        this.applyThinking(next);
-      }
-    };
-    this.selectApproval = (next) => {
-      this.applyApproval(next);
-    };
     this.routines = new ChatRoutines({
       api,
       current: () => this.view.conversation,
@@ -300,6 +215,56 @@ class SessionState {
     this.bootstrap();
   }
 
+  readonly getSnapshot = (): ChatSessionSnapshot => this.snapshot;
+
+  readonly readAgain = (): void => {
+    this.readCurrent();
+    this.refreshAll();
+  };
+
+  readonly select = (id: string): void => {
+    this.resetConversation(id);
+  };
+
+  readonly startNew = (): void => {
+    this.resetConversation(undefined);
+  };
+
+  private readonly retryAction = (): void => {
+    const last = lastMessage(this.view);
+    if (last !== undefined) {
+      this.send(last);
+    }
+  };
+
+  private readonly cycleSpeed = (): void => {
+    const speeds = this.offeredSpeeds();
+    const speed = speeds[(speeds.indexOf(this.view.speed ?? "standard") + 1) % speeds.length];
+    if (speed !== undefined) {
+      this.applySetting("speed", "the speed", { speed }, async (id) =>
+        this.api.setSpeed(id, speed),
+      );
+    }
+  };
+
+  private readonly selectThinking = (thinking: ThinkingLevel): void => {
+    const active = activeThinking(this.view, this.thinkingDefaults);
+    if (active !== undefined && thinking !== active.level) {
+      this.applySetting("thinking", "thinking level", { thinking }, async (id) =>
+        this.api.setThinking(id, thinking),
+      );
+    }
+  };
+
+  private readonly selectApproval = (approval: ApprovalMode): void => {
+    const active = this.activeApproval();
+    if (active !== undefined && approval !== active.mode && active.modes.includes(approval)) {
+      this.applySetting("approval", "the approval mode", { approval }, async (id) =>
+        this.api.setApproval(id, approval),
+      );
+    }
+  };
+
   private bootstrap(): void {
     this.disposed = false;
     this.routines.connect();
@@ -307,16 +272,14 @@ class SessionState {
     this.syncWatch();
   }
 
-  connect(): () => void {
+  readonly connect = (): (() => void) => {
     if (this.disposed) {
       this.bootstrap();
     }
-    return () => {
-      this.dispose();
-    };
-  }
+    return this.dispose;
+  };
 
-  dispose(): void {
+  readonly dispose = (): void => {
     if (this.disposed) {
       return;
     }
@@ -328,14 +291,14 @@ class SessionState {
     this.watched?.stop();
     this.watched = undefined;
     this.routines.dispose();
-  }
+  };
 
-  subscribe(listener: () => void): () => void {
+  readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
     };
-  }
+  };
 
   private emit(): void {
     this.snapshot = this.buildSnapshot();
@@ -391,7 +354,7 @@ class SessionState {
         ? {
             speed: this.view.speed ?? "standard",
             speeds,
-            disabled: this.speedSaving || this.view.starting === true,
+            disabled: this.saving.has("speed") || this.view.starting === true,
             cycle: this.cycleSpeed,
           }
         : undefined;
@@ -402,7 +365,7 @@ class SessionState {
         : {
             level: active.level,
             levels: active.levels,
-            disabled: this.thinkingSaving || this.view.starting === true,
+            disabled: this.saving.has("thinking") || this.view.starting === true,
             select: this.selectThinking,
           };
     const chosen = this.activeApproval();
@@ -411,7 +374,7 @@ class SessionState {
         ? undefined
         : {
             ...chosen,
-            disabled: this.approvalSaving || this.view.starting === true,
+            disabled: this.saving.has("approval") || this.view.starting === true,
             select: this.selectApproval,
           };
     const routines = this.routines.snapshot(current);
@@ -590,13 +553,10 @@ class SessionState {
       fresh,
       model !== undefined ? this.thinkingDefaults?.default : undefined,
     );
-    const createOptions = model !== undefined ? { ...settings, model } : settings;
     this.dispatch({ type: "sent", submission, starting: true });
     let id: string;
     try {
-      ({ id } = await (createOptions === undefined
-        ? this.api.create()
-        : this.api.create(createOptions)));
+      ({ id } = await this.api.create({ ...settings, model }));
     } catch (error) {
       if (this.pendingFirst === attempt) {
         this.pendingFirst = undefined;
@@ -626,7 +586,7 @@ class SessionState {
     }
   }
 
-  private deliverMessage(message: Message, fresh: boolean): void {
+  readonly send = (message: Message, fresh = false): void => {
     const target = fresh ? undefined : this.view.conversation;
     const { submission, deliver } = this.prepareDelivery(target, message);
     const submit = (id: string, waits = false): void => {
@@ -654,9 +614,9 @@ class SessionState {
       this.dispatch({ type: "sent", submission });
       submit(target);
     }
-  }
+  };
 
-  private async submitAnswer(questionsId: string, answers: readonly Answer[]): Promise<void> {
+  readonly answer = async (questionsId: string, answers: readonly Answer[]): Promise<void> => {
     const { conversation, questions } = this.view;
     const open = questions.find(({ id }) => id === questionsId);
     if (conversation === undefined || open === undefined) {
@@ -673,9 +633,9 @@ class SessionState {
         throw error;
       }
     }
-  }
+  };
 
-  private stopRun(): void {
+  readonly stop = (): void => {
     const current = this.view.conversation;
     if (!this.stopFirstSend() && current !== undefined) {
       this.api.abort(current).catch((error: unknown) => {
@@ -687,9 +647,9 @@ class SessionState {
         });
       });
     }
-  }
+  };
 
-  private withdrawMessage(requestId: string): void {
+  readonly withdraw = (requestId: string): void => {
     const current = this.view.conversation;
     if (current === undefined) {
       return;
@@ -704,7 +664,7 @@ class SessionState {
         });
       }
     });
-  }
+  };
 
   private resetConversation(id: string | undefined): void {
     this.selectionToken = {};
@@ -712,118 +672,56 @@ class SessionState {
     this.dispatch({ type: "reset", conversation: id });
   }
 
-  private async removeConversation(id: string): Promise<void> {
+  readonly remove = async (id: string): Promise<void> => {
     await this.api.remove(id);
     this.host.onRoutinesChanged?.();
     if (id === this.view.conversation) {
       this.resetConversation(undefined);
     }
     this.refreshConversations();
-  }
+  };
 
-  private applySetting<T>(spec: SettingSpec<T>, next: T): void {
+  private applySetting(
+    setting: Setting,
+    label: string,
+    change: Pick<ChatView, Setting>,
+    save: (conversation: string) => Promise<void>,
+  ): void {
     const { conversation, starting } = this.view;
-    if (spec.isSaving() || starting === true) {
+    if (this.saving.has(setting) || starting === true) {
       return;
     }
-    const saved = (): void => {
-      this.dispatch(spec.actionOf(conversation, next));
-      if (conversation !== undefined) {
-        this.readCurrent(conversation);
-      }
-    };
     if (conversation === undefined) {
-      saved();
+      this.dispatch({ type: "setting", conversation, change });
       return;
     }
-    spec.setSaving(true);
+    this.saving.add(setting);
     this.emit();
-    void spec
-      .save(conversation, next)
-      .then(saved, (error: unknown) => {
-        // The save may have landed, or another tab may have changed the setting: show what holds.
-        this.readCurrent(conversation);
-        this.dispatch({
-          type: "failed",
-          conversation,
-          message: `Couldn't change ${spec.label}. ${errorMessage(error)}`,
-          operation: "setting",
-        });
-      })
+    void save(conversation)
+      .then(
+        () => {
+          this.dispatch({ type: "setting", conversation, change });
+          this.readCurrent(conversation);
+        },
+        (error: unknown) => {
+          // The save may have landed, or another tab may have changed the setting: show what holds.
+          this.readCurrent(conversation);
+          this.dispatch({
+            type: "failed",
+            conversation,
+            message: `Couldn't change ${label}. ${errorMessage(error)}`,
+            operation: "setting",
+          });
+        },
+      )
       .finally(() => {
-        spec.setSaving(false);
+        this.saving.delete(setting);
         if (!this.disposed) {
           this.emit();
         }
       });
   }
-
-  private applySpeed(next: Speed): void {
-    this.applySetting(
-      {
-        label: "the speed",
-        save: this.api.setSpeed,
-        actionOf: (conversation, speed) => ({ type: "speed", conversation, speed }),
-        isSaving: () => this.speedSaving,
-        setSaving: (saving) => {
-          this.speedSaving = saving;
-        },
-      },
-      next,
-    );
-  }
-
-  private applyApproval(next: ApprovalMode): void {
-    const active = this.activeApproval();
-    if (active === undefined || next === active.mode || !active.modes.includes(next)) {
-      return;
-    }
-    this.applySetting(
-      {
-        label: "the approval mode",
-        save: this.api.setApproval,
-        actionOf: (conversation, approval) => ({ type: "approval", conversation, approval }),
-        isSaving: () => this.approvalSaving,
-        setSaving: (saving) => {
-          this.approvalSaving = saving;
-        },
-      },
-      next,
-    );
-  }
-
-  private applyThinking(next: ThinkingLevel): void {
-    this.applySetting(
-      {
-        label: "thinking level",
-        save: this.api.setThinking,
-        actionOf: (conversation, thinking) => ({ type: "thinking", conversation, thinking }),
-        isSaving: () => this.thinkingSaving,
-        setSaving: (saving) => {
-          this.thinkingSaving = saving;
-        },
-      },
-      next,
-    );
-  }
 }
 
-export function createChatSession(options: ChatSessionOptions): ChatSession {
-  const session = new SessionState(options);
-  return {
-    getSnapshot: () => session.snapshot,
-    subscribe: (listener) => session.subscribe(listener),
-    connect: () => session.connect(),
-    dispose: () => {
-      session.dispose();
-    },
-    send: session.send,
-    answer: session.answer,
-    stop: session.stop,
-    withdraw: session.withdraw,
-    select: session.select,
-    startNew: session.startNew,
-    remove: session.remove,
-    readAgain: session.readAgain,
-  };
-}
+export const createChatSession = (options: ChatSessionOptions): ChatSession =>
+  new SessionState(options);

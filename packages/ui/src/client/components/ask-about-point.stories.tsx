@@ -8,10 +8,11 @@ import { drawSeries } from "./kinds/series.tsx";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
+import { sampleChatController } from "../../../test/client/chat/sample-chat.ts";
 import type { About } from "../chat/ask-box.tsx";
 import { ChatPanel } from "../chat/panel.tsx";
 import { EMPTY_VIEW } from "../chat/state.ts";
-import type { ChatController } from "../chat/use-chat.ts";
+import type { ChatController } from "../chat/chat-controller.ts";
 import { formatCount } from "../data/format.ts";
 
 const api = fakeChatApi();
@@ -87,11 +88,7 @@ function answer(bar: BarSelection | undefined) {
 const noop = () => undefined;
 function useSampleChat(): ChatController {
   const [history, update] = useState<HistoryItem[]>([]);
-  return {
-    listed: true,
-    listFailure: undefined,
-    current: undefined,
-    conversations: [],
+  return sampleChatController({
     view: { ...EMPTY_VIEW, history },
     send: ({ text, bar }) => {
       update((prior) => [
@@ -107,15 +104,8 @@ function useSampleChat(): ChatController {
     startNew: () => {
       update([]);
     },
-    stop: noop,
-    select: noop,
     retry: noop,
-    withdraw: noop,
-    readAgain: noop,
-    refresh: noop,
-    answer: async () => Promise.resolve(),
-    remove: async () => Promise.resolve(),
-  };
+  });
 }
 
 function StoreHeader({

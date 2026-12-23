@@ -22,7 +22,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
-import type { Message } from "./chat-api.ts";
+import type { Mentionable, Message } from "../page-chat.ts";
 import {
   askExtensions,
   atChip,
@@ -42,7 +42,7 @@ import { BarChip, NodeChip } from "./selection-chip.tsx";
 import type { BarSelection, DriverNodeSelection } from "@dipper/agent/browser";
 import { AtMenu, DidYouMean, SlashMenu } from "./did-you-mean.tsx";
 import { atOptions, type AtOption } from "./at-menu.ts";
-import { useMentionables, type Mentionable } from "./mentions.ts";
+import { useMentionables } from "./mentions.ts";
 import { useListedMetrics } from "../components/metric-card.tsx";
 import { choicesIn, vocabularyOf, type Choices, type Meaning } from "./names.ts";
 import { runSkill, slashOptions, slashTyped, startsNew, type SlashOption } from "./skills.ts";
@@ -150,19 +150,8 @@ export type About = (
   readonly taken: () => void;
 };
 
-type AttachedSelection =
-  | { readonly kind: "bar"; readonly bar: BarSelection }
-  | { readonly kind: "node"; readonly node: DriverNodeSelection };
-
-function attachmentFrom(about: About | undefined): AttachedSelection | undefined {
-  if (about === undefined) {
-    return undefined;
-  }
-  if ("bar" in about) {
-    return { kind: "bar", bar: about.bar };
-  }
-  return "node" in about ? { kind: "node", node: about.node } : undefined;
-}
+/** What stays with the unsent question as an attachment. */
+type DataSelection = Exclude<About, { readonly component: Mentionable }>;
 
 function metroStarter(metro: NonNullable<BarSelection["metro"]>): string {
   const level = metro.level ?? "metro";
@@ -202,13 +191,12 @@ function useSuggestedQuestion(editor: Editor) {
  * new bar or node replaces the previous one.
  */
 function useAbout(editor: Editor, about: About | undefined) {
-  const [selection, setSelection] = useState<AttachedSelection>();
+  const [selection, setSelection] = useState<DataSelection>();
   const [received, setReceived] = useState<About>();
   if (about !== received) {
     setReceived(about);
-    const next = attachmentFrom(about);
-    if (next !== undefined) {
-      setSelection(next);
+    if (about !== undefined && !("component" in about)) {
+      setSelection(about);
     }
   }
   const suggestion = useSuggestedQuestion(editor);
@@ -230,8 +218,8 @@ function useAbout(editor: Editor, about: About | undefined) {
     setSelection(undefined);
   };
   return {
-    bar: selection?.kind === "bar" ? selection.bar : undefined,
-    node: selection?.kind === "node" ? selection.node : undefined,
+    bar: selection !== undefined && "bar" in selection ? selection.bar : undefined,
+    node: selection !== undefined && "node" in selection ? selection.node : undefined,
     clearSelection,
   };
 }

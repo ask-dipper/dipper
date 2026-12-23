@@ -8,15 +8,16 @@ import { FeedbackProvider } from "./feedback-tools.ts";
 import { ChatPanel } from "./panel.tsx";
 import { startersFor } from "./starters.ts";
 import { EMPTY_VIEW, type ChatView } from "./state.ts";
-import type { ChatController } from "./use-chat.ts";
+import type { ChatController } from "./chat-controller.ts";
 import { WIDTH_KEY } from "./width-math.ts";
-import type { ApprovalMode, HistoryItem, ShownAnswer, Speed } from "@dipper/agent/browser";
+import type { ApprovalMode, HistoryItem, Speed } from "@dipper/agent/browser";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
+import { NEW_CUSTOMERS } from "../../../stories/sample-answer.ts";
+import { sampleChatController } from "../../../test/client/chat/sample-chat.ts";
 
 /** A chat that shows `view` and does nothing when used. */
 function sampleChat(view: Partial<ChatView>): ChatController {
-  const none = (): void => undefined;
-  return {
+  return sampleChatController({
     conversations: [
       {
         id: "c1",
@@ -26,21 +27,10 @@ function sampleChat(view: Partial<ChatView>): ChatController {
         unread: false,
       },
     ],
-    listed: true,
-    listFailure: undefined,
     current: "c1",
     view: { ...EMPTY_VIEW, ...view },
-    send: none,
-    answer: async () => Promise.resolve(),
-    stop: none,
-    withdraw: none,
-    retry: none,
-    select: none,
-    startNew: none,
-    remove: async () => Promise.resolve(),
-    refresh: none,
-    readAgain: none,
-  };
+    retry: () => undefined,
+  });
 }
 
 const EARLIER: HistoryItem[] = [
@@ -103,33 +93,6 @@ export const Empty: Story = {
 };
 
 export const Answered: Story = { args: { chat: sampleChat({ history: EARLIER }) } };
-
-const CUSTOMERS = "customers.new_count";
-
-const NEW_CUSTOMERS: ShownAnswer = {
-  line: "New customers, last week",
-  app: {
-    id: "answer",
-    title: "New customers, last week",
-    datasets: { answer: { limit: 500, measures: [CUSTOMERS] } },
-    layout: {
-      fill: {
-        type: "kpi",
-        id: "answer",
-        dataset: "answer",
-        field: CUSTOMERS,
-        title: "New customers",
-      },
-    },
-  },
-  result: {
-    columns: [{ name: CUSTOMERS, title: "New customers", type: "number", aggType: "sum" }],
-    current: { dates: null, rows: [{ [CUSTOMERS]: 21_824 }], truncated: false },
-    comparison: null,
-    note: null,
-  },
-  asOf: null,
-};
 
 /** What to do next with an answer, under a reply that showed a number (concept/chat.md#next-steps). */
 export const NextSteps: Story = {

@@ -7,11 +7,12 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState, type ReactNode } from "react";
 import { userEvent, within } from "storybook/test";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
+import { sampleChatController } from "../../../test/client/chat/sample-chat.ts";
 import { AnswerToolsProvider, PLAIN_LOOK } from "./answer-tools.ts";
 import { FeedbackProvider } from "./feedback-tools.ts";
 import { ChatPanel } from "./panel.tsx";
 import { EMPTY_VIEW, type ChatView } from "./state.ts";
-import type { ChatController, RoutineController } from "./chat-controller.ts";
+import type { RoutineController } from "./chat-controller.ts";
 
 const NOW = new Date("2026-12-06T15:00:00.000Z");
 const API = fakeChatApi();
@@ -207,7 +208,6 @@ function deriveController(
     ),
     busy: undefined,
     error: undefined,
-    refresh: NOOP,
     pause: (id) => {
       update(id, (each) => ({ ...each, state: "paused", nextRunAt: null }));
     },
@@ -235,24 +235,12 @@ function deriveController(
 function RoutineChatHarness({ current, view, initialRoutines }: StoryHarnessProps): ReactNode {
   const [routines, setRoutines] = useState<readonly RoutineView[]>(initialRoutines);
   const controller = deriveController(routines, current, setRoutines);
-  const chat: ChatController = {
+  const chat = sampleChatController({
     conversations: CONVERSATIONS,
-    listed: true,
-    listFailure: undefined,
-    refresh: NOOP,
-    readAgain: NOOP,
     current,
     view: { ...EMPTY_VIEW, conversation: current, ...view },
     routines: controller,
-    send: NOOP,
-    answer: async () => Promise.resolve(),
-    stop: NOOP,
-    withdraw: NOOP,
-    retry: undefined,
-    select: NOOP,
-    startNew: NOOP,
-    remove: async () => Promise.resolve(),
-  };
+  });
   return <ChatPanel api={API} chat={chat} now={NOW} onClose={NOOP} />;
 }
 
@@ -309,11 +297,7 @@ export const RecurringRoutine: Story = {
 };
 
 export const ExpandedPermissionsOpen: Story = {
-  args: {
-    current: "conv-releases",
-    initialRoutines: DEFAULT_ROUTINES,
-    view: { history: [...RECURRING_HISTORY] },
-  },
+  args: RecurringRoutine.args,
   play: async ({ canvasElement }) => {
     const expand = within(canvasElement).queryByRole("button", { name: "Expand chat" });
     if (expand !== null) {

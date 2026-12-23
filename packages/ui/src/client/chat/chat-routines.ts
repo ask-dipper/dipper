@@ -10,7 +10,7 @@ const NO_ROUTINES: readonly RoutineView[] = [];
 
 type RoutineActions = Pick<
   RoutineController,
-  "refresh" | "pause" | "resume" | "runNow" | "remove" | "revokeGrant"
+  "pause" | "resume" | "runNow" | "remove" | "revokeGrant"
 >;
 
 interface RoutineOptions {
@@ -76,7 +76,9 @@ export class ChatRoutines {
 
   connect(): void {
     this.active = true;
-    this.unsubscribe = this.options.subscribe?.(this.routineActions.refresh);
+    this.unsubscribe = this.options.subscribe?.(() => {
+      this.refresh();
+    });
     this.refresh();
   }
 
@@ -103,9 +105,6 @@ export class ChatRoutines {
 
   private buildRoutineActions(): RoutineActions {
     return {
-      refresh: () => {
-        this.refresh();
-      },
       pause: (id) => {
         this.runRoutineAction({ id, action: "pause" }, async () => {
           this.replaceRoutine(await this.options.api.pauseRoutine(id));
