@@ -182,6 +182,13 @@ export { Rating, type FeedbackStore } from "./feedback/feedback.ts";
 export { AnalysisResult } from "./stats/schema.ts";
 export { CodeResult, type RunAsk } from "./sandbox/protocol.ts";
 export { Screenshot } from "@dipper/contracts";
+export {
+  APP_PACKAGES,
+  importProblem,
+  packageOf,
+  suppliedBy,
+  type CodeKind,
+} from "@dipper/contracts";
 export { ANSWER, Answer, type ChartResult } from "./apps/answer.ts";
 export { KIND_HINTS } from "@dipper/contracts";
 export { plainWordLines } from "./chat/plain-words.ts";
@@ -192,3 +199,6 @@ export { CubeQuery, QueryInput, QueryResult } from "./cube/schema.ts";
 export { says, saysQuoted, VALUE_TAG, type QuotedNumber } from "./chat/number-tags.ts";
 export { DEFAULT_THINKING_LEVEL, THINKING_LEVELS, ThinkingLevel } from "./chat/thinking.ts";
 export { parseYaml } from "./parse.ts";
+export { importsOf } from "./apps/custom/source.ts";
+export type { CodeChecker } from "./apps/components/draw.ts";
+export { ComponentBundleResult } from "./apps/components/schema.ts";

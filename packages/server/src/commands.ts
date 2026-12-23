@@ -5,6 +5,7 @@ import { pipeline } from "node:stream/promises";
 import { constants, createGzip } from "node:zlib";
 import {
   CommandError,
+  ComponentBundleResult,
   CustomBundleResult,
   commandDefinition,
   contextFor,
@@ -14,13 +15,13 @@ import {
   sandboxFrameCsp,
   type Config,
   type Context,
-  type CustomBundler,
   type Envelope,
   type RenderScope,
   type RoutineRunner,
   type Stores,
   type Surface,
 } from "@dipper/core";
+import { codeTools } from "./code-tools.ts";
 import { Value } from "typebox/value";
 import { Router, type Request, type Response } from "express";
 import { refuseNobody, type RequestPerson } from "./person.ts";
@@ -34,7 +35,7 @@ import { errorName, log } from "./telemetry/log.ts";
 async function contextOf(
   config: Config,
   person: RequestPerson,
-  { signIn, stores, routineRunner, summaryWriter, conversations, bundleCustomApp }: Kept,
+  { signIn, stores, routineRunner, summaryWriter, conversations }: Kept,
 ) {
   const surface: Surface = { name: "web", via: person.via };
   const context = await contextFor(config, person.email, surface, {
@@ -43,13 +44,13 @@ async function contextOf(
     tokens: signIn?.tokens,
     invites: signIn?.invites,
     routineRunner,
+    code: codeTools,
   });
-  const base = bundleCustomApp === undefined ? context : { ...context, bundleCustomApp };
   if (person.via !== "session" && person.via !== "picker") {
-    return base;
+    return context;
   }
   return {
-    ...base,
+    ...context,
     summaryWriter,
     ...(conversations === undefined
       ? {}
@@ -75,8 +76,6 @@ interface Kept {
   readonly stores: Stores;
   /** What triggers an immediate routine run from web commands, when chat is enabled. */
   readonly routineRunner?: RoutineRunner | undefined;
-  /** Curated-catalog bundler for custom app iframes. */
-  readonly bundleCustomApp?: CustomBundler | undefined;
 }
 
 /** Resolves the signed-in caller's command context, or writes the refusal and returns undefined. */
@@ -150,23 +149,33 @@ export function commandRoutes(
     await sendDataset(request, response, stopOnClose(resolved.context, response));
   });
   router.get("/api/custom-apps/:id/frame", async (request, response) => {
-    const resolved = await personContext(request, response);
-    if (resolved === undefined || response.destroyed) {
-      return;
-    }
-    if (
-      refuseRenderCommand(
-        resolved.person,
-        "app.custom.bundle",
-        { app: request.params.id },
-        response,
-      )
-    ) {
-      return;
-    }
-    await sendCustomAppFrame(request, response, stopOnClose(resolved.context, response));
+    const read = { name: "app.custom.bundle", app: request.params.id };
+    await sendFrameTo(request, response, personContext, read, sendCustomAppFrame);
+  });
+  router.get("/api/app-components/:app/:component/frame", async (request, response) => {
+    const read = { name: "app.component.bundle", app: request.params.app };
+    await sendFrameTo(request, response, personContext, read, sendComponentFrame);
   });
   return router;
+}
+
+/** Sends the page custom code runs in to someone who may open its app. */
+async function sendFrameTo(
+  request: Request,
+  response: Response,
+  personContext: (request: Request, response: Response) => ReturnType<typeof resolvePersonContext>,
+  { name, app }: { readonly name: string; readonly app: string },
+  send: (request: Request, response: Response, context: Context) => Promise<void>,
+): Promise<void> {
+  const resolved = await personContext(request, response);
+  if (
+    resolved === undefined ||
+    response.destroyed ||
+    refuseRenderCommand(resolved.person, name, { app }, response)
+  ) {
+    return;
+  }
+  await send(request, response, stopOnClose(resolved.context, response));
 }
 
 /** Allow only data rows, metric definitions, and custom app bundles. Other commands can return credentials. */
@@ -248,6 +257,7 @@ const RENDER_APP_COMMANDS = new Set([
   "app.custom.bundle",
   "app.custom.dataset",
   "app.custom.query",
+  "app.component.bundle",
   "app.custom.pref.get",
   "app.table.find",
   "dataset.run",
@@ -324,14 +334,35 @@ async function sendCustomAppFrame(
   response: Response,
   context: Context,
 ): Promise<void> {
-  const app = request.params["id"];
-  const rawDraft = request.query["draft"];
-  const draft = rawDraft === "1" || rawDraft === "true";
-  const answer = await runCommand(
-    "app.custom.bundle",
-    { app, ...(draft ? { draft: true } : {}) },
-    context,
+  const input = { app: request.params["id"], ...draftOf(request) };
+  sendFrame(response, await runCommand("app.custom.bundle", input, context), (result) =>
+    Value.Check(CustomBundleResult, result) ? result : undefined,
   );
+}
+
+async function sendComponentFrame(
+  request: Request,
+  response: Response,
+  context: Context,
+): Promise<void> {
+  const { app, component } = request.params;
+  const input = { app, component, page: true, ...draftOf(request) };
+  sendFrame(response, await runCommand("app.component.bundle", input, context), (result) =>
+    Value.Check(ComponentBundleResult, result) ? result.page : undefined,
+  );
+}
+
+function draftOf(request: Request): { draft?: true } {
+  const draft = request.query["draft"];
+  return draft === "1" || draft === "true" ? { draft: true } : {};
+}
+
+/** The page custom code runs in, or why there is none, as text. */
+function sendFrame(
+  response: Response,
+  answer: Envelope,
+  pageOf: (result: unknown) => { readonly nonce: string; readonly html: string } | undefined,
+): void {
   if (response.closed) {
     return;
   }
@@ -342,12 +373,13 @@ async function sendCustomAppFrame(
       .send(answer.error.message);
     return;
   }
-  if (!Value.Check(CustomBundleResult, answer.result)) {
-    response.status(400).type("text/plain").send("Invalid custom app bundle.");
+  const page = pageOf(answer.result);
+  if (page === undefined) {
+    response.status(400).type("text/plain").send("Invalid bundle.");
     return;
   }
   response.setHeader("x-frame-options", "SAMEORIGIN");
-  response.setHeader("content-security-policy", sandboxFrameCsp(answer.result.nonce));
+  response.setHeader("content-security-policy", sandboxFrameCsp(page.nonce));
   response.setHeader("content-type", "text/html; charset=utf-8");
-  response.send(answer.result.html);
+  response.send(page.html);
 }

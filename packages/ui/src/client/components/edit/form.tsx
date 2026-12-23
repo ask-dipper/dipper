@@ -1,9 +1,16 @@
 // What the Edit menu holds for a component (concept/apps.md#hand-edits): its title, and whatever
 // else its kind takes by hand. Each change is the component.update op the agent sends.
-import { placeholder, scatter, type AxisEnds, type Component } from "@dipper/core/browser";
+import {
+  placeholder,
+  scatter,
+  type AxisEnds,
+  type Component,
+  type DatasetResult,
+} from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { loadedValue, useDataset } from "../dataset.ts";
 import type { SendOp } from "../../data/app-edit.ts";
+import { ComponentSettings } from "../../custom-component/settings.tsx";
 import { useAhead } from "./ahead.ts";
 import { AxisBounds, axesTitle, takesAxes } from "./axis-bounds.tsx";
 import { AxisScales } from "./axis-scales.tsx";
@@ -64,11 +71,32 @@ function NoteForm({
   );
 }
 
+/** What a KPI and a custom component take that no other kind does. */
+function KindForm({
+  component,
+  result,
+  edit,
+}: Pick<FormProps, "component" | "edit"> & {
+  readonly result: DatasetResult | undefined;
+}): ReactNode {
+  if (component.type === "custom") {
+    return <ComponentSettings component={component} result={result} edit={edit} />;
+  }
+  return component.type === "kpi" && !placeholder.is(component) ? (
+    <>
+      <MenuSection title="Format">
+        <KpiFormat component={component} result={result} edit={edit} />
+      </MenuSection>
+      <KpiOptions component={component} result={result} edit={edit} />
+    </>
+  ) : null;
+}
+
 export function ComponentForm(props: FormProps): ReactNode {
   const { component, edit } = useAhead(props.component, props.edit);
   const { shown, scaleEnds } = props;
   const { id } = component;
-  const dataset = "dataset" in component ? component.dataset : "";
+  const dataset = "dataset" in component ? (component.dataset ?? "") : "";
   const result = loadedValue(useDataset(dataset));
   const fields = shownFields(component, result);
   if (component.type === "markdown") {
@@ -86,14 +114,7 @@ export function ComponentForm(props: FormProps): ReactNode {
         />
       </MenuSection>
 
-      {component.type === "kpi" && !placeholder.is(component) ? (
-        <>
-          <MenuSection title="Format">
-            <KpiFormat component={component} result={result} edit={edit} />
-          </MenuSection>
-          <KpiOptions component={component} result={result} edit={edit} />
-        </>
-      ) : null}
+      <KindForm component={component} result={result} edit={edit} />
       {fields.length === 0 ? null : (
         <MenuSection title={fieldsTitle(component)}>
           <FieldList component={component} fields={fields} result={result} edit={edit} />

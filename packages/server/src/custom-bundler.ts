@@ -1,47 +1,24 @@
-// Server-side curated-catalog bundler for custom apps (concept/custom-apps.md):
-// compiles src/ against Dipper's pinned browser packages with Vite and injects @dipper/app-sdk.
+// Compiles the code of custom apps and custom components (concept/custom-code.md) with Vite, against
+// the packages Dipper supplies, and injects @dipper/app-sdk or @dipper/component-sdk.
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   CommandError,
+  importProblem,
+  type CodeKind,
   type CustomBundleInput,
   type CustomBundleOutput,
   type CustomBundler,
 } from "@dipper/core";
 import { build, type Plugin } from "vite";
-
-const UI_PKG_JSON = fileURLToPath(new URL("../../ui/package.json", import.meta.url));
-const UI_TOKENS_CSS = fileURLToPath(new URL("../../ui/src/client/tokens.css", import.meta.url));
-const uiRequire = createRequire(UI_PKG_JSON);
-
-const BASE_RESET_CSS =
-  "html,body,#root{margin:0;padding:0;min-height:100%;box-sizing:border-box;background:var(--theme-page);color:var(--theme-text);font-family:var(--theme-font);}";
-
-async function loadDipperTokenCss(): Promise<string> {
-  const tokens = await readFile(UI_TOKENS_CSS, "utf8");
-  return `${tokens}\n${BASE_RESET_CSS}`;
-}
-
-const ALLOWED_PACKAGES = new Set([
-  "react",
-  "react-dom",
-  "react-dom/client",
-  "react/jsx-runtime",
-  "react/jsx-dev-runtime",
-  "lucide-react",
-  "@tanstack/react-table",
-  "@tanstack/react-virtual",
-  "clsx",
-  "tailwind-merge",
-  "radix-ui",
-]);
+import { PLOTLY, resolvesFrom, sdkFile } from "./custom-packages.ts";
+import { baseStyles, utilityStyles } from "./custom-styles.ts";
 
 const SDK_VIRTUAL_ID = "\0dipper-app-sdk";
 const MAX_CACHE = 48;
+const ENTRY = "__dipper_entry.tsx";
 
 const SDK_SOURCE = `
 let nextId = 1;
@@ -169,8 +146,17 @@ ${KEY_RELAY_SOURCE}  createRoot(rootEl).render(
 `;
 }
 
+/** A component's own frame lives in packages/app-kit, which passes the code its props. */
+const componentEntrySource = (entry: string): string => `
+import { mount } from "@dipper/app-kit/mount";
+import Body from "./${entry}";
+mount(Body);
+`;
+
 function hashInput(input: CustomBundleInput): string {
   const hash = createHash("sha256");
+  hash.update(input.kind);
+  hash.update("\0");
   hash.update(input.entry);
   hash.update("\0");
   for (const path of Object.keys(input.files).toSorted()) {
@@ -180,24 +166,6 @@ function hashInput(input: CustomBundleInput): string {
     hash.update("\0");
   }
   return hash.digest("hex");
-}
-
-function resolveCurated(source: string): string {
-  if (!ALLOWED_PACKAGES.has(source)) {
-    throw new CommandError(
-      "invalid_input",
-      `Import "${source}" isn't in Dipper's curated catalog for custom apps.`,
-    );
-  }
-  try {
-    return uiRequire.resolve(source);
-  } catch (error) {
-    throw new CommandError(
-      "invalid_input",
-      `Curated package "${source}" isn't installed in this Dipper runtime.`,
-      { cause: error },
-    );
-  }
 }
 
 function isInside(realRoot: string, path: string): boolean {
@@ -273,34 +241,63 @@ function importMetaGuard(realRoot: string): Plugin {
   };
 }
 
-function allowlistPlugin(realRoot: string): Plugin {
+/** The importing file's real path when it is one of the code's own, not a package's. */
+async function ownFile(realRoot: string, importer?: string): Promise<string | undefined> {
+  if (importer === undefined || importer.startsWith("\0")) {
+    return undefined;
+  }
+  const real = await realpath(importer).catch(() => importer);
+  return real.startsWith(realRoot) ? real : undefined;
+}
+
+/** A file import may name only the code's own files. */
+function refuseOutside(realRoot: string, importer: string, source: string): void {
+  const target = source.startsWith("/") ? resolve(source) : resolve(importer, "..", source);
+  if (target !== realRoot && !target.startsWith(`${realRoot}/`)) {
+    throw new CommandError(
+      "invalid_input",
+      `Blocked import outside custom app folder: "${source}".`,
+    );
+  }
+}
+
+const suppliedFile = (source: string): string | undefined =>
+  source === "@dipper/app-sdk" ? SDK_VIRTUAL_ID : sdkFile(source);
+
+function refuseMissing(source: string): never {
+  throw new CommandError(
+    "invalid_input",
+    `Can't import "${source}": the package has no such file.`,
+  );
+}
+
+/** What code may import by its kind, and where each package comes from. */
+function allowlistPlugin(realRoot: string, kind: CodeKind): Plugin {
+  const own = join(realRoot, ENTRY);
   return {
-    name: "dipper-curated-allowlist",
+    name: "dipper-supplied-packages",
     enforce: "pre",
     async resolveId(source, importer) {
-      if (source === "@dipper/app-sdk") {
-        return SDK_VIRTUAL_ID;
+      if (source === PLOTLY) {
+        return this.resolve("plotly.js", resolvesFrom("plotly.js"), { skipSelf: true });
       }
-      if (importer === undefined || importer.startsWith("\0")) {
-        return null;
-      }
-      const realImporter = await realpath(importer).catch(() => importer);
-      if (!realImporter.startsWith(realRoot)) {
+      const realImporter = await ownFile(realRoot, importer);
+      if (realImporter === undefined) {
         return null;
       }
       if (source.startsWith(".") || source.startsWith("/")) {
-        const target = source.startsWith("/")
-          ? resolve(source)
-          : resolve(realImporter, "..", source);
-        if (target !== realRoot && !target.startsWith(`${realRoot}/`)) {
-          throw new CommandError(
-            "invalid_input",
-            `Blocked import outside custom app folder: "${source}".`,
-          );
-        }
+        refuseOutside(realRoot, realImporter, source);
         return null;
       }
-      return resolveCurated(source);
+      const problem = importer === own ? undefined : importProblem(source, kind);
+      if (problem !== undefined) {
+        throw new CommandError("invalid_input", `Can't import ${problem}`);
+      }
+      return (
+        suppliedFile(source) ??
+        (await this.resolve(source, resolvesFrom(source), { skipSelf: true })) ??
+        refuseMissing(source)
+      );
     },
     load(id) {
       return id === SDK_VIRTUAL_ID ? SDK_SOURCE : null;
@@ -319,11 +316,11 @@ function extractAssets(result: Awaited<ReturnType<typeof build>>): { code: strin
   const outputs = Array.isArray(result) ? result : [result];
   const first = outputs[0];
   if (first === undefined || !("output" in first)) {
-    throw new CommandError("upstream", "Custom app bundler produced no output.");
+    throw new CommandError("upstream", "The bundler produced no output.");
   }
   const chunk = first.output.find((item) => item.type === "chunk");
   if (chunk?.type !== "chunk") {
-    throw new CommandError("upstream", "Custom app bundler emitted no JavaScript chunk.");
+    throw new CommandError("upstream", "The bundler emitted no JavaScript chunk.");
   }
   const css = first.output
     .filter((item) => item.type === "asset" && item.fileName.endsWith(".css"))
@@ -340,17 +337,20 @@ async function compilePackage(input: CustomBundleInput, hash: string): Promise<C
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, content, "utf8");
     }
-    const entryFile = join(workDir, "__dipper_entry.tsx");
-    await writeFile(entryFile, entryWrapperSource(input.entry), "utf8");
     const realRoot = await realpath(workDir);
+    const entryFile = join(realRoot, ENTRY);
+    const { kind, entry } = input;
+    const wrapper = kind === "app" ? entryWrapperSource(entry) : componentEntrySource(entry);
+    await writeFile(entryFile, wrapper, "utf8");
     const result = await build({
       root: realRoot,
       configFile: false,
       mode: "production",
       logLevel: "silent",
-      plugins: [allowlistPlugin(realRoot), importMetaGuard(realRoot)],
+      plugins: [allowlistPlugin(realRoot, kind), importMetaGuard(realRoot)],
+      resolve: { dedupe: ["react", "react-dom"] },
       oxc: { jsx: { runtime: "automatic", development: false } },
-      define: { "process.env.NODE_ENV": JSON.stringify("production") },
+      define: { "process.env.NODE_ENV": JSON.stringify("production"), global: "globalThis" },
       build: {
         write: false,
         minify: true,
@@ -365,15 +365,14 @@ async function compilePackage(input: CustomBundleInput, hash: string): Promise<C
       },
     });
     const { code, css } = extractAssets(result);
-    const tokenCss = await loadDipperTokenCss();
-    const combinedCss = css === "" ? tokenCss : `${tokenCss}\n${css}`;
-    return { code, css: combinedCss, hash };
+    const styles = [await baseStyles(kind), await utilityStyles(kind, input.files), css];
+    return { code, css: styles.filter((each) => each !== "").join("\n"), hash };
   } catch (error) {
     if (error instanceof CommandError) {
       throw error;
     }
     const message = error instanceof Error ? error.message : String(error);
-    throw new CommandError("invalid_input", `Custom app failed to compile: ${message}`, {
+    throw new CommandError("invalid_input", `The code failed to compile: ${message}`, {
       cause: error,
     });
   } finally {
@@ -381,7 +380,7 @@ async function compilePackage(input: CustomBundleInput, hash: string): Promise<C
   }
 }
 
-/** Creates a cached curated-catalog bundler for custom apps on Dipper's web server. */
+/** Creates the compiler for custom apps and components, with a cache, on Dipper's web server. */
 export function createCustomBundler(): CustomBundler {
   const cache = new Map<string, CustomBundleOutput>();
   return async (input) => {

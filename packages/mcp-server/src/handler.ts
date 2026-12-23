@@ -47,12 +47,14 @@ export function mcpHandler<R extends McpRequest>(
     report,
     logError,
     capture,
+    code,
   }: {
     readonly challenge?: string | undefined;
     readonly stores?: Stores | undefined;
     readonly report?: (error: unknown) => void;
     readonly logError?: ((error: Error) => void) | undefined;
     readonly capture?: Context["capture"] | undefined;
+    readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
   } = {},
 ): (request: R, response: ServerResponse) => Promise<void> {
   const ownHosts = serverAddresses(config).map((url) => new URL(url).hostname);
@@ -79,7 +81,7 @@ export function mcpHandler<R extends McpRequest>(
       return;
     }
     const profile = person?.profile ?? "analyst";
-    const setup = { config, person, profile, stores, report, logError, viewHtml, capture };
+    const setup = { config, person, profile, stores, report, logError, viewHtml, capture, code };
     const handler = createMcpHandler(serverForRequest(setup), handlerOptions);
     try {
       await privateReplies(handler)(request, response, request.body);

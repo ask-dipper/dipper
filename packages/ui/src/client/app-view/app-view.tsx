@@ -2,7 +2,7 @@
 // page draws it with the input values in the URL, a view in a chat keeps them in memory, and a
 // hub's tab hands it the values its shared filters set (pages/hub/hub-tab.tsx).
 import type { DocumentFocus } from "@dipper/agent/browser";
-import type { App, ThemeResult, Weekday } from "@dipper/core/browser";
+import type { App, DraftView, ThemeResult, Weekday } from "@dipper/core/browser";
 import { placedComponents, blocksOf, standardSections, withBlocks } from "@dipper/core/browser";
 import { useCallback, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import type { AppApi, Inputs } from "../api.ts";
@@ -15,6 +15,7 @@ import { useEvents } from "../data/use-events.ts";
 import { useGaps } from "../data/use-gaps.ts";
 import { useInputs } from "../data/use-inputs.ts";
 import { CoverageProvider } from "../inputs/coverage.tsx";
+import { CustomCardsProvider } from "../custom-component/context.ts";
 import { EditProvider, type SendBatch, type SendOp } from "../data/app-edit.ts";
 import {
   DocumentModeToggle,
@@ -41,6 +42,8 @@ export interface AppViewProps {
   readonly onInputsChange?: (inputs: Inputs) => void;
   /** The components a draft changed, to mark. */
   readonly changed?: ReadonlySet<string> | undefined;
+  /** The code the draft changes, so its custom components draw it (custom-component/context.ts). */
+  readonly code?: DraftView["code"] | undefined;
   /** Sends the op a gesture on the layout ends in, for an editor on the web page. */
   readonly edit?: SendOp | undefined;
   /** Sends several ops in one atomic app.edit call, such as copying a component with its datasets. */
@@ -295,7 +298,10 @@ export function AppBody(props: AppViewProps & { readonly state: InputState }): R
   const fill = !Array.isArray(app.layout) || isEmpty(app);
   // The series colors, which CSS can't pick by mode since theme.get sends them.
   const dark = useDark();
-  const colors: CSSProperties = dark ? theme.chart.dark : theme.chart.light;
+  const chart = dark ? theme.chart.dark : theme.chart.light;
+  const colors: CSSProperties = chart;
+  const { code } = props;
+  const cards = useMemo(() => ({ change, code, chart }), [change, code, chart]);
   const [docMode, setDocMode] = useDocumentMode(edit !== undefined);
   const tools = filterBarTools(app, page.api, actions, edit !== undefined, docMode, setDocMode);
   return (
@@ -323,15 +329,17 @@ export function AppBody(props: AppViewProps & { readonly state: InputState }): R
                   </FilterBar>
                 </EditProvider>
               </PinnedBar>
-              <Body
-                app={page.app}
-                docMode={docMode}
-                onDocModeChange={setDocMode}
-                edit={edit}
-                editBatch={props.editBatch}
-                onSetDocumentFocus={setDocumentFocus}
-                canEdit={props.canEdit}
-              />
+              <CustomCardsProvider value={cards}>
+                <Body
+                  app={page.app}
+                  docMode={docMode}
+                  onDocModeChange={setDocMode}
+                  edit={edit}
+                  editBatch={props.editBatch}
+                  onSetDocumentFocus={setDocumentFocus}
+                  canEdit={props.canEdit}
+                />
+              </CustomCardsProvider>
             </CoverageProvider>
           </div>
         </main>

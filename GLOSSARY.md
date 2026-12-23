@@ -164,7 +164,7 @@ _Avoid_: dashboard as a synonym (a dashboard is one kind of app), report, board
 The sheets in one spreadsheet app. Each sheet has a tab. A warehouse tab shows the read-only result of a saved dataset.
 
 **Custom app**:
-A full-page app built with custom React/TypeScript/JavaScript code from Dipper's curated library catalog, running in a sandboxed iframe with governed Cube reads, optional Dipper-managed operational tables, on-demand Python functions, and host-owned approvals.
+A full-page app built with custom React/TypeScript/JavaScript code from the [packages Dipper supplies](concept/custom-code.md), running in a sandboxed iframe with governed Cube reads, optional Dipper-managed operational tables, on-demand Python functions, and host-owned approvals.
 
 **Named range**:
 A name that formulas can use to refer to a block of cells in a workbook.

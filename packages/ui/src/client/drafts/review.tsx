@@ -16,6 +16,7 @@ import { usePageChat } from "../page-chat.ts";
 import { Problem } from "../states/problem.tsx";
 import { sinceText } from "../data/when.ts";
 import { CustomReviewSection } from "./custom-review.tsx";
+import { FileDiff } from "./file-diff.tsx";
 import type { DraftActions } from "./use-draft.ts";
 
 const HEADING = "text-[12.5px] font-semibold tracking-tight text-fg-2";
@@ -76,6 +77,28 @@ function Drift({ view }: { view: DraftView }): ReactNode {
       draft.
     </p>
   ) : null;
+}
+
+/** The custom components' code the draft changes, closed until someone wants to read it. */
+function Code({ code = [] }: { readonly code: DraftView["code"] }): ReactNode {
+  return code.length === 0 ? null : (
+    <details className="group/code">
+      <summary className={`${HEADING} cursor-pointer select-none`}>
+        Code in {code.length === 1 ? "1 file" : `${String(code.length)} files`} changes
+      </summary>
+      <div className="flex flex-col gap-3 pt-2">
+        {code.map(({ path, before, after }) =>
+          after === null ? (
+            <p key={path} className="font-mono text-[12.5px] text-fg-2">
+              {path} (removed)
+            </p>
+          ) : (
+            <FileDiff key={path} file={path} before={before ?? undefined} after={after} />
+          ),
+        )}
+      </div>
+    </details>
+  );
 }
 
 interface ChangesProps {
@@ -195,6 +218,7 @@ export function Review({ view, title, timezone, actions, onClose }: ReviewProps)
             onUndo={canEdit && view.customReview === undefined ? actions.undo : undefined}
             busy={actions.busy}
           />
+          <Code code={view.code} />
         </div>
         <Problem text={actions.problem} className="text-sm" />
         {canEdit ? (

@@ -37,16 +37,17 @@ const META_CSP = (nonce: string): string =>
   ].join("; ");
 
 /** Wraps compiled JS + optional CSS in a self-contained HTML document with a strict no-network CSP. */
-function renderSandboxHtml(
+export function sandboxHtml(
   { code, css }: Pick<CustomBundleOutput, "code" | "css">,
   nonce: string,
 ): string {
   const csp = META_CSP(nonce);
-  const safeJs = code.replace(/<\/script>/gi, "<\\/script>");
+  // Either of these inside a string would end the script early, or hide where it ends.
+  const safeJs = code.replace(/<\/script/gi, "<\\/script").replaceAll("<!--", "<\\!--");
   const safeCss =
     css === undefined || css === ""
       ? ""
-      : `<style>${css.replace(/<\/style>/gi, "<\\/style>")}</style>`;
+      : `<style>${css.replace(/<\/style/gi, "<\\/style")}</style>`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -87,6 +88,7 @@ export async function bundleCustomPackage(
     );
   }
   const compiled = await bundler({
+    kind: "app",
     id: pkg.id,
     entry: pkg.app.custom.entry,
     files: pkg.files,
@@ -98,6 +100,6 @@ export async function bundleCustomPackage(
     runtime: pkg.app.custom.runtime,
     hash: compiled.hash,
     nonce,
-    html: renderSandboxHtml(compiled, nonce),
+    html: sandboxHtml(compiled, nonce),
   };
 }

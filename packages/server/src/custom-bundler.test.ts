@@ -9,6 +9,7 @@ describe("createCustomBundler", () => {
 
   it("compiles a bespoke React + TypeScript + CSS app with @dipper/app-sdk and lucide-react", async () => {
     const out = await bundle({
+      kind: "app",
       id: "bfcm-lab",
       entry: "src/App.tsx",
       files: {
@@ -41,6 +42,7 @@ export default function App() {
 
   it("injects Dipper design tokens before app CSS and listens for host theme sync", async () => {
     const out = await bundle({
+      kind: "app",
       id: "token-defaults",
       entry: "src/App.tsx",
       files: {
@@ -68,6 +70,7 @@ export default function App() { return <div>Tokens</div>; }
 
   it("returns cached output for identical files without recompiling", async () => {
     const input = {
+      kind: "app" as const,
       id: "cached-app",
       entry: "src/App.tsx",
       files: { "src/App.tsx": "export default function App() { return <div>Cached</div>; }" },
@@ -77,16 +80,18 @@ export default function App() { return <div>Tokens</div>; }
     expect(second).toBe(first);
   });
 
-  it("rejects imports outside the curated catalog and path traversal outside the app", async () => {
+  it("rejects imports Dipper doesn't supply and path traversal outside the app", async () => {
     const pkgErr = await bundle({
+      kind: "app",
       id: "evil-pkg",
       entry: "src/App.tsx",
       files: { "src/App.tsx": `import fs from "node:fs"; export default () => String(fs);` },
     }).catch((error: unknown) => error);
     expect(pkgErr).toBeInstanceOf(Error);
-    expect(String(pkgErr)).toMatch(/curated catalog/i);
+    expect(String(pkgErr)).toMatch(/isn't one of the packages Dipper supplies/);
 
     const pathErr = await bundle({
+      kind: "app",
       id: "evil-path",
       entry: "src/App.tsx",
       files: {
@@ -113,7 +118,7 @@ describe("createCustomBundler outside files", () => {
 
   /** The build's error message, or "compiled" with "leaked" when the output carries the secret. */
   async function outcome(files: Record<string, string>): Promise<string> {
-    const out = await bundle({ id: "leaky", entry: "src/App.tsx", files }).catch(
+    const out = await bundle({ kind: "app", id: "leaky", entry: "src/App.tsx", files }).catch(
       (error: unknown) => error,
     );
     if (out instanceof Error) {
@@ -162,6 +167,7 @@ describe("createCustomBundler outside files", () => {
 
   it("still compiles CSS that uses data and web URLs", async () => {
     const out = await bundle({
+      kind: "app",
       id: "inline-art",
       entry: "src/App.tsx",
       files: {

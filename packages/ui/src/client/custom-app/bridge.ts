@@ -53,6 +53,20 @@ export const SandboxKeyEvent = Type.Object({
 });
 export type SandboxKeyEvent = Static<typeof SandboxKeyEvent>;
 
+/** Presses the app's shortcut on the page, so search and the chat answer as they do elsewhere. */
+export function pressOnPage({ key, metaKey, ctrlKey, shiftKey }: SandboxKeyEvent): void {
+  window.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key,
+      metaKey,
+      ctrlKey,
+      shiftKey,
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+}
+
 const DatasetPayload = Type.Object({
   dataset: Type.String({ minLength: 1, maxLength: 64 }),
   inputs: Type.Optional(Type.Record(Type.String(), Type.Unknown())),

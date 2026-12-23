@@ -27,6 +27,7 @@ interface ServerSetup {
   readonly logError: ((error: Error) => void) | undefined;
   readonly viewHtml: (() => Promise<string>) | undefined;
   readonly capture?: Context["capture"] | undefined;
+  readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
 }
 
 /** Share one read of access.yaml across the prompts and tool calls in this HTTP request. */
@@ -76,13 +77,19 @@ async function personContext({
   report,
   profile,
   capture,
+  code,
 }: ServerSetup): Promise<ContextResult> {
   if (person === undefined) {
     return { error: NO_PERSON };
   }
   try {
     const surface: Surface = { name: "mcp", scope: person.scope, profile };
-    const opened = await contextFor(config, person.email, surface, { report, stores, capture });
+    const opened = await contextFor(config, person.email, surface, {
+      report,
+      stores,
+      capture,
+      code,
+    });
     const allowed =
       profile === "developer" && opened.person.role !== "developer" && !opened.person.support
         ? { ...opened, surface: { ...surface, profile: "analyst" as const } }

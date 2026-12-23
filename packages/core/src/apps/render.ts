@@ -78,6 +78,8 @@ export async function withRenderedPage<T>(
     await blockOutsideImages(page, origin);
     if (target.searchParams.has("customCapture")) {
       await restrictCustomFrame(page, target);
+    } else {
+      await restrictComponentFrames(page, origin);
     }
     observe?.(page);
     await untilAborted(waitUntilReady(page, capture.url, errors.TimeoutError), capture.signal);
@@ -119,6 +121,20 @@ async function restrictCustomFrame(page: Page, target: URL): Promise<void> {
     }
     opened = true;
     return route.fallback();
+  });
+}
+
+/** The same for the frames of a dashboard's custom components, which only load their own code. */
+async function restrictComponentFrames(page: Page, origin: string): Promise<void> {
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    if (!request.isNavigationRequest() || request.frame() === page.mainFrame()) {
+      return route.fallback();
+    }
+    const url = new URL(request.url());
+    return url.origin === origin && url.pathname.startsWith("/api/app-components/")
+      ? route.fallback()
+      : route.abort();
   });
 }
 

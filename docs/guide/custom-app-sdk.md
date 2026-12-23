@@ -168,18 +168,16 @@ def run(input):
 Each execution runs with a 30-second timeout, a 256 KB JSON input limit, no
 network access, and no direct Dipper command calls.
 
-## Curated browser packages
+## Packages
 
-Only packages built into Dipper's browser runtime can be imported from `src/`:
+Code in `src/` can import any of the
+[packages Dipper supplies](custom-code-packages.md): charts, tables, maps, icons,
+form parts, motion, dates, and more. There is nothing to install. It can also
+import Dipper's own modules: `@dipper/app-sdk`, and `@dipper/kit` with a tooltip,
+legend, number with its change, empty state, and simple charts on Dipper's tokens.
 
-- `@dipper/app-sdk` (virtual module injected by Dipper)
-- `react`, `react-dom`
-- `lucide-react`
-- `@tanstack/react-table`
-- `@tanstack/react-virtual`
-- `clsx`
-- `tailwind-merge`
-- `radix-ui`
+Tailwind classes work, with names for Dipper's tokens such as `bg-card`,
+`text-ink-2`, and `text-good`.
 
 Relative imports (`./`, `../`) within the app folder are supported. External
 URLs, CSS `@import`, `import.meta.url`, `fetch`, `WebSocket`, `EventSource`,

@@ -18,63 +18,9 @@ import { Value } from "typebox/value";
 import { parseDocument } from "yaml";
 import { describeErrors } from "../../schema/describe.ts";
 import { interactionProblems } from "./interaction.ts";
+import { sourceProblems } from "./source.ts";
 
-/** Curated package catalog available to custom app browser code (concept/custom-apps.md). */
-const CUSTOM_APP_CATALOG = new Set([
-  "react",
-  "react-dom",
-  "react-dom/client",
-  "react/jsx-runtime",
-  "@dipper/app-sdk",
-  "@dipper/ui",
-  "@dipper/charts",
-  "lucide-react",
-  "@tanstack/react-table",
-  "@tanstack/react-virtual",
-  "recharts",
-  "echarts",
-  "d3",
-  "plotly.js",
-  "zod",
-  "zustand",
-  "date-fns",
-  "clsx",
-  "tailwind-merge",
-  "radix-ui",
-]);
-
-const CATALOG_PREFIXES = ["@radix-ui/", "date-fns/", "d3-", "echarts/", "lucide-react/"];
 const RESERVED_COLUMNS = new Set(["created_at", "updated_at", "updated_by"]);
-
-const IMPORT_RE =
-  /(?:^|[\n;])\s*(?:import|export)\s+(?:[^'"]*?\s+from\s+)?["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\)/g;
-
-const UNSAFE_PATTERNS: readonly { readonly pattern: RegExp; readonly message: string }[] = [
-  {
-    pattern: /\bdocument\.cookie\b/,
-    message: "references document.cookie, which is blocked in the sandbox",
-  },
-  {
-    pattern: /\bwindow\.(?:parent|top)\b/,
-    message: "references window.parent or window.top; use @dipper/app-sdk instead",
-  },
-  {
-    pattern: /\b(?:localStorage|sessionStorage)\b/,
-    message: "uses browser storage directly; use dipper.preferences instead",
-  },
-  {
-    pattern: /\b(?:eval\s*\(|new\s+Function\b)/,
-    message: "uses dynamic code evaluation (eval / new Function), which is disallowed",
-  },
-  {
-    pattern: /\b(?:fetch|WebSocket|EventSource)\s*\(\s*["'`]https?:\/\//i,
-    message: "makes an external network request, which is blocked by CSP",
-  },
-  {
-    pattern: /\bnew\s+XMLHttpRequest\b/,
-    message: "uses XMLHttpRequest, which is blocked by CSP",
-  },
-];
 
 function hasNonCustomFields(app: App): boolean {
   return (
@@ -172,34 +118,6 @@ export function parseTablesIn(files: Readonly<Record<string, string>>): {
     }
   }
   return { tables, problems };
-}
-
-function isCatalogImport(specifier: string): boolean {
-  if (specifier.startsWith("./") || specifier.startsWith("../")) {
-    return true;
-  }
-  if (CUSTOM_APP_CATALOG.has(specifier)) {
-    return true;
-  }
-  return CATALOG_PREFIXES.some((prefix) => specifier.startsWith(prefix));
-}
-
-function sourceFileProblems(path: string, content: string): string[] {
-  const problems: string[] = [];
-  for (const match of content.matchAll(IMPORT_RE)) {
-    const specifier = match[1] ?? match[2];
-    if (specifier !== undefined && !isCatalogImport(specifier)) {
-      problems.push(
-        `${path}: import "${specifier}" isn't in Dipper's curated library catalog for custom apps.`,
-      );
-    }
-  }
-  for (const rule of UNSAFE_PATTERNS) {
-    if (rule.pattern.test(content)) {
-      problems.push(`${path}: ${rule.message}.`);
-    }
-  }
-  return problems;
 }
 
 function isCodeSource(path: string): boolean {
@@ -352,11 +270,11 @@ function buildChecks(options: {
         : `Entry ${options.entry} is missing.`,
     },
     {
-      name: "Catalog & sandbox safety",
+      name: "Packages & sandbox safety",
       status: options.safetyProblems.length === 0 ? "pass" : "fail",
       detail:
         options.safetyProblems.length === 0
-          ? "All imports are in the curated catalog and no blocked browser patterns were found."
+          ? "All imports are packages Dipper supplies, and no blocked browser patterns were found."
           : `${String(options.safetyProblems.length)} safety issue(s) found in src/.`,
     },
     {
@@ -402,7 +320,7 @@ export function reviewCustomApp({
   const declarations = checkDeclarations(custom, files, parsed.tables);
   const safetyProblems = Object.entries(files)
     .filter(([path]) => isCodeSource(path))
-    .flatMap(([path, content]) => sourceFileProblems(path, content));
+    .flatMap(([path, content]) => sourceProblems(path, content, "app"));
   const capabilities = diffCapabilities(publishedApp?.custom?.capabilities, custom.capabilities);
   const migrations = checkTableMigrations(publishedParsed.tables, parsed.tables);
   const checks = buildChecks({

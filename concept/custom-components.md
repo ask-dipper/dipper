@@ -52,7 +52,7 @@ Everything here is optional, and a component that does none of it still works.
 
 - **Changing a filter.** `setInput(name, value)` changes an input listed in `sets`, as if the person had used the filter bar, so every card that reads it follows. Dipper checks the value against the input's type and options, and keeps to its [locked and required rules](datasets.md#inputs). It refuses a change before the person has clicked or typed in the component, so opening an app never moves its filters.
 - **Downloading what is shown.** The main dataset's CSV holds the query's rows, not what the code worked out from them. A component that computes its own rows can offer them with `offerDownload({ name, columns, rows })`. The "⋯" menu then has a second item, "Export what's shown", and Dipper writes the file. It holds at most 10,000 rows. The code can't start a download itself.
-- **Settings.** The code declares its options with a name, a type (text, number, on/off, a choice, or a field of the main dataset), and a default. Editors change them in the card's Edit menu, so one piece of code can serve several cards in the app.
+- **Settings.** An `options.json` beside the code declares its options, each with a name, a type (text, number, on/off, a choice, or a field of the main dataset), and a default. Editors change them in the card's Edit menu, so one piece of code can serve several cards in the app.
 - **Exports and screenshots.** The card counts as drawn once its first render with loaded data has painted. A component that draws later calls `holdReady()` and then the function it returns. One that never finishes counts as failed, and the card says so, instead of holding up the app's PDF.
 
 Hover shared between cards doesn't reach inside a custom component yet.
@@ -67,7 +67,7 @@ An author may use something else, such as a brand color or a print-like layout. 
 - The agent's guide tells it to use them unless the person asks for another look, and lists them by purpose.
 - The check notes hard-coded colors and names tokens to use instead. The note never blocks a publish.
 
-A small kit covers what most components need, already on tokens: a tooltip, a legend, a number with its change, an empty state, and basic line and bar charts. Beyond the kit, code can import only the packages Dipper supplies to custom apps.
+A small kit, `@dipper/kit`, covers what most components need, already on tokens: a tooltip, a legend, a number with its change, an empty state, and basic line and bar charts. Beyond the kit, code can import any of the [packages Dipper supplies](custom-code.md), the same list custom apps have, and use Tailwind classes.
 
 ## Safety
 

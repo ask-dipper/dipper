@@ -247,12 +247,16 @@ For interactive tools (sliders, filters, shared tables, Python functions):
   `dipper.actions.request` calls, and surface failures inline.
 - Label on-demand Python results as **Analysis**, never governed metrics.
 
-## Sandbox & curated catalog
+## Packages & sandbox
 
-- Only import from Dipper's curated browser catalog (`react`, `react-dom`,
-  `lucide-react`, `@tanstack/react-table`, `@tanstack/react-virtual`, `clsx`,
-  `tailwind-merge`, `radix-ui`, plus `@dipper/app-sdk`).
-- Keep all styling inside `src/*.css` or inline styles using CSS variables. No
+- Import any package Dipper supplies: Recharts, ECharts, D3, visx, Nivo, Plotly,
+  TanStack Table, Radix, Motion, date-fns, and many more. Read the whole list with
+  `docs.get` `custom-code-packages` before you hand-write what a package does. Import
+  `@dipper/kit` for a tooltip, legend, number with its change, and simple charts on
+  Dipper's tokens.
+- Import nothing else. There is no install step, so a package off the list is refused.
+- Tailwind classes work, with names for the tokens such as `bg-card` and `text-good`.
+- Keep other styling inside `src/*.css` or inline styles using CSS variables. No
   CSS `@import` of external URLs, no `url()` pointing outside the app, no
   `import.meta.url`, and no `fetch` / `WebSocket` / `EventSource`.
 - Use `dipper.preferences.*` instead of `localStorage` / `sessionStorage`, and

@@ -1,0 +1,196 @@
+// A custom component's settings in its card's Edit menu: one control for each option its code
+// declares in options.json (concept/custom-components.md#taking-part-in-the-app). Each change is
+// the component.update op the agent sends.
+import {
+  optionProblem,
+  type ComponentOption,
+  type CustomComponent,
+  type DatasetResult,
+  type OptionValue,
+} from "@dipper/core/browser";
+import { useCallback, useId, useState, type ReactNode } from "react";
+import { MENU_BOX } from "../components/edit/title-box.tsx";
+import { useTyped } from "../components/edit/typed.ts";
+import { update, type SendOp } from "../data/app-edit.ts";
+import { useLoad } from "../data/load.ts";
+import { Choice } from "../inputs/fields.tsx";
+import { usePage } from "../page.ts";
+
+interface SettingsProps {
+  readonly component: CustomComponent;
+  readonly result: DatasetResult | undefined;
+  readonly edit: SendOp;
+}
+
+/** The card's options with one set, or put back to its default. Null once none are left. */
+export function withOption(
+  options: CustomComponent["options"],
+  name: string,
+  value: OptionValue | undefined,
+): Record<string, OptionValue> | null {
+  const { [name]: _before, ...rest } = options ?? {};
+  const next = value === undefined ? rest : { ...rest, [name]: value };
+  return Object.keys(next).length === 0 ? null : next;
+}
+
+export function ComponentSettings({ component, result, edit }: SettingsProps): ReactNode {
+  const { app, api } = usePage();
+  const { bundleComponent } = api;
+  const { id, options } = component;
+  const read = useCallback(
+    async () => (bundleComponent === undefined ? undefined : bundleComponent(app.id, id)),
+    [bundleComponent, app.id, id],
+  );
+  const load = useLoad(read);
+  const declared = load.state === "loaded" ? Object.entries(load.value?.options ?? {}) : [];
+  if (declared.length === 0) {
+    return null;
+  }
+  return (
+    <section
+      aria-label="Settings"
+      className="flex flex-col gap-3 border-t border-line-faint pt-3 text-sm"
+    >
+      <h3 className="text-xs font-semibold tracking-wide text-fg-2 uppercase">Settings</h3>
+      {declared.map(([name, option]) => (
+        <Setting
+          key={name}
+          option={option}
+          value={options?.[name]}
+          result={result}
+          onSet={async (value) => edit(update(id, { options: withOption(options, name, value) }))}
+        />
+      ))}
+    </section>
+  );
+}
+
+interface SettingProps {
+  readonly option: ComponentOption;
+  /** What the card sets, or undefined for the default. */
+  readonly value: OptionValue | undefined;
+  readonly result: DatasetResult | undefined;
+  /** Sets the option, or puts back its default. */
+  readonly onSet: (value: OptionValue | undefined) => Promise<void>;
+}
+
+function Setting(props: SettingProps): ReactNode {
+  const { title, help, type } = props.option;
+  const control = useId();
+  const row =
+    type === "on_off"
+      ? "flex items-center gap-2"
+      : "grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-x-2";
+  return (
+    <div className="flex flex-col gap-1">
+      <div className={row}>
+        {type === "on_off" ? <Control {...props} id={control} /> : null}
+        <label htmlFor={control} className="min-w-0 break-words">
+          {title}
+        </label>
+        {type === "on_off" ? null : <Control {...props} id={control} />}
+      </div>
+      {help === undefined ? null : <p className="text-xs text-fg-3">{help}</p>}
+    </div>
+  );
+}
+
+function choicesOf(
+  option: Extract<ComponentOption, { type: "choice" | "field" }>,
+  result: DatasetResult | undefined,
+): { value: string; label: string }[] {
+  return option.type === "choice"
+    ? option.choices.map((choice) => ({ value: choice, label: choice }))
+    : (result?.columns ?? []).map(({ name, title }) => ({ value: name, label: title }));
+}
+
+type ControlProps = SettingProps & { readonly id: string };
+
+function Control({ option, value, result, onSet, id }: ControlProps): ReactNode {
+  const now = value ?? option.default;
+  switch (option.type) {
+    case "on_off":
+      return (
+        <input
+          id={id}
+          type="checkbox"
+          checked={now === true}
+          onChange={(event) => void onSet(event.target.checked)}
+        />
+      );
+    case "choice":
+    case "field":
+      return (
+        <Choice
+          id={id}
+          label={option.title}
+          value={typeof now === "string" ? now : ""}
+          options={choicesOf(option, result)}
+          onChange={(next) => void onSet(next)}
+        />
+      );
+    case "text":
+    case "number":
+      return <Typed option={option} value={value} onSet={onSet} id={id} />;
+  }
+}
+
+/** The value typed for the option, undefined for its default, or why it can't be set. */
+function typedValue(
+  option: ComponentOption,
+  text: string,
+): { readonly value: OptionValue | undefined } | { readonly problem: string } {
+  const trimmed = text.trim();
+  if (trimmed === "") {
+    return { value: undefined };
+  }
+  const value = option.type === "number" ? Number(trimmed.replaceAll(",", "")) : trimmed;
+  const problem = Number.isNaN(value) ? "needs a number" : optionProblem(option, value);
+  return problem === undefined ? { value } : { problem };
+}
+
+/** A box for text or a number. Emptied, it takes the default again, which it shows in gray. */
+function Typed({ option, value, onSet, id }: Omit<ControlProps, "result">): ReactNode {
+  const { typed, type, putBack, leave } = useTyped();
+  const [problem, setProblem] = useState<string>();
+  return (
+    <div className="min-w-0">
+      <input
+        id={id}
+        className={MENU_BOX}
+        inputMode={option.type === "number" ? "decimal" : undefined}
+        maxLength={500}
+        value={typed ?? (value === undefined ? "" : String(value))}
+        placeholder={option.default === undefined ? undefined : String(option.default)}
+        aria-invalid={problem !== undefined}
+        onChange={(event) => {
+          type(event.target.value);
+        }}
+        onBlur={() => {
+          leave((text): Promise<void> | undefined => {
+            const next = typedValue(option, text);
+            if ("problem" in next) {
+              setProblem(next.problem);
+              return undefined;
+            }
+            setProblem(undefined);
+            return next.value === value ? undefined : onSet(next.value);
+          });
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.currentTarget.blur();
+          } else if (event.key === "Escape") {
+            setProblem(undefined);
+            putBack();
+          }
+        }}
+      />
+      {problem === undefined ? null : (
+        <p role="alert" className="pt-1 text-xs text-destructive">
+          {option.title} {problem}.
+        </p>
+      )}
+    </div>
+  );
+}
