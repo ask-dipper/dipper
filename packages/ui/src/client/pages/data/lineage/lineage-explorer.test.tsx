@@ -178,6 +178,36 @@ test("says why raw tables are missing without Dagster", () => {
   expect(screen.getByText(/^Raw tables are hidden because Dagster didn't answer: /)).not.toBeNull();
 });
 
+test.each([
+  [
+    "load health, when only the loads couldn't be read",
+    { dagsterWarning: "Dagster timed out." },
+    ["Load health is hidden: Dagster timed out."],
+  ],
+  [
+    "staging tables, when only the contract couldn't be read",
+    { stagingWarning: "The toolkit is too old." },
+    ["Staging tables may be missing: The toolkit is too old."],
+  ],
+  [
+    "both at once, when one reason explains both",
+    { dagsterWarning: "The toolkit is too old.", stagingWarning: "The toolkit is too old." },
+    ["Load health is hidden, and staging tables may be missing: The toolkit is too old."],
+  ],
+  [
+    "raw and staging tables, without Dagster",
+    { dagsterConnected: false, stagingWarning: "The toolkit is too old." },
+    [
+      "Raw tables are hidden because Dagster isn't connected. This shows lineage from your files.",
+      "Staging tables may be missing: The toolkit is too old.",
+    ],
+  ],
+])("says why it lacks %s", (_, warnings, notes) => {
+  explore({ graph: { ...SAMPLE_LINEAGE, ...warnings } });
+  expect(screen.getByRole("region", { name: "Raw" })).not.toBeNull();
+  expect(screen.getAllByText(/hidden|missing/u).map((note) => note.textContent)).toEqual(notes);
+});
+
 test("on the Data page, Refresh reads again, and Focus and Open lead to the item's page", async () => {
   const getLineage = mock(async () => Promise.resolve(SAMPLE_LINEAGE));
   navigate("/data/orders?view=lineage");

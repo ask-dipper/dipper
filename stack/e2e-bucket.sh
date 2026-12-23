@@ -2,13 +2,13 @@
 # Called by e2e.sh after checking that Docker is local. Only disposable fixture settings enter.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-# The toolkit commit whose loader it builds.
-revision=ee294d4be5e1fb9bde5b57ee901d63aead7d4edb
+# The toolkit release whose ingestion image writes the lake.
+release=pipelines-v8.1.0
 work=$(mktemp -d "${TMPDIR:-/tmp}/dipper-e2e.XXXXXXXX")
 # Use the same physical path for Docker mounts and the local-run check.
 work=$(cd "$work" && pwd -P)
 project=dipper-bucket-$(node -p 'crypto.randomUUID()')
-export FIXTURE=$work LOADER_IMAGE=dipper-bucket-loader:${revision:0:12}
+export FIXTURE=$work LOADER_IMAGE=dipper-bucket-loader:${release#pipelines-v}
 export DIPPER_CLIENT_DIR=$work/client DIPPER_DATA_DIR=$work DIPPER_CUBE_PORT=0
 export DIPPER_LAKE_NETWORK=${project}_default
 export DUCKLAKE_DATA_PATH=s3://fixture/data/ DIPPER_LAKE_READER_SETTINGS_HOST_PATH=$work/reader.json
@@ -30,7 +30,7 @@ cleanup() {
 trap cleanup EXIT
 umask 077
 mkdir -p "$work/pipelines" "$work/cube-drafts" "$work/sources"
-git -C "$root" archive "$revision:pipelines" | tar -x -C "$work/pipelines"
+git -C "$root" archive "$release:pipelines" | tar -x -C "$work/pipelines"
 if ! docker image inspect "$LOADER_IMAGE" >/dev/null 2>&1; then
   docker build --build-arg PROJECT_DIR=packages/ingestion --target runtime -t "$LOADER_IMAGE" \
     -f "$work/pipelines/deploy/compose/Dockerfile.python" "$work/pipelines"

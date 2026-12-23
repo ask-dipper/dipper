@@ -106,7 +106,7 @@ async function stagingReaders(
   models: readonly Model[],
   blocks: ClientBlocks,
 ): Promise<string[]> {
-  const bySource = (await readStaging(sourcesOf(context)))?.by_source ?? {};
+  const bySource = (await readStaging(sourcesOf(context))).by_source;
   const { preset, connection } = placement;
   // Pipelines names a staging folder after its source, or after the connection whose tables it
   // shapes, such as goodday for bigquery.goodday. A source's folder can also hold tables that
@@ -185,7 +185,7 @@ async function installedReasons(context: Context, placement: Placement): Promise
     readStaging(sourcesOf(context)),
   ]);
   const source = placement.preset.source;
-  const tables = Object.keys(staging?.by_source[placement.connection ?? source] ?? {});
+  const tables = Object.keys(staging.by_source[placement.connection ?? source] ?? {});
   return models
     .filter((m) => m.installed && usesInput(m, source, tables))
     .map((m) => `The installed ${m.title} data model depends on it.`);

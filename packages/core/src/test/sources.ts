@@ -69,14 +69,38 @@ const BLOCKS = {
   },
 };
 
-// A made-up slice of Pipelines' contract.json, in its shape.
 const TEST_ORDER_WARNINGS = [
   "An earlier order and its details go even if the order was refunded in the retained period.",
   "Some returning customers will count as new. Order counts restart with retained history, and comparisons against removed years are no longer supported.",
 ];
 
-const CONTRACT = {
+/** The parts of contract.json Dipper reads, in its shape, for a toolkit with no source. */
+export const NO_SOURCES = {
   format: 1,
+  staging: { schema: "acme_staging", by_source: {} },
+  ducklake_relocation: {
+    move_job: "lake_move",
+    rollback_job: "lake_rollback",
+    confirmation_setting: "confirm",
+    bucket_env: "DUCKLAKE_MOVE_BUCKET",
+    host_command: "lake-cutover",
+  },
+  client_yaml: {
+    cadences: ["daily"],
+    lanes: {},
+    connectors: {},
+    settings: { sources: [] },
+    blocks: {},
+  },
+  startable_jobs: { role_tag: "analytics/job-role", by_source: {} },
+  drop_jobs: { jobs: {} },
+  secrets_folder: { encryption: ENCRYPTION, files: {}, forms: {} },
+  client_pipes: { python: { imports: ["dlt"] } },
+};
+
+// A made-up slice of Pipelines' contract.json.
+const CONTRACT = {
+  ...NO_SOURCES,
   staging: {
     schema: "<DBT_NAMESPACE>_staging",
     by_source: {
@@ -138,12 +162,13 @@ const CONTRACT = {
   drop_jobs: {
     jobs: {
       source_history_trim: {
-        sources: { shopify_orders: "shopify-orders" },
+        sources: ["shopify_orders"],
         warnings: { shopify_orders: TEST_ORDER_WARNINGS },
       },
     },
   },
   startable_jobs: {
+    ...NO_SOURCES.startable_jobs,
     by_source: {
       bigquery: { "bigquery_<connection>_load": {} },
       klaviyo: { klaviyo_load: {} },
@@ -287,10 +312,7 @@ async function contractFile(contract: object): Promise<{ folder: string; file: s
   return { folder, file };
 }
 
-/**
- * Google Sheets' block as Pipelines publishes it: each tab under tables, by the table it loads
- * into, or, in an older Pipelines, in a list of sheets.
- */
+/** Google Sheets' block as Pipelines publishes it: each tab under tables, by the table it loads into. */
 const SHEET_SCHEDULE = {
   type: "object",
   additionalProperties: false,
@@ -302,58 +324,36 @@ const SHEET_SCHEDULE = {
   if: { properties: { refresh: { enum: ["every_5_minutes", "every_15_minutes", "hourly"] } } },
   then: { not: { required: ["at"] } },
 };
-
-function sheetsBlock(listed: boolean, perTab: boolean): object {
-  const tab = {
-    type: "object",
-    additionalProperties: false,
-    required: ["spreadsheet_id", "tab_id"],
-    properties: {
-      spreadsheet_id: { type: "string", pattern: "^[A-Za-z0-9_-]+$" },
-      tab_id: { type: "integer", minimum: 0 },
-      daily_snapshots: { type: "boolean" },
-      ...(perTab ? { schedule: SHEET_SCHEDULE } : {}),
-    },
-  };
-  const tables = listed
-    ? {
-        tables: {
-          type: "object",
-          minProperties: 1,
-          propertyNames: { pattern: "^[a-z][a-z0-9_]*$" },
-          additionalProperties: tab,
+const SHEETS_BLOCK = {
+  type: "object",
+  additionalProperties: false,
+  required: ["tables"],
+  properties: {
+    tables: {
+      type: "object",
+      minProperties: 1,
+      propertyNames: { pattern: "^[a-z][a-z0-9_]*$" },
+      additionalProperties: {
+        type: "object",
+        additionalProperties: false,
+        required: ["spreadsheet_id", "tab_id"],
+        properties: {
+          spreadsheet_id: { type: "string", pattern: "^[A-Za-z0-9_-]+$" },
+          tab_id: { type: "integer", minimum: 0 },
+          daily_snapshots: { type: "boolean" },
+          schedule: SHEET_SCHEDULE,
         },
-      }
-    : {
-        sheets: {
-          type: "array",
-          minItems: 1,
-          items: {
-            ...tab,
-            required: ["table", ...tab.required],
-            properties: {
-              ...tab.properties,
-              table: { type: "string", pattern: "^[a-z][a-z0-9_]*$" },
-            },
-          },
-        },
-      };
-  return {
-    type: "object",
-    additionalProperties: false,
-    required: Object.keys(tables),
-    properties: {
-      ...tables,
-      schedule: SHEET_SCHEDULE,
+      },
     },
-  };
-}
+    schedule: SHEET_SCHEDULE,
+  },
+};
 
 /**
  * The contract's file with Google Sheets in the library: a source with named connections, each a
- * group of tabs, whose staging Pipelines doesn't build.
+ * group of tabs with a load of its own, whose staging Pipelines doesn't build.
  */
-export async function contractWithSheets(listed = true, perTab = false): Promise<string> {
+export async function contractWithSheets(): Promise<string> {
   const { client_yaml: clientYaml, startable_jobs: jobs, secrets_folder: secrets } = CONTRACT;
   const { file } = await contractFile({
     ...CONTRACT,
@@ -365,19 +365,15 @@ export async function contractWithSheets(listed = true, perTab = false): Promise
         ...clientYaml.settings,
         sources: [...clientYaml.settings.sources, "google_sheets"],
         "sources.google_sheets.<connection>.schedule": ["refresh", "at"],
-        "sources.google_sheets.<connection>": listed
-          ? ["schedule", "tables"]
-          : ["sheets", "schedule"],
+        "sources.google_sheets.<connection>": ["schedule", "tables"],
       },
-      blocks: { ...BLOCKS, "sources.google_sheets.<connection>": sheetsBlock(listed, perTab) },
+      blocks: { ...BLOCKS, "sources.google_sheets.<connection>": SHEETS_BLOCK },
     },
     startable_jobs: {
+      ...jobs,
       by_source: {
         ...jobs.by_source,
-        google_sheets: {
-          [perTab ? "google_sheets_<connection>_<table>_load" : "google_sheets_<connection>_load"]:
-            {},
-        },
+        google_sheets: { "google_sheets_<connection>_<table>_load": {} },
       },
     },
     secrets_folder: {
@@ -388,7 +384,7 @@ export async function contractWithSheets(listed = true, perTab = false): Promise
   return file;
 }
 
-/** A client can still have an older toolkit pinned while preparing the upgrade. */
+/** The contract of a toolkit that reads keys in another format. */
 export async function withEncryption(encryption: unknown): Promise<string> {
   const secrets = { ...CONTRACT.secrets_folder, encryption };
   return (await contractFile({ ...CONTRACT, secrets_folder: secrets })).file;
@@ -408,7 +404,7 @@ export async function setUp(
     ...contextIn(repoDir, email, CUBE),
     surface: { name: "web", via: "session" },
     loads,
-    sources: { contract, settingsDir },
+    sources: { contract, settingsDir, repoDir },
   };
   const clientYaml = async () => readFile(join(repoDir, "client.yaml"), "utf8");
   return { repoDir, settingsDir, loads, context, clientYaml };

@@ -77,6 +77,9 @@ naming them.
 - **Lineage says Dagster is off or unavailable.** Dipper still draws file-based
   lineage across your models, cubes and apps, while raw-to-staging links stay
   hidden until Dagster is connected.
+- **Lineage says load health is hidden.** Dipper couldn’t read your loads, so
+  it doesn’t mark any source as failed or stale. The notice says why, such as
+  a Pipelines toolkit that needs an upgrade.
 - **A calculated metric has no column in Cubes rows.** Ratios, averages and
   unique counts can’t be calculated on a single row, so Dipper lists them under
   the **columns** panel instead. Use chat or an app to see their totals.

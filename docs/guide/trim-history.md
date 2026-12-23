@@ -60,9 +60,6 @@ Sheets can’t, even a Sheets tab that keeps daily copies.
 
 ## Troubleshooting
 
-- **Dipper tells you to upgrade Pipelines before trimming.** Your loading
-  service is too old to publish trim warnings for this source, so Dipper blocks
-  trimming upfront. Ask whoever hosts your workspace to upgrade Pipelines first.
 - **It says the deletion wasn’t verified.** Wait for the run to end, then choose
   **Preview trim again** for the saved cutoff. If that preview finds a receipt,
   the rows are already gone. Don’t confirm a second deletion.

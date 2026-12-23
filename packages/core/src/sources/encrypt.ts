@@ -13,7 +13,7 @@ const HEADER = { typ: "source-settings-v1+jwe", alg: "RSA-OAEP-256", enc: "A256G
 const KEY_BITS = [3072, 4096];
 const MAX_PAYLOAD = 48 * 1024;
 
-/** Leave status and removal available while the operator upgrades the reader. */
+/** Refuses only a save, so a key's status and removal still work. */
 export function requireEncryption(encryption: unknown): void {
   const supported = {
     format: "compact-jwe-v1",
@@ -26,7 +26,7 @@ export function requireEncryption(encryption: unknown): void {
   if (!isDeepStrictEqual(encryption, supported)) {
     throw new CommandError(
       "not_set_up",
-      "Upgrade Pipelines and its pinned contract to support encrypted source credentials before saving a key.",
+      "The pinned Pipelines toolkit reads source keys in a format this Dipper can't write. Upgrade Dipper before saving a key.",
     );
   }
 }

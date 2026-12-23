@@ -1,6 +1,6 @@
-# The upgrade rehearsal (scripts/platform <target> upgrade) only: a made-up
-# Shopify shop on the stack's network, under a certificate generated for the
-# run. No other target sees the fixture's host or trusts its certificate.
+# Rehearsals only, such as scripts/platform <target> upgrade: a made-up Shopify
+# shop on the stack's network, under a certificate generated for the run. No
+# other stack sees the fixture's host or trusts its certificate.
 services:
   transformations:
     # Both drills build the pinned client image separately. An implicit build
@@ -13,7 +13,8 @@ services:
     volumes:
       - ${REHEARSAL_TLS_DIR:?Generate the rehearsal certificate}/server.crt:/run/e2e/server.crt:ro
   # Always the candidate's image and fixture, also beside the previous
-  # release's stack: the shop is not part of either release.
+  # release's stack: the shop is not part of either release. The default is the
+  # fixture in the running stack's checkout, so set it beside that stack.
   shopify-fixture:
     image: ${REHEARSAL_FIXTURE_IMAGE:?Build the candidate's ingestion image}
     user: "0:0"
@@ -21,7 +22,7 @@ services:
     working_dir: /fixture
     volumes:
       - ${REHEARSAL_TLS_DIR:?Generate the rehearsal certificate}:/run/e2e:ro
-      - ${REHEARSAL_FIXTURE_TESTS:?Select the fixture}:/fixture/tests:ro
+      - ${REHEARSAL_FIXTURE_TESTS:-../../packages/ingestion/tests}:/fixture/tests:ro
     networks:
       platform:
         aliases: [fixture.myshopify.com]
