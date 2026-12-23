@@ -182,9 +182,8 @@ async function seriesRows(
   // without coverage. Check each side before applying any calendar cutoff.
   const freshRows = { usedRollup: false };
   const data = await loadQuery({ ...context.cube, freshRows }, requestFor(context, input.query));
-  const axis = axisOf(input.query);
   const asOf = freshRows.usedRollup ? null : check.asOf;
-  const summary = freshRows.usedRollup && axis !== undefined;
+  const summary = freshRows.usedRollup && axisOf(input.query) !== undefined;
   const warning = `${check.label} used a separately built summary. Dipper cannot verify which periods are complete.`;
   if (summary && input.includeIncomplete !== true) {
     throw new CommandError(
@@ -198,6 +197,7 @@ async function seriesRows(
     completeThrough(context, asOf),
     input.includeIncomplete === true,
   );
+  const axis = axisOf(input.query);
   if (axis !== undefined) {
     checkSpacing(result.rows, axis, check.label);
     checkValues(result.rows, axis, check);

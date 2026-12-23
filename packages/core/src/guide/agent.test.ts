@@ -32,6 +32,30 @@ it("names only commands that exist", async () => {
   expect(unknown).toEqual([]);
 });
 
+it("teaches the document steps the chat prompt no longer carries", async () => {
+  const guides = await agentGuidesFor(person("editor"));
+  const document = guides.find(({ name }) => name === "build-a-document")?.instructions ?? "";
+  for (const step of [
+    "document: true",
+    "document.block.add",
+    "{{metric:",
+    "position",
+    "b1",
+    "dataset.run",
+  ]) {
+    expect(document).toContain(step);
+  }
+  const custom = guides.find(({ name }) => name === "build-a-custom-app")?.instructions ?? "";
+  for (const step of [
+    "def run(input)",
+    "dipper.actions.request",
+    "customer_key",
+    "app.restore_version",
+  ]) {
+    expect(custom).toContain(step);
+  }
+});
+
 it("offers the custom app guide to an external assistant only where it can write the code", async () => {
   const over = async (profile: "analyst" | "developer"): Promise<string[]> => {
     const surface = { name: "mcp" as const, profile, scope: "write" as const };

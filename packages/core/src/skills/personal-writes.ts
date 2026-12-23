@@ -101,7 +101,7 @@ export function revisePersonal(
   });
 }
 
-/** One change an owner makes to who can read their skill, under the repo's lock. */
+/** One change an owner makes to sharing their skill or sending it for review, under the repo's lock. */
 async function changeOwn(
   ctx: Context,
   input: Versioned,
