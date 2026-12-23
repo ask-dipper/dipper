@@ -128,6 +128,8 @@ it("shows a saved key when the settings can't be read again", async () => {
     },
   });
   await press("Add key for TypeSafe");
+  const link = await screen.findByRole("link", { name: /Get a key/u });
+  expect(link.getAttribute("href")).toBe("https://console.typesafe.ai/keys");
   await type("TypeSafe key", KEY);
   await press("Save key");
   expect(await screen.findByText("TypeSafe accepted the key.")).toBeTruthy();

@@ -209,7 +209,7 @@ export class ChatSession {
     if (!this.connected) {
       this.connected = true;
       this.loadCapabilities();
-      this.syncWatch();
+      this.syncWatch(true);
     }
     return this.disconnect;
   };
@@ -501,7 +501,7 @@ export class ChatSession {
     this.thinkingDefaults = choice.thinking;
   }
 
-  private syncWatch(): void {
+  private syncWatch(kept = false): void {
     const target = this.connected ? this.view.conversation : undefined;
     if (this.watched?.id === target) {
       return;
@@ -526,6 +526,7 @@ export class ChatSession {
         this.openings.get(target)?.resolve(undefined);
       },
       effects: this.host.watch?.(),
+      kept,
     });
   }
 

@@ -2,7 +2,7 @@
 // every active routine each minute alongside alerts. Routines do not inherit alerts.quiet.
 import type { Context } from "../command.ts";
 import { dueSince, lastDue, oneOffDue, readableCron } from "../schedule/cron.ts";
-import type { RoutineRunner, RoutineStart } from "./runner.ts";
+import type { RoutineHeld, RoutineRunner, RoutineRunOptions, RoutineStart } from "./runner.ts";
 import type { Routine } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 import { lastSummaryOf, recordRoutineOutcome } from "./validate.ts";
@@ -111,12 +111,21 @@ async function attend(parts: Parts, listed: Routine): Promise<boolean> {
   if (parts.signal?.aborted === true) {
     return false;
   }
-  const start = await parts.runner.start(routine, {
-    requestId: plan.requestId,
-    at: parts.at,
-    previousRun,
-  });
-  const settled = recordWhenDone(parts, routine, plan.requestId, start)
+  return startRun(parts, routine, { requestId: plan.requestId, previousRun });
+}
+
+/** Starts the run and records how it ends. False when chat is off, which leaves the routine due. */
+async function startRun(
+  parts: Parts,
+  routine: Routine,
+  { requestId, previousRun }: Pick<RoutineRunOptions, "requestId" | "previousRun">,
+): Promise<boolean> {
+  const start = await parts.runner.start(routine, { requestId, at: parts.at, previousRun });
+  if ("outcome" in start && start.outcome === "held") {
+    await rememberConversation(parts, routine, start.conversation);
+    return false;
+  }
+  const settled = recordWhenDone(parts, routine, requestId, start)
     .catch(parts.report)
     .finally(() => {
       parts.pending.delete(routine.id);
@@ -137,7 +146,7 @@ async function recordWhenDone(
   parts: Parts,
   routine: Routine,
   requestId: string,
-  start: RoutineStart,
+  start: Exclude<RoutineStart, RoutineHeld>,
 ): Promise<void> {
   const [target, result] = await Promise.all([
     rememberConversation(parts, routine, start.conversation),

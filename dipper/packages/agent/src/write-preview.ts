@@ -76,6 +76,10 @@ async function publishSummary(
   if (name === "load.schedule.apply") {
     return scheduleSummary(as, input);
   }
+  if (name === "ai.models.set") {
+    // The model the server was started with, which answers whatever is chosen.
+    return as.aiCatalog?.pinnedModel;
+  }
   const together = draftsIn(name, input);
   if (together !== undefined) {
     const lines = await Promise.all(together.map(async (one) => publishSummary(as, name, one)));

@@ -1,7 +1,7 @@
 // The top bar (concept/interface.md, "Top bar"): 56 px tall with 32 px controls, and always the
 // card color, never a filled bar. Left: the bird, which links to Home, then Home, Apps, and the
 // page's own title and "⋯" menu (slot.tsx). Center: the search box, only its icon on narrow
-// screens. Right: Ask, which opens the chat, and the avatar.
+// screens. Right: Ask, which opens the chat or says why there is none, and the avatar.
 import { topPage } from "@dipper/core/browser";
 import { MessageCircleIcon, SearchIcon, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -10,6 +10,7 @@ import type { Api, Session } from "../api.ts";
 import { UnreadDot } from "../chat/unread.tsx";
 import { Bird } from "../brand/bird.tsx";
 import { Selection } from "../components/selection.tsx";
+import { AskOff, type AskOffState } from "./ask-off.tsx";
 import { AvatarMenu } from "./avatar-menu.tsx";
 import { Kbd } from "../navigation/kbd.tsx";
 import { chatKeys, searchKeys } from "../navigation/keys.ts";
@@ -69,12 +70,20 @@ export interface TopBarProps {
         readonly onToggle: () => void;
         /** Whether a conversation holds a reply the person hasn't read. */
         readonly unread?: boolean;
+        /** Whether search also asks Dipper. A panel left open as chat went off takes no question. */
+        readonly asks: boolean;
       }
     | undefined;
+  /** Why there is no chat, which the Ask button then says. */
+  readonly chatOff?: AskOffState | undefined;
 }
 
 /** Opens and closes the chat panel, and stays lit while it is open. */
-function AskButton({ open, onToggle, unread }: NonNullable<TopBarProps["chat"]>): ReactNode {
+function AskButton({
+  open,
+  onToggle,
+  unread,
+}: Omit<NonNullable<TopBarProps["chat"]>, "asks">): ReactNode {
   return (
     <button
       type="button"
@@ -118,7 +127,7 @@ function SearchButton({ onClick, prompt }: { onClick: () => void; prompt: string
 }
 
 export function TopBar(props: TopBarProps): ReactNode {
-  const { session, api, current, onOpenSearch, slotRef, chat } = props;
+  const { session, api, current, onOpenSearch, slotRef, chat, chatOff } = props;
   return (
     <header className="sticky top-0 z-30 grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b bg-card px-4 lg:grid-cols-[1fr_18rem_1fr] xl:grid-cols-[1fr_minmax(240px,560px)_1fr]">
       <div className="@container/nav flex min-w-0 items-center gap-2">
@@ -147,10 +156,11 @@ export function TopBar(props: TopBarProps): ReactNode {
       </div>
       <SearchButton
         onClick={onOpenSearch}
-        prompt={chat === undefined ? SEARCH_PROMPT : ASK_PROMPT}
+        prompt={chat?.asks === true ? ASK_PROMPT : SEARCH_PROMPT}
       />
       <div className="flex items-center justify-end gap-1">
         {chat === undefined ? null : <AskButton {...chat} />}
+        {chatOff === undefined ? null : <AskOff {...chatOff} session={session} />}
         <AvatarMenu session={session} api={api} />
       </div>
     </header>

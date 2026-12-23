@@ -47,7 +47,7 @@ function choosing({ live, usedUp }: Pick<KeeperParts, "live" | "usedUp">) {
   /** The models that can answer in the conversation: its own, then the regular one. */
   const answering = async (conversation: Conversation): Promise<ModelRef[]> => {
     await live.refresh();
-    if (live.now().available === false) {
+    if (live.now().off !== undefined) {
       return [];
     }
     const { model } = await conversation.agent(context);
@@ -122,7 +122,7 @@ export function modelKeeper({
     next,
     keep: async (conversation) => {
       if (!(await moveIfNeeded(conversation, await next(conversation)))) {
-        throw new ModelNotReady();
+        throw new ModelNotReady(live.now().off);
       }
     },
     keepRunning: async (id) => {

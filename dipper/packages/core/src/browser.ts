@@ -9,6 +9,7 @@ export {
   AiModelList,
   AiModelTested,
   AiSettings,
+  ChatOffReason,
   TYPESAFE,
   type AiChosenModel,
   type AiKeyStatus,

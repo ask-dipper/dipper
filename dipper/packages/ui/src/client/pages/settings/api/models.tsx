@@ -22,6 +22,7 @@ import type { ModelLists } from "./model-rows.ts";
 import { isReady, providerId, providerOf, type Role } from "./names.ts";
 import { keyForm, picker } from "./opened.ts";
 import { focusModel, modelButtonId, type AiProps } from "./page-state.ts";
+import { ChatSwitch } from "./chat-switch.tsx";
 import { useModelLists } from "./use-model-lists.ts";
 
 const ROLES: readonly { readonly role: Role; readonly label: string; readonly about: string }[] = [
@@ -47,12 +48,13 @@ export function ModelsSection(props: AiProps): ReactNode {
           here counts once it’s started without one.
         </p>
       )}
-      {settings.chat === "off" ? (
+      {settings.chat === "not_set_up" ? (
         <p className="border-b px-5 py-2.5 text-[13px] text-pretty text-fg-2">
           Choosing a regular model turns chat on. You can change the rest after that.
         </p>
       ) : null}
       <div className="divide-y">
+        {settings.chat === "not_set_up" ? null : <ChatSwitch {...props} />}
         {ROLES.map((each) => (
           <ModelRow key={each.role} {...props} {...each} {...kept} />
         ))}
@@ -109,8 +111,8 @@ function ModelRow(props: ModelRowProps): ReactNode {
   const saving = useSaving(props);
   const { busy, save } = saving;
   const chosen = settings[role];
-  // Until a regular model is chosen, chat is off and the server takes no other change.
-  const off = settings.chat === "off";
+  // Until a regular model is chosen, there is no chat and the server takes no other change.
+  const off = settings.chat === "not_set_up";
   const title = `${label} model`;
   return (
     <div className="flex flex-wrap gap-x-6 gap-y-2.5 px-5 py-4">
@@ -266,7 +268,7 @@ function Thinking({ role, settings, save }: ThinkingProps): ReactNode {
   const same = { value: SAME, label: `${follows} (${thinkingLabel(regular)})` };
   const value = role === "regular" ? regular : (fast ?? SAME);
   return (
-    <fieldset disabled={settings.chat === "off"} className="contents">
+    <fieldset disabled={settings.chat === "not_set_up"} className="contents">
       <PillChoice
         label="Thinking"
         name={`Thinking for the ${role} model`}
@@ -350,7 +352,7 @@ function RoutingRow({ api, settings, opened, keep }: AiProps): ReactNode {
         className="mt-0.5"
         checked={on}
         aria-disabled={busy}
-        disabled={settings.chat === "off"}
+        disabled={settings.chat === "not_set_up"}
         onCheckedChange={(routing) => {
           run(async () => {
             setNext(routing);

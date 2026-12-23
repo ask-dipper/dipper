@@ -3,6 +3,7 @@ import type { Context } from "../command.ts";
 import { cubeForRequest } from "../cube/request.ts";
 import { todayIn } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
+import { chatOffNow } from "../ai/chat-off.ts";
 import { mayRaiseWorkspace } from "../ai/host-key.ts";
 import { readClientConfig } from "../context.ts";
 import { callerStopped } from "../in-turn.ts";
@@ -258,6 +259,13 @@ async function whenReady(job: Generation, seen: Entry | undefined, force: boolea
   }
 }
 
+/** Why nothing writes a summary now. */
+async function whyUnwritten(ctx: Context): Promise<string> {
+  return (await chatOffNow(ctx)) === "off"
+    ? "An admin turned AI chat off, so Dipper isn't writing summaries."
+    : "A fast AI model isn't available for this summary.";
+}
+
 /** Opening an app and the background timer take the same path. A render only reads, so
  * exporting an app (or taking a screenshot to write a summary) can never spend tokens. */
 export async function dynamicResult(
@@ -280,7 +288,7 @@ export async function dynamicResult(
   }
   const { summaryWriter: writer, libraryDir, ledger } = ctx;
   if (!writer || libraryDir === undefined || !ledger) {
-    return display(previous, "A fast AI model isn't available for this summary.");
+    return display(previous, await whyUnwritten(ctx));
   }
   const job = { ctx, view, target, ledger, writer };
   return withWriter(

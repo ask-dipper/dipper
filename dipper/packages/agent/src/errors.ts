@@ -1,6 +1,6 @@
 // The server recognizes these refusals even when chat is off. Keep them independent of
 // Pi so importing the public API doesn't initialize the agent runtime.
-import type { ThinkingLevel } from "@dipper/core";
+import { CHAT_OFF, type ChatOffReason, type ThinkingLevel } from "@dipper/core";
 import type { ApprovalMode, Speed } from "./browser.ts";
 
 /** Thrown for a conversation the person doesn't have. */
@@ -73,12 +73,16 @@ export class UsageCeilingReached extends Error {
   }
 }
 
-/** No model can answer: the regular one's provider has no key, or the model is gone. */
+const NEEDS_KEY =
+  "Dipper's AI model can't answer yet: it needs a key, or another model. An admin can set both in Settings, under AI and API keys.";
+
+/** No model can answer: chat is off, the regular one's provider has no key, or the model is gone. */
 export class ModelNotReady extends Error {
-  constructor() {
-    super(
-      "Dipper's AI model can't answer yet: it needs a key, or another model. An admin can set both in Settings, under AI and API keys.",
-    );
+  /** Why chat is off, when that is why. */
+  readonly off: ChatOffReason | undefined;
+  constructor(off?: ChatOffReason) {
+    super(off === undefined ? NEEDS_KEY : CHAT_OFF[off]);
     this.name = "ModelNotReady";
+    this.off = off;
   }
 }

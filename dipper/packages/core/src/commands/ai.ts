@@ -112,10 +112,10 @@ export const aiModelList = defineCommand({
 export const aiModelsSet = defineCommand({
   name: "ai.models.set",
   description:
-    "Chooses the regular and the fast AI model for everyone in the workspace, whether simple questions go to the fast one, and how long each thinks. A field left out stays as it is, and null goes back to Dipper's default. Choosing a regular model turns chat on. A model Dipper doesn't know needs its price in details, so spending limits count it, and the workspace's own key.",
+    "Chooses the regular and the fast AI model for everyone in the workspace, whether simple questions go to the fast one, how long each thinks, and whether chat is on at all. A field left out stays as it is, and null goes back to Dipper's default. Choosing the first regular model turns chat on. enabled false turns chat off for everyone and keeps the models, keys, limits, and conversations, and true turns it on again. A model Dipper doesn't know needs its price in details, so spending limits count it, and the workspace's own key.",
   example: { regular: { model: "anthropic/claude-<version>" }, thinking: "high" },
   guidance:
-    "Read ai.settings.get first, and say what each model is now and becomes. The provider must have a key already. For a model Dipper doesn't know, ask the person for its price per million tokens, and never guess one. Conversations already under way keep their model.",
+    "Read ai.settings.get first, and say what each model is now and becomes. The provider must have a key already. For a model Dipper doesn't know, ask the person for its price per million tokens, and never guess one. Conversations already under way keep their model. Set enabled only when the person asks to turn chat off or on. While it is off, choosing models leaves it off.",
   input: AiModelsInput,
   output: AiSettings,
   effects: "write",
@@ -165,7 +165,7 @@ async function tryModel(context: Context, model: string): Promise<AiModelTested>
   const seconds = Math.round(performance.now() - started) / 1000;
   const usage = trial.usage ?? NOTHING_USED;
   if (trial.usage !== undefined) {
-    const booking = { ctx: context, ledger, writer: context.summaryWriter ?? {}, model };
+    const booking = { ctx: context, ledger, writer: aiCatalog, model };
     // A trial that can't say whose key it used counts as the host's.
     const { hostKey = true } = trial;
     await bookGeneration(booking, "test", { usage: trial.usage, hostKey });

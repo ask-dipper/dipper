@@ -6,6 +6,7 @@ import {
   personKey,
   readClientConfig,
   type AiCatalog,
+  type ChatOffReason,
   type Context,
   type FeedbackStore,
   type LedgerTotals,
@@ -125,8 +126,10 @@ export interface Agent
    * leave the last ones in place, and go to onError.
    */
   refresh(): Promise<void>;
-  /** Whether an AI model is chosen, so chat is on. */
+  /** Whether chat is on: an AI model is chosen, and no admin turned it off. */
   available(): boolean;
+  /** Why chat is off, or undefined while it is on. */
+  offReason(): ChatOffReason | undefined;
   /** Writes app summaries on the fast model. Undefined while that model can't answer. */
   readonly summaryWriter: SummaryWriter | undefined;
   /** What Dipper knows of AI models. Left out by a chat with models of its own. */
@@ -601,6 +604,7 @@ function openRoutineRunner(
     spending: accounts.spending,
     refresh: accounts.live.refresh,
     nextModel: accounts.keeper.next,
+    offReason: () => accounts.live.now().off,
     beforeRun: async (id) => startsRun(store, accounts, id),
     recordUsage: (conversation, owner) => {
       accounts.recorder.record(conversation, personKey(owner));
@@ -809,7 +813,8 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
       return conversations.create(email, approval.checked(options));
     },
     refresh: live.refresh,
-    available: () => live.now().available ?? true,
+    available: () => live.now().off === undefined,
+    offReason: () => live.now().off,
     get summaryWriter() {
       return current().summaryWriter;
     },

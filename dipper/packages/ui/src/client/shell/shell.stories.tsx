@@ -6,7 +6,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 import type { Session } from "../api.ts";
-import { fakeChatApi, NO_CHAT } from "../../../test/client/chat/fake-chat-api.ts";
+import { CHAT_TURNED_OFF, fakeChatApi, NO_CHAT } from "../../../test/client/chat/fake-chat-api.ts";
 import { LiveSession } from "../data/session.tsx";
 import { appSummary, liveApp, THEME } from "../../../test/client/fake-api.ts";
 import { AppPage } from "../pages/app/app-page.tsx";
@@ -133,6 +133,19 @@ export const RenameOnProfile: Story = {
   ),
 };
 
+const openAsk: Story["play"] = async ({ canvasElement }) => {
+  await userEvent.click(await within(canvasElement).findByRole("button", { name: "Ask" }));
+};
+
+/** While an admin has chat off, Ask says so, and names the admins who can turn it on. */
+export const AskWhileOff: Story = { args: { chat: CHAT_TURNED_OFF }, play: openAsk };
+
+/** Before chat is set up, Ask leads an admin to the settings. */
+export const AskNotSetUpAsAdmin: Story = {
+  args: { session: sampleSession({ admin: true }) },
+  play: openAsk,
+};
+
 /**
  * With the chat set up, the Ask button and ⌘J toggle a movable popup without resizing
  * the page. With reduced motion on, it opens and closes without fading.
@@ -140,9 +153,7 @@ export const RenameOnProfile: Story = {
 export const ChatOpen: Story = {
   // Set up, and never answers.
   args: { chat: fakeChatApi() },
-  play: async ({ canvasElement }) => {
-    await userEvent.click(await within(canvasElement).findByRole("button", { name: "Ask" }));
-  },
+  play: openAsk,
 };
 
 /**
@@ -198,7 +209,5 @@ export const OnAnApp: Story = {
 export const OnAnAppWithChat: Story = {
   args: { session: sampleSession({ role: "editor" }), chat: fakeChatApi() },
   render: (args) => <Shell {...args} routes={appRoutes()} />,
-  play: async ({ canvasElement }) => {
-    await userEvent.click(await within(canvasElement).findByRole("button", { name: "Ask" }));
-  },
+  play: openAsk,
 };

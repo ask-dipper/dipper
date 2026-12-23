@@ -19,7 +19,7 @@ export function portsOf(agent: Agent | undefined): AgentPorts {
     const { aiCatalog } = agent;
     return {
       ...(aiCatalog === undefined ? {} : { aiCatalog }),
-      // With no model chosen, chat is off, and so is everything that needs it.
+      // While chat is off, so is everything that needs it.
       ...(agent.available()
         ? {
             conversations: async (email: string) => agent.list(email),
@@ -31,7 +31,7 @@ export function portsOf(agent: Agent | undefined): AgentPorts {
   };
 }
 
-/** The pass while chat is on. Until an admin chooses a model, it does nothing. */
+/** The pass while chat is on. Until an admin chooses a model or turns chat on, it does nothing. */
 export function whileOn<A extends readonly unknown[]>(
   agent: Pick<Agent, "refresh" | "available">,
   pass: (...args: A) => Promise<number>,

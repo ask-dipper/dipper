@@ -11,6 +11,8 @@ import {
 } from "@dipper/core/browser";
 import Type from "typebox";
 import { api, callRoute, parsed, watchRoute, type AddTo, type Api } from "../api.ts";
+import { reportChatRefused } from "../data/change-signal.ts";
+import { hasCode } from "../data/load.ts";
 import type { Message } from "../page-chat.ts";
 import type { EditableApp, Look } from "./answer-tools.ts";
 import { placesOf, type Places } from "./chat-catalog.ts";
@@ -70,7 +72,7 @@ export interface ChatApi extends Pick<
   | "removeRoutine"
   | "revokeRoutineGrant"
 > {
-  /** Whether chat is set up, and what a new conversation can have. */
+  /** Whether there is a chat, why not, and what a new conversation can have. */
   readonly status: () => Promise<ChatStatus>;
   readonly list: () => Promise<ConversationSummary[]>;
   readonly create: (options?: {
@@ -123,8 +125,8 @@ let reading: Promise<ChatStatus> | undefined;
 
 /**
  * Whether chat is set up, reads images, and offers faster speeds, read once and shared by everything
- * that asks, until Settings changes it (`forgetStatus`) or a new page loads, as when switching
- * people. A read that failed is asked again, and so is chat that was off, which an admin may have
+ * that asks, until Settings changes it, the person comes back to the tab (`forgetStatus`), or a new
+ * page loads, as when switching people. A read that failed is asked again, and so is chat that was off, which an admin may have
  * turned on elsewhere.
  */
 async function status(): Promise<ChatStatus> {
@@ -153,6 +155,22 @@ async function status(): Promise<ChatStatus> {
 /** Has the next question about chat's status ask the server, after its models or keys changed. */
 export function forgetStatus(): void {
   reading = undefined;
+}
+
+/**
+ * Calls one of the chat's routes. When the answer is that chat went off since the page asked, the
+ * shell asks for its status again, so an open panel and Ask say why.
+ */
+async function callChat(...call: Parameters<typeof callRoute>): Promise<unknown> {
+  try {
+    return await callRoute(...call);
+  } catch (error) {
+    if (hasCode(error, "not_set_up") && reading !== undefined) {
+      forgetStatus();
+      reportChatRefused();
+    }
+    throw error;
+  }
 }
 
 const path = (id: string, rest = ""): string =>
@@ -184,45 +202,45 @@ export const chatApi: ChatApi = {
   revokeRoutineGrant: api.revokeRoutineGrant,
   status,
   list: async () =>
-    parsed(Type.Array(ConversationSummary), await callRoute("/api/chat/conversations", "GET")),
+    parsed(Type.Array(ConversationSummary), await callChat("/api/chat/conversations", "GET")),
   create: async (options = {}) =>
-    parsed(ConversationSummary, await callRoute("/api/chat/conversations", "POST", options)),
+    parsed(ConversationSummary, await callChat("/api/chat/conversations", "POST", options)),
   change: async (id, setting) => {
-    await callRoute(path(id), "PATCH", setting);
+    await callChat(path(id), "PATCH", setting);
   },
   get: async (id, signal) =>
-    parsed(ConversationDetail, await callRoute(path(id), "GET", undefined, signal)),
+    parsed(ConversationDetail, await callChat(path(id), "GET", undefined, signal)),
   getAnswer: async (id, callId, signal) =>
     parsed(
       ShownAnswer,
-      await callRoute(path(id, `/answers/${encodeURIComponent(callId)}`), "GET", undefined, signal),
+      await callChat(path(id, `/answers/${encodeURIComponent(callId)}`), "GET", undefined, signal),
     ),
   remove: async (id) => {
-    await callRoute(path(id), "DELETE");
+    await callChat(path(id), "DELETE");
   },
   send: async (id, message) => {
-    await callRoute(path(id, "/messages"), "POST", message);
+    await callChat(path(id, "/messages"), "POST", message);
   },
   answer: async (id, questionsId, answers) => {
-    await callRoute(path(id, "/answers"), "POST", { questionsId, answers });
+    await callChat(path(id, "/answers"), "POST", { questionsId, answers });
   },
   abort: async (id) => {
-    await callRoute(path(id, "/abort"), "POST", {});
+    await callChat(path(id, "/abort"), "POST", {});
   },
   withdraw: async (id, requestId) => {
-    await callRoute(path(id, `/messages/${encodeURIComponent(requestId)}/withdraw`), "POST", {});
+    await callChat(path(id, `/messages/${encodeURIComponent(requestId)}/withdraw`), "POST", {});
   },
   read: async (id) => {
-    await callRoute(path(id, "/read"), "POST", {});
+    await callChat(path(id, "/read"), "POST", {});
   },
   watch,
   look: async () => {
     const [theme, { weekStart, timezone }] = await Promise.all([api.theme(), api.calendar()]);
     return { theme, weekStart, timezone };
   },
-  ratings: async (id) => parsed(Type.Array(Rated), await callRoute(path(id, "/feedback"), "GET")),
+  ratings: async (id) => parsed(Type.Array(Rated), await callChat(path(id, "/feedback"), "GET")),
   rate: async (id, answer, feedback) => {
-    await callRoute(path(id, `/feedback/${String(answer)}`), "POST", feedback);
+    await callChat(path(id, `/feedback/${String(answer)}`), "POST", feedback);
   },
   metrics: async () => (await api.listMetrics({ include_unlisted: true })).metrics,
   places: async () => {
@@ -233,7 +251,7 @@ export const chatApi: ChatApi = {
   answerPng: async (id, callId) =>
     parsed(
       ExportedFile,
-      await callRoute(path(id, `/answers/${encodeURIComponent(callId)}/png`), "GET"),
+      await callChat(path(id, `/answers/${encodeURIComponent(callId)}/png`), "GET"),
     ),
   editableApps: async () =>
     (await api.listApps()).flatMap(({ id, title, can }) => (can.edit ? [{ id, title }] : [])),

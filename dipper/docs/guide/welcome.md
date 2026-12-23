@@ -53,8 +53,9 @@ press **⌘K** / **Ctrl+K**). From one box you can open apps, hubs and metrics,
 run saved skills, or send a question straight to chat. Press **?** on any page
 to see all keyboard shortcuts.
 
-If your workspace has no **Ask** button, chat isn’t set up there. You can still
-search, read and filter every app shared with you.
+If chat isn’t set up in your workspace, or an admin turned it off, **Ask** says so
+and names who can help. You can still search, read and filter every app shared
+with you.
 
 ## Dipper vocabulary
 

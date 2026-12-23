@@ -94,6 +94,11 @@ export const Empty: Story = {
 
 export const Answered: Story = { args: { chat: sampleChat({ history: EARLIER }) } };
 
+/** An admin turned chat off while the panel was open: it stays to read, and sends nothing. */
+export const TurnedOff: Story = {
+  args: { chat: sampleChat({ history: EARLIER }), off: "off" },
+};
+
 /** What to do next with an answer, under a reply that showed a number (concept/chat.md#next-steps). */
 export const NextSteps: Story = {
   args: {

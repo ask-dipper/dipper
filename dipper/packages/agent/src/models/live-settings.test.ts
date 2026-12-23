@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   aiKeysOf,
+  CHAT_OFF,
+  contextFor,
   fixtureRepo,
   memoryLedger,
   readClientConfig,
@@ -20,6 +22,7 @@ import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { ModelNotReady, openAgent, type Agent, type AgentEvent } from "../index.ts";
 import { startModelServer, type ModelServer } from "../test/model-server.ts";
+import { writePreview } from "../write-preview.ts";
 import { openSettings } from "./live-settings.ts";
 
 const SAM = "sam@acme.com";
@@ -88,6 +91,31 @@ ${more}    models:
 
 const chosen = (model: string) => `models: { primary: ${model} }\n`;
 
+/** A routine due once in the conversation. */
+function routineIn(conversation: string): Routine {
+  const at = "2026-11-18T14:00:00.000Z";
+  return {
+    id: "r-1",
+    name: "Morning numbers",
+    owner: SAM,
+    kind: "one_off",
+    schedule: null,
+    runAt: at,
+    prompt: "How were sales?",
+    skill: null,
+    skillInputs: {},
+    delivery: "always",
+    conversation,
+    state: "active",
+    pausedReason: null,
+    createdAt: at,
+    updatedAt: at,
+    grants: [],
+    lastRun: null,
+    spendUsd: 0,
+  };
+}
+
 const keysSent = ({ asked }: ModelServer) => asked.map(({ headers }) => headers.authorization);
 
 describe("the next message, with no restart", () => {
@@ -116,6 +144,55 @@ describe("the next message, with no restart", () => {
     await write(provider);
     expect((await rejectionOf(agent.send(SAM, id, HELLO))).name).toBe("ModelNotReady");
     expect(server.asked).toHaveLength(1);
+  });
+
+  it("asks no AI model while an admin has chat off, and keeps the conversation", async () => {
+    const server = await startModelServer();
+    const model = "models: { primary: mine/mine-large, fast: mine/mine-large";
+    const provider = `ai_providers:\n${custom("mine", server, "    keyless: true\n")}`;
+    const { config, write } = await workspace(`${model} }\n${provider}`);
+    const agent = await open(config);
+    const { id } = await agent.create(SAM);
+    await say(agent, id);
+    await write(`${model}, enabled: false }\n${provider}`);
+    const refusal = await rejectionOf(agent.send(SAM, id, HELLO));
+    expect([refusal.name, refusal.message]).toEqual(["ModelNotReady", CHAT_OFF.off]);
+    expect([agent.available(), agent.offReason()]).toEqual([false, "off"]);
+    expect(agent.summaryWriter).toBeUndefined();
+    const options = { requestId: "routine:r-1", at: new Date("2026-11-18T14:00:00.000Z") };
+    expect(await agent.routineRunner.start(routineIn(id), options)).toEqual({
+      outcome: "held",
+      conversation: id,
+      error: CHAT_OFF.off,
+    });
+    expect(server.asked).toHaveLength(1);
+    // An admin can still try a model before turning chat on again.
+    expect(await agent.aiCatalog?.test("mine/mine-large")).toMatchObject({ ok: true });
+    await write(`${model} }\n${provider}`);
+    expect(await say(agent, id)).toMatchObject({ type: "agent", text: "OK" });
+    expect(agent.offReason()).toBeUndefined();
+    // The one that was held left nothing behind, so the same request runs now.
+    const started = await agent.routineRunner.start(routineIn(id), options);
+    expect("settled" in started ? await started.settled : started).toMatchObject({
+      outcome: "ran",
+    });
+  });
+
+  it("finishes the answer under way when chat is turned off", async () => {
+    const server = await startModelServer();
+    const provider = `ai_providers:\n${custom("mine", server, "    keyless: true\n")}`;
+    const { config, write } = await workspace(chosen("mine/mine-large") + provider);
+    server.replies.push(
+      async () => {
+        await write(`models: { primary: mine/mine-large, enabled: false }\n${provider}`);
+        return { tool: "not_a_tool" };
+      },
+      () => ({ text: "Finished." }),
+    );
+    const agent = await open(config);
+    const { id } = await agent.create(SAM);
+    expect(await say(agent, id)).toMatchObject({ text: "Finished." });
+    expect((await rejectionOf(agent.send(SAM, id, HELLO))).message).toBe(CHAT_OFF.off);
   });
 
   it("turns chat on once an admin chooses a model", async () => {
@@ -179,29 +256,8 @@ describe("the next message, with no restart", () => {
     );
     const agent = await open(config);
     const { id } = await agent.create(SAM);
-    const at = "2026-11-18T14:00:00.000Z";
-    const routine: Routine = {
-      id: "r-1",
-      name: "Morning numbers",
-      owner: SAM,
-      kind: "one_off",
-      schedule: null,
-      runAt: at,
-      prompt: "How were sales?",
-      skill: null,
-      skillInputs: {},
-      delivery: "always",
-      conversation: id,
-      state: "active",
-      pausedReason: null,
-      createdAt: at,
-      updatedAt: at,
-      grants: [],
-      lastRun: null,
-      spendUsd: 0,
-    };
-    const options = { requestId: "routine:r-1", at: new Date(at) };
-    expect(await agent.routineRunner.start(routine, options)).toMatchObject({
+    const options = { requestId: "routine:r-1", at: new Date("2026-11-18T14:00:00.000Z") };
+    expect(await agent.routineRunner.start(routineIn(id), options)).toMatchObject({
       outcome: "failed",
       error: new ModelNotReady().message,
       fatal: false,
@@ -440,5 +496,24 @@ describe("what Dipper knows of AI models", () => {
     const agent = await open(config, { model: "openai/gpt-6.2-sol" });
     expect(agent.aiCatalog?.pinnedModel).toBe("openai/gpt-6.2-sol");
     expect(agent.available()).toBe(true);
+  });
+
+  it("hands on who hears of a trial's cost, and the pinned model the switch's question names", async () => {
+    const onAlert = (): void => undefined;
+    const { config } = await workspace();
+    const { aiCatalog } = await open(config, { model: "openai/gpt-6.2-sol", onAlert });
+    expect(aiCatalog?.alert).toBe(onAlert);
+    const as = { ...(await contextFor(config, SAM, { name: "chat" })), aiCatalog };
+    expect(await writePreview(as, "ai.models.set", { enabled: false })).toMatchObject({
+      summary: "openai/gpt-6.2-sol",
+    });
+  });
+
+  it("goes on with the model the server was started with, whatever the switch says", async () => {
+    const off = "models: { enabled: false }\n";
+    const plain = await open((await workspace(off)).config);
+    expect(plain.offReason()).toBe("off");
+    const pinned = await open((await workspace(off)).config, { model: "openai/gpt-6.2-sol" });
+    expect([pinned.available(), pinned.offReason()]).toEqual([true, undefined]);
   });
 });
