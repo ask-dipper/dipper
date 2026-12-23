@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Counts of a thousand or more now read with a comma in a few more places: the days a history load has loaded in chat, the rows of a CSV preview and a scatter chart's description for screen readers. A warehouse preview with one column says "1 column". Upgrade step: none.
+
 ## 0.10.0
 
 - Breaking: Dipper no longer previews how much data a BigQuery query would scan. BigQuery loads and schedules are unchanged. Upgrade step: remove calls to `source.table.estimate` from scripts and routines.

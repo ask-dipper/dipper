@@ -29,10 +29,13 @@ const datedTimeIn = formatterIn({
   minute: "2-digit",
 });
 
+/** The time of day in the client's time zone, such as "6:00 AM". */
+export const clockTime = (time: Date, timezone: string): string =>
+  formatDateTime(timeIn(timezone), time);
+
 /** A time today in the client's time zone as "6:00 AM", and an earlier one as "Nov 8, 11:30 PM". */
 export function formatAsOf(asOf: string, timezone: string, now: Date): string {
   const time = new Date(asOf);
   const sameDay = todayIn(timezone, time) === todayIn(timezone, now);
-  const format = sameDay ? timeIn(timezone) : datedTimeIn(timezone);
-  return formatDateTime(format, time);
+  return sameDay ? clockTime(time, timezone) : formatDateTime(datedTimeIn(timezone), time);
 }
