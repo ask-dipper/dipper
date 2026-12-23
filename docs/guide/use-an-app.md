@@ -40,9 +40,10 @@ choose **Pin to Home**.
 
 ## Read a dynamic summary
 
-A colored line marks a summary written by AI. Check important numbers against
-the cards. A summary can follow your filters or keep a fixed value, such as
-one sales channel. It can only use data you’re allowed to see.
+A card tinted in your accent color, with a sparkle by its title, marks a summary
+written by AI. Check important numbers against the cards. A summary can follow
+your filters or keep a fixed value, such as one sales channel. It can only use
+data you’re allowed to see.
 
 Dipper reuses the last answer for the same filters and access. The published
 app’s default view refreshes in the background with the owner’s access.

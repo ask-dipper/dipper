@@ -79,40 +79,19 @@ Run it again to finish a plan that is missing without resetting one that is read
 Use `pnpm demo --reset` only to replace Acme’s local repo and
 discard the Promotion plan draft. It keeps other drafts.
 
-1. As **Maya**, open **Weekly sales**. Select **web** and the last complete week. In **Context**,
-   search for **Before a web promotion** to see what to check before using that week as a baseline.
+1. As **Maya**, open **Weekly sales**. Select **web** and the last complete week, the plan's baseline.
 2. Open [Promotion plan](http://127.0.0.1:5173/apps/promotion-plan?as=maya@acme.com).
    The read-only **Actuals** tab gets the same order count from the warehouse. The **Plan** tab
-   assumes 10% growth and 15% spare packing capacity. Search Context for **packing** to see why
-   store orders don’t count.
+   assumes 10% growth and 15% spare packing capacity.
 3. Change **Plan B3** to **25%**. With chat, select B3 and ask “Set growth to 25% and explain how
    many orders need extra help.” Review the change to **Orders over capacity**. In a separate
    browser, [open as Sam](http://127.0.0.1:5173/apps/promotion-plan?as=sam@acme.com) to see the
    published 10% assumption. Discard the draft as Maya to repeat the demo, or publish and reload
    as Sam to see the new plan.
 
-### Explore Acme’s Context
+### Try Data health
 
-[Open Context as Maya](http://127.0.0.1:5173/context?as=maya@acme.com). The examples cover all
-eight note types across apps, individual charts and tables, datasets, all three hubs, two skills,
-Personal and the shared library. Try searching for **checkout** to see how the Storefront funnel
-checklist, device table and landing page dataset answer different questions.
-
-Then try the verification filters:
-
-- **Verified:** Compare the Sales hub’s reporting convention with the reference on the **By platform**
-  dataset in Paid acquisition. The latter needs another check if the dataset changes.
-- **Stale:** Find the SoHo stock reserve in Inventory health and the standalone Brooklyn gift-wrap
-  note. Both checks have expired. Open the evidence, then try verifying one with a new store update.
-- **Disputed:** On the **Retention rate** card in Returns & exchanges, see why a rise in retained
-  dollars doesn’t prove that more shoppers chose exchanges.
-- **Unverified:** The packing decision in Promotion plan is a scenario, not a confirmed staffing limit.
-
-Compare [Sam’s Context](http://127.0.0.1:5173/context?as=sam@acme.com) with Maya’s. Sam can
-read 26 of the 30 examples. The Finance instruction on Margins and Maya’s three personal
-preferences are hidden from Sam.
-
-For a separate demo of **Data health**, open the failed Shopify products run and choose
+Open the failed Shopify products run and choose
 **Simulate retry**. The result is local to that visit and does not start a real load.
 A stack connected to Dagster shows its own runs instead.
 
