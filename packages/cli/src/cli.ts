@@ -11,11 +11,13 @@ import {
   commandsFor,
   contextFor,
   failure,
+  openSchedule,
   postgresStores,
   readConfig,
   reviewSince,
   reviewText,
   runCommand,
+  storeMigration,
   validateRepo,
   version,
   CommandError,
@@ -95,10 +97,15 @@ const messageOf = (error: unknown): string =>
 
 /**
  * The stack's usage events and pins, when its database is set. They open without changing its
- * tables, which only the web server does as it starts. A database that can't be reached, or is
- * behind the code, is a warning: the command still runs, unrecorded.
+ * tables, which the web server does as it starts and stack.migrate does when asked. A database
+ * that can't be reached, or is behind the code, is a warning: the command still runs, unrecorded.
+ * It is none for stack.migrate, which is there to put that right.
  */
-async function openStores(config: Config, io: Io): Promise<OpenStores | undefined> {
+async function openStores(
+  config: Config,
+  io: Io,
+  command?: string,
+): Promise<OpenStores | undefined> {
   if (config.auth === undefined) {
     return undefined;
   }
@@ -107,9 +114,31 @@ async function openStores(config: Config, io: Io): Promise<OpenStores | undefine
       io.err(`dipper: this call wasn't recorded as usage: ${messageOf(error)}`);
     });
   } catch (error) {
-    io.err(`dipper: usage and pins are off, without the database: ${messageOf(error)}`);
+    if (command !== "stack.migrate") {
+      io.err(`dipper: usage and pins are off, without the database: ${messageOf(error)}`);
+    }
     return undefined;
   }
+}
+
+/**
+ * What the commands that run the stack itself reach from this process: the scheduled passes over
+ * its database, without the web server's agent and Home mirror, and the update of its tables.
+ */
+function operationsOf(
+  config: Config,
+  stores: OpenStores | undefined,
+  report: (error: unknown) => void,
+) {
+  const schedule =
+    stores === undefined
+      ? undefined
+      : openSchedule(config, stores, {
+          report: (_pass, error) => {
+            report(error);
+          },
+        });
+  return { schedule, migrateStores: storeMigration(config, report) };
 }
 
 /** A call to run as a person. */
@@ -190,11 +219,16 @@ async function run({ email, name, text, wait, out }: Call, io: Output): Promise<
   let stores;
   try {
     const config = readConfig(io.env);
-    stores = await openStores(config, io);
+    stores = await openStores(config, io, name);
     const report = (error: unknown) => {
       io.err(`dipper: ${messageOf(error)}`);
     };
-    context = await contextFor(config, email, { name: "cli" }, { report, stores });
+    context = await contextFor(
+      config,
+      email,
+      { name: "cli" },
+      { report, stores, ...operationsOf(config, stores, report) },
+    );
   } catch (error) {
     await closeStores(stores, io);
     return reportFailure(
@@ -271,7 +305,14 @@ async function runMcp(args: Arguments, io: Io): Promise<number> {
     await contextFor(config, email, { name: "mcp", scope, profile });
     stores = await openStores(config, io);
     const { localMcp } = await import("@dipper/mcp-server");
-    const mcp = localMcp(config, connection, { ...io.streams, stores, report: say, logError: say });
+    const operations = operationsOf(config, stores, say);
+    const mcp = localMcp(config, connection, {
+      ...io.streams,
+      stores,
+      operations,
+      report: say,
+      logError: say,
+    });
     io.err(`dipper: MCP is serving ${email} on the ${profile} profile over stdio.`);
     await mcp.closed;
     await mcp.close();

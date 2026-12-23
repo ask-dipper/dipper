@@ -54,7 +54,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     home: "Read and choose the metrics and days on the person's home page, and read each one's number.",
     pin: "List, add, and remove the person's pinned apps and hubs.",
     alert:
-      "Make, change, pause, and remove the person's alerts, each a scheduled check on data that sends them a message when it turns true.",
+      "Make, change, pause, run, and remove the person's alerts, each a scheduled check on data that sends them a message when it turns true.",
     routine:
       "Make, change, pause, run, and remove the person's routines, scheduled prompts or skills that run in chat.",
   }),
@@ -77,7 +77,8 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     load: "List the loads that bring each source's data into the lake, and start one.",
     lake: "Prepare a verified DuckLake copy in a bucket or back on disk.",
     warehouse: "Say which warehouse or data lake the workspace's data is in.",
-    stack: "Say which Dipper and Pipelines versions run this workspace.",
+    stack:
+      "Say which Dipper and Pipelines versions run this workspace and which features are set up, and update its database.",
     toolkit:
       "Say which Pipelines toolkit version the workspace runs and what newer versions change.",
     dbt: "Draft, check, preview, publish, and remove the client's own dbt models.",
@@ -88,10 +89,12 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     freshness:
       "List how far each source's data is known to be complete. When the Cube model provides no coverage, no source has a time.",
     dagster: "List Dagster jobs, sensors, and assets.",
+    schedule: "See the work Dipper starts by itself, and make one of its scheduled passes now.",
   }),
   ...cliTask("access", {
     access: "Read people, roles, and groups.",
-    usage: "Read this month's AI model spend against the client's caps.",
+    usage:
+      "Read this month's AI model spend against the client's caps, and how much Dipper is used.",
     feedback: "File an issue with the Dipper team about a problem in Dipper.",
   }),
   ...cliTask("guide", {

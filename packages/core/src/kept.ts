@@ -9,7 +9,7 @@ export function kept<Store>(store: Store | undefined, what: string): Store {
   if (store === undefined) {
     throw new CommandError(
       "not_set_up",
-      `${what} kept in the stack's database, and this Dipper has none set.`,
+      `${what} kept in the stack's database, and this Dipper has none open. A developer can check that one is set up with stack.config, and make or update its tables with stack.migrate.`,
     );
   }
   return store;

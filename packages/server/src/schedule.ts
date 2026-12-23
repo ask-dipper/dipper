@@ -1,5 +1,5 @@
-// The web server's schedules: the nightly rollup, alerts, routines, and Home's mirror each make
-// a pass on a timer in this process, since a stack has one web server and nothing else that wakes.
+// How a timer makes a pass again and again, and stops. timers.ts starts one for each of Dipper's
+// scheduled passes.
 import { log, reportError } from "./telemetry/log.ts";
 
 const MINUTE_MS = 60_000;
@@ -61,20 +61,20 @@ export function startEvery(
 
 /**
  * Makes a pass when the server starts and each minute after. A pass that fails is logged and the
- * next still runs. Every ten minutes a finished pass logs that the scheduler is running, with the
+ * next still runs. Every ten minutes a finished pass logs `alive`, where there is one, with the
  * client's name where it is set, so a scheduler that stops shows as the line going missing
  * (concept/measurement.md#uptime-and-missed-schedules).
  */
 export function startMinuteSchedule(
   pass: Pass,
-  events: { readonly alive: string; readonly failed: string },
+  events: { readonly alive?: string | undefined; readonly failed: string },
   { clock = systemClock, client }: MinuteScheduleOptions = {},
 ): () => Promise<void> {
   let loggedAt = 0;
   const checked = async (): Promise<void> => {
     await pass(clock.now);
     const at = clock.now().getTime();
-    if (at - loggedAt >= ALIVE_MINUTES * MINUTE_MS) {
+    if (events.alive !== undefined && at - loggedAt >= ALIVE_MINUTES * MINUTE_MS) {
       loggedAt = at;
       log("info", events.alive, {
         ...(client === undefined ? {} : { client }),

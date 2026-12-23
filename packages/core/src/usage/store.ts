@@ -1,11 +1,14 @@
 // Where usage events and their daily totals live, and the log commands record through.
 import type { RecentApp, UsageEvent, UsageLog } from "./events.ts";
+import type { DailyTotal } from "./totals.ts";
 
 /** The usage tables: Postgres on a stack (sql.ts), or memory where there is none (memory.ts). */
 export interface UsageStore {
   readonly insert: (event: UsageEvent) => Promise<void>;
   /** The apps the person opened since the instant, most recently opened first. */
   readonly opened: (person: string, since: string) => Promise<RecentApp[]>;
+  /** The daily totals from one UTC day up to, but not including, another. */
+  readonly totals: (from: string, before: string) => Promise<DailyTotal[]>;
   /**
    * The nightly rollup, for the UTC day it runs on: totals the finished days from the newest day
    * the totals hold, then deletes the events older than 90 days (rollup.ts). Memory only deletes.
@@ -31,6 +34,7 @@ export function usageLog(
       writing.add(write);
     },
     opened: store.opened,
+    totals: store.totals,
     settled: async () => {
       await Promise.all(writing);
     },

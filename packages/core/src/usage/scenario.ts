@@ -1,7 +1,7 @@
 // One run of everything the usage store does, for tests: the unit test checks what the store in
 // memory answers, and the stack test checks that Postgres answers the same.
 import type { RecentApp, UsageEvent } from "./events.ts";
-import type { DailyTotal } from "./rollup.ts";
+import type { DailyTotal } from "./totals.ts";
 import type { UsageStore } from "./store.ts";
 
 const SAM = "sam@acme.com";

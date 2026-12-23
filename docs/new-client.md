@@ -431,6 +431,17 @@ machine, and `pnpm client:restart` keeps it on the pinned release too:
 3. Add `DIPPER_WEB_SERVICE=<client>-web.service` to the client's `dipper.env` and commit it.
 4. Run `pnpm client:restart <client>`.
 
+Dipper's tables in Postgres are made when the web app first starts. To use pins, alerts, usage, or
+schedules from the CLI before that, run `stack.migrate` as a developer or admin of the client. Run
+it again after an upgrade if the CLI says the database is behind. `stack.config` lists which
+features the settings turn on, and `schedule.status` whether the web app is making its passes:
+
+```bash
+DIPPER_CLIENT_DIR=<client folder> pnpm dipper --as you@example.com stack.migrate
+DIPPER_CLIENT_DIR=<client folder> pnpm dipper --as you@example.com stack.config
+DIPPER_CLIENT_DIR=<client folder> pnpm dipper --as you@example.com schedule.status
+```
+
 The proxy in front of the service must keep the public `Host` header and replace
 `X-Forwarded-For` ([proxy requirements](../DEVELOPMENT.md#cli-chat-and-hosting)).
 

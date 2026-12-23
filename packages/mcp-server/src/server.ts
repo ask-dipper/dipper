@@ -18,6 +18,9 @@ import { serverInstructions } from "./instructions.ts";
 import { addSkillPrompts } from "./prompts.ts";
 import { DIRECT_COMMANDS, registerTools, type McpPerson, type ContextResult } from "./tools.ts";
 
+/** The ports of the commands that run the stack itself. */
+export type Operations = Pick<Context, "schedule" | "migrateStores">;
+
 interface ServerSetup {
   readonly config: Config;
   readonly person: McpPerson | undefined;
@@ -26,6 +29,8 @@ interface ServerSetup {
   readonly report: ((error: unknown) => void) | undefined;
   readonly viewHtml: (() => Promise<string>) | undefined;
   readonly capture?: Context["capture"] | undefined;
+  /** What schedule.*, alert.run, and stack.migrate reach, which the process serving this opened. */
+  readonly operations?: Operations | undefined;
 }
 
 /** Share one read of access.yaml across the prompts and tool calls in this HTTP request. */
@@ -76,13 +81,19 @@ async function personContext({
   report,
   profile,
   capture,
+  operations,
 }: ServerSetup): Promise<ContextResult> {
   if (person === undefined) {
     return { error: NO_PERSON };
   }
   try {
     const surface: Surface = { name: "mcp", scope: person.scope, profile };
-    const opened = await contextFor(config, person.email, surface, { report, stores, capture });
+    const opened = await contextFor(config, person.email, surface, {
+      report,
+      stores,
+      capture,
+      ...operations,
+    });
     const allowed =
       profile === "developer" && opened.person.role !== "developer" && !opened.person.support
         ? { ...opened, surface: { ...surface, profile: "analyst" as const } }

@@ -28,8 +28,8 @@ export interface AlertStore {
   readonly addRun: (id: string, run: AlertRun) => Promise<void>;
   /** The alert's runs, newest first, at most `limit`. */
   readonly runs: (id: string, limit: number) => Promise<AlertRun[]>;
-  /** Removes every alert's runs from before the instant. */
-  readonly forgetRuns: (before: string) => Promise<void>;
+  /** Removes every alert's runs from before the instant, and says how many. */
+  readonly forgetRuns: (before: string) => Promise<number>;
 }
 
 type Runs = Pick<AlertStore, "addRun" | "runs" | "forgetRuns">;
@@ -45,13 +45,13 @@ function memoryRuns(runs: Map<string, AlertRun[]>, has: (id: string) => boolean)
     },
     runs: async (id, limit) => Promise.resolve((runs.get(id) ?? []).toReversed().slice(0, limit)),
     forgetRuns: async (before) => {
-      for (const [id, kept] of runs) {
-        runs.set(
-          id,
-          kept.filter(({ at }) => at >= isoInstant(before)),
-        );
+      let forgotten = 0;
+      for (const [id, all] of runs) {
+        const kept = all.filter(({ at }) => at >= isoInstant(before));
+        forgotten += all.length - kept.length;
+        runs.set(id, kept);
       }
-      return Promise.resolve();
+      return Promise.resolve(forgotten);
     },
   };
 }

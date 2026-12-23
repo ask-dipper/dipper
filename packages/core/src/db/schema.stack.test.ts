@@ -63,13 +63,13 @@ async function shapeOf(database: string) {
 
 it("brings a new, an older, and an unnumbered database to the same shape", async () => {
   const [empty, older, unnumbered] = STARTS;
-  await updateSchema(connect(empty));
+  expect(await updateSchema(connect(empty))).toEqual({ from: 0, to: CHANGES.length });
   // An older database: one a server updated when change 1 was the last.
   await updateSchema(connect(older), CHANGES.slice(0, 1));
   expect((await rejectionOf(checkSchema(connect(older)))).message).toMatch(
     new RegExp(`version 1 .* needs version ${String(CHANGES.length)}`),
   );
-  await updateSchema(connect(older));
+  expect(await updateSchema(connect(older))).toEqual({ from: 1, to: CHANGES.length });
   // A database made before changes were numbered: every table as it was, with no version.
   const before = connect(unnumbered);
   for (const statement of CHANGES.flat()) {

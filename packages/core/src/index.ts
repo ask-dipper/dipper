@@ -45,8 +45,10 @@ export {
   pagesUrlOf,
   readClientConfig,
 } from "./context.ts";
-export { ownerContext } from "./schedule/owner.ts";
-export { historyTrimBuildPass } from "./history-trim-builds.ts";
+export { openSchedule, type OpenSchedule } from "./schedule/open.ts";
+export type { ScheduleServices } from "./schedule/work.ts";
+export type { PassName, Schedule } from "./schedule/passes.ts";
+export { writeMessage } from "./alerts/message.ts";
 export {
   scheduleInWords,
   formatQuietRoutineDivider,
@@ -54,7 +56,6 @@ export {
   formatScheduledTime,
 } from "./schedule/words.ts";
 export { recordRoutineOutcome } from "./routines/validate.ts";
-export { runDueRoutines } from "./routines/scheduler.ts";
 export { type RoutineStore } from "./routines/store.ts";
 export type { Routine, RoutineGrant } from "./routines/schema.ts";
 export {
@@ -73,11 +74,7 @@ export type {
   RoutineWait,
 } from "./routines/runner.ts";
 export { privateHomeMirror } from "./usage/home-mirror.ts";
-export { refreshHomeMirror, refreshIsDue } from "./home/mirror/refresh.ts";
 export type { HomeMirror } from "./home/mirror/store.ts";
-export { runDueSummaries } from "./apps/summary-pass.ts";
-export { runDueAlerts, type AlertMessage } from "./alerts/scheduler.ts";
-export { writeMessage } from "./alerts/message.ts";
 export { DRAFT_KINDS } from "./commands/draft.ts";
 export { asksFirst } from "./asks.ts";
 export { batchRefusal, mayAutoAllow } from "./auto-allow.ts";
@@ -151,7 +148,7 @@ export { CubePreviewResult } from "./cubes/preview-result.ts";
 export { DraftPreview } from "./metrics/segment-preview-result.ts";
 export { reviewSince, reviewText } from "./feedback/review.ts";
 export type { Stores, OpenStores } from "./store-types.ts";
-export { memoryStores, postgresStores } from "./stores.ts";
+export { memoryStores, postgresStores, storeMigration } from "./stores.ts";
 export { readBrandContext, readBrandContextForModel } from "./repo/brand-context.ts";
 // For other packages' tests: a copy of fixtures/client, a fake Cube on this machine, and a fake
 // code run. These helpers import nothing from the test runner.

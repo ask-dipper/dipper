@@ -16,7 +16,10 @@ import { memoryUsage } from "../usage/memory.ts";
 import { playScenario, SCENARIO_TOTALS } from "../usage/scenario.ts";
 import { readTotals, sqlLedger, sqlUsage } from "../usage/sql.ts";
 import { playChoices, playOffers, playPins, playRanges } from "./scenarios.ts";
-import { postgresStores } from "../stores.ts";
+import { PASS_ANSWERS, playPasses } from "../schedule/pass-scenario.ts";
+import { sqlPasses } from "../schedule/pass-sql.ts";
+import { postgresStores, storeMigration } from "../stores.ts";
+import { CHANGES } from "./changes.ts";
 import { postgres } from "./postgres.ts";
 
 const ADMIN_URL = readTestStack().databaseUrl;
@@ -46,12 +49,25 @@ function connect() {
   return sql;
 }
 
-it("doesn't make tables for a command, and won't open where the web server made none", async () => {
-  expect((await rejectionOf(postgresStores(DATABASE_URL, fail))).message).toMatch(/does not exist/);
+it("doesn't make tables for a command, and won't open where nothing made them", async () => {
+  expect((await rejectionOf(postgresStores(DATABASE_URL, fail))).message).toMatch(
+    /no tables yet\. Run stack\.migrate/,
+  );
   const { rows } = await connect().query(
     `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`,
   );
   expect(rows).toEqual([]);
+});
+
+it("makes its tables for stack.migrate before any server started, and only once", async () => {
+  await admin.query(`CREATE DATABASE ${DATABASE}_migrate`);
+  const databaseUrl = `${DATABASE_URL}_migrate`;
+  const migrate = storeMigration({ auth: { secret: "s".repeat(32), databaseUrl } }, fail);
+  const newest = CHANGES.length;
+  expect(await migrate?.()).toEqual({ from: 0, to: newest });
+  expect(await migrate?.()).toEqual({ from: newest, to: newest });
+  await (await postgresStores(databaseUrl, fail)).close();
+  expect(storeMigration({}, fail)).toBeUndefined();
 });
 
 it("makes its tables as the web server starts, and opens again over the same tables", async () => {
@@ -272,4 +288,8 @@ it("keeps alerts and their runs as memory does", async () => {
 it("keeps routines and their runs as memory does", async () => {
   const sql = connect();
   expect(await playRoutines(sqlRoutines(sql))).toEqual(ROUTINE_ANSWERS);
+});
+
+it("keeps the scheduled passes and their leases as memory does", async () => {
+  expect(await playPasses(sqlPasses(connect()))).toEqual(PASS_ANSWERS);
 });

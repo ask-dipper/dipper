@@ -12,12 +12,14 @@ import {
   failure,
   runCommand,
   sandboxFrameCsp,
+  storeMigration,
   type Config,
   type Context,
   type CustomBundler,
   type Envelope,
   type RenderScope,
   type RoutineRunner,
+  type Schedule,
   type Stores,
   type Surface,
 } from "@dipper/core";
@@ -25,6 +27,7 @@ import { Value } from "typebox/value";
 import { Router, type Request, type Response } from "express";
 import { refuseNobody, type RequestPerson } from "./person.ts";
 import type { SignIn } from "./sign-in.ts";
+import { reportStores } from "./usage.ts";
 import { errorName, log } from "./telemetry/log.ts";
 
 /**
@@ -34,7 +37,7 @@ import { errorName, log } from "./telemetry/log.ts";
 async function contextOf(
   config: Config,
   person: RequestPerson,
-  { signIn, stores, routineRunner, summaryWriter, conversations, bundleCustomApp }: Kept,
+  { signIn, stores, schedule, routineRunner, summaryWriter, conversations, bundleCustomApp }: Kept,
 ) {
   const surface: Surface = { name: "web", via: person.via };
   const context = await contextFor(config, person.email, surface, {
@@ -43,6 +46,8 @@ async function contextOf(
     tokens: signIn?.tokens,
     invites: signIn?.invites,
     routineRunner,
+    schedule,
+    migrateStores: storeMigration(config, reportStores),
   });
   const base = bundleCustomApp === undefined ? context : { ...context, bundleCustomApp };
   if (person.via !== "session" && person.via !== "picker") {
@@ -75,6 +80,8 @@ interface Kept {
   readonly stores: Stores;
   /** What triggers an immediate routine run from web commands, when chat is enabled. */
   readonly routineRunner?: RoutineRunner | undefined;
+  /** Dipper's scheduled passes, which this server's timers make. */
+  readonly schedule?: Schedule | undefined;
   /** Curated-catalog bundler for custom app iframes. */
   readonly bundleCustomApp?: CustomBundler | undefined;
 }

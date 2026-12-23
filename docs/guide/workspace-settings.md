@@ -1,7 +1,7 @@
 ---
 title: Manage workspace settings
 for: everyone
-commands: [access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, theme.get, theme.series.set, stack.get, view.open]
+commands: [access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, usage.totals, theme.get, theme.series.set, stack.get, view.open]
 ---
 
 # Manage workspace settings

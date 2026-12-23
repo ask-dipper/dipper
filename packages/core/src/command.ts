@@ -18,7 +18,10 @@ import type { SourceSetup } from "./sources/library.ts";
 import type { WarehouseFacts } from "./warehouse/settings.ts";
 import { CommandError, type ErrorCode } from "./errors.ts";
 import { describeErrors, describeKeys } from "./schema/describe.ts";
+import type { Feature } from "./features.ts";
+import type { SchemaUpdate } from "./db/tables.ts";
 import type { Quiet } from "./schedule/cron.ts";
+import type { Schedule } from "./schedule/passes.ts";
 import type { Invites } from "./access/invites.ts";
 import type { TokenStore } from "./access/tokens.ts";
 import type { Capture } from "./apps/render.ts";
@@ -57,6 +60,8 @@ export type Surface =
   | { readonly name: "web"; readonly via: "picker" | "session" | "token" | "render" }
   /** Dipper's in-app agent, running a command for the person in a conversation. */
   | { readonly name: "chat" }
+  /** Dipper itself, doing work that starts on a schedule, as the person it is for. */
+  | { readonly name: "schedule" }
   /** A script in a code run, calling a command as the person who asked (concept/sandbox.md). */
   | {
       readonly name: "sandbox";
@@ -170,6 +175,12 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly attachedFiles?: AttachedFiles;
   /** Runs scheduled prompts and skills in chat conversations (concept/routines.md). */
   readonly routineRunner?: RoutineRunner | undefined;
+  /** The scheduled passes, for schedule.* and alert.run. Unset where nothing keeps alerts. */
+  readonly schedule?: Schedule | undefined;
+  /** Brings the stack's database up to this release, for stack.migrate. Unset without one. */
+  readonly migrateStores?: (() => Promise<SchemaUpdate>) | undefined;
+  /** Which of Dipper's optional features are set up, for stack.config. */
+  readonly features?: readonly Feature[];
 }
 
 /**

@@ -1,7 +1,7 @@
 ---
 title: Troubleshoot a run
 for: developers
-commands: [run.list, run.get, run.logs, source.pipe.get, source.pipe.diagnose, source.pipe.diagnose.get, draft.check.get, warehouse.query]
+commands: [run.list, run.get, run.logs, source.pipe.get, source.pipe.diagnose, source.pipe.diagnose.get, draft.check.get, warehouse.query, schedule.status, schedule.run, stack.config]
 ---
 
 # Troubleshoot a run
@@ -54,7 +54,9 @@ problem. Fix the draft and check it again.
 ## Other problems
 
 - **Dipper says loads or sources aren’t set up.** Data loading isn’t connected
-  for your workspace. Ask whoever hosts it.
+  for your workspace. Ask Dipper which features are set up, then ask whoever hosts it.
+- **Alerts, routines, summaries, or Home stopped updating.** Ask Dipper whether its schedules are
+  running. It says when each last ran, its last error, and whether it’s late, and can run one now.
 - **A source you just added disappeared.** If the loading service can’t read
   a new source, Dipper undoes the addition. Fix the problem it reported, then
   add the source again.

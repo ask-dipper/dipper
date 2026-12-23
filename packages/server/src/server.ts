@@ -5,7 +5,9 @@ import {
   serverAddresses,
   signRenderToken,
   type Capture,
+  storeMigration,
   type Config,
+  type Schedule,
   type Stores,
 } from "@dipper/core";
 import { mcpHandler } from "@dipper/mcp-server";
@@ -22,7 +24,7 @@ import { webPort } from "./free-port.ts";
 import { identify, identifyMcp, personRoutes } from "./person.ts";
 import { requestBoundary } from "./request-boundary.ts";
 import type { SignIn } from "./sign-in.ts";
-import { memoryOnly } from "./usage.ts";
+import { memoryOnly, reportStores } from "./usage.ts";
 import { log } from "./telemetry/log.ts";
 import { requestId } from "./telemetry/request-id.ts";
 import { healthRoutes } from "./telemetry/routes.ts";
@@ -44,6 +46,8 @@ export interface ServerOptions {
    * it, they are kept in memory while the server runs.
    */
   readonly stores?: Stores;
+  /** Dipper's scheduled passes, which main.ts opens and its timers make. */
+  readonly schedule?: Schedule | undefined;
   /** The in-app agent, which main.ts opens when an AI model is named. Without it, chat is off. */
   readonly agent?: Agent | undefined;
   /** Closes chat event streams when the process stops. */
@@ -114,7 +118,7 @@ function mountMcp(
   config: Config,
   signIn: SignIn | undefined,
   stores: Stores,
-  capture: ServerOptions["capture"],
+  { capture, schedule }: Pick<ServerOptions, "capture" | "schedule">,
 ): void {
   app.all(
     "/mcp{/*rest}",
@@ -126,6 +130,7 @@ function mountMcp(
       logError: reportMcpError,
       challenge: signIn?.mcpChallenge,
       capture,
+      operations: { schedule, migrateStores: storeMigration(config, reportStores) },
     }),
   );
 }
@@ -138,7 +143,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
   warnIfUnsandboxed(config.sandbox);
   const app = webApp();
   // MCP checks its own host, origin, and tokens, outside the browser boundary.
-  mountMcp(app, config, signIn, stores, options.capture);
+  mountMcp(app, config, signIn, stores, options);
   app.use(requestBoundary(serverAddresses(config)));
   requestBodies(app, signIn);
   app.use(personRoutes(config, signIn));
@@ -153,7 +158,10 @@ export async function startServer(config: Config, options: ServerOptions): Promi
   app.use(
     supportRoutes({
       ...answers,
-      contextOf: chatAgentOptions(config, stores, signIn?.tokens).contextOf,
+      contextOf: chatAgentOptions(config, stores, {
+        tokens: signIn?.tokens,
+        schedule: options.schedule,
+      }).contextOf,
       ...shared,
     }),
   );
@@ -163,6 +171,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
       signIn,
       stores,
       ...shared,
+      schedule: options.schedule,
       summaryWriter: agent?.summaryWriter,
       bundleCustomApp,
     }),

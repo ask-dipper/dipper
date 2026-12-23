@@ -123,6 +123,10 @@ import { termPreview, termList, termPublish, termRemove } from "./commands/terms
 import { themeGet, themeSeriesSet } from "./commands/theme.ts";
 import { tokenCreate, tokenList, tokenRevoke } from "./commands/tokens.ts";
 import { usageStatus } from "./commands/usage.ts";
+import { usageTotals } from "./commands/usage-totals.ts";
+import { alertRun } from "./commands/alert-run.ts";
+import { scheduleRun, scheduleStatus } from "./commands/schedule.ts";
+import { stackConfig, stackMigrate } from "./commands/stack-operate.ts";
 import { viewScreenshot } from "./commands/screenshot.ts";
 import { viewOpen, viewSet } from "./commands/view.ts";
 import { webRead } from "./commands/web.ts";
@@ -300,6 +304,7 @@ export const commands: readonly Command[] = [
   alertResume,
   alertRemove,
   alertPreview,
+  alertRun,
   alertRuns,
   alertFromDataset,
   routineList,
@@ -326,7 +331,11 @@ export const commands: readonly Command[] = [
   freshnessList,
   cubeList,
   cubeOrganize,
+  scheduleRun,
+  scheduleStatus,
+  stackConfig,
   stackGet,
+  stackMigrate,
   toolkitGet,
   warehouseCatalog,
   warehouseGet,
@@ -378,6 +387,7 @@ export const commands: readonly Command[] = [
   sourcePipeDiagnoseGet,
   sourcePipeRemove,
   usageStatus,
+  usageTotals,
   viewOpen,
   viewScreenshot,
   viewSet,

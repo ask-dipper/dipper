@@ -68,7 +68,10 @@ async function read<S extends TSchema>(
   schema: S,
   context: Context,
 ): Promise<Static<S>> {
-  const envelope = await runCommand(name, input, context);
+  // Dipper reads every few seconds while it waits. The person made none of these calls, so they
+  // aren't recorded as usage.
+  const { usage: _usage, ...unrecorded } = context;
+  const envelope = await runCommand(name, input, unrecorded);
   if (!envelope.ok) {
     throw new CommandError(envelope.error.code, envelope.error.message);
   }

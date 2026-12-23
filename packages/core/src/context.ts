@@ -5,6 +5,7 @@ import { findPerson } from "./access/access.ts";
 import { parseCron, type Quiet } from "./schedule/cron.ts";
 import { DEFAULT_FAILURES, type FailureSettings } from "./alerts/decide.ts";
 import { readAccessFile } from "./access/file.ts";
+import { featuresOf } from "./features.ts";
 import { folderFiles } from "./chat/attached-files.ts";
 import { ThinkingLevel } from "./chat/thinking.ts";
 import type { Caps, Context, Surface } from "./command.ts";
@@ -316,6 +317,10 @@ interface ContextOptions {
   readonly routineRunner?: RoutineRunner | undefined;
   /** Captures Dipper pages for view.screenshot. Unset, Chromium does. Tests pass a stand-in. */
   readonly capture?: Context["capture"] | undefined;
+  /** The scheduled passes this process opened (schedule/open.ts). */
+  readonly schedule?: Context["schedule"];
+  /** Updates the stack's database for stack.migrate (storeMigration). */
+  readonly migrateStores?: Context["migrateStores"];
 }
 
 /** The address people open Dipper's pages at: the public one, or else the web server's. */
@@ -423,6 +428,9 @@ export async function contextFor(
     sources: config.sources,
     warehouse: config.warehouse,
     toolkitNotes: config.pipelinesChangelog,
+    schedule: options.schedule,
+    migrateStores: options.migrateStores,
+    features: featuresOf(config, { aiModel: clientConfig.models !== undefined }),
   };
 }
 

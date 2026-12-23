@@ -10,12 +10,16 @@ import { memoryPins, sqlPins } from "./home/pins.ts";
 import { memoryHomeOffers, sqlHomeOffers } from "./home/offer-store.ts";
 import { sqlRoutines } from "./routines/sql.ts";
 import { memoryRoutines } from "./routines/store.ts";
+import { memoryPasses } from "./schedule/pass-store.ts";
+import { sqlPasses } from "./schedule/pass-sql.ts";
 import { memoryLedger, memoryUsage } from "./usage/memory.ts";
 import { sqlLedger, sqlUsage } from "./usage/sql.ts";
 import { usageLog, type UsageStore } from "./usage/store.ts";
 import { postgres } from "./db/postgres.ts";
 import type { Sql } from "./db/sql.ts";
-import { checkSchema, updateSchema } from "./db/tables.ts";
+import { checkSchema, updateSchema, type SchemaUpdate } from "./db/tables.ts";
+import type { Config } from "./config.ts";
+import { CommandError } from "./errors.ts";
 import type { OpenStores, Stores } from "./store-types.ts";
 
 /** Told of a failure nothing waits on: a usage write, or a dropped idle connection. */
@@ -53,6 +57,7 @@ export function memoryStores(report: Report): OpenStores {
       feedback: memoryFeedback(),
       alerts: memoryAlerts(),
       routines: memoryRoutines(),
+      passes: memoryPasses(),
       customState: memoryCustomState(),
     },
     { report },
@@ -64,7 +69,7 @@ export interface DatabaseOptions {
   /**
    * Whether to apply the schema changes the database lacks (changes.ts). The web server does,
    * once as it starts. The CLI opens the stores for each command, so it only checks that the
-   * database isn't behind.
+   * database isn't behind, and stack.migrate applies them (storeMigration).
    */
   readonly makeTables?: boolean;
 }
@@ -94,6 +99,7 @@ async function sqlStores(
       feedback: sqlFeedback(sql),
       alerts: sqlAlerts(sql),
       routines: sqlRoutines(sql),
+      passes: sqlPasses(sql),
       customState: sqlCustomState(sql),
     },
     { report, close: sql.close },
@@ -107,4 +113,29 @@ export async function postgresStores(
   options: DatabaseOptions = {},
 ): Promise<OpenStores> {
   return sqlStores(postgres(databaseUrl, report), report, options);
+}
+
+/**
+ * What stack.migrate runs: applies the schema changes the database lacks, then lets go of it. It
+ * opens the database itself, so it works where the stores can't be opened yet. Undefined without
+ * a database.
+ */
+export function storeMigration(
+  { auth }: Pick<Config, "auth">,
+  report: Report,
+): (() => Promise<SchemaUpdate>) | undefined {
+  if (auth === undefined) {
+    return undefined;
+  }
+  return async () => {
+    const sql = postgres(auth.databaseUrl, report);
+    try {
+      return await updateSchema(sql);
+    } catch (error) {
+      const why = error instanceof Error ? error.message : "";
+      throw new CommandError("upstream", `The database couldn't be updated. ${why}`.trim());
+    } finally {
+      await sql.close();
+    }
+  };
 }

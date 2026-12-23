@@ -37,7 +37,7 @@ const COMMAND_SETS: readonly CommandSet[] = [
   },
   {
     name: "alerts",
-    groups: ["alert"],
+    groups: ["alert", "schedule"],
   },
   {
     name: "routines",

@@ -7,10 +7,6 @@ import type { Routine } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 import { lastSummaryOf, recordRoutineOutcome } from "./validate.ts";
 
-/** How long a routine's runs and summaries are kept (concept/privacy-and-retention.md). */
-const KEEP_RUNS_DAYS = 365;
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 export interface RoutineSchedulerParts {
   readonly store: RoutineStore;
   readonly runner: RoutineRunner;
@@ -152,7 +148,7 @@ async function recordWhenDone(
 }
 
 /**
- * Starts each due routine and forgets old runs. A scheduling loop supplies a map held across
+ * Starts each due routine. A scheduling loop supplies a map held across
  * passes so outcomes are recorded as they finish. A one-shot caller waits for its outcomes.
  */
 export async function runDueRoutines(
@@ -161,7 +157,6 @@ export async function runDueRoutines(
 ): Promise<number> {
   const at = scheduler.now();
   const { timezone } = await scheduler.settings();
-  await scheduler.store.forgetRuns(new Date(at.getTime() - KEEP_RUNS_DAYS * DAY_MS).toISOString());
   const pending = inFlight ?? new Map<string, Promise<void>>();
   const parts: Parts = { ...scheduler, at, timezone, pending };
   let ran = 0;

@@ -6,21 +6,6 @@
 import { addDays } from "../dates/calendar.ts";
 import { NAMED_DAYS } from "./events.ts";
 
-/** One day's calls of one command, from one surface, on one app. It names nobody. */
-export interface DailyTotal {
-  /** The UTC day, such as 2026-11-18. */
-  readonly day: string;
-  readonly command: string;
-  readonly surface: string;
-  /** The app, or "" for calls that touched none. */
-  readonly app: string;
-  readonly calls: number;
-  /** How many of the calls failed. */
-  readonly failures: number;
-  /** How many different people called. */
-  readonly people: number;
-}
-
 /** The UTC day of an instant. */
 export function dayOf(at: string | Date): string {
   return new Date(at).toISOString().slice(0, 10);

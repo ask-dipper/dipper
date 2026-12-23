@@ -1,0 +1,65 @@
+// usage.totals (concept/measurement.md#usage-events): how Dipper has been used, from the daily
+// totals that outlive the named events. It names no one.
+import Type from "typebox";
+import { AppId } from "@dipper/contracts";
+import { defineCommand } from "../command.ts";
+import { addDays, Day } from "../dates/calendar.ts";
+import { CommandError } from "../errors.ts";
+import { kept } from "../kept.ts";
+import { dayOf } from "../usage/rollup.ts";
+import { DailyTotal } from "../usage/totals.ts";
+
+const DEFAULT_DAYS = 30;
+const MAX_ROWS = 5000;
+
+export const usageTotals = defineCommand({
+  name: "usage.totals",
+  description:
+    "Shows how Dipper has been used, for developers and admins: each day's calls, failures, and number of people by command, surface, and app. It names nobody. A day is added after it ends, in UTC. Without dates it covers the last 30 finished days. For AI model spend, use usage.status.",
+  example: { from: "2026-11-01", to: "2026-11-30", command: "query.run" },
+  input: Type.Object(
+    {
+      from: Type.Optional(Type.Unsafe<string>({ ...Day, description: "The first UTC day." })),
+      to: Type.Optional(Type.Unsafe<string>({ ...Day, description: "The last UTC day." })),
+      command: Type.Optional(Type.String({ description: "Only this command, such as app.get." })),
+      surface: Type.Optional(Type.String({ description: "Only this surface, such as web." })),
+      app: Type.Optional(AppId),
+    },
+    { additionalProperties: false },
+  ),
+  output: Type.Object({
+    from: Type.String(),
+    to: Type.String(),
+    totals: Type.Array(DailyTotal, { description: "By day, then command, surface, and app." }),
+    truncated: Type.Boolean({
+      description: "Whether there were more rows than fit. Ask for fewer days or one command.",
+    }),
+  }),
+  effects: "read",
+  role: "developer",
+  orAdmin: true,
+  mcp: "developer",
+  run: async (input, context) => {
+    const { command, surface, app } = input;
+    const to = input.to ?? addDays(dayOf(context.now()), -1);
+    const from = input.from ?? addDays(to, 1 - DEFAULT_DAYS);
+    if (from > to) {
+      throw new CommandError("invalid_input", `from, ${from}, is after to, ${to}.`);
+    }
+    const all = await kept(context.usage, "Usage is").totals(from, addDays(to, 1));
+    const totals = all.filter(
+      (row) =>
+        (command === undefined || row.command === command) &&
+        (surface === undefined || row.surface === surface) &&
+        (app === undefined || row.app === app),
+    );
+    return {
+      result: {
+        from,
+        to,
+        totals: totals.slice(0, MAX_ROWS),
+        truncated: totals.length > MAX_ROWS,
+      },
+    };
+  },
+});

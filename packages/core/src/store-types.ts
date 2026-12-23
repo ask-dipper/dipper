@@ -8,6 +8,7 @@ import type { HomeMirror } from "./home/mirror/store.ts";
 import type { PinStore } from "./home/pins.ts";
 import type { HomeOfferStore } from "./home/offer-store.ts";
 import type { RoutineStore } from "./routines/store.ts";
+import type { PassStore } from "./schedule/pass-store.ts";
 import type { UsageLog } from "./usage/events.ts";
 import type { UsageLedger } from "./usage/ledger.ts";
 
@@ -27,6 +28,8 @@ export interface CommandStores {
   readonly alerts: AlertStore;
   /** Each person's routines and their runs (concept/routines.md). */
   readonly routines: RoutineStore;
+  /** When the scheduled passes last ran, and the leases they hold (concept/hosting.md). */
+  readonly passes: PassStore;
   /** Custom app per-user preferences and shared operational tables (concept/custom-apps.md). */
   readonly customState?: CustomAppStateStore | undefined;
 }

@@ -2,6 +2,7 @@
 // never what was said. The stack's Postgres keeps them, and whoever starts a surface hands its
 // log to commands, as with tokens.
 import Type, { type Static } from "typebox";
+import type { DailyTotal } from "./totals.ts";
 
 /**
  * One command call. These fields are all a log ever receives, so it can't hold a command's
@@ -12,9 +13,9 @@ export interface UsageEvent {
   readonly at: string;
   /** The command's name, such as query.run. */
   readonly command: string;
-  /** The caller's email, in lowercase. */
+  /** The caller's email, in lowercase, or "dipper" for a pass Dipper made itself. */
   readonly person: string;
-  readonly surface: "cli" | "mcp" | "web" | "chat" | "sandbox";
+  readonly surface: "cli" | "mcp" | "web" | "chat" | "schedule" | "sandbox";
   /** The app the call touched, when its input named one and the call worked. */
   readonly app: string | null;
   /** How long the call took, in milliseconds. */
@@ -40,6 +41,8 @@ export interface UsageLog {
   readonly record: (event: UsageEvent) => void;
   /** The apps the person opened since the instant, most recently opened first. */
   readonly opened: (person: string, since: string) => Promise<RecentApp[]>;
+  /** The daily totals from one UTC day up to, but not including, another. */
+  readonly totals: (from: string, before: string) => Promise<DailyTotal[]>;
 }
 
 /** The command that opens an app. Recently opened apps are its rows. */

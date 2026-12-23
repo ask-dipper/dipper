@@ -1,4 +1,4 @@
-// The context an alert's check runs in when nobody is signed in (concept/alerts.md#access): its
+// The context scheduled work runs in when nobody is signed in (concept/alerts.md#access): its
 // owner's, with their role and groups as access.yaml has them now.
 import { parseAccess } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
@@ -8,8 +8,8 @@ import { contextFor } from "../context.ts";
 import type { CommandStores } from "../store-types.ts";
 
 /**
- * The owner's context, or undefined when access.yaml no longer lists them. No surface fits a
- * scheduled check, which runs no command, so it carries the CLI's.
+ * The owner's context, or undefined when access.yaml no longer lists them. Its surface is the
+ * schedule's, so what Dipper does by itself is never recorded as the person using the CLI.
  */
 export async function ownerContext(
   config: Config,
@@ -20,5 +20,5 @@ export async function ownerContext(
   if (!people.some(({ email }) => email.toLowerCase() === owner.toLowerCase())) {
     return undefined;
   }
-  return contextFor(config, owner, { name: "cli" }, { stores });
+  return contextFor(config, owner, { name: "schedule" }, { stores });
 }

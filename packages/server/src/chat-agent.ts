@@ -6,8 +6,10 @@ import type { AgentOptions, UsageAlert } from "@dipper/agent";
 import {
   contextFor,
   proxyWebReader,
+  storeMigration,
   type Config,
   type Context,
+  type Schedule,
   type Stores,
   type TokenStore,
 } from "@dipper/core";
@@ -47,14 +49,29 @@ type ChatAgentOptions = Required<
 export function chatAgentOptions(
   config: Config,
   stores: Stores,
-  tokens?: TokenStore,
+  {
+    tokens,
+    schedule,
+  }: { readonly tokens?: TokenStore | undefined; readonly schedule?: Schedule | undefined } = {},
 ): ChatAgentOptions {
   // Pages reach the agent only through the stack's outbound proxy. Without one, web.read says
   // it can't read pages (concept/agent-runtime.md#untrusted-content).
   const proxy = config.outboundProxyUrl;
   const web = proxy === undefined ? undefined : proxyWebReader(proxy);
   const contextOf = async (email: string): Promise<Context> =>
-    contextFor(config, email, { name: "chat" }, { report: reportDraft, stores, web, tokens });
+    contextFor(
+      config,
+      email,
+      { name: "chat" },
+      {
+        report: reportDraft,
+        stores,
+        web,
+        tokens,
+        schedule,
+        migrateStores: storeMigration(config, logFailure),
+      },
+    );
   return {
     contextOf,
     feedback: stores.feedback,

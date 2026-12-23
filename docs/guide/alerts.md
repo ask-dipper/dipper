@@ -1,7 +1,7 @@
 ---
 title: Set an email alert
 for: everyone
-commands: [alert.list, alert.get, alert.from_dataset, alert.preview, alert.create, alert.update, alert.pause, alert.resume, alert.runs, alert.remove]
+commands: [alert.list, alert.get, alert.from_dataset, alert.preview, alert.create, alert.update, alert.pause, alert.resume, alert.run, alert.runs, alert.remove]
 ---
 
 # Set an email alert
@@ -55,6 +55,10 @@ problem continues, a one-time alert, or a message when things return to normal,
 ask for that in chat (for example, “Tell me when this alert clears”). Those
 options live in chat rather than the form.
 
+To check right now, ask Dipper to run the alert. It uses current data, keeps the run, and emails
+you if the check is true, even if it already told you. Your workspace’s developers can run your
+alert too, and see only whether it fired.
+
 An alert warns you about an exception. For a regular briefing that arrives
 whatever the numbers say, use a [routine](routines.md).
 
@@ -64,7 +68,8 @@ whatever the numbers say, use a [routine](routines.md).
   An alert skips a run when no new data has arrived since the last check, so
   stale data never triggers it. It also waits out your workspace’s **quiet
   period** if one is set, then runs once when that period ends. If the runs look
-  normal and no email arrives, ask your admin whether email delivery is enabled.
+  normal and no email arrives, ask Dipper to run the alert now. It says if the workspace has no
+  email set up or the message couldn’t be sent.
 - **The email has no numbers in it.** If the check touches customer personal
   data, Dipper leaves the values out of the email for privacy. Follow the link
   in the email to view them in Dipper.

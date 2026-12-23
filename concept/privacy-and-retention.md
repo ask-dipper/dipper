@@ -38,9 +38,9 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 | Conversations, drafts | The contract term | A person can delete their own conversations at any time. Deleting hides the conversation ([below](#deleted-conversations)) |
 | Pins and each person's choice of Home metrics | The contract term | A person can unpin, or go back to the workspace's metrics, at any time, which deletes the row |
 | Alerts | The contract term | A person can delete their own at any time, which deletes its runs too ([alerts](alerts.md)) |
-| An alert's runs, with each check's row | 90 days | Deleted |
+| An alert's runs, with each check's row | 90 days | Deleted by the [retention pass](hosting.md#work-that-starts-by-itself) |
 | Routines | The contract term | A person can delete their own at any time, which deletes its grants and run summaries too ([routines](routines.md)) |
-| A routine's runs and summaries | 365 days | Deleted |
+| A routine's runs and summaries | 365 days | Deleted by the retention pass, with or without an AI model |
 | Usage events with names | 90 days | Rolled into daily totals with no names, kept for the contract term |
 | AI model requests | Fireworks: not stored. Anthropic API: up to 30 days | Deleted by the provider |
 | Decision requests to TypeSafe, only with its key set. For a write in a conversation in Auto: up to 8 of the person's recent typed messages, the agent's message before each, and the proposed call ([commands](commands.md)); Manual and Approve all send nothing about a write. Separately, in any approval mode, when the client has turned on first-message model routing: the conversation's opening message and the person's role | No fixed period: TypeSafe keeps them as long as it needs to provide the service, and deletes them as soon as it answers once zero data retention is on for the account. It doesn't train on them | Deleted by TypeSafe, or on request |

@@ -2,7 +2,7 @@
 // With --dev, Vite serves the browser code and reloads it on change, and the server moves to the
 // next free port when another one, such as a second worktree's, holds its own. Sign-in starts when its
 // settings are set (.env.example), and usage events and pins then live in its database. This
-// process runs their nightly rollup. Errors, logs, and warnings go to the container's output
+// process makes Dipper's scheduled passes (timers.ts). Errors, logs, and warnings go to the container's output
 // (telemetry/log.ts). The chat's agent starts when an AI model is named, with --model or in
 // dipper.config.yaml.
 // `pnpm web:chat` names one and signs in to it with the developer's own Pi login.
@@ -10,26 +10,25 @@ import { parseArgs } from "node:util";
 import { openAgent } from "@dipper/agent";
 import {
   readClientConfig,
+  openSchedule,
   readConfig,
   THINKING_LEVELS,
   ThinkingLevel,
   type Config,
+  type Schedule,
   type Stores,
   type TokenStore,
 } from "@dipper/core";
 import { Value } from "typebox/value";
-import { alertPass, startAlerts } from "./alerts.ts";
-import { startHistoryTrimBuilds } from "./history-trim-builds.ts";
-import { mirrorPass, openHomeMirror, startHomeMirror } from "./home-mirror.ts";
-import { routinePass, startRoutines } from "./routines.ts";
+import { openHomeMirror } from "./home-mirror.ts";
 import { chatAgentOptions } from "./chat-agent.ts";
 import { onFreePort } from "./free-port.ts";
-import { startSummaries } from "./summaries.ts";
 import { startServer } from "./server.ts";
 import { closeServer, runUntilShutdown } from "./shutdown.ts";
 import { log } from "./telemetry/log.ts";
 import { watchModelStreams } from "./telemetry/model-streams.ts";
-import { openStores, startNightly } from "./usage.ts";
+import { scheduleServices, startTimers } from "./timers.ts";
+import { openStores } from "./usage.ts";
 
 const { values } = parseArgs({
   options: {
@@ -58,7 +57,7 @@ function thinkingArg(value: string | undefined): ThinkingLevel | undefined {
 async function openChat(
   settings: Config,
   kept: Stores,
-  tokens: TokenStore | undefined,
+  own: { readonly tokens: TokenStore | undefined; readonly schedule: Schedule },
   resources: AsyncDisposableStack,
 ) {
   const configured =
@@ -70,7 +69,7 @@ async function openChat(
   return openAgent(settings, {
     ...(values.model === undefined ? {} : { model: values.model }),
     ...(thinking === undefined ? {} : { thinking }),
-    ...chatAgentOptions(settings, kept, tokens),
+    ...chatAgentOptions(settings, kept, own),
     observeOpenAI: (transport) => {
       const streams = watchModelStreams((fields) => {
         log("warn", "model_stream_interrupted", fields);
@@ -106,11 +105,26 @@ await runUntilShutdown(async (resources, shutdown) => {
   if (signIn !== undefined) {
     resources.defer(signIn.close);
   }
-  const agent = await openChat(config, stores, signIn?.tokens, resources);
+  // The passes need the agent for routines and summaries, and the agent runs the schedule commands.
+  const opened: { agent: Awaited<ReturnType<typeof openChat>> } = { agent: undefined };
+  const schedule = openSchedule(
+    config,
+    stores,
+    scheduleServices(config, () => opened.agent, homeMirror),
+  );
+  const agent = await openChat(config, stores, { tokens: signIn?.tokens, schedule }, resources);
+  opened.agent = agent;
   if (agent !== undefined) {
-    resources.defer(async () => agent.close());
+    resources.defer(agent.close.bind(agent));
   }
-  const server = await startServer(config, { agent, dev: values.dev, stores, signIn, shutdown });
+  const server = await startServer(config, {
+    agent,
+    dev: values.dev,
+    schedule,
+    stores,
+    signIn,
+    shutdown,
+  });
   const stops = [async () => closeServer(server)];
   resources.defer(async () => {
     const settled = await Promise.allSettled(stops.map(async (stop) => stop()));
@@ -124,20 +138,7 @@ await runUntilShutdown(async (resources, shutdown) => {
       throw new AggregateError(failures, "Could not stop the web server or its schedules.");
     }
   });
-  stops.push(startNightly(stores.rollUp), startAlerts(alertPass(config, stores), config));
-  const stopTrimBuilds = startHistoryTrimBuilds(config, stores);
-  if (stopTrimBuilds !== undefined) {
-    stops.push(stopTrimBuilds);
-  }
-  if (agent !== undefined) {
-    stops.push(startRoutines(routinePass(config, stores, agent.routineRunner), config));
-    if (agent.summaryWriter !== undefined) {
-      stops.push(startSummaries(config, stores, agent.summaryWriter));
-    }
-  }
-  if (homeMirror !== undefined) {
-    stops.push(startHomeMirror(mirrorPass(config, stores, homeMirror)));
-  }
+  stops.push(...startTimers(schedule, config));
   if (config.webUrl !== undefined) {
     log("info", "web_server_started", { url: config.webUrl });
   }

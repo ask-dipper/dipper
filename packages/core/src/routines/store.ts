@@ -75,7 +75,7 @@ export interface RoutineStore {
   /** Runs for a routine, newest first, optionally filtered by keyword and inclusive date bounds. */
   readonly runs: (id: string, filter: RoutineRunFilter) => Promise<RoutineRun[]>;
   /** Deletes runs strictly older than the given instant. */
-  readonly forgetRuns: (before: string) => Promise<void>;
+  readonly forgetRuns: (before: string) => Promise<number>;
 }
 
 function copyRoutine(routine: StoredRoutine): StoredRoutine {
@@ -175,13 +175,13 @@ function memoryRoutineRuns(
       ),
     forgetRuns: async (before) => {
       const cutoff = isoInstant(before);
+      let forgotten = 0;
       for (const [id, list] of runLog) {
-        runLog.set(
-          id,
-          list.filter(({ run }) => run.at >= cutoff),
-        );
+        const kept = list.filter(({ run }) => run.at >= cutoff);
+        forgotten += list.length - kept.length;
+        runLog.set(id, kept);
       }
-      return Promise.resolve();
+      return Promise.resolve(forgotten);
     },
   };
 }
