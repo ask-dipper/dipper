@@ -175,7 +175,8 @@ function AppInChat({ app, host, ...page }: AppInChatProps): ReactNode {
     (inputs: Inputs) => {
       const text =
         `The person set app ${app.id}'s inputs to ${JSON.stringify(inputs)}. For the numbers ` +
-        "on screen, pass these inputs to run_dataset. Inputs left out take their defaults.";
+        "on screen, run dataset.run with these inputs through run_read_command. Inputs left out take " +
+        "their defaults.";
       host
         .updateModelContext({
           content: [{ type: "text", text }],

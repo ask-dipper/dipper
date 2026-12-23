@@ -1,0 +1,194 @@
+// code.run and code.read (concept/sandbox.md): what a script may call from each surface, and which
+// rows stay governed. A stand-in plays the container.
+import Type from "typebox";
+import { Value } from "typebox/value";
+import { beforeAll, describe, expect, it } from "bun:test";
+import type { Context, Surface } from "../command.ts";
+import { runCommand } from "../registry.ts";
+import type { RunAsk } from "../sandbox/protocol.ts";
+import { callLine, doneLine, fakeSandbox } from "../sandbox/fake.ts";
+import { memoryAppDrafts } from "../apps/drafts/draft.ts";
+import { fakeCube } from "../test/fake-cube.ts";
+import { fixtureRepo } from "./client-repo.ts";
+
+const COUNT = {
+  annotation: {
+    measures: { "orders.count": { title: "Orders", type: "number" } },
+    dimensions: {},
+    timeDimensions: {},
+  },
+  data: [{ "orders.count": "5" }],
+};
+
+const cube = fakeCube((fake) => {
+  fake.replies.push(...Array.from({ length: 21 }, () => COUNT));
+  fake.members.set("everyone", [{ name: "orders.count", kind: "measure", type: "number" }]);
+});
+
+const ShownRows = Type.Object({
+  result: Type.Object({
+    shown: Type.Tuple([Type.Object({ result: Type.Object({ rows: Type.Unknown() }) })]),
+  }),
+});
+
+interface Step {
+  readonly command: string;
+  readonly input?: object;
+  readonly show?: true;
+}
+
+const CHAT: Surface = { name: "chat" };
+const MCP_WRITES: Surface = { name: "mcp", scope: "write" };
+const MCP_READS: Surface = { name: "mcp", scope: "read" };
+const SET: Step = { command: "app.set", input: { app: "margins", title: "Margin" } };
+const EDIT: Step = {
+  command: "app.edit",
+  input: {
+    app: "margins",
+    version: 0,
+    ops: [{ op: "component.add", component: { id: "note", type: "markdown", text: "Hi." } }],
+  },
+};
+
+let repoDir = "";
+beforeAll(async () => {
+  repoDir = await fixtureRepo();
+});
+
+/** Runs a script that makes these calls, and returns each reply and the run's envelope. */
+async function script(command: string, surface: Surface, steps: readonly Step[], error?: string) {
+  const replies: unknown[] = [];
+  const asks: RunAsk[] = [];
+  const sandbox = fakeSandbox(async (run) => {
+    await run.read();
+    for (const { command: name, input = {}, show } of steps) {
+      run.write(show ? `${JSON.stringify({ call: name, input, show })}\n` : callLine(name, input));
+      replies.push(JSON.parse((await run.read()) ?? "null"));
+    }
+    run.write(doneLine(error === undefined ? { answer: "Done." } : { error }));
+  });
+  const context: Context = {
+    ...cube.as("maya@acme.com", repoDir),
+    drafts: memoryAppDrafts(),
+    surface,
+    sandbox,
+    onCodeAsks: (listed) => {
+      asks.push(...listed);
+    },
+  };
+  return { envelope: await runCommand(command, { code: "pass" }, context), replies, asks };
+}
+
+function refused(code: string, words: string) {
+  const message: unknown = expect.stringContaining(words);
+  return { envelope: { ok: false, error: { code, message } } };
+}
+
+describe("a script's calls", () => {
+  it("chain reads with draft edits in code.run", async () => {
+    const { envelope, replies } = await script("code.run", MCP_WRITES, [
+      { command: "app.list" },
+      EDIT,
+    ]);
+    expect(replies).toMatchObject([{ envelope: { ok: true } }, { envelope: { ok: true } }]);
+    expect(envelope).toMatchObject({
+      ok: true,
+      result: {
+        calls: [
+          { command: "app.list", ok: true },
+          { command: "app.edit", ok: true },
+        ],
+      },
+    });
+  });
+
+  it("that worked are named when the script fails, since its draft edits stay", async () => {
+    const { envelope } = await script("code.run", MCP_WRITES, [EDIT, SET], "Oops.");
+    expect(envelope).toMatchObject(
+      refused("invalid_input", "Calls that worked before that: app.edit.").envelope,
+    );
+  });
+
+  it("only read in code.read, even for someone who may write", async () => {
+    const { envelope, replies } = await script("code.read", MCP_WRITES, [
+      { command: "app.list" },
+      EDIT,
+      SET,
+    ]);
+    expect(envelope).toMatchObject({ ok: true });
+    expect(replies).toMatchObject([
+      { envelope: { ok: true } },
+      refused("forbidden", "only reads"),
+      refused("forbidden", "only reads"),
+    ]);
+  });
+
+  it("list a change that asks in the chat, and are refused it over MCP", async () => {
+    const chat = await script("code.run", CHAT, [SET]);
+    expect(chat.replies).toMatchObject([{ envelope: { ok: true, result: { asked: true } } }]);
+    expect(chat.asks).toEqual([{ command: "app.set", input: SET.input }]);
+
+    const mcp = await script("code.run", MCP_WRITES, [SET]);
+    expect(mcp.replies).toMatchObject([refused("forbidden", "Make it outside the run")]);
+    expect(mcp.asks).toEqual([]);
+    expect(mcp.envelope).not.toHaveProperty("result.asks");
+  });
+
+  it("reach only what the connection's profile offers, and never another run", async () => {
+    const steps = [{ command: "routine.list" }, { command: "code.read", input: { code: "pass" } }];
+    const { replies } = await script("code.read", MCP_READS, steps);
+    expect(replies).toMatchObject([
+      refused("unknown_command", "routine.list"),
+      refused("unknown_command", "code.read"),
+    ]);
+  });
+});
+
+describe("who runs scripts", () => {
+  it("lets a read-only connection run code.read alone", async () => {
+    expect((await script("code.read", MCP_READS, [])).envelope).toMatchObject({ ok: true });
+    expect((await script("code.run", MCP_READS, [])).envelope).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+  });
+
+  it("offers the chat code.run alone, and the CLI neither", async () => {
+    const unknown = { ok: false, error: { code: "unknown_command" } };
+    expect((await script("code.read", CHAT, [])).envelope).toMatchObject(unknown);
+    expect((await script("code.run", { name: "cli" }, [])).envelope).toMatchObject(unknown);
+    expect((await script("code.read", { name: "cli" }, [])).envelope).toMatchObject(unknown);
+  });
+});
+
+describe("queries a script shows", () => {
+  const QUERY = { measures: ["orders.count"] };
+
+  it("come back as Dipper read them, and others don't", async () => {
+    const ask = { command: "query.run", input: QUERY };
+    const { envelope, replies } = await script("code.read", MCP_READS, [
+      ask,
+      { ...ask, show: true },
+    ]);
+    const [, shown] = replies;
+    expect(shown).toMatchObject({ envelope: { ok: true } });
+    expect(envelope).toHaveProperty("result.shown.length", 1);
+    expect(shown).toHaveProperty(
+      "envelope.result.rows",
+      Value.Parse(ShownRows, envelope).result.shown[0].result.rows,
+    );
+  });
+
+  it("are only query.run's, and at most 20", async () => {
+    const list = await script("code.read", MCP_READS, [{ command: "app.list", show: true }]);
+    expect(list.envelope).not.toHaveProperty("result.shown");
+    const steps = Array.from({ length: 21 }, () => ({
+      command: "query.run",
+      input: QUERY,
+      show: true as const,
+    }));
+    const many = await script("code.read", MCP_READS, steps);
+    expect(many.replies.at(-1)).toMatchObject(refused("invalid_input", "at most 20 queries"));
+    expect(many.envelope).toHaveProperty("result.shown.length", 20);
+  });
+});

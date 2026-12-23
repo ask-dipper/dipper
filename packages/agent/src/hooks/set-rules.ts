@@ -6,12 +6,14 @@
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import type { HookApi, ToolExecutionResult, ToolHookCall } from "@earendil-works/pi-durable";
 import { Value } from "typebox/value";
-import { mayRun, type RunAsk } from "@dipper/core";
+import { CodeResult, mayRun, type RunAsk } from "@dipper/core";
+import { resultIn } from "../content/blocks.ts";
 import { SetRulesDoc } from "../conversations/docs.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
 import { setOf, setRules } from "../sections/sets.ts";
 import {
   ASK_TOGETHER,
+  CODE_RUN,
   RUN_COMMAND,
   inputOf,
   sourceOf,
@@ -33,6 +35,19 @@ function setOfCommand(command: string | undefined, input: unknown): string | und
     return undefined;
   }
   return isPipeDraft(command, input) ? "loads" : setOf(command);
+}
+
+const isCode = (value: unknown): value is CodeResult => Value.Check(CodeResult, value);
+
+/** The sets a call touched: its command's, and those of the commands a script called. */
+function setsTouched(call: Call, result: ToolExecutionResult): (string | undefined)[] {
+  const set = setOfCommand(aboutOf(call), inputOf(call));
+  if (sourceOf(call) !== CODE_RUN) {
+    return [set];
+  }
+  const texts = (result.output ?? []).flatMap((item) => (item.type === "text" ? [item.text] : []));
+  const called = resultIn(texts, isCode)?.result.calls ?? [];
+  return [set, ...called.map(({ command }) => setOf(command))];
 }
 
 /** The command a call is about: the one it describes, or the one it runs. */
@@ -86,7 +101,7 @@ async function deliverRules(
   return owing;
 }
 
-/** Adds the set's rules after the result of the conversation's first call about the set. */
+/** Adds each set's rules after the result of the conversation's first call that touched the set. */
 export async function withSetRules(
   runtime: Runtime,
   call: ToolHookCall,
@@ -96,19 +111,21 @@ export async function withSetRules(
   if (result.isError === true) {
     return result;
   }
-  const set = setOfCommand(aboutOf(call), inputOf(call));
-  const [owing] = await deliverRules(
+  const owing = await deliverRules(
     runtime,
-    { sets: [set], callId: call.id, on: "result" },
+    { sets: setsTouched(call, result), callId: call.id, on: "result" },
     api,
     context,
   );
-  if (owing === undefined) {
+  if (owing.length === 0) {
     return result;
   }
   return {
     ...result,
-    output: [...(result.output ?? []), { type: "text", text: block(owing.set, owing.rules) }],
+    output: [
+      ...(result.output ?? []),
+      ...owing.map(({ set, rules }) => ({ type: "text" as const, text: block(set, rules) })),
+    ],
   };
 }
 

@@ -61,19 +61,12 @@ const READS_ONLY = "/mcp?as=maya@acme.com&scope=read";
 const READ_TOKEN = "/mcp?as=maya@acme.com&scope=read&via=token";
 const WRITE_TOKEN = "/mcp?as=maya@acme.com&scope=write&via=token";
 
-const READ_TOOLS = ["discover", "query", "run_dataset", "list_apps", "get_app", "run_read_command"];
-const ALL_TOOLS = [
-  "discover",
-  "query",
-  "run_dataset",
-  "list_apps",
-  "get_app",
-  "create_app",
-  "edit_app",
-  "publish_app",
-  "run_read_command",
-  "run_write_command",
-];
+const READ_TOOLS = ["discover", "query", "get_app", "run_read_command"];
+const ALL_TOOLS = ["discover", "query", "get_app", "run_read_command", "run_write_command"];
+
+/** Runs one write command by name as Maya. */
+const write = async (command: string, input: object, at?: number) =>
+  callTool(MAYA, "run_write_command", { command, input }, at);
 
 const ToolNames = Type.Object({
   result: Type.Object({ tools: Type.Array(Type.Object({ name: Type.String() })) }),
@@ -175,12 +168,10 @@ describe("permission-aware command discovery", () => {
 
 describe("the MCP tools that change things", () => {
   it("creates an app in a draft, edits it with a link to the draft, and publishes it", async () => {
-    expect(await callTool(MAYA, "create_app", { app: "ideas", title: "Ideas" })).toMatchObject(
+    expect(await write("app.create", { app: "ideas", title: "Ideas" })).toMatchObject(
       result({ id: "ideas", version: 1, published: false, url: `${PUBLIC_URL}/apps/ideas` }),
     );
-    expect(
-      await callTool(MAYA, "edit_app", { app: "ideas", version: 1, ops: [ROW] }),
-    ).toMatchObject(
+    expect(await write("app.edit", { app: "ideas", version: 1, ops: [ROW] })).toMatchObject(
       result({
         id: "ideas",
         version: 2,
@@ -189,7 +180,7 @@ describe("the MCP tools that change things", () => {
         changed: ["note"],
       }),
     );
-    const published = await callTool(MAYA, "publish_app", { app: "ideas" });
+    const published = await write("app.publish", { app: "ideas" });
     // No Cube listens here, so the publish gets as far as checking the app against Cube.
     expect(published).toMatchObject(toolError("upstream: Can't reach Cube at http://127.0.0.1:1."));
   });
@@ -209,12 +200,34 @@ describe("the MCP tools that change things", () => {
     );
   });
 
+  it("takes one command or a script, and says when code runs aren't set up", async () => {
+    const either = toolError(
+      "invalid_input: Pass a command name and its input, or code, not both.",
+    );
+    for (const name of ["run_read_command", "run_write_command"]) {
+      expect(await callTool(MAYA, name, {})).toMatchObject(either);
+      expect(await callTool(MAYA, name, { command: "app.list", code: "pass" })).toMatchObject(
+        either,
+      );
+      const run = await callTool(MAYA, name, { code: "pass" });
+      expect(run).toHaveProperty("result.isError", true);
+      expect(JSON.stringify(run)).toContain("not_set_up: Code runs");
+    }
+    expect(await callTool(READS_ONLY, "run_write_command", { code: "pass" })).toHaveProperty(
+      "result.isError",
+      true,
+    );
+  });
+
   it("changes nothing for a caller who only reads", async () => {
     const reads = toolError(
       "forbidden: This connection to Dipper only reads. Connect with an app allowed to make changes, or make the change in Dipper.",
     );
     expect(
-      await callTool(READS_ONLY, "create_app", { app: "other", title: "Other" }),
+      await callTool(READS_ONLY, "run_write_command", {
+        command: "app.create",
+        input: { app: "other", title: "Other" },
+      }),
     ).toMatchObject(reads);
     expect(
       await callTool(READS_ONLY, "run_write_command", {
@@ -231,23 +244,18 @@ describe("the MCP tools that change things", () => {
   });
 
   it("links a new and an edited draft by its path alone when Dipper has no address for its pages", async () => {
-    expect(
-      await callTool(MAYA, "create_app", { app: "notes", title: "Notes" }, noPagesPort),
-    ).toMatchObject(result({ id: "notes", version: 1, path: "/apps/notes" }));
-    const edited = await callTool(
-      MAYA,
-      "edit_app",
-      { app: "notes", version: 1, ops: [ROW] },
-      noPagesPort,
+    expect(await write("app.create", { app: "notes", title: "Notes" }, noPagesPort)).toMatchObject(
+      result({ id: "notes", version: 1, path: "/apps/notes" }),
     );
+    const edited = await write("app.edit", { app: "notes", version: 1, ops: [ROW] }, noPagesPort);
     expect(edited).toMatchObject(result({ id: "notes", version: 2, path: "/apps/notes" }));
     expect(edited).not.toHaveProperty("result.structuredContent.result.url");
   });
 
   it("publishes a draft that passes the check against Cube", async () => {
-    await callTool(MAYA, "create_app", { app: "ideas", title: "Ideas" }, cubePort);
-    await callTool(MAYA, "edit_app", { app: "ideas", version: 1, ops: [ROW] }, cubePort);
-    const published = await callTool(MAYA, "publish_app", { app: "ideas" }, cubePort);
+    await write("app.create", { app: "ideas", title: "Ideas" }, cubePort);
+    await write("app.edit", { app: "ideas", version: 1, ops: [ROW] }, cubePort);
+    const published = await write("app.publish", { app: "ideas" }, cubePort);
     expect(published).toMatchObject(result({ app: { id: "ideas", title: "Ideas" } }));
     // Published, so no draft is left.
     expect(published).not.toHaveProperty("result.structuredContent.result.app.draft");

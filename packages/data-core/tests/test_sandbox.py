@@ -122,3 +122,17 @@ def test_the_traceback_starts_at_the_script(tmp_path: Path) -> None:
     assert "runpy" not in end.error
     assert "bridge.py" not in end.error
     assert end.error.endswith("ZeroDivisionError: division by zero\n")
+
+
+def test_a_shown_query_asks_dipper_to_keep_its_own_rows(tmp_path: Path) -> None:
+    code = """
+import dipper
+
+shown = dipper.query({"measures": ["orders.count"]}, show=True)
+dipper.query({"measures": ["orders.count"]})
+print(shown[0]["orders.count"])
+"""
+    reply = {"ok": True, "result": ROWS}
+    calls, end = _run(code, [reply, reply], tmp_path)
+    assert [call.show for call in calls] == [True, None]
+    assert end.printed == "3\n"

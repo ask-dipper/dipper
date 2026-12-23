@@ -163,6 +163,7 @@ function Permissions({ choices }: { readonly choices: ConsentChoices }): ReactNo
               <li>
                 Manage events, terms and alerts, edit the brand description and start data loads.
               </li>
+              <li>Run scripts that read data and edit drafts in several steps at once.</li>
             </ul>
           </div>
         </section>
