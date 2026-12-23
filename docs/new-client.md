@@ -31,8 +31,8 @@ developer SQL on a separate synthetic development database, with expected result
 For MotherDuck, use `--warehouse motherduck --database <database>`, naming the MotherDuck
 database Pipelines loads. The pinned toolkit's contract must list the `motherduck` warehouse, as
 every version from 7.4.0 on does: `pnpm client:restart` refuses one that doesn't. In
-`pipelines.env`, set `MOTHERDUCK_DATABASE`, and `MOTHERDUCK_TOKEN_HOST_PATH` to a private file
-holding the token Pipelines writes with. In the `.env.example` copy, set `CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN` to a
+`pipelines.env`, set `MOTHERDUCK_DATABASE` and `MOTHERDUCK_TOKEN_HOST_PATH`, the file holding the
+token Pipelines writes with, as its example file describes. In the `.env.example` copy, set `CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN` to a
 [read scaling token](https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/read-scaling/),
 which can't write, never to Pipelines' own. Cube attaches every database the
 token's account can read, so each cube names its table in full, such as
