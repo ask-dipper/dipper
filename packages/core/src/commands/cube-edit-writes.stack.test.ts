@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "bun:test";
 import type { Envelope } from "../command.ts";
 import { contextFor } from "../context.ts";
-import { hashOf } from "../cubes/edit-draft.ts";
+import { hashOf } from "../drafts/text-edit.ts";
 import { planCubeEdit } from "../cubes/edit-plan.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";
 import { runInCube } from "../model/publish.ts";

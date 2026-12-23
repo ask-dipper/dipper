@@ -8,14 +8,13 @@ import { SEGMENT_FIELDS } from "../metrics/draft-fields.ts";
 import { WarehouseInput } from "../model/warehouse-input.ts";
 import { lookupsInput } from "../model/lookups.ts";
 
-/** A cube's, member's, or mart's name. */
 /** A column's name as SQL takes it with no quotes, so it is safe inside Cube's SQL. */
 const COLUMN = "^[A-Za-z_][A-Za-z0-9_]*$";
-/** A table's name with what comes before it, such as lake.marts.fct_orders. */
 /** The name of something new in queries, which its author may leave out. */
 const nameIn = (description: string) =>
   Type.Optional(Type.String({ pattern: MODEL_NAME, maxLength: 60, description }));
 const Title = Type.String({ minLength: 1, maxLength: 80, description: "The name people see." });
+/** A table's name with what comes before it, such as lake.marts.fct_orders. */
 const TABLE = "^[A-Za-z_][A-Za-z0-9_]*([.][A-Za-z_][A-Za-z0-9_]*)*$";
 
 const Groups = (what: string): ReturnType<typeof Type.Array<ReturnType<typeof Type.String>>> =>
