@@ -35,8 +35,7 @@ export interface FakeCube {
   /**
    * Replies to /load, in order: Cube's `annotation` and `data`, or a function of the query for
    * loads that run at once and arrive in either order. A query that asks for its total gets the
-   * number of rows in `data`, unless the reply sets `total`. A reply with `delayMs` waits that
-   * long before it is sent.
+   * number of rows in `data`, unless the reply sets `total`.
    */
   readonly replies: (
     Record<string, unknown> | ((query: unknown) => Record<string, unknown> | undefined)
@@ -121,19 +120,10 @@ export async function startFakeCube(options: FakeCubeOptions = {}): Promise<Fake
   };
 }
 
-/** Sends the reply as JSON, after its `delayMs` if it has one, or a 500 where there is none. */
+/** Sends the reply as JSON, or a 500 where there is none. */
 function send(response: ServerResponse, reply: object | undefined): void {
-  const { delayMs = 0, status, ...rest }: { delayMs?: unknown; status?: unknown } = reply ?? {};
-  const code = reply === undefined ? 500 : typeof status === "number" ? status : 200;
-  setTimeout(
-    () => {
-      response.writeHead(code, {
-        "content-type": "application/json",
-      });
-      response.end(JSON.stringify(reply === undefined ? { error: "No reply queued." } : rest));
-    },
-    typeof delayMs === "number" ? delayMs : 0,
-  );
+  response.writeHead(reply === undefined ? 500 : 200, { "content-type": "application/json" });
+  response.end(JSON.stringify(reply ?? { error: "No reply queued." }));
 }
 
 /** A query that asks for its total gets the reply's row count, unless the reply has its own. */
