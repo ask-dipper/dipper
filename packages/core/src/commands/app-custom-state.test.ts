@@ -171,8 +171,9 @@ describe("app.table.*", () => {
       },
     });
 
+    // li@acme.com is an editor who neither owns the app nor is an admin.
     // Stale version update returns conflict; matching version increments version and updates updatedBy.
-    const stale = await call("maya@acme.com", "app.table.update", {
+    const stale = await call("li@acme.com", "app.table.update", {
       table: "winback_notes",
       id: inserted.result.id,
       patch: { stage: "replied" },
@@ -180,7 +181,7 @@ describe("app.table.*", () => {
     });
     expect(stale).toMatchObject({ ok: false, error: { code: "conflict" } });
 
-    const updated = await call("maya@acme.com", "app.table.update", {
+    const updated = await call("li@acme.com", "app.table.update", {
       table: "winback_notes",
       id: inserted.result.id,
       patch: { stage: "replied", attempts: 2 },
@@ -191,7 +192,7 @@ describe("app.table.*", () => {
       result: {
         version: 2,
         createdBy: "omar@acme.com",
-        updatedBy: "maya@acme.com",
+        updatedBy: "li@acme.com",
         data: { stage: "replied", attempts: 2 },
       },
     });
@@ -293,7 +294,8 @@ describe("app.table.*", () => {
       record: { customer_key: "cust_scratch", note: "Draft only" },
       draft: true,
     });
-    const pub = await call("omar@acme.com", "app.publish", {});
+    // Any editor may publish a shared app, not only its owner.
+    const pub = await call("li@acme.com", "app.publish", {});
     expect(pub.ok).toBe(true);
 
     // Next draft starts with empty scratch state, while live state stayed intact.
