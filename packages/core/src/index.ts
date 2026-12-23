@@ -89,7 +89,7 @@ export {
   unreadVersion,
 } from "./commands/approvals.ts";
 export { CommandError } from "./errors.ts";
-export { sandboxFrameCsp } from "./apps/custom/bundle.ts";
+export { sandboxFrameHeaders } from "./apps/custom/bundle.ts";
 export { CustomBundleResult } from "./apps/custom/schema.ts";
 export type {
   CustomBundleInput,

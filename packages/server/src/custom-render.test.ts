@@ -25,3 +25,9 @@ it("limits custom app screenshot tokens to reads of their own app and frame", as
   const frame = await call(port, "/api/custom-apps/margins/frame?draft=1", { headers });
   expect(frame.status).toBe(403);
 });
+
+it("keeps every page's frames on Dipper's own address, so a custom app can't leave with data", async () => {
+  const { port } = await startTestServer();
+  const page = await call(port, "/apps/margins");
+  expect(page.headers["content-security-policy"]).toContain("frame-src 'self'");
+});

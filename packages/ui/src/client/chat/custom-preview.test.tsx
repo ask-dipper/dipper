@@ -18,7 +18,7 @@ const BUNDLE = {
   draft: true,
   runtime: "v1" as const,
   hash: "bfcm-hash-2",
-  nonce: "test-nonce",
+  scriptHash: "sha256-test",
   html: "<!doctype html><html><body><div id='root'>BFCM Live Sandbox</div></body></html>",
 };
 
