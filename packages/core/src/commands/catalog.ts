@@ -209,7 +209,7 @@ function offersLakeMoves(context: CatalogContext): boolean {
   );
 }
 
-const SANDBOX_COMMANDS = new Set(["code.run", "source.pipe.test", "app.python.run"]);
+const SANDBOX_COMMANDS = new Set(["code.run", "code.read", "source.pipe.test", "app.python.run"]);
 const DBT_DRAFT_COMMANDS = new Set([
   "dbt.draft",
   "dbt.edit",

@@ -105,7 +105,12 @@ const SAM = "sam@acme.com";
 const FORWARDED = { "x-forwarded-host": "wrong.example", "x-forwarded-proto": "http" };
 
 /** Remote MCP clients send a Bearer token, not a browser Origin or session. */
-async function tool(site: Started, authorization: string, name = "list_apps", args: object = {}) {
+async function tool(
+  site: Started,
+  authorization: string,
+  name = "run_read_command",
+  args: object = { command: "app.list" },
+) {
   return request(site.port, "/mcp?as=maya@acme.com", {
     headers: {
       ...FORWARDED,

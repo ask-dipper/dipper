@@ -48,6 +48,17 @@ a laptop or desktop.
 4. Try it. In a chat with Dipper switched on, ask “Use Dipper to list the apps
    I can open.” Then ask for a number from one of them.
 
+## Questions with several steps
+
+Ask for work that takes several steps in one go, such as “Compare last month’s
+sales by channel with the month before, and tell me which products drove the
+change.” Where your workspace has code runs set up, the chat app can do this in one
+script. Numbers it works out itself are analysis, not your official metrics, so
+ask how it got them if they matter.
+
+A script can change drafts if you allowed changes, but it can’t publish. Publishing
+is always a separate step that your chat app can ask you about.
+
 ## What the chat app can see and do
 
 Connecting doesn’t change your role in Dipper. The chat app can do what you can

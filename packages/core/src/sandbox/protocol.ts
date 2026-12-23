@@ -3,11 +3,17 @@
 // one reply per call; the run sends calls, then one last line saying how it went. The Python side
 // is dipper_data_core.sandbox.pipe.
 import Type, { type Static } from "typebox";
-import { Cell } from "../cube/schema.ts";
+import { Cell, QueryResult } from "../cube/schema.ts";
 import { strict } from "../strict.ts";
 
-/** A command the script calls. The command checks its own input. */
-const RunCall = Type.Object({ call: Type.String(), input: Type.Unknown() }, strict);
+/**
+ * A command the script calls. The command checks its own input. With `show`, Dipper also puts its
+ * own copy of a query's rows in the run's result, so the script can't change them.
+ */
+const RunCall = Type.Object(
+  { call: Type.String(), input: Type.Unknown(), show: Type.Optional(Type.Boolean()) },
+  strict,
+);
 
 /** The one table a run may return, shaped as a query's result. */
 const RunTable = Type.Object(
@@ -39,11 +45,24 @@ export const RunDone = Type.Object(
 );
 export type RunDone = Static<typeof RunDone>;
 
-/** What code.run returns (concept/sandbox.md#the-sandbox), labeled Analysis, never governed. */
 /** A change a script asked for that asks the person first: kept, not run, until they answer. */
 export const RunAsk = Type.Object({ command: Type.String(), input: Type.Unknown() }, strict);
 export type RunAsk = Static<typeof RunAsk>;
 
+/**
+ * One query a script showed: the rows as query.run returned them, kept by Dipper and never touched
+ * by the script, so they stay governed.
+ */
+export const ShownQuery = Type.Object(
+  { result: QueryResult, asOf: Type.Union([Type.String(), Type.Null()]) },
+  strict,
+);
+export type ShownQuery = Static<typeof ShownQuery>;
+
+/**
+ * What code.run returns (concept/sandbox.md#the-sandbox). What the script printed and answered is
+ * Analysis, never governed. Only the queries it showed are.
+ */
 export const CodeResult = Type.Object(
   {
     label: Type.Literal("Analysis"),
@@ -52,6 +71,8 @@ export const CodeResult = Type.Object(
     /** The script's answer, from dipper.answer. */
     answer: Type.Optional(Type.String()),
     table: Type.Optional(RunTable),
+    /** The queries it showed, in order. */
+    shown: Type.Optional(Type.Array(ShownQuery)),
     /** Each command the script called, in order, and whether it worked. */
     calls: Type.Array(Type.Object({ command: Type.String(), ok: Type.Boolean() }, strict)),
     /** The changes it asked for that wait for the person's answer, in the order asked. */

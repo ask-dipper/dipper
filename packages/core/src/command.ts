@@ -59,7 +59,13 @@ export type Surface =
   /** Dipper's in-app agent, running a command for the person in a conversation. */
   | { readonly name: "chat" }
   /** A script in a code run, calling a command as the person who asked (concept/sandbox.md). */
-  | { readonly name: "sandbox" };
+  | {
+      readonly name: "sandbox";
+      /** The surface that started the run. Its own limits hold for every call the script makes. */
+      readonly within?: Exclude<Surface, { readonly name: "sandbox" }>;
+      /** True for a script that only reads, such as code.read's. */
+      readonly readOnly?: true;
+    };
 
 /** The sets of commands an MCP connection can be offered (concept/external-mcp.md#profiles). */
 export type McpProfile = "analyst" | "developer";
@@ -133,7 +139,7 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   /** Compiles a custom app package into an isolated browser bundle for app.custom.bundle. */
   readonly bundleCustomApp?: CustomBundler | undefined;
   /**
-   * Starts code runs for code.run and the stats.* commands. Unset where there is no sandbox, and
+   * Starts code runs for code.run, code.read and the stats.* commands. Unset where there is no sandbox, and
    * they say so.
    */
   readonly sandbox?: Sandbox | undefined;
@@ -214,8 +220,10 @@ interface CommandSpec<I extends TSchema, O extends TSchema> {
   readonly mcp?: false | "developer";
   /** False for a command the in-app agent leaves out, such as token.create (concept/commands.md). */
   readonly agent?: false;
-  /** True for a command only the in-app agent runs, such as code.run (concept/sandbox.md). */
+  /** True for a command only the in-app agent runs, such as answer.chart. */
   readonly chatOnly?: true;
+  /** True for a command only agents run, in the chat or over MCP, such as code.run. */
+  readonly agentsOnly?: true;
   /** True for commands that discovery should offer only in a signed-in web session. */
   readonly webSession?: true;
   /** True for a command only a support account may run. */
@@ -234,7 +242,7 @@ interface CommandSpec<I extends TSchema, O extends TSchema> {
   readonly draft?: true;
   /**
    * True for a write the in-app agent runs without asking, since nothing it does would ask, such as
-   * code.run, whose runs only read (concept/sandbox.md).
+   * code.run, whose scripts read and edit drafts (concept/sandbox.md).
    */
   readonly unasked?: true;
   /**

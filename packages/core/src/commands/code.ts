@@ -1,8 +1,9 @@
-// code.run (concept/sandbox.md): runs a Python script once in a fresh sandbox. The script reads
-// through commands, as the person who asked, with their role and groups, and computes what it
-// likes over the rows. It may edit drafts. A change that would ask the person first isn't run
-// inside the run: the run lists it, and the agent asks once for all of them after the run. Its
-// answer is Analysis, never governed.
+// code.run and code.read (concept/sandbox.md): run a Python script once in a fresh sandbox. The
+// script reads through commands, as the person who asked, with their role and groups, and computes
+// what it likes over the rows. code.run's may also edit drafts. A change that would ask the person
+// first isn't run inside the run. In the chat the run lists it, and the agent asks once for all of
+// them after the run. Over MCP the call is refused, since no one could say yes to it by name.
+// What a script works out is Analysis. Rows it shows from a query stay governed.
 import Type from "typebox";
 import { asksFirst } from "../asks.ts";
 import { unreadVersion } from "./approvals.ts";
@@ -13,15 +14,16 @@ import {
   type Command,
   type Context,
   type Envelope,
-  type Surface,
 } from "../command.ts";
+import { QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
-import { converse, type Finished } from "../sandbox/converse.ts";
-import { CodeResult, type RunAsk } from "../sandbox/protocol.ts";
+import { converse, type Finished, type Talk } from "../sandbox/converse.ts";
+import { CodeResult, type RunAsk, type ShownQuery } from "../sandbox/protocol.ts";
 import type { Sandbox } from "../sandbox/sandbox.ts";
 import { strict } from "../strict.ts";
 import { offers } from "../surface.ts";
+import { Value } from "typebox/value";
 
 /** Runs a command by name with unchecked input, as every surface does. */
 type RunCommand = (name: string, input: unknown, context: Context) => Promise<Envelope>;
@@ -31,8 +33,6 @@ export interface Commands {
   readonly run: RunCommand;
   readonly find: (name: string) => Command | undefined;
 }
-
-const SANDBOX: Surface = { name: "sandbox" };
 
 /** What a script gets back for a change kept for the person's answer. */
 const ASKED =
@@ -59,14 +59,68 @@ async function kept(
   });
 }
 
-/** Runs one call a script makes: a read or a draft edit now, a change that asks kept for later. */
-function caller({ run, find }: Commands, context: Context, asks: RunAsk[]) {
-  return async (name: string, input: unknown, signal: AbortSignal): Promise<Envelope> => {
-    const as = { ...context, surface: SANDBOX, signal };
+/** The most queries one run may show, and the most rows of each: the AI model reads them all. */
+const SHOWN_QUERIES = 20;
+const SHOWN_ROWS = 200;
+
+/** Keeps Dipper's own copy of a query's rows, which the script never touches. */
+function keepShown(envelope: Envelope, shown: ShownQuery[]): Envelope {
+  if (!envelope.ok || !Value.Check(QueryResult, envelope.result)) {
+    return envelope;
+  }
+  if (shown.length === SHOWN_QUERIES) {
+    return failure(
+      "invalid_input",
+      `A script shows at most ${String(SHOWN_QUERIES)} queries. Leave show out for the rest.`,
+    );
+  }
+  const { rows, truncated } = envelope.result;
+  shown.push({
+    result: {
+      ...envelope.result,
+      rows: rows.slice(0, SHOWN_ROWS),
+      truncated: truncated || rows.length > SHOWN_ROWS,
+    },
+    asOf: envelope.asOf ?? null,
+  });
+  return envelope;
+}
+
+/** What a run keeps outside the script, for its result. */
+interface Kept {
+  readonly asks: RunAsk[];
+  readonly shown: ShownQuery[];
+}
+
+/**
+ * Runs one call a script makes: a read or a draft edit now. A change that asks is kept for later in
+ * the chat, and refused by the surface's own rules anywhere else.
+ */
+function caller(
+  { run, find }: Commands,
+  context: Context,
+  readOnly: boolean,
+  { asks, shown }: Kept,
+): Talk["call"] {
+  const within = context.surface;
+  // Neither command is offered inside a run, so a run never starts another.
+  if (within.name === "sandbox") {
+    throw new CommandError("forbidden", "A script can't start another code run.");
+  }
+  const surface = { name: "sandbox", within, ...(readOnly ? { readOnly } : {}) } as const;
+  return async (name, input, { signal, show }) => {
+    const as = { ...context, surface, signal };
     const command = find(name);
-    return command !== undefined && offers(SANDBOX, command) && asksFirst(command, input)
-      ? kept(command, input, as, asks)
-      : run(name, input, as);
+    if (
+      within.name === "chat" &&
+      command !== undefined &&
+      offers(surface, command) &&
+      asksFirst(command, input)
+    ) {
+      return kept(command, input, as, asks);
+    }
+    const envelope = await run(name, input, as);
+    return show && name === "query.run" ? keepShown(envelope, shown) : envelope;
   };
 }
 
@@ -80,14 +134,17 @@ function sandboxOf(context: Context): Sandbox {
   return context.sandbox;
 }
 
-function resultOf({ done, calls, ms }: Finished, asks: readonly RunAsk[]): CodeResult {
+function resultOf({ done, calls, ms }: Finished, { asks, shown }: Kept): CodeResult {
   if (done.error !== undefined) {
     const printed = done.printed.slice(-PRINTED_IN_ERROR);
     const before = printed === "" ? "" : `\nIt printed, before that:\n${printed}`;
     const none = asks.length === 0 ? "" : "\nNone of the changes it asked for were run.";
+    const worked = calls.filter(({ ok }) => ok).map(({ command }) => command);
+    // Draft edits stay, so the next script has to know which were made.
+    const ran = worked.length === 0 ? "" : `\nCalls that worked before that: ${worked.join(", ")}.`;
     throw new CommandError(
       "invalid_input",
-      `The script stopped with an error:\n${done.error}${before}${none}`,
+      `The script stopped with an error:\n${done.error}${before}${ran}${none}`,
     );
   }
   const { printed, answer, table } = done;
@@ -96,42 +153,74 @@ function resultOf({ done, calls, ms }: Finished, asks: readonly RunAsk[]): CodeR
     printed,
     ...(answer === undefined ? {} : { answer }),
     ...(table === undefined ? {} : { table }),
+    ...(shown.length === 0 ? {} : { shown }),
     calls: [...calls],
     ...(asks.length === 0 ? {} : { asks: [...asks] }),
     ms,
   };
 }
 
-/** code.run, which runs each command a script calls through `run`, on the sandbox surface. */
-export function codeRun(commands: Commands): Command {
-  return defineCommand({
-    name: "code.run",
-    description:
-      "Runs a Python script once in a sandbox with no network, and returns what it printed and its answer, labeled Analysis. `import dipper`: dipper.query(cube_query) returns query.run's rows as a list of dicts, dipper.call(command, input) runs a read or draft-edit command as you, and dipper.answer(text, table=rows_or_dataframe) sets the answer. pandas, NumPy, SciPy, statsmodels, scikit-learn, and DuckDB are installed. A change that asks the person first, such as a publish, isn't run in the script: the call returns {asked: true}, and the result lists it under asks. Read each set's rules first. Multiple changes must qualify for ask_together or the list is refused. Use web.read outside scripts. Limits: 60 seconds, 100 command calls, 10 MB of results in, and 1 MB out.",
-    input: Type.Object(
-      { code: Type.String({ minLength: 1, maxLength: 100_000, description: "Python source." }) },
-      strict,
-    ),
-    output: CodeResult,
-    // A run never replays: one interrupted is reported as possibly done. It asks nobody, since a
-    // run only reads and edits drafts, and lists what would ask.
-    effects: "write",
-    unasked: true,
-    role: "viewer",
-    mcp: false,
-    chatOnly: true,
-    run: async ({ code }, context) => {
-      const asks: RunAsk[] = [];
-      const finished = await converse(sandboxOf(context), {
-        code,
-        signal: context.signal,
-        call: caller(commands, context, asks),
-      });
-      const result = resultOf(finished, asks);
-      if (result.asks !== undefined) {
-        context.onCodeAsks?.(result.asks);
-      }
-      return { result };
-    },
+const CodeInput = Type.Object(
+  { code: Type.String({ minLength: 1, maxLength: 100_000, description: "Python source." }) },
+  strict,
+);
+
+/** What every script may use, however it was started. */
+const MODULE =
+  "`import dipper`: dipper.query(cube_query) returns query.run's rows as a list of dicts, dipper.call(command, input) runs any other command as you and returns its result, and dipper.answer(text, table=rows_or_dataframe) sets the answer. dipper.query(cube_query, show=True) also puts the rows in the result under shown, unchanged and governed: use it for numbers you'll quote. Everything else is Analysis. A failed command raises dipper.CommandFailedError. pandas, NumPy, SciPy, statsmodels, scikit-learn, and DuckDB are installed.";
+const RUN_LIMITS =
+  "Limits: 60 seconds, 100 command calls, 10 MB of results in, 1 MB out, and 20 queries shown of 200 rows each.";
+
+async function runScript(
+  commands: Commands,
+  code: string,
+  context: Context,
+  readOnly: boolean,
+): Promise<CodeResult> {
+  const keep: Kept = { asks: [], shown: [] };
+  const finished = await converse(sandboxOf(context), {
+    code,
+    signal: context.signal,
+    call: caller(commands, context, readOnly, keep),
   });
+  return resultOf(finished, keep);
+}
+
+/** The commands that run scripts, which run each command a script calls through `run`. */
+export function codeCommands(commands: Commands): Command[] {
+  return [
+    defineCommand({
+      name: "code.run",
+      description: `Runs a Python script once in a sandbox with no network, which may chain any reads and draft edits, and returns what it printed and its answer. ${MODULE} A change that asks the person first, such as a publish, doesn't run in a script. In Dipper's chat the call returns {asked: true} and the result lists it under asks, and every change listed must qualify for ask_together or the list is refused. Elsewhere the call fails: make that change with a call of its own. Read each set's rules first. Use web.read outside scripts. ${RUN_LIMITS}`,
+      input: CodeInput,
+      output: CodeResult,
+      // A run never replays: one interrupted is reported as possibly done. It asks nobody, since a
+      // run only reads and edits drafts, and lists what would ask.
+      effects: "write",
+      unasked: true,
+      role: "viewer",
+      agentsOnly: true,
+      run: async ({ code }, context) => {
+        const result = await runScript(commands, code, context, false);
+        if (result.asks !== undefined) {
+          context.onCodeAsks?.(result.asks);
+        }
+        return { result };
+      },
+    }),
+    defineCommand({
+      name: "code.read",
+      description: `Runs a Python script once in a sandbox with no network, which may chain any reads and changes nothing, and returns what it printed and its answer. ${MODULE} ${RUN_LIMITS}`,
+      input: CodeInput,
+      output: CodeResult,
+      effects: "read",
+      role: "viewer",
+      // The chat has code.run, which reads too.
+      agent: false,
+      agentsOnly: true,
+      run: async ({ code }, context) => ({
+        result: await runScript(commands, code, context, true),
+      }),
+    }),
+  ];
 }

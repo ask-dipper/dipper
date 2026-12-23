@@ -6,7 +6,7 @@ import type { CallToolResult } from "@modelcontextprotocol/server";
 import { Value } from "typebox/value";
 
 /** A successful tool result that carries this content. */
-export function structured(content: Record<string, unknown>): CallToolResult {
+function structured(content: Record<string, unknown>): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(content) }], structuredContent: content };
 }
 
