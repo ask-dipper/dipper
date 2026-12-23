@@ -5,11 +5,9 @@ import { memo, useMemo, type ReactNode } from "react";
 import { ComponentView } from "../components/kinds/component.tsx";
 import { tileDatasets } from "../data/use-datasets.ts";
 import { TilePageProvider, usePage, type Page } from "../page.ts";
-import { componentHeight } from "./blocks.ts";
+import { componentHeight, HEADING_TAGS } from "./blocks.ts";
 import { blockAttributes } from "./document-schema.ts";
 import { InlineProse } from "./inline-prose.tsx";
-
-const HEADING_TAGS = { 1: "h2", 2: "h2", 3: "h3" } as const;
 
 /** Renders a governed component inside a document block, subscribed only to its own datasets. */
 export const DocumentComponent = memo(function DocumentComponent({

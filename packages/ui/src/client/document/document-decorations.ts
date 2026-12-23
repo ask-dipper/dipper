@@ -4,10 +4,10 @@ import { Extension } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
 import { AllSelection, Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { findBlock, levelOf } from "./document-schema.ts";
+import { findBlock, hasWords, levelOf } from "./document-schema.ts";
 
 /** Where Ask Dipper is open, and the element its bar is drawn in. */
-export interface AskRoom {
+interface AskRoom {
   readonly blockId: string;
   readonly element: HTMLElement;
   readonly asking: boolean;
@@ -49,9 +49,12 @@ function hints(doc: Node): Decoration[] {
 function selected({ doc, selection }: EditorState): Decoration[] {
   const { $from, $to, from, to } = selection;
   const found: Decoration[] = [];
-  if (selection instanceof AllSelection || $from.index(0) !== $to.index(0)) {
+  const all = selection instanceof AllSelection && hasWords(doc);
+  if (all || (!(selection instanceof AllSelection) && $from.index(0) !== $to.index(0))) {
     doc.forEach((node, pos) => {
-      if (pos >= from - 1 && pos + node.nodeSize <= to + 1) {
+      const end = pos + node.nodeSize;
+      // A chart goes with any part of its commentary that a longer selection takes.
+      if (node.isTextblock ? pos >= from - 1 && end <= to + 1 : pos < to && end > from) {
         found.push(Decoration.node(pos, pos + node.nodeSize, { class: "doc-selected" }));
       }
     });

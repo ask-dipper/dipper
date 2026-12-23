@@ -2,7 +2,7 @@
 import type { DocumentFocus } from "@dipper/agent/browser";
 import type { App, AppOp, DocumentBlock } from "@dipper/core/browser";
 import { Dropcursor, UndoRedo } from "@tiptap/extensions";
-import { isHistoryTransaction } from "@tiptap/pm/history";
+import { isHistoryTransaction, undoNoScroll } from "@tiptap/pm/history";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { useEditor, type Editor } from "@tiptap/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -10,9 +10,10 @@ import type { SendBatch, SendOp } from "../data/app-edit.ts";
 import type { Message } from "../page-chat.ts";
 import { usePage } from "../page.ts";
 import type { BlockMenuState, DocumentEditing } from "./block-tools.tsx";
-import { nextBlockId } from "./blocks.ts";
+import { newBlockId } from "./blocks.ts";
 import { planComponentCopy } from "./copy-component.ts";
 import {
+  dropBlock,
   duplicate,
   insertBlock,
   isBlankText,
@@ -164,7 +165,6 @@ function useTiptap(blocks: readonly DocumentBlock[]): Editor {
     content,
     editorProps: {
       attributes: {
-        role: "textbox",
         "aria-multiline": "true",
         "aria-label": "Document",
         class: "doc-editor",
@@ -176,6 +176,11 @@ function useTiptap(blocks: readonly DocumentBlock[]): Editor {
     rememberBlocks(editor.state.doc, blocks);
   });
   return editor;
+}
+
+/** Gives the keyboard back to the page, which stays where it is scrolled. */
+function refocus(editor: Editor): void {
+  editor.commands.focus(null, { scrollIntoView: false });
 }
 
 /** Whether a menu below the block would run off the window, and there is room above. */
@@ -192,7 +197,7 @@ function useBlockMenu(editor: Editor) {
     (restoreFocus = false) => {
       setMenu(undefined);
       if (restoreFocus) {
-        editor.commands.focus();
+        refocus(editor);
       }
     },
     [editor],
@@ -213,10 +218,13 @@ function useBlockEdits(editor: Editor, closeMenu: () => void) {
   const run = (change: (state: EditorState) => Transaction): void => {
     closeMenu();
     editor.view.dispatch(change(editor.state));
-    editor.commands.focus();
+    refocus(editor);
   };
   return {
     undoNotice,
+    undoRemoval: () => {
+      undoNoScroll(editor.state, editor.view.dispatch);
+    },
     dismissUndoNotice: () => {
       setUndoNotice(undefined);
     },
@@ -229,6 +237,9 @@ function useBlockEdits(editor: Editor, closeMenu: () => void) {
       if (block !== undefined && "text" in block && block.text.trim() !== "") {
         setUndoNotice("Block removed");
       }
+    },
+    drop: (blockId: string, index: number) => {
+      run((state) => dropBlock(state, blockId, index));
     },
     move: (blockId: string, by: -1 | 1) => {
       run((state) => moveBlock(state, blockId, by));
@@ -266,7 +277,7 @@ function useImport(
       saveWith(plan.ops, () => {
         editor.view.dispatch(insertBlock(editor.state, after, plan.block));
       });
-      editor.commands.focus();
+      refocus(editor);
     },
   };
 }
@@ -317,7 +328,7 @@ export function useDocumentEditor(options: DocumentEditorOptions): DocumentEditi
       ...ask,
       close: () => {
         ask.close();
-        editor.commands.focus();
+        refocus(editor);
       },
     },
     pick: (blockId, action) => {
@@ -327,9 +338,9 @@ export function useDocumentEditor(options: DocumentEditorOptions): DocumentEditi
         imports.openImport(blockId);
       } else {
         menu.closeMenu();
-        const block = newBlock(action, nextBlockId(current()));
+        const block = newBlock(action, newBlockId());
         editor.view.dispatch(insertBlock(editor.state, blockId, block));
-        editor.commands.focus();
+        refocus(editor);
       }
     },
     askAbout: (blockId) => {

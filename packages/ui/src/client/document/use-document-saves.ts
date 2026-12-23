@@ -3,7 +3,7 @@
 import type { AppOp, DocumentBlock } from "@dipper/core/browser";
 import type { Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useLayoutEffect, useState } from "react";
 import { Value } from "typebox/value";
 import type { SendBatch, SendOp } from "../data/app-edit.ts";
 import { diffBlockOps } from "./block-history.ts";
@@ -91,7 +91,10 @@ export interface DocumentSaves {
   readonly saveWith: (ops: readonly AppOp[], change: () => void) => void;
 }
 
-/** Never splits one change into several saves for a caller that takes one op at a time. */
+/**
+ * Sends one change as one save. When words are refused, each block's goes on its own, so one block
+ * the server can't take doesn't hold back the others.
+ */
 async function send(
   ops: readonly AppOp[],
   edit: SendOp | undefined,
@@ -99,9 +102,29 @@ async function send(
 ): Promise<unknown> {
   const [first, ...others] = ops;
   if (editBatch !== undefined) {
-    return editBatch(ops);
+    const saved = await editBatch(ops);
+    return saved === false && ops.length > 1 && ops.every(savesWords)
+      ? sendEach(ops, editBatch)
+      : saved;
   }
   return edit !== undefined && first !== undefined && others.length === 0 ? edit(first) : false;
+}
+
+async function sendEach([op, ...rest]: readonly AppOp[], editBatch: SendBatch): Promise<boolean> {
+  if (op === undefined) {
+    return true;
+  }
+  const saved = await editBatch([op]);
+  return (await sendEach(rest, editBatch)) && saved !== false;
+}
+
+/** Forgets the steps to undo, which would put blocks back as they were before others' changes. */
+function clearHistory(editor: Editor): void {
+  const { plugins } = editor.state;
+  const { plugins: others } = editor.unregisterPlugin("history") ?? editor.state;
+  for (const history of plugins.filter((plugin) => !others.includes(plugin))) {
+    editor.registerPlugin(history);
+  }
 }
 
 type Shown = Pick<DocumentSaves, "blocks" | "saving">;
@@ -114,7 +137,7 @@ class SaveQueue {
   private sent: readonly DocumentBlock[];
   /** The server's blocks last shown. Left out after a refusal, so they are shown again. */
   private seen: readonly DocumentBlock[] | undefined;
-  /** The blocks a refused edit left on screen, whose words go too unless typed since. */
+  /** The server's blocks, with those a refused edit changed, whose words go unless typed since. */
   private refused: readonly DocumentBlock[] | undefined;
   private inFlight = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -141,6 +164,7 @@ class SaveQueue {
     // The server writes a block's fields in its own order, which is no change.
     if (!Value.Equal(next, mine)) {
       editor.view.dispatch(showBlocks(editor.state, next).setMeta(FROM_SERVER, true));
+      clearHistory(editor);
       onOutside();
     }
     // Only once they are shown, so blocks that never were can't be saved over.
@@ -150,15 +174,19 @@ class SaveQueue {
     this.show({ blocks: next, saving: false });
   };
 
-  private settle(ops: readonly AppOp[], saved: boolean, mine: readonly DocumentBlock[]): void {
+  private settle(ops: readonly AppOp[], saved: boolean, changed: readonly DocumentBlock[]): void {
     this.inFlight = Math.max(0, this.inFlight - 1);
     if (!saved) {
       // Words whose save failed stay on screen, as nothing else holds them, and the next save
-      // sends them again. Any other refused edit goes back to what is saved.
+      // sends them again. Any other refused edit goes back to what is saved, and takes along the
+      // words it moved from a block it removed, or that need its other ops.
       this.sent = this.options.serverBlocks;
       if (!ops.every(savesWords)) {
         this.seen = undefined;
-        this.refused = ops[0]?.op.startsWith("document.") === true ? undefined : mine;
+        const whole = ops.some(
+          ({ op }) => op === "document.block.remove" || !op.startsWith("document."),
+        );
+        this.refused = [...(this.refused ?? this.sent), ...(whole ? changed : [])];
       }
     }
     this.show({ blocks: blocksOf(this.options.editor.state.doc), saving: this.inFlight > 0 });
@@ -173,15 +201,17 @@ class SaveQueue {
     if (ops.length === 0 || (edit === undefined && editBatch === undefined)) {
       return;
     }
+    const before = new Map(this.sent.map((block) => [block.id, block]));
+    const changed = mine.filter((block) => !Value.Equal(block, before.get(block.id)));
     this.sent = mine;
     this.inFlight += 1;
     this.show({ blocks: mine, saving: true });
     void send(ops, edit, editBatch).then(
       (saved) => {
-        this.settle(ops, saved !== false, mine);
+        this.settle(ops, saved !== false, changed);
       },
       () => {
-        this.settle(ops, false, mine);
+        this.settle(ops, false, changed);
       },
     );
   };
@@ -216,7 +246,8 @@ export function useDocumentSaves(options: SavesOptions): DocumentSaves {
     queueMicrotask(queue.showServer);
   }, [serverBlocks, shown, queue]);
 
-  useEffect(() => {
+  // A layout effect, as its cleanup saves while the draft it saves to is still open.
+  useLayoutEffect(() => {
     editor.on("update", queue.onUpdate);
     editor.on("blur", queue.saveNow);
     return () => {

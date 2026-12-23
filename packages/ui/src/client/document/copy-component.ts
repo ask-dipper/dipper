@@ -18,7 +18,7 @@ import {
   type Component,
   type DocumentBlock,
 } from "@dipper/core/browser";
-import { nextBlockId } from "./blocks.ts";
+import { newBlockId } from "./blocks.ts";
 
 type Dataset = NonNullable<App["datasets"]>[string];
 type CubeDataset = Exclude<Dataset, { readonly source: "derived" }>;
@@ -361,7 +361,7 @@ export function planComponentCopy(req: CopyComponentRequest): CopyComponentPlan 
     datasets.renames,
   );
   const block: Extract<DocumentBlock, { type: "component" }> = {
-    id: nextBlockId(req.targetBlocks),
+    id: newBlockId(),
     type: "component",
     component: copiedComponent,
   };

@@ -3,7 +3,14 @@
 import { EditorContent, useEditorState, type Editor } from "@tiptap/react";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { BoldIcon, CodeIcon, ItalicIcon, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { usePage } from "../page.ts";
 import { AskBar, AskPendingBar } from "./ask-bar.tsx";
@@ -125,12 +132,20 @@ function PickMetric({ editing: { editor, saveWith }, at, open }: MetricPopoverPr
       }}
       onClose={(restoreFocus) => {
         open(undefined);
+        leaveChip(editor);
         if (restoreFocus) {
           editor.commands.focus();
         }
       }}
     />
   );
+}
+
+/** Puts the caret after a live metric whose menu closed, so typing doesn't replace it. */
+function leaveChip({ state, commands }: Editor): void {
+  if (state.selection instanceof NodeSelection) {
+    commands.setTextSelection(state.selection.to);
+  }
 }
 
 function ChipMenu({ editing: { editor, saveWith }, at, open }: MetricPopoverProps): ReactNode {
@@ -154,6 +169,7 @@ function ChipMenu({ editing: { editor, saveWith }, at, open }: MetricPopoverProp
       }}
       onClose={() => {
         open(undefined);
+        leaveChip(editor);
       }}
     />
   );
@@ -161,10 +177,15 @@ function ChipMenu({ editing: { editor, saveWith }, at, open }: MetricPopoverProp
 
 /** The Ask Dipper bar, or the note that a question was sent, in the page under its block. */
 function AskUnderBlock({ editing: { editor, ask } }: Pick<BlockToolsProps, "editing">): ReactNode {
-  const [element] = useState(() => document.createElement("div"));
+  const [element] = useState(() => {
+    const room = document.createElement("div");
+    room.className = "doc-ask-room";
+    return room;
+  });
   const blockId = ask.target?.blockId ?? ask.pending?.blockId;
   const asking = ask.target !== undefined;
-  useEffect(() => {
+  // A layout effect, so the bar is in the page by the time it takes the focus.
+  useLayoutEffect(() => {
     const room = blockId === undefined ? null : { blockId, element, asking };
     editor.view.dispatch(editor.state.tr.setMeta(ASK_ROOM, room));
   }, [editor, element, blockId, asking]);
@@ -220,6 +241,8 @@ export function DocumentEditor(props: BlockToolsProps): ReactNode {
   const { editing } = props;
   const { editor } = editing;
   const [popover, setPopover] = useState<Popover>();
+  /** The block under the pointer or with the focus. It stays so on the way to its handles. */
+  const [near, setNear] = useState<string>();
   const command = useCommands(editing, setPopover);
 
   const openChip = (target: EventTarget): boolean => {
@@ -228,6 +251,13 @@ export function DocumentEditor(props: BlockToolsProps): ReactNode {
       setPopover({ kind: "chip", at });
     }
     return at !== undefined;
+  };
+  const comeNear = ({ target }: { readonly target: EventTarget }): void => {
+    const row = target instanceof Element ? target.closest("[data-block]") : null;
+    const id = row?.getAttribute("data-block");
+    if (typeof id === "string" || target === editor.view.dom) {
+      setNear(id ?? undefined);
+    }
   };
   const onKey = (event: KeyboardEvent): boolean => {
     if (event.target !== editor.view.dom) {
@@ -239,6 +269,11 @@ export function DocumentEditor(props: BlockToolsProps): ReactNode {
   return (
     <div
       className="doc-notebook relative"
+      onMouseOver={comeNear}
+      onFocus={comeNear}
+      onMouseLeave={() => {
+        setNear(undefined);
+      }}
       onClick={(event) => {
         openChip(event.target);
       }}
@@ -250,7 +285,7 @@ export function DocumentEditor(props: BlockToolsProps): ReactNode {
       }}
     >
       {/* Before the page, so Shift+Tab goes from the words to the handles of their block. */}
-      <BlockTools {...props} />
+      <BlockTools {...props} near={near} />
       <EditorContent editor={editor} />
       <AskUnderBlock {...props} />
       <FormatBar editor={editor} />

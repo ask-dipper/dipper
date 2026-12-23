@@ -15,6 +15,7 @@ import {
   type,
 } from "../../../test/client/document-page.ts";
 import { AppView } from "../app-view/app-view.tsx";
+import { moveBlock } from "./document-edits.ts";
 
 interface Save {
   readonly ops: readonly AppOp[];
@@ -46,9 +47,10 @@ function open(start: readonly DocumentBlock[]) {
       />
     );
   };
-  const { rerender } = render(view(start));
+  const { rerender, unmount } = render(view(start));
   return {
     saves,
+    close: unmount,
     /** Shows the server's blocks, as a save or a read of the draft brings them. */
     serve: async (blocks: readonly DocumentBlock[]) => {
       await act(async () => {
@@ -103,14 +105,13 @@ describe("typing in a document while the server answers", () => {
     expect(saves.map((save) => save.ops)).toEqual([[setText("b1", "Mine, longer")]]);
   });
 
-  it("undoes the person's own typing after someone's change, and never that change", async () => {
+  it("has nothing to undo once someone's change is shown", async () => {
     const { serve } = open([text("b1", "Mine"), text("b2", "Theirs")]);
     caretIn("b1");
     type(", longer");
     await serve([text("b1", "Mine"), text("b2", "Theirs, changed"), text("b3", "Added")]);
     press("z", { ctrlKey: true });
-    press("z", { ctrlKey: true });
-    expect(lines()).toEqual(["text: Mine", "text: Theirs, changed", "text: Added"]);
+    expect(lines()).toEqual(["text: Mine, longer", "text: Theirs, changed", "text: Added"]);
   });
 
   it("lets typing win over someone's change to the same block, and shows it otherwise", async () => {
@@ -226,5 +227,73 @@ describe("typing in a document while the server answers", () => {
     press("b", { ctrlKey: true });
     leave();
     expect(saves[0]?.ops).toEqual([setText("b1", "**one** two")]);
+  });
+
+  it("puts a joined block back once when the server refuses the join", async () => {
+    const { answer } = open([text("a", "One"), text("b", "Two")]);
+    caretIn("b", 0);
+    press("Backspace");
+    act(() => {
+      page().commands.joinBackward();
+    });
+    expect(lines()).toEqual(["text: OneTwo"]);
+    await answer(false);
+    expect(lines()).toEqual(["text: One", "text: Two"]);
+  });
+
+  it("keeps both blocks when two people add one at once", async () => {
+    const { serve, saves } = open([text("a", "One")]);
+    caretIn("a");
+    press("Enter");
+    type("Mine");
+    const [op] = saves[0]?.ops ?? [];
+    const id = op?.op === "document.block.add" ? op.block.id : "";
+    expect(id).not.toBe("b2");
+    await act(async () => {
+      saves[0]?.settle(true);
+      await Promise.resolve();
+    });
+    await serve([text("a", "One"), text(id, ""), text("b2", "Theirs")]);
+    expect(lines()).toEqual(["text: One", "text: Mine", "text: Theirs"]);
+  });
+
+  it("saves the other words when the server refuses one block's", async () => {
+    const { saves } = open([text("a", "One"), text("b", "Two")]);
+    caretIn("a");
+    type("!");
+    caretIn("b");
+    type("?");
+    leave();
+    expect(saves[0]?.ops).toHaveLength(2);
+    for (const saved of [false, false, true]) {
+      await act(async () => {
+        saves.at(-1)?.settle(saved);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+    expect(saves.slice(1).map((save) => save.ops)).toEqual([
+      [setText("a", "One!")],
+      [setText("b", "Two?")],
+    ]);
+    expect(lines()).toEqual(["text: One!", "text: Two?"]);
+  });
+
+  it("never undoes someone's later change to a block that was moved", async () => {
+    const { serve, answer } = open([text("a", "One"), text("b", "Two")]);
+    act(() => {
+      page().view.dispatch(moveBlock(page().state, "a", 1));
+    });
+    await serve([text("b", "Two"), text("a", "One, by them")]);
+    await answer(true);
+    press("z", { ctrlKey: true });
+    expect(lines()).toEqual(["text: Two", "text: One, by them"]);
+  });
+
+  it("saves words typed just before the page closes", () => {
+    const { saves, close } = open([text("a", "One")]);
+    caretIn("a");
+    type(" more");
+    close();
+    expect(saves.map((save) => save.ops)).toEqual([[setText("a", "One more")]]);
   });
 });

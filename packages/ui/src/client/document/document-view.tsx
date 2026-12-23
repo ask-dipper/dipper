@@ -28,6 +28,7 @@ import { SharedScalesProvider } from "../components/shared-scales.tsx";
 import { EditProvider, type SendBatch, type SendOp } from "../data/app-edit.ts";
 import { usePage } from "../page.ts";
 import { usePageChat } from "../page-chat.ts";
+import { isTyping } from "../navigation/typing.ts";
 import { historyShortcut } from "./block-history.ts";
 import { numberedIndexAt, outlineOf, sectionsOf, type OutlineEntry } from "./blocks.ts";
 import { ReaderBlock } from "./block-body.tsx";
@@ -113,24 +114,6 @@ function useDismissMenu(
   }, [openBlockId, close]);
 }
 
-function isEditableField(target: EventTarget | null): boolean {
-  if (
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement
-  ) {
-    return true;
-  }
-  return false;
-}
-
-/** Whether the person is typing in a field or on the page itself, and not on one of its buttons. */
-function isWriting(target: EventTarget | null): boolean {
-  return (
-    isEditableField(target) || (target instanceof Element && target.matches('[role="textbox"]'))
-  );
-}
-
 /** Undo and redo act on the page from anywhere on it but a field, before the draft's own undo. */
 function useDocumentHistoryKeys(notebook: boolean, editor: Editor): void {
   useLayoutEffect(() => {
@@ -138,7 +121,7 @@ function useDocumentHistoryKeys(notebook: boolean, editor: Editor): void {
       return undefined;
     }
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (isEditableField(event.target)) {
+      if (isTyping(event.target) && event.target !== editor.view.dom) {
         return;
       }
       const action = historyShortcut(event);
@@ -170,7 +153,7 @@ function usePresentKeys(
       return undefined;
     }
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (isWriting(event.target) || hasOpenOverlay()) {
+      if (isTyping(event.target) || hasOpenOverlay()) {
         return;
       }
       if (event.key === "ArrowRight" || event.key === "PageDown") {
@@ -411,7 +394,7 @@ function NotebookPage(props: BlockToolsProps): ReactNode {
         <UndoNoticeBar
           message={editing.undoNotice}
           onUndo={() => {
-            editor.commands.undo();
+            editing.undoRemoval();
           }}
           onDismiss={editing.dismissUndoNotice}
         />

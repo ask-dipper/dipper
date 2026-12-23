@@ -1,8 +1,14 @@
 // Every change to an open document, as an editor transaction. The editor keeps the undo history,
 // and use-document-saves.ts sends what a transaction changed.
-import type { DocumentBlock } from "@dipper/core/browser";
+import { MAX_DOCUMENT_BLOCKS, type DocumentBlock } from "@dipper/core/browser";
 import { Fragment, Slice, type Node, type Schema } from "@tiptap/pm/model";
-import { Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import {
+  NodeSelection,
+  Selection,
+  TextSelection,
+  type EditorState,
+  type Transaction,
+} from "@tiptap/pm/state";
 import { Value } from "typebox/value";
 import {
   blockNode,
@@ -10,26 +16,36 @@ import {
   blockOf,
   blocksOf,
   findBlock,
+  wordNodes,
   idOf,
   rememberBlocks,
 } from "./document-schema.ts";
-import { duplicateBlock, nextBlockId } from "./blocks.ts";
+import { duplicateBlock, newBlockId } from "./blocks.ts";
 
-/** Puts the caret in the block at `pos`, or in the nearest words after it. */
+/** Puts the caret in the block at `pos`. A chart or divider without words is selected whole. */
 function caretIn(tr: Transaction, pos: number, atEnd = false): Transaction {
   const node = tr.doc.nodeAt(pos);
+  const words = node !== null && (node.isTextblock || node.childCount > 0);
   const inside = atEnd && node !== null ? pos + node.nodeSize - 1 : pos + 1;
-  const at = tr.doc.resolve(Math.min(inside, tr.doc.content.size));
-  return tr.setSelection(Selection.near(at, atEnd ? -1 : 1)).scrollIntoView();
+  return tr
+    .setSelection(
+      words
+        ? Selection.near(tr.doc.resolve(inside), atEnd ? -1 : 1)
+        : NodeSelection.create(tr.doc, pos),
+    )
+    .scrollIntoView();
 }
 
-const blank = (schema: Schema, id: string) => blockNode(schema, { id, type: "text", text: "" });
+const blank = (schema: Schema) => blockNode(schema, { id: newBlockId(), type: "text", text: "" });
 
 /** Whether a block is an empty paragraph, which a block picked for it replaces. */
 export const isBlankText = (block: DocumentBlock | undefined): boolean =>
   block?.type === "text" && block.text.trim() === "";
 
-/** Puts a block below the named one, or in its place when that one is a blank paragraph. */
+/**
+ * Puts a block below the named one, or in its place when that one is a blank paragraph. A divider
+ * comes with a paragraph to go on in.
+ */
 export function insertBlock(state: EditorState, after: string, block: DocumentBlock): Transaction {
   const { tr, schema } = state;
   const at = findBlock(state.doc, after);
@@ -38,7 +54,10 @@ export function insertBlock(state: EditorState, after: string, block: DocumentBl
   }
   const end = at.pos + at.node.nodeSize;
   const pos = isBlankText(blockOf(at.node)) ? at.pos : end;
-  return caretIn(tr.replaceWith(pos, end, blockNode(schema, block)), pos);
+  const node = blockNode(schema, block);
+  return block.type === "divider"
+    ? caretIn(tr.replaceWith(pos, end, [node, blank(schema)]), pos + node.nodeSize)
+    : caretIn(tr.replaceWith(pos, end, node), pos);
 }
 
 export function duplicate(state: EditorState, id: string): Transaction {
@@ -61,22 +80,30 @@ export function removeBlock(state: EditorState, id: string): Transaction {
   }
   const end = at.pos + at.node.nodeSize;
   if (doc.childCount === 1) {
-    return caretIn(tr.replaceWith(at.pos, end, blank(schema, nextBlockId(blocksOf(doc)))), 0);
+    return caretIn(tr.replaceWith(at.pos, end, blank(schema)), 0);
   }
   tr.delete(at.pos, end);
-  const near = Selection.near(tr.doc.resolve(at.pos), at.index === 0 ? 1 : -1);
-  return tr.setSelection(near).scrollIntoView();
+  const $gap = tr.doc.resolve(at.pos);
+  const words = Selection.findFrom($gap, -1, true) ?? Selection.findFrom($gap, 1, true);
+  return tr.setSelection(words ?? Selection.near($gap)).scrollIntoView();
+}
+
+/** Moves a block to before the one at `index`, or to the end when no block is there. */
+export function dropBlock(state: EditorState, id: string, index: number): Transaction {
+  const { tr, doc } = state;
+  const at = findBlock(doc, id);
+  if (at === undefined || index === at.index || index === at.index + 1) {
+    return tr;
+  }
+  const place = doc.resolve(0).posAtIndex(index);
+  tr.delete(at.pos, at.pos + at.node.nodeSize);
+  const to = tr.mapping.map(place);
+  return caretIn(tr.insert(to, at.node), to, true);
 }
 
 export function moveBlock(state: EditorState, id: string, by: -1 | 1): Transaction {
-  const { tr, doc } = state;
-  const at = findBlock(doc, id);
-  const neighbor = at === undefined ? null : doc.maybeChild(at.index + by);
-  if (at === undefined || neighbor === null) {
-    return tr;
-  }
-  const to = by === 1 ? at.pos + neighbor.nodeSize : at.pos - neighbor.nodeSize;
-  return caretIn(tr.delete(at.pos, at.pos + at.node.nodeSize).insert(to, at.node), to, true);
+  const index = (findBlock(state.doc, id)?.index ?? 0) + (by === 1 ? 2 : -1);
+  return index < 0 || index > state.doc.childCount ? state.tr : dropBlock(state, id, index);
 }
 
 /** Opens an empty commentary beside a component, or takes away the one it has. */
@@ -139,20 +166,61 @@ export function unwrapLine(state: EditorState): Transaction | undefined {
     : undefined;
 }
 
-/** Pasted plain text, a block for each line. In a list each line is an item. */
-export function pasteText(state: EditorState, text: string): Transaction {
-  const { schema, selection, tr } = state;
-  const lines = text
-    .replaceAll(/\r\n?/g, "\n")
-    .split(/\n+/)
-    .filter((line) => line !== "");
-  const { parent, depth } = selection.$from;
-  const type = isList(parent.type.name) ? parent.type : schema.nodes["paragraph"];
-  if (lines.length < 2 || depth !== 1 || type === undefined) {
-    return tr.insertText(text.replaceAll(/\r\n?/g, "\n")).scrollIntoView();
+const LINE = /^(?:(#{1,3})|([-*])|(\d+[.)]))\s+(.+)$/;
+
+/** The block a line of pasted Markdown stands for. */
+function pastedBlock(line: string, plain: "text" | "bullet" | "numbered"): DocumentBlock {
+  const id = newBlockId();
+  if (/^-{3,}$/.test(line)) {
+    return { id, type: "divider" };
   }
-  const blocks = lines.map((line) => type.create(null, schema.text(line)));
-  return tr.replaceSelection(new Slice(Fragment.from(blocks), 1, 1)).scrollIntoView();
+  const [, hashes, dash, , text = line] = LINE.exec(line) ?? [];
+  if (hashes !== undefined) {
+    const level = hashes.length === 1 ? 1 : hashes.length === 2 ? 2 : 3;
+    return { id, type: "heading", level, text };
+  }
+  return { id, type: text === line ? plain : dash === undefined ? "numbered" : "bullet", text };
+}
+
+/** Pasted text in the words around it. */
+function pasteWords({ schema, selection, tr }: EditorState, text: string): Transaction {
+  const words = wordNodes(schema, text);
+  const plain = words.every((node) => node.isText && node.marks.length === 0);
+  return plain || selection.$from.parent.type.name === "heading"
+    ? tr.insertText(text).scrollIntoView()
+    : tr.replaceSelection(new Slice(Fragment.from(words), 0, 0)).scrollIntoView();
+}
+
+/** Pasted Markdown, a block for each line. In a list each plain line is an item. */
+export function pasteText(state: EditorState, pasted: string): Transaction {
+  const text = pasted.replaceAll(/\r\n?/g, "\n");
+  const lines = text.split(/\n+/).filter((line) => line !== "");
+  const at = caretBlock(state);
+  const empty = isBlankText(at && blockOf(at.node)) ? at : undefined;
+  const fits = state.doc.childCount + lines.length <= MAX_DOCUMENT_BLOCKS;
+  if (state.selection.$from.depth !== 1 || !fits || lines.length < (empty === undefined ? 2 : 1)) {
+    return pasteWords(state, text);
+  }
+  return pasteLines(state, lines, empty?.pos);
+}
+
+/** Puts lines in place of the blank paragraph at `empty`, or among the words at the caret. */
+function pasteLines(state: EditorState, lines: readonly string[], empty?: number): Transaction {
+  const { schema, selection, tr } = state;
+  const { name } = selection.$from.parent.type;
+  const plain = name === "bullet" || name === "numbered" ? name : "text";
+  const nodes = lines.map((line) => blockNode(schema, pastedBlock(line, plain)));
+  const last = nodes.at(-1);
+  if (empty !== undefined) {
+    const end = empty + Fragment.from(nodes).size;
+    tr.replaceWith(empty, selection.$from.after(), nodes);
+    return caretIn(tr, end - (last?.nodeSize ?? 0), true);
+  }
+  // The first line goes on from the words before the caret, whatever it starts with.
+  const first = blockNode(schema, { id: newBlockId(), type: plain, text: lines[0] ?? "" });
+  const openEnd = last?.isTextblock === true ? 1 : 0;
+  const slice = new Slice(Fragment.from([first, ...nodes.slice(1)]), 1, openEnd);
+  return tr.replaceSelection(slice).scrollIntoView();
 }
 
 interface Caret {
@@ -199,7 +267,7 @@ export function pasteBlocks({ tr }: EditorState, slice: Slice): Transaction {
   return tr.setSelection(Selection.near(tr.doc.resolve(end), -1)).scrollIntoView();
 }
 
-/** Replaces only the words that differ, so the rest stay what they are to undo and the caret. */
+/** Replaces only the words that differ, so the caret stays at the rest. */
 function patchBlock(tr: Transaction, pos: number, old: Node, next: Node): void {
   const from = old.content.findDiffStart(next.content);
   const to = old.content.findDiffEnd(next.content);
@@ -225,7 +293,7 @@ function placeBlock(tr: Transaction, node: Node, index: number, pos: number): vo
     const same = from !== undefined && Value.Equal(blockOf(from.node), blockOf(node));
     tr.insert(pos, same ? from.node : node);
   } else if (!Value.Equal(blockOf(old), blockOf(node))) {
-    if (old.isTextblock && node.isTextblock) {
+    if (old.isTextblock && node.isTextblock && node.type.validContent(old.content)) {
       patchBlock(tr, pos, old, node);
     } else {
       tr.replaceWith(pos, pos + old.nodeSize, node);
@@ -248,7 +316,7 @@ function dropOthers(tr: Transaction, ids: ReadonlySet<string>): void {
 
 /**
  * Shows blocks that came from the server. Blocks that did not change keep their nodes, so their
- * charts stay drawn, and the caret stays at its words. It is not a step to undo.
+ * charts stay drawn, and the caret stays at its words.
  */
 export function showBlocks(state: EditorState, blocks: readonly DocumentBlock[]): Transaction {
   const { tr, doc } = state;
@@ -266,5 +334,5 @@ export function showBlocks(state: EditorState, blocks: readonly DocumentBlock[])
     pos += tr.doc.child(index).nodeSize;
   }
   rememberBlocks(tr.doc, blocks);
-  return tr.docChanged ? putCaret(tr.setMeta("addToHistory", false), caretOf(state)) : tr;
+  return tr.docChanged ? putCaret(tr, caretOf(state)) : tr;
 }

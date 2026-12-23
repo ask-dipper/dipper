@@ -10,10 +10,12 @@ import { Mark, Node, type JSONContent } from "@tiptap/core";
 import { Document } from "@tiptap/extension-document";
 import { Text } from "@tiptap/extension-text";
 import type { Fragment, Node as DocNode, Schema } from "@tiptap/pm/model";
+import { HEADING_TAGS } from "./blocks.ts";
 
 // A bold or italic span has no space just inside its asterisks, so "2 * 3 * 4" stays as typed.
+// A bold one may hold italic ones.
 const INLINE_MARKS =
-  /(\*{3}[^*\s](?:[^*]*[^*\s])?\*{3}|\*\*[^*\s](?:[^*]*[^*\s])?\*\*|\*[^*\s](?:[^*]*[^*\s])?\*|`[^`]+`)/;
+  /(\*{3}[^*\s](?:[^*]*[^*\s])?\*{3}|\*\*(?!\s)(?:\*[^*\s](?:[^*]*[^*\s])?\*|[^*])+(?<!\s)\*\*|\*[^*\s](?:[^*]*[^*\s])?\*|`[^`]+`)/;
 
 type MarkName = "bold" | "italic" | "code";
 
@@ -25,7 +27,7 @@ const DELIMITERS: readonly (readonly [MarkName, string])[] = [
 ];
 
 function marksOpening(span: string): readonly MarkName[] {
-  if (span.startsWith("***")) {
+  if (/^\*{3}[^*]+\*{3}$/.test(span)) {
     return ["bold", "italic"];
   }
   if (span.startsWith("**")) {
@@ -46,7 +48,7 @@ function formattedText(text: string, outer: readonly MarkName[] = []): JSONConte
     }
     const opened = marksOpening(part);
     const marks = [...outer, ...opened];
-    const width = part.startsWith("***") ? 3 : part.startsWith("**") ? 2 : 1;
+    const width = opened.length === 2 ? 3 : opened[0] === "bold" ? 2 : 1;
     const inside = part.slice(width, -width);
     return opened.includes("code") ? markedText(inside, marks) : formattedText(inside, marks);
   });
@@ -109,7 +111,7 @@ function markdownOf(nodes: readonly DocNode[], depth = 0): string {
 }
 
 /** The stored Markdown of the words in a block. */
-function markdownIn(content: Fragment): string {
+export function markdownIn(content: Fragment): string {
   return markdownOf(content.content);
 }
 
@@ -173,6 +175,11 @@ export function blockNode(schema: Schema, block: DocumentBlock): DocNode {
   const node = schema.nodeFromJSON(blockContent(block));
   blockByNode.set(node, block);
   return node;
+}
+
+/** Words as the editor holds them, with their marks and live metrics. */
+export function wordNodes(schema: Schema, text: string): DocNode[] {
+  return proseContent(text).map((node) => schema.nodeFromJSON(node));
 }
 
 export function blockNodes(schema: Schema, blocks: readonly DocumentBlock[]): DocNode[] {
@@ -245,6 +252,11 @@ export function findBlock(doc: DocNode, id: string): PlacedBlock | undefined {
   return undefined;
 }
 
+/** Whether the caret has anywhere to go. A page of charts without commentary has no words. */
+export function hasWords(doc: DocNode): boolean {
+  return doc.content.content.some((node) => node.type.name !== "component" || node.childCount > 0);
+}
+
 /** The attributes the page's styles, outline, and tests find a block by, in every mode. */
 export function blockAttributes(block: DocumentBlock): Record<string, string> {
   return {
@@ -279,16 +291,15 @@ const HeadingBlock = block("heading", "text*").extend({
   marks: "",
   addAttributes: () => ({ id: { default: null }, level: { default: null } }),
   renderHTML: ({ node }) => {
-    const level = String(levelOf(node));
+    const level = levelOf(node);
     return [
       "div",
       { class: "doc-block", ...blockAttributes(blockOf(node)) },
-      [`h${level}`, { class: `doc-writing doc-heading doc-heading-${level}` }, 0],
+      [HEADING_TAGS[level], { class: `doc-writing doc-heading doc-heading-${String(level)}` }, 0],
     ];
   },
 });
 const DividerBlock = block("divider", "").extend({
-  selectable: false,
   renderHTML: ({ node }) => [
     "div",
     { class: "doc-block", ...blockAttributes(blockOf(node)) },
@@ -297,13 +308,16 @@ const DividerBlock = block("divider", "").extend({
 });
 /** A component, with its commentary in it while it has some. */
 export const ComponentBlock = block("component", "aside?").extend({
-  selectable: false,
   isolating: true,
   addAttributes: () => ({ id: { default: null }, component: { default: null } }),
 });
 const Aside = words("aside", "inline*").extend({
   isolating: true,
-  renderHTML: () => ["div", { class: "doc-writing" }, 0],
+  renderHTML: () => [
+    "div",
+    { class: "doc-writing", role: "group", "aria-label": "Component commentary" },
+    0,
+  ],
 });
 
 export const Metric = Node.create<{ readonly words: (token: string) => string }>({
@@ -317,9 +331,6 @@ export const Metric = Node.create<{ readonly words: (token: string) => string }>
   addAttributes: () => ({ token: { default: "" } }),
   renderHTML({ node }) {
     return ["span", this.options.words(metricToken(node))];
-  },
-  renderText({ node }) {
-    return this.options.words(metricToken(node));
   },
 });
 

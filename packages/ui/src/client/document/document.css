@@ -213,7 +213,7 @@
   max-width: calc(100% - 292px);
 }
 
-.dipper-doc .doc-selected {
+.dipper-doc .ProseMirror-focused .doc-selected {
   background: var(--theme-selected);
   border-radius: var(--theme-radius-chip);
   margin-inline: -8px;
@@ -226,6 +226,10 @@
 
 .dipper-doc .doc-block[data-block-type="divider"] hr {
   border-color: var(--theme-border);
+}
+
+.dipper-doc .ProseMirror-focused .doc-selected hr {
+  border-color: var(--theme-text-3);
 }
 
 .dipper-doc .doc-heading {
@@ -284,7 +288,6 @@
   min-width: 0;
 }
 
-.dipper-doc .doc-writing code,
 .dipper-doc .doc-block code {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 13px;
@@ -325,7 +328,7 @@
 
 .dipper-doc .doc-editor .doc-block[data-block-type="bullet"]::before,
 .dipper-doc .doc-editor .doc-block[data-block-type="numbered"]::before {
-  content: "•" / "";
+  content: "•" / "Bullet";
   position: absolute;
   left: 6px;
   width: 18px;
@@ -341,8 +344,23 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dipper-doc .doc-drop-line {
+.dipper-doc .doc-drop-line,
+.dipper-doc .doc-landing {
   background: var(--theme-info);
+}
+
+/* Where a dragged block lands. */
+.dipper-doc .doc-landing {
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  margin-top: -1px;
+  pointer-events: none;
+}
+
+/* Ask Dipper is as wide as the words it is under. */
+.dipper-doc .doc-block:not([data-block-type="component"]) + .doc-ask-room {
+  max-width: 68ch;
 }
 
 .dipper-doc .doc-outline button:focus-visible,

@@ -1,9 +1,9 @@
 // Tests for reading a document into the editor and back, and for showing another person's blocks.
 import type { DocumentBlock } from "@dipper/core/browser";
 import { getSchema } from "@tiptap/core";
-import { EditorState, TextSelection } from "@tiptap/pm/state";
+import { EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { describe, expect, it } from "bun:test";
-import { showBlocks } from "./document-edits.ts";
+import { dropBlock, duplicate, insertBlock, pasteText, showBlocks } from "./document-edits.ts";
 import {
   blockNodes,
   blocksOf,
@@ -40,6 +40,8 @@ describe("a document in the editor", () => {
       "plain",
       "**bold** and *italic* and `code`",
       "**bold *both* bold**",
+      "**bold *both***",
+      "***both* bold**",
       "***both***",
       "2 * 3 * 4 ** 5",
       "a_snake_case and b",
@@ -81,6 +83,7 @@ describe("showBlocks", () => {
         { id: "a", type: "heading", level: 1, text: "Alpha" } as const,
         { id: "b", type: "divider" } as const,
       ],
+      [chart("c"), chart("k")],
     ]) {
       const state = open(start);
       expect(blocksOf(state.apply(showBlocks(state, next)).doc)).toEqual(next);
@@ -98,8 +101,77 @@ describe("showBlocks", () => {
     expect(shown.selection.$head.parentOffset).toBe(state.selection.$head.parentOffset);
   });
 
+  it("turns words with bold and a metric into a heading, and back", () => {
+    const words = "**Up** {{metric:totals:sales.net_revenue}} now";
+    const heading: DocumentBlock = { id: "a", type: "heading", level: 2, text: words };
+    const state = open([text("a", words)]);
+    const shown = state.apply(showBlocks(state, [heading]));
+    expect(blocksOf(shown.doc)).toEqual([heading]);
+    expect(blocksOf(shown.apply(showBlocks(shown, [text("a", words)])).doc)).toEqual([
+      text("a", words),
+    ]);
+  });
+
   it("changes nothing when the blocks are the ones shown", () => {
     const state = open(start);
     expect(showBlocks(state, start).docChanged).toBe(false);
+  });
+});
+
+describe("editing blocks", () => {
+  const ids = (state: EditorState) => blocksOf(state.doc).map(({ id }) => id);
+
+  it("drops a block before the one at an index", () => {
+    const state = open([text("a", "A"), chart("b"), text("c", "C")]);
+    for (const [index, order] of [
+      [0, "bac"],
+      [1, "abc"],
+      [2, "abc"],
+      [3, "acb"],
+    ] as const) {
+      expect(ids(state.apply(dropBlock(state, "b", index))).join("")).toBe(order);
+    }
+  });
+
+  it("selects a copied chart that has no words, and not the words nearest it", () => {
+    const state = open([chart("a"), text("b", "Words")]);
+    const { selection } = state.apply(duplicate(state, "a"));
+    expect(selection instanceof NodeSelection && selection.from).toBe(2);
+  });
+
+  it("goes on typing below a divider picked from the menu", () => {
+    const state = open([text("a", "A"), text("b", "B")]);
+    const next = state.apply(insertBlock(state, "a", { id: "d", type: "divider" }));
+    expect(blocksOf(next.doc).map(({ type }) => type)).toEqual(["text", "divider", "text", "text"]);
+    expect(next.selection.$head.index(0)).toBe(2);
+  });
+
+  const pasted = (into: string, words: string): string[] => {
+    const state = open([text("a", into)]);
+    const end = state.apply(
+      state.tr.setSelection(TextSelection.create(state.doc, state.doc.content.size - 1)),
+    );
+    return blocksOf(end.apply(pasteText(end, words)).doc).map((block) =>
+      [block.type, "level" in block ? block.level : "", "text" in block ? block.text : ""].join(
+        " ",
+      ),
+    );
+  };
+
+  it("reads pasted Markdown as blocks", () => {
+    expect(pasted("", "# Title\n\n- one\n2. two\n---\n**bold** end")).toEqual([
+      "heading 1 Title",
+      "bullet  one",
+      "numbered  two",
+      "divider  ",
+      "text  **bold** end",
+    ]);
+    expect(pasted("", "- one")).toEqual(["bullet  one"]);
+    expect(pasted("Start ", "- one")).toEqual(["text  Start - one"]);
+    expect(pasted("Start ", "one\n# Two")).toEqual(["text  Start one", "heading 1 Two"]);
+  });
+
+  it("pastes more lines than a page may have blocks as one block", () => {
+    expect(pasted("", Array.from({ length: 300 }, () => "x").join("\n"))).toHaveLength(1);
   });
 });

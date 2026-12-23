@@ -2,7 +2,7 @@
 // and keyboard writing behavior.
 import type { DocumentFocus } from "@dipper/agent/browser";
 import type { App, AppOp, DocumentBlock, LiveApp } from "@dipper/core/browser";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "bun:test";
 import { sampleApi, WEEKLY_SALES } from "../../../stories/sample.ts";
 import { THEME } from "../../../test/client/fake-api.ts";
@@ -138,7 +138,7 @@ describe("DocumentView", () => {
     expect(edit).toHaveBeenCalledWith({
       op: "document.block.add",
       position: 1,
-      block: { id: "b7", type: "heading", level: 2, text: "" },
+      block: { id: caret()[0], type: "heading", level: 2, text: "" },
     });
 
     openTools("chart_block", "Block actions");
@@ -163,10 +163,10 @@ describe("DocumentView", () => {
     expect(lines()).toEqual(["text:"]);
 
     type("First line");
-    openTools("b2", "Insert block");
+    openTools(caret()[0], "Insert block");
     fireEvent.click(screen.getByRole("option", { name: "Text" }));
     expect(lines()).toEqual(["text: First line", "text:"]);
-    expect(hint("b3")).toBe("");
+    expect(hint(caret()[0])).toBe("");
   });
 
   it("turns Notion markdown prefixes into headings, lists, and dividers", () => {
@@ -177,7 +177,7 @@ describe("DocumentView", () => {
     caretIn("b1");
     type("# March summary");
     expect(lines()).toEqual(["heading: March summary"]);
-    expect(screen.getByRole("heading", { level: 1, name: "March summary" })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 2, name: "March summary" })).toBeDefined();
     expect(editBatch).toHaveBeenLastCalledWith([
       { op: "document.block.update", id: "b1", set: { type: "heading", level: 1 } },
     ]);
@@ -203,23 +203,82 @@ describe("DocumentView", () => {
       {
         op: "document.block.add",
         position: 1,
-        block: { id: "b2", type: "numbered", text: "" },
+        block: { id: caret()[0], type: "numbered", text: "" },
       },
     ]);
 
     // Enter on an empty item leaves the list.
+    const [added] = caret();
     press("Enter");
     expect(editBatch).toHaveBeenLastCalledWith([
-      { op: "document.block.update", id: "b2", set: { type: "text" } },
+      { op: "document.block.update", id: added, set: { type: "text" } },
     ]);
 
     // `---` becomes a divider with a fresh paragraph below, where typing goes on.
     type("---After");
     expect(lines()).toEqual(["numbered: March summary", "divider:", "text: After"]);
     expect(editBatch).toHaveBeenLastCalledWith([
-      { op: "document.block.update", id: "b2", set: { type: "divider", text: null } },
-      { op: "document.block.add", position: 2, block: { id: "b3", type: "text", text: "" } },
+      { op: "document.block.update", id: added, set: { type: "divider", text: null } },
+      { op: "document.block.add", position: 2, block: { id: caret()[0], type: "text", text: "" } },
     ]);
+  });
+
+  it("leaves what only looks like Markdown as typed", () => {
+    for (const typed of [
+      "#hashtag",
+      "#### x",
+      "2026 f",
+      "-dash",
+      "2)x",
+      "** **",
+      "**almost*",
+      "a_b_c",
+    ]) {
+      show(
+        BLANK_DOC,
+        vi.fn(async () => Promise.resolve()),
+      );
+      caretIn("b1");
+      type(typed);
+      expect(lines()).toEqual([`text: ${typed}`]);
+      expect(block("b1").querySelector("strong, em, code")).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("makes a heading of words that hold bold", () => {
+    show(
+      BLANK_DOC,
+      vi.fn(async () => Promise.resolve()),
+    );
+    caretIn("b1");
+    type("**Up** now");
+    caretIn("b1", 0);
+    type("# ");
+    expect(lines()).toEqual(["heading: **Up** now"]);
+  });
+
+  it("takes no typing on a page of charts alone, which would replace them all", () => {
+    const chart = DOC_APP.document?.blocks.find(({ type: kind }) => kind === "component");
+    const { aside: _aside, ...bare } = chart?.type === "component" ? chart : { aside: "" };
+    if (!("component" in bare)) {
+      throw new Error("The sample document has no chart");
+    }
+    show(
+      { ...DOC_APP, document: { blocks: [bare] } },
+      vi.fn(async () => Promise.resolve()),
+    );
+    expect(page().view.dom.getAttribute("contenteditable")).toBe("false");
+  });
+
+  it("shows the handles of a chart that has the keyboard's focus", () => {
+    show(
+      DOC_APP,
+      vi.fn(async () => Promise.resolve()),
+    );
+    caretIn("intro");
+    fireEvent.focus(block("chart_block").querySelector("[tabindex]") ?? block("chart_block"));
+    expect(screen.getAllByRole("button", { name: "Block actions" })).toHaveLength(2);
   });
 
   it("formats inline **bold**, *italic*, and `code` live while typing", () => {
@@ -345,7 +404,7 @@ describe("DocumentView", () => {
           {
             op: "document.block.add",
             position: 1,
-            block: { id: "b7", type: "text", text: "rose in March." },
+            block: { id: caret()[0], type: "text", text: "rose in March." },
           },
         ],
       ],
@@ -792,7 +851,7 @@ describe("DocumentView", () => {
     expect(link.getAttribute("href")).toBe("/apps/sales");
     reader.unmount();
 
-    // Cmd+Z takes back what the person typed, and never what the agent added.
+    // Once the agent has changed the page, Cmd+Z takes back nothing from before that.
     const { rerender } = render(
       <AppView
         app={BLANK_DOC}
@@ -837,6 +896,6 @@ describe("DocumentView", () => {
       expect(lines()).toEqual(["text: Local note", "text: Added by Dipper"]);
     });
     fireEvent.keyDown(window, { key: "z", metaKey: true });
-    expect(lines()).toEqual(["text:", "text: Added by Dipper"]);
+    expect(lines()).toEqual(["text: Local note", "text: Added by Dipper"]);
   });
 });

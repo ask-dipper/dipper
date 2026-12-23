@@ -2,13 +2,21 @@
 // Backspace, select all, bold, italic, and code, and plain-text paste.
 import { Extension, InputRule, type Editor } from "@tiptap/core";
 import { Slice, type Node } from "@tiptap/pm/model";
-import { Plugin, TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
 import { blocksToMarkdown, duplicateBlock } from "./blocks.ts";
 import { pasteBlocks, pasteText, splitLine, unwrapLine } from "./document-edits.ts";
-import { blockNode, blockOf, blocksOf, idOf, metricToken } from "./document-schema.ts";
+import {
+  blockNode,
+  blockOf,
+  blocksOf,
+  hasWords,
+  idOf,
+  markdownIn,
+  metricToken,
+} from "./document-schema.ts";
 
 /** How a live metric reads now, by its token. */
-export type MetricWords = (token: string) => string;
+type MetricWords = (token: string) => string;
 
 /** What a finished Markdown span becomes, and how many characters open and close it. */
 const INLINE_RULES: readonly (readonly [RegExp, "bold" | "italic" | "code", number])[] = [
@@ -41,16 +49,26 @@ const inlineRules = INLINE_RULES.map(
 );
 
 /** Turns a paragraph into another kind of block once its first characters say so. */
-const lineRule = (find: RegExp, type: string, level?: (mark: string) => number) =>
+const lineRule = (find: RegExp, name: string, level?: (mark: string) => number) =>
   new InputRule({
     find,
     handler: ({ state, range: { from, to }, match }) => {
+      const { schema, tr } = state;
       const $from = state.doc.resolve(from);
-      if ($from.parent.type.name !== "paragraph" || $from.depth !== 1) {
+      const type = schema.nodes[name];
+      if (type === undefined || $from.parent.type.name !== "paragraph" || $from.depth !== 1) {
         return;
       }
       const attrs = { id: idOf($from.parent), ...(level && { level: level(match[1] ?? "") }) };
-      state.tr.delete(from, to).setNodeMarkup($from.before(), state.schema.nodes[type], attrs);
+      const { content } = tr.delete(from, to).doc.resolve(from).parent;
+      if (type.validContent(content)) {
+        tr.setNodeMarkup($from.before(), type, attrs);
+      } else {
+        // A heading holds bold words and live metrics as their Markdown.
+        const heading = type.create(attrs, schema.text(markdownIn(content)));
+        tr.replaceWith($from.before(), $from.before() + content.size + 2, heading);
+        tr.setSelection(TextSelection.create(tr.doc, from));
+      }
     },
   });
 
@@ -89,12 +107,8 @@ const uniqueIds = new Plugin({
       const block = blockOf(node);
       const owner = stayed.get(block.id) ?? node;
       if (block.id === "" || owner !== node || seen.has(block.id)) {
-        // Nor the ID of a block this edit removed, which the server may refuse to remove.
-        const here = blocksOf(tr.doc).filter(({ id }) => id !== "");
-        const others = new Map(
-          [...blocksOf(before.doc), ...here].map((other) => [other.id, other]),
-        );
-        const copy = duplicateBlock(block, [...others.values()]);
+        // Nor the component ID of one this edit removed, which the server may refuse to remove.
+        const copy = duplicateBlock(block, [...blocksOf(before.doc), ...blocksOf(tr.doc)]);
         tr.setNodeMarkup(pos, undefined, blockNode(schema, copy).attrs);
         seen.add(copy.id);
       }
@@ -153,6 +167,15 @@ function clipboard(editor: Editor, words: MetricWords): Plugin {
   });
 }
 
+/** A selected chart or divider takes no typing, and a page with no words takes none at all. */
+const keepBlocks = new Plugin({
+  props: {
+    editable: ({ doc }) => hasWords(doc),
+    handleTextInput: ({ state: { selection } }) =>
+      selection instanceof NodeSelection && selection.node.isBlock,
+  },
+});
+
 /** Selects the words of the block first, and the whole page once they all are. */
 function selectMore({ state, commands }: Editor): boolean {
   const { $from, $to, from, to } = state.selection;
@@ -187,8 +210,14 @@ export const DocumentKeys = Extension.create<{ readonly words: MetricWords }>({
     };
     const enter = (): boolean =>
       editor.isActive("aside") ? editor.commands.blur() : run(splitLine)();
+    // With nothing left to delete in a commentary, the caret stays there.
+    const stay = ({ state } = editor): boolean =>
+      state.selection.$from.parent.type.name === "aside" &&
+      state.selection.$from.parent.childCount === 0;
     return {
       Enter: enter,
+      Delete: () => stay(),
+      "Mod-Delete": () => stay(),
       "Shift-Enter": enter,
       "Mod-Enter": enter,
       Backspace: run(unwrapLine),
@@ -199,6 +228,6 @@ export const DocumentKeys = Extension.create<{ readonly words: MetricWords }>({
     };
   },
   addProseMirrorPlugins() {
-    return [uniqueIds, clipboard(this.editor, this.options.words)];
+    return [uniqueIds, keepBlocks, clipboard(this.editor, this.options.words)];
   },
 });

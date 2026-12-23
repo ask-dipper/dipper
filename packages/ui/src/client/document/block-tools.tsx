@@ -33,10 +33,14 @@ export interface DocumentEditing {
   readonly duplicate: (blockId: string) => void;
   readonly remove: (blockId: string) => void;
   readonly move: (blockId: string, by: -1 | 1) => void;
+  /** Moves a block to before the one at an index. */
+  readonly drop: (blockId: string, index: number) => void;
   readonly toggleAside: (blockId: string) => void;
   readonly openImport: (blockId: string) => void;
   readonly closeImport: () => void;
   readonly confirmImport: (picked: SelectedSourceComponent) => void;
+  /** Puts back what the notice says went, and leaves the page where it is scrolled. */
+  readonly undoRemoval: () => void;
   readonly dismissUndoNotice: () => void;
   /** Makes a change that needs these ops too, such as a metric's dataset, as one save. */
   readonly saveWith: (ops: readonly AppOp[], change: () => void) => void;
@@ -49,32 +53,80 @@ export interface BlockToolsProps {
   readonly onEditComponent: (componentId: string, title: string) => void;
 }
 
-type BlockToolProps = BlockToolsProps & { readonly block: DocumentBlock };
+type BlockToolProps = BlockToolsProps & {
+  readonly block: DocumentBlock;
+  readonly drag: BlockDrag;
+};
 
-/** What the editor's own drop moves, and draws the place of. */
-function setDragging({ view }: Editor, dragging: Editor["view"]["dragging"]): void {
-  view.dragging = dragging;
+/** Where a dragged block would land: before the block at `index`, drawn as a line at `top`. */
+interface Landing {
+  readonly index: number;
+  readonly top: number;
 }
 
-function startDrag(editor: Editor, id: string, data: DataTransfer): void {
-  const { view, state } = editor;
-  const at = findBlock(state.doc, id);
-  if (at === undefined) {
-    return;
+/** The gap between blocks nearest the pointer, which may be beside the page and not over it. */
+function landingAt({ view: { dom } }: Editor, y: number): Landing {
+  const rows = [...dom.querySelectorAll(":scope > [data-block]")];
+  let bottom = 0;
+  for (const [index, row] of rows.entries()) {
+    if (row instanceof HTMLElement) {
+      const { top, height } = row.getBoundingClientRect();
+      if (y < top + height / 2) {
+        return { index, top: index === 0 ? row.offsetTop - 7 : (bottom + row.offsetTop) / 2 };
+      }
+      bottom = row.offsetTop + row.offsetHeight;
+    }
   }
-  const selection = NodeSelection.create(state.doc, at.pos);
-  view.dispatch(state.tr.setSelection(selection));
-  setDragging(editor, { slice: selection.content(), move: true });
-  data.effectAllowed = "move";
-  data.setData("text/plain", id);
-  const row = view.nodeDOM(at.pos);
-  if (row instanceof Element) {
-    data.setDragImage(row, 0, 0);
-  }
+  return { index: rows.length, top: bottom + 7 };
 }
 
-function Handles({ block, editing }: BlockToolProps): ReactNode {
-  const { editor, menu, openMenu, closeMenu } = editing;
+/** Drags a block by its handle to between two others, anywhere across the window. */
+function useBlockDrag({ editor, drop }: DocumentEditing) {
+  const [dragged, setDragged] = useState<string>();
+  const [landing, setLanding] = useState<Landing>();
+  const end = (): void => {
+    setDragged(undefined);
+    setLanding(undefined);
+  };
+  useEffect(() => {
+    if (dragged === undefined) {
+      return undefined;
+    }
+    const onDrag = (event: DragEvent): void => {
+      // The editor would take the drop as text.
+      event.preventDefault();
+      event.stopPropagation();
+      const next = landingAt(editor, event.clientY);
+      if (event.type === "drop") {
+        drop(dragged, next.index);
+      } else {
+        setLanding((last) => (last?.top === next.top ? last : next));
+      }
+    };
+    window.addEventListener("dragover", onDrag, true);
+    window.addEventListener("drop", onDrag, true);
+    return () => {
+      window.removeEventListener("dragover", onDrag, true);
+      window.removeEventListener("drop", onDrag, true);
+    };
+  });
+  const start = (id: string, data: DataTransfer): void => {
+    const at = findBlock(editor.state.doc, id);
+    const row = at === undefined ? null : editor.view.nodeDOM(at.pos);
+    data.effectAllowed = "move";
+    data.setData("text/plain", id);
+    if (row instanceof Element) {
+      data.setDragImage(row, 0, 0);
+    }
+    setDragged(id);
+  };
+  return { landing, start, end };
+}
+
+type BlockDrag = ReturnType<typeof useBlockDrag>;
+
+function Handles({ block, editing, drag }: BlockToolProps): ReactNode {
+  const { menu, openMenu, closeMenu } = editing;
   const open = menu?.blockId === block.id ? menu.kind : undefined;
   return (
     <div className="doc-handles">
@@ -97,11 +149,9 @@ function Handles({ block, editing }: BlockToolProps): ReactNode {
         title="Drag to move or click for actions"
         onDragStart={(event) => {
           closeMenu();
-          startDrag(editor, block.id, event.dataTransfer);
+          drag.start(block.id, event.dataTransfer);
         }}
-        onDragEnd={() => {
-          setDragging(editor, null);
-        }}
+        onDragEnd={drag.end}
         onClick={() => {
           openMenu(block.id, "actions");
         }}
@@ -184,34 +234,6 @@ function OpenMenu(props: BlockToolProps): ReactNode {
   );
 }
 
-/** The block under the pointer. It stays so on the way to its handles, which are outside it. */
-function useHovered(editor: Editor): string | undefined {
-  const [hovered, setHovered] = useState<string>();
-  useEffect(() => {
-    const page = editor.view.dom.closest(".doc-notebook");
-    if (page === null) {
-      return undefined;
-    }
-    const onMove = ({ target }: Event): void => {
-      const row = target instanceof Element ? target.closest("[data-block]") : null;
-      const id = row?.getAttribute("data-block");
-      if (typeof id === "string") {
-        setHovered(id);
-      }
-    };
-    const onLeave = (): void => {
-      setHovered(undefined);
-    };
-    page.addEventListener("mouseover", onMove);
-    page.addEventListener("mouseleave", onLeave);
-    return () => {
-      page.removeEventListener("mouseover", onMove);
-      page.removeEventListener("mouseleave", onLeave);
-    };
-  }, [editor]);
-  return hovered;
-}
-
 /** Draws again when the page's height changes, as when a chart above a block fills in. */
 function useHeightChanges(editor: Editor): void {
   const [, setHeight] = useState(0);
@@ -231,7 +253,7 @@ function ToolsAt({
   id,
   shown,
   ...props
-}: BlockToolsProps & { readonly id: string; readonly shown: boolean }): ReactNode {
+}: Omit<BlockToolProps, "block"> & { readonly id: string; readonly shown: boolean }): ReactNode {
   const { editor } = props.editing;
   const at = findBlock(editor.state.doc, id);
   const row = at === undefined ? null : editor.view.nodeDOM(at.pos);
@@ -253,25 +275,46 @@ function ToolsAt({
   );
 }
 
-export function BlockTools(props: BlockToolsProps): ReactNode {
+export function BlockTools({
+  near,
+  ...props
+}: BlockToolsProps & { readonly near: string | undefined }): ReactNode {
   const { editor, menu } = props.editing;
-  const hovered = useHovered(editor);
+  const drag = useBlockDrag(props.editing);
   useHeightChanges(editor);
   const { doc, current } = useEditorState({
     editor,
     // The document is here so that a change to it lays the tools out again.
-    selector: ({ editor: { state } }) => ({
-      doc: state.doc,
-      current: state.selection.$head.index(0),
-    }),
+    selector: ({ editor: { state } }) => {
+      const { selection } = state;
+      const { $from, $head } = selection;
+      return {
+        doc: state.doc,
+        current: (selection instanceof NodeSelection ? $from : $head).index(0),
+      };
+    },
     equalityFn: (a, b) => a.doc === b?.doc && a.current === b.current,
   });
   const caret = doc.maybeChild(current);
   // The caret's block has its tools while it is not in use too, unseen, for the keyboard to reach.
-  const ids = [caret === null ? undefined : blockOf(caret).id, hovered, menu?.blockId];
-  return [...new Set(ids)].map((id) =>
+  const ids = [caret === null ? undefined : blockOf(caret).id, near, menu?.blockId];
+  const tools = [...new Set(ids)].map((id) =>
     id === undefined ? null : (
-      <ToolsAt key={id} {...props} id={id} shown={id === hovered || id === menu?.blockId} />
+      <ToolsAt
+        key={id}
+        {...props}
+        drag={drag}
+        id={id}
+        shown={id === near || id === menu?.blockId}
+      />
     ),
+  );
+  return (
+    <>
+      {tools}
+      {drag.landing === undefined ? null : (
+        <div className="doc-landing" style={{ top: drag.landing.top }} />
+      )}
+    </>
   );
 }

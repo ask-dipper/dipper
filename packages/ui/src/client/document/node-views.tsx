@@ -25,7 +25,8 @@ function ComponentView({ node }: NodeViewProps): ReactNode {
   // One shape with and without commentary, so opening it doesn't draw the chart afresh.
   return (
     <NodeViewWrapper className={bare ? "" : "doc-component-grid"}>
-      <div contentEditable={false} className="min-w-0">
+      {/* It can have the focus, so a click in it leaves the caret where it is. */}
+      <div contentEditable={false} tabIndex={-1} className="min-w-0 outline-none">
         {component === undefined ? null : <DocumentComponent component={component} />}
       </div>
       <NodeViewContent className={bare ? "hidden" : "doc-aside"} />

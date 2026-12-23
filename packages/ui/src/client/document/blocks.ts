@@ -55,7 +55,7 @@ function blockToMarkdown(
   }
 }
 
-/** Serializes document blocks to clean Markdown for clipboard copy when all blocks are selected. */
+/** Serializes document blocks to clean Markdown for a copy of several blocks. */
 export function blocksToMarkdown(blocks: readonly DocumentBlock[]): string {
   let out = "";
   for (let i = 0; i < blocks.length; i += 1) {
@@ -76,15 +76,11 @@ export function blocksToMarkdown(blocks: readonly DocumentBlock[]): string {
   return out;
 }
 
-/** Generates a unique Name-compliant block id (`b1`, `b2`, ...) unused by existing blocks. */
-export function nextBlockId(blocks: readonly DocumentBlock[]): string {
-  const used = new Set(blocks.map((block) => block.id));
-  let n = blocks.length + 1;
-  while (used.has(`b${String(n)}`)) {
-    n += 1;
-  }
-  return `b${String(n)}`;
-}
+/** A new block's ID. It is random, so two people who add a block at once never pick the same. */
+export const newBlockId = (): string => `b${crypto.randomUUID().slice(0, 8)}`;
+
+/** Each heading level's element, below the page's own `h1`. */
+export const HEADING_TAGS = { 1: "h2", 2: "h2", 3: "h3" } as const;
 
 /** Generates a unique Name-compliant component id when duplicating a component block. */
 function nextComponentId(base: string, blocks: readonly DocumentBlock[]): string {
@@ -105,7 +101,7 @@ export function duplicateBlock(
   block: DocumentBlock,
   blocks: readonly DocumentBlock[],
 ): DocumentBlock {
-  const id = nextBlockId(blocks);
+  const id = newBlockId();
   if (block.type === "component") {
     const componentId = nextComponentId(block.component.id, blocks);
     return {

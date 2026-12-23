@@ -1,5 +1,5 @@
-// Pure block-list diffing for Document Undo (Cmd/Ctrl+Z) and Redo (Cmd/Ctrl+Y / Cmd+Shift+Z).
-// Turns any transition from one DocumentBlock[] snapshot to another into valid document.block.* ops.
+// The document.block.* ops that save the change from one list of blocks to another, and the keys of
+// Undo and Redo.
 import { MAX_APP_EDIT_OPS, type AppOp, type DocumentBlock } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 
