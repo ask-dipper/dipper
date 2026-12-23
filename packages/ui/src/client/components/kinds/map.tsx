@@ -204,6 +204,7 @@ interface View {
   metric?: string | undefined;
   choose?: (key: string) => void;
 }
+
 interface MarketsProps {
   artwork: Linked["artwork"];
   view: View;

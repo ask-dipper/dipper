@@ -1,6 +1,7 @@
 import { expect, it } from "bun:test";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { DatasetResult, MapComponent } from "@dipper/core/browser";
+import { comparisonColumns } from "./metro-comparison.tsx";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import type { BarSelection } from "@dipper/agent/browser";
 import { PageProvider, type Page } from "../../page.ts";
@@ -73,6 +74,12 @@ it("draws standalone state, nationwide county and city maps without metro data",
     drawn.unmount();
   }
 });
+it("fits the comparison to the card interior, not the browser window", () => {
+  expect([365, 647, 648, 780, 818, 988, 1210, 1800].map(comparisonColumns)).toEqual([
+    0, 0, 1, 1, 2, 3, 3, 4,
+  ]);
+});
+
 it("links sorted rows and map callouts without selecting a market by default", () => {
   const { container } = render(<MapContent component={component} result={result} />);
   expect(container.querySelectorAll("path[data-metro]")).toHaveLength(2);
