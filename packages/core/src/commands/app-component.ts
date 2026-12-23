@@ -70,7 +70,18 @@ export const appComponentBundle = defineCommand({
   description:
     "Compiles the code of one custom component and returns its hash and the options it declares. With page: true, it also returns the HTML its isolated frame loads.",
   input: Type.Object(
-    { app: AppId, component: Name, draft: FromDraft, page: Type.Optional(Type.Boolean()) },
+    {
+      app: AppId,
+      component: Name,
+      draft: FromDraft,
+      page: Type.Optional(Type.Boolean()),
+      reads: Type.Optional(
+        Type.String({
+          description:
+            "The card's datasets and inputs as the page holds them. Refused as a conflict once the app has others.",
+        }),
+      ),
+    },
     strict,
   ),
   output: ComponentBundleResult,
@@ -78,12 +89,14 @@ export const appComponentBundle = defineCommand({
   mcp: false,
   agent: false,
   role: "viewer",
-  run: async ({ app, component, draft = false, page = false }, context) => {
-    const { hash, options, nonce, html } = await bundleComponent(context, {
+  run: async ({ app, component, draft = false, page = false, reads }, context) => {
+    const bundle = await bundleComponent(context, {
       app,
       component,
       draft,
+      reads,
     });
-    return { result: { hash, options, ...(page ? { page: { nonce, html } } : {}) } };
+    const { hash, options } = bundle;
+    return { result: { hash, options, ...(page ? { page: bundle.page } : {}) } };
   },
 });

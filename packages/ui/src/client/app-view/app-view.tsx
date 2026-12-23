@@ -13,7 +13,7 @@ import { awaitedIds, ReadyProvider, useReady } from "../data/ready.tsx";
 import { useDatasets } from "../data/use-datasets.ts";
 import { useEvents } from "../data/use-events.ts";
 import { useGaps } from "../data/use-gaps.ts";
-import { useInputs } from "../data/use-inputs.ts";
+import { useInputs, type ChangeInput } from "../data/use-inputs.ts";
 import { CoverageProvider } from "../inputs/coverage.tsx";
 import { CustomCardsProvider } from "../custom-component/context.ts";
 import { EditProvider, type SendBatch, type SendOp } from "../data/app-edit.ts";
@@ -124,7 +124,7 @@ function dateValue(app: AppViewProps["app"], inputs: Inputs): OpenApp["dates"] {
 /** The app's input values, and how the filter bar and the agent change them. */
 export interface InputState {
   readonly inputs: Inputs;
-  readonly change: (name: string, value: unknown) => void;
+  readonly change: ChangeInput;
   /** Sets several values at once, on a web page. A view in a chat has none. */
   readonly apply?: OpenApp["apply"] | undefined;
   /** The hub whose tab draws the app. */

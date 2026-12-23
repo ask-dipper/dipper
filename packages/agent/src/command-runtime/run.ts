@@ -1,6 +1,6 @@
 // Executes Dipper commands for both tool calls and approved calls.
 import { runAs } from "./run-as.ts";
-import { failure, type Envelope, type RunAsk } from "@dipper/core";
+import { failure, replyForModel, type Envelope, type RunAsk } from "@dipper/core";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import { keepStarted } from "../follow/follow.ts";
 import type { AgentContext, Runtime } from "../runtime.ts";
@@ -59,7 +59,8 @@ export async function ranCommand(
     await keepStarted(runtime.harness(), { name, input, as, envelope, answered });
   }
   runtime.onCommand?.({ command: name, input, envelope });
-  const checked = toolResult(envelope, await checkAfter(name, envelope, as, input));
+  const check = await checkAfter(name, envelope, as, input);
+  const checked = toolResult(replyForModel(name, envelope), check);
   const result = runtime.seesImages
     ? await withDraftPicture({ name, input }, envelope, as, checked)
     : checked;

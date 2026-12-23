@@ -28,6 +28,7 @@ export {
 } from "./apps/answer.ts";
 export { boundOf, formatsOf } from "@dipper/contracts";
 export { previewStructure } from "./apps/workbook/line-preview.ts";
+export { cardReads } from "./apps/components/reads.ts";
 export { ComponentBundleResult } from "./apps/components/schema.ts";
 export { CustomBundleResult, CustomCheckResult, CustomPackageView } from "./apps/custom/schema.ts";
 export {

@@ -1,19 +1,12 @@
 // A card whose body is code written for its app (concept/custom-components.md). Dipper owns the
 // card: its title, menus, loading, restricted and failed states, and its data. The code draws in a
 // sandboxed frame inside it, and one that fails leaves the rest of the app working.
-import { custom, type CustomComponent, type DraftView } from "@dipper/core/browser";
+import { cardReads, custom, type CustomComponent, type DraftView } from "@dipper/core/browser";
 import { MessageCircleIcon } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
+import { Value } from "typebox/value";
 import { Button } from "../../vendor/shadcn/button.tsx";
-import type { ComponentBundle } from "../api.ts";
+import type { ComponentBundle, Inputs } from "../api.ts";
 import { Frame } from "../components/frame.tsx";
 import { useLoad, type Load } from "../data/load.ts";
 import { useReportDrawn } from "../data/ready.tsx";
@@ -26,8 +19,9 @@ import { ComponentFrame, type FrameHandlers } from "./component-frame.tsx";
 import { useCustomCards } from "./context.ts";
 import type { Offer } from "./messages.ts";
 import { offerDownload } from "./offer.ts";
-import { dataOf, sentTo, type Sent } from "./sent.ts";
-import { checkedInput } from "./set-input.ts";
+import { dataOf, inputsOf, resultsOf, sentNow, type Sent } from "./sent.ts";
+import { checkedInput, useBurst } from "./set-input.ts";
+import { useKept } from "./use-kept.ts";
 import { useNear } from "./use-near.ts";
 
 /** How long the code may take to draw data it has been given, while the page shows. */
@@ -43,27 +37,34 @@ function codeKey(code: DraftView["code"], component: CustomComponent): string {
   );
 }
 
-/** The compiled code, asked for again when the draft on the page changes it. */
-function useBundle(component: CustomComponent, near: boolean): Load<ComponentBundle> {
+/** The compiled code, asked for again when the draft on the page changes it, and on each reload. */
+function useBundle(
+  component: CustomComponent,
+  near: boolean,
+  reloads: number,
+): Load<ComponentBundle> {
   const { app, api } = usePage();
   const { code } = useCustomCards();
   const { bundleComponent } = api;
   const { id, source } = component;
   // The server compiles whatever the app holds now, so new code or another entry asks again.
-  const version = `${source}:${codeKey(code, component)}`;
+  const version = `${String(reloads)}:${source}:${codeKey(code, component)}`;
+  const reads = cardReads(app, component);
   const read = useMemo(
     () =>
       near && bundleComponent !== undefined
-        ? { version, load: async () => bundleComponent(app.id, id) }
+        ? { version, load: async () => bundleComponent(app.id, id, { reads }) }
         : undefined,
-    [near, bundleComponent, app.id, id, version],
+    [near, bundleComponent, app.id, id, version, reads],
   );
-  return useLoad(read?.load);
+  return useKept(useLoad(read?.load));
 }
 
 interface Failure {
   readonly message: string;
   readonly heading: string;
+  /** The page holds an older version of the app than its code is for. */
+  readonly moved?: boolean;
 }
 
 const RUNTIME = "This component ran into a problem.";
@@ -88,7 +89,7 @@ function CodeError({
       // Publishing reads these to say which card doesn't draw (core's apps/components/draw.ts).
       data-code-error={message}
       data-code-of={id}
-      className="flex h-full flex-col items-center justify-center gap-2 overflow-auto"
+      className="flex h-full flex-col items-center justify-center-safe gap-2 overflow-auto"
     >
       <div>
         <TileError heading={heading} message={message} onRetry={onRetry} />
@@ -148,52 +149,68 @@ interface Ran {
 const NOTHING = { drawn: false, seen: false, offer: null } as const;
 
 /** What the frame reports, forgotten when other code or a reload takes its place. */
-function useRan(hash: string | undefined) {
-  const [reloads, setReloads] = useState(0);
+function useRan(hash: string | undefined, reloads: number) {
   const of = `${hash ?? ""}:${String(reloads)}`;
   const [ran, setRan] = useState<Ran>({ of, ...NOTHING });
   const change = useCallback(
     (next: Partial<Ran>) => {
-      setRan((now) => ({
-        ...(now.of === of ? now : NOTHING),
-        ...next,
-        of,
-      }));
+      setRan((last) => {
+        const now: Partial<Ran> = last.of === of ? last : {};
+        // The first error is the cause. Later ones often only follow from it.
+        return { ...NOTHING, ...now, ...next, error: now.error ?? next.error, of };
+      });
     },
     [of],
   );
-  const reload = useCallback(() => {
-    setReloads((count) => count + 1);
-  }, []);
   const current: Ran = ran.of === of ? ran : { of, ...NOTHING };
-  return { of, ran: current, change, reload };
+  return { of, ran: current, change };
 }
 
-/** What the frame draws: the newest results, or the last ones while newer ones load. */
-function useSent(component: CustomComponent, bundle: Load<ComponentBundle>) {
-  const page = usePage();
-  const { app, inputs, slotMap, datasets } = page;
+/** What the frame draws: the current inputs, with the last results while newer ones load. */
+function useSent(component: CustomComponent, bundle: Load<ComponentBundle>, held: Inputs) {
+  const { app, inputs, slotMap, datasets } = usePage();
   const data = useMemo(() => dataOf(component, datasets), [component, datasets]);
   const declared = bundle.state === "loaded" ? bundle.value.options : undefined;
-  const newest = useMemo(
-    () =>
-      data.state === "loaded" && declared !== undefined
-        ? sentTo(component, data.value, declared, { app, inputs, slotMap })
-        : undefined,
-    [component, data, declared, app, inputs, slotMap],
+  const results = useMemo(
+    () => (data.state === "loaded" ? resultsOf(component, data.value) : undefined),
+    [component, data],
   );
   const [last, setLast] = useState<Sent>();
-  if (newest !== undefined && newest !== last) {
-    setLast(newest);
+  const sent =
+    declared === undefined || data.state === "failed"
+      ? last
+      : sentNow({ component, declared, results, held, app, inputs, slotMap }, last);
+  if (sent !== last) {
+    setLast(sent);
   }
-  return { data, sent: newest ?? last };
+  return { data, sent };
 }
 
 function codeFailure(bundle: Load<ComponentBundle>, { error }: Ran): Failure | undefined {
   if (bundle.state === "failed") {
-    return { message: bundle.message, heading: BUILD };
+    return { message: bundle.message, heading: BUILD, moved: bundle.code === "conflict" };
   }
   return error === undefined ? undefined : { message: error, heading: RUNTIME };
+}
+
+/** The app was published again since the page opened, with other data for this card. */
+function Moved({ message }: { readonly message: string }): ReactNode {
+  return (
+    <div className="flex h-full flex-col items-center justify-center-safe gap-2 overflow-auto text-center">
+      <p className="text-[13px] font-medium">This app was updated.</p>
+      <p className="text-[12.5px] text-fg-3">{message}</p>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          window.location.reload();
+        }}
+      >
+        Reload
+      </Button>
+    </div>
+  );
 }
 
 /** The states Dipper draws over the frame, or undefined when only the code shows. */
@@ -218,6 +235,9 @@ function Over({
     );
   }
   if (failure !== undefined) {
+    if (failure.moved === true) {
+      return <Moved message={failure.message} />;
+    }
     const { id, title = id } = component;
     return <CodeError id={id} title={title} failure={failure} onRetry={onRetry} />;
   }
@@ -236,12 +256,18 @@ function useCapturing(): boolean {
 /** The code's bundle, its data, what it has said, and what the page does with that. */
 function useCode(component: CustomComponent, near: boolean) {
   const page = usePage();
-  const { chart, change: changeInput } = useCustomCards();
-  const bundle = useBundle(component, near);
-  const { of, ran, change, reload } = useRan(
+  const { chart } = useCustomCards();
+  const { held, newest, set } = useBurst();
+  const [reloads, setReloads] = useState(0);
+  const reload = useCallback(() => {
+    setReloads((count) => count + 1);
+  }, []);
+  const bundle = useBundle(component, near, reloads);
+  const { of, ran, change } = useRan(
     bundle.state === "loaded" ? bundle.value.hash : undefined,
+    reloads,
   );
-  const { data, sent } = useSent(component, bundle);
+  const { data, sent } = useSent(component, bundle, held);
   const failure = codeFailure(bundle, ran);
   const stopped = data.state === "failed" || failure !== undefined;
   const onLate = useCallback(() => {
@@ -264,19 +290,21 @@ function useCode(component: CustomComponent, near: boolean) {
       if ("problem" in checked) {
         return checked.problem;
       }
-      changeInput(name, checked.value);
+      const now = inputsOf(page.app, component, { ...page.inputs, ...newest() });
+      if (!Value.Equal(now[name], checked.value)) {
+        set(name, checked.value);
+      }
       return undefined;
     },
   };
-  const retry = bundle.state === "failed" ? (bundle.retry ?? reload) : reload;
   const settled = stopped || (data.state === "loaded" && ran.drawn);
-  return { of, ran, bundle, data, sent, chart, failure, stopped, settled, handlers, retry };
+  return { of, ran, bundle, data, sent, chart, failure, stopped, settled, handlers, reload };
 }
 
 /** Starts code that failed again when it has new results or settings, which it may draw. */
 function useReloadOn(sent: Sent | undefined, error: string | undefined, reload: () => void): void {
   const onSent = useEffectEvent(() => {
-    if (error !== undefined) {
+    if (error !== undefined && sent?.loading !== true) {
       reload();
     }
   });
@@ -286,18 +314,19 @@ function useReloadOn(sent: Sent | undefined, error: string | undefined, reload: 
 }
 
 export function CustomView({ component }: { readonly component: CustomComponent }): ReactNode {
-  const { id, title, dataset } = component;
+  const { id, title, dataset, also } = component;
   const unavailable = usePage().api.bundleComponent === undefined;
-  const box = useRef<HTMLDivElement>(null);
-  const near = useNear(box, useCapturing());
+  const [box, near] = useNear(useCapturing());
   const code = useCode(component, near);
   const { bundle, data, ran, stopped } = code;
   useReportDrawn(id, unavailable || code.settled);
-  const shown = useMemo(() => offerDownload(ran.offer), [ran.offer]);
+  const offer = !stopped && data.state === "loaded" ? ran.offer : null;
+  const shown = useMemo(() => offerDownload(offer), [offer]);
   return (
-    <Frame id={id} title={title} dataset={dataset} custom={{ shown }}>
+    <Frame id={id} title={title} dataset={dataset} also={also} custom={{ shown }}>
       <div ref={box} data-custom-component={id} className="relative size-full overflow-hidden">
-        {bundle.state === "loaded" ? (
+        {/* Code that failed is taken off the page, so it can't slow the other cards. */}
+        {bundle.state === "loaded" && code.failure === undefined ? (
           <ComponentFrame
             key={code.of}
             url={bundle.value.frameUrl}
@@ -317,7 +346,7 @@ export function CustomView({ component }: { readonly component: CustomComponent 
             data={data}
             failure={code.failure}
             waiting={!ran.seen}
-            onRetry={code.retry}
+            onRetry={code.reload}
           />
         )}
       </div>

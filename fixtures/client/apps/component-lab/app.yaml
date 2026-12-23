@@ -116,7 +116,6 @@ datasets:
     order:
       - - store_inventory.units_sold_30d
         - desc
-    limit: 40
   traffic:
     measures:
       - visits.sessions

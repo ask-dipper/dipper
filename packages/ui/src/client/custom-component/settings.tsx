@@ -15,6 +15,7 @@ import { update, type SendOp } from "../data/app-edit.ts";
 import { useLoad } from "../data/load.ts";
 import { Choice } from "../inputs/fields.tsx";
 import { usePage } from "../page.ts";
+import { useKept } from "./use-kept.ts";
 
 interface SettingsProps {
   readonly component: CustomComponent;
@@ -22,13 +23,19 @@ interface SettingsProps {
   readonly edit: SendOp;
 }
 
-/** The card's options with one set, or put back to its default. Null once none are left. */
+/**
+ * The card's options with one set, or put back to its default, without those the code no longer
+ * declares. Null once none are left.
+ */
 function withOption(
   options: CustomComponent["options"],
+  declared: readonly string[],
   name: string,
   value: OptionValue | undefined,
 ): Record<string, OptionValue> | null {
-  const { [name]: _before, ...rest } = options ?? {};
+  const rest = Object.fromEntries(
+    Object.entries(options ?? {}).filter(([key]) => key !== name && declared.includes(key)),
+  );
   const next = value === undefined ? rest : { ...rest, [name]: value };
   return Object.keys(next).length === 0 ? null : next;
 }
@@ -41,11 +48,12 @@ export function ComponentSettings({ component, result, edit }: SettingsProps): R
     async () => (bundleComponent === undefined ? undefined : bundleComponent(app.id, id)),
     [bundleComponent, app.id, id],
   );
-  const load = useLoad(read);
+  const load = useKept(useLoad(read));
   const declared = load.state === "loaded" ? Object.entries(load.value?.options ?? {}) : [];
   if (declared.length === 0) {
     return null;
   }
+  const names = declared.map(([name]) => name);
   return (
     <section
       aria-label="Settings"
@@ -58,7 +66,9 @@ export function ComponentSettings({ component, result, edit }: SettingsProps): R
           option={option}
           value={options?.[name]}
           result={result}
-          onSet={async (value) => edit(update(id, { options: withOption(options, name, value) }))}
+          onSet={async (value) =>
+            edit(update(id, { options: withOption(options, names, name, value) }))
+          }
         />
       ))}
     </section>
@@ -99,9 +109,11 @@ function choicesOf(
   option: Extract<ComponentOption, { type: "choice" | "field" }>,
   result: DatasetResult | undefined,
 ): { value: string; label: string }[] {
-  return option.type === "choice"
-    ? option.choices.map((choice) => ({ value: choice, label: choice }))
-    : (result?.columns ?? []).map(({ name, title }) => ({ value: name, label: title }));
+  if (option.type === "choice") {
+    return option.choices.map((choice) => ({ value: choice, label: choice }));
+  }
+  const columns = (result?.columns ?? []).map(({ name, title }) => ({ value: name, label: title }));
+  return [{ value: "", label: option.default === undefined ? "None" : "Default" }, ...columns];
 }
 
 type ControlProps = SettingProps & { readonly id: string };
@@ -126,13 +138,20 @@ function Control({ option, value, result, onSet, id }: ControlProps): ReactNode 
           label={option.title}
           value={typeof now === "string" ? now : ""}
           options={choicesOf(option, result)}
-          onChange={(next) => void onSet(next)}
+          onChange={(next) => void onSet(next === "" ? undefined : next)}
         />
       );
     case "text":
     case "number":
       return <Typed option={option} value={value} onSet={onSet} id={id} />;
   }
+}
+
+/** A number whose commas group its thousands, such as 1,250,000. In 1,5 a comma means something else. */
+const GROUPED = /^-?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/u;
+
+function typedNumber(text: string): number {
+  return Number(GROUPED.test(text) ? text.replaceAll(",", "") : text);
 }
 
 /** The value typed for the option, undefined for its default, or why it can't be set. */
@@ -144,7 +163,7 @@ function typedValue(
   if (trimmed === "") {
     return { value: undefined };
   }
-  const value = option.type === "number" ? Number(trimmed.replaceAll(",", "")) : trimmed;
+  const value = option.type === "number" ? typedNumber(trimmed) : trimmed;
   const problem = Number.isNaN(value) ? "needs a number" : optionProblem(option, value);
   return problem === undefined ? { value } : { problem };
 }

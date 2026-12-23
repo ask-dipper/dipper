@@ -46,8 +46,7 @@ can only change the filters it was set up for, and only when you click or type i
 
 The card's **…** menu has **Export CSV** for the data behind it and **Export PNG** for a picture.
 When the component works out rows of its own, such as shares, the menu may also have **Export
-what's shown**. PNG and PDF
-downloads of the dashboard include the card.
+what's shown**. PNG and PDF downloads of the dashboard include the card.
 
 The last line of the menu says **Custom component**. Its data comes from your metrics, but its
 code can calculate anything from it, so check a number it works out before you rely on it.
@@ -74,5 +73,7 @@ frame with no network access.
   **Retry**. Editors can choose **Send to Dipper** to have it fixed.
 - **"This component didn't build."** The code has a mistake. Send it to Dipper, or undo the last
   change.
+- **"This app was updated."** Someone published a new version while you had it open. Choose
+  **Reload**.
 - **The card says Restricted.** You don't have access to the data it reads. Ask an admin.
 - **Too many components.** An app holds up to 24. Ask Dipper to combine some.

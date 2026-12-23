@@ -8,9 +8,10 @@ commands: [app.custom.edit, app.edit]
 
 A [custom app](custom-apps.md) or a [custom component](custom-components.md) can import any
 package below by name. Dipper supplies them, so there is nothing to install. Tailwind classes work
-too. An import that isn't on this list fails the check, which names what to use instead.
+too. An import that isn't on this list fails the check.
 
 The code runs with no network, so a package can't load outside images, fonts, map tiles or data.
+Web workers don't run either. A package that can work without one does.
 
 ## The list
 
@@ -85,7 +86,7 @@ The code runs with no network, so a package can't load outside images, fonts, ma
 
 ### Tables
 
-- `@tanstack/react-table`: sorting, grouping, and pivoting rows
+- `@tanstack/react-table`: sorting, grouping, and pivoting rows. This is version 9, where useTable replaces useReactTable
 - `@tanstack/react-virtual`: long lists that scroll smoothly
 - `ag-grid-community`: a full data grid
 - `ag-grid-react`: AG Grid as a React component
@@ -102,7 +103,7 @@ The code runs with no network, so a package can't load outside images, fonts, ma
 - `@react-spring/web`: spring animation
 - `@number-flow/react`: numbers that roll as they change
 - `canvas-confetti`: confetti
-- `three`: 3D scenes
+- `three`: 3D scenes. A browser keeps about 16 at once, so use a few per app
 - `@react-three/fiber`: Three.js as React components
 
 ### Forms and state

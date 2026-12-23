@@ -118,7 +118,12 @@ export const APP_PACKAGES: readonly AppPackage[] = [
   { name: "world-atlas", area: "Maps", about: "countries as TopoJSON files" },
   { name: "cobe", area: "Maps", about: "a small globe" },
 
-  { name: "@tanstack/react-table", area: "Tables", about: "sorting, grouping, and pivoting rows" },
+  {
+    name: "@tanstack/react-table",
+    area: "Tables",
+    about:
+      "sorting, grouping, and pivoting rows. This is version 9, where useTable replaces useReactTable",
+  },
   { name: "@tanstack/react-virtual", area: "Tables", about: "long lists that scroll smoothly" },
   { name: "ag-grid-community", area: "Tables", about: "a full data grid" },
   { name: "ag-grid-react", area: "Tables", about: "AG Grid as a React component" },
@@ -136,7 +141,11 @@ export const APP_PACKAGES: readonly AppPackage[] = [
   { name: "@react-spring/web", area: "Motion and 3D", about: "spring animation" },
   { name: "@number-flow/react", area: "Motion and 3D", about: "numbers that roll as they change" },
   { name: "canvas-confetti", area: "Motion and 3D", about: "confetti" },
-  { name: "three", area: "Motion and 3D", about: "3D scenes" },
+  {
+    name: "three",
+    area: "Motion and 3D",
+    about: "3D scenes. A browser keeps about 16 at once, so use a few per app",
+  },
   { name: "@react-three/fiber", area: "Motion and 3D", about: "Three.js as React components" },
 
   { name: "react-hook-form", area: "Forms and state", about: "forms" },
@@ -221,9 +230,9 @@ export function importProblem(specifier: string, kind: CodeKind): string | undef
     return undefined;
   }
   if (Object.hasOwn(DIPPER_MODULES, specifier)) {
-    return `"${specifier}" is only for custom ${kind === "app" ? "components" : "apps"}.`;
+    return `"${specifier}", which is only for custom ${kind === "app" ? "components" : "apps"}.`;
   }
-  return `"${specifier}" isn't one of the packages Dipper supplies. docs.get custom-code-packages lists them.`;
+  return `"${specifier}", which isn't one of the packages Dipper supplies. docs.get custom-code-packages lists them.`;
 }
 
 /** The list as Markdown, a line for each area, as the agent's guide and the docs give it. */

@@ -66,12 +66,13 @@ const PatchCode = Type.Object(
   },
   strict,
 );
-const ComponentCode = Type.Object(
+export const ComponentCode = Type.Object(
   {
     op: Type.Literal("component.code"),
     name: CodeName,
     files: Type.Optional(
       Type.Record(CodePath, Type.Union([Type.String(), Type.Null()]), {
+        ...strict,
         minProperties: 1,
         description: "Each file's whole text by its path in the folder. Null removes the file.",
       }),

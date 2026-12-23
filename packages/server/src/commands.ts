@@ -2,7 +2,8 @@
 // and one that sends a dataset's CSV as it is written.
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { constants, createGzip } from "node:zlib";
+import { promisify } from "node:util";
+import { brotliCompress, constants, createGzip, gzip as gzipBuffer } from "node:zlib";
 import {
   CommandError,
   ComponentBundleResult,
@@ -12,7 +13,7 @@ import {
   downloadDataset,
   failure,
   runCommand,
-  sandboxFrameCsp,
+  sandboxHeaders,
   type Config,
   type Context,
   type Envelope,
@@ -324,19 +325,18 @@ function frameErrorStatus(code: string): number {
   return code === "not_found" ? 404 : 400;
 }
 
-/**
- * Serves a custom app's sandboxed HTML document from its own URL with its own HTTP CSP header
- * (sandbox allow-scripts; script-src 'nonce-...'; connect-src 'none'; frame-ancestors 'self'),
- * so the built client's stricter page CSP never blocks the app's nonce script.
- */
+/** Serves a custom app's page from its own address, so it has a policy of its own. */
 async function sendCustomAppFrame(
   request: Request,
   response: Response,
   context: Context,
 ): Promise<void> {
   const input = { app: request.params["id"], ...draftOf(request) };
-  sendFrame(response, await runCommand("app.custom.bundle", input, context), (result) =>
-    Value.Check(CustomBundleResult, result) ? result : undefined,
+  await sendFrame(
+    request,
+    response,
+    await runCommand("app.custom.bundle", input, context),
+    (result) => (Value.Check(CustomBundleResult, result) ? result : undefined),
   );
 }
 
@@ -347,8 +347,11 @@ async function sendComponentFrame(
 ): Promise<void> {
   const { app, component } = request.params;
   const input = { app, component, page: true, ...draftOf(request) };
-  sendFrame(response, await runCommand("app.component.bundle", input, context), (result) =>
-    Value.Check(ComponentBundleResult, result) ? result.page : undefined,
+  await sendFrame(
+    request,
+    response,
+    await runCommand("app.component.bundle", input, context),
+    (result) => (Value.Check(ComponentBundleResult, result) ? result.page : undefined),
   );
 }
 
@@ -357,12 +360,30 @@ function draftOf(request: Request): { draft?: true } {
   return draft === "1" || draft === "true" ? { draft: true } : {};
 }
 
+const inBrotli = promisify(brotliCompress);
+const inGzip = promisify(gzipBuffer);
+
+/** A frame holds a font and every library its code uses, which shrink to about a third. */
+async function compressed(request: Request, response: Response, html: string): Promise<Buffer> {
+  response.vary("Accept-Encoding");
+  const coding = request.acceptsEncodings("br", "gzip", "identity");
+  if (coding !== "br" && coding !== "gzip") {
+    return Buffer.from(html);
+  }
+  response.setHeader("content-encoding", coding);
+  // Brotli's default takes seconds on a page this size.
+  return coding === "br"
+    ? inBrotli(html, { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } })
+    : inGzip(html);
+}
+
 /** The page custom code runs in, or why there is none, as text. */
-function sendFrame(
+async function sendFrame(
+  request: Request,
   response: Response,
   answer: Envelope,
-  pageOf: (result: unknown) => { readonly nonce: string; readonly html: string } | undefined,
-): void {
+  pageOf: (result: unknown) => { readonly scriptHash: string; readonly html: string } | undefined,
+): Promise<void> {
   if (response.closed) {
     return;
   }
@@ -379,7 +400,7 @@ function sendFrame(
     return;
   }
   response.setHeader("x-frame-options", "SAMEORIGIN");
-  response.setHeader("content-security-policy", sandboxFrameCsp(page.nonce));
+  response.set(sandboxHeaders(page.scriptHash));
   response.setHeader("content-type", "text/html; charset=utf-8");
-  response.send(page.html);
+  response.send(await compressed(request, response, page.html));
 }

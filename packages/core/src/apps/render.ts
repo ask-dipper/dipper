@@ -1,6 +1,6 @@
 // The one place that launches a headless browser for captures and custom app interactions
 // (concept/apps.md#headless-rendering). Load Playwright lazily to keep CLI startup fast.
-import type { errors, Page } from "playwright";
+import type { errors, Frame, Locator, Page } from "playwright";
 import { setTimeout as delay } from "node:timers/promises";
 import { toolEnv } from "../config.ts";
 import { CommandError } from "../errors.ts";
@@ -18,8 +18,15 @@ const VIEWPORT = { width: 1280, height: 800 };
  * doesn't reach a sandboxed frame, which then measures itself at half its size.
  */
 const SCALE = 2;
-/** How long the custom components' frames may take to paint, once all of them are on the screen. */
+/** How long the page and its frames may take to paint, once all of them are on the screen. */
 const PAINT_TIMEOUT_MS = 10_000;
+/** How long custom code may keep moving. A drawing that never stops is captured as it is then. */
+const SETTLE_TIMEOUT_MS = 5000;
+/** How far apart to look for movement, and how many looks in a row must match. */
+const LOOK_EVERY_MS = 200;
+const STILL_LOOKS = 2;
+/** How long the file itself may take. Custom code that never lets go would hold it forever. */
+const CAPTURE_TIMEOUT_MS = 60_000;
 /** Where the server sends a custom component's frame from. */
 const COMPONENT_FRAMES = "/api/app-components/";
 
@@ -47,8 +54,55 @@ export interface Capture {
 
 /** Opens the page in Chromium and returns the PDF, PNG, or JPEG bytes. */
 export async function capturePage(capture: Capture): Promise<Buffer> {
-  return withRenderedPage(capture, async (page) => captured(page, capture));
+  return withRenderedPage(capture, async (page) => {
+    // The one limit on the whole capture, in place of Playwright's own on each step.
+    page.setDefaultTimeout(0);
+    return inTime(captured(page, capture));
+  });
 }
+
+/** The caller then closes the browser, which ends whatever still runs in it. */
+async function inTime<T>(work: Promise<T>): Promise<T> {
+  const tooLate = async (): Promise<never> => {
+    await delay(CAPTURE_TIMEOUT_MS, undefined, { ref: false });
+    throw new CommandError(
+      "upstream",
+      `The app couldn't be captured within ${String(CAPTURE_TIMEOUT_MS / 1000)} seconds. Its custom code may be stuck. Try again, or check that code.`,
+    );
+  };
+  return Promise.race([work, tooLate()]);
+}
+
+/**
+ * Runs in the page and every frame before any other code there. A WebGL canvas is empty again once
+ * it is on the screen unless it keeps its drawing, so a capture could find it blank. And printing
+ * briefly changes a frame's size and pixel ratio, which would make its code draw again at the wrong
+ * size, so `holdSize` hides both from it.
+ */
+const PREPARE_FRAME = `(() => {
+  const { getContext } = HTMLCanvasElement.prototype;
+  HTMLCanvasElement.prototype.getContext = function (type, options) {
+    const kept = String(type).includes("webgl")
+      ? { ...options, preserveDrawingBuffer: true }
+      : options;
+    return getContext.call(this, type, kept);
+  };
+  let held = false;
+  window.ResizeObserver = class extends ResizeObserver {
+    constructor(callback) {
+      super(function (...sizes) {
+        if (!held) callback.apply(this, sizes);
+      });
+    }
+  };
+  addEventListener("resize", (event) => {
+    if (held) event.stopImmediatePropagation();
+  }, true);
+  window.holdSize = () => {
+    held = true;
+    Object.defineProperty(window, "devicePixelRatio", { value: devicePixelRatio });
+  };
+})()`;
 
 /** The same private page, render identity, network limits and cleanup for every read. */
 export async function withRenderedPage<T>(
@@ -74,6 +128,7 @@ export async function withRenderedPage<T>(
       deviceScaleFactor: SCALE,
       reducedMotion: "reduce",
     });
+    await page.addInitScript(PREPARE_FRAME);
     const target = new URL(capture.url);
     const { origin } = target;
     if (capture.renderToken !== undefined) {
@@ -95,7 +150,7 @@ export async function withRenderedPage<T>(
     }
     observe?.(page);
     await untilAborted(waitUntilReady(page, capture.url, errors.TimeoutError), capture.signal);
-    await untilAborted(paintFrames(page, errors.TimeoutError), capture.signal);
+    await untilAborted(paintWhole(page, errors.TimeoutError), capture.signal);
     return await untilAborted(read(page), capture.signal);
   } finally {
     await browser.close();
@@ -190,10 +245,11 @@ const PAINTED = `(async () => {
   }
 })()`;
 
-const componentFrames = (page: Page) =>
-  page
-    .frames()
-    .filter((frame) => new URL(frame.url(), page.url()).pathname.startsWith(COMPONENT_FRAMES));
+/**
+ * The frames that hold custom code: a component's, or a custom app's. Frames that code adds inside
+ * its own are left out: a hidden one never paints, and one can go away while it is waited for.
+ */
+const codeFrames = (page: Page): Frame[] => page.mainFrame().childFrames();
 
 async function heightOf(page: Page): Promise<number> {
   const box = await page.locator("body").boundingBox();
@@ -201,36 +257,49 @@ async function heightOf(page: Page): Promise<number> {
 }
 
 /**
- * Chromium neither sizes nor paints a sandboxed frame that is off the screen, so an app with custom
- * components gets a screen as tall as the page. Its code may then draw again at its real size.
+ * The screen grows as tall as the page. On a shorter one, the bars that stay at the top cover part of
+ * the app in its picture, and Chromium neither sizes nor paints a sandboxed frame that is off the
+ * screen. Charts and custom code may then draw again at their real size.
  */
-async function paintFrames(page: Page, TimeoutError: typeof errors.TimeoutError): Promise<void> {
-  const frames = componentFrames(page);
-  if (frames.length === 0) {
-    return;
-  }
+async function paintWhole(page: Page, TimeoutError: typeof errors.TimeoutError): Promise<void> {
   await page.setViewportSize({ ...VIEWPORT, height: await heightOf(page) });
   const painted = async () =>
     // Code that never lets go of its frame would hold this open, so it gives up in the end.
     Promise.race([
       delay(PAINT_TIMEOUT_MS, undefined, { ref: false }),
-      Promise.all(frames.map(async (frame) => frame.evaluate(PAINTED))),
+      Promise.all(
+        [page.mainFrame(), ...codeFrames(page)].map(async (frame) => frame.evaluate(PAINTED)),
+      ),
     ]);
   await painted();
   await waitUntilDrawn(page, TimeoutError);
   await painted();
 }
 
+/**
+ * Chart libraries draw in over a second or so whatever the page asks for, which leaves bars short of
+ * their values. Dipper's own components draw still, so only custom code is waited for.
+ */
+async function settle(target: Locator): Promise<void> {
+  if ((await target.locator("iframe").count()) === 0) {
+    return;
+  }
+  // Playwright finishes the CSS animations that end.
+  const look = async () => target.screenshot({ animations: "disabled", scale: "css" });
+  const giveUp = Date.now() + SETTLE_TIMEOUT_MS;
+  let last = await look();
+  let still = 0;
+  while (still < STILL_LOOKS && Date.now() < giveUp) {
+    await delay(LOOK_EVERY_MS);
+    const next = await look();
+    still = next.equals(last) ? still + 1 : 0;
+    last = next;
+  }
+}
+
 /** One page as tall as the app, at screen width, so charts keep the layout they drew. */
 async function pdfOf(page: Page): Promise<Buffer> {
-  await page.emulateMedia({ media: "screen" });
-  // Printing sets a frame's pixel ratio to 1, which makes a chart library resize its canvas. That
-  // clears it, and the page prints before it is drawn again, so the ratio is held still.
-  for (const frame of componentFrames(page)) {
-    await frame.evaluate(
-      `Object.defineProperty(window, "devicePixelRatio", { value: devicePixelRatio })`,
-    );
-  }
+  await Promise.all(codeFrames(page).map(async (frame) => frame.evaluate("window.holdSize?.()")));
   return page.pdf({
     width: `${String(VIEWPORT.width)}px`,
     height: `${String(await heightOf(page))}px`,
@@ -247,30 +316,30 @@ const SHOW_TITLE =
   "[data-export-title] { display: block !important; } [data-export-hidden] { display: none !important; }";
 
 async function captured(page: Page, { format, component }: Capture): Promise<Buffer> {
-  if (format === "pdf") {
-    return pdfOf(page);
-  }
   const target = page.locator(
     component === undefined ? "[data-app]" : `[data-component="${component}"]`,
   );
-  if (format === "png") {
-    return target.screenshot({
-      animations: "disabled",
-      ...(component === undefined ? { style: SHOW_TITLE } : {}),
-    });
+  if (format === "pdf") {
+    await page.emulateMedia({ media: "screen" });
+    await settle(target);
+    return pdfOf(page);
   }
-  const box = await target.boundingBox();
-  if (box !== null && box.height > MAX_SCREENSHOT_HEIGHT) {
-    throw new CommandError(
-      "invalid_input",
-      `The ${component === undefined ? "app" : "component"} is ${String(Math.ceil(box.height))} pixels tall, more than the ${String(MAX_SCREENSHOT_HEIGHT)} an AI model reads. Capture one component instead.`,
-    );
+  if (format === "jpeg") {
+    checkHeight((await target.boundingBox())?.height ?? 0, component);
   }
+  await settle(target);
   return target.screenshot({
     animations: "disabled",
-    type: "jpeg",
-    quality: 80,
-    scale: "css",
+    ...(format === "jpeg" ? { type: "jpeg", quality: 80, scale: "css" } : {}),
     ...(component === undefined ? { style: SHOW_TITLE } : {}),
   });
+}
+
+function checkHeight(height: number, component: string | undefined): void {
+  if (height > MAX_SCREENSHOT_HEIGHT) {
+    throw new CommandError(
+      "invalid_input",
+      `The ${component === undefined ? "app" : "component"} is ${String(Math.ceil(height))} pixels tall, more than the ${String(MAX_SCREENSHOT_HEIGHT)} an AI model reads. Capture one component instead.`,
+    );
+  }
 }

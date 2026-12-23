@@ -7,6 +7,8 @@ import { common, Field, Name, Title, type KindFacts } from "./parts.ts";
 const TYPE = "custom";
 const FOLDER = "[a-z][a-z0-9-]{0,47}";
 const PART = "[A-Za-z0-9_-]+";
+/** The folders above a file. Packages are Dipper's own, so a component has no node_modules. */
+const FOLDERS = `(?:(?!node_modules/)${PART}/)*`;
 
 /** A component's folder under the app's components/, such as channel-bubbles. */
 export const CodeName = Type.String({
@@ -16,14 +18,14 @@ export const CodeName = Type.String({
 
 /** A file in the component's folder. */
 export const CodePath = Type.String({
-  pattern: `^(?:${PART}/)*${PART}\\.(?:tsx|ts|jsx|js|css|json)$`,
+  pattern: `^${FOLDERS}${PART}\\.(?:tsx|ts|jsx|js|css|json)$`,
   maxLength: 120,
   description: "A file in the component's folder, such as index.tsx or parts/row.tsx.",
 });
 
 /** The same file under the app's folder, such as components/channel-bubbles/index.tsx. */
 export const ComponentFilePath = Type.String({
-  pattern: `^components/${FOLDER}/(?:${PART}/)*${PART}\\.(?:tsx|ts|jsx|js|css|json)$`,
+  pattern: `^components/${FOLDER}/${FOLDERS}${PART}\\.(?:tsx|ts|jsx|js|css|json)$`,
   maxLength: 180,
 });
 
@@ -45,7 +47,7 @@ const schema = Type.Object(
       description: "A card drawn by code written for this app, when no other kind fits.",
     }),
     source: Type.String({
-      pattern: `^components/${FOLDER}/(?:${PART}/)*${PART}\\.(?:tsx|ts|jsx|js)$`,
+      pattern: `^components/${FOLDER}/${FOLDERS}${PART}\\.(?:tsx|ts|jsx|js)$`,
       maxLength: 180,
       description:
         "The code's entry file, such as components/channel-bubbles/index.tsx. Write it with component.code first, in the same edit.",
@@ -70,6 +72,7 @@ const schema = Type.Object(
     ),
     options: Type.Optional(
       Type.Record(Name, OptionValue, {
+        ...strict,
         maxProperties: 24,
         description: "This card's settings, over the defaults the code's options.json gives.",
       }),
@@ -80,7 +83,7 @@ const schema = Type.Object(
 export type CustomComponent = Static<typeof schema>;
 
 const types: Readonly<Record<CustomComponent["type"], KindFacts>> = {
-  custom: { smallest: { w: 2, h: 3 }, usual: { w: 6, h: 16 } },
+  custom: { smallest: { w: 2, h: 6 }, usual: { w: 6, h: 16 } },
 };
 
 /** The folder of the component's code, such as channel-bubbles. */
@@ -154,7 +157,10 @@ export const ComponentOption = Type.Union([
 export type ComponentOption = Static<typeof ComponentOption>;
 
 /** What options.json holds: each option by the name the code reads it under. */
-export const ComponentOptions = Type.Record(Name, ComponentOption, { maxProperties: 24 });
+export const ComponentOptions = Type.Record(Name, ComponentOption, {
+  ...strict,
+  maxProperties: 24,
+});
 export type ComponentOptions = Static<typeof ComponentOptions>;
 
 function numberProblem(
@@ -195,6 +201,9 @@ export function optionValues(
   set: CustomComponent["options"] = {},
 ): Record<string, OptionValue | null> {
   return Object.fromEntries(
-    Object.entries(declared).map(([name, option]) => [name, set[name] ?? option.default ?? null]),
+    Object.entries(declared).map(([name, option]) => {
+      const own = Object.hasOwn(set, name) ? set[name] : undefined;
+      return [name, own ?? option.default ?? null];
+    }),
   );
 }

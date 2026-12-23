@@ -25,17 +25,19 @@ import { withWriteLock } from "../../repo/lock.ts";
 import { customCards, replayCode, sameCode, usedCode, type CodeFiles } from "../components/code.ts";
 import { drawProblems } from "../components/draw.ts";
 import { codeHash, readCode } from "../components/files.ts";
-import { codeProblems, missingCode } from "../components/review.ts";
+import { cardsWithoutCode, codeProblems, missingCode } from "../components/review.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
 import { withAuthor } from "../ops/callouts.ts";
 import { requireDashboard } from "../workbook.ts";
 import {
   driverTree,
   driverTreeDepth,
-  type AppOp,
+  AppOp,
   type App,
   type AppSummary,
+  type CustomComponent,
   type DraftInfo,
+  listed,
   shrunkTooFar,
 } from "@dipper/contracts";
 import { appCan, canEdit, canSee, mustEdit } from "../permissions.ts";
@@ -269,7 +271,8 @@ function changesOf(draft: DraftBody, state: DraftState): DraftChange[] {
     by: entry.by,
     at: entry.at,
     summary: describeEntry(entry, titleOf),
-    ...(entry.kind === "op" ? { op: entry.op } : { commit: entry.commit }),
+    ...(entry.kind === "restore" ? { commit: entry.commit } : {}),
+    ...(entry.kind === "op" && Value.Check(AppOp, entry.op) ? { op: entry.op } : {}),
   }));
 }
 
@@ -304,6 +307,17 @@ function changedIn(draft: DraftBody, state: DraftState, code: CodeFiles): string
     }
   }
   return [...changed];
+}
+
+/** The custom components a publish draws first: the changed ones, or all when their data may be. */
+function toDraw(draft: DraftBody, state: DraftState, app: App, code: CodeFiles): Set<string> {
+  const { published } = state;
+  const sameData =
+    Value.Equal(published?.datasets ?? {}, app.datasets ?? {}) &&
+    Value.Equal(published?.inputs ?? {}, app.inputs ?? {});
+  return new Set(
+    sameData ? changedIn(draft, state, code) : customCards(app).map(({ card }) => card.id),
+  );
 }
 
 /** Each file a publish would add, change, or remove. */
@@ -530,13 +544,38 @@ export function withoutEntry(
   undone: string,
   code: CodeFiles,
 ): DraftBody {
-  const entries = draft.entries.filter(({ id }) => id !== undone);
-  if (entries.length === draft.entries.length) {
+  const change = draft.entries.find(({ id }) => id === undone);
+  if (change === undefined) {
     throw new CommandError("not_found", `The draft has no change ${undone}.`);
   }
+  const entries = draft.entries.filter((entry) => entry !== change);
+  const missing = missingWithout(context, draft, entries, code);
+  if (missing.length > 0) {
+    throw new CommandError("invalid_input", neededBy(change, missing));
+  }
+  return { ...draft, entries, updatedAt: context.now().toISOString() };
+}
+
+/** Why a change can't be undone while these cards would lose their code. */
+function neededBy(change: DraftEntry, cards: readonly CustomComponent[]): string {
+  const names = listed(cards.map(({ id, title }) => title ?? id));
+  const [are, those] = cards.length === 1 ? ["is", "that card"] : ["are", "those cards"];
+  return change.kind === "op" && change.op.op !== "component.code"
+    ? `Undoing that would break a later change, which removed the code of ${names}. Undo the later change first.`
+    : `${names} ${are} drawn by this code. Delete ${those} first, or discard the draft.`;
+}
+
+/** The cards left without code after these changes. Throws when one of the changes doesn't apply. */
+function missingWithout(
+  context: Context,
+  draft: DraftBody,
+  entries: readonly DraftEntry[],
+  code: CodeFiles,
+): CustomComponent[] {
   try {
-    const doc = replay(draft.base.text, entries, context.weekStart);
-    requireCode(context, doc, code, entries);
+    const app = appIn(replay(draft.base.text, entries, context.weekStart), context.weekStart);
+    const files = replayCode(code, entries);
+    return app === undefined ? [] : cardsWithoutCode(app, files);
   } catch (error) {
     if (error instanceof CommandError) {
       throw new CommandError(
@@ -546,7 +585,6 @@ export function withoutEntry(
     }
     throw error;
   }
-  return { ...draft, entries, updatedAt: context.now().toISOString() };
 }
 
 async function cubeProblems(context: Context, app: App): Promise<string[]> {
@@ -597,6 +635,20 @@ function publishConflict(id: string): CommandError {
 const unpublishable = (problems: readonly string[]): CommandError =>
   new CommandError("invalid_input", `The draft can't be published: ${problems.join(" ")}`);
 
+/** Refuses a draft that holds only code no card uses, since a publish would save none of it. */
+function requireUse(draft: DraftBody, all: CodeFiles, used: CodeFiles, before: CodeFiles): void {
+  const coded = draft.entries.flatMap((entry) =>
+    entry.kind === "op" && entry.op.op === "component.code" ? [entry.op.name] : [],
+  );
+  const unused = [...changedFolders(used, all)].filter((folder) => coded.includes(folder));
+  if (unused.length > 0 && coded.length === draft.entries.length && sameCode(used, before)) {
+    throw new CommandError(
+      "invalid_input",
+      `No card uses the code of ${listed(unused)}. Add a card that draws it, or discard the draft.`,
+    );
+  }
+}
+
 /** The app a publish of the draft writes, once Cube has all it reads. Throws what stops it. */
 async function checkedState(context: Context, checked: OpenedAppDraft, draft: DraftBody) {
   const state = stateOf(context, checked, draft);
@@ -630,9 +682,10 @@ export async function publishAppDraft(
   }
   const draft = draftIn(checked);
   const { state, app, text, files } = await checkedState(context, checked, draft);
+  requireUse(draft, state.files, files, checked.code);
   const undrawn = await drawProblems(context, app, files, {
     draft: true,
-    only: new Set(changedIn(draft, state, checked.code)),
+    only: toDraw(draft, state, app, checked.code),
   });
   if (undrawn.length > 0) {
     throw unpublishable(undrawn);
@@ -756,18 +809,18 @@ export async function withDrafts(
     return [...summaries];
   }
   const drafts = new Map((await context.drafts.list()).map((draft) => [draft.app, draft]));
-  const listed = summaries.map((summary) => {
+  const withInfo = summaries.map((summary) => {
     const draft = drafts.get(summary.id);
     const editor = summary.can.edit || summary.can.restore;
     return draft === undefined || !editor ? summary : { ...summary, draft: infoOf(draft) };
   });
   if (archived) {
-    return listed;
+    return withInfo;
   }
   const ids = new Set(summaries.map(({ id }) => id));
   const unlisted = [...drafts.values()].filter((draft) => !ids.has(draft.app));
   return [
-    ...listed,
+    ...withInfo,
     ...unlisted.flatMap((draft) => (draft.base.hash === null ? newSummary(context, draft) : [])),
   ];
 }

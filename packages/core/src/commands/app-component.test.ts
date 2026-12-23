@@ -135,7 +135,9 @@ it("refuses a card without its code, and an undo that would leave one", async ()
   const draft = await edit(repo, [code({ "index.tsx": V1 }), card()]);
   const change = draft.changes[0]?.id;
   const undone = await repo.run(LI, "app.draft.undo", { app: "sales", change });
-  expect(JSON.stringify(undone)).toContain("Undoing that would break a later change");
+  expect(JSON.stringify(undone)).toContain(
+    "Ring is drawn by this code. Delete that card first, or discard the draft.",
+  );
   const kept = await run(repo, DraftView, "app.draft.undo", {});
   expect(kept.changes).toHaveLength(1);
 });
@@ -169,10 +171,7 @@ it("says what stops a component from publishing", async () => {
       { "index.tsx": 'import axios from "axios"; export default () => null;' },
       { options: { goal: 3 } },
     ),
-  ).toEqual([
-    "c1's option goal isn't declared in the code's options.json.",
-    expect.stringContaining('order-ring/index.tsx: can\'t import "axios"'),
-  ]);
+  ).toEqual([expect.stringContaining('order-ring/index.tsx: can\'t import "axios"')]);
   expect(await problemsOf({ "index.tsx": V1, "options.json": "{" })).toEqual([
     "c1: options.json isn't valid JSON.",
     "c2: options.json isn't valid JSON.",

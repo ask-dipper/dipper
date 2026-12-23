@@ -13,6 +13,8 @@ import {
 import { createRoot } from "react-dom/client";
 import { formatCell, formatNumber, formatTick } from "@dipper/contracts";
 import { connect, latestProps, markPainted, reportError, subscribe } from "./frame.ts";
+import { loaded } from "./loading.ts";
+import { plainError } from "./plain-errors.ts";
 import { seriesColors } from "./series-colors.ts";
 import type { ComponentProps, Format, HostProps, NumberStyle } from "./types.ts";
 
@@ -43,7 +45,7 @@ class Guard extends Component<{ readonly children: ReactNode }, { readonly faile
     return { failed: true };
   }
   override componentDidCatch(error: unknown): void {
-    reportError(error instanceof Error ? error.message : String(error));
+    reportError(plainError(error));
   }
   override render(): ReactNode {
     return this.state.failed ? null : this.props.children;
@@ -80,7 +82,7 @@ function Drawn({
   readonly sent: HostProps;
   readonly size: ComponentProps["size"];
 }): ReactNode {
-  const { data, datasets, inputs, options, colors } = sent;
+  const { data, datasets, inputs, defaults, loading, options, colors } = sent;
   const seriesColor = useMemo(() => seriesColors(colors), [colors]);
   useEffect(() => markPainted(sent.seq), [sent]);
   return (
@@ -88,6 +90,8 @@ function Drawn({
       data={data ?? undefined}
       datasets={datasets}
       inputs={inputs}
+      defaults={defaults}
+      loading={loading}
       options={options}
       size={size}
       format={format}
@@ -110,11 +114,34 @@ function Host({ body }: { readonly body: ComponentType<ComponentProps> }): React
   );
 }
 
+const WRAPPERS: readonly unknown[] = ["react.memo", "react.forward_ref", "react.lazy"].map((name) =>
+  Symbol.for(name),
+);
+
+/** A function or class, or what memo, forwardRef, or lazy makes of one. */
+function isComponent(value: unknown): value is ComponentType<ComponentProps> {
+  return (
+    typeof value === "function" ||
+    (typeof value === "object" &&
+      value !== null &&
+      "$$typeof" in value &&
+      WRAPPERS.includes(value.$$typeof))
+  );
+}
+
 /** Draws the component the code exports. */
-export function mount(body: ComponentType<ComponentProps>): void {
+export function mount(body: unknown): void {
   const root = document.getElementById("root");
-  if (root !== null) {
-    connect();
+  if (root === null) {
+    return;
+  }
+  loaded();
+  connect();
+  if (isComponent(body)) {
     createRoot(root).render(<Host body={body} />);
+  } else {
+    reportError(
+      "The code's default export isn't a React component. Export a function that draws the card.",
+    );
   }
 }

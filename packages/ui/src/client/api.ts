@@ -504,11 +504,11 @@ export const api = {
   bundleComponent: async (
     app: string,
     component: string,
-    draft?: boolean,
+    { draft, reads }: { readonly draft?: boolean; readonly reads?: string } = {},
   ): Promise<ComponentBundle> => {
     const { hash, options } = await run(
       "app.component.bundle",
-      { app, component, ...from(draft) },
+      { app, component, ...from(draft), ...(reads === undefined ? {} : { reads }) },
       ComponentBundleResult,
     );
     const path = `/api/app-components/${encodeURIComponent(app)}/${encodeURIComponent(component)}`;

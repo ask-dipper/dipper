@@ -1,9 +1,9 @@
 // Compiles the code of custom apps and custom components (concept/custom-code.md) with Vite, against
 // the packages Dipper supplies, and injects @dipper/app-sdk or @dipper/component-sdk.
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import {
   CommandError,
   importProblem,
@@ -13,12 +13,14 @@ import {
   type CustomBundler,
 } from "@dipper/core";
 import { build, type Plugin } from "vite";
-import { PLOTLY, resolvesFrom, sdkFile } from "./custom-packages.ts";
+import { buildError, ENTRY, WORK_FOLDER } from "./custom-build-errors.ts";
+import { writeCode } from "./custom-files.ts";
+import { loopGuards } from "./custom-loops.ts";
+import { LOOP_GUARD, PLOTLY, resolvesFrom, sdkFile } from "./custom-packages.ts";
 import { baseStyles, utilityStyles } from "./custom-styles.ts";
 
 const SDK_VIRTUAL_ID = "\0dipper-app-sdk";
 const MAX_CACHE = 48;
-const ENTRY = "__dipper_entry.tsx";
 
 const SDK_SOURCE = `
 let nextId = 1;
@@ -153,7 +155,7 @@ import Body from "./${entry}";
 mount(Body);
 `;
 
-function hashInput(input: CustomBundleInput): string {
+function keyOf(input: CustomBundleInput): string {
   const hash = createHash("sha256");
   hash.update(input.kind);
   hash.update("\0");
@@ -194,6 +196,9 @@ function insideParens(css: string, start: number): string {
   }
   return css.slice(start + 1);
 }
+
+/** What Vite reads as CSS. It goes by the whole name, so "rows.json?a=.css" is CSS too. */
+const CSS_NAME = /\.(?:css|less|sass|scss|styl|stylus|pcss|postcss|sss)(?:$|\?)/u;
 
 /**
  * Vite reads the file a CSS url(), image-set() or @import names, with a resolver that skips this
@@ -278,6 +283,9 @@ function allowlistPlugin(realRoot: string, kind: CodeKind): Plugin {
     name: "dipper-supplied-packages",
     enforce: "pre",
     async resolveId(source, importer) {
+      if (source === LOOP_GUARD) {
+        return sdkFile(source);
+      }
       if (source === PLOTLY) {
         return this.resolve("plotly.js", resolvesFrom("plotly.js"), { skipSelf: true });
       }
@@ -295,7 +303,7 @@ function allowlistPlugin(realRoot: string, kind: CodeKind): Plugin {
       }
       return (
         suppliedFile(source) ??
-        (await this.resolve(source, resolvesFrom(source), { skipSelf: true })) ??
+        (await this.resolve(source, resolvesFrom(source), { skipSelf: true }).catch(() => null)) ??
         refuseMissing(source)
       );
     },
@@ -304,7 +312,7 @@ function allowlistPlugin(realRoot: string, kind: CodeKind): Plugin {
     },
     transform(code, id) {
       const [file = ""] = id.split("?");
-      if (isInside(realRoot, file) && file.endsWith(".css")) {
+      if (isInside(realRoot, file) && CSS_NAME.test(id)) {
         checkCss(code);
       }
       return null;
@@ -329,14 +337,18 @@ function extractAssets(result: Awaited<ReturnType<typeof build>>): { code: strin
   return { code: chunk.code, css };
 }
 
-async function compilePackage(input: CustomBundleInput, hash: string): Promise<CustomBundleOutput> {
-  const workDir = await mkdtemp(join(tmpdir(), "dipper-custom-app-"));
+/** The file's path as its author knows it, or undefined for Dipper's files and a package's. */
+function authorPath(realRoot: string, id: string): string | undefined {
+  const [file = ""] = id.split("?");
+  return isInside(realRoot, file) && file !== join(realRoot, ENTRY)
+    ? relative(realRoot, file)
+    : undefined;
+}
+
+async function compilePackage(input: CustomBundleInput): Promise<CustomBundleOutput> {
+  const workDir = await mkdtemp(join(tmpdir(), WORK_FOLDER));
   try {
-    for (const [rel, content] of Object.entries(input.files)) {
-      const target = join(workDir, rel);
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, content, "utf8");
-    }
+    await writeCode(workDir, input.files);
     const realRoot = await realpath(workDir);
     const entryFile = join(realRoot, ENTRY);
     const { kind, entry } = input;
@@ -347,7 +359,15 @@ async function compilePackage(input: CustomBundleInput, hash: string): Promise<C
       configFile: false,
       mode: "production",
       logLevel: "silent",
-      plugins: [allowlistPlugin(realRoot, kind), importMetaGuard(realRoot)],
+      plugins: [
+        // First, so it reads the author's own text, with its lines.
+        ...(kind === "component" ? [loopGuards((id) => authorPath(realRoot, id))] : []),
+        allowlistPlugin(realRoot, kind),
+        importMetaGuard(realRoot),
+      ],
+      // Named here, so Vite doesn't look for a PostCSS config, which is code it runs on this server.
+      // A CSS module could read any file here through "composes", so there are none.
+      css: { postcss: {}, modules: false },
       resolve: { dedupe: ["react", "react-dom"] },
       oxc: { jsx: { runtime: "automatic", development: false } },
       define: { "process.env.NODE_ENV": JSON.stringify("production"), global: "globalThis" },
@@ -365,16 +385,13 @@ async function compilePackage(input: CustomBundleInput, hash: string): Promise<C
       },
     });
     const { code, css } = extractAssets(result);
-    const styles = [await baseStyles(kind), await utilityStyles(kind, input.files), css];
-    return { code, css: styles.filter((each) => each !== "").join("\n"), hash };
+    const parts = [await baseStyles(kind), await utilityStyles(kind, input.files), css];
+    const styles = parts.filter((each) => each !== "").join("\n");
+    // Of what the frame gets, so it changes with Dipper's own runtime, styles, and packages too.
+    const hash = createHash("sha256").update(code).update("\0").update(styles).digest("hex");
+    return { code, css: styles, hash };
   } catch (error) {
-    if (error instanceof CommandError) {
-      throw error;
-    }
-    const message = error instanceof Error ? error.message : String(error);
-    throw new CommandError("invalid_input", `The code failed to compile: ${message}`, {
-      cause: error,
-    });
+    throw buildError(error, input.entry);
   } finally {
     await rm(workDir, { recursive: true, force: true });
   }
@@ -382,21 +399,27 @@ async function compilePackage(input: CustomBundleInput, hash: string): Promise<C
 
 /** Creates the compiler for custom apps and components, with a cache, on Dipper's web server. */
 export function createCustomBundler(): CustomBundler {
-  const cache = new Map<string, CustomBundleOutput>();
+  // Holds compiles still running too, so cards that share code wait for one.
+  const cache = new Map<string, Promise<CustomBundleOutput>>();
   return async (input) => {
-    const hash = hashInput(input);
-    const hit = cache.get(hash);
+    const key = keyOf(input);
+    const hit = cache.get(key);
     if (hit !== undefined) {
       return hit;
     }
-    const compiled = await compilePackage(input, hash);
     if (cache.size >= MAX_CACHE) {
       const oldest = cache.keys().next().value;
       if (oldest !== undefined) {
         cache.delete(oldest);
       }
     }
-    cache.set(hash, compiled);
-    return compiled;
+    const compiling = compilePackage(input);
+    cache.set(key, compiling);
+    try {
+      return await compiling;
+    } catch (error) {
+      cache.delete(key);
+      throw error;
+    }
   };
 }

@@ -2,155 +2,29 @@
 // takes back, and the states it shows. The frame itself runs only in a real browser, so these
 // tests speak for it.
 import { afterEach, beforeEach, expect, it } from "bun:test";
-import type { App, CustomComponent, DatasetResult } from "@dipper/core/browser";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { AppOp } from "@dipper/core/browser";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  app,
+  asker,
+  closePage,
+  component,
+  draw,
+  frame,
+  last,
+  LOADED,
+  openPage,
+  result,
+  setActive,
+} from "../../../test/client/custom-card.tsx";
 import { fakeApi } from "../../../test/client/fake-api.ts";
 import { ComponentForm } from "../components/edit/form.tsx";
-import type { AppOp } from "@dipper/core/browser";
-import type { Load } from "../data/load.ts";
-import { ReadyProvider } from "../data/ready.tsx";
-import { PageChatProvider } from "../page-chat.ts";
+import { LOADING } from "../data/load.ts";
 import { PageProvider, type Page } from "../page.ts";
-import { CustomCardsProvider } from "./context.ts";
-import { CustomView } from "./custom-view.tsx";
 import { offerCsv, offerFilename } from "./offer.ts";
 
-const component: CustomComponent = {
-  id: "ring",
-  type: "custom",
-  title: "Order ring",
-  source: "components/order-ring/index.tsx",
-  dataset: "totals",
-  sets: ["channel"],
-  options: { target: 12 },
-};
-const app: App = {
-  id: "sales",
-  title: "Sales",
-  inputs: {
-    channel: { type: "select", options: ["Web", "Store"], default: "Web" },
-    region: { type: "select", options: ["East"], default: "East" },
-    note: { type: "select", options: ["A"], default: "A" },
-  },
-  datasets: {
-    totals: {
-      measures: ["orders.count"],
-      filters: [{ member: "orders.region", operator: "equals", values: ["$region"] }],
-    },
-  },
-  layout: [component],
-};
-const result: DatasetResult = {
-  columns: [{ name: "orders.count", title: "Orders Count", shortTitle: "Count", type: "number" }],
-  current: { dates: null, rows: [{ "orders.count": 9 }], truncated: false },
-  comparison: null,
-  note: null,
-};
-const LOADED: Load<DatasetResult> = { state: "loaded", value: result };
-
-type Sent = Readonly<Record<string, unknown>>;
-
-function draw(totals: Load<DatasetResult> = LOADED, canEdit = false) {
-  const changes: [string, unknown][] = [];
-  const asked: string[] = [];
-  const drawn: boolean[] = [];
-  const page: Page = {
-    app,
-    inputs: { region: null },
-    api: fakeApi({
-      bundleComponent: async () =>
-        Promise.resolve({
-          hash: "h1",
-          frameUrl: "about:blank",
-          options: { target: { type: "number", title: "Target", default: 10 } },
-        }),
-    }),
-    slotMap: {},
-    datasets: new Map([["totals", totals]]),
-    weekStart: "monday",
-    timezone: "America/New_York",
-    canEdit,
-  };
-  const chat = {
-    ask: ({ text }: { readonly text: string }) => asked.push(text),
-    open: () => undefined,
-    conversations: undefined,
-  };
-  const cards = {
-    change: (name: string, value: unknown) => changes.push([name, value]),
-    chart: { "--chart-1": "#123456" },
-  };
-  render(
-    <PageChatProvider value={chat}>
-      <PageProvider value={page}>
-        <CustomCardsProvider value={cards}>
-          <ReadyProvider value={(_id, isDrawn) => drawn.push(isDrawn)}>
-            <CustomView component={component} />
-          </ReadyProvider>
-        </CustomCardsProvider>
-      </PageProvider>
-    </PageChatProvider>,
-  );
-  return { changes, asked, drawn };
-}
-
-/** The card's frame, with every message the page sends it and a way to speak for it. */
-async function frame() {
-  const element = await waitFor(() => screen.getByTitle<HTMLIFrameElement>("Order ring"));
-  await act(async () => Promise.resolve());
-  const sent: Sent[] = [];
-  // happy-dom opens no page in a frame, so this stands in for its window.
-  const target = { postMessage: (message: Sent) => sent.push(message) };
-  Object.defineProperty(element, "contentWindow", { value: target });
-  const say = (data: unknown, source: unknown = target): void => {
-    act(() => {
-      const event = new MessageEvent("message", { data, origin: "null" });
-      Object.defineProperty(event, "source", { value: source });
-      window.dispatchEvent(event);
-    });
-  };
-  return { element, sent, say };
-}
-
-const last = (sent: readonly Sent[], type: string): Sent | undefined =>
-  sent.findLast((message) => message["type"] === type);
-
-/** Every card is on the screen. happy-dom lays nothing out, so its own observer never says so. */
-class OnScreen implements Pick<IntersectionObserver, "observe" | "disconnect"> {
-  readonly #seen: (entries: { readonly isIntersecting: boolean }[]) => void;
-  constructor(seen: (entries: { readonly isIntersecting: boolean }[]) => void) {
-    this.#seen = seen;
-  }
-  observe(): void {
-    this.#seen([{ isIntersecting: true }]);
-  }
-  disconnect(): void {
-    this.#seen([]);
-  }
-}
-
-let active = false;
-const observer = globalThis.IntersectionObserver;
-beforeEach(() => {
-  active = false;
-  Object.defineProperty(globalThis, "IntersectionObserver", {
-    configurable: true,
-    writable: true,
-    value: OnScreen,
-  });
-  Object.defineProperty(navigator, "userActivation", {
-    configurable: true,
-    value: {
-      get isActive() {
-        return active;
-      },
-    },
-  });
-});
-afterEach(() => {
-  cleanup();
-  globalThis.IntersectionObserver = observer;
-});
+beforeEach(openPage);
+afterEach(closePage);
 
 it("sends the frame its data, settings, and only the inputs it may read, once it asks", async () => {
   const { drawn } = draw();
@@ -175,6 +49,8 @@ it("sends the frame its data, settings, and only the inputs it may read, once it
     },
     datasets: {},
     inputs: { region: null, channel: "Web" },
+    defaults: { region: "East", channel: "Web" },
+    loading: false,
     options: { target: 12 },
     colors: {},
   });
@@ -193,23 +69,18 @@ it("changes a filter only when the card lists it, the value fits, and a person p
   const { changes } = draw();
   const { element, sent, say } = await frame();
   say({ type: "dipper:hello" });
-  const set = async (id: number, name: string, value: unknown) => {
-    say({ type: "dipper:set-input", id, name, value });
-    return waitFor(() => {
-      const answer = last(sent, "dipper:answer");
-      expect(answer?.["id"]).toBe(id);
-      return answer?.["error"];
-    });
-  };
+  const set = asker({ sent, say });
   element.tabIndex = 0;
   element.focus();
-  expect(await set(1, "channel", "Store")).toContain("only after the person clicks or types");
-  active = true;
-  expect(await set(2, "region", "East")).toContain("doesn't list region under sets");
-  expect(await set(3, "channel", "Moon")).toContain("Moon isn't one of Web, Store.");
+  expect(await set("channel", "Store")).toContain("only after the person clicks or types");
+  setActive(true);
+  expect(await set("region", "East")).toContain("doesn't list region under sets");
+  expect(await set("channel", "Moon")).toContain("Moon isn't one of Web, Store.");
   expect(changes).toEqual([]);
-  expect(await set(4, "channel", "Store")).toBeUndefined();
+  expect(await set("channel", "Store")).toBeUndefined();
   expect(changes).toEqual([["channel", "Store"]]);
+  setActive(false);
+  expect(await set("channel", "Web")).toContain("only after the person clicks or types");
 });
 
 async function menu(): Promise<string[]> {
@@ -230,11 +101,39 @@ it("offers the rows the code worked out, and ends the menu with a quiet line", a
   expect(screen.getByRole("menu").textContent).toEndWith("Custom component");
 });
 
+it("takes back the offered rows when the next offer can't be a file", async () => {
+  draw();
+  const { say } = await frame();
+  const offer = { name: "Ring", columns: ["share"], rows: [{ share: 0.4 }] };
+  say({ type: "dipper:offer", offer });
+  say({ type: "dipper:offer", offer: { ...offer, rows: [{ share: { nested: 1 } }] } });
+  expect(await menu()).not.toContain("Export what’s shown");
+});
+
+it("offers no rows while newer ones load, or once the data is refused", async () => {
+  const { show } = draw();
+  const { say } = await frame();
+  say({
+    type: "dipper:offer",
+    offer: { name: "Ring", columns: ["share"], rows: [{ share: 0.4 }] },
+  });
+  show({ totals: LOADING });
+  expect(await menu()).not.toContain("Export what’s shown");
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  show({ totals: { state: "failed", message: "No.", code: "restricted" } });
+  expect(await menu()).not.toContain("Export what’s shown");
+});
+
 it("shows an error on the card, which an editor can send to Dipper", async () => {
-  const { asked, drawn } = draw(LOADED, true);
+  const { asked, drawn } = draw({ canEdit: true });
   const { element, say } = await frame();
   say({ type: "dipper:hello" });
-  say({ type: "dipper:error", message: "x is undefined" });
+  act(() => {
+    say({ type: "dipper:error", message: "x is undefined" });
+    say({ type: "dipper:error", message: "a later one" });
+  });
+  // It no longer runs, so it can't slow the page.
+  expect(screen.queryByTitle("Order ring")).toBeNull();
   const failed = document.querySelector("[data-code-error]");
   expect(failed?.getAttribute("data-code-error")).toBe("x is undefined");
   expect(failed?.getAttribute("data-code-of")).toBe("ring");
@@ -246,7 +145,7 @@ it("shows an error on the card, which an editor can send to Dipper", async () =>
   expect(asked[0]).toContain("x is undefined");
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(document.querySelector("[data-code-error]")).toBeNull();
-  expect(screen.getByTitle("Order ring")).not.toBe(element);
+  expect(await screen.findByTitle("Order ring")).not.toBe(element);
 });
 
 it("gives a viewer the error and a retry alone", async () => {
@@ -258,7 +157,7 @@ it("gives a viewer the error and a retry alone", async () => {
 });
 
 it("shows Restricted for data the person can't see, and sends the frame nothing", async () => {
-  draw({ state: "failed", message: "No.", code: "restricted" });
+  draw({ totals: { state: "failed", message: "No.", code: "restricted" } });
   const { sent, say } = await frame();
   say({ type: "dipper:hello" });
   expect(screen.getByText("Restricted")).toBeTruthy();

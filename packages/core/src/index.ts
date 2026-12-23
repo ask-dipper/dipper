@@ -89,7 +89,7 @@ export {
   unreadVersion,
 } from "./commands/approvals.ts";
 export { CommandError } from "./errors.ts";
-export { sandboxFrameCsp } from "./apps/custom/bundle.ts";
+export { sandboxHeaders, sandboxPage } from "./apps/custom/bundle.ts";
 export { CustomBundleResult } from "./apps/custom/schema.ts";
 export type {
   CustomBundleInput,
@@ -107,6 +107,7 @@ export {
 } from "./commands/catalog.ts";
 export { draft2020 } from "./commands/json-schema.ts";
 export { pictureAfter } from "./apps/components/picture.ts";
+export { replyForModel } from "./apps/drafts/reply.ts";
 export { capturePage, type Capture } from "./apps/render.ts";
 export {
   RENDER_COOKIE,

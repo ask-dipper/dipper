@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { offerDownload, type ComponentProps } from "@dipper/component-sdk";
-import { EmptyState } from "@dipper/kit";
+import { EmptyState, Slider } from "@dipper/kit";
 import Fuse from "fuse.js";
 import { SearchIcon } from "lucide-react";
-import { Slider } from "radix-ui";
 
 type Options = { lead_time: number; safety: number };
 
@@ -20,7 +19,14 @@ export default function ReorderPlanner({ data, options, format }: ComponentProps
         const product = row["store_inventory.product_title"];
         if (product === null || product === undefined || sold <= 0) return [];
         const perDay = sold / 30;
-        return [{ product: String(product), stock, perDay, days: stock / perDay }];
+        return [
+          {
+            product: String(product),
+            stock,
+            perDay,
+            days: Math.max(0, Math.floor(stock / perDay)),
+          },
+        ];
       }),
     [data],
   );
@@ -57,7 +63,7 @@ export default function ReorderPlanner({ data, options, format }: ComponentProps
       rows: shown.map(({ product, stock, days, order }) => ({
         product,
         stock,
-        days: Math.round(days),
+        days,
         order,
       })),
     });
@@ -66,9 +72,9 @@ export default function ReorderPlanner({ data, options, format }: ComponentProps
   if (products.length === 0) return <EmptyState />;
   const scale = Math.max(60, lead * 2);
   return (
-    <div className="flex h-full flex-col gap-3 text-sm">
+    <div className="flex h-full flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <label className="flex items-center gap-2 rounded-control border border-line-faint px-2.5 py-1.5">
+        <label className="flex items-center gap-2 rounded-control border border-line-strong px-2.5 py-1.5 focus-within:border-brand">
           <SearchIcon className="size-4 text-fg-3" />
           <input
             aria-label="Find a product"
@@ -78,42 +84,29 @@ export default function ReorderPlanner({ data, options, format }: ComponentProps
             onChange={(event) => setSearch(event.target.value)}
           />
         </label>
-        <div className="flex items-center gap-3">
-          <span className="text-fg-2">Lead time</span>
-          <Slider.Root
-            className="relative flex h-5 w-36 items-center"
-            value={[lead]}
+        <div className="w-48">
+          <Slider
+            label="Lead time"
+            value={lead}
             min={5}
             max={90}
-            onValueChange={([next]) => setLead(next ?? lead)}
-          >
-            <Slider.Track className="relative h-1 grow rounded-full bg-sunken">
-              <Slider.Range
-                className="absolute h-full rounded-full"
-                style={{ background: "var(--theme-text-2)" }}
-              />
-            </Slider.Track>
-            <Slider.Thumb
-              aria-label="Lead time in days"
-              className="block size-4 rounded-full border-2"
-              style={{ background: "var(--theme-card)", borderColor: "var(--theme-text-2)" }}
-            />
-          </Slider.Root>
-          <span className="w-14 tabular-nums">{lead} days</span>
+            valueText={`${lead} days`}
+            onChange={setLead}
+          />
         </div>
         <span className="ml-auto text-fg-2" data-late>
           <b className={late > 0 ? "font-medium text-bad" : "font-medium text-good"}>{late}</b> of{" "}
           {plan.length} run out before a new order lands
         </span>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-40 flex-1 overflow-y-auto">
         <table className="w-full">
-          <thead className="text-left text-xs text-fg-3">
+          <thead className="sticky top-0 z-10 bg-card text-left shadow-[0_1px_var(--theme-border-faint)] text-xs text-fg-3">
             <tr>
               <th className="pb-2 font-normal">Product</th>
               <th className="pb-2 text-right font-normal">In stock</th>
-              <th className="w-1/3 pb-2 pl-6 font-normal">Days left</th>
-              <th className="pb-2 text-right font-normal">Order now</th>
+              <th className="pb-2 pl-6 font-normal max-[30rem]:text-right sm:w-1/3">Days left</th>
+              <th className="pb-2 pl-4 text-right font-normal">Order now</th>
             </tr>
           </thead>
           <tbody>
@@ -126,8 +119,11 @@ export default function ReorderPlanner({ data, options, format }: ComponentProps
                 <td className="py-2">{row.product}</td>
                 <td className="text-right tabular-nums">{format.number(row.stock)}</td>
                 <td className="pl-6">
-                  <div className="flex items-center gap-3">
-                    <div className="relative h-2 flex-1 rounded-full bg-sunken">
+                  <div className="flex items-center justify-end gap-3">
+                    <div
+                      className="relative h-2 flex-1 rounded-full max-[30rem]:hidden"
+                      style={{ background: "var(--theme-border-strong)" }}
+                    >
                       <div
                         className="h-full rounded-full"
                         style={{
@@ -143,10 +139,10 @@ export default function ReorderPlanner({ data, options, format }: ComponentProps
                         }}
                       />
                     </div>
-                    <span className="w-8 text-right tabular-nums">{Math.round(row.days)}</span>
+                    <span className="w-10 text-right tabular-nums">{format.number(row.days)}</span>
                   </div>
                 </td>
-                <td className="text-right font-medium tabular-nums">
+                <td className="pl-4 text-right font-medium tabular-nums">
                   {row.order === 0 ? "—" : format.number(row.order)}
                 </td>
               </tr>

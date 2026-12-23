@@ -7,6 +7,7 @@
   "exports": {
     "./component-sdk": "./src/component-sdk.ts",
     "./kit": "./src/kit.tsx",
+    "./loop-guard": "./src/loop-guard.ts",
     "./mount": "./src/mount.tsx"
   },
   "dependencies": {

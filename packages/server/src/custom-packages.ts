@@ -14,10 +14,14 @@ export const SUPPLIED = join(APP_KIT, "node_modules");
 /** The full Plotly build, which react-plotly.js asks for. The build Dipper installs has no eval. */
 export const PLOTLY = "plotly.js/dist/plotly";
 
+/** What the compiler imports to stop endless loops. Code can't import it by name. */
+export const LOOP_GUARD = "@dipper/app-kit/loop-guard";
+
 const SDK_FILES: Readonly<Record<string, string>> = {
   "@dipper/component-sdk": fileURLToPath(import.meta.resolve("@dipper/app-kit/component-sdk")),
   "@dipper/kit": fileURLToPath(import.meta.resolve("@dipper/app-kit/kit")),
   "@dipper/app-kit/mount": MOUNT,
+  [LOOP_GUARD]: fileURLToPath(import.meta.resolve("@dipper/app-kit/loop-guard")),
 };
 
 /** The file behind one of Dipper's own modules, or undefined for any other. */

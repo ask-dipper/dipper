@@ -29,6 +29,15 @@ function parsed(text: string): unknown {
   }
 }
 
+/** Why no value suits the option, or why its own default doesn't. */
+function ruleProblem(name: string, option: ComponentOption): string | undefined {
+  if (option.type === "number" && (option.min ?? -Infinity) > (option.max ?? Infinity)) {
+    return `${name}'s min is over its max.`;
+  }
+  const problem = option.default === undefined ? undefined : optionProblem(option, option.default);
+  return problem === undefined ? undefined : `${name}'s default ${problem}.`;
+}
+
 /** The options the component's code declares. None without the file. */
 export function declaredOptions(files: Readonly<Record<string, string>>): DeclaredOptions {
   const text = files[OPTIONS_FILE];
@@ -39,9 +48,13 @@ export function declaredOptions(files: Readonly<Record<string, string>>): Declar
   if (value === undefined) {
     return { problem: `${OPTIONS_FILE} isn't valid JSON.` };
   }
-  return Value.Check(ComponentOptions, value)
-    ? { options: value }
-    : { problem: `${OPTIONS_FILE}: ${describeErrors(ComponentOptions, value)}` };
+  if (!Value.Check(ComponentOptions, value)) {
+    return { problem: `${OPTIONS_FILE}: ${describeErrors(ComponentOptions, value)}` };
+  }
+  const problem = Object.entries(value)
+    .map(([name, option]) => ruleProblem(name, option))
+    .find((each) => each !== undefined);
+  return problem === undefined ? { options: value } : { problem: `${OPTIONS_FILE}: ${problem}` };
 }
 
 /** Why the main dataset doesn't have the field. Only a run knows a derived dataset's columns. */
@@ -71,35 +84,59 @@ function hasField({ measures = [], dimensions = [], timeDimension }: CubeDataset
 function settingProblem(
   app: App,
   card: CustomComponent,
-  option: ComponentOption | undefined,
+  option: ComponentOption,
   value: OptionValue,
 ): string | undefined {
-  if (option === undefined) {
-    return `isn't declared in the code's ${OPTIONS_FILE}`;
-  }
   const problem = optionProblem(option, value);
   return problem === undefined && option.type === "field" && typeof value === "string"
     ? fieldProblem(app, card, value)
     : problem;
 }
 
-function cardProblems(app: App, card: CustomComponent, files: Record<string, string>): string[] {
+/** What's wrong with the options the code declares or the card sets. */
+export function cardProblems(
+  app: App,
+  card: CustomComponent,
+  files: Readonly<Record<string, string>>,
+): string[] {
   const declared = declaredOptions(files);
   if ("problem" in declared) {
     return [`${card.id}: ${declared.problem}`];
   }
   return Object.entries(card.options ?? {}).flatMap(([name, value]) => {
     const option = Object.hasOwn(declared.options, name) ? declared.options[name] : undefined;
-    const problem = settingProblem(app, card, option, value);
+    const problem = option === undefined ? undefined : settingProblem(app, card, option, value);
     return problem === undefined ? [] : [`${card.id}'s option ${name} ${problem}.`];
   });
 }
 
+/**
+ * The options the card sets that its code no longer declares. The code never receives them, so
+ * they don't stop a publish.
+ */
+export function unusedOptions(
+  { id, options = {} }: CustomComponent,
+  files: Readonly<Record<string, string>>,
+): string[] {
+  const declared = declaredOptions(files);
+  return "problem" in declared
+    ? []
+    : Object.keys(options)
+        .filter((name) => !Object.hasOwn(declared.options, name))
+        .map(
+          (name) =>
+            `${id}'s option ${name} isn't declared in the code's ${OPTIONS_FILE}, so the code doesn't receive it.`,
+        );
+}
+
 /** The cards whose entry file isn't there. */
+export const cardsWithoutCode = (app: App, files: CodeFiles): CustomComponent[] =>
+  customCards(app).flatMap(({ card }) => (Object.hasOwn(files, card.source) ? [] : [card]));
+
 export const missingCode = (app: App, files: CodeFiles): string[] =>
-  customCards(app)
-    .filter(({ card }) => !Object.hasOwn(files, card.source))
-    .map(({ card }) => `${card.id} is drawn by ${card.source}, which doesn't exist.`);
+  cardsWithoutCode(app, files).map(
+    ({ id, source }) => `${id} is drawn by ${source}, which doesn't exist.`,
+  );
 
 /**
  * How many custom components one app holds. Each has a frame of its own: on a four-core machine, 24

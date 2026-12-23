@@ -1,5 +1,6 @@
 // Governed custom app runtime commands (concept/custom-apps.md):
 // app.custom.bundle, app.custom.dataset, and app.custom.query capability gates.
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
@@ -56,29 +57,25 @@ beforeEach(async () => {
 });
 
 describe("app.custom.bundle", () => {
-  it("renders sandboxed HTML with strict no-network CSP, unique nonce, escaped script end, and CSS", async () => {
+  it("renders sandboxed HTML with a policy that runs only its own script, escaped script end, and CSS", async () => {
     const ctx = { ...repo.as("sam@acme.com"), bundleCustomApp: stubBundler };
     const first = await runCommand("app.custom.bundle", { app: "margin-lab" }, ctx);
-    const second = await runCommand("app.custom.bundle", { app: "margin-lab" }, ctx);
     expect(first).toMatchObject({
       ok: true,
       result: { id: "margin-lab", draft: false, runtime: "v1", hash: "hash-1" },
     });
-    if (
-      !first.ok ||
-      !second.ok ||
-      !Value.Check(CustomBundleResult, first.result) ||
-      !Value.Check(CustomBundleResult, second.result)
-    ) {
-      throw new Error("Expected both bundles to succeed.");
+    if (!first.ok || !Value.Check(CustomBundleResult, first.result)) {
+      throw new Error("Expected the bundle to succeed.");
     }
-    const html1 = first.result.html;
-    const html2 = second.result.html;
+    const { html: html1, scriptHash } = first.result;
     expect(html1).toContain("default-src 'none'");
     expect(html1).toContain("connect-src 'none'");
     expect(html1).toContain(".custom-root { color: #ff5a1f; }");
     expect(html1).toContain("<\\/script>");
-    expect(html1).not.toBe(html2); // Fresh cryptographic nonce on each render.
+    const [, script = ""] = /<script>([\s\S]*)<\/script>/u.exec(html1) ?? [];
+    expect(scriptHash).toBe(`sha256-${createHash("sha256").update(script).digest("base64")}`);
+    expect(html1).toContain(`script-src '${scriptHash}'`);
+    expect(html1).not.toContain("nonce");
   });
 
   it("allows editors to bundle drafts and blocks viewers from reading drafts", async () => {

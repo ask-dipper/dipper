@@ -2,6 +2,7 @@
 // files in apps/<id>/components/, which a draft changes with component.code ops and a publish
 // commits with app.yaml.
 import {
+  ComponentFilePath,
   custom,
   MAX_CUSTOM_FILE_BYTES,
   MAX_CUSTOM_FILES,
@@ -10,12 +11,16 @@ import {
   type AppOp,
   type CustomComponent,
 } from "@dipper/contracts";
+import { Value } from "typebox/value";
 import { CommandError } from "../../errors.ts";
 import type { DraftEntry } from "../drafts/schema.ts";
 import { placedComponents } from "../tree.ts";
 
 /** Each file's text by its path in the app's folder, such as components/bubbles/index.tsx. */
 export type CodeFiles = Readonly<Record<string, string>>;
+
+/** Whether the path in the app's folder is one a component's file can have. */
+export const isCode = (path: string): boolean => Value.Check(ComponentFilePath, path);
 
 type CodeOp = Extract<AppOp, { op: "component.code" }>;
 type Patch = NonNullable<CodeOp["patches"]>[number];
@@ -28,6 +33,17 @@ export function filesIn(files: CodeFiles, folder: string): Record<string, string
       path.startsWith(prefix) ? [[path.slice(prefix.length), text]] : [],
     ),
   );
+}
+
+/** File names become paths on disk, so only the ones a component can have get through. */
+function requirePaths(op: CodeOp): void {
+  const bad = Object.keys(op.files ?? {}).find((path) => !isCode(`components/${op.name}/${path}`));
+  if (bad !== undefined) {
+    throw new CommandError(
+      "invalid_input",
+      `The component ${op.name} can't have a file named ${JSON.stringify(bad)}. Use letters, digits, - and _, and end the name in .tsx, .ts, .jsx, .js, .css, or .json, such as parts/row.tsx.`,
+    );
+  }
 }
 
 function patched(text: string, { path, find, replace, all = false }: Patch): string {
@@ -64,6 +80,7 @@ function edited(files: CodeFiles, op: CodeOp): CodeFiles {
   if (op.files === undefined && op.patches === undefined) {
     throw new CommandError("invalid_input", "component.code needs files, patches, or both.");
   }
+  requirePaths(op);
   const next = new Map(Object.entries(files));
   const pathOf = (path: string): string => `components/${op.name}/${path}`;
   for (const [path, text] of Object.entries(op.files ?? {})) {
@@ -94,7 +111,7 @@ function edited(files: CodeFiles, op: CodeOp): CodeFiles {
 /** The files with one of a draft's changes made. Most changes leave them as they are. */
 export function withCode(files: CodeFiles, entry: DraftEntry): CodeFiles {
   if (entry.kind === "restore") {
-    return entry.files ?? {};
+    return Object.fromEntries(Object.entries(entry.files ?? {}).filter(([path]) => isCode(path)));
   }
   return entry.op.op === "component.code" ? edited(files, entry.op) : files;
 }

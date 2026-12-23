@@ -5,7 +5,7 @@ import type { AppApi } from "../api.ts";
 const draftCode = (bundle: AppApi["bundleComponent"]): Pick<AppApi, "bundleComponent"> =>
   bundle === undefined
     ? {}
-    : { bundleComponent: async (app, component) => bundle(app, component, true) };
+    : { bundleComponent: async (app, component) => bundle(app, component, { draft: true }) };
 
 /**
  * The commands that draw an app, reading its draft instead of the published app. It has no

@@ -5,6 +5,7 @@ import {
   draft2020,
   failure,
   pictureAfter,
+  replyForModel,
   runCommand,
   Screenshot,
   shortInput,
@@ -361,7 +362,7 @@ async function runAs(
     return toolResult(failure("forbidden", opened.error));
   }
   const envelope = await runCommand(name, input, opened.context);
-  const called = toolResult(envelope);
+  const called = toolResult(replyForModel(name, envelope));
   const look = envelope.ok ? pictureAfter(name, input, envelope.result) : undefined;
   return look === undefined ? called : withMcpDraftPicture(look, opened.context, called);
 }

@@ -87,7 +87,7 @@ const CRM_BUNDLE = {
   draft: false,
   runtime: "v1" as const,
   hash: "abc123",
-  nonce: "test-nonce",
+  scriptHash: "sha256-test",
   html: "<!doctype html><html><body><div id='root'>Retention CRM Sandbox</div></body></html>",
 };
 

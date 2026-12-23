@@ -1,11 +1,7 @@
 // Reads the code of an app's custom components from the client repo, as it is or at a commit.
 import { createHash } from "node:crypto";
-import { ComponentFilePath } from "@dipper/contracts";
-import { Value } from "typebox/value";
 import { filesAt, filesUnder } from "../custom/files.ts";
-import type { CodeFiles } from "./code.ts";
-
-const isCode = (path: string): boolean => Value.Check(ComponentFilePath, path);
+import { isCode, type CodeFiles } from "./code.ts";
 
 /** The published code of the app's components. */
 export async function readCode(repoDir: string, id: string): Promise<CodeFiles> {

@@ -20,7 +20,15 @@ const TEXT = "color:var(--theme-text);font-family:var(--theme-font);";
 /** A component sits on a card, and an app on the page. */
 const RESET: Readonly<Record<CodeKind, string>> = {
   app: `${BOX}html,body,#root{background:var(--theme-page);${TEXT}}`,
-  component: `${BOX}html,body{background:var(--theme-card);${TEXT}font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;}*{print-color-adjust:exact;}`,
+  component: [
+    BOX,
+    `html,body{background:var(--theme-card);${TEXT}-webkit-font-smoothing:antialiased;}`,
+    // On the body alone: Tailwind's sizes are parts of the size on html, which the page leaves at 16px.
+    "body{font-size:14px;line-height:1.45;accent-color:var(--theme-text-2);}",
+    ":focus-visible{outline:2px solid var(--theme-accent);outline-offset:2px;}",
+    "*{print-color-adjust:exact;}",
+    "@media (prefers-reduced-motion:reduce){*,::before,::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important;}}",
+  ].join("\n"),
 };
 
 const FONT = "@fontsource-variable/plus-jakarta-sans/index.css";

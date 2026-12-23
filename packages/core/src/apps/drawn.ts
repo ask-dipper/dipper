@@ -58,7 +58,7 @@ import { driverTreeNote } from "./kinds/driver-tree-hints.ts";
 import { datasetRunner, runSparkline } from "./run.ts";
 import { customCards, filesIn, type CodeFiles } from "./components/code.ts";
 import { compileProblem } from "./components/draw.ts";
-import { codeNotes } from "./components/review.ts";
+import { cardProblems, codeNotes, unusedOptions } from "./components/review.ts";
 import { checkLayout } from "./layout-review.ts";
 import { checkPresentation } from "./presentation.ts";
 import type { Actual, AppCheck, Drawn, Expected } from "./check-result.ts";
@@ -486,7 +486,22 @@ async function mapProblem(component: DataComponent, load: (name: string) => Prom
   return undefined;
 }
 
-/** Whether a custom component's code compiles, and what its author may want to change. */
+/** The type checker's notes. It refuses the files that the compiler does, whose problem says why. */
+async function typeNotes(
+  { checkCode }: Context,
+  files: Readonly<Record<string, string>>,
+): Promise<readonly string[]> {
+  try {
+    return (await checkCode?.(files)) ?? [];
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return [];
+    }
+    throw error;
+  }
+}
+
+/** Whether a custom component's settings suit its code and the code compiles, and what its author may want to change. */
 async function reviewCode(
   context: Context,
   { app, files }: Pick<DrawRequest, "app" | "files">,
@@ -497,11 +512,15 @@ async function reviewCode(
     return { warnings: [] };
   }
   const own = filesIn(files, card.folder);
-  const [problem, types] = await Promise.all([
+  const [setting] = cardProblems(app, card.card, own);
+  const [uncompiled, types] = await Promise.all([
     compileProblem(context, app, card, files),
-    context.checkCode?.(own) ?? [],
+    typeNotes(context, own),
   ]);
-  return { problem, warnings: [...types, ...codeNotes(own)] };
+  return {
+    problem: setting ?? uncompiled,
+    warnings: [...unusedOptions(card.card, own), ...types, ...codeNotes(own)],
+  };
 }
 
 const CODE_NOTE =

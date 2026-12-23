@@ -7,7 +7,7 @@ export const ComponentBundleResult = Type.Object(
   {
     hash: Type.String({ description: "Changes when the code does." }),
     options: ComponentOptions,
-    page: Type.Optional(Type.Object({ nonce: Type.String(), html: Type.String() }, strict)),
+    page: Type.Optional(Type.Object({ scriptHash: Type.String(), html: Type.String() }, strict)),
   },
   strict,
 );

@@ -1,18 +1,19 @@
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useState, type RefCallback } from "react";
 
 /** How far from the screen a card starts loading, so it has drawn by the time it is reached. */
 const AHEAD = "600px";
 
 /**
- * True once the box has come near the screen, and from then on. Each custom component has a frame
- * of its own, so a long app opens only those a person gets to. `always` is for an export, which
- * draws the whole app.
+ * The ref for a card's box, and whether the box has come near the screen, true from then on. Each
+ * custom component has a frame of its own, so a long app opens only those a person gets to.
+ * `always` is for an export, which draws the whole app.
  */
-export function useNear(box: RefObject<HTMLElement | null>, always: boolean): boolean {
+export function useNear(always: boolean): readonly [RefCallback<HTMLElement>, boolean] {
   const [near, setNear] = useState(always || typeof IntersectionObserver === "undefined");
+  // In state, so a box the page puts in place of this one is watched in its turn.
+  const [box, setBox] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    const element = box.current;
-    if (near || element === null) {
+    if (near || box === null) {
       return undefined;
     }
     const observer = new IntersectionObserver(
@@ -23,10 +24,10 @@ export function useNear(box: RefObject<HTMLElement | null>, always: boolean): bo
       },
       { rootMargin: AHEAD },
     );
-    observer.observe(element);
+    observer.observe(box);
     return () => {
       observer.disconnect();
     };
   }, [box, near]);
-  return near;
+  return [setBox, near];
 }

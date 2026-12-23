@@ -25,6 +25,9 @@ it("finds nothing wrong with the guide's component, which compiles", async () =>
   expect(css).toContain(".text-fg-2");
   expect(css).toContain("url(data:font/woff2;base64,");
   expect(css).not.toContain("url(./files");
+  // Tailwind's sizes are parts of the size on html, so only the body's text is smaller.
+  expect(css).toMatch(/^html,body\{background[^}]*\}/mu);
+  expect(/^html,body\{background[^}]*\}/mu.exec(css ?? "")?.[0]).not.toContain("font-size");
 }, 60_000);
 
 it("names the file and line of a type error, and knows the packages' types", async () => {
@@ -41,3 +44,24 @@ it("names the file and line of a type error, and knows the packages' types", asy
   expect(errors[0]).toContain("index.tsx(4,");
   expect(errors.join("\n")).toContain("domian");
 }, 60_000);
+
+it("keeps the line that says why a type doesn't fit", async () => {
+  const errors = await checkCustomTypes({
+    "index.tsx": [
+      'import { LineChart } from "@dipper/kit";',
+      'export default () => <LineChart data={[]} x="a" series={[]} width={1} height={1} />;',
+    ].join("\n"),
+  });
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toContain("Property 'data' does not exist");
+}, 60_000);
+
+it("notes a file name it refuses, and writes nothing outside its folder", async () => {
+  const card = { "index.tsx": "export default () => null;" };
+  expect(await checkCustomTypes({ ...card, "../escape.tsx": "" })).toEqual([
+    "../escape.tsx is outside the code's own folder.",
+  ]);
+  expect(await checkCustomTypes({ ...card, "tsconfig.json": "{}" })).toEqual([
+    "Custom code can't hold a file named tsconfig.json.",
+  ]);
+});

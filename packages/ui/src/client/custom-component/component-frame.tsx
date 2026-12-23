@@ -1,13 +1,12 @@
 // The sandboxed frame a custom component's code runs in (concept/custom-components.md#safety), and
 // the messages between it and the page. The frame has no network and no way to reach the page but
 // these messages, each of which is checked.
-import { useEffect, useEffectEvent, useRef, type ReactNode, type RefObject } from "react";
-import { Value } from "typebox/value";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { pressOnPage } from "../custom-app/bridge.ts";
-import { FrameMessage, type Offer } from "./messages.ts";
-import type { Sent } from "./sent.ts";
-import { createPressed } from "./set-input.ts";
+import { readMessage, type FrameMessage, type Offer } from "./messages.ts";
+import { changedParts, type Sent } from "./sent.ts";
+import { trackPresses, type Presses } from "./set-input.ts";
 
 /** What the page does with what the frame says. */
 export interface FrameHandlers {
@@ -55,8 +54,9 @@ function useFrameMessages(frame: FrameRef, handle: (message: FrameMessage) => vo
       if (own === undefined || own === null || event.source !== own || event.origin !== "null") {
         return;
       }
-      if (Value.Check(FrameMessage, event.data)) {
-        onMessage(event.data);
+      const message = readMessage(event.data);
+      if (message !== undefined) {
+        onMessage(message);
       }
     };
     window.addEventListener("message", listen);
@@ -84,14 +84,31 @@ function useThemeChange(chart: ComponentFrameProps["chart"], post: () => void): 
   }, [chart]);
 }
 
+/**
+ * Repeats on the page a press or Escape inside the frame that has the keyboard, so what either
+ * closes elsewhere, such as an open filter, closes here too.
+ */
+function dismissAround(frame: HTMLIFrameElement | null, event: Event): void {
+  if (frame !== null && document.activeElement === frame) {
+    frame.dispatchEvent(event);
+  }
+}
+
+type HostParts = Pick<ComponentFrameProps, "sent" | "chart" | "handlers">;
+
 /** Sends the frame its props and theme once it asks, then whenever they change. */
-function useHost(
+function useSending(
   frame: FrameRef,
-  { sent, chart, handlers }: Pick<ComponentFrameProps, "sent" | "chart" | "handlers">,
-): void {
+  { sent, chart, handlers }: HostParts,
+): {
+  readonly post: (message: Readonly<Record<string, unknown>>) => void;
+  readonly onHello: () => void;
+  readonly onDrawn: (seq: number, drawn: boolean) => void;
+} {
   const seq = useRef(0);
   const ready = useRef(false);
-  const pressed = useRef<() => Promise<boolean>>(undefined);
+  /** What the frame holds, so it gets only what changed. */
+  const posted = useRef<Sent>(undefined);
   const post = (message: Readonly<Record<string, unknown>>): void => {
     // The frame's origin is opaque, so there is no name to post to.
     frame.current?.contentWindow?.postMessage(message, "*");
@@ -105,26 +122,62 @@ function useHost(
     if (ready.current && sent !== undefined) {
       seq.current += 1;
       handlers.onDrawn(false);
-      post({ type: "dipper:props", seq: seq.current, ...sent });
+      post({ ...changedParts(posted.current, sent), type: "dipper:props", seq: seq.current });
+      posted.current = sent;
     }
   };
+  useThemeChange(chart, postTheme);
+  const onSent = useEffectEvent(postProps);
+  useEffect(() => {
+    onSent();
+  }, [sent]);
+  return {
+    post,
+    onHello: () => {
+      ready.current = true;
+      posted.current = undefined;
+      postTheme();
+      postProps();
+    },
+    onDrawn: (of, drawn) => {
+      // One about earlier props says nothing about these.
+      if (of === seq.current && of > 0) {
+        handlers.onDrawn(drawn);
+      }
+    },
+  };
+}
+
+/** Speaks with the frame: sends what it draws, and does what it asks. */
+function useHost(frame: FrameRef, parts: HostParts): void {
+  const { handlers } = parts;
+  const { post, onHello, onDrawn } = useSending(frame, parts);
+  const tracked = useRef<Presses>(undefined);
+  const presses = (): Presses => {
+    tracked.current ??= trackPresses(() => frame.current);
+    return tracked.current;
+  };
   const answer = async (id: number, name: string, value: unknown): Promise<void> => {
-    pressed.current ??= createPressed(() => frame.current);
-    const error = (await pressed.current()) ? handlers.onSetInput(name, value) : NOT_PRESSED;
+    const pressed = await presses().recent();
+    const error = pressed ? handlers.onSetInput(name, value) : NOT_PRESSED;
     post({ type: "dipper:answer", id, ...(error === undefined ? {} : { error }) });
+  };
+  const onPress = async (): Promise<void> => {
+    if (await presses().start()) {
+      const init = { bubbles: true, cancelable: true, pointerType: "mouse" };
+      dismissAround(frame.current, new PointerEvent("pointerdown", init));
+      // A document's menus listen for the mouse, and a popover waits for the click.
+      dismissAround(frame.current, new MouseEvent("mousedown", init));
+      dismissAround(frame.current, new MouseEvent("click", init));
+    }
   };
   useFrameMessages(frame, (message) => {
     switch (message.type) {
       case "dipper:hello":
-        ready.current = true;
-        postTheme();
-        postProps();
+        onHello();
         break;
       case "dipper:drawn":
-        // One about earlier props says nothing about these.
-        if (message.seq === seq.current && seq.current > 0) {
-          handlers.onDrawn(message.drawn);
-        }
+        onDrawn(message.seq, message.drawn);
         break;
       case "dipper:error":
         handlers.onError(message.message);
@@ -132,6 +185,18 @@ function useHost(
       case "dipper:offer":
         handlers.onOffer(message.offer);
         break;
+      case "dipper:press":
+        if (message.held) {
+          void onPress();
+        } else {
+          presses().end();
+        }
+        break;
+      case "dipper:escape": {
+        const init = { key: "Escape", bubbles: true, cancelable: true };
+        dismissAround(frame.current, new KeyboardEvent("keydown", init));
+        break;
+      }
       case "dipper:key":
         pressOnPage(message);
         break;
@@ -140,21 +205,18 @@ function useHost(
         break;
     }
   });
-  useThemeChange(chart, postTheme);
-  const onSent = useEffectEvent(postProps);
-  useEffect(() => {
-    onSent();
-  }, [sent]);
 }
 
 export function ComponentFrame(props: ComponentFrameProps): ReactNode {
   const { url, title, hidden, dimmed } = props;
   const frame = useRef<HTMLIFrameElement>(null);
+  // The page keys the frame by its code, so a new address, such as the draft's, is for the same code.
+  const [src] = useState(url);
   useHost(frame, props);
   return (
     <iframe
       ref={frame}
-      src={url}
+      src={src}
       title={title}
       sandbox="allow-scripts"
       className={cn(

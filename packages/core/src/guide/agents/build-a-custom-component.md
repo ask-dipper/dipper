@@ -67,89 +67,183 @@ build a custom app (`build-a-custom-app`).
 The entry file's default export is a React component:
 
 ```tsx
-import { useEffect } from "react";
-import { offerDownload, setInput, type ComponentProps } from "@dipper/component-sdk";
+import { useEffect, useState } from "react";
+import { offerDownload, setInput, type ComponentProps, type Row } from "@dipper/component-sdk";
 import { EmptyState } from "@dipper/kit";
 
-type Options = { target: number };
+type Options = { target: number; note: string | null };
+const CHANNEL = "sales.sales_channel";
+const REVENUE = "sales.net_revenue";
 
 export default function ChannelBars(props: ComponentProps<Options>) {
   const { data, inputs, options, format, seriesColor } = props;
+  const [problem, setProblem] = useState("");
   const rows = data?.rows ?? [];
-  const revenue = data?.columns.find((column) => column.name === "sales.net_revenue");
-  const total = rows.reduce((sum, row) => sum + Number(row["sales.net_revenue"] ?? 0), 0);
+  const revenue = data?.columns.find((column) => column.name === REVENUE);
+  const total = rows.reduce((sum, row) => sum + Number(row[REVENUE] ?? 0), 0);
+  const shareOf = (row: Row) => (total > 0 ? Number(row[REVENUE] ?? 0) / total : 0);
 
   useEffect(() => {
     offerDownload({
       name: "Channel share",
-      columns: ["channel", { name: "share", title: "Share" }],
-      rows: rows.map((row) => ({
-        channel: row["sales.sales_channel"] ?? null,
-        share: Number(row["sales.net_revenue"] ?? 0) / total,
-      })),
+      columns: [
+        { name: "channel", title: "Channel" },
+        { name: "share", title: "Share" },
+      ],
+      rows: rows.map((row) => ({ channel: row[CHANNEL], share: shareOf(row) })),
     });
   }, [data]);
 
+  const choose = async (value: string | null) => {
+    try {
+      await setInput("channel", value);
+      setProblem("");
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error));
+    }
+  };
+
   if (rows.length === 0) return <EmptyState />;
   return (
-    <div className="flex h-full flex-col justify-center gap-3">
+    <div className="flex h-full flex-col justify-center-safe gap-3 text-sm">
       {rows.map((row) => {
-        const channel = String(row["sales.sales_channel"]);
-        const share = Number(row["sales.net_revenue"] ?? 0) / total;
-        const chosen = inputs["channel"] === channel;
+        const channel = row[CHANNEL];
+        const name = typeof channel === "string" ? channel : undefined;
+        const chosen = name !== undefined && inputs["channel"] === name;
         return (
           <button
-            key={channel}
+            key={String(channel)}
             type="button"
-            className="grid grid-cols-[6rem_1fr_5rem] items-center gap-3 text-left text-sm"
-            onClick={() => void setInput("channel", chosen ? null : channel)}
+            disabled={name === undefined}
+            aria-pressed={chosen}
+            className="grid grid-cols-[6rem_1fr_5rem] items-center gap-3 text-left"
+            onClick={() => void choose(chosen ? null : (name ?? null))}
           >
-            <span className="text-fg-2">{channel}</span>
+            <span className={chosen ? "font-semibold" : "text-fg-2"}>{name ?? "–"}</span>
             <span
               className="h-3 rounded-sm"
               style={{
-                width: `${share * 100}%`,
-                background: seriesColor(channel, "sales.sales_channel"),
+                width: `${Math.max(0, shareOf(row)) * 100}%`,
+                background: seriesColor(name ?? "–", CHANNEL),
               }}
             />
             <span className="text-right tabular-nums">
-              {format(row["sales.net_revenue"], revenue, { compact: true })}
+              {format(row[REVENUE], revenue, { compact: true })}
             </span>
           </button>
         );
       })}
-      <p className="text-xs text-fg-3">Target {options.target}%</p>
+      <p className="text-xs text-fg-3">
+        {problem || (options.note ?? `Target ${options.target}%`)}
+      </p>
     </div>
   );
 }
 ```
 
-What the code receives:
+### What it receives
 
-- `data`: the main dataset's `columns`, `rows`, `dates`, `comparison` (its rows and dates, or
-  `null`), `truncated` and `asOf`. Rows are keyed by full member names, such as
-  `row["orders.count"]`. A cell may be `null`: show `—`, never 0.
-- `datasets`: the results of those in `also`, by name.
-- `inputs`: the values of the filters its datasets read and those in `sets`.
-- `options`: this card's settings.
-- `size`: the body's `width` and `height` in pixels, which change as the page does. Fill it,
-  and don't fix a height.
-- `format(value, column, { compact })`: writes a number or date as the rest of the app does.
-  `format.number(0.42, { style: "percent" })` writes one the code worked out.
-- `seriesColor(value, dimension)`: the color that value has on every other card.
+```ts
+type Cell = string | number | boolean | null;
+type Row = Record<string, Cell>;
+type Column = {
+  name: string; // the key in each row
+  title: string; // "Sales Net revenue"
+  shortTitle?: string; // "Net revenue"
+  type: "number" | "string" | "time" | "boolean" | "geo";
+  format?: string;
+  better?: "higher" | "lower";
+};
+type Dates = {
+  match: "in" | "not_in" | "null" | "not_null";
+  periods: readonly { first: string | null; last: string | null }[]; // "2026-11-01"
+};
+type Dataset = {
+  columns: readonly Column[];
+  rows: readonly Row[];
+  dates: Dates | null; // null for all dates
+  truncated: boolean; // rows were left out
+  comparison: { rows: readonly Row[]; dates: Dates; truncated: boolean } | null;
+  asOf: string | null;
+};
+type NumberStyle = {
+  style?: "number" | "currency" | "percent";
+  decimals?: number;
+  compact?: boolean; // $1.2M
+};
+type Format = {
+  (value: Cell | undefined, column?: Column, style?: NumberStyle): string; // a cell
+  number: (value: number, style?: NumberStyle) => string; // one the code worked out
+  tick: (value: number, column?: Column) => string; // on an axis
+};
+type Props = {
+  data: Dataset | undefined; // the card's `dataset`
+  datasets: Record<string, Dataset>; // those in `also`, by name
+  inputs: Record<string, unknown>; // filters its datasets read, and those in `sets`
+  defaults: Record<string, unknown>; // what each input starts as
+  loading: boolean; // newer results are on their way
+  options: Record<string, string | number | boolean | null>;
+  size: { width: number; height: number }; // the card's body, in pixels
+  format: Format;
+  seriesColor: (value: string, dimension?: string) => string;
+};
+```
 
-What the code may call, from `@dipper/component-sdk`:
+- **Row keys** are full member names, such as `row["orders.count"]`. A date grouped by a
+  `granularity` has it at the end: `row["sales.happened_at.day"]`, never
+  `row["sales.happened_at"]`. A wrong key draws blanks and no error, so copy the names from
+  `columns` in `dataset.run`.
+- **Cells:** a number column holds numbers. A date is text such as `"2026-11-01T00:00:00.000"`
+  with no time zone: take `.slice(0, 10)` for the day, and don't pass that to `new Date()`,
+  which reads it as UTC. Any cell may be `null`. `format` writes it as –. Never show it as 0.
+- **No data** is zero rows only when the dataset groups by something. With measures alone it is
+  one row, with 0 for counts and sums and `null` for the rest, so test the values too before you
+  draw `EmptyState` or a result.
+- **`comparison`** needs `compare: true` on the dataset, and is `null` when the person compares
+  nothing. Grouped by date alone, with no `order` or `limit`, its rows line up with `rows` by
+  position, not by date.
+- **`inputs`** change at once, and `data` follows. Dipper dims the card meanwhile, so draw no
+  spinner. A value is `null` for no choice, text, a number, a list, dates (below), or
+  `{ op, args }` when the person picked a rule such as "is not". Check its type before you
+  print or compare it.
+- **`size`** changes as the page does. Fill it, and don't fix a height. What doesn't fit scrolls,
+  and is missing from exports.
+- **`seriesColor`** matches other cards for values the theme maps (`theme.series.set`). Others
+  take the next free color. Pass the dimension the value belongs to.
 
-- `setInput(name, value)` changes a filter for the whole app, and `null` clears it, which for
-  dates means all dates. To undo a click, keep `inputs[name]` from before it and set that. The card
-  must list it in `sets`, and Dipper accepts it only just after the person clicks or presses a
-  key in the card. It returns a promise that rejects with the reason.
-- `offerDownload({ name, columns, rows })` adds "Export what's shown" to the card's menu, for
-  rows the code worked out. Pass `null` to take it away. The dataset's own CSV is always there.
-- `holdReady()` returns a function to call once something slow, such as map shapes or a canvas,
-  has drawn. Exports and pictures wait for it.
+### What it may call
 
-The code runs in a sandbox with no network, cookies or storage. It can't fetch, open links or
+```ts
+function setInput(name: string, value: unknown): Promise<void>;
+function offerDownload(
+  offer: {
+    name: string; // the file's name, without .csv
+    columns: readonly (string | { name: string; title?: string })[];
+    rows: readonly Record<string, Cell | undefined>[];
+  } | null,
+): void;
+function holdReady(): () => void;
+```
+
+- **`setInput`** changes a filter for the whole app. The card must list it in `sets`. It works
+  only just after a click, drag or key press in the card, never on load. Send text, a number, a
+  list for a filter that takes several, or `null` to clear. It rejects with a reason to show,
+  as when a required filter is cleared. To keep the marks nobody chose in view, give the card a
+  dataset that doesn't read the filter it sets.
+  - Dates are `{ operator: "on", date: "2026-11-05" }` or
+    `{ operator: "between", start: "2026-11-01", end: "2026-11-30" }`. `null` means all dates.
+    To undo a click, set the value `inputs` held before it, or `defaults[name]`.
+  - A missing value isn't text, so never send "null" or "Unknown". Turn that click off, or send
+    `{ op: "notSet", args: [] }`, which a filter used in SQL refuses.
+- **`offerDownload`** adds "Export what's shown" to the card's menu, for rows the code worked
+  out. Call it in an effect, and with `null` to take it away. Cells are text, numbers, true,
+  false or null. It throws for anything else, such as a `Date`, and for over 10,000 rows, and a
+  throw nothing catches fails the card. The dataset's own CSV is always there.
+- **`holdReady`** makes exports wait until you call the function it returns, within 20 seconds.
+  They already wait for data and for movement to stop, so use it only for something that starts
+  late, such as an animation after a pause.
+
+The code runs in a sandbox with no network, storage or web workers. It can't fetch, open links or
 load outside images and fonts.
 
 ## Settings
@@ -166,35 +260,122 @@ load outside images and fonts.
 }
 ```
 
-A `field` option names a member of the main dataset. Declare the few things people will really
-change, such as a target, a field or a label.
+An option with no `default` is `null` until an editor sets it: type it `string | null`. Write
+`Options` as a `type`, not an `interface`. A `field` option names a member of the main dataset.
+The card's `options` may only set what this file declares. Declare the few things people will
+really change.
 
 ## Look
 
-Match Dipper unless the person asks for something else. They may choose their own look.
+Use Dipper's tokens unless the person asks for another look.
 
-- Tailwind classes work, with Dipper's tokens: `text-foreground`, `text-fg-2`, `text-fg-3`,
+- Tailwind classes work, with the tokens: `text-foreground`, `text-fg-2`, `text-fg-3`,
   `bg-sunken`, `border-line-faint`, `text-good`, `text-bad`, `rounded-control`. In CSS and SVG
   use `var(--theme-text)`, `var(--theme-text-2)`, `var(--theme-border-faint)`,
-  `var(--theme-good)`, `var(--theme-card)` for the card's own background, and the others. They
-  follow light and dark mode. The check names any token that doesn't exist.
-- `@dipper/kit` has `LineChart`, `BarChart`, `Tooltip`, `Legend`, `ChangeNumber`, `EmptyState`,
-  `resolveColor` and `useDarkMode`. A canvas or WebGL library can't read a CSS variable: give it
-  `resolveColor("var(--theme-text)")`, and again when `useDarkMode()` changes.
+  `var(--theme-good)`, `var(--theme-prior)` for an earlier period, `var(--theme-card)` for the
+  card's own background, and the others. They follow light and dark mode. The check names any
+  token that doesn't exist.
 - Don't repeat the card's title, or draw a card inside the card.
-- Give buttons names, and let a keyboard reach what a pointer can.
+- Make what people click a `<button>`, or give an SVG mark `role="button"`, `tabIndex={0}`, an
+  `aria-label` and Enter and Space. Show on focus what shows on hover, and give a chart an
+  `aria-label` that says what it shows. Don't rely on color alone.
+- CSS animation stops by itself for people who ask for less motion. Code that animates must
+  check: `useReducedMotion()` from `motion/react`. Leave nothing moving forever, which slows
+  exports.
+
+`@dipper/kit` has pieces already on tokens:
+
+```ts
+type Series = { key: string; label: string; color: string; dashed?: boolean };
+type ChartProps = {
+  rows: readonly Row[];
+  x: string; // the key of the row's name or date
+  series: readonly Series[]; // key: a number column's key
+  width: number;
+  height: number;
+  formatX?: (value: Cell) => string;
+  formatY?: (value: number) => string;
+  formatTick?: (value: number) => string; // formatY, shortened, when left out
+};
+type TooltipRow = { label: ReactNode; value: ReactNode; color?: string };
+type SliderProps = {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  center?: number; // where the fill starts
+  valueText?: string; // "+5%"
+  onChange: (value: number) => void;
+};
+function LineChart(props: ChartProps): ReactNode; // with axes, a tooltip, and a legend for several series
+function BarChart(props: ChartProps): ReactNode;
+function Legend(props: { items: readonly { label: string; color: string; dashed?: boolean }[] }): ReactNode;
+// x and y are pixels from the corner of the nearest `relative` parent.
+function Tooltip(props: { x: number; y: number; title?: ReactNode; rows?: readonly TooltipRow[]; children?: ReactNode }): ReactNode;
+function ChangeNumber(props: {
+  value: ReactNode; // the number as it reads
+  current?: number | null;
+  previous?: number | null;
+  better?: "higher" | "lower" | "neutral"; // which way is good
+  note?: ReactNode; // "vs last year"
+}): ReactNode;
+function EmptyState(props: { title?: ReactNode; children?: ReactNode }): ReactNode;
+function Slider(props: SliderProps): ReactNode;
+function textOn(fill: string): string; // a readable text color on that fill
+function resolveColor(color: string): string; // a CSS variable as a canvas can read it
+function useDarkMode(): boolean;
+```
+
+A dataset by day, with its comparison:
+
+```tsx
+import type { ComponentProps } from "@dipper/component-sdk";
+import { EmptyState, LineChart } from "@dipper/kit";
+
+const DAY = "sales.happened_at.day";
+const REVENUE = "sales.net_revenue";
+
+export default function RevenueByDay(props: ComponentProps) {
+  const { data, size, format, seriesColor } = props;
+  if (data === undefined || data.rows.length === 0) return <EmptyState />;
+  const before = data.comparison?.rows;
+  const rows = data.rows.map((row, i) => ({ ...row, before: before?.[i]?.[REVENUE] ?? null }));
+  const day = data.columns.find((column) => column.name === DAY);
+  const revenue = data.columns.find((column) => column.name === REVENUE);
+  const now = { key: REVENUE, label: "Net revenue", color: seriesColor("Net revenue") };
+  const then = { key: "before", label: "Before", color: "var(--theme-prior)", dashed: true };
+  return (
+    <LineChart
+      rows={rows}
+      x={DAY}
+      series={before === undefined ? [now] : [now, then]}
+      width={size.width}
+      height={size.height}
+      formatX={(value) => format(value, day)}
+      formatY={(value) => format(value, revenue)}
+    />
+  );
+}
+```
+
+A canvas or WebGL library can't read a CSS variable: give it `resolveColor("var(--theme-text)")`,
+and again when `useDarkMode()` changes. A browser keeps about 16 WebGL scenes (`three`, `cobe`,
+3D Plotly) for the whole page, so put them on a few cards at most, and dispose of each on unmount.
 
 ## Packages
 
 Import any package Dipper supplies, by name: charts (`recharts`, `@visx/*`, `echarts`,
 `@observablehq/plot`, `d3-*`), maps, tables, motion, 3D, dates, numbers and icons. Nothing is
 installed. Read the list with `docs.get` and `{ "name": "custom-code-packages" }`, and choose
-one package for a job. An import that isn't on the list fails with the closest one that is.
+one package for a job. It says where a version may differ from the one you know, such as
+TanStack Table 9.
 
 ## When it fails
 
 - "This component didn't build" gives the compiler's message with the file and line.
 - "This component ran into a problem" gives the error the code threw. Usually a member name is
-  wrong, or `data` had no rows.
+  wrong, a cell or option was `null`, or `data` had no rows.
 - "It didn't finish drawing" means the code loops, or never released `holdReady()`.
+- Blank labels or dashes with no error usually mean a wrong row key.
 - A failing card leaves the rest of the dashboard working, and can't be published.

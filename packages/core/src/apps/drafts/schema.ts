@@ -14,6 +14,7 @@ import {
   AppOp,
   App,
   AppCan,
+  ComponentCode,
   ComponentFilePath,
   AppId,
   AppSummary,
@@ -29,8 +30,23 @@ const Email = Type.String({ minLength: 3 });
 const Made = { id: Type.String({ minLength: 1 }), by: Email, at: Instant };
 
 const ComponentFiles = Type.Record(ComponentFilePath, Type.String(), {
+  ...strict,
   description: "The code of the app's custom components.",
 });
+
+/**
+ * A component.code op with any file names, as drafts kept them before Dipper checked the names.
+ * Replaying it refuses a bad name, so the draft still opens and says which change to undo.
+ */
+const KeptCode = Type.Object(
+  {
+    ...ComponentCode.properties,
+    files: Type.Optional(
+      Type.Record(Type.String(), Type.Union([Type.String(), Type.Null()]), { minProperties: 1 }),
+    ),
+  },
+  strict,
+);
 
 /** One change in a draft: an op, or an earlier version put back (app.restore_version). */
 export const DraftEntry = Type.Union([
@@ -38,7 +54,7 @@ export const DraftEntry = Type.Union([
     {
       ...Made,
       kind: Type.Literal("op"),
-      op: AppOp,
+      op: Type.Union([AppOp, KeptCode]),
       fixedSections: Type.Optional(Type.Literal(true)),
     },
     strict,

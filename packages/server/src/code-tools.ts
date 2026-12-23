@@ -5,8 +5,8 @@ import { createCustomBundler } from "./custom-bundler.ts";
 import { tokenNotes } from "./custom-tokens.ts";
 import { checkCustomTypes } from "./custom-types.ts";
 
-export const codeTools: Required<Pick<Context, "bundleCustomApp" | "checkCode">> = {
+export const codeTools = {
   bundleCustomApp: createCustomBundler(),
   checkCode: async (files) =>
     (await Promise.all([checkCustomTypes(files), tokenNotes(files)])).flat(),
-};
+} satisfies Pick<Context, "bundleCustomApp" | "checkCode">;

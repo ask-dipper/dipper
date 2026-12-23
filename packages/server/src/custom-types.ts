@@ -5,7 +5,15 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { APP_PACKAGES, importsOf, packageOf, toolEnv, type CodeChecker } from "@dipper/core";
+import {
+  APP_PACKAGES,
+  CommandError,
+  importsOf,
+  packageOf,
+  toolEnv,
+  type CodeChecker,
+} from "@dipper/core";
+import { writeCode } from "./custom-files.ts";
 import { besideOf, sdkFile, SUPPLIED } from "./custom-packages.ts";
 
 const require = createRequire(import.meta.url);
@@ -53,7 +61,23 @@ async function linkMembers(folder: string, imports: readonly string[]): Promise<
   }
 }
 
-/** The compiler's own lines that name an error in the code, without the folder it ran in. */
+/** The most lines of reasons kept for one error. The last ones name the actual mistake. */
+const MOST_REASONS = 3;
+
+/** Each error with its file, line, and column, and the indented lines under it that say why. */
+function errorsOf(output: string): string[] {
+  const errors: { readonly error: string; readonly why: string[] }[] = [];
+  for (const line of output.split("\n")) {
+    if (/^[\w./-]+\(\d+,\d+\): error /u.test(line)) {
+      errors.push({ error: line, why: [] });
+    } else if (/^\s+\S/u.test(line)) {
+      errors.at(-1)?.why.push(line.trim());
+    }
+  }
+  return errors.map(({ error, why }) => [error, ...why.slice(-MOST_REASONS)].join(" "));
+}
+
+/** The type errors the compiler finds, without the folder it ran in. */
 async function errorsIn(folder: string): Promise<string[]> {
   const output = await new Promise<string>((resolve, reject) => {
     execFile(
@@ -70,7 +94,7 @@ async function errorsIn(folder: string): Promise<string[]> {
       },
     );
   });
-  return output.split("\n").filter((line) => /^[\w./-]+\(\d+,\d+\): error /u.test(line));
+  return errorsOf(output);
 }
 
 /** The type errors in the code, each with its file, line, and column. */
@@ -79,17 +103,20 @@ export const checkCustomTypes: CodeChecker = async (files) => {
   const folder = join(root, "code");
   try {
     await mkdir(folder);
+    await writeCode(folder, files);
     await symlink(SUPPLIED, join(root, "node_modules"));
     await linkMembers(folder, Object.values(files).flatMap(importsOf));
     await writeFile(join(folder, "tsconfig.json"), JSON.stringify(config));
     await writeFile(join(folder, "css.d.ts"), 'declare module "*.css";\n');
-    for (const [path, text] of Object.entries(files)) {
-      await mkdir(dirname(join(folder, path)), { recursive: true });
-      await writeFile(join(folder, path), text);
-    }
     const errors = await errorsIn(folder);
     const rest = errors.length - MOST_ERRORS;
     return rest > 0 ? [...errors.slice(0, MOST_ERRORS), `And ${String(rest)} more.`] : errors;
+  } catch (error) {
+    // A file it can't write is one more note, and compiling refuses it too.
+    if (error instanceof CommandError) {
+      return [error.message];
+    }
+    throw error;
   } finally {
     await rm(root, { recursive: true, force: true });
   }

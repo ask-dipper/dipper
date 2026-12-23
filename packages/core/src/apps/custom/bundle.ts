@@ -1,67 +1,94 @@
 // Custom app bundling port and strict-CSP sandbox HTML wrapper (concept/custom-apps.md).
-import { randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import type { Context } from "../../command.ts";
 import { CommandError } from "../../errors.ts";
 import type { CustomBundleOutput } from "./bundler.ts";
 import { readCustomPackage } from "./draft.ts";
 import type { CustomBundleResult } from "./schema.ts";
 
-/** Strict HTTP Content-Security-Policy header for /api/custom-apps/:id/frame. */
-export const sandboxFrameCsp = (nonce: string): string =>
-  [
-    "sandbox allow-scripts",
-    "default-src 'none'",
-    `script-src 'nonce-${nonce}'`,
-    "style-src 'unsafe-inline'",
-    "img-src data: blob:",
-    "font-src data:",
-    "connect-src 'none'",
-    "frame-src 'none'",
-    "form-action 'none'",
-    "base-uri 'none'",
-    "frame-ancestors 'self'",
-  ].join("; ");
+/** What a frame may do. Every other source is closed, so the code has no network. */
+const LIMITS = [
+  "default-src 'none'",
+  "style-src 'unsafe-inline'",
+  "img-src data: blob:",
+  "font-src data:",
+  "connect-src 'none'",
+  "frame-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+];
 
-/** Meta CSP subset allowed inside <meta http-equiv="Content-Security-Policy">. */
-const META_CSP = (nonce: string): string =>
-  [
-    "default-src 'none'",
-    `script-src 'nonce-${nonce}'`,
-    "style-src 'unsafe-inline'",
-    "img-src data: blob:",
-    "font-src data:",
-    "connect-src 'none'",
-    "frame-src 'none'",
-    "form-action 'none'",
-    "base-uri 'none'",
-  ].join("; ");
+/**
+ * Only the page's own script runs, named by its hash. A nonce would let the code load a script or
+ * import() from any address, with the data in it. The second policy refuses every script that has
+ * an address: under the first alone, a script tag whose integrity repeats the hash is still fetched.
+ */
+const policies = (scriptHash: string): [string, string] => [
+  [...LIMITS, `script-src '${scriptHash}'`].join("; "),
+  "script-src 'unsafe-inline'",
+];
 
-/** Wraps compiled JS + optional CSS in a self-contained HTML document with a strict no-network CSP. */
-export function sandboxHtml(
-  { code, css }: Pick<CustomBundleOutput, "code" | "css">,
-  nonce: string,
-): string {
-  const csp = META_CSP(nonce);
-  // Either of these inside a string would end the script early, or hide where it ends.
-  const safeJs = code.replace(/<\/script/gi, "<\\/script").replaceAll("<!--", "<\\!--");
+/**
+ * The headers a frame is sent with. No policy covers prerender links, WebRTC, or looking up an
+ * address, which Connection-Allowlist does in browsers that have it.
+ */
+export function sandboxHeaders(scriptHash: string): Readonly<Record<string, string>> {
+  const [limits, inline] = policies(scriptHash);
+  return {
+    "content-security-policy": `sandbox allow-scripts; frame-ancestors 'self'; ${limits}, ${inline}`,
+    "connection-allowlist": "()",
+  };
+}
+
+/**
+ * Runs before the code, in the same script, so no child page can run one without the other. No
+ * policy stops WebRTC's connections. Workers can't start here, and a library that finds none does
+ * its work without.
+ */
+const SETUP = `for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "Worker", "SharedWorker"]) delete globalThis[name];
+`;
+
+/** The script as the browser reads it from the page, which is what it hashes. */
+const inlineScript = (code: string): string =>
+  `${SETUP}${code}`
+    .replace(/\r\n?/gu, "\n")
+    .replaceAll("\0", "\uFFFD")
+    // Either of these inside a string would end the script early, or hide where it ends.
+    .replace(/<\/script/gi, "<\\/script")
+    .replaceAll("<!--", "<\\x21--");
+
+export interface SandboxPage {
+  /** The hash of the page's one script, for its headers. */
+  readonly scriptHash: string;
+  readonly html: string;
+}
+
+/** Wraps compiled code and its CSS in a page of its own that has no network. */
+export function sandboxPage({ code, css }: Pick<CustomBundleOutput, "code" | "css">): SandboxPage {
+  const script = inlineScript(code);
+  const scriptHash = `sha256-${createHash("sha256").update(script).digest("base64")}`;
+  const metas = policies(scriptHash).map(
+    (policy) => `<meta http-equiv="Content-Security-Policy" content="${policy}" />`,
+  );
   const safeCss =
     css === undefined || css === ""
       ? ""
       : `<style>${css.replace(/<\/style/gi, "<\\/style")}</style>`;
-  return `<!doctype html>
+  const html = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="Content-Security-Policy" content="${csp}" />
+  ${metas.join("\n  ")}
   <style>html,body,#root{margin:0;padding:0;min-height:100%;box-sizing:border-box;}</style>
   ${safeCss}
 </head>
 <body>
   <div id="root"></div>
-  <script nonce="${nonce}">${safeJs}</script>
+  <script>${script}</script>
 </body>
 </html>`;
+  return { scriptHash, html };
 }
 
 /** Validates, compiles, and wraps a custom app (published or draft) for an isolated iframe. */
@@ -93,13 +120,11 @@ export async function bundleCustomPackage(
     entry: pkg.app.custom.entry,
     files: pkg.files,
   });
-  const nonce = randomBytes(16).toString("base64");
   return {
     id: pkg.id,
     draft: pkg.draft,
     runtime: pkg.app.custom.runtime,
     hash: compiled.hash,
-    nonce,
-    html: sandboxHtml(compiled, nonce),
+    ...sandboxPage(compiled),
   };
 }

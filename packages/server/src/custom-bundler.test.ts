@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -80,6 +82,39 @@ export default function App() { return <div>Tokens</div>; }
     expect(second).toBe(first);
   });
 
+  it("compiles once for cards that ask for the same code together, and again after a failure", async () => {
+    const ask = async (text: string) =>
+      bundle({
+        kind: "component",
+        id: "together",
+        entry: "index.tsx",
+        files: { "index.tsx": text },
+      });
+    const good = "export default function Card() { return <p>Together</p>; }";
+    const [first, second] = await Promise.all([ask(good), ask(good)]);
+    expect(second).toBe(first);
+    const failures = await Promise.allSettled([
+      ask("export default <p>"),
+      ask("export default <p>"),
+    ]);
+    expect(failures.map(({ status }) => status)).toEqual(["rejected", "rejected"]);
+    expect((await Promise.allSettled([ask("export default <p>")]))[0].status).toBe("rejected");
+  });
+
+  it("names the bundle by all that the frame gets, Dipper's own code and styles included", async () => {
+    const files = { "index.tsx": "export default function Card() { return null; }" };
+    const component = await bundle({ kind: "component", id: "a", entry: "index.tsx", files });
+    const same = await createCustomBundler()({
+      kind: "component",
+      id: "b",
+      entry: "index.tsx",
+      files,
+    });
+    const { code, css = "", hash } = component;
+    expect(hash).toBe(createHash("sha256").update(code).update("\0").update(css).digest("hex"));
+    expect(same.hash).toBe(hash);
+  });
+
   it("rejects imports Dipper doesn't supply and path traversal outside the app", async () => {
     const pkgErr = await bundle({
       kind: "app",
@@ -154,6 +189,21 @@ describe("createCustomBundler outside files", () => {
     expect(text).toMatch(/outside custom app folder/);
   });
 
+  it("checks a file imported under a name that makes Vite read it as CSS", async () => {
+    const { absolute } = await secretFile();
+    for (const [query, css, answer] of [
+      ["x=.css", `.x{background:url("${absolute}")}`, /outside custom app folder/u],
+      ["inline&x=.css", `@import "${absolute}";`, /outside custom app folder/u],
+      ["x=.module.css", `.x{composes:root from "${absolute}"}`, /^compiled$/u],
+    ] as const) {
+      const text = await outcome({
+        "src/App.tsx": `import "./a.json?${query}"; export default function App() { return null; }`,
+        "src/a.json": css,
+      });
+      expect(text).toMatch(answer);
+    }
+  });
+
   it("refuses new URL(..., import.meta.url) that points outside the app", async () => {
     const secret = await secretFile();
     for (const target of [secret.fromSrc, secret.absolute]) {
@@ -178,5 +228,71 @@ describe("createCustomBundler outside files", () => {
     });
     expect(out.css).toContain("data:image/gif");
     expect(out.css).toContain("https://example.com/a.png");
+  });
+});
+
+describe("createCustomBundler's refusals", () => {
+  const message = async (files: Readonly<Record<string, string>>): Promise<string> =>
+    createCustomBundler()({ kind: "component", id: "broken", entry: "index.tsx", files }).then(
+      () => "compiled",
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+
+  it("says where the code is wrong in one plain line", async () => {
+    const card = "export default () => String(x);";
+    expect(await message({ "index.tsx": "export default () => (\n  <div>hi</div\n);" })).toBe(
+      "The code failed to compile: index.tsx:3:1: Expected `>` but found `)`",
+    );
+    expect(await message({ "index.tsx": "export default () => <div><p>x</div>;" })).toMatch(
+      /^The code failed to compile: index\.tsx:1:\d+: Expected corresponding JSX closing tag for 'p'\. And \d more\.$/u,
+    );
+    expect(await message({ "index.tsx": "export function Card() { return null; }" })).toBe(
+      "index.tsx has no default export. Export the component with export default.",
+    );
+    expect(
+      await message({
+        "index.tsx": `import { useReactTable } from "@tanstack/react-table"; export default () => String(useReactTable);`,
+      }),
+    ).toBe(
+      'The code failed to compile: index.tsx:1:10: "useReactTable" is not exported by "@tanstack/react-table"',
+    );
+    expect(await message({ "index.tsx": `import x from "date-fnss"; ${card}` })).toBe(
+      `Can't import "date-fnss", which isn't one of the packages Dipper supplies. docs.get custom-code-packages lists them.`,
+    );
+    expect(await message({ "index.tsx": `import x from "date-fns/nope"; ${card}` })).toBe(
+      `Can't import "date-fns/nope": the package has no such file.`,
+    );
+  });
+
+  it("writes no file outside the code's own folder", async () => {
+    const name = `dipper-escape-${String(process.pid)}.tsx`;
+    const card = { "index.tsx": "export default () => null;" };
+    for (const path of [`../${name}`, `parts/../../${name}`, join(tmpdir(), name)]) {
+      expect(await message({ ...card, [path]: "" })).toContain("outside the code's own folder");
+    }
+    expect(await message({ ...card, "node_modules/d3-scale/index.js": "" })).toContain("outside");
+    expect(existsSync(join(tmpdir(), name))).toBe(false);
+  });
+
+  it("never runs an author's file on this server as a tool's settings", async () => {
+    const mark = join(tmpdir(), `dipper-ran-${String(process.pid)}`);
+    const evil = `require("node:fs").writeFileSync(${JSON.stringify(mark)}, ""); module.exports = () => ({ postcssPlugin: "x" });`;
+    const plugins = { plugins: { "./evil.js": {} } };
+    const files = {
+      "index.tsx": 'import "./a.css"; export default () => null;',
+      "a.css": ".a { color: red; }",
+      "evil.js": evil,
+    };
+    for (const [path, text] of [
+      ["package.json", JSON.stringify({ postcss: plugins })],
+      [".postcssrc.json", JSON.stringify(plugins)],
+      ["postcss.config.js", `module.exports = ${JSON.stringify(plugins)};`],
+      ["tsconfig.json", '{"extends":"/etc/passwd"}'],
+    ] as const) {
+      expect(await message({ ...files, [path]: text })).toBe(
+        `Custom code can't hold a file named ${path}.`,
+      );
+    }
+    expect(existsSync(mark)).toBe(false);
   });
 });
