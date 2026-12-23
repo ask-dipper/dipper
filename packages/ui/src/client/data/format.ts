@@ -7,8 +7,10 @@ import {
   formatTick,
   listed,
   columnLabel,
+  mapChart,
   type Column,
   type DatasetResult,
+  type MapComponent,
 } from "@dipper/core/browser";
 
 export type Cell = DatasetResult["current"]["rows"][number][string];
@@ -104,3 +106,10 @@ const lowerFirst = (label: string): string =>
   /^\p{Lu}\p{Ll}+(?:$|\s+[^\p{Lu}\s])/u.test(label)
     ? label.charAt(0).toLowerCase() + label.slice(1)
     : label;
+
+/** What a map calls its areas, by level. */
+export const AREAS = { metro: "metros", state: "states", county: "counties", city: "cities" };
+
+/** A map's own title, or the one its areas give it. */
+export const mapTitle = (map: MapComponent): string =>
+  map.title ?? (map.states ? "US markets" : `US ${AREAS[mapChart.levelOf(map)]}`);
