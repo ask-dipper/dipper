@@ -5,11 +5,14 @@
 # and pipelines.yml never read it, and this file never touches their tags or releases. Each file
 # is named <platform>-<arch>-<hash of the Rust sources>.node, and <hash>.sigstore.json is GitHub's
 # signed statement that this workflow, on main, made the four files of that hash. It is uploaded
-# last, so finding it means the set is complete. A complete set never changes.
+# last, so finding it means the set is complete. A complete set never changes. An upload that fails
+# can leave an empty file of that name, whose state is never "uploaded", so that one doesn't count.
 #
 # These files run inside people's servers. So the jobs that build and check hold no permission to
 # write anything, the one job that publishes runs no code from this repo or its packages, and every
-# action, image and build tool is pinned to its content.
+# action, image and build tool is pinned to its content. The jobs that build install no npm package.
+# Any job of a run could replace what another uploaded to it, so each build also states its
+# library's hash, and only libraries with those hashes are signed.
 name: native
 
 on:
@@ -17,6 +20,8 @@ on:
     branches: [main]
     paths:
       - packages/core/native/**
+      # It names the builds.
+      - packages/core/src/native/file.ts
       - .github/workflows/native.yml
   # On main this publishes too. On another branch it only builds and checks.
   workflow_dispatch:
@@ -54,7 +59,8 @@ jobs:
             import { sourceHash } from "./packages/core/src/native/file.ts";
             console.log(sourceHash());')
           published=false
-          if assets=$(gh release view native --json assets --jq '.assets[].name' 2> /dev/null) &&
+          if assets=$(gh release view native --json assets \
+            --jq '.assets[] | select(.state == "uploaded") | .name' 2> /dev/null) &&
             grep -qxF "$hash.sigstore.json" <<< "$assets"; then
             echo "These sources are built already."
             published=true
@@ -75,6 +81,12 @@ jobs:
     name: build (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    # Each system sets its own.
+    outputs:
+      linux-x64: ${{ steps.library.outputs.linux-x64 }}
+      linux-arm64: ${{ steps.library.outputs.linux-arm64 }}
+      darwin-arm64: ${{ steps.library.outputs.darwin-arm64 }}
+      darwin-x64: ${{ steps.library.outputs.darwin-x64 }}
     env:
       RUSTUP_TOOLCHAIN: 1.97.0
       LIBRARY: library/${{ matrix.platform }}-${{ needs.source.outputs.hash }}.node
@@ -128,7 +140,10 @@ jobs:
           cp "$RUNNER_TEMP/cargo/release/libdipper_cube.dylib" "$LIBRARY"
       - run: node packages/core/src/native/try-load.ts "$LIBRARY"
 
-      # Before any package is installed, so none of them can change it.
+      - id: library
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: echo "$PLATFORM=$(shasum -a 256 < "$LIBRARY" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.platform }}
@@ -136,23 +151,37 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  readers:
+    needs: [source, build]
+    strategy:
+      matrix:
+        include:
+          - { platform: linux-x64, runner: ubuntu-24.04 }
+          - { platform: linux-arm64, runner: ubuntu-24.04-arm }
+    name: readers (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *node
       - &install
         name: Install the packages
         run: |
           corepack enable
           pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.platform }}
+          path: node_modules/.cache/dipper-cube
       - name: Check that it reads what the TypeScript readers read
-        if: runner.os == 'Linux'
         run: |
-          mkdir -p node_modules/.cache/dipper-cube
-          cp "$LIBRARY" node_modules/.cache/dipper-cube/
           node --input-type=module -e '
             import { nativeBinding } from "./packages/core/src/native/file.ts";
             if (nativeBinding() === undefined) throw new Error("The tests would not use the library.");'
           pnpm test packages/core/src/apps packages/core/src/dbt packages/core/src/model packages/core/src/native
 
   publish:
-    needs: [source, build]
+    needs: [source, build, readers]
     if: github.ref == 'refs/heads/main'
     # Two pushes with the same Rust sources take turns, and the second finds the set complete.
     concurrency: publish-dipper-native-${{ needs.source.outputs.hash }}
@@ -173,26 +202,37 @@ jobs:
         with:
           path: library
           merge-multiple: true
+      - name: Check that these are the libraries the build jobs made
+        env:
+          BUILT: |-
+            linux-x64 ${{ needs.build.outputs.linux-x64 }}
+            linux-arm64 ${{ needs.build.outputs.linux-arm64 }}
+            darwin-arm64 ${{ needs.build.outputs.darwin-arm64 }}
+            darwin-x64 ${{ needs.build.outputs.darwin-x64 }}
+        run: |
+          while read -r platform sha256; do
+            [ "$(shasum -a 256 < "library/$platform-$HASH.node")" = "$sha256  -" ]
+          done <<< "$BUILT"
+          [ "$(find library -type f | wc -l)" = 4 ]
       - id: release
         name: Find the release, and what it holds of these sources
         run: |
-          for platform in linux-x64 linux-arm64 darwin-arm64 darwin-x64; do
-            test -s "library/$platform-$HASH.node"
-          done
-          [ "$(find library -type f | wc -l)" = 4 ]
           if ! gh release view native --json tagName > /dev/null 2>&1; then
             # Another set's first run can create it in between.
             gh release create native --title "Native library builds" --prerelease --latest=false \
               --target "$GITHUB_SHA" --notes "Prebuilt copies of Dipper's optional native library, which \`pnpm setup:native\` downloads and checks. Each file is named for its system and the hash of its Rust sources. This is not a version of Dipper." ||
               gh release view native --json tagName > /dev/null
           fi
-          assets=$(gh release view native --json assets --jq '.assets[].name')
+          assets=$(gh release view native --json assets \
+            --jq '.assets[] | select(.state == "uploaded") | .name')
           if grep -qxF "$HASH.sigstore.json" <<< "$assets"; then
             echo "Another run published these sources."
             exit 0
           fi
-          # A run that failed halfway left files nobody could use without their attestation.
-          for asset in $(grep -F -- "-$HASH.node" <<< "$assets" || true); do
+          # A run that failed halfway left files nobody could use without their attestation, and
+          # perhaps an empty attestation.
+          assets=$(gh release view native --json assets --jq '.assets[].name')
+          for asset in $(grep -F -e "-$HASH.node" -e "$HASH.sigstore.json" <<< "$assets" || true); do
             gh release delete-asset native "$asset" --yes
           done
           echo "publish=true" >> "$GITHUB_OUTPUT"

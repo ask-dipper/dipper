@@ -15,3 +15,5 @@ await setupNative(
     console.log(line);
   },
 );
+// A connection that setup gave up on would keep this running, and pnpm client:restart waiting.
+process.exit();

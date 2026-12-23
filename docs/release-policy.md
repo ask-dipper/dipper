@@ -107,15 +107,16 @@ opening the next PR.
 
 The [native workflow](../.github/workflows/native.yml) builds the optional Rust library for
 `pnpm setup:native` ([DEVELOPMENT.md](../DEVELOPMENT.md)). It runs on a push to `main` that
-changes `packages/core/native` or the workflow, or by hand. The files go on one rolling
-prerelease, tagged `native`, which is no version of Dipper or Pipelines: nothing pins it, its tag
-never moves, and no other workflow waits for it, reads it or changes it.
+changes `packages/core/native`, the code that names the builds or the workflow, or by hand. The
+files go on one rolling prerelease, tagged `native`, which is no version of Dipper or Pipelines:
+nothing pins it, its tag never moves, and no other workflow waits for it, reads it or changes it.
 
 Each file is named for its system and the hash of the Rust sources, so any release or nightly
 finds the build of its own sources, and falls back to Cargo or TypeScript when there is none. The
 attestation, `<hash>.sigstore.json`, is uploaded last. Once it is there, the workflow never
-changes or replaces that set. When a run fails before that, start the workflow again: it removes
-what that run uploaded, which nobody could install, and publishes a new set.
+changes or replaces that set. When a run fails before that, even while it uploads the attestation,
+start the workflow again: it removes what that run uploaded, which nobody could install, and
+publishes a new set.
 
 Keep the sets that a release a client may pin still uses. GitHub allows 1,000 files on a release,
 which is 200 sets.

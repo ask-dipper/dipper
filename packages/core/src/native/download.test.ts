@@ -126,6 +126,30 @@ it("never loads a library whose attestation was edited or can't be checked", asy
   expect(tried).toEqual([]);
 });
 
+it("gives up on Sigstore when it never answers", async () => {
+  const { promise } = Promise.withResolvers<never>();
+  const silent = { trustedRoot: async () => promise, timeLimitMs: 20 };
+  expect(await refusal(release(LIBRARY, OURS, silent))).toContain(
+    "refused (Sigstore took too long to answer)",
+  );
+  expect(tried).toEqual([]);
+});
+
+it("refuses a page a proxy sends in place of the attestation, without asking Sigstore", async () => {
+  let asked = false;
+  const blocked = {
+    open: async () => Promise.resolve(answer("<html>Blocked by your company</html>")),
+    // If this were asked early, nobody would be waiting for its failure, which ends the command.
+    trustedRoot: async () => {
+      asked = true;
+      await setTimeout(5);
+      throw new Error("Sigstore can't be reached.");
+    },
+  };
+  expect(await refusal(release(LIBRARY, OURS, blocked))).toContain("who built it was refused");
+  expect(asked).toBeFalse();
+});
+
 it("gives up when the release holds no build of these sources", async () => {
   const missing = { open: async () => Promise.resolve(answer(undefined)) };
   expect(await refusal(release(LIBRARY, OURS, missing))).toBe(
