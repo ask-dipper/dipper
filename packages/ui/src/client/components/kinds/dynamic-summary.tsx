@@ -237,7 +237,7 @@ function SummaryBody({
         <MarkdownText
           links={false}
           text={result.text}
-          className="h-auto shrink-0 border-l-[3px] border-l-(--theme-accent) py-1 pl-4 text-base leading-7"
+          className="h-auto shrink-0 text-base leading-7"
         />
       )}
     </div>
