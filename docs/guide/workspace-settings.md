@@ -7,13 +7,13 @@ commands: [access.list, access.edit, access.person.invite, alert.list, alert.pau
 # Manage workspace settings
 
 Settings is split into two halves: **Your account**, where anyone updates their
-own name, appearance and personal API tokens, and **Workspace**, where admins
+own name, appearance, personal API tokens and connected apps, and **Workspace**, where admins
 manage people, groups, scopes, alerts and monthly AI spend.
 
 **Who can do this:** Everyone can open **Settings** from the account menu to
-manage **Profile**, **Appearance** and **Tokens**. The **Workspace** pages
-(**People**, **Groups and scopes**, **All tokens**, **All alerts** and
-**Usage**) are for admins. Developers and admins can also open **Stack**.
+manage **Profile**, **Appearance**, **Tokens** and **Apps and devices**. The
+**Workspace** pages (**People**, **Groups and scopes**, **All tokens**, **All
+apps and devices**, **All alerts** and **Usage**) are for admins. Developers and admins can also open **Stack**.
 
 ## Your account settings
 
@@ -28,6 +28,9 @@ Open your account menu in the top right corner and choose **Settings**:
   for local tools like Claude Code, or revoke tokens you no longer need. Each
   token is shown only once when you choose **Make token**, and can only read
   data you already have access to.
+- **Apps and devices:** See the apps you let act as you, such as Claude, and the
+  browsers and command lines you're signed in on. Choose **Disconnect** or
+  **Sign out** to end one at once, for example after losing a laptop.
 
 ## Manage people, groups and scopes
 
@@ -62,6 +65,8 @@ conversations:
   in chat to list everyone’s routines, or to pause or remove one. As with
   alerts, you see owners, schedules and spend, never private prompts or chat
   history.
+- **All apps and devices:** Review everyone's connected apps and sign-ins, and
+  end any of them.
 - **All tokens:** Review every active personal API token across the workspace
   and **Revoke** any that shouldn’t stay active.
 - **Usage:** Check this month’s **Spent so far**, **Fair use** allowance,

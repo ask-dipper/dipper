@@ -113,5 +113,19 @@ Policies are written by developers in the Cube model and by editors in app files
 
 - **The agent** always acts as the person who asked, with that person's groups and scopes. So the agent sees customer names and emails only for people with the `pii` scope.
 - **External MCP** signs in as the person, so Claude and ChatGPT get that person's groups and scopes.
-- **API tokens** act as the person who created them, with their groups and scopes, and only read: a leaked long-lived token can't change anything, so writes go through an app's sign-in, where the host confirms the change ([external MCP](external-mcp.md)). Removing a person revokes their tokens.
+- **API tokens** act as the person who created them, with their groups and scopes, and only read: a leaked long-lived token can't change anything, so writes go through a sign-in, from an app, where the host confirms the change ([external MCP](external-mcp.md)), or from the CLI. Removing a person revokes their tokens.
+
+### Sign-ins and connected apps
+
+Everything a person can be signed in with is a command, so the CLI, the app, and an agent on the person's machine do the same things:
+
+- **`whoami`** says who the caller is: email, name, role, admin and support flags, groups, scopes, the admins who can change them, how the caller is connected, and whether that connection may write. It works everywhere, and the page reads it too.
+- **`person.name.set`** changes the caller's own name, never anyone else's.
+- **`session.list`** and **`session.revoke`** show and end sign-ins, in a browser or the CLI, with the device, when it signed in, and when it was last used. It never shows a session's token.
+- **`connection.list`** and **`connection.revoke`** show and end the apps a person lets act as them, such as Claude, with the app's name and website, what it may do, and when it last renewed its access. Disconnecting ends the app's approval, its refresh tokens, and its live access tokens at once, so it has to ask again. One app is one connection for each person, however many times they added it.
+- **`token.*`** makes, lists, and revokes API tokens.
+
+Each person sees and ends their own, and an admin sees and ends everyone's. These need a sign-in that may write, in the web app or the CLI: an API token, a connected app, the agent, and the person picker are refused, so nothing can mint itself a longer life. A CLI run on the server's own machine with no web server beside it has no sign-ins to read, and says so.
+
+`access.edit` ends the sign-ins, tokens, and connected apps of everyone it adds or takes off, wherever it runs: the app, the chat, the CLI, or an MCP connection. Where it can't reach them, its result says so. They are refused anyway from the next request, since each one checks `access.yaml`, but listing the same email again before they end would bring them back.
 - **Row-level rules**, such as one region's rows only, are not in v1. Cube supports them through the same access policies.
