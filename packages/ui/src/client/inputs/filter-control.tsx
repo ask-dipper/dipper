@@ -1,4 +1,9 @@
-import { missingSelection, operatorProtected, savedOperators } from "@dipper/core/browser";
+import {
+  missingSelection,
+  operatorProtected,
+  savedOperators,
+  inputLabel,
+} from "@dipper/core/browser";
 import type { Input, FilterPicker, AppOp } from "@dipper/core/browser";
 import {
   ArrowLeftIcon,
@@ -15,7 +20,6 @@ import { useEdit } from "../data/app-edit.ts";
 import { useLoad } from "../data/load.ts";
 import { inputId, useReportDrawn } from "../data/ready.tsx";
 import { usePage } from "../page.ts";
-import { inputLabel } from "./label.ts";
 import { Choice, PILL, PillName } from "./fields.tsx";
 import { sourcesFor, useCoverage, type Target } from "./coverage.tsx";
 import { countOf } from "./card-mapping.tsx";

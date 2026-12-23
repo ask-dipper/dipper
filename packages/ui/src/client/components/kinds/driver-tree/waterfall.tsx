@@ -1,10 +1,9 @@
 // The waterfall across the top of a full-page driver tree: one bar per visible leaf driver, in
 // the root's units, ending on the net change. Clicking a driver's bar selects its node.
-import type { ResolvedDriverNode } from "@dipper/core/browser";
+import { type ResolvedDriverNode, type WaterfallStep, driverNodeTitle } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
-import { formatImpact, formatRootDelta, nodeTitle } from "./format.ts";
-import type { WaterfallStep } from "./waterfall.ts";
+import { formatImpact, formatRootDelta } from "./format.ts";
 
 /** The room the waterfall takes at the top of the canvas, with its margin. */
 export const WATERFALL_RESERVE = 144;
@@ -159,12 +158,12 @@ export function Waterfall({
       data-slot="driver-waterfall"
       data-node-interactive="true"
       role="group"
-      aria-label={`What changed ${nodeTitle(root)}`}
+      aria-label={`What changed ${driverNodeTitle(root)}`}
       className="absolute inset-x-3 top-3 z-20 flex h-[124px] cursor-default items-stretch gap-4 rounded-card bg-card px-4 py-2 shadow-card"
     >
       <div className="flex w-44 shrink-0 flex-col justify-center">
         <span className="line-clamp-2 text-[13px] leading-snug font-medium text-fg-2">
-          {`${nodeTitle(root)} change`}
+          {`${driverNodeTitle(root)} change`}
         </span>
         <span
           className={cn(

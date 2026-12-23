@@ -1,7 +1,16 @@
 // One tab of a hub (concept/apps.md#hubs): the app drawn under the hub's tabs, with the hub's
 // shared filters in place of the inputs they replace. The tab shows the published app. Its
 // layout is edited on the app's own page.
-import type { HubTab, LiveApp, LiveHub, ThemeResult, Weekday } from "@dipper/core/browser";
+import {
+  type HubTab,
+  type LiveApp,
+  type LiveHub,
+  type ThemeResult,
+  type Weekday,
+  tabInputs,
+  type Filters,
+  inputLabel,
+} from "@dipper/core/browser";
 import { Dipping } from "../../states/dipping.tsx";
 import { pathOf } from "@dipper/core/browser";
 import { StaleChoice } from "../../inputs/input-bar.tsx";
@@ -11,9 +20,7 @@ import type { Api, AppApi } from "../../api.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { useLoad } from "../../data/load.ts";
 import { useInputs } from "../../data/use-inputs.ts";
-import { tabInputs, type Filters } from "../../hubs/tab-inputs.ts";
 import { TabNav } from "../../hubs/tab-nav.tsx";
-import { inputLabel } from "../../inputs/label.ts";
 import { AppBody, type InputState } from "../../app-view/app-view.tsx";
 
 export interface HubTabProps {

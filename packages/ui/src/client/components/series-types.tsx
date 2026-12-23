@@ -1,6 +1,6 @@
 // How each type of series chart is drawn on Bklit: the one place the types differ.
 // A new type is an entry here, and the compiler asks for it once core's series kind names it.
-import type { SeriesType } from "@dipper/core/browser";
+import type { SeriesType, ChartSeries } from "@dipper/core/browser";
 import { curveMonotoneX } from "@visx/curve";
 import type { ReactNode } from "react";
 import {
@@ -14,7 +14,6 @@ import {
   Line,
   type LineConfig,
 } from "@dipper/charts";
-import type { ChartSeries } from "../data/series.ts";
 import { BASE, STACK_HIGH, STACK_LOW, stackedRows, TOP } from "../data/stack.ts";
 import { revealMotion } from "./draw-in.tsx";
 import { BarsPlot, LinePlot } from "../states/skeleton.tsx";

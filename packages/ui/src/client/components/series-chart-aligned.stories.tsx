@@ -1,7 +1,6 @@
-import type { DatasetResult, SeriesType } from "@dipper/core/browser";
+import { type DatasetResult, type SeriesType, chartData } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
-import { chartData } from "../data/series.ts";
 import { REVENUE, REVENUE_WEEKLY, SAMPLE_EVENTS } from "../../../stories/sample.ts";
 import { SeriesChart } from "./series-chart.tsx";
 

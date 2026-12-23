@@ -8,8 +8,8 @@ import {
   type Market,
   type NumberFormat,
   type DatasetResult,
+  colorOf,
 } from "@dipper/core/browser";
-import { colorOf } from "../../data/series.ts";
 import national from "./us-metros.svg?raw";
 
 // Read only labels and projected paths from our own artwork. No markup or remote tiles.

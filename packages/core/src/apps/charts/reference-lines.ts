@@ -2,14 +2,14 @@
 // color, and text. An average or a median is worked out from the values the chart draws for the
 // current period, one line for each series, or one of a stack's totals.
 import {
+  formatNumber,
   levelOf,
   type ReferenceLine,
   type ReferenceLines,
   type ThemeColor,
-} from "@dipper/core/browser";
-import { formatNumber } from "./format.ts";
+} from "@dipper/contracts";
 import type { ChartData, ChartSeries } from "./series.ts";
-import { totals } from "./stack.ts";
+import { stackTotals } from "./stack.ts";
 
 export interface ReferenceMark {
   readonly key: string;
@@ -34,7 +34,7 @@ type Computed = Extract<ReferenceLine, { how: unknown }>;
 
 export const themeColor = (color: ThemeColor): string => `var(--theme-${color})`;
 
-export const NAMES = { average: "Average", median: "Median" } as const;
+export const LEVEL_NAMES = { average: "Average", median: "Median" } as const;
 
 const numbers = (values: readonly unknown[]): number[] =>
   values.filter((value) => typeof value === "number");
@@ -57,7 +57,7 @@ export function presetMark(line: Preset, key: string, value: string): ReferenceM
 function ofTotals(line: Computed, key: string, data: ChartData): ReferenceMark[] {
   const level = levelOf(
     line.how,
-    numbers(data.rows.map((row) => totals(data.series, row).current)),
+    numbers(data.rows.map((row) => stackTotals(data.series, row).current)),
   );
   if (level === null) {
     return [];
@@ -67,8 +67,8 @@ function ofTotals(line: Computed, key: string, data: ChartData): ReferenceMark[]
     {
       key: `${key}-total`,
       value: level,
-      text: `${line.label ?? NAMES[line.how]} ${value}`,
-      hint: `${NAMES[line.how]} of the totals: ${value}`,
+      text: `${line.label ?? LEVEL_NAMES[line.how]} ${value}`,
+      hint: `${LEVEL_NAMES[line.how]} of the totals: ${value}`,
       color: themeColor("neutral"),
     },
   ];
@@ -86,8 +86,8 @@ function ofSeries(line: Computed, key: string, data: ChartData): ReferenceMark[]
       key: `${key}-${series.key}`,
       value: level,
       // Several lines each say only their value: their colors say whose they are.
-      text: drawn.length === 1 ? `${line.label ?? NAMES[line.how]} ${value}` : value,
-      hint: `${NAMES[line.how]} of ${series.label}: ${value}`,
+      text: drawn.length === 1 ? `${line.label ?? LEVEL_NAMES[line.how]} ${value}` : value,
+      hint: `${LEVEL_NAMES[line.how]} of ${series.label}: ${value}`,
       color: series.color,
     };
   });

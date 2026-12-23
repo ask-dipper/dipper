@@ -1,11 +1,17 @@
 // A series chart on the page: its dataset as a chart of its type, or as a table when it has more
 // series than a chart can hold. How each type is drawn is in series-types.tsx.
-import { formatsOf, type DatasetResult, type SeriesComponent } from "@dipper/core/browser";
+import {
+  formatsOf,
+  type DatasetResult,
+  type SeriesComponent,
+  chartData,
+  measuresOf,
+  type ChartData,
+} from "@dipper/core/browser";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { useReadingChat } from "../../page-chat.ts";
 import { titleOf } from "../../data/format.ts";
 import { datesLabel } from "../../data/periods.ts";
-import { chartData, measuresOf, type ChartData } from "../../data/series.ts";
 import { usePage } from "../../page.ts";
 import { ChartSkeleton } from "../../states/skeleton.tsx";
 import { TileEmpty } from "../../states/tile-states.tsx";

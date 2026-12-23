@@ -11,6 +11,7 @@ import {
   type DriverNodeOrigin,
   type DriverTreeComponent,
   type ResolvedDriverNode,
+  driverNodeTitle,
 } from "@dipper/core/browser";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { datasetInputsKey } from "../../data/dataset-key.ts";
@@ -24,7 +25,6 @@ import {
   type DriverTreeCanvasProps,
   type SplitCallbacks,
 } from "./driver-tree/canvas.tsx";
-import { nodeTitle } from "./driver-tree/format.ts";
 import { buildDriverNodeSelections } from "./driver-tree/node-selection.ts";
 import { useTreeData } from "./driver-tree/use-tree-data.ts";
 import { useTreeSplits } from "./driver-tree/use-tree-splits.ts";
@@ -307,7 +307,7 @@ export function DriverTreeView({
       m.treeData.requestSparkline(datasetKey, m.adHocOrigins.get(datasetKey));
     },
   };
-  const title = component.title ?? nodeTitle(m.resolved);
+  const title = component.title ?? driverNodeTitle(m.resolved);
   return m.isFill ? (
     <FullPageTree id={component.id} title={title} canvasProps={canvasProps} />
   ) : (

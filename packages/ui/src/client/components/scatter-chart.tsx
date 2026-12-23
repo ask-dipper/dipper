@@ -3,6 +3,12 @@
 // (concept/apps.md#components). It can draw reference lines on
 // either axis and a trendline over its points (scatter-overlays.tsx). Its legend leaves groups
 // out of the plot and puts them back (legend-toggle.ts), and neither axis moves as it does.
+import {
+  NO_OVERLAYS,
+  type ScatterOverlays,
+  type ScatterAxis,
+  type ScatterData,
+} from "@dipper/core/browser";
 import { useMemo, type ReactNode } from "react";
 import {
   FixedDomains,
@@ -18,8 +24,6 @@ import {
   YAxis,
 } from "@dipper/charts";
 import { columnLabel, counted, formatNumber, formatTick } from "../data/format.ts";
-import { NO_OVERLAYS, type ScatterOverlays } from "../data/scatter-overlays.ts";
-import type { ScatterAxis, ScatterData } from "../data/scatter.ts";
 import { ChartLegend } from "./chart-legend.tsx";
 import { revealMotion, useDrawIn } from "./draw-in.tsx";
 import { fadedKeys, useLegendToggle } from "./legend-toggle.ts";

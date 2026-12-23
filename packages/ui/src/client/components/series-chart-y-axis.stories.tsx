@@ -1,7 +1,13 @@
-import type { AxisEnds, Column, DatasetResult, SeriesType, YAxis } from "@dipper/core/browser";
+import {
+  type AxisEnds,
+  type Column,
+  type DatasetResult,
+  type SeriesType,
+  type YAxis,
+  chartData,
+} from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
-import { chartData } from "../data/series.ts";
 import { resultOf, REVENUE, REVENUE_WEEKLY } from "../../../stories/sample.ts";
 import { SeriesChart } from "./series-chart.tsx";
 import { SharedScalesProvider } from "./shared-scales.tsx";

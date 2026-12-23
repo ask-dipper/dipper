@@ -10,11 +10,11 @@ import {
   type Component,
   type DatasetResult,
   type SeriesComponent,
+  chartData,
 } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState, type ReactNode } from "react";
 import { comboData } from "../../data/combo.ts";
-import { chartData } from "../../data/series.ts";
 import { resultOf, REVENUE, REVENUE_WEEKLY } from "../../../../stories/sample.ts";
 import { SamplePage } from "../../../../stories/sample-page.tsx";
 import { ComboChart } from "../combo-chart.tsx";

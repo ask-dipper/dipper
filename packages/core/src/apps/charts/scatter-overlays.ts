@@ -2,14 +2,15 @@
 // axis's reference lines, and its trendline. An average, a median, and the trendline are worked
 // out from every point the plot draws, whatever its group.
 import {
+  columnLabel,
+  formatNumber,
   levelOf,
   type AxisReferenceLine,
   type ScatterReferenceLines,
   type Trendline,
   type TrendlineKind,
-} from "@dipper/core/browser";
-import { columnLabel, formatNumber } from "./format.ts";
-import { NAMES, presetMark, themeColor, type ReferenceMark } from "./reference-lines.ts";
+} from "@dipper/contracts";
+import { LEVEL_NAMES, presetMark, themeColor, type ReferenceMark } from "./reference-lines.ts";
 import type { ScatterAxis, ScatterData } from "./scatter.ts";
 import { trendOf, type LogAxes, type XY } from "./trendline.ts";
 
@@ -61,7 +62,7 @@ function markOf(
   if (level === null) {
     return [];
   }
-  const name = NAMES[line.how];
+  const name = LEVEL_NAMES[line.how];
   return [
     {
       key,

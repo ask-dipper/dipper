@@ -1,10 +1,9 @@
 // A combo chart on the page: its dataset as bars and lines on two axes, or as a table when it has
 // more than a chart can hold.
-import { formatsOf, type ComboComponent } from "@dipper/core/browser";
+import { formatsOf, type ComboComponent, measuresOf } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { comboData, seriesSpecOf } from "../../data/combo.ts";
 import { titleOf } from "../../data/format.ts";
-import { measuresOf } from "../../data/series.ts";
 import { BarsPlot, ChartSkeleton } from "../../states/skeleton.tsx";
 import { TileEmpty } from "../../states/tile-states.tsx";
 import { ChartTable } from "../lazy-chart-table.ts";

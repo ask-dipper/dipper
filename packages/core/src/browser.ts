@@ -86,7 +86,6 @@ export {
   type DriverTreeComponent,
 } from "@dipper/contracts";
 export {
-  reconcilingLeafImpacts,
   resolveDriverTree,
   type DriverDatasetState,
   type ResolvedDriverNode,
@@ -97,6 +96,46 @@ export {
   type DriverNodeSplitSpec,
   type DriverNodeSplitState,
 } from "./apps/kinds/driver-tree-split.ts";
+export { inputLabel } from "./apps/input-label.ts";
+export { tabInputs, type Filters } from "./hubs/tab-inputs.ts";
+export { matchScore, nameScore } from "./library/name-score.ts";
+export {
+  chartData,
+  colorOf,
+  COMPARISON,
+  hasTimeAxis,
+  measuresOf,
+  seriesLegendId,
+  seriesName,
+  type ChartData,
+  type ChartSeries,
+  type SeriesColors,
+} from "./apps/charts/series.ts";
+export { stackOf, stackTotals } from "./apps/charts/stack.ts";
+export {
+  LEVEL_NAMES,
+  referenceMarks,
+  themeColor,
+  type ReferenceMark,
+} from "./apps/charts/reference-lines.ts";
+export {
+  scatterData,
+  type ScatterAxis,
+  type ScatterData,
+  type ScatterSpec,
+} from "./apps/charts/scatter.ts";
+export {
+  NO_OVERLAYS,
+  scatterOverlays,
+  type ScatterOverlays,
+  type ScatterOverlaySpec,
+} from "./apps/charts/scatter-overlays.ts";
+export type { XY } from "./apps/charts/trendline.ts";
+export {
+  driverNodeTitle,
+  waterfallSteps,
+  type WaterfallStep,
+} from "./apps/kinds/driver-tree-waterfall.ts";
 export { placeholder } from "@dipper/contracts";
 export { dynamicSummary, type DynamicSummary } from "@dipper/contracts";
 export { markdown } from "@dipper/contracts";
@@ -132,7 +171,7 @@ export {
   type Stroke,
   type ThemeColor,
 } from "@dipper/contracts";
-export { withLabels } from "@dipper/contracts";
+export { changeOf, columnAsSet, withLabels, type Change } from "@dipper/contracts";
 export { table } from "@dipper/contracts";
 export { totalCells, totalHint, totalParts, totalsLabel, type Totals } from "@dipper/contracts";
 export { csvHeader, csvRows } from "./apps/csv.ts";

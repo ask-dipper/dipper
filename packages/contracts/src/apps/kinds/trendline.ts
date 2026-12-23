@@ -26,7 +26,7 @@ export const Trendline = Type.Object(
   {
     ...strict,
     description:
-      "One line through all the points, whatever their group, to show how y moves with x, such as { how: linear }. The check doesn't show it.",
+      "One line through all the points, whatever their group, to show how y moves with x, such as { how: linear }. app.check says when it draws none, and with detail where it runs.",
   },
 );
 export type Trendline = Static<typeof Trendline>;

@@ -6,13 +6,15 @@ import {
   parseRef,
   type App,
   type DatasetResult,
+  COMPARISON,
+  type ChartData,
+  type ChartSeries,
 } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import type { Inputs } from "../../api.ts";
 import type { BarSelection } from "@dipper/agent/browser";
 import { columnLabel, formatNumber } from "../../data/format.ts";
 import { datesLabel } from "../../data/periods.ts";
-import { COMPARISON, type ChartData, type ChartSeries } from "../../data/series.ts";
 
 type Dataset = NonNullable<App["datasets"]>[string];
 

@@ -1,8 +1,8 @@
+import { chartData } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { BarChip } from "../chat/selection-chip.tsx";
 import type { BarSelection } from "@dipper/agent/browser";
-import { chartData } from "../data/series.ts";
 import { BY_CHANNEL, CHANNEL, REVENUE } from "../../../stories/sample.ts";
 import { AskAboutBar } from "./kinds/ask-about-bar.tsx";
 import { barSelection } from "./kinds/bar-selection.ts";

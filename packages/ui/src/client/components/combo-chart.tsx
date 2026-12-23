@@ -3,7 +3,13 @@
 // (data/combo-axes.ts). Over time a line curves; between categories it runs straight, dot to dot. It draws the current period only. A
 // chart over time can mark the brand's events above their buckets, as a series chart does. Its
 // legend leaves measures out of the chart and puts them back (legend-toggle.ts).
-import type { AxisEnds, DatasetResult, Event } from "@dipper/core/browser";
+import {
+  type AxisEnds,
+  type DatasetResult,
+  type Event,
+  seriesLegendId,
+  type ChartSeries,
+} from "@dipper/core/browser";
 import { curveMonotoneX } from "@visx/curve";
 import { useMemo, type ReactElement, type ReactNode } from "react";
 import {
@@ -19,7 +25,6 @@ import {
 } from "@dipper/charts";
 import { alignedAxes } from "../data/combo-axes.ts";
 import type { ComboData } from "../data/combo.ts";
-import { seriesLegendId, type ChartSeries } from "../data/series.ts";
 import { ChartLegend, type LegendItem } from "./chart-legend.tsx";
 import { revealMotion, uncover, useDrawIn } from "./draw-in.tsx";
 import { fadedKeys, useLegendToggle } from "./legend-toggle.ts";

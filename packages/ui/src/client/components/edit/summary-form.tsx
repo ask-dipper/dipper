@@ -4,6 +4,7 @@ import {
   type AppOp,
   type DynamicSummary,
   type Input,
+  inputLabel,
 } from "@dipper/core/browser";
 import { useRef, useState, type ReactNode } from "react";
 import { Value } from "typebox/value";
@@ -11,7 +12,6 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { update, type SendOp } from "../../data/app-edit.ts";
 import { Choice } from "../../inputs/fields.tsx";
 import { InputControl } from "../../inputs/input-bar.tsx";
-import { inputLabel } from "../../inputs/label.ts";
 import { usePage } from "../../page.ts";
 import { summaryOptions } from "./summary-options.ts";
 import { SummaryRefresh } from "./summary-refresh.tsx";

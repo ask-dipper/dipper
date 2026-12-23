@@ -3,8 +3,8 @@
 // apart. It shows the current period only. An axis is logarithmic when the plot asks for it and
 // every point's value on it is above zero.
 import {
-  assignSlots,
-  CHART_SERIES_LIMIT,
+  columnLabel,
+  formatCell,
   matchesColumn,
   withLabels,
   numberFormatOf,
@@ -13,8 +13,9 @@ import {
   type Formats,
   type NumberFormat,
   type AxisScale,
-} from "@dipper/core/browser";
-import { columnLabel, formatCell } from "./format.ts";
+} from "@dipper/contracts";
+import { assignSlots } from "../../theme/slots.ts";
+import { CHART_SERIES_LIMIT } from "../answer.ts";
 import { colorOf, type SeriesColors } from "./series.ts";
 
 type Row = DatasetResult["current"]["rows"][number];

@@ -1,3 +1,4 @@
+import { inputLabel } from "@dipper/core/browser";
 import { useEffect, type ReactNode } from "react";
 import { ArrowLeftIcon, LockIcon } from "lucide-react";
 import { Button } from "../../vendor/shadcn/button.tsx";
@@ -5,7 +6,6 @@ import { useCoverage, type Mapping, type Target } from "./coverage.tsx";
 import { memberLabel } from "../components/kinds/placeholder-labels.ts";
 import { usePage } from "../page.ts";
 import { Choice } from "./fields.tsx";
-import { inputLabel } from "./label.ts";
 
 function bulk(row: Target, connect: boolean): Target {
   if (row.reason !== undefined) {

@@ -1,6 +1,6 @@
 // What an input's control is called: the label in the app's file, or, without one, "Dates" for a
 // date range and the input's name in words for anything else, so a person never reads a key.
-import type { Input } from "@dipper/core/browser";
+import type { Input } from "@dipper/contracts";
 
 export function inputLabel(name: string, input: Input): string {
   if (input.label !== undefined) {

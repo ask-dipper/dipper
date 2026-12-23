@@ -1,16 +1,16 @@
 // Builds frozen chat selection metadata for published, ready driver-tree nodes.
 import type { DriverNodeSelection } from "@dipper/agent/browser";
-import type {
-  App,
-  DatasetResult,
-  DriverDatasetState,
-  DriverNodeOrigin,
-  ResolvedDriverNode,
+import {
+  type App,
+  type DatasetResult,
+  type DriverDatasetState,
+  type DriverNodeOrigin,
+  type ResolvedDriverNode,
+  driverNodeTitle,
 } from "@dipper/core/browser";
 import type { Inputs } from "../../../api.ts";
 import { datesLabel } from "../../../data/periods.ts";
 import { chartCanSelect } from "../bar-selection.ts";
-import { nodeTitle } from "./format.ts";
 
 export interface DriverNodeSelectionContext {
   readonly app: App;
@@ -55,7 +55,7 @@ function parentMeta(
   }
   return {
     id: parent.id,
-    label: nodeTitle(parent),
+    label: driverNodeTitle(parent),
     relation: parent.node.relation ?? "sum",
     ...(node.node.sign === undefined ? {} : { sign: node.node.sign }),
   };
@@ -78,7 +78,7 @@ function createSelection(
   context: DriverNodeSelectionContext,
 ): DriverNodeSelection {
   const { authored, result } = resolved;
-  const title = nodeTitle(node);
+  const title = driverNodeTitle(node);
   const subtitle = node.node.subtitle;
   const parent = parentMeta(node, ancestry.parent);
   const dateMember = authored.source === "derived" ? undefined : authored.timeDimension?.dimension;
@@ -101,7 +101,7 @@ function createSelection(
 }
 
 function visitSelections({ node, ancestry, out, context }: VisitArgs): void {
-  const pathLabels = [...ancestry.pathLabels, nodeTitle(node)];
+  const pathLabels = [...ancestry.pathLabels, driverNodeTitle(node)];
   const isAdHoc = context.origins?.get(node.id)?.isAdHoc === true;
   if (!isAdHoc && node.status === "ready" && node.isSynthetic !== true) {
     const authored = context.app.datasets?.[node.node.dataset];

@@ -2,21 +2,22 @@
 // splits the measure into one series per value; otherwise each y measure is a series. The
 // comparison period lines up by bucket order for time axes, and by raw category otherwise.
 import {
-  assignSlots,
-  CHART_CELL_LIMIT,
-  CHART_SERIES_LIMIT,
+  columnLabel,
+  formatCell,
   matchesColumn,
   numberFormatOf,
   type Column,
   type DatasetResult,
+  type FormatCell,
   type Formats,
   type NumberFormat,
   type Stroke,
-} from "@dipper/core/browser";
-import { columnLabel, formatCell, type Cell } from "./format.ts";
+} from "@dipper/contracts";
+import { assignSlots } from "../../theme/slots.ts";
+import { CHART_CELL_LIMIT, CHART_SERIES_LIMIT } from "../answer.ts";
 
 type Row = DatasetResult["current"]["rows"][number];
-type Bucket = readonly [Cell, readonly Row[]];
+type Bucket = readonly [FormatCell, readonly Row[]];
 type SlotMap = Readonly<Record<string, Readonly<Record<string, number>>>>;
 
 export interface ChartSeries {
@@ -293,7 +294,11 @@ function compared(series: ChartSeries): ChartSeries {
 }
 
 /** Rows grouped by x, in time order on a time axis and in the dataset's order otherwise. */
-function buckets(rows: readonly Row[], x: Column | undefined, time: boolean): [Cell, Row[]][] {
+function buckets(
+  rows: readonly Row[],
+  x: Column | undefined,
+  time: boolean,
+): [FormatCell, Row[]][] {
   if (x === undefined) {
     return rows.length === 0 ? [] : [["", [...rows]]];
   }

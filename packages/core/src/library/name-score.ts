@@ -1,6 +1,6 @@
 // Chat ranks the meanings of a matched name with nameScore (concept/chat.md).
-// Search, Apps and Metrics also try one extra typo with matchScore (concept/interface.md).
-import { defaultFilter } from "cmdk";
+// Search, Apps, Metrics and discover also try one extra typo with matchScore (concept/interface.md).
+import { letterScore } from "./letter-score.ts";
 
 /** Shorter queries get no typo: one letter off "tax" is a different word. */
 const TYPO_MIN_LENGTH = 4;
@@ -12,18 +12,18 @@ const TYPO_WEIGHT = 0.5;
  */
 const TYPO_FLOOR = 0.1;
 
-/** cmdk indexes the lowercased query using the original length. Expand İ to its two code
+/** The scorer indexes the lowercased query using the original length. Expand İ to its two code
  * points up front so lowercasing can't change that length and skip its stopping point. */
 export function nameScore(title: string, query: string, keywords: string[]): number {
   if (!query.includes("İ")) {
-    return defaultFilter(title, query, keywords);
+    return letterScore(title, query, keywords);
   }
   const expand = (text: string) => text.replaceAll("İ", "I\u0307");
-  return defaultFilter(expand(title), expand(query), keywords.map(expand));
+  return letterScore(expand(title), expand(query), keywords.map(expand));
 }
 
 /**
- * cmdk can skip and transpose letters but a letter must occur somewhere in the title or aliases.
+ * The scorer can skip and transpose letters but a letter must occur somewhere in the title or aliases.
  * If one is absent, only dropping that letter can help. With two absent, no single edit can help.
  * Leave punctuation, spacing, and Unicode case folding to the scorer.
  */

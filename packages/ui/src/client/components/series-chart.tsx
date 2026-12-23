@@ -15,14 +15,18 @@ import {
   type ReferenceLines,
   type SeriesType,
   type YAxis,
+  referenceMarks,
+  COMPARISON,
+  seriesLegendId,
+  type ChartData,
+  type ChartSeries,
+  stackOf,
 } from "@dipper/core/browser";
 import { isValidElement, useMemo, type ReactNode } from "react";
 import { FixedDomains, FadedSeries, type TooltipRow, type XKind } from "@dipper/charts";
 import { formatTick } from "../data/format.ts";
-import { referenceMarks } from "../data/reference-lines.ts";
 import { withDepth } from "../data/depth.ts";
-import { COMPARISON, seriesLegendId, type ChartData, type ChartSeries } from "../data/series.ts";
-import { percentRows, stackOf, TOP } from "../data/stack.ts";
+import { percentRows, TOP } from "../data/stack.ts";
 import { ChartLegend, type LegendItem } from "./chart-legend.tsx";
 import { useDrawIn } from "./draw-in.tsx";
 import { MARKER_ROOM, useEventMarks } from "./event-markers.tsx";

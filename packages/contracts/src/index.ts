@@ -14,6 +14,7 @@ export {
   numberFormatter,
   styleOf,
 } from "./apps/format.ts";
+export { Change, changeOf, columnAsSet } from "./apps/change.ts";
 export type { FormatCell, Formats } from "./apps/format.ts";
 export {
   boundsOf,

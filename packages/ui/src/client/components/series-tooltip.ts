@@ -1,9 +1,9 @@
 // What a series chart's tooltip writes for the hovered bucket: a row for each value the chart
-// draws, and a stack's totals.
+// draws, and a stack's stackTotals.
+import { COMPARISON, type ChartSeries, stackTotals } from "@dipper/core/browser";
 import type { TooltipRow } from "@dipper/charts";
 import { formatNumber } from "../data/format.ts";
-import { COMPARISON, type ChartSeries } from "../data/series.ts";
-import { RAW, totals } from "../data/stack.ts";
+import { RAW } from "../data/stack.ts";
 import { faded } from "./series-types.tsx";
 
 /** A label that says when its series is read off the right axis. */
@@ -28,7 +28,7 @@ export function stackRows(
   if (first === undefined) {
     return [];
   }
-  const { current, comparison } = totals(series, point);
+  const { current, comparison } = stackTotals(series, point);
   const segments = series.map((s) => valueRow(s.label, s.color, point[s.key], s));
   if (series.length > 1) {
     segments.push(valueRow("Total", TOTAL, current, first));
@@ -58,7 +58,7 @@ function percentStackRows(
   if (first === undefined) {
     return [];
   }
-  const { current, comparison } = totals(all, point, RAW);
+  const { current, comparison } = stackTotals(all, point, RAW);
   const segments = shown.map((s) => percentRow(s, point));
   if (all.length > 1) {
     segments.push(valueRow("Total", TOTAL, current, first));

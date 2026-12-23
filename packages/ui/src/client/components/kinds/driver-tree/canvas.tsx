@@ -1,13 +1,14 @@
 // Interactive pan/zoom canvas rendering SVG connectors, centered operator glyphs, node cards, the
 // waterfall across the top of a full-page tree, and export-hidden viewport controls.
-import type {
-  App,
-  DriverDatasetState,
-  DriverImpactUnits,
-  DriverNodeOrigin,
-  DriverNodeSplitSpec,
-  DriverNodeSplitState,
-  ResolvedDriverNode,
+import {
+  type App,
+  type DriverDatasetState,
+  type DriverImpactUnits,
+  type DriverNodeOrigin,
+  type DriverNodeSplitSpec,
+  type DriverNodeSplitState,
+  type ResolvedDriverNode,
+  waterfallSteps,
 } from "@dipper/core/browser";
 import {
   ChevronsLeftIcon,
@@ -31,7 +32,6 @@ import { NodeCard, type TreeSurface } from "./node-card.tsx";
 import type { SplitControl } from "./split-menu.tsx";
 import type { DimensionsLoadState } from "./use-tree-splits.ts";
 import { useTreeViewport, type ViewportState } from "./use-viewport.ts";
-import { waterfallSteps } from "./waterfall.ts";
 import { Waterfall, WATERFALL_RESERVE } from "./waterfall.tsx";
 
 export interface SplitCallbacks {
