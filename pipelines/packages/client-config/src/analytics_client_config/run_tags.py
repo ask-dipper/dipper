@@ -13,6 +13,7 @@ from typing import Literal
 # and trial jobs carry no mark.
 STARTABLE = {"analytics/startable": "true"}
 JOB_ROLE = "analytics/job-role"
+JobRole = Literal["load", "build", "lookup", "check", "maintenance"]
 # A successful run of this job loads raw data and can trigger a dbt build.
 LOADS_RAW = {"analytics/loads-raw": "true"}
 # The lane a run queues in (ADR 0057, ADR 0060). The run coordinator leaves a
@@ -70,8 +71,6 @@ READ_FROM = "analytics/read_from"
 FINGERPRINT_TAG = "analytics/raw-upgrade-fingerprint"
 
 
-def startable_tags(
-    role: Literal["load", "build", "lookup", "check", "maintenance"],
-) -> dict[str, str]:
+def startable_tags(role: JobRole) -> dict[str, str]:
     """A manual launch is permitted; its role says what the job does, not its lane."""
     return {**STARTABLE, JOB_ROLE: role}

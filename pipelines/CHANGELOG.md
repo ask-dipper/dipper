@@ -31,6 +31,10 @@ first whether an upgrade needs any step.
     checkout, such as `analytics-dipper`, so it starts with new, empty volumes.
     To keep the old stack and its data, set `ANALYTICS_PROJECT` to its name,
     such as `analytics-pipelines` or `analytics-pipelines-development`.
+- `contract.json` now lists every role a job can have
+  (`startable_jobs.role_values`), every role a schedule can have
+  (`schedule_tags.role_values`), and the metadata labels that a run of
+  `dbt_check` or `dbt_rules` reports (`dbt_jobs.metadata`). No upgrade step.
 
 ## 8.1.0
 

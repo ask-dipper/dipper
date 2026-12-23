@@ -6,16 +6,18 @@ keeps the record equal to the code:
 * ``packages/transformations/tests/fixtures/contract/staging.json``: every
   staging model with its columns and types.
 * ``packages/ingestion/tests/fixtures/contract.json``: the coverage relation,
-  the jobs that are safe to start by hand, which loads take history by day
-  and how many days a run takes, the tags on schedules whose cadence
-  client.yaml sets, the settings file of each source, and where a
+  the jobs that are safe to start by hand and the roles a job can have, which
+  loads take history by day and how many days a run takes, the tags on
+  schedules whose cadence client.yaml sets and the roles a schedule can have,
+  the settings file of each source, and where a
   client's own pipes live with the jobs that check a draft and load a
   published pipe, the job that looks at a raw dataset, the job that lists
   a spreadsheet's tabs, and the jobs that delete what a source or a check wrote.
 * ``packages/client-config/tests/fixtures/contract.json``: every setting
   ``client.yaml`` accepts.
 * ``packages/transformations/tests/fixtures/contract/jobs.json``: the dbt jobs
-  that are safe to start by hand, with their run settings.
+  that are safe to start by hand, with their run settings, and the metadata
+  labels a check of a draft reports.
 * ``packages/transformations/tests/fixtures/contract/drop_jobs.json``: which
   of those dbt jobs delete, joined with ingestion's under ``drop_jobs``.
 * ``packages/ingestion/tests/fixtures/lake_relocation.json``: the jobs,
