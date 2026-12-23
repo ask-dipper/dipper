@@ -6,7 +6,7 @@ The spec describes Dipper as it is built today. New work is one self-contained f
 
 ## Overview
 
-Dipper is a text-native, agent-first BI platform for small Shopify brands. Each client owns its reporting models, semantic layer, and apps. Dipper reads through Cube. [Pipelines](https://github.com/ask-dipper/pipelines) is the standard option for loading and staging, not a requirement for BI.
+Dipper is a text-native, agent-first BI platform for small Shopify brands. Each client owns its reporting models, semantic layer, and apps. Dipper reads through Cube. [Pipelines](pipelines/README.md) is the standard option for loading and staging, not a requirement for BI.
 
 Two modalities:
 

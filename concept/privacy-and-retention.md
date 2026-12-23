@@ -4,7 +4,7 @@ Shopify and other sources hold personal data about the client's customers: names
 
 ## Loading less
 
-- Loads keep what each source returns, street address lines and phone numbers included. The [pipelines](https://github.com/ask-dipper/pipelines) toolkit drops nothing at load, so the raw and staging tables hold them.
+- Loads keep what each source returns, street address lines and phone numbers included. The [pipelines](../pipelines/README.md) toolkit drops nothing at load, so the raw and staging tables hold them.
 - Marts and the Cube model leave street lines and phone numbers out. People and AI models read only through Cube, so what the model leaves out reaches no one. Country, region, and city are in the model, for maps.
 - Landing page paths load only for the home page, products, collections, pages, and blogs, lowercased and without a query string. Other paths, such as order status pages, can carry a token that opens a customer's order, so they load empty.
 - Customer names, emails, and postal codes load and are flagged as PII.

@@ -10,7 +10,7 @@ Dipper ships a guide for the people who use it: how Dipper builds a pipeline, an
 - **Who it is for.** Each page says `for: everyone` or `for: developers` in its front matter. A developers' page is shown to developers and the support account, the people who build ([access](access.md#roles)), and answered as missing to anyone else, as a skill a person can't run is.
 - **Its commands.** Each page lists the commands its steps use. A test fails when a page names a command Dipper doesn't have, or uses one in its text that it doesn't list.
 - **Honest about holes.** Where a step can't be done from Dipper yet, such as loading a tool's history, the page says so under Troubleshooting and says who does it.
-- **Dipper's commands only.** A page describes what a person does in Dipper. Running [Pipelines](https://github.com/ask-dipper/pipelines) by hand is in Pipelines' own docs, so each repo's docs stand on their own. The overview says what a workspace without Pipelines can and can't do.
+- **Dipper's commands only.** A page describes what a person does in Dipper. Running [Pipelines](../pipelines/README.md) by hand is in Pipelines' own docs, so each product's docs stand on their own. The overview says what a workspace without Pipelines can and can't do.
 
 ## Reading them
 

@@ -27,7 +27,7 @@ done
 export DIPPER_CLIENT_DIR=
 
 if pnpm acme:sync-contract --check >/dev/null 2>&1; then
-  echo "Verified Acme staging contract matches sibling Pipelines."
+  echo "Verified Acme staging contract matches Pipelines."
 fi
 
 if [[ $reset -eq 1 ]]; then

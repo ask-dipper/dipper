@@ -1,0 +1,129 @@
+# DuckLake (ADR 0038): a Postgres catalog and a folder of Parquet data files.
+# The catalog is a second database, owned by its own role, in the stack's
+# Postgres; data files live under one canonical root, in the `lake` volume or S3.
+# Both services use that root because the catalog records it. A read-only login,
+# `ducklake_reader`, lets a reader outside the stack, such as Cube, read it.
+# The catalog takes concurrent writers and each load writes its own tables'
+# Parquet files, so loads of different sources, a build and a check of a
+# draft run together: four runs at once, as on Snowflake (ADR 0059),
+# and a rules check of a draft beside them (ADR 0060).
+x-runs-at-once: &runs-at-once
+  DAGSTER_HOME: /opt/dagster/instances/concurrent-writers
+
+x-lake-settings: &lake-settings
+  <<: *runs-at-once
+  DUCKLAKE_CATALOG_HOST: postgres
+  DUCKLAKE_CATALOG_PORT: "5432"
+  DUCKLAKE_CATALOG_DATABASE: ${DUCKLAKE_CATALOG_DATABASE:-ducklake}
+  DUCKLAKE_CATALOG_USER: ducklake
+  DUCKLAKE_CATALOG_PASSWORD_PATH: /run/secrets/ducklake_catalog_password
+  DUCKLAKE_DATA_PATH: ${DUCKLAKE_DATA_PATH:-/var/lib/analytics/lake}
+  DUCKLAKE_S3_SETTINGS_PATH: /run/secrets/ducklake_s3
+
+x-catalog-password: &catalog-password
+  type: bind
+  source: ${DUCKLAKE_CATALOG_PASSWORD_HOST_PATH:?Set the DuckLake catalog password file}
+  target: /run/secrets/ducklake_catalog_password
+  read_only: true
+
+# Only Postgres reads it, to create the reader's login.
+x-reader-password: &reader-password
+  type: bind
+  source: ${DUCKLAKE_READER_PASSWORD_HOST_PATH:?Set the DuckLake reader password file}
+  target: /run/secrets/ducklake_reader_password
+  read_only: true
+
+x-s3-settings: &s3-settings
+  type: bind
+  source: ${DUCKLAKE_S3_SETTINGS_HOST_PATH:-/dev/null}
+  target: /run/secrets/ducklake_s3
+  read_only: true
+  bind:
+    create_host_path: false
+
+x-lake: &lake
+  type: volume
+  source: lake
+  target: /var/lib/analytics/lake
+
+x-recovery: &recovery
+  type: volume
+  source: lake-recovery
+  target: /var/lib/analytics/recovery
+
+services:
+  permissions:
+    volumes:
+      - lake:/state/lake
+      - lake-recovery:/state/recovery
+
+  # Postgres runs the catalog script only when its data volume is empty. If
+  # the script fails, Postgres still starts on the next try without the
+  # catalog; remove the stack's volumes (down -v) and start again. The same
+  # applies to changing the catalog password, which deletes the lake.
+  # Raising max_locks_per_transaction prevents DuckLake snapshot expiry from
+  # running out of lock table space when dropping many inlined-data tables.
+  postgres:
+    command: ["postgres", "-c", "max_locks_per_transaction=512"]
+    volumes:
+      - *catalog-password
+      - *reader-password
+      - ./ducklake-catalog.sql:/docker-entrypoint-initdb.d/ducklake-catalog.sql:ro
+
+  ingestion:
+    environment:
+      <<: *lake-settings
+      # dlt attaches the lake on each connection a load job opens, and each
+      # attach holds the catalog in memory, some 200 MB on a lake with a few
+      # months of hourly loads. Its default of 20 parallel jobs then exceeds the
+      # run's memory, so a run loads one job at a time.
+      LOAD__WORKERS: "1"
+      DUCKLAKE_MOVE_BUCKET: ${DUCKLAKE_MOVE_BUCKET:-}
+      DUCKLAKE_MOVE_DISK: /var/lib/analytics/lake
+      DUCKLAKE_MOVE_PROBE_SCHEMA: ${DUCKLAKE_MOVE_PROBE_SCHEMA:-}
+      DUCKLAKE_MOVE_PROBE_TABLE: ${DUCKLAKE_MOVE_PROBE_TABLE:-}
+      DUCKLAKE_MOVE_READER_PASSWORD_PATH: /run/secrets/ducklake_reader_password
+      DUCKLAKE_MOVE_READER_SETTINGS_PATH: /run/secrets/ducklake_move_reader
+      DUCKLAKE_BACKUP_URI: ${DUCKLAKE_BACKUP_URI:-}
+      DUCKLAKE_BACKUP_CRON: ${DUCKLAKE_BACKUP_CRON:-}
+      DUCKLAKE_BACKUP_RETENTION_DAYS: ${DUCKLAKE_BACKUP_RETENTION_DAYS:-}
+      DUCKLAKE_BACKUP_MAX_AGE_HOURS: ${DUCKLAKE_BACKUP_MAX_AGE_HOURS:-}
+      DUCKLAKE_BACKUP_SETTINGS_PATH: /run/secrets/ducklake_backup
+    volumes:
+      - *catalog-password
+      - *s3-settings
+      - *lake
+      - *recovery
+      - working:/var/lib/analytics/working
+      - type: bind
+        source: ${DUCKLAKE_MOVE_READER_PASSWORD_HOST_PATH:-/dev/null}
+        target: /run/secrets/ducklake_reader_password
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${DUCKLAKE_MOVE_READER_SETTINGS_HOST_PATH:-/dev/null}
+        target: /run/secrets/ducklake_move_reader
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${DUCKLAKE_BACKUP_SETTINGS_HOST_PATH:-/dev/null}
+        target: /run/secrets/ducklake_backup
+        read_only: true
+        bind:
+          create_host_path: false
+
+  transformations:
+    environment: *lake-settings
+    volumes: [*catalog-password, *s3-settings, *lake, *recovery]
+
+  webserver:
+    environment: *runs-at-once
+
+  daemon:
+    environment: *runs-at-once
+
+volumes:
+  lake-recovery:
+    name: ${ANALYTICS_PROJECT}_lake-recovery
+  lake:
+    name: ${ANALYTICS_PROJECT}_lake
