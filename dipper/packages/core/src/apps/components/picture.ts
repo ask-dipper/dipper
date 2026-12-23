@@ -1,0 +1,63 @@
+// Which part of a draft an agent should look at after its edit. Only a picture says what code
+// draws, so an edit to a custom app or a custom component comes back with one.
+import { AppOp, type App } from "@dipper/contracts";
+import Type from "typebox";
+import { Value } from "typebox/value";
+import { EditedApp } from "../drafts/schema.ts";
+import { customCards } from "./code.ts";
+
+const CustomWrite = Type.Object({ id: Type.String() });
+const Ops = Type.Object({ ops: Type.Array(AppOp) });
+
+export interface Look {
+  readonly app: string;
+  /** One card, when the edit changed only that one's drawing. */
+  readonly component?: string;
+}
+
+/** What the op says about code: the folder it writes, or the card it adds or changes. */
+function touched(op: AppOp): { readonly folder?: string; readonly card?: string } {
+  if (op.op === "component.code") {
+    return { folder: op.name };
+  }
+  if (op.op === "component.add") {
+    return { card: op.component.id };
+  }
+  return op.op === "component.update" ? { card: op.id } : {};
+}
+
+/** The cards drawn by code whose code or card one of the ops changed. */
+function changedCards(app: App, ops: readonly AppOp[]): string[] {
+  const changes = ops.map(touched);
+  return customCards(app)
+    .filter(({ card: { id }, folder }) =>
+      changes.some((change) => change.card === id || change.folder === folder),
+    )
+    .map(({ card }) => card.id);
+}
+
+function editedCards(input: unknown, result: unknown): Look | undefined {
+  if (!Value.Check(Ops, input) || !Value.Check(EditedApp, result)) {
+    return undefined;
+  }
+  const { id, app, problems } = result;
+  if (app === null || problems.length > 0) {
+    return undefined;
+  }
+  const [first, ...rest] = changedCards(app, input.ops);
+  if (first === undefined) {
+    return undefined;
+  }
+  return rest.length === 0 ? { app: id, component: first } : { app: id };
+}
+
+/** What to take a picture of after this command, or undefined when its result says enough. */
+export function pictureAfter(command: string, input: unknown, result: unknown): Look | undefined {
+  if (command === "app.edit") {
+    return editedCards(input, result);
+  }
+  return ["app.custom.create", "app.custom.edit"].includes(command) &&
+    Value.Check(CustomWrite, result)
+    ? { app: result.id }
+    : undefined;
+}
