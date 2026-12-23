@@ -105,10 +105,9 @@ async function failedResult(context: Context, check: DbtCheck): Promise<RulesRes
 async function waitFor(
   context: Context,
   { model, id }: { readonly model: string; readonly id: string },
-  waitMs: number,
 ): Promise<DbtCheck | undefined> {
   const checks = context.dbtChecks;
-  const until = Date.now() + waitMs;
+  const until = Date.now() + RULES_WAIT.ms;
   let latest: DbtCheck | undefined;
   while (checks !== undefined && context.signal?.aborted !== true) {
     const found = await checks.rules.latest(model, context.signal);
@@ -129,7 +128,6 @@ async function waitFor(
 export async function runRules(
   context: Context,
   { model, name, files }: Ruled,
-  waitMs = RULES_WAIT.ms,
 ): Promise<RulesResult | undefined> {
   const checks = context.dbtChecks;
   if (checks === undefined || (await readClientYaml(context)) === undefined) {
@@ -142,7 +140,7 @@ export async function runRules(
     tags: { [CHECK_TAGS.model]: model },
   });
   const started = await checks.rules.start({ ref: commit, name, tags }, context.signal);
-  const ended = await waitFor(context, { model, id: started.id }, waitMs);
+  const ended = await waitFor(context, { model, id: started.id });
   if (ended?.run.status === "failed" || ended?.run.status === "canceled") {
     return failedResult(context, ended);
   }

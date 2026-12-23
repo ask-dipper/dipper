@@ -13,7 +13,6 @@ import { MOST_TEXT } from "./sample-rows.ts";
 
 /** The draft cube's name, which no client's model uses. */
 const CUBE = "dipper_raw_look";
-const FILE = `model/cubes/${CUBE}.yml`;
 
 /** A dataset's name as SQL takes it with no quotes, so it is safe inside the cube's SQL. */
 const DATASET = /^[A-Za-z_][A-Za-z0-9_$]*$/u;
@@ -38,9 +37,14 @@ const LISTED = [
   ["ordinal_position", "number"],
 ] as const;
 
-function fileOf(sql: string, dimensions: readonly Readonly<Record<string, string>>[]): DraftFile {
-  const doc = new Document({ cubes: [{ name: CUBE, sql, dimensions }] });
-  return { file: FILE, text: doc.toString({ lineWidth: 0 }) };
+/** A draft of one cube over the SQL, which the live model never holds. */
+export function probeCube(
+  name: string,
+  sql: string,
+  dimensions: readonly Readonly<Record<string, string>>[],
+): DraftFile {
+  const doc = new Document({ cubes: [{ name, sql, dimensions }] });
+  return { file: `model/cubes/${name}.yml`, text: doc.toString({ lineWidth: 0 }) };
 }
 
 /** Which of the warehouse's tables to list the columns of: a dataset's, or those by one name. */
@@ -60,7 +64,8 @@ function columnsCube(listing: Listing): DraftFile {
   const names = LISTED.map(([each]) => each).join(", ");
   const prefix =
     "table" in listing && listing.catalog !== undefined ? `${quoted(listing.catalog)}.` : "";
-  return fileOf(
+  return probeCube(
+    CUBE,
     `select ${names} from ${prefix}information_schema.columns where lower(${column}) = '${name.toLowerCase()}'`,
     LISTED.map(([each, type]) => ({ name: each, sql: each, type })),
   );
@@ -151,7 +156,7 @@ export async function existingDbtModels(
   const member = `${CUBE}.table_name`;
   const found = await withCubeDraft(
     context,
-    fileOf(sql, [{ name: "table_name", sql: "table_name", type: "string" }]),
+    probeCube(CUBE, sql, [{ name: "table_name", sql: "table_name", type: "string" }]),
     async (cube) => read(context, cube, { dimensions: [member] }),
   );
   const names = new Set(found.rows.map((row) => text(row[member])));
@@ -241,7 +246,7 @@ function rowsCube({ sql, selected, countAlias, longest = MOST_TEXT }: SampleQuer
   }
 
   return {
-    draft: fileOf(sql, dimensions),
+    draft: probeCube(CUBE, sql, dimensions),
     dimensions: dimensions.map(({ name }) => `${CUBE}.${name}`),
     columns,
     mapRow,

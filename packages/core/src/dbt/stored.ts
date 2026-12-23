@@ -4,7 +4,7 @@
 // (drafts/versioned.ts). Each is saved only under a name no other kind has (names.ts).
 import type { Drafts } from "../drafts/versioned.ts";
 import type { StoredDbtDraft } from "./draft.ts";
-import { freeNameFor } from "./names.ts";
+import { mustBeFreeName } from "./names.ts";
 import type { SeedDraft } from "./seed.ts";
 import type { StoredSnapshot } from "./snapshot.ts";
 import { DBT_STORAGE, SEED_STORAGE, SNAPSHOT_STORAGE } from "./storage.ts";
@@ -12,19 +12,19 @@ import { DBT_STORAGE, SEED_STORAGE, SNAPSHOT_STORAGE } from "./storage.ts";
 export const DBT_DRAFTS: Drafts<StoredDbtDraft> = {
   ...DBT_STORAGE,
   nameOf: ({ model }) => model,
-  beforeSave: freeNameFor("model"),
+  beforeSave: async (context, name) => mustBeFreeName(context, "model", name),
 };
 
 /** The drafts of the client's dbt snapshots: one per snapshot, kept by its name. */
 export const SNAPSHOT_DRAFTS: Drafts<StoredSnapshot> = {
   ...SNAPSHOT_STORAGE,
   nameOf: ({ snapshot }) => snapshot,
-  beforeSave: freeNameFor("snapshot"),
+  beforeSave: async (context, name) => mustBeFreeName(context, "snapshot", name),
 };
 
 /** The drafts of the client's dbt seeds: one per seed, kept by its name. */
 export const SEED_DRAFTS: Drafts<SeedDraft> = {
   ...SEED_STORAGE,
   nameOf: ({ seed }) => seed,
-  beforeSave: freeNameFor("seed"),
+  beforeSave: async (context, name) => mustBeFreeName(context, "seed", name),
 };

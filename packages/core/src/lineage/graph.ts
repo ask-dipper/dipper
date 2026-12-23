@@ -33,9 +33,7 @@ export interface LineageTrace {
 }
 
 export type LineageTarget =
-  | { readonly kind: "id"; readonly id: string }
-  | { readonly kind: "model"; readonly name: string }
-  | { readonly kind: "cube"; readonly name: string }
+  | { readonly kind: "model" | "cube"; readonly name: string }
   | { readonly kind: "raw"; readonly load: string; readonly table?: string | undefined };
 
 /** Follow one direction breadth-first so the first visit to a node uses the fewest hops. */
@@ -110,7 +108,8 @@ export function extractNeighborhood(
   };
 }
 
-function rawMatchesTable(node: LineageNode, table: string): boolean {
+/** Whether a raw node holds the table, by its own name or one of the tables its load fills. */
+export function rawMatchesTable(node: LineageNode, table: string): boolean {
   const sought = table.toLowerCase();
   if (node.name.toLowerCase() === sought) {
     return true;
@@ -140,23 +139,11 @@ export function resolveLineageNodeId(
   graph: Pick<LineageGraph, "nodes">,
   target: LineageTarget,
 ): string | undefined {
-  if (target.kind === "id") {
-    return graph.nodes.find((node) => node.id === target.id)?.id;
+  if (target.kind === "raw") {
+    return resolveRawNodeId(graph.nodes, target.load, target.table);
   }
-  if (target.kind === "cube") {
-    return graph.nodes.find((node) => node.id === `cube:${target.name}`)?.id;
-  }
-  if (target.kind === "model") {
-    return (
-      graph.nodes.find((node) => node.id === `model:${target.name}`)?.id ??
-      graph.nodes.find(
-        (node) =>
-          (node.layer === "staging" || node.layer === "intermediate" || node.layer === "model") &&
-          node.name === target.name,
-      )?.id
-    );
-  }
-  return resolveRawNodeId(graph.nodes, target.load, target.table);
+  const id = `${target.kind}:${target.name}`;
+  return graph.nodes.some((node) => node.id === id) ? id : undefined;
 }
 
 const LOOKUP_PRIORITY: readonly LineageLayer[] = [

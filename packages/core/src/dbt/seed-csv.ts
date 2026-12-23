@@ -120,6 +120,12 @@ export function parseCsv(text: string, { strictQuotes = false } = {}): string[][
   return rows;
 }
 
+/** CSV text as a header and its rows, with none of a seed's checks. */
+export function readTable(text: string): Table {
+  const [header = [], ...rows] = parseCsv(text);
+  return { header, rows };
+}
+
 /** Refuses a header whose names aren't plain, distinct snake_case column names. */
 export function mustBeNamed(header: readonly string[]): void {
   const odd = header.filter((name) => !COLUMN_NAME.test(name) || name.length > 60);
@@ -212,11 +218,11 @@ export interface Summary {
   readonly columns: number;
 }
 
-/** The header, the first ten rows, and how many rows and columns the table has. */
-export function summaryOf({ header, rows }: Table): Summary {
+/** The header, the first rows, ten unless told, and how many rows and columns the table has. */
+export function summaryOf({ header, rows }: Table, limit = SEED_PREVIEW_ROWS): Summary {
   return {
     header: [...header],
-    firstRows: rows.slice(0, SEED_PREVIEW_ROWS).map((row) => [...row]),
+    firstRows: rows.slice(0, limit).map((row) => [...row]),
     rows: rows.length,
     columns: header.length,
   };

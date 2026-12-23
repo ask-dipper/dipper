@@ -1,10 +1,9 @@
 // What reads a dbt model (concept/data-stack.md#changing-dbt-models): other models in the client's
 // project, through ref(), snapshots that watch it, through ref(), and cubes, through their table. A
 // preview names the models and cubes, and a remove is refused while anything does.
-import { readFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 import { cubesOn } from "../model/reads.ts";
-import { projectFiles } from "../marts/dbt.ts";
+import { fileTexts, projectFiles, SQL } from "../marts/dbt.ts";
 import { withoutComments } from "../marts/feeds.ts";
 import { readModel } from "../model/model.ts";
 import { snapshotsReading } from "./snapshot-files.ts";
@@ -35,16 +34,12 @@ export async function readersOf(repoDir: string, model: string): Promise<Readers
     readModel(repoDir),
     snapshotsReading(repoDir, (text) => refers(text, model)),
   ]);
-  const sql = files.filter((file) => file.endsWith(".sql") && basename(file) !== `${model}.sql`);
-  const reading = await Promise.all(
-    sql.map(async (file) =>
-      refers(await readFile(join(repoDir, file), "utf8"), model) ? [file] : [],
-    ),
-  );
+  const others = files.filter((file) => basename(file) !== `${model}.sql`);
+  const sql = await fileTexts(repoDir, others, SQL);
   return {
-    models: reading
-      .flat()
-      .map((file) => basename(file, ".sql"))
+    models: sql
+      .filter(({ text }) => refers(text, model))
+      .map(({ file }) => basename(file, ".sql"))
       .sort(),
     snapshots,
     cubes: cubesOn(cubes, model).map(({ name }) => name),

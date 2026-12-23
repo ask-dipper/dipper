@@ -19,10 +19,10 @@ export interface DagsterSnapshot {
   readonly loadsByName: ReadonlyMap<string, Load>;
 }
 
-/** Converts `snake_case` group or source names into readable labels. */
-function titleWords(raw: string): string {
+/** Converts `snake_case` group or source names into readable labels. A blank one is the fallback. */
+export function titleWords(raw: string, fallback: string): string {
   const words = raw.replaceAll("_", " ").trim();
-  return words === "" ? "Raw" : words.charAt(0).toUpperCase() + words.slice(1);
+  return words === "" ? fallback : words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function parsePipeTables(details: Readonly<Record<string, string>> | undefined): string[] {
@@ -187,7 +187,7 @@ function rawTitle(asset: DagsterAsset, load: Load | undefined): string {
 }
 
 function rawGroup(asset: DagsterAsset, load: Load | undefined): string {
-  return load?.connector?.title ?? load?.title ?? titleWords(asset.group ?? "Raw");
+  return load?.connector?.title ?? load?.title ?? titleWords(asset.group ?? "", "Raw");
 }
 
 /** Converts a raw Dagster asset into a canonical `raw:<assetKey>` lineage node. */

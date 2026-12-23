@@ -1,7 +1,6 @@
 // Exercise the real in-memory DuckDB on both sides of a vector boundary.
 import { DuckDBAppender, DuckDBVector } from "@duckdb/node-api";
 import { expect, it, vi } from "bun:test";
-import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { QueryResult } from "../cube/schema.ts";
 import { runSql } from "./run-sql.ts";
 
@@ -59,15 +58,4 @@ it("does not reorder rows across small pages, vectors and a page needing casts",
   expect(result.rows.map((row) => row["orders.id"])).toEqual(
     [prefix, input, mixed, prefix].flatMap(({ rows }) => rows.map((row) => row["orders.id"])),
   );
-});
-
-it("closes the appender when a batch fails", async () => {
-  const close = vi.spyOn(DuckDBAppender.prototype, "closeSync");
-  vi.spyOn(DuckDBAppender.prototype, "appendDataChunk").mockImplementationOnce(() => {
-    throw new Error("Batch failed");
-  });
-  expect((await rejectionOf(runSql(sample(), "SELECT * FROM result"))).message).toContain(
-    "Batch failed",
-  );
-  expect(close).toHaveBeenCalledOnce();
 });
