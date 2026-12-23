@@ -2,7 +2,16 @@
 // test gives the script a PATH of its own, with stand-ins for the tools that machine has.
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -21,8 +30,23 @@ async function tool(name: string, body = ""): Promise<void> {
   await chmod(join(bin, name), 0o755);
 }
 
-const df = async (gigabytes: number) =>
-  tool("df", `printf 'Filesystem\\nhome 1 1 ${String(gigabytes * 1024 * 1024)} 1%% /\\n'`);
+/** Puts this machine's own tools on the PATH. */
+async function link(...names: string[]): Promise<void> {
+  for (const name of names) {
+    const { stdout } = spawnSync("sh", ["-c", `command -v ${name}`], { encoding: "utf8" });
+    await symlink(stdout.trim(), join(bin, name));
+  }
+}
+
+/** Every disk has this much free, except the one that holds `path`, which is full. */
+const df = async (gigabytes: number, path = "none") =>
+  tool(
+    "df",
+    `free=${String(gigabytes * 1024 * 1024)}
+[[ $2 != "${path}" ]] || free=0
+echo "Filesystem"
+echo "disk 1 1 $free 1% /"`,
+  );
 
 /** Every tool, with Docker running and room on the disk. */
 async function goodMachine(): Promise<void> {
@@ -37,21 +61,34 @@ beforeEach(async () => {
   onTestFinished(async () => rm(home, { recursive: true, force: true }));
   bin = join(home, "bin");
   await mkdir(bin);
-  for (const name of ["dirname", "sed", "awk"]) {
-    const { stdout } = spawnSync("sh", ["-c", `command -v ${name}`], { encoding: "utf8" });
-    await symlink(stdout.trim(), join(bin, name));
-  }
+  await link("dirname", "sed", "awk");
   await df(100);
 });
 
-async function preflight(mode: string, env: Record<string, string> = {}) {
+async function script(args: readonly string[], env: Record<string, string>) {
   // Not spawnSync, which would keep this process from answering on a port.
-  const child = spawn("/bin/bash", [resolve(import.meta.dirname, "preflight.sh"), mode], {
-    env: { PATH: bin, HOME: home, ...FREE, ...env },
+  const child = spawn("/bin/bash", args, {
+    env: { PATH: bin, HOME: home, ...env },
     stdio: ["ignore", "ignore", "pipe"],
   });
   const [said] = await Promise.all([text(child.stderr), once(child, "close")]);
   return { status: child.exitCode, said };
+}
+
+const preflight = async (mode: string, env: Record<string, string> = {}) =>
+  script([resolve(import.meta.dirname, "preflight.sh"), mode], { ...FREE, ...env });
+
+/** A port another program listens on until the test ends. */
+async function busyPort(): Promise<string> {
+  const server = createServer((socket) => {
+    socket.destroy();
+  }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  onTestFinished(() => {
+    server.close();
+  });
+  const address = server.address();
+  return typeof address === "object" && address !== null ? String(address.port) : "";
 }
 
 describe("scripts/preflight.sh", () => {
@@ -113,15 +150,7 @@ describe("scripts/preflight.sh", () => {
 
   it("names whatever holds a port, unless it is this stack's own container", async () => {
     await goodMachine();
-    const server = createServer((socket) => {
-      socket.destroy();
-    }).listen(0, "127.0.0.1");
-    await once(server, "listening");
-    onTestFinished(() => {
-      server.close();
-    });
-    const address = server.address();
-    const port = typeof address === "object" && address !== null ? String(address.port) : "";
+    const port = await busyPort();
     const env = { DIPPER_CUBE_PORT: port, COMPOSE_PROJECT_NAME: "dipper-shop" };
     expect((await preflight("client", env)).said).toContain(
       `Port ${port}, for Cube, is taken by another program.`,
@@ -132,13 +161,61 @@ describe("scripts/preflight.sh", () => {
     expect(await preflight("client", env)).toEqual({ status: 0, said: "" });
   });
 
-  it("wants room for the demo's images only until the demo has run", async () => {
+  it("never holds up an install for disk space, since a new checkout shares most files", async () => {
     await goodMachine();
-    await df(4);
-    expect((await preflight("demo")).said).toContain("8 GB of free disk space is needed");
-    await mkdir(join(home, ".dipper/acme"), { recursive: true });
-    await writeFile(join(home, ".dipper/acme/catalog.duckdb"), "lake");
-    expect((await preflight("demo")).status).toBe(0);
+    await df(0);
+    const checkout = join(home, "checkout");
+    await mkdir(join(checkout, "scripts"), { recursive: true });
+    for (const file of ["package.json", "scripts/preflight.sh"]) {
+      await copyFile(resolve(import.meta.dirname, "..", file), join(checkout, file));
+    }
+    const fresh = await script([join(checkout, "scripts/preflight.sh"), "install"], {});
+    expect(fresh).toEqual({ status: 0, said: "" });
+    expect((await preflight("client")).said).toContain("2 GB of free disk space is needed");
+  });
+
+  it("warns about room for the demo's images where Docker keeps them, until they are there", async () => {
+    await goodMachine();
+    const docker = async (folder: string, images: number) =>
+      tool("docker", `case $1 in info) echo ${folder} ;; image) exit ${String(images)} ;; esac`);
+    const disk = join(home, "docker");
+    await mkdir(disk);
+
+    await docker(disk, 1);
+    await df(100, disk);
+    const { status, said } = await preflight("demo");
+    expect(status).toBe(0);
+    expect(said).toMatch(/^Warning: [^\n]*8 GB[^\n]*\n$/u);
+    expect(said).toContain(`${disk} has 0 GB`);
+    await df(100, home);
+    expect(await preflight("demo")).toEqual({ status: 0, said: "" });
+    // On a Mac, Docker names a folder inside its virtual machine, whose disk is a file at home.
+    await docker(join(home, "only-in-the-machine"), 1);
+    expect((await preflight("demo")).said).toContain(`${home} has 0 GB`);
+    await docker(disk, 0);
+    await df(0);
+    expect(await preflight("demo")).toEqual({ status: 0, said: "" });
+  });
+});
+
+describe("scripts/demo.sh", () => {
+  it("checks Acme's own project and ports, whatever the shell exports for another", async () => {
+    await goodMachine();
+    // stack/client.sh needs these, and without uv the demo goes no further than the check.
+    await link("bash", "mkdir", "find", "wc", "tr", "basename");
+    await rm(join(bin, "uv"));
+    const port = await busyPort();
+    const asked = join(home, "asked");
+    await tool("docker", `echo "$*" >>"${asked}"`);
+    const { status, said } = await script([resolve(import.meta.dirname, "demo.sh")], {
+      COMPOSE_PROJECT_NAME: "myproj",
+      DIPPER_CUBE_PORT: port,
+      DIPPER_CLIENT_DIR: join(home, "another-client"),
+    });
+    expect(status).toBe(1);
+    expect(said).toContain("uv isn't installed");
+    expect(said).not.toContain(`Port ${port},`);
+    expect(await readFile(asked, "utf8")).not.toContain("myproj");
   });
 });
 
@@ -158,6 +235,19 @@ describe("scripts/setup-duckdb.sh", () => {
     expect(stderr).toMatch(/^Warning: [^\n]*pnpm setup:duckdb[^\n]*\n$/u);
     expect(setup().status).toBe(1);
     expect(setup().stderr).toContain("IOError");
+  });
+
+  it("still fails an install whose Python environment can't be made", async () => {
+    await tool("uv", "echo 'error: The lockfile needs to be updated' >&2; exit 2");
+    const { status, stderr } = setup("--optional");
+    expect(status).toBe(2);
+    expect(stderr).toBe("error: The lockfile needs to be updated\n");
+  });
+
+  it("leaves Python out of an install without uv, which only a CI job gets this far with", () => {
+    const { status, stderr } = setup("--optional");
+    expect(status).toBe(0);
+    expect(stderr).toMatch(/^Warning: uv isn't installed[^\n]*pnpm setup:duckdb[^\n]*\n$/u);
   });
 
   it("says nothing once the extensions are there", async () => {

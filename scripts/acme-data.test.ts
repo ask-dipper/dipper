@@ -44,6 +44,27 @@ async function again({ now = NOON, fresh = false } = {}): Promise<string[]> {
   return ran;
 }
 
+/** Loads the lake while something else happens during one step, and ends its seed with `status`. */
+async function overlapping(
+  at: Step["name"],
+  { status, during }: { status: number; during: () => Promise<unknown> },
+): Promise<number> {
+  return refreshAcme({
+    root,
+    files,
+    folder,
+    now: NOON,
+    fresh: true,
+    run: async ({ name }) => {
+      if (name !== at) {
+        return name === "seed" ? status : 0;
+      }
+      await during();
+      return 0;
+    },
+  });
+}
+
 const ALL = ["extensions", "seed", "dbt"];
 
 describe("refreshAcme", () => {
@@ -94,5 +115,31 @@ describe("refreshAcme", () => {
     expect(await again()).toEqual(["extensions", "seed"]);
     failing = undefined;
     expect(await again()).toEqual(ALL);
+  });
+
+  // Two worktrees may both run pnpm stack over the one lake. In both tests one load ends well
+  // while another, which is stopped as it fills the lake, is under way.
+  it("never takes a lake as current when another load finished as this one began", async () => {
+    const stopped = await overlapping("extensions", {
+      status: 130,
+      during: async () => again({ fresh: true }),
+    });
+    expect(stopped).toBe(130);
+    expect(await again()).toEqual(ALL);
+    expect(await again()).toEqual([]);
+  });
+
+  it("never takes a lake as current when another load was stopped before this one ended", async () => {
+    const finished = await overlapping("dbt", {
+      status: 0,
+      during: async () => {
+        failing = "seed";
+        await again({ fresh: true });
+        failing = undefined;
+      },
+    });
+    expect(finished).toBe(0);
+    expect(await again()).toEqual(ALL);
+    expect(await again()).toEqual([]);
   });
 });

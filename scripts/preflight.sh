@@ -3,7 +3,8 @@
 # demo or a restart downloads or stops anything.
 #   install  `pnpm install`
 #   demo     `pnpm demo`
-#   client   `pnpm client:restart`, through stack/client.sh for the client's ports
+#   client   `pnpm client:restart`
+# The last two go through stack/client.sh, which names the stack and its ports.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -90,11 +91,24 @@ check_port() {
   need "Port $port, for $use, is taken by another program. Find it with lsof -nP -iTCP:$port -sTCP:LISTEN and stop it."
 }
 
-check_space() {
-  local least=$1 free
-  free=$(df -Pk "$2" | awk 'NR == 2 { print int($4 / 1024 / 1024) }')
-  if ((free < least)); then
-    need "$least GB of free disk space is needed, and $2 has $free GB."
+# The whole gigabytes free on the disk that holds a folder.
+free_space() {
+  df -Pk "$1" | awk 'NR == 2 { print int($4 / 1024 / 1024) }'
+}
+
+# The first demo's images and their build cache take about 7 GB. That is an estimate, and some may
+# be there already, so this only warns. The proxy's image is the last one the stack needs to start.
+warn_of_image_space() {
+  local disk free
+  if ! has docker || docker image inspect dipper-smokescreen >/dev/null 2>&1; then
+    return
+  fi
+  # On a Mac this folder is inside Docker's virtual machine, whose disk is a file under $HOME.
+  disk=$(docker info --format '{{.DockerRootDir}}' 2>/dev/null) || disk=
+  [[ -d $disk ]] || disk=$HOME
+  free=$(free_space "$disk")
+  if ((free < 8)); then
+    echo "Warning: the first demo needs about 8 GB of free disk space for Docker's images, and $disk has $free GB." >&2
   fi
 }
 
@@ -111,22 +125,23 @@ check_client_tools() {
 
 check_node
 check_tools
-if [[ $mode == install ]]; then
-  # The packages and the Python environment take about 2 GB.
-  [[ -d node_modules/.pnpm ]] || check_space 3 "$PWD"
-else
+# An install isn't held up for disk space. A new checkout, such as the release a client's restart
+# pins, links to the packages this machine already has, so it needs very little.
+if [[ $mode != install ]]; then
   check_docker
   check_port "${DIPPER_CUBE_PORT:-4000}" Cube
   check_port "${DIPPER_POSTGRES_PORT:-5432}" Postgres
   check_port "${DIPPER_PROXY_PORT:-4750}" "the web proxy"
 fi
-# The images and their build cache take about 7 GB the first time. Later runs reuse them.
-if [[ $mode == demo && ! -f $HOME/.dipper/acme/catalog.duckdb ]]; then
-  check_space 8 "$HOME"
+if [[ $mode == demo ]]; then
+  warn_of_image_space
 fi
 if [[ $mode == client ]]; then
   check_client_tools
-  check_space 2 "$HOME"
+  free=$(free_space "$HOME")
+  if ((free < 2)); then
+    need "2 GB of free disk space is needed, and $HOME has $free GB."
+  fi
 fi
 
 if [[ -n $missing ]]; then

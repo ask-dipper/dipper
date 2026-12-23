@@ -22,12 +22,12 @@ for arg in "$@"; do
   esac
 done
 
-# Say what is missing before anything downloads or starts.
-scripts/preflight.sh demo
-
 # Demo mode always targets Acme's fixture repository in ~/.dipper/acme.
 # Keep it set to empty so stack/env.sh does not restore DIPPER_CLIENT_DIR from .env.
 export DIPPER_CLIENT_DIR=
+
+# Say what is missing before anything downloads or starts.
+stack/client.sh scripts/preflight.sh demo
 
 if pnpm acme:sync-contract --check >/dev/null 2>&1; then
   echo "Verified Acme staging contract matches sibling Pipelines."

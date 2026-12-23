@@ -2,7 +2,7 @@
 // seconds of work. It keeps a lake that this day's data already filled from the same fixture, so
 // a repeat `pnpm stack` starts in seconds. `--fresh` loads it anyway.
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -77,30 +77,39 @@ async function stampOf({ root, files, now }: Refresh): Promise<string> {
   return `${hash.digest("hex")} ${newYork} ${now.toISOString().slice(0, 10)}\n`;
 }
 
+/** Whether the stamp file is there and says exactly this. */
+async function says(file: string, stamp: string): Promise<boolean> {
+  return existsSync(file) && (await readFile(file, "utf8")) === stamp;
+}
+
 /** Loads the lake unless it is current, and returns the exit status. */
 export async function refreshAcme(refresh: Refresh): Promise<number> {
   const { folder, fresh, run } = refresh;
   const file = join(folder, "data.stamp");
-  const parts = [file, join(folder, "catalog.duckdb"), join(folder, "data")];
+  const parts = [join(folder, "catalog.duckdb"), join(folder, "data")];
   const stamp = await stampOf(refresh);
-  if (
-    !fresh &&
-    parts.every((path) => existsSync(path)) &&
-    (await readFile(file, "utf8")) === stamp
-  ) {
+  if (!fresh && parts.every((path) => existsSync(path)) && (await says(file, stamp))) {
     console.log("Acme's data is already up to date. pnpm acme --fresh loads it again.");
     return 0;
   }
-  // A run that fails or is stopped leaves no stamp, so the next one starts over.
-  await rm(file, { force: true });
+  // Until this run ends well, the file holds a mark of its own, so the next run starts over if this
+  // one fails or is stopped. Another worktree may load the same lake meanwhile. Then the mark is no
+  // longer this run's, and neither run may call the other's half-loaded lake current.
+  const mark = `loading ${randomUUID()}\n`;
   await mkdir(folder, { recursive: true });
+  await writeFile(file, mark);
   for (const step of stepsFor(folder)) {
+    if (!(await says(file, mark))) {
+      await rm(file, { force: true });
+    }
     const status = await run(step);
     if (status !== 0) {
       return status;
     }
   }
-  await writeFile(file, stamp);
+  if (await says(file, mark)) {
+    await writeFile(file, stamp);
+  }
   return 0;
 }
 
