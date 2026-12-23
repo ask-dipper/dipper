@@ -375,24 +375,16 @@ export function compactCommandIndex(
   commands: readonly Command[],
   exclude: ReadonlySet<string> = new Set(),
 ): string {
-  const byGroup = new Map<string, string[]>();
-  for (const command of commands) {
-    if (
-      exclude.has(command.name) ||
-      command.name === "command.list" ||
-      command.name === "command.describe"
-    ) {
-      continue;
-    }
-    const group = commandGroup(command.name);
-    const req = requiredKeysOf(command);
+  const hidden = new Set([...exclude, "command.list", "command.describe"]);
+  const shown = commands.filter(({ name }) => !hidden.has(name));
+  const entry = (command: Command): string => {
+    const required = requiredKeysOf(command);
     const tag = command.effects === "write" ? "[w]" : "";
-    const args = req.length === 0 ? "" : `(${req.join(", ")})`;
-    const list = byGroup.get(group) ?? [];
-    list.push(`${command.name}${tag}${args}`);
-    byGroup.set(group, list);
-  }
-  return [...byGroup.entries()].map(([group, names]) => `${group}: ${names.join(", ")}`).join("\n");
+    return `${command.name}${tag}${required.length === 0 ? "" : `(${required.join(", ")})`}`;
+  };
+  return [...Map.groupBy(shown, ({ name }) => commandGroup(name))]
+    .map(([group, each]) => `${group}: ${each.map(entry).join(", ")}`)
+    .join("\n");
 }
 
 function listGroupCommands(
