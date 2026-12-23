@@ -12,9 +12,11 @@ import {
   ServerIcon,
   TagsIcon,
   UsersIcon,
+  type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { api as serverApi, type Session } from "../../api.ts";
+import { Rail } from "../../components/rail.tsx";
 import { NotHere } from "../../states/not-here.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { AllAlertsSection } from "./alerts.tsx";
@@ -24,7 +26,6 @@ import { GroupsSection } from "./groups.tsx";
 import { McpServersSection } from "./mcp-servers.tsx";
 import { McpSignInsSection } from "./mcp-sign-ins.tsx";
 import type { McpApi } from "./mcp-changes.ts";
-import { SettingsNav, type SectionLink } from "./nav.tsx";
 import { PeopleSection, type PeopleApi } from "./people.tsx";
 import { ProfileSection, type ProfileApi } from "./profile.tsx";
 import { StackSection, type StackApi } from "./stack.tsx";
@@ -38,7 +39,12 @@ interface PanelProps {
   readonly api: SettingsApi;
 }
 
-interface SettingsSection extends SectionLink {
+interface SettingsSection {
+  /** The part of the address after /settings/. */
+  readonly id: string;
+  readonly label: string;
+  readonly icon: LucideIcon;
+  readonly half: "account" | "workspace";
   readonly offered: (session: Session) => boolean;
   readonly Panel: (props: PanelProps) => ReactNode;
 }
@@ -154,12 +160,27 @@ export function SettingsPage({
   const sections = SECTIONS.filter(({ offered }) => offered(session));
   const found = sections.find(({ id }) => id === section);
   usePageTitle(found === undefined ? "Settings" : `${found.label} · Settings`);
+  const half = (heading: string, which: SettingsSection["half"]) => {
+    const entries = sections
+      .filter((each) => each.half === which)
+      .map(({ id, label, icon }) => ({
+        href: `/settings/${id}`,
+        here: id === section,
+        label,
+        icon,
+      }));
+    return entries.length === 0 ? [] : [{ heading, entries }];
+  };
   const Panel = found?.Panel ?? NotHereInSettings;
   return (
     <main className="mx-auto grid w-full max-w-[1200px] items-start gap-8 px-6 pt-8 pb-16 md:grid-cols-[220px_minmax(0,1fr)] md:gap-10">
       <div className="flex flex-col gap-5">
         <h1 className="px-2.5 text-[28px] font-bold tracking-tight text-foreground">Settings</h1>
-        <SettingsNav sections={sections} current={found?.id} />
+        <Rail
+          label="Settings"
+          className="gap-6"
+          sections={[...half("Your account", "account"), ...half("Workspace", "workspace")]}
+        />
       </div>
       <div className="min-w-0 pt-1">
         <Panel session={session} api={api} />

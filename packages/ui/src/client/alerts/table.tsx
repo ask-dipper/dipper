@@ -9,8 +9,7 @@ import { TableCell, TableRow } from "../../vendor/shadcn/table.tsx";
 import type { Api } from "../api.ts";
 import type { Clock } from "../data/clock.ts";
 import { formatAsOf } from "../data/as-of.ts";
-import { errorMessage } from "../data/load.ts";
-import { useOverlay } from "../data/overlay.ts";
+import { errorMessage, type Change } from "../data/load.ts";
 import { Link } from "../navigation/router.tsx";
 import { useAction } from "../data/action.ts";
 import { ConfirmRemove } from "../components/confirm-remove.tsx";
@@ -66,31 +65,12 @@ export function When({ at, clock }: { readonly at: string; readonly clock: Clock
 interface AlertTableProps {
   readonly api: AlertApi;
   readonly alerts: readonly AlertView[];
-  readonly snapshot: object;
+  /** Changes the alerts, as the person changes them here. */
+  readonly change: Change<AlertView[]>;
   readonly clock: Clock;
   /** True in All alerts, where each row names its owner and nothing is turned back on. */
   readonly everyone?: boolean;
   readonly empty: string;
-}
-
-/** The alerts as the person left them here: each changed one as it now is, less the removed. */
-function useChanges(alerts: readonly AlertView[], snapshot: object) {
-  const { values: changed, keep } = useOverlay<AlertView | null>(snapshot);
-  const [problem, setProblem] = useState<string>();
-  const act = async (id: string, change: () => Promise<AlertView | null>) => {
-    setProblem(undefined);
-    try {
-      const after = await change();
-      keep(id, after);
-    } catch (error) {
-      setProblem(errorMessage(error));
-    }
-  };
-  const shown = alerts.flatMap((alert) => {
-    const now = changed.has(alert.id) ? changed.get(alert.id) : alert;
-    return now === null || now === undefined ? [] : [now];
-  });
-  return { shown, problem, act };
 }
 
 const removed = async (remove: Promise<void>): Promise<null> => {
@@ -101,12 +81,24 @@ const removed = async (remove: Promise<void>): Promise<null> => {
 export function AlertTable({
   api,
   alerts,
-  snapshot,
+  change,
   clock,
   everyone = false,
   empty,
 }: AlertTableProps): ReactNode {
-  const { shown, problem, act } = useChanges(alerts, snapshot);
+  const [problem, setProblem] = useState<string>();
+  /** Runs the command, then shows the alert as it now is, or takes it off the list. */
+  const act = async (id: string, run: () => Promise<AlertView | null>) => {
+    setProblem(undefined);
+    try {
+      const now = await run();
+      change((all) =>
+        all.flatMap((alert) => (alert.id !== id ? [alert] : now === null ? [] : [now])),
+      );
+    } catch (error) {
+      setProblem(errorMessage(error));
+    }
+  };
   const headings = [
     "Alert",
     ...(everyone ? ["Owner"] : []),
@@ -119,9 +111,9 @@ export function AlertTable({
     <ActionTable
       headings={headings}
       problem={problem}
-      empty={shown.length === 0 ? empty : undefined}
+      empty={alerts.length === 0 ? empty : undefined}
     >
-      {shown.map((alert) => (
+      {alerts.map((alert) => (
         <AlertRow
           key={alert.id}
           alert={alert}

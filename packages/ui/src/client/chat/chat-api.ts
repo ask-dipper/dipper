@@ -12,7 +12,7 @@ import Type from "typebox";
 import { api, callRoute, parsed, watchRoute, type AddTo, type Api } from "../api.ts";
 import type { Message } from "../page-chat.ts";
 import type { EditableApp, Look } from "./answer-tools.ts";
-import { placesOf, type Places, type ReadMentions } from "./chat-catalog.ts";
+import { placesOf, type Places } from "./chat-catalog.ts";
 import {
   ChatStatus,
   ConversationDetail,
@@ -46,6 +46,12 @@ export interface Watcher {
    */
   readonly onDrop: (closed: boolean) => void;
 }
+
+/** One setting of a conversation to change. The server takes one at a time. */
+export type ConversationSetting =
+  | { readonly speed: Speed }
+  | { readonly thinking: ThinkingLevel }
+  | { readonly approval: ApprovalMode };
 
 /** A thumbs up or down, with what the person wrote about it. */
 interface NewRating {
@@ -83,9 +89,7 @@ export interface ChatApi extends Pick<
     readonly thinking?: ThinkingLevel;
     readonly approval?: ApprovalMode;
   }) => Promise<ConversationSummary>;
-  readonly setSpeed: (id: string, speed: Speed) => Promise<void>;
-  readonly setThinking: (id: string, thinking: ThinkingLevel) => Promise<void>;
-  readonly setApproval: (id: string, approval: ApprovalMode) => Promise<void>;
+  readonly change: (id: string, setting: ConversationSetting) => Promise<void>;
   readonly get: (id: string, signal?: AbortSignal) => Promise<ConversationDetail>;
   /** One shown answer from a conversation, for its standalone PNG page. */
   readonly getAnswer: (id: string, callId: string, signal?: AbortSignal) => Promise<ShownAnswer>;
@@ -109,8 +113,6 @@ export interface ChatApi extends Pick<
   readonly metrics: () => Promise<readonly Metric[]>;
   /** The apps and hubs the person can open, for the ask box's @ menu. */
   readonly places: () => Promise<Places>;
-  /** Accessible note and object titles, requested only when naming one. */
-  readonly mentions?: ReadMentions;
   /** The skills the person can run, for the ask box's / menu. */
   readonly skills: () => Promise<readonly SkillSummary[]>;
   /** A PNG of the answer a call made. */
@@ -194,14 +196,8 @@ export const chatApi: ChatApi = {
     };
     return parsed(ConversationSummary, await callRoute("/api/chat/conversations", "POST", body));
   },
-  setSpeed: async (id, speed) => {
-    await callRoute(path(id), "PATCH", { speed });
-  },
-  setThinking: async (id, thinking) => {
-    await callRoute(path(id), "PATCH", { thinking });
-  },
-  setApproval: async (id, approval) => {
-    await callRoute(path(id), "PATCH", { approval });
+  change: async (id, setting) => {
+    await callRoute(path(id), "PATCH", setting);
   },
   get: async (id, signal) =>
     parsed(ConversationDetail, await callRoute(path(id), "GET", undefined, signal)),
@@ -242,7 +238,6 @@ export const chatApi: ChatApi = {
     const [apps, hubs] = await Promise.all([api.listApps(), api.listHubs()]);
     return placesOf(apps, hubs);
   },
-  mentions: async () => Promise.resolve({ notes: [], objects: [] }),
   skills: api.listSkills,
   answerPng: async (id, callId) =>
     parsed(

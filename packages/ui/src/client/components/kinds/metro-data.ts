@@ -15,7 +15,6 @@ import national from "./us-metros.svg?raw";
 // Read only labels and projected paths from our own artwork. No markup or remote tiles.
 export type Level = NonNullable<MapComponent["level"]>;
 export const titles = { metro: "Metro", state: "State", county: "County", city: "City" };
-export const plurals = { metro: "metros", state: "states", county: "counties", city: "cities" };
 export const states = new Map<string, Shape & { fips: string }>();
 for (const [, code, fips, name, path] of national.matchAll(
   /<path id="s([A-Z]+)" data-fips="(\d+)" aria-label="([^"]+)" d="([^"]+)"\/>/g,
