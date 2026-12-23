@@ -237,7 +237,7 @@ export async function pipelineJobs(setup: SourceSetup): Promise<PipelineJobs> {
   return {
     drops,
     rolesRequired: false,
-    isSource: (name) => templates.some((template) => isJob(template, name)),
+    isSource: (name) => templates.some((template) => fillsTemplate(template, name)),
   };
 }
 
@@ -310,7 +310,7 @@ export function presetNamed(presets: readonly Preset[], source: string): Preset 
 const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 
 /** Whether a text fills the template, with any valid name for <connection> and <table>. */
-function fillsTemplate(template: string, text: string): boolean {
+export function fillsTemplate(template: string, text: string): boolean {
   if (!template.includes(CONNECTION) && !template.includes(TABLE)) {
     return template === text;
   }
@@ -319,11 +319,6 @@ function fillsTemplate(template: string, text: string): boolean {
     .map((part) => (part === CONNECTION || part === TABLE ? "[a-z][a-z0-9_]*" : literal(part)))
     .join("");
   return new RegExp(`^${pattern}$`, "u").test(text);
-}
-
-/** Whether a load matches the job template, with any valid name for <connection> and <table>. */
-export function isJob(job: string, load: string): boolean {
-  return fillsTemplate(job, load);
 }
 
 /**
@@ -336,5 +331,5 @@ export function presetOfFile(presets: readonly Preset[], file: string): Preset |
 
 /** The preset whose loads include the load, such as veracore for veracore_east_load. */
 export function presetOfLoad(presets: readonly Preset[], load: string): Preset | undefined {
-  return presets.find(({ loads }) => loads.some((job) => isJob(job, load)));
+  return presets.find(({ loads }) => loads.some((job) => fillsTemplate(job, load)));
 }

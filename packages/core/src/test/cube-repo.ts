@@ -2,8 +2,7 @@
 // dbt project beside the model, and the drafts the tests start from.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { copyOfRepo } from "../commands/client-repo.ts";
-import { git } from "../repo/git.ts";
+import { commitAll, copyOfRepo } from "../commands/client-repo.ts";
 import { repoWithModel } from "./metric-repo.ts";
 
 /**
@@ -50,8 +49,6 @@ async function buildRepoWithMarts(): Promise<string> {
   const repoDir = await repoWithModel();
   await mkdir(join(repoDir, "transform", "models"), { recursive: true });
   await writeFile(join(repoDir, "transform", "models", "marts.yml"), MARTS);
-  await git(repoDir, ["add", "."]);
-  const who = ["-c", "user.name=Setup", "-c", "user.email=setup@acme.com"];
-  await git(repoDir, [...who, "commit", "--quiet", "--message=Add marts"]);
+  await commitAll(repoDir, "Add marts");
   return repoDir;
 }

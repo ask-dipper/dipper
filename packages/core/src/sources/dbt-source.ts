@@ -1,11 +1,9 @@
 // Raw table declarations shared by source.declare and published pipes. Both write the same
 // dbt source format, with a type and a personal-data decision for every declared column.
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import Type, { type Static, type TArray, type TRecord, type TString } from "typebox";
 import { Document, isMap, isSeq, parseDocument, type YAMLMap } from "yaml";
 import { CommandError } from "../errors.ts";
-import { ifMissing } from "../repo/files.ts";
+import { repoText } from "../repo/files.ts";
 import { projectFiles } from "../marts/dbt.ts";
 
 /** Each declared table names the columns its publisher marked as personal data. */
@@ -266,12 +264,19 @@ export function stagingFor(source: string, table: string): { model: string; fold
  * pipe's is its own. Undefined for a client repo with no dbt project, which nothing can model yet.
  */
 export async function sourceFile(repoDir: string, source: string): Promise<string | undefined> {
-  const project = await readFile(join(repoDir, "transform/dbt_project.yml"), "utf8").catch(
-    ifMissing(undefined),
-  );
-  if (project === undefined) {
+  if ((await repoText(repoDir, "transform/dbt_project.yml")) === undefined) {
     return undefined;
   }
   const { folders } = await projectFiles(repoDir);
   return `${folders[0] ?? "transform/models"}/${stagingFolder(source)}/_${source}__sources.yml`;
+}
+
+/** The source's file in the client repo with its text, or undefined where the repo has none. */
+export async function declaredFile(
+  repoDir: string,
+  source: string,
+): Promise<{ file: string; text: string } | undefined> {
+  const file = await sourceFile(repoDir, source);
+  const text = file === undefined ? undefined : await repoText(repoDir, file);
+  return file === undefined || text === undefined ? undefined : { file, text };
 }

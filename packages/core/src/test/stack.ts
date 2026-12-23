@@ -6,7 +6,7 @@ import type { Envelope } from "../command.ts";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";
-import { commitFile, git } from "../repo/git.ts";
+import { commitFiles, git } from "../repo/git.ts";
 
 export const stackConfig = readTestStack();
 const { repoDir } = stackConfig;
@@ -25,6 +25,9 @@ export async function lastCommit(): Promise<string> {
 export async function removeCommitted(file: string): Promise<void> {
   if (existsSync(join(repoDir, file))) {
     await unlink(join(repoDir, file));
-    await commitFile(repoDir, file, { author: "setup@acme.com", message: "Undo the stack test" });
+    await commitFiles(repoDir, [file], {
+      author: "setup@acme.com",
+      message: "Undo the stack test",
+    });
   }
 }

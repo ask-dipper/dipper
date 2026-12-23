@@ -2,20 +2,17 @@ import Type from "typebox";
 import { describe, expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../scripts/test/rejection.ts";
 import { findPerson } from "./access/access.ts";
-import { defineCommand, type Context } from "./command.ts";
+import { defineCommand } from "./command.ts";
 import { CommandError } from "./errors.ts";
 import { runCommand } from "./registry.ts";
+import { testContext } from "./test/context.ts";
 
 const ACCESS = "people:\n  - { email: sam@acme.com, role: viewer }\n";
-const context: Context = {
+const context = testContext({
   person: findPerson(ACCESS, "sam@acme.com"),
   cube: { apiUrl: "http://localhost:1", secret: "test" },
-  timezone: "America/New_York",
-  weekStart: "monday",
   repoDir: "/nowhere",
-  now: () => new Date("2026-11-18T12:00:00Z"),
-  surface: { name: "cli" },
-};
+});
 
 type Run = (text: string) => Promise<string>;
 

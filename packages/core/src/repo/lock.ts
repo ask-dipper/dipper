@@ -289,14 +289,7 @@ async function release(path: string, mine: string): Promise<void> {
 }
 
 async function readIfThere(path: string): Promise<string | undefined> {
-  try {
-    return await readFile(path, "utf8");
-  } catch (error) {
-    if (hasCode(error, "ENOENT")) {
-      return undefined;
-    }
-    throw error;
-  }
+  return readFile(path, "utf8").catch(ifMissing(undefined));
 }
 
 function hasCode(error: unknown, code: string): boolean {

@@ -11,7 +11,7 @@ import { hashOf } from "../drafts/text-edit.ts";
 import { planCubeEdit } from "../cubes/edit-plan.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";
 import { runInCube } from "../model/publish.ts";
-import { commitFile, git } from "../repo/git.ts";
+import { commitFiles, git } from "../repo/git.ts";
 import { removeCommitted, runAs, stackConfig } from "../test/stack.ts";
 
 const REPO = stackConfig.repoDir;
@@ -70,7 +70,7 @@ const commits = async (): Promise<number> =>
 /** Commits this text as the cube's file, as someone would by hand. */
 async function publishText(text: string): Promise<void> {
   await writeFile(join(REPO, FILE), text);
-  await commitFile(REPO, FILE, SETUP);
+  await commitFiles(REPO, [FILE], SETUP);
 }
 const published = async (): Promise<string> => readFile(join(REPO, FILE), "utf8");
 
@@ -328,7 +328,7 @@ it("refuses a saved draft, at preview and at publish, once another file's join r
   const version = await edit([[SKU, ""]]);
   const other = `model/cubes/${NAME}_reader.yml`;
   await writeFile(join(REPO, other), `cubes:\n${READER}`);
-  await commitFile(REPO, other, SETUP);
+  await commitFiles(REPO, [other], SETUP);
   try {
     const head = await git(REPO, ["rev-parse", "HEAD"]);
     for (const outcome of [
