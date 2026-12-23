@@ -9,6 +9,7 @@ import { AppHeading } from "../pages/app/app-heading.tsx";
 
 const keepInputs = (): void => undefined;
 const noopEdit = async (): Promise<void> => Promise.resolve();
+const noopBatch = async (): Promise<void> => Promise.resolve();
 const storyChat: PageChat = {
   conversations: [],
   ask: () => undefined,
@@ -95,6 +96,7 @@ export const Reader: Story = {};
 export const Notebook: Story = {
   args: {
     edit: noopEdit,
+    editBatch: noopBatch,
     canEdit: true,
   },
   render: (args, { globals }) => (
@@ -111,6 +113,7 @@ export const Blank: Story = {
     app: BLANK_DOC,
     heading: <AppHeading title={BLANK_DOC.title} look={{ icon: "file-text" }} />,
     edit: noopEdit,
+    editBatch: noopBatch,
     canEdit: true,
   },
 };

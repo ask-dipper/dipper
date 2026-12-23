@@ -237,23 +237,23 @@ export interface MetricChipMenuProps {
   readonly canSwap: boolean;
   readonly onSwap: () => void;
   readonly onRemove: () => void;
-  readonly onClose: () => void;
+  readonly onClose: (restoreFocus: boolean) => void;
 }
 
-function useDismissChipMenu(onClose: () => void): void {
+function useDismissChipMenu(onClose: (restoreFocus: boolean) => void): void {
   useEffect(() => {
     const onPointerDown = (event: MouseEvent): void => {
       if (
         event.target instanceof Element &&
         event.target.closest(".doc-metric-chip-menu,[data-metric]") === null
       ) {
-        onClose();
+        onClose(false);
       }
     };
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        onClose(true);
       }
     };
     window.addEventListener("mousedown", onPointerDown);

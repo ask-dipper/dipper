@@ -213,15 +213,23 @@
   max-width: calc(100% - 292px);
 }
 
-.dipper-doc .doc-shell[data-all-selected="true"] .doc-block {
+.dipper-doc .ProseMirror-focused .doc-selected {
   background: var(--theme-selected);
   border-radius: var(--theme-radius-chip);
   margin-inline: -8px;
   padding-inline: 8px;
 }
 
+.dipper-doc .doc-selected [contenteditable="false"] ::selection {
+  background: transparent;
+}
+
 .dipper-doc .doc-block[data-block-type="divider"] hr {
   border-color: var(--theme-border);
+}
+
+.dipper-doc .ProseMirror-focused .doc-selected hr {
+  border-color: var(--theme-text-3);
 }
 
 .dipper-doc .doc-heading {
@@ -280,7 +288,6 @@
   min-width: 0;
 }
 
-.dipper-doc .doc-writing code,
 .dipper-doc .doc-block code {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 13px;
@@ -289,19 +296,71 @@
   padding: 1px 5px;
 }
 
-.dipper-doc .doc-writing {
+.dipper-doc .doc-editor {
   outline: none;
+  counter-reset: doc-number;
+  caret-color: var(--theme-info);
+  /* Ligatures as in Reader. The editor turns them off. */
+  font-variant-ligatures: normal;
+  font-feature-settings: normal;
+}
+
+.dipper-doc .doc-writing {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   cursor: text;
   min-height: 1lh;
-  caret-color: var(--theme-info);
-  border-radius: var(--theme-radius-chip);
 }
 
-.dipper-doc .doc-writing:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--theme-info) 45%, transparent);
-  outline-offset: 4px;
+.dipper-doc .doc-editor .doc-block[data-block-type="bullet"] .doc-writing,
+.dipper-doc .doc-editor .doc-block[data-block-type="numbered"] .doc-writing {
+  padding-left: 32px;
+}
+
+/* A run of numbered items counts up, and any other block between them starts it again. */
+.dipper-doc .doc-editor .doc-block:not([data-block-type="numbered"]) {
+  counter-reset: doc-number;
+}
+
+.dipper-doc .doc-editor .doc-block[data-block-type="numbered"] {
+  counter-increment: doc-number;
+}
+
+.dipper-doc .doc-editor .doc-block[data-block-type="bullet"]::before,
+.dipper-doc .doc-editor .doc-block[data-block-type="numbered"]::before {
+  content: "•" / "Bullet";
+  position: absolute;
+  left: 6px;
+  width: 18px;
+  text-align: center;
+  color: var(--theme-text-2);
+}
+
+.dipper-doc .doc-editor .doc-block[data-block-type="numbered"]::before {
+  content: counter(doc-number) ".";
+  width: auto;
+  min-width: 18px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.dipper-doc .doc-drop-line,
+.dipper-doc .doc-landing {
+  background: var(--theme-info);
+}
+
+/* Where a dragged block lands. */
+.dipper-doc .doc-landing {
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  margin-top: -1px;
+  pointer-events: none;
+}
+
+/* Ask Dipper is as wide as the words it is under. */
+.dipper-doc .doc-block:not([data-block-type="component"]) + .doc-ask-room {
+  max-width: 68ch;
 }
 
 .dipper-doc .doc-outline button:focus-visible,
@@ -322,11 +381,36 @@
   outline-offset: -1px;
 }
 
-.dipper-doc .doc-writing:empty::before {
-  content: attr(data-placeholder);
+/* The hint keeps its own height when it wraps, and takes no width from the caret's line. */
+.dipper-doc .doc-empty .doc-writing,
+.dipper-doc .doc-empty.doc-writing {
+  display: flow-root;
+}
+
+.dipper-doc .doc-empty .doc-writing::before,
+.dipper-doc .doc-empty.doc-writing::before {
+  content: var(--doc-hint);
+  float: left;
+  width: 100%;
+  margin-right: -100%;
   color: var(--theme-text-3);
   pointer-events: none;
   font-weight: 400;
+}
+
+/* Laid over a block, to hold its handles and menus where the block is. */
+.dipper-doc .doc-tools {
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
+}
+
+.dipper-doc .doc-tools > * {
+  pointer-events: auto;
+}
+
+.dipper-doc .doc-notebook:not(:focus-within) .doc-tools:not([data-shown]) .doc-handles {
+  opacity: 0;
 }
 
 .dipper-doc .doc-handles {
@@ -336,23 +420,16 @@
   right: 100%;
   padding-right: 6px;
   top: 0;
-  opacity: 0;
 }
 
-.dipper-doc .doc-block[data-block-type="text"] .doc-handles,
-.dipper-doc .doc-block[data-block-type="bullet"] .doc-handles,
-.dipper-doc .doc-block[data-block-type="numbered"] .doc-handles {
+.dipper-doc .doc-tools[data-block-type="text"] .doc-handles,
+.dipper-doc .doc-tools[data-block-type="bullet"] .doc-handles,
+.dipper-doc .doc-tools[data-block-type="numbered"] .doc-handles {
   top: -2px;
 }
 
-.dipper-doc .doc-block[data-block-type="heading"][data-heading-level="1"] .doc-handles {
+.dipper-doc .doc-tools[data-block-type="heading"][data-heading-level="1"] .doc-handles {
   top: 4px;
-}
-
-.dipper-doc .doc-block:hover .doc-handles,
-.dipper-doc .doc-block:focus-within .doc-handles,
-.dipper-doc .doc-block:has(.doc-menu) .doc-handles {
-  opacity: 1;
 }
 
 .dipper-doc .doc-handles button {
@@ -372,28 +449,6 @@
 
 .dipper-doc .doc-handles button[draggable="true"] {
   cursor: grab;
-}
-
-.dipper-doc .doc-moving {
-  opacity: 0.45;
-}
-
-.dipper-doc .doc-drop-before::after,
-.dipper-doc .doc-drop-after::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  height: 2px;
-  background: var(--theme-info);
-  pointer-events: none;
-}
-
-.dipper-doc .doc-drop-before::after {
-  top: -6px;
-}
-
-.dipper-doc .doc-drop-after::after {
-  bottom: -6px;
 }
 
 .dipper-doc .doc-menu,

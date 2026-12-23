@@ -79,8 +79,6 @@ describe("planComponentCopy", () => {
       targetBlocks: BLANK_DOC.document?.blocks ?? [],
       sourceApp: SOURCE_APP,
       component: firstLayoutComponent(SOURCE_APP),
-      insertIndex: 0,
-      replaceEmpty: true,
     });
 
     expect(plan.ops.map((op) => op.op)).toEqual([
@@ -88,8 +86,6 @@ describe("planComponentCopy", () => {
       "input.add",
       "dataset.add",
       "dataset.add",
-      "document.block.remove",
-      "document.block.add",
     ]);
     expect(plan.block.component.id).toBe("rev_line");
     expect("at" in plan.block.component).toBe(false);
@@ -142,8 +138,6 @@ describe("planComponentCopy", () => {
       targetBlocks: targetApp.document?.blocks ?? [],
       sourceApp: SOURCE_APP,
       component: firstLayoutComponent(SOURCE_APP),
-      insertIndex: 0,
-      replaceEmpty: false,
     });
 
     // Only channel_2 added (dates reused).
@@ -163,10 +157,8 @@ describe("planComponentCopy", () => {
       "SELECT revenue_raw_2.net_revenue AS revenue_raw FROM revenue_raw_2 WHERE $channel_2 != '' AND channel != 'revenue_raw'",
     );
 
-    // Component id renamed to rev_line_2 and inserted after block 0.
+    // The component is renamed, as the document has one with its ID.
     expect(plan.block.component.id).toBe("rev_line_2");
-    const blockAdd = plan.ops.find((op) => op.op === "document.block.add");
-    expect(blockAdd?.position).toBe(1);
   });
 
   it("rewrites renamed segmentInputs and leaves $range parameters untouched when a dataset is named range", () => {
@@ -227,8 +219,6 @@ describe("planComponentCopy", () => {
       targetBlocks: targetApp.document?.blocks ?? [],
       sourceApp,
       component: firstLayoutComponent(sourceApp),
-      insertIndex: 0,
-      replaceEmpty: true,
     });
     const dsAdds = plan.ops.filter((op) => op.op === "dataset.add");
     const copiedCube = dsAdds.find((op) => op.name === "range_2");

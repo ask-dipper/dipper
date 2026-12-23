@@ -1,10 +1,21 @@
 // Tests for typing in a document while saves, refusals, and other people's edits come back.
 import type { App, AppOp, DocumentBlock } from "@dipper/core/browser";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "bun:test";
 import { sampleApi } from "../../../stories/sample.ts";
 import { THEME } from "../../../test/client/fake-api.ts";
+import {
+  block,
+  caret,
+  caretIn,
+  leave,
+  lines,
+  page,
+  press,
+  type,
+} from "../../../test/client/document-page.ts";
 import { AppView } from "../app-view/app-view.tsx";
+import { moveBlock, removeBlock } from "./document-edits.ts";
 
 interface Save {
   readonly ops: readonly AppOp[];
@@ -21,7 +32,7 @@ function open(start: readonly DocumentBlock[]) {
     saves.push({ ops, settle: resolve });
     return promise;
   };
-  const page = (blocks: readonly DocumentBlock[]) => {
+  const view = (blocks: readonly DocumentBlock[]) => {
     const app: App = { id: "notes", title: "Notes", document: { blocks: [...blocks] }, layout: [] };
     return (
       <AppView
@@ -36,12 +47,22 @@ function open(start: readonly DocumentBlock[]) {
       />
     );
   };
-  const { rerender } = render(page(start));
+  const { rerender, unmount } = render(view(start));
   return {
     saves,
+    close: unmount,
     /** Shows the server's blocks, as a save or a read of the draft brings them. */
-    serve: (blocks: readonly DocumentBlock[]) => {
-      rerender(page(blocks));
+    serve: async (blocks: readonly DocumentBlock[]) => {
+      await act(async () => {
+        rerender(view(blocks));
+        await Promise.resolve();
+      });
+    },
+    settle: async (index: number, saved: boolean) => {
+      await act(async () => {
+        saves[index]?.settle(saved);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
     },
     answer: async (saved: boolean) => {
       await act(async () => {
@@ -50,22 +71,6 @@ function open(start: readonly DocumentBlock[]) {
       });
     },
   };
-}
-
-function field(index = 0): HTMLElement {
-  const found = screen.getAllByRole("textbox")[index];
-  if (found === undefined) {
-    throw new Error(`There is no field ${String(index)}`);
-  }
-  return found;
-}
-
-/** Types into a field and leaves the caret at the end, before the save timer runs. */
-function type(box: HTMLElement, words: string): void {
-  box.focus();
-  box.textContent = words;
-  window.getSelection()?.collapse(box.firstChild, words.length);
-  fireEvent.input(box);
 }
 
 const setText = (id: string, words: string): AppOp => ({
@@ -77,119 +82,132 @@ const setText = (id: string, words: string): AppOp => ({
 describe("typing in a document while the server answers", () => {
   it("keeps a title typed before the heading's own save returns, and its undo", async () => {
     const { saves, serve, answer } = open([text("b1", "")]);
-    type(field(), "# ");
-    const heading = field();
-    type(heading, "March review");
+    caretIn("b1");
+    type("# March review");
     // Core writes a changed block's fields in its own order.
-    serve([{ id: "b1", type: "heading", text: "", level: 1 }]);
+    await serve([{ id: "b1", type: "heading", text: "", level: 1 }]);
     await answer(true);
-    expect(field()).toBe(heading);
-    expect(heading.textContent).toBe("March review");
-    fireEvent.blur(heading);
+    expect(lines()).toEqual(["heading: March review"]);
+    leave();
     expect(saves.at(-1)?.ops).toEqual([setText("b1", "March review")]);
 
-    serve([{ id: "b1", type: "heading", text: "March review", level: 1 }]);
+    await serve([{ id: "b1", type: "heading", text: "March review", level: 1 }]);
     await answer(true);
-    fireEvent.keyDown(field(), { key: "z", metaKey: true });
-    fireEvent.keyDown(field(), { key: "z", metaKey: true });
-    expect(field().tagName).toBe("DIV");
+    press("z", { ctrlKey: true });
+    press("z", { ctrlKey: true });
+    expect(lines()[0]).toStartWith("text:");
   });
 
-  it("keeps the field, focus, and caret when someone changes another block", () => {
+  it("keeps the caret and what is typed when someone changes other blocks", async () => {
     const { saves, serve } = open([text("b1", "Mine"), text("b2", "Theirs")]);
-    const box = field();
-    type(box, "Mine, longer");
-    serve([text("b1", "Mine"), text("b2", "Theirs, changed"), text("b3", "Added")]);
-    expect(screen.getAllByRole("textbox").map((el) => el.textContent)).toEqual([
-      "Mine, longer",
-      "Theirs, changed",
-      "Added",
-    ]);
-    expect(document.activeElement).toBe(box);
-    expect(window.getSelection()?.anchorNode).toBe(box.firstChild);
-    expect(window.getSelection()?.anchorOffset).toBe("Mine, longer".length);
-    fireEvent.blur(box);
+    caretIn("b1");
+    type(", longer");
+    const drawn = block("b1");
+    await serve([text("b0", "New"), text("b1", "Mine"), text("b2", "Theirs, changed")]);
+    expect(lines()).toEqual(["text: New", "text: Mine, longer", "text: Theirs, changed"]);
+    expect(block("b1")).toBe(drawn);
+    expect(caret()).toEqual(["b1", "Mine, longer".length]);
+    leave();
     expect(saves.map((save) => save.ops)).toEqual([[setText("b1", "Mine, longer")]]);
+  });
+
+  it("has nothing to undo once someone's change is shown", async () => {
+    const { serve } = open([text("b1", "Mine"), text("b2", "Theirs")]);
+    caretIn("b1");
+    type(", longer");
+    await serve([text("b1", "Mine"), text("b2", "Theirs, changed"), text("b3", "Added")]);
+    press("z", { ctrlKey: true });
+    expect(lines()).toEqual(["text: Mine, longer", "text: Theirs, changed", "text: Added"]);
   });
 
   it("lets typing win over someone's change to the same block, and shows it otherwise", async () => {
     const { saves, serve, answer } = open([text("b1", "Start")]);
-    const box = field();
-    type(box, "My words");
-    serve([text("b1", "Their words")]);
-    expect(field()).toBe(box);
-    expect(box.textContent).toBe("My words");
-    fireEvent.blur(box);
-    expect(saves.map((save) => save.ops)).toEqual([[setText("b1", "My words")]]);
-    serve([text("b1", "My words")]);
+    caretIn("b1");
+    type(" mine");
+    await serve([text("b1", "Their words")]);
+    expect(lines()).toEqual(["text: Start mine"]);
+    leave();
+    expect(saves.map((save) => save.ops)).toEqual([[setText("b1", "Start mine")]]);
+    await serve([text("b1", "Start mine")]);
     await answer(true);
-    expect(field().textContent).toBe("My words");
+    expect(lines()).toEqual(["text: Start mine"]);
 
-    serve([text("b1", "Their later words")]);
-    expect(field().textContent).toBe("Their later words");
-    fireEvent.blur(field());
+    await serve([text("b1", "Their later words")]);
+    expect(lines()).toEqual(["text: Their later words"]);
+    leave();
     expect(saves).toHaveLength(1);
   });
 
   it("keeps typing when someone turns its block into a heading", async () => {
     const { saves, serve } = open([text("b1", "Start")]);
-    type(field(), "My words");
-    serve([{ id: "b1", type: "heading", level: 2, text: "Start" }]);
-    await act(async () => Promise.resolve());
-    expect(saves.map((save) => save.ops)).toEqual([[setText("b1", "My words")]]);
-    expect(field().tagName).toBe("H2");
-    expect(field().textContent).toBe("My words");
+    caretIn("b1");
+    type(" mine");
+    await serve([{ id: "b1", type: "heading", level: 2, text: "Start" }]);
+    expect(lines()).toEqual(["heading: Start mine"]);
+    leave();
+    expect(saves.map((save) => save.ops)).toEqual([[setText("b1", "Start mine")]]);
   });
 
   it("keeps the words and the caret when their save fails, and saves them with the next", async () => {
     const { saves, answer } = open([text("b1", "Saved")]);
-    const box = field();
-    type(box, "Saved and more");
-    fireEvent.input(box);
+    caretIn("b1");
+    type(" and more");
     await act(async () => new Promise((resolve) => setTimeout(resolve, 700)));
     expect(saves).toHaveLength(1);
     await answer(false);
-    expect(field()).toBe(box);
-    expect(document.activeElement).toBe(box);
-    expect(box.textContent).toBe("Saved and more");
-    type(box, "Saved and more still");
-    fireEvent.blur(box);
+    expect(lines()).toEqual(["text: Saved and more"]);
+    expect(caret()).toEqual(["b1", "Saved and more".length]);
+    type(" still");
+    leave();
     expect(saves.at(-1)?.ops).toEqual([setText("b1", "Saved and more still")]);
   });
 
   it("keeps a new block and what is typed in it when adding it fails", async () => {
     const { answer } = open([text("b1", "Saved")]);
-    fireEvent.keyDown(field(), { key: "Enter" });
-    type(field(1), "Second paragraph");
+    caretIn("b1");
+    press("Enter");
+    type("Second paragraph");
     await answer(false);
-    expect(field(1).textContent).toBe("Second paragraph");
+    expect(lines()).toEqual(["text: Saved", "text: Second paragraph"]);
   });
 
   it("puts a block back when changing its type is refused, even at once", async () => {
-    const { saves, answer } = open([text("b1", "")]);
-    await act(async () => {
-      type(field(), "# ");
-      saves[0]?.settle(false);
-      await Promise.resolve();
-    });
-    expect(field().tagName).toBe("DIV");
-    type(field(), "# ");
-    expect(field().tagName).toBe("H1");
+    const { answer } = open([text("b1", "")]);
+    caretIn("b1");
+    type("# ");
+    expect(lines()).toEqual(["heading:"]);
     await answer(false);
-    expect(field().tagName).toBe("DIV");
+    expect(lines()).toEqual(["text:"]);
+    type("# ");
+    expect(lines()).toEqual(["heading:"]);
+    await answer(false);
+    expect(lines()).toEqual(["text:"]);
+  });
+
+  it("puts a removed block back when the server refuses to remove it", async () => {
+    const { saves, answer } = open([text("b1", "One"), { id: "b2", type: "divider" }]);
+    caretIn("b1");
+    press("Enter");
+    await answer(true);
+    act(() => {
+      page().commands.clearContent(true);
+    });
+    expect(saves.at(-1)?.ops.some(({ op }) => op === "document.block.remove")).toBe(true);
+    await answer(false);
+    expect(lines()).toEqual(["text: One", "divider:"]);
   });
 
   it("keeps words typed after an edit the server refuses, and saves them", async () => {
     const { saves, answer } = open([text("b1", "Saved")]);
-    const box = field();
-    type(box, "Refused");
-    fireEvent.blur(box);
-    type(box, "Refused, then more");
+    caretIn("b1");
+    type(", refused");
+    leave();
+    caretIn("b1");
+    type(", then more");
     await answer(false);
-    expect(field()).toBe(box);
-    expect(box.textContent).toBe("Refused, then more");
-    fireEvent.blur(box);
-    expect(saves.at(-1)?.ops).toEqual([setText("b1", "Refused, then more")]);
+    expect(lines()).toEqual(["text: Saved, refused, then more"]);
+    leave();
+    expect(saves.at(-1)?.ops).toEqual([setText("b1", "Saved, refused, then more")]);
   });
 
   it("draws arithmetic as typed, and still draws bold and italic", () => {
@@ -198,25 +216,208 @@ describe("typing in a document while the server answers", () => {
       text("b2", "* 3 *"),
       text("b3", "**a b** *c*"),
     ]);
-    expect(field(0).innerHTML).toBe("2 * 3 * 4 ** 5 ** 6");
-    expect(field(1).innerHTML).toBe("* 3 *");
-    expect(field(2).innerHTML).toBe("<strong>a b</strong> <em>c</em>");
-    [0, 1, 2].forEach((index) => fireEvent.blur(field(index)));
+    expect(block("b1").firstElementChild?.innerHTML).toBe("2 * 3 * 4 ** 5 ** 6");
+    expect(block("b2").firstElementChild?.innerHTML).toBe("* 3 *");
+    expect(block("b3").firstElementChild?.innerHTML).toBe("<strong>a b</strong> <em>c</em>");
+    caretIn("b1");
+    leave();
     expect(saves).toEqual([]);
   });
 
   it("keeps the space at the edge of a selection outside its bold", () => {
     const { saves } = open([text("b1", "one two")]);
-    const box = field();
-    box.focus();
-    const words = box.firstChild;
-    if (words === null) {
-      throw new Error("The field is empty");
-    }
-    window.getSelection()?.setBaseAndExtent(words, 0, words, 4);
-    fireEvent.keyDown(box, { key: "b", ctrlKey: true, metaKey: true });
-    expect(saves[0]?.ops).toEqual([
-      { op: "document.block.update", id: "b1", set: { text: "**one** two" } },
+    caretIn("b1");
+    act(() => {
+      page().commands.setTextSelection({ from: 1, to: 5 });
+    });
+    press("b", { ctrlKey: true });
+    leave();
+    expect(saves[0]?.ops).toEqual([setText("b1", "**one** two")]);
+  });
+
+  it("puts a joined block back once when the server refuses the join", async () => {
+    const { answer } = open([text("a", "One"), text("b", "Two")]);
+    caretIn("b", 0);
+    press("Backspace");
+    act(() => {
+      page().commands.joinBackward();
+    });
+    expect(lines()).toEqual(["text: OneTwo"]);
+    await answer(false);
+    expect(lines()).toEqual(["text: One", "text: Two"]);
+  });
+
+  it("keeps both blocks when two people add one at once", async () => {
+    const { serve, saves } = open([text("a", "One")]);
+    caretIn("a");
+    press("Enter");
+    type("Mine");
+    const [op] = saves[0]?.ops ?? [];
+    const id = op?.op === "document.block.add" ? op.block.id : "";
+    expect(id).not.toBe("b2");
+    await act(async () => {
+      saves[0]?.settle(true);
+      await Promise.resolve();
+    });
+    await serve([text("a", "One"), text(id, ""), text("b2", "Theirs")]);
+    expect(lines()).toEqual(["text: One", "text: Mine", "text: Theirs"]);
+  });
+
+  it("saves the other words when the server refuses one block's", async () => {
+    const { saves, settle } = open([text("a", "One"), text("b", "Two")]);
+    caretIn("a");
+    type("!");
+    caretIn("b");
+    type("?");
+    leave();
+    expect(saves[0]?.ops).toHaveLength(2);
+    await settle(0, false);
+    await settle(1, false);
+    await settle(2, true);
+    expect(saves.slice(1).map((save) => save.ops)).toEqual([
+      [setText("a", "One!")],
+      [setText("b", "Two?")],
     ]);
+    expect(saves).toHaveLength(3);
+    expect(lines()).toEqual(["text: One!", "text: Two?"]);
+  });
+
+  it("never sends older words after newer ones when a save is refused", async () => {
+    const { saves, settle, serve } = open([text("a", "One"), text("b", "Two")]);
+    caretIn("a");
+    type("!");
+    caretIn("b");
+    type("?");
+    leave();
+    caretIn("b");
+    type(" and more");
+    leave();
+    await settle(0, false);
+    await settle(1, true);
+    await serve([text("a", "One!"), text("b", "Two")]);
+    await settle(2, true);
+    await serve([text("a", "One!"), text("b", "Two? and more")]);
+    expect(saves.slice(1).map((save) => save.ops)).toEqual([
+      [setText("a", "One!")],
+      [setText("b", "Two? and more")],
+    ]);
+    expect(lines()).toEqual(["text: One!", "text: Two? and more"]);
+  });
+
+  it("keeps words typed just before a removal the server refuses", async () => {
+    const { saves, settle } = open([text("a", "One"), { id: "d", type: "divider" }]);
+    caretIn("a");
+    type(" typed");
+    act(() => {
+      page().view.dispatch(removeBlock(page().state, "d"));
+    });
+    await settle(0, false);
+    expect(lines()).toEqual(["text: One typed", "divider:"]);
+    expect(saves.at(-1)?.ops).toEqual([setText("a", "One typed")]);
+  });
+
+  it("keeps words typed while a removal waits for another save", async () => {
+    const { saves, settle, serve } = open([text("a", "One"), text("b", "Two"), text("c", "Three")]);
+    caretIn("a");
+    type("!");
+    leave();
+    act(() => {
+      page().view.dispatch(removeBlock(page().state, "c"));
+    });
+    caretIn("b");
+    type(" typed");
+    await serve([text("a", "One!"), text("b", "Two"), text("c", "Three")]);
+    await settle(0, true);
+    await settle(1, false);
+    expect(lines()).toEqual(["text: One!", "text: Two typed", "text: Three"]);
+    expect(saves.at(-1)?.ops).toEqual([setText("b", "Two typed")]);
+  });
+
+  it("keeps the server's words when it refuses a split and then a join", async () => {
+    const { saves, settle } = open([text("b", "B words"), text("c", "C")]);
+    caretIn("b", 2);
+    press("Enter");
+    caretIn("c", 0);
+    press("Backspace");
+    expect(saves).toHaveLength(1);
+    await settle(0, false);
+    await settle(1, false);
+    expect(lines().join(" ")).toContain("words");
+    expect(lines().at(-1)).toBe("text: C");
+  });
+
+  it("keeps only the new words of a refused join", async () => {
+    const { saves, settle } = open([text("b", "B"), text("c", "C")]);
+    caretIn("c", 0);
+    press("Backspace");
+    caretIn("b");
+    type(" more");
+    await settle(0, false);
+    expect(lines()).toEqual(["text: B more", "text: C"]);
+    expect(saves.at(-1)?.ops).toEqual([setText("b", "B more")]);
+  });
+
+  it("keeps unsaved words and paragraphs when every save is refused", async () => {
+    const { saves, settle } = open([text("a", "One"), { id: "d", type: "divider" }]);
+    caretIn("a");
+    type(" typed");
+    press("Enter");
+    type("New");
+    act(() => {
+      page().view.dispatch(removeBlock(page().state, "d"));
+    });
+    for (let index = 0; index < saves.length; index += 1) {
+      await settle(index, false);
+    }
+    expect(lines()).toEqual(["text: One typed", "text: New", "divider:"]);
+  });
+
+  it("never cuts words from the server when it refuses the block a split made", async () => {
+    const { saves, settle } = open([text("a", "One Two")]);
+    caretIn("a", 4);
+    press("Enter");
+    await settle(0, false);
+    expect(saves).toHaveLength(1);
+    expect(lines()).toEqual(["text: One", "text: Two"]);
+  });
+
+  it("adds no block past the most a page may have", () => {
+    const full = Array.from({ length: 200 }, (_, index) => text(`t${String(index)}`, "x"));
+    const { saves } = open(full);
+    caretIn("t0");
+    press("Enter");
+    expect(lines()).toHaveLength(200);
+    expect(saves).toEqual([]);
+  });
+
+  it("offers no undo for a chart that someone else removed", async () => {
+    const chart: DocumentBlock = {
+      id: "c",
+      type: "component",
+      component: { id: "kpi", type: "kpi", dataset: "totals", field: "sales.net_revenue" },
+    };
+    const { serve } = open([text("a", "One"), chart]);
+    await serve([text("a", "One")]);
+    expect(lines()).toEqual(["text: One"]);
+    expect(screen.queryByText("Component removed")).toBeNull();
+  });
+
+  it("never undoes someone's later change to a block that was moved", async () => {
+    const { serve, answer } = open([text("a", "One"), text("b", "Two")]);
+    act(() => {
+      page().view.dispatch(moveBlock(page().state, "a", 1));
+    });
+    await serve([text("b", "Two"), text("a", "One, by them")]);
+    await answer(true);
+    press("z", { ctrlKey: true });
+    expect(lines()).toEqual(["text: Two", "text: One, by them"]);
+  });
+
+  it("saves words typed just before the page closes", () => {
+    const { saves, close } = open([text("a", "One")]);
+    caretIn("a");
+    type(" more");
+    close();
+    expect(saves.map((save) => save.ops)).toEqual([[setText("a", "One more")]]);
   });
 });

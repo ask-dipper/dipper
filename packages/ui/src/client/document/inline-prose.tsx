@@ -1,11 +1,10 @@
-// Renders inline prose (bold, italic, code, and live {{metric:dataset:measure}} tokens) for both
-// Notebook editable mounts and Reader/Present views.
-import { pathOf, type DatasetResult } from "@dipper/core/browser";
+// Inline prose (bold, italic, code, and live {{metric:dataset:measure}} tokens) in Reader and
+// Present, and the summary of a live metric that Notebook shares.
+import { pathOf } from "@dipper/core/browser";
 import { Fragment, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import { MarkdownText } from "../components/markdown.tsx";
 import { TagCard, useMetrics } from "../components/metric-card.tsx";
-import type { Load } from "../data/load.ts";
 import { Link } from "../navigation/location.tsx";
 import { usePage } from "../page.ts";
 import {
@@ -14,28 +13,6 @@ import {
   type InlineMetricRef,
   type ResolvedInlineMetric,
 } from "./inline-metrics.ts";
-
-// As in markdown-shortcuts.ts, a bold or italic span has no space just inside its asterisks, so
-// "2 * 3 * 4" stays as typed.
-const INLINE_MARKS = /(\*\*[^*\s](?:[^*]*[^*\s])?\*\*|\*[^*\s](?:[^*]*[^*\s])?\*|`[^`]+`)/;
-
-function renderFormattedText(text: string, prefix: string): ReactNode[] {
-  return text.split(INLINE_MARKS).map((part, index) => {
-    // Splitting on the one group puts the marked spans at the odd places.
-    if (index % 2 === 0) {
-      return part;
-    }
-    const key = `${prefix}-${String(index)}`;
-    if (part.startsWith("**")) {
-      return <strong key={key}>{part.slice(2, -2)}</strong>;
-    }
-    return part.startsWith("*") ? (
-      <em key={key}>{part.slice(1, -1)}</em>
-    ) : (
-      <code key={key}>{part.slice(1, -1)}</code>
-    );
-  });
-}
 
 /** Shared summary body for live metric cards in both Reader hover cards and Notebook chip menus. */
 export function LiveMetricSummary({
@@ -131,52 +108,6 @@ function renderReaderText(text: string, key: string): ReactNode {
   );
 }
 
-/** Splits stored inline Markdown and live metric tokens into React nodes. */
-export function renderInlineProse(
-  text: string,
-  datasets: ReadonlyMap<string, Load<DatasetResult>>,
-  editable: boolean,
-): ReactNode[] {
-  const nodes: ReactNode[] = [];
-  for (const [partIndex, part] of splitInlineMetricParts(text).entries()) {
-    if (part.kind === "text") {
-      if (editable) {
-        nodes.push(...renderFormattedText(part.value, String(partIndex)));
-      } else {
-        nodes.push(renderReaderText(part.value, `md-${String(partIndex)}`));
-      }
-      continue;
-    }
-    const resolved = resolveInlineMetric(part.ref, datasets);
-    if (editable) {
-      nodes.push(
-        <span
-          key={`metric-${String(partIndex)}`}
-          contentEditable={false}
-          role="button"
-          tabIndex={0}
-          aria-label={`${resolved.text}, live metric: ${resolved.label}`}
-          data-metric={part.ref.token}
-          data-state={resolved.state}
-          title={resolved.title}
-          className="doc-metric-chip"
-        >
-          {resolved.text}
-        </span>,
-      );
-    } else {
-      nodes.push(
-        <ReaderMetricChip
-          key={`metric-${String(partIndex)}`}
-          metricRef={part.ref}
-          resolved={resolved}
-        />,
-      );
-    }
-  }
-  return nodes;
-}
-
 /** Renders prose in Reader/Present modes with live inline metrics when tokens are present. */
 export function InlineProse({ text }: { readonly text: string }): ReactNode {
   const { datasets } = usePage();
@@ -185,7 +116,17 @@ export function InlineProse({ text }: { readonly text: string }): ReactNode {
   }
   return (
     <div className="doc-prose-inline [&_a]:underline [&_a]:decoration-line-strong [&_a]:underline-offset-2 hover:[&_a]:decoration-current">
-      {renderInlineProse(text, datasets, false)}
+      {splitInlineMetricParts(text).map((part, index): ReactNode =>
+        part.kind === "text" ? (
+          renderReaderText(part.value, `md-${String(index)}`)
+        ) : (
+          <ReaderMetricChip
+            key={`metric-${String(index)}`}
+            metricRef={part.ref}
+            resolved={resolveInlineMetric(part.ref, datasets)}
+          />
+        ),
+      )}
     </div>
   );
 }
