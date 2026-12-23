@@ -45,6 +45,7 @@ const SAVED_ROWS = 500;
 // Query previews may already have validated and discarded the rows past the display cap.
 const queryRows = Compile(QueryResult);
 const isQuery = (value: unknown): value is QueryResult => queryRows.Check(value);
+
 /** The command whose result the chat draws as a card, by the result's shape: a metric's or segment's numbers, or a cube's. */
 const PREVIEW = "draft.preview";
 
