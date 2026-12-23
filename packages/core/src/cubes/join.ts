@@ -189,7 +189,7 @@ function typesOfSides(
     const hand = from.table === undefined ? names.cube : names.to;
     throw new CommandError(
       "conflict",
-      `The ${hand} cube reads SQL of its own, not a table, so Dipper can't check that the joined columns have the same warehouse type. Join it on one column, or write the join in the client repo.`,
+      `The ${hand} cube reads SQL of its own, not a table, so Dipper can't check that the joined columns have the same warehouse type. Join it on one column, or write the join with cube.edit.`,
     );
   }
   return { from: from.table, to: to.table, pairs };

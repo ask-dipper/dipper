@@ -107,7 +107,7 @@ export const skillRemove = defineCommand({
           throw BUILT_IN_NAMES.includes(skill)
             ? new CommandError(
                 "invalid_input",
-                `${skill} is built into Dipper, so it can't be removed. To stop offering it, add it to skills.off in dipper.config.yaml.`,
+                `${skill} is built into Dipper, so it can't be removed. skill.switch stops offering it.`,
               )
             : new CommandError("not_found", `There is no skill named ${skill}.`);
         }

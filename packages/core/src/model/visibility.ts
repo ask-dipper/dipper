@@ -103,7 +103,7 @@ function refuseUnread(
   if (inherited !== undefined) {
     throw new CommandError(
       "invalid_file",
-      `The ${inherited.name} cube extends another cube, so Dipper can't tell who sees what it reads. Add the metric in the model by hand.`,
+      `The ${inherited.name} cube extends another cube, so Dipper can't tell who sees what it reads. Add the metric with cube.edit, which changes the file itself.`,
     );
   }
   const personal = named
@@ -130,7 +130,7 @@ function groupsIn(cube: ModelCube): string[] | undefined {
     if (entry.group === undefined) {
       throw new CommandError(
         "invalid_file",
-        `The ${cube.name} cube's access policy has a line with no group, so Dipper can't tell who would see a new metric. Add the metric in the model by hand.`,
+        `The ${cube.name} cube's access policy has a line with no group, so Dipper can't tell who would see a new metric. Add the metric with cube.edit, which changes the file itself.`,
       );
     }
     return entry.group;

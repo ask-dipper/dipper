@@ -135,7 +135,7 @@ async function placeOf(
   if (found === undefined) {
     throw new CommandError(
       "invalid_file",
-      `No file in the Cube model writes ${name} as a metric of its own cube, so Dipper can't edit it. Edit it in the model by hand.`,
+      `No file in the Cube model writes ${name} as a metric of its own cube, so Dipper can't edit its wording alone. Where another cube's file writes it, change it there with cube.edit.`,
     );
   }
   return { file: found.file, ref };

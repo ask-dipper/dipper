@@ -80,7 +80,7 @@ export const CubeChange = Type.Object(
     ),
     lookups: Type.Optional(
       lookupsInput(
-        " In full: they replace the cube's lookups. None takes them off, and the cube reads its mart's table alone again. A lookup column a dimension, metric, or segment reads can't be taken away. Only for a cube on a dbt mart by its table, or one Dipper wrote with lookups: SQL written by hand joins its lookups itself, in the client repo.",
+        " In full: they replace the cube's lookups. None takes them off, and the cube reads its mart's table alone again. A lookup column a dimension, metric, or segment reads can't be taken away. Only for a cube on a dbt mart by its table, or one Dipper wrote with lookups: SQL written by hand joins its lookups itself, and cube.edit changes it.",
       ),
     ),
   },

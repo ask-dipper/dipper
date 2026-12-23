@@ -26,7 +26,7 @@ function mustBeFree(cube: ModelCube, member: ModelMember): void {
   if (member.primary_key === true) {
     throw new CommandError(
       "conflict",
-      `${cube.name}.${member.name} is the cube's key, so it is changed in the client repo.`,
+      `${cube.name}.${member.name} is the cube's key, so it is changed with cube.edit, which changes the file itself.`,
     );
   }
 }

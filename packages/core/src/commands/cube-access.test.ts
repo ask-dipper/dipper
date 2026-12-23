@@ -164,7 +164,7 @@ describe("cube.access.draft", () => {
       who,
     );
     expect(text(drafted)).toBe(
-      "The orders cube extends another cube or has an access policy line with no group, so Dipper can't tell who sees it now. Change who sees it in the client repo.",
+      "The orders cube extends another cube or has an access policy line with no group, so Dipper can't tell who sees it now. Change who sees it with cube.edit, which changes the file itself.",
     );
   });
 });

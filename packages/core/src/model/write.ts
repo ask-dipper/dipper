@@ -214,7 +214,7 @@ export function policySplice(text: string, cube: YAMLMap, policy: readonly Polic
   }
   if (!isSeq(existing) || existing.flow === true || !isPlain(existing)) {
     throw unreadable(
-      "has an access policy with more than groups and member_level, which Dipper can't rewrite. Add the metric in the model by hand",
+      "has an access policy with more than groups and member_level, which Dipper can't rewrite. Add the metric with cube.edit, which changes the file itself",
     );
   }
   const at = startOf(existing);
