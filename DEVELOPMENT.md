@@ -74,10 +74,10 @@ image. Rebuild that image after changing its Rust sources.
 
 Run `pnpm demo` for the interactive demo, or `pnpm demo --chat` to use a real model too.
 For invited guests, see the [hosted demo handoff](docs/hosted-demo.md). Do not expose the local demo.
-The demo adds a shared spreadsheet and 30 Context notes to local Acme, not to client stacks.
-Run it again to add missing examples without resetting the plan or renewing expired notes.
-Archived dashboards are skipped. Use `pnpm demo --reset` only to replace Acme’s local repo and
-discard the Promotion plan draft. It keeps the Context library and other drafts.
+The demo adds a shared spreadsheet to local Acme, not to client stacks.
+Run it again to finish a plan that is missing without resetting one that is ready.
+Use `pnpm demo --reset` only to replace Acme’s local repo and
+discard the Promotion plan draft. It keeps other drafts.
 
 1. As **Maya**, open **Weekly sales**. Select **web** and the last complete week. In **Context**,
    search for **Before a web promotion** to see what to check before using that week as a baseline.
