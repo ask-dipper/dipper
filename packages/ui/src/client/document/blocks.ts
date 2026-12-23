@@ -4,7 +4,6 @@ import type { Component, DocumentBlock, DocumentHeadingLevel } from "@dipper/cor
 
 /** A logical section of a document: an optional heading and the blocks beneath it. */
 export interface DocumentSection {
-  readonly id: string;
   readonly title: string;
   readonly blocks: readonly DocumentBlock[];
 }
@@ -25,6 +24,12 @@ export function isEditableTextBlock(
     block.type === "bullet" ||
     block.type === "numbered"
   );
+}
+
+/** Whether the document is one empty paragraph, as a new one is. */
+export function isSingleBlankText(blocks: readonly DocumentBlock[]): boolean {
+  const first = blocks[0];
+  return blocks.length === 1 && first?.type === "text" && first.text === "";
 }
 
 /** 1-based ordinal for a `numbered` block by counting consecutive preceding numbered blocks. */
@@ -98,18 +103,13 @@ export function nextBlockId(blocks: readonly DocumentBlock[]): string {
   return `b${String(n)}`;
 }
 
-/** Generates a unique Name-compliant component id when duplicating a component block. */
-function nextComponentId(base: string, blocks: readonly DocumentBlock[]): string {
-  const used = new Set(
-    blocks.flatMap((block) => (block.type === "component" ? [block.component.id] : [])),
-  );
-  let n = 2;
-  let candidate = `${base}_${String(n)}`;
-  while (used.has(candidate)) {
-    n += 1;
-    candidate = `${base}_${String(n)}`;
+/** `base`, or `base` with the first number after it (`base_2`, `base_3`, ...) that nothing has taken. */
+export function freeName(base: string, taken: ReadonlySet<string>): string {
+  let name = base;
+  for (let n = 2; taken.has(name); n += 1) {
+    name = `${base}_${String(n)}`;
   }
-  return candidate;
+  return name;
 }
 
 /** Creates an independent copy of a block with fresh unique IDs. */
@@ -119,11 +119,13 @@ export function duplicateBlock(
 ): DocumentBlock {
   const id = nextBlockId(blocks);
   if (block.type === "component") {
-    const componentId = nextComponentId(block.component.id, blocks);
+    const taken = new Set(
+      blocks.flatMap((item) => (item.type === "component" ? [item.component.id] : [])),
+    );
     return {
       ...block,
       id,
-      component: { ...block.component, id: componentId },
+      component: { ...block.component, id: freeName(block.component.id, taken) },
     };
   }
   return { ...block, id };
@@ -145,21 +147,17 @@ export function sectionsOf(
   blocks: readonly DocumentBlock[],
   fallbackTitle: string,
 ): DocumentSection[] {
-  const sections: { id: string; title: string; blocks: DocumentBlock[] }[] = [];
-  let current: { id: string; title: string; blocks: DocumentBlock[] } | undefined;
+  const sections: { title: string; blocks: DocumentBlock[] }[] = [];
+  let current: { title: string; blocks: DocumentBlock[] } | undefined;
 
   for (const block of blocks) {
     if (block.type === "heading" && (block.level ?? 2) <= 2) {
-      current = {
-        id: block.id,
-        title: block.text.trim() || "Untitled section",
-        blocks: [block],
-      };
+      current = { title: block.text.trim() || "Untitled section", blocks: [block] };
       sections.push(current);
       continue;
     }
     if (current === undefined) {
-      current = { id: block.id, title: fallbackTitle || "Overview", blocks: [] };
+      current = { title: fallbackTitle || "Overview", blocks: [] };
       sections.push(current);
     }
     current.blocks.push(block);

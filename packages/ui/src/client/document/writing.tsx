@@ -1,7 +1,14 @@
 // Inline writing surface for document text, headings, lists, and component commentary. The browser
 // owns the caret while typing; bold, italic, code, and live metric chips serialize back cleanly.
-import type { AppOp, DatasetResult, DocumentHeadingLevel, Metric } from "@dipper/core/browser";
-import { BoldIcon, CodeIcon, ItalicIcon } from "lucide-react";
+import {
+  parseMetricToken,
+  type AppOp,
+  type DatasetResult,
+  type DocumentHeadingLevel,
+  type InlineMetricRef,
+  type Metric,
+} from "@dipper/core/browser";
+import { BoldIcon, CodeIcon, ItalicIcon, type LucideIcon } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -13,17 +20,22 @@ import {
 import type { Load } from "../data/load.ts";
 import { usePage } from "../page.ts";
 import { historyShortcut } from "./block-history.ts";
-import { isAllSelectedInBlock, moveVerticalBlock, selectAllInBlock } from "./block-nav.ts";
 import {
-  parseMetricToken,
+  isAllSelectedInBlock,
+  moveVerticalBlock,
+  rangeAfterNode,
+  selectAllInBlock,
+  selectRange,
+} from "./block-nav.ts";
+import {
   planInlineMetric,
   resolveInlineMetric,
-  type InlineMetricRef,
   type ResolvedInlineMetric,
 } from "./inline-metrics.ts";
 import { renderInlineProse } from "./inline-prose.tsx";
 import {
   applyInlineShortcutInDom,
+  markAround,
   matchBlockShortcut,
   skipZeroWidthOnBackspace,
   type BlockTransform,
@@ -136,17 +148,10 @@ function textBeforeCaret(
   return { range, before: beforeRange.toString().replaceAll("\u200b", "") };
 }
 
-function canTriggerInlineCommand(root: HTMLElement): boolean {
+/** The caret, where `/` or `@` starts a command: at the start, or after a space or `(`. */
+function commandCaret(root: HTMLElement): Range | undefined {
   const caret = textBeforeCaret(root);
-  return caret !== undefined && (caret.before === "" || /[\s(]$/.test(caret.before));
-}
-
-function caretAnchorForAt(root: HTMLElement): MetricPickerAnchor | undefined {
-  const caret = textBeforeCaret(root);
-  if (caret === undefined || (caret.before !== "" && !/[\s(]$/.test(caret.before))) {
-    return undefined;
-  }
-  return { range: caret.range.cloneRange(), pos: popoverPosForRange(root, caret.range) };
+  return caret !== undefined && /(?:^|[\s(])$/.test(caret.before) ? caret.range : undefined;
 }
 
 function restoreCaret(root: HTMLElement | null, range: Range): void {
@@ -157,9 +162,7 @@ function restoreCaret(root: HTMLElement | null, range: Range): void {
   if (!range.startContainer.isConnected) {
     return;
   }
-  const selection = window.getSelection();
-  selection?.removeAllRanges();
-  selection?.addRange(range);
+  selectRange(range);
 }
 
 function applyChipAttributes(
@@ -186,10 +189,7 @@ function replaceOrInsertMetricChip(
 ): string {
   if (anchor.chip !== undefined && anchor.chip.isConnected) {
     applyChipAttributes(anchor.chip, token, resolved);
-    const after = document.createRange();
-    after.setStartAfter(anchor.chip);
-    after.collapse(true);
-    restoreCaret(root, after);
+    restoreCaret(root, rangeAfterNode(anchor.chip));
     return serializeWriting(root);
   }
   const chip = document.createElement("span");
@@ -204,11 +204,7 @@ function replaceOrInsertMetricChip(
   target.deleteContents();
   target.insertNode(spacer);
   target.insertNode(chip);
-
-  const after = document.createRange();
-  after.setStartAfter(spacer);
-  after.collapse(true);
-  restoreCaret(root, after);
+  restoreCaret(root, rangeAfterNode(spacer));
   return serializeWriting(root);
 }
 
@@ -242,15 +238,6 @@ function clickedMetricChip(root: HTMLElement, target: EventTarget | null): Inspe
   return { chip, ref, pos: popoverPosForRect(root, chip.getBoundingClientRect(), 280) };
 }
 
-function rangeAfterNode(node: Node): Range {
-  const range = document.createRange();
-  if (node.isConnected) {
-    range.setStartAfter(node);
-    range.collapse(true);
-  }
-  return range;
-}
-
 function selectionToolbarPos(root: HTMLElement): { top: number; left: number } | null {
   const selection = window.getSelection();
   if (selection === null || selection.rangeCount === 0 || selection.isCollapsed) {
@@ -271,29 +258,7 @@ function selectionToolbarPos(root: HTMLElement): { top: number; left: number } |
   };
 }
 
-function matchesTag(node: Node, tag: InlineMarkTag): boolean {
-  const name = node.nodeName;
-  if (tag === "strong") {
-    return name === "STRONG" || name === "B";
-  }
-  if (tag === "em") {
-    return name === "EM" || name === "I";
-  }
-  return name === "CODE";
-}
-
-function findMarkAncestor(node: Node, root: HTMLElement, tag: InlineMarkTag): HTMLElement | null {
-  let current: Node | null = node;
-  while (current !== null && current !== root) {
-    if (current instanceof HTMLElement && matchesTag(current, tag)) {
-      return current;
-    }
-    current = current.parentNode;
-  }
-  return null;
-}
-
-function unwrapElement(el: HTMLElement, selection: Selection): void {
+function unwrapElement(el: Element): void {
   const parent = el.parentNode;
   if (parent === null) {
     return;
@@ -304,11 +269,7 @@ function unwrapElement(el: HTMLElement, selection: Selection): void {
   }
   el.remove();
   if (last !== null) {
-    const range = document.createRange();
-    range.setStartAfter(last);
-    range.collapse(true);
-    selection.removeAllRanges();
-    selection.addRange(range);
+    selectRange(rangeAfterNode(last));
   }
 }
 
@@ -327,33 +288,17 @@ function applyInlineMark(tag: InlineMarkTag, onCommit: (value: string) => void):
   if (!root.contains(range.commonAncestorContainer)) {
     return false;
   }
-  const existing = findMarkAncestor(range.commonAncestorContainer, root, tag);
-  if (existing !== null) {
-    unwrapElement(existing, selection);
-    onCommit(serializeWriting(root));
-    return true;
+  const existing = markAround(range.commonAncestorContainer, root, tag);
+  if (existing === null) {
+    const mark = document.createElement(tag);
+    mark.append(range.extractContents());
+    range.insertNode(mark);
+    selection.collapseToEnd();
+  } else {
+    unwrapElement(existing);
   }
-  const mark = document.createElement(tag);
-  mark.append(range.extractContents());
-  range.insertNode(mark);
-  selection.collapseToEnd();
   onCommit(serializeWriting(root));
   return true;
-}
-
-function isCaretAtStart(root: HTMLElement): boolean {
-  const selection = window.getSelection();
-  if (selection === null || selection.rangeCount === 0 || !selection.isCollapsed) {
-    return false;
-  }
-  const range = selection.getRangeAt(0);
-  if (!root.contains(range.startContainer)) {
-    return false;
-  }
-  const before = document.createRange();
-  before.selectNodeContents(root);
-  before.setEnd(range.startContainer, range.startOffset);
-  return before.toString().replaceAll("\u200b", "") === "";
 }
 
 function splitAtCaret(root: HTMLElement): { left: string; right: string } | undefined {
@@ -421,30 +366,35 @@ function useDebouncedCommit(text: string, onCommit: (value: string) => void) {
     }, SAVE_DELAY_MS);
   }
 
-  function markSaved(value: string): void {
+  function discard(): void {
     clearTimer();
     pending.current = undefined;
+  }
+
+  function markSaved(value: string): void {
+    discard();
     saved.current = value;
   }
 
   useEffect(
     () => () => {
-      clearTimer();
-      const next = pending.current;
-      pending.current = undefined;
-      if (next !== undefined && next !== saved.current) {
-        saved.current = next;
-        commitRef.current(next);
-      }
+      flush();
     },
     [],
   );
-  function discard(): void {
-    clearTimer();
-    pending.current = undefined;
-  }
   return { discard, flush, schedule, markSaved };
 }
+
+const MARKS: readonly {
+  readonly tag: InlineMarkTag;
+  readonly label: string;
+  readonly key: string;
+  readonly icon: LucideIcon;
+}[] = [
+  { tag: "strong", label: "Bold", key: "b", icon: BoldIcon },
+  { tag: "em", label: "Italic", key: "i", icon: ItalicIcon },
+  { tag: "code", label: "Code", key: "e", icon: CodeIcon },
+];
 
 function FormatToolbar({
   pos,
@@ -462,69 +412,45 @@ function FormatToolbar({
         event.preventDefault();
       }}
     >
-      <button
-        type="button"
-        aria-label="Bold"
-        title="Bold (⌘B)"
-        onClick={() => {
-          onMark("strong");
-        }}
-      >
-        <BoldIcon aria-hidden="true" className="size-4" />
-      </button>
-      <button
-        type="button"
-        aria-label="Italic"
-        title="Italic (⌘I)"
-        onClick={() => {
-          onMark("em");
-        }}
-      >
-        <ItalicIcon aria-hidden="true" className="size-4" />
-      </button>
-      <button
-        type="button"
-        aria-label="Code"
-        title="Code (⌘E)"
-        onClick={() => {
-          onMark("code");
-        }}
-      >
-        <CodeIcon aria-hidden="true" className="size-4" />
-      </button>
+      {MARKS.map(({ tag, label, key, icon: Icon }) => (
+        <button
+          key={tag}
+          type="button"
+          aria-label={label}
+          title={`${label} (⌘${key.toUpperCase()})`}
+          onClick={() => {
+            onMark(tag);
+          }}
+        >
+          <Icon aria-hidden="true" className="size-4" />
+        </button>
+      ))}
     </span>
   );
 }
 
 export interface WritingProps {
   readonly text: string;
-  readonly headingLevel?: DocumentHeadingLevel | undefined;
-  readonly placeholder?: string | undefined;
+  readonly headingLevel?: DocumentHeadingLevel;
+  readonly placeholder?: string;
   readonly label?: string;
-  readonly onCommit: (value: string) => void;
-  readonly onCommitMetric?: ((value: string, ops: readonly AppOp[]) => void) | undefined;
+  /** Saves the text, after any ops it needs first, such as the dataset of a new metric chip. */
+  readonly onCommit: (value: string, extraOps?: readonly AppOp[]) => void;
   readonly onSlash?: () => void;
   readonly onEnter?: (left: string, right: string) => void;
   readonly onRemoveEmpty?: () => void;
-  readonly onUnwrap?: ((text: string) => void) | undefined;
-  readonly onTransform?: ((transform: BlockTransform) => void) | undefined;
-  readonly onSelectAllBlocks?: (() => void) | undefined;
-  readonly onUndo?: ((dirtyText?: string) => boolean) | undefined;
-  readonly onRedo?: (() => boolean) | undefined;
+  readonly onUnwrap?: (text: string) => void;
+  readonly onTransform?: (transform: BlockTransform) => void;
+  readonly onSelectAllBlocks: () => void;
+  readonly onUndo: (dirtyText?: string) => boolean;
+  readonly onRedo: () => boolean;
 }
 
 function formatShortcutTag(event: KeyboardEvent<HTMLElement>): InlineMarkTag | undefined {
   if ((!event.metaKey && !event.ctrlKey) || event.altKey) {
     return undefined;
   }
-  const key = event.key.toLowerCase();
-  if (key === "b") {
-    return "strong";
-  }
-  if (key === "i") {
-    return "em";
-  }
-  return key === "e" ? "code" : undefined;
+  return MARKS.find((mark) => mark.key === event.key.toLowerCase())?.tag;
 }
 
 function handleEnterKey(
@@ -549,7 +475,7 @@ function handleBackspaceKey(
 ): void {
   const root = event.currentTarget;
   skipZeroWidthOnBackspace(root);
-  if (props.onUnwrap !== undefined && isCaretAtStart(root)) {
+  if (props.onUnwrap !== undefined && textBeforeCaret(root)?.before === "") {
     event.preventDefault();
     save.discard();
     props.onUnwrap(serializeWriting(root));
@@ -593,7 +519,7 @@ function handleSelectAll(
   }
   event.preventDefault();
   const root = event.currentTarget;
-  if (isAllSelectedInBlock(root) && onSelectAllBlocks !== undefined) {
+  if (isAllSelectedInBlock(root)) {
     save.flush(serializeWriting(root));
     window.getSelection()?.removeAllRanges();
     root.blur();
@@ -610,7 +536,7 @@ function handleHistoryKey(
   save: ReturnType<typeof useDebouncedCommit>,
 ): boolean {
   const action = historyShortcut(event);
-  if (action === "undo" && props.onUndo !== undefined) {
+  if (action === "undo") {
     event.preventDefault();
     event.stopPropagation();
     save.discard();
@@ -618,7 +544,7 @@ function handleHistoryKey(
     props.onUndo(current !== props.text ? current : undefined);
     return true;
   }
-  if (action === "redo" && props.onRedo !== undefined) {
+  if (action === "redo") {
     event.preventDefault();
     event.stopPropagation();
     if (props.onRedo()) {
@@ -656,12 +582,13 @@ function handleAtMetricKey(
   ) {
     return false;
   }
-  const anchor = caretAnchorForAt(event.currentTarget);
-  if (anchor === undefined) {
+  const root = event.currentTarget;
+  const caret = commandCaret(root);
+  if (caret === undefined) {
     return false;
   }
   event.preventDefault();
-  onOpenMetric(anchor);
+  onOpenMetric({ range: caret.cloneRange(), pos: popoverPosForRange(root, caret) });
   return true;
 }
 
@@ -692,7 +619,7 @@ function handleSpecialTriggerKey(
     !event.metaKey &&
     !event.ctrlKey &&
     !event.altKey &&
-    canTriggerInlineCommand(event.currentTarget)
+    commandCaret(event.currentTarget) !== undefined
   ) {
     event.preventDefault();
     save.flush();
@@ -766,7 +693,7 @@ function commitPickedMetric(
   metric: Metric,
   page: Pick<ReturnType<typeof usePage>, "app" | "datasets">,
   save: ReturnType<typeof useDebouncedCommit>,
-  onCommitMetric: (value: string, ops: readonly AppOp[]) => void,
+  onCommit: WritingProps["onCommit"],
 ): void {
   const plan = planInlineMetric(page.app, metric);
   const ref = parseMetricToken(plan.token);
@@ -776,7 +703,7 @@ function commitPickedMetric(
       : resolveInlineMetric(ref, page.datasets);
   const nextText = replaceOrInsertMetricChip(root, anchor, plan.token, resolved);
   save.markSaved(nextText);
-  onCommitMetric(nextText, plan.ops);
+  onCommit(nextText, plan.ops);
 }
 
 interface WritingMetricOverlayProps {
@@ -786,8 +713,7 @@ interface WritingMetricOverlayProps {
   readonly canSwap: boolean;
   readonly setAnchor: (next: MetricPickerAnchor | null) => void;
   readonly setInspected: (next: InspectedChip | null) => void;
-  readonly onCommit: (value: string) => void;
-  readonly onCommitMetric: WritingProps["onCommitMetric"];
+  readonly onCommit: WritingProps["onCommit"];
   readonly save: ReturnType<typeof useDebouncedCommit>;
 }
 
@@ -801,8 +727,8 @@ function WritingMetricOverlay(p: WritingMetricOverlayProps): ReactNode {
         pos={anchor.pos}
         onPick={(metric) => {
           p.setAnchor(null);
-          if (rootRef.current !== null && p.onCommitMetric !== undefined) {
-            commitPickedMetric(rootRef.current, anchor, metric, page, p.save, p.onCommitMetric);
+          if (rootRef.current !== null) {
+            commitPickedMetric(rootRef.current, anchor, metric, page, p.save, p.onCommit);
           }
         }}
         onClose={(restore) => {
@@ -849,8 +775,7 @@ function WritingMetricOverlay(p: WritingMetricOverlayProps): ReactNode {
 function useWritingMetricPicker(
   rootRef: { readonly current: HTMLElement | null },
   canPick: boolean,
-  onCommit: (value: string) => void,
-  onCommitMetric: WritingProps["onCommitMetric"],
+  onCommit: WritingProps["onCommit"],
   save: ReturnType<typeof useDebouncedCommit>,
 ) {
   const { api, datasets } = usePage();
@@ -884,7 +809,6 @@ function useWritingMetricPicker(
       setAnchor={setAnchor}
       setInspected={setInspected}
       onCommit={onCommit}
-      onCommitMetric={onCommitMetric}
       save={save}
     />
   );
@@ -911,13 +835,12 @@ function writingClassName(headingLevel: DocumentHeadingLevel | undefined): strin
 }
 
 export function Writing(props: WritingProps): ReactNode {
-  const { text, headingLevel, placeholder = "", label, onCommit, onCommitMetric } = props;
+  const { text, headingLevel, placeholder = "", label, onCommit } = props;
   const rootRef = useRef<HTMLElement | null>(null);
   const [toolbar, setToolbar] = useState<{ top: number; left: number } | null>(null);
   const save = useDebouncedCommit(text, onCommit);
   const isHeading = headingLevel !== undefined;
-  const canPick = !isHeading && onCommitMetric !== undefined;
-  const metric = useWritingMetricPicker(rootRef, canPick, onCommit, onCommitMetric, save);
+  const metric = useWritingMetricPicker(rootRef, !isHeading, onCommit, save);
   const [initialNodes] = useState(() => renderInlineProse(text, metric.datasets, true));
   const Tag = isHeading ? HEADING_TAGS[headingLevel] : "div";
 

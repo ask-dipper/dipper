@@ -14,12 +14,24 @@ import type { SendBatch, SendOp } from "../data/app-edit.ts";
 import type { Message } from "../page-chat.ts";
 import type { AskTarget } from "./ask-bar.tsx";
 import { diffBlockOps, focusIdAfterHistory } from "./block-history.ts";
-import { duplicateBlock, isEditableTextBlock, nextBlockId } from "./blocks.ts";
-import type { BlockDragState, BlockMenuState } from "./block-row.tsx";
+import { selectRange } from "./block-nav.ts";
+import { duplicateBlock, isEditableTextBlock, isSingleBlankText, nextBlockId } from "./blocks.ts";
 import { planComponentCopy } from "./copy-component.ts";
 import type { SelectedSourceComponent } from "./from-app-dialog.tsx";
 import type { BlockTransform } from "./markdown-shortcuts.ts";
 import type { SlashAction } from "./menus.tsx";
+
+export interface BlockMenuState {
+  readonly blockId: string;
+  readonly kind: "slash" | "actions";
+  readonly above: boolean;
+}
+
+export interface BlockDragState {
+  readonly draggingId: string | undefined;
+  readonly overId: string | undefined;
+  readonly overAfter: boolean;
+}
 
 const EMPTY_DRAG: BlockDragState = {
   draggingId: undefined,
@@ -57,14 +69,10 @@ function focusBlockByDom(domId: string, atEnd = false): void {
       return;
     }
     target.focus();
-    const selection = window.getSelection();
-    if (selection !== null) {
-      const range = document.createRange();
-      range.selectNodeContents(target);
-      range.collapse(!atEnd);
-      selection.removeAllRanges();
-      selection.addRange(range);
-    }
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    range.collapse(!atEnd);
+    selectRange(range);
   });
 }
 
@@ -136,9 +144,27 @@ function reordered(blocks: readonly DocumentBlock[], from: number, to: number): 
   return next;
 }
 
-interface ImportTarget {
+/** Where a new block goes: after the block at `index`, or in its place when that one is empty. */
+interface InsertTarget {
   readonly index: number;
   readonly replaceEmpty: boolean;
+}
+
+function insertTargetAt(blocks: readonly DocumentBlock[], index: number): InsertTarget {
+  const block = blocks[index];
+  return { index, replaceEmpty: block?.type === "text" && block.text.trim() === "" };
+}
+
+function insertTargetAtEnd(blocks: readonly DocumentBlock[]): InsertTarget {
+  return insertTargetAt(blocks, Math.max(0, blocks.length - 1));
+}
+
+function withInserted(
+  blocks: readonly DocumentBlock[],
+  { index, replaceEmpty }: InsertTarget,
+  block: DocumentBlock,
+): DocumentBlock[] {
+  return replaceEmpty ? blocks.toSpliced(index, 1, block) : blocks.toSpliced(index + 1, 0, block);
 }
 
 const MAX_HISTORY = 100;
@@ -153,9 +179,9 @@ interface ActionContext {
   readonly blocks: readonly DocumentBlock[];
   readonly setBlocks: Dispatch<SetStateAction<readonly DocumentBlock[]>>;
   readonly setMenu: Dispatch<SetStateAction<BlockMenuState | undefined>>;
-  readonly setImportTarget: Dispatch<SetStateAction<ImportTarget | undefined>>;
+  readonly setImportTarget: Dispatch<SetStateAction<InsertTarget | undefined>>;
   readonly setAskTarget: Dispatch<SetStateAction<AskTarget | undefined>>;
-  readonly setUndoNotice: Dispatch<SetStateAction<string | undefined>>;
+  readonly setUndoNotice: (text: string | undefined) => void;
   readonly recordSnapshot: (snapshot: readonly DocumentBlock[]) => void;
   readonly drag: BlockDragState;
   readonly setDrag: Dispatch<SetStateAction<BlockDragState>>;
@@ -164,18 +190,10 @@ interface ActionContext {
   readonly sendBatch: (ops: readonly AppOp[]) => void;
 }
 
-function insertBlock(
-  ctx: ActionContext,
-  index: number,
-  block: DocumentBlock,
-  replaceEmpty: boolean,
-): void {
+function insertBlock(ctx: ActionContext, target: InsertTarget, block: DocumentBlock): void {
+  const { index, replaceEmpty } = target;
   ctx.recordSnapshot(ctx.blocks);
-  ctx.setBlocks((prev) => {
-    const next = prev.slice();
-    next.splice(replaceEmpty ? index : index + 1, replaceEmpty ? 1 : 0, block);
-    return next;
-  });
+  ctx.setBlocks((prev) => withInserted(prev, target, block));
   const existing = replaceEmpty ? ctx.blocks[index] : undefined;
   const add: AppOp = {
     op: "document.block.add",
@@ -190,18 +208,25 @@ function insertBlock(
   focusBlockByDom(`${ctx.uid}-${block.id}`);
 }
 
+/** Turns a prose block into another kind of prose, under the same ID. */
+function convertBlock(
+  ctx: ActionContext,
+  current: DocumentBlock,
+  next: Exclude<BlockTransform, { type: "divider" }> | { readonly type: "text"; text: string },
+): void {
+  ctx.recordSnapshot(ctx.blocks);
+  ctx.setBlocks((prev) => withReplacedBlock(prev, current.id, { id: current.id, ...next }));
+  const set = current.type === "heading" ? { level: null, ...next } : next;
+  ctx.send({ op: "document.block.update", id: current.id, set });
+  focusBlockByDom(`${ctx.uid}-${current.id}`);
+}
+
 function unwrapBlockAt(ctx: ActionContext, index: number, text: string): void {
   const current = ctx.blocks[index];
   if (current === undefined || current.type === "text" || !isEditableTextBlock(current)) {
     return;
   }
-  ctx.recordSnapshot(ctx.blocks);
-  const replacement: DocumentBlock = { id: current.id, type: "text", text };
-  ctx.setBlocks((prev) => withReplacedBlock(prev, current.id, replacement));
-  const set: Record<string, unknown> =
-    current.type === "heading" ? { type: "text", level: null, text } : { type: "text", text };
-  ctx.send({ op: "document.block.update", id: current.id, set });
-  focusBlockByDom(`${ctx.uid}-${current.id}`);
+  convertBlock(ctx, current, { type: "text", text });
 }
 
 function transformBlockAt(ctx: ActionContext, index: number, transform: BlockTransform): void {
@@ -209,33 +234,23 @@ function transformBlockAt(ctx: ActionContext, index: number, transform: BlockTra
   if (current === undefined) {
     return;
   }
-  ctx.recordSnapshot(ctx.blocks);
-  if (transform.kind === "divider") {
-    const divider: DocumentBlock = { id: current.id, type: "divider" };
-    const after: DocumentBlock = { id: nextBlockId(ctx.blocks), type: "text", text: "" };
-    ctx.setBlocks((prev) => {
-      const next = withReplacedBlock(prev, current.id, divider);
-      next.splice(index + 1, 0, after);
-      return next;
-    });
-    ctx.sendBatch([
-      { op: "document.block.update", id: current.id, set: { type: "divider", text: null } },
-      { op: "document.block.add", position: index + 1, block: after },
-    ]);
-    focusBlockByDom(`${ctx.uid}-${after.id}`);
+  if (transform.type !== "divider") {
+    convertBlock(ctx, current, transform);
     return;
   }
-  const replacement: DocumentBlock =
-    transform.kind === "heading"
-      ? { id: current.id, type: "heading", level: transform.level, text: transform.text }
-      : { id: current.id, type: transform.kind, text: transform.text };
-  ctx.setBlocks((prev) => withReplacedBlock(prev, current.id, replacement));
-  const set: Record<string, unknown> =
-    transform.kind === "heading"
-      ? { type: "heading", level: transform.level, text: transform.text }
-      : { type: transform.kind, text: transform.text };
-  ctx.send({ op: "document.block.update", id: current.id, set });
-  focusBlockByDom(`${ctx.uid}-${current.id}`);
+  ctx.recordSnapshot(ctx.blocks);
+  const divider: DocumentBlock = { id: current.id, type: "divider" };
+  const after: DocumentBlock = { id: nextBlockId(ctx.blocks), type: "text", text: "" };
+  ctx.setBlocks((prev) => {
+    const next = withReplacedBlock(prev, current.id, divider);
+    next.splice(index + 1, 0, after);
+    return next;
+  });
+  ctx.sendBatch([
+    { op: "document.block.update", id: current.id, set: { type: "divider", text: null } },
+    { op: "document.block.add", position: index + 1, block: after },
+  ]);
+  focusBlockByDom(`${ctx.uid}-${after.id}`);
 }
 
 function splitBlockOnEnter(ctx: ActionContext, index: number, left: string, right: string): void {
@@ -297,7 +312,7 @@ function removeBlockAt(ctx: ActionContext, index: number): void {
 function clearAllBlocks(ctx: ActionContext): void {
   ctx.setMenu(undefined);
   const first = ctx.blocks[0];
-  if (ctx.blocks.length === 1 && first?.type === "text" && first.text === "") {
+  if (first !== undefined && isSingleBlankText(ctx.blocks)) {
     focusBlockByDom(`${ctx.uid}-${first.id}`);
     return;
   }
@@ -359,10 +374,13 @@ export interface DocumentActions {
   readonly confirmImport: (picked: SelectedSourceComponent) => void;
   readonly undo: (dirty?: DirtyText) => boolean;
   readonly redo: () => boolean;
-  readonly commitText: (blockId: string, value: string) => void;
-  readonly commitAside: (blockId: string, value: string | null) => void;
-  readonly commitMetricText: (blockId: string, value: string, extraOps: readonly AppOp[]) => void;
-  readonly commitMetricAside: (blockId: string, value: string, extraOps: readonly AppOp[]) => void;
+  /** Saves the text. `extraOps` go first in the same save, as a new metric chip's dataset does. */
+  readonly commitText: (blockId: string, value: string, extraOps?: readonly AppOp[]) => void;
+  readonly commitAside: (
+    blockId: string,
+    value: string | null,
+    extraOps?: readonly AppOp[],
+  ) => void;
   readonly slashPick: (index: number, action: SlashAction) => void;
   readonly transformAt: (index: number, transform: BlockTransform) => void;
   readonly unwrapAt: (index: number, text: string) => void;
@@ -409,19 +427,14 @@ function makeDragMutators(
 function handleSlashPick(ctx: ActionContext, index: number, action: SlashAction): void {
   ctx.setMenu(undefined);
   const current = ctx.blocks[index];
-  const replaceEmpty = current?.type === "text" && current.text.trim() === "";
-  if (action === "ask" && current !== undefined) {
-    ctx.setAskTarget({ blockId: current.id, index, mode: "insert", replaceEmpty });
-    return;
-  }
+  const target = insertTargetAt(ctx.blocks, index);
   if (action === "from_app") {
-    ctx.setImportTarget({ index, replaceEmpty });
-    return;
+    ctx.setImportTarget(target);
+  } else if (action !== "ask") {
+    insertBlock(ctx, target, buildNewBlock(action, nextBlockId(ctx.blocks)));
+  } else if (current !== undefined) {
+    ctx.setAskTarget({ blockId: current.id, mode: "insert", ...target });
   }
-  if (action === "ask") {
-    return;
-  }
-  insertBlock(ctx, index, buildNewBlock(action, nextBlockId(ctx.blocks)), replaceEmpty);
 }
 
 function focusForAskTarget(target: AskTarget): DocumentFocus {
@@ -456,7 +469,7 @@ function duplicateBlockAt(ctx: ActionContext, index: number): void {
   const source = ctx.blocks[index];
   if (source !== undefined) {
     ctx.setMenu(undefined);
-    insertBlock(ctx, index, duplicateBlock(source, ctx.blocks), false);
+    insertBlock(ctx, { index, replaceEmpty: false }, duplicateBlock(source, ctx.blocks));
   }
 }
 
@@ -490,55 +503,28 @@ function commitBlockField(
   }
 }
 
-function makeCommitMutators(
-  ctx: ActionContext,
-): Pick<DocumentActions, "commitText" | "commitAside" | "commitMetricText" | "commitMetricAside"> {
+function makeMutators(ctx: ActionContext) {
+  const act =
+    <Args extends unknown[]>(run: (ctx: ActionContext, ...args: Args) => void) =>
+    (...args: Args): void => {
+      run(ctx, ...args);
+    };
   return {
-    commitText: (blockId, value) => {
-      commitBlockField(ctx, blockId, "text", value);
-    },
-    commitAside: (blockId, value) => {
-      commitBlockField(ctx, blockId, "aside", value);
-    },
-    commitMetricText: (blockId, value, extraOps) => {
+    openMenu: act(openBlockMenu),
+    commitText: (blockId: string, value: string, extraOps?: readonly AppOp[]) => {
       commitBlockField(ctx, blockId, "text", value, extraOps);
     },
-    commitMetricAside: (blockId, value, extraOps) => {
+    commitAside: (blockId: string, value: string | null, extraOps?: readonly AppOp[]) => {
       commitBlockField(ctx, blockId, "aside", value, extraOps);
     },
-  };
-}
-
-function makeMutators(ctx: ActionContext) {
-  return {
-    openMenu: (blockId: string, kind: "slash" | "actions") => {
-      openBlockMenu(ctx, blockId, kind);
-    },
-    ...makeCommitMutators(ctx),
-    slashPick: (index: number, action: SlashAction) => {
-      handleSlashPick(ctx, index, action);
-    },
-    transformAt: (index: number, transform: BlockTransform) => {
-      transformBlockAt(ctx, index, transform);
-    },
-    unwrapAt: (index: number, text: string) => {
-      unwrapBlockAt(ctx, index, text);
-    },
-    splitEnter: (index: number, left: string, right: string) => {
-      splitBlockOnEnter(ctx, index, left, right);
-    },
-    removeAt: (index: number) => {
-      removeBlockAt(ctx, index);
-    },
-    clearAll: () => {
-      clearAllBlocks(ctx);
-    },
-    moveBlock: (from: number, to: number) => {
-      moveBlockAt(ctx, from, to);
-    },
-    duplicateAt: (index: number) => {
-      duplicateBlockAt(ctx, index);
-    },
+    slashPick: act(handleSlashPick),
+    transformAt: act(transformBlockAt),
+    unwrapAt: act(unwrapBlockAt),
+    splitEnter: act(splitBlockOnEnter),
+    removeAt: act(removeBlockAt),
+    clearAll: act(clearAllBlocks),
+    moveBlock: act(moveBlockAt),
+    duplicateAt: act(duplicateBlockAt),
     ...makeDragMutators(ctx),
   };
 }
@@ -596,7 +582,7 @@ function useSenders(
 
 function applyImport(
   ctx: ActionContext,
-  target: ImportTarget | undefined,
+  target: InsertTarget | undefined,
   picked: SelectedSourceComponent,
 ): void {
   if (target === undefined) {
@@ -612,15 +598,7 @@ function applyImport(
     replaceEmpty: target.replaceEmpty,
   });
   ctx.setImportTarget(undefined);
-  ctx.setBlocks((prev) => {
-    const next = prev.slice();
-    next.splice(
-      target.replaceEmpty ? target.index : target.index + 1,
-      target.replaceEmpty ? 1 : 0,
-      plan.block,
-    );
-    return next;
-  });
+  ctx.setBlocks((prev) => withInserted(prev, target, plan.block));
   ctx.sendBatch(plan.ops);
 }
 
@@ -719,13 +697,11 @@ function useAskController(
     }
   };
   const openAskAtEnd = (): void => {
-    const index = Math.max(0, blocks.length - 1);
-    const last = blocks[index];
+    const last = blocks.at(-1);
     if (last !== undefined) {
       setMenu(undefined);
       setPendingAsk(undefined);
-      const replaceEmpty = last.type === "text" && last.text.trim() === "";
-      setAskTarget({ blockId: last.id, index, mode: "insert", replaceEmpty });
+      setAskTarget({ blockId: last.id, mode: "insert", ...insertTargetAtEnd(blocks) });
     }
   };
   const closeAsk = (): void => {
@@ -760,12 +736,6 @@ function useAskController(
   };
 }
 
-function importTargetAtEnd(blocks: readonly DocumentBlock[]): ImportTarget {
-  const index = Math.max(0, blocks.length - 1);
-  const last = blocks[index];
-  return { index, replaceEmpty: last?.type === "text" && last.text.trim() === "" };
-}
-
 function useSyncedBlocks(serverBlocks: readonly DocumentBlock[], inFlight: number) {
   const [blocks, setBlocks] = useState<readonly DocumentBlock[]>(serverBlocks);
   const [seenServer, setSeenServer] = useState<typeof serverBlocks | undefined>(serverBlocks);
@@ -790,7 +760,7 @@ function assembleActions(
     readonly menu: BlockMenuState | undefined;
     readonly askState: ReturnType<typeof useAskController>;
     readonly undoNotice: string | undefined;
-    readonly importTarget: ImportTarget | undefined;
+    readonly importTarget: InsertTarget | undefined;
     readonly inFlight: number;
     readonly closeMenu: (restoreBlockId?: string) => void;
     readonly closeImport: () => void;
@@ -812,7 +782,7 @@ function assembleActions(
     openAskOnBlock: askState.openAskOnBlock,
     openAskAtEnd: askState.openAskAtEnd,
     openImportAtEnd: () => {
-      ctx.setImportTarget(importTargetAtEnd(ctx.blocks));
+      ctx.setImportTarget(insertTargetAtEnd(ctx.blocks));
     },
     dismissPendingAsk: () => {
       askState.setPendingAsk(undefined);
@@ -837,16 +807,13 @@ function assembleActions(
 
 function useUndoNotice(
   serverEpoch: number,
-): [string | undefined, Dispatch<SetStateAction<string | undefined>>] {
+): [string | undefined, (text: string | undefined) => void] {
   const [notice, setNotice] = useState<
     { readonly epoch: number; readonly text: string } | undefined
   >(undefined);
   const setUndoNotice = useCallback(
-    (next: SetStateAction<string | undefined>) => {
-      setNotice((prev) => {
-        const text = typeof next === "function" ? next(prev?.text) : next;
-        return text === undefined ? undefined : { epoch: serverEpoch, text };
-      });
+    (text: string | undefined) => {
+      setNotice(text === undefined ? undefined : { epoch: serverEpoch, text });
     },
     [serverEpoch],
   );
@@ -856,7 +823,7 @@ function useUndoNotice(
 export function useDocumentActions(options: DocumentActionsOptions): DocumentActions {
   const { app, serverBlocks, uid, edit, editBatch, ask, onSetDocumentFocus } = options;
   const [menu, setMenu] = useState<BlockMenuState | undefined>(undefined);
-  const [importTarget, setImportTarget] = useState<ImportTarget | undefined>(undefined);
+  const [importTarget, setImportTarget] = useState<InsertTarget | undefined>(undefined);
   const [drag, setDrag] = useState<BlockDragState>(EMPTY_DRAG);
   const [inFlight, setInFlight] = useState(0);
   const [blocks, setBlocks, serverEpoch, onRefused] = useSyncedBlocks(serverBlocks, inFlight);

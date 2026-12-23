@@ -13,6 +13,7 @@ import {
   RotateCcwIcon,
   SparklesIcon,
   XIcon,
+  type LucideIcon,
 } from "lucide-react";
 import {
   useCallback,
@@ -38,6 +39,7 @@ import { usePageChat } from "../page-chat.ts";
 import { historyShortcut } from "./block-history.ts";
 import {
   blocksToMarkdown,
+  isSingleBlankText,
   numberedIndexAt,
   outlineOf,
   sectionsOf,
@@ -45,6 +47,7 @@ import {
 } from "./blocks.ts";
 import { BlockRow } from "./block-row.tsx";
 import { FromAppDialog } from "./from-app-dialog.tsx";
+import { useDismiss } from "./use-dismiss.ts";
 import { useDocumentActions, type DocumentActions } from "./use-document-actions.ts";
 import "./document.css";
 
@@ -52,8 +55,8 @@ export type DocumentViewMode = "notebook" | "reader" | "present";
 
 export interface DocumentViewProps {
   readonly document: AppDocument;
-  readonly mode?: DocumentViewMode | undefined;
-  readonly onModeChange?: ((next: DocumentViewMode) => void) | undefined;
+  readonly mode: DocumentViewMode;
+  readonly onModeChange: (next: DocumentViewMode) => void;
   readonly edit?: SendOp | undefined;
   readonly editBatch?: SendBatch | undefined;
   readonly onSetDocumentFocus?: ((focus: DocumentFocus | undefined) => void) | undefined;
@@ -92,35 +95,17 @@ export function useDocumentMode(
   return [mode, setPreferred];
 }
 
-function useDismissMenu(
-  openBlockId: string | undefined,
-  close: (restoreId?: string) => void,
-): void {
-  useEffect(() => {
-    if (openBlockId === undefined) {
-      return undefined;
-    }
-    const onPointerDown = (event: MouseEvent): void => {
-      if (
-        event.target instanceof Element &&
-        event.target.closest(".doc-menu,.doc-handles,.doc-composer-bar") === null
-      ) {
-        close();
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        close(openBlockId);
-      }
-    };
-    window.addEventListener("mousedown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("mousedown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [openBlockId, close]);
+function useDismissBlockMenu({ menu, closeMenu }: DocumentActions): void {
+  useDismiss(
+    ".doc-menu,.doc-handles,.doc-composer-bar",
+    () => {
+      closeMenu();
+    },
+    () => {
+      closeMenu(menu?.blockId);
+    },
+    menu !== undefined,
+  );
 }
 
 const DISMISS_ALL_KEYS = new Set(["Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
@@ -275,6 +260,16 @@ function usePresentKeys(
   }, [active, slideCount, setSlide, exit]);
 }
 
+const MODES: readonly {
+  readonly mode: DocumentViewMode;
+  readonly label: string;
+  readonly icon: LucideIcon;
+}[] = [
+  { mode: "notebook", label: "Notebook", icon: PanelsTopLeftIcon },
+  { mode: "reader", label: "Reader", icon: BookOpenIcon },
+  { mode: "present", label: "Present", icon: PresentationIcon },
+];
+
 /** Compact Notebook / Reader / Present switcher embedded in the app FilterBar. */
 export function DocumentModeToggle({
   mode,
@@ -287,38 +282,21 @@ export function DocumentModeToggle({
 }): ReactNode {
   return (
     <div className="doc-modes" role="group" aria-label="Document view mode" data-export-hidden>
-      {editable ? (
-        <button
-          type="button"
-          aria-pressed={mode === "notebook"}
-          onClick={() => {
-            onSelect("notebook");
-          }}
-        >
-          <PanelsTopLeftIcon aria-hidden="true" className="size-3.5" />
-          Notebook
-        </button>
-      ) : null}
-      <button
-        type="button"
-        aria-pressed={mode === "reader"}
-        onClick={() => {
-          onSelect("reader");
-        }}
-      >
-        <BookOpenIcon aria-hidden="true" className="size-3.5" />
-        Reader
-      </button>
-      <button
-        type="button"
-        aria-pressed={mode === "present"}
-        onClick={() => {
-          onSelect("present");
-        }}
-      >
-        <PresentationIcon aria-hidden="true" className="size-3.5" />
-        Present
-      </button>
+      {MODES.filter((item) => editable || item.mode !== "notebook").map(
+        ({ mode: choice, label, icon: Icon }) => (
+          <button
+            key={choice}
+            type="button"
+            aria-pressed={mode === choice}
+            onClick={() => {
+              onSelect(choice);
+            }}
+          >
+            <Icon aria-hidden="true" className="size-3.5" />
+            {label}
+          </button>
+        ),
+      )}
     </div>
   );
 }
@@ -466,11 +444,6 @@ function UndoNoticeBar({
   );
 }
 
-function isSingleBlankText(blocks: readonly DocumentBlock[]): boolean {
-  const first = blocks[0];
-  return blocks.length === 1 && first?.type === "text" && first.text === "";
-}
-
 interface DocumentPaperProps {
   readonly mode: DocumentViewMode;
   readonly title: string;
@@ -497,51 +470,20 @@ function DocumentBlockItem({
   readonly block: DocumentBlock;
   readonly index: number;
 }): ReactNode {
-  const { actions } = p;
   return (
     <BlockRow
       block={block}
       index={index}
       total={p.visible.length}
-      epoch={actions.epoch}
       listNumber={block.type === "numbered" ? numberedIndexAt(p.visible, index) : undefined}
       domId={`${p.uid}-${block.id}`}
       notebook={p.notebook}
       showPlaceholder={p.blank && index === 0}
       canAsk={p.canAsk}
       canImport={p.canImport}
-      menu={actions.menu}
-      drag={actions.drag}
-      askTarget={actions.askTarget}
-      pendingAsk={actions.pendingAsk}
-      onOpenMenu={actions.openMenu}
-      onCloseMenu={actions.closeMenu}
-      onSlashPick={actions.slashPick}
-      onAskBlock={actions.openAskOnBlock}
-      onSubmitAsk={actions.submitAsk}
-      onCancelAsk={actions.closeAsk}
-      onDismissPendingAsk={actions.dismissPendingAsk}
+      actions={p.actions}
       onEditComponent={p.onEditComponent}
-      onTransform={actions.transformAt}
-      onUnwrap={actions.unwrapAt}
-      onCommitText={actions.commitText}
-      onCommitAside={actions.commitAside}
-      onCommitMetricText={actions.commitMetricText}
-      onCommitMetricAside={actions.commitMetricAside}
-      onEnter={actions.splitEnter}
-      onRemoveEmpty={actions.removeAt}
       onSelectAllBlocks={p.onSelectAllBlocks}
-      onUndo={(blockId, dirtyText) =>
-        actions.undo(dirtyText === undefined ? undefined : { blockId, text: dirtyText })
-      }
-      onRedo={actions.redo}
-      onDuplicate={actions.duplicateAt}
-      onMove={actions.moveBlock}
-      onDelete={actions.removeAt}
-      onDragStart={actions.startDrag}
-      onDragOver={actions.dragOver}
-      onDrop={actions.dropAt}
-      onDragEnd={actions.endDrag}
     />
   );
 }
@@ -687,7 +629,7 @@ function useDocumentSlides(
 
 export function DocumentView({
   document: doc,
-  mode: controlledMode,
+  mode,
   onModeChange,
   edit,
   editBatch,
@@ -697,9 +639,6 @@ export function DocumentView({
   const chat = usePageChat();
   const uid = useId();
   const editable = edit !== undefined;
-  const [localMode, setLocalMode] = useDocumentMode(editable);
-  const mode = controlledMode ?? localMode;
-  const setMode = onModeChange ?? setLocalMode;
   const notebook = editable && mode === "notebook";
   const actions = useDocumentActions({
     app,
@@ -711,14 +650,14 @@ export function DocumentView({
     onSetDocumentFocus,
   });
   const menus = useDocumentMenus(notebook, actions.blocks);
-  const slides = useDocumentSlides(actions.blocks, app.title, mode, editable, setMode);
+  const slides = useDocumentSlides(actions.blocks, app.title, mode, editable, onModeChange);
   const { allSelected, selectAll } = useSelectAllDocument(
     notebook,
     actions.blocks,
     actions.clearAll,
   );
   useDocumentHistoryKeys(notebook, actions.undo, actions.redo);
-  useDismissMenu(actions.menu?.blockId, actions.closeMenu);
+  useDismissBlockMenu(actions);
 
   const paper: DocumentPaperProps = {
     mode,

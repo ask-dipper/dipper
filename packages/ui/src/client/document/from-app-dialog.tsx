@@ -1,20 +1,8 @@
 // Searchable "From another app" browser for Document apps: lists copyable charts, tables, and
 // KPIs from apps the person can open, with a live preview before inserting.
 import { placedComponents, type App, type Component, type LiveApp } from "@dipper/core/browser";
-import {
-  AreaChartIcon,
-  BarChart3Icon,
-  ChartLineIcon,
-  GitForkIcon,
-  MapIcon,
-  HashIcon,
-  ScatterChartIcon,
-  SearchIcon,
-  SparklesIcon,
-  Table2Icon,
-  type LucideIcon,
-} from "lucide-react";
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { SearchIcon } from "lucide-react";
+import { useCallback, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import {
   Dialog,
@@ -28,10 +16,11 @@ import { DrawnProvider } from "../components/draw-in.tsx";
 import { MenuProvider } from "../components/edit/menu.tsx";
 import { ComponentView } from "../components/kinds/component.tsx";
 import { EditProvider } from "../data/app-edit.ts";
+import { useLoad } from "../data/load.ts";
 import { useDatasets } from "../data/use-datasets.ts";
 import { PageProvider, usePage, type Page } from "../page.ts";
 import { componentHeight } from "./blocks.ts";
-import { componentKindLabel, isCopyableComponent } from "./copy-component.ts";
+import { copyableKind, type ComponentKind } from "./copy-component.ts";
 
 export interface SelectedSourceComponent {
   readonly sourceApp: App;
@@ -41,26 +30,8 @@ export interface SelectedSourceComponent {
 interface CatalogEntry extends SelectedSourceComponent {
   readonly key: string;
   readonly title: string;
-  readonly kindLabel: string;
+  readonly kind: ComponentKind;
 }
-
-const KIND_ICONS: Readonly<Record<Component["type"], LucideIcon>> = {
-  area: AreaChartIcon,
-  bar: BarChart3Icon,
-  combo: BarChart3Icon,
-  driver_tree: GitForkIcon,
-  dynamic_summary: SparklesIcon,
-  kpi: HashIcon,
-  line: ChartLineIcon,
-  markdown: Table2Icon,
-  map: MapIcon,
-  sankey: GitForkIcon,
-  scatter: ScatterChartIcon,
-  section: Table2Icon,
-  stacked_area: AreaChartIcon,
-  stacked_bar: BarChart3Icon,
-  table: Table2Icon,
-};
 
 function labelFor(component: Component): string {
   const own = component.title?.trim();
@@ -80,16 +51,13 @@ function entriesFromApp(opened: LiveApp): CatalogEntry[] {
     return [];
   }
   const sourceApp = appDefinition(opened);
-  return placedComponents(sourceApp)
-    .map(({ component }) => component)
-    .filter(isCopyableComponent)
-    .map((component) => ({
-      key: `${sourceApp.id}:${component.id}`,
-      sourceApp,
-      component,
-      title: labelFor(component),
-      kindLabel: componentKindLabel(component.type),
-    }));
+  return placedComponents(sourceApp).flatMap(({ component }) => {
+    const kind = copyableKind(component);
+    const key = `${sourceApp.id}:${component.id}`;
+    return kind === undefined
+      ? []
+      : [{ key, sourceApp, component, title: labelFor(component), kind }];
+  });
 }
 
 async function loadCatalog(api: AppApi, currentAppId: string): Promise<CatalogEntry[]> {
@@ -117,57 +85,32 @@ async function loadCatalog(api: AppApi, currentAppId: string): Promise<CatalogEn
   return entries;
 }
 
-interface CatalogResult {
-  readonly api: AppApi;
-  readonly appId: string;
-  readonly entries: readonly CatalogEntry[];
-  readonly error: string | undefined;
-}
-
-function useCatalog(
-  open: boolean,
-  api: AppApi,
-  currentAppId: string,
-): {
+interface Catalog {
   readonly entries: readonly CatalogEntry[];
   readonly loading: boolean;
   readonly error: string | undefined;
-} {
-  const [result, setResult] = useState<CatalogResult | undefined>(undefined);
+}
 
-  useEffect(() => {
-    if (!open) {
-      return undefined;
-    }
-    let live = true;
-    loadCatalog(api, currentAppId).then(
-      (entries) => {
-        if (live) {
-          setResult({ api, appId: currentAppId, entries, error: undefined });
-        }
-      },
-      () => {
-        if (live) {
-          setResult({
-            api,
-            appId: currentAppId,
-            entries: [],
-            error: "Could not load components from other apps.",
-          });
-        }
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [open, api, currentAppId]);
+const LOADING_CATALOG: Catalog = { entries: [], loading: true, error: undefined };
 
-  const fresh = result?.api === api && result.appId === currentAppId ? result : undefined;
-  return {
-    entries: fresh?.entries ?? [],
-    loading: open && fresh === undefined,
-    error: fresh?.error,
-  };
+function useCatalog(open: boolean, api: AppApi, currentAppId: string): Catalog {
+  // The failure is part of the answer, so a refresh that fails replaces an earlier list with the
+  // error. useLoad would keep the list.
+  const read = useCallback(
+    async (): Promise<Catalog> =>
+      loadCatalog(api, currentAppId).then(
+        (entries) => ({ entries, loading: false, error: undefined }),
+        () => ({
+          entries: [],
+          loading: false,
+          error: "Could not load components from other apps.",
+        }),
+      ),
+    [api, currentAppId],
+  );
+  // Entries carry whole apps, so a refresh replaces them without comparing.
+  const load = useLoad(open ? read : undefined, { followWrites: false, keepEqual: false });
+  return load.state === "loaded" ? load.value : LOADING_CATALOG;
 }
 
 function defaultInputsOf(app: App): Inputs {
@@ -231,7 +174,7 @@ function ComponentPreview({ entry }: { readonly entry: CatalogEntry }): ReactNod
 function matchesQuery(entry: CatalogEntry, query: string): boolean {
   return (
     entry.title.toLowerCase().includes(query) ||
-    entry.kindLabel.toLowerCase().includes(query) ||
+    entry.kind.label.toLowerCase().includes(query) ||
     entry.sourceApp.title.toLowerCase().includes(query) ||
     entry.component.id.toLowerCase().includes(query)
   );
@@ -288,7 +231,7 @@ function CatalogList({
         <div key={group.appId} className="doc-picker-group">
           <div className="doc-picker-group-label">{group.appTitle}</div>
           {group.items.map((entry) => {
-            const Icon = KIND_ICONS[entry.component.type];
+            const Icon = entry.kind.icon;
             return (
               <button
                 key={entry.key}
@@ -305,7 +248,7 @@ function CatalogList({
               >
                 <Icon aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
                 <span className="min-w-0 flex-1 truncate">{entry.title}</span>
-                <span className="doc-picker-kind">{entry.kindLabel}</span>
+                <span className="doc-picker-kind">{entry.kind.label}</span>
               </button>
             );
           })}
@@ -369,7 +312,7 @@ function PreviewPane({
       <div className="doc-picker-preview-meta">
         <span className="font-medium text-foreground">{active.title}</span>
         <span className="text-fg-2">
-          {active.sourceApp.title} · {active.kindLabel}
+          {active.sourceApp.title} · {active.kind.label}
         </span>
       </div>
       <ComponentPreview key={active.key} entry={active} />
@@ -428,16 +371,12 @@ function PickerSearch({
 
 function FromAppDialogBody({
   busy,
-  entries,
-  loading,
-  error,
+  catalog: { entries, loading, error },
   onClose,
   onPick,
 }: {
   readonly busy: boolean;
-  readonly entries: readonly CatalogEntry[];
-  readonly loading: boolean;
-  readonly error: string | undefined;
+  readonly catalog: Catalog;
   readonly onClose: () => void;
   readonly onPick: (picked: SelectedSourceComponent) => void;
 }): ReactNode {
@@ -488,7 +427,7 @@ function FromAppDialogBody({
 
 export function FromAppDialog({ open, busy, onOpenChange, onPick }: FromAppDialogProps): ReactNode {
   const { app, api } = usePage();
-  const { entries, loading, error } = useCatalog(open, api, app.id);
+  const catalog = useCatalog(open, api, app.id);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="doc-picker-dialog rounded-card p-5 sm:max-w-4xl">
@@ -501,9 +440,7 @@ export function FromAppDialog({ open, busy, onOpenChange, onPick }: FromAppDialo
         {open ? (
           <FromAppDialogBody
             busy={busy}
-            entries={entries}
-            loading={loading}
-            error={error}
+            catalog={catalog}
             onClose={() => {
               onOpenChange(false);
             }}

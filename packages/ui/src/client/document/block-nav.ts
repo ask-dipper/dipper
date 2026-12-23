@@ -1,5 +1,22 @@
-// Vertical ArrowUp / ArrowDown navigation across editable document blocks, respecting wrapped
-// multi-line paragraphs, skipping non-editable blocks, and preserving horizontal caret position.
+// Caret movement across editable document blocks: vertical ArrowUp / ArrowDown navigation that
+// respects wrapped paragraphs, skips non-editable blocks, and keeps the horizontal position.
+
+/** Makes `range` the page's selection. */
+export function selectRange(range: Range): void {
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+}
+
+/** A caret right after `node`, or at the start of the page once the node has left it. */
+export function rangeAfterNode(node: Node): Range {
+  const range = document.createRange();
+  if (node.isConnected) {
+    range.setStartAfter(node);
+    range.collapse(true);
+  }
+  return range;
+}
 
 function probeCharRect(node: Text, offset: number): DOMRect | undefined {
   if (node.data.length === 0) {
@@ -95,18 +112,13 @@ function placeCaretVertically(
 ): void {
   target.focus({ preventScroll: true });
   target.scrollIntoView({ block: "nearest" });
-  const selection = window.getSelection();
-  if (selection === null) {
-    return;
-  }
   const hit = x === undefined ? undefined : caretAtPoint(target, direction, x);
   const range = hit ?? document.createRange();
   if (hit === undefined) {
     range.selectNodeContents(target);
     range.collapse(direction === "down");
   }
-  selection.removeAllRanges();
-  selection.addRange(range);
+  selectRange(range);
 }
 
 /** Whether the entire contents of `root` are currently selected (or `root` is empty). */
@@ -128,14 +140,9 @@ export function isAllSelectedInBlock(root: HTMLElement): boolean {
 
 /** Selects all contents inside `root`. */
 export function selectAllInBlock(root: HTMLElement): void {
-  const selection = window.getSelection();
-  if (selection === null) {
-    return;
-  }
   const range = document.createRange();
   range.selectNodeContents(root);
-  selection.removeAllRanges();
-  selection.addRange(range);
+  selectRange(range);
 }
 
 /**
