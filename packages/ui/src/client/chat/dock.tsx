@@ -36,8 +36,13 @@ import {
   useListedMetrics,
   type Metrics,
 } from "../components/metric-card.tsx";
-import { PageChatProvider, type Mentionable, type Message, type PageChat } from "../page-chat.ts";
-import type { BarSelection, DriverNodeSelection } from "@dipper/agent/browser";
+import {
+  PageChatProvider,
+  type ChatSelection,
+  type Mentionable,
+  type Message,
+  type PageChat,
+} from "../page-chat.ts";
 import { useStarterApps, type Ids } from "./starter-apps.ts";
 import { metricsToAsk, startersFor, type OpenForStarters } from "./starters.ts";
 import { useConversations, type Listing } from "./use-conversations.ts";
@@ -157,16 +162,16 @@ function ChatLists({ api, listMetrics, home, opened, children }: ChatListsProps)
   );
   const box = home || opened ? api : undefined;
   const skills = useSkillList(box);
-  const images = useLoad(box?.images);
+  const status = useLoad(box?.status);
   // Home provides its own lists to its ask box. Only the panel needs a separate read.
   const places = useCurrent(opened ? api?.places : undefined);
   const catalog = useMemo(
     () => ({
       skills,
       places: places.state === "loaded" ? places.value : NO_PLACES,
-      seesImages: images.state === "loaded" && images.value,
+      seesImages: status.state === "loaded" && status.value.images,
     }),
-    [skills, places, images],
+    [skills, places, status],
   );
   return (
     <MetricsProvider value={metrics}>
@@ -326,12 +331,10 @@ function useRequests(setOpen: (open: boolean) => void, commands: RefObject<DockC
 /** Opens the chat with a selection, without sending a question. */
 function useSelectionRequest(setOpen: (open: boolean) => void) {
   const [about, setAbout] = useState<About>();
-  const select = useCallback(
-    (
-      selection: { component: Mentionable } | { bar: BarSelection } | { node: DriverNodeSelection },
-    ) => {
+  const askAbout = useCallback(
+    (selection: ChatSelection) => {
       setAbout({
-        ...selection,
+        ...structuredClone(selection),
         taken: () => {
           setAbout(undefined);
         },
@@ -340,25 +343,7 @@ function useSelectionRequest(setOpen: (open: boolean) => void) {
     },
     [setOpen],
   );
-  const askAbout = useCallback(
-    (component: Mentionable) => {
-      select({ component });
-    },
-    [select],
-  );
-  const askAboutBar = useCallback(
-    (selection: BarSelection) => {
-      select({ bar: structuredClone(selection) });
-    },
-    [select],
-  );
-  const askAboutNode = useCallback(
-    (selection: DriverNodeSelection) => {
-      select({ node: structuredClone(selection) });
-    },
-    [select],
-  );
-  return { about, askAbout, askAboutBar, askAboutNode };
+  return { about, askAbout };
 }
 
 /** The page beside the panel, and the way to it from the chat. */
@@ -395,13 +380,13 @@ const UNAVAILABLE = {
 
 export function useChatDock(api: ChatApi, person: DockPerson): Dock {
   const [store] = useState(openAppStore);
-  const load = useLoad(api.available);
+  const load = useLoad(api.status);
   const { setPage, leave } = usePage();
-  const available = load.state === "loaded" && load.value;
+  const available = load.state === "loaded" && load.value.available;
   const { open, opened, setOpen, toggle, close } = useDockChatState();
   const commands = useRef<DockCommands>(null);
   const { ask, askText, pick, fresh, startNew } = useRequests(setOpen, commands);
-  const { about, askAbout, askAboutBar, askAboutNode } = useSelectionRequest(setOpen);
+  const { about, askAbout } = useSelectionRequest(setOpen);
   const list = useConversations(available ? api : undefined);
   const [current, onCurrent] = useState<string>();
   const shown = open ? current : undefined;
@@ -416,10 +401,8 @@ export function useChatDock(api: ChatApi, person: DockPerson): Dock {
       ask,
       open: pick,
       askAbout,
-      askAboutBar,
-      askAboutNode,
     }),
-    [conversations, list.failure, ask, pick, askAbout, askAboutBar, askAboutNode],
+    [conversations, list.failure, ask, pick, askAbout],
   );
   if (!available) {
     return { ...UNAVAILABLE, store, setPage, listMetrics: api.metrics };

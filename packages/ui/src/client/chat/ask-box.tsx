@@ -21,7 +21,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
-import type { Mentionable, Message } from "../page-chat.ts";
+import type { ChatSelection, Mentionable, Message } from "../page-chat.ts";
 import {
   askExtensions,
   atChip,
@@ -38,7 +38,7 @@ import {
 } from "./ask-editor.ts";
 import { AttachButton, AttachmentStrip } from "./attachments.tsx";
 import { BarChip, NodeChip } from "./selection-chip.tsx";
-import type { BarSelection, DriverNodeSelection } from "@dipper/agent/browser";
+import type { BarSelection } from "@dipper/agent/browser";
 import { AtMenu, DidYouMean, SlashMenu } from "./did-you-mean.tsx";
 import { atOptions, type AtOption } from "./at-menu.ts";
 import { useMentionables } from "./mentions.ts";
@@ -46,7 +46,6 @@ import { useListedMetrics } from "../components/metric-card.tsx";
 import { choicesIn, vocabularyOf, type Choices, type Meaning } from "./names.ts";
 import { runSkill, slashOptions, slashTyped, startsNew, type SlashOption } from "./skills.ts";
 import { useAttachments } from "./use-attachments.ts";
-import type { Shrink } from "./shrink-image.ts";
 import { ThinkingPicker } from "./thinking-picker.tsx";
 import { useMenu, type Key } from "./use-menu.ts";
 import { ModelPicker } from "./model-picker.tsx";
@@ -64,15 +63,12 @@ interface AskBoxProps {
   readonly onStop?: () => void;
   /** Keeps a follow-up in the box while the first message or a setting change is pending. */
   readonly blocked?: boolean;
-  readonly className?: string;
   /** The person's earlier questions in the conversation, whose tags hold what they chose. */
   readonly said?: readonly string[] | undefined;
   /** A component, chart selection or driver-tree node to put in the box as a chip. */
   readonly about?: About | undefined;
   /** Puts the keyboard in the box when it first shows, and each time this changes. */
   readonly focusOn?: string | undefined;
-  /** What makes a pasted image ready to send. Left out, the browser's own drawing. */
-  readonly shrink?: Shrink;
   /** Escape in the box with no menu open over it, which takes the keyboard out of the box. */
   readonly onEscape?: (() => void) | undefined;
   /** Thinking level picker, shown in the box's toolbar when the AI model supports choices. */
@@ -141,13 +137,7 @@ function useReading(placeholder: string, said: readonly string[]) {
 }
 
 /** A page selection and what to call once the ask box holds it. */
-export type About = (
-  | { readonly component: Mentionable }
-  | { readonly bar: BarSelection }
-  | { readonly node: DriverNodeSelection }
-) & {
-  readonly taken: () => void;
-};
+export type About = ChatSelection & { readonly taken: () => void };
 
 /** What stays with the unsent question as an attachment. */
 type DataSelection = Exclude<About, { readonly component: Mentionable }>;
@@ -333,8 +323,8 @@ function Menus({ skills, mentions, names }: MenusProps): ReactNode {
 }
 
 /** The images and CSV files waiting in the box, and the newest way to add pasted ones. */
-function useFiles(shrink: Shrink | undefined) {
-  const attached = useAttachments(shrink);
+function useFiles() {
+  const attached = useAttachments();
   const onFiles = useRef<OnFiles>(() => false);
   useLayoutEffect(() => {
     onFiles.current = (files) => attached.add([...(files ?? [])]);
@@ -497,11 +487,11 @@ function AskInputRow({
 }
 
 export function AskBox(props: AskBoxProps): ReactNode {
-  const { placeholder, onStop, className, said = NO_QUESTIONS, about, focusOn, onEscape } = props;
+  const { placeholder, onStop, said = NO_QUESTIONS, about, focusOn, onEscape } = props;
   const words = useReading(placeholder, said);
   const { reading } = words;
   const onKey = useRef<Key>(() => false);
-  const { attached, onFiles } = useFiles(props.shrink);
+  const { attached, onFiles } = useFiles();
   const editor = useAskEditor(reading, { onKey, onFiles });
   useFocus(editor, focusOn);
   const selection = useAbout(editor, about);
@@ -526,10 +516,7 @@ export function AskBox(props: AskBoxProps): ReactNode {
     <div
       data-dipper-composer=""
       {...dropOn(attached.add)}
-      className={cn(
-        "relative flex min-w-0 flex-col rounded-[22px] border bg-card p-1.5 pl-4 shadow-card focus-within:border-line-strong",
-        className,
-      )}
+      className="relative flex min-w-0 flex-col rounded-[22px] border bg-card p-1.5 pl-4 shadow-card focus-within:border-line-strong"
     >
       <Menus skills={skills} mentions={mentions} names={names} />
       {props.context}

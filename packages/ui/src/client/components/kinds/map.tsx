@@ -480,7 +480,7 @@ function MapView({ component }: { component: MapComponent }): ReactNode {
   const { view, select, card, switchable } = useGeography(component);
   const load = useDataset(card.dataset);
   const page = usePage();
-  const choose = useReadingChat()?.askAboutBar;
+  const askAbout = useReadingChat()?.askAbout;
   useReportDrawn(component.id, load.state !== "loading");
   return (
     <Frame
@@ -503,7 +503,7 @@ function MapView({ component }: { component: MapComponent }): ReactNode {
                 view={view}
                 component={card}
                 result={result}
-                question={metroQuestion(page, card, result, choose)}
+                question={metroQuestion(page, card, result, askAbout)}
               />
             )}
           </Loaded>

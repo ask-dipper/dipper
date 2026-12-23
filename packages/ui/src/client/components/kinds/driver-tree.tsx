@@ -155,10 +155,10 @@ function useDriverNodeAsk(
   origins: ReadonlyMap<string, DriverNodeOrigin>,
 ) {
   const page = usePage();
-  const askAboutNode = useReadingChat()?.askAboutNode;
+  const askAbout = useReadingChat()?.askAbout;
   const selections = useMemo(
     () =>
-      askAboutNode === undefined || page.changed !== undefined
+      askAbout === undefined || page.changed !== undefined
         ? undefined
         : buildDriverNodeSelections({
             app: page.app,
@@ -168,28 +168,19 @@ function useDriverNodeAsk(
             datasetStates,
             origins,
           }),
-    [
-      askAboutNode,
-      componentId,
-      datasetStates,
-      origins,
-      page.app,
-      page.changed,
-      page.inputs,
-      resolved,
-    ],
+    [askAbout, componentId, datasetStates, origins, page.app, page.changed, page.inputs, resolved],
   );
   const askableNodeIds = useMemo(
     () => (selections === undefined ? undefined : new Set(selections.keys())),
     [selections],
   );
   const onAskAboutNode =
-    askAboutNode === undefined || selections === undefined
+    askAbout === undefined || selections === undefined
       ? undefined
       : (nodeId: string) => {
           const selection = selections.get(nodeId);
           if (selection !== undefined) {
-            askAboutNode(selection);
+            askAbout({ node: selection });
           }
         };
   return { askableNodeIds, onAskAboutNode };

@@ -34,11 +34,11 @@ export function metroQuestion(
   page: Page,
   c: MapComponent,
   result: DatasetResult,
-  choose: PageChat["askAboutBar"],
+  askAbout: PageChat["askAbout"],
 ): MetroQuestion | undefined {
   const { app } = page;
   const cube = app.datasets?.[c.dataset];
-  if (!choose || page.changed !== undefined || !cube || !chartCanSelect(cube)) {
+  if (!askAbout || page.changed !== undefined || !cube || !chartCanSelect(cube)) {
     return undefined;
   }
   const inputs = derivedInputs(app, c.dataset, page.inputs, result);
@@ -73,7 +73,7 @@ export function metroQuestion(
     return {
       average,
       ask: () => {
-        choose(selection);
+        askAbout({ bar: selection });
       },
     };
   };
