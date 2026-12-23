@@ -39,7 +39,7 @@ function keptResults<T extends object>(limits: Limits) {
     },
     add: (key: string, value: T): void => {
       const size = JSON.stringify(value).length;
-      if (size > limits.size) {
+      if (size > limits.size || kept.has(key)) {
         return;
       }
       kept.set(key, { value, size });
