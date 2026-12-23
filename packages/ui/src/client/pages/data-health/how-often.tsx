@@ -4,10 +4,10 @@
 // names it. For a standard-library source it stars the cadence Dipper recommends and marks the
 // faster ones, whose runs can overlap.
 import {
-  isAudit,
   cadenceAdvice,
   cadenceInWords,
   hasCustomTiming,
+  isAudit,
   runsAt,
   type CadenceAdvice,
   type LoadSchedule,

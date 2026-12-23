@@ -1,10 +1,11 @@
 // The run timeline's shape, worked out apart from how it is drawn: the window of time, a lane for
 // each job with its runs as bars as long as they took, and the axis's ticks
 // (concept/interface.md#data-health-page).
-import { loadTitle, type RunHistory, type OneLoad } from "@dipper/core/browser";
+import { loadTitle, type OneLoad, type RunHistory } from "@dipper/core/browser";
 import { hourIn } from "../../data/clock.ts";
 
 export type PastRun = RunHistory["runs"][number];
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
