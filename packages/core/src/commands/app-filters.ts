@@ -56,7 +56,9 @@ export async function filterCatalog(context: Context): Promise<Catalog> {
     })),
   };
 }
-interface Catalog {
+
+/** What a filter can be connected to: the fields and segments the person can see. */
+export interface Catalog {
   dimensions: MetaMember[];
   cubes: FilterPicker["cubes"];
 }

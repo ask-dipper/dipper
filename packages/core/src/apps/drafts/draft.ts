@@ -42,12 +42,12 @@ import {
   appIn,
   changedComponents,
   changesSentence,
+  checkAdded,
   describeEntry,
   draftState,
   formatted,
   hashOf,
   publishMessage,
-  replayWith,
   titlesIn,
   type DraftState,
 } from "./replay.ts";
@@ -438,7 +438,7 @@ export function withEntries(
   draft: DraftBody,
   entries: readonly DraftEntry[],
 ): DraftBody {
-  replayWith(draft.base.text, draft.entries, entries, context.weekStart);
+  checkAdded(draft.base.text, draft.entries, entries, context.weekStart);
   return {
     ...draft,
     entries: [...draft.entries, ...entries],
