@@ -107,8 +107,9 @@ jobs:
           PASSED: ${{ steps.passed.outputs.sha }}
         run: |
           scope=full
+          # --first-parent: a merge counts on the day it reached main, however old its commits are.
           if [ "$EVENT" = schedule ] && [ "$CHANNEL" = none ] && [ "$PUBLISH" = false ] &&
-            [ -z "$(git log -1 --since='25 hours ago' --format=%H -- $OWN_PATHS)" ]; then
+            [ -z "$(git log -1 --first-parent --since='25 hours ago' --format=%H -- $OWN_PATHS)" ]; then
             scope=skip
           elif [ "$CHANNEL" = nightly ] && [ -n "$PASSED" ] && git fetch --quiet origin "$PASSED"; then
             git update-ref refs/dipper/pushed-from "$PASSED"
