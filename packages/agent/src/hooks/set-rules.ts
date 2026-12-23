@@ -7,7 +7,7 @@ import type { Context as PiContext } from "@earendil-works/chord/context";
 import type { HookApi, ToolExecutionResult, ToolHookCall } from "@earendil-works/pi-durable";
 import { Value } from "typebox/value";
 import { CodeResult, mayRun, type RunAsk, fieldsOf } from "@dipper/core";
-import { resultIn, withText } from "../content/blocks.ts";
+import { fits, resultIn, withText } from "../content/blocks.ts";
 import { SetRulesDoc } from "../conversations/docs.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
 import { setOf, setRules } from "../sections/sets.ts";
@@ -33,8 +33,6 @@ function setOfCommand(command: string, input: unknown): string | undefined {
   return isPipeDraft(command, input) ? "loads" : setOf(command);
 }
 
-const isCode = (value: unknown): value is CodeResult => Value.Check(CodeResult, value);
-
 /** The sets a call touched: its command's, and those of the commands a script called. */
 function setsTouched(call: Call, result: ToolExecutionResult): (string | undefined)[] {
   const set = setOfCommand(aboutOf(call), inputOf(call));
@@ -42,7 +40,7 @@ function setsTouched(call: Call, result: ToolExecutionResult): (string | undefin
     return [set];
   }
   const texts = (result.output ?? []).flatMap((item) => (item.type === "text" ? [item.text] : []));
-  const called = resultIn(texts, isCode)?.result.calls ?? [];
+  const called = resultIn(texts, fits(CodeResult))?.result.calls ?? [];
   return [set, ...called.map(({ command }) => setOf(command))];
 }
 
