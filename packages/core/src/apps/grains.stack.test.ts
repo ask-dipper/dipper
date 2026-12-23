@@ -4,11 +4,7 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { describe, expect, it } from "bun:test";
-import { readTestStack } from "../config.ts";
-import { contextFor } from "../context.ts";
-import { runCommand } from "../registry.ts";
-
-const config = readTestStack();
+import { runAs } from "../test/stack.ts";
 
 const Shown = Type.Object({
   result: Type.Object({
@@ -21,25 +17,20 @@ async function ordersBy(
   granularity: string,
   dimension = "orders.ordered_at",
 ): Promise<Record<string, unknown>[]> {
-  const context = await contextFor(config, "sam@acme.com", { name: "cli" });
-  const run = await runCommand(
-    "answer.show",
-    {
-      line: `Orders by ${granularity}, March 1, 2025`,
-      inputs: {
-        range: {
-          type: "date_range",
-          default: { operator: "between", start: "2025-03-01", end: "2025-03-01" },
-        },
+  const run = await runAs("sam@acme.com", "answer.show", {
+    line: `Orders by ${granularity}, March 1, 2025`,
+    inputs: {
+      range: {
+        type: "date_range",
+        default: { operator: "between", start: "2025-03-01", end: "2025-03-01" },
       },
-      dataset: {
-        measures: ["orders.count"],
-        timeDimension: { dimension, granularity, dateRange: "$range" },
-      },
-      component: { type: "line", x: dimension, y: ["orders.count"] },
     },
-    context,
-  );
+    dataset: {
+      measures: ["orders.count"],
+      timeDimension: { dimension, granularity, dateRange: "$range" },
+    },
+    component: { type: "line", x: dimension, y: ["orders.count"] },
+  });
   expect(run).toMatchObject({ ok: true });
   return Value.Parse(Shown, run.ok ? run.result : undefined).result.current.rows;
 }
@@ -68,12 +59,11 @@ describe("buckets shorter than a day, against Cube", () => {
   });
 
   it("refuses minutes a time dimension lacks, with the line to add", async () => {
-    const context = await contextFor(config, "sam@acme.com", { name: "cli" });
     const query = {
       measures: ["customers.count"],
       timeDimensions: [{ dimension: "customers.first_order_at", granularity: "minute_30" }],
     };
-    expect(await runCommand("query.run", query, context)).toMatchObject({
+    expect(await runAs("sam@acme.com", "query.run", query)).toMatchObject({
       ok: false,
       error: {
         message:

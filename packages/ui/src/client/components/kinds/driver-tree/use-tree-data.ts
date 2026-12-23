@@ -6,25 +6,10 @@ import {
   type DriverNodeOrigin,
   type DriverTreeComponent,
 } from "@dipper/core/browser";
-import { useCallback, useEffect, useMemo, useRef } from "react";
-import { ApiError } from "../../../api.ts";
+import { useEffect, useEffectEvent, useMemo } from "react";
 import type { Load } from "../../../data/load.ts";
-import { store, type Store } from "../../../data/store.ts";
 import { usePage } from "../../../page.ts";
-
-type States = ReadonlyMap<string, DriverDatasetState>;
-
-interface LazyResults {
-  readonly requestKey: string;
-  readonly branches: Store<States>;
-  readonly sparklines: Store<States>;
-}
-
-interface LazyTracker {
-  readonly names: Set<string>;
-  readonly spark: Set<string>;
-  readonly controller: AbortController | null;
-}
+import { useLazyReads } from "./use-lazy-reads.ts";
 
 export interface TreeDataResult {
   readonly datasetStates: ReadonlyMap<string, DriverDatasetState>;
@@ -34,185 +19,90 @@ export interface TreeDataResult {
   readonly requestSparkline: (dataset: string, origin?: DriverNodeOrigin) => void;
 }
 
-function errorState(error: unknown): DriverDatasetState {
-  if (error instanceof ApiError) {
-    return { status: "error", message: error.message, code: error.code };
-  }
-  return { status: "error", message: "Something went wrong." };
-}
-
-function mapPageDataset(entry: Load<DatasetResult> | undefined): DriverDatasetState {
-  if (entry === undefined || entry.state === "loading") {
+function stateOf(load: Load<DatasetResult> | undefined): DriverDatasetState {
+  if (load === undefined || load.state === "loading") {
     return { status: "loading" };
   }
-  if (entry.state === "failed") {
-    return { status: "error", message: entry.message, code: entry.code };
-  }
-  return { status: "ready", result: entry.value };
+  return load.state === "failed"
+    ? { status: "error", message: load.message, code: load.code }
+    : { status: "ready", result: load.value };
 }
 
-function combineDatasetStates(
-  needed: readonly string[],
-  pageDatasets: ReadonlyMap<string, Load<DatasetResult>>,
-  lazyMap: States,
-): Map<string, DriverDatasetState> {
-  const combined = new Map<string, DriverDatasetState>();
-  for (const name of needed) {
-    combined.set(name, lazyMap.get(name) ?? mapPageDataset(pageDatasets.get(name)));
-  }
-  return combined;
-}
-
-/** Branches and hover series belong to one set of filters. Drop both when those inputs change. */
-function lazyResults(requestKey: string): LazyResults {
+/** Each node's series over time, read when the person first hovers over it. */
+function useSparklines(
+  requestKey: string,
+): Pick<TreeDataResult, "sparklines" | "requestSparkline"> {
+  const { api, app, inputs } = usePage();
+  const { loads, has, read } = useLazyReads<DatasetResult>(requestKey);
+  const sparklines = useMemo(
+    () => new Map([...loads].map(([name, load]) => [name, stateOf(load)])),
+    [loads],
+  );
   return {
-    requestKey,
-    branches: store<States>(new Map()),
-    sparklines: store<States>(new Map()),
+    sparklines,
+    requestSparkline: (dataset, origin) => {
+      if (has(dataset)) {
+        return;
+      }
+      const from = origin?.isAdHoc === true ? origin : { dataset, slice: [] };
+      read(dataset, async (signal) =>
+        api.runDataset(app.id, from.dataset, inputs, {
+          sparkline: true,
+          ...(from.slice.length === 0 ? {} : { slice: from.slice }),
+          signal,
+        }),
+      );
+    },
   };
 }
 
-function useTrackerReset(trackerRef: React.RefObject<LazyTracker>, reads: LazyResults): void {
-  useEffect(() => {
-    // Each setup owns its requests. A remount can start another setup for the same key.
-    const controller = new AbortController();
-    trackerRef.current = { names: new Set(), spark: new Set(), controller };
-    return () => {
-      controller.abort();
-    };
-  }, [reads, trackerRef]);
-}
-
-function updateLazyEntry(results: Store<States>, dataset: string, state: DriverDatasetState): void {
-  results.set(new Map(results.get()).set(dataset, state));
-}
-
-function sparklineTarget(dataset: string, isSparkline: boolean, origin?: DriverNodeOrigin) {
-  if (!isSparkline || origin?.isAdHoc !== true) {
-    return { dataset, slice: undefined };
-  }
-  const slice = origin.slice.length > 0 ? [...origin.slice] : undefined;
-  return { dataset: origin.dataset, slice };
-}
-
-function useLazyFetchRunner(trackerRef: React.RefObject<LazyTracker>, reads: LazyResults) {
-  const { api, app, inputs } = usePage();
-  return useCallback(
-    (dataset: string, isSparkline: boolean, origin?: DriverNodeOrigin) => {
-      const signal = trackerRef.current.controller?.signal;
-      const results = isSparkline ? reads.sparklines : reads.branches;
-      const target = sparklineTarget(dataset, isSparkline, origin);
-      updateLazyEntry(results, dataset, { status: "loading" });
-      void api
-        .runDataset(app.id, target.dataset, inputs, {
-          ...(isSparkline ? { sparkline: true } : {}),
-          ...(target.slice === undefined ? {} : { slice: target.slice }),
-          ...(signal === undefined ? {} : { signal }),
-        })
-        .then(
-          (result) => {
-            if (signal?.aborted !== true) {
-              updateLazyEntry(results, dataset, { status: "ready", result });
-            }
-          },
-          (error: unknown) => {
-            if (signal?.aborted !== true) {
-              updateLazyEntry(results, dataset, errorState(error));
-            }
-          },
-        );
-    },
-    [api, app.id, inputs, reads, trackerRef],
-  );
-}
-
-function allSettled(states: ReadonlyMap<string, DriverDatasetState>): boolean {
-  for (const state of states.values()) {
-    if (state.status === "loading") {
-      return false;
-    }
-  }
-  return true;
-}
-
-function useTreeActions(
-  trackerRef: React.RefObject<LazyTracker>,
-  pageDatasetsRef: React.RefObject<ReadonlyMap<string, Load<DatasetResult>>>,
-  runLazy: (dataset: string, isSparkline: boolean, origin?: DriverNodeOrigin) => void,
-) {
-  const retryDataset = useCallback(
-    (dataset: string) => {
-      const pageEntry = pageDatasetsRef.current.get(dataset);
-      if (pageEntry?.state === "failed" && pageEntry.retry !== undefined) {
-        pageEntry.retry();
-        return;
-      }
-      trackerRef.current.names.add(dataset);
-      runLazy(dataset, false);
-    },
-    [pageDatasetsRef, runLazy, trackerRef],
-  );
-
-  const requestSparkline = useCallback(
-    (dataset: string, origin?: DriverNodeOrigin) => {
-      if (!trackerRef.current.spark.has(dataset)) {
-        trackerRef.current.spark.add(dataset);
-        runLazy(dataset, true, origin);
-      }
-    },
-    [runLazy, trackerRef],
-  );
-
-  return { retryDataset, requestSparkline };
-}
-
+/** Branches and hover series belong to one set of filters: a new `requestKey` drops both. */
 export function useTreeData(
   component: DriverTreeComponent,
   expandedIds: ReadonlySet<string>,
   requestKey: string,
 ): TreeDataResult {
-  const page = usePage();
+  const { api, app, inputs, datasets } = usePage();
+  const branches = useLazyReads<DatasetResult>(requestKey);
+  const { sparklines, requestSparkline } = useSparklines(requestKey);
   const needed = useMemo(
     () => driverTreeDatasets(component, expandedIds),
     [component, expandedIds],
   );
-  const reads = useMemo(() => lazyResults(requestKey), [requestKey]);
-  const lazyMap = reads.branches.use();
-  const sparklines = reads.sparklines.use();
-  const trackerRef = useRef<LazyTracker>({
-    names: new Set(),
-    spark: new Set(),
-    controller: null,
-  });
-  const pageDatasetsRef = useRef(page.datasets);
-  useTrackerReset(trackerRef, reads);
 
-  useEffect(() => {
-    pageDatasetsRef.current = page.datasets;
-  }, [page.datasets]);
-
-  const runLazy = useLazyFetchRunner(trackerRef, reads);
-
-  useEffect(() => {
+  const readBranch = (dataset: string): void => {
+    branches.read(dataset, async (signal) => api.runDataset(app.id, dataset, inputs, { signal }));
+  };
+  const readMissing = useEffectEvent(() => {
     for (const name of needed) {
-      if (!pageDatasetsRef.current.has(name) && !trackerRef.current.names.has(name)) {
-        trackerRef.current.names.add(name);
-        runLazy(name, false);
+      if (!datasets.has(name) && !branches.has(name)) {
+        readBranch(name);
       }
     }
-  }, [needed, runLazy]);
+  });
+  useEffect(() => {
+    readMissing();
+  }, [needed, api, app.id, inputs, requestKey]);
 
   const datasetStates = useMemo(
-    () => combineDatasetStates(needed, page.datasets, lazyMap),
-    [lazyMap, needed, page.datasets],
+    () =>
+      new Map(
+        needed.map((name) => [name, stateOf(branches.loads.get(name) ?? datasets.get(name))]),
+      ),
+    [branches.loads, needed, datasets],
   );
-  const { retryDataset, requestSparkline } = useTreeActions(trackerRef, pageDatasetsRef, runLazy);
-
   return {
     datasetStates,
     sparklines,
-    settled: allSettled(datasetStates),
-    retryDataset,
     requestSparkline,
+    settled: [...datasetStates.values()].every(({ status }) => status !== "loading"),
+    retryDataset: (dataset) => {
+      const load = datasets.get(dataset);
+      if (load?.state === "failed" && load.retry !== undefined) {
+        load.retry();
+      } else {
+        readBranch(dataset);
+      }
+    },
   };
 }

@@ -39,13 +39,11 @@ export interface Started {
 
 export interface Ways {
   readonly google?: boolean;
+  /** Signs sessions. Left out, a new one. */
+  readonly secret?: string;
   /** Use a real fixture allowlist instead of the mutable set. */
   readonly isListed?: SignInOptions["isListed"];
-  readonly email?: boolean;
-  /** Defaults to simulating a loopback proxy, to give each server a separate address bucket. */
-  readonly proxied?: boolean;
-  /** Sends a link in place of recording it. */
-  readonly send?: (email: string, link: string) => Promise<void>;
+  readonly forgetPerson?: SignInOptions["forgetPerson"];
   readonly fetchClientFile?: SignInOptions["fetchClientFile"];
   /**
    * The public HTTPS origin a proxy serves this sign-in at, such as https://acme.askdipper.com.
@@ -85,11 +83,8 @@ export async function start(ways: Ways = {}): Promise<Started> {
   const mounted: { signIn?: SignIn } = {};
   clients += 1;
   const client = `10.0.0.${String(clients)}`;
-  const proxied = ways.proxied !== false;
   const http = createServer((request, response) => {
-    if (proxied) {
-      request.headers["x-forwarded-for"] ??= client;
-    }
+    request.headers["x-forwarded-for"] ??= client;
     void mounted.signIn?.handler(request, response);
   });
   servers.push(http);
@@ -100,20 +95,21 @@ export async function start(ways: Ways = {}): Promise<Started> {
   const sent = new Map<string, string>();
   const sentTo: string[] = [];
   const listed = new Set(["sam@acme.com"]);
-  const record = async (email: string, link: string) => {
+  const sendLink = async (email: string, link: string) => {
     sent.set(email, link);
     sentTo.push(email);
     return Promise.resolve();
   };
   const database = new DatabaseSync(":memory:");
   const signIn = await startSignIn({
-    secret: randomUUID(),
+    secret: ways.secret ?? randomUUID(),
     baseUrl,
     database,
-    ...(proxied ? { trustLoopbackProxy: true } : {}),
+    trustLoopbackProxy: true,
     ...(ways.google === true ? { google: GOOGLE } : {}),
-    ...(ways.email === false ? {} : { sendLink: ways.send ?? record }),
+    sendLink,
     isListed: ways.isListed ?? (async (email) => Promise.resolve(listed.has(email))),
+    forgetPerson: ways.forgetPerson,
     fetchClientFile: ways.fetchClientFile,
   });
   mounted.signIn = signIn;
@@ -132,7 +128,9 @@ export async function call(
   const site = sites.get(port);
   const origin = body === undefined ? {} : { origin: site?.origin ?? localOrigin(port) };
   const headers = { "content-type": type, ...origin, ...site?.headers, ...extra };
-  return callServer(port, path, { body, headers });
+  // An empty origin stands for a caller that isn't a page, which sends no such header.
+  const sent = Object.entries(headers).filter(([name, value]) => name !== "origin" || value !== "");
+  return callServer(port, path, { body, headers: Object.fromEntries(sent) });
 }
 
 /** The cookies a reply sets, as a Cookie header sends them back. */
@@ -179,7 +177,8 @@ export function fakeSignIn(overrides: Partial<SignIn> = {}): SignIn {
     tokenEmailOf: async () => Promise.resolve(undefined),
     mcpChallenge: "Bearer",
     tokens: { create: unexpected, list: unexpected, revoke: unexpected, revokeAll: unexpected },
-    invites: undefined,
+    cliPersonOf: async () => Promise.resolve(undefined),
+    invites: { signedIn: async () => Promise.resolve(new Set()) },
     ...overrides,
   };
 }

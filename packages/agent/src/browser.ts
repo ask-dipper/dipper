@@ -2,7 +2,14 @@
 // reply and event against. A conversation's own shapes are core's, which its commands use too
 // (packages/core/src/chat/conversation-schema.ts). The events are the agent's, here. Browser code
 // imports this entry, so it reaches nothing but @dipper/core/browser and TypeBox: no Pi and no Node.
-import { AccentSet, ModeSet, OpenQuestions, ToolDisplay, ViewOpened } from "@dipper/core/browser";
+import {
+  AccentSet,
+  McpToolUsed,
+  ModeSet,
+  OpenQuestions,
+  ToolDisplay,
+  ViewOpened,
+} from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 
@@ -31,6 +38,7 @@ export {
   MAX_FILE_BYTES,
   MAX_IMAGES,
   MAX_IMAGE_BYTES,
+  McpToolUsed,
   NewMessage,
   OpenQuestions,
   PageContext,
@@ -61,6 +69,7 @@ export const AgentEvent = Type.Union([
     type: Type.Literal("tool_start"),
     callId: Type.String(),
     tool: Type.String(),
+    mcp: Type.Optional(McpToolUsed),
   }),
   Type.Object({
     type: Type.Literal("tool_end"),

@@ -16,6 +16,18 @@ export interface FileReport {
   readonly warnings?: readonly string[];
 }
 
+/** A file of the client repo: its path there, such as model/cubes/orders.yml, and its whole text. */
+export interface RepoFile {
+  readonly file: string;
+  readonly text: string;
+}
+
+/** What a change makes of one file: its new text, or undefined to remove it. */
+export interface RepoChange {
+  readonly file: string;
+  readonly text: string | undefined;
+}
+
 /** For a promise's catch: a missing file gives the fallback, and other errors pass through. */
 export function ifMissing<T>(fallback: T): (error: unknown) => T {
   return (error) => {

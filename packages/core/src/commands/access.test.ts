@@ -1,9 +1,11 @@
 // access.get: what the settings menu's dialogs offer. Editors get the groups an app can name;
 // admins also get the people who could own it.
 import { describe, expect, it } from "bun:test";
-import { startFakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
-import { clientRepo, contextIn, failed } from "./client-repo.ts";
+import { fakeCube } from "../test/fake-cube.ts";
+import { clientRepo, failed } from "./client-repo.ts";
+
+const fake = fakeCube();
 
 // pii and lake are scopes, which an app can't name.
 const GROUPS = [
@@ -11,15 +13,8 @@ const GROUPS = [
   { name: "marketing", description: "Ads" },
 ];
 
-async function accessAs(email: string) {
-  const fake = await startFakeCube();
-  try {
-    const repoDir = await clientRepo(false);
-    return await runCommand("access.get", {}, contextIn(repoDir, email, fake.cube));
-  } finally {
-    fake.close();
-  }
-}
+const accessAs = async (email: string) =>
+  runCommand("access.get", {}, fake.as(email, await clientRepo(false)));
 
 describe("access.get", () => {
   it("gives an editor the groups an app can name, each with its description, and no people", async () => {
@@ -54,7 +49,7 @@ describe("access.get", () => {
 
   it("refuses a viewer, who changes no app's settings", async () => {
     expect(await accessAs("sam@acme.com")).toEqual(
-      failed("forbidden", "access.get needs the editor role or higher, an admin."),
+      failed("forbidden", "access.get needs the editor role or higher, or an admin."),
     );
   });
 });

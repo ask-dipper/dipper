@@ -153,10 +153,6 @@ export type PipeDraft = Static<typeof PipeDraft>;
 export const PipeDraftBody = draftBody(PipeDraft);
 export type PipeDraftBody = Static<typeof PipeDraftBody>;
 
-export function isPipeDraft(value: unknown): value is PipeDraftBody {
-  return Value.Check(PipeDraftBody, value);
-}
-
 /** A saved pipe draft and its version, as draft.get returns it. */
 export const KeptPipeDraft = Type.Object({ ...PipeDraftBody.properties, version: Version });
 export type KeptPipeDraft = Static<typeof KeptPipeDraft>;

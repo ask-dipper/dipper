@@ -7,7 +7,6 @@ import { describeErrors } from "../schema/describe.ts";
 import { bindingProblems } from "./bindings.ts";
 import { summarySources } from "./dynamic-sources.ts";
 import { inputValues } from "./inputs.ts";
-import type { Shared } from "./permissions.ts";
 import {
   App,
   dynamicSummary,
@@ -37,7 +36,7 @@ export function checkApp(value: unknown, weekStart: Weekday): Checked {
   }
   const components = placedComponents(value).map(({ component }) => component);
   const problems = [
-    ...accessProblems(value, "app"),
+    ...accessProblems(value),
     ...workbookProblems(value),
     ...customAppProblems(value),
     ...documentProblems(value),
@@ -75,19 +74,19 @@ function summaryProblems(app: App, summary: DynamicSummary, weekStart: Weekday):
   return problems;
 }
 
-/** A workspace app or hub is for everyone, so groups only belong on a restricted one. */
-function accessProblems({ access }: Shared, noun: string): string[] {
+/** A workspace app is for everyone, so groups only belong on a restricted one. */
+function accessProblems({ access }: App): string[] {
   if (access?.groups === undefined) {
     return [];
   }
   if (access.visibility === "workspace") {
     return [
-      `Everyone who can sign in sees a workspace ${noun}, so it lists no groups. Remove groups, or make it restricted.`,
+      "Everyone who can sign in sees a workspace app, so it lists no groups. Remove groups, or make it restricted.",
     ];
   }
   return access.groups.includes("everyone")
     ? [
-        `To share the ${noun} with everyone, use access: { visibility: workspace } instead of the everyone group.`,
+        "To share the app with everyone, use access: { visibility: workspace } instead of the everyone group.",
       ]
     : [];
 }

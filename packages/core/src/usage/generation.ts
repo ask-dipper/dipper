@@ -3,9 +3,12 @@
 import { randomUUID } from "node:crypto";
 import { personOf } from "../access/person.ts";
 import type { Context } from "../command.ts";
+import { hostLimitUsd } from "../ai/host.ts";
+import { heldLimitUsd, onHostKey } from "../ai/host-key.ts";
+import { readClientConfig } from "../context.ts";
 import { inTurn } from "../in-turn.ts";
 import type { SummaryWriter } from "../apps/summary-writer.ts";
-import { alertsCrossed, ceilingCheck } from "./caps.ts";
+import { alertsCrossed, limitCheck, type HostKeyLimits, type LimitReached } from "./caps.ts";
 import { monthIn, type LedgerTotals, type UsageLedger } from "./ledger.ts";
 
 export async function withWriter<T>(
@@ -16,11 +19,25 @@ export async function withWriter<T>(
   return inTurn(`writer:${libraryDir}`, signal, run);
 }
 
-export async function atLimit(ctx: Context, ledger: UsageLedger): Promise<boolean> {
-  if (ctx.caps === undefined) {
-    return false;
+/** What holds for the host's keys, when the model would run on one now. */
+async function limitsOnHostKey(ctx: Context, model: string): Promise<HostKeyLimits> {
+  const limits = { limitUsd: hostLimitUsd(ctx.aiHost), heldUsd: await heldLimitUsd(ctx) };
+  if (limits.limitUsd === undefined && limits.heldUsd === undefined) {
+    return {};
   }
-  return (await ceilingCheck(ledger, ctx.caps, monthIn(ctx.timezone, ctx.now()))).reached;
+  // Read again, as the key and address may have changed since the context was made.
+  const { aiProviders } = await readClientConfig(ctx.repoDir);
+  return (await onHostKey(ctx, aiProviders, model)) ? limits : {};
+}
+
+/** The limit that stops a call to the model as this person: any of the three, if one does. */
+export async function atLimit(
+  ctx: Context,
+  ledger: UsageLedger,
+  model: string,
+): Promise<LimitReached | undefined> {
+  const month = monthIn(ctx.timezone, ctx.now());
+  return limitCheck(ledger, ctx.caps, month, personOf(ctx), await limitsOnHostKey(ctx, model));
 }
 
 export async function bookGeneration(
@@ -35,25 +52,29 @@ export async function bookGeneration(
     writer: Pick<SummaryWriter, "alert">;
     model: string;
   },
-  kind: "overview" | "summary",
-  usage: LedgerTotals,
+  kind: "summary" | "test",
+  { usage, hostKey }: { readonly usage: LedgerTotals; readonly hostKey: boolean },
 ): Promise<void> {
   const at = ctx.now();
   const month = monthIn(ctx.timezone, at);
-  const { before, after } = await ledger.book([
+  const person = personOf(ctx);
+  const booked = await ledger.book([
     {
       ...usage,
+      hostKey,
       model,
       month,
-      person: personOf(ctx),
+      person,
       at: at.toISOString(),
       surface: "chat",
       conversation: `${kind}:${randomUUID()}`,
     },
   ]);
-  if (ctx.caps) {
-    for (const alert of alertsCrossed(before, after, ctx.caps)) {
-      writer.alert?.({ alert, month, spentUsd: after, ...ctx.caps });
-    }
+  for (const alert of alertsCrossed(booked, ctx.caps, {
+    month,
+    email: person,
+    hostLimitUsd: hostLimitUsd(ctx.aiHost),
+  })) {
+    writer.alert?.(alert);
   }
 }

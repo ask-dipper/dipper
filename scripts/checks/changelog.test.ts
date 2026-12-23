@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type TArrayOptions, Type } from "typebox";
 import { describe, expect, it } from "bun:test";
@@ -13,6 +12,7 @@ import {
   shapesProblems,
   versionProblems,
 } from "./changelog.ts";
+import { tempFolder } from "../test/temp-folder.ts";
 
 const CHANGELOG = `# Changelog
 
@@ -80,7 +80,7 @@ describe("changelogRuleProblems", () => {
 });
 
 it("passes a release commit followed by new entries, and names a later unlogged shape change", async () => {
-  const repo = await realpath(await mkdtemp(join(tmpdir(), "dipper-changelog-")));
+  const repo = await tempFolder();
   const run = (args: readonly string[]) =>
     execFileSync("git", ["-C", repo, "-c", "user.name=T", "-c", "user.email=t@t.t", ...args], {
       encoding: "utf8",

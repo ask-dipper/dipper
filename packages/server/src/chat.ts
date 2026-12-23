@@ -14,15 +14,17 @@ import { isInteractive, refuseNobody, type RequestPerson } from "./person.ts";
 import { sseWriter } from "./sse-writer.ts";
 import { errorName, log } from "./telemetry/log.ts";
 
+const NO_CLI = "The CLI reaches conversations through its commands. Run dipper help conversation.";
+
 /** How long a quiet event stream waits before a comment keeps proxies from closing it. */
 const KEEPALIVE_MS = 15_000;
 
 interface ChatOptions {
   /** Sends a conversation's events. Everything else goes through the commands. */
-  readonly agent: Pick<Agent, "watch" | "idle" | "seesImages" | "thinking"> | undefined;
+  readonly agent: Agent | undefined;
   readonly whoIs: (request: Request) => Promise<RequestPerson | undefined>;
   /** What the person's commands run with (commands.ts). */
-  readonly contextOf: (person: RequestPerson) => Promise<Context>;
+  readonly contextOf: (person: RequestPerson, request: Request) => Promise<Context>;
   /** Whether people sign in, so a missing person is asked to sign in again (401). */
   readonly signsIn: boolean;
   /** Closes event streams when the server shuts down. */
@@ -210,12 +212,16 @@ function route(options: ChatOptions, call: (request: Request) => Call, reply: Re
       refuseNobody(response, options.signsIn);
       return;
     }
+    if (person.via === "signin" || person.via === "operator") {
+      refuse(response, { code: "forbidden", message: NO_CLI });
+      return;
+    }
     const [name, input] = call(request);
     if (refuseRenderCommand(person, name, input, response)) {
       return;
     }
     try {
-      const context = await options.contextOf(person);
+      const context = await options.contextOf(person, request);
       const answer = await runCommand(name, input, context);
       if (answer.ok) {
         await reply(answer.result, { request, response, context });
@@ -330,6 +336,12 @@ function watchUntilClosed(
   });
 }
 
+/** The agent, while a model is chosen for it. An admin may have chosen one since the last request. */
+async function agentIfOn(agent: Agent | undefined): Promise<Agent | undefined> {
+  await agent?.refresh();
+  return agent?.available() === true ? agent : undefined;
+}
+
 /**
  * What the page can offer. Someone who can chat gets conversation.options. The page asks before
  * sign-in too, so everyone else reads only whether chat is on and what its AI model takes.
@@ -339,11 +351,12 @@ async function sendStatus(
   request: Request,
   response: Response,
 ): Promise<void> {
-  const { agent, contextOf, whoIs } = options;
-  const person = agent === undefined ? undefined : await whoIs(request);
+  const agent = await agentIfOn(options.agent);
+  const person = agent === undefined ? undefined : await options.whoIs(request);
   if (isInteractive(person)) {
     try {
-      response.json(await runCommand("conversation.options", {}, await contextOf(person)));
+      const context = await options.contextOf(person, request);
+      response.json(await runCommand("conversation.options", {}, context));
     } catch (error) {
       if (!(error instanceof CommandError)) {
         throw error;

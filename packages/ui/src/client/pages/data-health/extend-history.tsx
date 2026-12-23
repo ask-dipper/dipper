@@ -53,22 +53,7 @@ export function ExtendHistory({ first, save }: Props): ReactNode {
         >
           <div className="flex flex-col items-start gap-2">
             <Label htmlFor={id}>Earlier start date</Label>
-            <DayPopover
-              id={id}
-              day={from}
-              defaultMonth={latest}
-              startMonth={earliest}
-              endMonth={latest}
-              disabled={{ after: latest }}
-              onChange={setFrom}
-              trigger={
-                from === undefined ? (
-                  <span className="font-normal text-fg-3">Choose a date</span>
-                ) : (
-                  formatDay(from)
-                )
-              }
-            />
+            <DayPopover id={id} day={from} first={earliest} last={latest} onChange={setFrom} />
           </div>
         </ActionDialog>
       ) : null}

@@ -21,21 +21,12 @@ export interface TooltipIndicatorProps {
   readonly x: number;
   /** Height of the indicator */
   readonly height: number;
-  /** Whether the indicator is visible */
-  readonly visible: boolean;
   /** Animate position with a spring. */
   readonly animate: boolean;
 }
 
 /** The vertical crosshair at the hovered x, fading out at both ends. */
-export function TooltipIndicator(props: TooltipIndicatorProps): ReactNode {
-  if (!props.visible) {
-    return null;
-  }
-  return <TooltipIndicatorInner {...props} />;
-}
-
-function TooltipIndicatorInner({ x, height, animate }: TooltipIndicatorProps): ReactNode {
+export function TooltipIndicator({ x, height, animate }: TooltipIndicatorProps): ReactNode {
   const rectX = x - LINE_WIDTH / 2;
   const animatedX = useSpring(rectX, DEFAULT_TOOLTIP_SPRING);
   useEffect(() => {

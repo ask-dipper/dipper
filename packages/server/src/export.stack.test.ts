@@ -14,9 +14,11 @@ import {
   type Config,
   type SummaryWriter,
 } from "@dipper/core";
+import { ExportedFile } from "@dipper/core/browser";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { resultOf } from "../test/envelope.ts";
 import { portOf } from "../test/http-harness.ts";
 import { copyRepoSnapshot } from "../test/repo-copy.ts";
 import { fakeSignIn } from "../test/sign-in-harness.ts";
@@ -32,7 +34,6 @@ async function isolatedDirs(root: string): Promise<{ dataDir: string; repoDir: s
   return { dataDir, repoDir };
 }
 
-const File = Type.Object({ filename: Type.String(), type: Type.String(), base64: Type.String() });
 // Three weeks of Acme's made-up orders (`pnpm acme`).
 const inputs = { range: { operator: "between", start: "2025-02-24", end: "2025-03-16" } };
 
@@ -51,15 +52,16 @@ afterAll(() => {
 });
 
 async function exportAs(email: string, input: object) {
-  return runCommand("export.app", input, await contextFor(config, email, { name: "cli" }));
+  return runCommand(
+    "export.app",
+    input,
+    await contextFor(config, email, { name: "cli", via: "process", scope: "write" }),
+  );
 }
 
 async function exported(email: string, input: object) {
-  const envelope = await exportAs(email, input);
-  if (!envelope.ok || !Value.Check(File, envelope.result)) {
-    throw new Error(`export.app failed: ${JSON.stringify(envelope)}`);
-  }
-  return { ...envelope.result, bytes: Buffer.from(envelope.result.base64, "base64") };
+  const file = resultOf(ExportedFile, await exportAs(email, input));
+  return { ...file, bytes: Buffer.from(file.base64, "base64") };
 }
 
 describe("export.app", () => {
@@ -96,18 +98,14 @@ describe("export.app", () => {
 
 describe("view.screenshot", () => {
   it("draws the app and one component as JPEGs small enough for the AI model", async () => {
-    const Shot = Type.Object({ mimeType: Type.Literal("image/jpeg"), base64: Type.String() });
     const context = await contextFor(config, "sam@acme.com", { name: "chat" });
     const sizes: number[] = [];
     for (const input of [
       { app: "weekly-sales", inputs },
       { app: "weekly-sales", inputs, component: "rev" },
     ]) {
-      const envelope = await runCommand("view.screenshot", input, context);
-      if (!envelope.ok || !Value.Check(Shot, envelope.result)) {
-        throw new Error(`view.screenshot failed: ${JSON.stringify(envelope)}`);
-      }
-      const bytes = Buffer.from(envelope.result.base64, "base64");
+      const shot = resultOf(Screenshot, await runCommand("view.screenshot", input, context));
+      const bytes = Buffer.from(shot.base64, "base64");
       expect(bytes.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
       expect(bytes.length).toBeLessThanOrEqual(1_500_000);
       sizes.push(bytes.length);
@@ -157,6 +155,7 @@ it("summarizes Acme's chart in a private draft with real rows and a Chromium cap
             cacheReadTokens: 0,
             cacheWriteTokens: 0,
           },
+          hostKey: false,
         });
       },
     };
@@ -178,6 +177,116 @@ it("summarizes Acme's chart in a private draft with real rows and a Chromium cap
   }
 }, 120_000);
 
+/** Fails unless its frame measures the card's body, which a capture at 2x once halved. */
+const MEASURES = `import type { ComponentProps } from "@dipper/component-sdk";
+export default function Measures({ data, size }: ComponentProps) {
+  if (size.height < 150) throw new Error("The body is " + size.height + " pixels tall.");
+  return <p>{data?.rows.length} rows</p>;
+}`;
+
+it("draws a custom component at its full size, and refuses to publish one that throws", async () => {
+  await using privateRoot = await mkdtempDisposable(join(tmpdir(), "custom-component-"));
+  const { dataDir, repoDir } = await isolatedDirs(privateRoot.path);
+  const local = { ...settings, dataDir, repoDir, webUrl: "http://127.0.0.1:0" };
+  const preview = await startServer(local, { dev: false });
+  try {
+    const context = await contextFor(
+      { ...local, webUrl: `http://127.0.0.1:${String(portOf(preview))}` },
+      "maya@acme.com",
+      { name: "web", via: "picker" },
+    );
+    const app = "weekly-sales";
+    const edit = async (ops: readonly object[]) => runCommand("app.edit", { app, ops }, context);
+    const code = (text: string) => ({
+      op: "component.code",
+      name: "measures",
+      files: { "index.tsx": text },
+    });
+    const component = {
+      id: "measures",
+      type: "custom",
+      source: "components/measures/index.tsx",
+      dataset: "by_channel",
+      at: { x: 0, y: 200, w: 6, h: 14 },
+    };
+    expect(await edit([code(MEASURES), { op: "component.add", component }])).toMatchObject({
+      ok: true,
+      result: { problems: [] },
+    });
+    expect(await runCommand("app.publish", { app }, context)).toMatchObject({ ok: true });
+    await edit([code('export default function Broken() { throw new Error("No good"); }')]);
+    const refused = await runCommand("app.publish", { app }, context);
+    expect(JSON.stringify(refused)).toContain("measures doesn't draw: No good");
+  } finally {
+    preview.close();
+  }
+}, 120_000);
+
+/** The same chart and 3D drawing twice: as libraries draw them unasked, and made easy to capture. */
+const CHART = (animation: boolean) => `import ReactECharts from "echarts-for-react";
+export default function Chart() {
+  return <ReactECharts style={{ height: 180 }} option={{ animation: ${String(animation)},
+    xAxis: { type: "category", data: ["Hoodie", "Tee"] }, yAxis: { type: "value" },
+    series: [{ type: "bar", data: [48, 12] }] }} />;
+}`;
+const BOX = (preserveDrawingBuffer: boolean) => `import { Canvas } from "@react-three/fiber";
+export default function Box() {
+  return <Canvas ${preserveDrawingBuffer ? "gl={{ preserveDrawingBuffer: true }}" : ""} camera={{ position: [2, 2, 3] }}>
+    <mesh><boxGeometry args={[2, 2, 2]} /><meshBasicMaterial color="#06c" /></mesh>
+  </Canvas>;
+}`;
+
+it("captures an ECharts chart and a 3D drawing finished, with the libraries' own defaults", async () => {
+  await using privateRoot = await mkdtempDisposable(join(tmpdir(), "library-defaults-"));
+  const { dataDir, repoDir } = await isolatedDirs(privateRoot.path);
+  const local = { ...settings, dataDir, repoDir, webUrl: "http://127.0.0.1:0" };
+  const preview = await startServer(local, { dev: false });
+  try {
+    const context = await contextFor(
+      { ...local, webUrl: `http://127.0.0.1:${String(portOf(preview))}` },
+      "maya@acme.com",
+      { name: "web", via: "picker" },
+    );
+    const app = "weekly-sales";
+    const codes = {
+      // Its shadow falls on the next card, so each pair below has the same kind of card above it.
+      above: CHART(false),
+      moving: CHART(true),
+      still: CHART(false),
+      box: BOX(false),
+      kept: BOX(true),
+    };
+    const ops = Object.entries(codes).flatMap(([id, text], index) => [
+      { op: "component.code", name: id, files: { "index.tsx": text } },
+      {
+        op: "component.add",
+        component: {
+          id,
+          type: "custom",
+          title: "Card",
+          source: `components/${id}/index.tsx`,
+          at: { x: 0, y: 200 + index * 14, w: 6, h: 14 },
+        },
+      },
+    ]);
+    expect(await runCommand("app.edit", { app, ops }, context)).toMatchObject({
+      ok: true,
+      result: { problems: [] },
+    });
+    const picture = async (component: string) => {
+      const shot = await runCommand("view.screenshot", { app, draft: true, component }, context);
+      if (!shot.ok || !Value.Check(Screenshot, shot.result)) {
+        throw new Error(`view.screenshot failed: ${JSON.stringify(shot)}`);
+      }
+      return shot.result.base64;
+    };
+    expect((await picture("moving")) === (await picture("still"))).toBe(true);
+    expect((await picture("box")) === (await picture("kept"))).toBe(true);
+  } finally {
+    preview.close();
+  }
+}, 120_000);
+
 describe("hosted mode (render tokens)", () => {
   let hostedRoot = "";
   let hostedServer: Server | undefined;
@@ -190,26 +299,17 @@ describe("hosted mode (render tokens)", () => {
     };
     hostedRoot = await mkdtemp(join(tmpdir(), "hosted-export-"));
     const { dataDir, repoDir } = await isolatedDirs(hostedRoot);
-    hostedServer = await startServer(
-      {
-        ...settings,
-        dataDir,
-        repoDir,
-        webUrl: "http://127.0.0.1:0",
-        publicUrl: "https://acme.dipper.example",
-        auth,
-      },
-      { dev: false, signIn: fakeSignIn({ methods: ["email"] }) },
-    );
-    const port = portOf(hostedServer);
-    hostedConfig = {
+    const hosted = {
       ...settings,
       dataDir,
       repoDir,
-      webUrl: `http://127.0.0.1:${String(port)}`,
+      webUrl: "http://127.0.0.1:0",
       publicUrl: "https://acme.dipper.example",
       auth,
     };
+    const signIn = fakeSignIn({ methods: ["email"] });
+    hostedServer = await startServer(hosted, { dev: false, signIn });
+    hostedConfig = { ...hosted, webUrl: `http://127.0.0.1:${String(portOf(hostedServer))}` };
   }, 60_000);
 
   afterAll(async () => {
@@ -233,10 +333,7 @@ describe("hosted mode (render tokens)", () => {
           : await runCommand("app.custom.edit", { app, files }, context);
       expect(write).toMatchObject({ ok: true });
       const shot = await runCommand("view.screenshot", { app, draft: true }, context);
-      if (!shot.ok || !Value.Check(Screenshot, shot.result)) {
-        throw new Error(`Custom screenshot failed: ${JSON.stringify(shot)}`);
-      }
-      pictures.add(shot.result.base64);
+      pictures.add(resultOf(Screenshot, shot).base64);
     }
     expect(pictures.size).toBe(2);
   }, 120_000);
@@ -567,22 +664,15 @@ export default function App() {
       { app: "weekly-sales", inputs, format: "pdf" },
       await contextFor(hostedConfig, "sam@acme.com", { name: "web", via: "session" }),
     );
-    if (!pdf.ok || !Value.Check(File, pdf.result)) {
-      throw new Error(`hosted export.app failed: ${JSON.stringify(pdf)}`);
-    }
-    expect(Buffer.from(pdf.result.base64, "base64").subarray(0, 5).toString()).toBe("%PDF-");
+    const { base64 } = resultOf(ExportedFile, pdf);
+    expect(Buffer.from(base64, "base64").subarray(0, 5).toString()).toBe("%PDF-");
 
-    const Shot = Type.Object({ mimeType: Type.Literal("image/jpeg"), base64: Type.String() });
     const shot = await runCommand(
       "view.screenshot",
       { app: "weekly-sales", inputs, component: "rev" },
       await contextFor(hostedConfig, "sam@acme.com", { name: "chat" }),
     );
-    if (!shot.ok || !Value.Check(Shot, shot.result)) {
-      throw new Error(`hosted view.screenshot failed: ${JSON.stringify(shot)}`);
-    }
-    expect(Buffer.from(shot.result.base64, "base64").subarray(0, 3)).toEqual(
-      Buffer.from([0xff, 0xd8, 0xff]),
-    );
+    const picture = Buffer.from(resultOf(Screenshot, shot).base64, "base64");
+    expect(picture.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
   }, 120_000);
 });

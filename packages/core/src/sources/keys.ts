@@ -4,6 +4,7 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
+import { isRecord, parsedJson } from "../json.ts";
 import { credentialNote, saveCredential } from "./credential-files.ts";
 export { removeKey } from "./credential-files.ts";
 import type { Placement } from "./placement.ts";
@@ -18,23 +19,12 @@ const Note = Type.Object({
 /** Whether the file is set, and only the information the form displays. */
 export async function keyStatus(settingsDir: string, file: string): Promise<KeyStatus> {
   const { set, text } = await credentialNote(settingsDir, file);
-  const note = text === undefined ? undefined : jsonOrUndefined(text);
+  // Someone may have edited the note, so it may not be JSON.
+  const note = text === undefined ? undefined : parsedJson(text);
   if (!Value.Check(Note, note)) {
     return { set };
   }
   return { set, setBy: note.setBy, setAt: note.setAt, hosts: note.hosts };
-}
-
-/** The text's JSON, or undefined when it isn't JSON, as a note someone edited may not be. */
-function jsonOrUndefined(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
-  }
 }
 
 /** Only a public text field may become part of a hostname, including in a saved note. */
@@ -82,15 +72,8 @@ function checkDestination(
 
 /** A JSON field's object. Errors name the field and never echo the value. */
 function jsonObject(field: KeyField, value: string): object {
-  let object: unknown;
-  try {
-    object = JSON.parse(value);
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) {
-      throw error;
-    }
-  }
-  if (typeof object !== "object" || object === null || Array.isArray(object)) {
+  const object = parsedJson(value);
+  if (!isRecord(object)) {
     throw new CommandError("invalid_input", `The ${field.label} must be a JSON object.`);
   }
   return object;

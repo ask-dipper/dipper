@@ -4,29 +4,20 @@ import {
   intersectHistorySpans,
   type HistoryDays,
   type HistoryLoad,
-  type LoadList,
+  type OneLoad,
 } from "@dipper/core/browser";
 import { LoaderCircleIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
+import { ConfirmAction } from "../../components/confirm-action.tsx";
 import { StatusChip } from "../../components/status-chip.tsx";
 import { skipsWords } from "./history-form.tsx";
 import { counted, formatCount, spanWords } from "../../data/format.ts";
 import { spansWords } from "./history-days.ts";
 import type { Clock } from "../../data/clock.ts";
-import { When } from "./parts.tsx";
+import { When } from "../../components/as-of-time.tsx";
+import { STATUS } from "./run-details.tsx";
 import { durationInWords } from "./timeline-model.ts";
-
-type OneLoad = LoadList["loads"][number];
-type Status = HistoryLoad["status"];
-
-const STATUS: Readonly<Record<Status, { readonly word: string; readonly tone: string }>> = {
-  running: { word: "Running", tone: "bg-info-bg text-info" },
-  canceling: { word: "Canceling", tone: "bg-neutral-bg text-neutral" },
-  succeeded: { word: "Succeeded", tone: "bg-good-bg text-good" },
-  failed: { word: "Failed", tone: "bg-bad-bg text-bad" },
-  canceled: { word: "Canceled", tone: "bg-neutral-bg text-neutral" },
-};
 
 /** How far a history load has come: loaded days, then failed ones, of the days asked. */
 function ProgressBar({ run }: { readonly run: HistoryLoad }): ReactNode {
@@ -113,41 +104,25 @@ interface CancelProps {
 
 /** Cancel, which asks once more and says what stays. */
 function CancelHistory({ run, cancel }: CancelProps): ReactNode {
-  const [asking, setAsking] = useState(false);
-  if (!asking) {
-    return (
-      <Button
-        size="xs"
-        variant="ghost"
-        className="-ml-2 self-start"
-        onClick={() => {
-          setAsking(true);
-        }}
-      >
-        Cancel this history load…
-      </Button>
-    );
-  }
   const rest = run.days - run.loaded - run.failed;
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <ConfirmAction
+      className="flex flex-wrap items-center gap-1.5"
+      size="xs"
+      confirm="Cancel history load"
+      keep="Keep loading"
+      onConfirm={cancel}
+      trigger={(ask) => (
+        <Button size="xs" variant="ghost" className="-ml-2 self-start" onClick={ask}>
+          Cancel this history load…
+        </Button>
+      )}
+    >
       <span className="w-full text-[12.5px] text-fg-2">
         The {counted(run.loaded, "day")} loaded so far stay loaded. The other {formatCount(rest)}{" "}
         won’t load.
       </span>
-      <Button size="xs" variant="destructive" onClick={cancel}>
-        Cancel history load
-      </Button>
-      <Button
-        size="xs"
-        variant="ghost"
-        onClick={() => {
-          setAsking(false);
-        }}
-      >
-        Keep loading
-      </Button>
-    </div>
+    </ConfirmAction>
   );
 }
 

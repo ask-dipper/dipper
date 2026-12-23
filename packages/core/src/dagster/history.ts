@@ -23,7 +23,8 @@ import {
 } from "./history-days.ts";
 import { instant } from "./job-runs.ts";
 import type { Startable } from "./jobs.ts";
-import { Tags } from "./schedules.ts";
+import { STARTED_BY_TAG } from "./queue.ts";
+import { Nullable, tagList, Tags, tagValue } from "./reply.ts";
 
 /** How many of a load's history loads load.history lists. */
 const NEWEST = 5;
@@ -33,9 +34,6 @@ const NEWEST = 5;
  * so this covers years of days.
  */
 const MOST_RUNS = 1000;
-
-/** The tag that says who started a history load in Dipper. */
-const STARTED_BY = "dipper/started-by";
 
 // A run of a backfill names its day when it loads just one.
 const DAY_TAG = "dagster/partition";
@@ -135,27 +133,25 @@ const STOP = `mutation StopRuns($ids: [String!]!) {
   }
 }`;
 
-const Missing = Type.Optional(Type.Union([Type.Null(), Type.String()]));
-
 const Backfill = Type.Object({
   id: Type.String(),
   status: Type.String(),
-  numPartitions: Type.Optional(Type.Union([Type.Null(), Type.Integer()])),
-  partitionNames: Type.Optional(Type.Union([Type.Null(), Type.Array(Type.String())])),
+  numPartitions: Nullable(Type.Integer()),
+  partitionNames: Nullable(Type.Array(Type.String())),
   timestamp: Type.Number(),
-  endTimestamp: Type.Optional(Type.Union([Type.Null(), Type.Number()])),
+  endTimestamp: Nullable(Type.Number()),
   tags: Tags,
   runs: Type.Array(Type.Object({ status: Type.String(), tags: Tags })),
 });
 
 /** Dagster's answer when it has no such thing, or failed to read it. */
-const Refused = Type.Object({ __typename: Type.String(), message: Missing });
+const Refused = Type.Object({ __typename: Type.String(), message: Nullable(Type.String()) });
 
 const AssetNode = Type.Object({
   assetKey: Type.Object({ path: Type.Array(Type.String()) }),
   partitionDefinition: Type.Union([
     Type.Null(),
-    Type.Object({ type: Type.String(), fmt: Missing }),
+    Type.Object({ type: Type.String(), fmt: Nullable(Type.String()) }),
   ]),
   backfillPolicy: Type.Union([
     Type.Null(),
@@ -172,50 +168,42 @@ const AssetNode = Type.Object({
 });
 
 const History = Type.Object({
-  data: Type.Object({
-    assetNodes: Type.Array(AssetNode),
-    pipelineOrError: Type.Object({
-      __typename: Type.String(),
-      partitionKeysOrError: Type.Optional(
-        Type.Object({
-          __typename: Type.String(),
-          partitionKeys: Type.Optional(Type.Array(Type.String())),
-        }),
-      ),
-    }),
-    partitionSetOrError: Type.Object({
-      __typename: Type.String(),
-      backfills: Type.Optional(Type.Array(Backfill)),
-    }),
+  assetNodes: Type.Array(AssetNode),
+  pipelineOrError: Type.Object({
+    __typename: Type.String(),
+    partitionKeysOrError: Type.Optional(
+      Type.Object({
+        __typename: Type.String(),
+        partitionKeys: Type.Optional(Type.Array(Type.String())),
+      }),
+    ),
+  }),
+  partitionSetOrError: Type.Object({
+    __typename: Type.String(),
+    backfills: Type.Optional(Type.Array(Backfill)),
   }),
 });
 
-const One = Type.Object({
-  data: Type.Object({ partitionBackfillOrError: Type.Union([Backfill, Refused]) }),
-});
+const One = Type.Object({ partitionBackfillOrError: Type.Union([Backfill, Refused]) });
 
 const Unfinished = Type.Object({
-  data: Type.Object({
-    partitionBackfillOrError: Type.Object({
-      __typename: Type.String(),
-      unfinishedRuns: Type.Optional(Type.Array(Type.Object({ runId: Type.String() }))),
-    }),
+  partitionBackfillOrError: Type.Object({
+    __typename: Type.String(),
+    unfinishedRuns: Type.Optional(Type.Array(Type.Object({ runId: Type.String() }))),
   }),
 });
 
 const Launched = Type.Object({
-  data: Type.Object({
-    launchPartitionBackfill: Type.Object({
-      __typename: Type.String(),
-      backfillId: Type.Optional(Type.String()),
-      message: Missing,
-    }),
+  launchPartitionBackfill: Type.Object({
+    __typename: Type.String(),
+    backfillId: Type.Optional(Type.String()),
+    message: Nullable(Type.String()),
   }),
 });
 
-const Canceled = Type.Object({ data: Type.Object({ cancelPartitionBackfill: Refused }) });
+const Canceled = Type.Object({ cancelPartitionBackfill: Refused });
 
-const Stopped = Type.Object({ data: Type.Object({ terminateRuns: Refused }) });
+const Stopped = Type.Object({ terminateRuns: Refused });
 
 type Backfill = Static<typeof Backfill>;
 type AssetNode = Static<typeof AssetNode>;
@@ -231,12 +219,9 @@ const STATUSES: Readonly<Record<string, HistoryLoad["status"]>> = {
   FAILING: "failed",
 };
 
-const tagOf = (tags: Static<typeof Tags>, key: string): string | undefined =>
-  tags.find((tag) => tag.key === key)?.value;
-
 /** The days a run of the history load loads, of the history load's days. */
 function daysOfRun(days: readonly string[], tags: Static<typeof Tags>): string[] {
-  const day = tagOf(tags, DAY_TAG);
+  const day = tagValue(tags, DAY_TAG);
   if (day !== undefined) {
     return [day];
   }
@@ -263,7 +248,7 @@ function historyLoadOf(backfill: Backfill): HistoryLoad {
   const days = [...(backfill.partitionNames ?? [])].sort();
   const statuses = [...dayStatuses(days, backfill.runs).values()];
   const counted = (status: string) => statuses.filter((each) => each === status).length;
-  const startedBy = tagOf(backfill.tags, STARTED_BY);
+  const startedBy = tagValue(backfill.tags, STARTED_BY_TAG);
   return {
     id: backfill.id,
     // A status a newer Dagster adds reads as running until it ends.
@@ -320,25 +305,26 @@ async function past(ask: Ask, job: Startable, signal: AbortSignal | undefined): 
     set: `${jobName}_partition_set`,
     limit: NEWEST,
   };
-  const { data } = await ask({ query: HISTORY, variables, signal }, History);
-  if (data.pipelineOrError.__typename === "PipelineNotFoundError") {
+  const {
+    assetNodes,
+    pipelineOrError: found,
+    partitionSetOrError: set,
+  } = await ask({ query: HISTORY, variables, signal }, History);
+  if (found.__typename === "PipelineNotFoundError") {
     throw new CommandError("not_found", `There is no load named ${jobName}.`);
   }
-  if (data.pipelineOrError.__typename !== "Pipeline") {
-    throw new CommandError(
-      "upstream",
-      `Dagster couldn't read ${jobName} (${data.pipelineOrError.__typename}).`,
-    );
+  if (found.__typename !== "Pipeline") {
+    throw new CommandError("upstream", `Dagster couldn't read ${jobName} (${found.__typename}).`);
   }
-  const tables = data.assetNodes.filter(({ partitionDefinition }) => partitionDefinition !== null);
+  const tables = assetNodes.filter(({ partitionDefinition }) => partitionDefinition !== null);
   const daily = tables.length > 0 && tables.every(isDaily);
-  const keys = daily ? (data.pipelineOrError.partitionKeysOrError?.partitionKeys ?? []) : [];
+  const keys = daily ? (found.partitionKeysOrError?.partitionKeys ?? []) : [];
   return {
     keys,
     loaded: loadedDays(keys, tables.map(loadedSpansOf)),
     tables,
     perRun: perRunOf(tables, keys.length),
-    historyLoads: (data.partitionSetOrError.backfills ?? []).map(historyLoadOf),
+    historyLoads: (set.backfills ?? []).map(historyLoadOf),
   };
 }
 
@@ -353,9 +339,10 @@ async function read(ask: Ask, job: Startable, signal: AbortSignal | undefined) {
 }
 
 async function one(ask: Ask, id: string, signal: AbortSignal | undefined): Promise<HistoryLoad> {
-  const { partitionBackfillOrError: found } = (
-    await ask({ query: ONE, variables: { id }, signal }, One)
-  ).data;
+  const { partitionBackfillOrError: found } = await ask(
+    { query: ONE, variables: { id }, signal },
+    One,
+  );
   if ("id" in found) {
     return historyLoadOf(found);
   }
@@ -368,14 +355,10 @@ async function one(ask: Ask, id: string, signal: AbortSignal | undefined): Promi
   );
 }
 
-/** A history load's runs as Dagster takes tags. */
-const tagList = (tags: Readonly<Record<string, string>>) =>
-  Object.entries(tags).map(([key, value]) => ({ key, value }));
-
 /** What Dagster answered a launch with, as the new history load's id or why it started none. */
 function launchedId(
   load: string,
-  { launchPartitionBackfill: launched }: Static<typeof Launched>["data"],
+  { launchPartitionBackfill: launched }: Static<typeof Launched>,
 ): string {
   if (launched.backfillId !== undefined) {
     return launched.backfillId;
@@ -431,8 +414,8 @@ async function start(
     title: `History of ${loadTitle(load)}`,
     description: `${String(days.length)} days from ${first} to ${last}.`,
   };
-  const { data } = await ask({ query: LAUNCH, variables: { params }, signal }, Launched);
-  const id = launchedId(load, data);
+  const launched = await ask({ query: LAUNCH, variables: { params }, signal }, Launched);
+  const id = launchedId(load, launched);
   return { historyLoad: await one(ask, id, signal), alreadyLoaded, runs: runsFor(places, perRun) };
 }
 
@@ -444,9 +427,10 @@ async function cancel(ask: Ask, id: string, signal: AbortSignal | undefined) {
       `History load ${id} has already ended (${before.status}), so there is nothing to stop.`,
     );
   }
-  const { cancelPartitionBackfill: canceled } = (
-    await ask({ query: CANCEL, variables: { id }, signal }, Canceled)
-  ).data;
+  const { cancelPartitionBackfill: canceled } = await ask(
+    { query: CANCEL, variables: { id }, signal },
+    Canceled,
+  );
   if (canceled.__typename === "UnauthorizedError") {
     throw new CommandError("forbidden", `Dagster did not allow stopping history load ${id}.`);
   }
@@ -457,14 +441,14 @@ async function cancel(ask: Ask, id: string, signal: AbortSignal | undefined) {
     );
   }
   // Canceling only stops new runs. Those already queued or running are stopped one by one.
-  const { partitionBackfillOrError: unfinished } = (
-    await ask({ query: UNFINISHED, variables: { id }, signal }, Unfinished)
-  ).data;
+  const { partitionBackfillOrError: unfinished } = await ask(
+    { query: UNFINISHED, variables: { id }, signal },
+    Unfinished,
+  );
   const ids = (unfinished.unfinishedRuns ?? []).map(({ runId }) => runId);
   if (ids.length > 0) {
     // Dagster refuses to stop a run its launcher hasn't picked up yet. That refusal is left be.
-    const { terminateRuns } = (await ask({ query: STOP, variables: { ids }, signal }, Stopped))
-      .data;
+    const { terminateRuns } = await ask({ query: STOP, variables: { ids }, signal }, Stopped);
     if (terminateRuns.__typename !== "TerminateRunsResult") {
       throw new CommandError(
         "upstream",

@@ -10,6 +10,7 @@ const DESCRIBED = new Set(["app", "hub", "event", "term", "context", "load", "al
 const DEVELOPER_DESCRIBED = new Set([
   ...DESCRIBED,
   "access",
+  "ai",
   "cube",
   "dbt",
   "dimension",
@@ -24,6 +25,7 @@ const DEVELOPER_DESCRIBED = new Set([
   "skill",
   "source",
   "theme",
+  "usage",
 ]);
 
 test("the consent page describes every kind of write command the external MCP offers", () => {

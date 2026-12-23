@@ -5,7 +5,7 @@ import { Value } from "typebox/value";
 import type { SheetPositions } from "../drafts/schema.ts";
 import type { PreparedOp } from "../workbook.ts";
 import { sameContent } from "./dependencies.ts";
-import { LineChange } from "./lines.ts";
+import { LineChange, lineIndex, lineLabel } from "./lines.ts";
 import type { State } from "./state.ts";
 
 export function draftPositions(
@@ -93,14 +93,10 @@ function projectCells(
 
 type Sizes = NonNullable<WorkbookSheet["sizes"]>;
 function publishedLabel(map: SheetPositions, key: keyof Sizes, label: string) {
-  const row = key === "rows";
-  const axis = row ? "row" : "column";
-  const index = row ? Number(label) - 1 : position(`${label}1`).column;
+  const axis = key === "rows" ? "row" : "column";
+  const index = lineIndex(axis, label);
   const target = map[axis]?.[index] ?? index;
-  if (target < 0) {
-    return undefined;
-  }
-  return row ? String(target + 1) : addressOf(0, target).slice(0, -1);
+  return target < 0 ? undefined : lineLabel(axis, target);
 }
 
 function projectAxis(

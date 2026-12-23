@@ -11,6 +11,7 @@ import {
   draftsIn,
   listed,
   type RunAsk,
+  fieldsOf,
 } from "@dipper/core";
 import type { AgentContext, WritePreview } from "../runtime.ts";
 import { Audience, audienceText } from "@dipper/core/browser";
@@ -24,9 +25,12 @@ import {
   warehouseRequests,
 } from "./workbook-wording.ts";
 import { ALLOW, CREATE_AND_TEST, CREATE_ONLY } from "../conversations/permission-choices.ts";
-import { fieldsOf, writeTarget } from "../conversations/write-input.ts";
+import { writeTarget } from "../conversations/write-input.ts";
 import { batchQuestion, type Worded, type Wording } from "./approval.ts";
+import { modelsWording } from "./ai-wording.ts";
+import { limitsWording } from "./limits-wording.ts";
 import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
+import { MCP_WORDINGS } from "./mcp-wording.ts";
 
 function timing(input: unknown) {
   const schedule = fieldsOf(input).get("schedule");
@@ -137,7 +141,10 @@ const dbtCleanupWording: Worded = (input) => ({
 const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wording | undefined>([
   ...Object.entries(LOAD_WORDINGS),
   ...Object.entries(ACCESS_WORDINGS),
+  ...Object.entries(MCP_WORDINGS),
   ["home.set", homeWording],
+  ["usage.limits.set", limitsWording],
+  ["ai.models.set", modelsWording],
   ["app.workbook.create", createWorkbookWording],
   ["app.workbook.edit", editWorkbookWording],
   ["app.workbook.refresh", refreshWorkbookWording],
@@ -241,8 +248,8 @@ const VERBS: Readonly<Record<string, string>> = {
   "routine.grant.revoke": "Revoke a permission from",
 };
 
-/** What a draft.* question calls the thing a kind of draft is of, such as Cube view. */
-const DRAFTED: ReadonlyMap<string, string> = new Map(
+/** What a question calls the thing a kind of draft is of, such as Cube view. */
+export const DRAFTED: ReadonlyMap<string, string> = new Map(
   DRAFT_KINDS.map(({ noun, singular }) => [noun, singular]),
 );
 
@@ -347,11 +354,13 @@ function writeWording(name: string, input: unknown, { title, summary }: WritePre
 
 /** The question Dipper asks before a write or external command. */
 export function writeQuestion(name: string, input: unknown, shown: WritePreview): Question {
-  const { question, allowing } = wordingOf(name, input, shown) ?? writeWording(name, input, shown);
+  const { question, allowing, sends } =
+    wordingOf(name, input, shown) ?? writeWording(name, input, shown);
   const warehouse = name === "app.workbook.edit" ? warehouseRequests(input) : undefined;
   return {
     header: "Permission",
     ...(warehouse ? { warehouse } : {}),
+    ...(sends === undefined ? {} : { sends }),
     question,
     options: [
       { label: ALLOW, description: allowing },

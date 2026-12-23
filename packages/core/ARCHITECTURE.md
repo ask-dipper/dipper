@@ -225,14 +225,14 @@ owns the Cube file representation and the low-level text edits those workflows u
 
 One part of core is built the way the rest could be. `loads/` says what Dipper needs from
 whatever runs jobs, as types. `dagster/` implements those types against Dagster's API, and
-`dagster/fake.ts` implements them from recorded replies for tests. `context.ts` picks the real one
+`dagster/fake.ts` implements them from queued replies for tests. `context.ts` picks the real one
 only when the stack has `DIPPER_DAGSTER_URL`.
 
 ```mermaid
 flowchart LR
   cmd["commands/loads.ts,<br/>runs.ts, load-history.ts"] --> port["loads/<br/>the ports: LoadRun,<br/>LoadHistory, Runs"]
   real["dagster/<br/>adapters over Dagster's API"] -- implements --> port
-  fake["dagster/fake.ts<br/>recorded replies"] -- implements --> port
+  fake["dagster/fake.ts<br/>queued replies"] -- implements --> port
   ctx["context.ts"] -- "picks one,<br/>by DIPPER_DAGSTER_URL" --> real
   real --> api[("Dagster")]
 

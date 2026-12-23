@@ -4,6 +4,10 @@ import type { Caps } from "./usage/caps.ts";
 export type { Caps } from "./usage/caps.ts";
 import type { ChartResult } from "./apps/answer.ts";
 import type { SummaryWriter } from "./apps/summary-writer.ts";
+import type { AiCatalog } from "./ai/ai-catalog.ts";
+import type { AiHost } from "./ai/host.ts";
+import type { AiKeys } from "./ai/keys.ts";
+import type { AiNetwork } from "./ai/network.ts";
 import type { AttachedFiles } from "./chat/attached-files.ts";
 import type { Conversations } from "./chat/conversations.ts";
 import type { FeedbackStore } from "./feedback/feedback.ts";
@@ -15,6 +19,7 @@ import type { DagsterPorts } from "./dagster/client.ts";
 import type { Weekday } from "./dates/calendar.ts";
 import type { AppDraftStore } from "./apps/drafts/schema.ts";
 import type { DraftStores } from "./drafts/stores.ts";
+import type { McpServers } from "./mcp/service.ts";
 import type { IssueFiler } from "./feedback/issue-filer.ts";
 import type { SourceSetup } from "./sources/library.ts";
 import type { WarehouseFacts } from "./warehouse/settings.ts";
@@ -24,6 +29,7 @@ import type { Quiet } from "./schedule/cron.ts";
 import type { Invites } from "./access/invites.ts";
 import type { TokenStore } from "./access/tokens.ts";
 import type { Capture } from "./apps/render.ts";
+import type { CodeChecker, DrawCheck } from "./apps/components/checks.ts";
 import type { CustomBundler } from "./apps/custom/bundler.ts";
 import type { RenderScope } from "./apps/render-token.ts";
 import type { CommandStores } from "./store-types.ts";
@@ -41,7 +47,17 @@ type Effects = "read" | "write" | "external";
  * developer on this machine may use the picker. The rules for each surface are in surface.ts.
  */
 export type Surface =
-  | { readonly name: "cli" }
+  | {
+      readonly name: "cli";
+      /**
+       * How the CLI reached the command: in its own process beside the client repo, through the
+       * web server with an operator credential (operator-token.ts), or from another machine with
+       * `dipper login` ("signin") or a personal token.
+       */
+      readonly via: "process" | "operator" | "signin" | "token";
+      /** `dipper login --read-only` and every personal token only read. */
+      readonly scope: "read" | "write";
+    }
   | {
       readonly name: "mcp";
       /**
@@ -99,6 +115,19 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   /** Where conversation.rate keeps a rating of Dipper's reply. */
   readonly feedback?: Pick<FeedbackStore, "rate" | "rated"> | undefined;
   readonly summaryWriter?: SummaryWriter | undefined;
+  /**
+   * True in the web server, whatever surface the call came from, so a refusal can say what the
+   * server lacks. Unset in any other process, which has none of the server's services.
+   */
+  readonly served?: boolean | undefined;
+  /** The keys admins entered for AI providers, and whether the server has one (ai/keys.ts). */
+  readonly aiKeys?: AiKeys | undefined;
+  /** What whoever hosts Dipper lets the server's own AI keys be used for (ai/host.ts). */
+  readonly aiHost?: AiHost | undefined;
+  /** What AI requests may reach beside the public internet. Unset, nothing. */
+  readonly aiNetwork?: AiNetwork | undefined;
+  /** What Dipper knows of AI models, from the agent. Unset where no agent runs, as in the CLI. */
+  readonly aiCatalog?: AiCatalog | undefined;
   /** Dipper's web server, which export.app opens pages on. Unset where nothing serves pages. */
   readonly webUrl?: string;
   /**
@@ -111,13 +140,13 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   /** The current instant. Tests pass a fixed one. */
   readonly now: () => Date;
   /**
-   * Personal API tokens, which sign-in keeps. Unset where nobody signs in, as in the CLI. Only
-   * someone signed in to the web app reaches them, whatever the surface passes.
+   * Personal API tokens, which sign-in keeps. Unset where nobody signs in, and outside the web
+   * server. The token commands also check the surface (signedIn in surface.ts).
    */
   readonly tokens?: TokenStore | undefined;
   /**
-   * Invite emails, and who has signed in, which sign-in keeps. Unset where Dipper sends no email
-   * or nobody signs in, as in the CLI.
+   * Invite emails, and who has signed in, which sign-in keeps. Unset where nobody signs in, and
+   * outside the web server.
    */
   readonly invites?: Invites | undefined;
   /** The workspace's quiet period for alerts, from dipper.config.yaml. Unset, there is none. */
@@ -138,7 +167,11 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly signal?: AbortSignal;
   /** Captures Dipper's pages for view.screenshot. Unset, Chromium does. Tests pass a stand-in. */
   readonly capture?: (capture: Capture) => Promise<Buffer>;
-  /** Compiles a custom app package into an isolated browser bundle for app.custom.bundle. */
+  /** Draws an app and says which custom components fail. Unset, Chromium does. Tests pass a stand-in. */
+  readonly drawCheck?: DrawCheck;
+  /** Type-checks a custom component's code for app.check. Unset where nothing here can. */
+  readonly checkCode?: CodeChecker | undefined;
+  /** Compiles the code of a custom app or component into an isolated browser bundle. */
   readonly bundleCustomApp?: CustomBundler | undefined;
   /**
    * Starts code runs for code.run, code.read and the stats.* commands. Unset where there is no sandbox, and
@@ -151,6 +184,16 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly onCodeAsks?: (asks: readonly RunAsk[]) => void;
   /** Reads web pages for web.read. Unset where nothing reads the web, and web.read says so. */
   readonly web?: WebReader | undefined;
+  /**
+   * The MCP servers' live side: sign-ins, tools, and calls. Unset where nothing reaches them, as in
+   * the CLI, and the commands that need it say so (concept/mcp-servers.md).
+   */
+  readonly mcp?: McpServers | undefined;
+  /**
+   * For an mcp.call the person allowed in the chat, where their question said it goes and as whom
+   * (whereOf in mcp/file.ts). Only the chat sets it, from their answer, and mcp.call checks it.
+   */
+  readonly confirmed?: string;
   /** Files issues for feedback.file. Unset where it isn't set up, and feedback.file says so. */
   readonly issues?: IssueFiler;
   /** Pipelines' library and settings folder for source.*. Unset where they aren't set up. */
@@ -222,11 +265,11 @@ interface CommandSpec<I extends TSchema, O extends TSchema> {
   readonly mcp?: false | "developer";
   /** False for a command the in-app agent leaves out, such as token.create (concept/commands.md). */
   readonly agent?: false;
-  /** True for a command only the in-app agent runs, such as answer.chart. */
+  /** True for a command only the in-app agent and the CLI run, such as answer.chart. */
   readonly chatOnly?: true;
-  /** True for a command only agents run, in the chat or over MCP, such as code.run. */
+  /** True for a command only agents, in the chat or over MCP, and the CLI run, such as code.run. */
   readonly agentsOnly?: true;
-  /** True for commands that discovery should offer only in a signed-in web session. */
+  /** True for commands offered only to someone signed in to the web app, or on a CLI that may write. */
   readonly webSession?: true;
   /** True for a command only a support account may run. */
   readonly support?: true;
@@ -262,6 +305,14 @@ export interface Command extends Omit<CommandSpec<TSchema, TSchema>, "run"> {
 
 export type Failure = Extract<Envelope, { ok: false }>;
 
+/** The result a command gave, or the refusal it answered with, thrown. */
+export function resultOf(envelope: Envelope): unknown {
+  if (!envelope.ok) {
+    throw new CommandError(envelope.error.code, envelope.error.message);
+  }
+  return envelope.result;
+}
+
 export function failure(code: ErrorCode, message: string): Failure {
   return { ok: false, error: { code, message } };
 }
@@ -295,6 +346,24 @@ export function mayRun(person: Person, command: Gate): boolean {
 /** What the checks read of a command. */
 type Checks<I extends TSchema> = Pick<CommandSpec<I, TSchema>, "name" | keyof Gate | "input">;
 
+/** The role a command needs, and who else it lets in. */
+function whoRuns({
+  name,
+  role,
+  orAdmin,
+  orSupport,
+}: Pick<Gate, "role" | "orAdmin" | "orSupport"> & {
+  readonly name: string;
+}): string {
+  const others = [
+    ...(orAdmin === true ? ["an admin"] : []),
+    ...(orSupport === true ? ["Dipper's support account"] : []),
+  ];
+  const last = others.pop();
+  const listed = others.map((each) => `, ${each}`).join("");
+  return `${name} needs the ${role} role or higher${listed}${last === undefined ? "" : `, or ${last}`}.`;
+}
+
 /**
  * The checks every command runs first: the caller's role and required account flags, then the
  * input.
@@ -305,12 +374,7 @@ function checkCall<I extends TSchema>(
   context: Context,
 ): { readonly ok: true; readonly input: Static<I> } | Failure {
   if (!hasRoleFor(context.person, spec)) {
-    const admin = spec.orAdmin === true ? ", an admin" : "";
-    const who = spec.orSupport === true ? ", or Dipper's support account" : "";
-    return failure(
-      "forbidden",
-      `${spec.name} needs the ${spec.role} role or higher${admin}${who}.`,
-    );
+    return failure("forbidden", whoRuns(spec));
   }
   if (!mayRun(context.person, spec)) {
     const who =

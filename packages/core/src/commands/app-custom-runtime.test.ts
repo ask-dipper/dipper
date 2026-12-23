@@ -1,12 +1,12 @@
 // Governed custom app runtime commands (concept/custom-apps.md):
 // app.custom.bundle, app.custom.dataset, and app.custom.query capability gates.
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it } from "bun:test";
-import Type from "typebox";
 import { Value } from "typebox/value";
 import type { CustomBundler } from "../apps/custom/bundler.ts";
 import { CustomBundleResult } from "../apps/custom/schema.ts";
 import { runCommand } from "../registry.ts";
-import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
+import { draftsRepo, salesCube, shareCustomApp, type DraftsRepo } from "../test/drafts-repo.ts";
 
 const fake = salesCube();
 let repo: DraftsRepo;
@@ -29,7 +29,7 @@ beforeEach(async () => {
     { name: "orders.ordered_at", kind: "dimension" },
   ]);
   repo = await draftsRepo(fake.cube);
-  await repo.run("omar@acme.com", "app.custom.create", {
+  await shareCustomApp(repo, {
     app: "margin-lab",
     title: "Margin Lab",
     datasets: {
@@ -42,43 +42,28 @@ beforeEach(async () => {
     },
     files: { "src/App.tsx": APP_TSX },
   });
-  const pub = await repo.run("omar@acme.com", "app.publish", { app: "margin-lab", version: 1 });
-  if (!pub.ok) {
-    throw new Error("Setup publish failed");
-  }
-  const shared = await repo.run("omar@acme.com", "app.set", {
-    app: "margin-lab",
-    visibility: "workspace",
-  });
-  if (!shared.ok) {
-    throw new Error("Setup share failed");
-  }
 });
 
 describe("app.custom.bundle", () => {
-  it("renders sandboxed HTML with strict no-network CSP, unique nonce, escaped script end, and CSS", async () => {
+  it("renders sandboxed HTML with a policy that runs only its own script, escaped script end, and CSS", async () => {
     const ctx = { ...repo.as("sam@acme.com"), bundleCustomApp: stubBundler };
     const first = await runCommand("app.custom.bundle", { app: "margin-lab" }, ctx);
-    const second = await runCommand("app.custom.bundle", { app: "margin-lab" }, ctx);
     expect(first).toMatchObject({
       ok: true,
       result: { id: "margin-lab", draft: false, runtime: "v1", hash: "hash-1" },
     });
-    if (
-      !first.ok ||
-      !second.ok ||
-      !Value.Check(CustomBundleResult, first.result) ||
-      !Value.Check(CustomBundleResult, second.result)
-    ) {
-      throw new Error("Expected both bundles to succeed.");
+    if (!first.ok || !Value.Check(CustomBundleResult, first.result)) {
+      throw new Error("Expected the bundle to succeed.");
     }
-    const html1 = first.result.html;
-    const html2 = second.result.html;
+    const { html: html1, scriptHash } = first.result;
     expect(html1).toContain("default-src 'none'");
     expect(html1).toContain("connect-src 'none'");
     expect(html1).toContain(".custom-root { color: #ff5a1f; }");
     expect(html1).toContain("<\\/script>");
-    expect(html1).not.toBe(html2); // Fresh cryptographic nonce on each render.
+    const [, script = ""] = /<script>([\s\S]*)<\/script>/u.exec(html1) ?? [];
+    expect(scriptHash).toBe(`sha256-${createHash("sha256").update(script).digest("base64")}`);
+    expect(html1).toContain(`script-src '${scriptHash}'`);
+    expect(html1).not.toContain("nonce");
   });
 
   it("allows editors to bundle drafts and blocks viewers from reading drafts", async () => {
@@ -173,46 +158,26 @@ describe("app.custom.dataset", () => {
     ).toMatchObject({ ok: true });
 
     fake.queries.length = 0;
-    fake.replies.push(countReply(10), countReply(5), countReply(20));
-    expect(
-      await repo.run("omar@acme.com", "app.custom.dataset", {
-        app: "rolling-lab",
-        dataset: "l12m",
-      }),
-    ).toMatchObject({ ok: true });
-    expect(
-      await repo.run("omar@acme.com", "app.custom.dataset", {
-        app: "rolling-lab",
-        dataset: "l30d",
-      }),
-    ).toMatchObject({ ok: true });
-    expect(
-      await repo.run("omar@acme.com", "app.custom.dataset", { app: "rolling-lab", dataset: "q1" }),
-    ).toMatchObject({ ok: true });
-    const WireQuery = Type.Object({
-      timeDimensions: Type.Optional(
-        Type.Array(
-          Type.Object({
-            dimension: Type.String(),
-            granularity: Type.Optional(Type.String()),
-            dateRange: Type.Optional(Type.Tuple([Type.String(), Type.String()])),
-          }),
-        ),
-      ),
-    });
-    const parsed = fake.queries.map((query) => Value.Parse(WireQuery, query));
-    expect(parsed).toHaveLength(3);
-    expect(parsed[2]).toMatchObject({
-      timeDimensions: [
-        {
-          dimension: "orders.ordered_at",
-          granularity: "month",
-          dateRange: ["2025-01-01", "2025-03-31"],
-        },
-      ],
-    });
-    expect(parsed[0]?.timeDimensions?.[0]?.dateRange).toHaveLength(2);
-    expect(parsed[1]?.timeDimensions?.[0]?.dateRange).toHaveLength(2);
+    for (const dataset of ["l12m", "l30d", "q1"]) {
+      fake.replies.push(countReply(1));
+      expect(
+        await repo.run("omar@acme.com", "app.custom.dataset", { app: "rolling-lab", dataset }),
+      ).toMatchObject({ ok: true });
+    }
+    const dateRange: unknown = [expect.any(String), expect.any(String)];
+    expect(fake.queries).toMatchObject([
+      { timeDimensions: [{ dateRange }] },
+      { timeDimensions: [{ dateRange }] },
+      {
+        timeDimensions: [
+          {
+            dimension: "orders.ordered_at",
+            granularity: "month",
+            dateRange: ["2025-01-01", "2025-03-31"],
+          },
+        ],
+      },
+    ]);
   });
 });
 

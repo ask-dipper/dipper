@@ -8,6 +8,7 @@ import { Input } from "../../../vendor/shadcn/input.tsx";
 import { Label } from "../../../vendor/shadcn/label.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
 import type { Holding } from "../../stack-api.ts";
+import { ABOUT_LIMIT } from "./about.tsx";
 import type { Change } from "./access-changes.ts";
 
 export interface PickOption {
@@ -195,7 +196,7 @@ function NewName({ noun, name, onCreate }: NewNameProps): ReactNode {
         className="h-8"
         aria-label={`What ${name} is for`}
         placeholder={noun === "group" ? "What the group is for" : "What the scope shows"}
-        maxLength={200}
+        maxLength={ABOUT_LIMIT}
         value={about}
         onChange={(event) => {
           setAbout(event.target.value);

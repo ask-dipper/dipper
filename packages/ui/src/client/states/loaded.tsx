@@ -4,7 +4,7 @@ import type { Load } from "../data/load.ts";
 import { LoadingLine } from "./skeleton.tsx";
 import { TileError, TileRestricted } from "./tile-states.tsx";
 
-type Failed = Extract<Load<never>, { state: "failed" }>;
+export type Failed = Extract<Load<never>, { state: "failed" }>;
 
 interface LoadedProps<T> {
   readonly load: Load<T>;
@@ -13,7 +13,7 @@ interface LoadedProps<T> {
   /** How a tile shows its states. Without it, Loaded shows the whole page's states. */
   readonly tile?: { readonly skeleton: ReactNode; readonly compact?: boolean } | undefined;
   readonly failed?: ((failure: Failed) => ReactNode) | undefined;
-  readonly children: (value: T, snapshot: Extract<Load<T>, { state: "loaded" }>) => ReactNode;
+  readonly children: (value: T) => ReactNode;
 }
 
 export function Loaded<T>({
@@ -30,7 +30,7 @@ export function Loaded<T>({
     case "failed":
       return failed?.(load) ?? defaultFailure(load, tile, heading);
     case "loaded":
-      return children(load.value, load);
+      return children(load.value);
   }
 }
 

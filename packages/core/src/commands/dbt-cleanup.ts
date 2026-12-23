@@ -13,6 +13,7 @@ import { git, headCommit, isGitRoot } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import { existingDbtModels } from "../warehouse/tables.ts";
 import { NOTHING } from "../strict.ts";
+import { FOR_DEVELOPERS } from "./roles.ts";
 
 async function removedModels(
   repoDir: string,
@@ -74,8 +75,7 @@ export const dbtCleanupList = defineCommand({
   input: NOTHING,
   output: Type.Array(ModelName),
   effects: "read",
-  mcp: "developer",
-  role: "developer",
+  ...FOR_DEVELOPERS,
   run: async (_input, context) => {
     const { repoDir } = context;
     if (!(await isGitRoot(repoDir))) {
@@ -109,8 +109,7 @@ export const dbtCleanup = defineCommand({
   output: ModelCleanup,
   effects: "write",
   starts: "run",
-  mcp: "developer",
-  role: "developer",
+  ...FOR_DEVELOPERS,
   run: async ({ model }, context) =>
     withWriteLock(
       context.repoDir,

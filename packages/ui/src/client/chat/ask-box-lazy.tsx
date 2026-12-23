@@ -13,7 +13,6 @@ import type { AskBox as LoadedAskBox } from "./ask-box.tsx";
 function PendingAskBox({
   placeholder,
   context,
-  className,
   model,
   thinking,
 }: ComponentProps<typeof LoadedAskBox>): ReactNode {
@@ -21,10 +20,7 @@ function PendingAskBox({
   return (
     <div
       aria-busy="true"
-      className={cn(
-        "relative flex min-w-0 flex-col rounded-[22px] border bg-card p-1.5 pl-4 shadow-card",
-        className,
-      )}
+      className="relative flex min-w-0 flex-col rounded-[22px] border bg-card p-1.5 pl-4 shadow-card"
     >
       {context}
       <div className={withToolbar ? "flex min-w-0 flex-col" : "flex min-w-0 items-end gap-2"}>

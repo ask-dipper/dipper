@@ -2,7 +2,7 @@
 // one SELECT over the warehouse's tables. Cube runs it with its own read-only login, but Cube's
 // DuckDB can also read files, its own settings, and other databases, so DuckDB's parser reads the
 // query here first and refuses anything that would. Nothing runs here.
-import Type from "typebox";
+import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { parseSql, renderSql } from "../db/parse-sql.ts";
 import { CommandError } from "../errors.ts";
@@ -32,12 +32,6 @@ const SYSTEM_SCHEMA = "pg_catalog";
 /** DuckDB's own views, by the start of their names, such as duckdb_settings or pg_settings. */
 const SYSTEM_TABLE = /^(duckdb|pragma|sqlite|pg)_/iu;
 
-const Parsed = Type.Object({
-  error: Type.Literal(false),
-  statements: Type.Array(Type.Unknown()),
-});
-const ParseError = Type.Object({ error: Type.Literal(true), error_message: Type.String() });
-const Tree = Type.Record(Type.String(), Type.Unknown());
 const Table = Type.Object({
   type: Type.Literal("BASE_TABLE"),
   catalog_name: Type.String(),
@@ -50,10 +44,12 @@ function refused(why: string): CommandError {
   return new CommandError("invalid_input", `The query ${why}.`);
 }
 
-/** Refuses a table whose name could be a file's path or is one of DuckDB's own. */
-function checkTable(catalog: string, schema: string, table: string): void {
-  const name = [catalog, schema, table].filter((part) => part !== "").join(".");
-  if (![catalog, schema, table].every((part) => part === "" || PLAIN.test(part))) {
+/** Records a table read. Refuses one whose name could be a file's path or is one of DuckDB's own. */
+function recordTable(read: Static<typeof Table>, tables: Set<string>): void {
+  const { catalog_name: catalog, schema_name: schema, table_name: table } = read;
+  const parts = [catalog, schema, table].filter((part) => part !== "");
+  const name = parts.join(".");
+  if (!parts.every((part) => PLAIN.test(part))) {
     throw refused(
       `reads ${name}, but each part of a table's name holds only letters, digits, _ and $`,
     );
@@ -65,18 +61,8 @@ function checkTable(catalog: string, schema: string, table: string): void {
   if (system) {
     throw refused(`reads ${name}, one of DuckDB's own tables. Read information_schema instead`);
   }
-}
-
-function recordTable(tree: Record<string, unknown>, tables: Set<string>): void {
-  if (!Value.Check(Table, tree)) {
-    return;
-  }
-  checkTable(tree.catalog_name, tree.schema_name, tree.table_name);
-  const full = [tree.catalog_name, tree.schema_name, tree.table_name]
-    .filter((part) => part !== "")
-    .join(".");
-  if (full !== "") {
-    tables.add(full);
+  if (name !== "") {
+    tables.add(name);
   }
 }
 
@@ -97,28 +83,18 @@ function cteNames(tree: unknown): Set<string> {
   return names;
 }
 
-/** Walks the parsed query, refusing anything that reads more than the warehouse's tables. */
-function check(tree: unknown, tables: Set<string>): void {
-  if (Array.isArray(tree)) {
-    for (const child of tree) {
-      check(child, tables);
-    }
-    return;
-  }
-  if (!Value.Check(Tree, tree)) {
-    return;
-  }
-  const kind = tree["type"];
-  const read = "class" in tree || typeof kind !== "string" ? undefined : REFUSED_READS[kind];
+/** Refuses a node of the parsed query that reads more than the warehouse's tables. */
+function checkNode(node: Record<string, unknown>, tables: Set<string>): void {
+  const kind = node["type"];
+  const read = "class" in node || typeof kind !== "string" ? undefined : REFUSED_READS[kind];
   if (read !== undefined) {
     throw refused(read);
   }
-  recordTable(tree, tables);
-  if (Value.Check(Call, tree) && REFUSED_FUNCTIONS.has(tree.function_name.toLowerCase())) {
-    throw refused(`calls ${tree.function_name}, which reads the server's settings`);
+  if (Value.Check(Table, node)) {
+    recordTable(node, tables);
   }
-  for (const child of Object.values(tree)) {
-    check(child, tables);
+  if (Value.Check(Call, node) && REFUSED_FUNCTIONS.has(node.function_name.toLowerCase())) {
+    throw refused(`calls ${node.function_name}, which reads the server's settings`);
   }
 }
 
@@ -129,17 +105,16 @@ export async function checkSelectWithTables(
   sql: string,
 ): Promise<{ readonly select: string; readonly tables: string[] }> {
   const parsed = await parseSql(sql);
-  if (Value.Check(ParseError, parsed)) {
+  if (parsed.error) {
     throw refused(`isn't one SELECT DuckDB can read: ${parsed.error_message}`);
-  }
-  if (!Value.Check(Parsed, parsed)) {
-    throw new CommandError("upstream", "DuckDB couldn't read the query.");
   }
   if (parsed.statements.length !== 1) {
     throw refused("must be one SELECT, with no second statement");
   }
   const tables = new Set<string>();
-  check(parsed.statements, tables);
+  eachNode(parsed.statements, (node) => {
+    checkNode(node, tables);
+  });
   const select = await renderSql(sql);
   // Cube reads braces in a cube's SQL as its own.
   if (/[{}]/u.test(select)) {

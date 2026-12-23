@@ -1,33 +1,14 @@
-// The routine list and actions shown alongside chat. The session provides the selected
-// conversation and reacts when a routine run needs fresh conversation history.
+// The routines shown alongside chat: the person's list, and the actions on one, which run one at a
+// time.
 import type { RoutineView } from "@dipper/core/browser";
-import { reportWrote } from "../data/change-signal.ts";
-import { errorMessage, settle } from "../data/load.ts";
+import { useMemo, useState } from "react";
+import { useAction } from "../data/action.ts";
+import { reportWrote, useRoutinesChanges } from "../data/change-signal.ts";
 import type { ChatApi } from "./chat-api.ts";
 import type { RoutineBusy, RoutineController } from "./chat-controller.ts";
+import { useListed } from "./use-listed.ts";
 
 const NO_ROUTINES: readonly RoutineView[] = [];
-
-type RoutineActions = Pick<
-  RoutineController,
-  "refresh" | "pause" | "resume" | "runNow" | "remove" | "revokeGrant"
->;
-
-interface RoutineOptions {
-  readonly api: Pick<
-    ChatApi,
-    | "listRoutines"
-    | "pauseRoutine"
-    | "resumeRoutine"
-    | "runRoutine"
-    | "removeRoutine"
-    | "revokeRoutineGrant"
-  >;
-  readonly current: () => string | undefined;
-  readonly changed: () => void;
-  readonly afterRun: () => void;
-  readonly subscribe: ((listener: () => void) => () => void) | undefined;
-}
 
 function deriveRoutineViews(
   routines: readonly RoutineView[],
@@ -59,134 +40,64 @@ function deriveRoutineViews(
   return { byConversation, current, pendingFollowUps };
 }
 
-export class ChatRoutines {
-  private readonly options: RoutineOptions;
-  private active = false;
-  private routinesList: readonly RoutineView[] = NO_ROUTINES;
-  private routineRequest = 0;
-  private routineBusy: RoutineBusy | undefined;
-  private routineFailure:
-    { readonly conversation: string | undefined; readonly message: string } | undefined;
-  private unsubscribe: (() => void) | undefined;
-  private readonly routineActions = this.buildRoutineActions();
-
-  constructor(options: RoutineOptions) {
-    this.options = options;
-  }
-
-  connect(): void {
-    this.active = true;
-    this.unsubscribe = this.options.subscribe?.(this.routineActions.refresh);
-    this.refresh();
-  }
-
-  dispose(): void {
-    this.active = false;
-    this.routineRequest += 1;
-    this.unsubscribe?.();
-    this.unsubscribe = undefined;
-  }
-
-  snapshot(current: string | undefined): RoutineController {
-    const derived = deriveRoutineViews(this.routinesList, current);
-    const routineError =
-      this.routineFailure !== undefined && this.routineFailure.conversation === current
-        ? this.routineFailure.message
-        : undefined;
-    return {
-      ...derived,
-      busy: this.routineBusy,
-      error: routineError,
-      ...this.routineActions,
-    };
-  }
-
-  private buildRoutineActions(): RoutineActions {
-    return {
-      refresh: () => {
-        this.refresh();
-      },
-      pause: (id) => {
-        this.runRoutineAction({ id, action: "pause" }, async () => {
-          this.replaceRoutine(await this.options.api.pauseRoutine(id));
-        });
-      },
-      resume: (id) => {
-        this.runRoutineAction({ id, action: "resume" }, async () => {
-          this.replaceRoutine(await this.options.api.resumeRoutine(id));
-        });
-      },
-      runNow: (id) => {
-        this.runRoutineAction({ id, action: "run" }, async () => {
-          await this.options.api.runRoutine(id);
-          if (this.active) {
-            this.options.afterRun();
-          }
-        });
-      },
-      remove: (id) => {
-        this.runRoutineAction({ id, action: "remove" }, async () => {
-          await this.options.api.removeRoutine(id);
-          if (this.active) {
-            this.routineRequest += 1;
-            this.routinesList = this.routinesList.filter((each) => each.id !== id);
-            this.options.changed();
-          }
-        });
-      },
-      revokeGrant: (id, grantId) => {
-        this.runRoutineAction({ id, action: "revoke", grantId }, async () => {
-          this.replaceRoutine(await this.options.api.revokeRoutineGrant(id, grantId));
-        });
-      },
-    };
-  }
-
-  refresh(): void {
-    if (!this.active) {
-      return;
-    }
-    const req = ++this.routineRequest;
-    void settle(this.options.api.listRoutines()).then((read) => {
-      if (this.active && req === this.routineRequest && read.state === "loaded") {
-        this.routinesList = read.value;
-        this.options.changed();
-      }
-    });
-  }
-
-  private replaceRoutine(updated: RoutineView): void {
-    if (!this.active) {
-      return;
-    }
-    this.routineRequest += 1;
-    this.routinesList = this.routinesList.map((each) => (each.id === updated.id ? updated : each));
-    this.options.changed();
-  }
-
-  private runRoutineAction(nextBusy: RoutineBusy, work: () => Promise<void>): void {
-    if (!this.active || this.routineBusy !== undefined) {
-      return;
-    }
-    const conversation = this.options.current();
-    this.routineBusy = nextBusy;
-    this.routineFailure = undefined;
-    this.options.changed();
-    void work()
-      .then(reportWrote)
-      .catch((caught: unknown) => {
-        if (this.active) {
-          this.routineFailure = {
-            conversation,
-            message: errorMessage(caught),
-          };
-        }
-      })
-      .finally(() => {
-        this.routineBusy = undefined;
-        if (this.active) {
-          this.options.changed();
-        }
+/** The routines around the open conversation. `afterRun` reads it again once a run starts. */
+export function useRoutines(
+  api: ChatApi,
+  current: string | undefined,
+  afterRun: () => void,
+): RoutineController {
+  const { list = NO_ROUTINES, change } = useListed(api.listRoutines, useRoutinesChanges());
+  const { busy, problem, run } = useAction({ again: true });
+  /** The last action, and the conversation it began in, the one place its error shows. */
+  const [last, setLast] = useState<{ action: RoutineBusy; conversation: string | undefined }>();
+  const actions = useMemo(() => {
+    const act = (action: RoutineBusy, work: () => Promise<void>): void => {
+      run(async () => {
+        setLast({ action, conversation: current });
+        await work();
+        reportWrote();
       });
-  }
+    };
+    const replace = (updated: RoutineView): void => {
+      change((routines) => routines.map((each) => (each.id === updated.id ? updated : each)));
+    };
+    return {
+      pause: (id: string) => {
+        act({ id, action: "pause" }, async () => {
+          replace(await api.pauseRoutine(id));
+        });
+      },
+      resume: (id: string) => {
+        act({ id, action: "resume" }, async () => {
+          replace(await api.resumeRoutine(id));
+        });
+      },
+      runNow: (id: string) => {
+        act({ id, action: "run" }, async () => {
+          await api.runRoutine(id);
+          afterRun();
+        });
+      },
+      remove: (id: string) => {
+        act({ id, action: "remove" }, async () => {
+          await api.removeRoutine(id);
+          change((routines) => routines.filter((each) => each.id !== id));
+        });
+      },
+      revokeGrant: (id: string, grantId: string) => {
+        act({ id, action: "revoke", grantId }, async () => {
+          replace(await api.revokeRoutineGrant(id, grantId));
+        });
+      },
+    };
+  }, [api, current, afterRun, run, change]);
+  return useMemo(
+    () => ({
+      ...deriveRoutineViews(list, current),
+      busy: busy ? last?.action : undefined,
+      error: last?.conversation === current ? problem : undefined,
+      ...actions,
+    }),
+    [list, current, busy, last, problem, actions],
+  );
 }

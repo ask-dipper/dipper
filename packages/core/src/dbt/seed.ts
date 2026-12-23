@@ -3,7 +3,6 @@
 // from a file attached in the chat, and a type, a description, and a pii decision for each of its
 // columns.
 import Type, { type Static } from "typebox";
-import { Value } from "typebox/value";
 import { draftBody } from "../drafts/schemas.ts";
 import { FILE_ID } from "../chat/attached-files.ts";
 import { MODEL_NAME } from "../model/names.ts";
@@ -93,7 +92,3 @@ export const SeedDrafted = Type.Object(
 /** A draft as it is stored: the seed with who last changed it and when. */
 export const SeedDraftBody = draftBody(SeedDraft);
 export type SeedDraftBody = Static<typeof SeedDraftBody>;
-
-export function isSeedDraft(value: unknown): value is SeedDraftBody {
-  return Value.Check(SeedDraftBody, value);
-}

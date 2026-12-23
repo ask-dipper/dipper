@@ -6,13 +6,13 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { expect, it, onTestFinished } from "bun:test";
-import { Value } from "typebox/value";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { load, type CubeConnection } from "../cube/client.ts";
 import { QueryResult, type LoadQuery } from "../cube/schema.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";
 import { runCommand } from "../registry.ts";
+import { answer } from "../test/result.ts";
 
 const root = resolve(import.meta.dirname, "../../../..");
 const config = readTestStack();
@@ -65,13 +65,13 @@ function destination(): CubeConnection {
 
 async function compare(cube: CubeConnection) {
   const query = async (email: string, input: unknown) =>
-    runCommand("query.run", input, await contextFor({ ...config, cube }, email, { name: "cli" }));
+    runCommand(
+      "query.run",
+      input,
+      await contextFor({ ...config, cube }, email, { name: "cli", via: "process", scope: "write" }),
+    );
   const rows = async (input: unknown) => {
-    const answer = await query("dev@acme.com", input);
-    if (!answer.ok) {
-      throw new Error(answer.error.message);
-    }
-    const result = Value.Parse(QueryResult, answer.result);
+    const result = answer(QueryResult, await query("dev@acme.com", input));
     expect(result.truncated).toBe(false);
     return result.rows;
   };
@@ -109,7 +109,11 @@ async function direct(cube: CubeConnection, groups: string[], query: LoadQuery) 
 it("moves a model to an independent Cube without changing totals, joins or access", async () => {
   const target = destination();
   expect(target.apiUrl).not.toBe(config.cube.apiUrl);
-  const context = await contextFor(config, "dev@acme.com", { name: "cli" });
+  const context = await contextFor(config, "dev@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const file = "model/cubes/shipments.yml";
   const text = await readFile(resolve(root, "fixtures/portability", file), "utf8");
   const original = await withCubeDraft(context, { file, text }, compare);

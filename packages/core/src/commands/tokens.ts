@@ -1,18 +1,26 @@
 // The token commands (concept/external-mcp.md): each person makes, lists, and revokes their own
-// tokens, and admins list and revoke everyone's. Only someone signed in to the web app reaches the
-// store, so Claude, ChatGPT, and scripts can't, and an agent never makes a token
-// (concept/commands.md).
+// tokens, and admins list and revoke everyone's. Only someone signed in to the web app or
+// on a CLI that may write reaches the store, so Claude, ChatGPT, and scripts can't, and an agent
+// never makes a token (concept/commands.md).
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { needsWebServer } from "../kept.ts";
 import { signedIn } from "../surface.ts";
 import { NewToken, RevokedToken, TokenDays, TokenInfo, type TokenStore } from "../access/tokens.ts";
 
 function storeOf(context: Context): TokenStore {
-  if (!signedIn(context.surface) || context.tokens === undefined) {
+  if (!signedIn(context.surface)) {
     throw new CommandError(
       "forbidden",
-      "Only someone signed in to Dipper's web app can see or change tokens.",
+      "Only someone signed in to Dipper, or on its CLI, can see or change tokens.",
+    );
+  }
+  if (context.tokens === undefined) {
+    throw needsWebServer(
+      context,
+      "Seeing or changing tokens",
+      "Nobody signs in to this Dipper, so it keeps no tokens. Set DIPPER_AUTH_SECRET first.",
     );
   }
   return context.tokens;

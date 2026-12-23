@@ -1,8 +1,9 @@
 // Answering an open question, including the write or host access it approves. The conversation
 // commit settles each set once and submits the answers to the model together when ready.
+import { personKey } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ConversationId } from "@earendil-works/pi-durable";
-import { ownConversation, personKey, touch, type Store } from "./conversations.ts";
+import { ownConversation, touch, type Store } from "./conversations.ts";
 import type { PendingGrant } from "./docs.ts";
 import type { Ran, RunAllowed } from "./write-answer.ts";
 import type { AnswerOutcome } from "@dipper/core";

@@ -2,11 +2,9 @@
 // in the conversation's saved results, such as [$41,200](value:q3f9a1/0/sales.net_revenue). A tag
 // is kept only when its words are the stored value, allowing for display rounding, and without
 // its sign for a measure stored as a negative amount.
-import { saysQuoted, type Column } from "@dipper/core/browser";
+import type { Column } from "@dipper/core/browser";
 import type { ChatView } from "./state.ts";
 import type { SavedQuery } from "@dipper/agent/browser";
-
-export { saysQuoted };
 
 /** The conversation's saved query results, by name. */
 export type Queries = ReadonlyMap<string, SavedQuery>;

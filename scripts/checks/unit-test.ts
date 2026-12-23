@@ -28,7 +28,6 @@ const EVERY_TEST_LOADS = new Set([
 // A change to the runner must exercise the full CI path.
 const FULL_RUN = new Set([
   ...EVERY_TEST_LOADS,
-  "scripts/test/stubs.ts",
   "scripts/checks/run-tests.ts",
   "scripts/checks/unit-test.ts",
   "scripts/checks/test-files.ts",

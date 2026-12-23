@@ -99,7 +99,8 @@ export function barSelection(
   return selectionAt(context, index, key);
 }
 
-function periodFields(
+/** Which of a dataset's two periods a selection reads, or the date member that sets it. */
+export function periodFields(
   cube: Dataset,
   previous: boolean,
 ): Pick<BarSelection, "derivedPeriod" | "dateMember"> {

@@ -21,10 +21,11 @@ import type { Conversations } from "../chat/conversations.ts";
 import { ThinkingLevel } from "../chat/thinking.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { needsWebServer } from "../kept.ts";
 import { strict } from "../strict.ts";
 
 const NOT_SET_UP =
-  "Conversations live in Dipper's running web server, with an AI model set (models.primary in dipper.config.yaml). Start it, or reach it, to chat.";
+  "Chat isn't set up. An admin can choose its AI model in Settings, under AI and API keys.";
 const NO_TOKENS = "The chat needs a signed-in person, not an API token.";
 const NO_RENDER = "A render token can only read the chat answer it was minted to draw.";
 
@@ -46,10 +47,8 @@ const WAIT_SECONDS = { default: 25, most: 50 };
  * surface sends one. `render` lets in the token minted to draw one answer, whose scope the web
  * server has checked.
  */
-function conversationsOf(
-  { conversations, surface }: Context,
-  { render = false } = {},
-): Conversations {
+function conversationsOf(context: Context, { render = false } = {}): Conversations {
+  const { conversations, surface } = context;
   if ("via" in surface && surface.via === "token") {
     throw new CommandError("forbidden", NO_TOKENS);
   }
@@ -57,7 +56,7 @@ function conversationsOf(
     throw new CommandError("forbidden", NO_RENDER);
   }
   if (conversations === undefined) {
-    throw new CommandError("not_set_up", NOT_SET_UP);
+    throw needsWebServer(context, "Chatting with Dipper", NOT_SET_UP);
   }
   return conversations;
 }

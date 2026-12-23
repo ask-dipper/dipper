@@ -2,17 +2,14 @@
 // run: starting a load or a check, and reading a check or a run.
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
-import { CommandError } from "../errors.ts";
+import { CommandError, required } from "../errors.ts";
 import type { HistoryLoad } from "./history.ts";
 import { EndStatus, type LoadRun } from "./run.ts";
 import type { OneRun, Runs } from "./run-reader.ts";
 
 /** Dagster's runs, or not_set_up where there is no Dagster. */
 export function runsOf(context: Context): Runs {
-  if (context.runs === undefined) {
-    throw new CommandError("not_set_up", "Runs aren't set up here. Set DIPPER_DAGSTER_URL.");
-  }
-  return context.runs;
+  return required(context.runs, "Runs aren't set up here. Set DIPPER_DAGSTER_URL.");
 }
 
 function found(run: OneRun | undefined, id: string): OneRun {
@@ -41,18 +38,16 @@ export async function waitForRun(
   id: string,
   seconds: number,
 ): Promise<OneRun & { ended: boolean }> {
-  const { get, peek } = runsOf(context);
-  const poll = peek ?? get;
+  const { peek } = runsOf(context);
   const until = Date.now() + seconds * 1000;
   for (;;) {
-    const seen = found(await poll(id, context.signal), id);
+    const seen = found(await peek(id, context.signal), id);
     if (context.signal?.aborted === true) {
       return { ...seen, ended: runEnded(seen) };
     }
     const remaining = until - Date.now();
     if (runEnded(seen) || remaining <= 0) {
-      const run =
-        peek === undefined ? await withWaiting(context, seen) : await readRun(context, id);
+      const run = await readRun(context, id);
       return { ...run, ended: runEnded(run) };
     }
     await pause(Math.min(POLL_MS, remaining), context.signal);

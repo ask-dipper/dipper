@@ -6,18 +6,12 @@ import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { sourceRead } from "../sources/dbt-source.ts";
 import {
+  DeclaredSourceColumn,
   readDeclaredSources,
   type DeclaredSourceEntry,
   type DeclaredSourceTable,
 } from "../sources/declared.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
-
-const DeclaredColumn = Type.Object({
-  name: Type.String(),
-  type: Type.Optional(Type.String()),
-  description: Type.Optional(Type.String()),
-  pii: Type.Optional(Type.Boolean()),
-});
 
 const DeclaredTableInfo = Type.Object({
   name: Type.String(),
@@ -29,7 +23,7 @@ const DeclaredTableInfo = Type.Object({
   piiColumns: Type.Array(Type.String(), {
     description: "Columns marked pii: true in this table's declaration.",
   }),
-  columns: Type.Optional(Type.Array(DeclaredColumn)),
+  columns: Type.Optional(Type.Array(DeclaredSourceColumn)),
 });
 
 const DeclaredSourceInfo = Type.Object({
@@ -125,10 +119,15 @@ function filterByTable(
   return matched;
 }
 
+/** The table when the word is in its source, its name, or a column. Every name has the empty word. */
 function formatTable(
   sourceName: string,
   table: DeclaredSourceTable,
-  options: { readonly detailed: boolean; readonly word: string; readonly sourceMatched: boolean },
+  {
+    detailed,
+    word,
+    sourceMatched,
+  }: { readonly detailed: boolean; readonly word: string; readonly sourceMatched: boolean },
 ) {
   const piiColumns = table.columns
     .filter((column) => column.pii === true)
@@ -140,20 +139,16 @@ function formatTable(
     columnCount: table.columns.length,
     piiColumns,
   };
-  if (options.word !== "") {
-    const matching = table.columns.filter((column) =>
-      column.name.toLowerCase().includes(options.word),
-    );
-    const tableMatched = options.sourceMatched || table.name.toLowerCase().includes(options.word);
-    if (!tableMatched && matching.length === 0) {
-      return undefined;
-    }
-    const kept = options.detailed || matching.length === 0 ? table.columns : matching;
-    return { ...base, columns: kept.map((column) => ({ ...column })) };
+  const matching = table.columns.filter((column) => column.name.toLowerCase().includes(word));
+  const tableMatched = sourceMatched || table.name.toLowerCase().includes(word);
+  if (!tableMatched && matching.length === 0) {
+    return undefined;
   }
-  return options.detailed
-    ? { ...base, columns: table.columns.map((column) => ({ ...column })) }
-    : base;
+  if (!detailed && word === "") {
+    return base;
+  }
+  const kept = detailed || matching.length === 0 ? table.columns : matching;
+  return { ...base, columns: kept.map((column) => ({ ...column })) };
 }
 
 function formatSource(
@@ -161,9 +156,8 @@ function formatSource(
   options: { readonly detailed: boolean; readonly word: string },
 ) {
   const sourceMatched =
-    options.word !== "" &&
-    (entry.name.toLowerCase().includes(options.word) ||
-      (entry.schema?.toLowerCase().includes(options.word) ?? false));
+    entry.name.toLowerCase().includes(options.word) ||
+    (entry.schema?.toLowerCase().includes(options.word) ?? false);
   const tables = entry.tables.flatMap(
     (table) => formatTable(entry.name, table, { ...options, sourceMatched }) ?? [],
   );

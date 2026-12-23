@@ -28,6 +28,12 @@ describe("fixed dataset date ranges", () => {
       unit: "month",
       completed: true,
     });
+    expect(parseFixedDateRange("next week")).toEqual({
+      operator: "in_next",
+      count: 1,
+      unit: "week",
+      completed: true,
+    });
     expect(parseFixedDateRange("today")).toEqual({ operator: "in_current", unit: "day" });
     expect(parseFixedDateRange("yesterday")).toEqual({
       operator: "in_last",
@@ -45,8 +51,17 @@ describe("fixed dataset date ranges", () => {
   });
 
   it("rejects invalid phrases and reversed date tuples", () => {
-    expect(parseFixedDateRange("sometime soon")).toBeUndefined();
-    expect(parseFixedDateRange("$dates")).toBeUndefined();
+    for (const phrase of [
+      "sometime soon",
+      "$dates",
+      "last weeks",
+      "this weeks",
+      "this 3 days",
+      "last 0 days",
+      "last 1001 days",
+    ]) {
+      expect(parseFixedDateRange(phrase)).toBeUndefined();
+    }
     expect(fixedDateRangeProblems("sometime soon", "monday")[0]).toContain(
       "not a valid fixed date range",
     );

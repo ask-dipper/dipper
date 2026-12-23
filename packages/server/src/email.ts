@@ -17,15 +17,11 @@ export interface Mail {
 
 /**
  * A sender of email from `from`, such as "Dipper <sign-in@dipper.app>", with Postmark's server
- * token. Rejects when Postmark refuses an email. Tests pass a local `url` in place of Postmark's.
+ * token. Rejects when Postmark refuses an email.
  */
-export function postmarkMail(
-  token: string,
-  from: string,
-  url = POSTMARK_URL,
-): (mail: Mail) => Promise<void> {
+export function postmarkMail(token: string, from: string): (mail: Mail) => Promise<void> {
   return async ({ to, subject, text, what }) => {
-    const response = await fetch(url, {
+    const response = await fetch(POSTMARK_URL, {
       method: "POST",
       headers: {
         accept: "application/json",
@@ -48,12 +44,8 @@ export function postmarkMail(
 }
 
 /** A sender of sign-in links. */
-export function postmark(
-  token: string,
-  from: string,
-  url = POSTMARK_URL,
-): (to: string, link: string) => Promise<void> {
-  const send = postmarkMail(token, from, url);
+export function postmark(token: string, from: string): (to: string, link: string) => Promise<void> {
+  const send = postmarkMail(token, from);
   return async (to, link) =>
     send({
       to,

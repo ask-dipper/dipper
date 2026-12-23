@@ -3,7 +3,7 @@
 // typed parameters. The upstreams are read as the person first, so the SQL sees only rows the
 // person may see.
 import { ROW_LIMIT, SQL_ROW_LIMIT } from "../cube/schema.ts";
-import type { SqlTable } from "../derived/run-sql.ts";
+import type { SqlTable } from "../derived/tables.ts";
 import type { RunSql } from "../derived/sql-turns.ts";
 import { CommandError } from "../errors.ts";
 import {

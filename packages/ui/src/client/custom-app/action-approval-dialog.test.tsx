@@ -1,25 +1,23 @@
+import type { CustomActionPreview } from "@dipper/core/browser";
 import { describe, expect, it, vi } from "bun:test";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ActionApprovalDialog } from "./action-approval-dialog.tsx";
 
+const PREVIEW: CustomActionPreview = {
+  app: "customer-workbench",
+  appTitle: "Customer Retention Workbench",
+  command: "app.create",
+  summary: "Creates a new dashboard app in a private draft.",
+  description: "Creates an app in a draft.",
+  role: "editor",
+  input: { app: "q4-winback", title: "Q4 Winback Brief" },
+  canApprove: true,
+};
+
 describe("ActionApprovalDialog", () => {
   it("shows exact command and inputs and approves when editor clicks Approve & run", () => {
     const onDecision = vi.fn();
-    render(
-      <ActionApprovalDialog
-        preview={{
-          app: "customer-workbench",
-          appTitle: "Customer Retention Workbench",
-          command: "app.create",
-          summary: "Creates a new dashboard app in a private draft.",
-          description: "Creates an app in a draft.",
-          role: "editor",
-          input: { app: "q4-winback", title: "Q4 Winback Brief" },
-          canApprove: true,
-        }}
-        onDecision={onDecision}
-      />,
-    );
+    render(<ActionApprovalDialog preview={PREVIEW} onDecision={onDecision} />);
 
     expect(screen.getByText("Confirm Dipper action")).toBeDefined();
     expect(screen.getByText("app.create")).toBeDefined();
@@ -34,13 +32,7 @@ describe("ActionApprovalDialog", () => {
     render(
       <ActionApprovalDialog
         preview={{
-          app: "customer-workbench",
-          appTitle: "Customer Retention Workbench",
-          command: "app.create",
-          summary: "Creates a new dashboard app in a private draft.",
-          description: "Creates an app in a draft.",
-          role: "editor",
-          input: { app: "q4-winback", title: "Q4 Winback Brief" },
+          ...PREVIEW,
           canApprove: false,
           reason: "This action requires the editor role; you are signed in as a viewer.",
         }}

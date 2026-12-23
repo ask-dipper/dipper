@@ -7,7 +7,7 @@ import { useEffect, type ComponentType, type ReactElement, type ReactNode } from
 import { Dipping } from "./states/dipping.tsx";
 import { onDemand } from "./states/on-demand.ts";
 import { api as dipperApi, type Api, type Session } from "./api.ts";
-import { isConnectPath } from "./browser/session.ts";
+import { DEVICE_PATH, isConnectPath } from "./browser/session.ts";
 import { canBrowseData, isDeveloper, nameOf } from "./data/person.ts";
 import { cubeDraftKinds } from "./drafts/cube-kinds.ts";
 import type { ChatApi } from "./chat/chat-api.ts";
@@ -16,6 +16,8 @@ import { AppPage } from "./pages/app/app-page.tsx";
 import { HubPage } from "./pages/hub/hub-page.tsx";
 import { HomePage } from "./pages/home/home.tsx";
 import { ConsentPage, ResumeConnectPage } from "./pages/auth/consent.tsx";
+import { DevicePage } from "./pages/auth/device.tsx";
+import { McpReturnPage } from "./pages/auth/mcp-return.tsx";
 import { SignInPage } from "./pages/auth/sign-in.tsx";
 import { navigate, type Route } from "./navigation/router.tsx";
 
@@ -111,13 +113,29 @@ function dataRoutes(session: Session): Route[] {
   return layers ? routes.map((route) => ({ ...route, page: layered(route.page) })) : routes;
 }
 
+/** Where a provider sends someone back after they sign in to an MCP server the chat uses. */
+const MCP_RETURN = "/connect/mcp";
+
+/** Why signing in to Dipper failed. On the way back from an MCP server, the error is that one's. */
+const signInError = (pathname: string): string | null =>
+  pathname === MCP_RETURN ? null : new URL(window.location.href).searchParams.get("error");
+
+/** Whoever signed in here, whom the session doesn't name while someone else is picked. */
+const signedInAs = ({ picked, current }: Session): string | undefined =>
+  picked ? undefined : (current ?? undefined);
+
 /** The page that must open before the shell, if any. */
 export function authPage(api: Api, session: Session, pathname: string): ReactElement | undefined {
   // An app acts as whoever signed in, never as the person the picker shows.
   const connecting = isConnectPath(pathname);
   if (connecting ? !session.signedIn : session.current === null && session.methods.length > 0) {
-    const error = new URL(window.location.href).searchParams.get("error");
-    return <SignInPage api={api} methods={session.methods} error={error} />;
+    return <SignInPage api={api} methods={session.methods} error={signInError(pathname)} />;
+  }
+  if (pathname === MCP_RETURN) {
+    return <McpReturnPage api={api} />;
+  }
+  if (pathname === DEVICE_PATH) {
+    return <DevicePage api={api} email={signedInAs(session)} />;
   }
   if (connecting) {
     const canUseDeveloper = session.role === "developer" || session.support === true;

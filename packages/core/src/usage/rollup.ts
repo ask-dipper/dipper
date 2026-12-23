@@ -3,23 +3,25 @@
 // days, so every stack's totals line up and a client changing its time zone moves nothing. Only
 // Postgres keeps totals (sql.ts): a server with no database has nothing that reads them, so its
 // rollup only forgets (memory.ts).
+import Type, { type Static } from "typebox";
 import { addDays } from "../dates/calendar.ts";
 import { NAMED_DAYS } from "./events.ts";
 
 /** One day's calls of one command, from one surface, on one app. It names nobody. */
-export interface DailyTotal {
+export const DailyTotal = Type.Object({
   /** The UTC day, such as 2026-11-18. */
-  readonly day: string;
-  readonly command: string;
-  readonly surface: string;
+  day: Type.String(),
+  command: Type.String(),
+  surface: Type.String(),
   /** The app, or "" for calls that touched none. */
-  readonly app: string;
-  readonly calls: number;
+  app: Type.String(),
+  calls: Type.Integer(),
   /** How many of the calls failed. */
-  readonly failures: number;
+  failures: Type.Integer(),
   /** How many different people called. */
-  readonly people: number;
-}
+  people: Type.Integer(),
+});
+export type DailyTotal = Static<typeof DailyTotal>;
 
 /** The UTC day of an instant. */
 export function dayOf(at: string | Date): string {

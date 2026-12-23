@@ -11,16 +11,14 @@ import { scheduleInWords } from "../schedule/words.ts";
 import type { LoadSchedule } from "../loads/runner.ts";
 import { scheduleTitle, sensorTitle } from "../loads/titles.ts";
 import { instant, recentOf, Run } from "./job-runs.ts";
-
-/** The tags Dagster puts on a job, a run, or a schedule. */
-export const Tags = Type.Array(Type.Object({ key: Type.String(), value: Type.String() }));
+import { Nullable, Tags, tagValue } from "./reply.ts";
 
 /** A schedule as Dagster lists it. It reports a next tick whether or not it is running. */
 export const Schedule = Type.Object({
   name: Type.String(),
   cronSchedule: Type.String(),
-  executionTimezone: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-  description: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  executionTimezone: Nullable(Type.String()),
+  description: Nullable(Type.String()),
   tags: Type.Optional(Tags),
   scheduleState: Type.Object({
     id: Type.String(),
@@ -58,10 +56,6 @@ const SETTING = "analytics/cadence-setting";
 const CADENCES = "analytics/cadences";
 const TIME_SETTING = "analytics/time-setting";
 const ROLE = "analytics/schedule-role";
-
-function tagValue(tags: DagsterSchedule["tags"] = [], key: string): string | undefined {
-  return tags.find((tag) => tag.key === key)?.value;
-}
 
 function roleOf({ tags }: DagsterSchedule): LoadSchedule["role"] {
   const role = tagValue(tags, ROLE);

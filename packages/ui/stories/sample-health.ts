@@ -1,23 +1,10 @@
-// Made-up freshness and loads for the Data health page's stories and tests: Acme on the morning
+// Made-up loads for the Data health page's stories and tests: Acme on the morning
 // of November 18, 2026, in New York.
-import type { Freshness, LoadList } from "@dipper/core/browser";
+import type { LoadList } from "@dipper/core/browser";
 import type { HealthCommands } from "../src/client/stack-api.ts";
 
 /** The time the page's stories and tests read "today" from. */
 export const HEALTH_NOW = new Date("2026-11-18T14:20:00.000Z");
-
-export const ACME_FRESHNESS: Freshness = {
-  sources: [
-    { source: "sheets.budget", cubes: ["budget"] },
-    { source: "shopify.costs", completeUntil: "2026-11-17T05:00:00Z", cubes: ["margins"] },
-    {
-      source: "shopify.orders",
-      completeUntil: "2026-11-18T14:00:00Z",
-      cubes: ["margins", "orders", "sales"],
-    },
-    { source: "shopify.sessions", completeUntil: "2026-11-18T13:00:00Z", cubes: ["visits"] },
-  ],
-};
 
 const SHOPIFY = { name: "shopify", title: "Shopify" };
 

@@ -1,5 +1,6 @@
 // A series chart on the page: its dataset as a chart of its type, or as a table when it has more
 // series than a chart can hold. How each type is drawn is in series-types.tsx.
+import type { BarSelection } from "@dipper/agent/browser";
 import { formatsOf, type DatasetResult, type SeriesComponent } from "@dipper/core/browser";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { useReadingChat } from "../../page-chat.ts";
@@ -77,7 +78,7 @@ interface SeriesActionsProps {
 
 function useSelection(component: SeriesComponent, data: ChartData, result: DatasetResult) {
   const { app, inputs: current, changed } = usePage();
-  const choose = useReadingChat()?.askAboutBar;
+  const askAbout = useReadingChat()?.askAbout;
   const cube = app.datasets?.[component.dataset];
   const { dataset, id } = component;
   const selection = useMemo(() => {
@@ -96,11 +97,13 @@ function useSelection(component: SeriesComponent, data: ChartData, result: Datas
         : select({ app: app.id, dataset, component: id, ...selection, result, data }, index, key),
     [app.id, dataset, id, selection, result, data, select],
   );
-  if (selection === undefined || choose === undefined || changed !== undefined) {
+  if (selection === undefined || askAbout === undefined || changed !== undefined) {
     return undefined;
   }
   return {
-    choose,
+    choose: (bar: BarSelection) => {
+      askAbout({ bar });
+    },
     selectionFor,
     dated:
       selection.cube.source === "derived" ||

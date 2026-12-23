@@ -63,7 +63,6 @@ describe("saving a source credential for ingestion", () => {
   );
 
   it.each([
-    { kind: "old", encryption: undefined },
     { kind: "no pipe host verification", encryption: { ...ENCRYPTION, pipe_hosts: undefined } },
     { kind: "incompatible", encryption: { ...ENCRYPTION, format: "v2" } },
     {

@@ -8,17 +8,12 @@ import { CommandError } from "../errors.ts";
 import type { WebPage, WebReader } from "./reader.ts";
 import { pageText } from "./page-text.ts";
 
-/** How much of a page Dipper reads, and how long it waits. */
-export interface WebLimits {
-  /** For the whole read, redirects included. */
-  readonly timeoutMs: number;
-  /** Of the page as sent. The rest is never downloaded. */
-  readonly maxBytes: number;
-  /** Of the page's text, which is what the AI model reads. */
-  readonly maxCharacters: number;
-}
-
-const LIMITS: WebLimits = { timeoutMs: 20_000, maxBytes: 2_000_000, maxCharacters: 60_000 };
+/** For the whole read, redirects included. */
+const TIMEOUT_MS = 20_000;
+/** Of the page as sent. The rest is never downloaded. */
+const MAX_BYTES = 2_000_000;
+/** Of the page's text, which is what the AI model reads. */
+const MAX_CHARACTERS = 60_000;
 const MAX_REDIRECTS = 5;
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 
@@ -66,10 +61,9 @@ async function send(at: URL, agents: Agents, signal: AbortSignal): Promise<Reply
   return { response, status: response.statusCode ?? 0 };
 }
 
-/** The reply's first `maxBytes` bytes, and whether it had more. */
+/** The reply's first MAX_BYTES bytes, and whether it had more. */
 async function bodyOf(
   response: IncomingMessage,
-  maxBytes: number,
 ): Promise<{ readonly bytes: Buffer; readonly cut: boolean }> {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -78,12 +72,12 @@ async function bodyOf(
   for await (const chunk of body) {
     chunks.push(chunk);
     size += chunk.length;
-    if (size > maxBytes) {
+    if (size > MAX_BYTES) {
       response.destroy();
       break;
     }
   }
-  return { bytes: Buffer.concat(chunks).subarray(0, maxBytes), cut: size > maxBytes };
+  return { bytes: Buffer.concat(chunks).subarray(0, MAX_BYTES), cut: size > MAX_BYTES };
 }
 
 /** The bytes as text, in the character set the reply names, or UTF-8. */
@@ -101,17 +95,17 @@ function decoded(bytes: Buffer, contentType: string): string {
 }
 
 /** The page a successful reply holds, cut to the limits. */
-async function pageOf(at: URL, response: IncomingMessage, limits: WebLimits): Promise<WebPage> {
+async function pageOf(at: URL, response: IncomingMessage): Promise<WebPage> {
   const contentType = response.headers["content-type"] ?? "";
-  const { bytes, cut } = await bodyOf(response, limits.maxBytes);
+  const { bytes, cut } = await bodyOf(response);
   const text = pageText(decoded(bytes, contentType), contentType, at);
   if (text === undefined) {
     return fail(`${at.href} isn't a page of text (${contentType.split(";")[0] ?? ""}).`);
   }
-  if (!cut && text.length <= limits.maxCharacters) {
+  if (!cut && text.length <= MAX_CHARACTERS) {
     return { url: at.href, text };
   }
-  const kept = text.slice(0, limits.maxCharacters);
+  const kept = text.slice(0, MAX_CHARACTERS);
   const note = `[Dipper cut the page here, at ${String(kept.length)} characters.]`;
   return { url: at.href, text: `${kept}\n\n${note}` };
 }
@@ -132,12 +126,7 @@ function redirected(at: URL, response: IncomingMessage): URL {
   return next;
 }
 
-async function follow(
-  start: URL,
-  agents: Agents,
-  limits: WebLimits,
-  signal: AbortSignal,
-): Promise<WebPage> {
+async function follow(start: URL, agents: Agents, signal: AbortSignal): Promise<WebPage> {
   let at = start;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     const { response, status } = await send(at, agents, signal);
@@ -148,7 +137,7 @@ async function follow(
     if (REDIRECTS.has(status)) {
       at = redirected(at, response);
     } else if (status >= 200 && status < 300) {
-      return pageOf(at, response, limits);
+      return pageOf(at, response);
     } else {
       response.resume();
       return fail(`${at.href} answered with status ${String(status)}.`);
@@ -174,8 +163,7 @@ function failure(url: string, error: unknown): CommandError {
 }
 
 /** Reads pages through the outbound proxy at `proxyUrl`, and no other way. */
-export function proxyWebReader(proxyUrl: string, limits: Partial<WebLimits> = {}): WebReader {
-  const all = { ...LIMITS, ...limits };
+export function proxyWebReader(proxyUrl: string): WebReader {
   const proxyEnv = { HTTP_PROXY: proxyUrl, HTTPS_PROXY: proxyUrl };
   const agents = { http: new HttpAgent({ proxyEnv }), https: new HttpsAgent({ proxyEnv }) };
   return {
@@ -187,10 +175,10 @@ export function proxyWebReader(proxyUrl: string, limits: Partial<WebLimits> = {}
       // A name and password in the address would go out as a sign-in.
       start.username = "";
       start.password = "";
-      const timeout = AbortSignal.timeout(all.timeoutMs);
+      const timeout = AbortSignal.timeout(TIMEOUT_MS);
       const stop = signal === undefined ? timeout : AbortSignal.any([timeout, signal]);
       try {
-        return await follow(start, agents, all, stop);
+        return await follow(start, agents, stop);
       } catch (error) {
         if (error instanceof CommandError || signal?.aborted === true) {
           throw error;

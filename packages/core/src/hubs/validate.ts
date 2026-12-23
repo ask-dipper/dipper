@@ -34,7 +34,7 @@ async function crossProblems(
 
 /** Each tab's app exists, and the hub's filters fit its inputs. An app's own problems are its file's. */
 async function tabProblems(hub: Hub, repo: Pick<Repo, "repoDir" | "weekStart">): Promise<string[]> {
-  const apps = await readTabApps(repo, hub);
+  const apps = await readTabApps(repo, hub.apps);
   return hub.apps.flatMap((entry, i) => {
     const checked = apps[i];
     if (checked === undefined) {

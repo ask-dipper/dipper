@@ -8,9 +8,7 @@ import {
   readBrandContext,
   version,
   type Config,
-  type Context,
-  type McpProfile,
-  type Stores,
+  type ContextOptions,
   type Surface,
 } from "@dipper/core";
 import { McpServer } from "@modelcontextprotocol/server";
@@ -21,11 +19,10 @@ import { DIRECT_COMMANDS, registerTools, type McpPerson, type ContextResult } fr
 interface ServerSetup {
   readonly config: Config;
   readonly person: McpPerson | undefined;
-  readonly profile: McpProfile;
-  readonly stores: Stores | undefined;
-  readonly report: ((error: unknown) => void) | undefined;
-  readonly viewHtml: (() => Promise<string>) | undefined;
-  readonly capture?: Context["capture"] | undefined;
+  /** What each command's context is built with, such as the web server's services. */
+  readonly options?: (() => Promise<ContextOptions>) | undefined;
+  /** Reads the view's HTML. Left out, tools answer with no view. */
+  readonly viewHtml?: () => Promise<string>;
 }
 
 /** Share one read of access.yaml across the prompts and tool calls in this HTTP request. */
@@ -42,25 +39,20 @@ export function serverForStdio(setup: ServerSetup): () => Promise<McpServer> {
 }
 
 async function buildServer(
-  { config, person, profile, viewHtml }: ServerSetup,
+  { config, person, viewHtml }: ServerSetup,
   context: () => Promise<ContextResult>,
 ): Promise<McpServer> {
   const [brandContext, opened] = await Promise.all([readBrandContext(config.repoDir), context()]);
-  const effectiveProfile =
-    profile === "developer" &&
-    !("error" in opened) &&
-    opened.context.surface.name === "mcp" &&
-    opened.context.surface.profile === "developer"
+  const ready = "error" in opened ? undefined : opened.context;
+  const profile =
+    ready?.surface.name === "mcp" && ready.surface.profile === "developer"
       ? "developer"
       : "analyst";
-  const commandIndex =
-    "error" in opened
-      ? undefined
-      : compactCommandIndex(commandsFor(opened.context), DIRECT_COMMANDS);
-  const scripts = !("error" in opened) && opened.context.sandbox !== undefined;
+  const commandIndex = ready && compactCommandIndex(commandsFor(ready), DIRECT_COMMANDS);
+  const scripts = ready?.sandbox !== undefined;
   const instructions = serverInstructions(brandContext, person?.scope, { commandIndex, scripts });
   const server = new McpServer({ name: "dipper", version }, { instructions });
-  registerTools(server, { person, profile: effectiveProfile, context, viewHtml });
+  registerTools(server, { person, profile, context, viewHtml });
   await addSkillPrompts(server, context);
   return server;
 }
@@ -69,20 +61,14 @@ const NO_PERSON =
   "Add ?as= and your email to the MCP server's URL, such as /mcp?as=you@example.com.";
 
 /** Missing or unlisted people get a refusal. Let setup errors reach the server's error handler. */
-async function personContext({
-  config,
-  person,
-  stores,
-  report,
-  profile,
-  capture,
-}: ServerSetup): Promise<ContextResult> {
+async function personContext({ config, person, options }: ServerSetup): Promise<ContextResult> {
   if (person === undefined) {
     return { error: NO_PERSON };
   }
+  const { email, scope, profile = "analyst" } = person;
   try {
-    const surface: Surface = { name: "mcp", scope: person.scope, profile };
-    const opened = await contextFor(config, person.email, surface, { report, stores, capture });
+    const surface: Surface = { name: "mcp", scope, profile };
+    const opened = await contextFor(config, email, surface, await options?.());
     const allowed =
       profile === "developer" && opened.person.role !== "developer" && !opened.person.support
         ? { ...opened, surface: { ...surface, profile: "analyst" as const } }

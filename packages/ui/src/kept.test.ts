@@ -3,15 +3,13 @@
 // through a command, so what a browser keeps is where the page could get ahead. This fails when
 // code keeps something outside client/browser/stored.ts, or under a key whose entry in KEPT names
 // no command the agent can run and gives no reason.
-import { readdirSync, readFileSync } from "node:fs";
 import { commandsOn } from "@dipper/core";
 import { describe, expect, it } from "bun:test";
+import { readStyleSource as read, styleSources } from "../test/client/style-sources.ts";
 import { KEPT } from "./client/browser/stored.ts";
 
-const PACKAGE = new URL("..", import.meta.url).pathname;
-
 /** The one module that reads and writes the browser's storage. */
-const STORE = "src/client/browser/stored.ts";
+const STORE = "ui/src/client/browser/stored.ts";
 
 /** A place a browser keeps a value past the page: storage, IndexedDB, or a cookie. */
 const KEEPS = /\b(?:localStorage|sessionStorage|indexedDB)\b|\bdocument\s*\.\s*cookie\b/;
@@ -20,15 +18,9 @@ const KEEPS = /\b(?:localStorage|sessionStorage|indexedDB)\b|\bdocument\s*\.\s*c
 const code = (text: string): string =>
   text.replaceAll(/\/\*[\s\S]*?\*\//g, "").replaceAll(/(^|\s)\/\/.*$/gm, "");
 
-const read = (file: string): string => readFileSync(`${PACKAGE}/${file}`, "utf8");
-
-/** The web app's own source, as paths from the package's folder: no tests or stories. */
-function clientFiles(): string[] {
-  return readdirSync(`${PACKAGE}/src`, { recursive: true, encoding: "utf8" })
-    .map((file) => `src/${file.replaceAll("\\", "/")}`)
-    .filter((file) => /\.tsx?$/.test(file) && !/\.(?:test|stories)\.tsx?$/.test(file))
-    .toSorted();
-}
+/** The web app's own code: no tests or stories. */
+const clientFiles = (): string[] =>
+  styleSources().filter((file) => file.startsWith("ui/src/") && /(?<!\.stories)\.tsx?$/.test(file));
 
 describe("what the browser keeps", () => {
   it("is kept only by stored.ts, under a key KEPT lists", () => {
@@ -48,7 +40,7 @@ describe("what the browser keeps", () => {
   });
 
   it("reads only listed keys before the first paint", () => {
-    const keys = [...read("index.html").matchAll(/localStorage\.getItem\("([^"]+)"\)/g)].map(
+    const keys = [...read("ui/index.html").matchAll(/localStorage\.getItem\("([^"]+)"\)/g)].map(
       ([, key]) => key,
     );
     expect(keys.length).toBeGreaterThan(0);

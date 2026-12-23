@@ -2,6 +2,8 @@
 import { isMap, isSeq, type Document, type YAMLMap, type YAMLSeq } from "yaml";
 import { MAX_TREE_DEPTH, type AppOp } from "@dipper/contracts";
 import { CommandError } from "../../errors.ts";
+import { setFields } from "./fields.ts";
+import { componentNode } from "./layout.ts";
 
 export type DriverTreeOp = Extract<AppOp, { op: `driver_tree.node.${string}` }>;
 
@@ -203,12 +205,7 @@ function moveNode(
   insertAt(childrenSeq(doc, dest.map), target.map, op.position);
 }
 
-export function editDriverTree(
-  doc: Document,
-  op: DriverTreeOp,
-  componentNode: (doc: Document, id: string) => YAMLMap,
-  setFields: (doc: Document, node: YAMLMap, set: Readonly<Record<string, unknown>>) => void,
-): void {
+export function editDriverTree(doc: Document, op: DriverTreeOp): void {
   const root = treeRoot(componentNode(doc, op.component), op.component);
   switch (op.op) {
     case "driver_tree.node.add":

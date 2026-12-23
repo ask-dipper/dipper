@@ -6,7 +6,8 @@
 // Nothing else in the folder above it, such as the lake, changes.
 import { geoCubeText, starterMetroJoin } from "@dipper/core";
 import { execFileSync } from "node:child_process";
-import { cp, mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
@@ -40,18 +41,6 @@ const MESSAGE = "Copy Acme from fixtures/client";
 function git(repoDir: string, args: readonly string[]): void {
   const where = [`--git-dir=${join(repoDir, ".git")}`, `--work-tree=${repoDir}`];
   execFileSync("git", [...where, ...SETUP, ...args], { cwd: repoDir, stdio: "ignore" });
-}
-
-async function exists(path: string): Promise<boolean> {
-  return stat(path).then(
-    () => true,
-    (error: unknown) => {
-      if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-        return false;
-      }
-      throw error;
-    },
-  );
 }
 
 /** Whether the folder is the other one or inside it. */
@@ -115,7 +104,7 @@ export async function makeAcmeRepo(
   }
   if (reset) {
     await rm(target, { recursive: true, force: true });
-  } else if (await exists(target)) {
+  } else if (existsSync(target)) {
     return "kept";
   }
   const skipped = new Set(DATA_CODE.map((dir) => join(FIXTURE, dir)));
@@ -126,7 +115,7 @@ export async function makeAcmeRepo(
     "model/cubes/geo_states.yml": geoCubeText("geo_states"),
     "model/cubes/geo_counties.yml": geoCubeText("geo_counties"),
   });
-  const orders = await starterMetroJoin(target, "orders", {
+  const orders = await starterMetroJoin(target, {
     country: "shipping_country_code",
     state: "shipping_region_code",
     city: "shipping_city",

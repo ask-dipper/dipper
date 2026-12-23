@@ -1,9 +1,8 @@
 // source.pipe.remove: unpublishing one of the client's own pipes
 // (concept/connectors.md#a-published-pipe). Its files and its listing in client.yaml leave the
 // client repo in one commit as the person, and Dagster loads the client again without it.
-import Type from "typebox";
 import { defineCommand } from "../command.ts";
-import { removePipe } from "../pipes/turn-off.ts";
+import { RemovedPipe, removePipe } from "../pipes/turn-off.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 import { NamedPipe } from "../pipes/schema.ts";
 
@@ -13,14 +12,7 @@ export const sourcePipeRemove = defineCommand({
   guidance:
     "Use when a developer asks to unpublish, remove, or stop loading a pipe they built, once they confirm. It's the pipe's step in removing a source completely, in place of source.remove. When it's refused, say what still needs the pipe: for runs, offer run.cancel for the runs it names; for a model that reads its raw tables, offer dbt.remove for it, after anything that reads it.",
   input: NamedPipe,
-  output: Type.Object({
-    pipe: Type.String(),
-    deleted: Type.Array(Type.String(), { description: "The files the commit deleted." }),
-    removed: Type.Optional(
-      Type.String({ description: "The listing it took out of client.yaml, as YAML." }),
-    ),
-    next: Type.String({ description: "What happened in Dagster, and what stays, in words." }),
-  }),
+  output: RemovedPipe,
   effects: "write",
   ...FOR_AUTHORS,
   run: async ({ pipe }, context) => ({ result: await removePipe(context, pipe) }),

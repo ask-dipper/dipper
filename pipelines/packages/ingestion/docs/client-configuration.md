@@ -221,6 +221,7 @@ each schedule's cron expression.
 Every schedule carries `analytics/schedule-role` (`refresh`, `daily_audit`, or
 `weekly_audit`) and a short description of what it loads
 ([ADR 0077](../../../docs/adrs/0077-pair-source-refreshes-with-described-audit-schedules.md)).
+`contract.json` lists these roles under `schedule_tags.role_values`.
 Each refresh schedule whose cadence `client.yaml` sets also carries three tags,
 so a tool such as Dipper can change the cadence and the time of day without
 knowing the sources

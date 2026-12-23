@@ -1,6 +1,5 @@
 // The app server's log (concept/measurement.md#errors-logs-and-traces): one JSON object per line
-// on the container's output, so `docker compose logs` shows every error, log, and warning. A
-// backend that keeps them elsewhere joins as one more sink (addLogSink).
+// on the container's output, so `docker compose logs` shows every error, log, and warning.
 // Each line carries the ID of the request it was written in, which the request's trace carries
 // too. A line names what happened and names fields, never their values: no addresses, inputs,
 // results, or error messages, which may quote a person's data.
@@ -11,13 +10,6 @@ type Level = "info" | "warn" | "error";
 /** Facts about the event that hold no one's data, such as a status or an error's class. */
 type Fields = Readonly<Record<string, string | number | boolean>>;
 
-/** One line: the event's name, and its fields with the request's ID among them. */
-interface LogLine {
-  readonly level: Level;
-  readonly event: string;
-  readonly fields: Fields;
-}
-
 const requests = new AsyncLocalStorage<string>();
 
 /** Runs `run`, and everything it starts, as the request with this ID. */
@@ -25,34 +17,20 @@ export function withRequestId<T>(id: string, run: () => T): T {
   return requests.run(id, run);
 }
 
-/** Writes the line to the container's output: errors and warnings to stderr, the rest to stdout. */
-function writeLine(line: LogLine): void {
-  const text = JSON.stringify({
-    time: new Date().toISOString(),
-    level: line.level,
-    event: line.event,
-    ...line.fields,
-  });
-  (line.level === "info" ? process.stdout : process.stderr).write(`${text}\n`);
-}
-
-/** Every destination receives the same structured line. No exception object leaves the caller. */
-type LogSink = (line: LogLine) => void;
-
-/** Where lines go. The container's output is always first. */
-const sinks: LogSink[] = [writeLine];
-
-/** Logs that `event` happened, with fields that hold no one's data. */
+/**
+ * Logs that `event` happened, with fields that hold no one's data. Errors and warnings go to
+ * stderr, the rest to stdout.
+ */
 export function log(level: Level, event: string, fields: Fields = {}): void {
   const id = requests.getStore();
-  const line = {
+  const line = JSON.stringify({
+    time: new Date().toISOString(),
     level,
     event,
-    fields: { ...(id === undefined ? {} : { request_id: id }), ...fields },
-  };
-  for (const sink of sinks) {
-    sink(line);
-  }
+    ...(id === undefined ? {} : { request_id: id }),
+    ...fields,
+  });
+  (level === "info" ? process.stdout : process.stderr).write(`${line}\n`);
 }
 
 /** Report the error class alone. Messages, stack traces, causes and request bodies stay out. */

@@ -1,11 +1,10 @@
 import type { App, Workbook, WorkbookReview } from "@dipper/contracts";
 import type { Context } from "../../command.ts";
 import { changeRepoFile } from "../../change-repo.ts";
-import { isVersion, versionConflict, type Stored } from "../../drafts/store.ts";
+import { mustBeAt, type Stored } from "../../drafts/store.ts";
 import { CommandError } from "../../errors.ts";
 import { withWriteLock } from "../../repo/lock.ts";
 import type { PublishedApp } from "../drafts/draft.ts";
-import { hashOf } from "../drafts/replay.ts";
 import type { DraftBody, DraftView } from "../drafts/schema.ts";
 import { editYaml } from "../edit.ts";
 import { appFile, openApp } from "../files.ts";
@@ -14,6 +13,7 @@ import { workbookProblems } from "../workbook.ts";
 import { assess, evaluate, outputsOf } from "./dependencies.ts";
 import { consumers, materialize } from "./links.ts";
 import { editState, update, type State } from "./state.ts";
+import { hashOf } from "../../drafts/text-edit.ts";
 
 async function formattedReview(data: WorkbookReview, before: Workbook, after: Workbook) {
   if (!data.changes.length) {
@@ -87,12 +87,7 @@ export async function publishWorkbook(
     async (before) => {
       const state = await editState(context, id);
       const current = { version: state.version, draft: state.draft?.workbook };
-      if (expected !== undefined && !isVersion(current, expected)) {
-        throw versionConflict(id, current, expected, {
-          action: "publish",
-          readWith: "app.draft.get",
-        });
-      }
+      mustBeAt(id, current, expected, { action: "publish", readWith: "app.draft.get" });
       if (before === undefined || !state.draft?.workbook) {
         throw new CommandError("not_found", `${state.app.title} has no draft.`);
       }
@@ -138,12 +133,7 @@ function assertDiscardable(
   }
   const version = stored?.version ?? 0;
   const draft = stored?.draft?.workbook;
-  if (expected !== undefined && !isVersion({ version, draft }, expected)) {
-    throw versionConflict(id, { version, draft }, expected, {
-      action: "discard",
-      readWith: "app.draft.get",
-    });
-  }
+  mustBeAt(id, { version, draft }, expected, { action: "discard", readWith: "app.draft.get" });
   if (draft === undefined) {
     throw new CommandError("not_found", `${app.title} has no draft.`);
   }

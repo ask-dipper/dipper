@@ -3,17 +3,16 @@
 // in the YAML form dbt has read since 1.9. Each column takes its description and pii decision from
 // the table it watches, and dbt's own columns take Dipper's. A published snapshot keeps its key,
 // its strategy, and the table it watches.
-import { readFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { parse, YAMLMap, YAMLSeq, type Document } from "yaml";
 import { hashOf, mustStillBe } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
-import { repoText } from "../repo/files.ts";
-import { projectFiles, seedFiles, snapshotFiles } from "../marts/dbt.ts";
+import { repoText, type RepoChange, type RepoFile } from "../repo/files.ts";
+import { fileTexts, projectFiles, seedFiles, snapshotFiles, SQL, YAML } from "../marts/dbt.ts";
 import { entryNodeOf, withEntry } from "./files.ts";
-import { withoutEntry } from "./remove.ts";
+import { entryRemoval } from "./remove.ts";
 import { readsOf } from "../marts/feeds.ts";
 import { withComparisonColumns } from "./sql-snapshot.ts";
 import {
@@ -85,22 +84,18 @@ async function yamlSnapshots(
   repoDir: string,
   files: readonly string[],
 ): Promise<ProjectSnapshot[]> {
-  const yaml = files.filter((file) => /\.ya?ml$/.test(file));
-  const read = await Promise.all(
-    yaml.map(async (file) => {
-      const value: unknown = parse(await readFile(join(repoDir, file), "utf8"));
-      const entries = Value.Check(SnapshotFile, value) ? (value.snapshots ?? []) : [];
-      return entries.map(({ name, relation, config }) => ({
-        name,
-        file,
-        relation,
-        key: config?.unique_key,
-        strategy: config?.strategy,
-        schema: config?.schema,
-      }));
-    }),
-  );
-  return read.flat();
+  return (await fileTexts(repoDir, files, YAML)).flatMap(({ file, text }) => {
+    const value: unknown = parse(text);
+    const entries = Value.Check(SnapshotFile, value) ? (value.snapshots ?? []) : [];
+    return entries.map(({ name, relation, config }) => ({
+      name,
+      file,
+      relation,
+      key: config?.unique_key,
+      strategy: config?.strategy,
+      schema: config?.schema,
+    }));
+  });
 }
 
 /** Every snapshot the project's YAML describes, and the SQL files of the older form, by path. */
@@ -117,13 +112,9 @@ async function projectSnapshots(
 
 /** Index legacy snapshots by declaration, even when the file has a different name. */
 async function sqlEntries(repoDir: string, sql: readonly string[]) {
-  const entries = await Promise.all(
-    sql.map(async (file) => {
-      const text = await readFile(join(repoDir, file), "utf8");
-      return snapshotBlocks(file, text).map(({ name }) => ({ name, file, text }));
-    }),
+  return (await fileTexts(repoDir, sql, SQL)).flatMap(({ file, text }) =>
+    snapshotBlocks(file, text).map(({ name, block }) => ({ name, block, file, text })),
   );
-  return entries.flat();
 }
 
 export async function snapshotNames(repoDir: string): Promise<string[]> {
@@ -132,13 +123,13 @@ export async function snapshotNames(repoDir: string): Promise<string[]> {
 }
 
 /** Each snapshot block of an older form SQL file, by its declared name, or the file's name. */
-function snapshotBlocks(file: string, text: string): { name: string; text: string }[] {
+function snapshotBlocks(file: string, text: string): { name: string; block: string }[] {
   const blocks = [
     ...text.matchAll(/\{%-?\s*snapshot\s+(\w+)\s*-?%\}([\s\S]*?)\{%-?\s*endsnapshot\s*-?%\}/g),
   ];
   return blocks.length === 0
-    ? [{ name: basename(file, ".sql"), text }]
-    : blocks.map(([, name = "", body = ""]) => ({ name, text: body }));
+    ? [{ name: basename(file, ".sql"), block: text }]
+    : blocks.map(([, name = "", body = ""]) => ({ name, block: body }));
 }
 
 /** Every snapshot the YAML under the model, seed, and snapshot folders describes, where dbt reads it. */
@@ -163,15 +154,9 @@ export async function snapshotsReading(
     everyYamlSnapshot(repoDir),
     projectSnapshots(repoDir),
   ]);
-  const older = await Promise.all(
-    sql.map(async (file) =>
-      snapshotBlocks(file, await readFile(join(repoDir, file), "utf8"))
-        .filter((block) => reads(block.text))
-        .map(({ name }) => name),
-    ),
-  );
+  const older = (await sqlEntries(repoDir, sql)).filter(({ block }) => reads(block));
   const named = snapshots.filter(({ relation }) => relation !== undefined && reads(relation));
-  return [...new Set([...named.map(({ name }) => name), ...older.flat()])].toSorted();
+  return [...new Set([...named, ...older].map(({ name }) => name))].toSorted();
 }
 
 /** Two relations alike once spaces and the kind of quotes are set aside. */
@@ -198,15 +183,9 @@ export async function snapshotReasons(
     )
     .map((each) => each.name)
     .toSorted();
-  const older = (
-    await Promise.all(
-      sql.map(async (file) => {
-        const { sources } = readsOf(await readFile(join(repoDir, file), "utf8"));
-        return sources.some((each) => reads.has(each.toLowerCase())) ? [file] : [];
-      }),
-    )
-  )
-    .flat()
+  const older = (await fileTexts(repoDir, sql, SQL))
+    .filter(({ text }) => readsOf(text).sources.some((each) => reads.has(each.toLowerCase())))
+    .map(({ file }) => file)
     .toSorted();
   return [
     ...(names.length
@@ -329,7 +308,7 @@ function entryNode(doc: Document, draft: SnapshotDraft, columns: readonly Snapsh
 
 /** What a drafted snapshot writes, and whether the project has it already. */
 export interface SnapshotFiles {
-  readonly files: readonly { readonly file: string; readonly text: string }[];
+  readonly files: readonly RepoFile[];
   readonly changes: boolean;
 }
 
@@ -424,19 +403,12 @@ export async function snapshotFilesOf(
 }
 
 /** The file removing the snapshot changes: its YAML entry goes, or the whole file with it. */
-export async function snapshotRemoval(
-  repoDir: string,
-  name: string,
-): Promise<{ readonly file: string; readonly text: string | undefined }> {
+export async function snapshotRemoval(repoDir: string, name: string): Promise<RepoChange> {
   const { snapshots, sql } = await projectSnapshots(repoDir);
   await mustBeYaml(repoDir, sql, name);
   const published = snapshots.find((each) => each.name === name);
   if (published === undefined) {
     throw new CommandError("not_found", `The dbt project has no snapshot named ${name}.`);
   }
-  const text = await readFile(join(repoDir, published.file), "utf8");
-  return {
-    file: published.file,
-    text: withoutEntry(published.file, text, { list: "snapshots", name }),
-  };
+  return entryRemoval(repoDir, published.file, { list: "snapshots", name });
 }

@@ -2,14 +2,24 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type, { type Static } from "typebox";
 import { findPerson } from "./access/access.ts";
+import type { AiCatalog } from "./ai/ai-catalog.ts";
+import { aiHostOf } from "./ai/host.ts";
+import { aiKeysOf } from "./ai/keys.ts";
+import {
+  aiProvidersOf,
+  AiProvidersFile,
+  modelsOf,
+  ModelsFile,
+  type AiProvidersSettings,
+  type ClientModels,
+} from "./ai/settings-file.ts";
 import { parseCron, type Quiet } from "./schedule/cron.ts";
 import { DEFAULT_FAILURES, type FailureSettings } from "./alerts/decide.ts";
 import { readAccessFile } from "./access/file.ts";
 import { folderFiles } from "./chat/attached-files.ts";
 import type { Conversations } from "./chat/conversations.ts";
-import { ThinkingLevel } from "./chat/thinking.ts";
 import type { Caps, Context, Surface } from "./command.ts";
-import { pickerIsOn, serverAddresses, type Config } from "./config.ts";
+import { aiNetworkOf, pickerIsOn, serverAddresses, type Config } from "./config.ts";
 import { cubeForRequest } from "./cube/request.ts";
 import { Weekday } from "./dates/calendar.ts";
 import { dagsterPorts, type DagsterPorts } from "./dagster/client.ts";
@@ -26,6 +36,7 @@ import { HOME_METRICS } from "./metrics/result.ts";
 import { parseYaml } from "./parse.ts";
 import { DbtLayersSettings } from "./marts/layer.ts";
 import { SkillsSettings } from "./skills/switch.ts";
+import type { McpServers } from "./mcp/service.ts";
 import { commandStoresOf, type CommandStores } from "./store-types.ts";
 import type { RoutineRunner } from "./routines/runner.ts";
 import type { Invites } from "./access/invites.ts";
@@ -33,15 +44,7 @@ import type { TokenStore } from "./access/tokens.ts";
 import { proxyWebReader } from "./web/proxy-reader.ts";
 import type { WebReader } from "./web/reader.ts";
 import { pipelineJobs } from "./sources/library.ts";
-
-/** An AI model as pi-ai names it, `provider/model` (concept/models-and-usage.md). */
-const ModelName = Type.String({
-  pattern: "^[a-z0-9][a-z0-9-]*/\\S+$",
-  description: "An AI model as provider/model, such as anthropic/claude-<version>.",
-});
-
-/** An amount in US dollars a month (concept/models-and-usage.md#caps). */
-const UsdAmount = Type.Number({ minimum: 0 });
+import { capsOf, UsageSettings } from "./usage/settings.ts";
 
 /** A time of day on a 24-hour clock, such as 22:00. */
 const TimeOfDay = Type.String({ pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" });
@@ -76,35 +79,8 @@ const ClientConfigFile = Type.Object({
       { additionalProperties: false },
     ),
   ),
-  models: Type.Optional(
-    Type.Object(
-      {
-        primary: Type.Optional(ModelName),
-        fast: Type.Optional(ModelName),
-        fallback: Type.Optional(ModelName),
-        overview: Type.Optional(Type.String()),
-        thinking: Type.Optional(ThinkingLevel),
-        fast_thinking: Type.Optional(ThinkingLevel),
-        router: Type.Optional(
-          Type.Object(
-            {
-              sample_rate: Type.Optional(Type.Number({ minimum: 0, maximum: 1 })),
-              threshold: Type.Optional(Type.Number({ minimum: 0, maximum: 1 })),
-            },
-            {
-              additionalProperties: false,
-              description:
-                "Turn-1 binary model routing settings: fraction of conversations routed (0..1) and Jev probability threshold for routing to the primary model (0..1).",
-            },
-          ),
-        ),
-      },
-      {
-        description:
-          "The AI models the in-app agent runs on: the primary, an optional fast model for Turn-1 routing, one for failures, and their default thinking levels.",
-      },
-    ),
-  ),
+  ai_providers: Type.Optional(AiProvidersFile),
+  models: Type.Optional(ModelsFile),
   // Read by skills/switch.ts; checked here so an invalid list fails like the rest of the file.
   skills: Type.Optional(SkillsSettings),
   // Read by marts/layer.ts; checked here for the same reason.
@@ -140,15 +116,7 @@ const ClientConfigFile = Type.Object({
       { additionalProperties: false },
     ),
   ),
-  usage: Type.Optional(
-    Type.Object(
-      { fair_use: UsdAmount, ceiling: UsdAmount },
-      {
-        description:
-          "The client's monthly AI model amounts in US dollars: use above fair_use is overage, and new agent runs stop at the ceiling.",
-      },
-    ),
-  ),
+  usage: Type.Optional(UsageSettings),
 });
 
 /** The only part of Pipelines' client.yaml that the client settings need. */
@@ -162,21 +130,13 @@ export interface ClientConfig {
   /** The theme file, such as ./themes/acme.yaml. Charts use the dipper palette when unset. */
   readonly theme: string | undefined;
   /** The in-app agent's AI models. Unset, the host names one. */
-  readonly models:
-    | {
-        readonly primary: string;
-        readonly fast?: string;
-        readonly fallback?: string;
-        readonly overview?: string;
-        readonly thinking?: ThinkingLevel;
-        readonly fastThinking?: ThinkingLevel;
-        readonly router?: {
-          readonly sampleRate?: number;
-          readonly threshold?: number;
-        };
-      }
-    | undefined;
-  /** The monthly AI model amounts, from `usage` in the file. Unset, nothing is capped. */
+  readonly models: ClientModels | undefined;
+  /** The AI providers admins added or gave another address, by ID, from `ai_providers`. */
+  readonly aiProviders: AiProvidersSettings;
+  /**
+   * The monthly AI model amounts, from `usage` in the file, under another name since a context's
+   * `usage` is its log. Unset, nothing is capped.
+   */
   readonly caps: Caps | undefined;
   /** The metrics on Home until a person chooses their own, from `home.metrics` in the file. */
   readonly homeMetrics: readonly string[];
@@ -224,6 +184,11 @@ export async function readClientConfig(repoDir: string): Promise<ClientConfig> {
   return structuredClone(currentSettings(text, clientYaml));
 }
 
+/** The settings a command would write to dipper.config.yaml. Throws if Dipper couldn't read it. */
+export async function checkClientConfig(repoDir: string, text: string): Promise<ClientConfig> {
+  return settingsOf(text, await repoText(repoDir, "client.yaml"));
+}
+
 function settingsOf(text: string, clientYaml?: string): ClientConfig {
   const file = parseYaml(ClientConfigFile, text, "dipper.config.yaml");
   return {
@@ -231,6 +196,7 @@ function settingsOf(text: string, clientYaml?: string): ClientConfig {
     weekStart: file.week_start ?? "monday",
     theme: file.theme,
     models: modelsOf(file.models),
+    aiProviders: aiProvidersOf(file.ai_providers),
     caps: capsOf(file.usage),
     homeMetrics: file.home?.metrics ?? [],
     homeRefresh: homeRefreshOf(file.home?.refresh),
@@ -268,41 +234,8 @@ function alertSettingsOf(alerts: Static<typeof ClientConfigFile>["alerts"]): Ale
   return { quiet: alerts?.quiet, failures: { intraday, daily, pauseAfterDays } };
 }
 
-/** Default chat model when the workspace leaves `models.primary` unset. */
-export const DEFAULT_PRIMARY_MODEL = "openai/gpt-6.2-sol";
-
-/** Maps `models` from dipper.config.yaml, normalizing snake_case router keys. */
-function modelsOf(models: Static<typeof ClientConfigFile>["models"]): ClientConfig["models"] {
-  if (models === undefined) {
-    return undefined;
-  }
-  const { router, primary = DEFAULT_PRIMARY_MODEL, fast_thinking: fastThinking, ...rest } = models;
-  const settings = { primary, ...rest, ...(fastThinking === undefined ? {} : { fastThinking }) };
-  if (router === undefined) {
-    return settings;
-  }
-  return {
-    ...settings,
-    router: {
-      ...(router.sample_rate === undefined ? {} : { sampleRate: router.sample_rate }),
-      ...(router.threshold === undefined ? {} : { threshold: router.threshold }),
-    },
-  };
-}
-
-/** The caps from the file's `usage`, read under another name, since a context's `usage` is its log. */
-function capsOf(usage: { fair_use: number; ceiling: number } | undefined): Caps | undefined {
-  if (usage === undefined) {
-    return undefined;
-  }
-  if (usage.fair_use > usage.ceiling) {
-    throw new Error("dipper.config.yaml is invalid: usage.fair_use can't be above usage.ceiling.");
-  }
-  return { fairUseUsd: usage.fair_use, ceilingUsd: usage.ceiling };
-}
-
 /** What a surface hands contextFor beside the person: where to report bad drafts, stores, and services. */
-interface ContextOptions {
+export interface ContextOptions {
   /** Told of a draft file that couldn't be read, which the draft list leaves out. */
   readonly report?: Report | undefined;
   /** Where commands record usage, pins, Home's metrics and the ledger. Unset, they keep none. */
@@ -313,14 +246,24 @@ interface ContextOptions {
   readonly invites?: Invites | undefined;
   /** Pre-created web reader; defaults from config.outboundProxyUrl when unset. */
   readonly web?: WebReader | undefined;
+  /** The process's MCP servers, which hold the sign-ins in progress. */
+  readonly mcp?: McpServers | undefined;
   /** Runner for starting routine turns in chat conversations. */
   readonly routineRunner?: RoutineRunner | undefined;
   /** People's chats, which the web server's agent holds. */
   readonly conversations?: Conversations | undefined;
   /** Where ratings of the agent's replies are kept. */
   readonly feedback?: Context["feedback"];
+  /** What the agent knows of AI models. Unset, the ai.* commands show only what providers say. */
+  readonly aiCatalog?: AiCatalog | undefined;
+  /** Compiles and checks custom code. Unset, as in the CLI's own process, nothing does. */
+  readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
   /** Captures Dipper pages for view.screenshot. Unset, Chromium does. Tests pass a stand-in. */
   readonly capture?: Context["capture"] | undefined;
+  /** Writes dynamic summaries, with the agent's fast AI model. */
+  readonly summaryWriter?: Context["summaryWriter"];
+  /** True when the web server builds the context. */
+  readonly served?: boolean | undefined;
 }
 
 /** The address people open Dipper's pages at: the public one, or else the web server's. */
@@ -354,28 +297,45 @@ function draftsOf(dir: string | undefined, report: Report | undefined) {
 
 function servicesOf(
   config: Config,
-  { stores, tokens, invites, web, routineRunner, conversations, feedback }: ContextOptions,
+  {
+    stores,
+    tokens,
+    invites,
+    web,
+    mcp,
+    routineRunner,
+    conversations,
+    feedback,
+    summaryWriter,
+    served,
+  }: ContextOptions,
 ): Pick<
   Context,
   | keyof CommandStores
   | "tokens"
   | "invites"
   | "web"
+  | "mcp"
   | "routineRunner"
   | "conversations"
   | "feedback"
+  | "summaryWriter"
+  | "served"
 > {
   const reader =
     web ??
     (config.outboundProxyUrl === undefined ? undefined : proxyWebReader(config.outboundProxyUrl));
   return {
     ...(stores === undefined ? {} : commandStoresOf(stores)),
-    ...(tokens === undefined ? {} : { tokens }),
-    ...(invites === undefined ? {} : { invites }),
-    ...(reader === undefined ? {} : { web: reader }),
-    ...(routineRunner === undefined ? {} : { routineRunner }),
+    tokens,
+    invites,
+    web: reader,
+    mcp,
+    routineRunner,
     conversations,
     feedback,
+    summaryWriter,
+    served,
   };
 }
 
@@ -429,7 +389,12 @@ export async function contextFor(
     ...clientConfig,
     repoDir: config.repoDir,
     ...renderingOf(config, person.email, surface, now),
+    ...options.code,
     ...(options.capture === undefined ? {} : { capture: options.capture }),
+    aiKeys: aiKeysOf(config),
+    aiHost: aiHostOf(config),
+    aiNetwork: aiNetworkOf(config),
+    aiCatalog: options.aiCatalog,
     pagesUrl,
     now,
     ...draftsOf(config.dataDir, options.report),

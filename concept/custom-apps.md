@@ -57,7 +57,7 @@ Dipper host shell (identity, access, draft/publish, capability review, approvals
               └── Permitted Dipper commands via host confirmation (dipper.actions.request)
 ```
 
-- **Curated library catalog.** The server compiles `src/` against a pinned, pre-installed catalog (React, TypeScript, Tailwind, Radix/Lucide, TanStack Table/Virtual, ECharts, Recharts, D3, Plotly, Zod, Zustand, date-fns, plus optional Dipper UI/chart primitives). No runtime package installs and no arbitrary remote CDN fetches.
+- **Supplied packages.** The server compiles `src/` against the [packages Dipper supplies](custom-code.md): React, Tailwind, and a broad list of chart, table, map, icon, form, and motion packages. No runtime package installs and no arbitrary remote CDN fetches.
 - **Iframe isolation.** Rendered in a sandboxed iframe with no access to Dipper's DOM, cookies, local storage, or session token, and with external network requests blocked by Content Security Policy (`default-src 'none'; connect-src 'none'`).
 - **One command gate.** The SDK is a convenience wrapper, never a second authorization system. Every call crosses to Dipper's server command registry ([commands](commands.md)), which validates arguments and grants only the intersection of:
   1. Dipper's platform allowlist for custom apps,
@@ -108,7 +108,7 @@ Expensive or statistical calculations live in `functions/*.py` rather than runni
 **In v1:**
 
 - Full-page custom app shell, immersive full screen, and Chat → Split-pane preview → Publish flow.
-- Server-bundled React/TS/CSS runtime with a curated library catalog (Dipper tokens optional) inside a strict no-network sandboxed iframe.
+- Server-bundled React/TS/CSS runtime with a [broad list of packages](custom-code.md) (Dipper tokens optional) inside a strict no-network sandboxed iframe.
 - Governed Cube reads (`dipper.query`, `dipper.dataset`), personal preferences, shared typed operational tables in Postgres, and chat queries over those tables.
 - On-demand Python functions (`dipper.python.run`) with bounded payloads and cancellation.
 - Automated pre-publish checks, capability diffs, additive migrations, data-preserving code rollback, and host-owned confirmation dialogs for allowlisted commands.

@@ -3,7 +3,7 @@
 // (concept/models-and-usage.md#the-usage-ledger).
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Harness, Tx } from "@earendil-works/pi-durable";
-import { UNRECORDED, UnrecordedDoc } from "./docs.ts";
+import { UNRECORDED, UnrecordedDoc, without } from "./docs.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -56,8 +56,6 @@ export async function clearMark(
   const doc = await tx.doc(UnrecordedDoc, UNRECORDED, null);
   const mark = doc.conversations[id];
   if (mark !== undefined && (at === undefined || mark.at === at)) {
-    doc.conversations = Object.fromEntries(
-      Object.entries(doc.conversations).filter(([key]) => key !== id),
-    );
+    doc.conversations = without(doc.conversations, id);
   }
 }

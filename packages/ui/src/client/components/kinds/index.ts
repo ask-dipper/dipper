@@ -2,6 +2,7 @@
 // kind, as core has one in apps/kinds/. Everything else on the page asks here what a component is.
 import {
   combo,
+  custom,
   driverTree,
   dynamicSummary,
   kpi,
@@ -17,7 +18,7 @@ import {
 import { drawCombo } from "./combo.tsx";
 import type { Drawing } from "./drawing.ts";
 import { drawKpi } from "./kpi.tsx";
-import { drawDriverTree, drawMarkdown, drawSummary, drawTable } from "./deferred.tsx";
+import { drawCustom, drawDriverTree, drawMarkdown, drawSummary, drawTable } from "./deferred.tsx";
 import { drawPlaceholder } from "./placeholder.tsx";
 import { drawMap } from "./map.tsx";
 import { drawSankey } from "./sankey.tsx";
@@ -51,15 +52,21 @@ export function drawingOf(component: Component): Drawing {
   if (table.is(component)) {
     return drawTable(component);
   }
+  return drawOther(component);
+}
+
+function drawOther(
+  component: Extract<
+    Component,
+    { type: "markdown" | "dynamic_summary" | "section" | "driver_tree" | "custom" }
+  >,
+): Drawing {
   if (driverTree.is(component)) {
     return drawDriverTree(component);
   }
-  return drawText(component);
-}
-
-function drawText(
-  component: Extract<Component, { type: "markdown" | "dynamic_summary" | "section" }>,
-): Drawing {
+  if (custom.is(component)) {
+    return drawCustom(component);
+  }
   if (markdown.is(component)) {
     return drawMarkdown(component);
   }

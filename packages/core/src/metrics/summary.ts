@@ -21,7 +21,7 @@ interface Said {
   /** Who would see it, and the terms it replaces. */
   readonly visibleTo: readonly string[];
   readonly retires: readonly { readonly title: string }[];
-  readonly noun: "metric" | "segment";
+  readonly noun: "metric" | "segment" | "dimension";
   /** Whether the model already has it, so publishing changes it. */
   readonly changes: boolean;
   /** What uses the one it changes. */
@@ -33,19 +33,21 @@ interface Said {
   readonly how: string;
 }
 
+/** What a draft does, to which member, what uses it, and who would see it. */
+export function subjectOf(said: Omit<Said, "retires" | "description" | "how">): string {
+  const { visibleTo, noun, changes, uses, title, cube } = said;
+  const does = changes ? `Changes the ${noun} "${title}" in` : `Adds the ${noun} "${title}" to`;
+  const used =
+    uses.length === 0 ? "" : `, which ${listed(uses)} ${uses.length === 1 ? "uses" : "use"}`;
+  const who = visibleTo.includes("everyone") ? "everyone" : visibleTo.join(", ");
+  return `${does} ${cube}${used}, for ${who}`;
+}
+
 function sentence(said: Said): string {
-  const { visibleTo, retires, noun, title, cube, description, how } = said;
+  const { retires, noun, description, how } = said;
   const terms = retires.map((term) => `"${term.title}"`).join(", ");
   const retiring = terms === "" ? "" : ` Removes the term ${terms}, which the ${noun} replaces.`;
-  const who = visibleTo.includes("everyone") ? "everyone" : visibleTo.join(", ");
-  const does = said.changes
-    ? `Changes the ${noun} "${title}" in`
-    : `Adds the ${noun} "${title}" to`;
-  const used =
-    said.uses.length === 0
-      ? ""
-      : `, which ${listed(said.uses)} ${said.uses.length === 1 ? "uses" : "use"}`;
-  return `${does} ${cube}${used}, for ${who} to query. ${description} ${how}.${retiring}`;
+  return `${subjectOf(said)} to query. ${description} ${how}.${retiring}`;
 }
 
 /** The metric the draft would add: its title, cube, description, calculation, and who would see it. */

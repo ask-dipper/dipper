@@ -1,5 +1,6 @@
 // Inspect authored cells at the revision being approved. Only the resulting
 // counts go into the question, never the previous contents of those cells.
+import { listed } from "@dipper/core";
 import type { Workbook, WorkbookCell, WorkbookOp } from "@dipper/core/browser";
 
 type Cells = Record<string, WorkbookCell | null>;
@@ -31,10 +32,6 @@ function count(verb: string, n: number) {
   return n ? [`${verb} ${String(n)}${n === 1 ? " cell" : " cells"}`] : [];
 }
 
-function join(parts: string[]) {
-  return new Intl.ListFormat("en", { type: "conjunction" }).format(parts);
-}
-
 function totals() {
   return { write: 0, fill: 0, replace: 0, clear: 0, format: 0 };
 }
@@ -54,7 +51,7 @@ function tally(counts: ReturnType<typeof totals>, writes: Cells, previous: Cells
 
 function describe(name: string, counts: ReturnType<typeof totals>) {
   const parts = Object.entries(counts).flatMap(([verb, n]) => count(verb, n));
-  const action = join(parts);
+  const action = listed(parts);
   const sentence = `${action.charAt(0).toUpperCase() + action.slice(1)} on ${name}.`;
   return counts.write ? `${sentence} This may replace existing content.` : sentence;
 }
@@ -103,7 +100,7 @@ export function cellSummary(
     const first = [...edits.keys()].slice(0, 2).map((id) => names.get(id) ?? id);
     const rest = edits.size - 2;
     lines.push(
-      describe(join([...first, `${String(rest)} other ${rest === 1 ? "tab" : "tabs"}`]), all),
+      describe(listed([...first, `${String(rest)} other ${rest === 1 ? "tab" : "tabs"}`]), all),
     );
   }
   return lines;

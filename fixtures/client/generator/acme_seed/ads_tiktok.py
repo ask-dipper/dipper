@@ -1,15 +1,16 @@
 """TikTok Ads campaigns, ad groups, ads, and daily performance reports."""
 
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from acme_seed.dice import Dice
-from acme_seed.plans import GROWTH_START, YEARLY_GROWTH, cyber_weekend, day_multiplier
-from acme_seed.rows import StagedRow, timestamp
+from acme_seed.plans import YEARLY_GROWTH, ad_spend_multiplier, cyber_weekend
+from acme_seed.rows import StagedRow, days, timestamp
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from datetime import date
 
 ADVERTISER_ID = "701001001"
 
@@ -99,12 +100,11 @@ def tiktok_object_rows(now: datetime) -> Iterator[StagedRow]:
 
 def tiktok_daily_rows(first_day: date, last_day: date) -> Iterator[StagedRow]:
     """Emit daily TikTok ad performance rows across ``first_day..last_day``."""
-    day = first_day
-    while day <= last_day:
-        years = (day - GROWTH_START).days / 365.25
-        base = 1.12 if date(2026, 10, 14) <= day <= date(2026, 10, 16) else day_multiplier(day)
+    for day in days(first_day, last_day):
         # TikTok budget ramps faster YoY than baseline channels.
-        spend_mult = ((YEARLY_GROWTH * 1.08) ** years) * (1.0 + (base - 1.0) * 0.55)
+        spend_mult = ad_spend_multiplier(
+            day, damping=0.55, gear_guide=1.12, yearly_growth=YEARLY_GROWTH * 1.08
+        )
         q4_cpm = 1.32 if day.month in {11, 12} else 1.0
         day_str = day.isoformat()
         for idx, spec in enumerate(TIKTOK_CAMPAIGNS, start=1):
@@ -139,4 +139,3 @@ def tiktok_daily_rows(first_day: date, last_day: date) -> Iterator[StagedRow]:
                         "ad_shares": round(imps * 0.0012),
                     },
                 )
-        day += timedelta(days=1)

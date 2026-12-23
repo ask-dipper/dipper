@@ -9,8 +9,8 @@ import {
   maskContacts,
   type Command,
   type Envelope,
+  fieldsOf,
 } from "@dipper/core";
-import { fieldsOf } from "../conversations/write-input.ts";
 import { CommandEnvelope } from "@dipper/core/browser";
 import Type from "typebox";
 import { Value } from "typebox/value";
@@ -29,7 +29,8 @@ export interface Workspace {
 
 // Only hosted chat can show and bind the workspace identity and destination before filing.
 const supportCommands = commandsOn({ name: "chat" }).filter(
-  (command) => command.effects !== "external",
+  // An MCP server's tools are of no use there without mcp.call, which is external.
+  (command) => command.effects !== "external" && !command.name.startsWith("mcp.tool."),
 );
 const byName = new Map(supportCommands.map((command) => [command.name, command]));
 

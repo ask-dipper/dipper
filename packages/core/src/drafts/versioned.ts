@@ -5,7 +5,7 @@ import type { DraftBodies, DraftStores, OpenStore } from "./stores.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { withWriteLock, type Held } from "../repo/lock.ts";
-import { isVersion, stale, storeOf, versionConflict, type Store } from "./store.ts";
+import { mustBeAt, stale, storeOf, type Store } from "./store.ts";
 
 /** Whatever a draft defines: the kind says what it is called (Drafts.nameOf). */
 type Definition = object;
@@ -104,20 +104,12 @@ export function summaryOf<D extends Definition>(
   };
 }
 
-/**
- * Throws when the draft isn't at the version the caller read. A caller that names none takes the
- * draft as it is now.
- */
+/** Throws when the draft read isn't at the version the caller read. */
 export function mustBeVersion<D extends Definition>(
   kept: Kept<D>,
   expected: number | undefined,
 ): void {
-  if (expected !== undefined && kept.version !== expected) {
-    throw versionConflict(kept.name, { version: kept.version, draft: kept.definition }, expected, {
-      action: "edit",
-      readWith: "draft.get",
-    });
-  }
+  mustBeAt(kept.name, { version: kept.version, draft: kept.definition }, expected);
 }
 
 async function changeLocked(
@@ -161,9 +153,7 @@ export async function saveDraft<D extends Definition>(
     await drafts.beforeSave?.(context, name);
     const stored = await store.get(name);
     checkCurrent?.(stored.draft?.definition);
-    if (expected !== undefined && !isVersion(stored, expected)) {
-      throw versionConflict(name, stored, expected, { action: "edit", readWith: "draft.get" });
-    }
+    mustBeAt(name, stored, expected);
     const at = context.now().toISOString();
     return store.update(name, stored.version, { name, definition, by: context.person.email, at });
   });

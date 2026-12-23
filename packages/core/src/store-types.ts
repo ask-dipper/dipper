@@ -7,6 +7,8 @@ import type { HomeMetricStore } from "./home/metrics.ts";
 import type { HomeMirror } from "./home/mirror/store.ts";
 import type { PinStore } from "./home/pins.ts";
 import type { HomeOfferStore } from "./home/offer-store.ts";
+import type { McpChoiceStore } from "./mcp/choices.ts";
+import type { McpVault } from "./mcp/vault.ts";
 import type { RoutineStore } from "./routines/store.ts";
 import type { UsageLog } from "./usage/events.ts";
 import type { UsageLedger } from "./usage/ledger.ts";
@@ -27,6 +29,8 @@ export interface CommandStores {
   readonly alerts: AlertStore;
   /** Each person's routines and their runs (concept/routines.md). */
   readonly routines: RoutineStore;
+  /** Each person's own settings for MCP servers' tools (concept/mcp-servers.md). */
+  readonly mcpChoices: McpChoiceStore;
   /** Custom app per-user preferences and shared operational tables (concept/custom-apps.md). */
   readonly customState?: CustomAppStateStore | undefined;
 }
@@ -35,6 +39,8 @@ export interface CommandStores {
 export interface Stores extends CommandStores {
   /** Ratings of the agent's answers (concept/chat.md#feedback). */
   readonly feedback: FeedbackStore;
+  /** Sealed keys and sign-ins for MCP servers, which only the MCP service opens. */
+  readonly mcpVault: McpVault;
 }
 
 /** A surface's stores, with what the process that opened them does around commands. */
@@ -47,15 +53,8 @@ export interface OpenStores extends Stores {
   readonly close: () => Promise<void>;
 }
 
-interface ExtraStoreFields {
-  readonly feedback?: unknown;
-  readonly rollUp?: unknown;
-  readonly settled?: unknown;
-  readonly close?: unknown;
-}
-
-/** Keeps only the command-facing stores, leaving out feedback and process lifecycle methods. */
-export function commandStoresOf(stores: CommandStores & ExtraStoreFields): CommandStores {
-  const { feedback, rollUp, settled, close, ...rest } = stores;
+/** Keeps only the command-facing stores, leaving out feedback, the MCP vault, and process lifecycle methods. */
+export function commandStoresOf(stores: CommandStores & Partial<OpenStores>): CommandStores {
+  const { feedback, mcpVault, rollUp, settled, close, ...rest } = stores;
   return rest;
 }

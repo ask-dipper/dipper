@@ -4,9 +4,10 @@
 // a client model reads the pipe's tables, or a run of its load is queued or running, and puts it all
 // back if Dagster can't load the client without it. Its raw tables stay until source.data.remove,
 // and its key until source.key.remove.
+import Type, { type Static } from "typebox";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { repoText } from "../repo/files.ts";
+import { repoText, type RepoFile } from "../repo/files.ts";
 import { readClientYaml } from "../loads/current.ts";
 import type { FindLoad } from "../loads/reload.ts";
 import { blockText, clientBlocks } from "../sources/client-yaml.ts";
@@ -17,18 +18,21 @@ import { pipeCodeFile, pipeFile } from "./draft.ts";
 import { pipeLoad } from "./turn-on.ts";
 
 /** What source.pipe.remove returns. */
-export interface RemovedPipe {
-  readonly pipe: string;
-  readonly deleted: string[];
-  readonly removed?: string;
-  readonly next: string;
-}
+export const RemovedPipe = Type.Object({
+  pipe: Type.String(),
+  deleted: Type.Array(Type.String(), { description: "The files the commit deleted." }),
+  removed: Type.Optional(
+    Type.String({ description: "The listing it took out of client.yaml, as YAML." }),
+  ),
+  next: Type.String({ description: "What happened in Dagster, and what stays, in words." }),
+});
+export type RemovedPipe = Static<typeof RemovedPipe>;
 
 const STAYS =
   "Its raw tables stay in the warehouse until source.data.remove, and its key stays saved until source.key.remove.";
 
 /** The pipe's files in the client repo, each with what it holds: its own, its Python, its dbt source. */
-async function filesOf(context: Context, pipe: string): Promise<{ file: string; text: string }[]> {
+async function filesOf(context: Context, pipe: string): Promise<RepoFile[]> {
   const dbtSource = await sourceFile(context.repoDir, pipe);
   const files = [
     pipeFile(pipe),

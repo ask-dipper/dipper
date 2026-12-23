@@ -7,6 +7,7 @@ import { Answer as CoreAnswer } from "../apps/answer.ts";
 import { CubePreviewResult } from "../cubes/preview-result.ts";
 import { SEED_FILE_CAP } from "../dbt/seed-csv.ts";
 import { DraftPreview } from "../metrics/segment-preview-result.ts";
+import { McpServerId, McpToolName } from "../mcp/schema.ts";
 import { CodeResult } from "../sandbox/protocol.ts";
 import { KeyForm } from "../sources/schemas.ts";
 import { AnalysisResult } from "../stats/schema.ts";
@@ -14,6 +15,10 @@ import { BarSelection } from "./bar-selection.ts";
 import { DriverNodeSelection } from "./node-selection.ts";
 import { PlanStatus } from "./plan-status.ts";
 import { ThinkingLevel } from "./thinking.ts";
+
+/** The tool of an MCP server that a step called (concept/mcp-servers.md), for the chat to name. */
+export const McpToolUsed = Type.Object({ server: McpServerId, tool: McpToolName });
+export type McpToolUsed = Static<typeof McpToolUsed>;
 
 /**
  * The question and answer shapes (concept/chat.md#asking-questions), defined once. Strict, they
@@ -81,6 +86,8 @@ export const Question = Type.Object({
   ...loose.Question.properties,
   // Only Dipper can add a preview. Re-read it as the signed-in person instead of storing rows here.
   warehouse: Type.Optional(Type.Array(WarehouseRequest)),
+  // All that a call to an outside service would send. Only Dipper can add it.
+  sends: Type.Optional(Type.String()),
 });
 export type Question = Static<typeof Question>;
 
@@ -324,6 +331,7 @@ export const HistoryItem = Type.Union([
     type: Type.Literal("tool"),
     callId: Type.String(),
     tool: Type.String(),
+    mcp: Type.Optional(McpToolUsed),
     /**
      * Set when Dipper let this write run without asking, in Auto since the person's own messages
      * asked for it, or in Approve all: what the chat says of it, such as "Ran without asking:

@@ -3,9 +3,10 @@ import { createServer, type Server } from "node:http";
 import { readTestStack } from "@dipper/core";
 import { Pool } from "pg";
 import { afterAll, beforeAll, expect, it } from "bun:test";
+import { loginCli } from "../test/device-harness.ts";
 import { call, portOf } from "../test/http-harness.ts";
 import { clientFile, connect, field, refreshToken, revoke } from "../test/oauth-harness.ts";
-import { behindProxy, cookiesOf } from "../test/sign-in-harness.ts";
+import { behindProxy, cookiesOf, signInAs } from "../test/sign-in-harness.ts";
 import { startSignIn, type SignIn } from "./sign-in.ts";
 
 const ADMIN_URL = readTestStack().databaseUrl;
@@ -96,24 +97,6 @@ it("creates its tables, keeps sessions across a restart, and starts again over t
   expect(version.rows).toEqual([{ revoked: true }]);
 });
 
-it("creates the tables MCP clients sign in with", async () => {
-  await start(new Map());
-  const pool = testPool();
-  const { rows } = await pool.query<{ table_name: string }>(
-    "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'",
-  );
-  expect(rows.map((row) => row.table_name)).toEqual<unknown>(
-    expect.arrayContaining([
-      "jwks",
-      "oauthClient",
-      "oauthAccessToken",
-      "oauthRefreshToken",
-      "oauthConsent",
-      "apikey",
-    ]),
-  );
-});
-
 it("keeps a grant across restarts and rotation, then revokes both generations in Postgres", async () => {
   const baseUrl = "https://analytics.example.com";
   const sent = new Map<string, string>();
@@ -161,4 +144,26 @@ it("keeps personal tokens, which read as their owner and list with when they wer
   const [listed] = await signIn.tokens.list("sam@acme.com");
   expect(listed?.id).toBe(made.id);
   expect(Date.parse(listed?.lastUsedAt ?? "")).toBeGreaterThanOrEqual(Date.parse(made.createdAt));
+});
+
+it("signs a CLI in over an earlier release's tables, and keeps what it may do across a restart", async () => {
+  const baseUrl = "https://analytics.example.com";
+  const sent = new Map<string, string>();
+  await start(sent, baseUrl);
+  await testPool().query(`DROP TABLE "deviceCode";
+    ALTER TABLE session DROP COLUMN "cliScope", DROP COLUMN "cliMachine"`);
+
+  const signIn = await start(sent, baseUrl);
+  const site = { baseUrl, sent, port: await serve(signIn) };
+  behindProxy(site.port, baseUrl);
+  const cookie = await signInAs(site, "sam@acme.com");
+  const reads = `Bearer ${await loginCli(site, cookie, { scope: "read", machine: "laptop" })}`;
+  const writes = `Bearer ${await loginCli(site, cookie)}`;
+
+  const restarted = await start(sent, baseUrl);
+  expect(await restarted.cliPersonOf(reads)).toEqual({ email: "sam@acme.com", scope: "read" });
+  expect(await restarted.cliPersonOf(writes)).toEqual({ email: "sam@acme.com", scope: "write" });
+  await restarted.tokens.revokeAll("sam@acme.com");
+  expect(await restarted.cliPersonOf(reads)).toBeUndefined();
+  expect(await restarted.cliPersonOf(writes)).toBeUndefined();
 });

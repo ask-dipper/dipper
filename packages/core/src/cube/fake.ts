@@ -35,8 +35,7 @@ export interface FakeCube {
   /**
    * Replies to /load, in order: Cube's `annotation` and `data`, or a function of the query for
    * loads that run at once and arrive in either order. A query that asks for its total gets the
-   * number of rows in `data`, unless the reply sets `total`. A reply with `delayMs` waits that
-   * long before it is sent.
+   * number of rows in `data`, unless the reply sets `total`.
    */
   readonly replies: (
     Record<string, unknown> | ((query: unknown) => Record<string, unknown> | undefined)
@@ -48,7 +47,7 @@ export interface FakeCube {
   close(): void;
 }
 
-export interface FakeCubeOptions {
+interface FakeCubeOptions {
   /**
    * Answers each /load itself, in place of the queued replies: at once, later, or never, as a Cube
    * that holds a query does.
@@ -121,19 +120,10 @@ export async function startFakeCube(options: FakeCubeOptions = {}): Promise<Fake
   };
 }
 
-/** Sends the reply as JSON, after its `delayMs` if it has one, or a 500 where there is none. */
+/** Sends the reply as JSON, or a 500 where there is none. */
 function send(response: ServerResponse, reply: object | undefined): void {
-  const { delayMs = 0, status, ...rest }: { delayMs?: unknown; status?: unknown } = reply ?? {};
-  const code = reply === undefined ? 500 : typeof status === "number" ? status : 200;
-  setTimeout(
-    () => {
-      response.writeHead(code, {
-        "content-type": "application/json",
-      });
-      response.end(JSON.stringify(reply === undefined ? { error: "No reply queued." } : rest));
-    },
-    typeof delayMs === "number" ? delayMs : 0,
-  );
+  response.writeHead(reply === undefined ? 500 : 200, { "content-type": "application/json" });
+  response.end(JSON.stringify(reply ?? { error: "No reply queued." }));
 }
 
 /** A query that asks for its total gets the reply's row count, unless the reply has its own. */
@@ -203,36 +193,18 @@ function meta(
 }
 
 function describe(visible: readonly FakeMember[]): object {
+  const ofKind = (kind: FakeMember["kind"]) => visible.filter((member) => member.kind === kind);
   return {
-    measures: visible
-      .filter(({ kind }) => kind === "measure")
-      .map(({ name, aggType, title, shortTitle, description, type, meta: own }) => ({
-        name,
-        aggType,
-        title,
-        shortTitle,
-        description,
-        type,
-        meta: own,
-      })),
-    dimensions: visible
-      .filter(({ kind }) => kind === "dimension")
-      .map(({ name, title, shortTitle, description, type, meta: own, granularities = [] }) => ({
-        name,
-        title,
-        shortTitle,
-        description,
-        type,
-        meta: own,
-        granularities: granularities.map((g) => ({ name: g })),
-      })),
-    segments: visible
-      .filter(({ kind }) => kind === "segment")
-      .map(({ name, title, shortTitle, description }) => ({
-        name,
-        title,
-        shortTitle,
-        description,
-      })),
+    measures: ofKind("measure").map(({ kind: _kind, granularities: _none, ...rest }) => rest),
+    dimensions: ofKind("dimension").map(({ kind: _kind, granularities = [], ...rest }) => ({
+      ...rest,
+      granularities: granularities.map((name) => ({ name })),
+    })),
+    segments: ofKind("segment").map(({ name, title, shortTitle, description }) => ({
+      name,
+      title,
+      shortTitle,
+      description,
+    })),
   };
 }

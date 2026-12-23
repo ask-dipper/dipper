@@ -4,7 +4,7 @@
 // `historyLoad`, which ends when all its days end. The chat follows them for its conversation, and the CLI waits on them with --wait.
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
-import type { Context } from "../command.ts";
+import { resultOf, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { LoadHistory, type HistoryLoad } from "./history.ts";
 import type { EndStatus } from "./run.ts";
@@ -12,6 +12,7 @@ import { OneRun } from "./run-reader.ts";
 import { runEnded } from "./waiting.ts";
 import { loadTitle } from "./titles.ts";
 import { runCommand } from "../registry.ts";
+import { isRecord } from "../json.ts";
 
 /** One run a command started, as Dipper follows it. */
 export type Followed =
@@ -29,20 +30,15 @@ export interface FollowedEnd {
   readonly report: (OneRun | HistoryLoad) & { readonly status: EndStatus };
 }
 
-type Fields = Readonly<Record<string, unknown>>;
-
-const isFields = (value: unknown): value is Fields =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 const idOf = (value: unknown): string | undefined =>
-  isFields(value) && typeof value["id"] === "string" ? value["id"] : undefined;
+  isRecord(value) && typeof value["id"] === "string" ? value["id"] : undefined;
 
 /** Where a result names a run in Dagster the command started. */
 const RUN_KEYS = ["run", "drop", "projectCheck", "build"];
 
 /** The runs a command's result says it started, with the input it ran with. */
 export function startedRuns(input: unknown, result: unknown): Followed[] {
-  if (!isFields(result)) {
+  if (!isRecord(result)) {
     return [];
   }
   const runs = RUN_KEYS.flatMap((key): Followed[] => {
@@ -50,7 +46,7 @@ export function startedRuns(input: unknown, result: unknown): Followed[] {
     return id === undefined ? [] : [{ kind: "run", id }];
   });
   const history = idOf(result["historyLoad"]);
-  const load = isFields(input) && typeof input["load"] === "string" ? input["load"] : undefined;
+  const load = isRecord(input) && typeof input["load"] === "string" ? input["load"] : undefined;
   return history === undefined || load === undefined
     ? runs
     : [...runs, { kind: "history", id: history, load }];
@@ -68,14 +64,11 @@ async function read<S extends TSchema>(
   schema: S,
   context: Context,
 ): Promise<Static<S>> {
-  const envelope = await runCommand(name, input, context);
-  if (!envelope.ok) {
-    throw new CommandError(envelope.error.code, envelope.error.message);
-  }
-  if (!Value.Check(schema, envelope.result)) {
+  const result = resultOf(await runCommand(name, input, context));
+  if (!Value.Check(schema, result)) {
     throw new CommandError("upstream", `${name} returned an invalid result.`);
   }
-  return envelope.result;
+  return result;
 }
 
 async function runNow(id: string, context: Context): Promise<FollowedNow> {

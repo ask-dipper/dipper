@@ -6,18 +6,12 @@ import type { Static } from "typebox";
 import { scheduleInWords } from "../schedule/words.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { withoutTime, withTime } from "./client-yaml.ts";
+import { notSet, withoutTime, withTime } from "./client-yaml.ts";
 import { changeSchedule } from "./change-schedule.ts";
 import { namedSchedule } from "./guard.ts";
 import { loadShown } from "./shown.ts";
-import type { TimeSet } from "./time.ts";
+import type { TimeInput, TimeSet } from "./time.ts";
 import { TIMED_CADENCES, type TimeChange } from "./time.ts";
-
-interface TimeInput {
-  readonly load: string;
-  readonly schedule: string;
-  readonly at: string;
-}
 
 /** The schedule's cron line with the minute and hour of a time of day. */
 function cronAt(cron: string, at: string): string {
@@ -65,10 +59,7 @@ async function planned(context: Context, input: TimeInput) {
   const { found, named, audit, settings, current } = await timedSchedule(context, input);
   const cadence = current.cadence(settings.cadence);
   if (cadence === undefined) {
-    throw new CommandError(
-      "not_found",
-      `client.yaml in the client repo doesn't set ${settings.cadence}.`,
-    );
+    throw notSet(settings.cadence);
   }
   if (!audit && !TIMED_CADENCES.includes(cadence)) {
     throw new CommandError(

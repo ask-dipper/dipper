@@ -52,7 +52,8 @@ function inSandbox(surface: Extract<Surface, { name: "sandbox" }>, command: Comm
 }
 
 /**
- * Whether the surface offers the command. The external MCP offers the read and write commands
+ * Whether the surface offers the command. The CLI has every command, since Dipper is a command
+ * line with other surfaces on top (concept/commands.md#the-cli). The external MCP offers the read and write commands
  * with an MCP adapter for the connection's profile (concept/external-mcp.md), and the in-app agent
  * only commands with an agent adapter (concept/commands.md).
  */
@@ -69,6 +70,7 @@ export function offers(surface: Surface, command: Command): boolean {
     case "sandbox":
       return inSandbox(surface, command);
     case "cli":
+      return true;
     case "web":
       return command.chatOnly !== true && command.agentsOnly !== true;
   }
@@ -89,11 +91,14 @@ function feedsModel(surface: Surface): boolean {
 }
 
 /**
- * Whether the person signed in to Dipper's web app. Only they reach their tokens: a personal token
- * only reads, and the picker is for a developer on this machine.
+ * Whether the caller proved who they are well enough to reach tokens and source keys: signed in to
+ * the web app, or on a CLI that may write. A personal token and `dipper login --read-only` only
+ * read, and the web app's picker is for looking at Dipper as someone else.
  */
 export function signedIn(surface: Surface): boolean {
-  return surface.name === "web" && surface.via === "session";
+  return surface.name === "cli"
+    ? credentialAllowsWrite(surface)
+    : surface.name === "web" && surface.via === "session";
 }
 
 /** Whether the catalog offers the command on this connection. */
@@ -113,6 +118,9 @@ export function credentialAllowsWrite(surface: Surface): boolean {
   if (surface.name === "web") {
     return surface.via === "picker" || surface.via === "session";
   }
+  if (surface.name === "cli") {
+    return surface.scope === "write" && surface.via !== "token";
+  }
   if (surface.name === "sandbox") {
     return (
       surface.readOnly !== true &&
@@ -130,7 +138,8 @@ function writes(surface: Surface, command: Command, input: unknown): boolean {
   return credentialAllowsWrite(surface) && !asksFirst(command, input);
 }
 
-const READ_ONLY: Readonly<Record<"web" | "mcp" | "sandbox", string>> = {
+const READ_ONLY: Readonly<Record<"web" | "mcp" | "sandbox" | "cli", string>> = {
+  cli: "This sign-in to Dipper only reads. Run dipper login without --read-only to make changes.",
   web: "Sign in to Dipper to change anything.",
   mcp: "This connection to Dipper only reads. Connect with an app allowed to make changes, or make the change in Dipper.",
   sandbox:
@@ -143,7 +152,16 @@ function readOnlyFor(surface: Surface): string {
   if (surface.name === "sandbox" && !credentialAllowsWrite(surface)) {
     return READING_SCRIPT;
   }
-  return READ_ONLY[surface.name === "mcp" || surface.name === "sandbox" ? surface.name : "web"];
+  return READ_ONLY[surface.name === "chat" ? "web" : surface.name];
+}
+
+/**
+ * Commands other surfaces keep for one place, such as the token commands and code runs. A CLI
+ * credential that only reads doesn't reach them either, though its help lists every command.
+ */
+function needsWritingCli(surface: Surface, command: Command): boolean {
+  const kept = command.agentsOnly === true || command.webSession === true;
+  return surface.name === "cli" && kept && !credentialAllowsWrite(surface);
 }
 
 /** Why the surface won't run the command for this person, if it won't. */
@@ -151,7 +169,10 @@ export function refusal(command: Command, surface: Surface, input: unknown): Fai
   if (!offers(surface, command)) {
     return unknownCommand(command.name, surface);
   }
-  if (command.effects !== "read" && !writes(surface, command, input)) {
+  if (
+    needsWritingCli(surface, command) ||
+    (command.effects !== "read" && !writes(surface, command, input))
+  ) {
     return failure("forbidden", readOnlyFor(surface));
   }
   return undefined;
@@ -177,6 +198,26 @@ async function workspaceEmails({ person, repoDir }: Context): Promise<ReadonlySe
   return new Set(people.map(({ email }) => email.toLowerCase()));
 }
 
+interface Mask {
+  (value: string): string;
+  (value: unknown): unknown;
+}
+
+/**
+ * Masks what this person's model may not see, as forPerson does to every result. A command that
+ * shortens someone else's text masks it first, since a cut can leave half a contact, which no
+ * longer looks like one.
+ */
+export async function maskFor(context: Context): Promise<Mask> {
+  const keep = contactsMaskedFor(context) ? await workspaceEmails(context) : undefined;
+  function mask(value: string): string;
+  function mask(value: unknown): unknown;
+  function mask(value: unknown): unknown {
+    return keep === undefined ? value : maskContacts(value, keep);
+  }
+  return mask;
+}
+
 /**
  * The envelope as the person may see it. A result that goes to a model has its contact details
  * masked unless the person has the pii scope (concept/privacy-and-retention.md#what-reaches-an-ai-model),
@@ -184,11 +225,8 @@ async function workspaceEmails({ person, repoDir }: Context): Promise<ReadonlySe
  * The external MCP and the in-app agent hand results to a model.
  */
 export async function forPerson(envelope: Envelope, context: Context): Promise<Envelope> {
-  if (!contactsMaskedFor(context)) {
-    return envelope;
-  }
-  const keep = await workspaceEmails(context);
+  const mask = await maskFor(context);
   return envelope.ok
-    ? { ...envelope, result: maskContacts(envelope.result, keep) }
-    : failure(envelope.error.code, maskContacts(envelope.error.message, keep));
+    ? { ...envelope, result: mask(envelope.result) }
+    : failure(envelope.error.code, mask(envelope.error.message));
 }

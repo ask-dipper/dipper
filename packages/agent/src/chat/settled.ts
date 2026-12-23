@@ -6,7 +6,6 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
 import { newestFirst } from "../content/transcript.ts";
 import { stoppedAtLimit } from "../hooks/run-limits.ts";
-import type { Runtime } from "../runtime.ts";
 import { failureLine } from "./events.ts";
 
 const STOPPED =
@@ -34,10 +33,7 @@ async function timeUp({ ms, signal }: Limit, stop: AbortSignal): Promise<boolean
  * Why the last reply ended unfinished, if it did. Pi keeps a failed attempt in the transcript, and
  * one it retried is followed by the retry, so only a failure that comes last stands.
  */
-async function problemOf(
-  runtime: Runtime,
-  conversation: Conversation,
-): Promise<string | undefined> {
+async function problemOf(conversation: Conversation): Promise<string | undefined> {
   for await (const { model } of newestFirst(conversation)) {
     const last = model?.at(-1);
     if (last === undefined) {
@@ -49,15 +45,11 @@ async function problemOf(
     break;
   }
   const { messages } = await conversation.context(BACKGROUND_CONTEXT);
-  return stoppedAtLimit(messages, runtime.maxTurns) ? STOPPED : undefined;
+  return stoppedAtLimit(messages) ? STOPPED : undefined;
 }
 
 /** Waits for the reply, and says how it stands. */
-export async function settledWithin(
-  runtime: Runtime,
-  conversation: Conversation,
-  limit: Limit,
-): Promise<TurnState> {
+export async function settledWithin(conversation: Conversation, limit: Limit): Promise<TurnState> {
   const stop = new AbortController();
   const working = await Promise.race([
     conversation.waitForIdle(BACKGROUND_CONTEXT).then(() => false),
@@ -68,6 +60,6 @@ export async function settledWithin(
   if (working) {
     return { working };
   }
-  const problem = await problemOf(runtime, conversation);
+  const problem = await problemOf(conversation);
   return { working, ...(problem === undefined ? {} : { problem }) };
 }

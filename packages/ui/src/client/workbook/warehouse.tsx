@@ -6,17 +6,16 @@ import {
   LockKeyholeIcon,
   RefreshCwIcon,
 } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Value } from "typebox/value";
 import { Button } from "../../vendor/shadcn/button.tsx";
-import { Input } from "../../vendor/shadcn/input.tsx";
-import { Label } from "../../vendor/shadcn/label.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
 import { formatAsOf } from "../data/as-of.ts";
 import { useAction } from "../data/action.ts";
 import { Problem } from "../states/problem.tsx";
 import { ActionDialog } from "../components/action-dialog.tsx";
 import { ruleText } from "../inputs/date-range-text.ts";
+import { NameField } from "./tabs.tsx";
 
 type WarehouseSheet = Extract<WorkbookSheet, { kind: "warehouse" }>;
 type Copy = (name: string) => Promise<void>;
@@ -38,7 +37,6 @@ function Snapshot({
   readonly close: () => void;
 }) {
   const [name, setName] = useState(() => `${sheet.name.slice(0, 26)} copy`);
-  const id = useId();
   const valid = Value.Check(SheetName, name.trim());
   return (
     <ActionDialog
@@ -49,22 +47,11 @@ function Snapshot({
       submit={{ label: "Create copy", busy: "Copying…" }}
       onSubmit={async () => copy(name.trim())}
     >
-      <div className="grid gap-2">
-        <Label htmlFor={id}>Sheet name</Label>
-        <Input
-          id={id}
-          value={name}
-          maxLength={31}
-          onChange={(event) => {
-            setName(event.target.value);
-          }}
-        />
-        {valid ? null : (
-          <p role="alert" className="text-sm text-destructive">
-            Use a valid sheet name of up to 31 characters.
-          </p>
-        )}
-      </div>
+      <NameField
+        name={name}
+        setName={setName}
+        problem={valid ? undefined : "Use a valid sheet name of up to 31 characters."}
+      />
     </ActionDialog>
   );
 }

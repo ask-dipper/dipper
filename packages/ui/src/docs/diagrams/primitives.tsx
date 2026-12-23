@@ -95,6 +95,9 @@ export function DiagramCanvas({
   );
 }
 
+/** A badge wide enough for its text. */
+const badgeWidthOf = (text: string): number => Math.round(text.length * 6.8 + 16);
+
 export function Badge({
   x,
   y,
@@ -110,7 +113,7 @@ export function Badge({
   tone?: Tone;
   pill?: boolean;
 }): ReactNode {
-  const w = width ?? Math.round(text.length * 6.8 + 16);
+  const w = width ?? badgeWidthOf(text);
   const style = TONES[tone];
   const textClass =
     pill && tone !== "primary"
@@ -228,7 +231,7 @@ export function InfoCard({
   note,
   children,
 }: InfoCardProps): ReactNode {
-  const bw = badgeWidth ?? Math.round(badge.length * 6.8 + 16);
+  const bw = badgeWidth ?? badgeWidthOf(badge);
   const titleX = inlineTitle ? x + 22 + bw : x + 14;
   const titleY = inlineTitle ? y + 28 : y + 56;
   return (

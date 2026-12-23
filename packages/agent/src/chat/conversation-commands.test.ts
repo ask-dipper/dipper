@@ -25,9 +25,11 @@ const Waited = Type.Object({
   cursor: Type.Integer(),
 });
 
-type Options = Pick<TestAgentOptions, "responses" | "web" | "tokensPerSecond" | "judge">;
+interface Options extends Pick<TestAgentOptions, "responses" | "tokensPerSecond" | "judge"> {
+  readonly web?: WebReader;
+}
 
-async function open(options: Options) {
+async function open({ web, ...options }: Options) {
   const stores = memoryStores((error) => {
     throw error;
   });
@@ -36,13 +38,14 @@ async function open(options: Options) {
     repoDir: config.repoDir,
     apiUrl: config.cube.apiUrl,
     routines: stores.routines,
+    captureContext: async (email) => contextFor(config, email, { name: "chat" }, { stores, web }),
   });
   onTestFinished(async () => agent.close());
   const as = async (email: string): Promise<Context> =>
     contextFor(
       config,
       email,
-      { name: "cli" },
+      { name: "cli", via: "operator", scope: "write" },
       {
         stores,
         conversations: agent,

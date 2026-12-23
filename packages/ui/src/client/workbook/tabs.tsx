@@ -35,7 +35,6 @@ interface SheetActions {
   readonly upload: (name: string, cells: WorkbookSheet["cells"]) => Promise<void>;
 }
 
-export type { SheetTab } from "./structure.ts";
 interface TabsProps {
   readonly gridId: string;
   readonly tabs: readonly SheetTab[];
@@ -136,7 +135,7 @@ function AddSheet(props: NewSheetProps) {
   );
 }
 
-function NameField({
+export function NameField({
   name,
   setName,
   problem,
@@ -144,7 +143,7 @@ function NameField({
   readonly name: string;
   readonly setName: (name: string) => void;
   readonly problem: string | undefined;
-}) {
+}): ReactNode {
   const id = useId();
   return (
     <div className="grid gap-2">
@@ -442,10 +441,7 @@ function Tab({ gridId, tab, tabs, active, select, manage, navigate, warn, drag }
 export function SheetTabs(props: TabsProps): ReactNode {
   const { tabs, active, select, actions } = props;
   const list = useRef<HTMLDivElement>(null);
-  const [toast, show] = useToast();
-  function warn(message: string) {
-    show(message, { success: false });
-  }
+  const [toast, warn] = useToast();
   const drag = useTabDrag(tabs, props.manage, warn);
   useEffect(() => {
     list.current

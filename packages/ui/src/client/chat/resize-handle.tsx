@@ -207,6 +207,16 @@ function useDrag(edges: readonly ResizeProps[]): Dragging {
   };
 }
 
+function revertOnEscape(event: KeyboardEvent<HTMLDivElement>, revert: Dragging["revert"]): void {
+  if (event.key === "Escape") {
+    // Canceling a drag leaves the keyboard in the panel.
+    if (event.currentTarget.hasAttribute("data-dragging")) {
+      event.preventDefault();
+    }
+    revert(event.currentTarget);
+  }
+}
+
 export function ResizeHandle(props: ResizeProps): ReactNode {
   const { size, min, max, choose, reset, dimension } = props;
   const { handleRef, handlers, revert } = useDrag([props]);
@@ -214,13 +224,8 @@ export function ResizeHandle(props: ResizeProps): ReactNode {
   const grow = left ? "ArrowLeft" : "ArrowUp";
   const shrink = left ? "ArrowRight" : "ArrowDown";
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (event.key === "Escape") {
-      // Canceling a drag leaves the keyboard in the panel.
-      if (event.currentTarget.hasAttribute("data-dragging")) {
-        event.preventDefault();
-      }
-      revert(event.currentTarget);
-    } else if (event.key === grow || event.key === shrink) {
+    revertOnEscape(event, revert);
+    if (event.key === grow || event.key === shrink) {
       event.preventDefault();
       revert(event.currentTarget);
       choose(clamp(size + (event.key === grow ? STEP : -STEP), props));
@@ -267,13 +272,7 @@ export function ResizeCorner({
       tabIndex={-1}
       title="Drag to resize width and height, double-click to reset"
       onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          // Canceling a drag leaves the keyboard in the panel.
-          if (event.currentTarget.hasAttribute("data-dragging")) {
-            event.preventDefault();
-          }
-          revert(event.currentTarget);
-        }
+        revertOnEscape(event, revert);
       }}
       {...handlers}
       onDoubleClick={() => {

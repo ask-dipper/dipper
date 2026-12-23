@@ -1,13 +1,13 @@
 // Helpers for routine-scoped grants and test-run-to-teach creation (concept/routines.md).
 import { runAs } from "../command-runtime/run-as.ts";
 import type { AgentContext } from "../runtime.ts";
-import { personKey, type Routine, type RoutineGrantTarget } from "@dipper/core";
+import { grantTargetOf, personKey, type Routine } from "@dipper/core";
 import type { ConversationId } from "@earendil-works/pi-durable";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
 import type { PendingGrant } from "../conversations/docs.ts";
-import { ALLOW_ALWAYS_ROUTINE } from "../conversations/permission-choices.ts";
+import { ALLOW_ALWAYS_ROUTINE, ALLOW_ONCE } from "../conversations/permission-choices.ts";
 
 const CreatedRecurring = Type.Object({
   id: Type.String(),
@@ -30,29 +30,40 @@ export async function recurringRoutineFor(
   return matches.find(({ kind }) => kind === "recurring");
 }
 
-/** The third confirmation choice that saves a target-scoped grant on future routine runs. */
-export function routineGrantOption(
-  routine: Routine,
-  target: RoutineGrantTarget,
-): Question["options"][number] {
+/** Letting a recurring routine make this call without asking again: the choice, and what it saves. */
+interface GrantOffer {
+  readonly option: Question["options"][number];
+  readonly grant: PendingGrant;
+}
+
+/** The offer for a call the routine makes, or undefined when no standing grant can cover it. */
+export function grantOffer(
+  routine: Routine | undefined,
+  command: string,
+  input: unknown,
+): GrantOffer | undefined {
+  const target = routine === undefined ? undefined : grantTargetOf(command, input);
+  if (routine === undefined || target === undefined) {
+    return undefined;
+  }
   return {
-    label: ALLOW_ALWAYS_ROUTINE,
-    description: `${target.label} on future runs of ${routine.name} without asking.`,
+    option: {
+      label: ALLOW_ALWAYS_ROUTINE,
+      description: `${target.label} on future runs of ${routine.name} without asking.`,
+    },
+    grant: { routineId: routine.id, command, target: target.target, label: target.label },
   };
 }
 
-/** Builds the serializable pending grant stored on an open question in QuestionsDoc. */
-export function pendingGrantOf(
-  routine: Routine,
-  command: string,
-  target: RoutineGrantTarget,
-): PendingGrant {
-  return {
-    routineId: routine.id,
-    command,
-    target: target.target,
-    label: target.label,
-  };
+/** The question with Allow made Allow once, and the offer's choice after it. */
+export function withGrantOption(
+  question: Question,
+  { option }: GrantOffer,
+  onceDescription?: string,
+): Question {
+  const [allow, ...rest] = question.options;
+  const once = { label: ALLOW_ONCE, description: onceDescription ?? allow?.description ?? "" };
+  return { ...question, options: [once, option, ...rest] };
 }
 
 /** Opens the newly created recurring routine's conversation and starts an immediate test run. */

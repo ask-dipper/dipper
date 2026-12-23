@@ -1,0 +1,9 @@
+{
+  "ad_return": {
+    "type": "number",
+    "title": "Sales per extra ad dollar",
+    "default": 2.5,
+    "min": 0,
+    "max": 20
+  }
+}

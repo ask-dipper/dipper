@@ -3,77 +3,42 @@
 import type { Context } from "../command.ts";
 import { CALENDAR } from "../cubes/calendar-file.ts";
 import {
-  checkFactReach,
+  canSplitAll,
   collectFilterMembers,
   requiredFactsFor,
   splitMember,
+  type QueryFilter,
 } from "../cube/join-error.ts";
 import { memberOf } from "../cube/personal.ts";
 import { visibleMeta } from "../cube/request.ts";
-import type { Filter, QueryInput } from "../cube/schema.ts";
+import { Filter, type QueryInput } from "../cube/schema.ts";
 import { readModelReach } from "../model/view-reach.ts";
 import type { ModelEdits } from "../model/model.ts";
 import type { JoinReach } from "../cube/view-reach.ts";
 import { Value } from "typebox/value";
-import { Filter as FilterSchema } from "../cube/schema.ts";
 
 const CALENDAR_DAY = `${CALENDAR}.day`;
 const ALLOWED_GRANULARITIES = new Set(["day", "week", "month", "quarter", "year"]);
-
-type QueryFilter = QueryInput["filters"] extends readonly (infer F)[] | undefined ? F : never;
-
-function cubePrefix(member: string): string {
-  return splitMember(member)[0];
-}
 
 function orderBaseAndSuffix(member: string): readonly [string, string] {
   const base = memberOf(member);
   return [base, member.slice(base.length)];
 }
 
+/** The fields the query groups, filters, or sorts by. */
 function candidateFields(input: QueryInput): string[] {
-  const fields = new Set<string>();
-  for (const time of input.timeDimensions ?? []) {
-    fields.add(time.dimension);
-  }
-  for (const dim of input.dimensions ?? []) {
-    fields.add(dim);
-  }
-  for (const filter of input.filters ?? []) {
-    for (const member of collectFilterMembers(filter)) {
-      fields.add(member);
-    }
-  }
-  for (const [member] of input.order ?? []) {
-    fields.add(memberOf(member));
-  }
-  return [...fields];
+  return [
+    ...new Set([
+      ...(input.timeDimensions ?? []).map((time) => time.dimension),
+      ...(input.dimensions ?? []),
+      ...(input.filters ?? []).flatMap(collectFilterMembers),
+      ...(input.order ?? []).map(([member]) => memberOf(member)),
+    ]),
+  ];
 }
 
-function collectMeasureFacts(measures: readonly string[], reach: JoinReach): Set<string> {
-  const facts = new Set<string>();
-  for (const measure of measures) {
-    for (const fact of requiredFactsFor(measure, reach) ?? []) {
-      facts.add(fact);
-    }
-  }
-  return facts;
-}
-
-function isUnreachableFromMeasures(
-  field: string,
-  measures: readonly string[],
-  reach: JoinReach,
-): boolean {
-  for (const measure of measures) {
-    const [mOwner] = splitMember(measure);
-    for (const fact of requiredFactsFor(measure, reach) ?? []) {
-      if (!checkFactReach(field, mOwner, fact, reach).reachable) {
-        return true;
-      }
-    }
-  }
-  return false;
+function factsOf(measures: readonly string[], reach: JoinReach): Set<string> {
+  return new Set(measures.flatMap((measure) => [...(requiredFactsFor(measure, reach) ?? [])]));
 }
 
 function timeDimensionsAllowed(input: QueryInput, field: string): boolean {
@@ -101,170 +66,95 @@ function rewriteMember(member: string, replace: ReadonlySet<string>): string {
   return replace.has(base) ? `${CALENDAR_DAY}${suffix}` : member;
 }
 
-function rewriteFilterNode(filter: unknown, replace: ReadonlySet<string>): unknown {
-  if (typeof filter !== "object" || filter === null) {
-    return filter;
+function rewriteFilter(filter: QueryFilter, replace: ReadonlySet<string>): unknown {
+  if ("or" in filter) {
+    return { or: filter.or.map((child) => rewriteFilter(child, replace)) };
   }
-  if ("or" in filter && Array.isArray(filter.or)) {
-    return { or: filter.or.map((child) => rewriteFilterNode(child, replace)) };
-  }
-  if ("and" in filter && Array.isArray(filter.and)) {
-    return { and: filter.and.map((child) => rewriteFilterNode(child, replace)) };
-  }
-  if ("member" in filter && typeof filter.member === "string") {
-    return { ...filter, member: rewriteMember(filter.member, replace) };
-  }
-  return filter;
+  return "and" in filter
+    ? { and: filter.and.map((child) => rewriteFilter(child, replace)) }
+    : { ...filter, member: rewriteMember(filter.member, replace) };
 }
 
-function rewriteFilters(
-  filters: readonly Filter[] | undefined,
-  replace: ReadonlySet<string>,
-): Filter[] | undefined {
-  if (filters === undefined) {
-    return undefined;
+/**
+ * The entries with one kept of those that now name the same calendar field. Undefined when two of
+ * them disagree.
+ */
+function merged<T>(entries: readonly T[], nameOf: (entry: T) => string): T[] | undefined {
+  const calendar = new Map<string, T>();
+  const kept: T[] = [];
+  for (const entry of entries) {
+    const name = nameOf(entry);
+    const same = calendar.get(name);
+    if (same !== undefined) {
+      if (!Value.Equal(same, entry)) {
+        return undefined;
+      }
+      continue;
+    }
+    if (memberOf(name) === CALENDAR_DAY) {
+      calendar.set(name, entry);
+    }
+    kept.push(entry);
   }
-  return filters.map((filter: QueryFilter) =>
-    Value.Parse(FilterSchema, rewriteFilterNode(filter, replace)),
-  );
-}
-
-function rewriteDimensions(
-  dimensions: QueryInput["dimensions"],
-  replace: ReadonlySet<string>,
-): string[] | undefined {
-  if (dimensions === undefined) {
-    return undefined;
-  }
-  return [...new Set(dimensions.map((dim) => rewriteMember(dim, replace)))];
+  return kept;
 }
 
 function rewriteTimeDimensions(
-  timeDimensions: QueryInput["timeDimensions"],
+  timeDimensions: QueryInput["timeDimensions"] = [],
   replace: ReadonlySet<string>,
-): QueryInput["timeDimensions"] | "conflict" {
-  if (timeDimensions === undefined) {
-    return undefined;
-  }
+): QueryInput["timeDimensions"] {
   const rewritten = timeDimensions.map((time) =>
     replace.has(time.dimension) ? { ...time, dimension: CALENDAR_DAY } : time,
   );
-  if (replace.size <= 1) {
-    return rewritten;
-  }
-  const out: NonNullable<QueryInput["timeDimensions"]> = [];
-  let keptCalendar: NonNullable<QueryInput["timeDimensions"]>[number] | undefined;
-  for (const entry of rewritten) {
-    if (entry.dimension !== CALENDAR_DAY) {
-      out.push(entry);
-      continue;
-    }
-    if (keptCalendar === undefined) {
-      keptCalendar = entry;
-      out.push(entry);
-    } else if (!Value.Equal(keptCalendar, entry)) {
-      return "conflict";
-    }
-  }
-  return out;
+  return replace.size > 1 ? merged(rewritten, (time) => time.dimension) : rewritten;
 }
 
 function rewriteOrder(
-  order: QueryInput["order"],
+  order: QueryInput["order"] = [],
   replace: ReadonlySet<string>,
-): QueryInput["order"] | "conflict" {
-  if (order === undefined) {
-    return undefined;
-  }
+): QueryInput["order"] {
   const rewritten = order.map(([member, dir]): [string, "asc" | "desc"] => [
     rewriteMember(member, replace),
     dir,
   ]);
-  if (replace.size <= 1) {
-    return rewritten;
-  }
-  const seen = new Map<string, "asc" | "desc">();
-  const out: NonNullable<QueryInput["order"]> = [];
-  for (const [member, dir] of rewritten) {
-    if (memberOf(member) !== CALENDAR_DAY) {
-      out.push([member, dir]);
-      continue;
-    }
-    const existing = seen.get(member);
-    if (existing === undefined) {
-      seen.set(member, dir);
-      out.push([member, dir]);
-    } else if (existing !== dir) {
-      return "conflict";
-    }
-  }
-  return out;
+  return replace.size > 1 ? merged(rewritten, ([member]) => member) : rewritten;
 }
 
-function hasCrossFieldCollision(
+/** Whether two dates became one that the query now both lists and splits by. */
+function collides(
   replace: ReadonlySet<string>,
-  dimensions: readonly string[] | undefined,
-  timeDimensions: QueryInput["timeDimensions"],
+  dimensions: readonly string[],
+  timeDimensions: NonNullable<QueryInput["timeDimensions"]>,
 ): boolean {
   return (
     replace.size > 1 &&
-    (dimensions?.includes(CALENDAR_DAY) ?? false) &&
-    (timeDimensions?.some((time) => time.dimension === CALENDAR_DAY) ?? false)
+    dimensions.includes(CALENDAR_DAY) &&
+    timeDimensions.some((time) => time.dimension === CALENDAR_DAY)
   );
 }
 
+/** The query with calendar.day in place of these dates. Undefined when they can't be one field. */
 function applyRewrite(input: QueryInput, replace: ReadonlySet<string>): QueryInput | undefined {
   const timeDimensions = rewriteTimeDimensions(input.timeDimensions, replace);
   const order = rewriteOrder(input.order, replace);
-  const dimensions = rewriteDimensions(input.dimensions, replace);
+  const dimensions = [
+    ...new Set((input.dimensions ?? []).map((dimension) => rewriteMember(dimension, replace))),
+  ];
   if (
-    timeDimensions === "conflict" ||
-    order === "conflict" ||
-    hasCrossFieldCollision(replace, dimensions, timeDimensions)
+    timeDimensions === undefined ||
+    order === undefined ||
+    collides(replace, dimensions, timeDimensions)
   ) {
     return undefined;
   }
-  const filters = rewriteFilters(input.filters, replace);
+  const filters = input.filters?.map((each) => Value.Parse(Filter, rewriteFilter(each, replace)));
   return {
     ...input,
-    ...(timeDimensions === undefined ? {} : { timeDimensions }),
-    ...(dimensions === undefined ? {} : { dimensions }),
+    ...(input.timeDimensions === undefined ? {} : { timeDimensions }),
+    ...(input.dimensions === undefined ? {} : { dimensions }),
     ...(filters === undefined ? {} : { filters }),
-    ...(order === undefined ? {} : { order }),
+    ...(input.order === undefined ? {} : { order }),
   };
-}
-
-function calendarDayVisible(
-  cubes: readonly {
-    readonly name: string;
-    readonly dimensions: readonly { readonly name: string }[];
-  }[],
-): boolean {
-  const calendar = cubes.find((cube) => cube.name === CALENDAR);
-  return calendar?.dimensions.some((dim) => dim.name === CALENDAR_DAY) ?? false;
-}
-
-function primaryDateSet(
-  cubes: readonly {
-    readonly name: string;
-    readonly meta?: { readonly date?: string } | undefined;
-  }[],
-): Set<string> {
-  const dates = new Set<string>();
-  for (const cube of cubes) {
-    if (typeof cube.meta?.date === "string") {
-      dates.add(`${cube.name}.${cube.meta.date}`);
-    }
-  }
-  return dates;
-}
-
-function hasIncompatibleField(
-  measures: readonly string[],
-  fields: readonly string[],
-  reach: JoinReach,
-): boolean {
-  return fields.some((field) => isUnreachableFromMeasures(field, measures, reach));
 }
 
 function shouldSkipSwitch(input: QueryInput, fields: readonly string[]): boolean {
@@ -275,24 +165,7 @@ function shouldSkipSwitch(input: QueryInput, fields: readonly string[]): boolean
   if (fields.length === 0 || fields.includes(CALENDAR_DAY)) {
     return true;
   }
-  return new Set([...measures, ...fields].map(cubePrefix)).size < 2;
-}
-
-function collectReplaceable(
-  input: QueryInput,
-  measures: readonly string[],
-  fields: readonly string[],
-  reach: JoinReach,
-  primaries: ReadonlySet<string>,
-): Set<string> {
-  return new Set(
-    fields.filter(
-      (field) =>
-        isUnreachableFromMeasures(field, measures, reach) &&
-        primaries.has(field) &&
-        hasAllowedGranularity(input, field),
-    ),
-  );
+  return new Set([...measures, ...fields].map((member) => splitMember(member)[0])).size < 2;
 }
 
 /**
@@ -311,16 +184,23 @@ export async function withCalendarSwitch(
   }
   const measures = input.measures ?? [];
   const reach = await readModelReach(context.repoDir, edits);
-  if (!hasIncompatibleField(measures, fields, reach)) {
+  const unreachable = fields.filter((field) => !canSplitAll(field, measures, reach));
+  if (unreachable.length === 0) {
     return input;
   }
-  if (!reach.sharedDimensionCubes(collectMeasureFacts(measures, reach)).includes(CALENDAR)) {
+  if (!reach.sharedDimensionCubes(factsOf(measures, reach)).includes(CALENDAR)) {
     return input;
   }
-  const meta = await visibleMeta(context);
-  if (!calendarDayVisible(meta.cubes)) {
+  const { cubes } = await visibleMeta(context);
+  const calendar = cubes.find((cube) => cube.name === CALENDAR);
+  if (calendar?.dimensions.some((each) => each.name === CALENDAR_DAY) !== true) {
     return input;
   }
-  const replace = collectReplaceable(input, measures, fields, reach, primaryDateSet(meta.cubes));
+  const primary = new Set(
+    cubes.flatMap(({ name, meta }) => (meta?.date === undefined ? [] : [`${name}.${meta.date}`])),
+  );
+  const replace = new Set(
+    unreachable.filter((field) => primary.has(field) && hasAllowedGranularity(input, field)),
+  );
   return replace.size === 0 ? input : (applyRewrite(input, replace) ?? input);
 }

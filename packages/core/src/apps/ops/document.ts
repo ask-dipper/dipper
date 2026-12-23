@@ -3,6 +3,7 @@
 import { isMap, isSeq, type Document, type YAMLMap, type YAMLSeq } from "yaml";
 import type { AppOp } from "@dipper/contracts";
 import { CommandError } from "../../errors.ts";
+import { setFields } from "./fields.ts";
 
 export type DocumentOp = Extract<AppOp, { op: `document.block.${string}` }>;
 
@@ -73,12 +74,8 @@ function moveBlock(list: YAMLSeq, op: Extract<DocumentOp, { op: "document.block.
   }
 }
 
-/** Applies a document block op. `setFields` is apply.ts's, so field updates match grid ops. */
-export function editDocument(
-  doc: Document,
-  op: DocumentOp,
-  setFields: (doc: Document, node: YAMLMap, set: Readonly<Record<string, unknown>>) => void,
-): void {
+/** Applies a document block op. */
+export function editDocument(doc: Document, op: DocumentOp): void {
   const list = blockList(doc);
   switch (op.op) {
     case "document.block.replace": {

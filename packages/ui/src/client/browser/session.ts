@@ -41,9 +41,12 @@ function restored(event: PageTransitionEvent): void {
   }
 }
 
-/** Only these two pages sign in and authorize an external MCP client. */
+/** Where `dipper login` sends someone to allow the CLI. */
+export const DEVICE_PATH = "/connect/device";
+
+/** Only these pages sign in and authorize an external MCP client or the CLI. */
 export function isConnectPath(pathname: string): boolean {
-  return pathname === "/connect" || pathname === "/connect/allow";
+  return pathname === "/connect" || pathname === "/connect/allow" || pathname === DEVICE_PATH;
 }
 
 function followsSignIn({ signedIn, current, methods }: Session): boolean {

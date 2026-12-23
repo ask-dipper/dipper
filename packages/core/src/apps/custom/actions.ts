@@ -4,7 +4,7 @@
 import { CUSTOM_APP_ALLOWED_ACTIONS } from "@dipper/contracts";
 import { Value } from "typebox/value";
 import { hasRole } from "../../access/access.ts";
-import type { Command, Context, Envelope } from "../../command.ts";
+import { resultOf, type Command, type Context, type Envelope } from "../../command.ts";
 import { CommandError } from "../../errors.ts";
 import { describeErrors } from "../../schema/describe.ts";
 import { readCustomPackage } from "./draft.ts";
@@ -97,8 +97,5 @@ export async function runCustomAction(
     );
   }
   const envelope = await commands.run(input.command, input.input, context);
-  if (!envelope.ok) {
-    throw new CommandError(envelope.error.code, envelope.error.message);
-  }
-  return { command: input.command, result: envelope.result };
+  return { command: input.command, result: resultOf(envelope) };
 }

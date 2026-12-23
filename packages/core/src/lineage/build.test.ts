@@ -1,9 +1,9 @@
 // End-to-end lineage graph builder tests across Acme (no Dagster), Dagster + Pipelines contract,
 // Cube lookups & views, permission boundaries, drafts, staleness propagation, and Dagster fallback.
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { memoryAlerts } from "../alerts/store.ts";
@@ -18,12 +18,12 @@ import type { DraftStores } from "../drafts/stores.ts";
 import { memoryHomeMetrics } from "../home/metrics.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
 import { fakeCube } from "../test/fake-cube.ts";
+import { NO_SOURCES } from "../test/sources.ts";
 import { ACCESS, fixtureRepo } from "../commands/client-repo.ts";
 import { buildLineage } from "./build.ts";
 import { extractNeighborhood, propagateStaleness, resolveLineageNodeId } from "./graph.ts";
 
 const fake = fakeCube();
-const tempDirs: string[] = [];
 let acmeDir: string;
 let acmeAccess: string;
 let dagster: FakeDagster;
@@ -42,18 +42,9 @@ beforeEach(async () => {
   fake.cubeWording.clear();
 });
 
-afterEach(async () => {
+afterEach(() => {
   dagster.close();
-  await Promise.all(
-    tempDirs.splice(0).map(async (dir) => rm(dir, { recursive: true, force: true })),
-  );
 });
-
-async function makeTempDir(prefix: string): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), prefix));
-  tempDirs.push(dir);
-  return dir;
-}
 
 function fakeLoads(loads: readonly Load[]): LoadRunner {
   return {
@@ -143,7 +134,7 @@ describe("buildLineage", () => {
 
     const context: Context = {
       person: findPerson(acmeAccess, "dev@acme.com"),
-      surface: { name: "cli" },
+      surface: { name: "cli", via: "process", scope: "write" },
       cube: fake.cube,
       timezone: "America/New_York",
       weekStart: "monday",
@@ -186,8 +177,8 @@ describe("buildLineage", () => {
   });
 
   it("stitches Dagster raw assets, Pipelines staging, dbt intermediate, Cube views, alerts, and staleness", async () => {
-    const repoDir = await makeTempDir("dipper-lineage-");
-    const contractDir = await makeTempDir("dipper-contract-");
+    const repoDir = await tempFolder();
+    const contractDir = await tempFolder();
     const contractFile = join(contractDir, "contract.json");
 
     await writeFile(join(repoDir, "access.yaml"), ACCESS);
@@ -198,6 +189,7 @@ describe("buildLineage", () => {
     await writeFile(
       contractFile,
       JSON.stringify({
+        ...NO_SOURCES,
         staging: {
           schema: "acme_staging",
           by_source: {
@@ -209,9 +201,6 @@ describe("buildLineage", () => {
             },
           },
         },
-        client_yaml: { cadences: ["hourly"], lanes: {}, settings: { sources: [] } },
-        startable_jobs: { by_source: {} },
-        secrets_folder: { files: {} },
       }),
     );
 
@@ -459,13 +448,13 @@ groups: { finance: Finance, marketing: Marketing }
 
     const context: Context = {
       person: findPerson(restrictedAccess, "dev@acme.com"),
-      surface: { name: "cli" },
+      surface: { name: "cli", via: "process", scope: "write" },
       cube: fake.cube,
       timezone: "America/New_York",
       weekStart: "monday",
       repoDir,
       now: () => new Date("2026-11-18T14:00:00.000Z"),
-      sources: { contract: contractFile, settingsDir: contractDir },
+      sources: { contract: contractFile, settingsDir: contractDir, repoDir },
       dagster: dagsterReads(dagster.url),
       loads,
       alerts,
@@ -550,7 +539,7 @@ groups: { finance: Finance, marketing: Marketing }
 
     const context: Context = {
       person: findPerson(acmeAccess, "dev@acme.com"),
-      surface: { name: "cli" },
+      surface: { name: "cli", via: "process", scope: "write" },
       cube: fake.cube,
       timezone: "America/New_York",
       weekStart: "monday",

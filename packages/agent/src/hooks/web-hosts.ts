@@ -2,18 +2,14 @@
 // can't quietly send data to a site inside a URL (concept/agent-runtime.md#untrusted-content). The
 // hook only refuses: a host joins the conversation's list only when the person allows it, through
 // their answer, never through anything the AI model calls.
-import { grantMatches, grantTargetOf, type Routine, type RoutineGrantTarget } from "@dipper/core";
+import { grantMatches } from "@dipper/core";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import type { HookApi, ToolHookCall } from "@earendil-works/pi-durable";
 import { openQuestions, questionSnapshot } from "../conversations/questions-state.ts";
 import type { Question } from "../browser.ts";
-import {
-  pendingGrantOf,
-  recurringRoutineFor,
-  routineGrantOption,
-} from "../routines/routine-grants.ts";
+import { grantOffer, recurringRoutineFor, withGrantOption } from "../routines/routine-grants.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
-import { ALLOW, ALLOW_ONCE } from "../conversations/permission-choices.ts";
+import { ALLOW } from "../conversations/permission-choices.ts";
 import { webReadUrl } from "../command-runtime/result-label.ts";
 
 /** The host a web.read call reads from, or undefined for any other call or a URL that isn't one. */
@@ -28,18 +24,6 @@ function hostQuestion(host: string): Question {
     question: `Let Dipper read pages from ${host} in this conversation?`,
     options: [
       { label: ALLOW, description: `Read pages from ${host} for the rest of this conversation.` },
-      { label: "Don't allow", description: "Don't read from this site." },
-    ],
-  };
-}
-
-function routineHostQuestion(host: string, routine: Routine, target: RoutineGrantTarget): Question {
-  return {
-    header: "Web page",
-    question: `Let Dipper read pages from ${host} in this conversation?`,
-    options: [
-      { label: ALLOW_ONCE, description: `Read pages from ${host} during this run only.` },
-      routineGrantOption(routine, target),
       { label: "Don't allow", description: "Don't read from this site." },
     ],
   };
@@ -70,21 +54,16 @@ export async function checkHost(
   if (routine !== undefined && routine.grants.some((g) => grantMatches(g, "web.read", { url }))) {
     return undefined;
   }
-  const grantable = routine === undefined ? undefined : grantTargetOf("web.read", { url });
-  const id = `host-${call.id}`;
+  const offer = grantOffer(routine, "web.read", { url });
+  const once = `Read pages from ${host} during this run only.`;
+  const question = hostQuestion(host);
   await runtime.harness().commit(async (tx) => {
-    const question =
-      routine !== undefined && grantable !== undefined
-        ? routineHostQuestion(host, routine, grantable)
-        : hostQuestion(host);
     await openQuestions(tx, api.conversationId, {
-      id,
+      id: `host-${call.id}`,
       kind: "host",
       host,
-      questions: [question],
-      ...(routine !== undefined && grantable !== undefined
-        ? { routineGrant: pendingGrantOf(routine, "web.read", grantable) }
-        : {}),
+      questions: [offer === undefined ? question : withGrantOption(question, offer, once)],
+      ...(offer === undefined ? {} : { routineGrant: offer.grant }),
     });
   }, context);
   return {

@@ -18,74 +18,35 @@ describe("checkPresentation mixed units", () => {
     },
   ];
 
+  /** What the check warns of for discounts in dollars and their rate on one chart. */
+  const warningsFor = (type: "line" | "bar", right?: string[]) => {
+    const component = {
+      id: "c1",
+      type,
+      dataset: "d1",
+      x: "sales.happened_at.month",
+      y: ["sales.discounts", "sales.discount_rate"],
+      ...(right && { right }),
+    };
+    return checkPresentation(
+      [{ id: "c1", type, state: "drawn" }],
+      new Map([["c1", { component, columns }]]),
+    )[0]?.warnings;
+  };
+
   it("warns when a line or bar chart mixes unit styles on one axis", () => {
-    const [line] = checkPresentation(
-      [{ id: "c1", type: "line", state: "drawn" }],
-      new Map([
-        [
-          "c1",
-          {
-            component: {
-              id: "c1",
-              type: "line",
-              dataset: "d1",
-              x: "sales.happened_at.month",
-              y: ["sales.discounts", "sales.discount_rate"],
-            },
-            columns,
-          },
-        ],
-      ]),
-    );
-    expect(line?.warnings).toEqual([
+    expect(warningsFor("line")).toEqual([
       expect.stringContaining("Mixes currency and percent units on the left axis"),
     ]);
-
-    const [bar] = checkPresentation(
-      [{ id: "c2", type: "bar", state: "drawn" }],
-      new Map([
-        [
-          "c2",
-          {
-            component: {
-              id: "c2",
-              type: "bar",
-              dataset: "d1",
-              x: "sales.happened_at.month",
-              y: ["sales.discounts", "sales.discount_rate"],
-            },
-            columns,
-          },
-        ],
-      ]),
-    );
-    expect(bar?.warnings).toEqual([
+    expect(warningsFor("bar")).toEqual([
       expect.stringContaining("Use a combo chart or split into separate charts"),
     ]);
   });
 
   it("does not warn when mixed units are split across left and right axes", () => {
-    const [line] = checkPresentation(
-      [{ id: "c3", type: "line", state: "drawn" }],
-      new Map([
-        [
-          "c3",
-          {
-            component: {
-              id: "c3",
-              type: "line",
-              dataset: "d1",
-              x: "sales.happened_at.month",
-              y: ["sales.discounts", "sales.discount_rate"],
-              right: ["sales.discount_rate"],
-            },
-            columns,
-          },
-        ],
-      ]),
-    );
-    expect(line?.warnings).toBeUndefined();
+    expect(warningsFor("line", ["sales.discount_rate"])).toBeUndefined();
   });
+
   it("leaves a numeric x out of the axis units, and out of the chart's own format", () => {
     const days = { name: "repeat.days_since_first", title: "Days", type: "number" as const };
     const rate = {

@@ -57,7 +57,7 @@ export async function refreshHomeMirror(parts: MirrorParts): Promise<Refreshed> 
   const context: Context = {
     ...parts,
     person: { email: "dipper", role: "viewer", admin: false, support: false, ...access },
-    surface: { name: "cli" },
+    surface: { name: "cli", via: "process", scope: "write" },
   };
   const started = parts.now().toISOString();
   const { today } = dayOf(context);

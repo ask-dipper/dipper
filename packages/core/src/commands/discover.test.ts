@@ -1,32 +1,28 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { rm } from "node:fs/promises";
-import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
-import { clientRepo, contextIn, SALES } from "./client-repo.ts";
+import { fakeCube } from "../test/fake-cube.ts";
+import { clientRepo } from "./client-repo.ts";
 
-let fake: FakeCube;
-let repoDir: string;
-
-beforeAll(async () => {
-  fake = await startFakeCube();
-  repoDir = await clientRepo(false, SALES);
-});
-
-afterAll(async () => {
-  fake.close();
-  await rm(repoDir, { recursive: true, force: true });
-});
-
-beforeEach(() => {
-  fake.members.set("everyone", [
+const fake = fakeCube((cube) => {
+  cube.members.set("everyone", [
     { name: "orders.count", kind: "measure", shortTitle: "Orders" },
     { name: "orders.refund_rate", kind: "measure", shortTitle: "Refund rate" },
   ]);
-  fake.cubeMeta.clear();
+  cube.cubeMeta.clear();
+});
+let repoDir: string;
+
+beforeAll(async () => {
+  repoDir = await clientRepo(false);
+});
+
+afterAll(async () => {
+  await rm(repoDir, { recursive: true, force: true });
 });
 
 const call = async (text: string) =>
-  runCommand("discover", { text }, contextIn(repoDir, "sam@acme.com", fake.cube));
+  runCommand("discover", { text }, fake.as("sam@acme.com", repoDir));
 
 describe("discover match status", () => {
   it("reports exact when the text names a metric by title or alias", async () => {

@@ -81,6 +81,9 @@ function axisOf(step: number, below: number, above: number): Axis {
   return { domain: [clean(-below * step), clean(above * step)], ticks };
 }
 
+/** The axis without its scores. */
+const plain = ({ domain, ticks }: Axis): Axis => ({ domain, ticks });
+
 interface ScoredAxis extends Axis {
   readonly empty: number;
   readonly round: number;
@@ -127,23 +130,26 @@ function maxPinned(extent: Extent, max: number, steps: number, headroom: number)
   };
 }
 
+/**
+ * How many steps sit below zero: as many as the pinned sibling has, or else none or all of them for
+ * values on one side of zero. Undefined when the values cross zero with no sibling to follow.
+ */
+function stepsBelow({ min, max }: Extent, steps: number, zeroIndex?: number): number | undefined {
+  if (min >= 0) {
+    return zeroIndex ?? 0;
+  }
+  return max <= 0 ? (zeroIndex ?? steps) : zeroIndex;
+}
+
 /** An unpinned zero-anchored axis fitted to `steps` intervals alongside a pinned sibling. */
 function zeroAnchored(extent: Extent, steps: number, zeroIndex?: number): ScoredAxis {
-  if (zeroIndex !== undefined && zeroIndex > 0 && zeroIndex < steps) {
-    const below = zeroIndex;
-    const above = steps - zeroIndex;
-    const step = stepOf(extent, below, above);
-    return { ...axisOf(step, below, above), empty: emptyShare(extent, step, steps), round: 1 };
+  const below = stepsBelow(extent, steps, zeroIndex);
+  if (below === undefined) {
+    return { ...fitted(extent, steps), round: 1 };
   }
-  if (extent.min >= 0) {
-    const step = stepOf(extent, 0, steps);
-    return { ...axisOf(step, 0, steps), empty: emptyShare(extent, step, steps), round: 1 };
-  }
-  if (extent.max <= 0) {
-    const step = stepOf(extent, steps, 0);
-    return { ...axisOf(step, steps, 0), empty: emptyShare(extent, step, steps), round: 1 };
-  }
-  return { ...fitted(extent, steps), round: 1 };
+  const above = steps - below;
+  const step = stepOf(extent, below, above);
+  return { ...axisOf(step, below, above), empty: emptyShare(extent, step, steps), round: 1 };
 }
 
 /** Fits one axis to `steps` intervals, honoring any pinned ends. */
@@ -222,10 +228,7 @@ function pinnedDualAxes(
     }
     return next.empty < chosen.empty - 1e-9 ? next : chosen;
   });
-  return {
-    left: { domain: best.left.domain, ticks: best.left.ticks },
-    right: { domain: best.right.domain, ticks: best.right.ticks },
-  };
+  return { left: plain(best.left), right: plain(best.right) };
 }
 
 /** Both axes with the split of steps that leaves the least of the two empty. */
@@ -287,8 +290,5 @@ export function fittedAxes(
   }));
   const empty = (axes: (typeof scored)[number]): number => axes.left.empty + axes.right.empty;
   const best = scored.reduce((least, next) => (empty(next) < empty(least) - 1e-9 ? next : least));
-  return {
-    left: { domain: best.left.domain, ticks: best.left.ticks },
-    right: { domain: best.right.domain, ticks: best.right.ticks },
-  };
+  return { left: plain(best.left), right: plain(best.right) };
 }

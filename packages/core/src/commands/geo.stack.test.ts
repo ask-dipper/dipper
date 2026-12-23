@@ -10,10 +10,15 @@ import { planJoinIn } from "../cubes/join.ts";
 import { cubesIn, readModel } from "../model/model.ts";
 import { runCommand } from "../registry.ts";
 import { repoWithModel } from "../test/metric-repo.ts";
+import { resultOf } from "../command.ts";
 
 // Run each warehouse preview in its own draft with a fresh, count-free source.
 async function officePreview(to: string, us_location?: { state: string; country: string }) {
-  const context = await contextFor(readTestStack(), "dev@acme.com", { name: "cli" });
+  const context = await contextFor(readTestStack(), "dev@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const repoDir = await repoWithModel();
   const columns = ["office_state", "office_city", "office_country", "revenue"].map((name) => ({
     name,
@@ -48,16 +53,15 @@ async function officePreview(to: string, us_location?: { state: string; country:
         member_level: { includes: "*" }
 `,
   );
-  const response = await runCommand(
-    "cube.join.preview",
-    { cube: "offices", to, ...(us_location ? { us_location } : {}) },
-    { ...context, repoDir },
+  const result = resultOf(
+    await runCommand(
+      "cube.join.preview",
+      { cube: "offices", to, ...(us_location ? { us_location } : {}) },
+      { ...context, repoDir },
+    ),
   );
-  if (!response.ok) {
-    throw new Error(response.error.message);
-  }
   expect(await readFile(join(repoDir, "model/cubes/offices.yml"), "utf8")).not.toContain("dipper_");
-  return response.result;
+  return result;
 }
 
 for (const [to, status, count] of [
@@ -81,7 +85,11 @@ it("previews a state join using a dimension alias", async () => {
 });
 
 it("checks both geographic levels against the warehouse before installing them", async () => {
-  const context = await contextFor(readTestStack(), "dev@acme.com", { name: "cli" });
+  const context = await contextFor(readTestStack(), "dev@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const repoDir = await repoWithModel();
   await writeFile(
     join(repoDir, "model/cubes/geo_sales.yml"),
@@ -106,15 +114,14 @@ it("checks both geographic levels against the warehouse before installing them",
     ["geo_states", "abbreviation", "state_code", 51],
     ["geo_counties", "fips", "county_code", 3144],
   ] as const) {
-    const result = await runCommand(
-      "cube.join.preview",
-      { cube: "geo_sales", to, column, to_column: key },
-      { ...context, repoDir },
+    const result = resultOf(
+      await runCommand(
+        "cube.join.preview",
+        { cube: "geo_sales", to, column, to_column: key },
+        { ...context, repoDir },
+      ),
     );
-    if (!result.ok) {
-      throw new Error(result.error.message);
-    }
-    expect(result.result).toMatchObject({ key: { rows, values: rows } });
+    expect(result).toMatchObject({ key: { rows, values: rows } });
   }
 });
 
@@ -129,7 +136,11 @@ const destinationFile = "model/cubes/destinations.yml";
 // The planner seeds a fresh repo with any joins this case starts with. Only
 // the commands under test need to compile drafts against the running Cube.
 async function destinations(installed: readonly CoordinateLevel[] = []) {
-  const context = await contextFor(readTestStack(), "dev@acme.com", { name: "cli" });
+  const context = await contextFor(readTestStack(), "dev@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const repoDir = await repoWithModel();
   const columns = ["shipping_latitude", "shipping_longitude"].map((name) => ({
     name,
@@ -175,32 +186,24 @@ async function destinations(installed: readonly CoordinateLevel[] = []) {
 
 it("previews private coordinates on the county reference without exposing either source", async () => {
   const { context, model, original } = await destinations();
-  const result = await runCommand(
-    "cube.join.preview",
-    { ...coordinates, to: "geo_counties" },
-    context,
+  const result = resultOf(
+    await runCommand("cube.join.preview", { ...coordinates, to: "geo_counties" }, context),
   );
-  if (!result.ok) {
-    throw new Error(result.error.message);
-  }
   const coverage: unknown = expect.arrayContaining(
     ["Coordinates", "Unmatched", "Invalid coordinates", "Missing coordinates"].map((status) => ({
       status,
       count: 1,
     })),
   );
-  expect(result.result).toMatchObject({ coverage, key: { rows: 3144, values: 3144 } });
-  expect(JSON.stringify(result.result)).not.toContain("shipping_");
+  expect(result).toMatchObject({ coverage, key: { rows: 3144, values: 3144 } });
+  expect(JSON.stringify(result)).not.toContain("shipping_");
   expect(await model()).toBe(original);
 });
 
 for (const [index, to] of levels.entries()) {
   it(`adds ${to} with a single private coordinate lookup`, async () => {
     const { context, model } = await destinations(levels.slice(0, index));
-    const add = await runCommand("cube.join.add", { ...coordinates, to }, context);
-    if (!add.ok) {
-      throw new Error(add.error.message);
-    }
+    resultOf(await runCommand("cube.join.add", { ...coordinates, to }, context));
     const text = await model();
     expect(text.match(/WITH dipper_spans AS/g)).toHaveLength(1);
     expect(text).not.toContain("name: shipping_");
@@ -216,10 +219,7 @@ it("keeps the shared lookup until the last coordinate join is removed, then rest
   const { context, model, original } = await destinations(levels);
   const sql = (text: string) => cubesIn(destinationFile, text)[0]?.cube.sql;
   for (const to of levels) {
-    const remove = await runCommand("cube.join.remove", { cube: coordinates.cube, to }, context);
-    if (!remove.ok) {
-      throw new Error(remove.error.message);
-    }
+    resultOf(await runCommand("cube.join.remove", { cube: coordinates.cube, to }, context));
     expect((await model()).includes("WITH dipper_spans AS")).toBe(to === "geo_counties");
   }
   expect(sql(original)).toContain("SELECT * FROM (VALUES (1,40.7484");
@@ -227,7 +227,11 @@ it("keeps the shared lookup until the last coordinate join is removed, then rest
 });
 
 it("previews ZIP and city coverage together through the real Cube draft", async () => {
-  const context = await contextFor(readTestStack(), "dev@acme.com", { name: "cli" });
+  const context = await contextFor(readTestStack(), "dev@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const repoDir = await repoWithModel();
   const columns = ["country", "city", "state", "zip"].map((name) => ({
     name,
@@ -263,22 +267,21 @@ it("previews ZIP and city coverage together through the real Cube draft", async 
         member_level: { includes: "*" }
 `,
   );
-  const result = await runCommand(
-    "cube.join.preview",
-    {
-      cube: "geo_shipments",
-      to: "geo",
-      us_location: { country: "country", zip: "zip", city: "city", state: "state" },
-    },
-    { ...context, repoDir },
+  const result = resultOf(
+    await runCommand(
+      "cube.join.preview",
+      {
+        cube: "geo_shipments",
+        to: "geo",
+        us_location: { country: "country", zip: "zip", city: "city", state: "state" },
+      },
+      { ...context, repoDir },
+    ),
   );
-  if (!result.ok) {
-    throw new Error(result.error.message);
-  }
   const coverage: unknown = expect.arrayContaining(
     ["ZIP", "Ambiguous", "ZIP and city", "Conflicting", "City and state", "Outside metro"].map(
       (status) => ({ status, count: 1 }),
     ),
   );
-  expect(result.result).toMatchObject({ coverageMeasure: "geo_shipments.count", coverage });
+  expect(result).toMatchObject({ coverageMeasure: "geo_shipments.count", coverage });
 });

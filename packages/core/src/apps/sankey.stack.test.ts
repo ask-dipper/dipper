@@ -5,7 +5,11 @@ import { contextFor } from "../context.ts";
 import { clientRepo } from "../commands/client-repo.ts";
 import { runCommand } from "../registry.ts";
 it("checks a saved Sankey over Acme and reads its derived rows in chat", async () => {
-  const context = await contextFor(readTestStack(), "sam@acme.com", { name: "cli" });
+  const context = await contextFor(readTestStack(), "sam@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const component = {
     id: "flow",
     type: "sankey",

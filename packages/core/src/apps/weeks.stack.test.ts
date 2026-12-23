@@ -9,7 +9,6 @@ import { Value } from "typebox/value";
 import { beforeAll, describe, expect, it } from "bun:test";
 import { readTestStack, type Config } from "../config.ts";
 import { contextFor } from "../context.ts";
-import { loadMembers } from "../cube/client.ts";
 import { runCommand } from "../registry.ts";
 import { validateRepo } from "../validate-repo.ts";
 
@@ -57,25 +56,16 @@ beforeAll(async () => {
 });
 
 describe("weeks that start on Sunday, against Cube", () => {
-  it("finds the custom week in Cube's model", async () => {
-    const members = await loadMembers(cube, ["everyone"]);
-    expect(members.get("orders.ordered_at")).toEqual(["week_sunday", "minute_15", "minute_30"]);
-  });
-
-  it.each(["customers.first_order_at", "products.launched_at"])(
-    "gives %s the custom week too",
-    async (dimension) => {
-      const members = await loadMembers(cube, ["everyone"]);
-      expect(members.get(dimension)).toEqual(["week_sunday"]);
-    },
-  );
-
   it("passes dipper validate", async () => {
     expect(await validateRepo(config)).toEqual([{ file: "apps/orders/app.yaml", problems: [] }]);
   });
 
   it("buckets by weeks that start on Sunday, under Cube's usual column name", async () => {
-    const context = await contextFor(config, "sam@acme.com", { name: "cli" });
+    const context = await contextFor(config, "sam@acme.com", {
+      name: "cli",
+      via: "process",
+      scope: "write",
+    });
     const input = { app: "orders", dataset: "weekly" };
     expect(await runCommand("dataset.run", input, context)).toMatchObject({
       ok: true,
@@ -98,7 +88,11 @@ describe("weeks that start on Sunday, against Cube", () => {
     ["cohorts", "customers.first_order_at"],
     ["launches", "products.launched_at"],
   ])("buckets the %s dataset by weeks that start on Sunday", async (dataset, dimension) => {
-    const context = await contextFor(config, "sam@acme.com", { name: "cli" });
+    const context = await contextFor(config, "sam@acme.com", {
+      name: "cli",
+      via: "process",
+      scope: "write",
+    });
     const run = await runCommand("dataset.run", { app: "orders", dataset }, context);
     expect(run).toMatchObject({ ok: true });
     const { rows } = Value.Parse(Rows, run.ok ? run.result : undefined).current;

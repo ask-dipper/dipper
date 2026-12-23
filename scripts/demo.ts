@@ -93,13 +93,16 @@ async function clearPlanDraft(context: Context) {
   }
 }
 
-async function ensurePlan(context: Context, reset: boolean) {
+export async function seedDemo(
+  context: Context,
+  { reset }: { readonly reset?: boolean } = {},
+): Promise<void> {
   const existing = await runCommand("app.get", { app }, context);
   if (!existing.ok) {
     if (existing.error.code !== "not_found") {
       throw new Error(existing.error.message);
     }
-    if (reset) {
+    if (reset === true) {
       await clearPlanDraft(context);
     }
     await command(context, "app.workbook.create", { app, title: settingUp });
@@ -137,17 +140,16 @@ async function finishPlan(context: Context, opened: LiveApp, ready: boolean) {
   await command(context, "app.set", { app, title: "Promotion plan", visibility: "workspace" });
 }
 
-export async function seedDemo(context: Context, { reset = false } = {}): Promise<void> {
-  await ensurePlan(context, reset);
-}
-
 if (import.meta.main) {
   const config = readConfig();
   const acme = join(homedir(), ".dipper", "acme");
   if (config.repoDir !== join(acme, "repo") || config.dataDir !== acme) {
     throw new Error("The demo only runs on local Acme.");
   }
-  await seedDemo(await contextFor(config, "maya@acme.com", { name: "cli" }), {
-    reset: process.argv.includes("--reset"),
-  });
+  await seedDemo(
+    await contextFor(config, "maya@acme.com", { name: "cli", via: "process", scope: "write" }),
+    {
+      reset: process.argv.includes("--reset"),
+    },
+  );
 }

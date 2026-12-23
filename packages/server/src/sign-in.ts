@@ -5,9 +5,8 @@
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from "node:http";
 import type { DatabaseSync } from "node:sqlite";
 import {
-  listPeople,
-  readAccessFile,
-  serverAddresses,
+  pagesUrlOf,
+  accessLists,
   type AuthConfig,
   type Config,
   type Invites,
@@ -19,6 +18,12 @@ import { getMigrations } from "better-auth/db/migration";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { Pool } from "pg";
+import {
+  cliSignInReader,
+  CLI_SESSION_FIELDS,
+  devicePlugins,
+  type CliSignIn,
+} from "./device-sign-in.ts";
 import { API_TOKEN_ROUTES, apiTokenPlugin, apiTokenReader, tokenStore } from "./api-tokens.ts";
 import { currentAccount, forgetWithdrawnGrant } from "./app-grants.ts";
 import { postmark, postmarkMail, type Mail } from "./email.ts";
@@ -66,6 +71,8 @@ export interface SignInOptions {
   readonly sendMail?: ((mail: Mail) => Promise<void>) | undefined;
   /** Whether access.yaml lets this email sign in. */
   readonly isListed: (email: string) => Promise<boolean>;
+  /** Forgets what else Dipper keeps for someone no longer listed, such as their MCP sign-ins. */
+  readonly forgetPerson?: ((email: string) => Promise<void>) | undefined;
   /** Fetches an MCP client's client file. Tests pass one that answers without the network. */
   readonly fetchClientFile?: OAuthOptions["fetchClientFile"] | undefined;
 }
@@ -79,36 +86,33 @@ export interface SignIn {
   readonly emailOf: (headers: IncomingHttpHeaders) => Promise<string | undefined>;
   /** The signed-in person's email, name, and picture, from the session cookie in these headers. */
   readonly profileOf: (headers: IncomingHttpHeaders) => Promise<Profile | undefined>;
+  /** Whoever `dipper login` signed in, from this Authorization header, and what they may do. */
+  readonly cliPersonOf: (authorization: string | undefined) => Promise<CliSignIn | undefined>;
   /**
-   * Whoever an MCP client acts as, from the app's access token or a personal API token in this
-   * Authorization header, and whether they may change anything: only an app granted `write` may,
-   * since a personal token only reads.
+   * Whoever an MCP client acts as, from the app's access token, a CLI's sign-in or a personal API
+   * token in this Authorization header, and whether they may change anything: only a sign-in or an
+   * app granted `write` may, since a personal token only reads.
    */
   readonly mcpPersonOf: (authorization: string | undefined) => Promise<McpPerson | undefined>;
   /** The email of a personal API token's owner, from this Authorization header. */
   readonly tokenEmailOf: (authorization: string | undefined) => Promise<string | undefined>;
   /** Personal API tokens, for the token commands. */
   readonly tokens: TokenStore;
-  /** Invite emails and who has signed in, where this Dipper sends email. */
-  readonly invites: Invites | undefined;
+  /** Who has signed in, and invite emails where this Dipper sends email. */
+  readonly invites: Invites;
   /** What /mcp answers an app that sends no valid token, so the app starts sign-in. */
   readonly mcpChallenge: string;
-}
-
-/**
- * The address sign-in names in links, Google's callback, and the audience of every token it gives
- * an app for /mcp: the first of the server's addresses, the public one when there is one.
- */
-export function signInBaseUrl(config: Config): string | undefined {
-  return serverAddresses(config)[0];
 }
 
 /** Sign-in from the config, with sessions in its Postgres and links sent through Postmark. */
 export async function signInFor(
   config: Config,
   auth: AuthConfig,
+  forgetPerson?: (email: string) => Promise<void>,
 ): Promise<SignIn & { readonly close: () => Promise<void> }> {
-  const baseUrl = signInBaseUrl(config);
+  // Sign-in names it in links, in Google's callback, and as the audience of every token it gives an
+  // app for /mcp.
+  const baseUrl = pagesUrlOf(config);
   if (baseUrl === undefined) {
     throw new Error("Set DIPPER_WEB_URL, which sign-in links and Google's callback point to.");
   }
@@ -127,6 +131,7 @@ export async function signInFor(
             sendMail: postmarkMail(auth.email.postmarkToken, auth.email.from),
           }),
       isListed: listedIn(config.repoDir),
+      forgetPerson,
     });
     return { ...signIn, close: async () => database.end() };
   } catch (error) {
@@ -152,10 +157,7 @@ function sessionPool(databaseUrl: string): Pool {
 
 /** Whether access.yaml in the client repo lists the email, in any case. */
 export function listedIn(repoDir: string): (email: string) => Promise<boolean> {
-  return async (email) => {
-    const people = listPeople(await readAccessFile(repoDir));
-    return people.some((person) => person.toLowerCase() === email.toLowerCase());
-  };
+  return async (email) => accessLists(repoDir, email);
 }
 
 type ValidateUserInfo = NonNullable<NonNullable<BetterAuthOptions["user"]>["validateUserInfo"]>;
@@ -201,12 +203,12 @@ function sendToListed(
   };
 }
 
-/** Invite emails, where this Dipper sends email. An account exists once its owner signs in. */
+/** Who has signed in, and invite emails where this Dipper sends email. An account exists once its owner signs in. */
 function invitesOf(
   { baseUrl, sendMail }: SignInOptions,
   hasAccount: (email: string) => Promise<boolean>,
-): Invites | undefined {
-  return sendMail === undefined ? undefined : invitesFor({ baseUrl, sendMail, hasAccount });
+): Invites {
+  return invitesFor({ baseUrl, sendMail, hasAccount });
 }
 
 // Provider diagnostics can quote the entire callback URL, including private parameters.
@@ -245,12 +247,16 @@ function withAuthAddress(
  * A command that changes membership revokes the person's sign-ins immediately. For a hand
  * edit, do the same when first refusing an unlisted identity, across all of their browsers.
  */
-function listedIdentity(isListed: (email: string) => Promise<boolean>, tokens: TokenStore) {
+function listedIdentity(
+  { isListed, forgetPerson }: Pick<SignInOptions, "isListed" | "forgetPerson">,
+  tokens: TokenStore,
+) {
   return async (email: string | undefined) => {
     if (email === undefined || (await isListed(email))) {
       return email;
     }
     await tokens.revokeAll(email);
+    await forgetPerson?.(email.toLowerCase());
     return undefined;
   };
 }
@@ -307,9 +313,12 @@ function authSettings(options: SignInOptions) {
         ? []
         : [magicLink({ sendMagicLink: sendToListed(sendLink, isListed) })]),
       apiTokenPlugin(),
+      ...devicePlugins(isListed),
     ],
-    // The JWT plugin's own route would hand out session JWTs, which /mcp has no use for.
-    disabledPaths: ["/token", ...API_TOKEN_ROUTES],
+    // The JWT plugin's own route would hand out session JWTs, which /mcp has no use for. A list of
+    // sessions would hand a page the tokens that sign its person's CLIs in.
+    disabledPaths: ["/token", "/list-sessions", ...API_TOKEN_ROUTES],
+    session: { additionalFields: CLI_SESSION_FIELDS },
     user: {
       validateUserInfo: checkPerson(isListed),
       additionalFields: {
@@ -336,10 +345,11 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
     async (claims) => currentAccount(await auth.$context, claims),
   );
   const tokens = tokenStore(auth, isListed);
-  const listed = listedIdentity(isListed, tokens);
+  const listed = listedIdentity(options, tokens);
   const apiToken = apiTokenReader(auth);
   const readApiToken = async (authorization: string | undefined) =>
     listed(await apiToken(authorization));
+  const cliPersonOf = cliSignInReader(auth, listed);
   const profileOf = async (headers: IncomingHttpHeaders): Promise<Profile | undefined> => {
     const session = await auth.api.getSession({ headers: fromNodeHeaders(headers) });
     const email = await listed(session?.user.email);
@@ -350,7 +360,13 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
     handler: withAuthAddress(toNodeHandler(auth), options.trustLoopbackProxy === true),
     emailOf: async (headers) => (await profileOf(headers))?.email,
     profileOf,
+    cliPersonOf,
     mcpPersonOf: async (authorization) => {
+      const cli = await cliPersonOf(authorization);
+      if (cli !== undefined) {
+        // The person's role decides the rest: only a developer reaches the developer profile.
+        return { ...cli, via: "signin", profile: "developer" };
+      }
       const app = await readToken(authorization);
       const email = app === undefined ? await readApiToken(authorization) : await listed(app.email);
       return email === undefined ? undefined : (app ?? { email, scope: "read", via: "token" });

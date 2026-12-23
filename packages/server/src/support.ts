@@ -4,13 +4,12 @@ import { createHash, randomUUID } from "node:crypto";
 import { supportCommandFor } from "@dipper/agent";
 import {
   asksFirst,
-  CommandError,
   failure,
+  ifRefused,
   mayRun,
   QueryResult,
   runCommand,
   type Context,
-  type RoutineRunner,
   type RunAsk,
 } from "@dipper/core";
 import { DatasetResult } from "@dipper/core/browser";
@@ -74,13 +73,11 @@ function reviews() {
 }
 
 interface Site extends AnswerSite {
-  /** What draws a page's PNG. Left out, a headless browser. */
-  readonly capture?: Context["capture"] | undefined;
+  /** The person's chat context, with this server's services. */
   readonly contextOf: (email: string) => Promise<Context>;
-  readonly routineRunner?: RoutineRunner | undefined;
 }
 
-function forConversation(as: Context, site: Site, body: Operation): Context | undefined {
+function forConversation(as: Context, body: Operation): Context | undefined {
   const { role, support, admin, email } = as.person;
   if (role !== "developer" || !(support || admin)) {
     return undefined;
@@ -92,8 +89,6 @@ function forConversation(as: Context, site: Site, body: Operation): Context | un
   return {
     ...as,
     ...(origin === undefined ? {} : { origin }),
-    ...(site.capture === undefined ? {} : { capture: site.capture }),
-    ...(site.routineRunner === undefined ? {} : { routineRunner: site.routineRunner }),
     ...(body.chart === undefined ? {} : { chartResult: async () => Promise.resolve(body.chart) }),
   };
 }
@@ -107,15 +102,8 @@ async function contextForWindow(
   if (account?.via !== "session" || account.email.toLowerCase() !== body.expected.toLowerCase()) {
     return undefined;
   }
-  try {
-    const as = await site.contextOf(account.email);
-    return forConversation(as, site, body);
-  } catch (error) {
-    if (error instanceof CommandError && error.code === "forbidden") {
-      return undefined;
-    }
-    throw error;
-  }
+  const as = await site.contextOf(account.email).catch(ifRefused(undefined, "forbidden"));
+  return as && forConversation(as, body);
 }
 
 async function operate(

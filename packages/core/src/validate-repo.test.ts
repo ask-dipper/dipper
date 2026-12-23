@@ -1,16 +1,19 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { rejectionOf } from "../../../scripts/test/rejection.ts";
+import { tempFolder } from "../../../scripts/test/temp-folder.ts";
 import { startFakeCube } from "./cube/fake.ts";
 import { calendarCubeText } from "./cubes/calendar-file.ts";
 import { dateWarnings } from "./cubes/date-check.ts";
 import { validateRepo } from "./validate-repo.ts";
 
+/** No test that passes this reaches Cube. */
+const cube = { apiUrl: "http://localhost:1", secret: "test" };
+
 /** A repo with one viewer and the default theme. */
 async function repoWith(files: Record<string, string>): Promise<string> {
-  const repoDir = await mkdtemp(join(tmpdir(), "dipper-validate-"));
+  const repoDir = await tempFolder();
   await writeFile(
     join(repoDir, "access.yaml"),
     "people:\n  - { email: sam@acme.com, role: viewer }\n",
@@ -83,7 +86,6 @@ filters:
     access_policy: [{ group: everyone, member_level: { includes: [count] } }]
 `,
     });
-    const cube = { apiUrl: "http://localhost:1", secret: "test" };
     expect(await validateRepo({ repoDir, cube })).toContainEqual({
       file: "model/views/sales.yml",
       problems: ["View sales: everyone can't query orders.count on its source cube."],
@@ -112,7 +114,6 @@ filters:
     access_policy: [{ group: everyone, member_level: { includes: [count, summary] } }]
 `,
     });
-    const cube = { apiUrl: "http://localhost:1", secret: "test" };
     expect(await validateRepo({ repoDir, cube })).toContainEqual({
       file: "model/views/sales.yml",
       problems: [`View sales: ${problem}`],
@@ -136,7 +137,6 @@ filters:
     access_policy: [{ group: everyone, member_level: { includes: [count] } }]
 `,
     });
-    const cube = { apiUrl: "http://localhost:1", secret: "test" };
     expect(await validateRepo({ repoDir, cube })).toContainEqual({
       file: "model/views/sales.yml",
       problems: ["View sales: Dipper can't check the source policy of orders."],
@@ -147,28 +147,17 @@ filters:
     const repoDir = await repoWith({
       "access.yaml": "people:\n  - { email: sam@acme.com, role: viewer, groups: [pii] }\n",
     });
-    const cube = { apiUrl: "http://localhost:1", secret: "test" };
     expect((await rejectionOf(validateRepo({ repoDir, cube }))).message).toMatch(
       "access.yaml lists pii among sam@acme.com's groups. It is a scope: list it under scopes.",
     );
   });
 
   it("reports a palette that fails the chart color checks", async () => {
-    const repoDir = await mkdtemp(join(tmpdir(), "dipper-validate-"));
-    await mkdir(join(repoDir, "themes"));
-    await writeFile(
-      join(repoDir, "access.yaml"),
-      "people:\n  - { email: sam@acme.com, role: viewer }\n",
-    );
-    await writeFile(
-      join(repoDir, "dipper.config.yaml"),
-      "timezone: UTC\ntheme: ./themes/acme.yaml\n",
-    );
-    await writeFile(
-      join(repoDir, "themes/acme.yaml"),
-      'palette: ["#ffd700", "#b8801f", "#548264", "#7277b5", "#3c8d90", "#995b9d", "#99624a", "#8a7a3a"]\n',
-    );
-    const cube = { apiUrl: "http://localhost:1", secret: "test" };
+    const repoDir = await repoWith({
+      "dipper.config.yaml": "timezone: UTC\ntheme: ./themes/acme.yaml\n",
+      "themes/acme.yaml":
+        'palette: ["#ffd700", "#b8801f", "#548264", "#7277b5", "#3c8d90", "#995b9d", "#99624a", "#8a7a3a"]\n',
+    });
     expect(await validateRepo({ repoDir, cube })).toEqual([
       {
         file: "themes/acme.yaml",
@@ -186,7 +175,6 @@ filters:
         "retail_partner: { title: Retailer, description: A partner. }",
       ].join("\n"),
     });
-    const cube = { apiUrl: "http://localhost:1", secret: "test" };
     expect(await validateRepo({ repoDir, cube })).toEqual([
       {
         file: "terms.yml",
@@ -254,7 +242,6 @@ filters:
     const event =
       "{ id: sale, type: promotion, title: Sale, dates: { start: 2026-11-27 }, added: { by: sam@acme.com, at: 2026-11-01 } }";
     const repoDir = await repoWith({ "events.yaml": `- ${event}\n- ${event}\n` });
-    const cube = { apiUrl: "http://localhost:1", secret: "test" };
     expect(await validateRepo({ repoDir, cube })).toEqual([
       {
         file: "events.yaml",
@@ -294,71 +281,47 @@ filters:
     }
   });
 
-  it("warns about a time dimension that reads a date column as it is, so its days shift", async () => {
-    const repoDir = await repoWith({
-      "dipper.config.yaml": "timezone: America/Los_Angeles\n",
-      "transform/models/marts.yml": [
-        "models:",
-        "  - name: rpt_sales_days",
-        "    columns:",
-        "      - { name: calendar_date, data_type: date }",
-        "      - { name: loaded_at, data_type: timestamp }",
-      ].join("\n"),
-      "model/cubes/sales_days.yml": [
-        "cubes:",
-        "  - name: sales_days",
-        "    sql_table: lake.marts.rpt_sales_days",
-        "    dimensions:",
-        "      - { name: calendar_date, sql: '{CUBE}.calendar_date', type: time }",
-        "      - { name: day_start, sql: \"timezone('America/Los_Angeles', calendar_date::TIMESTAMP)\", type: time }",
-        "      - { name: loaded_at, sql: loaded_at, type: time }",
-        "      - { name: day_text, sql: calendar_date, type: string }",
-      ].join("\n"),
-    });
-    const cube = { apiUrl: "http://localhost:1", secret: "test" };
-    expect(await validateRepo({ repoDir, cube })).toEqual([
-      {
-        file: "model/cubes/sales_days.yml",
-        problems: [],
-        warnings: [
-          "sales_days.calendar_date reads calendar_date, a date, as midnight UTC, so in America/Los_Angeles each day lands on the day before. Make its sql timezone('America/Los_Angeles', calendar_date::TIMESTAMP).",
-        ],
-      },
-    ]);
-  });
-
-  it("gives Snowflake's SQL for a date column where Cube reads Snowflake", async () => {
-    const repoDir = await repoWith({
-      "dipper.config.yaml": "timezone: America/Los_Angeles\n",
-      "transform/models/marts.yml": [
-        "models:",
-        "  - name: rpt_sales_days",
-        "    columns:",
-        "      - { name: calendar_date, data_type: date }",
-        "      - { name: loaded_at, data_type: timestamp }",
-      ].join("\n"),
-      "model/cubes/sales_days.yml": [
-        "cubes:",
-        "  - name: sales_days",
-        "    sql_table: lake.marts.rpt_sales_days",
-        "    dimensions:",
-        "      - { name: calendar_date, sql: '{CUBE}.calendar_date', type: time }",
-        "      - { name: day_start, sql: \"timezone('America/Los_Angeles', calendar_date::TIMESTAMP)\", type: time }",
-        "      - { name: loaded_at, sql: loaded_at, type: time }",
-        "      - { name: day_text, sql: calendar_date, type: string }",
-      ].join("\n"),
-    });
-    const cube = { apiUrl: "http://localhost:1", secret: "test", warehouse: "snowflake" as const };
-    expect(await validateRepo({ repoDir, cube })).toEqual([
-      {
-        file: "model/cubes/sales_days.yml",
-        problems: [],
-        warnings: [
-          "sales_days.calendar_date reads calendar_date, a date, as midnight UTC, so in America/Los_Angeles each day lands on the day before. Make its sql CONVERT_TIMEZONE('America/Los_Angeles', 'UTC', calendar_date::TIMESTAMP_NTZ).",
-        ],
-      },
-    ]);
-  });
+  it.each([
+    ["DuckDB", cube, "timezone('America/Los_Angeles', calendar_date::TIMESTAMP)"],
+    [
+      "Snowflake",
+      { ...cube, warehouse: "snowflake" as const },
+      "CONVERT_TIMEZONE('America/Los_Angeles', 'UTC', calendar_date::TIMESTAMP_NTZ)",
+    ],
+  ])(
+    "warns that a date column read as it is shifts its days, with %s's SQL",
+    async (_name, connection, sql) => {
+      const repoDir = await repoWith({
+        "dipper.config.yaml": "timezone: America/Los_Angeles\n",
+        "transform/models/marts.yml": [
+          "models:",
+          "  - name: rpt_sales_days",
+          "    columns:",
+          "      - { name: calendar_date, data_type: date }",
+          "      - { name: loaded_at, data_type: timestamp }",
+        ].join("\n"),
+        "model/cubes/sales_days.yml": [
+          "cubes:",
+          "  - name: sales_days",
+          "    sql_table: lake.marts.rpt_sales_days",
+          "    dimensions:",
+          "      - { name: calendar_date, sql: '{CUBE}.calendar_date', type: time }",
+          "      - { name: day_start, sql: \"timezone('America/Los_Angeles', calendar_date::TIMESTAMP)\", type: time }",
+          "      - { name: loaded_at, sql: loaded_at, type: time }",
+          "      - { name: day_text, sql: calendar_date, type: string }",
+        ].join("\n"),
+      });
+      expect(await validateRepo({ repoDir, cube: connection })).toEqual([
+        {
+          file: "model/cubes/sales_days.yml",
+          problems: [],
+          warnings: [
+            `sales_days.calendar_date reads calendar_date, a date, as midnight UTC, so in America/Los_Angeles each day lands on the day before. Make its sql ${sql}.`,
+          ],
+        },
+      ]);
+    },
+  );
 
   /** A cube counted by ordered_at, with the lines `joins` under it, beside Dipper's calendar cube. */
   const datedRepo = async (joins: string): Promise<string> =>
@@ -384,7 +347,6 @@ ${joins}    measures: [{ name: count, type: count }]
 
   it("warns about a cube with a date and no join to the calendar cube", async () => {
     const repoDir = await datedRepo("");
-    const cube = { apiUrl: "http://localhost:1", secret: "test" };
     expect(await validateRepo({ repoDir, cube })).toEqual([
       {
         file: "model/cubes/orders.yml",
@@ -403,7 +365,6 @@ ${joins}    measures: [{ name: count, type: count }]
       join(repoDir, "transform/models/marts.yml"),
       "models:\n  - name: fct_orders\n    columns: [{ name: ordered_at, data_type: date }]\n",
     );
-    const cube = { apiUrl: "http://localhost:1", secret: "test" };
     const file = "model/cubes/orders.yml";
     expect(await validateRepo({ repoDir, cube })).toEqual([
       { file, problems: [], warnings: [expect.stringContaining("orders.ordered_at reads")] },
@@ -418,7 +379,6 @@ ${joins}    measures: [{ name: count, type: count }]
         sql: "CAST(timezone('America/New_York', {CUBE}.ordered_at::TIMESTAMPTZ) AS DATE) = {calendar}.date_key"
         relationship: many_to_one
 `);
-    const cube = { apiUrl: "http://localhost:1", secret: "test" };
     expect(await validateRepo({ repoDir, cube })).toEqual([
       {
         file: "model/cubes/orders.yml",
@@ -436,7 +396,6 @@ ${joins}    measures: [{ name: count, type: count }]
         sql: "CAST(timezone('America/Los_Angeles', {CUBE}.ordered_at::TIMESTAMPTZ) AS DATE) = {calendar}.date_key"
         relationship: many_to_one
 `);
-    const cube = { apiUrl: "http://localhost:1", secret: "test" };
     expect(await validateRepo({ repoDir, cube })).toEqual([]);
   });
 
@@ -452,7 +411,6 @@ ${joins}    measures: [{ name: count, type: count }]
     const repoDir = await repoWith({
       "context.md": "Acme sells outdoor apparel. Wholesale is 40% of revenue.\n",
     });
-    const cube = { apiUrl: "http://localhost:1", secret: "test" };
     expect(await validateRepo({ repoDir, cube })).toEqual([
       {
         file: "context.md",
@@ -473,7 +431,6 @@ ${joins}    measures: [{ name: count, type: count }]
       "skills/returns-check/scripts/rate.py": "print(1)\n",
       "skills/notes.md": "Ideas.\n",
     });
-    const cube = { apiUrl: "http://localhost:1", secret: "test" };
     expect(await validateRepo({ repoDir, cube })).toEqual([
       {
         file: "skills/notes.md",

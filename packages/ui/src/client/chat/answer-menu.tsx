@@ -13,45 +13,24 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../vendor/shadcn/dropdown-menu.tsx";
-import { errorMessage } from "../data/load.ts";
+import type { Action } from "../data/action.ts";
 import { download } from "../download.ts";
 import { AddToAppBox } from "./add-to-app.tsx";
 import { useAnswerTools } from "./answer-tools.ts";
 import type { ShownAnswer } from "@dipper/agent/browser";
 
-/** Download PNG: whether the server is drawing it, and why it couldn't. */
-export interface PngState {
-  readonly working: boolean;
-  readonly problem: string | undefined;
-  readonly save: (draw: (callId: string) => Promise<void>) => void;
-}
-
-export function usePng(callId: string): PngState {
-  const [working, setWorking] = useState(false);
-  const [problem, setProblem] = useState<string>();
-  const save = (draw: (callId: string) => Promise<void>): void => {
-    setProblem(undefined);
-    setWorking(true);
-    draw(callId)
-      .catch((error: unknown) => {
-        setProblem(errorMessage(error));
-      })
-      .finally(() => {
-        setWorking(false);
-      });
-  };
-  return { working, problem, save };
-}
-
 interface AnswerMenuProps {
   readonly answer: ShownAnswer;
+  /** The call that made the answer, which names it to the server. */
+  readonly callId: string;
   /** Whether the answer shows as a table now. Left out for an answer that is one. */
   readonly table?: boolean | undefined;
   readonly onTable: (on: boolean) => void;
-  readonly png: PngState;
+  /** Download PNG: whether the server is drawing it, and why it couldn't. */
+  readonly png: Action;
 }
 
-interface ItemsProps extends Omit<AnswerMenuProps, "png"> {
+interface ItemsProps extends Omit<AnswerMenuProps, "png" | "callId"> {
   /** Opens the Add to app box. Left out when the answer can't be added. */
   readonly onAdd?: (() => void) | undefined;
   /** Draws the PNG. Left out when nothing can, and off while one is being drawn. */
@@ -99,9 +78,9 @@ function Items({ answer, table, onTable, onAdd, onPng, working }: ItemsProps): R
 }
 
 /** Under the card: that the PNG is being drawn, or why it couldn't be. */
-export function PngStatus({ png }: { png: PngState }): ReactNode {
-  const { working, problem } = png;
-  if (working) {
+export function PngStatus({ png }: { png: Action }): ReactNode {
+  const { busy, problem } = png;
+  if (busy) {
     return (
       <span role="status" className="text-xs text-fg-3">
         Preparing the PNG…
@@ -116,10 +95,9 @@ export function PngStatus({ png }: { png: PngState }): ReactNode {
 }
 
 export function AnswerMenu(props: AnswerMenuProps): ReactNode {
-  const { answer, png: state, ...rest } = props;
+  const { answer, callId, png: drawing, ...rest } = props;
   const { png, addToApp } = useAnswerTools();
   const [adding, setAdding] = useState(false);
-  const { working, save } = state;
   // A verified answer is in an app already. An Analysis result is not an app dataset.
   const add = answer.source === undefined && answer.analysis === undefined ? addToApp : undefined;
   const onAdd = (): void => {
@@ -127,7 +105,7 @@ export function AnswerMenu(props: AnswerMenuProps): ReactNode {
   };
   const onPng = (): void => {
     if (png !== undefined) {
-      save(png);
+      drawing.run(async () => png(callId));
     }
   };
   const menu = (
@@ -153,7 +131,7 @@ export function AnswerMenu(props: AnswerMenuProps): ReactNode {
           {...rest}
           onAdd={add === undefined ? undefined : onAdd}
           onPng={png === undefined ? undefined : onPng}
-          working={working}
+          working={drawing.busy}
         />
       </DropdownMenuContent>
     </DropdownMenu>

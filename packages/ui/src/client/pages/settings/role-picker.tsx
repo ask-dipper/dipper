@@ -7,12 +7,13 @@ import { Checkbox } from "../../../vendor/shadcn/checkbox.tsx";
 import { Label } from "../../../vendor/shadcn/label.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
 import { RadioGroup, RadioGroupItem } from "../../../vendor/shadcn/radio-group.tsx";
+import { ROLE_NAMES } from "../../data/person.ts";
 import type { Role } from "../../stack-api.ts";
 
-export const ROLES: readonly { readonly value: Role; readonly label: string; about: string }[] = [
-  { value: "viewer", label: "Viewer", about: "Opens apps and asks questions" },
-  { value: "editor", label: "Editor", about: "Also makes and changes apps" },
-  { value: "developer", label: "Developer", about: "Also builds the data and metrics" },
+export const ROLES: readonly { readonly value: Role; readonly about: string }[] = [
+  { value: "viewer", about: "Opens apps and asks questions" },
+  { value: "editor", about: "Also makes and changes apps" },
+  { value: "developer", about: "Also builds the data and metrics" },
 ];
 
 export const roleOf = (value: string): Role =>
@@ -40,9 +41,7 @@ export function RolePicker(props: RolePickerProps): ReactNode {
           className="flex min-h-8 w-full min-w-32 items-start justify-between gap-2 rounded-control border px-2 py-1 text-left text-[13px] hover:bg-hover"
         >
           <span className="flex flex-wrap items-center gap-1">
-            <span className="px-1 py-0.5 text-foreground">
-              {ROLES.find(({ value }) => value === role)?.label ?? role}
-            </span>
+            <span className="px-1 py-0.5 text-foreground">{ROLE_NAMES[role]}</span>
             {admin ? (
               <span className="rounded-full bg-selected px-2 py-0.5 font-medium text-foreground">
                 Admin
@@ -108,7 +107,7 @@ function Roles({ label, role, onRole }: Pick<RolePickerProps, "label" | "role" |
         onRole(roleOf(picked));
       }}
     >
-      {ROLES.map(({ value, label: name, about }) => (
+      {ROLES.map(({ value, about }) => (
         <span key={value} className="flex items-start gap-2.5">
           <RadioGroupItem
             id={`${label}-${value}`}
@@ -117,7 +116,7 @@ function Roles({ label, role, onRole }: Pick<RolePickerProps, "label" | "role" |
             onFocus={stayUnpicked}
           />
           <Label htmlFor={`${label}-${value}`} className="flex-col items-start gap-0.5 text-[13px]">
-            {name}
+            {ROLE_NAMES[value]}
             <span className="leading-snug font-normal text-fg-2">{about}</span>
           </Label>
         </span>

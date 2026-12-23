@@ -5,19 +5,18 @@
 // in the query's order, and Dipper unpacks it here.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { Document } from "yaml";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { withCubeDraft, type DraftFile } from "../model/cube-draft.ts";
+import { withCubeDraft } from "../model/cube-draft.ts";
 import { loadAsEveryGroup } from "../model/publish.ts";
 import { MOST_TEXT } from "./sample-rows.ts";
 import { checkSelect } from "./select.ts";
 import { dbtSqlOf } from "./settings.ts";
 import { snowflakeSelect } from "./snowflake-select.ts";
+import { probeCube } from "./tables.ts";
 
 /** The draft cube's name, which no client's model uses. */
 const CUBE = "dipper_warehouse_query";
-const FILE = `model/cubes/${CUBE}.yml`;
 
 /** The most rows a query returns. */
 export const MOST_ROWS = 200;
@@ -54,14 +53,10 @@ async function checkedSql(context: Context, input: string): Promise<string> {
   return `select row_number() over () as dipper_n, to_json(dipper_result)::varchar as dipper_row from (${select}) as dipper_result limit ${String(MOST_ROWS + 1)}`;
 }
 
-function queryCube(sql: string): DraftFile {
-  const dimensions = [
-    { name: "dipper_n", sql: "dipper_n", type: "number" },
-    { name: "dipper_row", sql: "dipper_row", type: "string" },
-  ];
-  const doc = new Document({ cubes: [{ name: CUBE, sql, dimensions }] });
-  return { file: FILE, text: doc.toString({ lineWidth: 0 }) };
-}
+const DIMENSIONS = [
+  { name: "dipper_n", sql: "dipper_n", type: "number" },
+  { name: "dipper_row", sql: "dipper_row", type: "string" },
+];
 
 const Source = Type.Object({ source: Type.String() });
 
@@ -105,7 +100,7 @@ function cut(value: unknown): unknown {
 export async function queryWarehouse(context: Context, sql: string): Promise<Queried> {
   const checked = await checkedSql(context, sql);
   const n = `${CUBE}.dipper_n`;
-  const found = await withCubeDraft(context, queryCube(checked), async (cube) =>
+  const found = await withCubeDraft(context, probeCube(CUBE, checked, DIMENSIONS), async (cube) =>
     loadAsEveryGroup(
       context,
       cube,

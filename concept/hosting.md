@@ -1,15 +1,34 @@
 # Clients and hosting
 
-- **One isolated stack per client:** app server (UI, API, external MCP, Pi Durable with SQLite), Cube, Postgres for sign-ins, and Smokescreen, the outbound proxy that `web.read` sends every request through. [Code runs](sandbox.md) and [statistics](statistics.md#runtime) each start a container of their own from one image, and end it when they finish.
+- **One isolated stack per client:** app server (UI, API, external MCP, Pi Durable with SQLite), Cube, Postgres for sign-ins, and Smokescreen, the outbound proxy that `web.read` and calls to outside [MCP servers](mcp-servers.md) send every request through. [Code runs](sandbox.md) and [statistics](statistics.md#runtime) each start a container of their own from one image, and end it when they finish.
 - **Publish before hosting.** Until a stack is hosted, Publish commits in the local client repo as the person and doesn't push ([edit lifecycle](edit-lifecycle.md)).
 - **Auth:** Google and email magic links from day one, through Better Auth. Only people listed in `access.yaml` can sign in, and a stranger who asks for a link gets the same reply as anyone, so the page never shows who is listed. A link works once, for 5 minutes, and a person gets at most 5 an hour.
   - Its OAuth 2.1 provider plugin, with the `@better-auth/mcp` and `@better-auth/cimd` packages, makes Dipper the sign-in server for [external MCP](external-mcp.md) under the 2026-07-28 MCP spec. The UI, Claude, and ChatGPT share one identity and one set of roles and groups ([access](access.md)).
   - On phones the web app shows a [notice](interface.md#shared-states) instead of the workspace. Sign-in and consent for an external MCP client still work. This is a display choice, not an access rule.
   - People's accounts and sessions live in the stack's Postgres. Magic-link emails go out through Postmark.
   - On a developer's own machine, the "viewing as" picker stands in for sign-in. A picked person runs read and write commands, with their role, groups, and Lock applied as for anyone. The picker is on only when the server listens on this machine with no public address, so a hosted stack always needs sign-in ([commands](commands.md)).
-- **Usage records:** AI model cost is recorded per person and checked against the client's monthly caps ([models and usage](models-and-usage.md)). Each source also records its rows.
+- **Usage records:** AI model cost is recorded per person and checked against the client's monthly caps, the workspace's and each person's ([models and usage](models-and-usage.md)). Each source also records its rows.
+- **AI keys:** the ones admins enter are encrypted in the stack's data folder, with a key made from its sign-in secret, so changing that secret means entering them again ([keys](privacy-and-retention.md#keys)). Entering one needs no restart. A key can also be set in the stack's `.env`, which does. That one is the host's alone. A host who pays for a client's AI sets `DIPPER_AI_HOST_LIMIT` with it. Unset, the server warns as it starts ([caps](models-and-usage.md#caps)).
 - **An optional external Dagster has no sign-in on its API,** so its address stays on the stack's own network, where only the app server reaches it. Dipper's role check decides who starts a load ([data stack](data-stack.md#loading)).
 - **Errors, logs, and traces** go to the container's output through the app server's structured log, and a backend can be added later as one more destination. `/healthz` and `/mcp/healthz` answer anyone, for any uptime checker, and the alert scheduler logs that it is running. No prompts, answers, or customer data are logged ([logs and measurement](measurement.md)).
+
+## The CLI and the web server
+
+Everything Dipper does is a [command](commands.md), and the CLI runs all of them. Some need what only the running web server holds: a routine started now, a written summary, an invite email, a person's tokens, and Home's saved numbers. The server gives every call it answers the same of these, whether it came from the web app, the CLI, the chat, or `/mcp`.
+
+- **On the server's own machine,** whoever runs the CLI there can already read the stack's settings, so it names the person with `--as`, as an operator. To reach the web server it signs a credential for that person with the stack's sign-in secret. The credential works for 60 seconds, for commands alone, and not on `/mcp`, and the person must be in `access.yaml`.
+- **From another computer,** the person [signs the CLI in](#signing-in-from-the-cli) and acts as themselves.
+- **Where nobody signs in,** on a developer's own machine with the "viewing as" picker, the CLI names the person as the picker does.
+- **Without the web server** the CLI runs a command itself, and one that needs the server says so: that it isn't running, not that email or a database is missing.
+
+### Signing in from the CLI
+
+`dipper login` signs the CLI on any computer in to a hosted Dipper as the person, so they, or an agent on their machine, work on it from there.
+
+- **How.** The CLI asks for a code and shows it with a link to `/connect/device`. The person opens the link where they are signed in, checks that the page shows the same code, sees the computer's name and whether the CLI only reads, and allows it or not. This is OAuth's device authorization ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)), through Better Auth. A code works once, for 10 minutes, and only for the first person who opens it.
+- **What it can do.** What the person can, with their role, groups, and Lock applied to each command, as in the app. After `dipper login --read-only` it reads and never changes anything. The server keeps that with the sign-in, so nothing the CLI sends raises it.
+- **Where it works.** For commands, downloads, custom apps, and [`/mcp`](external-mcp.md), where a developer gets the developer profile. Never for the sign-in pages' own requests, so it can't allow another CLI or connect an app, and not for the chat's page.
+- **How long.** Until 7 days pass without using it, or `dipper logout`. Taking the person off `access.yaml` ends it at once, along with a sign-in they allowed that the CLI hasn't collected.
 
 ## Repos
 
@@ -51,7 +70,8 @@ timezone: America/New_York
 week_start: monday                                   # the first day of a week in dates and charts
 # A server --thinking override takes precedence for new chats; neither setting raises the usage ceiling.
 models: { primary: fireworks/deepseek-<version>, fallback: anthropic/claude-<version>, thinking: high }
-usage: { fair_use: 50, ceiling: 150 }   # AI model cost in USD per month
+# ai_providers: other addresses and other providers, never a key (concept/models-and-usage.md#providers-and-keys)
+usage: { fair_use: 50, ceiling: 150, per_person: 20 }   # AI model cost in USD per month; an admin sets the limits in Settings
 theme: ./themes/acme.yaml
 home:
   metrics: [sales.net_revenue, orders.count]         # Home's default number tiles, up to eight

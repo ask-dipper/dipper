@@ -1,6 +1,6 @@
 # Sandbox and code
 
-Being built. Agents run scripts that read and edit drafts, in the chat and over the external MCP, and the chat asks once for the changes a script lists. A pipe's draft can hold Python (phases 3 to 5, and 7). Custom components come later.
+Being built. Agents run scripts that read and edit drafts, in the chat and over the external MCP, and the chat asks once for the changes a script lists. A pipe's draft can hold Python (phases 3 to 5, and 7). [Custom components](custom-components.md) are separate: their code runs in the browser, not here.
 
 Some work has no command to do it, or needs more than one command at a time: a forecast over a query's rows, the same tile made twelve times, or a loader for a tool no pipe covers. The sandbox runs code for that. It sits on top of commands and never goes around them, so Dipper keeps one way to change a workspace.
 
@@ -9,7 +9,7 @@ Some work has no command to do it, or needs more than one command at a time: a f
 - **Commands are the only way to change the workspace.** Apps, hubs, the Cube model, dbt models, `access.yaml`, and every other file in the client repo change only through typed commands ([commands](commands.md)). Neither the in-app agent nor code it writes edits a file directly. Role checks, the Allow question, commits as the person, the page changing live, [phrases](agent-runtime.md#phrases), and the [evals](evals.md) all live in commands, and a direct file write would skip every one of them at once.
 - **Code in the sandbox calls the same commands.** It has `dipper`, a Python module that runs commands as the person, so a script that makes twelve tiles makes twelve `app.edit` calls, each checked as if the agent had made it.
 - **Reading and math are free.** A script may read through any read command the person may run and compute what it likes over the rows ([below](#analysis)).
-- **Raw code only where no command fits.** Today that is a [pipe's loader](connectors.md#adding-an-api-source). Later it may be a [custom component](#later-custom-components). Raw code always goes through a draft, a check, and a publish, like the Cube model and dbt models.
+- **Raw code only where no command fits.** Today that is a [pipe's loader](connectors.md#adding-an-api-source). A [custom app](custom-apps.md) is code too, and so is a [custom component](custom-components.md). Raw code always goes through a draft, a check, and a publish, like the Cube model and dbt models.
 
 ## Scripts by default
 
@@ -25,7 +25,7 @@ A question that one query answers never needs the sandbox, so Dipper still answe
 - **How a run reaches Dipper.** Over a pipe, not the network: Dipper holds the container's standard input and output, and each command call is one line out and one line back. Dipper runs each call as the person who asked, with their role and groups, and records it as a usage event from the sandbox ([measurement](measurement.md#usage-events)). There is no token to leak and no network to filter.
 - **What a run returns.** Text, and at most one table, which the chat shows as an answer labeled Analysis, as for the [statistics commands](statistics.md). Draft edits show live on the page as any draft edit does.
 - **`code.run` is a write that doesn't ask in the chat,** since a run itself does nothing that would ask. It never replays after a crash: an interrupted run is reported as possibly done.
-- **Where it lives.** In the `code` [command set](agent-runtime.md#command-sets), for agents only: the in-app agent, and the external MCP through its two run tools ([external MCP](external-mcp.md)). The CLI and the web app have neither command.
+- **Where it lives.** In the `code` [command set](agent-runtime.md#command-sets), for the in-app agent, the external MCP through its two run tools ([external MCP](external-mcp.md)), and the CLI. The web app has neither command.
 - **Over MCP.** `code.read` runs a script that only reads, and is a read command, so a read-only connection may run it. `code.run` also edits drafts, and needs a connection that may make changes. A script reaches only what its connection's profile offers. It can't publish or make any change that would ask first: the call is refused, not listed, since the host shows the person a script and can't ask about each change by name. The agent makes that change with a call of its own.
 
 ## Analysis
@@ -46,15 +46,6 @@ The sandbox runs code an AI model wrote, possibly after reading text someone out
 - **What a run costs.** Compute only: a container for up to 60 seconds. The AI model's tokens for writing the script and the queries the script runs are counted as they are today ([AI models and usage](models-and-usage.md)). Runs don't count against the monthly caps; each run's time is recorded with its usage event, so a cap can come later if runs prove costly.
 - **Who.** Anyone who can chat or connect over MCP. A code run is one `code.run` or `code.read` call: the agent writes a script and it runs once. A run can do only what the person can, and each command it calls checks its own role.
 
-## Later: custom components
-
-Agent-written components are deferred today ([overview](../CONCEPT.md#deferred)). When they come, they follow the same rule as a loader:
-
-- **A draft** holds one component's React code, beside the app's draft.
-- **The check** type-checks it and draws it in headless Chromium with sample rows, in the sandbox, and says whether it drew, as `app.check` does.
-- **It runs in a sandboxed frame** with no network and no access to the page, and gets its rows only from governed datasets the app already has.
-- **Publish** takes a developer, and the component is labeled as custom, never governed.
-
 ## Phases
 
 1. **Secrets and presets.** Built. The key form, and adding a preset from Pipelines' standard library from the chat ([connectors](connectors.md#adding-an-api-source)). No sandbox yet.
@@ -62,7 +53,7 @@ Agent-written components are deferred today ([overview](../CONCEPT.md#deferred))
 3. **The sandbox for analysis.** Built. `code.run` with read commands only.
 4. **Python resources for custom pipes.** Built. For APIs the REST API settings can't describe, written in the draft and tried here offline with `source.pipe.test` ([connectors](connectors.md#the-draft)).
 5. **Scripts that edit drafts.** Built. Draft-edit commands open to runs, and one question for a batch of writes.
-6. **Custom components.**
+6. **Custom components.** Built apart from the sandbox: their code runs in the browser ([custom components](custom-components.md)).
 7. **Scripts by default, and over MCP.** Built. The chat chains commands in scripts, shown queries stay governed, and the external MCP's run tools take scripts.
 
 ## Open questions

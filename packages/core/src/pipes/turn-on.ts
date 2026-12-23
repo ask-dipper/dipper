@@ -10,7 +10,7 @@ import { readClientYaml } from "../loads/current.ts";
 import { loadOnceReloaded, reloadUntilGone } from "../loads/reload.ts";
 import { clientBlocks, withoutSource, withSource } from "../sources/client-yaml.ts";
 import { FIRST_CADENCE } from "./checks.ts";
-import type { PipeDraft } from "./draft.ts";
+import type { PipeDraft } from "./schema.ts";
 import { mustHaveKeyFor } from "./keys.ts";
 
 /** The pipe's load in Dagster, as Pipelines names it. */

@@ -8,8 +8,9 @@ import { fileFrom } from "../attachments/csv-files.ts";
 import { messageText } from "../content/blocks.ts";
 import { withoutNotes } from "../content/notes.ts";
 import { typedText } from "../conversations/skill-run.ts";
+import type { MessageData } from "../conversations/message-entry.ts";
 import type { QuestionsState } from "../conversations/docs.ts";
-import type { FileRef, HistoryItem, ImageRef } from "../browser.ts";
+import type { FileRef, HistoryItem } from "../browser.ts";
 
 export type Answered = NonNullable<QuestionsState["answered"]>;
 
@@ -37,23 +38,20 @@ function legacySelections(content: Message["content"]) {
   };
 }
 
-/** A person's message, with references to its images and its files when it has any. */
+/** What Dipper would have kept beside a person's message. */
 export function legacyPerson(
   content: Message["content"],
-  images: readonly ImageRef[],
   requestId: string | undefined,
-): HistoryItem {
+): MessageData {
   // A typed message has at most one text block, first, and Dipper's attachments follow it. Never
   // treat the person's text as an attachment.
   const typed = typeof content === "string" ? content : content.slice(0, 1);
   const files = typeof content === "string" ? [] : filesOf(content.slice(1));
   const text = withoutNotes(typedText(messageText(typed)));
   return {
-    type: "person",
     text,
+    files,
     ...(requestId === undefined ? {} : { requestId }),
-    ...(images.length === 0 ? {} : { images: [...images] }),
-    ...(files.length === 0 ? {} : { files }),
     ...legacySelections(content),
   };
 }

@@ -3,7 +3,7 @@
 import type { FindLoad } from "../loads/reload.ts";
 import { CommandError } from "../errors.ts";
 import type { ClientBlocks } from "./client-yaml.ts";
-import { CONNECTION, isJob, TABLE, type Preset } from "./library.ts";
+import { CONNECTION, fillsTemplate, TABLE, type Preset } from "./library.ts";
 import { hasPerTableLoads, type Placement } from "./placement.ts";
 
 function configuredJobs(preset: Preset, blocks: ClientBlocks) {
@@ -38,7 +38,7 @@ export type ConnectionOfLoad = (preset: Preset, job: string) => string | undefin
 export function connectionsIn(blocks: ClientBlocks): ConnectionOfLoad {
   const byPreset = new Map<Preset, Map<string, string[]>>();
   return (preset, job) => {
-    const template = preset.loads.find((pattern) => isJob(pattern, job));
+    const template = preset.loads.find((pattern) => fillsTemplate(pattern, job));
     if (template?.includes(CONNECTION) !== true) {
       return undefined;
     }
@@ -111,7 +111,7 @@ function jobOf(
   const on = blocks.has(placement.path);
   const connectionOf = connectionsIn(blocks);
   const attributed = (job: string) =>
-    preset.loads.some((template) => isJob(template, job)) &&
+    preset.loads.some((template) => fillsTemplate(template, job)) &&
     (on || connectionOf(preset, job) !== undefined);
   return (job: string) =>
     owns(job) ||

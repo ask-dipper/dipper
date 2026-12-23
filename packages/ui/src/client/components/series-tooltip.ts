@@ -21,22 +21,23 @@ export function stackRows(
   point: Readonly<Record<string, unknown>>,
   percentAll?: readonly ChartSeries[],
 ): TooltipRow[] {
-  if (percentAll !== undefined) {
-    return percentStackRows(series, point, percentAll);
-  }
-  const first = series[0];
+  const all = percentAll ?? series;
+  const first = series[0] ?? all[0];
   if (first === undefined) {
     return [];
   }
-  const { current, comparison } = totals(series, point);
-  const segments = series.map((s) => valueRow(s.label, s.color, point[s.key], s));
-  if (series.length > 1) {
-    segments.push(valueRow("Total", TOTAL, current, first));
+  const percent = percentAll !== undefined;
+  const { current, comparison } = totals(all, point, percent ? RAW : undefined);
+  const rows = series.map((s) =>
+    percent ? percentRow(s, point) : valueRow(s.label, s.color, point[s.key], s),
+  );
+  if (all.length > 1) {
+    rows.push(valueRow("Total", TOTAL, current, first));
   }
   if (comparison !== undefined) {
-    segments.push(valueRow(comparedLabel("Total", point), TOTAL, comparison, first));
+    rows.push(valueRow(comparedLabel("Total", point), TOTAL, comparison, first));
   }
-  return segments;
+  return rows;
 }
 
 function percentRow(series: ChartSeries, point: Readonly<Record<string, unknown>>): TooltipRow {
@@ -47,26 +48,6 @@ function percentRow(series: ChartSeries, point: Readonly<Record<string, unknown>
       ? `${formatNumber(share, "percent")} (${formatNumber(raw, series.column.format, series.format)})`
       : "–";
   return { label: series.label, color: series.color, value: written };
-}
-
-function percentStackRows(
-  shown: readonly ChartSeries[],
-  point: Readonly<Record<string, unknown>>,
-  all: readonly ChartSeries[],
-): TooltipRow[] {
-  const first = shown[0] ?? all[0];
-  if (first === undefined) {
-    return [];
-  }
-  const { current, comparison } = totals(all, point, RAW);
-  const segments = shown.map((s) => percentRow(s, point));
-  if (all.length > 1) {
-    segments.push(valueRow("Total", TOTAL, current, first));
-  }
-  if (comparison !== undefined) {
-    segments.push(valueRow(comparedLabel("Total", point), TOTAL, comparison, first));
-  }
-  return segments;
 }
 
 /** A total has no color of its own. */

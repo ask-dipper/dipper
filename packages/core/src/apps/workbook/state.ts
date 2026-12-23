@@ -3,12 +3,12 @@ import type { Context } from "../../command.ts";
 import { stale, storeOf } from "../../drafts/store.ts";
 import { publishedDraft } from "../drafts/draft.ts";
 import type { DraftBody } from "../drafts/schema.ts";
-import { hashOf } from "../drafts/replay.ts";
 import { CommandError } from "../../errors.ts";
 import { openApp } from "../files.ts";
 import { canEdit, mustEdit } from "../permissions.ts";
 import { evaluate, outputsOf } from "./dependencies.ts";
 import { consumers, materialize } from "./links.ts";
+import { hashOf } from "../../drafts/text-edit.ts";
 
 type Plan = NonNullable<DraftBody["workbook"]>;
 export interface State {
@@ -56,14 +56,10 @@ export async function stateOf(context: Context, app: App): Promise<State> {
   return { app, published, working, version, draft, pending };
 }
 
-export async function editState(context: Context, id: string, expected?: number): Promise<State> {
+export async function editState(context: Context, id: string): Promise<State> {
   const app = await openApp(context, id);
   mustEdit(app, context.person);
-  const state = await stateOf(context, app);
-  if (expected !== undefined && expected !== state.version) {
-    throw stale(id);
-  }
-  return state;
+  return stateOf(context, app);
 }
 
 async function extraVersion(context: Context, app: App) {
