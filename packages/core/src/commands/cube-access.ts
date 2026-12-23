@@ -5,7 +5,7 @@
 // person. The in-app agent has them too: it drafts unasked, and Dipper asks before a publish.
 import { audienceDraftSummary } from "../cubes/summary.ts";
 import Type from "typebox";
-import { defineCommand, type Command, type Context } from "../command.ts";
+import { defineCommand, type Command } from "../command.ts";
 import { AudienceDraft, AudienceDraftBody } from "../cubes/audience-draft.ts";
 import { AudienceChange } from "../cubes/audience-preview.ts";
 import { planAudience, type AudiencePlan } from "../cubes/audience.ts";
@@ -24,33 +24,8 @@ const Groups = Type.Array(Type.String());
 const Named = Type.Object({ cube: AudienceDraft.properties.cube }, { additionalProperties: false });
 const Kept = Type.Object({ ...AudienceDraftBody.properties, version: Version });
 
-function plannedOf({
-  text: _text,
-  check: _check,
-  ...told
-}: AudiencePlan): Omit<AudiencePlan, "text" | "check"> {
+function plannedOf({ text, check, ...told }: AudiencePlan) {
   return told;
-}
-
-/** Publishes the cube's draft at the version the caller read, and removes the draft. */
-async function publish(
-  context: Context,
-  { cube, version }: { readonly cube: string; readonly version?: number | undefined },
-): Promise<Omit<AudiencePlan, "text" | "check">> {
-  // Cube runs the cube with its new policy, when it has a metric to run.
-  return publishChecked(
-    context,
-    AUDIENCE_DRAFTS,
-    { name: cube, version },
-    {
-      plan: planAudience,
-      check: ({ check: query, name }) => query && { what: name, query },
-      commit: (planned) => ({
-        message: `Change who sees cube "${cube}"`,
-        result: plannedOf(planned),
-      }),
-    },
-  );
 }
 
 export const cubeAccessDraft: Command = defineCommand({
@@ -104,6 +79,20 @@ export const cubeAccessKept: KeptKind = {
   preview: cubeAccessPreview,
   publish: {
     output: AudienceChange,
-    run: async ({ name, version }, context) => publish(context, { cube: name, version }),
+    run: async ({ name, version }, context) =>
+      publishChecked(
+        context,
+        AUDIENCE_DRAFTS,
+        { name, version },
+        {
+          plan: planAudience,
+          // Cube runs the cube with its new policy, when it has a metric to run.
+          check: ({ check: query, name: what }) => query && { what, query },
+          commit: (planned) => ({
+            message: `Change who sees cube "${name}"`,
+            result: plannedOf(planned),
+          }),
+        },
+      ),
   },
 };

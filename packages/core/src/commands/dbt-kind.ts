@@ -6,6 +6,12 @@ import { publishStep, type Publishing, type Writes } from "../dbt/publish.ts";
 import type { DraftStep, KeptKind } from "../drafts/kind.ts";
 import { FOR_AUTHORS } from "./roles.ts";
 
+/** A file a draft writes, with its whole text. */
+export const WholeFile = Type.Object({
+  file: Type.String({ description: "The file's path in the client repo." }),
+  text: Type.String({ description: "The file's whole text as publishing would write it." }),
+});
+
 /** A kind's remove command, which removeUnread runs: what it takes and returns are under its key. */
 interface Removal {
   readonly name: string;
@@ -14,7 +20,7 @@ interface Removal {
   readonly files: (repoDir: string, name: string) => Promise<readonly Removing[]>;
 }
 
-/** The remove command of a model or a seed, which nothing asks the person before. */
+/** The remove command of a model, a snapshot, or a seed. */
 function removeCommand(
   { key, noun }: { readonly key: string; readonly noun: string },
   { name, description, Name, files }: Removal,
@@ -37,7 +43,7 @@ function removeCommand(
   });
 }
 
-/** What a kind whose remove asks nobody first brings: its drafts, preview, publish, and remove. */
+/** What a kind brings: its drafts, preview, publish, and remove. */
 interface Removable<D extends object, F extends Writes> {
   readonly kept: KeptKind;
   readonly preview: DraftStep;
@@ -46,8 +52,8 @@ interface Removable<D extends object, F extends Writes> {
 }
 
 /**
- * A model's or a seed's kind of the draft.* commands, with publishStep as its publish, and its
- * remove command, named and committed as its publish is.
+ * A model's, a snapshot's, or a seed's kind of the draft.* commands, with publishStep as its
+ * publish, and its remove command, named and committed as its publish is.
  */
 export function removableKind<D extends object, F extends Writes>(
   kind: Removable<D, F>,
