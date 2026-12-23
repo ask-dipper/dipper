@@ -1,0 +1,398 @@
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import cast
+
+import pytest
+
+from analytics_transformations.compiled_reads import compiled_read_problems
+from analytics_transformations.layer_dependencies import (
+    Violation,
+    check,
+    governed_projects,
+    model_layer,
+    parse_manifest,
+)
+
+FIXTURES = Path(__file__).parent / "fixtures" / "layer_dependencies"
+P = frozenset({"p"})
+
+
+def _parse_fixture(name: str, tmp_path: Path, command: str = "parse") -> Path:
+    project = FIXTURES / name
+    dbt = shutil.which("dbt") or str(Path(sys.executable).parent / "dbt")
+    target = tmp_path / "target"
+    _ = subprocess.run(
+        [
+            dbt,
+            command,
+            "--quiet",
+            "--project-dir",
+            str(project),
+            "--profiles-dir",
+            str(project),
+            "--target-path",
+            str(target),
+            "--log-path",
+            str(tmp_path / "logs"),
+        ],
+        check=True,
+        env={
+            **os.environ,
+            "DBT_SEND_ANONYMOUS_USAGE_STATS": "false",
+            "LAYER_FIXTURE_DUCKDB": str(tmp_path / "fixture.duckdb"),
+        },
+    )
+    return target / "manifest.json"
+
+
+def _violations(manifest: Path) -> list[Violation]:
+    data = cast(object, json.loads(manifest.read_text()))
+    return check(parse_manifest(data), governed_projects(data))
+
+
+def test_permitted_layers_seeds_snapshots_and_tests_pass(
+    tmp_path: Path,
+) -> None:
+    manifest = _parse_fixture("valid", tmp_path)
+
+    resources = parse_manifest(cast(object, json.loads(manifest.read_text())))
+    [generic] = [r for r in resources if r.name == "CustomGenericTest"]
+    assert generic.alias == "CustomFailureAlias"
+    assert _violations(manifest) == []
+
+
+def test_backward_bypassing_and_misplaced_dependencies_fail(tmp_path: Path) -> None:
+    manifest = _parse_fixture("invalid", tmp_path)
+
+    found = {
+        (violation.resource, violation.rule) for violation in _violations(manifest)
+    }
+
+    assert found == {
+        ("stg_shop__orders_enriched", "forbidden-dependency"),
+        ("stg_other__orders", "cross-source-staging"),
+        ("int_orders__raw", "forbidden-dependency"),
+        ("int_orders__from_mart", "forbidden-dependency"),
+        ("stg_shop__misplaced", "prefix-mismatch"),
+        ("stg_orders_dedup", "staging-name"),
+        ("fct_unplaced", "unknown-layer"),
+    }
+
+
+def test_hard_coded_relations_in_compiled_sql_are_reported(tmp_path: Path) -> None:
+    manifest = _parse_fixture("invalid", tmp_path, "compile")
+
+    problems = compiled_read_problems(cast(object, json.loads(manifest.read_text())))
+
+    assert {problem.message for problem in problems} == {
+        "fct_orders reads raw.shop.customers without ref() or source()",
+        "fct_orders reads main.countries without ref() or source()",
+        'fct_orders reads "legacy"."orders" without ref() or source()',
+        'fct_orders reads "orders.parquet" without ref() or source()',
+    }
+
+
+def _model(
+    name: str, path: str, *dependencies: str, package: str = "p"
+) -> dict[str, object]:
+    return {
+        "resource_type": "model",
+        "name": name,
+        "package_name": package,
+        "original_file_path": path,
+        "depends_on": {"nodes": list(dependencies)},
+        "raw_code": "select 1",
+    }
+
+
+def test_malformed_manifest_is_rejected() -> None:
+    with pytest.raises(ValueError, match="nodes.model.p.x.name"):
+        _ = parse_manifest({"nodes": {"model.p.x": {"resource_type": "model"}}})
+
+
+def test_installed_package_models_are_unchecked_staging_inputs() -> None:
+    manifest = {
+        "nodes": {
+            "model.vendor.orders": _model(
+                "orders",
+                "models/orders.sql",
+                "source.vendor.raw.orders",
+                package="vendor",
+            ),
+            "model.p.stg_vendor__orders": _model(
+                "stg_vendor__orders",
+                "models/staging/vendor/stg_vendor__orders.sql",
+                "model.vendor.orders",
+            ),
+            "model.p.fct_orders": _model(
+                "fct_orders", "models/marts/fct_orders.sql", "model.vendor.orders"
+            ),
+        },
+    }
+
+    assert check(parse_manifest(manifest), P) == [
+        Violation(
+            "fct_orders",
+            "forbidden-dependency",
+            "reads package model orders; marts reads seeds, snapshots, "
+            "staging, intermediate, and mart models",
+        )
+    ]
+
+
+def test_staging_reads_only_the_source_its_name_gives() -> None:
+    manifest = {
+        "nodes": {
+            "model.p.stg_shop__orders": _model(
+                "stg_shop__orders",
+                "models/staging/shop/stg_shop__orders.sql",
+                "source.p.shop.orders",
+                "source.p.crm.profiles",
+            ),
+        },
+    }
+
+    assert check(parse_manifest(manifest), P) == [
+        Violation(
+            "stg_shop__orders",
+            "cross-source-staging",
+            "reads source crm; staging reads its own source only",
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    "path", ["src/marts/fct_orders.sql", "models/orders/marts/fct_orders.sql"]
+)
+def test_a_layer_is_a_folder_under_models(path: str) -> None:
+    manifest = {"nodes": {"model.p.fct_orders": _model("fct_orders", path)}}
+
+    [violation] = check(parse_manifest(manifest), P)
+
+    assert (violation.resource, violation.rule) == ("fct_orders", "unknown-layer")
+    assert model_layer(path) is None
+    assert model_layer("models/marts/fct_orders.sql") == "marts"
+
+
+def test_client_root_governs_its_models_and_the_toolkit_package() -> None:
+    toolkit = "analytics_toolkit"
+    manifest = {
+        "metadata": {"project_name": "client"},
+        "nodes": {
+            "model.analytics_toolkit.stg_shop__orders": _model(
+                "stg_shop__orders",
+                "models/staging/shop/stg_shop__orders.sql",
+                "source.analytics_toolkit.shop.orders",
+                package=toolkit,
+            ),
+            # A toolkit model breaks the rules in a client project too.
+            "model.analytics_toolkit.orders": _model(
+                "orders", "models/orders.sql", package=toolkit
+            ),
+            # Another package stays an unchecked staging input.
+            "model.vendor.orders": _model(
+                "orders", "models/orders.sql", package="vendor"
+            ),
+            "model.client.fct_orders": _model(
+                "fct_orders",
+                "models/marts/fct_orders.sql",
+                "model.analytics_toolkit.stg_shop__orders",
+                package="client",
+            ),
+            "model.client.fct_vendor_orders": _model(
+                "fct_vendor_orders",
+                "models/marts/fct_vendor_orders.sql",
+                "model.vendor.orders",
+                package="client",
+            ),
+        },
+    }
+
+    assert governed_projects(manifest) == {"client", toolkit}
+    assert governed_projects({"metadata": {"project_name": toolkit}}) == {toolkit}
+    assert [
+        (v.resource, v.rule)
+        for v in check(parse_manifest(manifest), governed_projects(manifest))
+    ] == [
+        ("fct_vendor_orders", "forbidden-dependency"),
+        ("orders", "unknown-layer"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "int_orders",
+        "int_orders__final",
+        "int_orders__new",
+        "int_orders__totals_copy",
+        "int_orders__totals_v2",
+        "int_orders__totals_v1_2",
+        "int_01_orders__totals",
+        "int_orders__totals_table",
+    ],
+)
+def test_descriptive_model_naming_is_reviewed_not_blocking(name: str) -> None:
+    node = _model(name, f"models/intermediate/{name}.sql")
+    assert check(parse_manifest({"nodes": {"model.p.x": node}}), P) == []
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "int_new_customers__totals",
+        "int_orders__new_customers",
+        "fct_orders__daily",
+        "dim_new_customers",
+    ],
+)
+def test_objective_model_naming_accepts_meaningful_names(name: str) -> None:
+    layer = "intermediate" if name.startswith("int_") else "marts"
+    assert (
+        check(
+            parse_manifest(
+                {"nodes": {"model.p.x": _model(name, f"models/{layer}/{name}.sql")}}
+            ),
+            P,
+        )
+        == []
+    )
+
+
+def _physical_node(**fields: object) -> dict[str, object]:
+    node = _model("fct_orders", "models/marts/fct_orders.sql")
+    node.update(
+        {"alias": "fct_orders", "schema": "ci_123_marts", "database": "WAREHOUSE"}
+    )
+    node.update(fields)
+    return node
+
+
+@pytest.mark.parametrize(
+    "alias,valid",
+    [
+        ("fct_purchases", True),
+        ("fct_orders_v2", True),
+        ("fct_Orders", True),
+        ("fct_" + "a" * 251, True),
+        ("fct_" + "a" * 252, False),
+        ("fct_bad-name", False),
+        ("1fct", False),
+    ],
+)
+def test_aliases_are_portable_identifiers(alias: str, valid: bool) -> None:
+    node = _physical_node(alias=alias)
+    violations = check(
+        parse_manifest({"nodes": {"model.p.fct_orders": node}}), P, namespace="ci_123"
+    )
+    assert (not violations) == valid
+
+
+def test_physical_collisions_ignore_case_and_include_auxiliary_resources() -> None:
+    nodes = {
+        "model.p.orders": _physical_node(),
+        "seed.p.orders": _physical_node(
+            resource_type="seed",
+            name="orders",
+            alias="FCT_ORDERS",
+            schema="CI_123_MARTS",
+        ),
+    }
+    assert "identifier-collision" in {
+        v.rule for v in check(parse_manifest({"nodes": nodes}), P)
+    }
+    nodes["seed.p.orders"]["database"] = "other"
+    assert "identifier-collision" not in {
+        v.rule for v in check(parse_manifest({"nodes": nodes}), P)
+    }
+
+
+@pytest.mark.parametrize(
+    "kind,suffix",
+    [
+        ("model", "marts"),
+        ("seed", "seeds"),
+        ("snapshot", "snapshots"),
+        ("test", "test_failures"),
+    ],
+)
+def test_namespaces_route_persisted_resources(kind: str, suffix: str) -> None:
+    node = _physical_node(
+        resource_type=kind, schema=f"ci_123_{suffix}", config={"store_failures": True}
+    )
+    resources = parse_manifest({"nodes": {f"{kind}.p.x": node}})
+    assert check(resources, P, namespace="ci_123") == []
+    assert "resource-schema" in {
+        v.rule for v in check(resources, P, namespace="developer")
+    }
+
+
+@pytest.mark.parametrize(
+    "name,alias",
+    [
+        ("not_null_orders_ID", "not_null_orders_ID"),
+        ("AuthoredName", "AuthoredAlias"),
+        ("final", "copy"),
+        ("not_null_" + "a" * 256, "dbt_shortened_name"),
+    ],
+)
+def test_generic_test_names_and_aliases_are_exempt_from_style(
+    name: str, alias: str
+) -> None:
+    node = _physical_node(
+        resource_type="test",
+        name=name,
+        alias=alias,
+        test_metadata={"name": "not_null", "kwargs": {"column_name": "ID"}},
+        config={"store_failures": True},
+        schema="ci_123_test_failures",
+    )
+    assert (
+        check(parse_manifest({"nodes": {"test.p.x": node}}), P, namespace="ci_123")
+        == []
+    )
+
+
+@pytest.mark.parametrize("alias", ["a" * 256, "unsafe-name", "1bad", "bad.name"])
+def test_generic_stored_failures_keep_portable_identifier_limits(alias: str) -> None:
+    node = _physical_node(
+        resource_type="test",
+        test_metadata={"name": "not_null"},
+        config={"store_failures_as": "table"},
+        alias=alias,
+    )
+    assert "identifier" in {
+        v.rule for v in check(parse_manifest({"nodes": {"test.p.x": node}}), P)
+    }
+
+
+def test_generic_stored_failures_keep_schema_and_collision_checks() -> None:
+    first = _physical_node(
+        resource_type="test",
+        name="FirstTest",
+        alias="SharedFailure",
+        schema="ci_123_test_failures",
+        test_metadata={"name": "not_null"},
+        config={"store_failures": True},
+    )
+    second = {**first, "name": "SecondTest", "alias": "sharedfailure"}
+    resources = parse_manifest({"nodes": {"test.p.x": first, "test.p.y": second}})
+    assert {v.rule for v in check(resources, P, namespace="ci_123")} == {
+        "identifier-collision"
+    }
+    assert {v.rule for v in check(resources, P, namespace="other")} == {
+        "identifier-collision",
+        "resource-schema",
+    }
+
+
+def test_ephemeral_and_unstored_tests_do_not_collide_or_require_schemas() -> None:
+    nodes = {
+        "model.p.x": _physical_node(config={"materialized": "ephemeral"}),
+        "test.p.x": _physical_node(resource_type="test"),
+    }
+    assert check(parse_manifest({"nodes": nodes}), P, namespace="developer") == []

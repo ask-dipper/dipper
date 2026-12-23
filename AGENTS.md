@@ -1,6 +1,6 @@
 # Agent instructions
 
-Each rule names the checks that enforce it, or is marked as advice. `pnpm check` runs every check.
+Each rule names the checks that enforce it, or is marked as advice. `pnpm check` runs every check. The rules cover Dipper, everything outside `pipelines/`. For work in that folder follow [its own guide](pipelines/AGENTS.md) instead; only the rules here on git, secrets and the commit hook hold there too.
 
 ## Start here
 
@@ -20,7 +20,7 @@ Each rule names the checks that enforce it, or is marked as advice. `pnpm check`
   (`pnpm acme:reset` copies it again), then starts Cube, Postgres for sign-ins, and Smokescreen, the proxy `web.read` reads pages through (`pnpm web:chat` adds chat on a real AI model). `pnpm dipper --as sam@acme.com query.run '{"measures":["orders.count"]}'`
   then runs a command as a person from that repo's `access.yaml`, and changes commit there. Set `DIPPER_CLIENT_DIR` to another
   client's folder to run all of these against it instead, in place, with settings from its own `.env` (`.env.example`). *(advice)*
-- Source loading and staging belong in [Pipelines](https://github.com/ask-dipper/pipelines), a separate repo that reads nothing of Dipper's. Dipper reads its `contract.json`, and changes the warehouse only by starting a named Pipelines job through Dagster: it says what to do, such as which source to remove, never how, so no SQL or table names. Acme needs no source credentials or Dagster. *(advice)*
+- Source loading and staging belong in [Pipelines](pipelines/README.md), a separate product in `pipelines/` that reads, runs and imports nothing outside that folder. Dipper reads its `contract.json`, and changes the warehouse only by starting a named Pipelines job through Dagster: it says what to do, such as which source to remove, never how, so no SQL or table names. Acme needs no source credentials or Dagster. *(advice)*
 
 ## Checks and commits
 

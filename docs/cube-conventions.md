@@ -1,6 +1,6 @@
 # Cube conventions
 
-Dipper reads data only through [Cube](https://cube.dev). It does not query the warehouse or read dbt models. Clients own their marts and Cube models; [Pipelines](https://github.com/ask-dipper/pipelines) publishes the staging relations and source coverage they consume.
+Dipper reads data only through [Cube](https://cube.dev). It does not query the warehouse or read dbt models. Clients own their marts and Cube models; [Pipelines](../pipelines/README.md) publishes the staging relations and source coverage they consume.
 
 This page says what Dipper asks of a Cube model, for the person who writes one. A plain Cube model already works: people can ask questions and build apps on it. Each convention below adds something, and the page says what is missing without it.
 
@@ -431,7 +431,7 @@ cubes:
 - **The oldest wins.** A result that reads several sources takes the oldest time among them. If any cube it reads names no sources, or a source has no row, the result shows no freshness.
 - **Other schedules.** Sources that build on another schedule can have their own coverage cube, with the same two dimensions. The cubes that read them name it in `meta.coverage`.
 
-[Pipelines publishes](https://github.com/ask-dipper/pipelines/blob/main/contract.json) `pipelines.coverage` alongside staging. A raw input can advance while a report waits or fails. Dipper does not use that relation for a result's `asOf`, even when qualified with a database name. A source time does not cover weekly-only tables.
+[Pipelines publishes](../pipelines/contract.json) `pipelines.coverage` alongside staging. A raw input can advance while a report waits or fails. Dipper does not use that relation for a result's `asOf`, even when qualified with a database name. A source time does not cover weekly-only tables.
 
 **Reporting tables.** Point `coverage`, or the report's `meta.coverage`, at a relation with those same two dimensions that describes the published tables. Set `meta: { report_coverage: true }` on the **coverage cube**, not the report. An unmarked cube, including one defined with `sql`, cannot date a report. Capture the input cutoffs **before** reading the inputs. Replace the evidence only on successful publication. Do not use build end time, a view over current source times, or a successful schedule. Missing evidence means no claim. For independent schedules use separate coverage cubes. To keep live source times in `freshness.list`, leave the generated `coverage` cube on `pipelines.coverage` and set `meta.coverage` on each report to its publication cube. With no Pipelines, the same two dimensions work.
 

@@ -73,8 +73,9 @@ For AI chat, use `pnpm demo --chat` instead. Keep the demo local.
 ## Self-host Dipper
 
 [Set up a workspace](docs/new-client.md) with your existing warehouse or use
-[Pipelines](https://github.com/ask-dipper/pipelines) to [connect tools](docs/guide/connect-a-tool.md)
+[Pipelines](pipelines/README.md) to [connect tools](docs/guide/connect-a-tool.md)
 like Shopify, Klaviyo and Google Ads. You can also bring in [Google Sheets](docs/guide/google-sheets.md).
+Pipelines lives in this repo and has [releases of its own](docs/release-policy.md), and it also works without Dipper.
 Your team keeps its metric definitions, models and published dashboards as readable files in its own Git repository.
 
 ## Contributing
@@ -87,5 +88,5 @@ and can explore the [developer guide and repo map](DEVELOPMENT.md). See [what’
 
 Copyright 2026 Isaac Lyon.
 
-Licensed under the [Apache License, Version 2.0](LICENSE). Third-party code keeps its own license,
+Dipper and Pipelines are licensed under the [Apache License, Version 2.0](LICENSE). Third-party code keeps its own license,
 such as [the MIT notice in `packages/charts`](packages/charts/LICENSE).

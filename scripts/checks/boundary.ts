@@ -17,8 +17,8 @@ const SKIPPED = new RegExp(
   ].join("|"),
 );
 
-/** Not Pipelines' folder: its GitHub repo, a client's settings, and a path left out with `!`. */
-const NOT_THE_FOLDER = String.raw`(?<!ask-dipper\/|clients\/[^/\s]+\/|!:?)`;
+/** Not a use of Pipelines' folder: a link to it on GitHub, a client's settings, and a path left out with `!`. */
+const NOT_THE_FOLDER = String.raw`(?<!ask-dipper\/dipper\/(?:blob|tree)\/main\/|clients\/[^/\s]+\/|!:?)`;
 
 const PATTERNS: readonly RegExp[] = [
   // A path: pipelines/contract.json, or a path that ends at the folder, such as ../pipelines.

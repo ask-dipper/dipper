@@ -1,0 +1,22 @@
+{
+  "complexity": {},
+  "parameters": {
+    "packages/ingestion/src/analytics_ingestion/shopify/customer_parse.py": 3,
+    "packages/ingestion/src/analytics_ingestion/shopify/graphql.py": 3,
+    "packages/ingestion/tests/customer_fakes.py": 2,
+    "packages/ingestion/tests/discount_fakes.py": 4,
+    "packages/ingestion/tests/product_fakes.py": 3,
+    "packages/ingestion/tests/shopify_fakes.py": 2,
+    "packages/ingestion/tests/source_environment.py": 2,
+    "packages/ingestion/tests/test_customer_source.py": 1,
+    "packages/transformations/src/analytics_transformations/column_declarations.py": 4,
+    "packages/transformations/src/analytics_transformations/layer_dependencies.py": 1,
+    "packages/transformations/tests/model_build.py": 2,
+    "packages/transformations/tests/shopify_order_fixtures.py": 2,
+    "packages/transformations/tests/test_model_declarations.py": 2,
+    "scripts/check_suppressions.py": 1
+  },
+  "lines": {
+    "packages/ingestion/tests/test_google_ads.py": 69
+  }
+}

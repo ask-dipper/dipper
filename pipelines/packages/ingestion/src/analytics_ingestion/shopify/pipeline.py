@@ -1,0 +1,82 @@
+"""dlt plumbing shared by the Shopify sources.
+
+Column declarations, their dlt hints and the write settings every raw table
+uses.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Literal
+
+import dlt
+from dlt.common.schema.typing import TSchemaContract, TTableSchemaColumns
+from dlt.extract.resource import DltResource
+
+from analytics_ingestion.kit.schema import column
+from analytics_ingestion.kit.windowed import Table
+
+ColumnType = Literal["text", "timestamp", "date", "bool", "bigint", "decimal"]
+Row = dict[str, object]
+
+SCHEMA_CONTRACT: TSchemaContract = {
+    "tables": "evolve",
+    "columns": "evolve",
+    "data_type": "freeze",
+}
+
+
+@dataclass(frozen=True)
+class Column:
+    """A raw column. ``description`` documents its meaning for readers."""
+
+    name: str
+    data_type: ColumnType
+    nullable: bool = True
+    description: str = field(kw_only=True)
+
+
+def column_hints(columns: Sequence[Column]) -> TTableSchemaColumns:
+    """dlt column hints; decimals use the fixed raw precision on every target."""
+    return {c.name: column(c.name, c.data_type, nullable=c.nullable) for c in columns}
+
+
+# A table's nested tables: each one's path under it and its columns.
+Children = Mapping[tuple[str, ...], Sequence[Column]]
+
+
+def nested_tables(table: str, children: Children) -> dict[str, list[tuple[str, str]]]:
+    """``children`` as a manifest ``Table`` declares them: each nested
+    table's dlt name, such as ``products__variants``, and its columns."""
+    return {
+        "__".join((table, *path)): [(c.name, c.data_type) for c in columns]
+        for path, columns in children.items()
+    }
+
+
+def table_resource(
+    table: Table,
+    columns: Sequence[Column],
+    rows: Iterator[object],
+    nested: Children | None = None,
+) -> DltResource:
+    """``rows`` as ``table``, merged on its key if windowed, else replaced;
+    with none, the table is still created."""
+
+    def created() -> Iterator[object]:
+        yield from rows
+        yield dlt.mark.materialize_table_schema()
+
+    return dlt.resource(
+        created(),
+        name=table.name,
+        write_disposition="merge" if table.windowed else "replace",
+        primary_key=list(table.primary_key),
+        columns=column_hints(columns),
+        nested_hints={
+            path: {"columns": column_hints(declared)}
+            for path, declared in (nested or {}).items()
+        },
+        schema_contract=SCHEMA_CONTRACT,
+    )
