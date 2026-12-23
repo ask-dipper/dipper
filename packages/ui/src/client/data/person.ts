@@ -1,3 +1,4 @@
+import { listed } from "@dipper/core/browser";
 import type { Session } from "../api.ts";
 
 export const ROLE_NAMES: Readonly<Record<NonNullable<Session["role"]>, string>> = {
@@ -25,3 +26,20 @@ export const isDeveloper = (session: Pick<Session, "role">): boolean =>
 /** Whether the person may open the Data page: cube.list is for developers and admins. */
 export const canBrowseData = (session: Pick<Session, "role" | "admin">): boolean =>
   session.admin || isDeveloper(session);
+
+/** How many admins a sentence names before it counts the rest. */
+const NAMED = 3;
+
+/**
+ * Who can do what only an admin can, such as "An admin can turn it on: maya@acme.com or
+ * lee@acme.com." A long list names the first few and counts the others.
+ */
+export function adminsCan(what: string, admins: readonly string[]): string {
+  const can = `An admin can ${what}`;
+  if (admins.length === 0) {
+    return `${can}.`;
+  }
+  const rest = admins.length - NAMED;
+  const names = rest > 1 ? [...admins.slice(0, NAMED), `${String(rest)} others`] : admins;
+  return `${can}: ${listed(names, "or")}.`;
+}

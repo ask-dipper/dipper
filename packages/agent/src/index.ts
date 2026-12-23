@@ -108,6 +108,7 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     pinnedModel,
     thinking,
     onError,
+    onAlert: options.onAlert,
   });
   return startAgent({
     storage: await openStorage(config.dataDir),

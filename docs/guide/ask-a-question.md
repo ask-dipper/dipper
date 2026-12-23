@@ -74,7 +74,8 @@ team can repeat the analysis on fresh data.
   still be coming in, so ask for complete days if you want a number that won’t move.
 - **Dipper answered a different question.** Say what to change: “I meant orders
   placed, not orders shipped” or “Use calendar weeks starting Monday.”
-- **No Ask button?** Chat isn’t set up in your workspace. You can still
-  [open an app](use-an-app.md) and change its filters.
+- **Ask doesn’t open the chat?** Click it to see why: chat isn’t set up in your
+  workspace yet, or an admin turned it off. It also names who can help. You can
+  still [open an app](use-an-app.md) and change its filters.
 - **No action on a bar?** Use **Ask about this** for the whole chart and name the
   bar and date in your question.

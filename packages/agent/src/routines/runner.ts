@@ -1,9 +1,11 @@
 // Runs routine turns inside Pi Durable conversations (concept/routines.md).
 import {
+  CHAT_OFF,
   ifRefused,
   personKey,
   savedRoutineSkill,
   SKIPPED_AT,
+  type ChatOffReason,
   type Context,
   type Routine,
   type RoutineRunner,
@@ -11,6 +13,7 @@ import {
   type RoutineTurnResult,
   type RoutineWait,
   type Skill,
+  type RoutineHeld,
   type RoutineNotStarted,
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
@@ -50,6 +53,8 @@ export interface RoutineRunnerParts {
   readonly refresh: () => Promise<void>;
   /** The AI model the conversation's next turn runs on, or undefined when none can answer. */
   readonly nextModel: (conversation: Conversation) => Promise<ModelRef | undefined>;
+  /** Why chat is off, or undefined while it is on. */
+  readonly offReason: () => ChatOffReason | undefined;
   readonly beforeRun: (id: string) => Promise<void>;
   readonly recordUsage: (conversation: Conversation, owner: string) => void;
   readonly onError: (error: unknown) => void;
@@ -172,6 +177,15 @@ interface PreparedRun {
   readonly duplicate: boolean;
 }
 
+/** What a routine comes to while chat is off, or undefined while it is on. */
+function heldWhileOff(
+  { offReason }: RoutineRunnerParts,
+  conversation: string | null,
+): RoutineHeld | undefined {
+  const off = offReason();
+  return off === undefined ? undefined : { outcome: "held", conversation, error: CHAT_OFF[off] };
+}
+
 async function checkRunAvailability(
   parts: RoutineRunnerParts,
   routine: Routine,
@@ -181,7 +195,7 @@ async function checkRunAvailability(
     readonly conversation: Conversation;
     readonly skill: Skill | undefined;
   },
-): Promise<PreparedRun | RoutineNotStarted> {
+): Promise<PreparedRun | RoutineNotStarted | RoutineHeld> {
   const { as, conversation, skill } = target;
   const id = String(conversation.id);
   const ready = await checkConversationReady(
@@ -197,14 +211,17 @@ async function checkRunAvailability(
     return { as, conversation, skill, duplicate: true };
   }
   const model = await parts.nextModel(conversation);
+  const held = heldWhileOff(parts, id);
+  if (held !== undefined) {
+    return held;
+  }
+  const { requestId, at } = options;
+  const run = { routine, timezone: as.timezone, requestId, at };
   const reached = await reachedLimit(parts.spending, routine.owner, model);
   if (reached !== undefined) {
     const error = await whyStopped(parts.spending, routine.owner, reached);
     await writeUnrunNote(parts.store, conversation, {
-      routine,
-      timezone: as.timezone,
-      requestId: options.requestId,
-      at: options.at,
+      ...run,
       did: "skipped",
       stopped: "skipped",
       reason: error,
@@ -219,10 +236,7 @@ async function checkRunAvailability(
   if (model === undefined) {
     const error = new ModelNotReady().message;
     await writeUnrunNote(parts.store, conversation, {
-      routine,
-      timezone: as.timezone,
-      requestId: options.requestId,
-      at: options.at,
+      ...run,
       did: "could not run",
       stopped: "didn't run",
       reason: error,
@@ -236,7 +250,7 @@ async function prepareRun(
   parts: RoutineRunnerParts,
   routine: Routine,
   options: RoutineRunOptions,
-): Promise<PreparedRun | RoutineNotStarted> {
+): Promise<PreparedRun | RoutineNotStarted | RoutineHeld> {
   const as = await resolveOwnerContext(parts.runtime, routine.owner);
   if (as === undefined) {
     return {
@@ -250,6 +264,10 @@ async function prepareRun(
     };
   }
   await parts.refresh();
+  const held = heldWhileOff(parts, routine.conversation);
+  if (held !== undefined) {
+    return held;
+  }
   const conversation = await resolveTargetConversation(parts.store, routine);
   if (conversation === undefined) {
     return {

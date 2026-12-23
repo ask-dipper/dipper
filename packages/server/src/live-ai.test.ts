@@ -4,7 +4,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ModelNotReady, openAgent } from "@dipper/agent";
-import { fixtureRepo } from "@dipper/core";
+import { CHAT_OFF, fixtureRepo } from "@dipper/core";
 import { afterEach, expect, it } from "bun:test";
 import { call } from "../test/http-harness.ts";
 import { closeServers, startTestServer, testConfig } from "../test/server-harness.ts";
@@ -15,8 +15,8 @@ afterEach(closeServers);
 const AS = "?as=maya@acme.com";
 
 /** A provider on this machine that nothing answers at, with or without the need of a key. */
-const settings = (keyless: boolean) => `
-models: { primary: mine/large, fast: mine/large }
+const settings = (keyless: boolean, more = "") => `
+models: { primary: mine/large, fast: mine/large${more} }
 ai_providers:
   mine:
     api: openai-completions
@@ -48,11 +48,13 @@ it("turns chat on when an admin chooses a model, and off when it is taken away",
   const { agent, ask, write } = await start();
   let passes = 0;
   const pass = whileOn(agent, async () => Promise.resolve((passes += 1)));
-  expect(await ask("/api/chat")).toMatchObject({ reply: { result: { available: false } } });
+  const unset = { reply: { result: { available: false, reason: "not_set_up" } } };
+  expect(await ask("/api/chat")).toMatchObject(unset);
   expect(await ask("/api/chat/conversations")).toMatchObject({
     status: 503,
     reply: {
       error: {
+        code: "not_set_up",
         message:
           "Chat isn't set up. An admin can choose its AI model in Settings, under AI and API keys.",
       },
@@ -68,7 +70,40 @@ it("turns chat on when an admin chooses a model, and off when it is taken away",
   expect(await pass()).toBe(1);
 
   await write("");
-  expect(await ask("/api/chat")).toMatchObject({ reply: { result: { available: false } } });
+  expect(await ask("/api/chat")).toMatchObject(unset);
+});
+
+it("stops everything new while an admin has chat off, and keeps the conversations", async () => {
+  const { agent, ask, write } = await start();
+  let passes = 0;
+  const pass = whileOn(agent, async () => Promise.resolve((passes += 1)));
+  await write(settings(true));
+  await ask("/api/chat/conversations", {});
+  const before = await ask("/api/chat/conversations");
+  expect(before).toMatchObject({ status: 200, reply: { result: [{ id: "2" }] } });
+
+  await write(settings(true, ", enabled: false"));
+  expect(await ask("/api/chat")).toMatchObject({
+    reply: { result: { available: false, reason: "off" } },
+  });
+  const refused = {
+    status: 503,
+    reply: { error: { code: "not_set_up", message: CHAT_OFF.off } },
+  };
+  expect(await ask("/api/chat/conversations", {})).toMatchObject(refused);
+  expect(await ask("/api/chat/conversations/2/messages", { text: "Hello" })).toMatchObject(refused);
+  const answers = { questionsId: "q", answers: [] };
+  expect(await ask("/api/chat/conversations/2/answers", answers)).toMatchObject(refused);
+  // An answer under way finishes, so the person can still read it, and stop it.
+  expect(await ask("/api/chat/conversations/2")).toMatchObject({ status: 200 });
+  expect(await ask("/api/chat/conversations/2/read", {})).toMatchObject({ status: 200 });
+  expect(await ask("/api/chat/conversations/2/abort", {})).toMatchObject({ status: 200 });
+  expect(await portsOf(agent)()).toEqual({ aiCatalog: agent.aiCatalog });
+  expect(await pass()).toBe(0);
+
+  await write(settings(true));
+  expect(await ask("/api/chat/conversations")).toEqual(before);
+  expect(await pass()).toBe(1);
 });
 
 it("says what to do when the model's provider has no key", async () => {

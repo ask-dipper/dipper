@@ -85,6 +85,7 @@ const OTHERS: readonly AiProvider[] = [
 /** Chat is on, with a model from each of two providers, and no key for Jev. */
 export const AI_SETTINGS: AiSettings = {
   chat: "on",
+  enabled: true,
   regular: {
     model: "anthropic/claude-large",
     name: "Claude Large",
@@ -111,7 +112,7 @@ export const AI_SETTINGS: AiSettings = {
 /** A new workspace: nobody chose a model, and no provider has a key. */
 export const AI_NEW: AiSettings = {
   ...AI_SETTINGS,
-  chat: "off",
+  chat: "not_set_up",
   regular: { ...AI_SETTINGS.regular, isDefault: true, ready: false },
   fast: { ...AI_SETTINGS.fast, ready: false },
   providers: [{ ...ANTHROPIC, key: NONE }, { ...FIREWORKS, key: NONE }, ...OTHERS],
@@ -341,24 +342,36 @@ function withEntered(list: AiModelList, entered: readonly Choice[]): AiModelList
   return { ...list, models };
 }
 
-/** The settings after ai.models.set, which takes a regular model first while chat is off. */
+const thinkingAfter = (
+  now: AiSettings["thinking"],
+  { thinking, fastThinking }: AiModelsInput,
+): AiSettings["thinking"] => ({
+  regular: thinking ?? now.regular,
+  fast: fastThinking === undefined ? now.fast : fastThinking,
+});
+
+/** Where chat stands after a change, once it is set up. */
+const chatAfter = (enabled: boolean, { ready }: AiChosenModel): AiSettings["chat"] =>
+  enabled ? (ready ? "on" : "needs_key") : "off";
+
+/** The settings after ai.models.set, which takes a regular model first until chat is set up. */
 function withModels(settings: AiSettings, change: AiModelsInput): AiSettings {
-  const { regular, fast, routing = settings.routing.chosen, thinking, fastThinking } = change;
-  if (settings.chat === "off" && regular === undefined) {
+  const { regular, fast, routing = settings.routing.chosen, enabled = settings.enabled } = change;
+  if (settings.chat === "not_set_up" && regular === undefined) {
     throw new ApiError("Choose the regular model first, which turns chat on.", {
       code: "conflict",
     });
   }
   const answers = settings.fast.ready && settings.typesafe.source !== "none";
+  const next = regular ? chosen(regular) : settings.regular;
   return {
     ...settings,
-    ...(regular ? { chat: "on", regular: chosen(regular) } : {}),
+    enabled,
+    chat: chatAfter(enabled, next),
+    regular: next,
     ...(fast ? { fast: chosen(fast) } : {}),
     routing: { chosen: routing, on: routing && answers },
-    thinking: {
-      regular: thinking ?? settings.thinking.regular,
-      fast: fastThinking === undefined ? settings.thinking.fast : fastThinking,
-    },
+    thinking: thinkingAfter(settings.thinking, change),
   };
 }
 

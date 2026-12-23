@@ -59,5 +59,10 @@ export function fakeChatApi(calls: Partial<ChatApi> = {}): ChatApi {
 
 /** A workspace without chat set up, as one with no AI model is. */
 export const NO_CHAT: ChatApi = fakeChatApi({
-  status: async () => Promise.resolve({ available: false, images: false }),
+  status: async () => Promise.resolve({ available: false, reason: "not_set_up", images: false }),
+});
+
+/** A workspace where an admin turned chat off. */
+export const CHAT_TURNED_OFF: ChatApi = fakeChatApi({
+  status: async () => Promise.resolve({ available: false, reason: "off", images: false }),
 });

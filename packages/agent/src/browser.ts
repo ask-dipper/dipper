@@ -5,6 +5,7 @@ import {
   AccentSet,
   AnalysisResult,
   Answer as CoreAnswer,
+  ChatOffReason,
   CodeResult,
   CubePreviewResult,
   DraftPreview,
@@ -301,9 +302,11 @@ export const ApprovalMode = Type.Union([
 ]);
 export type ApprovalMode = Static<typeof ApprovalMode>;
 
-/** Whether the chat is set up, and whether its AI model reads images. */
+/** Whether chat is on, why it isn't, and whether its AI model reads images. */
 export const ChatStatus = Type.Object({
   available: Type.Boolean(),
+  /** Set while chat isn't available. */
+  reason: Type.Optional(ChatOffReason),
   images: Type.Boolean(),
   models: Type.Optional(
     Type.Array(Type.Object({ id: Type.String(), thinking: Type.Optional(ThinkingOptions) })),

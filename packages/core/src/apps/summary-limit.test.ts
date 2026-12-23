@@ -88,12 +88,13 @@ async function openedWith(
     ledger,
     show: async (email: string, mode: "saved" | "open" | "refresh") =>
       dynamicResult(context(email), TARGET, mode),
-    pass: async () => {
+    pass: async (writes = Infinity) => {
       const errors: unknown[] = [];
       const checked = await runDueSummaries({
         repoDir,
         weekStart: "monday",
-        contextOf: async (email) => Promise.resolve(context(email)),
+        contextOf: async (email) =>
+          Promise.resolve(ledger.runs().length < writes ? context(email) : undefined),
         report: (error) => errors.push(error),
       });
       expect(errors).toEqual([]);
@@ -169,4 +170,15 @@ it("reads no data for the owner's summaries in the background while they are at 
   const open = await openedWith({ people: {} }, due);
   expect(await open.pass()).toBe(1);
   expect(loads).toBeGreaterThan(before);
+});
+
+it("writes no more of an app's summaries once chat goes off", async () => {
+  const due = APP.replace(", refresh: { kind: manual }", "");
+  const two = `${due}  - { id: second, type: dynamic_summary, at: { x: 0, y: 16, w: 12, h: 8 }, prompt: Lead with costs., context: [orders] }\n`;
+  const { pass, ledger } = await openedWith({ people: {} }, two);
+  // As the server answers once chat is off, here from the first summary on.
+  expect(await pass(1)).toBe(1);
+  expect(ledger.runs()).toHaveLength(1);
+  expect(await pass()).toBe(2);
+  expect(ledger.runs()).toHaveLength(2);
 });

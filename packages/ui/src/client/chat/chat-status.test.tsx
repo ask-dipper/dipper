@@ -137,3 +137,23 @@ it("says when an answer ended, without having every page read again", async () =
   send({ type: "run_end" });
   expect(seen.result.current).toEqual({ ...before, answers: before.answers + 1 });
 });
+
+it("asks about chat again once the server refuses because it went off", async () => {
+  available = true;
+  render(<Shell />);
+  expect(await screen.findByRole("button", { name: "Ask" })).toBeTruthy();
+  await act(async () => Promise.resolve());
+  available = false;
+  spyOn(globalThis, "fetch").mockImplementationOnce(async () =>
+    Promise.resolve(
+      Response.json(
+        { ok: false, error: { code: "not_set_up", message: "An admin turned AI chat off." } },
+        { status: 503 },
+      ),
+    ),
+  );
+  const refused = await chatApi.abort("c1").catch((error: unknown) => error);
+  expect(refused).toMatchObject({ message: "An admin turned AI chat off." });
+  expect(await screen.findByText("No chat")).toBeTruthy();
+  expect(asked).toBe(2);
+});

@@ -48,14 +48,16 @@ it("leads a new workspace from a key to a chat that answers", async () => {
       return first.setAiModels?.(change) ?? Promise.reject(new Error("No sample."));
     },
   });
-  expect(await screen.findByText(/^Chat is off until Anthropic has a key\./u)).toBeTruthy();
+  expect(await screen.findByText(/^Chat isn’t set up yet\. Add Anthropic’s key/u)).toBeTruthy();
   await press("Add Anthropic key");
   await type("Anthropic key", KEY);
   await press("Save key");
-  expect(await screen.findByText(/^Chat is off\. Turn it on with Claude Large/u)).toBeTruthy();
+  expect(
+    await screen.findByText(/^Chat isn’t set up yet\. Turn it on with Claude Large/u),
+  ).toBeTruthy();
   await press("Turn on chat");
   await waitFor(() => {
-    expect(screen.queryByText(/^Chat is off/u)).toBeNull();
+    expect(screen.queryByText(/^Chat isn’t set up/u)).toBeNull();
   });
   expect(changes).toEqual([{ regular: { model: AI_NEW.regular.model } }]);
 });

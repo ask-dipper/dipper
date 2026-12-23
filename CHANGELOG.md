@@ -44,6 +44,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 - Admins can see, enter, replace and remove the key of each data connection, on the same settings page or in chat, whatever their role. Turning a source on still takes a developer. The new `source.key.list` lists the keys that are set and who set them, never a key. The key of a published pipe can now be replaced without a draft of it. Upgrade step: none.
 - Breaking: `usage.status` answers with more. It adds `perPersonUsd` and `yourLimitUsd`, and for admins `people` now lists everyone in `access.yaml`, including people who spent nothing, each with `limitUsd`, `ownLimit` and `listed`. A routine skipped at its owner's limit gives the reason `person_limit`. Upgrade step: update scripts that read `people` as only those who spent this month.
 - The guide's "Build and use a custom app" page now explains how to have Dipper test an app's controls, and points to **Ask** in the top bar instead of a header button that was removed. Upgrade step: none.
+- Admins can turn AI chat off for the whole workspace and on again, with a switch in **Settings → AI and API keys** or the new `enabled` field of `ai.models.set`. While it is off, nobody can ask, and routines and app summaries pause. Conversations, models, keys and limits are kept. `ai.settings.get` says whether chat is on, off, or not set up. Upgrade step: none.
+- While there is no chat, the **Ask** button stays in the top bar and says why: chat isn't set up yet, or an admin turned it off. It leads an admin to the settings and names the admins for everyone else. Upgrade step: none.
 
 ## 0.10.0
 

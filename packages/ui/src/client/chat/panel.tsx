@@ -23,7 +23,8 @@ import { LoadingLine } from "../states/skeleton.tsx";
 import { AnsweredQuestions } from "./answered.tsx";
 import type { ChatApi } from "./chat-api.ts";
 import { lastMessage } from "./chat-session.ts";
-import type { DraftPreview } from "@dipper/core/browser";
+import type { ChatOffReason, DraftPreview } from "@dipper/core/browser";
+import { WHY_NO_CHAT } from "../data/chat-off.ts";
 import type { CustomAppPreview } from "@dipper/agent/browser";
 import { CubePreviewCard } from "./cube-preview.tsx";
 import { CustomPreviewCard, CustomPreviewPane, CustomPreviewProvider } from "./custom-preview.tsx";
@@ -456,6 +457,7 @@ interface ComposerProps {
   readonly expanded: boolean;
   readonly hasPreview: boolean;
   readonly fresh: number;
+  readonly off: ChatOffReason | undefined;
   readonly now?: Date | undefined;
   /** Escape in the ask box with no menu open over it. */
   readonly onEscape: () => void;
@@ -504,6 +506,27 @@ function ComposerDock({
   );
 }
 
+/** The line under the ask box, which says why the box sends nothing while chat is off. */
+function ComposerNote({
+  starting,
+  off,
+}: Pick<ComposerProps, "off"> & { readonly starting: boolean }): ReactNode {
+  return (
+    <p
+      role="status"
+      className="mt-2 flex items-center justify-center gap-1.5 text-[12.5px] text-fg-3"
+    >
+      {off === undefined ? null : `${WHY_NO_CHAT[off]} It takes no new messages.`}
+      {off === undefined && starting ? "Sending your first message…" : null}
+      {off === undefined && !starting ? (
+        <>
+          <Kbd>{chatKeys()}</Kbd> opens and closes this panel
+        </>
+      ) : null}
+    </p>
+  );
+}
+
 function Composer({
   chat,
   activePlan,
@@ -514,6 +537,7 @@ function Composer({
   expanded,
   hasPreview,
   fresh,
+  off,
   now,
   onEscape,
   context,
@@ -544,7 +568,7 @@ function Composer({
         placeholder={placeholder}
         onSend={chat.send}
         onNew={chat.startNew}
-        blocked={starting === true || settingDisabled(chat)}
+        blocked={starting === true || off !== undefined || settingDisabled(chat)}
         said={said}
         about={about}
         // The panel is there to type in: opening, expanding, or docking it readies the box, and
@@ -555,15 +579,7 @@ function Composer({
         thinking={chat.thinking}
         {...(running ? { onStop: chat.stop } : {})}
       />
-      <p className="mt-2 flex items-center justify-center gap-1.5 text-[12.5px] text-fg-3">
-        {starting === true ? (
-          "Sending your first message…"
-        ) : (
-          <>
-            <Kbd>{chatKeys()}</Kbd> opens and closes this panel
-          </>
-        )}
-      </p>
+      <ComposerNote starting={starting === true} off={off} />
     </div>
   );
 }
@@ -573,6 +589,8 @@ interface ChatPanelProps {
   readonly copyId?: boolean;
   readonly api: CardApi;
   readonly chat: ChatController;
+  /** Why chat takes no new message, in a panel that was open as it went off. */
+  readonly off?: ChatOffReason | undefined;
   readonly onClose: () => void;
   /** A component or bar to put in the ask box, to ask about it. */
   readonly about?: About | undefined;
@@ -774,9 +792,13 @@ function ConversationColumn({
   rows,
   about,
   fresh,
+  off,
   now,
   onEscape,
-}: Pick<ChatPanelProps, "workbook" | "api" | "chat" | "about" | "starters" | "fresh" | "now"> & {
+}: Pick<
+  ChatPanelProps,
+  "workbook" | "api" | "chat" | "about" | "starters" | "fresh" | "off" | "now"
+> & {
   readonly expanded: boolean;
   readonly hasPreview: boolean;
   readonly empty: boolean;
@@ -811,6 +833,7 @@ function ConversationColumn({
         expanded={expanded}
         hasPreview={hasPreview}
         fresh={fresh ?? 0}
+        off={off}
         now={now}
         onEscape={onEscape}
       />
@@ -842,6 +865,7 @@ export function ChatPanel(props: ChatPanelProps): ReactNode {
     starters,
     onLeave,
     fresh = 0,
+    off,
     copyId = false,
     now,
     sandboxApi,
@@ -855,7 +879,7 @@ export function ChatPanel(props: ChatPanelProps): ReactNode {
   const { leave, onKeyDown } = useLeave(panel, expanded, onLeave);
   const conversationColumn = (
     <ConversationColumn
-      {...{ expanded, empty, workbook, chat, starters, queries, api, rows, about, fresh, now }}
+      {...{ expanded, empty, workbook, chat, starters, queries, api, rows, about, fresh, off, now }}
       hasPreview={preview.active !== undefined}
       onEscape={leave}
     />
