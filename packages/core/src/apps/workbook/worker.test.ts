@@ -155,6 +155,20 @@ test("a caller that stops waiting stops the worker, loading or running", async (
   expect(await workers.run(job())).toBeGreaterThan(0);
 });
 
+test("a caller that leaves while the spare loads leaves it for the next job", async () => {
+  const { url, loaded } = fakeWorker({ loadMs: 300 });
+  const workers = readyWorkers(url, LIMITS);
+  await workers.run(job());
+  await loaded();
+  const left = new AbortController();
+  const abandoned = rejectionOf(workers.run(job({}, left.signal)));
+  left.abort();
+  expect(await abandoned).toMatchObject({ code: "upstream" });
+  // Loaded without another job to ask for it.
+  const spare = await loaded();
+  expect(await workers.run(job())).toBe(spare);
+});
+
 test("a worker that can't start says so, and doesn't blame the formulas", async () => {
   const broken = codeUrl('throw new Error("No engine");');
   const never = codeUrl("setInterval(() => undefined, 1000);");
@@ -182,15 +196,26 @@ test("a spare that fails to start is dropped, and the next job starts its own", 
   expect(await workers.run(job())).toBeGreaterThan(0);
 });
 
-test.each([0, 500])(
-  "an idle worker lets the process end, %i ms after its last job",
-  (wait) => {
+test.each([
+  ["at once", ""],
+  ["500 ms later", "await new Promise((resolve) => setTimeout(resolve, 500));"],
+  [
+    "after someone left while it loaded",
+    `const left = new AbortController();
+    const abandoned = workers.run({ ...job, signal: left.signal });
+    left.abort();
+    await abandoned.catch(() => undefined);`,
+  ],
+])(
+  "an idle worker lets the process end, %s",
+  (_when, then) => {
     const { url } = fakeWorker({ loadMs: 100 });
     const script = `
     import { readyWorkers } from ${JSON.stringify(import.meta.resolve("./worker.ts"))};
     const workers = readyWorkers(new URL(${JSON.stringify(url.href)}));
-    await workers.run({ data: {}, parse: () => undefined, signal: undefined });
-    await new Promise((resolve) => setTimeout(resolve, ${String(wait)}));
+    const job = { data: {}, parse: () => undefined, signal: undefined };
+    await workers.run(job);
+    ${then}
     console.log("done");`;
     const { status, stdout, stderr } = spawnSync(
       "node",

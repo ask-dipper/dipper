@@ -74,24 +74,6 @@ function start(url: URL, startMs: number): Started {
   return { child, loaded: reply(child, startMs, NOT_STARTED) };
 }
 
-/** The spare once it has loaded, or nothing when it couldn't, and the job starts its own worker. */
-async function onceLoaded(
-  worker: Started,
-  signal: AbortSignal | undefined,
-): Promise<Started | undefined> {
-  worker.child.ref();
-  try {
-    await untilAborted(worker.loaded, signal);
-    return worker;
-  } catch (error) {
-    await worker.child.terminate();
-    if (signal?.aborted === true) {
-      throw error;
-    }
-    return undefined;
-  }
-}
-
 /** Runs one job in the worker, then stops it, so nothing of one workbook reaches the next. */
 async function serve<T>(
   { child, loaded }: Started,
@@ -114,14 +96,8 @@ export async function workbookWorker<T>(url: URL, job: Job<T>): Promise<T> {
   return serve(start(url, LIMITS.startMs), job, LIMITS.runMs);
 }
 
-/**
- * Runs each job in a worker of its own, and keeps one more loaded for the next job, since loading
- * takes most of the time. None is kept before the first job, or long after the last.
- */
-export function readyWorkers(
-  url: URL,
-  { startMs, runMs, idleMs }: Limits = LIMITS,
-): { readonly run: <T>(job: Job<T>) => Promise<T> } {
+/** At most one loaded worker that waits for a job, and stops once none has come for `idleMs`. */
+function spareWorker(url: URL, { startMs, idleMs }: Limits) {
   let spare: Started | undefined;
   let idle: NodeJS.Timeout | undefined;
 
@@ -132,39 +108,79 @@ export function readyWorkers(
     }
   }
 
-  function keepSpare(): void {
-    clearTimeout(idle);
-    idle = setTimeout(() => {
-      drop(spare);
-    }, idleMs).unref();
-    if (spare !== undefined) {
-      return;
+  /** Keeps a worker that no job was sent to, unless another took its place meanwhile. */
+  function putBack(worker: Started): void {
+    if (spare === undefined) {
+      spare = worker;
+      worker.child.unref();
+    } else {
+      void worker.child.terminate();
     }
-    const next = start(url, startMs);
-    spare = next;
-    // After its listeners are on, as adding one makes the process wait for the worker again.
-    next.child.unref();
-    const dropNext = () => {
-      drop(next);
-    };
-    next.child.once("exit", dropNext);
-    void next.loaded.catch(dropNext);
   }
 
   return {
-    run: async (job) => {
+    /** Starts one unless there is one, and counts its idle time from now. */
+    keep: (): void => {
+      clearTimeout(idle);
+      idle = setTimeout(() => {
+        drop(spare);
+      }, idleMs).unref();
+      if (spare !== undefined) {
+        return;
+      }
+      const next = start(url, startMs);
+      spare = next;
+      // After its listeners are on, as adding one makes the process wait for the worker again.
+      next.child.unref();
+      const dropNext = () => {
+        drop(next);
+      };
+      next.child.once("exit", dropNext);
+      void next.loaded.catch(dropNext);
+    },
+    /** The spare once it has loaded, or nothing when there is none or it couldn't. */
+    take: async (signal: AbortSignal | undefined): Promise<Started | undefined> => {
       const taken = spare;
+      if (taken === undefined) {
+        return undefined;
+      }
       spare = undefined;
-      const ready = taken === undefined ? undefined : await onceLoaded(taken, job.signal);
-      const worker = ready ?? start(url, startMs);
+      taken.child.ref();
+      try {
+        await untilAborted(taken.loaded, signal);
+        return taken;
+      } catch (error) {
+        if (signal?.aborted === true) {
+          putBack(taken);
+          throw error;
+        }
+        await taken.child.terminate();
+        return undefined;
+      }
+    },
+  };
+}
+
+/**
+ * Runs each job in a worker of its own, and keeps one more loaded for the next job, since loading
+ * takes most of the time. None is kept before the first job, or long after the last.
+ */
+export function readyWorkers(
+  url: URL,
+  limits: Limits = LIMITS,
+): { readonly run: <T>(job: Job<T>) => Promise<T> } {
+  const spare = spareWorker(url, limits);
+  return {
+    run: async (job) => {
       let long: NodeJS.Timeout | undefined;
       try {
-        return await serve(worker, job, runMs, () => {
-          long = setTimeout(keepSpare, SPARE_AFTER_MS);
+        const worker = (await spare.take(job.signal)) ?? start(url, limits.startMs);
+        return await serve(worker, job, limits.runMs, () => {
+          long = setTimeout(spare.keep, SPARE_AFTER_MS);
         });
       } finally {
         clearTimeout(long);
-        keepSpare();
+        spare.keep();
       }
     },
   };

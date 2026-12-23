@@ -73,16 +73,23 @@ test("a result with the time in it is worked out again each time", async () => {
   }
 });
 
-test("a date without a year is worked out again in a new year", async () => {
+test("a date without a year is worked out again once it is a new year in UTC", async () => {
   const book = plan(1, "A1", '=DATEVALUE("5-Jul")');
-  const first = await calculate(book, li);
-  setSystemTime(new Date(new Date().getFullYear() + 1, 0, 1));
-  expect(await calculate(book, li)).not.toBe(first);
+  setSystemTime(new Date("2030-12-31T23:59:00Z"));
+  const before = await calculate(book, li);
+  // Still 31 December here in New York.
+  setSystemTime(new Date("2031-01-01T00:01:00Z"));
+  const after = await calculate(book, li);
+  expect(after).not.toBe(before);
+  setSystemTime(new Date("2031-01-01T05:01:00Z"));
+  expect(await calculate(book, li)).toBe(after);
 });
 
-test("only a formula that uses the time or a random number changes by itself", () => {
+test("only a formula that names the time or a random number may change by itself", () => {
   const changing = ["=NOW()", "=1+Today()", "=RAND()", "=@randbetween(1,2)", "=MAP(A1,RANDARRAY)"];
-  const steady = ['="It is NOW()"', '="""TODAY()"&"RAND"', "='Now'!A1", "=unknown()", "=TODAY_1"];
+  // To the engine a quote inside brackets starts no text, so RAND is a call here.
+  changing.push('=IFERROR([a"b],RAND())&"x"');
+  const steady = ['="known"', "=unknown()", "=TODAY_1", "=A1"];
   const found = [...changing, ...steady].filter((f) => changesByItself(plan(1, "A1", f)));
   expect(found).toEqual(changing);
 });

@@ -66,10 +66,10 @@ const remembered = rememberedResults<Calculated>({ results: 64, size: 16 * 1024 
 /**
  * All that a result comes from. The book holds the warehouse and linked cells this person may see,
  * so nobody gets a result from cells they can't. The year is here because the engine reads a date
- * without one, such as "5-Jul", as this year's.
+ * without one, such as "5-Jul", as this year's, and takes the year from UTC.
  */
 function keyOf(book: Workbook): string {
-  const source = [new Date().getFullYear(), { ...book, revision: 1 }];
+  const source = [new Date().getUTCFullYear(), { ...book, revision: 1 }];
   return createHash("sha256").update(JSON.stringify(source)).digest("hex");
 }
 

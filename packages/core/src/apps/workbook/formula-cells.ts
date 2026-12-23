@@ -9,17 +9,15 @@ export function hasFormulas(book: Workbook): boolean {
 }
 
 /**
- * Whether a formula gives another result each time. The names count anywhere outside quotes, as
- * the engine also takes "NOW ()" and a function passed by its name.
+ * Whether a formula may give another result each time. The names count anywhere, as the engine also
+ * takes "NOW ()" and a function passed by its name. They count in quotes too: the engine has its own
+ * rules for what a quote starts, and a needless calculation is better than an old time.
  */
 export function changesByItself(book: Workbook): boolean {
   return book.sheets.some((sheet) =>
     Object.values(sheet.cells).some(
       ({ formula }) =>
-        formula !== undefined &&
-        /\b(?:NOW|TODAY|RAND|RANDBETWEEN|RANDARRAY)\b/i.test(
-          formula.replaceAll(/"(?:[^"]|"")*"|'(?:[^']|'')*'/g, " "),
-        ),
+        formula !== undefined && /\b(?:NOW|TODAY|RAND|RANDBETWEEN|RANDARRAY)\b/i.test(formula),
     ),
   );
 }
