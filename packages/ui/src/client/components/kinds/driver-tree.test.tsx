@@ -70,7 +70,8 @@ interface Read {
   /** The dataset, the input, and how it was read. */
   readonly name: string;
   readonly aborted: () => boolean;
-  readonly answer: (value: number) => Promise<void>;
+  /** Answers with one row, or for a split with a row for each slice, largest first. */
+  readonly answer: (value: number, slices?: readonly string[]) => Promise<void>;
   readonly fail: (error: Error) => Promise<void>;
 }
 
@@ -123,12 +124,12 @@ function show({ app = FILL, strict = false }: { app?: App; strict?: boolean } = 
       reads.push({
         name: readName(dataset, inputs, options),
         aborted: () => options?.signal?.aborted === true,
-        answer: async (value) => {
+        answer: async (value, slices = ["East", "West"]) => {
           await act(async () => {
             const rows =
               by === undefined
                 ? [{ [REV]: value }]
-                : ["East", "West"].map((name, index) => ({ [by]: name, [REV]: value - index }));
+                : slices.map((name, index) => ({ [by]: name, [REV]: value - index }));
             held.resolve(result(rows, by));
             await held.promise;
           });
@@ -183,8 +184,8 @@ function show({ app = FILL, strict = false }: { app?: App; strict?: boolean } = 
     dimensions,
     settleDimensions,
     /** The branch and split reads. A hover card may open by itself on a slow machine and read too. */
-    names: () => reads.map(({ name }) => name).filter((name) => !name.endsWith("sparkline")),
-    sparklines: () => reads.map(({ name }) => name).filter((name) => name.endsWith("sparkline")),
+    names: () => reads.map(({ name }) => name).filter((name) => !name.includes("sparkline")),
+    sparklines: () => reads.map(({ name }) => name).filter((name) => name.includes("sparkline")),
     /** The latest read of this name. */
     read: (name: string): Read => {
       const found = reads.findLast((read) => read.name === name);
@@ -349,6 +350,55 @@ describe.each([false, true])("reads with StrictMode %p", (strict) => {
     press(open);
     expect(has("Channel")).toBe(true);
     expect(page.dimensions).toHaveLength(3);
+  });
+});
+
+describe("a split's slices", () => {
+  it("show their own trends when the node is split another way", async () => {
+    const page = show();
+    // Total's card may open by itself too, so look only in the slice's own.
+    const openCard = (slice: string): string | undefined =>
+      [...document.querySelectorAll('[data-slot="hover-card-content"]')]
+        .map(({ textContent }) => textContent)
+        .find((text) => text.startsWith(slice));
+    const hover = async (slice: string, trend: string) => {
+      const card = button(new RegExp(`^${slice}`));
+      fireEvent.pointerEnter(card);
+      await waitFor(() => {
+        expect(openCard(slice)).toContain(trend);
+      });
+      fireEvent.pointerLeave(card);
+      await waitFor(() => {
+        expect(openCard(slice)).toBeUndefined();
+      });
+    };
+    const east = "total 2026 sparkline in East";
+    const answered = "Not enough buckets for a trend line.";
+    await splitBy("Total", "Region", page);
+    await page.read("total 2026 by orders.region").answer(60);
+    await hover("East", "Loading trend…");
+    await page.read(east).answer(1);
+    await hover("East", answered);
+    await splitBy("Total", "Channel", page);
+    await page.read("total 2026 by orders.channel").answer(70, ["Web", "Stores"]);
+    await hover("Web", "Loading trend…");
+    await page.read("total 2026 sparkline in Web").answer(2);
+    await hover("Web", answered);
+    await splitBy("Total", "Region", page);
+    await page.read("total 2026 by orders.region").answer(60);
+    await hover("East", answered);
+    expect(page.sparklines().filter((name) => name === east)).toHaveLength(1);
+  });
+
+  it("keep their own splits when a filter changes their order", async () => {
+    const page = show();
+    await splitBy("Total", "Region", page);
+    await page.read("total 2026 by orders.region").answer(60);
+    await splitBy("East", "Channel", page);
+    page.pickYear("2025");
+    await page.read("total 2025 by orders.region").answer(50, ["West", "East"]);
+    expect(screen.queryByRole("button", { name: "Clear split on West" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clear split on East" })).not.toBeNull();
   });
 });
 
