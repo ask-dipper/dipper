@@ -368,8 +368,8 @@ column names with the dbt source declarations
 and `scripts/contract.py`, which fails when `contract.json` differs from the
 packages' contract records
 ([ADR 0042](../../docs/adrs/0042-ship-a-contract-with-each-release.md)), and
-`scripts/contract_changes.py`, which fails when a name or type of the last
-release's contract is gone without a "Breaking:" entry in `CHANGELOG.md`.
+`scripts/contract_changes.py`, which fails when `contract.json` breaks users of the last
+release's without a "Breaking:" entry in `CHANGELOG.md`.
 It also runs `scripts/check_suppressions.py`, which requires a reason on every
 suppression and holds each file's count within `suppressions.json`, and
 `scripts/uncollected_tests.py`, which fails a tracked `test_*.py` or

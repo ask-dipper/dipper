@@ -15,6 +15,7 @@ from release import TAG_PREFIX
 
 SETTING = {"type": "String", "required": False}
 CONTRACT: dict[str, object] = {
+    "format": 1,
     "staging": {
         "by_source": {
             "orders": {
@@ -26,13 +27,24 @@ CONTRACT: dict[str, object] = {
         }
     },
     "schedule_tags": {"role": "example/role"},
-    "jobs": {"orders_drop": {"settings": {"source": SETTING}, "max_seconds": 5}},
+    "jobs": {
+        "orders_drop": {
+            "settings": {"drop": {"source": SETTING}},
+            "max_seconds": 5,
+        }
+    },
     "client_yaml": {
+        "version": 1,
         "lanes": {"orders": "hourly"},
         "settings": {"sources.orders": ["schedule", "lookback"]},
         "blocks": {"sources.orders": {"properties": {"schedule": {"minimum": 1}}}},
     },
-    "forms": {"orders.json": [{"name": "key", "label": "API key", "kind": "text"}]},
+    "forms": {
+        "orders.json": {
+            "hosts": [],
+            "fields": [{"name": "key", "label": "API key", "kind": "text"}],
+        }
+    },
 }
 
 
@@ -45,7 +57,7 @@ def changed(old: str, new: str) -> object:
 
 
 class BreaksTests(unittest.TestCase):
-    def test_a_name_that_is_gone_or_retyped_breaks(self) -> None:
+    def test_a_name_gone_retyped_or_newly_required_breaks(self) -> None:
         table = "staging.by_source.orders.stg_orders"
         cases = (
             (', {"name": "label", "type": "varchar"}', "", f"{table}.label is gone"),
@@ -68,12 +80,33 @@ class BreaksTests(unittest.TestCase):
             (
                 '"required": false',
                 '"required": true',
-                "jobs.orders_drop.settings.source is now required",
+                "jobs.orders_drop.settings.drop.source is now required",
             ),
             (
                 '["schedule", "lookback"]',
                 '{"schedule": 1, "lookback": 1}',
                 "client_yaml.settings.sources.orders is another type of value",
+            ),
+            ('"format": 1', '"format": 2', "format was 1, and is now 2"),
+            (
+                '"version": 1',
+                '"version": 2',
+                "client_yaml.version was 1, and is now 2",
+            ),
+            (
+                '"drop": {',
+                '"drop": {"why": {"required": true}, ',
+                "jobs.orders_drop.settings.drop.why is new and required",
+            ),
+            (
+                '"settings": {"drop"',
+                '"settings": {"check": {"why": {"required": true}}, "drop"',
+                "jobs.orders_drop.settings.check.why is new and required",
+            ),
+            (
+                '"fields": [',
+                '"fields": [{"name": "shop", "required": true}, ',
+                "forms.orders.json.fields.shop is new and required",
             ),
         )
         for old, new, problem in cases:
@@ -87,6 +120,15 @@ class BreaksTests(unittest.TestCase):
             ('"hourly"', '"daily"'),
             ('"API key"', '"The API key"'),
             ('{"minimum": 1}', "{}"),
+            ('"drop": {', '"drop": {"why": {"required": false}, '),
+            (
+                '"jobs": {',
+                '"jobs": {"new": {"settings": {"run": {"why": {"required": true}}}}, ',
+            ),
+            (
+                '"forms": {',
+                '"forms": {"new.json": {"fields": [{"name": "a", "required": true}]}, ',
+            ),
         )
         self.assertEqual(breaks(CONTRACT, copy.deepcopy(CONTRACT)), [])
         for old, new in cases:

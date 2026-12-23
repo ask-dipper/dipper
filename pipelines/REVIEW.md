@@ -75,8 +75,9 @@ Say so in the report when a change touches an area that no standard covers.
   `## Unreleased` that names the upgrade step, or says there is none. A change
   users would notice without a contract change, such as new load behavior,
   needs an entry too. A change of shape is breaking, and its entry starts
-  with "Breaking:": a removed, renamed or retyped contract entry, or an
-  optional setting made required. A changed tuning value, such as
+  with "Breaking:": a removed, renamed or retyped contract entry, an optional
+  setting made required, a new required one of an existing job or form, or
+  another `format` or `client_yaml.version`. A changed tuning value, such as
   `days_per_run`, is not
   ([ADR 0076](docs/adrs/0076-reserve-major-versions-for-shape-changes.md)).
   `scripts/contract_changes.py` asks for a "Breaking:" entry, but not whether it
@@ -112,7 +113,7 @@ A finding blocks the merge when the change:
 - lets personal or `restricted` data reach the docs site, logs, or any
   reader that the contract does not allow;
 - removes, renames or retypes a `contract.json` entry, a job name or a tag
-  Dipper reads, or makes an optional setting required, without a "Breaking:" `CHANGELOG.md` entry and its upgrade step;
+  Dipper reads, or requires a setting it didn't, without a "Breaking:" `CHANGELOG.md` entry and its upgrade step;
 - makes a source import an orchestrator, keep its own progress state, or hold
   client-specific code
   ([ADR 0058](docs/adrs/0058-sources-are-orchestrator-agnostic.md));

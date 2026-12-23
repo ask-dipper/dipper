@@ -38,7 +38,7 @@ local, CI, and deployment operations; `scripts/platform help` lists commands.
   links and instruction symlinks, and fails a `contract.json` change that leaves
   `CHANGELOG.md` untouched. `test_ci_docs.py` covers it.
 - `contract_changes.py` compares `contract.json` with the last release's, from
-  its tag, and fails a removed or retyped name without a "Breaking:" entry;
+  its tag, and fails a change that breaks its users without a "Breaking:" entry;
   `platform ci check` runs it. A tree of its own without that tag passes.
 - `check-python.sh` is the per-package Python gate run inside check images;
   it also fails an import its package does not declare.
