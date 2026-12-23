@@ -28,6 +28,8 @@ export {
 } from "./apps/answer.ts";
 export { boundOf, formatsOf, MAX_DOCUMENT_BLOCKS } from "@dipper/contracts";
 export { previewStructure } from "./apps/workbook/line-preview.ts";
+export { cardReads } from "./apps/components/reads.ts";
+export { ComponentBundleResult } from "./apps/components/schema.ts";
 export { CustomBundleResult, CustomCheckResult, CustomPackageView } from "./apps/custom/schema.ts";
 export {
   MAX_INTERACTION_FIELD,
@@ -80,6 +82,13 @@ export {
   allDriverExpandableIds,
   defaultDriverExpandedIds,
   driverNodeId,
+  type ComponentOption,
+  ComponentOptions,
+  custom,
+  type CustomComponent,
+  optionProblem,
+  type OptionValue,
+  optionValues,
   driverTree,
   driverTreeDatasets,
   type DriverImpactUnits,
@@ -216,7 +225,7 @@ export {
 } from "@dipper/contracts";
 export { summarySources } from "./apps/dynamic-sources.ts";
 export { blocksOf, placedComponents, withBlocks } from "./apps/tree.ts";
-export { missingSelection } from "./apps/filter-rule.ts";
+export { missingSelection, startValue } from "./apps/filter-rule.ts";
 export { operatorProtected, savedOperators } from "./apps/filter-sources.ts";
 export { parseInput } from "./apps/inputs.ts";
 export { inputsFromSearch, inputsToSearch } from "./apps/url.ts";

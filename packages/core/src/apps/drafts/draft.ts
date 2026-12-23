@@ -2,9 +2,9 @@
 // editing, publishing, listing, summarizing, and rewriting shared app drafts. Repo write locking
 // and post-publish self-healing (wasSent/unlessSent) are completely internal to this module.
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import Type from "typebox";
+import type { Document } from "yaml";
 import { Value } from "typebox/value";
 import { accessNames, hasRole } from "../../access/access.ts";
 import { readAccessFile } from "../../access/file.ts";
@@ -19,19 +19,25 @@ import {
   type Stored,
 } from "../../drafts/store.ts";
 import { CommandError } from "../../errors.ts";
-import { commitOrUndo } from "../../repo/change.ts";
+import { applyRepoChanges, type FileChange } from "../../repo/change.ts";
 import { repoText } from "../../repo/files.ts";
 import { withWriteLock } from "../../repo/lock.ts";
+import { customCards, replayCode, sameCode, usedCode, type CodeFiles } from "../components/code.ts";
+import { drawProblems } from "../components/draw.ts";
+import { codeHash, readCode } from "../components/files.ts";
+import { cardsWithoutCode, codeProblems, missingCode } from "../components/review.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
 import { withAuthor } from "../ops/callouts.ts";
 import { requireDashboard } from "../workbook.ts";
 import {
   driverTree,
   driverTreeDepth,
-  type AppOp,
+  AppOp,
   type App,
   type AppSummary,
+  type CustomComponent,
   type DraftInfo,
+  listed,
   shrunkTooFar,
 } from "@dipper/contracts";
 import { appCan, canEdit, canSee, mustEdit } from "../permissions.ts";
@@ -41,12 +47,14 @@ import { appCubeProblems } from "../validate.ts";
 import {
   appIn,
   changedComponents,
+  changedFolders,
   changesSentence,
   describeEntry,
   draftState,
   formatted,
   hashOf,
   publishMessage,
+  replay,
   replayWith,
   titlesIn,
   type DraftState,
@@ -78,6 +86,8 @@ export interface OpenedAppDraft {
   readonly app: App;
   /** The published file's text, or undefined for an app never published. */
   readonly text: string | undefined;
+  /** The published code of the app's custom components. */
+  readonly code: CodeFiles;
   readonly stored: StoredDraft;
 }
 
@@ -124,13 +134,14 @@ function written(version: number | undefined, id: string): number {
  * Whether a publish that committed left this draft behind: the published file is the one that
  * publish wrote, and the draft still holds exactly the changes it sent.
  */
-function wasSent(draft: DraftBody | undefined, text: string | undefined): boolean {
+function wasSent(draft: DraftBody | undefined, text: string | undefined, code: CodeFiles): boolean {
   const sent = draft?.sent;
   if (draft === undefined || sent === undefined || text === undefined) {
     return false;
   }
   return (
     sent.hash === hashOf(text) &&
+    (sent.code === undefined || sent.code === codeHash(code)) &&
     sent.entries.length === draft.entries.length &&
     draft.entries.every((entry) => sent.entries.includes(entry.id))
   );
@@ -144,8 +155,9 @@ async function unlessSent(
   id: string,
   stored: StoredDraft,
   text: string | undefined,
+  code: CodeFiles,
 ): Promise<StoredDraft> {
-  if (!wasSent(stored.draft, text)) {
+  if (!wasSent(stored.draft, text, code)) {
     return stored;
   }
   const version = written(await store.update(id, stored.version, null), id);
@@ -166,7 +178,13 @@ export async function publishedDraft(
   return withWriteLock(
     context.repoDir,
     async () =>
-      unlessSent(store, id, await store.get(id), await publishedText(context.repoDir, id)),
+      unlessSent(
+        store,
+        id,
+        await store.get(id),
+        await publishedText(context.repoDir, id),
+        await readCode(context.repoDir, id),
+      ),
     { signal: context.signal },
   );
 }
@@ -187,6 +205,7 @@ async function openedAs(
 ): Promise<OpenedAppDraft> {
   const stored = await draftsOf(context).get(id);
   const text = await publishedText(context.repoDir, id);
+  const code = await readCode(context.repoDir, id);
   let app: App | undefined;
   if (text === undefined) {
     app = newApp(stored.draft, context);
@@ -201,7 +220,8 @@ async function openedAs(
   return {
     app,
     text,
-    stored: held ? await unlessSent(draftsOf(context), id, stored, text) : stored,
+    code,
+    stored: held ? await unlessSent(draftsOf(context), id, stored, text, code) : stored,
   };
 }
 
@@ -217,7 +237,7 @@ export async function openAppDraft(
   { change }: { readonly change: boolean },
 ): Promise<OpenedAppDraft> {
   const opened = await openedAs(context, id, change, false);
-  if (!wasSent(opened.stored.draft, opened.text)) {
+  if (!wasSent(opened.stored.draft, opened.text, opened.code)) {
     return opened;
   }
   return withWriteLock(context.repoDir, async () => openedAs(context, id, change, true), {
@@ -234,13 +254,13 @@ function draftIn(opened: OpenedAppDraft): DraftBody {
 }
 
 function stateOf(context: Context, opened: OpenedAppDraft, draft: DraftBody): DraftState {
-  const state = draftState(draft, opened.text, context.weekStart);
+  const state = draftState(draft, opened.text, context.weekStart, opened.code);
   if (state.app === undefined) {
     return state;
   }
   const own = folderProblems(draft.app, state.app);
   const small = shrunkTooFar(state.published?.layout ?? [], state.app.layout);
-  const more = [...own, ...small];
+  const more = [...own, ...small, ...codeProblems(state.app, state.files)];
   return more.length === 0 ? state : { ...state, problems: [...state.problems, ...more] };
 }
 
@@ -251,7 +271,8 @@ function changesOf(draft: DraftBody, state: DraftState): DraftChange[] {
     by: entry.by,
     at: entry.at,
     summary: describeEntry(entry, titleOf),
-    ...(entry.kind === "op" ? { op: entry.op } : { commit: entry.commit }),
+    ...(entry.kind === "restore" ? { commit: entry.commit } : {}),
+    ...(entry.kind === "op" && Value.Check(AppOp, entry.op) ? { op: entry.op } : {}),
   }));
 }
 
@@ -276,12 +297,45 @@ function driverTreesOf(app: App | undefined): DraftView["driverTrees"] {
   return trees.length > 0 ? trees : undefined;
 }
 
+/** The components the draft changed, with those whose code it changed. */
+function changedIn(draft: DraftBody, state: DraftState, code: CodeFiles): string[] {
+  const changed = new Set(changedComponents(state.published, state.app, placedBy(draft)));
+  const folders = changedFolders(code, state.files);
+  for (const { card, folder } of state.app === undefined ? [] : customCards(state.app)) {
+    if (folders.has(folder)) {
+      changed.add(card.id);
+    }
+  }
+  return [...changed];
+}
+
+/** The custom components a publish draws first: the changed ones, or all when their data may be. */
+function toDraw(draft: DraftBody, state: DraftState, app: App, code: CodeFiles): Set<string> {
+  const { published } = state;
+  const sameData =
+    Value.Equal(published?.datasets ?? {}, app.datasets ?? {}) &&
+    Value.Equal(published?.inputs ?? {}, app.inputs ?? {});
+  return new Set(
+    sameData ? changedIn(draft, state, code) : customCards(app).map(({ card }) => card.id),
+  );
+}
+
+/** Each file a publish would add, change, or remove. */
+function codeChanges(from: CodeFiles, to: CodeFiles): NonNullable<DraftView["code"]> {
+  const paths = [...new Set([...Object.keys(from), ...Object.keys(to)])].toSorted();
+  return paths
+    .filter((path) => from[path] !== to[path])
+    .map((path) => ({ path, before: from[path] ?? null, after: to[path] ?? null }));
+}
+
 /** The app's draft as Review shows it, for the person. */
 export async function readDraftView(context: Context, id: string): Promise<DraftView> {
   const opened = await openAppDraft(context, id, { change: false });
   const draft = draftIn(opened);
   const state = stateOf(context, opened, draft);
   const driverTrees = driverTreesOf(state.app);
+  const code =
+    state.app === undefined ? [] : codeChanges(opened.code, usedCode(state.app, state.files));
   return {
     id: draft.app,
     version: opened.stored.version,
@@ -292,7 +346,8 @@ export async function readDraftView(context: Context, id: string): Promise<Draft
     createdBy: draft.createdBy,
     updatedAt: draft.updatedAt,
     changes: changesOf(draft, state),
-    changed: changedComponents(state.published, state.app, placedBy(draft)),
+    changed: changedIn(draft, state, opened.code),
+    ...(code.length === 0 ? {} : { code }),
     drift: state.drift,
     problems: [...state.problems],
     ...(driverTrees === undefined ? {} : { driverTrees }),
@@ -301,21 +356,36 @@ export async function readDraftView(context: Context, id: string): Promise<Draft
 
 /** The app to read: its draft when `draft` is true, and otherwise the published app. */
 export async function appToRead(context: Context, id: string, draft = false): Promise<App> {
-  if (!draft) {
-    return openApp(context, id);
-  }
+  return draft ? (await draftToRead(context, id)).app : openApp(context, id);
+}
+
+/** An app with the code of its custom components, from its draft or as published. */
+export async function appWithCode(
+  context: Context,
+  id: string,
+  draft = false,
+): Promise<{ readonly app: App; readonly files: CodeFiles }> {
+  return draft
+    ? draftToRead(context, id)
+    : { app: await openApp(context, id), files: await readCode(context.repoDir, id) };
+}
+
+async function draftToRead(
+  context: Context,
+  id: string,
+): Promise<{ readonly app: App; readonly files: CodeFiles }> {
   if (!hasRole(context.person, "editor")) {
     throw new CommandError("forbidden", "Only editors can read an app's draft.");
   }
   const opened = await openAppDraft(context, id, { change: false });
-  const { app, problems } = stateOf(context, opened, draftIn(opened));
+  const { app, files, problems } = stateOf(context, opened, draftIn(opened));
   if (app === undefined) {
     throw new CommandError(
       "invalid_input",
       `The draft of ${opened.app.title} can't be drawn yet: ${problems.join(" ")}`,
     );
   }
-  return app;
+  return { app, files };
 }
 
 /** Starts a new never-published app draft under the repo's write lock. */
@@ -323,6 +393,7 @@ export async function createAppDraft(
   context: Context,
   id: string,
   text: string | (() => Promise<string>),
+  changes: () => Promise<DraftEntry[]> = async () => Promise.resolve([]),
 ): Promise<void> {
   const store = draftsOf(context);
   const now = context.now().toISOString();
@@ -337,7 +408,7 @@ export async function createAppDraft(
       const body: DraftBody = {
         app: id,
         base: { text: content, hash: null },
-        entries: [],
+        entries: await changes(),
         createdAt: now,
         createdBy: context.person.email,
         updatedAt: now,
@@ -429,6 +500,24 @@ export function entriesOf(context: Context, ops: readonly AppOp[]): DraftEntry[]
   }));
 }
 
+/** Throws when a card's code isn't there after the changes. */
+function requireCode(
+  context: Context,
+  doc: Document,
+  code: CodeFiles,
+  entries: readonly DraftEntry[],
+): void {
+  const files = replayCode(code, entries);
+  const app = appIn(doc, context.weekStart);
+  const missing = app === undefined ? [] : missingCode(app, files);
+  if (missing.length > 0) {
+    throw new CommandError(
+      "invalid_input",
+      `${missing.join(" ")} Write it with component.code first.`,
+    );
+  }
+}
+
 /**
  * The draft with more changes, which must each apply after the ones before. Throws, keeping none
  * of them, when one doesn't.
@@ -437,13 +526,65 @@ export function withEntries(
   context: Context,
   draft: DraftBody,
   entries: readonly DraftEntry[],
+  code: CodeFiles,
 ): DraftBody {
-  replayWith(draft.base.text, draft.entries, entries, context.weekStart);
+  const doc = replayWith(draft.base.text, draft.entries, entries, context.weekStart);
+  requireCode(context, doc, code, [...draft.entries, ...entries]);
   return {
     ...draft,
     entries: [...draft.entries, ...entries],
     updatedAt: context.now().toISOString(),
   };
+}
+
+/** The draft without one of its changes. Throws when a later one depends on it. */
+export function withoutEntry(
+  context: Context,
+  draft: DraftBody,
+  undone: string,
+  code: CodeFiles,
+): DraftBody {
+  const change = draft.entries.find(({ id }) => id === undone);
+  if (change === undefined) {
+    throw new CommandError("not_found", `The draft has no change ${undone}.`);
+  }
+  const entries = draft.entries.filter((entry) => entry !== change);
+  const missing = missingWithout(context, draft, entries, code);
+  if (missing.length > 0) {
+    throw new CommandError("invalid_input", neededBy(change, missing));
+  }
+  return { ...draft, entries, updatedAt: context.now().toISOString() };
+}
+
+/** Why a change can't be undone while these cards would lose their code. */
+function neededBy(change: DraftEntry, cards: readonly CustomComponent[]): string {
+  const names = listed(cards.map(({ id, title }) => title ?? id));
+  const [are, those] = cards.length === 1 ? ["is", "that card"] : ["are", "those cards"];
+  return change.kind === "op" && change.op.op !== "component.code"
+    ? `Undoing that would break a later change, which removed the code of ${names}. Undo the later change first.`
+    : `${names} ${are} drawn by this code. Delete ${those} first, or discard the draft.`;
+}
+
+/** The cards left without code after these changes. Throws when one of the changes doesn't apply. */
+function missingWithout(
+  context: Context,
+  draft: DraftBody,
+  entries: readonly DraftEntry[],
+  code: CodeFiles,
+): CustomComponent[] {
+  try {
+    const app = appIn(replay(draft.base.text, entries, context.weekStart), context.weekStart);
+    const files = replayCode(code, entries);
+    return app === undefined ? [] : cardsWithoutCode(app, files);
+  } catch (error) {
+    if (error instanceof CommandError) {
+      throw new CommandError(
+        "invalid_input",
+        `Undoing that would break a later change: ${error.message} Undo the later change first.`,
+      );
+    }
+    throw error;
+  }
 }
 
 async function cubeProblems(context: Context, app: App): Promise<string[]> {
@@ -452,20 +593,20 @@ async function cubeProblems(context: Context, app: App): Promise<string[]> {
   return appCubeProblems(app, { repoDir, cube, weekStart, ...accessNames(access) });
 }
 
-async function writePublished(
-  context: Context,
-  file: string,
+/** What a publish writes: the app file, and the code its components use. */
+function publishChanges(
+  id: string,
   text: string,
-  before: string | undefined,
-  message: string,
-  gitRoot: boolean,
-): Promise<void> {
-  const path = join(context.repoDir, file);
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, text);
-  if (gitRoot) {
-    await commitOrUndo(context, file, message, before);
-  }
+  files: CodeFiles,
+  before: Pick<OpenedAppDraft, "text" | "code">,
+): FileChange[] {
+  const own = text === before.text ? [] : [{ file: appFile(id), text, before: before.text }];
+  const code = codeChanges(before.code, files).map((change) => ({
+    file: join("apps", id, change.path),
+    text: change.after ?? undefined,
+    before: change.before ?? undefined,
+  }));
+  return [...own, ...code];
 }
 
 async function releaseDraft(
@@ -491,6 +632,38 @@ function publishConflict(id: string): CommandError {
   );
 }
 
+const unpublishable = (problems: readonly string[]): CommandError =>
+  new CommandError("invalid_input", `The draft can't be published: ${problems.join(" ")}`);
+
+/** Refuses a draft that holds only code no card uses, since a publish would save none of it. */
+function requireUse(draft: DraftBody, all: CodeFiles, used: CodeFiles, before: CodeFiles): void {
+  const coded = draft.entries.flatMap((entry) =>
+    entry.kind === "op" && entry.op.op === "component.code" ? [entry.op.name] : [],
+  );
+  const unused = [...changedFolders(used, all)].filter((folder) => coded.includes(folder));
+  if (unused.length > 0 && coded.length === draft.entries.length && sameCode(used, before)) {
+    throw new CommandError(
+      "invalid_input",
+      `No card uses the code of ${listed(unused)}. Add a card that draws it, or discard the draft.`,
+    );
+  }
+}
+
+/** The app a publish of the draft writes, once Cube has all it reads. Throws what stops it. */
+async function checkedState(context: Context, checked: OpenedAppDraft, draft: DraftBody) {
+  const state = stateOf(context, checked, draft);
+  const doc = state.doc.clone();
+  const app = state.app === undefined ? undefined : finishSketch(doc, state.app);
+  const problems =
+    app === undefined || state.problems.length > 0
+      ? state.problems
+      : await cubeProblems(context, app);
+  if (app === undefined || problems.length > 0) {
+    throw unpublishable(problems);
+  }
+  return { state, app, text: doc.toString(), files: usedCode(app, state.files) };
+}
+
 /**
  * Checks the draft against Cube before taking the repo lock. Under the lock, checks the same
  * draft version and published text still stand before noting, writing, and clearing the draft.
@@ -508,17 +681,15 @@ export async function publishAppDraft(
     });
   }
   const draft = draftIn(checked);
-  const state = stateOf(context, checked, draft);
-  const doc = state.doc.clone();
-  const app = state.app === undefined ? undefined : finishSketch(doc, state.app);
-  const problems =
-    app === undefined || state.problems.length > 0
-      ? state.problems
-      : await cubeProblems(context, app);
-  if (app === undefined || problems.length > 0) {
-    throw new CommandError("invalid_input", `The draft can't be published: ${problems.join(" ")}`);
+  const { state, app, text, files } = await checkedState(context, checked, draft);
+  requireUse(draft, state.files, files, checked.code);
+  const undrawn = await drawProblems(context, app, files, {
+    draft: true,
+    only: toDraw(draft, state, app, checked.code),
+  });
+  if (undrawn.length > 0) {
+    throw unpublishable(undrawn);
   }
-  const text = doc.toString();
   const message = publishMessage(
     app.title,
     draft.entries,
@@ -529,14 +700,23 @@ export async function publishAppDraft(
     context.repoDir,
     async ({ gitRoot }) => {
       const opened = await openedAs(context, id, true, true);
-      if (!isVersion(opened.stored, checked.stored.version) || opened.text !== checked.text) {
+      if (
+        !isVersion(opened.stored, checked.stored.version) ||
+        opened.text !== checked.text ||
+        !sameCode(opened.code, checked.code)
+      ) {
         throw publishConflict(id);
       }
       const store = draftsOf(context);
-      const sent = { hash: hashOf(text), entries: draft.entries.map((entry) => entry.id) };
+      const changes = publishChanges(id, text, files, opened);
+      const sent = {
+        hash: hashOf(text),
+        entries: draft.entries.map((entry) => entry.id),
+        ...(sameCode(files, opened.code) ? {} : { code: codeHash(files) }),
+      };
       const marked = written(await store.update(id, opened.stored.version, { ...draft, sent }), id);
-      if (text !== opened.text) {
-        await writePublished(context, appFile(id), text, opened.text, message, gitRoot);
+      if (changes.length > 0) {
+        await applyRepoChanges(context, changes, message, gitRoot, false);
       }
       const warning = await releaseDraft(store, id, marked);
       return warning === undefined ? { app, message } : { app, message, warning };
@@ -629,18 +809,18 @@ export async function withDrafts(
     return [...summaries];
   }
   const drafts = new Map((await context.drafts.list()).map((draft) => [draft.app, draft]));
-  const listed = summaries.map((summary) => {
+  const withInfo = summaries.map((summary) => {
     const draft = drafts.get(summary.id);
     const editor = summary.can.edit || summary.can.restore;
     return draft === undefined || !editor ? summary : { ...summary, draft: infoOf(draft) };
   });
   if (archived) {
-    return listed;
+    return withInfo;
   }
   const ids = new Set(summaries.map(({ id }) => id));
   const unlisted = [...drafts.values()].filter((draft) => !ids.has(draft.app));
   return [
-    ...listed,
+    ...withInfo,
     ...unlisted.flatMap((draft) => (draft.base.hash === null ? newSummary(context, draft) : [])),
   ];
 }

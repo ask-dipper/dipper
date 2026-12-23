@@ -54,9 +54,9 @@ const CRM_REVIEW: CustomReview = {
       detail: "Entry src/App.tsx present within size limits.",
     },
     {
-      name: "Catalog & sandbox safety",
+      name: "Packages & sandbox safety",
       status: "pass",
-      detail: "All imports are in the curated catalog.",
+      detail: "All imports are packages Dipper supplies.",
     },
   ],
   tables: [

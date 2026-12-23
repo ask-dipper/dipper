@@ -88,7 +88,11 @@ export function reapplyOp(
 type EntryOp = Extract<AppOp, { op: `dataset.${string}` | `input.${string}` }>;
 type LayoutOp = Exclude<
   AppOp,
-  EntryOp | DocumentOp | { op: `callout.${string}` } | { op: `driver_tree.node.${string}` }
+  | EntryOp
+  | DocumentOp
+  | { op: "component.code" }
+  | { op: `callout.${string}` }
+  | { op: `driver_tree.node.${string}` }
 >;
 
 function isEntryOp(op: AppOp): op is EntryOp {
@@ -104,7 +108,8 @@ function edit(doc: Document, op: AppOp): void {
     editDriverTree(doc, op, componentNode, setFields);
   } else if (isEntryOp(op)) {
     editEntry(doc, op);
-  } else {
+  } else if (op.op !== "component.code") {
+    // A component's code is in its own files (components/code.ts), not in app.yaml.
     editLayout(doc, op);
   }
 }

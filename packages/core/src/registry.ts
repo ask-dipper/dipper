@@ -1,3 +1,4 @@
+import { appComponentBundle, appComponentGet } from "./commands/app-component.ts";
 import type { Command, Context, Envelope, Failure, Surface } from "./command.ts";
 import { accessGet } from "./commands/access.ts";
 import { accessList } from "./commands/access-groups.ts";
@@ -267,6 +268,8 @@ export const commands: readonly Command[] = [
   appCustomCheck,
   appCustomInteract,
   appCustomBundle,
+  appComponentGet,
+  appComponentBundle,
   appCustomDataset,
   appCustomQuery,
   appPythonRun,

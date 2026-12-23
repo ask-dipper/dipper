@@ -14,7 +14,7 @@
 ## App drafts
 
 - **One shared draft per app.** Every editor who can edit the app works in the same draft and sees each other's changes live, whether they come from the page, the chat, or external MCP. Two people can't conflict with each other.
-- **One file per draft.** A draft holds changes to one app. Terms, events, and skills publish on their own, right away, as their pages say. A chat that changes two apps opens two drafts.
+- **One app per draft.** A draft holds changes to one app, with the code of its [custom components](custom-components.md#editing-and-publishing). Terms, events, and skills publish on their own, right away, as their pages say. A chat that changes two apps opens two drafts.
 - **Only editors see drafts.** Viewers see the published app until a publish. A never-published app is visible only to the people its [access](access.md#what-groups-and-scopes-control) allows, which at first is its owner and admins. To anyone else, `app.get` answers for such an app as for one that doesn't exist, so a draft's existence isn't revealed. An editor who may edit it is told it is a draft and pointed to its draft.
 - **Review** lists each change since the last publish with who made it and when, and shows the page with changed components highlighted. A move or resize marks only the component it names, not the ones that shifted to make room. A changed component is marked by a ring on its card and nothing is added inside it, so the card lays out as it will once published. An editor can undo a single change before publishing.
 - **Publish** sends the whole draft. A draft that fails validation can't be published; Review shows the errors, and the agent offers to fix them.
