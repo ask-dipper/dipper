@@ -27,9 +27,11 @@ const Waited = Type.Object({
 
 interface Options extends Pick<TestAgentOptions, "responses" | "tokensPerSecond" | "judge"> {
   readonly web?: WebReader;
+  /** Holds a pin back until it resolves. */
+  readonly pinning?: () => Promise<void>;
 }
 
-async function open({ web, ...options }: Options) {
+async function open({ web, pinning, ...options }: Options) {
   const stores = memoryStores((error) => {
     throw error;
   });
@@ -38,7 +40,16 @@ async function open({ web, ...options }: Options) {
     repoDir: config.repoDir,
     apiUrl: config.cube.apiUrl,
     routines: stores.routines,
-    captureContext: async (email) => contextFor(config, email, { name: "chat" }, { stores, web }),
+    captureContext: async (email) => ({
+      ...(await contextFor(config, email, { name: "chat" }, { stores, web })),
+      pins: {
+        ...stores.pins,
+        pin: async (...pin) => {
+          await pinning?.();
+          await stores.pins.pin(...pin);
+        },
+      },
+    }),
   });
   onTestFinished(async () => agent.close());
   const as = async (email: string): Promise<Context> =>
@@ -259,4 +270,41 @@ it("allows what a routine asked for, and always, from the command line", async (
   expect((await stores.routines.get(routine.id))?.grants).toMatchObject([
     { command: "web.read", target: url },
   ]);
+});
+
+it("goes on waiting while what the person allowed runs", async () => {
+  const started = Promise.withResolvers<undefined>();
+  const saving = Promise.withResolvers<undefined>();
+  const { run, context, stores } = await open({
+    pinning: async () => {
+      started.resolve(undefined);
+      await saving.promise;
+    },
+    responses: [
+      fauxAssistantMessage(
+        fauxToolCall("run_command", { command: "command.describe", input: { name: "pin.add" } }),
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage(
+        fauxToolCall("run_command", { command: "pin.add", input: { app: "weekly-sales" } }),
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage("Pinned it."),
+    ],
+  });
+  const { id: conversation } = await run("conversation.create", {}, Started);
+  await run("conversation.send", { conversation, text: "Pin Weekly sales" }, Sent);
+  const { questions, cursor } = await run("conversation.wait", { conversation }, Waited);
+  const answers = [{ question: 0, picked: ["Allow"] }];
+  const answer = { conversation, questionsId: questions[0]?.id ?? "", answers };
+  const answered = runCommand("conversation.answer", answer, context);
+  await started.promise;
+  // As for someone whose connection dropped while it ran, or who waits elsewhere.
+  const during = await run("conversation.wait", { conversation, seconds: 1 }, Waited);
+  expect(during.working).toBe(true);
+  const waiting = run("conversation.wait", { conversation, after: cursor }, Waited);
+  saving.resolve(undefined);
+  expect(said((await waiting).messages)).toEqual(["Pinned it."]);
+  expect(await answered).toMatchObject({ ok: true });
+  expect(await stores.pins.list(MAYA)).toMatchObject([{ id: "weekly-sales" }]);
 });

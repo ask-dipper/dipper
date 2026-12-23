@@ -796,7 +796,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     abort: async (email, id) => (await own(email, id)).abort(context),
     withdraw: async (email, id, requestId) => withdrawMessage(store, email, id, requestId),
     idle: async (email, id) => (await own(email, id)).waitForIdle(context),
-    settled: async (email, id, limit) => settledWithin(await own(email, id), limit),
+    settled: async (email, id, limit) => settledWithin(store.harness, await own(email, id), limit),
     watch: async (email, id, listener) =>
       watchConversation(runtime, await own(email, id), listener),
     usage: async (email, id) => usageOf(store.harness, (await own(email, id)).id),
