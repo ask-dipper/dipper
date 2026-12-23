@@ -1,8 +1,10 @@
 # Checks that Dipper can use Pipelines' contract as both are on main: its parser reads the file, and
-# the file has the jobs, tags and other names Dipper uses. No release of either product waits for
-# this. A client runs the contract of the Pipelines version it pins, so main can't break it. When
-# this fails, fix Dipper's reader or the contract before the next Pipelines release.
-# check.yml tests Dipper on released contracts, and pipelines.yml compares this one with the last.
+# the file has the jobs, tags and other names Dipper uses. It then checks each Pipelines release
+# newer than NEWEST_CHECKED (packages/core/src/test/released-contracts.ts). No release of either
+# product waits for this. A client runs the contract of the Pipelines version it pins, so main can't
+# break it. When this fails, fix Dipper's reader or the contract before the next Pipelines release.
+# check.yml tests Dipper on the releases up to NEWEST_CHECKED, and pipelines.yml compares this
+# contract with the last release's.
 name: contract
 
 on:
@@ -13,6 +15,7 @@ on:
       - pipelines/contract.json
       - .github/workflows/contract.yml
       - packages/core/src/test/contract.ts
+      - packages/core/src/test/released-contracts.ts
       - packages/core/src/dagster/checks.ts
       - packages/core/src/dagster/jobs.ts
       - packages/core/src/dagster/schedules.ts
@@ -26,6 +29,7 @@ on:
       - packages/core/src/sources/library.ts
       - packages/core/src/sources/schemas.ts
       - packages/core/src/sources/sheet-tabs.ts
+      - packages/core/src/toolkit/releases.ts
   workflow_dispatch:
 
 concurrency:
@@ -42,7 +46,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
+      - run: git fetch --quiet --no-tags --depth=1 origin 'refs/tags/pipelines-v*:refs/tags/pipelines-v*'
       - uses: ./.github/actions/setup-node-pnpm
       - run: node packages/core/src/test/contract.ts pipelines/contract.json
+      - if: "!cancelled()"
+        run: node packages/core/src/test/released-contracts.ts

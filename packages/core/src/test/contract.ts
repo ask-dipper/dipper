@@ -1,7 +1,7 @@
 // Whether Dipper can use a Pipelines contract.json: its parser reads every part, and the jobs,
 // tags, roles and report labels Dipper names in its own code are the ones the file publishes. contract.yml runs this, with
-// the file's path, on the contract Pipelines has in this repo now. contract.test.ts covers the
-// released ones Dipper supports.
+// the file's path, on the contract Pipelines has in this repo now. released-contracts.ts has the
+// released ones.
 import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import Type, { type Static } from "typebox";
@@ -17,6 +17,7 @@ import { checkDataset, PIPE_CHECK_JOB } from "../pipes/checks.ts";
 import { pipeLoad } from "../pipes/turn-on.ts";
 import { canMoveLake, readLibrary, type SourceSetup, trimWarnings } from "../sources/library.ts";
 import { sheetTabs } from "../sources/sheet-tabs.ts";
+import { byVersion } from "../toolkit/releases.ts";
 
 /** A job's settings, by the step that takes them. */
 const Settings = Type.Record(
@@ -61,6 +62,12 @@ type Published = Static<typeof Published>;
 /** Every job Dipper names. */
 const NAMED = [DBT_BUILD_JOB, ...Object.keys(NON_LOAD_JOBS)];
 
+/**
+ * The first toolkit with each job that OLDEST_TOOLKIT lacks. The command that starts one must say
+ * to upgrade where Dagster doesn't have it.
+ */
+const JOBS_SINCE: Readonly<Record<string, string>> = {};
+
 /** The settings Dipper gives each job it starts. */
 const STARTS: readonly (readonly [string, readonly string[]])[] = [
   [DBT_BUILD_JOB, []],
@@ -73,7 +80,7 @@ const STARTS: readonly (readonly [string, readonly string[]])[] = [
   ...Object.values(DROPS).map(({ job, setting }) => [job, [setting]] as const),
 ];
 
-function jobProblems(contract: Published): string[] {
+function jobProblems(contract: Published, named: readonly string[]): string[] {
   const lake = contract.ducklake_relocation;
   const { check_job: check, load_job: load } = contract.client_pipes;
   const jobs = new Map([
@@ -84,7 +91,7 @@ function jobProblems(contract: Published): string[] {
     ),
   ]);
   const names = new Set([...jobs.keys(), lake.move_job, lake.rollback_job]);
-  const missing = NAMED.filter((job) => !names.has(job)).map((job) => `It has no ${job} job.`);
+  const missing = named.filter((job) => !names.has(job)).map((job) => `It has no ${job} job.`);
   const started = STARTS.filter(([job]) => names.has(job)).flatMap(([job, given]) => {
     const settings = Object.values(jobs.get(job) ?? {}).flatMap((step) => Object.entries(step));
     const known = new Set(settings.map(([name]) => name));
@@ -222,8 +229,15 @@ async function parserProblems(setup: SourceSetup): Promise<string[]> {
   }
 }
 
-/** Why Dipper can't use the contract.json at this path. Empty when it can. */
-export async function contractProblems(path: string): Promise<string[]> {
+/**
+ * Why Dipper can't use the contract.json at this path. Empty when it can. A released toolkit may
+ * lack the jobs added after it.
+ */
+export async function contractProblems(
+  path: string,
+  toolkit?: string,
+  since = JOBS_SINCE,
+): Promise<string[]> {
   const problems = await parserProblems({
     contract: path,
     settingsDir: "",
@@ -237,9 +251,12 @@ export async function contractProblems(path: string): Promise<string[]> {
       ...errors.map((error) => `${error.instancePath || "/"} ${error.message}.`),
     ];
   }
+  const named = NAMED.filter(
+    (job) => toolkit === undefined || byVersion(toolkit, since[job] ?? toolkit) >= 0,
+  );
   return [
     ...problems,
-    ...jobProblems(contract),
+    ...jobProblems(contract, named),
     ...tagProblems(contract),
     ...roleProblems(contract),
     ...reportProblems(contract),

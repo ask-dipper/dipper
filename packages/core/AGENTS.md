@@ -76,5 +76,6 @@ rules apply here too.
   `contextIn`). `src/test/` holds fakes for Cube and helpers; `src/dagster/fake.ts` stands in for
   Dagster with replies recorded under `src/dagster/fixtures/`.
 - Tests that need the real stack are `*.stack.test.ts` and run with `pnpm test:stack`.
-- `src/test/contract.ts` checks Dipper against a Pipelines contract. Its test needs the `pipelines-v*` tags.
+- `src/test/contract.ts` checks Dipper against a Pipelines contract, and `src/test/released-contracts.ts`
+  finds the released ones. Their test needs the `pipelines-v*` tags.
 - Run one file with `pnpm test packages/core/src/commands/loads.test.ts`.
