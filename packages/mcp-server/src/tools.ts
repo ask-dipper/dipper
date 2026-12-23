@@ -223,7 +223,7 @@ function registerCommandTools(
 
 /** What a script may use, for both run tools. code.read's and code.run's descriptions say more. */
 const SCRIPTS =
-  "`import dipper`: dipper.query(cube_query) returns rows as a list of dicts, dipper.call(command, input) runs any other command and returns its result, print() and dipper.answer(text, table=rows_or_dataframe) return what you need, and pandas, NumPy, SciPy, scikit-learn and DuckDB are installed. Pass show=True to dipper.query for numbers you'll quote: those rows come back unchanged under shown, and stay governed. Anything a script calculates is Analysis, not a governed metric: say how you worked it out. One script has 60 seconds and 100 calls. If it says code runs aren't set up, run the commands one at a time.";
+  "`import dipper`: dipper.query(cube_query) returns rows as a list of dicts, dipper.call(command, input) runs any other command and returns its result, print() and dipper.answer(text, table=rows_or_dataframe) return what you need, and pandas, NumPy, SciPy, scikit-learn and DuckDB are installed. Pass show=True to dipper.query for numbers you'll quote: those rows come back unchanged under shown, and stay governed. Anything a script calculates is Analysis, not a governed metric: say how you worked it out. One script has 100 calls and 60 seconds, not counting up to 60 more while commands it calls wait their turn. If it says code runs aren't set up, run the commands one at a time.";
 
 /**
  * What run_read_command and run_write_command tell hosts. They name few commands, so a new command
