@@ -128,6 +128,7 @@ export { DEFAULT_WINDOW, type Trendline, type TrendlineKind } from "@dipper/cont
 export {
   LONGEST_TITLE,
   matchesColumn,
+  namedColumn,
   SERIES_SLOTS,
   THEME_COLORS,
   type Stroke,
