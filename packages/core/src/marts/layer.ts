@@ -6,7 +6,7 @@
 // int_, and anything else is a mart.
 import { sep } from "node:path";
 import Type from "typebox";
-import { repoText } from "../repo/files.ts";
+import { liveFiles, perFile } from "../repo/live-files.ts";
 import { parseYaml } from "../parse.ts";
 
 /** A model's layer. The Data page lists marts under Models and the rest under Staging. */
@@ -48,10 +48,12 @@ const DEFAULT_FOLDERS: LayerFolders = {
   mart: [["marts"]],
 };
 
+const layersIn = perFile(({ file, text }) => parseYaml(ConfigFile, text, file).dbt_layers);
+
 /** Each layer's folders from dipper.config.yaml, or dbt's own layout for a layer it leaves out. */
 export async function readLayerFolders(repoDir: string): Promise<LayerFolders> {
-  const text = await repoText(repoDir, CONFIG_FILE);
-  const set = text === undefined ? undefined : parseYaml(ConfigFile, text, CONFIG_FILE).dbt_layers;
+  const [config] = await liveFiles(repoDir, [CONFIG_FILE]);
+  const set = config && layersIn(config);
   const steps = (folders: readonly string[] | undefined, layer: Layer) =>
     folders?.map((folder) => folder.split("/")) ?? DEFAULT_FOLDERS[layer];
   return {

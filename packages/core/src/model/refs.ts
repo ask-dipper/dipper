@@ -430,17 +430,13 @@ export function datasetNamesInYaml(text: string): ReadonlySet<string> {
   return names;
 }
 
-/** Whether a file outside the model names the member (dotted, granularity, or flat derived SQL). */
+/**
+ * Whether a file outside the model names the member, with or without a granularity. Derived SQL
+ * needs no look of its own: it can only read a column of a dataset in the same file, and that
+ * dataset names the member in full.
+ */
 export function textUsesMember(text: string, target: MemberTarget): boolean {
-  if (dottedMemberPattern(target).test(text)) {
-    return true;
-  }
-  const { entries, datasets } = derivedSqlInYaml(text);
-  return entries.some(
-    ({ node, upstreamText }) =>
-      typeof node.value === "string" &&
-      usesFlatSql(node.value, flatNamesOfMember(target, upstreamText), datasets),
-  );
+  return dottedMemberPattern(target).test(text);
 }
 
 /** Rewrites the member in any file outside the model: dotted, granularity keys, and derived SQL. */
@@ -478,20 +474,9 @@ export function renameMemberInSql(
   return flat.replaceAll(dottedMemberPattern(target, "g"), `${target.cube}.${toMember}`);
 }
 
-/** Whether a file outside the model names any member of the cube (dotted, granularity, or derived SQL). */
+/** Whether a file outside the model names any member of the cube, as textUsesMember finds one. */
 export function textUsesCube(text: string, target: CubeTarget): boolean {
-  if (dottedCubePattern(target).test(text)) {
-    return true;
-  }
-  if (target.members === undefined || target.members.length === 0) {
-    return false;
-  }
-  const { entries, datasets } = derivedSqlInYaml(text);
-  return entries.some(
-    ({ node, upstreamText }) =>
-      typeof node.value === "string" &&
-      usesFlatSql(node.value, flatNamesOfCube(target, upstreamText), datasets),
-  );
+  return dottedCubePattern(target).test(text);
 }
 
 /** Rewrites the cube in any file outside the model: dotted, granularity keys, and derived SQL. */
