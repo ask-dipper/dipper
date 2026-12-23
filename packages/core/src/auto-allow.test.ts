@@ -81,6 +81,9 @@ describe("mayAutoAllow", () => {
   it("lets a model removal and a publish be judged", () => {
     expect(mayAutoAllow(named("cube.remove"), { cube: "coverage" })).toBe(true);
     expect(mayAutoAllow(named("app.publish"), { app: "weekly-sales", version: 3 })).toBe(true);
+    // Only the person accepts checks that failed or couldn't run.
+    const acknowledge = ["tests/period.interaction.json"];
+    expect(mayAutoAllow(named("app.publish"), { app: "margin-lab", acknowledge })).toBe(false);
   });
 
   it("never judges a change to who sees a cube", () => {

@@ -3,7 +3,7 @@
 // Publish that says how many changes it sends. Editors see the draft drawn with its changed components
 // marked. Viewers never see any of it.
 import { Problem } from "../states/problem.tsx";
-import type { DraftView } from "@dipper/core/browser";
+import { checksToAcknowledge, type DraftView } from "@dipper/core/browser";
 import { Undo2Icon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
@@ -68,14 +68,25 @@ function UndoLast({ actions }: { actions: DraftActions }): ReactNode {
 }
 
 /** Publish, which says how many changes it sends once the draft holds any. */
-function Publish({ view, actions }: Pick<DraftHeadingProps, "view" | "actions">): ReactNode {
+function Publish({
+  view,
+  actions,
+  onReview,
+}: Pick<DraftHeadingProps, "view" | "actions"> & { readonly onReview: () => void }): ReactNode {
   const changes = view.changes.length;
   return (
     <Button
       type="button"
       className="ml-1"
       disabled={actions.busy || !publishable(view)}
-      onClick={actions.publish}
+      onClick={() => {
+        // Checks the person must accept are only in Review.
+        if (checksToAcknowledge(view.customReview?.saved).length > 0) {
+          onReview();
+        } else {
+          actions.publish();
+        }
+      }}
     >
       {changes === 0 ? "Publish" : `Publish ${counted(changes, "change")}`}
     </Button>
@@ -85,6 +96,9 @@ function Publish({ view, actions }: Pick<DraftHeadingProps, "view" | "actions">)
 export function DraftHeading(props: DraftHeadingProps): ReactNode {
   const { view, title, timezone, actions, heading, status, toggle } = props;
   const [reviewing, setReviewing] = useState(false);
+  const review = (): void => {
+    setReviewing(true);
+  };
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className="flex min-w-0 items-center gap-3">
@@ -108,14 +122,12 @@ export function DraftHeading(props: DraftHeadingProps): ReactNode {
           type="button"
           variant="ghost"
           className="text-fg-2 hover:text-foreground"
-          onClick={() => {
-            setReviewing(true);
-          }}
+          onClick={review}
         >
           Review
         </Button>
         {toggle}
-        {view.can.edit ? <Publish view={view} actions={actions} /> : null}
+        {view.can.edit ? <Publish view={view} actions={actions} onReview={review} /> : null}
         {reviewing ? (
           <Review
             view={view}

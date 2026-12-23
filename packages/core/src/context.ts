@@ -15,6 +15,7 @@ import { dagsterPorts, type DagsterPorts } from "./dagster/client.ts";
 import { CommandError } from "./errors.ts";
 import { fileAppDrafts } from "./apps/drafts/draft.ts";
 import { signRenderToken, type RenderScope } from "./apps/render-token.ts";
+import { fileCheckRuns } from "./apps/custom/check-runs.ts";
 import { openDraftStores } from "./commands/draft.ts";
 import { fileStore, type Report } from "./drafts/file.ts";
 import { repoText } from "./repo/files.ts";
@@ -343,6 +344,7 @@ function draftsOf(dir: string | undefined, report: Report | undefined) {
     cubeDrafts: join(dir, "cube-drafts"),
     draftStores: openDraftStores((folder, isBody) => fileStore(join(dir, folder), isBody, report)),
     drafts: fileAppDrafts(join(dir, "drafts"), report),
+    checkRuns: fileCheckRuns(join(dir, "app-checks"), report),
     attachedFiles: folderFiles(join(dir, "attached-files")),
   };
 }

@@ -41,7 +41,10 @@ it("keeps a check with the app across publish and distinguishes drafts, missing 
     ok: false,
     error: { code: "upstream" },
   });
-  expect(await repo.run(owner, "app.publish", { app, version: 1 })).toMatchObject({ ok: true });
+  expect(await repo.run(owner, "app.custom.test", { app, version: 1 })).toMatchObject({ ok: true });
+  expect(
+    await repo.run(owner, "app.publish", { app, version: 1, acknowledge: [test] }),
+  ).toMatchObject({ ok: true });
   expect(await repo.run(owner, "app.custom.get", { app, paths: [test] })).toMatchObject({
     ok: true,
     result: { files },

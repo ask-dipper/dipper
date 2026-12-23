@@ -7,7 +7,7 @@ import { Tag } from "../components/tag.tsx";
 
 const HEADING = "text-[12.5px] font-semibold tracking-tight text-fg-2";
 
-function CheckIcon({ status }: { readonly status: CustomCheckItem["status"] }): ReactNode {
+export function CheckIcon({ status }: { readonly status: CustomCheckItem["status"] }): ReactNode {
   if (status === "pass") {
     return <CheckCircle2Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-good" />;
   }

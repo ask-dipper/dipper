@@ -5,6 +5,7 @@ import {
   CustomCapabilities,
   CustomEntryPath,
   CustomFilePath,
+  CustomTestPath,
   Dataset,
   DatasetResult,
   Name,
@@ -201,15 +202,15 @@ export const appCustomBundle = defineCommand({
   name: "app.custom.bundle",
   summary: "Compiles a custom app into a strict-CSP HTML document for its sandboxed iframe.",
   description:
-    "Compiles a custom app against Dipper's curated library catalog and returns a self-contained HTML document with a strict no-network Content Security Policy for rendering inside an isolated iframe.",
-  input: Type.Object({ app: AppId, draft: FromDraft }, strict),
+    "Compiles a custom app against Dipper's curated library catalog and returns a self-contained HTML document with a strict no-network Content Security Policy for rendering inside an isolated iframe. With test, compiles one of its test files instead of the app.",
+  input: Type.Object({ app: AppId, draft: FromDraft, test: Type.Optional(CustomTestPath) }, strict),
   output: CustomBundleResult,
   effects: "read",
   mcp: false,
   agent: false,
   role: "viewer",
-  run: async ({ app, draft }, context) => ({
-    result: await bundleCustomPackage(context, app, draft),
+  run: async ({ app, draft, test }, context) => ({
+    result: await bundleCustomPackage(context, app, draft, test),
   }),
 });
 

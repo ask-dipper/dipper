@@ -22,7 +22,7 @@ import { DraftView, Published, SeenVersion, type DraftEntry } from "../apps/draf
 import { appFile, findApp } from "../apps/files.ts";
 import { canLock } from "../apps/permissions.ts";
 import { fileAt, isGitRoot } from "../repo/git.ts";
-import { AppId, type App } from "@dipper/contracts";
+import { AppId, CustomSavedPath, type App } from "@dipper/contracts";
 import { summarize } from "../apps/summary.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -33,7 +33,7 @@ export const appPublish = defineCommand({
   summary: "Publishes an app's draft and commits it to the workspace repo.",
   example: { app: "weekly-sales", version: 3 },
   description:
-    "Publishes an app's whole draft for any app kind (dashboard, document, spreadsheet, or custom app): checks it, writes the app file, and commits it as the person with a message made from the changes. A draft with problems isn't published, and the error lists them. Where the app file changed outside the draft since it began, publishing replaces those changes with the draft, keeping only the file's settings; app.draft.get says so under drift. With version, a draft that changed since that version is refused too. Any editor who can see the app can, unless it is locked.",
+    "Publishes an app's whole draft for any app kind (dashboard, document, spreadsheet, or custom app): checks it, writes the app file, and commits it as the person with a message made from the changes. A draft with problems isn't published, and the error lists them. Where the app file changed outside the draft since it began, publishing replaces those changes with the draft, keeping only the file's settings; app.draft.get says so under drift. With version, a draft that changed since that version is refused too. Any editor who can see the app can, unless it is locked. A custom app with saved checks also needs a passing app.custom.test run on this exact version.",
   input: Type.Object(
     {
       app: AppId,
@@ -44,15 +44,23 @@ export const appPublish = defineCommand({
             "The draft's version you read, from app.get or app.draft.get. If the draft changed since, publish is refused as a conflict, so nothing you didn't read is published. The in-app agent must send it. Leave it out to publish the draft as it is now.",
         }),
       ),
+      acknowledge: Type.Optional(
+        Type.Array(CustomSavedPath, {
+          minItems: 1,
+          uniqueItems: true,
+          description:
+            "Custom apps only: the saved checks that failed against live data or couldn't run, which the person has seen and accepts. Never fill this in without asking them.",
+        }),
+      ),
     },
     strict,
   ),
   output: Published,
   effects: "write",
   role: "editor",
-  run: async ({ app: id, version }, context) => {
+  run: async ({ app: id, version, acknowledge }, context) => {
     const { app, ...published } = (await isCustomApp(context, id))
-      ? await publishCustomDraft(context, id, version)
+      ? await publishCustomDraft(context, id, { expected: version, acknowledged: acknowledge })
       : (await isWorkbookApp(context, id))
         ? await publishWorkbook(context, id, version)
         : await publishAppDraft(context, id, version);

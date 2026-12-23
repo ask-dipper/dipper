@@ -1,4 +1,4 @@
-import type { App, CustomPackageView, CustomReview } from "@dipper/core/browser";
+import type { App, CustomPackageView, CustomReview, CustomSavedChecks } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "bun:test";
 import { draftView, fakeApi, liveApp, THEME } from "../../../test/client/fake-api.ts";
@@ -195,6 +195,53 @@ describe("CustomAppPage", () => {
     expect(within(dialog).getByText("+ wholesale")).toBeDefined();
     expect(within(dialog).getByText("Table migrations")).toBeDefined();
     expect(within(dialog).getByText("tables/wholesale.yaml")).toBeDefined();
+  });
+
+  it("sends Publish to Review until the person accepts a check that failed on live data", async () => {
+    const path = "tests/period.interaction.json";
+    const failed = { path, status: "failed" as const, live: true, problems: ["No rows."] };
+    const draft = (saved: CustomSavedChecks, problems: string[] = []) =>
+      draftView(CRM_APP, { version: 2, problems, customReview: { ...CRM_REVIEW, saved } });
+    const publishDraft = vi.fn(async () => Promise.reject(new Error("Stop here.")));
+    const testDraft = vi.fn(async () =>
+      Promise.resolve(
+        draft({ ranAt: "2026-11-18T14:00:00.000Z", by: "li@acme.com", checks: [failed] }),
+      ),
+    );
+    render(
+      <OpenedApp
+        id="retention-crm"
+        opened={{
+          app: liveApp(CRM_APP, { edit: true }),
+          draft: draft({ checks: [{ ...failed, status: "not_run", live: false, problems: [] }] }, [
+            "The saved checks haven't run on this version.",
+          ]),
+        }}
+        api={pageApi({ publishDraft, testDraft })}
+        reopen={vi.fn()}
+        setting={SETTING}
+      />,
+    );
+    await screen.findByTitle("Retention CRM");
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Run checks" }));
+    const box = await screen.findByRole("checkbox", { name: /Publish even though/ });
+    expect(testDraft).toHaveBeenCalledWith("retention-crm", 2);
+    expect(screen.getByText("No rows.")).toBeDefined();
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    // The header's Publish can't skip the question.
+    fireEvent.click(screen.getByRole("button", { name: /^Publish/ }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(publishDraft).not.toHaveBeenCalled();
+    const publish = dialog.getByRole("button", { name: "Publish" });
+    expect(publish.hasAttribute("disabled")).toBe(true);
+    expect(box.isConnected).toBe(false);
+    fireEvent.click(dialog.getByRole("checkbox", { name: /Publish even though/ }));
+    fireEvent.click(publish);
+    expect(publishDraft).toHaveBeenCalledWith("retention-crm", 2, [path]);
+    // The refused publish leaves Review open to try again.
+    expect(await dialog.findByRole("button", { name: "Publish" })).toBeDefined();
   });
 
   it("presses Dipper's shortcuts on the page when the app's frame holds the keyboard", async () => {

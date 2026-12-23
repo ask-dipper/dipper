@@ -137,6 +137,10 @@ export function changesWhoSees(name: string, input: unknown): boolean {
   return name === "app.set" && fields.some(([key]) => APP_ACCESS_FIELDS.includes(key));
 }
 
+/** Whether the call accepts failed checks, which only the person can say. */
+const acceptsFailedChecks = (name: string, input: unknown): boolean =>
+  name === "app.publish" && entriesOf(input).some(([key]) => key === "acknowledge");
+
 function hasWorkbookOp(name: string, input: unknown, kinds: readonly string[]): boolean {
   if (name !== "app.workbook.edit") {
     return false;
@@ -159,7 +163,8 @@ export function mayAutoAllow(command: Pick<Command, "name" | "effects">, input: 
     command.effects !== "external" &&
     AUTO_ALLOW_POLICY[command.name] === JUDGE &&
     !hasWorkbookOp(command.name, input, ["addWarehouse", "deleteSheet", "deleteLines"]) &&
-    !changesWhoSees(command.name, input)
+    !changesWhoSees(command.name, input) &&
+    !acceptsFailedChecks(command.name, input)
   );
 }
 
@@ -174,6 +179,9 @@ export function batchRefusal(command: Command, input: unknown): string | undefin
   }
   if (changesWhoSees(name, input)) {
     return `${name} can change who sees it, so the person is asked about it on its own. Run it by itself.`;
+  }
+  if (acceptsFailedChecks(name, input)) {
+    return "Ask about publishing an app whose checks failed on its own, so the person can weigh them.";
   }
   if (hasWorkbookOp(name, input, ["addWarehouse"])) {
     return "Ask about adding a warehouse tab on its own so the person can see a sample first.";

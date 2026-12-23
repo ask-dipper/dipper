@@ -262,7 +262,7 @@ function loadOrRunConnected(name: string, context: CatalogContext): boolean {
 /** Advertise only commands whose backing runtime integration is configured on this workspace. */
 function connected(name: string, context: CatalogContext): boolean {
   if (
-    (name === "view.screenshot" || name === "app.custom.interact") &&
+    ["view.screenshot", "app.custom.interact", "app.custom.test"].includes(name) &&
     context.surface.name === "mcp"
   ) {
     return context.webUrl !== undefined;

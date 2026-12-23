@@ -133,11 +133,23 @@ const dbtCleanupWording: Worded = (input) => ({
     "This permanently deletes the removed model’s leftover table or view. Dipper checks that nothing still reads it. No files change.",
 });
 
+/** Publishing past checks that failed on live data or couldn't run. Any other publish asks plainly. */
+const publishAnywayWording = (input: unknown, shown?: WritePreview): Wording | undefined => {
+  const checks = fieldsOf(input).get("acknowledge");
+  return Array.isArray(checks)
+    ? {
+        question: asking("app.publish", input, shown?.title).replace("?", " anyway?"),
+        allowing: `These saved checks failed against live data or couldn’t run: ${listed(checks.map(String))}. Takes effect straight away.`,
+      }
+    : undefined;
+};
+
 /** Every command with words of its own. Any other write gets the plain question. */
 const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wording | undefined>([
   ...Object.entries(LOAD_WORDINGS),
   ...Object.entries(ACCESS_WORDINGS),
   ["home.set", homeWording],
+  ["app.publish", publishAnywayWording],
   ["app.workbook.create", createWorkbookWording],
   ["app.workbook.edit", editWorkbookWording],
   ["app.workbook.refresh", refreshWorkbookWording],

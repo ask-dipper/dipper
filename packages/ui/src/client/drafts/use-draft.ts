@@ -15,7 +15,7 @@ export type DraftCalls = Pick<
   Api,
   "getDraft" | "undoChange" | "editApp" | "publishDraft" | "discardDraft"
 > &
-  Partial<Pick<Api, "editAppBatch">>;
+  Partial<Pick<Api, "editAppBatch" | "testDraft">>;
 
 /** How a draft ended: published (maybe with a warning), discarded, or gone by someone else's hand. */
 export type DraftEnd =
@@ -35,7 +35,10 @@ export interface DraftActions {
   readonly edit: SendOp;
   /** Sends several ops in one atomic app.edit call when supported. */
   readonly editBatch?: SendBatch | undefined;
-  readonly publish: () => void;
+  /** Publishes, naming any saved checks the person accepted though they didn't pass. */
+  readonly publish: (acknowledge?: readonly string[]) => void;
+  /** Runs a custom app's saved checks on the draft shown. */
+  readonly runChecks?: (() => void) | undefined;
   readonly discard: () => void;
 }
 
@@ -388,10 +391,17 @@ export function useDraft(options: DraftOptions): DraftOnPage {
     undoLast,
     edit,
     editBatch,
-    publish: () => {
+    runChecks: () => {
+      const { version } = seen;
+      if (api.testDraft !== undefined && version !== undefined) {
+        const { testDraft } = api;
+        void changed(async () => testDraft(app, version), "once");
+      }
+    },
+    publish: (acknowledge) => {
       void run(async () => {
         const { warning } = await atSeen(seen, "publish", async (version) =>
-          api.publishDraft(app, version),
+          api.publishDraft(app, version, acknowledge),
         );
         finish({ how: "published", warning });
       }, "end");

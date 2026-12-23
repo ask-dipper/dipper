@@ -41,6 +41,7 @@ const ALLOWED_PACKAGES = new Set([
 ]);
 
 const SDK_VIRTUAL_ID = "\0dipper-app-sdk";
+const TEST_KIT = fileURLToPath(new URL("custom-test-kit.ts", import.meta.url));
 const MAX_CACHE = 48;
 
 const SDK_SOURCE = `
@@ -101,6 +102,25 @@ export const dipper = {
   },
 };
 `;
+
+/** In a test there is no host to answer, so a call fails at once instead of waiting forever. */
+const TEST_SDK_SOURCE = SDK_SOURCE.replace(
+  /function invoke[\s\S]*?\n\}\n/u,
+  `function invoke(method) {
+  return Promise.reject(new Error("Tests can't call dipper." + method + ". Pass made-up inputs instead."));
+}
+`,
+);
+
+/** Runs one test file and writes the results where Dipper's browser reads them (unit-tests.ts). */
+function testEntrySource(test: string): string {
+  return `
+import { runTests } from "@dipper/app-test";
+void runTests(() => import("./${test}")).then((results) => {
+  document.documentElement.setAttribute("data-tests", JSON.stringify(results));
+});
+`;
+}
 
 // A frame keeps its key presses, so it hands Dipper's own shortcuts (search and the chat) to the host.
 const KEY_RELAY_SOURCE = `  window.addEventListener("keydown", (event) => {
@@ -172,6 +192,8 @@ ${KEY_RELAY_SOURCE}  createRoot(rootEl).render(
 function hashInput(input: CustomBundleInput): string {
   const hash = createHash("sha256");
   hash.update(input.entry);
+  hash.update("\0");
+  hash.update(input.test ?? "");
   hash.update("\0");
   for (const path of Object.keys(input.files).toSorted()) {
     hash.update(path);
@@ -273,13 +295,22 @@ function importMetaGuard(realRoot: string): Plugin {
   };
 }
 
-function allowlistPlugin(realRoot: string): Plugin {
+/** What Dipper itself supplies: the SDK, and in a test page the kit tests are written with. */
+function providedModule(source: string, testing: boolean): string | undefined {
+  if (source === "@dipper/app-sdk") {
+    return SDK_VIRTUAL_ID;
+  }
+  return testing && source === "@dipper/app-test" ? TEST_KIT : undefined;
+}
+
+function allowlistPlugin(realRoot: string, testing: boolean): Plugin {
   return {
     name: "dipper-curated-allowlist",
     enforce: "pre",
     async resolveId(source, importer) {
-      if (source === "@dipper/app-sdk") {
-        return SDK_VIRTUAL_ID;
+      const provided = providedModule(source, testing);
+      if (provided !== undefined) {
+        return provided;
       }
       if (importer === undefined || importer.startsWith("\0")) {
         return null;
@@ -303,7 +334,10 @@ function allowlistPlugin(realRoot: string): Plugin {
       return resolveCurated(source);
     },
     load(id) {
-      return id === SDK_VIRTUAL_ID ? SDK_SOURCE : null;
+      if (id !== SDK_VIRTUAL_ID) {
+        return null;
+      }
+      return testing ? TEST_SDK_SOURCE : SDK_SOURCE;
     },
     transform(code, id) {
       const [file = ""] = id.split("?");
@@ -341,14 +375,16 @@ async function compilePackage(input: CustomBundleInput, hash: string): Promise<C
       await writeFile(target, content, "utf8");
     }
     const entryFile = join(workDir, "__dipper_entry.tsx");
-    await writeFile(entryFile, entryWrapperSource(input.entry), "utf8");
+    const source =
+      input.test === undefined ? entryWrapperSource(input.entry) : testEntrySource(input.test);
+    await writeFile(entryFile, source, "utf8");
     const realRoot = await realpath(workDir);
     const result = await build({
       root: realRoot,
       configFile: false,
       mode: "production",
       logLevel: "silent",
-      plugins: [allowlistPlugin(realRoot), importMetaGuard(realRoot)],
+      plugins: [allowlistPlugin(realRoot, input.test !== undefined), importMetaGuard(realRoot)],
       oxc: { jsx: { runtime: "automatic", development: false } },
       define: { "process.env.NODE_ENV": JSON.stringify("production") },
       build: {

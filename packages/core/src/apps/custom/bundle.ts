@@ -68,6 +68,7 @@ export async function bundleCustomPackage(
   context: Context,
   id: string,
   draft = false,
+  test?: string,
 ): Promise<CustomBundleResult> {
   const bundler = context.bundleCustomApp;
   if (bundler === undefined) {
@@ -86,10 +87,14 @@ export async function bundleCustomPackage(
       `Can't render ${pkg.app.title} until its checks pass: ${pkg.problems.join(" ")}`,
     );
   }
+  if (test !== undefined && pkg.files[test] === undefined) {
+    throw new CommandError("not_found", `No check named ${test} in this app.`);
+  }
   const compiled = await bundler({
     id: pkg.id,
     entry: pkg.app.custom.entry,
     files: pkg.files,
+    ...(test === undefined ? {} : { test }),
   });
   const nonce = randomBytes(16).toString("base64");
   return {

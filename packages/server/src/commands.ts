@@ -327,9 +327,10 @@ async function sendCustomAppFrame(
   const app = request.params["id"];
   const rawDraft = request.query["draft"];
   const draft = rawDraft === "1" || rawDraft === "true";
+  const test = request.query["test"];
   const answer = await runCommand(
     "app.custom.bundle",
-    { app, ...(draft ? { draft: true } : {}) },
+    { app, ...(draft ? { draft: true } : {}), ...(test === undefined ? {} : { test }) },
     context,
   );
   if (response.closed) {

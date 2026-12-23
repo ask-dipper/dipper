@@ -112,6 +112,15 @@ function appSetTarget(input: unknown): RoutineGrantTarget | undefined {
     : { target: `app:${app}`, label: `Update settings for app ${app}` };
 }
 
+/** A standing permission never covers accepting failed checks: a person does that each time. */
+function appPublishTarget(input: unknown): RoutineGrantTarget | undefined {
+  const record = recordOf(input);
+  const app = record === undefined ? undefined : nonEmpty(record, "app");
+  return app === undefined || record?.["acknowledge"] !== undefined
+    ? undefined
+    : { target: `app:${app}`, label: `Publish app ${app}` };
+}
+
 function draftPublishTarget(input: unknown): RoutineGrantTarget | undefined {
   const record = recordOf(input);
   if (record === undefined) {
@@ -274,7 +283,7 @@ const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> = {
   "app.workbook.refresh": NEVER,
   "theme.series.set": NEVER,
   "app.discard": NEVER,
-  "app.publish": singlePolicy("app", "app:", "Publish app"),
+  "app.publish": { allow: "target", derive: appPublishTarget },
   "app.restore_version": NEVER,
   "hub.save": singlePolicy("id", "hub:", "Save hub"),
   "hub.remove": NEVER,

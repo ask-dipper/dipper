@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { CustomFilePath } from "@dipper/contracts";
+import { CustomFilePath, type App } from "@dipper/contracts";
 import { Value } from "typebox/value";
 import { ifMissing } from "../../repo/files.ts";
 import { exitedWith, fileAt, git, GIT_FATAL, isGitRoot } from "../../repo/git.ts";
@@ -44,6 +44,11 @@ export function customFilesHash(files: Readonly<Record<string, string>>): string
     hash.update("\0");
   }
   return hash.digest("hex");
+}
+
+/** Fingerprint of the exact app definition, files and saved checks a test covered. */
+export function packageHashOf(app: App, files: Readonly<Record<string, string>>): string {
+  return customFilesHash({ ...files, "app.yaml": JSON.stringify(app) });
 }
 
 /** Every file inside apps/<id>/ relative to repoDir, for atomic app deletion. */

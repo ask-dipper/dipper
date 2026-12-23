@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Breaking: publishing a custom app that has saved checks now needs a run of them on the draft's exact version. Choose **Run checks** in Review, ask Dipper, or run `app.custom.test`, which replays `tests/*.interaction.json` and runs `tests/*.test.ts` in an isolated browser page. Review shows when they ran and what failed. A failed check blocks publishing. One that failed on live data or couldn't run asks you to accept it first (`acknowledge` in `app.publish`). Review also names saved checks a draft removed or edited. Upgrade step: scripts that publish a custom app with files under `tests/` run `app.custom.test` first, and test files import `test` and `expect` from `@dipper/app-test`.
 - A summary block stands out from a Markdown block: its card is tinted in your accent color, with a sparkle by its title, and its text is larger. Upgrade step: none.
 - Counts of a thousand or more now read with a comma in a few more places: the days a history load has loaded in chat, the rows of a CSV preview and a scatter chart's description for screen readers. A warehouse preview with one column says "1 column". Upgrade step: none.
 - The guide's "Build and use a custom app" page now explains how to have Dipper test an app's controls, and points to **Ask** in the top bar instead of a header button that was removed. Upgrade step: none.

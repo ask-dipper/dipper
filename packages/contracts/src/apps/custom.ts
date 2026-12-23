@@ -37,10 +37,26 @@ export const CustomInteractionPath = Type.String({
   description: "A saved check in this app, such as tests/period.interaction.json.",
 });
 
+const testPath = "tests/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\\.test\\.(?:tsx|ts|jsx|js)";
+/** Small tests of an app's own calculations, run without the client's data. */
+export const CustomTestPath = Type.String({
+  maxLength: 180,
+  pattern: `^${testPath}$`,
+  description: "A file of small tests in this app, such as tests/margin.test.ts.",
+});
+
+/** Any check saved with an app: small tests or an interaction to replay. */
+export const CustomSavedPath = Type.String({
+  maxLength: 180,
+  pattern: `^(?:${testPath}|${interactionPath})$`,
+  description:
+    "A saved check in this app, such as tests/margin.test.ts or tests/period.interaction.json.",
+});
+
 /** Any package file stored alongside app.yaml in apps/<id>/. */
 export const CustomFilePath = Type.String({
   maxLength: 180,
-  pattern: `^(?:src/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\\.(?:tsx|ts|jsx|js|css|json)|functions/[a-z][a-z0-9_]{0,63}\\.py|tables/[a-z][a-z0-9_]{0,63}\\.yaml|tests/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\\.test\\.(?:tsx|ts|jsx|js)|${interactionPath})$`,
+  pattern: `^(?:src/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\\.(?:tsx|ts|jsx|js|css|json)|functions/[a-z][a-z0-9_]{0,63}\\.py|tables/[a-z][a-z0-9_]{0,63}\\.yaml|${testPath}|${interactionPath})$`,
   description: "Relative file path under src/, functions/, tables/, or tests/.",
 });
 export type CustomFilePath = Static<typeof CustomFilePath>;
@@ -234,6 +250,40 @@ export const CustomFileStatus = Type.Object(
 );
 export type CustomFileStatus = Static<typeof CustomFileStatus>;
 
+export const CustomSavedCheck = Type.Object(
+  {
+    path: CustomSavedPath,
+    status: Type.Enum(["passed", "failed", "unavailable", "not_run"], {
+      description: "Unavailable means the check couldn't run, so it says nothing about the app.",
+    }),
+    live: Type.Boolean({
+      description:
+        "True when the app read live data during the check, so the data may be the cause.",
+    }),
+    problems: Type.Array(Type.String()),
+  },
+  strict,
+);
+export type CustomSavedCheck = Static<typeof CustomSavedCheck>;
+
+/** The app's saved checks and how they went on exactly this version of its files. */
+export const CustomSavedChecks = Type.Object(
+  {
+    ranAt: Type.Optional(Type.String({ description: "When they ran. Unset when they haven't." })),
+    by: Type.Optional(Type.String({ description: "The email of who they ran as." })),
+    checks: Type.Array(CustomSavedCheck),
+  },
+  strict,
+);
+export type CustomSavedChecks = Static<typeof CustomSavedChecks>;
+
+/** The checks a person must accept before publishing: live ones that failed, and any that couldn't run. */
+export function checksToAcknowledge(saved: CustomSavedChecks | undefined): string[] {
+  return (saved?.checks ?? [])
+    .filter(({ status, live }) => status === "unavailable" || (status === "failed" && live))
+    .map(({ path }) => path);
+}
+
 /** Review payload attached to DraftView for custom apps. */
 export const CustomReview = Type.Object(
   {
@@ -241,6 +291,7 @@ export const CustomReview = Type.Object(
     capabilities: CapabilityDiff,
     migrations: TableMigrationReport,
     checks: Type.Array(CustomCheckItem),
+    saved: Type.Optional(CustomSavedChecks),
     tables: Type.Array(CustomTableSchema),
   },
   strict,

@@ -1,5 +1,5 @@
 // Review and an app's heading with a draft, with made-up changes.
-import type { DraftView } from "@dipper/core/browser";
+import type { CustomSavedChecks, DraftView } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { draftView } from "../../../test/client/fake-api.ts";
 import { WEEKLY_SALES } from "../../../stories/sample.ts";
@@ -17,6 +17,7 @@ const actions: DraftActions = {
   edit: async () => Promise.resolve(),
   publish: ignore,
   discard: ignore,
+  runChecks: ignore,
 };
 
 const now = Date.now();
@@ -62,6 +63,87 @@ export const Problems: Story = {
       app: null,
       problems: ["Component rev_trend reads dataset weekly, which doesn't exist."],
     },
+  },
+};
+
+const NO_CAPABILITY = { added: [], removed: [], unchanged: [] };
+const customDraft = (saved: CustomSavedChecks, problems: string[] = []): DraftView => ({
+  ...DRAFT,
+  problems,
+  customReview: {
+    files: [{ path: "src/App.tsx", status: "modified", bytes: 420 }],
+    capabilities: {
+      datasets: NO_CAPABILITY,
+      queries: NO_CAPABILITY,
+      preferences: "unchanged",
+      tables: NO_CAPABILITY,
+      functions: NO_CAPABILITY,
+      actions: NO_CAPABILITY,
+      hasAdditions: false,
+      hasChanges: false,
+    },
+    migrations: { ok: true, changes: [], problems: [] },
+    checks: [{ name: "Table migrations", status: "pass", detail: "No schema changes." }],
+    tables: [],
+    saved,
+  },
+});
+const MARGIN = "tests/margin.test.ts";
+const PERIOD = "tests/period.interaction.json";
+
+/** A custom app whose saved checks haven't run since its last change. */
+export const ChecksNotRun: Story = {
+  args: {
+    view: customDraft(
+      {
+        checks: [
+          { path: MARGIN, status: "not_run", live: false, problems: [] },
+          { path: PERIOD, status: "not_run", live: false, problems: [] },
+        ],
+      },
+      ["The saved checks haven't run on this version. Run them in Review or with app.custom.test."],
+    ),
+  },
+};
+
+/** A small test failed, which blocks publishing. */
+export const CheckFailed: Story = {
+  args: {
+    view: customDraft(
+      {
+        ranAt: ago(3),
+        by: "maya@acme.com",
+        checks: [
+          {
+            path: MARGIN,
+            status: "failed",
+            live: false,
+            problems: ["takes the discount off: Expected exactly 90, got 100."],
+          },
+          { path: PERIOD, status: "passed", live: true, problems: [] },
+        ],
+      },
+      [`${MARGIN} failed. takes the discount off: Expected exactly 90, got 100.`],
+    ),
+  },
+};
+
+/** A check failed against live data, so the person must accept it before publishing. */
+export const LiveCheckFailed: Story = {
+  args: {
+    view: customDraft({
+      ranAt: ago(3),
+      by: "maya@acme.com",
+      checks: [
+        { path: MARGIN, status: "passed", live: false, problems: [] },
+        {
+          path: PERIOD,
+          status: "failed",
+          live: true,
+          problems: ["Step 2, click “Update”: query: Cube didn't answer."],
+        },
+      ],
+    }),
   },
 };
 
