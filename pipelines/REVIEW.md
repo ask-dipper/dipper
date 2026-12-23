@@ -82,7 +82,7 @@ Say so in the report when a change touches an area that no standard covers.
   ([ADR 0076](docs/adrs/0076-reserve-major-versions-for-shape-changes.md)).
   `scripts/contract_changes.py` asks for a "Breaking:" entry, but not whether it
   covers each change, and it skips the schemas of `client.yaml`'s blocks: check both.
-- **Dipper.** Dipper, in the rest of this repository, reads `contract.json`,
+- **Dipper.** Dipper, in the `dipper/` folder beside this one, reads `contract.json`,
   job names and tags. A change to one of them and the Dipper code that reads it
   land together. Dipper must still read the contracts of released versions,
   since a client keeps the version it pins. No behavior here depends on Dipper,

@@ -1,13 +1,13 @@
 # Checks that Dipper can use Pipelines' contract as both are on main: its parser reads the file, and
 # the file has the jobs, tags and other names Dipper uses. It then checks each Pipelines release
-# newer than NEWEST_CHECKED (packages/core/src/test/released-contracts.ts). No release of either
+# newer than NEWEST_CHECKED (dipper/packages/core/src/test/released-contracts.ts). No release of either
 # product waits for this. A client runs the contract of the Pipelines version it pins, so main can't
 # break it. When this fails, fix Dipper's reader or the contract before the next Pipelines release.
-# check.yml tests Dipper on the releases up to NEWEST_CHECKED, and pipelines.yml compares this
+# dipper.yml tests Dipper on the releases up to NEWEST_CHECKED, and pipelines.yml compares this
 # contract with the last release's.
 #
-# It also checks the links in Dipper's docs, those into pipelines/ included, so a file or heading
-# renamed there shows here and not in check.yml. Fix the link, or the name, in a follow-up.
+# It also checks the links in Dipper's docs and the root's, those into pipelines/ included, so a file or heading
+# renamed there shows here and not in dipper.yml. Fix the link, or the name, in a follow-up.
 name: contract
 
 on:
@@ -19,22 +19,22 @@ on:
       - pipelines/**
       - "**/*.md"
       - .github/workflows/contract.yml
-      - packages/core/src/test/contract.ts
-      - packages/core/src/test/released-contracts.ts
-      - packages/core/src/dagster/checks.ts
-      - packages/core/src/dagster/jobs.ts
-      - packages/core/src/dagster/schedules.ts
-      - packages/core/src/dbt/checks.ts
-      - packages/core/src/loads/drop-runner.ts
-      - packages/core/src/loads/pipelines-jobs.ts
-      - packages/core/src/loads/runner.ts
-      - packages/core/src/pipes/checks.ts
-      - packages/core/src/pipes/turn-on.ts
-      - packages/core/src/sources/encrypt.ts
-      - packages/core/src/sources/library.ts
-      - packages/core/src/sources/schemas.ts
-      - packages/core/src/sources/sheet-tabs.ts
-      - packages/core/src/toolkit/releases.ts
+      - dipper/packages/core/src/test/contract.ts
+      - dipper/packages/core/src/test/released-contracts.ts
+      - dipper/packages/core/src/dagster/checks.ts
+      - dipper/packages/core/src/dagster/jobs.ts
+      - dipper/packages/core/src/dagster/schedules.ts
+      - dipper/packages/core/src/dbt/checks.ts
+      - dipper/packages/core/src/loads/drop-runner.ts
+      - dipper/packages/core/src/loads/pipelines-jobs.ts
+      - dipper/packages/core/src/loads/runner.ts
+      - dipper/packages/core/src/pipes/checks.ts
+      - dipper/packages/core/src/pipes/turn-on.ts
+      - dipper/packages/core/src/sources/encrypt.ts
+      - dipper/packages/core/src/sources/library.ts
+      - dipper/packages/core/src/sources/schemas.ts
+      - dipper/packages/core/src/sources/sheet-tabs.ts
+      - dipper/packages/core/src/toolkit/releases.ts
   workflow_dispatch:
 
 concurrency:
@@ -45,13 +45,17 @@ concurrency:
 permissions:
   contents: read
 
+defaults:
+  run:
+    working-directory: dipper
+
 jobs:
   links:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-node-pnpm
+      - uses: ./dipper/scripts/actions/setup-node-pnpm
       - run: pnpm check:links
 
   contract:
@@ -60,7 +64,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: git fetch --quiet --no-tags --depth=1 origin 'refs/tags/pipelines-v*:refs/tags/pipelines-v*'
-      - uses: ./.github/actions/setup-node-pnpm
-      - run: node packages/core/src/test/contract.ts pipelines/contract.json
+      - uses: ./dipper/scripts/actions/setup-node-pnpm
+      - run: node packages/core/src/test/contract.ts ../pipelines/contract.json
       - if: "!cancelled()"
         run: node packages/core/src/test/released-contracts.ts

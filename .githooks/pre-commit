@@ -1,35 +1,30 @@
 #!/bin/sh
-# Fast gate on every commit: secrets and data files stay out of history, and staged files are
-# formatted and lint-fixed in place. The full `pnpm check` runs in CI.
-# Agents may not skip it (git commit --no-verify). Stage whole files, since fixes are re-staged.
+# Fast gate on every commit: no secrets and no data files, .github/ formatted, then the hook of each
+# product with staged files. Agents may not skip it (git commit --no-verify).
 set -eu
-cd "$(git rev-parse --show-toplevel)"
+# In a linked worktree Git names its own folder to a hook, and then takes any folder a hook enters
+# for the root. Name the root too.
+GIT_WORK_TREE=$(git rev-parse --show-toplevel)
+export GIT_WORK_TREE
+cd "$GIT_WORK_TREE"
 
-for tool in gitleaks uv; do
-  if ! command -v "$tool" >/dev/null 2>&1; then
-    echo "pre-commit: $tool is not installed. Install it with: brew install $tool" >&2
-    exit 1
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed. Install it with: brew install gitleaks" >&2
+  exit 1
+fi
+gitleaks git --pre-commit --staged --redact --no-banner .
+node dipper/scripts/checks/staged-files.ts
+
+# Dipper's check:format covers .github/, so its Prettier formats what is staged there.
+github() {
+  git diff --cached --name-only --diff-filter=ACMR -z -- .github
+}
+github | perl -0pe 's|^|../|' |
+  (cd dipper && xargs -0 -r pnpm exec prettier --write --config .prettierrc.json --ignore-unknown --log-level warn)
+github | xargs -0 -r git add --
+
+for product in dipper pipelines; do
+  if ! git diff --cached --quiet -- "$product"; then
+    sh "$product/.githooks/pre-commit"
   fi
 done
-
-gitleaks git --pre-commit --staged --redact --no-banner .
-node scripts/checks/staged-files.ts
-
-# Pipelines has a commit hook of its own for its files.
-if ! git diff --cached --quiet -- pipelines; then
-  sh pipelines/.githooks/pre-commit
-fi
-
-# Added, copied, modified, or renamed files only; deleted files need no formatting. Symbolic
-# links are left out too: Prettier refuses one named on its command line. So are
-# Pipelines' files.
-staged() {
-  git diff --cached --name-only --diff-filter=ACMR -z -- "$@" ':!:prototypes/**' ':!:pipelines/**' |
-    perl -0ne 'chomp; print "$_\0" unless -l'
-}
-
-staged | xargs -0 -r pnpm exec prettier --write --ignore-unknown --log-level warn
-staged '*.ts' '*.tsx' '*.js' '*.mjs' | xargs -0 -r pnpm exec oxlint --fix --max-warnings 0
-staged '*.py' | xargs -0 -r uv run --locked ruff format --quiet
-staged '*.py' | xargs -0 -r uv run --locked ruff check --fix --quiet
-staged | xargs -0 -r git add --
