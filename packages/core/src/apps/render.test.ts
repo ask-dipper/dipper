@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "bun:test";
 import { chromium } from "playwright";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { RENDER_LIMIT_MS } from "./render-limits.ts";
 import { capturePage } from "./render.ts";
 
 /** Stands in for Chromium: each launch waits to be ended, and then fails to start. */
@@ -79,6 +80,8 @@ describe("capturePage", () => {
     const refusals = waits.mock.calls.filter(([, ms = 0]) => ms >= 10_000);
     expect(refusals).toHaveLength(1);
     for (const [refuse, ms = 0] of refusals) {
+      // The web page gives up at this limit, so a wait and the job after it must fit in it.
+      expect(ms + longest).toBeLessThanOrEqual(RENDER_LIMIT_MS);
       if (ms <= longest) {
         refuse();
       }

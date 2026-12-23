@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { fixtureRepo } from "../commands/client-repo.ts";
 import { contextFor } from "../context.ts";
-import { createGate, hearingWaits } from "../gate.ts";
+import { Busy, createGate, hearingWaits } from "../gate.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import { loadMembers, loadMeta, type Meta } from "./client.ts";
 import { startFakeCube, type FakeCube } from "./fake.ts";
@@ -206,6 +206,56 @@ describe("sharedReads", () => {
     started[0]?.resolve("first");
     await Promise.all(all);
     expect(calls(heard)).toEqual([1, 1, 0]);
+  });
+
+  it("stops telling someone who leaves that it waits, though it goes on for the others", async () => {
+    const { started, free, ask } = readsInLine();
+    const ended = [vi.fn(), vi.fn()];
+    const stop = new AbortController();
+    const signals = [undefined, stop.signal];
+    const [stayed, left] = ended.map(async (end, at) =>
+      hearingWaits(
+        () => end,
+        async () => ask(signals[at]),
+      ),
+    );
+    const calls = () => ended.map((end) => end.mock.calls.length);
+    const gone = rejectionOf(left ?? Promise.resolve());
+    expect(calls()).toEqual([0, 0]);
+    stop.abort();
+    await gone;
+    expect(calls()).toEqual([0, 1]);
+    await free();
+    expect(calls()).toEqual([1, 1]);
+    started[0]?.resolve("first");
+    expect(await stayed).toBe("first");
+    expect(calls()).toEqual([1, 1]);
+  });
+
+  it("asks once more for those who joined a read that was refused its turn", async () => {
+    const { started, ask } = reads();
+    const first = rejectionOf(ask(LIVE, ["a"]));
+    const joined = [ask(LIVE, ["a"]), ask(LIVE, ["a"])];
+    started[0]?.reject(new Busy("upstream", "Dipper is busy."));
+    expect(await first).toBeInstanceOf(Busy);
+    await settled();
+    // Between them they ask once, so the line grows by no more than one.
+    expect(started).toHaveLength(2);
+    started[1]?.resolve("second");
+    expect(await Promise.all(joined)).toEqual(["second", "second"]);
+  });
+
+  it("refuses those who joined once their second read is refused too", async () => {
+    const { started, ask } = reads();
+    const all = [1, 2, 3].map(async () => rejectionOf(ask(LIVE, ["a"])));
+    started[0]?.reject(new Busy("upstream", "Dipper is busy."));
+    await settled();
+    expect(started).toHaveLength(2);
+    started[1]?.reject(new Busy("upstream", "Dipper is busy."));
+    for (const error of await Promise.all(all)) {
+      expect(error).toBeInstanceOf(Busy);
+    }
+    expect(started).toHaveLength(2);
   });
 
   it("stops once everyone who asked has left, and is never joined after that", async () => {

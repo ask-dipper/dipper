@@ -2,7 +2,7 @@
 // Cube then answers what is the same for all of them once. Nothing is kept after a read ends, so
 // a request never gets an answer from before the read it joined began.
 import { createHash } from "node:crypto";
-import { hearingWaits, waitListener, type OnWait } from "../gate.ts";
+import { Busy, hearingWaits, waitListener, type OnWait } from "../gate.ts";
 import { callerStopped, untilAborted } from "../in-turn.ts";
 import { onRepoWrite } from "../repo/writes.ts";
 
@@ -38,7 +38,8 @@ onRepoWrite(newSharedReads);
  * that gives the same gets the same answer. The read belongs to no one request, so `start` must
  * watch the signal it is given, not a caller's: a caller that stops waiting leaves the read to the
  * others, and only once the last one has does that signal fire. The read may wait for a turn once,
- * before it asks for what it returns.
+ * before it asks for what it returns. Whoever joined it may start one more when it is refused that
+ * turn, since it was in line for longer than they were.
  */
 type SharedRead<T> = (
   cube: Asked,
@@ -47,30 +48,48 @@ type SharedRead<T> = (
   start: (signal: AbortSignal) => Promise<T>,
 ) => Promise<T>;
 
+/** A caller of a read, and what to call once its wait ends, while there is one. */
+interface Hearer {
+  readonly onWait: OnWait;
+  ended?: (() => void) | undefined;
+}
+
+function endWait(hearer: Hearer): void {
+  hearer.ended?.();
+  hearer.ended = undefined;
+}
+
 /** Whether a read is new enough to join, and who hears that it waits for its turn. */
 function createTurn() {
-  const listeners: OnWait[] = [];
+  const hearers = new Set<Hearer>();
   let since = performance.now();
-  /** What to call once the wait ends, while there is one. */
-  let waiting: (() => void)[] | undefined;
+  let waiting = false;
   return {
-    joinable: () => waiting !== undefined || performance.now() - since < JOINED_WITHIN_MS,
-    /** A caller's own time stands still while the read waits, whoever's request began it. */
-    tell: (listener: OnWait | undefined) => {
-      if (listener !== undefined) {
-        listeners.push(listener);
-        waiting?.push(listener());
+    joinable: () => waiting || performance.now() - since < JOINED_WITHIN_MS,
+    /**
+     * A caller's own time stands still while the read waits, whoever's request began it. Returns
+     * what to call once the caller leaves, since the read may go on waiting for the others.
+     */
+    tell: (onWait: OnWait | undefined): (() => void) => {
+      if (onWait === undefined) {
+        return () => undefined;
       }
+      const hearer: Hearer = { onWait, ended: waiting ? onWait() : undefined };
+      hearers.add(hearer);
+      return () => {
+        hearers.delete(hearer);
+        endWait(hearer);
+      };
     },
     onWait: () => {
-      const told = listeners.map((listener) => listener());
-      waiting = told;
+      waiting = true;
+      for (const hearer of hearers) {
+        hearer.ended = hearer.onWait();
+      }
       return () => {
-        waiting = undefined;
+        waiting = false;
         since = performance.now();
-        for (const ended of told) {
-          ended();
-        }
+        hearers.forEach(endWait);
       };
     },
   };
@@ -98,7 +117,6 @@ export function sharedReads<T>(): SharedRead<T> {
   function begin(key: string, start: (signal: AbortSignal) => Promise<T>): Run<T> {
     const stop = new AbortController();
     const turn = createTurn();
-    turn.tell(waitListener());
     const read = hearingWaits(turn.onWait, async () => start(stop.signal)).finally(() => {
       forget(key, stop);
     });
@@ -109,9 +127,11 @@ export function sharedReads<T>(): SharedRead<T> {
 
   async function join(key: string, run: Run<T>, signal: AbortSignal | undefined): Promise<T> {
     run.callers += 1;
+    const leave = run.turn.tell(waitListener());
     try {
       return await untilAborted(run.read, signal);
     } finally {
+      leave();
       run.callers -= 1;
       if (run.callers === 0) {
         // Forgotten first, so that nobody joins a read that was stopped.
@@ -121,17 +141,27 @@ export function sharedReads<T>(): SharedRead<T> {
     }
   }
 
-  return async ({ apiUrl, secret, draft }, what, signal, start) => {
+  const share = async (asked: Parameters<SharedRead<T>>, mayAskAgain: boolean): Promise<T> => {
+    const [{ apiUrl, secret, draft }, what, signal, start] = asked;
     if (signal?.aborted === true) {
       throw callerStopped(signal.reason);
     }
     const signer = createHash("sha256").update(secret).digest("base64");
     const key = JSON.stringify([epoch, apiUrl, signer, draft ?? null, what]);
     const latest = running.get(key);
-    if (latest?.turn.joinable() === true) {
-      latest.turn.tell(waitListener());
-      return join(key, latest, signal);
+    if (latest?.turn.joinable() !== true) {
+      return join(key, begin(key, start), signal);
     }
-    return join(key, begin(key, start), signal);
+    try {
+      return await join(key, latest, signal);
+    } catch (error) {
+      // The read had been in line since before this caller came, so its refusal isn't theirs yet.
+      if (mayAskAgain && error instanceof Busy) {
+        return share(asked, false);
+      }
+      throw error;
+    }
   };
+
+  return async (...asked) => share(asked, true);
 }

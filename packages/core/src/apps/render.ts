@@ -6,12 +6,15 @@ import { toolEnv } from "../config.ts";
 import { CommandError } from "../errors.ts";
 import { createGate } from "../gate.ts";
 import { untilAborted } from "../in-turn.ts";
+import {
+  BROWSER_WAIT_MS,
+  CAPTURE_TIMEOUT_MS,
+  DRAW_TIMEOUT_MS,
+  OPEN_TIMEOUT_MS,
+  PAINT_TIMEOUT_MS,
+} from "./render-limits.ts";
 import { RENDER_COOKIE } from "./render-token.ts";
 
-/** How long the web server may take to send the page, before any dataset loads. */
-const OPEN_TIMEOUT_MS = 30_000;
-/** How long a page may take to load its datasets and draw. Cube itself gives up at 2 minutes. */
-const DRAW_TIMEOUT_MS = 150_000;
 /** A laptop screen, the only size Dipper lays apps out for. */
 const VIEWPORT = { width: 1280, height: 800 };
 /**
@@ -19,20 +22,13 @@ const VIEWPORT = { width: 1280, height: 800 };
  * doesn't reach a sandboxed frame, which then measures itself at half its size.
  */
 const SCALE = 2;
-/** How long the page and its frames may take to paint, once all of them are on the screen. */
-const PAINT_TIMEOUT_MS = 10_000;
 /** How long custom code may keep moving. A drawing that never stops is captured as it is then. */
 const SETTLE_TIMEOUT_MS = 5000;
 /** How far apart to look for movement, and how many looks in a row must match. */
 const LOOK_EVERY_MS = 200;
 const STILL_LOOKS = 2;
-/** How long the file itself may take. Custom code that never lets go would hold it forever. */
-const CAPTURE_TIMEOUT_MS = 60_000;
 /** Where the server sends a custom component's frame from. */
 const COMPONENT_FRAMES = "/api/app-components/";
-
-/** The longest a job may hold its browser: a page draws and paints again once it is full height. */
-const JOB_MS = OPEN_TIMEOUT_MS + 2 * (DRAW_TIMEOUT_MS + PAINT_TIMEOUT_MS) + CAPTURE_TIMEOUT_MS;
 
 /**
  * How many browsers run, at about 350 MB each. A page being drawn may wait for SQL or a
@@ -45,7 +41,7 @@ const browsers = createGate({
   perOwner: 1,
   waitingPerOwner: 10,
   waiting: 20,
-  waitMs: JOB_MS + 60_000,
+  waitMs: BROWSER_WAIT_MS,
 });
 
 /** The largest picture the AI model is sent, in bytes, as for an image a person pastes. */
