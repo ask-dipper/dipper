@@ -61,7 +61,7 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
         sideOffset={6}
         aria-label={label}
         collisionPadding={16}
-        className="w-[max(var(--radix-popover-trigger-width),min(560px,calc(100vw-2rem)))] overflow-hidden p-0"
+        className="flex max-h-(--radix-popover-content-available-height) w-[max(var(--radix-popover-trigger-width),min(560px,calc(100vw-2rem)))] flex-col overflow-hidden p-0"
         onCloseAutoFocus={(event) => {
           if (leaving.current) {
             event.preventDefault();
@@ -83,7 +83,7 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
 }
 
 function Panel(props: ModelPickerProps): ReactNode {
-  const { providers, onChoose } = props;
+  const { current, providers, onChoose } = props;
   const [asked, setAsked] = useState<AiModel>();
   const [typed, setTyped] = useState("");
   if (asked !== undefined) {
@@ -92,6 +92,7 @@ function Panel(props: ModelPickerProps): ReactNode {
       <ModelDetails
         model={asked}
         providerName={owner?.name ?? "its provider"}
+        chosen={asked.entered === true && asked.model === current}
         onBack={() => {
           setAsked(undefined);
         }}
@@ -140,7 +141,12 @@ function Models(props: ModelsProps): ReactNode {
   const named = withoutKey(providers, typed);
   const keyless = none && named.length === 0 ? withoutKey(providers, "") : named;
   return (
-    <Command shouldFilter={false} label={label} defaultValue={current} className="@container">
+    <Command
+      shouldFilter={false}
+      label={label}
+      defaultValue={current}
+      className="@container min-h-0"
+    >
       <CommandInput
         autoFocus
         value={typed}
@@ -149,7 +155,7 @@ function Models(props: ModelsProps): ReactNode {
         onValueChange={setTyped}
       />
       {none ? null : <Columns />}
-      <CommandList className="max-h-[min(380px,50vh)] p-1.5">
+      <CommandList className="max-h-[380px] p-1.5">
         {groups.map((group) => (
           <Provider
             key={group.provider.id}

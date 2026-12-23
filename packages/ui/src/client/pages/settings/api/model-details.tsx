@@ -71,12 +71,14 @@ function detailsOf(model: AiModel, draft: Draft): AiModelDetails | string {
 interface ModelDetailsProps {
   readonly model: AiModel;
   readonly providerName: string;
+  /** It is the model in use, so the form only corrects what was entered. */
+  readonly chosen: boolean;
   readonly onBack: () => void;
   readonly onUse: (details: AiModelDetails) => void;
 }
 
 export function ModelDetails(props: ModelDetailsProps): ReactNode {
-  const { model, providerName, onBack, onUse } = props;
+  const { model, providerName, chosen, onBack, onUse } = props;
   const [draft, setDraft] = useState(() => draftOf(model));
   const [problem, setProblem] = useState<string>();
   const set = (change: Partial<Draft>): void => {
@@ -93,7 +95,7 @@ export function ModelDetails(props: ModelDetailsProps): ReactNode {
     }
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4 p-4">
+    <form onSubmit={submit} className="flex min-h-0 flex-col gap-4 overflow-y-auto p-4">
       <Heading model={model} providerName={providerName} onBack={onBack} />
       <div className="grid grid-cols-2 gap-3">
         <PriceField
@@ -116,7 +118,7 @@ export function ModelDetails(props: ModelDetailsProps): ReactNode {
       <Problem text={problem} />
       <footer className="flex justify-end gap-2 border-t pt-3">
         <Button type="submit" size="sm">
-          Use this model
+          {chosen ? "Save changes" : "Use this model"}
         </Button>
       </footer>
     </form>
@@ -144,7 +146,11 @@ function wordsFor(model: AiModel, providerName: string): readonly [title: string
   ];
 }
 
-function Heading({ model, providerName, onBack }: Omit<ModelDetailsProps, "onUse">): ReactNode {
+function Heading({
+  model,
+  providerName,
+  onBack,
+}: Pick<ModelDetailsProps, "model" | "providerName" | "onBack">): ReactNode {
   const [title, why] = wordsFor(model, providerName);
   return (
     <header className="flex items-start gap-2">

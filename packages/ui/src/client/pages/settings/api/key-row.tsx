@@ -36,6 +36,8 @@ interface KeyRowProps extends AiProps {
   readonly about: ReactNode;
   /** What stops once the key is removed. */
   readonly losing: string;
+  /** What has to happen before the key can be removed. */
+  readonly removeFirst?: string | undefined;
   /** More to do with it, over the key's own item in the menu. */
   readonly more?: ReactNode;
 }
@@ -126,7 +128,9 @@ export function KeyRow(props: KeyRowProps): ReactNode {
             name={to.name}
             menuRef={props.menuRef}
             after={after}
-            remove={removable ? { effect: losing, onRemove: remove } : undefined}
+            remove={
+              removable ? { effect: losing, first: props.removeFirst, onRemove: remove } : undefined
+            }
           >
             {more}
           </RowMenu>

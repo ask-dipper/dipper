@@ -90,6 +90,7 @@ export const AI_SETTINGS: AiSettings = {
     name: "Claude Large",
     isDefault: false,
     price: { input: 5, output: 25 },
+    reasoning: true,
     ready: true,
   },
   fast: {
@@ -97,6 +98,7 @@ export const AI_SETTINGS: AiSettings = {
     name: "Swift Small",
     isDefault: true,
     price: { input: 0.15, output: 0.6 },
+    reasoning: true,
     ready: true,
   },
   routing: { on: false, chosen: false },
@@ -302,13 +304,8 @@ type Choice = NonNullable<AiModelsInput["regular"]>;
 /** A model as chosen, named and priced as it was entered, or as its list has it. */
 function chosen({ model: name, details }: Choice): AiChosenModel {
   const found = CHOICES.find((each) => each.model === name);
-  return {
-    model: name,
-    name: details?.name ?? found?.name ?? name,
-    isDefault: false,
-    price: details?.price ?? found?.price ?? null,
-    ready: true,
-  };
+  const { name: title = name, price = null, reasoning = null } = { ...found, ...details };
+  return { model: name, name: title, isDefault: false, price, reasoning, ready: true };
 }
 
 /** A provider's list, where a model whose details were entered since has them. */

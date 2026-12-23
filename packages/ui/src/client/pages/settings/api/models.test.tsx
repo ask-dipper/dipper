@@ -1,17 +1,19 @@
 // Settings' models: choosing one, what it costs, and what changes while chat is off.
 import type { AiModelList, AiModelsInput, AiSettings } from "@dipper/core/browser";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it } from "bun:test";
 import {
   AI_NEW,
   AI_SETTINGS,
   ANTHROPIC,
   FIREWORKS,
+  GATEWAY,
   sampleAi,
   USAGE,
 } from "../../../../../stories/sample-ai.ts";
 import { MAYA, sampleApi } from "../../../../../stories/sample.ts";
 import type { Api } from "../../../api.ts";
+import { reportAnswered } from "../../../data/change-signal.ts";
 import { ApiSettingsSection } from "./page.tsx";
 
 const ROUTING = "Send simple questions to the fast model";
@@ -239,4 +241,118 @@ it("reads the month's spend again after a try", async () => {
   expect(await screen.findByText("$62.50")).toBeTruthy();
   await press("Try Claude Large");
   expect(await screen.findByText("$64.00")).toBeTruthy();
+});
+
+it("says it saves changes when the model whose price is corrected is already chosen", async () => {
+  const small = {
+    ...AI_SETTINGS.regular,
+    model: "acme-gateway/acme-small",
+    name: "Acme Small",
+    price: { input: 3000, output: 6000 },
+  };
+  const changes = open({ ...AI_SETTINGS, regular: small });
+  await press("Regular model: Acme Small");
+  await pick(/^Acme Small/u);
+  expect(screen.queryByRole("button", { name: "Use this model" })).toBeNull();
+  fireEvent.change(priceField("Input"), { target: { value: "3" } });
+  await press("Save changes");
+  await waitFor(() => {
+    expect(changes[0]?.regular?.details?.price).toEqual({ input: 3, output: 6000 });
+  });
+});
+
+it("offers no thinking level for a model that takes none, in either role", async () => {
+  const plain = { ...AI_SETTINGS.regular, reasoning: false };
+  open({ ...AI_SETTINGS, regular: plain, fast: { ...AI_SETTINGS.fast, reasoning: false } });
+  expect(await screen.findAllByText("This model has no thinking level")).toHaveLength(2);
+  expect(screen.queryByRole("combobox", { name: /^Thinking for/u })).toBeNull();
+});
+
+it("doesn't say the fast model thinks like a regular model that takes no level", async () => {
+  open({ ...AI_SETTINGS, regular: { ...AI_SETTINGS.regular, reasoning: false } });
+  const fast = await screen.findByRole("combobox", { name: "Thinking for the fast model" });
+  expect(fast.textContent).toContain("Not set (High)");
+});
+
+it("leads to choosing a model when another provider than the default's can answer", async () => {
+  open({ ...AI_NEW, providers: [...AI_NEW.providers, GATEWAY] });
+  expect(
+    await screen.findByText("Chat is off. Choose a regular model from Acme gateway to turn it on."),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Add Anthropic key" })).toBeNull();
+  await press("Choose a model");
+  await pick(/^Acme Coder/u);
+  await press("Use this model");
+  await button("Regular model: Acme Coder");
+  expect(screen.queryByText(/^Chat is off/u)).toBeNull();
+});
+
+const LIMIT = "Workspace limit, dollars a month";
+const saveLimit = async (amount: string): Promise<void> => {
+  const field = await screen.findByLabelText(LIMIT);
+  fireEvent.change(field, { target: { value: amount } });
+  fireEvent.submit(field.closest("form") ?? document.body);
+};
+const limitShown = async (amount: string): Promise<void> => {
+  expect(await screen.findByText("Workspace limit saved.")).toBeTruthy();
+  await waitFor(() => {
+    expect(screen.getByLabelText(LIMIT)).toHaveProperty("value", amount);
+  });
+};
+
+it("shows a saved limit when the spend was read again before the save answered", async () => {
+  const saved = Promise.withResolvers<undefined>();
+  let usage = USAGE;
+  open(AI_SETTINGS, {
+    usageStatus: async () => Promise.resolve(usage),
+    testAiModel: async (model) => {
+      usage = { ...usage, spentUsd: 64 };
+      return Promise.resolve({ model, ok: true, seconds: 1, costUsd: 1.5 });
+    },
+    setUsageLimits: async ({ workspaceUsd = null }) => {
+      await saved.promise;
+      usage = { ...usage, ceilingUsd: workspaceUsd };
+      return usage;
+    },
+  });
+  await saveLimit("999");
+  await press("Try Claude Large");
+  expect(await screen.findByText("$64.00")).toBeTruthy();
+  saved.resolve(undefined);
+  await limitShown("999");
+});
+
+it("shows a saved limit when a read that began before the save answers after it", async () => {
+  const old = Promise.withResolvers<typeof USAGE>();
+  let usage = USAGE;
+  let reads = 0;
+  open(AI_SETTINGS, {
+    usageStatus: async () => {
+      reads += 1;
+      return reads === 2 ? old.promise : Promise.resolve(usage);
+    },
+    setUsageLimits: async ({ workspaceUsd = null }) => {
+      usage = { ...usage, spentUsd: 64, ceilingUsd: workspaceUsd };
+      return Promise.resolve(usage);
+    },
+  });
+  await screen.findByText("$62.50");
+  await press("Try Claude Large");
+  await screen.findByText(/^Answered in/u);
+  expect(reads).toBe(2);
+  await saveLimit("999");
+  await limitShown("999");
+  old.resolve({ ...USAGE, spentUsd: 63 });
+  await old.promise;
+  await limitShown("999");
+  expect(screen.getByText("$64.00")).toBeTruthy();
+});
+
+it("reads the month's spend again after an answer in chat", async () => {
+  let spentUsd = 62.5;
+  open(AI_SETTINGS, { usageStatus: async () => Promise.resolve({ ...USAGE, spentUsd }) });
+  expect(await screen.findByText("$62.50")).toBeTruthy();
+  spentUsd = 64;
+  act(reportAnswered);
+  expect(await screen.findByText("$64.00", {}, { timeout: 3000 })).toBeTruthy();
 });

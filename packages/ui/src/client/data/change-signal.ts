@@ -42,3 +42,9 @@ export const { report: reportRoutinesChanged, subscribe: subscribeRoutinesChange
  * pins, are read again: an app's icon on the Apps page, an alert in its list, a pin on Home.
  */
 export const { report: reportWrote, useChanges: useWrites } = changeSignal();
+
+/**
+ * A chat's run ended, so the month's AI spend went up. Only a page that shows the spend follows
+ * it: a run that changed nothing else is no reason for every page to read again.
+ */
+export const { report: reportAnswered, useChanges: useAnswers } = changeSignal();

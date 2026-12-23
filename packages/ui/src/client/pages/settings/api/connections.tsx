@@ -17,7 +17,7 @@ import { useFresh } from "./fresh.ts";
 import { sourceKeyText, type Reader } from "./names.ts";
 import { connectionForm, NEW_CONNECTION } from "./opened.ts";
 import type { PartProps } from "./page-state.ts";
-import { useRowForm } from "./row-form.ts";
+import { useFirstOf, useRowForm } from "./row-form.ts";
 import { RowMenu } from "./row-menu.tsx";
 
 /** From this many connections on, a field narrows the list. */
@@ -33,6 +33,8 @@ export function ConnectionsSection(props: ConnectionsProps): ReactNode {
   const { load, refresh } = useFresh(useCallback(async () => api.listSourceKeys(), [api]));
   const [adding, setAdding] = useState<{ readonly source: NewSource; readonly turn: number }>();
   const add = useRef<HTMLButtonElement>(null);
+  const section = useRef<HTMLElement>(null);
+  const staying = useFirstOf(add, section);
   const list = load.state === "loaded" ? load.value : undefined;
   const start = (source: NewSource): void => {
     // A new turn starts over, even for the source whose form is open.
@@ -41,6 +43,7 @@ export function ConnectionsSection(props: ConnectionsProps): ReactNode {
   };
   return (
     <Section
+      ref={section}
       title="Data connections"
       aside={
         list?.set_up === true && canEnter && list.others.length > 0 ? (
@@ -62,7 +65,15 @@ export function ConnectionsSection(props: ConnectionsProps): ReactNode {
         />
       ) : null}
       <Loaded load={load} skeleton={<LoadingRows count={4} />}>
-        {(value) => <Connections {...props} list={value} refresh={refresh} onAnother={start} />}
+        {(value) => (
+          <Connections
+            {...props}
+            list={value}
+            refresh={refresh}
+            onAnother={start}
+            staying={staying}
+          />
+        )}
       </Loaded>
     </Section>
   );
@@ -78,6 +89,8 @@ interface ListProps extends ConnectionsProps {
   readonly list: SourceKeyList;
   readonly refresh: () => Promise<unknown>;
   readonly onAnother: (source: NewSource) => void;
+  /** Has the focus once a row goes. */
+  readonly staying: RefObject<HTMLElement | null>;
 }
 
 function Empty({ children }: { readonly children: string }): ReactNode {
@@ -147,6 +160,7 @@ function ConnectionRow(props: ConnectionRowProps): ReactNode {
   const { api, opened, reader, toast, canEnter, connection: row, refresh, onAnother } = props;
   const { source, connection, label, on, key } = row;
   const form = useRowForm(opened, connectionForm(row.file));
+  const after = useFirstOf(form.button, props.staying);
   const editable = row.form && canEnter;
   const saved = async (here: () => boolean): Promise<void> => {
     await refresh();
@@ -181,7 +195,7 @@ function ConnectionRow(props: ConnectionRowProps): ReactNode {
           <ConnectionMenu
             row={row}
             editable={editable}
-            after={form.button}
+            after={after}
             onAnother={onAnother}
             onRemove={remove}
           />
@@ -206,7 +220,7 @@ function ConnectionRow(props: ConnectionRowProps): ReactNode {
 interface ConnectionMenuProps {
   readonly row: SourceKey;
   readonly editable: boolean;
-  /** Has the focus once the menu goes with the key. */
+  /** Has the focus once the menu goes with the key, or the row does. */
   readonly after: RefObject<HTMLElement | null>;
   readonly onAnother: (source: NewSource) => void;
   readonly onRemove: () => Promise<void>;

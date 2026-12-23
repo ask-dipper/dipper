@@ -100,10 +100,26 @@ function PersonLimit({ status, onSave }: OneLimitProps): ReactNode {
           {personSays(status)} <OwnLimits status={status} />
         </>
       }
-      warn={(amount) => (amount === 0 ? "With $0 they can’t use AI at all." : undefined)}
+      warn={(amount) => personWarning(amount, status)}
       onSave={onSave}
     />
   );
+}
+
+/** Whom a limit for each person stops right away: those over it with no limit of their own. */
+function personWarning(amount: number | null, { people = [] }: UsageStatus): string | undefined {
+  if (amount === null) {
+    return undefined;
+  }
+  if (amount === 0) {
+    return "With $0 they can’t use AI at all.";
+  }
+  const over = people.filter(
+    ({ listed, ownLimit, costUsd }) => listed && !ownLimit && costUsd >= amount,
+  ).length;
+  return over === 0
+    ? undefined
+    : `${counted(over, "person has", "people have")} already spent that, so Dipper won’t answer them this month.`;
 }
 
 /** What a workspace limit does right away. */

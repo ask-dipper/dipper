@@ -1,7 +1,7 @@
 // Something a settings page reads and changes. A command that answers with the new state shows it
 // at once, and any other change reads it again quietly, so nothing on the page goes back to loading.
-import { useCallback, useState } from "react";
-import { settle, useLoad, type Load } from "../../../data/load.ts";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { settle, useLoad, type Load, type LoadOptions } from "../../../data/load.ts";
 
 export interface Fresh<T> {
   readonly load: Load<T>;
@@ -11,23 +11,29 @@ export interface Fresh<T> {
   readonly refresh: () => Promise<T | undefined>;
 }
 
-export function useFresh<T>(read: () => Promise<T>): Fresh<T> {
-  const load = useLoad(read);
+/** `again` is a count that reads it again, quietly, each time it changes. */
+export function useFresh<T>(
+  read: () => Promise<T>,
+  options: Pick<LoadOptions<T>, "again"> = {},
+): Fresh<T> {
+  const load = useLoad(read, options);
+  // An answer goes over what is loaded when it comes, which can be newer than when it was asked.
+  const latest = useRef(load);
+  useLayoutEffect(() => {
+    latest.current = load;
+  }, [load]);
   const [newer, setNewer] = useState<{ readonly over: Load<T>; readonly value: T }>();
-  const keep = useCallback(
-    (value: T): void => {
-      setNewer({ over: load, value });
-    },
-    [load],
-  );
+  const keep = useCallback((value: T): void => {
+    setNewer({ over: latest.current, value });
+  }, []);
   const refresh = useCallback(async (): Promise<T | undefined> => {
     const again = await settle(read());
     if (again.state !== "loaded") {
       return undefined;
     }
-    setNewer({ over: load, value: again.value });
+    keep(again.value);
     return again.value;
-  }, [load, read]);
+  }, [keep, read]);
   const shown: Load<T> =
     newer !== undefined && newer.over === load ? { state: "loaded", value: newer.value } : load;
   return { load: shown, keep, refresh };

@@ -141,17 +141,19 @@ function People({ people, ...limited }: PeopleProps): ReactNode {
           {people.length === 0 ? "Nobody has asked the agent this month." : "Nobody by that email."}
         </p>
       ) : (
-        <div className="px-3 pb-2">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Person</TableHead>
-                <TableHead className="text-right">Answers</TableHead>
-                <TableHead className="text-right">AI cost</TableHead>
-                <TableHead className="w-[290px] pl-8">Limit a month</TableHead>
+        <div className="@container px-3 pb-2">
+          <Table className="block @xl:table">
+            <TableHeader className="block @xl:table-header-group">
+              <TableRow className={ROW}>
+                <TableHead className={HEAD}>Person</TableHead>
+                <TableHead className={cn(HEAD, "text-right")}>Answers</TableHead>
+                <TableHead className={cn(HEAD, "text-right")}>AI cost</TableHead>
+                <TableHead className={cn(HEAD, LIMIT, "pt-0 @xl:w-[290px] @xl:pt-2 @xl:pl-8")}>
+                  Limit a month
+                </TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="block @xl:table-row-group">
               {shown.map((person) => (
                 <PersonRow key={person.person} person={person} {...limited} />
               ))}
@@ -163,6 +165,11 @@ function People({ people, ...limited }: PeopleProps): ReactNode {
   );
 }
 
+/** In a narrow window a row stacks, with the limit on a line of its own. */
+const ROW = "grid grid-cols-[minmax(0,1fr)_4.5rem_6rem] @xl:table-row";
+const HEAD = "h-auto py-2 @xl:h-10";
+const LIMIT = "col-span-full @xl:col-auto";
+
 const reached = ({ limitUsd, costUsd }: Person): boolean =>
   limitUsd !== null && costUsd >= limitUsd;
 
@@ -172,8 +179,8 @@ function PersonRow({
 }: LimitedProps & { readonly person: Person }): ReactNode {
   const { person, runs, costUsd, listed } = row;
   return (
-    <TableRow>
-      <TableCell className="py-3 align-top font-medium">
+    <TableRow className={ROW}>
+      <TableCell className="py-3 align-top font-medium wrap-anywhere whitespace-normal">
         {person}
         {listed ? null : (
           <span className="block text-[12px] font-normal text-fg-3">No longer here</span>
@@ -186,7 +193,12 @@ function PersonRow({
           <span className="block text-[12px] font-medium text-bad">Limit reached</span>
         ) : null}
       </TableCell>
-      <TableCell className="py-1.5 pl-6 align-top">
+      <TableCell
+        className={cn(
+          LIMIT,
+          "px-0 pt-0 pb-2 align-top whitespace-normal @xl:py-1.5 @xl:pr-2 @xl:pl-6",
+        )}
+      >
         {listed ? <PersonLimit row={row} {...limited} /> : null}
       </TableCell>
     </TableRow>
@@ -218,18 +230,20 @@ function PersonLimit({
   const focus = useRef(false);
   if (editing) {
     return (
-      <LimitField
-        label={`Limit for ${person}, dollars a month`}
-        amount={ownLimit ? limitUsd : null}
-        blank={perPersonUsd === null ? "No limit" : amountText(perPersonUsd)}
-        says={perPersonUsd === null ? undefined : "Leave blank to use everyone’s limit."}
-        warn={(dollars) => personWarning(dollars, perPersonUsd, costUsd)}
-        onSave={async (dollars) => setLimit(person, dollars)}
-        onDone={() => {
-          focus.current = true;
-          setEditing(false);
-        }}
-      />
+      <div className="px-2 @xl:px-0">
+        <LimitField
+          label={`Limit for ${person}, dollars a month`}
+          amount={ownLimit ? limitUsd : null}
+          blank={perPersonUsd === null ? "No limit" : amountText(perPersonUsd)}
+          says={perPersonUsd === null ? undefined : "Leave blank to use everyone’s limit."}
+          warn={(dollars) => personWarning(dollars, perPersonUsd, costUsd)}
+          onSave={async (dollars) => setLimit(person, dollars)}
+          onDone={() => {
+            focus.current = true;
+            setEditing(false);
+          }}
+        />
+      </div>
     );
   }
   return (

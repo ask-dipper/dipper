@@ -1,10 +1,12 @@
 // What an admin does next to get chat answering, or nothing when it does.
-import type { AiProvider, AiSettings, UsageStatus } from "@dipper/core/browser";
+import { listed, type AiProvider, type AiSettings, type UsageStatus } from "@dipper/core/browser";
 import { isReady, providerOf } from "./names.ts";
 
 export type NextStep =
   | { readonly kind: "key"; readonly text: string; readonly provider: AiProvider }
   | { readonly kind: "turn_on"; readonly text: string }
+  /** Another provider can answer, once one of its models is chosen. */
+  | { readonly kind: "choose"; readonly text: string }
   | { readonly kind: "limit"; readonly text: string }
   /** Nothing an admin can do here, so only the words. */
   | { readonly kind: "ask"; readonly text: string };
@@ -27,10 +29,10 @@ export function nextStep(settings: AiSettings, usage?: UsageStatus): NextStep | 
   return toAnswer(settings);
 }
 
-function toAnswer({ chat, regular, canSaveKeys, providers }: AiSettings): NextStep {
-  const provider = providerOf({ providers }, regular.model);
-  const off = chat === "off";
-  if (off && (regular.ready || provider === undefined)) {
+function toAnswer(settings: AiSettings): NextStep {
+  const { chat, regular, canSaveKeys, providers } = settings;
+  const provider = providerOf(settings, regular.model);
+  if (chat === "off" && (regular.ready || provider === undefined)) {
     return {
       kind: "turn_on",
       text: `Chat is off. Turn it on with ${regular.name}, or choose another model.`,
@@ -42,6 +44,18 @@ function toAnswer({ chat, regular, canSaveKeys, providers }: AiSettings): NextSt
       text: `Chat can’t answer, because ${regular.name} isn’t available. Choose another regular model.`,
     };
   }
+  const others = providers.filter(isReady).map(({ name }) => name);
+  if (chat === "off" && others.length > 0) {
+    return {
+      kind: "choose",
+      text: `Chat is off. Choose a regular model from ${listed(others, "or")} to turn it on.`,
+    };
+  }
+  return needsKey(provider, chat === "off", canSaveKeys);
+}
+
+/** The regular model's provider has no key that works. */
+function needsKey(provider: AiProvider, off: boolean, canSaveKeys: boolean): NextStep {
   const state = off ? "Chat is off" : "Chat can’t answer";
   if (!canSaveKeys) {
     return { kind: "ask", text: `${state}, because ${provider.name} has no key.` };

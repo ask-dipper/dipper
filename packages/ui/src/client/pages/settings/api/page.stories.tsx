@@ -59,6 +59,22 @@ export const ReadyToTurnOn: Story = {
   },
 };
 
+/** Another provider than the default model's can answer, so the next thing is to choose a model. */
+export const AnotherProviderReady: Story = {
+  args: { api: apiWith({ ...AI_NEW, providers: [...AI_NEW.providers, GATEWAY] }) },
+};
+
+/** Models that take no thinking level. */
+export const NoThinkingLevel: Story = {
+  args: {
+    api: apiWith({
+      ...AI_SETTINGS,
+      regular: { ...AI_SETTINGS.regular, reasoning: false },
+      fast: { ...AI_SETTINGS.fast, reasoning: false },
+    }),
+  },
+};
+
 /** The provider's address changed, so its key must be entered again. */
 export const NeedsKeyAgain: Story = {
   args: {

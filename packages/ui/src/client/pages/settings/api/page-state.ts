@@ -45,7 +45,8 @@ export interface AiProps extends PartProps {
 
 /**
  * The same calls, where each change that can turn chat on or off, or change its models, has the
- * open chat ask the server again, so Ask appears without a reload.
+ * open chat ask the server again, so Ask appears without a reload. A saved limit has the page read
+ * again too, so a read that began before the save can't put the old one back.
  */
 export function followedByChat(api: ApiSettingsApi): ApiSettingsApi {
   const then = async <T>(change: Promise<T>): Promise<T> => {
@@ -61,6 +62,11 @@ export function followedByChat(api: ApiSettingsApi): ApiSettingsApi {
     removeAiKey: async (provider) => then(api.removeAiKey(provider)),
     saveAiProvider: async (input) => then(api.saveAiProvider(input)),
     removeAiProvider: async (id) => then(api.removeAiProvider(id)),
+    setUsageLimits: async (change) => {
+      const answer = await api.setUsageLimits(change);
+      reportWrote();
+      return answer;
+    },
   };
 }
 

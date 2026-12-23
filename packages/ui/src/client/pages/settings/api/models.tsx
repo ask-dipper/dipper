@@ -257,8 +257,13 @@ interface ThinkingProps extends Pick<AiProps, "settings"> {
 /** How much the model thinks before it answers. The fast one can follow the regular one. */
 function Thinking({ role, settings, save }: ThinkingProps): ReactNode {
   const { regular, fast } = settings.thinking;
+  if (settings[role].reasoning === false) {
+    return <p className="text-[12.5px] text-fg-3">This model has no thinking level</p>;
+  }
   const levels = LEVELS.map((level) => ({ value: level, label: thinkingLabel(level) }));
-  const same = { value: SAME, label: `Same as regular (${thinkingLabel(regular)})` };
+  // The level still counts for the fast model when the regular one takes none.
+  const follows = settings.regular.reasoning === false ? "Not set" : "Same as regular";
+  const same = { value: SAME, label: `${follows} (${thinkingLabel(regular)})` };
   const value = role === "regular" ? regular : (fast ?? SAME);
   return (
     <fieldset disabled={settings.chat === "off"} className="contents">

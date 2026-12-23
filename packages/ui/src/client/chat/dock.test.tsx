@@ -1,12 +1,14 @@
 // Whether the shell has chat, as an admin turns it on. It uses the real chat calls, which keep the
 // server's first answer, over a made-up server.
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { StreamEvent } from "@dipper/agent/browser";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, spyOn } from "bun:test";
 import type { ReactNode } from "react";
 import { AI_NEW, sampleAi } from "../../../stories/sample-ai.ts";
 import { sampleApi } from "../../../stories/sample.ts";
 import { followedByChat } from "../pages/settings/api/page-state.ts";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
+import { useAnswers, useWrites } from "../data/change-signal.ts";
 import { openAppStore } from "../data/open-app.ts";
 import { chatApi, forgetStatus, type Watcher } from "./chat-api.ts";
 import { useChatDock } from "./dock.tsx";
@@ -80,7 +82,8 @@ it("has chat once the person comes back to a tab where it was off", async () => 
   expect(asked).toBe(2);
 });
 
-it("asks about chat again after the agent changes the models", async () => {
+/** Opens a conversation, and answers with what its stream sends events to. */
+async function openChat(): Promise<(event: StreamEvent) => void> {
   let watcher: Watcher | undefined;
   const api = fakeChatApi({
     watch: (_id, watching) => {
@@ -102,18 +105,35 @@ it("asks about chat again after the agent changes the models", async () => {
       </button>
     );
   }
-  available = true;
-  await chatApi.available();
   render(<Chat />);
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
     await Promise.resolve();
   });
+  return (event) => {
+    act(() => watcher?.onEvent(event));
+  };
+}
+
+it("asks about chat again after the agent changes the models", async () => {
+  available = true;
+  await chatApi.available();
+  const send = await openChat();
   const ran = { type: "tool_end", callId: "1", ok: true, wrote: true } as const;
-  act(() => watcher?.onEvent({ ...ran, tool: "app.set" }));
+  send({ ...ran, tool: "app.set" });
   await chatApi.available();
   expect(asked).toBe(1);
-  act(() => watcher?.onEvent({ ...ran, tool: "ai.models.set" }));
+  send({ ...ran, tool: "ai.models.set" });
   await chatApi.available();
   expect(asked).toBe(2);
+});
+
+it("says when an answer ended, without having every page read again", async () => {
+  const seen = renderHook(() => ({ answers: useAnswers(), writes: useWrites() }));
+  const before = seen.result.current;
+  const send = await openChat();
+  send({ type: "run_start" });
+  expect(seen.result.current).toEqual(before);
+  send({ type: "run_end" });
+  expect(seen.result.current).toEqual({ ...before, answers: before.answers + 1 });
 });

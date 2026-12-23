@@ -166,6 +166,7 @@ function chosenModel(
     name: known?.name ?? modelIdOf(model),
     isDefault,
     price: known?.price ?? null,
+    reasoning: known?.reasoning ?? null,
     // Without a catalog, as in the CLI, Dipper can't tell a model that is gone from any other.
     ready:
       provider !== undefined &&

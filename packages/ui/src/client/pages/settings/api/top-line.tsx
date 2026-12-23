@@ -5,7 +5,7 @@ import { Button } from "../../../../vendor/shadcn/button.tsx";
 import { useAction } from "../../../data/action.ts";
 import { Problem } from "../../../states/problem.tsx";
 import { nextStep, type NextStep } from "./next-step.ts";
-import { keyForm } from "./opened.ts";
+import { keyForm, picker } from "./opened.ts";
 import { focusModel, focusWorkspaceLimit, NEXT_STEP_ID, type AiProps } from "./page-state.ts";
 
 export interface TopLineProps extends AiProps {
@@ -50,6 +50,9 @@ function labelOf(step: Exclude<NextStep, { kind: "ask" }>): string {
   if (step.kind === "turn_on") {
     return "Turn on chat";
   }
+  if (step.kind === "choose") {
+    return "Choose a model";
+  }
   if (step.kind === "limit") {
     return "Change the limit";
   }
@@ -90,6 +93,10 @@ function Action({ api, settings, opened, keep, toast, step, quiet }: ActionProps
         onClick={() => {
           if (step.kind === "key") {
             opened.open(keyForm(step.provider.id));
+          } else if (step.kind === "choose") {
+            // The list opens at the model's button, which can be below the window.
+            focusModel("regular");
+            opened.open(picker("regular"));
           } else if (step.kind === "limit") {
             focusWorkspaceLimit();
           } else {

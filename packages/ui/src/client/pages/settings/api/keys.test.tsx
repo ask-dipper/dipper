@@ -1,7 +1,7 @@
 // The keys on the AI and API keys page: what a form does once its person has moved on, where the
 // focus goes when a row or its menu goes, and what each form refuses.
-import type { AiSettings } from "@dipper/core/browser";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { AiSettings, SourceKeyList } from "@dipper/core/browser";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "bun:test";
 import {
   AI_NEW,
@@ -10,6 +10,8 @@ import {
   FIREWORKS,
   GATEWAY,
   sampleAi,
+  SOURCE_KEYS,
+  USAGE,
 } from "../../../../../stories/sample-ai.ts";
 import { MAYA, sampleApi } from "../../../../../stories/sample.ts";
 import { failing, never } from "../../../../../test/client/fake-api.ts";
@@ -179,6 +181,95 @@ it("says before a key is removed that a model runs on it", async () => {
   ).toBeTruthy();
 });
 
+it("won't remove the only key a custom provider in use can have", async () => {
+  const of = async (more: Partial<typeof GATEWAY>): Promise<HTMLElement> => {
+    const providers = [ANTHROPIC, FIREWORKS, { ...GATEWAY, ...more }];
+    open({ ...AI_SETTINGS, providers });
+    fireEvent.keyDown(await button("More for Acme gateway"), { key: "Enter" });
+    return screen.findByRole("menuitem", { name: /^Remove key/u });
+  };
+  const used = await of({ uses: ["fallback", "primary"] });
+  expect(used.getAttribute("aria-disabled")).toBe("true");
+  expect(used.textContent).toContain("Choose another regular model first");
+  cleanup();
+  // Dipper removes the key of a backup model, and one it can no longer read.
+  expect((await of({ uses: ["fallback"] })).getAttribute("aria-disabled")).not.toBe("true");
+  cleanup();
+  const unreadable = await of({ uses: ["primary"], key: { source: "unreadable" } });
+  expect(unreadable.getAttribute("aria-disabled")).not.toBe("true");
+});
+
+it("names a server key only for a provider that can have one", async () => {
+  open({ ...AI_SETTINGS, providers: [{ ...ANTHROPIC, uses: [] }, FIREWORKS, GATEWAY] });
+  const asks = async (name: string): Promise<string> => {
+    await choose(`More for ${name}`, "Remove key…");
+    const dialog = await screen.findByRole("dialog");
+    const { textContent } = dialog;
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    return textContent;
+  };
+  expect(await asks("Acme gateway")).not.toContain("server");
+  expect(await asks("Anthropic")).toContain("unless a key is set on the server");
+});
+
+it("puts the focus back in a connection's form once its key is refused", async () => {
+  const { wait, release } = held();
+  open(AI_SETTINGS, { setSourceKey: async () => wait.then(failing("Klaviyo refused this key.")) });
+  await press("Add key for Klaviyo");
+  const first = await type("Shop", "acme");
+  await type("Admin API access token", "wrong");
+  await press("Save key");
+  // A browser takes the focus from a field that is turned off.
+  first.blur();
+  release();
+  await screen.findByText("Klaviyo refused this key.");
+  await waitFor(() => {
+    expect(document.activeElement).toBe(first);
+  });
+});
+
+it("leaves the focus where its person went while a connection's key was refused", async () => {
+  const { wait, release } = held();
+  open(AI_SETTINGS, { setSourceKey: async () => wait.then(failing("Klaviyo refused this key.")) });
+  await press("Add key for Klaviyo");
+  await type("Shop", "acme");
+  await type("Admin API access token", "wrong");
+  await press("Save key");
+  const limit = await screen.findByLabelText("Workspace limit, dollars a month");
+  limit.focus();
+  release();
+  await screen.findByText("Klaviyo refused this key.");
+  expect(document.activeElement).toBe(limit);
+});
+
+it("puts the focus on what stays once a connection's row goes with its key", async () => {
+  const of = async (others: SourceKeyList["others"]): Promise<void> => {
+    let connections = SOURCE_KEYS.connections;
+    open(AI_SETTINGS, {
+      listSourceKeys: async () => Promise.resolve({ ...SOURCE_KEYS, connections, others }),
+      removeSourceKey: async () => {
+        connections = connections.filter(({ label }) => label !== "BigQuery Vendor");
+        return Promise.resolve();
+      },
+    });
+    await choose("More for BigQuery Vendor", "Remove key…");
+    await press("Remove key");
+    await waitFor(() => {
+      expect(screen.queryByText("BigQuery Vendor")).toBeNull();
+    });
+  };
+  await of(SOURCE_KEYS.others);
+  await focused("Add connection");
+  cleanup();
+  await of([]);
+  await waitFor(() => {
+    expect(document.activeElement).toBe(screen.getByRole("region", { name: "Data connections" }));
+  });
+});
+
 it("says where a backup model is named, after the roles the page can change", async () => {
   const of = async (uses: typeof GATEWAY.uses, says: RegExp): Promise<void> => {
     const providers = [ANTHROPIC, FIREWORKS, { ...GATEWAY, uses }];
@@ -279,4 +370,26 @@ it("takes a failed limit's error away once the limit is put back or changed", as
   expect(screen.queryByText("The config changed. Try again.")).toBeNull();
   fireEvent.change(field, { target: { value: "95" } });
   expect(screen.queryByText("The config changed. Try again.")).toBeNull();
+});
+
+it("warns how many people a limit for each person stops, but not those with their own", async () => {
+  const label = "Each person limit, dollars a month";
+  const [sam, maya, jo, priya] = USAGE.people ?? [];
+  if (sam === undefined || maya === undefined || jo === undefined || priya === undefined) {
+    throw new Error("Expected four people.");
+  }
+  const people = [sam, maya, jo, { ...priya, costUsd: 3.5 }];
+  open(AI_SETTINGS, sampleAi(AI_SETTINGS, { ...USAGE, people }));
+  await type(label, "3.50");
+  expect(
+    screen.getByText("2 people have already spent that, so Dipper won’t answer them this month."),
+  ).toBeTruthy();
+  await type(label, "4");
+  expect(
+    screen.getByText("1 person has already spent that, so Dipper won’t answer them this month."),
+  ).toBeTruthy();
+  await type(label, "20.06");
+  expect(screen.queryByText(/already spent that/u)).toBeNull();
+  await type(label, "0");
+  expect(screen.getByText("With $0 they can’t use AI at all.")).toBeTruthy();
 });

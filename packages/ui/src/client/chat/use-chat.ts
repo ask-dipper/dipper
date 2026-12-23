@@ -3,6 +3,7 @@
 import type { PageContext, StreamEvent } from "@dipper/agent/browser";
 import { useCallback, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import {
+  reportAnswered,
   reportDraftChanged,
   reportEventsChanged,
   reportHubChanged,
@@ -52,7 +53,11 @@ function pageOf(store: OpenAppStore, text: string): PageContext {
   };
 }
 
-function showChoice(event: StreamEvent): void {
+/** Tells the rest of the app what an event means for it. */
+function tellApp(event: StreamEvent): void {
+  if (event.type === "run_end") {
+    reportAnswered();
+  }
   if (event.type === "mode") {
     setMode(event.mode);
   }
@@ -111,7 +116,7 @@ function browserChatHost(store: OpenAppStore): ChatHost {
             askPanel("docked");
             follow(event, store.get());
           }
-          showChoice(event);
+          tellApp(event);
           if (event.type === "questions_closed") {
             reportRoutinesChanged();
           }

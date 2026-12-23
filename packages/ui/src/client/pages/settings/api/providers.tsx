@@ -147,10 +147,23 @@ interface ProviderRowProps extends AiProps {
 }
 
 /** What stops once the provider's key is removed. A model in use may stop it from being removed. */
-const losingText = ({ name, uses }: AiProvider): string =>
-  uses.some((role) => role !== "fallback")
+function losingText({ name, uses, custom }: AiProvider): string {
+  if (custom) {
+    return `Dipper can’t use ${name}’s models without one.`;
+  }
+  return uses.some((role) => role !== "fallback")
     ? "A model in use runs on this key, so choose another model first, unless a key is also set on the server."
     : `Dipper can’t use ${name}’s models without one, unless a key is set on the server.`;
+}
+
+/**
+ * What has to change before the key can go. A provider an admin added never has a key on the
+ * server, so a model that runs on its saved key always keeps it. A backup model doesn't.
+ */
+const removeKeyFirst = ({ custom, key, uses }: AiProvider): string | undefined =>
+  custom && key.source === "saved"
+    ? removeFirst(uses.filter((role) => role !== "fallback"))
+    : undefined;
 
 function ProviderRow({ provider, addRef, ...props }: ProviderRowProps): ReactNode {
   const [asking, setAsking] = useState<Asking>();
@@ -169,6 +182,7 @@ function ProviderRow({ provider, addRef, ...props }: ProviderRowProps): ReactNod
         ))}
         about={<span title={baseUrl}>{hostOf(baseUrl)}</span>}
         losing={losingText(provider)}
+        removeFirst={removeKeyFirst(provider)}
         rowRef={addRef}
         goes={!inUse(provider)}
         more={provider.api === null ? undefined : <ProviderItems of={provider} ask={setAsking} />}

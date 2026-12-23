@@ -42,7 +42,13 @@ describe("ai.settings.get", () => {
       ok: true,
       result: {
         chat: "off",
-        regular: { model: "openai/gpt-6.2-sol", name: "GPT-6.2 Sol", isDefault: true, ready: true },
+        regular: {
+          model: "openai/gpt-6.2-sol",
+          name: "GPT-6.2 Sol",
+          isDefault: true,
+          reasoning: true,
+          ready: true,
+        },
         fast: { model: "openai/gpt-6-luna", isDefault: true, price: { input: 2, output: 10 } },
         routing: { on: false, chosen: false },
         thinking: { regular: "high", fast: null },

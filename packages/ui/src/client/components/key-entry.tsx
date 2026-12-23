@@ -3,11 +3,13 @@
 // stays in this form until it goes to the command that keeps it, and it is never shown again.
 import { publicHostField, type KeyForm, type KeySet, type KeyStatus } from "@dipper/core/browser";
 import {
+  useEffect,
   useId,
   useRef,
   type ClipboardEvent,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
   type SyntheticEvent,
 } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
@@ -219,6 +221,21 @@ function SaveKey({ busy, blocked, onCancel }: SaveKeyProps): ReactNode {
   );
 }
 
+/**
+ * A form whose fields are off while it saves, which loses the focus. After a refusal its first
+ * field takes it, unless the person has gone somewhere else.
+ */
+function useFocusAgain(problem: string | undefined): RefObject<HTMLFormElement | null> {
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const { activeElement, body } = document;
+    if (problem !== undefined && (activeElement === null || activeElement === body)) {
+      form.current?.querySelector<HTMLElement>("input, textarea")?.focus();
+    }
+  }, [problem]);
+  return form;
+}
+
 /** The form itself: its fields, where the key goes, and Save. Calls `saved` once it is set. */
 export function KeyEntry({
   form,
@@ -234,6 +251,7 @@ export function KeyEntry({
 }): ReactNode {
   const { values, entries, change, blocked } = useKeyValues();
   const { busy, problem: error, run } = useAction({ message: keyProblem });
+  const entry = useFocusAgain(error);
   const confirmed = { file: form.file, hosts: displayedHosts(form, values) };
   const submit = (event: SyntheticEvent): void => {
     event.preventDefault();
@@ -250,6 +268,7 @@ export function KeyEntry({
   };
   return (
     <form
+      ref={entry}
       className="flex min-w-0 flex-col gap-3"
       onSubmit={submit}
       onKeyDown={onEscape(busy ? undefined : onCancel)}

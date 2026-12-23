@@ -1,9 +1,10 @@
 // AI and API keys (concept/settings.md#workspace): the models Dipper answers with, the keys it
 // uses for AI and for each data connection, and what it may spend. An admin changes each in place,
 // with the command that commits it. No key ever comes back to the page.
-import { useCallback, useEffect, useMemo, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Session } from "../../../api.ts";
 import { useToast } from "../../../components/toast.tsx";
+import { useAnswers } from "../../../data/change-signal.ts";
 import { useClock } from "../../../data/clock.ts";
 import { useHash } from "../../../navigation/router.tsx";
 import { Loaded } from "../../../states/loaded.tsx";
@@ -37,10 +38,33 @@ function useJump(ready: boolean): void {
   }, [ready, hash]);
 }
 
+/** The server writes down what an answer cost just after it ends, so the read waits a moment. */
+const SPEND_WRITTEN_MS = 1000;
+
+/** A count that goes up once the spend of an answer in chat can be read. */
+function useSpent(): number {
+  const answers = useAnswers();
+  const [read, setRead] = useState(answers);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setRead(answers);
+    }, SPEND_WRITTEN_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [answers]);
+  return read;
+}
+
 export function ApiSettingsSection({ api: calls, session }: ApiSettingsProps): ReactNode {
   const api = useMemo(() => followedByChat(calls), [calls]);
   const { load, keep, refresh } = useFresh(useCallback(async () => api.getAiSettings(), [api]));
-  const usage = useFresh(useCallback(async () => api.usageStatus(), [api]));
+  const usage = useFresh(
+    useCallback(async () => api.usageStatus(), [api]),
+    {
+      again: useSpent(),
+    },
+  );
   const clock = useClock(api);
   const opened = useOpened();
   const [shown, toast] = useToast();

@@ -1,6 +1,6 @@
 // The pieces every settings page is made of: a heading with one plain line on what the page is
 // for, and titled cards of label-and-value rows. Tags for a role or a group are components/tag.tsx.
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 /** A quiet link or a button that reads as one, inside or beside a sentence. */
 export const LINK =
@@ -27,18 +27,25 @@ export function PanelHeader({
   );
 }
 
-/** A titled card. Rows inside it are split by a line. */
+/** A titled card. Rows inside it are split by a line. With a `ref`, it can be given the focus. */
 export function Section({
+  ref,
   title,
   aside,
   children,
 }: {
+  readonly ref?: Ref<HTMLElement>;
   readonly title: string;
   readonly aside?: ReactNode;
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <section aria-label={title} className="flex flex-col rounded-card bg-card shadow-card">
+    <section
+      ref={ref}
+      tabIndex={ref === undefined ? undefined : -1}
+      aria-label={title}
+      className="flex flex-col rounded-card bg-card shadow-card outline-none"
+    >
       <header className="flex min-h-12 items-center justify-between gap-4 border-b px-5 py-3">
         <h3 className="text-[14px] font-semibold text-foreground">{title}</h3>
         {aside}

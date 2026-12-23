@@ -131,6 +131,9 @@ export const AiChosenModel = Type.Object({
   name: Type.String(),
   isDefault: Type.Boolean({ description: "Dipper's default, since nobody chose one." }),
   price: OrNull(AiPrice),
+  reasoning: Type.Union([Type.Boolean(), Type.Null()], {
+    description: "Whether it takes a thinking level. Null: Dipper can't tell.",
+  }),
   ready: Type.Boolean({ description: "Whether its provider has what it needs to answer." }),
 });
 export type AiChosenModel = Static<typeof AiChosenModel>;
