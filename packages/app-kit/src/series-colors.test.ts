@@ -8,6 +8,7 @@ it("gives a value the slot the theme gives it, and others the next free ones", (
   expect(color("Phone", "orders.channel")).toBe("var(--chart-4)");
   expect(color("Store", "orders.channel")).toBe("var(--chart-2)");
   expect(color("Revenue")).toBe("var(--chart-1)");
+  expect(color("constructor")).toBe("var(--chart-2)");
 });
 
 it("puts values past the eighth in the color for the rest", () => {

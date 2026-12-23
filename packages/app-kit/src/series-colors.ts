@@ -13,7 +13,7 @@ export function seriesColors(colors: HostProps["colors"]): ComponentProps["serie
     const mapped = colors[dimension] ?? {};
     const slots = given.get(dimension) ?? new Map<string, number | "other">();
     given.set(dimension, slots);
-    const known = mapped[value] ?? slots.get(value);
+    const known = (Object.hasOwn(mapped, value) ? mapped[value] : undefined) ?? slots.get(value);
     if (known !== undefined) {
       return `var(--chart-${String(known)})`;
     }
