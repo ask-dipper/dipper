@@ -1,14 +1,14 @@
 // Pipelines' library as a made-up client sees it, for the source.* commands' tests: a slice of
 // contract.json, a client repo whose client.yaml turns on Shopify orders, a settings folder, and a
 // Dagster that lists the new source's load once it reloads.
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { vi } from "bun:test";
 import { ENCRYPTION, prepareSettings } from "./source-encryption.ts";
 import type { Context } from "../command.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
 import { clientRepoWith, contextIn } from "../commands/client-repo.ts";
+import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 
@@ -255,18 +255,16 @@ const KLAVIYO: Load = {
   ],
 };
 
-function runner(
-  reloaded: Awaited<ReturnType<LoadRunner["reload"]>> = { ok: true },
-  added: Load = KLAVIYO,
-) {
-  const list = vi.fn<LoadRunner["list"]>().mockResolvedValueOnce([ORDERS]);
-  list.mockResolvedValue(reloaded.ok ? [ORDERS, added] : [ORDERS]);
+function runner() {
   return {
-    list,
+    list: vi
+      .fn<LoadRunner["list"]>()
+      .mockResolvedValueOnce([ORDERS])
+      .mockResolvedValue([ORDERS, KLAVIYO]),
     locations: vi.fn<LoadRunner["locations"]>().mockResolvedValue(["ingestion"]),
     start: vi.fn<LoadRunner["start"]>(),
     switchSchedule: vi.fn<LoadRunner["switchSchedule"]>(),
-    reload: vi.fn<LoadRunner["reload"]>().mockResolvedValue(reloaded),
+    reload: vi.fn<LoadRunner["reload"]>().mockResolvedValue({ ok: true }),
   };
 }
 
@@ -281,16 +279,12 @@ export interface SourcesSetUp {
 
 /** Writes a contract.json in a folder of its own, and returns the folder and the file. */
 async function contractFile(contract: object): Promise<{ folder: string; file: string }> {
-  const folder = await mkdtemp(join(tmpdir(), "dipper-sources-"));
+  const folder = await tempFolder();
   const file = join(folder, "contract.json");
   await writeFile(file, JSON.stringify(contract));
   return { folder, file };
 }
 
-/**
- * Google Sheets' block as Pipelines publishes it: each tab under tables, by the table it loads
- * into, or, in an older Pipelines, in a list of sheets.
- */
 const SHEET_SCHEDULE = {
   type: "object",
   additionalProperties: false,
@@ -303,47 +297,29 @@ const SHEET_SCHEDULE = {
   then: { not: { required: ["at"] } },
 };
 
-function sheetsBlock(listed: boolean, perTab: boolean): object {
-  const tab = {
-    type: "object",
-    additionalProperties: false,
-    required: ["spreadsheet_id", "tab_id"],
-    properties: {
-      spreadsheet_id: { type: "string", pattern: "^[A-Za-z0-9_-]+$" },
-      tab_id: { type: "integer", minimum: 0 },
-      daily_snapshots: { type: "boolean" },
-      ...(perTab ? { schedule: SHEET_SCHEDULE } : {}),
-    },
-  };
-  const tables = listed
-    ? {
-        tables: {
-          type: "object",
-          minProperties: 1,
-          propertyNames: { pattern: "^[a-z][a-z0-9_]*$" },
-          additionalProperties: tab,
-        },
-      }
-    : {
-        sheets: {
-          type: "array",
-          minItems: 1,
-          items: {
-            ...tab,
-            required: ["table", ...tab.required],
-            properties: {
-              ...tab.properties,
-              table: { type: "string", pattern: "^[a-z][a-z0-9_]*$" },
-            },
-          },
-        },
-      };
+/** Google Sheets' block as Pipelines publishes it: each tab under tables, by the table it loads into. */
+function sheetsBlock(): object {
   return {
     type: "object",
     additionalProperties: false,
-    required: Object.keys(tables),
+    required: ["tables"],
     properties: {
-      ...tables,
+      tables: {
+        type: "object",
+        minProperties: 1,
+        propertyNames: { pattern: "^[a-z][a-z0-9_]*$" },
+        additionalProperties: {
+          type: "object",
+          additionalProperties: false,
+          required: ["spreadsheet_id", "tab_id"],
+          properties: {
+            spreadsheet_id: { type: "string", pattern: "^[A-Za-z0-9_-]+$" },
+            tab_id: { type: "integer", minimum: 0 },
+            daily_snapshots: { type: "boolean" },
+            schedule: SHEET_SCHEDULE,
+          },
+        },
+      },
       schedule: SHEET_SCHEDULE,
     },
   };
@@ -353,7 +329,7 @@ function sheetsBlock(listed: boolean, perTab: boolean): object {
  * The contract's file with Google Sheets in the library: a source with named connections, each a
  * group of tabs, whose staging Pipelines doesn't build.
  */
-export async function contractWithSheets(listed = true, perTab = false): Promise<string> {
+export async function contractWithSheets(): Promise<string> {
   const { client_yaml: clientYaml, startable_jobs: jobs, secrets_folder: secrets } = CONTRACT;
   const { file } = await contractFile({
     ...CONTRACT,
@@ -365,18 +341,15 @@ export async function contractWithSheets(listed = true, perTab = false): Promise
         ...clientYaml.settings,
         sources: [...clientYaml.settings.sources, "google_sheets"],
         "sources.google_sheets.<connection>.schedule": ["refresh", "at"],
-        "sources.google_sheets.<connection>": listed
-          ? ["schedule", "tables"]
-          : ["sheets", "schedule"],
+        "sources.google_sheets.<connection>": ["schedule", "tables"],
       },
-      blocks: { ...BLOCKS, "sources.google_sheets.<connection>": sheetsBlock(listed, perTab) },
+      blocks: { ...BLOCKS, "sources.google_sheets.<connection>": sheetsBlock() },
     },
     startable_jobs: {
       by_source: {
         ...jobs.by_source,
         google_sheets: {
-          [perTab ? "google_sheets_<connection>_<table>_load" : "google_sheets_<connection>_load"]:
-            {},
+          "google_sheets_<connection>_<table>_load": {},
         },
       },
     },
@@ -394,18 +367,14 @@ export async function withEncryption(encryption: unknown): Promise<string> {
   return (await contractFile({ ...CONTRACT, secrets_folder: secrets })).file;
 }
 
-export async function setUp(
-  email = "omar@acme.com",
-  reloaded?: Parameters<typeof runner>[0],
-  added?: Load,
-): Promise<SourcesSetUp> {
+export async function setUp(): Promise<SourcesSetUp> {
   const repoDir = await clientRepoWith("client.yaml", CLIENT_YAML, true);
   const { folder, file: contract } = await contractFile(CONTRACT);
   const settingsDir = join(folder, "settings");
   await prepareSettings(settingsDir);
-  const loads = runner(reloaded, added);
+  const loads = runner();
   const context: Context = {
-    ...contextIn(repoDir, email, CUBE),
+    ...contextIn(repoDir, "omar@acme.com", CUBE),
     surface: { name: "web", via: "session" },
     loads,
     sources: { contract, settingsDir },

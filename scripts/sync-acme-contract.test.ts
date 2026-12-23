@@ -1,7 +1,6 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import {
   ACME_SOURCES,
   buildAcmeStagingContract,
@@ -9,20 +8,7 @@ import {
   parseToolkitVersion,
   syncAcmeContract,
 } from "./sync-acme-contract.ts";
-
-const tempDirs: string[] = [];
-
-afterEach(async () => {
-  await Promise.all(
-    tempDirs.splice(0).map(async (dir) => rm(dir, { recursive: true, force: true })),
-  );
-});
-
-async function makeTempDir(prefix: string): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), prefix));
-  tempDirs.push(dir);
-  return dir;
-}
+import { tempFolder } from "./test/temp-folder.ts";
 
 function makeFakePipelinesContract() {
   const bySource: Record<string, Record<string, { name: string; type: string }[]>> = {
@@ -82,7 +68,7 @@ describe("buildAcmeStagingContract", () => {
 
 describe("findPipelinesDir & syncAcmeContract", () => {
   it("walks ancestor directories and detects drift in --check mode before syncing", async () => {
-    const workspace = await makeTempDir("sync-acme-");
+    const workspace = await tempFolder();
     const pipelinesDir = join(workspace, "pipelines");
     const repoRoot = join(workspace, "dipper", ".worktrees", "demo");
     await mkdir(join(pipelinesDir, "examples", "sample-client"), { recursive: true });

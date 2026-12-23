@@ -50,7 +50,6 @@ const UPSTREAM = "Pins are kept in the stack's database, and this Dipper has non
 function homeApi(commands: Partial<Api> = {}): Api {
   return sampleApi({
     listApps: async () => Promise.resolve(APPS),
-    calendar: async () => Promise.resolve({ weekStart: "monday", timezone: "America/New_York" }),
     listPins: async () => Promise.resolve(pinned("weekly-sales", "daily-pulse", "returns")),
     recentApps: async () => Promise.resolve(RECENT),
     unpinApp: async (app) =>

@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { expect, onTestFinished, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { copyRepoSnapshot } from "./repo-copy.ts";
+import { tempFolder } from "../../../scripts/test/temp-folder.ts";
 
 const KEPT = [
   "apps/weekly-sales/app.yaml",
@@ -24,8 +24,7 @@ const OMITTED = [
 ];
 
 test("copyRepoSnapshot keeps files and valid refs, and omits git's and Dipper's lock files", async () => {
-  const root = await mkdtemp(join(tmpdir(), "repo-copy-test-"));
-  onTestFinished(async () => rm(root, { recursive: true, force: true }));
+  const root = await tempFolder();
   const source = join(root, "source");
   const target = join(root, "target");
   for (const path of [...KEPT, ...OMITTED]) {

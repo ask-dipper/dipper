@@ -1,10 +1,10 @@
 // A dbt project of its own over a DuckDB file, for stack tests that build with real dbt, so Acme's
 // lake, which Cube holds open, doesn't change.
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import type { DraftFile } from "../model/cube-draft.ts";
 
 const run = promisify(execFile);
@@ -32,7 +32,7 @@ interface DbtProbe {
 
 /** A client repo with these files in the models folder of a dbt project under transform/. */
 export async function dbtProbe(models: Readonly<Record<string, string>>): Promise<DbtProbe> {
-  const repoDir = await mkdtemp(join(tmpdir(), "dipper-dbt-probe-"));
+  const repoDir = await tempFolder();
   const database = join(repoDir, "probe.duckdb");
   const project = join(repoDir, "transform");
   const write = async (files: readonly DraftFile[]) => {

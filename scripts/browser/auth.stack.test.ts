@@ -1,20 +1,17 @@
 // Browser E2E: real Better Auth magic-link sign-in flow and 401 session-expiry recovery dialog.
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, onTestFinished, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { readTestStack } from "@dipper/core";
 import { onFreePort } from "@dipper/server";
 import { startSignIn, startTestServer } from "@dipper/server/testing";
 import { openTestPage } from "../test/browser.ts";
+import { tempFolder } from "../test/temp-folder.ts";
 
 const SECRET = "a-browser-e2e-test-secret-at-least-32-chars";
 
 /** Starts Dipper with real sign-in for one listed person, who follows the emailed link to the path. */
 async function signInByLink(email: string, path = "/") {
-  const dataDir = await mkdtemp(join(tmpdir(), "dipper-auth-e2e-"));
-  onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
+  const dataDir = await tempFolder();
 
   const origin = await onFreePort("http://127.0.0.1:41000");
   const sent = new Map<string, string>();
