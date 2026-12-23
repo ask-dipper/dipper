@@ -1,5 +1,6 @@
 // What the server's log tells whoever hosts Dipper about their AI keys
 // (concept/models-and-usage.md#caps).
+import { openMcpServers } from "@dipper/core";
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { chatAgentOptions, warnNoHostLimit } from "./chat-agent.ts";
 import { memoryOnly } from "./usage.ts";
@@ -48,7 +49,9 @@ it("logs the host's limit with what went on their keys", () => {
     repoDir: "/made/up",
     cube: { apiUrl: "http://127.0.0.1:1/cubejs-api/v1", secret: "test" },
   };
-  chatAgentOptions(config, memoryOnly()).onAlert({
+  const stores = memoryOnly();
+  const mcp = openMcpServers(config, stores.mcpVault);
+  chatAgentOptions(config, stores, { mcp }).onAlert({
     alert: "host_80",
     month: "2026-11",
     spentUsd: 8,

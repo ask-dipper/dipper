@@ -37,7 +37,7 @@ Keep the operator inventory, accounts, addresses in actual use and private evide
    Set `DIPPER_GOOGLE_CLIENT_ID` and `DIPPER_GOOGLE_CLIENT_SECRET`, or `DIPPER_POSTMARK_TOKEN`
    and `DIPPER_EMAIL_FROM`, or both. Register the exact Google **web** redirect URI
    `https://acme.askdipper.com/api/auth/callback/google`. This is Google's return to Dipper,
-   not the MCP client's callback. For email, verify the sender and test delivery. Use a private
+   not the MCP client's callback. Gmail, Google Drive and Google Calendar in chat need [a second client](guide/mcp-servers.md#set-up-gmail-and-other-google-services), marked for an AI agent, in the same project or another. For email, verify the sender and test delivery. Use a private
    credential store or owner-only service files outside the checkout and Cube mounts. Never put
    secrets in arguments, terminal output, agent prompts, shell history or logs.
 5. Allow only approved identities in `access.yaml`. Do not publish a copy of the development
@@ -185,6 +185,8 @@ must not exhaust a different visitor's limits. Stop on any unexpected access or 
 | `/healthz`, `/mcp/healthz`, `/version` | `ok`, `ok`, or the release string. These run before the app's host checks; the proxy still rejects an unknown host. |
 | `/`, app deep links, `/connect`, `/connect/allow`, static assets, `/docs/` | Public shell, sign-in or documentation, not the person's dashboards or results. |
 | `/favicon.ico` | Dipper’s bird, served as an image without signing in. Check the content type, not just 200: a missing file can return the app HTML instead. |
+| `/connect/mcp` | The public shell. Providers of outside [MCP servers](guide/mcp-servers.md) send people back here after they sign in, with a one-time code in the query. Only the signed-in person who started that sign-in can finish it. |
+| `/connect/mcp-client.json` | Dipper's name, address and redirect address as JSON, for providers that read it in place of a registration. Nothing private. Served only when `DIPPER_PUBLIC_URL` is set. Their servers fetch it, so put no login or challenge in front. |
 | `/api/session`, `/api/chat` | Sign-in methods and a signed-out session with no people, role or groups; chat capabilities, not conversations. |
 | `/api/auth/*` | Better Auth's sign-in, callbacks, session status, public signing keys and OAuth protocol operations. Protected operations still require the appropriate session, code or credential. Magic-link requests don't reveal membership. |
 | `/.well-known/oauth-protected-resource/mcp`, `/.well-known/oauth-authorization-server/api/auth` | Resource `<origin>/mcp`, issuer `<origin>/api/auth` and public endpoints on the same origin. No dynamic client registration. |

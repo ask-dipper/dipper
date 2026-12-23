@@ -209,6 +209,25 @@ export const CHANGES: readonly (readonly string[])[] = [
       ON custom_apps.record (app_id, scope, table_name, entity_key)
       WHERE entity_key IS NOT NULL`,
   ],
+  // Each person's settings for MCP servers' tools, and the sealed keys and sign-ins for those
+  // servers (concept/mcp-servers.md).
+  [
+    `CREATE TABLE IF NOT EXISTS mcp_choice (
+      person text NOT NULL,
+      server text NOT NULL,
+      uses jsonb NOT NULL,
+      updated_at timestamptz NOT NULL,
+      PRIMARY KEY (person, server)
+    )`,
+    `CREATE TABLE IF NOT EXISTS mcp_vault (
+      server text NOT NULL,
+      owner text NOT NULL,
+      kind text NOT NULL,
+      sealed text NOT NULL,
+      updated_at timestamptz NOT NULL,
+      PRIMARY KEY (server, owner, kind)
+    )`,
+  ],
   // Whether a run's use was on the server's own AI key. Rows from before anyone could enter
   // another were (concept/models-and-usage.md#the-usage-ledger).
   ["ALTER TABLE usage_ledger ADD COLUMN IF NOT EXISTS host_key boolean NOT NULL DEFAULT true"],

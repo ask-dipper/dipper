@@ -323,6 +323,14 @@ Choosing, on the first message of a new conversation, whether it runs on the pri
 The AI model cost in a month at which new runs stop, for the workspace or for one person. The config file calls the workspace's `ceiling`.
 _Avoid_: quota, budget; fair use, above which runs go on
 
+**Host key**:
+An AI key that whoever hosts Dipper sets in the server's environment. Only they can change or remove it. An admin can use the workspace's own key instead.
+_Avoid_: server key, default key
+
+**Host limit**:
+What the host keys may cost in a month, set by the host in `DIPPER_AI_HOST_LIMIT`. No command or page changes it. It is separate from the workspace's spending limit.
+_Avoid_: ceiling, workspace limit
+
 **Speed**:
 How soon a Developer asks the provider to answer a conversation on local Codex: Standard, Fast (the provider’s priority service), or Ultrafast on the models that offer it where `DIPPER_ULTRAFAST` turns it on. It does not change the thinking level, switch models, or bypass usage caps.
 
@@ -345,6 +353,14 @@ _Avoid_: task list, to-do list, checklist as a name
 **Agent guide**:
 Dipper's instructions for how to do a task well across brands. The agent consults them as needed, including while running a **skill**.
 _Avoid_: hidden skill, system skill
+
+**MCP server**:
+An outside service whose tools Dipper's chat can use, such as Gorgias or Gmail, added in `mcp.yaml`. It loads no data into the warehouse. Not the **external MCP**, which is Dipper's own server.
+_Avoid_: connector, integration, plugin, app
+
+**External MCP**:
+Dipper's own MCP server, at `/mcp`, through which Claude, ChatGPT, and other MCP clients use Dipper.
+_Avoid_: MCP server (as a name for it)
 
 **Skill**:
 A written method the agent follows when someone asks for a job the brand repeats.

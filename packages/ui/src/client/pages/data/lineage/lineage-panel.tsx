@@ -1,7 +1,7 @@
 // Connects the Data page's lazy lineage cache and clock to LineageExplorer and handles
 // cross-layer navigation via ?view=lineage.
 import { resolveLineageNodeId, type LineageNode, type LineageTarget } from "@dipper/core/browser";
-import { useMemo, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Api } from "../../../api.ts";
 import { useClock } from "../../../data/clock.ts";
 import { navigate } from "../../../navigation/router.tsx";
@@ -11,15 +11,7 @@ import { useLineage } from "../layers.tsx";
 import { LineageExplorer } from "./lineage-explorer.tsx";
 import { withLineageParam } from "./lineage-view-url.ts";
 
-export type LineagePanelApi = Partial<Pick<Api, "getLineage" | "calendar">>;
-
-const NO_CALENDAR: Pick<Api, "calendar"> = {
-  calendar: async () =>
-    Promise.resolve({
-      weekStart: "monday",
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    }),
-};
+export type LineagePanelApi = Pick<Api, "calendar">;
 
 interface LineagePanelProps {
   readonly target: LineageTarget;
@@ -27,12 +19,8 @@ interface LineagePanelProps {
 }
 
 export function LineagePanel({ target, api }: LineagePanelProps): ReactNode {
-  const { load, refresh } = useLineage(api);
-  const calendarApi = useMemo(
-    () => (api.calendar === undefined ? NO_CALENDAR : { calendar: api.calendar }),
-    [api.calendar],
-  );
-  const clock = useClock(calendarApi);
+  const { load, refresh } = useLineage();
+  const clock = useClock(api);
 
   if (load.state === "loading") {
     return (
@@ -43,11 +31,7 @@ export function LineagePanel({ target, api }: LineagePanelProps): ReactNode {
   }
   if (load.state === "failed") {
     return (
-      <TileError
-        heading="Couldn’t load lineage."
-        message={load.message}
-        onRetry={load.retry ?? refresh}
-      />
+      <TileError heading="Couldn’t load lineage." message={load.message} onRetry={load.retry} />
     );
   }
 

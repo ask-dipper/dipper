@@ -27,6 +27,7 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 - The emails `access.yaml` lists are the exception for an admin or a developer: they reach the AI model as written, with or without `pii`, so the people who manage access can do it in chat ([access](access.md)). An email the file doesn't list, and every phone number, is still masked for them, and everyone else without `pii` gets the workspace's emails masked too.
 - Admins should give people `pii` only when their work needs customer details, since their questions then send those details to the AI model provider.
 - A developer's look at raw tables is the exception, and so are a developer's read of a model's rows with `mart.rows` and a developer's own query with `warehouse.query` ([data stack](data-stack.md#querying-the-warehouse)): the rows reach the AI model as the warehouse has them, whoever the developer is ([connectors](connectors.md#looking-at-raw-tables)). A look or `mart.rows` gives each value up to 200 characters, or up to 4,000 when `characters` asks. Raw columns carry no flags to mask by, and a developer builds on what they can see. The backstop above still masks what looks like an email address or phone number for a developer outside `pii`.
+- What a tool of an outside [MCP server](mcp-servers.md) answers goes to the AI model, and what the agent sends the tool goes to that service, under the client's own terms with it. No flag marks customer details there, so only the backstop applies: for a person without `pii`, email addresses and phone numbers are masked, and names, street addresses, and the text of messages are not. What each person can reach is up to their account in the service, or to the shared key.
 - Text a person types into the chat goes to the AI model as typed. Masking covers query results, not messages.
 - An image a person pastes into the chat goes to the AI model as pasted, whether or not they have `pii`. A screenshot that shows customer details sends those details to the AI model provider.
 - A screenshot the agent takes of an app ([chat](chat.md#screenshots)) is drawn with the person's access, so values masked for them stay masked in the picture.
@@ -41,6 +42,10 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 | An alert's runs, with each check's row | 90 days | Deleted |
 | Routines | The contract term | A person can delete their own at any time, which deletes its grants and run summaries too ([routines](routines.md)) |
 | A routine's runs and summaries | 365 days | Deleted |
+| A person's sign-in to an [MCP server](mcp-servers.md#sign-ins-and-keys), sealed | Until they sign out, lose access, or the provider won't renew it, or the server is removed | Deleted from Dipper. The provider keeps its own record |
+| An MCP server's shared key or client secret, sealed | Until someone removes it or the server | Deleted |
+| A person's own settings for MCP servers' tools | Until the server is removed | Deleted |
+| What an MCP server's tools were sent and answered | With its conversation | As the conversation. The service keeps its own copy |
 | Usage events with names | 90 days | Rolled into daily totals with no names, kept for the contract term |
 | AI model requests | Fireworks: not stored. Anthropic API: up to 30 days. Any other provider an admin chooses: as long as that provider's terms say | Deleted by the provider |
 | Keys admins enter for AI providers and TypeSafe | Until an admin replaces or removes them ([below](#keys)) | Deleted |
@@ -67,6 +72,7 @@ history or use this operation to process a shopper's deletion request.
 - **AI providers' keys and TypeSafe's** are kept in the stack's data folder, in `ai-keys`, one file each that only the server's account can read. Each is encrypted with a key made from the stack's sign-in secret, and tied to its provider and address ([providers and keys](models-and-usage.md#providers-and-keys)). A copy of the folder without the secret opens nothing. A changed secret means entering the keys again.
 - **Beside each** is who entered it, when, its address, and its last four characters.
 - **Sources' keys** are in Pipelines' settings folder ([the key](connectors.md#the-key)), as Pipelines reads them.
+- **Host keys** stay in the server's environment. Dipper never copies them to the data folder or the client repo.
 - **A key never** reaches the client repo, a log, an error, the chat, or an AI model, and no command returns one.
 
 ## Agreements

@@ -35,6 +35,7 @@ import { HOME_METRICS } from "./metrics/result.ts";
 import { parseYaml } from "./parse.ts";
 import { DbtLayersSettings } from "./marts/layer.ts";
 import { SkillsSettings } from "./skills/switch.ts";
+import type { McpServers } from "./mcp/service.ts";
 import { commandStoresOf, type CommandStores } from "./store-types.ts";
 import type { RoutineRunner } from "./routines/runner.ts";
 import type { Invites } from "./access/invites.ts";
@@ -244,6 +245,8 @@ interface ContextOptions {
   readonly invites?: Invites | undefined;
   /** Pre-created web reader; defaults from config.outboundProxyUrl when unset. */
   readonly web?: WebReader | undefined;
+  /** The process's MCP servers, which hold the sign-ins in progress. */
+  readonly mcp?: McpServers | undefined;
   /** Runner for starting routine turns in chat conversations. */
   readonly routineRunner?: RoutineRunner | undefined;
   /** What the agent knows of AI models. Unset, the ai.* commands show only what providers say. */
@@ -283,8 +286,8 @@ function draftsOf(dir: string | undefined, report: Report | undefined) {
 
 function servicesOf(
   config: Config,
-  { stores, tokens, invites, web, routineRunner }: ContextOptions,
-): Pick<Context, keyof CommandStores | "tokens" | "invites" | "web" | "routineRunner"> {
+  { stores, tokens, invites, web, mcp, routineRunner }: ContextOptions,
+): Pick<Context, keyof CommandStores | "tokens" | "invites" | "web" | "mcp" | "routineRunner"> {
   const reader =
     web ??
     (config.outboundProxyUrl === undefined ? undefined : proxyWebReader(config.outboundProxyUrl));
@@ -293,6 +296,7 @@ function servicesOf(
     ...(tokens === undefined ? {} : { tokens }),
     ...(invites === undefined ? {} : { invites }),
     ...(reader === undefined ? {} : { web: reader }),
+    ...(mcp === undefined ? {} : { mcp }),
     ...(routineRunner === undefined ? {} : { routineRunner }),
   };
 }

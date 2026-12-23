@@ -26,7 +26,8 @@ function signedRequest(search: string): string {
   return new URLSearchParams([...params].filter(([key]) => signed.has(key))).toString();
 }
 
-function Card({ children }: { readonly children: ReactNode }): ReactNode {
+/** The card in the middle of a page that opens outside the app's shell. */
+export function Card({ children }: { readonly children: ReactNode }): ReactNode {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col justify-center px-2 py-4 sm:p-6">
       <div className="flex flex-col gap-5 rounded-card bg-card px-4 py-5 shadow-card sm:p-8">

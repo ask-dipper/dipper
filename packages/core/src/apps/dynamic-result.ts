@@ -125,7 +125,7 @@ function currentCoverage(ctx: Context, prior: Entry, revision: string | null) {
 const LIMITS: Readonly<Record<LimitReached, string>> = {
   workspace:
     "This workspace has reached its AI limit for this month. An admin can raise it in Settings.",
-  host: "This workspace has used up the AI its host pays for this month. An admin can add your own key in Settings.",
+  host: "This workspace has used up the AI its host pays for this month. An admin can add the workspace's own key in Settings.",
   person: "You've reached your AI limit for this month. An admin can raise it in Settings.",
 };
 

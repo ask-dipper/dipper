@@ -3,7 +3,7 @@
 import type { AppSummary, HubSummary, RecentApp } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
-import { cn } from "../../vendor/shadcn/utils.ts";
+import { Pill } from "../components/pill.tsx";
 import { SearchBox } from "../components/search-box.tsx";
 import { Bird } from "../brand/bird.tsx";
 import type { Load } from "../data/load.ts";
@@ -69,25 +69,18 @@ function Pills({ filters, current, counts, onPick }: PillsProps): ReactNode {
       {filters.map(([filter, label]) => {
         const count = counts[filter];
         return (
-          <button
+          <Pill
             key={filter}
-            type="button"
-            aria-pressed={filter === current}
+            selected={filter === current}
             onClick={() => {
               onPick(filter);
             }}
-            className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors",
-              filter === current
-                ? "bg-selected font-semibold text-foreground"
-                : "border bg-card text-fg-2 hover:bg-hover hover:text-foreground",
-            )}
           >
             {label}
             {count === undefined ? null : (
               <span className="font-normal text-fg-3 tabular-nums">{count}</span>
             )}
-          </button>
+          </Pill>
         );
       })}
     </div>

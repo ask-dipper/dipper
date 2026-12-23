@@ -45,7 +45,9 @@ on:
     paths:
       - pipelines/**
       - .github/workflows/pipelines.yml
-  # Off until the first release from this repository: schedule, cron "17 9 * * *".
+  schedule:
+    # 09:17 UTC, in the night in the Americas.
+    - cron: "17 9 * * *"
   workflow_dispatch:
     inputs:
       runner:

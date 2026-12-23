@@ -1,12 +1,12 @@
 // Adding a key for a source that has none yet: pick the source, name the connection when the source
 // has named ones, then fill in its fields.
+import { CommandEmpty } from "cmdk";
 import type { SourceKeyList } from "@dipper/core/browser";
 import { PlusIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../../../vendor/shadcn/button.tsx";
 import {
   Command,
-  CommandEmpty,
   CommandInput,
   CommandItem,
   CommandList,

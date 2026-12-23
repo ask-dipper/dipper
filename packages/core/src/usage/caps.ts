@@ -175,7 +175,7 @@ export function alertsCrossed(
 const MESSAGES: Readonly<Record<LimitReached, string>> = {
   workspace:
     "This workspace has reached its AI limit for this month, so the agent can't answer new messages. An admin can raise it in Settings, or it starts over next month. Apps keep working.",
-  host: "This workspace has used up the AI its host pays for this month. An admin can add your own key in Settings, or it starts over next month. Apps keep working.",
+  host: "This workspace has used up the AI its host pays for this month. An admin can add the workspace's own key in Settings, or it starts over next month. Apps keep working.",
   person:
     "You've reached your AI limit for this month, so the agent can't answer you. An admin can raise it in Settings, or it starts over next month. Apps keep working.",
 };

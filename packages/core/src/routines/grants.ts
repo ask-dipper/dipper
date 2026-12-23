@@ -244,6 +244,18 @@ function sourceTableAddTarget(input: unknown): RoutineGrantTarget | undefined {
  */
 const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> = {
   "web.read": { allow: "target", derive: webReadTarget, match: webReadMatches },
+  // Outside services: what the chat may reach there, and with whose sign-in.
+  "mcp.server.add": NEVER,
+  "mcp.server.edit": NEVER,
+  "mcp.server.remove": NEVER,
+  "mcp.limit.set": NEVER,
+  "mcp.choice.set": NEVER,
+  "mcp.call": NEVER,
+  "mcp.signin.start": NEVER,
+  "mcp.signin.finish": NEVER,
+  "mcp.signout": NEVER,
+  "mcp.secret.set": NEVER,
+  "mcp.secret.remove": NEVER,
   "app.add_answer": NEVER,
   "app.summary": NEVER,
   "draft.publish": { allow: "target", derive: draftPublishTarget },

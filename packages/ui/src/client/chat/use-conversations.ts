@@ -1,52 +1,20 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { errorMessage } from "../data/load.ts";
+import { useMemo } from "react";
 import type { ListFailure } from "../page-chat.ts";
 import type { ChatApi } from "./chat-api.ts";
+import { useListed } from "./use-listed.ts";
 import type { ConversationSummary } from "@dipper/agent/browser";
 
 export interface Listing {
   /** Undefined until they load. */
-  readonly conversations: ConversationSummary[] | undefined;
-  /** Why the last load failed. None once one works. */
+  readonly conversations: readonly ConversationSummary[] | undefined;
+  /** Why they haven't loaded. None once a load works. */
   readonly failure: ListFailure | undefined;
   readonly refresh: () => void;
 }
 
 /** The person's conversations, loaded once chat is open and again whenever they change. */
 export function useConversations(api: ChatApi | undefined): Listing {
-  const [conversations, setConversations] = useState<ConversationSummary[]>();
-  const [problem, setProblem] = useState<string>();
-  const listing = useRef<{ api: ChatApi; version: number }>(undefined);
-  useLayoutEffect(() => {
-    listing.current = api === undefined ? undefined : { api, version: 0 };
-    return () => {
-      listing.current = undefined;
-    };
-  }, [api]);
-  const refresh = useCallback(() => {
-    const active = listing.current;
-    if (active === undefined) {
-      return;
-    }
-    const version = ++active.version;
-    const latest = () => listing.current === active && active.version === version;
-    void active.api.list().then(
-      (listed) => {
-        if (latest()) {
-          setConversations(listed);
-          setProblem(undefined);
-        }
-      },
-      (error: unknown) => {
-        if (latest()) {
-          setProblem(errorMessage(error));
-        }
-      },
-    );
-  }, []);
-  useEffect(() => {
-    refresh();
-  }, [api, refresh]);
+  const { list: conversations, problem, refresh } = useListed(api?.list);
   const failure = useMemo(
     () => (problem === undefined ? undefined : { message: problem, retry: refresh }),
     [problem, refresh],

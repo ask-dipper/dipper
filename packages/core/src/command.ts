@@ -17,6 +17,7 @@ import type { DagsterPorts } from "./dagster/client.ts";
 import type { Weekday } from "./dates/calendar.ts";
 import type { AppDraftStore } from "./apps/drafts/schema.ts";
 import type { DraftStores } from "./drafts/stores.ts";
+import type { McpServers } from "./mcp/service.ts";
 import type { IssueFiler } from "./feedback/issue-filer.ts";
 import type { SourceSetup } from "./sources/library.ts";
 import type { WarehouseFacts } from "./warehouse/settings.ts";
@@ -158,6 +159,16 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly onCodeAsks?: (asks: readonly RunAsk[]) => void;
   /** Reads web pages for web.read. Unset where nothing reads the web, and web.read says so. */
   readonly web?: WebReader | undefined;
+  /**
+   * The MCP servers' live side: sign-ins, tools, and calls. Unset where nothing reaches them, as in
+   * the CLI, and the commands that need it say so (concept/mcp-servers.md).
+   */
+  readonly mcp?: McpServers | undefined;
+  /**
+   * For an mcp.call the person allowed in the chat, where their question said it goes and as whom
+   * (whereOf in mcp/file.ts). Only the chat sets it, from their answer, and mcp.call checks it.
+   */
+  readonly confirmed?: string;
   /** Files issues for feedback.file. Unset where it isn't set up, and feedback.file says so. */
   readonly issues?: IssueFiler;
   /** Pipelines' library and settings folder for source.*. Unset where they aren't set up. */

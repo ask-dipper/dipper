@@ -17,6 +17,7 @@ import {
   type CustomBundler,
   type Envelope,
   type RenderScope,
+  type McpServers,
   type Stores,
   type Surface,
 } from "@dipper/core";
@@ -34,7 +35,7 @@ import { errorName, log } from "./telemetry/log.ts";
 async function contextOf(
   config: Config,
   person: RequestPerson,
-  { signIn, stores, agent, bundleCustomApp }: Kept,
+  { signIn, stores, mcp, agent, bundleCustomApp }: Kept,
 ) {
   const { routineRunner, summaryWriter, conversations, aiCatalog } = await agent();
   const surface: Surface = { name: "web", via: person.via };
@@ -43,6 +44,7 @@ async function contextOf(
     stores,
     tokens: signIn?.tokens,
     invites: signIn?.invites,
+    mcp,
     routineRunner,
     aiCatalog,
   });
@@ -74,6 +76,8 @@ interface Kept {
   readonly signIn: SignIn | undefined;
   /** Usage events, pins, alerts, and routines. */
   readonly stores: Stores;
+  /** The MCP servers, which hold the sign-ins in progress. */
+  readonly mcp: McpServers;
   /** Curated-catalog bundler for custom app iframes. */
   readonly bundleCustomApp?: CustomBundler | undefined;
 }

@@ -1,139 +1,212 @@
-// Whether the shell has chat, as an admin turns it on. It uses the real chat calls, which keep the
-// server's first answer, over a made-up server.
-import type { StreamEvent } from "@dipper/agent/browser";
-import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, spyOn } from "bun:test";
+import type { ConversationSummary, StreamEvent } from "@dipper/agent/browser";
+import type { RoutineView } from "@dipper/core/browser";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { expect, it, vi } from "bun:test";
 import type { ReactNode } from "react";
-import { AI_NEW, sampleAi } from "../../../stories/sample-ai.ts";
-import { sampleApi } from "../../../stories/sample.ts";
-import { followedByChat } from "../pages/settings/api/page-state.ts";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
-import { useAnswers, useWrites } from "../data/change-signal.ts";
-import { openAppStore } from "../data/open-app.ts";
-import { chatApi, forgetStatus, type Watcher } from "./chat-api.ts";
-import { useChatDock } from "./dock.tsx";
-import { useChat } from "./use-chat.ts";
+import { ApiError } from "../api.ts";
+import { reportRoutinesChanged } from "../data/change-signal.ts";
+import { usePageChat } from "../page-chat.ts";
+import type { ChatApi, Watcher } from "./chat-api.ts";
+import { useChatDock, WithChat, type DockPerson } from "./dock.tsx";
 
-const noop = (): void => undefined;
-
-let available = false;
-let asked = 0;
-
-beforeEach(() => {
-  available = false;
-  asked = 0;
-  forgetStatus();
-  const answer = async (input: string | URL | Request): Promise<Response> => {
-    const url = input instanceof Request ? input.url : String(input);
-    if (!url.endsWith("/api/chat")) {
-      return Promise.resolve(Response.json({ ok: true, result: [] }));
-    }
-    asked += 1;
-    return Promise.resolve(Response.json({ ok: true, result: { available, images: false } }));
-  };
-  spyOn(globalThis, "fetch").mockImplementation(answer);
-});
-afterEach(() => {
-  spyOn(globalThis, "fetch").mockRestore();
-});
-
-const PERSON = {
+const PERSON: DockPerson = {
   editor: false,
   copyId: false,
   writesSkills: false,
   pins: { pinned: [], recent: [] },
 };
 
-function Shell(): ReactNode {
-  const { toggle } = useChatDock(chatApi, PERSON);
-  return toggle === undefined ? <p>No chat</p> : <button type="button">Ask</button>;
+const conversation = (id: string): ConversationSummary => ({
+  id,
+  title: `Chat ${id}`,
+  createdAt: "2026-11-06T18:00:00.000Z",
+  updatedAt: "2026-11-06T18:04:00.000Z",
+  unread: false,
+});
+
+const routine = (id: string, more: Partial<RoutineView> = {}): RoutineView => ({
+  id,
+  owner: "sam@acme.com",
+  name: `Routine ${id}`,
+  kind: "recurring",
+  schedule: "0 9 * * 1",
+  runAt: null,
+  delivery: "always",
+  state: "active",
+  pausedReason: null,
+  createdAt: "2026-11-15T14:00:00.000Z",
+  updatedAt: "2026-12-05T14:00:00.000Z",
+  lastRun: null,
+  spendUsd: 0,
+  scheduleInWords: "Mondays at 9:00 AM",
+  nextRunAt: null,
+  prompt: "Check sales.",
+  skill: null,
+  skillInputs: {},
+  conversation: id,
+  grants: [],
+  ...more,
+});
+
+function Page(): ReactNode {
+  const chat = usePageChat();
+  return (
+    <>
+      {chat?.failed === undefined ? null : (
+        <button type="button" onClick={chat.failed.retry}>
+          Retry: {chat.failed.message}
+        </button>
+      )}
+      <button type="button" onClick={() => chat?.ask({ text: "hello" })}>
+        Ask
+      </button>
+      {chat?.conversations?.map(({ id, title }) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => {
+            chat.open(id);
+          }}
+        >
+          Open {title}
+        </button>
+      ))}
+    </>
+  );
 }
 
-it("has chat as soon as Settings turns it on", async () => {
-  render(<Shell />);
-  await waitFor(() => {
-    expect(asked).toBe(1);
-  });
-  expect(screen.getByText("No chat")).toBeTruthy();
-  available = true;
-  await act(async () => {
-    await followedByChat(sampleApi(sampleAi(AI_NEW))).setAiModels({
-      regular: { model: AI_NEW.regular.model },
-    });
-  });
-  expect(await screen.findByRole("button", { name: "Ask" })).toBeTruthy();
-});
-
-it("has chat once the person comes back to a tab where it was off", async () => {
-  render(<Shell />);
-  await waitFor(() => {
-    expect(asked).toBe(1);
-  });
-  await act(async () => Promise.resolve());
-  available = true;
-  act(() => {
-    window.dispatchEvent(new Event("focus"));
-  });
-  expect(await screen.findByRole("button", { name: "Ask" })).toBeTruthy();
-  act(() => {
-    window.dispatchEvent(new Event("focus"));
-  });
-  await act(async () => Promise.resolve());
-  expect(asked).toBe(2);
-});
-
-/** Opens a conversation, and answers with what its stream sends events to. */
-async function openChat(): Promise<(event: StreamEvent) => void> {
-  let watcher: Watcher | undefined;
+/** The shell with chat, how often the shell drew, and the open conversation's stream. */
+function shellWith(calls: Partial<ChatApi>) {
+  const draws = vi.fn();
+  const watchers = new Map<string, Watcher>();
   const api = fakeChatApi({
-    watch: (_id, watching) => {
-      watcher = watching;
+    list: async () => Promise.resolve([conversation("c1"), conversation("c2")]),
+    watch: (id, watcher) => {
+      watchers.set(id, watcher);
+      queueMicrotask(watcher.onOpen);
       return () => undefined;
     },
+    ...calls,
   });
-  const [store, list] = [openAppStore(), { conversations: [], failure: undefined, refresh: noop }];
-  function Chat(): ReactNode {
-    const { chat } = useChat(api, store, list);
+  function Shell(): ReactNode {
+    draws();
     return (
-      <button
-        type="button"
-        onClick={() => {
-          chat.select("c1");
-        }}
-      >
-        Open
-      </button>
+      <WithChat dock={useChatDock(api, PERSON)} path="/">
+        <Page />
+      </WithChat>
     );
   }
-  render(<Chat />);
-  await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Open" }));
-    await Promise.resolve();
-  });
-  return (event) => {
-    act(() => watcher?.onEvent(event));
+  render(<Shell />);
+  const stream = (id: string, event: StreamEvent): void => {
+    act(() => {
+      watchers.get(id)?.onEvent(event);
+    });
   };
+  return { draws, stream };
 }
 
-it("asks about chat again after the agent changes the models", async () => {
-  available = true;
-  await chatApi.available();
-  const send = await openChat();
-  const ran = { type: "tool_end", callId: "1", ok: true, wrote: true } as const;
-  send({ ...ran, tool: "app.set" });
-  await chatApi.available();
-  expect(asked).toBe(1);
-  send({ ...ran, tool: "ai.models.set" });
-  await chatApi.available();
-  expect(asked).toBe(2);
+const open = async (id: string): Promise<void> => {
+  fireEvent.click(await screen.findByRole("button", { name: `Open Chat ${id}` }));
+};
+const header = async (id: string) =>
+  within(await screen.findByRole("region", { name: `Routine Routine ${id}` }));
+
+it("doesn't draw the shell again as a reply streams in", async () => {
+  const { draws, stream } = shellWith({});
+  await open("c1");
+  await screen.findByRole("textbox");
+  stream("c1", { type: "run_start" });
+  const before = draws.mock.calls.length;
+  for (const delta of ["Revenue ", "was ", "up."]) {
+    stream("c1", { type: "text", delta });
+  }
+  await screen.findByText(/Revenue was up/);
+  expect(draws).toHaveBeenCalledTimes(before);
 });
 
-it("says when an answer ended, without having every page read again", async () => {
-  const seen = renderHook(() => ({ answers: useAnswers(), writes: useWrites() }));
-  const before = seen.result.current;
-  const send = await openChat();
-  send({ type: "run_start" });
-  expect(seen.result.current).toEqual(before);
-  send({ type: "run_end" });
-  expect(seen.result.current).toEqual({ ...before, answers: before.answers + 1 });
+it("asks from a page in a new chat, whatever the open one was set to", async () => {
+  const create = vi.fn(async () => Promise.resolve(conversation("c3")));
+  const send = vi.fn(async () => Promise.resolve());
+  shellWith({
+    create,
+    send,
+    get: async (id) =>
+      Promise.resolve({ ...conversation(id), history: [], questions: [], speed: "fast" }),
+  });
+  await open("c1");
+  await screen.findByRole("textbox");
+  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+  await waitFor(() => {
+    expect(send).toHaveBeenCalledWith("c3", expect.objectContaining({ text: "hello" }));
+  });
+  expect(create.mock.calls).toEqual([[]]);
+});
+
+it("shows a paused routine at once, and an error only where it began", async () => {
+  const reads: PromiseWithResolvers<RoutineView[]>[] = [];
+  const pause = vi.fn(async (id: string) =>
+    id === "c1"
+      ? Promise.resolve(routine("c1", { state: "paused" }))
+      : Promise.reject(new ApiError("Dagster is down.", { code: "upstream" })),
+  );
+  shellWith({
+    listRoutines: async () => {
+      const read = Promise.withResolvers<RoutineView[]>();
+      reads.push(read);
+      return read.promise;
+    },
+    pauseRoutine: pause,
+  });
+  await waitFor(() => {
+    expect(reads).toHaveLength(1);
+  });
+  reads[0]?.resolve([routine("c1"), routine("c2")]);
+  await open("c1");
+  // A list read before the pause must not put the routine back.
+  act(() => {
+    reportRoutinesChanged();
+  });
+  fireEvent.click((await header("c1")).getByRole("button", { name: "Pause routine" }));
+  await (await header("c1")).findByText("Paused");
+  await act(async () => {
+    reads[1]?.resolve([routine("c1"), routine("c2")]);
+    await Promise.resolve();
+  });
+  expect((await header("c1")).getByText("Paused")).toBeDefined();
+  // A failed reload keeps the list, whatever the reason.
+  act(() => {
+    reportRoutinesChanged();
+  });
+  await act(async () => {
+    reads.at(-1)?.reject(new ApiError("Sign in again.", { code: "unauthorized" }));
+    await Promise.resolve();
+  });
+  expect((await header("c1")).getByText("Paused")).toBeDefined();
+
+  await open("c2");
+  fireEvent.click((await header("c2")).getByRole("button", { name: "Pause routine" }));
+  expect((await (await header("c2")).findByRole("alert")).textContent).toBe("Dagster is down.");
+  await open("c1");
+  expect((await header("c1")).queryByRole("alert")).toBeNull();
+  await open("c2");
+  expect((await header("c2")).getByRole("alert")).toBeDefined();
+});
+
+it("offers the conversations again after a failed load, then keeps them through another", async () => {
+  const failure = new ApiError("Chat is resting.", { code: "unauthorized" });
+  const list = vi
+    .fn<ChatApi["list"]>()
+    .mockRejectedValueOnce(failure)
+    .mockResolvedValueOnce([conversation("c1")])
+    .mockRejectedValue(failure);
+  shellWith({ list });
+  fireEvent.click(await screen.findByRole("button", { name: "Retry: Chat is resting." }));
+  await open("c1");
+  await screen.findByRole("textbox");
+  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+  await waitFor(() => {
+    expect(list.mock.calls.length).toBeGreaterThan(2);
+  });
+  expect(screen.getByRole("button", { name: "Open Chat c1" })).toBeDefined();
 });

@@ -98,6 +98,50 @@ describe("dispatchBridgeCall", () => {
     }
   });
 
+  it.each([
+    ["dataset", { dataset: "" }, "dipper.dataset requires { dataset, inputs? }."],
+    ["query", { query: { measures: "orders.count" } }, "dipper.query requires a valid Cube query."],
+    [
+      "navigate",
+      { path: "" },
+      "dipper.navigate only accepts internal Dipper paths starting with '/'.",
+    ],
+    [
+      "navigate",
+      { path: "//evil.example/x" },
+      "dipper.navigate only accepts internal Dipper paths starting with '/'.",
+    ],
+    ["preferences.get", {}, "dipper.preferences.get requires { key }."],
+    ["preferences.set", { value: 1 }, "dipper.preferences.set requires { key, value }."],
+    [
+      "tables.find",
+      { table: "notes", limit: 501 },
+      "dipper.tables.find requires { table, filter?, limit? }.",
+    ],
+    ["tables.insert", { table: "notes" }, "dipper.tables.insert requires { table, record }."],
+    [
+      "tables.update",
+      { table: "notes", id: "1", patch: {}, version: 0 },
+      "dipper.tables.update requires { table, id, patch, version? }.",
+    ],
+    ["tables.delete", { table: "notes" }, "dipper.tables.delete requires { table, id }."],
+    ["python.run", undefined, "dipper.python.run requires { fn, input? }."],
+    ["actions.request", {}, "dipper.actions.request requires { command, payload? }."],
+    ["toString", {}, 'SDK method "toString" is not enabled.'],
+  ])("refuses a bad %s call before it reaches the host", async (method, payload, error) => {
+    const onNavigate = vi.fn();
+    // Any host command this reached would answer with the fake API's own message instead.
+    const response = await dispatchBridgeCall({
+      request: { type: "dipper:request", id: "bad", method, payload },
+      appId: "crm",
+      isDraft: false,
+      api: fakeApi({}),
+      onNavigate,
+    });
+    expect(response).toEqual({ type: "dipper:response", id: "bad", ok: false, error });
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
   it("routes dipper.dataset and dipper.query through capability-checked host commands", async () => {
     const runCustomDataset = vi.fn(async () =>
       Promise.resolve({

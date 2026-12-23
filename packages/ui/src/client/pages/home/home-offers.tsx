@@ -21,6 +21,7 @@ import {
   MousePointerClickIcon,
   PenLineIcon,
   PinIcon,
+  PlugIcon,
   PlugZapIcon,
   RepeatIcon,
   SheetIcon,
@@ -86,6 +87,14 @@ const FIXED: Readonly<Record<Exclude<HomeThingId, Named>, Words>> = {
     icon: PlugZapIcon,
     action: "Open AI and API keys",
     press: { goes: "/settings/api" },
+    doneOnPress: true,
+  },
+  "mcp-servers": {
+    title: "Use Gmail, Gorgias or Shopify in chat",
+    about: "Add a service your team uses, and say which of its tools run or ask first.",
+    icon: PlugIcon,
+    action: "Open MCP servers",
+    press: { goes: "/settings/mcp-servers" },
     doneOnPress: true,
   },
   "metro-map": {

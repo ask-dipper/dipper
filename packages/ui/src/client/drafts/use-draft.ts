@@ -335,10 +335,10 @@ function useBatchEdit(
       let saved = false;
       await changed(
         async () => {
+          if (ops.length === 1 && ops[0] !== undefined) {
+            return api.editApp(app, ops[0]);
+          }
           if (batch === undefined) {
-            if (ops.length === 1 && ops[0] !== undefined) {
-              return api.editApp(app, ops[0]);
-            }
             throw new ApiError("This client cannot save multiple edits together.");
           }
           return batch(app, ops);

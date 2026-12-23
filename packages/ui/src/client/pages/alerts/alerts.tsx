@@ -1,13 +1,12 @@
 // The Alerts page (concept/alerts.md#commands-and-pages), which the avatar menu and the agent
 // open: the person's alerts, each with its state, its schedule in words, how its check last went,
 // and when it next runs.
-import type { AlertView } from "@dipper/core/browser";
 import { Dipping } from "../../states/dipping.tsx";
 import { useCallback, type ReactNode } from "react";
 import { api as dipperApi } from "../../api.ts";
 import { useClock } from "../../data/clock.ts";
 import { Loaded } from "../../states/loaded.tsx";
-import { useLoad, type Load } from "../../data/load.ts";
+import { useLoad } from "../../data/load.ts";
 import { usePageTitle } from "../../states/title.ts";
 import { AlertTable, type AlertApi } from "../../alerts/table.tsx";
 import { CARD } from "../../components/card-style.ts";
@@ -20,10 +19,7 @@ interface AlertsPageProps {
 
 export function AlertsPage({ api = dipperApi, now }: AlertsPageProps): ReactNode {
   usePageTitle("Alerts");
-  const alerts: Load<AlertView[]> = useLoad(
-    useCallback(async () => api.listAlerts(false), [api]),
-    { keepEqual: false },
-  );
+  const alerts = useLoad(useCallback(async () => api.listAlerts(false), [api]));
   const clock = useClock(api, now);
   if (alerts.state === "loading" || (alerts.state === "loaded" && clock === undefined)) {
     return <Dipping label="Opening Alerts…" />;
@@ -45,7 +41,7 @@ export function AlertsPage({ api = dipperApi, now }: AlertsPageProps): ReactNode
               <AlertTable
                 api={api}
                 alerts={mine}
-                snapshot={alerts}
+                change={alerts.change}
                 clock={clock}
                 empty="You have no alerts yet."
               />

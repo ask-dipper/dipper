@@ -22,11 +22,13 @@ interface ServerSetup {
   readonly config: Config;
   readonly person: McpPerson | undefined;
   readonly profile: McpProfile;
-  readonly stores: Stores | undefined;
-  readonly report: ((error: unknown) => void) | undefined;
+  readonly stores?: Stores | undefined;
+  readonly report?: ((error: unknown) => void) | undefined;
   readonly viewHtml: (() => Promise<string>) | undefined;
   readonly capture?: Context["capture"] | undefined;
   readonly aiCatalog?: Context["aiCatalog"] | undefined;
+  readonly mcp?: Context["mcp"];
+  readonly tokens?: Context["tokens"];
 }
 
 /** Share one read of access.yaml across the prompts and tool calls in this HTTP request. */
@@ -78,14 +80,22 @@ async function personContext({
   profile,
   capture,
   aiCatalog,
+  mcp,
+  tokens,
 }: ServerSetup): Promise<ContextResult> {
   if (person === undefined) {
     return { error: NO_PERSON };
   }
   try {
     const surface: Surface = { name: "mcp", scope: person.scope, profile };
-    const options = { report, stores, capture, aiCatalog };
-    const opened = await contextFor(config, person.email, surface, options);
+    const opened = await contextFor(config, person.email, surface, {
+      report,
+      stores,
+      capture,
+      aiCatalog,
+      mcp,
+      tokens,
+    });
     const allowed =
       profile === "developer" && opened.person.role !== "developer" && !opened.person.support
         ? { ...opened, surface: { ...surface, profile: "analyst" as const } }

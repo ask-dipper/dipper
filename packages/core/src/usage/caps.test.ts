@@ -159,7 +159,7 @@ it("finds a person's limit in any case, and words neither refusal with an amount
   expect(limitMessage("person")).toContain("You've reached your AI limit");
   expect(limitMessage("workspace")).toContain("This workspace has reached its AI limit");
   expect(limitMessage("host")).toBe(
-    "This workspace has used up the AI its host pays for this month. An admin can add your own key in Settings, or it starts over next month. Apps keep working.",
+    "This workspace has used up the AI its host pays for this month. An admin can add the workspace's own key in Settings, or it starts over next month. Apps keep working.",
   );
   expect(limitMessage("workspace") + limitMessage("person")).not.toContain("$");
 });
