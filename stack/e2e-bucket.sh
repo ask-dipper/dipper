@@ -2,7 +2,7 @@
 # Called by e2e.sh after checking that Docker is local. Only disposable fixture settings enter.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-# The toolkit release whose loader it builds.
+# The toolkit release whose ingestion image writes the lake.
 release=pipelines-v8.1.0
 work=$(mktemp -d "${TMPDIR:-/tmp}/dipper-e2e.XXXXXXXX")
 # Use the same physical path for Docker mounts and the local-run check.
