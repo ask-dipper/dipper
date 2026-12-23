@@ -7,6 +7,7 @@
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import type { Message } from "@earendil-works/pi-ai";
 import type { ConversationId, HookApi, ToolExecutionResult } from "@earendil-works/pi-durable";
+import { withText } from "../content/blocks.ts";
 import { askedInRun } from "../conversations/questions-state.ts";
 import type { Runtime } from "../runtime.ts";
 
@@ -52,7 +53,7 @@ export function withLimitNotice(
   result: ToolExecutionResult,
 ): ToolExecutionResult {
   const notice = `Dipper stopped this run after ${String(runtime.maxTurns)} turns. Tell the person what you found so far when they write again.`;
-  return { ...result, output: [...(result.output ?? []), { type: "text", text: notice }] };
+  return withText(result, notice);
 }
 
 /** Whether the run has to stop after this round. */

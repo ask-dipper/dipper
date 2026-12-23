@@ -2,6 +2,7 @@
 // picture shows as text, then the picture as an image, never its bytes as text.
 import Type from "typebox";
 import { runAs } from "./run-as.ts";
+import { withText } from "../content/blocks.ts";
 import type { AgentContext } from "../runtime.ts";
 import { failure, Screenshot, type Envelope } from "@dipper/core";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
@@ -71,11 +72,5 @@ export async function withDraftPicture(
     };
   }
   const reason = shot.ok ? "Invalid image result." : shot.error.message;
-  return {
-    ...result,
-    output: [
-      ...(result.output ?? []),
-      { type: "text", text: `Draft screenshot unavailable: ${reason}` },
-    ],
-  };
+  return withText(result, `Draft screenshot unavailable: ${reason}`);
 }

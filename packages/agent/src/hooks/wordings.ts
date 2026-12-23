@@ -241,8 +241,8 @@ const VERBS: Readonly<Record<string, string>> = {
   "routine.grant.revoke": "Revoke a permission from",
 };
 
-/** What a draft.* question calls the thing a kind of draft is of, such as Cube view. */
-const DRAFTED: ReadonlyMap<string, string> = new Map(
+/** What a question calls the thing a kind of draft is of, such as Cube view. */
+export const DRAFTED: ReadonlyMap<string, string> = new Map(
   DRAFT_KINDS.map(({ noun, singular }) => [noun, singular]),
 );
 

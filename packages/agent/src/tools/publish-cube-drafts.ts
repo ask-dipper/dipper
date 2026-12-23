@@ -5,13 +5,13 @@
 // each other go in one draft.publish, so they are checked together and land in one commit, as
 // drafts that rely on each other must (concept/metrics.md#adding-a-metric).
 import { runAs } from "../command-runtime/run-as.ts";
-import { CommandError, DRAFT_KINDS, JoinInput } from "@dipper/core";
+import { CommandError, DRAFT_KINDS, JoinInput, type RunAsk } from "@dipper/core";
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
-import type { Question } from "../browser.ts";
 import { PUBLISH_CUBE_DRAFTS } from "../command-runtime/command-names.ts";
+import { failed, said } from "../content/blocks.ts";
 import { batchQuestion } from "../hooks/approval.ts";
-
+import { DRAFTED } from "../hooks/wordings.ts";
 import { keepBatch } from "../hooks/writes.ts";
 import { callContext, type AgentContext, type Runtime } from "../runtime.ts";
 
@@ -29,11 +29,6 @@ const PLURALS: ReadonlyMap<string, string> = new Map([
 /** Kinds whose draft lives in dbt rather than the Cube model. */
 const DBT = new Set<string>(
   BATCHABLE.filter((kind) => kind.batchable === "dbt").map((kind) => kind.noun),
-);
-
-/** What the question calls a single draft of a kind, as in "the dbt model orders_daily". */
-const SINGULAR: ReadonlyMap<string, string> = new Map(
-  DRAFT_KINDS.map(({ noun, singular }) => [noun, singular]),
 );
 
 const Draft = Type.Object(
@@ -104,7 +99,7 @@ async function draftLine(as: AgentContext, draft: Draft): Promise<string> {
   }
   // A dbt draft's question says nothing of its changes, so only the version ties the Allow to it.
   if (DBT.has(draft.kind) && current === draft.version) {
-    return `Publish the ${SINGULAR.get(draft.kind) ?? draft.kind} ${draft.name}, version ${String(draft.version)}.`;
+    return `Publish the ${DRAFTED.get(draft.kind) ?? draft.kind} ${draft.name}, version ${String(draft.version)}.`;
   }
   throw stale(draft.name);
 }
@@ -140,7 +135,7 @@ function wording(changes: readonly Change[]): string {
 }
 
 /** What happens once allowed, by how many calls the changes make. */
-function afterWords(changes: readonly Change[], asks: readonly Ask[]): string {
+function afterWords(changes: readonly Change[], asks: readonly RunAsk[]): string {
   if (asks.length === 1) {
     return "Dipper publishes them together in one commit, or none of them if any can't run.";
   }
@@ -149,28 +144,10 @@ function afterWords(changes: readonly Change[], asks: readonly Ask[]): string {
     : "Dipper makes them in this order and reports any that fail. Metrics, segments, and dimensions listed next to each other are published together in one commit, or none of them if any can't run.";
 }
 
-function questionFor(
-  changes: readonly Change[],
-  lines: readonly string[],
-  asks: readonly Ask[],
-): Question {
-  return batchQuestion({
-    question: wording(changes),
-    lines,
-    after: afterWords(changes, asks),
-    none: "Make none of them.",
-  });
-}
-
-interface Ask {
-  readonly command: string;
-  readonly input: unknown;
-}
-
 /** The exact call one change runs once allowed. */
-function askOf(change: Change): Ask {
+function askOf(change: Change): RunAsk {
   if (isJoin(change)) {
-    const input = Object.fromEntries(Object.entries(change).filter(([key]) => key !== "kind"));
+    const { kind, ...input } = change;
     return { command: JOIN, input };
   }
   return { command: PUBLISH, input: change };
@@ -191,7 +168,7 @@ function runsOf(changes: readonly Change[]): Change[][] {
 }
 
 /** The exact calls the changes run once allowed: one for each run of drafts that go together. */
-function asksOf(changes: readonly Change[]): Ask[] {
+function asksOf(changes: readonly Change[]): RunAsk[] {
   return runsOf(changes).map((run) => {
     const [only, ...more] = run;
     return only !== undefined && more.length === 0
@@ -213,31 +190,27 @@ export function publishCubeDraftsTool(runtime: Runtime): ToolRegistration {
     execute: async ({ drafts }, api, context) => {
       const as = await callContext(runtime, api, context);
       if (new Set(drafts.map(keyOf)).size !== drafts.length) {
-        return { isError: true, output: [{ type: "text", text: "List each change only once." }] };
+        return failed("List each change only once.");
       }
       try {
         const lines = await Promise.all(drafts.map(async (change) => lineOf(as, change)));
         const asks = asksOf(drafts);
-        await keepBatch(
-          runtime,
-          api,
-          { asks, question: questionFor(drafts, lines, asks) },
-          context,
-        );
+        const question = batchQuestion({
+          question: wording(drafts),
+          lines,
+          after: afterWords(drafts, asks),
+          none: "Make none of them.",
+        });
+        await keepBatch(runtime, api, { asks, question }, context);
       } catch (error) {
         if (!(error instanceof CommandError)) {
           throw error;
         }
-        return { isError: true, output: [{ type: "text", text: error.message }] };
+        return failed(error.message);
       }
-      return {
-        output: [
-          {
-            type: "text",
-            text: "Dipper asked the person once about these changes. End your turn. Dipper makes the approved changes itself and tells you how each went.",
-          },
-        ],
-      };
+      return said(
+        "Dipper asked the person once about these changes. End your turn. Dipper makes the approved changes itself and tells you how each went.",
+      );
     },
   });
 }

@@ -3,6 +3,7 @@
 // from, and the one question that covers several changes at once.
 import type { Question } from "../browser.ts";
 import { ALLOW } from "../conversations/permission-choices.ts";
+import { fieldsOf } from "../conversations/write-input.ts";
 
 /** What Dipper asks before a call, and what Allow lets through. */
 export interface Wording {
@@ -15,6 +16,14 @@ export interface Wording {
  * undefined to fall back to the plain write question.
  */
 export type Worded = (input: unknown) => Wording | undefined;
+
+/** A call's input, by field. */
+export type Fields = ReadonlyMap<string, unknown>;
+
+/** A wording whose question reads the input, and whose Allow always says the same. */
+export const always =
+  (question: (fields: Fields) => string, allowing: string) =>
+  (input: unknown): Wording => ({ question: question(fieldsOf(input)), allowing });
 
 /**
  * One question for several changes, each on its own line under Allow: what a code run listed, or

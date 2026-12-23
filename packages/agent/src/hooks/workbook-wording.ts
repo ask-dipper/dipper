@@ -58,25 +58,21 @@ function addition(
   op: Extract<WorkbookOp, { op: "addWarehouse" | "snapshot" | "addOutput" | "addSheet" }>,
   names: Map<string, string>,
 ) {
-  if (op.op === "addWarehouse") {
-    names.set(op.sheetId, op.name);
-    return [
-      `Add ${op.name} as a read-only warehouse tab with ${op.source.dataset.measures?.join(", ") ?? "these metrics"}.`,
-    ];
+  names.set(op.op === "snapshot" ? op.id : op.sheetId, op.name);
+  switch (op.op) {
+    case "addWarehouse":
+      return [
+        `Add ${op.name} as a read-only warehouse tab with ${op.source.dataset.measures?.join(", ") ?? "these metrics"}.`,
+      ];
+    case "snapshot":
+      return [
+        `Copy ${names.get(op.sheetId) ?? op.sheetId} into ${op.name} as ordinary editable cells. The copy won’t refresh.`,
+      ];
+    case "addOutput":
+      return [`Add ${op.name} linked to ${op.source.app} / ${op.source.id}.`];
+    case "addSheet":
+      return [`Add the sheet ${op.name}.`];
   }
-  if (op.op === "snapshot") {
-    names.set(op.id, op.name);
-    return [
-      `Copy ${names.get(op.sheetId) ?? op.sheetId} into ${op.name} as ordinary editable cells. The copy won’t refresh.`,
-    ];
-  }
-
-  if (op.op === "addOutput") {
-    names.set(op.sheetId, op.name);
-    return [`Add ${op.name} linked to ${op.source.app} / ${op.source.id}.`];
-  }
-  names.set(op.sheetId, op.name);
-  return [`Add the sheet ${op.name}.`];
 }
 
 function lineWords(op: Extract<WorkbookOp, { axis: "row" | "column" }>, name: string) {

@@ -3,7 +3,7 @@
 // person and takes effect on the next request.
 import { listed } from "@dipper/core";
 import { fieldsOf } from "../conversations/write-input.ts";
-import type { Worded, Wording } from "./approval.ts";
+import { always, type Fields, type Worded, type Wording } from "./approval.ts";
 
 const COMMITS = "Dipper commits the change to access.yaml as you. Takes effect straight away.";
 
@@ -28,25 +28,18 @@ function createWording(input: unknown): Wording {
   };
 }
 
-function describeWording(input: unknown): Wording {
-  const fields = fieldsOf(input);
-  return {
-    question: `Change what the group ${String(fields.get("group"))} is for?`,
-    allowing: sentences(`To "${String(fields.get("description"))}".`),
+const describing =
+  (noun: "group" | "scope"): Worded =>
+  (input) => {
+    const fields = fieldsOf(input);
+    return {
+      question: `Change what the ${noun} ${String(fields.get(noun))} is for?`,
+      allowing: sentences(`To "${String(fields.get("description"))}".`),
+    };
   };
-}
-
-function addPeopleWording(input: unknown): Wording {
-  const fields = fieldsOf(input);
-  const group = String(fields.get("group"));
-  return {
-    question: `Add ${listed(emailsOf(fields.get("people")))} to the group ${group}?`,
-    allowing: sentences(),
-  };
-}
 
 /** "a@x.com and the group finance", from a scope command's people and groups. */
-function holdersOf(fields: ReadonlyMap<string, unknown>): string {
+function holdersOf(fields: Fields): string {
   const groups = emailsOf(fields.get("groups")).map((group) => `the group ${group}`);
   return listed([...emailsOf(fields.get("people")), ...groups]);
 }
@@ -64,14 +57,6 @@ function scopeCreateWording(input: unknown): Wording {
   };
 }
 
-function scopeDescribeWording(input: unknown): Wording {
-  const fields = fieldsOf(input);
-  return {
-    question: `Change what the scope ${String(fields.get("scope"))} is for?`,
-    allowing: sentences(`To "${String(fields.get("description"))}".`),
-  };
-}
-
 function scopeGiveWording(input: unknown): Wording {
   const fields = fieldsOf(input);
   const scope = String(fields.get("scope"));
@@ -85,48 +70,12 @@ function scopeGiveWording(input: unknown): Wording {
   };
 }
 
-function scopeTakeWording(input: unknown): Wording {
-  const fields = fieldsOf(input);
-  return {
-    question: `Take ${String(fields.get("scope"))} from ${holdersOf(fields)}?`,
-    allowing: sentences("Someone who also holds it through a group keeps it."),
-  };
-}
-
-function removePeopleWording(input: unknown): Wording {
-  const fields = fieldsOf(input);
-  return {
-    question: `Remove ${listed(emailsOf(fields.get("people")))} from the group ${String(fields.get("group"))}?`,
-    allowing: sentences(),
-  };
-}
-
-function renameWording(input: unknown): Wording {
-  const fields = fieldsOf(input);
-  return {
-    question: `Rename the group ${String(fields.get("group"))} to ${String(fields.get("to"))}?`,
-    allowing: sentences(
-      "Every app, hub, event, skill, and cube access policy that names it changes with it, in one commit.",
-    ),
-  };
-}
-
 function removeWording(input: unknown): Wording {
   const group = String(fieldsOf(input).get("group"));
   return {
     question: `Remove the group ${group}?`,
     allowing: sentences(
       `Everyone in it leaves it. Apps, hubs, events, and skills stop naming it, and each cube's access policy line for ${group} goes, in one commit. People who saw something only through ${group} no longer see it.`,
-    ),
-  };
-}
-
-function scopeRenameWording(input: unknown): Wording {
-  const fields = fieldsOf(input);
-  return {
-    question: `Rename the scope ${String(fields.get("scope"))} to ${String(fields.get("to"))}?`,
-    allowing: sentences(
-      "Everyone who holds it keeps it under the new name, and each cube access policy that names it changes with it, in one commit.",
     ),
   };
 }
@@ -176,38 +125,47 @@ function personChangeWording(input: unknown): Wording {
   return { question: `${parts.join(", and ")}?`, allowing: sentences() };
 }
 
-function personRemoveWording(input: unknown): Wording {
-  return {
-    question: `Remove ${String(fieldsOf(input).get("email"))} from Dipper?`,
-    allowing: sentences("They can't sign in any more, and their API tokens stop working."),
-  };
-}
-
-function personInviteWording(input: unknown): Wording {
-  return {
-    question: `Email ${String(fieldsOf(input).get("email"))} an invite?`,
-    allowing:
-      "Dipper emails them that you invited them, with a link to the sign-in page. Nothing in access.yaml changes.",
-  };
-}
-
 /** Each op's wording, by its name in access.edit. */
-const WORDINGS: Readonly<Record<string, (input: unknown) => Wording>> = {
+const WORDINGS: Readonly<Record<string, Worded>> = {
   "group.create": createWording,
-  "group.describe": describeWording,
-  "group.add_people": addPeopleWording,
-  "group.remove_people": removePeopleWording,
-  "group.rename": renameWording,
+  "group.describe": describing("group"),
+  "group.add_people": always(
+    (fields) =>
+      `Add ${listed(emailsOf(fields.get("people")))} to the group ${String(fields.get("group"))}?`,
+    sentences(),
+  ),
+  "group.remove_people": always(
+    (fields) =>
+      `Remove ${listed(emailsOf(fields.get("people")))} from the group ${String(fields.get("group"))}?`,
+    sentences(),
+  ),
+  "group.rename": always(
+    (fields) => `Rename the group ${String(fields.get("group"))} to ${String(fields.get("to"))}?`,
+    sentences(
+      "Every app, hub, event, skill, and cube access policy that names it changes with it, in one commit.",
+    ),
+  ),
   "group.remove": removeWording,
   "scope.create": scopeCreateWording,
-  "scope.describe": scopeDescribeWording,
+  "scope.describe": describing("scope"),
   "scope.give": scopeGiveWording,
-  "scope.take": scopeTakeWording,
-  "scope.rename": scopeRenameWording,
+  "scope.take": always(
+    (fields) => `Take ${String(fields.get("scope"))} from ${holdersOf(fields)}?`,
+    sentences("Someone who also holds it through a group keeps it."),
+  ),
+  "scope.rename": always(
+    (fields) => `Rename the scope ${String(fields.get("scope"))} to ${String(fields.get("to"))}?`,
+    sentences(
+      "Everyone who holds it keeps it under the new name, and each cube access policy that names it changes with it, in one commit.",
+    ),
+  ),
   "scope.remove": scopeRemoveWording,
   "person.add": personAddWording,
   "person.change": personChangeWording,
-  "person.remove": personRemoveWording,
+  "person.remove": always(
+    (fields) => `Remove ${String(fields.get("email"))} from Dipper?`,
+    sentences("They can't sign in any more, and their API tokens stop working."),
+  ),
 };
 
 /** The op's wording, from its name under op. */
@@ -240,5 +198,8 @@ function editWording(input: unknown): Wording | undefined {
 /** The wording of each command that changes access.yaml, by its name. */
 export const ACCESS_WORDINGS: Readonly<Record<string, Worded>> = {
   "access.edit": editWording,
-  "access.person.invite": personInviteWording,
+  "access.person.invite": always(
+    (fields) => `Email ${String(fields.get("email"))} an invite?`,
+    "Dipper emails them that you invited them, with a link to the sign-in page. Nothing in access.yaml changes.",
+  ),
 };

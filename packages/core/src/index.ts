@@ -57,13 +57,7 @@ export { recordRoutineOutcome } from "./routines/validate.ts";
 export { runDueRoutines } from "./routines/scheduler.ts";
 export { type RoutineStore } from "./routines/store.ts";
 export type { Routine, RoutineGrant } from "./routines/schema.ts";
-export {
-  addRoutineGrant,
-  grantMatches,
-  grantTargetOf,
-  isGrantable,
-  type RoutineGrantTarget,
-} from "./routines/grants.ts";
+export { addRoutineGrant, grantMatches, grantTargetOf, isGrantable } from "./routines/grants.ts";
 export type {
   PreviousRoutineRun,
   RoutineNotStarted,

@@ -1,11 +1,24 @@
-// Read Pi message content without knowing which command ran or what the chat displays.
+// Read and write Pi message content without knowing which command ran or what the chat displays.
 import type { Message } from "@earendil-works/pi-ai";
+import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import Type from "typebox";
 import { Value } from "typebox/value";
 
 const Result = Type.Object({
   result: Type.Unknown(),
   asOf: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+});
+
+/** A tool's reply, in words. */
+export const said = (text: string): ToolExecutionResult => ({ output: [{ type: "text", text }] });
+
+/** A tool's refusal, in words. */
+export const failed = (text: string): ToolExecutionResult => ({ ...said(text), isError: true });
+
+/** The result with these words after its output. */
+export const withText = (result: ToolExecutionResult, ...texts: string[]): ToolExecutionResult => ({
+  ...result,
+  output: [...(result.output ?? []), ...texts.map((text) => ({ type: "text" as const, text }))],
 });
 
 /** Keep each text block separate so a label and the result it wraps can be read independently. */

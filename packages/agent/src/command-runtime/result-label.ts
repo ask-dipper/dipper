@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import type { ToolExecutionResult, ToolHookCall } from "@earendil-works/pi-durable";
 import { escapeClosingTag } from "@dipper/core";
 import { textBlocks } from "../content/blocks.ts";
-import { CODE_RUN, QUERY, sourceOf, type Call } from "./command-names.ts";
+import { fieldsOf } from "../conversations/write-input.ts";
+import { CODE_RUN, inputOf, QUERY, sourceOf, type Call } from "./command-names.ts";
 
 /** The name a call's result goes by in number tags, such as q3f9a1: short, and the same every time. */
 export function resultName(callId: string): string {
@@ -53,14 +54,7 @@ function attribute(value: string): string {
  * isn't parsed: the label shows the text as given, and web-hosts.ts parses it for the host.
  */
 export function webReadUrl(call: Call): string | undefined {
-  const { input } = call.arguments;
-  if (sourceOf(call) !== "web.read" || typeof input !== "object" || input === null) {
-    return undefined;
-  }
-  if (!("url" in input)) {
-    return undefined;
-  }
-  const { url } = input;
+  const url = sourceOf(call) === "web.read" ? fieldsOf(inputOf(call)).get("url") : undefined;
   return typeof url === "string" ? url : undefined;
 }
 

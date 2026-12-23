@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { expect, it } from "bun:test";
 import { commandsFor } from "@dipper/core";
 import { workspaceBackend } from "./context.ts";
 
@@ -26,22 +26,16 @@ async function commandNamesFor(sandbox?: boolean): Promise<string[]> {
   return commandsFor(context).map(({ name }) => name);
 }
 
-describe("workspaceBackend remote sandbox capability", () => {
-  it("keeps sandbox commands when an older workspace omits sandbox from __profile", async () => {
-    const names = await commandNamesFor(undefined);
-    expect(names).toContain("code.run");
-    expect(names).toContain("stats.trend");
-  });
-
-  it("hides sandbox commands when __profile reports sandbox: false", async () => {
-    const names = await commandNamesFor(false);
-    expect(names).not.toContain("code.run");
-    expect(names).not.toContain("stats.trend");
-  });
-
-  it("keeps sandbox commands when __profile reports sandbox: true", async () => {
-    const names = await commandNamesFor(true);
-    expect(names).toContain("code.run");
-    expect(names).toContain("stats.trend");
-  });
-});
+// An older workspace omits sandbox from its profile.
+it.each([
+  [undefined, true],
+  [false, false],
+  [true, true],
+])(
+  "with a workspace whose sandbox is %p, lists the sandbox commands: %p",
+  async (sandbox, lists) => {
+    const names = await commandNamesFor(sandbox);
+    expect(names.includes("code.run")).toBe(lists);
+    expect(names.includes("stats.trend")).toBe(lists);
+  },
+);
