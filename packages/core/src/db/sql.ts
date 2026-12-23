@@ -25,3 +25,11 @@ export const instant = (column: string): string =>
 export function rowsOf<T extends TSchema>(schema: T, rows: readonly unknown[]): Static<T>[] {
   return rows.map((row) => Value.Parse(schema, row));
 }
+
+/**
+ * Whether Postgres answered the statement with an error, so it changed nothing. False for a
+ * connection that failed, which leaves that unknown. Only Postgres's own errors have a severity.
+ */
+export function refused(error: unknown): boolean {
+  return error instanceof Error && "severity" in error;
+}

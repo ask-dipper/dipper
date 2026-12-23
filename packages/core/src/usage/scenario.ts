@@ -54,12 +54,6 @@ const LATER: readonly UsageEvent[] = [
 
 const ALL_DAYS = ["2026-08-01", "2026-12-01"] as const;
 
-async function insert(usage: UsageStore, events: readonly UsageEvent[]): Promise<void> {
-  for (const each of events) {
-    await usage.insert(each);
-  }
-}
-
 /** Reads the daily totals from one UTC day up to, but not including, another. */
 type ReadTotals = (from: string, to: string) => Promise<DailyTotal[]>;
 
@@ -133,7 +127,7 @@ export async function playScenario(
   usage: UsageStore,
   totals?: ReadTotals,
 ): Promise<ScenarioAnswers> {
-  await insert(usage, EVENTS);
+  await usage.insert(EVENTS);
   const openedBefore = await usage.opened(SAM, "2026-08-20T00:00:00.000Z");
   await usage.rollUp("2026-11-18");
   const firstNight = await totals?.(...ALL_DAYS);
@@ -141,7 +135,7 @@ export async function playScenario(
   const rerun = await totals?.(...ALL_DAYS);
   const openedAfter = await usage.opened(SAM, "2026-08-20T00:00:00.000Z");
 
-  await insert(usage, LATER);
+  await usage.insert(LATER);
   await usage.rollUp("2026-11-20");
 
   return {

@@ -18,8 +18,10 @@ import type { UsageStore } from "./store.ts";
 /** A UTC day of usage_event, to group by. Filters compare `at` itself, so its index serves them. */
 const DAY = "(at AT TIME ZONE 'UTC')::date";
 
+/** One array per column, so any number of events is the same statement. */
 const INSERT = `INSERT INTO usage_event (at, command, person, surface, app, ms, ok)
-  VALUES ($1, $2, $3, $4, $5, $6, $7)`;
+  SELECT * FROM unnest($1::timestamptz[], $2::text[], $3::text[], $4::text[], $5::text[],
+    $6::int[], $7::boolean[])`;
 
 const OPENED = `SELECT app AS id, ${instant("max(at)")} AS "openedAt"
   FROM usage_event
@@ -80,8 +82,16 @@ export async function readTotals(sql: Sql, from: string, to: string): Promise<Da
  */
 export function sqlUsage(sql: Sql): UsageStore {
   return {
-    insert: async ({ at, command, person, surface, app, ms, ok }) => {
-      await sql.query(INSERT, [at, command, person, surface, app, Math.round(ms), ok]);
+    insert: async (events) => {
+      await sql.query(INSERT, [
+        events.map(({ at }) => at),
+        events.map(({ command }) => command),
+        events.map(({ person }) => person),
+        events.map(({ surface }) => surface),
+        events.map(({ app }) => app),
+        events.map(({ ms }) => Math.round(ms)),
+        events.map(({ ok }) => ok),
+      ]);
     },
     opened: async (person, since) =>
       rowsOf(RecentApp, (await sql.query(OPENED, [person, since])).rows),

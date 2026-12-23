@@ -150,6 +150,31 @@ it("records through the log without the caller waiting, and reads the opened app
   ]);
 });
 
+it("writes events recorded together in one go, and loses only the one Postgres refuses", async () => {
+  const sql = connect();
+  await sql.query("TRUNCATE usage_event");
+  const reported: unknown[] = [];
+  const stores = await postgresStores(DATABASE_URL, (error) => reported.push(error));
+  closing.push(stores.close);
+  const record = (command: string, app: string | null): void => {
+    const at = "2026-11-18T09:00:00.000Z";
+    stores.usage.record({ at, command, person: "o'pat,{}", surface: "web", app, ms: 1, ok: true });
+  };
+  record("first", null);
+  record("second", 'a "quoted" {app}');
+  // Postgres keeps no zero character in text.
+  record("bad\0", null);
+  record("last", "NULL");
+  await stores.settled();
+  expect(reported).toHaveLength(1);
+  const { rows } = await sql.query("SELECT command, person, app FROM usage_event ORDER BY id");
+  expect(rows).toEqual([
+    { command: "first", person: "o'pat,{}", app: null },
+    { command: "second", person: "o'pat,{}", app: 'a "quoted" {app}' },
+    { command: "last", person: "o'pat,{}", app: "NULL" },
+  ]);
+});
+
 it("keeps the usage ledger as memory does, with no column for what was said", async () => {
   const sql = connect();
   await sql.query("TRUNCATE usage_ledger");
