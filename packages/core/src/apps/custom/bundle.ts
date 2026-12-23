@@ -48,14 +48,24 @@ export function sandboxHeaders(scriptHash: string): Readonly<Record<string, stri
 const SETUP = `for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "Worker", "SharedWorker"]) delete globalThis[name];
 `;
 
-/** The script as the browser reads it from the page, which is what it hashes. */
-const inlineScript = (code: string): string =>
-  `${SETUP}${code}`
+/**
+ * The script as the browser reads it from the page, which is what it hashes: line endings and null
+ * characters it would replace are gone, and nothing in it can end the script early or hide where
+ * it ends.
+ */
+function inlineScript(code: string): string {
+  const script = `${SETUP}${code}`
     .replace(/\r\n?/gu, "\n")
-    .replaceAll("\0", "\uFFFD")
-    // Either of these inside a string would end the script early, or hide where it ends.
-    .replace(/<\/script/gi, "<\\/script")
-    .replaceAll("<!--", "<\\x21--");
+    .replaceAll("\0", "\\x00")
+    .replace(/<\/(script)/giu, "<\\/$1");
+  // Only a comment's start with a script tag after it can hide the end, so other code stays as it
+  // is. An escaped one, as in the pattern /\<!--/, loses its backslash.
+  return /<script/iu.test(script)
+    ? script.replace(/(\\*)<!--/gu, (_, slashes: string) =>
+        slashes.slice(slashes.length % 2).concat("\\x3C!--"),
+      )
+    : script;
+}
 
 export interface SandboxPage {
   /** The hash of the page's one script, for its headers. */
@@ -73,7 +83,7 @@ export function sandboxPage({ code, css }: Pick<CustomBundleOutput, "code" | "cs
   const safeCss =
     css === undefined || css === ""
       ? ""
-      : `<style>${css.replace(/<\/style/gi, "<\\/style")}</style>`;
+      : `<style>${css.replace(/<\/(style)/gi, "<\\/$1")}</style>`;
   const html = `<!doctype html>
 <html lang="en">
 <head>

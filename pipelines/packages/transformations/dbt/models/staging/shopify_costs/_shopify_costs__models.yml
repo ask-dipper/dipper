@@ -1,0 +1,97 @@
+models:
+- name: stg_shopify_costs__sale_costs
+  description: Cost of goods Shopify recorded for each product sale when it sold. A sale without a recorded cost has no row; no margin is computed.
+  config:
+    meta:
+      grain: One row per shop and sale that has a recorded cost
+      key:
+      - shop_id
+      - sale_id
+  data_tests:
+  - unique_combination:
+      name: shopify_costs_sale_costs_unique_key
+      arguments:
+        columns:
+        - shop_id
+        - sale_id
+  columns:
+  - name: shop_id
+    data_type: varchar
+    description: Shopify shop identity.
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: day
+    data_type: date
+    description: Calendar date of the sale in the shop's Shopify time zone.
+    config:
+      meta:
+        pii: false
+        temporal:
+          kind: source_date
+    data_tests:
+    - not_null
+  - name: shop_time_zone
+    data_type: varchar
+    description: Shopify IANA time zone of the shop, which defines day.
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - matches_reporting_time_zone:
+        config:
+          severity: warn
+  - name: day_started_at
+    data_type: timestamp
+    description: UTC instant of the shop-local midnight that starts the day.
+    config:
+      meta:
+        pii: false
+        temporal:
+          kind: instant
+          timezone: UTC
+    data_tests:
+    - not_null
+  - name: day_ended_at
+    data_type: timestamp
+    description: UTC instant of the shop-local midnight that ends the day.
+    config:
+      meta:
+        pii: false
+        temporal:
+          kind: instant
+          timezone: UTC
+    data_tests:
+    - not_null
+  - name: is_day_closed
+    data_type: boolean
+    description: Whether the day had ended when it was last read; an open day's figures are partial. Shopify can still revise a closed day.
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: sale_id
+    data_type: varchar
+    description: Shopify sale identity; matches sale_id in stg_shopify_orders__agreement_sales.
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: cost_amount
+    data_type: decimal(38, 9)
+    description: Cost of goods Shopify recorded for the sale when it happened, in currency_code. Zero is a recorded cost of zero.
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+    data_tests:
+    - not_null
+  - name: currency_code
+    data_type: varchar
+    description: The shop's currency when the day was read, which cost_amount is in.
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null

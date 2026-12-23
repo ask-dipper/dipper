@@ -167,3 +167,27 @@ it("hears the same code from a page without the policy", async () => {
     expect(heard).toContain(route);
   }
 }, 40_000);
+
+it("runs code as it was written, whatever text it holds", async () => {
+  const pattern = String.raw`[/\<!--/.test("<!--"), "a<!--b-->c".replace(/\\?\<!--.*?-->/g, "")]`;
+  const texts = '["</script>", "</SCRIPT>", `a\r\nb`, "\0é"]';
+  const browser = await chromium.launch();
+  try {
+    for (const ending of ["", " // <script>", ' "<!-- <script>";']) {
+      const page = await browser.newPage();
+      const code = `document.title = JSON.stringify([...${pattern}, ...${texts}]);${ending}`;
+      await page.setContent(sandboxPage({ code }).html);
+      expect(JSON.parse(await page.title())).toEqual([
+        true,
+        "ac",
+        "</script>",
+        "</SCRIPT>",
+        "a\nb",
+        "\0é",
+      ]);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+}, 20_000);

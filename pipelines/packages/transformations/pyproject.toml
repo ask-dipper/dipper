@@ -1,0 +1,103 @@
+[project]
+name = "analytics_transformations"
+requires-python = ">=3.12,<3.13"
+version = "0.1.0"
+license = "Apache-2.0"
+dependencies = [
+    "analytics_client_config",
+    "dagster==1.13.25",
+    "dagster-docker==0.29.25",
+    "dagster-postgres==0.29.25",
+    # Dagster 1.13.25 storage is incompatible with SQLAlchemy 2.1/psycopg3.
+    "sqlalchemy==2.0.54",
+    "dbt-core==1.12.5",
+    "dbt-duckdb==1.11.0",
+    "dbt-snowflake==1.12.4",
+    "duckdb==1.5.6",
+    "snowflake-connector-python==4.8.1",
+    # Reads the client's dbt project from its repository's commits, with no
+    # git program in the image.
+    "dulwich==1.2.21",
+    # Types the Dagster job configs.
+    "pydantic==2.13.5",
+    # Parses compiled model SQL for the relations it reads (compiled_reads).
+    "sqlglot==28.0.0",
+]
+
+[project.scripts]
+# Drop-in for dbt that adds the client settings from client.yaml.
+analytics-dbt = "analytics_transformations.client_dbt:main"
+# Offline check of a client's dbt project, run in its transformations image.
+analytics-check-client = "analytics_transformations.check_client:main"
+
+[tool.uv.sources]
+analytics_client_config = { path = "../client-config", editable = false }
+
+[dependency-groups]
+dev = [
+    "basedpyright==1.40.2",
+    "dagster-dg-cli==1.13.25",
+    # The in-process dbt harness (tests/conftest.py) writes dbt's artifacts.
+    "dbt-common==1.39.0",
+    # Renders the Snowflake macros no offline build reaches (test_time_macros).
+    "jinja2==3.1.6",
+    "pytest==9.1.1",
+    "pytest-socket==0.8.1",
+    "pytest-xdist==3.8.0",
+    # Writes test client.yaml files and reads dbt YAML.
+    "pyyaml==6.0.3",
+    "ruff==0.16.10",
+    # Lints the toolkit's own model SQL (scripts/check-python.sh).
+    "sqlfluff==4.4.0",
+    "sqlfluff-templater-dbt==4.4.0",
+]
+
+[build-system]
+requires = ["hatchling==1.32.4"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/analytics_transformations"]
+force-include = { "pyproject.toml" = "pyproject.toml", "dbt" = "analytics_transformations/dbt" }
+
+[tool.dg]
+directory_type = "project"
+
+[tool.dg.project]
+root_module = "analytics_transformations"
+
+[tool.dg.cli.telemetry]
+enabled = false
+
+[tool.ruff]
+extend = "../../ruff.toml"
+
+[tool.basedpyright]
+include = ["src", "tests", "conftest.py"]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+reportAny = "error"
+reportExplicitAny = "error"
+reportUnnecessaryTypeIgnoreComment = "error"
+reportUnreachable = "error"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Four workers; a file's tests stay on one worker, so each worker reuses dbt
+# imports and module fixtures instead of rebuilding them per test.
+addopts = "--import-mode=importlib --strict-markers --strict-config --disable-socket --allow-unix-socket -n 4 --dist loadfile"
+xfail_strict = true
+filterwarnings = [
+    "error",
+    # snowflake-connector-python's vendored requests warns at import about the
+    # chardet 7 that sqlfluff requires. Naming its category would import the
+    # connector while parsing this list, so match its message and module.
+    "ignore:urllib3 .* doesn't match a supported version:Warning:snowflake\\.connector\\.vendored\\.requests",
+]
+markers = [
+    "dbt(*selectors, files=()): real dbt project nodes the test executes, as dbt selectors, and project files it copies (ADR 0026)",
+    "dbt_subprocess: start real dbt processes instead of running dbt in the test process",
+]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"analytics_ingestion" = { msg = "No cross-package dependency is declared." }

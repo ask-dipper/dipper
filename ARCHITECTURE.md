@@ -228,13 +228,13 @@ An app's draft changes through one command, `app.edit`. Every other kind of draf
 
 ## Data, from a tool to a chart
 
-Two repos share this path. [Pipelines](https://github.com/ask-dipper/pipelines) loads and stages.
+Two products share this path. [Pipelines](pipelines/README.md) loads and stages.
 Dipper builds everything above staging, and steers Pipelines only by naming a job for Dagster to
 start.
 
 ```mermaid
 flowchart LR
-  subgraph pipelines["Pipelines, a separate repo"]
+  subgraph pipelines["Pipelines, a separate product"]
     direction LR
     src(["A tool's API<br/>Shopify, Klaviyo, ads"]) --> load["Load job"] --> raw[("Raw tables")] --> stg[("Staging")]
   end

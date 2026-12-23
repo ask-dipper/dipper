@@ -1,0 +1,108 @@
+"""Reading client.yaml: the error every bad setting raises, and the reader that
+walks one mapping and names the setting's path in that error."""
+
+import contextlib
+import re
+from collections.abc import Iterator
+from datetime import date
+from typing import cast
+
+from analytics_client_config.lanes import Cadence, Lane, in_lane
+
+
+class ConfigError(ValueError):
+    """The client configuration is missing or invalid."""
+
+
+class Reader:
+    """Reads one mapping and remembers its path for error messages."""
+
+    def __init__(
+        self,
+        origin: str,
+        path: str,
+        value: object,
+    ) -> None:
+        self.origin = origin
+        self.path = path
+        if value is None:
+            value = {}
+        if not isinstance(value, dict):
+            raise self.error("must be a mapping")
+        for key in cast(dict[object, object], value):
+            if not isinstance(key, str):
+                raise self.error("keys must be text")
+        self.values = cast(dict[str, object], value)
+
+    def names(self, pattern: re.Pattern[str]) -> Iterator[str]:
+        """Validate each name just before its block is read."""
+        for name in self.values:
+            if not pattern.fullmatch(name):
+                raise self.error(f"must match {pattern.pattern}", name)
+            yield name
+
+    def error(self, message: str, key: str | None = None) -> ConfigError:
+        where = ".".join(part for part in (self.path, key) if part) or "file"
+        return ConfigError(f"{self.origin}: {where} {message}")
+
+    def only(self, *allowed: str) -> None:
+        for key in self.values:
+            if key not in allowed:
+                raise self.error(
+                    f"is not a setting; expected one of {', '.join(allowed)}",
+                    key,
+                )
+
+    def has(self, key: str) -> bool:
+        return key in self.values
+
+    def raw(self, key: str) -> object:
+        return self.values.get(key)
+
+    def child(self, key: str) -> "Reader":
+        return Reader(
+            self.origin,
+            ".".join(filter(None, (self.path, key))),
+            self.raw(key),
+        )
+
+    def text(self, key: str, pattern: re.Pattern[str] | None = None) -> str:
+        value = self.raw(key)
+        if not isinstance(value, str) or not value.strip():
+            raise self.error("must be nonempty text", key)
+        if pattern is not None and not pattern.fullmatch(value):
+            raise self.error(f"must match {pattern.pattern}", key)
+        return value
+
+    def optional_text(self, key: str, pattern: re.Pattern[str]) -> str | None:
+        return self.text(key, pattern) if self.has(key) else None
+
+    def integer(self, key: str, default: int, minimum: int) -> int:
+        value = self.raw(key) if self.has(key) else default
+        if type(value) is not int or value < minimum:
+            raise self.error(f"must be a whole number of at least {minimum}", key)
+        return value
+
+    def boolean(self, key: str, default: bool) -> bool:
+        value = self.raw(key) if self.has(key) else default
+        if not isinstance(value, bool):
+            raise self.error("must be true or false", key)
+        return value
+
+    def day(self, key: str) -> date:
+        value = self.raw(key)
+        if isinstance(value, str):
+            with contextlib.suppress(ValueError):
+                value = date.fromisoformat(value)
+        # A datetime is also a date; a day must not carry a time.
+        if type(value) is not date:
+            raise self.error("must be a date, such as 2024-01-01", key)
+        return value
+
+    def cadence(self, key: str, lane: Lane) -> Cadence:
+        allowed = in_lane(lane)
+        value = self.raw(key)
+        for cadence in allowed:
+            if value == cadence:
+                return cadence
+        raise self.error(f"must be one of {', '.join(allowed)}", key)

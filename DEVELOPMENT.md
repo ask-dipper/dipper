@@ -44,6 +44,7 @@ them, in `packages/core`, and every way in runs the same list:
 | `stack/`              | Scripts and Compose files for the local stack and the end-to-end check                | [AGENTS.md](stack/AGENTS.md) |
 | `scripts/`            | Repo checks, evals, the end-to-end check, and helpers such as `client:new`            | [AGENTS.md](scripts/AGENTS.md) |
 | `docs/`               | The guide for people who use Dipper, which the agent reads too, and the conventions   | [AGENTS.md](docs/AGENTS.md) |
+| `pipelines/`          | [Pipelines](pipelines/README.md): loading and staging, a product with its own tools and releases | [AGENTS.md](pipelines/AGENTS.md) |
 | `concept/`            | The spec, one file per area                                                           | [CONCEPT.md](CONCEPT.md)                                 |
 | `prototypes/`         | Throwaway spikes, outside every check                                                 |                                                          |
 
@@ -282,7 +283,12 @@ to find readable articles and check the commands available to you on this connec
 
 ## Dipper and Pipelines
 
-Each repo works on its own. Acme needs no Pipelines checkout and no Dagster. A client that loads
-its data with Pipelines points Dipper at that Dagster (`DIPPER_DAGSTER_URL`), and Dipper reads
-Pipelines' `contract.json` for the shape of each source. Running Pipelines by hand is in its own
-[README](https://github.com/ask-dipper/pipelines#readme).
+This repo holds two products, and each works on its own. Nothing in `pipelines/` reads, runs or
+imports anything outside it, and CI tests Dipper without that folder. Each has its own version,
+changelog, tags and workflow ([release policy](docs/release-policy.md)).
+
+Acme needs no Pipelines and no Dagster. A client that loads its data with Pipelines points Dipper
+at that Dagster (`DIPPER_DAGSTER_URL`), and Dipper reads the `contract.json` of the toolkit version
+the client pins for the shape of each source. Dipper uses only what Pipelines publishes, and
+`pnpm check:boundary` counts each place that names its folder. Running Pipelines by hand is in its
+own [README](pipelines/README.md).

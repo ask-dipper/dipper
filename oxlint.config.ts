@@ -362,6 +362,8 @@ export default defineConfig({
   env: { builtin: true },
   ignorePatterns: [
     "/prototypes/",
+    // Pipelines has its own checks.
+    "/pipelines/",
     ".venv/",
     "**/dist/",
     // What `storybook build` writes.
