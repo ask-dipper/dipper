@@ -5,7 +5,7 @@
 #
 # The command gets 30 minutes. When it ends, is stopped, or runs out of time, every process it
 # started and left behind is stopped too, so none keeps running and holding memory afterwards.
-# Dipper has the same script, and both use one lock file, so the two repositories share the
+# Dipper has the same script, and both use one lock file, so the two products share the
 # queue. HEAVY_CHECKS_LOCK names another lock file and HEAVY_CHECKS_LIMIT_SECONDS another time
 # limit, which this script's own test uses.
 #

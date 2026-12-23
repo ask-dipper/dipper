@@ -251,7 +251,7 @@ private, set the log file's permissions separately, not the build's umask.
 
 ```sh
 version=5.1.0  # Use the client's target version.
-(umask 022; ./scripts/platform local release "v$version") &&
+(umask 022; ./scripts/platform local release "pipelines-v$version") &&
   docker run --rm --network none --entrypoint sh "analytics-control-plane:$version" \
     -ec 'test -r /opt/dagster/workspace.yaml'
 ```
