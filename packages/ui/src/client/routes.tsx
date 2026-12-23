@@ -120,6 +120,10 @@ const MCP_RETURN = "/connect/mcp";
 const signInError = (pathname: string): string | null =>
   pathname === MCP_RETURN ? null : new URL(window.location.href).searchParams.get("error");
 
+/** Whoever signed in here, whom the session doesn't name while someone else is picked. */
+const signedInAs = ({ picked, current }: Session): string | undefined =>
+  picked ? undefined : (current ?? undefined);
+
 /** The page that must open before the shell, if any. */
 export function authPage(api: Api, session: Session, pathname: string): ReactElement | undefined {
   // An app acts as whoever signed in, never as the person the picker shows.
@@ -131,7 +135,7 @@ export function authPage(api: Api, session: Session, pathname: string): ReactEle
     return <McpReturnPage api={api} />;
   }
   if (pathname === DEVICE_PATH) {
-    return <DevicePage api={api} email={session.current ?? ""} />;
+    return <DevicePage api={api} email={signedInAs(session)} />;
   }
   if (connecting) {
     const canUseDeveloper = session.role === "developer" || session.support === true;

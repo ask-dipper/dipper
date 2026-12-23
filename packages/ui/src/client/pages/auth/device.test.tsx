@@ -2,6 +2,9 @@ import { deviceScope, type DeviceRequest } from "@dipper/core/browser";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "bun:test";
 import type { Api } from "../../api.ts";
+import { fakeApi } from "../../../../test/client/fake-api.ts";
+import { sampleSession } from "../../../../stories/sample.ts";
+import { authPage } from "../../routes.tsx";
 import { DevicePage } from "./device.tsx";
 
 function open(
@@ -72,4 +75,14 @@ it("asks for the code when the address has none", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   expect(await screen.findByText("ABCD-EFGH")).toBeDefined();
   expect(deviceRequest).toHaveBeenCalledWith("abcd-efgh");
+});
+
+it("never names the person the picker shows as the one the CLI signs in as", async () => {
+  window.history.replaceState(null, "", "/connect/device?user_code=ABCDEFGH");
+  const request = { status: "pending", scope: deviceScope({ scope: "write" }) };
+  const api = fakeApi({ deviceRequest: async () => Promise.resolve(request) });
+  const session = sampleSession({ current: "maya@acme.com", picked: true });
+  render(authPage(api, session, "/connect/device"));
+  expect(await screen.findByText("ABCD-EFGH")).toBeDefined();
+  expect(screen.queryByText("maya@acme.com")).toBeNull();
 });

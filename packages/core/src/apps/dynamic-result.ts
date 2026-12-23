@@ -10,7 +10,6 @@ import { changeLibrary, records } from "../library/db.ts";
 import { needsWebServer } from "../kept.ts";
 import { maskContacts, seesContacts } from "../privacy/mask.ts";
 import { reportCoverage } from "../query/coverage.ts";
-import { credentialAllowsWrite } from "../surface.ts";
 import { within } from "../upstream.ts";
 import { atLimit, bookGeneration, withWriter } from "../usage/generation.ts";
 import type { LimitReached } from "../usage/caps.ts";
@@ -41,7 +40,6 @@ type Entry = Static<typeof Entry>;
 const summaries = records("app-summary", Type.Array(Entry));
 const RETRY_MS = 5 * 60_000;
 const NO_FAST_MODEL = "A fast AI model isn't available for this summary.";
-const ONLY_READS = "This sign-in to Dipper only reads, so it can't write a summary.";
 const FAILED = "The summary couldn't refresh. Try again.";
 // Leave room for the 30s model call, booking, and the final access check before a web request times out.
 const PREPARE_MS = 105_000;
@@ -262,21 +260,15 @@ async function whenReady(job: Generation, seen: Entry | undefined, force: boolea
   }
 }
 
-/** What an app shows where nothing writes summaries for this caller. Asking for a new one is refused. */
-function withoutWriter(context: Context, mode: "open" | "refresh" | "saved", previous?: Entry) {
-  if (!credentialAllowsWrite(context.surface)) {
-    if (mode === "refresh") {
-      throw new CommandError("forbidden", ONLY_READS);
-    }
-    return display(previous, ONLY_READS);
+/** What an app shows where nothing writes summaries: the last one, and why it can't be newer. */
+function withoutWriter(context: Context, mode: "open" | "refresh", previous?: Entry) {
+  if (context.served === true) {
+    return display(previous, NO_FAST_MODEL);
   }
   if (mode === "refresh") {
     throw needsWebServer(context, "Writing a summary", NO_FAST_MODEL);
   }
-  return display(
-    previous,
-    context.served === true ? NO_FAST_MODEL : "Only Dipper's web server writes this summary.",
-  );
+  return display(previous, "Only Dipper's web server writes this summary.");
 }
 
 /** Opening an app and the background timer take the same path. A render only reads, so
@@ -299,9 +291,7 @@ export async function dynamicResult(
   if (view.sources.length === 0) {
     return display(undefined, "Add a data component to summarize.");
   }
-  const { libraryDir, ledger } = ctx;
-  // Writing one spends the workspace's AI money, which a credential that only reads can't.
-  const writer = credentialAllowsWrite(ctx.surface) ? ctx.summaryWriter : undefined;
+  const { summaryWriter: writer, libraryDir, ledger } = ctx;
   if (!writer) {
     return withoutWriter(context, mode, previous);
   }

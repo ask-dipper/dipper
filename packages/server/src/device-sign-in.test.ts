@@ -253,8 +253,11 @@ describe("a CLI's credential", () => {
     expect((await mcp(site, writes, "run_write_command", "app.set", input)).body).not.toContain(
       "only reads",
     );
-    expect((await mcp(site, reads, "run_write_command", "app.set", input)).body).toMatch(
-      /only reads|not found|Unknown/iu,
+    expect((await mcp(site, reads, "run_write_command", "app.set", input)).body).toContain(
+      "Tool run_write_command not found",
+    );
+    expect((await mcp(site, reads, "run_read_command", "app.set", input)).body).toContain(
+      "isError",
     );
     expect((await mcp(site, sam, "run_read_command", "access.list")).body).toContain(
       "no command named access.list",

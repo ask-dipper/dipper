@@ -67,7 +67,7 @@ function Heading({
   email,
   scope,
 }: {
-  readonly email: string;
+  readonly email: string | undefined;
   readonly scope: DeviceRequest["scope"];
 }): ReactNode {
   return (
@@ -78,7 +78,13 @@ function Heading({
           The Dipper CLI wants to {scope === "read" ? "read" : "use"} Dipper as you
         </h1>
         <p className="text-fg-2">
-          You’re signed in as <bdi>{email}</bdi>.
+          {email === undefined ? (
+            "It signs in as you, not as the person you picked to view as."
+          ) : (
+            <>
+              You’re signed in as <bdi>{email}</bdi>.
+            </>
+          )}
         </p>
       </div>
     </header>
@@ -127,7 +133,7 @@ function Question({
   problem,
 }: {
   readonly code: string;
-  readonly email: string;
+  readonly email: string | undefined;
   readonly request: DeviceRequest;
   readonly onAnswer: (allow: boolean) => void;
   readonly busy: boolean;
@@ -186,7 +192,7 @@ function DeviceQuestion({
 }: {
   readonly api: DeviceApi;
   readonly code: string;
-  readonly email: string;
+  readonly email: string | undefined;
 }): ReactNode {
   const load = useLoad(useCallback(async () => api.deviceRequest(code), [api, code]));
   // An answer works once, so the buttons stay off after one that worked.
@@ -232,7 +238,7 @@ export function DevicePage({
   search = window.location.search,
 }: {
   readonly api: DeviceApi;
-  readonly email: string;
+  readonly email: string | undefined;
   readonly search?: string;
 }): ReactNode {
   usePageTitle("Sign in the CLI");
