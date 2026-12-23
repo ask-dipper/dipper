@@ -428,6 +428,36 @@ export const AskingBeforeAWrite: Story = {
   },
 };
 
+/** Dipper asks before a tool of an outside MCP server, and shows all that would be sent. */
+export const AskingBeforeAnMcpTool: Story = {
+  args: {
+    chat: sampleChat({
+      history: [{ type: "person", text: "Reply to ticket 4821 that the refund is on its way." }],
+      questions: [
+        {
+          id: "write-call-2",
+          kind: "write",
+          questions: [
+            {
+              header: "Permission",
+              question: "Run send_reply in Gorgias?",
+              sends: `"ticket_id": 4821\n"text": "Hi Priya,\\n\\n${"Your refund is on its way, and it reaches your card within five working days. ".repeat(12)}"\n"close_ticket": true`,
+              options: [
+                {
+                  label: "Allow",
+                  description:
+                    "As sam@acme.com, with your own sign-in. At mcp.gorgias.com. This tool can make changes. Sends the 3 values above. Takes effect there straight away.",
+                },
+                { label: "Don't allow", description: "Don't run it." },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+  },
+};
+
 export const Failed: Story = {
   args: {
     chat: sampleChat({

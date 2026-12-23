@@ -28,6 +28,8 @@ type McpRequest = IncomingMessage & {
  * - `challenge`, when set, goes out as WWW-Authenticate on the 401 a request made as nobody gets,
  *   which tells the app how to sign in.
  * - `stores`, when set, records each tool's command call as a usage event.
+ * - `mcp` and `tokens`, when set, let a command that takes someone out of access.yaml also delete
+ *   their sign-ins to MCP servers and their API tokens.
  * - `report` hears about draft files the draft list skipped.
  * - `logError` hears about the server's own failures, such as an access.yaml it can't read, which
  *   the host sees only as an internal error, and about requests the MCP SDK rejected.
@@ -46,12 +48,16 @@ export function mcpHandler<R extends McpRequest>(
     report,
     logError,
     capture,
+    mcp,
+    tokens,
   }: {
     readonly challenge?: string | undefined;
     readonly stores?: Stores | undefined;
     readonly report?: (error: unknown) => void;
     readonly logError?: ((error: Error) => void) | undefined;
     readonly capture?: Context["capture"] | undefined;
+    readonly mcp?: Context["mcp"];
+    readonly tokens?: Context["tokens"];
   } = {},
 ): (request: R, response: ServerResponse) => Promise<void> {
   const ownHosts = serverAddresses(config).map((url) => new URL(url).hostname);
@@ -77,7 +83,7 @@ export function mcpHandler<R extends McpRequest>(
         .end(JSON.stringify(SIGN_IN_FIRST));
       return;
     }
-    const setup = { config, person, stores, report, viewHtml, capture };
+    const setup = { config, person, stores, report, viewHtml, capture, mcp, tokens };
     const handler = createMcpHandler(serverForRequest(setup), handlerOptions);
     try {
       await privateReplies(handler)(request, response, request.body);

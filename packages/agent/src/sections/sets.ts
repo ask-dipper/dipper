@@ -28,6 +28,7 @@ const COMMAND_SETS: readonly CommandSet[] = [
   { name: "brand", groups: ["term", "event", "context"] },
   { name: "skills", groups: ["skill"] },
   { name: "loads", groups: ["load", "lake", "run", "source", "dagster", "toolkit"] },
+  { name: "mcp", groups: ["mcp"] },
   { name: "code", groups: ["code"] },
   { name: "access", groups: ["access"] },
   { name: "web", groups: ["web"] },

@@ -25,6 +25,8 @@ interface ServerSetup {
   /** Reads the view's HTML. Left out, tools answer with no view. */
   readonly viewHtml?: () => Promise<string>;
   readonly capture?: Context["capture"] | undefined;
+  readonly mcp?: Context["mcp"];
+  readonly tokens?: Context["tokens"];
 }
 
 /** Share one read of access.yaml across the prompts and tool calls in this HTTP request. */
@@ -69,6 +71,8 @@ async function personContext({
   stores,
   report,
   capture,
+  mcp,
+  tokens,
 }: ServerSetup): Promise<ContextResult> {
   if (person === undefined) {
     return { error: NO_PERSON };
@@ -76,7 +80,13 @@ async function personContext({
   const { email, scope, profile = "analyst" } = person;
   try {
     const surface: Surface = { name: "mcp", scope, profile };
-    const opened = await contextFor(config, email, surface, { report, stores, capture });
+    const opened = await contextFor(config, email, surface, {
+      report,
+      stores,
+      capture,
+      mcp,
+      tokens,
+    });
     const allowed =
       profile === "developer" && opened.person.role !== "developer" && !opened.person.support
         ? { ...opened, surface: { ...surface, profile: "analyst" as const } }

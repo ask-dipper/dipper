@@ -8,6 +8,7 @@ import { HOME_THINGS, HomeThingId, HomeOffers } from "../home/offers.ts";
 import { kept } from "../kept.ts";
 import { NOTHING } from "../strict.ts";
 import { personOf } from "../access/person.ts";
+import { MCP_MANAGERS } from "./mcp-access.ts";
 import { SKILL_WRITERS } from "./skills.ts";
 
 type Gate = Parameters<typeof mayRun>[1];
@@ -28,6 +29,7 @@ const FOR: Readonly<Record<HomeThingId, Gate>> = {
   "dynamic-summary": { role: "editor" },
   "test-custom-app": { role: "editor" },
   schedules: { role: "developer" },
+  "mcp-servers": MCP_MANAGERS,
 };
 
 /** The things Dipper itself can tell are done, from what it keeps for the person. */
@@ -46,6 +48,14 @@ async function keptDone(context: Context): Promise<ReadonlySet<HomeThingId>> {
   return new Set(keeps.flatMap(([thing, items]) => (items.length > 0 ? [thing] : [])));
 }
 
+/** Whether this stack has what the thing needs. */
+function works(context: Context, id: HomeThingId): boolean {
+  if (id === "schedules") {
+    return context.loads !== undefined;
+  }
+  return id !== "mcp-servers" || context.mcp?.reachable === true;
+}
+
 async function offersOf(context: Context): Promise<HomeOffers> {
   const [done, marks] = await Promise.all([
     keptDone(context),
@@ -54,8 +64,7 @@ async function offersOf(context: Context): Promise<HomeOffers> {
   const marked = new Map(marks.map(({ thing, state }) => [thing, state]));
   return {
     things: HOME_THINGS.filter(
-      ({ id }) =>
-        mayRun(context.person, FOR[id]) && (id !== "schedules" || context.loads !== undefined),
+      ({ id }) => mayRun(context.person, FOR[id]) && works(context, id),
     ).map((thing) => ({
       ...thing,
       done: done.has(thing.id) || marked.get(thing.id) === "done",

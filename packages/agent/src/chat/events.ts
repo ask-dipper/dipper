@@ -15,7 +15,7 @@ import { followedOf } from "../follow/followed-entry.ts";
 import { routineInfoOf } from "../routines/routine-entry.ts";
 import { imageRefs } from "../attachments/images.ts";
 import { phraseOf, type SettledPhrase } from "../phrases/phrases.ts";
-import { calledOf } from "./called.ts";
+import { calledOf, namesOf } from "./called.ts";
 import { fits, resultIn, textBlocks } from "../content/blocks.ts";
 import { shownOf, type Called } from "../conversations/shown.ts";
 import Type from "typebox";
@@ -137,7 +137,7 @@ function toolEvents(event: PiEvent, sources: Map<string, Called>): AgentEvent[] 
     const call = { name: event.toolName, arguments: event.args };
     const called = calledOf(call);
     sources.set(event.toolCallId, called);
-    return [{ type: "tool_start", callId: event.toolCallId, tool: called.tool }];
+    return [{ type: "tool_start", callId: event.toolCallId, ...namesOf(called) }];
   }
   if (event.type === "tool_execution_end" && event.parentToolCallId === undefined) {
     const { ok, blocks, image } = resultOf(event.entry);

@@ -29,6 +29,7 @@ import { fits, resultIn } from "../content/blocks.ts";
 import {
   Plan,
   type CustomAppPreview,
+  type McpToolUsed,
   type SavedQuery,
   type Script,
   type ShownAnswer,
@@ -133,6 +134,8 @@ export function chartTableOf(
 /** A call as the chat remembers it until its result comes: its command, and a code run's script. */
 export interface Called {
   readonly tool: string;
+  /** The tool of an MCP server it calls, by the server's ID and the tool's own name. */
+  readonly mcp?: McpToolUsed;
   readonly code?: string;
 }
 

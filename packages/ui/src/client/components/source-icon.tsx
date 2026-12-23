@@ -1,17 +1,23 @@
 // The small tinted icon tile beside Build models and each top-level source in the Loads card.
 // Library connectors get recognizable defaults; custom pipes fall back to a neutral wrench tile.
 import {
+  CalendarIcon,
   ChartLineIcon,
   CreditCardIcon,
   DatabaseIcon,
   FlameIcon,
+  FolderIcon,
+  HeadsetIcon,
   LayersIcon,
   MailIcon,
   MegaphoneIcon,
+  MessagesSquareIcon,
+  NotebookTextIcon,
   PackageIcon,
   PlugIcon,
   ReceiptIcon,
   ShoppingBagIcon,
+  SquareKanbanIcon,
   TableIcon,
   TargetIcon,
   UsersIcon,
@@ -56,15 +62,25 @@ const CONNECTOR_ICONS: Readonly<Record<string, IconSpec>> = {
   mysql: { icon: DatabaseIcon, tone: "slate" },
   snowflake: { icon: DatabaseIcon, tone: "sky" },
   bigquery: { icon: DatabaseIcon, tone: "sky" },
+  gorgias: { icon: HeadsetIcon, tone: "plum" },
+  gmail: { icon: MailIcon, tone: "honey" },
+  google_drive: { icon: FolderIcon, tone: "teal" },
+  google_calendar: { icon: CalendarIcon, tone: "sky" },
+  slack: { icon: MessagesSquareIcon, tone: "plum" },
+  notion: { icon: NotebookTextIcon, tone: "slate" },
+  linear: { icon: SquareKanbanIcon, tone: "lavender" },
 };
 
 const LIBRARY_FALLBACK: IconSpec = { icon: PlugIcon, tone: "slate" };
 const PIPE_FALLBACK: IconSpec = { icon: WrenchIcon, tone: "sunken" };
 const BUILD_SPEC: IconSpec = { icon: LayersIcon, tone: "sunken" };
 
-/** Looks up a connector's icon by exact name or prefix (such as "shopify_orders" -> "shopify"). */
+/**
+ * Looks up a connector's icon by exact name or prefix (such as "shopify_orders" -> "shopify"). An
+ * MCP server's ID has hyphens in place of underscores.
+ */
 function lookupConnector(key: string): IconSpec | undefined {
-  const lower = key.toLowerCase();
+  const lower = key.toLowerCase().replaceAll("-", "_");
   if (lower in CONNECTOR_ICONS) {
     return CONNECTOR_ICONS[lower];
   }

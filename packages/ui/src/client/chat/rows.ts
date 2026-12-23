@@ -22,6 +22,7 @@ import type {
   Plan,
   Script,
   ShownAnswer,
+  McpToolUsed,
   ToolDisplay,
 } from "@dipper/agent/browser";
 
@@ -35,6 +36,8 @@ export interface Step {
   readonly ok: boolean | undefined;
   /** Set when Dipper let this write run without asking: what the chat says of it. */
   readonly unasked?: string | undefined;
+  /** The MCP server's tool it calls. */
+  readonly mcp?: McpToolUsed | undefined;
 }
 
 export type Row =
@@ -263,6 +266,7 @@ export function historyRows(history: readonly HistoryItem[], conversation: strin
           tool: item.tool,
           ok: undefined,
           unasked: item.unasked,
+          mcp: item.mcp,
         });
         break;
       case "tool_result":
@@ -296,6 +300,7 @@ function liveRows(live: readonly Segment[], running: boolean, conversation: stri
         tool: segment.tool,
         ok,
         unasked: segment.unasked,
+        mcp: segment.mcp,
       });
       transcript.result(segment, conversation);
     }
@@ -313,7 +318,7 @@ function progressOf(rows: readonly Row[]): Row | undefined {
     last?.kind === "steps" ? last.steps.find((step) => step.ok === undefined) : undefined;
   return {
     kind: "progress",
-    text: running === undefined ? "Thinking…" : workingText(running.tool),
+    text: running === undefined ? "Thinking…" : workingText(running),
   };
 }
 

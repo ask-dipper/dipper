@@ -149,6 +149,8 @@ const Call = Type.Object({
   command: Type.String(),
   /** Hosted feedback approval also binds the identifying details and private destination. */
   feedback: Type.Optional(Type.String()),
+  /** For a call to an MCP server, where it goes and as whom, as the question said (mcp-servers.ts). */
+  server: Type.Optional(Type.String()),
   /** The input as canonical JSON, so the same input always gives the same text. */
   input: Type.String(),
 });

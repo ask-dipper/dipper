@@ -10,7 +10,7 @@ import { routineInfoOf, routineOutcomeOf } from "../routines/routine-entry.ts";
 import { stripRoutineSummary } from "../routines/routine-summary.ts";
 import { imageRefs } from "../attachments/images.ts";
 import { phraseOf, type SettledPhrase } from "../phrases/phrases.ts";
-import { calledOf } from "./called.ts";
+import { calledOf, namesOf } from "./called.ts";
 import { messageText, textBlocks } from "../content/blocks.ts";
 import { shownOf, type Called } from "../conversations/shown.ts";
 import type { HistoryItem, ImageRef } from "../browser.ts";
@@ -60,7 +60,7 @@ function historyOf(
         }
         const called = calledOf(block);
         sources.set(block.id, called);
-        return [{ type: "tool" as const, callId: block.id, tool: called.tool }];
+        return [{ type: "tool" as const, callId: block.id, ...namesOf(called) }];
       });
       return [
         ...(text === "" ? [] : [{ type: "agent" as const, text, entryId: ids.entryId }]),

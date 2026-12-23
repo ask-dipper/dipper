@@ -6,17 +6,23 @@ import type { ReactNode } from "react";
 export function SettingsPanel({
   title,
   intro,
+  action,
   children,
 }: {
   readonly title: string;
   readonly intro: ReactNode;
+  /** What stands on the heading's right. */
+  readonly action?: ReactNode;
   readonly children: ReactNode;
 }): ReactNode {
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex flex-col gap-1">
-        <h2 className="text-[20px] font-bold tracking-tight text-foreground">{title}</h2>
-        <p className="max-w-[560px] text-[13.5px] text-fg-2">{intro}</p>
+      <header className="flex items-start justify-between gap-6">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-[20px] font-bold tracking-tight text-foreground">{title}</h2>
+          <p className="max-w-[560px] text-[13.5px] text-fg-2">{intro}</p>
+        </div>
+        {action}
       </header>
       {children}
     </div>

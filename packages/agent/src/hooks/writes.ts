@@ -30,10 +30,22 @@ import { CODE_ASKS, type CommandResult } from "../command-runtime/run.ts";
 import { checkSetRules } from "./set-rules.ts";
 import { batchProblem, chatWrite, selectionProblem, writeRefusal } from "./write-checks.ts";
 import { grantOffer, recurringRoutineFor, withGrantOption } from "../routines/routine-grants.ts";
-import { ownerContext, type AgentContext, type Runtime, type WritePreview } from "../runtime.ts";
+import {
+  ownerContext,
+  type AgentContext,
+  type McpCallFirst,
+  type Runtime,
+  type WritePreview,
+} from "../runtime.ts";
 import { CODE_RUN, inputOf, sourceOf } from "../command-runtime/command-names.ts";
 import { runsUnasked } from "./auto-allow.ts";
 import { routineCreateQuestion, runQuestion, writeQuestion } from "./wordings.ts";
+
+interface Write {
+  readonly command: Command;
+  readonly input: unknown;
+  readonly as: AgentContext;
+}
 
 /**
  * The command a call runs, with its input, when the call is a write or external command the
@@ -44,9 +56,7 @@ async function writeOf(
   call: ToolHookCall,
   api: HookApi,
   context: PiContext,
-): Promise<
-  { readonly command: Command; readonly input: unknown; readonly as: AgentContext } | undefined
-> {
+): Promise<Write | undefined> {
   const command = chatWrite(sourceOf(call));
   if (command === undefined) {
     return undefined;
@@ -58,6 +68,21 @@ async function writeOf(
   }
   const as = await ownerContext(runtime, api, api.conversationId, context);
   return mayRun(as.person, command) ? { command, input, as } : undefined;
+}
+
+/** What happens before the call. A tool of an MCP server may be set to run without asking. */
+async function firstFor({ command, input, as }: Write): Promise<McpCallFirst> {
+  if (!asksFirst(command, input)) {
+    return "run";
+  }
+  return command.name === "mcp.call" ? ((await as.mcpCallFirst?.(input)) ?? "ask") : "ask";
+}
+
+/** The call as it is kept until the person answers, with where a call to an MCP server goes. */
+async function keptCall(as: AgentContext, { command, input }: RunAsk): Promise<CommandCall> {
+  const key = { command, input: canonical(input) };
+  const server = command === "mcp.call" ? (await as.preview(command, input)).server : undefined;
+  return server === undefined ? key : { ...key, server };
 }
 
 function isRecurringRoutineCreate(command: string, input: unknown): boolean {
@@ -99,7 +124,7 @@ function writeOpenSpec(
 /**
  * Refuses a write or external command that takes effect straight away, and asks the person. Their
  * Allow runs the call kept here, so the AI model never runs one itself. A write to a draft runs
- * unasked, and so does one the person's own message asked for, outside a recurring routine
+ * unasked, as does an MCP tool set to, and so does one the person's own message asked for, outside a recurring routine
  * (hooks/auto-allow.ts).
  */
 export async function checkWrite(
@@ -109,9 +134,20 @@ export async function checkWrite(
   context: PiContext,
 ): Promise<{ readonly block: string } | undefined> {
   const write = await writeOf(runtime, call, api, context);
-  if (write === undefined || !asksFirst(write.command, write.input)) {
+  const first = write === undefined ? "run" : await firstFor(write);
+  if (write === undefined || first === "run") {
     return undefined;
   }
+  return first === "ask" ? askFirst(runtime, { call, write }, api, context) : first;
+}
+
+/** Asks the person about the call, unless a routine's grant or the approval mode answers for them. */
+async function askFirst(
+  runtime: Runtime,
+  { call, write }: { readonly call: ToolHookCall; readonly write: Write },
+  api: HookApi,
+  context: PiContext,
+): Promise<{ readonly block: string } | undefined> {
   const ask = { command: write.command.name, input: write.input };
   const problem =
     writeRefusal(write.as, ask.command, ask.input) ?? (await selectionProblem([ask], api, context));
@@ -119,7 +155,7 @@ export async function checkWrite(
     return { block: problem };
   }
   const routine = await recurringRoutineFor(write.as, api.conversationId);
-  const key = { command: write.command.name, input: canonical(write.input) };
+  const key = await keptCall(write.as, ask);
   if (
     routine !== undefined &&
     routine.grants.some((g) => grantMatches(g, key.command, write.input))
@@ -171,7 +207,8 @@ export async function keepBatch(
   { asks, question }: { readonly asks: readonly RunAsk[]; readonly question: Question },
   context: PiContext,
 ): Promise<void> {
-  const calls = asks.map(({ command, input }) => ({ command, input: canonical(input) }));
+  const as = await ownerContext(runtime, runtime.harness(), from.conversationId, context);
+  const calls = await Promise.all(asks.map(async (ask) => keptCall(as, ask)));
   await openWrite(runtime, from, { calls, question }, context);
 }
 
@@ -196,7 +233,7 @@ async function askScript(
   const [only] = asks;
   if (only !== undefined && asks.length === 1) {
     const { command, input } = only;
-    const key = { command, input: canonical(input) };
+    const key = await keptCall(as, only);
     const shown = await as.preview(command, input);
     // A script can neither use nor create a standing grant.
     const spec = writeOpenSpec(key, input, shown, undefined);

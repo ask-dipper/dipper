@@ -9,6 +9,7 @@ import { keepFiles } from "./attachments/csv-files.ts";
 import { skillBlock } from "./conversations/skill-run.ts";
 import { HOSTED } from "./sections/rules.ts";
 import type { ChatBackend } from "./runtime.ts";
+import { mcpCallFirst } from "./mcp-servers.ts";
 import { promptContent } from "./prompt-content.ts";
 import { writePreview } from "./write-preview.ts";
 
@@ -30,6 +31,7 @@ export function hostedBackend(
       const owner = await contextOf(email);
       return {
         ...owner,
+        mcpCallFirst: async (input) => mcpCallFirst(owner, input),
         run: async (name, input, call) => runCommand(name, input, { ...owner, ...call }),
         prompt: () => promptContent(owner),
         preview: async (name, input, detail) => {

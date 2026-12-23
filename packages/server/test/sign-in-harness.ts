@@ -41,6 +41,7 @@ export interface Ways {
   readonly google?: boolean;
   /** Use a real fixture allowlist instead of the mutable set. */
   readonly isListed?: SignInOptions["isListed"];
+  readonly forgetPerson?: SignInOptions["forgetPerson"];
   readonly fetchClientFile?: SignInOptions["fetchClientFile"];
   /**
    * The public HTTPS origin a proxy serves this sign-in at, such as https://acme.askdipper.com.
@@ -106,6 +107,7 @@ export async function start(ways: Ways = {}): Promise<Started> {
     ...(ways.google === true ? { google: GOOGLE } : {}),
     sendLink,
     isListed: ways.isListed ?? (async (email) => Promise.resolve(listed.has(email))),
+    forgetPerson: ways.forgetPerson,
     fetchClientFile: ways.fetchClientFile,
   });
   mounted.signIn = signIn;

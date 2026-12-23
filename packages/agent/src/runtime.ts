@@ -21,15 +21,25 @@ export interface WritePreview {
   readonly title: string | undefined;
   readonly summary: string | undefined;
   readonly sheets?: ReadonlyMap<string, string>;
+  /** For a call to an MCP server, where it goes and as whom, in full. */
+  readonly server?: string;
 }
+
+/** What happens before an mcp.call: it runs as it is, asks the person, or is sent back. */
+export type McpCallFirst = "run" | "ask" | { readonly block: string };
 
 export interface PromptContent {
   readonly brand: () => Promise<string | undefined>;
   readonly skills: () => Promise<string | undefined>;
+  /** The workspace's MCP servers. Left out where the chat can't use them. */
+  readonly mcpServers?: () => Promise<string | undefined>;
 }
 
 /** Only these fields can change between looking up the owner and running a command. */
-export type CallContext = Pick<Context, "origin" | "signal" | "chartResult" | "onCodeAsks">;
+export type CallContext = Pick<
+  Context,
+  "origin" | "signal" | "chartResult" | "onCodeAsks" | "confirmed"
+>;
 
 /** The fields shared by both chats. Command and prompt readers are bound to this person. */
 export type AgentContext = Pick<Context, "person" | "timezone" | "surface" | "routines"> &
@@ -38,6 +48,8 @@ export type AgentContext = Pick<Context, "person" | "timezone" | "surface" | "ro
     readonly web?: Context["web"] | true;
     /** A signed-in workspace only returns notes the person asks for explicitly. */
     readonly notes?: "automatic" | "explicit";
+    /** What happens to an mcp.call first. Left out, each asks (concept/mcp-servers.md). */
+    readonly mcpCallFirst?: (input: unknown) => Promise<McpCallFirst>;
     readonly writeRefusal?: (name: string, input: unknown) => string | undefined;
     readonly run: (
       name: string,

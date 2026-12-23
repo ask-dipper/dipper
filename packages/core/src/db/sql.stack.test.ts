@@ -13,7 +13,16 @@ import { LEDGER_ANSWERS, playLedger } from "../usage/ledger-scenario.ts";
 import { memoryUsage } from "../usage/memory.ts";
 import { playScenario, SCENARIO_TOTALS } from "../usage/scenario.ts";
 import { readTotals, sqlLedger, sqlUsage } from "../usage/sql.ts";
-import { playChoices, playOffers, playPins, playRanges } from "./scenarios.ts";
+import { memoryMcpChoices, sqlMcpChoices } from "../mcp/choices.ts";
+import { memoryMcpVault, sqlMcpVault } from "../mcp/vault.ts";
+import {
+  playChoices,
+  playMcpChoices,
+  playMcpVault,
+  playOffers,
+  playPins,
+  playRanges,
+} from "./scenarios.ts";
 import { postgresStores } from "../stores.ts";
 import { fail, testDatabases } from "../test/databases.ts";
 
@@ -85,6 +94,15 @@ it("keeps each person's marks on Home's things to do as the store in memory does
   const sql = connect();
   await sql.query("TRUNCATE home_offer");
   expect(await playOffers(sqlHomeOffers(sql))).toEqual(await playOffers(memoryHomeOffers()));
+});
+
+it("keeps settings, sign-ins, and keys for MCP servers as the stores in memory do", async () => {
+  const sql = connect();
+  await sql.query("TRUNCATE mcp_choice, mcp_vault");
+  expect(await playMcpChoices(sqlMcpChoices(sql))).toEqual(
+    await playMcpChoices(memoryMcpChoices()),
+  );
+  expect(await playMcpVault(sqlMcpVault(sql))).toEqual(await playMcpVault(memoryMcpVault()));
 });
 
 it("answers as the stores in memory do: opens, a rerun, a late call, a skipped night, and pins", async () => {

@@ -14,7 +14,7 @@ import {
 } from "@earendil-works/pi-ai/providers/faux";
 import { MemoryStorage } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
-import { startAgent, type Agent } from "../agent.ts";
+import { startAgent, type Agent, type AgentSetup } from "../agent.ts";
 import type { Judge } from "../hooks/judge.ts";
 import type { CommandRun } from "../types.ts";
 
@@ -45,6 +45,8 @@ export interface TestAgentOptions {
   readonly onCommand?: (run: CommandRun) => void;
   /** What says a write was asked for, so it runs unasked. Left out, every write asks. */
   readonly judge?: Judge | undefined;
+  /** Gives a person's context, in place of one read from the repo. */
+  readonly captureContext?: AgentSetup["contextOf"];
 }
 
 /** The agent on the faux AI model, which answers with `responses` in order. */
@@ -61,6 +63,7 @@ export async function testAgent({
   capture,
   onCommand,
   judge,
+  captureContext,
 }: TestAgentOptions): Promise<TestAgent> {
   const faux = fauxProvider({
     ...(tokensPerSecond === undefined ? {} : { tokensPerSecond }),
@@ -75,11 +78,13 @@ export async function testAgent({
     models,
     model: "faux/faux-1",
     summaryModel: "faux/faux-1",
-    contextOf: async (email) => ({
-      ...(await contextFor(config, email, { name: "chat" })),
-      ...(issues === undefined ? {} : { issues }),
-      ...(capture === undefined ? {} : { capture, webUrl: "http://127.0.0.1:5173" }),
-    }),
+    contextOf:
+      captureContext ??
+      (async (email) => ({
+        ...(await contextFor(config, email, { name: "chat" })),
+        ...(issues === undefined ? {} : { issues }),
+        ...(capture === undefined ? {} : { capture, webUrl: "http://127.0.0.1:5173" }),
+      })),
     clientOf: async () => readClientConfig(repoDir),
     // 9 a.m. in New York.
     now: () => new Date("2026-11-18T14:00:00.000Z"),
