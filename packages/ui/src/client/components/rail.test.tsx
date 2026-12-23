@@ -34,11 +34,13 @@ it("lists the settings under their halves, with the open one marked", () => {
     "/settings/profile Profile",
     "*/settings/appearance Appearance",
     "/settings/tokens Tokens",
+    "/settings/mcp MCP sign-ins",
     "Workspace",
     "/settings/people People",
     "/settings/groups Groups and scopes",
     "/settings/all-tokens All tokens",
     "/settings/all-alerts All alerts",
+    "/settings/mcp-servers MCP servers",
     "/settings/usage Usage",
     "/settings/stack Stack",
   ]);

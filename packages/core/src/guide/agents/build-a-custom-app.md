@@ -1,7 +1,16 @@
 ---
 description: Design, build and visually review a custom app with Dipper tokens by default.
 for: editors
-commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.interact, app.draft.get, view.screenshot]
+commands:
+  [
+    app.custom.create,
+    app.custom.edit,
+    app.custom.get,
+    app.custom.check,
+    app.custom.interact,
+    app.draft.get,
+    view.screenshot,
+  ]
 ---
 
 Use a custom app when the interaction itself needs custom code: sliders, scenario

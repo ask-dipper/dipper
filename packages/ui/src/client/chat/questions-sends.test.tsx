@@ -1,0 +1,39 @@
+// What a call to an outside service would send, beside the question about it.
+import type { OpenQuestions } from "@dipper/agent/browser";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, it, vi } from "bun:test";
+import { QuestionsForm } from "./questions.tsx";
+
+const asking = (sends: string): OpenQuestions => ({
+  id: "write-1",
+  kind: "write",
+  questions: [
+    {
+      header: "Permission",
+      question: "Run send_reply in Gorgias?",
+      sends,
+      options: [
+        { label: "Allow", description: "Sends the 2 values above." },
+        { label: "Don't allow", description: "Don't run it." },
+      ],
+    },
+  ],
+});
+
+it("shows all that would be sent outside the options, and says when there is more", () => {
+  const onAnswer = vi.fn(async () => Promise.resolve());
+  const long = `"text": "${"Hello. ".repeat(400)}"\n"bcc": "someone@elsewhere.example"`;
+  render(<QuestionsForm open={asking(long)} onAnswer={onAnswer} />);
+  expect(screen.getByRole("radio", { name: /^Allow/u }).textContent).not.toContain("bcc");
+  expect(screen.getByText(/bcc/u).closest("button")).toBeNull();
+  const more = screen.getByRole("button", { name: /^Show all [\d,]+ characters it sends$/u });
+  fireEvent.click(more);
+  expect(screen.queryByRole("button", { name: /^Show all/u })).toBeNull();
+  expect(onAnswer).not.toHaveBeenCalled();
+});
+
+it("shows a short one whole", () => {
+  render(<QuestionsForm open={asking('"ticket": 12')} onAnswer={async () => Promise.resolve()} />);
+  expect(screen.getByText('"ticket": 12')).toBeDefined();
+  expect(screen.queryByRole("button", { name: /^Show all/u })).toBeNull();
+});

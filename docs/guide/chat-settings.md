@@ -53,7 +53,9 @@ In every mode, Dipper still asks before:
 - deleting data in the warehouse
 - changing who can sign in, their roles or groups, tokens, or source keys
 - changing who can see an app or a cube, or who owns or can edit an app
-- sending anything outside Dipper, including alerts
+- sending anything outside Dipper, including alerts, except with a tool of an
+  [outside service](mcp-servers.md) set to **Always allow**
+- adding or changing those services, or what their tools may do
 - changing a routine
 
 Publishing a metric, segment or dimension isn’t on that list. Its draft can

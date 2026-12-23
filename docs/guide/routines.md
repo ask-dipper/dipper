@@ -57,6 +57,10 @@ that standing permission for that specific target on later runs. Open
 **Permissions** at the top of the conversation to review or revoke those grants
 at any time.
 
+Tools of [outside services](mcp-servers.md) follow their own settings: one set to
+**Always allow** runs without asking in a routine too, and one set to **Ask first**
+waits for you every time.
+
 ## Troubleshooting
 
 - **A report is missing.** Ask “When did my Monday routine last run?” Dipper
