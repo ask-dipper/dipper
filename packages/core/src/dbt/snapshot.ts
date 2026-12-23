@@ -2,7 +2,6 @@
 // snapshots, which keeps each version of a record in the table it watches. It is YAML only: the
 // table, read with ref() or source(), its key, and the columns dbt's check strategy compares.
 import Type, { type Static } from "typebox";
-import { Value } from "typebox/value";
 import { draftBody } from "../drafts/schemas.ts";
 import { MODEL_NAME } from "../model/names.ts";
 import { ColumnName, ModelName } from "./draft.ts";
@@ -103,10 +102,6 @@ export type StoredSnapshot = Static<typeof StoredSnapshot>;
 /** A draft as it is stored: the snapshot with who last changed it and when. */
 export const SnapshotDraftBody = draftBody(StoredSnapshot);
 export type SnapshotDraftBody = Static<typeof SnapshotDraftBody>;
-
-export function isSnapshotDraft(value: unknown): value is SnapshotDraftBody {
-  return Value.Check(SnapshotDraftBody, value);
-}
 
 /** The relation dbt's YAML names the watched table by, such as ref('dim_products'). */
 export function relationOf(watched: Watched): string {

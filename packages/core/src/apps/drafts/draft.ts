@@ -15,6 +15,7 @@ import {
   storeOf,
   type Stored,
 } from "../../drafts/store.ts";
+import { fits } from "../../drafts/stores.ts";
 import { CommandError } from "../../errors.ts";
 import { applyRepoChanges } from "../../repo/change.ts";
 import { repoText } from "../../repo/files.ts";
@@ -61,7 +62,7 @@ type StoredDraft = Stored<DraftBody>;
 
 /** The apps' drafts in a folder on disk. */
 export function fileAppDrafts(dir: string, report?: Report): AppDraftStore {
-  return fileStore(dir, (value): value is DraftBody => Value.Check(DraftBody, value), report);
+  return fileStore(dir, fits(DraftBody), report);
 }
 
 /** The apps' drafts in memory, for tests. */

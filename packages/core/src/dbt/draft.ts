@@ -2,7 +2,6 @@
 // models, new or changed, as its SQL and the YAML that describes it. One select with safe dbt
 // Jinja: ref(), source(), this, config(), macros, is_incremental() blocks, and comments (sql.ts).
 import Type, { type Static } from "typebox";
-import { Value } from "typebox/value";
 import { draftBody, Version } from "../drafts/schemas.ts";
 import { LoadRun } from "../loads/runner.ts";
 import { MODEL_NAME } from "../model/names.ts";
@@ -206,7 +205,3 @@ export type KeptModelDraft = Static<typeof KeptModelDraft>;
 /** What dbt.cleanup returns about the table drop it started. */
 export const ModelCleanup = Type.Object({ model: Type.String(), drop: LoadRun });
 export type ModelCleanup = Static<typeof ModelCleanup>;
-
-export function isDbtDraft(value: unknown): value is DbtDraftBody {
-  return Value.Check(DbtDraftBody, value);
-}
