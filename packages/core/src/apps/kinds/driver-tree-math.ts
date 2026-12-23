@@ -443,6 +443,7 @@ function computeMultipliers(
     return formulaMultipliers(parent, real);
   }
   if (parent.relation === "directional") {
+    // Related drivers have no arithmetic to the parent, so no amount is theirs to claim.
     return children.map(() => null);
   }
   return children.map((child) => childSign(child.node, parent.relation));
