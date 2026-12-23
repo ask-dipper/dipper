@@ -5,18 +5,11 @@
 import { readFile } from "node:fs/promises";
 import { CommandError } from "../errors.ts";
 import { ifMissing, repoText } from "../repo/files.ts";
+import type { ToolkitRelease } from "./schema.ts";
 
 const PIN = /^TOOLKIT_VERSION=(\d+\.\d+\.\d+|nightly)[ \t]*$/mu;
 const RELEASE = /^## (\d+\.\d+\.\d+)[ \t]*$/u;
 const BREAKING = /^- Breaking:/mu;
-
-/** One toolkit release, with its notes as Pipelines wrote them. */
-interface Release {
-  readonly version: string;
-  /** Whether a note starts with "Breaking:", which marks a change the client must act on. */
-  readonly breaking: boolean;
-  readonly notes: string;
-}
 
 /** The toolkit version the client repo pins, or undefined when it pins none. */
 export async function pinnedVersion(repoDir: string): Promise<string | undefined> {
@@ -67,7 +60,7 @@ function releasesIn(changelog: string): Releases {
 
 /** A changelog's releases, oldest first, and the notes under "## Unreleased". */
 interface Releases {
-  readonly releases: Release[];
+  readonly releases: ToolkitRelease[];
   readonly unreleased: string;
 }
 

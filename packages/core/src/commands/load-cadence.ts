@@ -2,24 +2,10 @@
 // sets that (concept/data-stack.md#changing-how-often-a-load-runs). Dipper changes the one value,
 // commits client.yaml as the person, and has Dagster load it again. If Dagster refuses the change,
 // Dipper restores the old cadence and checks it with a second reload.
-import Type from "typebox";
 import { defineCommand } from "../command.ts";
-import { CadenceChange, CadenceSet } from "../loads/cadence.ts";
+import { CadenceChange, CadenceInput, CadenceSet } from "../loads/cadence.ts";
 import { previewCadence, setCadence } from "../loads/set-cadence.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
-
-const CadenceInput = Type.Object(
-  {
-    load: Type.String({ description: "The load's name, as load.list gives it." }),
-    schedule: Type.String({
-      description: "The schedule's name, as load.list gives it. Its cadence must be set.",
-    }),
-    cadence: Type.String({
-      description: "How often it should run: one of the schedule's cadence.allowed, such as daily.",
-    }),
-  },
-  { additionalProperties: false },
-);
 
 export const loadCadencePreview = defineCommand({
   name: "load.cadence.preview",
