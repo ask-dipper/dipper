@@ -28,6 +28,7 @@ interface McpHandlerOptions {
   readonly logError?: ((error: Error) => void) | undefined;
   readonly capture?: Context["capture"] | undefined;
   readonly aiCatalog?: Context["aiCatalog"] | undefined;
+  readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
   readonly mcp?: Context["mcp"];
   readonly tokens?: Context["tokens"];
 }

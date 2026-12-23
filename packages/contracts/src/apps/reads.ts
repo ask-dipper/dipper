@@ -2,15 +2,19 @@
 // its Cube members. And what a component reads: its dataset, grouped by that dataset's dimensions.
 import { filterLeaves } from "./filters.ts";
 import { sqlInputs, walkDatasets } from "./derived.ts";
+import { custom } from "./kinds/custom.ts";
 import type { Component, DataComponent } from "./kinds/index.ts";
 import type { Grouped } from "./kinds/parts.ts";
 import { isDerived, parseRef, type CubeDataset, type Dataset } from "./schema.ts";
 
 type Datasets = Readonly<Record<string, Dataset>>;
 
-/** Whether the component draws a dataset's rows. Markdown, for one, reads a file instead. */
+/**
+ * Whether Dipper draws the component from a dataset's rows. Markdown, for one, reads a file instead,
+ * and a custom component's own code decides what it does with its datasets.
+ */
 export function readsDataset(component: Component): component is DataComponent {
-  return "dataset" in component;
+  return "dataset" in component && !custom.is(component);
 }
 
 /**

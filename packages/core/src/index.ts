@@ -103,7 +103,7 @@ export {
   unreadVersion,
 } from "./commands/approvals.ts";
 export { CommandError } from "./errors.ts";
-export { sandboxFrameHeaders } from "./apps/custom/bundle.ts";
+export { sandboxHeaders, sandboxPage } from "./apps/custom/bundle.ts";
 export { CustomBundleResult } from "./apps/custom/schema.ts";
 export type {
   CustomBundleInput,
@@ -120,6 +120,8 @@ export {
   type CliTaskId,
 } from "./commands/catalog.ts";
 export { draft2020 } from "./commands/json-schema.ts";
+export { pictureAfter } from "./apps/components/picture.ts";
+export { replyForModel } from "./apps/drafts/reply.ts";
 export { capturePage, type Capture } from "./apps/render.ts";
 export {
   RENDER_COOKIE,
@@ -213,6 +215,13 @@ export { Rating, type FeedbackStore } from "./feedback/feedback.ts";
 export { AnalysisResult } from "./stats/schema.ts";
 export { CodeResult, type RunAsk } from "./sandbox/protocol.ts";
 export { Screenshot } from "@dipper/contracts";
+export {
+  APP_PACKAGES,
+  importProblem,
+  packageOf,
+  suppliedBy,
+  type CodeKind,
+} from "@dipper/contracts";
 export { ANSWER, Answer, type ChartResult } from "./apps/answer.ts";
 export { KIND_HINTS } from "@dipper/contracts";
 export { plainWordLines } from "./chat/plain-words.ts";
@@ -223,3 +232,6 @@ export { CubeQuery, QueryInput, QueryResult } from "./cube/schema.ts";
 export { says, saysQuoted, VALUE_TAG, type QuotedNumber } from "./chat/number-tags.ts";
 export { DEFAULT_THINKING_LEVEL, THINKING_LEVELS, ThinkingLevel } from "./chat/thinking.ts";
 export { parseYaml } from "./parse.ts";
+export { importsOf } from "./apps/custom/source.ts";
+export type { CodeChecker } from "./apps/components/checks.ts";
+export { ComponentBundleResult } from "./apps/components/schema.ts";

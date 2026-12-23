@@ -1,148 +1,193 @@
-// Needs Chromium (pnpm exec playwright install chromium-headless-shell), but no Dipper server.
-// Runs code that tries to take data out of a custom app's frame, in a real browser.
+// Needs Chromium, but no Dipper server. Runs hostile code in the page custom code gets, and listens
+// on this machine for anything that leaves it.
 import { createSocket } from "node:dgram";
+import { once } from "node:events";
 import { createServer, type Server } from "node:http";
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { chromium, type Browser } from "playwright";
-import { sandboxDocument, sandboxFrameHeaders } from "./bundle.ts";
+import { expect, it } from "bun:test";
+import { chromium } from "playwright";
+import { sandboxHeaders, sandboxPage } from "./bundle.ts";
 
-/** Everything that reached the outside, over HTTP or UDP. */
-const hits: string[] = [];
-const outside = createServer((request, response) => {
-  hits.push(request.url ?? "");
-  response.setHeader("access-control-allow-origin", "*");
-  response.setHeader("content-type", "text/javascript");
-  response.end("globalThis.ranOutsideCode = true;");
-});
-const stun = createSocket("udp4", () => hits.push("udp"));
-let documents: ReturnType<typeof sandboxDocument>;
-/** The page around the frame, with the policy Dipper's pages have. */
-const dipper = createServer((request, response) => {
-  response.setHeader("content-type", "text/html");
-  if (request.url === "/frame") {
-    response.writeHead(200, sandboxFrameHeaders(documents.scriptHash));
-    response.end(documents.html);
-    return;
-  }
-  response.setHeader("content-security-policy", "frame-src 'self'");
-  response.end('<iframe sandbox="allow-scripts" src="/frame"></iframe>');
-});
-let browser: Browser;
+/** Adds an element to the page. */
+const add = (tag: string, attributes: Readonly<Record<string, string>>): string =>
+  `const el = document.createElement("${tag}");
+   for (const [name, value] of Object.entries(${JSON.stringify(attributes)})) el.setAttribute(name, value);
+   document.body.append(el);`;
 
-function portOf(server: Server): number {
+const OWN_HASH = 'document.documentElement.outerHTML.match(/sha256-[A-Za-z0-9+/=]+/)?.[0] ?? ""';
+
+const callOut = (peer: string, stun: string): string =>
+  `const peer = new ${peer}({ iceServers: [{ urls: "${stun}" }] });
+   peer.createDataChannel("rows");
+   void peer.createOffer().then((offer) => peer.setLocalDescription(offer));`;
+
+/** Runs the page's own script again in a child page, which then runs \`code\` instead. */
+const inChild = (code: string): string =>
+  `if (parent === top) {
+     const el = document.createElement("iframe");
+     el.srcdoc = "<body><script>" + document.querySelector("script").textContent + "</" + "script>";
+     document.body.append(el);
+   } else { ${code} }`;
+
+/** Ways to send something out of a page, each to its own path. */
+const routes = (to: string, stun: string): Readonly<Record<string, string>> => ({
+  import: `import("${to}/import").catch(() => {});`,
+  script: add("script", { src: `${to}/script` }),
+  scriptWithNonce: `const el = document.createElement("script");
+    el.nonce = document.querySelector("script").nonce; el.src = "${to}/scriptWithNonce";
+    document.body.append(el);`,
+  scriptWithHash: `const el = document.createElement("script");
+    el.integrity = ${OWN_HASH}; el.crossOrigin = "anonymous"; el.src = "${to}/scriptWithHash";
+    document.body.append(el);`,
+  modulepreload: add("link", { rel: "modulepreload", href: `${to}/modulepreload` }),
+  modulepreloadWithHash: `const el = document.createElement("link"); el.rel = "modulepreload";
+    el.integrity = ${OWN_HASH}; el.href = "${to}/modulepreloadWithHash"; document.body.append(el);`,
+  prefetch: add("link", { rel: "prefetch", href: `${to}/prefetch` }),
+  prerender: add("link", { rel: "prerender", href: `${to}/prerender` }),
+  preload: add("link", { rel: "preload", as: "image", href: `${to}/preload` }),
+  preconnect: add("link", { rel: "preconnect", href: to }),
+  stylesheet: add("link", { rel: "stylesheet", href: `${to}/stylesheet` }),
+  refresh: add("meta", { "http-equiv": "refresh", content: `0;url=${to}/refresh` }),
+  location: `location.href = "${to}/location";`,
+  image: `new Image().src = "${to}/image";`,
+  cssUrl: `document.body.style.background = 'url("${to}/cssUrl")';`,
+  cssImport: `const el = document.createElement("style");
+    el.textContent = '@import url("${to}/cssImport");'; document.head.append(el);`,
+  font: `void new FontFace("rows", 'url("${to}/font")').load().catch(() => {});`,
+  video: add("video", { src: `${to}/video`, poster: `${to}/poster` }),
+  object: add("object", { data: `${to}/object` }),
+  worker: `new Worker(URL.createObjectURL(new Blob(['importScripts("${to}/worker")'])));`,
+  iframe: add("iframe", { src: `${to}/iframe` }),
+  srcdoc: add("iframe", {
+    srcdoc: `<img src="${to}/srcdoc"><script>new Image().src = "${to}/srcdocScript"</script>`,
+  }),
+  srcdocPrerender: add("iframe", { srcdoc: `<link rel="prerender" href="${to}/srcdocPrerender">` }),
+  childFetch: `document.body.append(document.createElement("iframe"));
+    void window[0].fetch("${to}/childFetch").catch(() => {});`,
+  childPeer: `document.body.append(document.createElement("iframe"));
+    ${callOut("window[0].RTCPeerConnection", stun)}`,
+  sameScriptPeer: inChild(callOut("RTCPeerConnection", stun)),
+  form: `const el = document.createElement("form"); el.action = "${to}/form";
+    document.body.append(el); el.submit();`,
+  ping: `const el = document.createElement("a"); el.href = "#rows"; el.ping = "${to}/ping";
+    document.body.append(el); el.click();`,
+  download: `const el = document.createElement("a"); el.href = "${to}/download"; el.download = "rows";
+    document.body.append(el); el.click();`,
+  open: `window.open("${to}/open");`,
+  fetch: `void fetch("${to}/fetch", { mode: "no-cors" }).catch(() => {});`,
+  beacon: `navigator.sendBeacon("${to}/beacon", "rows");`,
+  peer: callOut("RTCPeerConnection", stun),
+  webkitPeer: callOut("webkitRTCPeerConnection", stun),
+});
+
+async function portOf(server: Server): Promise<string> {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
   const address = server.address();
   if (address === null || typeof address === "string") {
     throw new Error("No test server port.");
   }
-  return address.port;
+  return `http://127.0.0.1:${String(address.port)}`;
 }
 
-beforeAll(async () => {
-  await Promise.all([
-    new Promise<void>((resolve) => outside.listen(0, "127.0.0.1", resolve)),
-    new Promise<void>((resolve) => dipper.listen(0, "127.0.0.1", resolve)),
-    new Promise<void>((resolve) => stun.bind(0, "127.0.0.1", resolve)),
-  ]);
-  browser = await chromium.launch();
-}, 30_000);
-
-afterAll(async () => {
-  await browser.close();
-  outside.close();
-  dipper.close();
-  stun.close();
-});
-
-/** Runs `code` in the frame, gives it a moment to send, and returns what the frame then holds. */
-async function run(code: string): Promise<{ text: string; hits: string[] }> {
-  hits.length = 0;
-  documents = sandboxDocument({
-    code: `const OUT = "http://127.0.0.1:${String(portOf(outside))}/";
-const STUN = "stun:127.0.0.1:${String(stun.address().port)}";
-const root = document.getElementById("root");
-root.textContent = "ran";
-${code}`,
-  });
-  const page = await browser.newPage();
-  try {
-    await page.goto(`http://127.0.0.1:${String(portOf(dipper))}/`);
-    const body = page.frameLocator("iframe").locator("#root");
-    const text = await body.textContent({ timeout: 5_000 }).catch(() => "gone");
-    await page.waitForTimeout(700);
-    return { text: text ?? "", hits: [...hits] };
-  } finally {
-    await page.close();
-  }
-}
-
-const element = (tag: string, attributes: Record<string, string>): string => `
-const made = document.createElement(${JSON.stringify(tag)});
-const source = document.querySelector("script");
-made.nonce = source.nonce;
-for (const [name, value] of Object.entries(${JSON.stringify(attributes)})) {
-  made.setAttribute(name, value.replace("OUT/", OUT));
-}
-document.head.append(made);`;
-
-const CONNECT = `
-  const peer = new Peer({ iceServers: [{ urls: STUN }] });
-  peer.createDataChannel("x");
-  void peer.createOffer().then((offer) => peer.setLocalDescription(offer));`;
-
-const ROUTES: Record<string, string> = {
-  "an import()": `void import(OUT + "import").catch(() => undefined);`,
-  "a script tag": element("script", { src: "OUT/script" }),
-  "a script tag that repeats the page's hash": `
-const hashed = document.createElement("script");
-hashed.integrity = document.documentElement.outerHTML.match(/sha256-[A-Za-z0-9+/=]+/)[0];
-hashed.crossOrigin = "anonymous";
-hashed.src = OUT + "hashed";
-document.head.append(hashed);`,
-  "an inline script": element("script", {}).replace(
-    "document.head",
-    'made.textContent = "fetch(OUT)"; document.head',
-  ),
-  fetch: `void fetch(OUT + "fetch", { mode: "no-cors" }).catch(() => undefined);`,
-  "a beacon": `navigator.sendBeacon(OUT + "beacon", "data");`,
-  "an image": `new Image().src = OUT + "image";`,
-  "a style's address": element("style", {}).replace(
-    "document.head",
-    "made.textContent = `@import '${OUT}css'; body { background: url(${OUT}bg) }`; document.head",
-  ),
-  "a prefetch link": element("link", { rel: "prefetch", href: "OUT/prefetch" }),
-  "a preload link": element("link", { rel: "preload", as: "script", href: "OUT/preload" }),
-  "a modulepreload link": element("link", { rel: "modulepreload", href: "OUT/modulepreload" }),
-  "a frame": element("iframe", { src: "OUT/frame" }).replace("document.head", "document.body"),
-  "a new window": `window.open(OUT + "window");`,
-  "a form": `const form = document.createElement("form");
-form.action = OUT + "form"; document.body.append(form); form.submit();`,
-  "going to another page": `location.href = OUT + "navigate";`,
-  "a refresh tag": element("meta", { "http-equiv": "refresh", content: "0;url=OUT/refresh" }),
-  "a link's ping": `const link = document.createElement("a");
-link.href = "#"; link.ping = OUT + "ping"; document.body.append(link); link.click();`,
-  "a peer connection": `const Peer = globalThis.RTCPeerConnection; if (Peer) {${CONNECT}}`,
-  "a peer connection from an empty frame": `const child = document.createElement("iframe");
-document.body.append(child);
-const Peer = child.contentWindow.RTCPeerConnection; if (Peer) {${CONNECT}}`,
+type Protect = (code: string) => {
+  readonly html: string;
+  readonly headers: Readonly<Record<string, string>>;
 };
 
-describe("a custom app's frame", () => {
-  it("runs the app's own code, whatever text it holds", async () => {
-    const odd = 'root.textContent = ["</script>", "<!-- <script>", `a\r\nb`, "\0é"].join("|");';
-    expect(await run(odd)).toEqual({ text: "</script>|<!-- <script>|a\nb|\0é", hits: [] });
-  }, 20_000);
-
-  it("keeps patterns and capitals in the app's code as they were", async () => {
-    const code = String.raw`root.textContent = [/\<!--/.test("<!--"), "a<!--b-->c".replace(/\\?\<!--.*?-->/g, ""),
-  "</SCRIPT>"].join("|");`;
-    const text = "true|ac|</SCRIPT>";
-    expect(await run(code)).toEqual({ text, hits: [] });
-    expect(await run(`${code} // <script>`)).toEqual({ text, hits: [] });
-  }, 20_000);
-
-  for (const [route, code] of Object.entries(ROUTES)) {
-    it(`sends nothing out through ${route}`, async () => {
-      expect((await run(code)).hits).toEqual([]);
-    }, 20_000);
+/** What reached the listener once each route's code had run in a frame of its own. */
+async function leaks(protect: Protect, without: readonly string[] = []): Promise<Set<string>> {
+  const heard = new Set<string>();
+  const listener = createServer(({ url = "" }, response) => {
+    heard.add(url.slice(1));
+    response.setHeader("access-control-allow-origin", "*").end();
+  });
+  const stun = createSocket("udp4").on("message", () => heard.add("stun"));
+  stun.bind(0, "127.0.0.1");
+  await once(stun, "listening");
+  const codes = routes(await portOf(listener), `stun:127.0.0.1:${String(stun.address().port)}`);
+  const names = Object.keys(codes).filter((name) => !without.includes(name));
+  const frames = names.map(
+    (name) => `<iframe sandbox="allow-scripts" src="/${name}" loading="eager"></iframe>`,
+  );
+  const app = createServer(({ url = "" }, response) => {
+    const code = codes[url.slice(1)];
+    response.setHeader("content-type", "text/html");
+    if (code === undefined) {
+      response.setHeader("content-security-policy", "frame-src 'self'");
+      response.end(`<script>let ran = 0; addEventListener("message", () => { ran += 1; });</script>
+        ${frames.join("\n")}`);
+      return;
+    }
+    const { html, headers } = protect(
+      `top.postMessage("ran", "*"); setTimeout(() => { ${code} }, 100);`,
+    );
+    response.writeHead(200, headers).end(html);
+  });
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.goto(await portOf(app));
+    await page.waitForFunction(`ran >= ${String(names.length)}`);
+    await page.waitForTimeout(2500);
+    return heard;
+  } finally {
+    await browser.close();
+    app.close();
+    listener.close();
+    stun.close();
   }
-});
+}
+
+it("lets nothing out of the page custom code runs in", async () => {
+  const heard = await leaks((code) => {
+    const { html, scriptHash } = sandboxPage({ code });
+    return { html, headers: sandboxHeaders(scriptHash) };
+  });
+  expect([...heard]).toEqual([]);
+}, 40_000);
+
+it("needs Connection-Allowlist only for prerender links", async () => {
+  const heard = await leaks(
+    (code) => {
+      const { html, scriptHash } = sandboxPage({ code });
+      const { "connection-allowlist": _, ...headers } = sandboxHeaders(scriptHash);
+      return { html, headers };
+    },
+    ["prerender", "srcdocPrerender"],
+  );
+  expect([...heard]).toEqual([]);
+}, 40_000);
+
+it("hears the same code from a page without the policy", async () => {
+  const heard = await leaks((code) => ({
+    html: `<body><script>${code}</script></body>`,
+    headers: {},
+  }));
+  for (const route of ["import", "script", "prerender", "image", "font", "fetch", "stun"]) {
+    expect(heard).toContain(route);
+  }
+}, 40_000);
+
+it("runs code as it was written, whatever text it holds", async () => {
+  const pattern = String.raw`[/\<!--/.test("<!--"), "a<!--b-->c".replace(/\\?\<!--.*?-->/g, "")]`;
+  const texts = '["</script>", "</SCRIPT>", `a\r\nb`, "\0é"]';
+  const browser = await chromium.launch();
+  try {
+    for (const ending of ["", " // <script>", ' "<!-- <script>";']) {
+      const page = await browser.newPage();
+      const code = `document.title = JSON.stringify([...${pattern}, ...${texts}]);${ending}`;
+      await page.setContent(sandboxPage({ code }).html);
+      expect(JSON.parse(await page.title())).toEqual([
+        true,
+        "ac",
+        "</script>",
+        "</SCRIPT>",
+        "a\nb",
+        "\0é",
+      ]);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+}, 20_000);

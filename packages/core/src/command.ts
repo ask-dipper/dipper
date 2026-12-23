@@ -27,6 +27,7 @@ import type { Quiet } from "./schedule/cron.ts";
 import type { Invites } from "./access/invites.ts";
 import type { TokenStore } from "./access/tokens.ts";
 import type { Capture } from "./apps/render.ts";
+import type { CodeChecker, DrawCheck } from "./apps/components/checks.ts";
 import type { CustomBundler } from "./apps/custom/bundler.ts";
 import type { RenderScope } from "./apps/render-token.ts";
 import type { CommandStores } from "./store-types.ts";
@@ -146,7 +147,11 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly signal?: AbortSignal;
   /** Captures Dipper's pages for view.screenshot. Unset, Chromium does. Tests pass a stand-in. */
   readonly capture?: (capture: Capture) => Promise<Buffer>;
-  /** Compiles a custom app package into an isolated browser bundle for app.custom.bundle. */
+  /** Draws an app and says which custom components fail. Unset, Chromium does. Tests pass a stand-in. */
+  readonly drawCheck?: DrawCheck;
+  /** Type-checks a custom component's code for app.check. Unset where nothing here can. */
+  readonly checkCode?: CodeChecker | undefined;
+  /** Compiles the code of a custom app or component into an isolated browser bundle. */
   readonly bundleCustomApp?: CustomBundler | undefined;
   /**
    * Starts code runs for code.run, code.read and the stats.* commands. Unset where there is no sandbox, and

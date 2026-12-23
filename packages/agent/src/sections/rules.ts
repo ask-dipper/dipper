@@ -312,6 +312,20 @@ const CUSTOM_APPS: Rule = {
   ],
 };
 
+/** concept/custom-components.md */
+const CUSTOM_COMPONENTS: Rule = {
+  set: "apps",
+  lines: [
+    `Building a custom component: a dashboard card drawn by code written for that app, with type custom. Use it when someone wants a chart, control or layout no other component type draws, on an ordinary dashboard. First choose a built-in type when one answers the question, and say so. When the whole screen needs custom code, or it saves data, build a custom app.`,
+    kept(
+      `- Before writing or changing one's code, read build-a-custom-component with guide.get. Write its files with a component.code op in app.edit, and add the card with component.add in the same call. Change code with patches. Read it with app.component.get.`,
+    ),
+    `- Each edit to its code or card returns a picture of the draft when one can be taken. Look at it, and fix what is wrong before you answer. check covers its data and whether it compiles, never what it draws. Without a picture, say you haven't seen it.`,
+    `- Give it Dipper's look with the kit and tokens unless the person asks for another. Declare an option for anything an editor will want to change, so nobody needs code for it. List an input under sets only when a click in the card should change that filter.`,
+    `- When someone asks about a number on a custom component, answer from its datasets. A number its code worked out is not governed: say so, and check it with a query or read the code with app.component.get.`,
+  ],
+};
+
 /** concept/access.md#changing-people-and-groups */
 const ACCESS: Rule = {
   set: "access",
@@ -407,6 +421,7 @@ export const RULES: readonly Rule[] = [
   APPS,
   SKETCHES,
   CUSTOM_APPS,
+  CUSTOM_COMPONENTS,
   CODE,
   RUNS,
   PIPELINES,

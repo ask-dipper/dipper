@@ -1,5 +1,9 @@
-// Port types for compiling a custom app package into an isolated browser bundle.
+// Port types for compiling custom code into an isolated browser bundle.
+import type { CodeKind } from "@dipper/contracts";
+
 export interface CustomBundleInput {
+  /** An app fills the page. A component sits on a card in a dashboard. */
+  readonly kind: CodeKind;
   readonly id: string;
   readonly entry: string;
   readonly files: Readonly<Record<string, string>>;
@@ -11,5 +15,5 @@ export interface CustomBundleOutput {
   readonly hash: string;
 }
 
-/** Server-provided compiler that bundles a custom app against Dipper's curated library catalog. */
+/** Server-provided compiler that bundles a custom app with the packages Dipper supplies. */
 export type CustomBundler = (input: CustomBundleInput) => Promise<CustomBundleOutput>;

@@ -251,6 +251,8 @@ interface ContextOptions {
   readonly routineRunner?: RoutineRunner | undefined;
   /** What the agent knows of AI models. Unset, the ai.* commands show only what providers say. */
   readonly aiCatalog?: AiCatalog | undefined;
+  /** Compiles and checks custom code. Unset, as in the CLI, nothing does. */
+  readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
   /** Captures Dipper pages for view.screenshot. Unset, Chromium does. Tests pass a stand-in. */
   readonly capture?: Context["capture"] | undefined;
 }
@@ -351,6 +353,7 @@ export async function contextFor(
     ...clientConfig,
     repoDir: config.repoDir,
     ...renderingOf(config, person.email, surface, now),
+    ...options.code,
     ...(options.capture === undefined ? {} : { capture: options.capture }),
     aiKeys: aiKeysOf(config),
     aiHost: aiHostOf(config),

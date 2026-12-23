@@ -23,6 +23,9 @@ function label(component: Component): string {
   if (component.type === "driver_tree") {
     return "Delete driver tree";
   }
+  if (component.type === "custom") {
+    return "Delete component";
+  }
   return "Delete chart";
 }
 

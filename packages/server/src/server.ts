@@ -21,7 +21,7 @@ import { mcpIconRoutes } from "./mcp-icon.ts";
 import { mcpClientRoutes } from "./mcp-client.ts";
 import { mountClient } from "./client.ts";
 import { commandRoutes, reportDraft } from "./commands.ts";
-import { createCustomBundler } from "./custom-bundler.ts";
+import { codeTools } from "./code-tools.ts";
 import { answerError, keepMcpReply, reportMcpError } from "./errors.ts";
 import { webPort } from "./free-port.ts";
 import { identify, identifyMcp, personRoutes } from "./person.ts";
@@ -105,7 +105,8 @@ function webApp() {
     // A page address can hold an invitation, a sign-in link, or dashboard filters.
     response.setHeader("referrer-policy", "no-referrer");
     response.setHeader("x-frame-options", "DENY");
-    // Nor may a custom app's frame take data to another site by going there.
+    // A custom app or component runs in a frame, which could otherwise open an outside address
+    // with the data in it. Pages with a policy of their own repeat frame-src.
     response.setHeader("content-security-policy", "frame-ancestors 'none'; frame-src 'self'");
     next();
   });
@@ -144,6 +145,7 @@ function mountMcp(
       challenge: signIn?.mcpChallenge,
       capture,
       aiCatalog: agent?.aiCatalog,
+      code: codeTools,
       mcp,
       tokens: signIn?.tokens,
     }),
@@ -180,14 +182,12 @@ export async function startServer(config: Config, options: ServerOptions): Promi
       agent: ports,
     }),
   );
-  const bundleCustomApp = createCustomBundler();
   app.use(
     commandRoutes(config, whoIs, {
       signIn,
       stores,
       mcp,
       agent: ports,
-      bundleCustomApp,
     }),
   );
   app.use(

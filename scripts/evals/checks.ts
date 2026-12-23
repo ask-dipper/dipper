@@ -11,7 +11,7 @@ import {
   type QueryResult,
   type QuotedNumber,
 } from "@dipper/core";
-import { boundOf } from "@dipper/core/browser";
+import { boundOf, readsDataset } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import type { CommandCheck, EvalCase, Expect } from "./case.ts";
 
@@ -147,7 +147,7 @@ function showsRows(result: unknown, expected: QueryResult, { chart, query }: Exp
     return false;
   }
   const component = result.app.layout.fill;
-  if (!("dataset" in component) || (chart !== undefined && component.type !== chart)) {
+  if (!readsDataset(component) || (chart !== undefined && component.type !== chart)) {
     return false;
   }
   const { columns, current } = result.result;

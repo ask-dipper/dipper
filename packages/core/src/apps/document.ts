@@ -1,6 +1,12 @@
 // Checks on a document app's blocks (concept/documents.md). Component bindings and scales are
 // checked alongside grid components through placedComponents (tree.ts).
-import { documentMetricRefs, isDerived, type App, type DocumentBlock } from "@dipper/contracts";
+import {
+  custom,
+  documentMetricRefs,
+  isDerived,
+  type App,
+  type DocumentBlock,
+} from "@dipper/contracts";
 
 function componentBlockProblems(block: Extract<DocumentBlock, { type: "component" }>): string[] {
   const problems: string[] = [];
@@ -12,6 +18,11 @@ function componentBlockProblems(block: Extract<DocumentBlock, { type: "component
   if (block.component.type === "driver_tree") {
     problems.push(
       `Driver trees aren't supported inside documents (component ${block.component.id} in block ${block.id}). Use a standalone driver tree app instead.`,
+    );
+  }
+  if (custom.is(block.component)) {
+    problems.push(
+      `Custom components aren't supported inside documents (component ${block.component.id} in block ${block.id}). Put it on a dashboard.`,
     );
   }
   return problems;

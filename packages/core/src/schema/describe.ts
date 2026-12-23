@@ -36,9 +36,9 @@ export function describeErrors(schema: TSchema, value: unknown): string {
       const hint = error.message.includes("must match pattern")
         ? propertyDescription(schema, error.instancePath)
         : undefined;
-      return hint === undefined
-        ? `${target} ${error.message}`
-        : `${target} ${error.message} (${hint})`;
+      // JSON Schema says "schema is false" of a key the object doesn't take.
+      const said = error.message === "schema is false" ? "isn't a name it takes" : error.message;
+      return hint === undefined ? `${target} ${said}` : `${target} ${said} (${hint})`;
     })
     .join("; ");
 }

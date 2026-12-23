@@ -80,7 +80,7 @@ export const appAddAnswer = defineCommand({
     const id = await targetOf(context, app, title);
     let component = "";
     await changeAppDraft(context, id, (draft, opened) => {
-      const current = draftState(draft, opened.text, context.weekStart).app;
+      const current = draftState(draft, opened.text, context.weekStart, opened.code).app;
       if (current === undefined) {
         throw new CommandError(
           "invalid_input",
@@ -89,7 +89,7 @@ export const appAddAnswer = defineCommand({
       }
       const added = answerOps(current, answer);
       component = added.component;
-      return withEntries(context, draft, entriesOf(context, added.ops));
+      return withEntries(context, draft, entriesOf(context, added.ops), opened.code);
     });
     return { result: { draft: await readDraftView(context, id), component } };
   },

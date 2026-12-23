@@ -1,6 +1,6 @@
 // Writes and rolls back changes to a client repo. The caller holds its write lock.
 import { mkdir, open, rmdir, unlink, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { ifMissing } from "./files.ts";
@@ -13,6 +13,13 @@ export interface FileChange {
   readonly text: string | undefined;
 }
 
+/** Refuses a path that could leave its folder, whoever named the file. */
+function requireInside(file: string): void {
+  if (isAbsolute(file) || file.split(/[\\/]/u).includes("..")) {
+    throw new CommandError("invalid_input", `Dipper can't write ${file}: it leaves its folder.`);
+  }
+}
+
 /** Applies the prepared changes under the caller's lock and commits them when in a git repo. */
 export async function applyRepoChanges(
   context: Pick<Context, "repoDir" | "person">,
@@ -21,6 +28,9 @@ export async function applyRepoChanges(
   gitRoot: boolean,
   requireClean: boolean,
 ): Promise<void> {
+  for (const { file } of changes) {
+    requireInside(file);
+  }
   async function save(index?: string) {
     await writeAllOrUndo(context.repoDir, changes);
     if (gitRoot) {
@@ -50,21 +60,34 @@ async function restoreFile(path: string, before: string | undefined): Promise<vo
   }
 }
 
-/** Removes the file's folder if it is empty, unless that is the client repo itself. */
+/** Removes the folders the file leaves empty. One at the top, such as apps/, goes only with its own last file. */
 async function removeEmptyFolder(repoDir: string, file: string): Promise<void> {
   const folder = dirname(file);
   if (folder === ".") {
     return;
   }
+  if ((await removedOrGone(join(repoDir, folder))) && dirname(dirname(folder)) !== ".") {
+    await removeEmptyFolder(repoDir, folder);
+  }
+}
+
+/** Removes the folder when it is empty. False when something in it keeps it. */
+async function removedOrGone(folder: string): Promise<boolean> {
   try {
-    await rmdir(join(repoDir, folder));
+    await rmdir(folder);
+    return true;
   } catch (error) {
     // Other files in the folder keep it, and dipper validate reports them. Another file the change
     // removed from the same folder took it already.
-    const kept = ["ENOTEMPTY", "ENOENT"];
-    if (!(error instanceof Error && "code" in error && kept.includes(String(error.code)))) {
-      throw error;
+    if (error instanceof Error && "code" in error) {
+      if (error.code === "ENOENT") {
+        return true;
+      }
+      if (error.code === "ENOTEMPTY") {
+        return false;
+      }
     }
+    throw error;
   }
 }
 
@@ -120,20 +143,10 @@ async function writeAllOrUndo(repoDir: string, changes: readonly FileChange[]): 
 }
 
 /**
- * Commits the file as the person. Puts the file back as it was if git refuses, removing a file
- * that didn't exist and a folder made for it: the lock is still held, so what it was is this
- * change's own starting point.
+ * Commits the files as one commit by the person. Puts them all back as they were if git refuses,
+ * removing a file that didn't exist and a folder made for it: the lock is still held, so what they
+ * were is this change's own starting point.
  */
-export async function commitOrUndo(
-  context: Pick<Context, "repoDir" | "person">,
-  file: string,
-  message: string,
-  before: string | undefined,
-): Promise<void> {
-  await commitAllOrUndo(context, [{ file, before, text: "" }], message);
-}
-
-/** Commits the files as one commit, as commitOrUndo commits one, and puts them all back if git refuses. */
 async function commitAllOrUndo(
   context: Pick<Context, "repoDir" | "person">,
   changes: readonly FileChange[],

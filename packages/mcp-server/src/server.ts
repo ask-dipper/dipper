@@ -27,6 +27,7 @@ interface ServerSetup {
   readonly viewHtml: (() => Promise<string>) | undefined;
   readonly capture?: Context["capture"] | undefined;
   readonly aiCatalog?: Context["aiCatalog"] | undefined;
+  readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
   readonly mcp?: Context["mcp"];
   readonly tokens?: Context["tokens"];
 }
@@ -80,6 +81,7 @@ async function personContext({
   profile,
   capture,
   aiCatalog,
+  code,
   mcp,
   tokens,
 }: ServerSetup): Promise<ContextResult> {
@@ -93,6 +95,7 @@ async function personContext({
       stores,
       capture,
       aiCatalog,
+      code,
       mcp,
       tokens,
     });

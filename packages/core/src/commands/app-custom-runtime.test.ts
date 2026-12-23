@@ -4,7 +4,6 @@ import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { sandboxFrameHeaders } from "../apps/custom/bundle.ts";
 import type { CustomBundler } from "../apps/custom/bundler.ts";
 import { CustomBundleResult } from "../apps/custom/schema.ts";
 import { runCommand } from "../registry.ts";
@@ -58,7 +57,7 @@ beforeEach(async () => {
 });
 
 describe("app.custom.bundle", () => {
-  it("renders sandboxed HTML with a strict no-network CSP that allows only its own script, escaped script end, and CSS", async () => {
+  it("renders sandboxed HTML with a policy that runs only its own script, escaped script end, and CSS", async () => {
     const ctx = { ...repo.as("sam@acme.com"), bundleCustomApp: stubBundler };
     const first = await runCommand("app.custom.bundle", { app: "margin-lab" }, ctx);
     expect(first).toMatchObject({
@@ -68,19 +67,15 @@ describe("app.custom.bundle", () => {
     if (!first.ok || !Value.Check(CustomBundleResult, first.result)) {
       throw new Error("Expected the bundle to succeed.");
     }
-    const { html, scriptHash } = first.result;
-    expect(html).toContain("default-src 'none'");
-    expect(html).toContain("connect-src 'none'");
-    expect(html).toContain(".custom-root { color: #ff5a1f; }");
-    expect(html).toContain("<\\/script>");
-    const script = /<script>(.*?)<\/script>/su.exec(html)?.[1] ?? "";
+    const { html: html1, scriptHash } = first.result;
+    expect(html1).toContain("default-src 'none'");
+    expect(html1).toContain("connect-src 'none'");
+    expect(html1).toContain(".custom-root { color: #ff5a1f; }");
+    expect(html1).toContain("<\\/script>");
+    const [, script = ""] = /<script>([\s\S]*)<\/script>/u.exec(html1) ?? [];
     expect(scriptHash).toBe(`sha256-${createHash("sha256").update(script).digest("base64")}`);
-    expect(html).toContain(`script-src '${scriptHash}'`);
-    // Only a full Chromium shows this one at work: the headless shell never preconnects.
-    const headers = sandboxFrameHeaders(scriptHash);
-    expect(headers["connection-allowlist"]).toBe("(response-origin)");
-    expect(headers["content-security-policy"]).toContain(`script-src '${scriptHash}'`);
-    expect(html).not.toContain("nonce"); // The app's code could read one and use it.
+    expect(html1).toContain(`script-src '${scriptHash}'`);
+    expect(html1).not.toContain("nonce");
   });
 
   it("allows editors to bundle drafts and blocks viewers from reading drafts", async () => {

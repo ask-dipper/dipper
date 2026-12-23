@@ -168,7 +168,7 @@ _Avoid_: dashboard as a synonym (a dashboard is one kind of app), report, board
 The sheets in one spreadsheet app. Each sheet has a tab. A warehouse tab shows the read-only result of a saved dataset.
 
 **Custom app**:
-A full-page app built with custom React/TypeScript/JavaScript code from Dipper's curated library catalog, running in a sandboxed iframe with governed Cube reads, optional Dipper-managed operational tables, on-demand Python functions, and host-owned approvals.
+A full-page app built with custom React/TypeScript/JavaScript code from the [packages Dipper supplies](concept/custom-code.md), running in a sandboxed iframe with governed Cube reads, optional Dipper-managed operational tables, on-demand Python functions, and host-owned approvals.
 
 **Named range**:
 A name that formulas can use to refer to a block of cells in a workbook.
@@ -195,6 +195,10 @@ _Avoid_: parameter, variable
 
 **Component**:
 One block in an app's layout. Governed components ship with Dipper.
+
+**Custom component**:
+A component drawn by code written for one app. Dipper runs its datasets, passes it the results, and owns the card around it. The data it receives is governed; what its code works out from that data isn't.
+_Avoid_: widget, plugin, custom app (which fills the whole page)
 _Avoid_: widget, tile, card (for the block itself)
 
 **Reference line**:

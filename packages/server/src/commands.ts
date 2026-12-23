@@ -2,25 +2,27 @@
 // and one that sends a dataset's CSV as it is written.
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { constants, createGzip } from "node:zlib";
+import { promisify } from "node:util";
+import { brotliCompress, constants, createGzip, gzip as gzipBuffer } from "node:zlib";
 import {
   CommandError,
+  ComponentBundleResult,
   CustomBundleResult,
   commandDefinition,
   contextFor,
   downloadDataset,
   failure,
   runCommand,
-  sandboxFrameHeaders,
+  sandboxHeaders,
   type Config,
   type Context,
-  type CustomBundler,
   type Envelope,
   type RenderScope,
   type McpServers,
   type Stores,
   type Surface,
 } from "@dipper/core";
+import { codeTools } from "./code-tools.ts";
 import { Value } from "typebox/value";
 import { Router, type Request, type Response } from "express";
 import type { AgentPorts } from "./agent-ports.ts";
@@ -35,7 +37,7 @@ import { errorName, log } from "./telemetry/log.ts";
 async function contextOf(
   config: Config,
   person: RequestPerson,
-  { signIn, stores, mcp, agent, bundleCustomApp }: Kept,
+  { signIn, stores, mcp, agent }: Kept,
 ) {
   const { routineRunner, summaryWriter, conversations, aiCatalog } = await agent();
   const surface: Surface = { name: "web", via: person.via };
@@ -47,13 +49,13 @@ async function contextOf(
     mcp,
     routineRunner,
     aiCatalog,
+    code: codeTools,
   });
-  const base = bundleCustomApp === undefined ? context : { ...context, bundleCustomApp };
   if (person.via !== "session" && person.via !== "picker") {
-    return base;
+    return context;
   }
   return {
-    ...base,
+    ...context,
     summaryWriter,
     ...(conversations === undefined
       ? {}
@@ -78,8 +80,6 @@ interface Kept {
   readonly stores: Stores;
   /** The MCP servers, which hold the sign-ins in progress. */
   readonly mcp: McpServers;
-  /** Curated-catalog bundler for custom app iframes. */
-  readonly bundleCustomApp?: CustomBundler | undefined;
 }
 
 /** Resolves the signed-in caller's command context, or writes the refusal and returns undefined. */
@@ -153,23 +153,33 @@ export function commandRoutes(
     await sendDataset(request, response, stopOnClose(resolved.context, response));
   });
   router.get("/api/custom-apps/:id/frame", async (request, response) => {
-    const resolved = await personContext(request, response);
-    if (resolved === undefined || response.destroyed) {
-      return;
-    }
-    if (
-      refuseRenderCommand(
-        resolved.person,
-        "app.custom.bundle",
-        { app: request.params.id },
-        response,
-      )
-    ) {
-      return;
-    }
-    await sendCustomAppFrame(request, response, stopOnClose(resolved.context, response));
+    const read = { name: "app.custom.bundle", app: request.params.id };
+    await sendFrameTo(request, response, personContext, read, sendCustomAppFrame);
+  });
+  router.get("/api/app-components/:app/:component/frame", async (request, response) => {
+    const read = { name: "app.component.bundle", app: request.params.app };
+    await sendFrameTo(request, response, personContext, read, sendComponentFrame);
   });
   return router;
+}
+
+/** Sends the page custom code runs in to someone who may open its app. */
+async function sendFrameTo(
+  request: Request,
+  response: Response,
+  personContext: (request: Request, response: Response) => ReturnType<typeof resolvePersonContext>,
+  { name, app }: { readonly name: string; readonly app: string },
+  send: (request: Request, response: Response, context: Context) => Promise<void>,
+): Promise<void> {
+  const resolved = await personContext(request, response);
+  if (
+    resolved === undefined ||
+    response.destroyed ||
+    refuseRenderCommand(resolved.person, name, { app }, response)
+  ) {
+    return;
+  }
+  await send(request, response, stopOnClose(resolved.context, response));
 }
 
 /** Allow only data rows, metric definitions, and custom app bundles. Other commands can return credentials. */
@@ -251,6 +261,7 @@ const RENDER_APP_COMMANDS = new Set([
   "app.custom.bundle",
   "app.custom.dataset",
   "app.custom.query",
+  "app.component.bundle",
   "app.custom.pref.get",
   "app.table.find",
   "dataset.run",
@@ -317,24 +328,65 @@ function frameErrorStatus(code: string): number {
   return code === "not_found" ? 404 : 400;
 }
 
-/**
- * Serves a custom app's sandboxed HTML document from its own URL with its own HTTP CSP header
- * (sandbox allow-scripts; script-src 'sha256-...'; connect-src 'none'; frame-ancestors 'self'),
- * so the built client's stricter page CSP never blocks the app's script.
- */
+/** Serves a custom app's page from its own address, so it has a policy of its own. */
 async function sendCustomAppFrame(
   request: Request,
   response: Response,
   context: Context,
 ): Promise<void> {
-  const app = request.params["id"];
-  const rawDraft = request.query["draft"];
-  const draft = rawDraft === "1" || rawDraft === "true";
-  const answer = await runCommand(
-    "app.custom.bundle",
-    { app, ...(draft ? { draft: true } : {}) },
-    context,
+  const input = { app: request.params["id"], ...draftOf(request) };
+  await sendFrame(
+    request,
+    response,
+    await runCommand("app.custom.bundle", input, context),
+    (result) => (Value.Check(CustomBundleResult, result) ? result : undefined),
   );
+}
+
+async function sendComponentFrame(
+  request: Request,
+  response: Response,
+  context: Context,
+): Promise<void> {
+  const { app, component } = request.params;
+  const input = { app, component, page: true, ...draftOf(request) };
+  await sendFrame(
+    request,
+    response,
+    await runCommand("app.component.bundle", input, context),
+    (result) => (Value.Check(ComponentBundleResult, result) ? result.page : undefined),
+  );
+}
+
+function draftOf(request: Request): { draft?: true } {
+  const draft = request.query["draft"];
+  return draft === "1" || draft === "true" ? { draft: true } : {};
+}
+
+const inBrotli = promisify(brotliCompress);
+const inGzip = promisify(gzipBuffer);
+
+/** A frame holds a font and every library its code uses, which shrink to about a third. */
+async function compressed(request: Request, response: Response, html: string): Promise<Buffer> {
+  response.vary("Accept-Encoding");
+  const coding = request.acceptsEncodings("br", "gzip", "identity");
+  if (coding !== "br" && coding !== "gzip") {
+    return Buffer.from(html);
+  }
+  response.setHeader("content-encoding", coding);
+  // Brotli's default takes seconds on a page this size.
+  return coding === "br"
+    ? inBrotli(html, { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } })
+    : inGzip(html);
+}
+
+/** The page custom code runs in, or why there is none, as text. */
+async function sendFrame(
+  request: Request,
+  response: Response,
+  answer: Envelope,
+  pageOf: (result: unknown) => { readonly scriptHash: string; readonly html: string } | undefined,
+): Promise<void> {
   if (response.closed) {
     return;
   }
@@ -345,12 +397,13 @@ async function sendCustomAppFrame(
       .send(answer.error.message);
     return;
   }
-  if (!Value.Check(CustomBundleResult, answer.result)) {
-    response.status(400).type("text/plain").send("Invalid custom app bundle.");
+  const page = pageOf(answer.result);
+  if (page === undefined) {
+    response.status(400).type("text/plain").send("Invalid bundle.");
     return;
   }
   response.setHeader("x-frame-options", "SAMEORIGIN");
-  response.set(sandboxFrameHeaders(answer.result.scriptHash));
+  response.set(sandboxHeaders(page.scriptHash));
   response.setHeader("content-type", "text/html; charset=utf-8");
-  response.send(answer.result.html);
+  response.send(await compressed(request, response, page.html));
 }
