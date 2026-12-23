@@ -79,12 +79,19 @@ Node keeps compiled code in `~/.dipper/cache/node`, which makes commands and the
 sooner. You can delete the folder at any time. It is skipped if another account can write to it.
 
 For faster queries, CSV downloads and attachments, seed edits, model and lineage listings,
-large spreadsheets and chat history, run `pnpm setup:native` with stable Rust in the checkout
-that runs the server or CLI. Restart the server after building. The command tests and builds
-the optional library in `packages/core/native` for this machine. Repeat after changing its
-Rust sources, manifest or lockfile. A pinned web release tries this on its first build if
-Cargo is installed. Dipper uses TypeScript when the matching library is absent or an input
-needs special handling.
+large spreadsheets and chat history, run `pnpm setup:native` in the checkout that runs the server
+or CLI, then restart the server. It gets the optional Rust library in `packages/core/native`:
+
+- It downloads a build of exactly these Rust sources, for Linux with glibc 2.28 or later and
+  macOS 13.5 or later, on x64 or ARM. It installs one only when GitHub's signed attestation proves
+  that this repo's [native workflow](.github/workflows/native.yml) built it on `main`.
+- Without a build, such as after you change the Rust sources, their manifest or lockfile, it
+  tests and builds the library with stable Rust where Cargo is installed.
+- Otherwise it says why in one line, and Dipper reads everything in TypeScript, as it also does
+  for an input the library leaves to it.
+
+`--prebuilt` never uses Cargo, and `--build` always does. `pnpm demo` and `pnpm client:restart`
+run this for you. Neither `pnpm install` nor a running server ever downloads the library.
 
 The statistics library in `packages/data-core/native` builds separately inside the sandbox
 image. Rebuild that image after changing its Rust sources.
