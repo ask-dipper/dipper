@@ -87,7 +87,7 @@ function calculations(context: Context, id: string) {
     if (known) {
       return known;
     }
-    const next = materialize(context, id, book).then(evaluate);
+    const next = materialize(context, id, book).then(async (ready) => evaluate(context, ready));
     memo.set(key, next);
     return next;
   };
@@ -108,7 +108,7 @@ async function examine(
   const removed = new Set(
     ops.filter((op) => op.op === "removeSheet" || op.op === "deleteSheet").map((op) => op.sheetId),
   );
-  await checkTabRemoval(working, next, removed);
+  await checkTabRemoval(context, working, next, removed);
   const named = [published, working, next].some(hasNames);
   const links: Links = named ? await consumers(context, app.id) : new Map();
   const calc = calculations(context, app.id);
@@ -122,7 +122,7 @@ async function examine(
   let file = outputs.length ? undefined : await proposedFile(state, ops, next);
   // An edit that looks independent in the draft can still feed the published formula.
   if (state.pending && file) {
-    await checkTabRemoval(published, file, removed);
+    await checkTabRemoval(context, published, file, removed);
     const live = assess(await calc(published), await calc(file), links);
     if (live.outputs.length > 0) {
       outputs.push(...live.outputs);

@@ -1,6 +1,6 @@
 // The engine loads only inside a disposable, memory-limited worker. No client files,
 // connection settings or query credentials cross into the calculation.
-import { parentPort, workerData } from "node:worker_threads";
+import { parentPort } from "node:worker_threads";
 import {
   Workbook,
   addressOf,
@@ -20,6 +20,7 @@ import "@univerjs/sheets/facade";
 import { UniverSheetsFormulaPlugin } from "@univerjs/sheets-formula";
 import "@univerjs/sheets-formula/facade";
 import { Value } from "typebox/value";
+import { nextJob } from "./job.ts";
 
 function input(cell: WorkbookCell): ICellData {
   if (cell.formula !== undefined) {
@@ -127,7 +128,7 @@ async function evaluate(workbook: Workbook) {
   }
 }
 
-const source: unknown = workerData;
+const source = await nextJob();
 if (!Value.Check(Workbook, source)) {
   throw new Error("Invalid workbook");
 }

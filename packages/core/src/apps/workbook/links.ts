@@ -159,7 +159,7 @@ async function linked(context: Context, sheet: Linked, visited: string[]): Promi
       ? { stale: "A linked source is stale. Showing the last successful values." }
       : {}),
     label: `${title} · ${named.name}`,
-    cells: readRange(await evaluate(resolved), named),
+    cells: readRange(await evaluate(context, resolved), named),
   };
 }
 

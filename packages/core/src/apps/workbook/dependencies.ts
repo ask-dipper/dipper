@@ -10,7 +10,7 @@ import {
 } from "@dipper/contracts";
 import { Value } from "typebox/value";
 import { CommandError } from "../../errors.ts";
-import { calculate, impactOf, type Calculated, type Reference } from "./calculate.ts";
+import { calculate, impactOf, type Calculated, type Reader, type Reference } from "./calculate.ts";
 import { traceWorkbook } from "./trace.ts";
 
 export interface Evaluated {
@@ -18,8 +18,8 @@ export interface Evaluated {
   readonly result: Calculated;
 }
 
-export async function evaluate(book: Workbook): Promise<Evaluated> {
-  return { book, result: await calculate(book) };
+export async function evaluate(reader: Reader, book: Workbook): Promise<Evaluated> {
+  return { book, result: await calculate(book, reader) };
 }
 
 function point(sheetId: string, address: string): Reference {
@@ -115,6 +115,7 @@ function formulas({ book, result }: Evaluated) {
  * Once a tab disappears the engine reports #REF! or resolves a replacement of the same
  * name, and neither tells us which tab the author meant. */
 export async function checkTabRemoval(
+  reader: Reader,
   before: Workbook,
   after: Workbook,
   removed: Set<string>,
@@ -126,7 +127,7 @@ export async function checkTabRemoval(
     const current = after.sheets.find((s) => s.id === tab.id);
     return removed.has(tab.id) || !current ? { ...tab, cells: {} } : current;
   });
-  const snapshot = await evaluate({ ...after, sheets });
+  const snapshot = await evaluate(reader, { ...after, sheets });
   const dependent = formulas(snapshot).find(
     (cell) => cell.uncertain || cell.inputs.some((input) => removed.has(input.sheetId)),
   );
