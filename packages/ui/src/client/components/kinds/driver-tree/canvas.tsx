@@ -59,7 +59,7 @@ export interface DriverTreeCanvasProps {
   readonly selectedNodeId?: string | undefined;
   readonly sparklines: ReadonlyMap<string, DriverDatasetState>;
   readonly isFullscreen?: boolean | undefined;
-  readonly onToggleFullscreen?: (() => void) | undefined;
+  readonly onToggleFullscreen?: ((button: HTMLElement) => void) | undefined;
   readonly onSelectNode: (nodeId: string) => void;
   readonly onToggleExpand: (nodeId: string) => void;
   readonly onToggleExpandAll: () => void;
@@ -262,14 +262,16 @@ function FullscreenButton({
   onToggleFullscreen,
 }: {
   readonly isFullscreen?: boolean | undefined;
-  readonly onToggleFullscreen: () => void;
+  readonly onToggleFullscreen: (button: HTMLElement) => void;
 }): ReactNode {
   return (
     <>
       <span className="h-4 w-px bg-border" aria-hidden="true" />
       <button
         type="button"
-        onClick={onToggleFullscreen}
+        onClick={(event) => {
+          onToggleFullscreen(event.currentTarget);
+        }}
         aria-label={isFullscreen === true ? "Exit full view" : "Expand full view"}
         title={isFullscreen === true ? "Exit full view" : "Expand full view"}
         className={CTL_BTN}
@@ -301,7 +303,7 @@ function ViewportControls({
   readonly onZoomBy: (factor: number) => void;
   readonly onResetZoom: () => void;
   readonly onFit: () => void;
-  readonly onToggleFullscreen?: (() => void) | undefined;
+  readonly onToggleFullscreen?: ((button: HTMLElement) => void) | undefined;
 }): ReactNode {
   return (
     <div
