@@ -117,6 +117,24 @@ describe("the names Dipper uses", () => {
       '"analytics/new"',
       "Pipelines' contract.json lacks the sources Dipper reads.",
     ],
+    [
+      "a renamed job role",
+      '"role_tag": "analytics/job-role",',
+      '"role_tag": "analytics/job-role", "role_values": ["ingest", "build"],',
+      "Pipelines' contract.json lacks the sources Dipper reads.",
+    ],
+    [
+      "a renamed schedule role",
+      '"role": "analytics/schedule-role",',
+      '"role": "analytics/schedule-role", "role_values": ["refresh", "daily", "weekly_audit"],',
+      "It has no schedule role daily_audit.",
+    ],
+    [
+      "a renamed label in a check's report",
+      '"dbt_jobs": {',
+      '"dbt_jobs": { "metadata": { "dbt_check": ["errors"], "dbt_rules": [] },',
+      "Dipper finds no failed in what dbt_check reports.",
+    ],
   ])("differ from a contract with %s", async (_, from, to, problem) => {
     const text = readFileSync(contractOf(KNOWN), "utf8");
     expect(text).toContain(from);

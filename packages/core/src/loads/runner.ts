@@ -24,7 +24,7 @@ const LoadSetting = Type.Object({
 });
 
 /** What role a schedule plays for its job (Pipelines ADR 0077). */
-const ScheduleRole = Type.Union(
+export const ScheduleRole = Type.Union(
   [Type.Literal("refresh"), Type.Literal("daily_audit"), Type.Literal("weekly_audit")],
   { description: "Role the schedule plays for its job: refresh, daily_audit, or weekly_audit." },
 );

@@ -1,5 +1,5 @@
-// A client that pins a toolkit older than Dipper reads (concept/connectors.md#the-standard-library):
-// source and load commands name the version and the fix, and everything else runs as before.
+// A client whose toolkit Dipper can't read (concept/connectors.md#the-standard-library): source and
+// load commands name the reason and the fix, and everything else runs as before.
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +9,7 @@ import { readConfig } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
+import { NO_SOURCES } from "../test/sources.ts";
 import { clientRepoWith } from "./client-repo.ts";
 
 /** The parts of an older toolkit's contract.json that Dipper read, whose jobs have no role tag. */
@@ -30,8 +31,11 @@ const fake = fakeCube((cube) => {
   });
 });
 
-/** The context the server builds for a developer of a client with this pin and the old contract. */
-async function pinning(version: string): Promise<{ context: Context; contract: string }> {
+/** The context the server builds for a developer of a client with this pin and contract. */
+async function pinning(
+  version: string,
+  published: object = OLD,
+): Promise<{ context: Context; contract: string }> {
   const repoDir = await clientRepoWith("toolkit.env", `TOOLKIT_VERSION=${version}\n`, false);
   await writeFile(
     join(repoDir, "dipper.config.yaml"),
@@ -39,7 +43,7 @@ async function pinning(version: string): Promise<{ context: Context; contract: s
   );
   const folder = await mkdtemp(join(tmpdir(), "dipper-old-toolkit-"));
   const contract = join(folder, "contract.json");
-  await writeFile(contract, JSON.stringify(OLD));
+  await writeFile(contract, JSON.stringify(published));
   const config = readConfig({
     DIPPER_REPO: repoDir,
     DIPPER_CUBE_URL: fake.cube.apiUrl,
@@ -90,6 +94,32 @@ describe("a client below the oldest toolkit Dipper reads", () => {
         code: "not_set_up",
         message: `The contract at ${contract} is from a Pipelines toolkit before 7.3.0, the oldest Dipper's source and load commands can use. Point DIPPER_PIPELINES_CONTRACT at the contract.json of the toolkit that toolkit.env pins, as pnpm client:restart does. Queries and apps still work.`,
       },
+    });
+  });
+});
+
+describe("a client whose contract has a layout Dipper doesn't know", () => {
+  const NEWER = { ...NO_SOURCES, format: 2 };
+
+  it.each([
+    ["source.list", {}],
+    ["load.list", {}],
+  ])("%s names the format and the fix", async (command, input) => {
+    const { context } = await pinning("9.0.0", NEWER);
+    expect(await runCommand(command, input, context)).toMatchObject({
+      ok: false,
+      error: {
+        code: "not_set_up",
+        message:
+          "This workspace's Pipelines toolkit writes contract.json in format 2, and this version of Dipper reads only format 1. Whoever hosts the workspace updates Dipper, or sets TOOLKIT_VERSION in the client repo's toolkit.env to an older toolkit, and restarts. Queries and apps still work.",
+      },
+    });
+  });
+
+  it("query.run still works", async () => {
+    const { context } = await pinning("9.0.0", NEWER);
+    expect(await runCommand("query.run", { measures: ["orders.count"] }, context)).toMatchObject({
+      ok: true,
     });
   });
 });

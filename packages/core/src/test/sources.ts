@@ -76,6 +76,7 @@ const TEST_ORDER_WARNINGS = [
 
 /** The parts of contract.json Dipper reads, in its shape, for a toolkit with no source. */
 export const NO_SOURCES = {
+  format: 1,
   staging: { schema: "acme_staging", by_source: {} },
   ducklake_relocation: {
     move_job: "lake_move",

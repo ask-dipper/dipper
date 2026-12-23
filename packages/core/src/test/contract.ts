@@ -1,16 +1,18 @@
-// Whether Dipper can use a Pipelines contract.json: its parser reads every part, and the jobs and
-// tags Dipper names in its own code are the ones the file publishes. contract.yml runs this, with
+// Whether Dipper can use a Pipelines contract.json: its parser reads every part, and the jobs,
+// tags, roles and report labels Dipper names in its own code are the ones the file publishes. contract.yml runs this, with
 // the file's path, on the contract Pipelines has in this repo now. contract.test.ts covers the
 // released ones Dipper supports.
 import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
+import { latestCheck } from "../dagster/checks.ts";
 import { startables } from "../dagster/jobs.ts";
 import { CHECK_JOB, RULES_JOB } from "../dbt/checks.ts";
 import { CommandError } from "../errors.ts";
 import { DROPS, TRIM_CHECK_JOB, TRIM_JOB } from "../loads/drop-runner.ts";
 import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "../loads/pipelines-jobs.ts";
+import { ScheduleRole } from "../loads/runner.ts";
 import { checkDataset, PIPE_CHECK_JOB } from "../pipes/checks.ts";
 import { pipeLoad } from "../pipes/turn-on.ts";
 import { canMoveLake, readLibrary, type SourceSetup, trimWarnings } from "../sources/library.ts";
@@ -33,12 +35,17 @@ const Published = Type.Object({
   }),
   schedule_tags: Type.Object({
     role: Type.String(),
+    // Toolkits up to 8.2.0 list neither these roles nor what a check reports.
+    role_values: Type.Optional(Type.Array(Type.String())),
     setting: Type.String(),
     cadences: Type.String(),
     time_setting: Type.String(),
     calendar: Type.String(),
   }),
-  dbt_jobs: Type.Object({ jobs: Type.Record(Type.String(), Settings) }),
+  dbt_jobs: Type.Object({
+    metadata: Type.Optional(Type.Record(Type.String(), Type.Array(Type.String()))),
+    jobs: Type.Record(Type.String(), Settings),
+  }),
   drop_jobs: Type.Object({
     jobs: Type.Record(Type.String(), Type.Object({ settings: Settings })),
   }),
@@ -157,6 +164,38 @@ function tagProblems({ startable_jobs: job, schedule_tags: schedule }: Published
   return seen.flatMap(([tag, known]) => (known ? [] : [`Dipper doesn't know the tag ${tag}.`]));
 }
 
+function roleProblems({ schedule_tags: { role_values: roles } }: Published): string[] {
+  return ScheduleRole.anyOf
+    .map((role) => role.const)
+    .filter((role) => roles?.includes(role) === false)
+    .map((role) => `It has no schedule role ${role}.`);
+}
+
+/** Reads a report with the published labels, and names each part Dipper doesn't find. */
+function reportProblems({ dbt_jobs: { metadata } }: Published): string[] {
+  if (metadata === undefined) {
+    return [];
+  }
+  const each = [{ rule: "rule", node: "node", message: "message", status: "fail" }];
+  return [CHECK_JOB, RULES_JOB].flatMap((job) => {
+    const metadataEntries = (metadata[job] ?? []).map((label) => ({
+      label,
+      text: "build",
+      intValue: 1,
+      jsonString: JSON.stringify(each),
+    }));
+    const report = latestCheck({
+      run: { runId: "id", status: "FAILURE", tags: [] },
+      event: { __typename: "ExecutionStepFailureEvent", failureMetadata: { metadataEntries } },
+    });
+    const { commit, namespace, failed, step, problems = [], nodes = [] } = report ?? {};
+    const parts = { commit, namespace, failed, step, problems: problems[0], nodes: nodes[0] };
+    return Object.entries(parts).flatMap(([part, found]) =>
+      found === undefined ? [`Dipper finds no ${part} in what ${job} reports.`] : [],
+    );
+  });
+}
+
 /** What the parser accepts and Dipper still can't use. */
 async function missingParts(setup: SourceSetup): Promise<string[]> {
   const presets = await readLibrary(setup, { forKeyWrite: true });
@@ -198,7 +237,13 @@ export async function contractProblems(path: string): Promise<string[]> {
       ...errors.map((error) => `${error.instancePath || "/"} ${error.message}.`),
     ];
   }
-  return [...problems, ...jobProblems(contract), ...tagProblems(contract)];
+  return [
+    ...problems,
+    ...jobProblems(contract),
+    ...tagProblems(contract),
+    ...roleProblems(contract),
+    ...reportProblems(contract),
+  ];
 }
 
 if (import.meta.main) {

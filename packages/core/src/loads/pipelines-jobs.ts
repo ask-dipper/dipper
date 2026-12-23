@@ -6,6 +6,9 @@
 /** The tag Pipelines puts on every startable job, saying what kind of job it is. */
 export const JOB_ROLE_TAG = "analytics/job-role";
 
+/** The roles of the jobs Dipper lists as loads. */
+export const LISTED_ROLES = ["load", "build"] as const;
+
 /** Pipelines' build of the client's dbt project. */
 export const DBT_BUILD_JOB = "dbt_build";
 

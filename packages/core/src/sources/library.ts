@@ -7,7 +7,7 @@ import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
 import type { PipelineJobs } from "../loads/listable.ts";
-import { JOB_ROLE_TAG } from "../loads/pipelines-jobs.ts";
+import { JOB_ROLE_TAG, LISTED_ROLES } from "../loads/pipelines-jobs.ts";
 import { ifMissing } from "../repo/files.ts";
 import { byVersion, NIGHTLY, OLDEST_TOOLKIT, pinnedVersion } from "../toolkit/releases.ts";
 import { requireEncryption } from "./encrypt.ts";
@@ -31,8 +31,12 @@ const Staging = Type.Object({
 });
 export type Staging = Static<typeof Staging>;
 
+/** The layout of contract.json Dipper reads, which Pipelines raises when it changes the layout. */
+const FORMAT = 1;
+
 /** The parts of contract.json Dipper reads. Pipelines may add more. */
 const Contract = Type.Object({
+  format: Type.Literal(FORMAT),
   staging: Staging,
   ducklake_relocation: Type.Unknown(),
   client_yaml: Type.Object({
@@ -44,6 +48,12 @@ const Contract = Type.Object({
   }),
   startable_jobs: Type.Object({
     role_tag: Type.Literal(JOB_ROLE_TAG),
+    // Every role a job can have. Toolkits up to 8.2.0 don't list them.
+    role_values: Type.Optional(
+      Type.Intersect(
+        LISTED_ROLES.map((role) => Type.Array(Type.String(), { contains: Type.Literal(role) })),
+      ),
+    ),
     by_source: Type.Record(Type.String(), Type.Record(Type.String(), Type.Unknown())),
   }),
   drop_jobs: Type.Object({
@@ -67,6 +77,8 @@ const Contract = Type.Object({
 });
 
 type Contract = Static<typeof Contract>;
+
+const Formatted = Type.Object({ format: Type.Number() });
 
 /** A contract from before OLDEST_TOOLKIT, whose jobs carry no role. */
 const TooOld = Type.Object({
@@ -195,6 +207,13 @@ async function tooOld({ contract, repoDir }: SourceSetup): Promise<CommandError>
   );
 }
 
+function unknownFormat(format: number): CommandError {
+  return new CommandError(
+    "not_set_up",
+    `This workspace's Pipelines toolkit writes contract.json in format ${String(format)}, and this version of Dipper reads only format ${String(FORMAT)}. Whoever hosts the workspace updates Dipper, or sets TOOLKIT_VERSION in the client repo's toolkit.env to an older toolkit, and restarts. Queries and apps still work.`,
+  );
+}
+
 /** The parts of the contract Dipper reads, or why it can't. */
 async function readContract(setup: SourceSetup): Promise<Contract> {
   const text = await readFile(setup.contract, "utf8").catch(ifMissing(undefined));
@@ -202,6 +221,9 @@ async function readContract(setup: SourceSetup): Promise<Contract> {
     throw new CommandError("not_set_up", `There is no Pipelines contract at ${setup.contract}.`);
   }
   const value = parsed(text);
+  if (Value.Check(Formatted, value) && value.format !== FORMAT) {
+    throw unknownFormat(value.format);
+  }
   if (Value.Check(TooOld, value)) {
     throw await tooOld(setup);
   }
