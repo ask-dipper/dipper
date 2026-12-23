@@ -108,7 +108,8 @@ function useCatalog(open: boolean, api: AppApi, currentAppId: string): Catalog {
       ),
     [api, currentAppId],
   );
-  const load = useLoad(open ? read : undefined, { followWrites: false });
+  // Entries carry whole apps, so a refresh replaces them without comparing.
+  const load = useLoad(open ? read : undefined, { followWrites: false, keepEqual: false });
   return load.state === "loaded" ? load.value : LOADING_CATALOG;
 }
 

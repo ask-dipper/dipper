@@ -421,6 +421,30 @@ describe("DocumentView", () => {
     expect(ops.some((op) => op.op === "document.block.remove")).toBe(true);
   });
 
+  it("shows the error in place of the earlier list when another app can't be read again", async () => {
+    let refuse = false;
+    const listApps: AppApi["listApps"] = async () =>
+      refuse ? Promise.reject(new Error("offline")) : Promise.resolve([]);
+    show(BLANK_DOC, {
+      edit: async () => Promise.resolve(),
+      api: { ...sampleApi(), listApps },
+    });
+    const openCatalog = (): void => {
+      fireEvent.click(screen.getByRole("button", { name: "Insert block" }));
+      fireEvent.click(screen.getByRole("option", { name: "From another app" }));
+    };
+    const error = "Could not load components from other apps.";
+    openCatalog();
+    await waitFor(() => {
+      expect(screen.queryByText("Loading apps…")).toBeNull();
+    });
+    expect(screen.queryByText(error)).toBeNull();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    refuse = true;
+    openCatalog();
+    expect(await screen.findByText(error)).toBeDefined();
+  });
+
   it("opens component hand-edit formatting from the block actions menu", () => {
     const edit = vi.fn<(op: AppOp) => Promise<void>>(async () => Promise.resolve());
     show(DOC_APP, { edit });
@@ -757,6 +781,35 @@ describe("DocumentView", () => {
       id: "b1",
       set: { text: "Q4/Q3 summary" },
     });
+  });
+
+  it("closes the block menu, metric picker, and chip menu on a press outside them", () => {
+    const token = "{{metric:totals:sales.net_revenue}}";
+    const text = `${token} so far`;
+    const app: App = {
+      ...WEEKLY_SALES,
+      icon: "file-text",
+      document: { blocks: [{ id: "b1", type: "text", text }] },
+      layout: [],
+    };
+    show(app, { edit: async () => Promise.resolve(), api: apiWithMetrics() });
+
+    const closesOutside = (popover: () => HTMLElement | null): void => {
+      fireEvent.mouseDown(popover() ?? document.body);
+      expect(popover()).not.toBeNull();
+      fireEvent.mouseDown(document.body);
+      expect(popover()).toBeNull();
+    };
+    clickButton("Block actions", 0);
+    closesOutside(() => screen.queryByRole("menu", { name: "Block actions" }));
+
+    const box = fieldAt(0);
+    caretIn(box, 0);
+    fireEvent.keyDown(box, { key: "@" });
+    closesOutside(() => screen.queryByRole("listbox", { name: "Insert live metric" }));
+
+    fireEvent.click(metricChip(token));
+    closesOutside(() => screen.queryByRole("button", { name: "Swap metric" }));
   });
 
   it("invalidates undo and redo before an external edit can receive input", () => {

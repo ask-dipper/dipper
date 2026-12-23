@@ -66,13 +66,9 @@
 }
 
 .dipper-doc .doc-shell[data-presenting="true"] .doc-prose-inline,
-.dipper-doc
-  .doc-shell[data-presenting="true"]
-  .doc-block:is(
-    [data-block-type="text"],
-    [data-block-type="bullet"],
-    [data-block-type="numbered"]
-  ) {
+.dipper-doc .doc-shell[data-presenting="true"] .doc-block[data-block-type="text"],
+.dipper-doc .doc-shell[data-presenting="true"] .doc-block[data-block-type="bullet"],
+.dipper-doc .doc-shell[data-presenting="true"] .doc-block[data-block-type="numbered"] {
   font-size: 18px;
   line-height: 1.55;
 }
@@ -199,13 +195,10 @@
   margin-top: 14px;
 }
 
-.dipper-doc
-  .doc-block:is(
-    [data-block-type="text"],
-    [data-block-type="heading"],
-    [data-block-type="bullet"],
-    [data-block-type="numbered"]
-  ) {
+.dipper-doc .doc-block[data-block-type="text"],
+.dipper-doc .doc-block[data-block-type="heading"],
+.dipper-doc .doc-block[data-block-type="bullet"],
+.dipper-doc .doc-block[data-block-type="numbered"] {
   max-width: 68ch;
   text-wrap: pretty;
 }
@@ -333,9 +326,9 @@
   opacity: 0;
 }
 
-.dipper-doc
-  .doc-block:is([data-block-type="text"], [data-block-type="bullet"], [data-block-type="numbered"])
-  .doc-handles {
+.dipper-doc .doc-block[data-block-type="text"] .doc-handles,
+.dipper-doc .doc-block[data-block-type="bullet"] .doc-handles,
+.dipper-doc .doc-block[data-block-type="numbered"] .doc-handles {
   top: -2px;
 }
 
