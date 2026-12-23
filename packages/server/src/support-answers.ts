@@ -48,7 +48,7 @@ function drawings(router: Router, site: AnswerSite) {
     const id = `pi-${randomUUID()}`;
     pending.set(id, { email, answer: input.answer });
     try {
-      return { ok: true, result: await renderAnswer(site, email, id, "answer") };
+      return { ok: true, result: await renderAnswer(site, { owner: email }, id, "answer") };
     } finally {
       pending.delete(id);
     }

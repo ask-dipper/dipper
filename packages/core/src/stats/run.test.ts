@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { Context } from "../command.ts";
 import { coverageReply, startFakeCube, type FakeCube } from "../cube/fake.ts";
+import * as upstream from "../upstream.ts";
 import * as native from "../cube/native-reader.ts";
 import { runCommand } from "../registry.ts";
 import * as customers from "./customers.ts";
@@ -110,6 +111,25 @@ describe("statistics commands", () => {
       result: { ...response, warnings: ["Unfinished periods were left out."] },
     });
     expect(received).toEqual([request]);
+  });
+  it("holds the reads to their deadline, and not the calculation after them", async () => {
+    const reading = new AbortController();
+    vi.spyOn(upstream, "within").mockReturnValue(reading.signal);
+    const days = Array.from({ length: 9 }, (_, i) => `2026-11-0${String(i + 1)}`);
+    cube.replies.push(series(days));
+    const sandbox = statisticsSandbox(() => {
+      reading.abort();
+      return reply;
+    }, received);
+    const result = await runCommand(
+      "stats.trend",
+      { query, value: "orders.count" },
+      { ...context, sandbox },
+    );
+    expect(result).toMatchObject({ ok: true });
+    expect(reading.signal.aborted).toBe(true);
+    const late = await runCommand("stats.trend", { query, value: "orders.count" }, context);
+    expect(late).toMatchObject({ ok: false });
   });
   it("uses the published cutoff rather than today for a direct series", async () => {
     cube.cubeMeta.set("orders", { sources: ["shopify.orders"] });

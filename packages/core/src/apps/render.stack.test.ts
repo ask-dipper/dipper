@@ -32,7 +32,7 @@ it("waits through a debounced read longer than the action timeout and keeps the 
       throw new Error("No test server port.");
     }
     const url = `http://127.0.0.1:${String(address.port)}/apps/slow?customCapture=published`;
-    const result = await interact({ url }, [
+    const result = await interact({ url, owner: "sam@acme.com" }, [
       { click: "Start" },
       { click: "Load", expect: { dataset: "orders" } },
     ]);
@@ -52,7 +52,11 @@ describe("capturePage", () => {
   it("says the web server isn't running when nothing answers", async () => {
     expect(
       await rejectionOf(
-        capturePage({ url: "http://127.0.0.1:1/apps/weekly-sales", format: "png" }),
+        capturePage({
+          url: "http://127.0.0.1:1/apps/weekly-sales",
+          format: "png",
+          owner: "sam@acme.com",
+        }),
       ),
     ).toMatchObject({
       code: "upstream",

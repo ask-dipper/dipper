@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { failure } from "../test/command-error.ts";
 import type { Column, QueryResult } from "../cube/schema.ts";
-import { runSql, runSqlOver, TIME_LIMIT_MS, type SqlTable } from "./run-sql.ts";
+import { runSql, runSqlOver } from "../test/sql.ts";
+import type { SqlTable } from "./run-sql.ts";
+import { sqlTime, TIME_LIMIT_MS } from "./sql-time.ts";
 
 const channel: Column = { name: "sales.channel", title: "Sales Channel", type: "string" };
 const week: Column = { name: "sales.ordered_at.week", title: "Sales Order date", type: "time" };
@@ -365,19 +367,24 @@ describe("runSqlOver several tables", () => {
       runSqlOver({
         tables,
         sql: "SELECT count(*) FROM revenue_weekly, range(1000000000000) a",
-        timeLimitMs: 50,
+        time: sqlTime(50),
       }),
     );
     expect(error.message).toMatch(/0\.05 seconds/);
   });
 
   it("stops at the time left of the limit, and names the whole limit", async () => {
+    let now = 0;
+    const time = sqlTime(30_000, () => now);
+    await time.spend(async () => {
+      now += 29_950;
+      return Promise.resolve();
+    });
     const error = await failure(
       runSqlOver({
         tables,
         sql: "SELECT count(*) FROM revenue_weekly, range(1000000000000) a",
-        timeLimitMs: 30_000,
-        timeLeftMs: 50,
+        time,
       }),
     );
     expect(error.message).toBe("The SQL took longer than 30 seconds. Simplify it.");

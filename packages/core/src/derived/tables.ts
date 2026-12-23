@@ -8,6 +8,9 @@ import { flattened, type Flat } from "./columns.ts";
 
 type TableRows = QueryResult["rows"] | AsyncIterable<SqlPage["rows"]>;
 
+/** Runs a statement that may take a while once it has its turn. */
+export type InTurn = (statement: () => Promise<unknown>) => Promise<unknown>;
+
 /** Rows the SQL can read, under the name it reads them by. */
 export interface SqlTable {
   readonly name: string;
@@ -64,6 +67,7 @@ function needsCast({ columns }: LoadedTable): boolean {
 export async function loadTables(
   connection: DuckDBConnection,
   tables: readonly SqlTable[],
+  inTurn: InTurn,
 ): Promise<LoadedTable[]> {
   const loaded = checkedTables(tables);
   const staging = loaded.some(needsCast);
@@ -71,7 +75,7 @@ export async function loadTables(
     await connection.run(`CREATE SCHEMA ${STAGING}`);
   }
   for (const [index, table] of loaded.entries()) {
-    await load(connection, table, tables[index]?.result.rows ?? []);
+    await load(connection, table, tables[index]?.result.rows ?? [], inTurn);
   }
   if (staging) {
     await connection.run(`DROP SCHEMA ${STAGING}`);
@@ -83,6 +87,7 @@ async function load(
   connection: DuckDBConnection,
   table: LoadedTable,
   rows: TableRows,
+  inTurn: InTurn,
 ): Promise<void> {
   const { name, columns } = table;
   // DuckDB has no table without columns, so a result without any has no table.
@@ -117,8 +122,11 @@ async function load(
   const cast = columns.map(({ flat, column }) =>
     column.type === "time" ? `CAST(${quoted(flat)} AS TIMESTAMP) AS ${quoted(flat)}` : quoted(flat),
   );
-  await connection.run(
-    `CREATE TABLE main.${quoted(name)} AS SELECT ${cast.join(", ")} FROM ${STAGING}.rows`,
+  // Every row is here by now, so a slow Cube never holds up another's turn.
+  await inTurn(async () =>
+    connection.run(
+      `CREATE TABLE main.${quoted(name)} AS SELECT ${cast.join(", ")} FROM ${STAGING}.rows`,
+    ),
   );
   await connection.run(`DROP TABLE ${STAGING}.rows`);
 }
