@@ -4,10 +4,12 @@ import {
   compareDataset,
   datasetInputs,
   datasetsRead,
+  freeName,
   isDerived,
   placeholder,
   placedComponents,
   readsDataset,
+  renameInputs,
   rewriteDerivedSql,
   series,
   sparklineSource,
@@ -29,12 +31,9 @@ import {
   Table2Icon,
   type LucideIcon,
 } from "lucide-react";
-import { freeName, nextBlockId } from "./blocks.ts";
+import { nextBlockId } from "./blocks.ts";
 
 type Dataset = NonNullable<App["datasets"]>[string];
-type CubeDataset = Exclude<Dataset, { readonly source: "derived" }>;
-type DatasetFilter = NonNullable<CubeDataset["filters"]>[number];
-type MemberFilter = Extract<DatasetFilter, { readonly member: string }>;
 
 export interface ComponentKind {
   readonly label: string;
@@ -102,70 +101,6 @@ function collectDatasets(
   return ordered;
 }
 
-function rewriteInputRef(value: string, renames: ReadonlyMap<string, string>): string {
-  if (!value.startsWith("$")) {
-    return value;
-  }
-  const dot = value.indexOf(".");
-  const name = dot === -1 ? value.slice(1) : value.slice(1, dot);
-  const next = renames.get(name);
-  if (next === undefined) {
-    return value;
-  }
-  return dot === -1 ? `$${next}` : `$${next}${value.slice(dot)}`;
-}
-
-function rewriteLeaf(leaf: MemberFilter, renames: ReadonlyMap<string, string>): MemberFilter {
-  if (leaf.values === undefined) {
-    return leaf;
-  }
-  return {
-    ...leaf,
-    values: leaf.values.map((val) =>
-      typeof val === "string" ? rewriteInputRef(val, renames) : val,
-    ),
-  };
-}
-
-function rewriteGroup<C>(
-  node: MemberFilter | { and: C[] } | { or: C[] },
-  renames: ReadonlyMap<string, string>,
-  child: (item: C) => C,
-): MemberFilter | { and: C[] } | { or: C[] } {
-  if ("member" in node) {
-    return rewriteLeaf(node, renames);
-  }
-  return "and" in node ? { and: node.and.map(child) } : { or: node.or.map(child) };
-}
-
-function rewriteFilter(filter: DatasetFilter, renames: ReadonlyMap<string, string>): DatasetFilter {
-  return rewriteGroup(filter, renames, (l2) =>
-    rewriteGroup(l2, renames, (l1) =>
-      rewriteGroup(l1, renames, (leaf) => rewriteLeaf(leaf, renames)),
-    ),
-  );
-}
-
-function rewriteCubeDataset(
-  dataset: CubeDataset,
-  inputRenames: ReadonlyMap<string, string>,
-): CubeDataset {
-  const { timeDimension, filters, segmentInputs } = dataset;
-  const dateRange = timeDimension?.dateRange;
-  return {
-    ...dataset,
-    ...(timeDimension !== undefined && typeof dateRange === "string" && dateRange.startsWith("$")
-      ? { timeDimension: { ...timeDimension, dateRange: rewriteInputRef(dateRange, inputRenames) } }
-      : {}),
-    ...(filters !== undefined
-      ? { filters: filters.map((filter) => rewriteFilter(filter, inputRenames)) }
-      : {}),
-    ...(segmentInputs !== undefined
-      ? { segmentInputs: segmentInputs.map((ref) => rewriteInputRef(ref, inputRenames)) }
-      : {}),
-  };
-}
-
 function rewriteDataset(
   dataset: Dataset,
   inputRenames: ReadonlyMap<string, string>,
@@ -177,7 +112,7 @@ function rewriteDataset(
   if (isDerived(dataset)) {
     return { ...dataset, sql: rewriteDerivedSql(dataset.sql, inputRenames, datasetRenames) };
   }
-  return rewriteCubeDataset(dataset, inputRenames);
+  return renameInputs(dataset, inputRenames);
 }
 
 function withoutSharedScale(

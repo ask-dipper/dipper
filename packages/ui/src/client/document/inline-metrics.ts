@@ -2,6 +2,7 @@
 // planning, and governed value formatting.
 import {
   formatMetricToken,
+  freeName,
   type App,
   type AppOp,
   type DatasetResult,
@@ -10,7 +11,6 @@ import {
 } from "@dipper/core/browser";
 import { columnLabel, formatCell } from "../data/format.ts";
 import type { Load } from "../data/load.ts";
-import { freeName } from "./blocks.ts";
 
 export interface ResolvedInlineMetric {
   readonly text: string;

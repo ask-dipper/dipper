@@ -219,6 +219,7 @@ export { blocksOf, placedComponents, withBlocks } from "./apps/tree.ts";
 export { missingSelection } from "./apps/filter-rule.ts";
 export { operatorProtected, savedOperators } from "./apps/filter-sources.ts";
 export { parseInput } from "./apps/inputs.ts";
+export { freeName, renameInputs } from "./apps/rename-inputs.ts";
 export { inputsFromSearch, inputsToSearch } from "./apps/url.ts";
 export {
   type Column,
