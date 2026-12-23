@@ -18,13 +18,7 @@ import { ActionTable } from "../components/action-table.tsx";
 
 export type AlertApi = Pick<
   Api,
-  | "listAlerts"
-  | "getAlert"
-  | "pauseAlert"
-  | "resumeAlert"
-  | "removeAlert"
-  | "alertRuns"
-  | "calendar"
+  "listAlerts" | "pauseAlert" | "resumeAlert" | "removeAlert" | "calendar"
 >;
 
 const STATES: Readonly<Record<AlertView["state"], string>> = {

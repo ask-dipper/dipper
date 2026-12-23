@@ -4,27 +4,21 @@
 import type { AlertView } from "@dipper/core/browser";
 import { Dipping } from "../../states/dipping.tsx";
 import { useCallback, type ReactNode } from "react";
-import { api as dipperApi } from "../../api.ts";
+import { api } from "../../api.ts";
 import { useClock } from "../../data/clock.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { useLoad, type Load } from "../../data/load.ts";
 import { usePageTitle } from "../../states/title.ts";
-import { AlertTable, type AlertApi } from "../../alerts/table.tsx";
+import { AlertTable } from "../../alerts/table.tsx";
 import { CARD } from "../../components/card-style.ts";
 
-interface AlertsPageProps {
-  readonly api?: AlertApi;
-  /** The moment "today" is read from, for tests and stories. */
-  readonly now?: Date;
-}
-
-export function AlertsPage({ api = dipperApi, now }: AlertsPageProps): ReactNode {
+export function AlertsPage(): ReactNode {
   usePageTitle("Alerts");
   const alerts: Load<AlertView[]> = useLoad(
-    useCallback(async () => api.listAlerts(false), [api]),
+    useCallback(async () => api.listAlerts(false), []),
     { keepEqual: false },
   );
-  const clock = useClock(api, now);
+  const clock = useClock(api);
   if (alerts.state === "loading" || (alerts.state === "loaded" && clock === undefined)) {
     return <Dipping label="Opening Alerts…" />;
   }

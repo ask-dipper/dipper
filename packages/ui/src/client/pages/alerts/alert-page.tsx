@@ -13,27 +13,20 @@ import {
   TableHeader,
   TableRow,
 } from "../../../vendor/shadcn/table.tsx";
-import { api as dipperApi } from "../../api.ts";
+import { api } from "../../api.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { useLoad } from "../../data/load.ts";
 import { Link } from "../../navigation/router.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { useClock, type Clock } from "../../data/clock.ts";
-import { OUTCOMES, StateOf, type AlertApi } from "../../alerts/table.tsx";
+import { OUTCOMES, StateOf } from "../../alerts/table.tsx";
 import { When } from "../../components/as-of-time.tsx";
 import { CARD } from "../../components/card-style.ts";
 
-interface AlertPageProps {
-  readonly id: string;
-  readonly api?: AlertApi;
-  /** The moment "today" is read from, for tests and stories. */
-  readonly now?: Date;
-}
-
-export function AlertPage({ id, api = dipperApi, now }: AlertPageProps): ReactNode {
-  const alert = useLoad(useCallback(async () => api.getAlert(id), [api, id]));
-  const runs = useLoad(useCallback(async () => api.alertRuns(id), [api, id]));
-  const clock = useClock(api, now);
+export function AlertPage({ id }: { readonly id: string }): ReactNode {
+  const alert = useLoad(useCallback(async () => api.getAlert(id), [id]));
+  const runs = useLoad(useCallback(async () => api.alertRuns(id), [id]));
+  const clock = useClock(api);
   usePageTitle(alert.state === "loaded" ? `${alert.value.name} · Alerts` : "Alerts");
   if (alert.state === "loading" || (alert.state === "loaded" && clock === undefined)) {
     return <Dipping label="Opening alert…" />;
