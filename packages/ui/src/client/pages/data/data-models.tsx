@@ -11,8 +11,14 @@ import { useToast } from "../../components/toast.tsx";
 import { orNone, useLoad, type Load } from "../../data/load.ts";
 import { CardError } from "../../states/tile-states.tsx";
 import { usePageTitle } from "../../states/title.ts";
-import { LayerLoading, LayerLine, LayerOf, LayersKnown, useKnownModels } from "./layers.tsx";
-import type { LineagePanelApi } from "./lineage/lineage-panel.tsx";
+import {
+  LayerLoading,
+  LayerLine,
+  LayerOf,
+  LayersKnown,
+  useKnownModels,
+  type LayersApi,
+} from "./layers.tsx";
 import { ModelBrowse, type DraftParts } from "./model-browse.tsx";
 import { ModelCleanup } from "./model-cleanup.tsx";
 import { useDraftParts, type ModelDraftApi } from "./model-draft.tsx";
@@ -28,9 +34,7 @@ import {
 /** The commands the layer reads. Tests and stories pass their own. */
 type ModelsApi = Pick<
   Api,
-  | "listModels"
   | "getModel"
-  | "listCleanedTables"
   | "listCubes"
   | "getModelRows"
   | "getModelSql"
@@ -40,7 +44,7 @@ type ModelsApi = Pick<
   | "getRun"
 > &
   ModelDraftApi &
-  LineagePanelApi;
+  LayersApi;
 
 const NONE: readonly ListedDraft[] = [];
 

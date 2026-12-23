@@ -1,17 +1,14 @@
 // Pure block-list diffing for Document Undo (Cmd/Ctrl+Z) and Redo (Cmd/Ctrl+Y / Cmd+Shift+Z).
 // Turns any transition from one DocumentBlock[] snapshot to another into valid document.block.* ops.
 import { MAX_APP_EDIT_OPS, type AppOp, type DocumentBlock } from "@dipper/core/browser";
-
-function sameBlock(a: DocumentBlock, b: DocumentBlock): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
+import { Value } from "typebox/value";
 
 function componentUpdateFields(
   from: Extract<DocumentBlock, { type: "component" }>,
   to: Extract<DocumentBlock, { type: "component" }>,
 ): Record<string, unknown> | undefined {
   const set: Record<string, unknown> = {};
-  if (JSON.stringify(from.component) !== JSON.stringify(to.component)) {
+  if (!Value.Equal(from.component, to.component)) {
     set["component"] = to.component;
   }
   if (from.aside !== to.aside) {
@@ -94,7 +91,7 @@ function syncTargetSlot(
     working.splice(currentIndex, 1);
     working.splice(index, 0, target);
   }
-  if (current !== undefined && !sameBlock(current, target)) {
+  if (current !== undefined && !Value.Equal(current, target)) {
     const set = updateFields(current, target);
     if (set !== undefined) {
       ops.push({ op: "document.block.update", id: target.id, set });
@@ -144,7 +141,7 @@ export function focusIdAfterHistory(
   const fromById = new Map(from.map((block) => [block.id, block]));
   for (const block of to) {
     const prev = fromById.get(block.id);
-    if (prev === undefined || !sameBlock(prev, block)) {
+    if (prev === undefined || !Value.Equal(prev, block)) {
       return block.id;
     }
   }

@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 8.2.0
+
 - Pipelines moved to the `pipelines/` folder of the
   [Dipper repository](https://github.com/ask-dipper/dipper)
   ([ADR 0097](docs/adrs/0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md)).

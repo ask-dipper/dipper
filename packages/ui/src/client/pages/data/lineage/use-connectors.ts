@@ -2,7 +2,7 @@
 import type { LineageEdge, LineageLayer } from "@dipper/core/browser";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
-export interface MeasuredPath {
+interface MeasuredPath {
   readonly id: string;
   readonly d: string;
   readonly edge: LineageEdge;

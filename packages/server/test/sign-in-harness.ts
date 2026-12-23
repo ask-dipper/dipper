@@ -41,6 +41,7 @@ export interface Ways {
   readonly google?: boolean;
   /** Use a real fixture allowlist instead of the mutable set. */
   readonly isListed?: SignInOptions["isListed"];
+  readonly forgetPerson?: SignInOptions["forgetPerson"];
   readonly email?: boolean;
   /** Defaults to simulating a loopback proxy, to give each server a separate address bucket. */
   readonly proxied?: boolean;
@@ -114,6 +115,7 @@ export async function start(ways: Ways = {}): Promise<Started> {
     ...(ways.google === true ? { google: GOOGLE } : {}),
     ...(ways.email === false ? {} : { sendLink: ways.send ?? record }),
     isListed: ways.isListed ?? (async (email) => Promise.resolve(listed.has(email))),
+    forgetPerson: ways.forgetPerson,
     fetchClientFile: ways.fetchClientFile,
   });
   mounted.signIn = signIn;

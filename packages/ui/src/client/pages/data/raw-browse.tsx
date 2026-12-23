@@ -93,23 +93,16 @@ export function RawFrame({
   );
 }
 
-const NO_LINEAGE_API: LineagePanelApi = {};
-
 interface RawTableViewProps {
   readonly picking: Picking;
   /** The table as the load's list of tables gives it. */
   readonly table: RawTable;
   /** The table with its first rows. */
   readonly rows: ComponentProps<typeof Rows>["rows"];
-  readonly api?: LineagePanelApi;
+  readonly api: LineagePanelApi;
 }
 
-export function RawTableView({
-  picking,
-  table,
-  rows,
-  api = NO_LINEAGE_API,
-}: RawTableViewProps): ReactNode {
+export function RawTableView({ picking, table, rows, api }: RawTableViewProps): ReactNode {
   const [view, setView] = useLineageView<View>("rows", ["rows", "columns"]);
   const columns = columnsOf(table.columns).map((column) => ({
     ...column,
