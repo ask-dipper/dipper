@@ -38,8 +38,8 @@ also its section in `cli-exceptions.json`:
 | `settings` | A value in the schema of `dipper.config.yaml`, or one Dipper reads from `client.yaml` itself, isn't one `settings.list` lists | Add it to the settings commands |
 | `refusals` | A string in core tells someone to edit a file by hand or to use the web app | Name the command that does it |
 
-A change is any member of a store or a port on `Context` that isn't in the check's list of reads, so
-a new store method counts as one until it is listed.
+A change is any member of a store or a port on `Context` that `scripts/checks/cli/reads.ts` doesn't
+list as only reading, so a new store method counts as one until it is listed.
 
 Each exception has a written reason. One that starts with `stays:` has no meaning in a terminal, and
 any other starts with the area of work that will remove it. Only the user adds one. `pnpm fix` drops

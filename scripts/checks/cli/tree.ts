@@ -109,7 +109,7 @@ export function walk(node: ts.Node, visit: (node: ts.Node) => unknown): void {
 }
 
 /** The declaration a symbol stands for, wherever it was imported from. */
-export function declarationOf(
+function declarationOf(
   { checker }: Tree,
   symbol: ts.Symbol | undefined,
 ): ts.Declaration | undefined {
@@ -126,4 +126,14 @@ export function referredTo(tree: Tree, name: ts.Node): ts.Declaration | undefine
     ? tree.checker.getShorthandAssignmentValueSymbol(name.parent)
     : tree.checker.getSymbolAtLocation(name);
   return declarationOf(tree, symbol);
+}
+
+/** What a constant holds, or the expression itself. */
+export function valueOf(tree: Tree, node: ts.Expression): ts.Expression {
+  const declaration = ts.isIdentifier(node) ? referredTo(tree, node) : undefined;
+  return declaration !== undefined &&
+    ts.isVariableDeclaration(declaration) &&
+    declaration.initializer !== undefined
+    ? valueOf(tree, declaration.initializer)
+    : node;
 }

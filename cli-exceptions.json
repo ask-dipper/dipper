@@ -1,14 +1,4 @@
 {
-  "commands": {
-    "answer.chart": "server: the CLI offers every command, whatever other surfaces do.",
-    "code.read": "server: the CLI offers every command, whatever other surfaces do.",
-    "code.run": "server: the CLI offers every command, whatever other surfaces do.",
-    "feedback.file": "server: the CLI offers every command, whatever other surfaces do.",
-    "source.key.set": "server: the CLI offers every command, whatever other surfaces do.",
-    "token.create": "server: the CLI offers every command, whatever other surfaces do.",
-    "token.list": "server: the CLI offers every command, whatever other surfaces do.",
-    "token.revoke": "server: the CLI offers every command, whatever other surfaces do."
-  },
   "routes": {
     "DELETE /api/chat/conversations/:id": "chat: the conversation commands.",
     "GET /api/chat": "chat: the conversation commands.",
@@ -41,9 +31,14 @@
     "packages/server/src/chat.ts FeedbackStore.rate": "chat: conversation.rate keeps a rating.",
     "packages/server/src/custom-bundler.ts node:fs rm": "stays: compiles a custom app in a temporary folder for app.custom.bundle.",
     "packages/server/src/custom-bundler.ts node:fs writeFile": "stays: compiles a custom app in a temporary folder for app.custom.bundle.",
+    "packages/server/src/custom-files.ts node:fs writeFile": "stays: puts custom code in a temporary folder to compile or check it for a command.",
+    "packages/server/src/custom-types.ts node:fs rm": "stays: checks a custom component's code in a temporary folder for app.check.",
+    "packages/server/src/custom-types.ts node:fs symlink": "stays: checks a custom component's code in a temporary folder for app.check.",
+    "packages/server/src/custom-types.ts node:fs writeFile": "stays: checks a custom component's code in a temporary folder for app.check.",
     "packages/server/src/history-trim-builds.ts historyTrimBuildPass": "background: schedule.run runs the same pass this timer does.",
     "packages/server/src/home-mirror.ts privateHomeMirror": "stays: opens the web server's own copy of Home's numbers.",
     "packages/server/src/home-mirror.ts refreshHomeMirror": "background: schedule.run runs the same pass this timer does.",
+    "packages/server/src/main.ts McpServers.forgetPerson": "stays: ends the access of someone access.yaml no longer lists, as access.edit does.",
     "packages/server/src/routines.ts runDueRoutines": "background: schedule.run runs the same pass this timer does.",
     "packages/server/src/sign-in.ts TokenStore.revokeAll": "stays: ends the access of someone access.yaml no longer lists, as access.edit does.",
     "packages/server/src/summaries.ts runDueSummaries": "background: schedule.run runs the same pass this timer does."
@@ -61,6 +56,7 @@
     "csvRows": "chat: conversation.answer.export writes an answer's CSV.",
     "decimalsOf": "stays: how many digits an axis or a cell has room for.",
     "definedReference": "stays: turns a sheet's range into the page's own formula reference.",
+    "deviceScope": "cli: dipper login asks for a sign-in with it.",
     "dropRow": "stays: places and sizes blocks while someone drags them. app.edit takes the place it works out.",
     "findTopPage": "stays: finds the page someone moves to. A terminal has no page.",
     "firstHistorySpan": "authoring: load.history.preview says how much a history load covers.",
@@ -82,6 +78,7 @@
     "mentionNamed": "stays: draws and types @-mentions in the message box. A message's text holds the same tags from any surface.",
     "mentionPath": "stays: draws and types @-mentions in the message box. A message's text holds the same tags from any surface.",
     "mentionTag": "stays: draws and types @-mentions in the message box. A message's text holds the same tags from any surface.",
+    "optionValues": "stays: fills in a custom component's options as it is drawn. app.component.bundle gives the options it declares.",
     "parseMetricToken": "authoring: app.edit inserts a live metric in a document.",
     "presetSql": "authoring: alert.create takes a preset.",
     "previewStructure": "stays: shows an edit before the server answers. app.workbook.edit makes it.",
@@ -99,6 +96,7 @@
     "withBlocks": "stays: places and sizes blocks while someone drags them. app.edit takes the place it works out."
   },
   "settings": {
+    "ai_providers": "settings: settings.list lists it. ai.provider.save changes it.",
     "alerts.failures.daily": "settings: settings.list, settings.get and settings.set.",
     "alerts.failures.intraday": "settings: settings.list, settings.get and settings.set.",
     "alerts.failures.pause_after_days": "settings: settings.list, settings.get and settings.set.",
@@ -123,19 +121,18 @@
     "timezone": "settings: settings.list, settings.get and settings.set.",
     "usage.ceiling": "settings: settings.list, settings.get and settings.set.",
     "usage.fair_use": "settings: settings.list, settings.get and settings.set.",
+    "usage.people": "settings: settings.list lists it. usage.limits.set changes it.",
+    "usage.per_person": "settings: settings.list lists it. usage.limits.set changes it.",
     "week_start": "settings: settings.list, settings.get and settings.set."
   },
   "refusals": {
     "packages/core/src/access/group-names.ts Change that line by hand first.": "settings: the refusal names the command that makes the change.",
-    "packages/core/src/apps/custom/bundle.ts Open the app in Dipper's web server.": "server: the CLI reaches this through the running web server.",
     "packages/core/src/commands/app-summary.ts Generation needs Dipper's web app and counts toward the monthly AI limit.": "server: the CLI reaches this through the running web server.",
     "packages/core/src/commands/cube-access.ts A cube that extends another is changed in the client repo.": "settings: the refusal names the command that makes the change.",
     "packages/core/src/commands/cube-edit.ts A cube written in JavaScript, or in a file with Jinja, is changed in the client repo:": "settings: the refusal names the command that makes the change.",
     "packages/core/src/commands/dbt-edit.ts remove it in this edit, or change the file directly in the client repo.": "settings: the refusal names the command that makes the change.",
     "packages/core/src/commands/metric-wording.ts Edit it in the model by hand.": "settings: the refusal names the command that makes the change.",
-    "packages/core/src/commands/source-keys.ts Sign in to Dipper’s web app and enter the key in its form.": "people: the CLI makes tokens and sets keys.",
     "packages/core/src/commands/sources.ts An operator writes it in Pipelines' settings folder by hand.": "settings: the refusal names the command that makes the change.",
-    "packages/core/src/commands/tokens.ts Only someone signed in to Dipper's web app can see or change tokens.": "people: the CLI makes tokens and sets keys.",
     "packages/core/src/cubes/access.ts Add the cube in the model by hand.": "settings: the refusal names the command that makes the change.",
     "packages/core/src/cubes/audience.ts Change who sees it in the client repo.": "settings: the refusal names the command that makes the change.",
     "packages/core/src/cubes/edit-diff.ts … uses Jinja, which Dipper can't read, so it is edited in the client repo.": "settings: the refusal names the command that makes the change.",
@@ -146,8 +143,8 @@
     "packages/core/src/cubes/view-edit-plan.ts A view written in JavaScript, or in a file with Jinja, is changed in the client repo:": "settings: the refusal names the command that makes the change.",
     "packages/core/src/metrics/change.ts ….… is the cube's key, so it is changed in the client repo.": "settings: the refusal names the command that makes the change.",
     "packages/core/src/metrics/rename.ts The … cube extends …, which Dipper doesn't follow, so … is renamed in the client repo.": "settings: the refusal names the command that makes the change.",
+    "packages/core/src/model/key-splices.ts Edit it in the model by hand": "settings: the refusal names the command that makes the change.",
     "packages/core/src/model/visibility.ts Add the metric in the model by hand.": "settings: the refusal names the command that makes the change.",
-    "packages/core/src/model/wording-edit.ts Edit it in the model by hand": "settings: the refusal names the command that makes the change.",
     "packages/core/src/model/write.ts Add the metric in the model by hand": "settings: the refusal names the command that makes the change.",
     "packages/core/src/sources/keys.ts An operator writes it in Pipelines' settings folder by hand.": "settings: the refusal names the command that makes the change."
   }

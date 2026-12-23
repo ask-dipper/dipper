@@ -5,21 +5,8 @@
 import ts from "typescript";
 import type { Problems } from "./exceptions.ts";
 import { exportNameOf, graphOf, namesIn, type Graph } from "./graph.ts";
+import { READS } from "./reads.ts";
 import { inPackages, referredTo, type Tree } from "./tree.ts";
-
-/**
- * The members of stores and ports that only read. Every other one counts as a change, so a new
- * member does until it is listed here.
- */
-const READS = new Set([
-  ...["get", "list", "all", "read", "review", "rated", "opened", "runs", "waiting", "signedIn"],
-  ...["spend", "conversation", "getRange", "refreshedAt", "hasConversation"],
-  ...["getPreference", "findRecords", "getRecord"],
-  ...["active", "history", "logs", "latest", "peek", "jobs", "assets", "locations"],
-  ...["finishedTrimApplies", "latestTrim", "trimRevisions"],
-  // Lets go of the process's own connection.
-  ...["close", "settled"],
-]);
 
 /** node:fs functions that change a file. */
 const FILE_WRITES = new Set([
@@ -32,6 +19,8 @@ const DOORS: ReadonlyMap<string, string> = new Map([
   ["runCommand", "runs a command, with its checks and usage record"],
   ["downloadDataset", "runs export.dataset, with its checks and usage record"],
   ["contextFor", "makes a command's context, and only opens the stores in it"],
+  ["openMcpServers", "opens the MCP servers, whose own members count"],
+  ["aiKeysOf", "opens the AI keys, whose own members count"],
   // The words of an approval read a draft from the same table of kinds its commands write with.
   ["DRAFT_KINDS", "names the kinds of draft"],
   ["draftPublishApproval", "says what publishing a draft would do"],
@@ -55,14 +44,14 @@ function interfaceType(tree: Tree, file: string, name: string): ts.Type {
   return tree.checker.getTypeAtLocation(found);
 }
 
-/** The members of the type and of what its properties hold that a call can change something with. */
-function changingMembers(tree: Tree): ReadonlyMap<ts.Declaration, string> {
+/** Every member of a store or port that can be called, by its owner's name and its own. */
+function callableMembers(tree: Tree): ReadonlyMap<ts.Declaration, string> {
   const { checker } = tree;
   const members = new Map<ts.Declaration, string>();
   const keep = (member: ts.Symbol, declaration: ts.Declaration, owner: string): void => {
-    if (!READS.has(member.name)) {
-      members.set(declaration, `${owner}.${member.name}`);
-    }
+    const { parent } = declaration;
+    const declaredBy = ts.isInterfaceDeclaration(parent) ? parent.name.text : owner;
+    members.set(declaration, `${declaredBy}.${member.name}`);
   };
   const visit = (type: ts.Type, owner: string, depth: number): void => {
     for (const member of checker.getPropertiesOfType(type)) {
@@ -84,6 +73,19 @@ function changingMembers(tree: Tree): ReadonlyMap<ts.Declaration, string> {
     visit(interfaceType(tree, file, name), name, name === "Command" ? 2 : 0);
   }
   return members;
+}
+
+/** Members listed as only reading that no store or port has any more. */
+export function readProblems(tree: Tree): Problems {
+  const names = new Set(callableMembers(tree).values());
+  return new Map(
+    [...READS]
+      .filter((name) => !names.has(name))
+      .map((name) => [
+        name,
+        `scripts/checks/cli/reads.ts lists ${name}, which no store or port has. Remove it.`,
+      ]),
+  );
 }
 
 /** The file change a name stands for, when it is imported from node:fs. */
@@ -183,7 +185,7 @@ function pathTo(
 
 /** Every change the web server, the agent, and the MCP server make outside a command. */
 export function changeProblems(tree: Tree): Problems {
-  const members = changingMembers(tree);
+  const members = new Map([...callableMembers(tree)].filter(([, name]) => !READS.has(name)));
   const graph = graphOf(tree);
   const under = changeUnder(tree, graph, members);
   const problems = new Map<string, string>();

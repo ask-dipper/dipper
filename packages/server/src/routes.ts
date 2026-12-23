@@ -30,6 +30,7 @@ export const ROUTES: Readonly<Partial<Record<`${Method} /${string}`, Route>>> = 
   "ALL /mcp{/*rest}": { runs: "any" },
   "POST /api/downloads/dataset": { runs: ["export.dataset"] },
   "GET /api/custom-apps/:id/frame": { runs: ["app.custom.bundle"] },
+  "GET /api/app-components/:app/:component/frame": { runs: ["app.component.bundle"] },
   "GET /api/session": { runs: ["whoami"] },
 
   "GET /api/chat": { runs: ["conversation.options"] },
@@ -61,6 +62,12 @@ export const ROUTES: Readonly<Partial<Record<`${Method} /${string}`, Route>>> = 
   "ALL /api/auth/{*rest}": { why: SIGN_IN },
   "POST /api/auth/sign-out": { why: SIGN_IN },
   "GET /.well-known/{*rest}": { why: "Tells an AI client where to sign in, before it has." },
+  "GET /connect/mcp-client.json": {
+    why: "Describes Dipper to an MCP server's provider, which reads it by this address.",
+  },
+  "GET /api/mcp/icons/:id": {
+    why: "Sends the picture beside an MCP server's name. mcp.list says the rest.",
+  },
   "GET /healthz": { why: "Tells an uptime check that the server is up." },
   "GET /mcp/healthz": { why: "Tells an uptime check that the server is up." },
   "GET /version": { why: "Tells anyone the release the server runs, as dipper --version does." },

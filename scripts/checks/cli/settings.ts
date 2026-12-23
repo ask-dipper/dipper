@@ -4,19 +4,9 @@
 import { contextFor, fixtureRepo, readConfig, runCommand } from "@dipper/core";
 import ts from "typescript";
 import type { Problems } from "./exceptions.ts";
-import { inPackages, referredTo, walk, type Tree } from "./tree.ts";
+import { inPackages, valueOf, walk, type Tree } from "./tree.ts";
 
 const FILES = new Set(["dipper.config.yaml", "client.yaml"]);
-
-/** What a constant holds, or the expression itself. */
-function valueOf(tree: Tree, node: ts.Expression): ts.Expression {
-  const declaration = ts.isIdentifier(node) ? referredTo(tree, node) : undefined;
-  return declaration !== undefined &&
-    ts.isVariableDeclaration(declaration) &&
-    declaration.initializer !== undefined
-    ? valueOf(tree, declaration.initializer)
-    : node;
-}
 
 /** The function a call names and its first argument, such as Type.Object and its properties. */
 function calling(node: ts.Expression): [string, ts.Expression] | undefined {

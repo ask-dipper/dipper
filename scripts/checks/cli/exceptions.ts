@@ -6,7 +6,7 @@
 export type Problems = ReadonlyMap<string, string>;
 
 /** The rules, in the order the check reports them. */
-export const RULES = [
+const RULES = [
   "commands",
   "routes",
   "browser",
@@ -15,7 +15,7 @@ export const RULES = [
   "settings",
   "refusals",
 ] as const;
-export type Rule = (typeof RULES)[number];
+type Rule = (typeof RULES)[number];
 
 export type Found = Readonly<Record<Rule, Problems>>;
 

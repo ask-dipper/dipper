@@ -8,7 +8,7 @@ import { resolve } from "node:path";
 import { commands, commandsOn } from "@dipper/core";
 import { ROUTES } from "@dipper/server/routes";
 import { browserProblems } from "./cli/browser.ts";
-import { changeProblems } from "./cli/changes.ts";
+import { changeProblems, readProblems } from "./cli/changes.ts";
 import { drawingProblems } from "./cli/drawing.ts";
 import {
   compareExceptions,
@@ -25,18 +25,18 @@ import { report, ROOT } from "./files.ts";
 
 const FILE = resolve(ROOT, "cli-exceptions.json");
 
-/** The CLI in the client's own folder, which may write. */
-const CLI = { name: "cli", via: "process", scope: "write" } as const;
+/** The ways the CLI reaches a workspace when it may write: in process, on the server's machine, signed in. */
+const WAYS = ["process", "operator", "signin"] as const;
 
-/** Commands the CLI doesn't offer. */
+/** Commands the CLI doesn't offer in every one of these ways. */
 export function commandProblems(
   all: readonly { readonly name: string }[],
-  offered: readonly { readonly name: string }[],
+  ways: readonly (readonly { readonly name: string }[])[],
 ): Problems {
-  const names = new Set(offered.map(({ name }) => name));
+  const offered = ways.map((each) => new Set(each.map(({ name }) => name)));
   return new Map(
     all
-      .filter(({ name }) => !names.has(name))
+      .filter(({ name }) => !offered.every((names) => names.has(name)))
       .map(({ name }) => [name, `The CLI doesn't offer ${name}. Every command runs from the CLI.`]),
   );
 }
@@ -49,10 +49,13 @@ async function findProblems(): Promise<Found> {
   const pages = treeOf(new Map(sources.filter(page)));
   const names = new Set(commands.map(({ name }) => name));
   return {
-    commands: commandProblems(commands, commandsOn(CLI)),
+    commands: commandProblems(
+      commands,
+      WAYS.map((via) => commandsOn({ name: "cli", via, scope: "write" })),
+    ),
     routes: routeProblems(mountedRoutes(tree), ROUTES, names),
     browser: browserProblems(pages, Object.keys(ROUTES)),
-    changes: changeProblems(tree),
+    changes: new Map([...changeProblems(tree), ...readProblems(tree)]),
     drawing: drawingProblems(tree),
     settings: settingProblems(settingsRead(tree), await settingsServed()),
     refusals: refusalProblems(tree),

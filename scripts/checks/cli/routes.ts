@@ -3,16 +3,17 @@
 import ts from "typescript";
 import type { Route } from "@dipper/server/routes";
 import type { Problems } from "./exceptions.ts";
-import { inPackages, walk, type Tree } from "./tree.ts";
+import { inPackages, valueOf, walk, type Tree } from "./tree.ts";
 
 const METHODS = new Set(["get", "head", "post", "put", "patch", "delete", "options", "all", "use"]);
 /** What the code calls an Express app or router. Tests of the running server cover any other. */
 const ROUTER = /^(?:app|router)$/;
 
-/** The paths an argument names: a string, a pattern, or an array of them. */
-function pathsOf(argument: ts.Expression): string[] {
+/** The paths an argument names: a string, a pattern, a constant that holds one, or a list. */
+function pathsOf(tree: Tree, given: ts.Expression): string[] {
+  const argument = valueOf(tree, given);
   if (ts.isArrayLiteralExpression(argument)) {
-    return argument.elements.flatMap(pathsOf);
+    return argument.elements.flatMap((each) => pathsOf(tree, each));
   }
   if (ts.isStringLiteralLike(argument)) {
     return argument.text.startsWith("/") ? [argument.text] : [];
@@ -29,14 +30,14 @@ interface Mounted {
   readonly file: string;
 }
 
-/** Whether a router is given a path this check can't read, such as a constant. */
+/** Whether a router is given a path this check can't read, such as a joined one. */
 const unreadable = (receiver: ts.Expression, method: string, path: ts.Expression): boolean =>
   ts.isIdentifier(receiver) &&
   ROUTER.test(receiver.text) &&
   method !== "use" &&
   !ts.isStringLiteralLike(path);
 
-function mountsAt(node: ts.Node, file: string): Mounted[] {
+function mountsAt(tree: Tree, node: ts.Node, file: string): Mounted[] {
   if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) {
     return [];
   }
@@ -46,7 +47,7 @@ function mountsAt(node: ts.Node, file: string): Mounted[] {
     return [];
   }
   const method = name.text.toUpperCase();
-  const paths = pathsOf(first);
+  const paths = pathsOf(tree, first);
   if (paths.length === 0 && unreadable(expression, name.text, first)) {
     return [{ at: `${method} ${first.getText()}`, file }];
   }
@@ -59,7 +60,7 @@ export function mountedRoutes(tree: Tree): Mounted[] {
   for (const [file, source] of tree.files) {
     if (inPackages(file, ["server", "agent", "mcp-server"])) {
       walk(source, (node) => {
-        mounted.push(...mountsAt(node, file));
+        mounted.push(...mountsAt(tree, node, file));
       });
     }
   }

@@ -10,14 +10,15 @@ const BY_HAND =
 /** Sending someone to the web app. */
 const WEB_ONLY =
   /\b(?:(?:sign(?:ed)? in to|needs?|use|go to) Dipper['’]s web app|open (?:the|it|this) [\w ]*in Dipper['’]s web (?:app|server))\b/i;
-const NEVER = /\bnever\b/i;
+/** Ruling a way out, or giving the CLI as another. */
+const FINE = /\bnever\b|\bCLI\b/i;
 
 /** The sentences in a text that send someone away from the command line. */
 export function sendsAway(text: string): string[] {
   return text
     .split(/(?<=[.:]) /)
     .filter(
-      (sentence) => !NEVER.test(sentence) && (BY_HAND.test(sentence) || WEB_ONLY.test(sentence)),
+      (sentence) => !FINE.test(sentence) && (BY_HAND.test(sentence) || WEB_ONLY.test(sentence)),
     );
 }
 

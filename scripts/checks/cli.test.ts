@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { answers, browserProblems } from "./cli/browser.ts";
-import { changeProblems } from "./cli/changes.ts";
+import { changeProblems, readProblems } from "./cli/changes.ts";
 import { drawingProblems } from "./cli/drawing.ts";
 import {
   compareExceptions,
@@ -62,23 +62,24 @@ const smallTree = (changes: Readonly<Record<string, string>> = {}): Tree =>
 
 const names = (problems: ReadonlyMap<string, string>): string[] => [...problems.keys()];
 
-test("A command the CLI doesn't offer is a problem.", () => {
+test("A command the CLI doesn't offer in every way it connects is a problem.", () => {
   const all = [{ name: "pin.add" }, { name: "token.create" }];
-  expect(names(commandProblems(all, all))).toEqual([]);
-  expect(names(commandProblems(all, [{ name: "pin.add" }]))).toEqual(["token.create"]);
+  expect(names(commandProblems(all, [all, all]))).toEqual([]);
+  expect(names(commandProblems(all, [all, [{ name: "pin.add" }]]))).toEqual(["token.create"]);
 });
 
 test("Every address the server mounts is listed with commands there are, and none is left over.", () => {
   const mounted = mountedRoutes(
     smallTree({
       "packages/server/src/server.ts": `
-        const HIDDEN = "/hidden";
+        const KNOWN = "/known";
         router.get("/api/pins", list);
         router.post(["/api/pins", "/api/pin"], add);
         app.use("/docs", pages);
         app.use(limits);
         app.get(/^\\/assets\\/x$/u, pages);
-        router.put(HIDDEN, add);
+        router.get(KNOWN, list);
+        router.put(base + "/hidden", add);
         fields.get("title");`,
     }),
   );
@@ -89,7 +90,8 @@ test("Every address the server mounts is listed with commands there are, and non
     "POST /api/pin",
     "USE /docs",
     String.raw`GET /^\/assets\/x$/u`,
-    "PUT HIDDEN",
+    "GET /known",
+    'PUT base + "/hidden"',
   ]);
 
   const table = Object.fromEntries(at.map((each) => [each, { runs: "any" } as const]));
@@ -207,6 +209,12 @@ test("The server, the agent, and the MCP server change nothing outside a command
   );
 });
 
+test("A member listed as only reading is one a store or a port has.", () => {
+  const stale = names(readProblems(smallTree()));
+  expect(stale).toContain("AlertStore.list");
+  expect(stale).not.toContain("PinStore.list");
+});
+
 test("What core and contracts give the browser is used behind a command too.", () => {
   const server = {
     "packages/server/src/main.ts": `import { total } from "@dipper/core"; total([1]);`,
@@ -254,6 +262,7 @@ test("Core's words name a command, never a file to edit or the web app to open."
     "The load runs by hand.",
     "Never tell anyone to edit client.yaml by hand.",
     "This needs Dipper's running web server.",
+    "Sign in to Dipper's web app and enter the key, or set it from the CLI.",
   ];
   expect(away.flatMap(sendsAway)).toEqual(away);
   expect(fine.flatMap(sendsAway)).toEqual([]);
