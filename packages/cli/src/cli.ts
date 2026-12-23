@@ -27,6 +27,7 @@ import {
   type OpenStores,
 } from "@dipper/core";
 import { parse, REVIEW, wantsJson, type Arguments } from "./arguments.ts";
+import { keyInput, keyInArgument, type Prompter } from "./key-input.ts";
 import { writeExportFile } from "./export-out.ts";
 import { help, USAGE } from "./help.ts";
 import { allSucceeded, pauseFor, waitOnRuns } from "./wait.ts";
@@ -40,6 +41,8 @@ export interface Io {
   /** How --wait waits between reads of a run. Left out, it waits that long. */
   readonly pause?: (ms: number) => Promise<void>;
   /** Where `dipper mcp` reads and writes JSON-RPC: the process's stdin and stdout. */
+  /** Asks the person at a terminal. Unset without one, as when an agent or a script runs the CLI. */
+  readonly prompt?: Prompter | undefined;
   readonly streams?: { readonly input: Readable; readonly output: Writable };
 }
 
@@ -71,7 +74,7 @@ async function showHelp(
 
 function parseInput(
   text: string | undefined,
-  json: boolean,
+  quote: boolean,
 ): { ok: true; input: unknown } | ReturnType<typeof failure> {
   if (text === undefined) {
     return { ok: true, input: {} };
@@ -83,7 +86,7 @@ function parseInput(
     if (error instanceof SyntaxError) {
       return failure(
         "invalid_input",
-        json ? "The input isn't valid JSON." : `The input isn't valid JSON: ${error.message}`,
+        quote ? `The input isn't valid JSON: ${error.message}` : "The input isn't valid JSON.",
       );
     }
     throw error;
@@ -181,8 +184,29 @@ async function waitAndOutput(
   }
 }
 
+/** Runs the command, first asking the person for a source's key when the input leaves it out. */
+async function runAsking(
+  name: string,
+  input: unknown,
+  context: Context,
+  io: Output,
+): Promise<Envelope> {
+  if (name !== "source.key.set") {
+    return runCommand(name, input, context);
+  }
+  const ready = await keyInput(input, {
+    run: async (command, commandInput) => runCommand(command, commandInput, context),
+    prompt: io.prompt,
+    say: io.err,
+  });
+  return ready.ok ? runCommand(name, ready.input, context) : ready;
+}
+
+/** Whether a parse error may quote the input. Never where the input could hold a key. */
+const mayQuote = (name: string, io: Output): boolean => !io.json && name !== "source.key.set";
+
 async function run({ email, name, text, wait, out }: Call, io: Output): Promise<number> {
-  const parsed = parseInput(text, io.json);
+  const parsed = parseInput(text, mayQuote(name, io));
   if (!parsed.ok) {
     return outputEnvelope(io, parsed);
   }
@@ -204,7 +228,7 @@ async function run({ email, name, text, wait, out }: Call, io: Output): Promise<
     );
   }
   try {
-    const envelope = await runCommand(name, parsed.input, context);
+    const envelope = await runAsking(name, parsed.input, context, io);
     if (!envelope.ok) {
       return outputEnvelope(io, envelope);
     }
@@ -416,6 +440,13 @@ async function runWorkspace({ values, positionals }: Arguments, io: Output): Pro
   const flagError = checkWorkspaceFlags(name, values, io);
   if (flagError !== undefined) {
     return flagError;
+  }
+  if (keyInArgument(name, text)) {
+    return reportFailure(
+      io,
+      "invalid_input",
+      "A key in the command itself stays in your shell's history. Leave values out to be asked for each one, or pass the whole input with --input-file.",
+    );
   }
   const call = { email: values.as, name, text, wait: values.wait === true, out: values.out };
   const file = values["input-file"];

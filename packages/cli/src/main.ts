@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Runs the dipper command (cli.ts) on this process's arguments, printing to its terminal.
 import type { Io } from "./cli.ts";
+import { terminalPrompt } from "./prompt.ts";
 
 export const terminal: Io = {
   out: (text) => {
@@ -9,6 +10,7 @@ export const terminal: Io = {
   err: (text) => {
     console.error(text);
   },
+  prompt: process.stdin.isTTY && process.stderr.isTTY ? terminalPrompt : undefined,
   streams: { input: process.stdin, output: process.stdout },
 };
 

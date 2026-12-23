@@ -12,6 +12,8 @@ envelope as JSON. The repo's [AGENTS.md](../../AGENTS.md) rules apply here too.
   machine ([concept/external-mcp.md](../../concept/external-mcp.md#local-mcp)). `--silent` keeps
   pnpm's own line off stdout, which carries only MCP messages. `--profile analyst` and
   `--read-only` narrow it. The server itself is in `packages/mcp-server`.
+- `src/key-input.ts` asks for a source's key when `source.key.set` runs without `values`, through
+  the `Prompter` that `src/prompt.ts` makes for a terminal. A key never comes from the arguments.
 - A new command needs nothing here: add it to the registry in `packages/core`. Only the few
   operator commands that are not registry commands (`validate`, `feedback-review`) live in this
   package.
