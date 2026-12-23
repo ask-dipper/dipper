@@ -6,10 +6,8 @@ import type { Dock } from "../chat/dock.tsx";
 import { askPanel } from "../chat/panel-size.ts";
 import { isReduced } from "../motion.ts";
 import {
-  destinationOf,
   offers,
-  type CustomGoTo,
-  type GoRoute,
+  type GoAction,
   type GoTo,
   type Reach as HintReach,
 } from "../navigation/go-keys.ts";
@@ -60,12 +58,8 @@ interface Reach extends HintReach {
   readonly dock: Pick<Dock, "ask" | "startNew" | "page" | "open" | "toggle">;
 }
 
-/** Custom actions that do more than navigate to a fixed path. */
-function customActions(
-  reach: Reach,
-  back: () => string | undefined,
-): Record<CustomGoTo, () => void> {
-  const { dock } = reach;
+/** What each key that does more than go to a page runs. */
+function actions({ dock }: Reach, back: () => string | undefined): Record<GoAction, () => void> {
   const openChat = (): void => {
     dock.ask?.("");
   };
@@ -105,19 +99,13 @@ function customActions(
   };
 }
 
-function runGo(to: GoTo, reach: Reach, back: () => string | undefined): void {
-  const dest = destinationOf(to);
-  if (!("route" in dest)) {
-    customActions(reach, back)[dest.id]();
-    return;
+function runGo(go: GoTo, reach: Reach, back: () => string | undefined): void {
+  if ("run" in go) {
+    actions(reach, back)[go.run]();
+  } else if (offers(go, reach)) {
+    const { to, replace = false } = go;
+    navigate(to, { replace: typeof replace === "string" ? reach[replace] : replace });
   }
-  if (!offers(to, reach)) {
-    return;
-  }
-  const route: GoRoute = dest.route;
-  const replace =
-    route.replace === true ? true : route.replace === undefined ? undefined : reach[route.replace];
-  navigate(route.path, replace === undefined ? undefined : { replace });
 }
 
 /**
