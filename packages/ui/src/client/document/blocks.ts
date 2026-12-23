@@ -1,6 +1,11 @@
 // Pure helpers for document apps: block IDs, section grouping for outlines and Present mode,
 // numbered list ordinals, natural component heights, and block duplication.
-import type { Component, DocumentBlock, DocumentHeadingLevel } from "@dipper/core/browser";
+import {
+  nextBlockId,
+  type Component,
+  type DocumentBlock,
+  type DocumentHeadingLevel,
+} from "@dipper/core/browser";
 
 /** A logical section of a document: an optional heading and the blocks beneath it. */
 export interface DocumentSection {
@@ -86,16 +91,6 @@ export function blocksToMarkdown(blocks: readonly DocumentBlock[]): string {
     out += blockToMarkdown(block, blocks, i);
   }
   return out;
-}
-
-/** Generates a unique Name-compliant block id (`b1`, `b2`, ...) unused by existing blocks. */
-export function nextBlockId(blocks: readonly DocumentBlock[]): string {
-  const used = new Set(blocks.map((block) => block.id));
-  let n = blocks.length + 1;
-  while (used.has(`b${String(n)}`)) {
-    n += 1;
-  }
-  return `b${String(n)}`;
 }
 
 /** Generates a unique Name-compliant component id when duplicating a component block. */

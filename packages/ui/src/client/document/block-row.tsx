@@ -1,6 +1,6 @@
 // Renders one document block (text, heading, bullet, numbered, divider, or governed component
 // with optional aside) along with Notebook-mode hover handles, drag-and-drop, and inline menus.
-import type { AppOp, Component, DocumentBlock } from "@dipper/core/browser";
+import type { Component, DocumentBlock } from "@dipper/core/browser";
 import { GripVerticalIcon, PlusIcon } from "lucide-react";
 import { memo, useMemo, type ReactNode } from "react";
 import { ComponentView } from "../components/kinds/component.tsx";
@@ -8,6 +8,7 @@ import { tileDatasets } from "../data/use-datasets.ts";
 import { TilePageProvider, usePage, type Page } from "../page.ts";
 import { AskBar, AskPendingBar, type AskTarget } from "./ask-bar.tsx";
 import { componentHeight } from "./blocks.ts";
+import type { MetricInsert } from "./inline-metrics.ts";
 import { InlineProse } from "./inline-prose.tsx";
 import type { BlockTransform } from "./markdown-shortcuts.ts";
 import { BlockActionsMenu, SlashMenu, type SlashAction } from "./menus.tsx";
@@ -86,12 +87,8 @@ export interface BlockRowProps {
   readonly onUnwrap: (index: number, text: string) => void;
   readonly onCommitText: (blockId: string, value: string) => void;
   readonly onCommitAside: (blockId: string, value: string | null) => void;
-  readonly onCommitMetricText: (blockId: string, value: string, extraOps: readonly AppOp[]) => void;
-  readonly onCommitMetricAside: (
-    blockId: string,
-    value: string,
-    extraOps: readonly AppOp[],
-  ) => void;
+  readonly onCommitMetricText: (blockId: string, value: string, insert: MetricInsert) => void;
+  readonly onCommitMetricAside: (blockId: string, value: string, insert: MetricInsert) => void;
   readonly onEnter: (index: number, left: string, right: string) => void;
   readonly onRemoveEmpty: (index: number) => void;
   readonly onSelectAllBlocks: () => void;
@@ -161,8 +158,8 @@ interface BodyCallbacks {
   readonly onUnwrap: (text: string) => void;
   readonly onCommitText: (value: string) => void;
   readonly onCommitAside: (value: string) => void;
-  readonly onCommitMetricText: (value: string, extraOps: readonly AppOp[]) => void;
-  readonly onCommitMetricAside: (value: string, extraOps: readonly AppOp[]) => void;
+  readonly onCommitMetricText: (value: string, insert: MetricInsert) => void;
+  readonly onCommitMetricAside: (value: string, insert: MetricInsert) => void;
   readonly onEnter: (left: string, right: string) => void;
   readonly onRemoveEmpty: () => void;
   readonly onSelectAllBlocks: () => void;
@@ -480,11 +477,11 @@ function makeBodyCallbacks(props: BlockRowProps): BodyCallbacks {
     onCommitAside: (value) => {
       props.onCommitAside(block.id, value);
     },
-    onCommitMetricText: (value, extraOps) => {
-      props.onCommitMetricText(block.id, value, extraOps);
+    onCommitMetricText: (value, insert) => {
+      props.onCommitMetricText(block.id, value, insert);
     },
-    onCommitMetricAside: (value, extraOps) => {
-      props.onCommitMetricAside(block.id, value, extraOps);
+    onCommitMetricAside: (value, insert) => {
+      props.onCommitMetricAside(block.id, value, insert);
     },
     onEnter: (left, right) => {
       props.onEnter(index, left, right);

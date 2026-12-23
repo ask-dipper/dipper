@@ -1,47 +1,29 @@
-// Plans an independent live copy of a governed component from another app into a document app,
-// bringing along its Cube/derived datasets and inputs while resolving name collisions cleanly.
+// Plans an independent live copy of a governed component from another app, with its Cube and
+// derived datasets and its inputs, giving a new name to anything the target app already uses for
+// something else. The browser draws the copy from the same plan before the server saves it.
 import {
   compareDataset,
   datasetInputs,
   datasetsRead,
   isDerived,
+  mapChart,
   placeholder,
-  placedComponents,
   readsDataset,
   rewriteDerivedSql,
   series,
   sparklineSource,
-  mapChart,
-  type MapComponent,
   type App,
   type AppOp,
   type Component,
-  type DocumentBlock,
-} from "@dipper/core/browser";
-import { nextBlockId } from "./blocks.ts";
+  type MapComponent,
+} from "@dipper/contracts";
+import { placedComponents } from "../tree.ts";
+import { uniqueName } from "./names.ts";
 
 type Dataset = NonNullable<App["datasets"]>[string];
 type CubeDataset = Exclude<Dataset, { readonly source: "derived" }>;
 type DatasetFilter = NonNullable<CubeDataset["filters"]>[number];
 type MemberFilter = Extract<DatasetFilter, { readonly member: string }>;
-
-const KIND_LABELS: Readonly<Record<Component["type"], string>> = {
-  area: "Area chart",
-  bar: "Bar chart",
-  combo: "Combo chart",
-  driver_tree: "Driver tree",
-  dynamic_summary: "Summary",
-  kpi: "KPI",
-  line: "Line chart",
-  markdown: "Note",
-  map: "US map",
-  sankey: "Sankey",
-  scatter: "Scatter plot",
-  section: "Section",
-  stacked_area: "Stacked area",
-  stacked_bar: "Stacked bar",
-  table: "Table",
-};
 
 /** Whether a component from another app is a live data component suitable for copying. */
 export function isCopyableComponent(component: Component): boolean {
@@ -52,26 +34,6 @@ export function isCopyableComponent(component: Component): boolean {
     component.type !== "dynamic_summary" &&
     !placeholder.is(component)
   );
-}
-
-/** Human-readable label for a component's visualization kind. */
-export function componentKindLabel(type: Component["type"]): string {
-  return KIND_LABELS[type];
-}
-
-function uniqueName(base: string, used: Set<string>): string {
-  if (!used.has(base)) {
-    used.add(base);
-    return base;
-  }
-  let n = 2;
-  let candidate = `${base}_${String(n)}`;
-  while (used.has(candidate)) {
-    n += 1;
-    candidate = `${base}_${String(n)}`;
-  }
-  used.add(candidate);
-  return candidate;
 }
 
 function rootDatasetsOf(component: Component): string[] {
@@ -318,24 +280,23 @@ function planDatasets(
   return { ops, renames };
 }
 
+/** What to copy, and the app it goes into. */
 export interface CopyComponentRequest {
   readonly targetApp: App;
-  readonly targetBlocks: readonly DocumentBlock[];
   readonly sourceApp: App;
   readonly component: Component;
-  readonly insertIndex: number;
-  readonly replaceEmpty: boolean;
+  /** The copy's id. Left out, the component's own, with a number added when it is taken. */
+  readonly id?: string | undefined;
 }
 
 export interface CopyComponentPlan {
+  /** The `input.add` and `dataset.add` ops the copy needs first. */
   readonly ops: readonly AppOp[];
-  readonly block: Extract<DocumentBlock, { type: "component" }>;
+  /** The copy, with its new id and dataset names, and no place on a page yet. */
+  readonly component: Component;
 }
 
-/**
- * Builds the ordered list of `input.add`, `dataset.add`, and `document.block.*` ops needed to
- * insert an independent live copy of `component` from `sourceApp` into `targetApp`.
- */
+/** Plans the copy of `component` from `sourceApp` into `targetApp`, without placing it. */
 export function planComponentCopy(req: CopyComponentRequest): CopyComponentPlan {
   const sourceDatasets = req.sourceApp.datasets ?? {};
   const orderedDatasets = collectDatasets(sourceDatasets, req.component);
@@ -354,26 +315,10 @@ export function planComponentCopy(req: CopyComponentRequest): CopyComponentPlan 
     orderedDatasets,
     inputs.renames,
   );
-  const usedComponentIds = new Set(
-    placedComponents(req.targetApp).map(({ component }) => component.id),
-  );
-  const copiedComponent = renameComponentDatasets(
-    req.component,
-    uniqueName(req.component.id, usedComponentIds),
-    datasets.renames,
-  );
-  const block: Extract<DocumentBlock, { type: "component" }> = {
-    id: nextBlockId(req.targetBlocks),
-    type: "component",
-    component: copiedComponent,
+  const used = new Set(placedComponents(req.targetApp).map(({ component }) => component.id));
+  const id = req.id ?? uniqueName(req.component.id, used);
+  return {
+    ops: [...inputs.ops, ...datasets.ops],
+    component: renameComponentDatasets(req.component, id, datasets.renames),
   };
-  const existing = req.replaceEmpty ? req.targetBlocks[req.insertIndex] : undefined;
-  const blockOps: AppOp[] =
-    existing !== undefined
-      ? [
-          { op: "document.block.remove", id: existing.id },
-          { op: "document.block.add", position: req.insertIndex, block },
-        ]
-      : [{ op: "document.block.add", position: req.insertIndex + 1, block }];
-  return { ops: [...inputs.ops, ...datasets.ops, ...blockOps], block };
 }

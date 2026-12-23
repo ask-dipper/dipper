@@ -1,6 +1,12 @@
 // Inline writing surface for document text, headings, lists, and component commentary. The browser
 // owns the caret while typing; bold, italic, code, and live metric chips serialize back cleanly.
-import type { AppOp, DatasetResult, DocumentHeadingLevel, Metric } from "@dipper/core/browser";
+import {
+  METRIC_SLOT,
+  planInlineMetric,
+  type DatasetResult,
+  type DocumentHeadingLevel,
+  type Metric,
+} from "@dipper/core/browser";
 import { BoldIcon, CodeIcon, ItalicIcon } from "lucide-react";
 import {
   useEffect,
@@ -16,9 +22,9 @@ import { historyShortcut } from "./block-history.ts";
 import { isAllSelectedInBlock, moveVerticalBlock, selectAllInBlock } from "./block-nav.ts";
 import {
   parseMetricToken,
-  planInlineMetric,
   resolveInlineMetric,
   type InlineMetricRef,
+  type MetricInsert,
   type ResolvedInlineMetric,
 } from "./inline-metrics.ts";
 import { renderInlineProse } from "./inline-prose.tsx";
@@ -502,7 +508,7 @@ export interface WritingProps {
   readonly placeholder?: string | undefined;
   readonly label?: string;
   readonly onCommit: (value: string) => void;
-  readonly onCommitMetric?: ((value: string, ops: readonly AppOp[]) => void) | undefined;
+  readonly onCommitMetric?: ((value: string, insert: MetricInsert) => void) | undefined;
   readonly onSlash?: () => void;
   readonly onEnter?: (left: string, right: string) => void;
   readonly onRemoveEmpty?: () => void;
@@ -766,7 +772,7 @@ function commitPickedMetric(
   metric: Metric,
   page: Pick<ReturnType<typeof usePage>, "app" | "datasets">,
   save: ReturnType<typeof useDebouncedCommit>,
-  onCommitMetric: (value: string, ops: readonly AppOp[]) => void,
+  onCommitMetric: (value: string, insert: MetricInsert) => void,
 ): void {
   const plan = planInlineMetric(page.app, metric);
   const ref = parseMetricToken(plan.token);
@@ -776,7 +782,11 @@ function commitPickedMetric(
       : resolveInlineMetric(ref, page.datasets);
   const nextText = replaceOrInsertMetricChip(root, anchor, plan.token, resolved);
   save.markSaved(nextText);
-  onCommitMetric(nextText, plan.ops);
+  onCommitMetric(nextText, {
+    metric: metric.name,
+    text: nextText.replaceAll(plan.token, METRIC_SLOT),
+    addsData: plan.ops.length > 0,
+  });
 }
 
 interface WritingMetricOverlayProps {

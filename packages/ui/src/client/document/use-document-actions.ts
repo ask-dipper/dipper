@@ -1,6 +1,13 @@
 // Optimistic block mutations and edit op dispatch for DocumentView.
 import type { DocumentFocus } from "@dipper/agent/browser";
-import type { App, AppOp, DocumentBlock } from "@dipper/core/browser";
+import {
+  nextBlockId,
+  planComponentCopy,
+  type App,
+  type AppEditOp,
+  type AppOp,
+  type DocumentBlock,
+} from "@dipper/core/browser";
 import {
   useCallback,
   useEffect,
@@ -14,11 +21,11 @@ import type { SendBatch, SendOp } from "../data/app-edit.ts";
 import type { Message } from "../page-chat.ts";
 import type { AskTarget } from "./ask-bar.tsx";
 import { diffBlockOps, focusIdAfterHistory } from "./block-history.ts";
-import { duplicateBlock, isEditableTextBlock, nextBlockId } from "./blocks.ts";
+import { duplicateBlock, isEditableTextBlock } from "./blocks.ts";
 import type { BlockDragState, BlockMenuState } from "./block-row.tsx";
-import { planComponentCopy } from "./copy-component.ts";
 import type { SelectedSourceComponent } from "./from-app-dialog.tsx";
 import type { BlockTransform } from "./markdown-shortcuts.ts";
+import type { MetricInsert } from "./inline-metrics.ts";
 import type { SlashAction } from "./menus.tsx";
 
 const EMPTY_DRAG: BlockDragState = {
@@ -161,7 +168,7 @@ interface ActionContext {
   readonly setDrag: Dispatch<SetStateAction<BlockDragState>>;
   readonly uid: string;
   readonly send: (op: AppOp) => void;
-  readonly sendBatch: (ops: readonly AppOp[]) => void;
+  readonly sendBatch: (ops: readonly AppEditOp[]) => void;
 }
 
 function insertBlock(
@@ -361,8 +368,8 @@ export interface DocumentActions {
   readonly redo: () => boolean;
   readonly commitText: (blockId: string, value: string) => void;
   readonly commitAside: (blockId: string, value: string | null) => void;
-  readonly commitMetricText: (blockId: string, value: string, extraOps: readonly AppOp[]) => void;
-  readonly commitMetricAside: (blockId: string, value: string, extraOps: readonly AppOp[]) => void;
+  readonly commitMetricText: (blockId: string, value: string, insert: MetricInsert) => void;
+  readonly commitMetricAside: (blockId: string, value: string, insert: MetricInsert) => void;
   readonly slashPick: (index: number, action: SlashAction) => void;
   readonly transformAt: (index: number, transform: BlockTransform) => void;
   readonly unwrapAt: (index: number, text: string) => void;
@@ -473,7 +480,7 @@ function commitBlockField(
   blockId: string,
   field: "text" | "aside",
   value: string | null,
-  extraOps: readonly AppOp[] = [],
+  insert?: MetricInsert,
 ): void {
   ctx.recordSnapshot(ctx.blocks);
   ctx.setBlocks((prev) =>
@@ -481,13 +488,15 @@ function commitBlockField(
       ? withUpdatedText(prev, blockId, value)
       : withUpdatedAside(prev, blockId, value),
   );
-  const updateOp: AppOp = { op: "document.block.update", id: blockId, set: { [field]: value } };
-  if (extraOps.length > 0) {
-    rememberFocusAcrossRemount(ctx.app.id, blockId);
-    ctx.sendBatch([...extraOps, updateOp]);
-  } else {
-    ctx.send(updateOp);
+  if (insert === undefined) {
+    ctx.send({ op: "document.block.update", id: blockId, set: { [field]: value } });
+    return;
   }
+  if (insert.addsData) {
+    rememberFocusAcrossRemount(ctx.app.id, blockId);
+  }
+  const { metric, text } = insert;
+  ctx.sendBatch([{ op: "document.metric.insert", block: blockId, metric, text }]);
 }
 
 function makeCommitMutators(
@@ -500,11 +509,11 @@ function makeCommitMutators(
     commitAside: (blockId, value) => {
       commitBlockField(ctx, blockId, "aside", value);
     },
-    commitMetricText: (blockId, value, extraOps) => {
-      commitBlockField(ctx, blockId, "text", value, extraOps);
+    commitMetricText: (blockId, value, insert) => {
+      commitBlockField(ctx, blockId, "text", value, insert);
     },
-    commitMetricAside: (blockId, value, extraOps) => {
-      commitBlockField(ctx, blockId, "aside", value, extraOps);
+    commitMetricAside: (blockId, value, insert) => {
+      commitBlockField(ctx, blockId, "aside", value, insert);
     },
   };
 }
@@ -548,7 +557,7 @@ function useSenders(
   editBatch: SendBatch | undefined,
   setInFlight: Dispatch<SetStateAction<number>>,
   onRefused: () => void,
-): { readonly send: (op: AppOp) => void; readonly sendBatch: (ops: readonly AppOp[]) => void } {
+): { readonly send: (op: AppOp) => void; readonly sendBatch: (ops: readonly AppEditOp[]) => void } {
   const send = useCallback(
     (op: AppOp): void => {
       if (edit === undefined) {
@@ -562,7 +571,7 @@ function useSenders(
     [edit, setInFlight],
   );
   const sendBatch = useCallback(
-    (ops: readonly AppOp[]): void => {
+    (ops: readonly AppEditOp[]): void => {
       if (ops.length === 0 || (editBatch === undefined && edit === undefined)) {
         return;
       }
@@ -603,25 +612,31 @@ function applyImport(
     return;
   }
   ctx.recordSnapshot(ctx.blocks);
-  const plan = planComponentCopy({
+  // The server plans the same copy from the op. This one only shows until its answer arrives.
+  const { component } = planComponentCopy({
     targetApp: ctx.app,
-    targetBlocks: ctx.blocks,
     sourceApp: picked.sourceApp,
     component: picked.component,
-    insertIndex: target.index,
-    replaceEmpty: target.replaceEmpty,
   });
+  const block: DocumentBlock = { id: nextBlockId(ctx.blocks), type: "component", component };
+  const existing = target.replaceEmpty ? ctx.blocks[target.index] : undefined;
+  const position = existing === undefined ? target.index + 1 : target.index;
   ctx.setImportTarget(undefined);
   ctx.setBlocks((prev) => {
     const next = prev.slice();
-    next.splice(
-      target.replaceEmpty ? target.index : target.index + 1,
-      target.replaceEmpty ? 1 : 0,
-      plan.block,
-    );
+    next.splice(position, existing === undefined ? 0 : 1, block);
     return next;
   });
-  ctx.sendBatch(plan.ops);
+  ctx.sendBatch([
+    ...(existing === undefined ? [] : [{ op: "document.block.remove" as const, id: existing.id }]),
+    {
+      op: "component.copy",
+      from: picked.sourceApp.id,
+      component: picked.component.id,
+      block: block.id,
+      position,
+    },
+  ]);
 }
 
 function pushHistorySnapshot(stacks: HistoryStacks, snapshot: readonly DocumentBlock[]): void {
@@ -642,7 +657,7 @@ function useBlockHistory(
   serverEpoch: number,
   setBlocks: Dispatch<SetStateAction<readonly DocumentBlock[]>>,
   setMenu: Dispatch<SetStateAction<BlockMenuState | undefined>>,
-  sendBatch: (ops: readonly AppOp[]) => void,
+  sendBatch: (ops: readonly AppEditOp[]) => void,
 ) {
   const stacks = useRef<HistoryStacks>({ past: [], future: [] });
   const [epoch, setEpoch] = useState(0);

@@ -6,6 +6,7 @@ import {
   AddedAnswer,
   type AnswerParts,
   type AppOp,
+  type AppEditOp,
   AppSummary,
   AppSettingsResult,
   AuthRedirect,
@@ -664,7 +665,7 @@ export const api = {
   editApp: async (app: string, op: AppOp): Promise<DraftView> =>
     run("app.edit", { app, ops: [op] }, EditedApp),
   /** Applies several ops atomically in one app.edit call. */
-  editAppBatch: async (app: string, ops: readonly AppOp[]): Promise<DraftView> =>
+  editAppBatch: async (app: string, ops: readonly AppEditOp[]): Promise<DraftView> =>
     run("app.edit", { app, ops }, EditedApp),
   /** Publishes the draft at the version the person looked at. A draft that changed since is refused. */
   publishDraft: async (app: string, version: number): Promise<Published> =>

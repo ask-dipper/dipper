@@ -1,5 +1,5 @@
 // Unit tests for copying governed components (plus datasets and inputs) from another app.
-import type { App, Component } from "@dipper/core/browser";
+import type { App, Component } from "@dipper/contracts";
 import { describe, expect, it } from "bun:test";
 import { isCopyableComponent, planComponentCopy } from "./copy-component.ts";
 
@@ -76,11 +76,8 @@ describe("planComponentCopy", () => {
   it("copies transitive datasets and inputs in order, strips grid at and shared scale", () => {
     const plan = planComponentCopy({
       targetApp: BLANK_DOC,
-      targetBlocks: BLANK_DOC.document?.blocks ?? [],
       sourceApp: SOURCE_APP,
       component: firstLayoutComponent(SOURCE_APP),
-      insertIndex: 0,
-      replaceEmpty: true,
     });
 
     expect(plan.ops.map((op) => op.op)).toEqual([
@@ -88,12 +85,10 @@ describe("planComponentCopy", () => {
       "input.add",
       "dataset.add",
       "dataset.add",
-      "document.block.remove",
-      "document.block.add",
     ]);
-    expect(plan.block.component.id).toBe("rev_line");
-    expect("at" in plan.block.component).toBe(false);
-    expect("y_axis" in plan.block.component ? plan.block.component.y_axis : undefined).toEqual({
+    expect(plan.component.id).toBe("rev_line");
+    expect("at" in plan.component).toBe(false);
+    expect("y_axis" in plan.component ? plan.component.y_axis : undefined).toEqual({
       min: 0,
     });
   });
@@ -139,11 +134,8 @@ describe("planComponentCopy", () => {
 
     const plan = planComponentCopy({
       targetApp,
-      targetBlocks: targetApp.document?.blocks ?? [],
       sourceApp: SOURCE_APP,
       component: firstLayoutComponent(SOURCE_APP),
-      insertIndex: 0,
-      replaceEmpty: false,
     });
 
     // Only channel_2 added (dates reused).
@@ -163,10 +155,7 @@ describe("planComponentCopy", () => {
       "SELECT revenue_raw_2.net_revenue AS revenue_raw FROM revenue_raw_2 WHERE $channel_2 != '' AND channel != 'revenue_raw'",
     );
 
-    // Component id renamed to rev_line_2 and inserted after block 0.
-    expect(plan.block.component.id).toBe("rev_line_2");
-    const blockAdd = plan.ops.find((op) => op.op === "document.block.add");
-    expect(blockAdd?.position).toBe(1);
+    expect(plan.component.id).toBe("rev_line_2");
   });
 
   it("rewrites renamed segmentInputs and leaves $range parameters untouched when a dataset is named range", () => {
@@ -224,11 +213,8 @@ describe("planComponentCopy", () => {
     };
     const plan = planComponentCopy({
       targetApp,
-      targetBlocks: targetApp.document?.blocks ?? [],
       sourceApp,
       component: firstLayoutComponent(sourceApp),
-      insertIndex: 0,
-      replaceEmpty: true,
     });
     const dsAdds = plan.ops.filter((op) => op.op === "dataset.add");
     const copiedCube = dsAdds.find((op) => op.name === "range_2");

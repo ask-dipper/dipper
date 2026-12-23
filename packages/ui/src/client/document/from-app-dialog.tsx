@@ -1,6 +1,12 @@
 // Searchable "From another app" browser for Document apps: lists copyable charts, tables, and
 // KPIs from apps the person can open, with a live preview before inserting.
-import { placedComponents, type App, type Component, type LiveApp } from "@dipper/core/browser";
+import {
+  isCopyableComponent,
+  placedComponents,
+  type App,
+  type Component,
+  type LiveApp,
+} from "@dipper/core/browser";
 import {
   AreaChartIcon,
   BarChart3Icon,
@@ -31,7 +37,6 @@ import { EditProvider } from "../data/app-edit.ts";
 import { useDatasets } from "../data/use-datasets.ts";
 import { PageProvider, usePage, type Page } from "../page.ts";
 import { componentHeight } from "./blocks.ts";
-import { componentKindLabel, isCopyableComponent } from "./copy-component.ts";
 
 export interface SelectedSourceComponent {
   readonly sourceApp: App;
@@ -62,6 +67,24 @@ const KIND_ICONS: Readonly<Record<Component["type"], LucideIcon>> = {
   table: Table2Icon,
 };
 
+const KIND_LABELS: Readonly<Record<Component["type"], string>> = {
+  area: "Area chart",
+  bar: "Bar chart",
+  combo: "Combo chart",
+  driver_tree: "Driver tree",
+  dynamic_summary: "Summary",
+  kpi: "KPI",
+  line: "Line chart",
+  markdown: "Note",
+  map: "US map",
+  sankey: "Sankey",
+  scatter: "Scatter plot",
+  section: "Section",
+  stacked_area: "Stacked area",
+  stacked_bar: "Stacked bar",
+  table: "Table",
+};
+
 function labelFor(component: Component): string {
   const own = component.title?.trim();
   if (own !== undefined && own !== "") {
@@ -88,7 +111,7 @@ function entriesFromApp(opened: LiveApp): CatalogEntry[] {
       sourceApp,
       component,
       title: labelFor(component),
-      kindLabel: componentKindLabel(component.type),
+      kindLabel: KIND_LABELS[component.type],
     }));
 }
 

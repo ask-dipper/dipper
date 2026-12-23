@@ -159,7 +159,17 @@ export {
   parseRef,
 } from "@dipper/contracts";
 export { COLORS, ICONS, lookOf, type Color, type Icon, type Look } from "@dipper/contracts";
-export { FilterPicker, FilterChoice, AppOp, MAX_APP_EDIT_OPS } from "@dipper/contracts";
+export {
+  FilterPicker,
+  FilterChoice,
+  AppOp,
+  MAX_APP_EDIT_OPS,
+  METRIC_SLOT,
+  type AppEditOp,
+} from "@dipper/contracts";
+export { isCopyableComponent, planComponentCopy } from "./apps/recipes/copy-component.ts";
+export { planInlineMetric } from "./apps/recipes/insert-metric.ts";
+export { nextBlockId } from "./apps/recipes/names.ts";
 export { unbucketable } from "./apps/sparkline.ts";
 export { standardSections } from "./apps/ops/sections.ts";
 export { placedBy, type Placing } from "./apps/ops/placing.ts";

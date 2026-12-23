@@ -1,7 +1,7 @@
 // Tests for DocumentView inside AppView: Reader, Notebook, Present, slash menu, block actions,
 // and keyboard writing behavior.
 import type { DocumentFocus } from "@dipper/agent/browser";
-import type { App, AppOp, DocumentBlock, LiveApp } from "@dipper/core/browser";
+import type { App, AppEditOp, AppOp, DocumentBlock, LiveApp } from "@dipper/core/browser";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { useLayoutEffect } from "react";
 import { useDocumentActions } from "./use-document-actions.ts";
@@ -55,7 +55,10 @@ const BLANK_DOC: App = {
 function show(
   app: App,
   edit?: (op: AppOp) => Promise<void>,
-  extra?: { readonly api?: AppApi; readonly editBatch?: (ops: readonly AppOp[]) => Promise<void> },
+  extra?: {
+    readonly api?: AppApi;
+    readonly editBatch?: (ops: readonly AppEditOp[]) => Promise<void>;
+  },
 ): void {
   render(
     <AppView
@@ -337,7 +340,7 @@ describe("DocumentView", () => {
 
   it("browses another app and copies a component with its datasets into the document", async () => {
     const edit = vi.fn<(op: AppOp) => Promise<void>>(async () => Promise.resolve());
-    const editBatch = vi.fn<(ops: readonly AppOp[]) => Promise<void>>(async () =>
+    const editBatch = vi.fn<(ops: readonly AppEditOp[]) => Promise<void>>(async () =>
       Promise.resolve(),
     );
     const can = {
@@ -388,9 +391,10 @@ describe("DocumentView", () => {
 
     expect(editBatch).toHaveBeenCalledTimes(1);
     const ops = editBatch.mock.calls[0]?.[0] ?? [];
-    expect(ops.some((op) => op.op === "dataset.add")).toBe(true);
-    expect(ops.some((op) => op.op === "document.block.add")).toBe(true);
-    expect(ops.some((op) => op.op === "document.block.remove")).toBe(true);
+    expect(ops).toMatchObject([
+      { op: "document.block.remove", id: "b1" },
+      { op: "component.copy", from: WEEKLY_SALES.id, block: "b2", position: 0 },
+    ]);
   });
 
   it("opens component hand-edit formatting from the block actions menu", () => {
@@ -469,7 +473,7 @@ describe("DocumentView", () => {
       type: "text",
       text: String(i),
     }));
-    const editBatch = vi.fn<(ops: readonly AppOp[]) => Promise<void>>(async () =>
+    const editBatch = vi.fn<(ops: readonly AppEditOp[]) => Promise<void>>(async () =>
       Promise.resolve(),
     );
     const { result } = renderHook(() =>
@@ -527,7 +531,7 @@ describe("DocumentView", () => {
 
   it("progressively selects the current block then all blocks on Cmd/Ctrl+A", () => {
     const edit = vi.fn<(op: AppOp) => Promise<void>>(async () => Promise.resolve());
-    const editBatch = vi.fn<(ops: readonly AppOp[]) => Promise<void>>(async () =>
+    const editBatch = vi.fn<(ops: readonly AppEditOp[]) => Promise<void>>(async () =>
       Promise.resolve(),
     );
     show(DOC_APP, edit, { editBatch });
@@ -585,7 +589,7 @@ describe("DocumentView", () => {
 
   it("undoes and redoes mid-paragraph typing and block transforms with Cmd+Z and Cmd+Y", () => {
     const edit = vi.fn<(op: AppOp) => Promise<void>>(async () => Promise.resolve());
-    const editBatch = vi.fn<(ops: readonly AppOp[]) => Promise<void>>(async () =>
+    const editBatch = vi.fn<(ops: readonly AppEditOp[]) => Promise<void>>(async () =>
       Promise.resolve(),
     );
     show(BLANK_DOC, edit, { editBatch });
@@ -659,8 +663,8 @@ describe("DocumentView", () => {
 
   it("opens the @ metric picker, inserts a governed metric atomically, and ignores email @", async () => {
     const edit = vi.fn(async () => Promise.resolve());
-    const batches: (readonly AppOp[])[] = [];
-    const editBatch = vi.fn(async (ops: readonly AppOp[]) => {
+    const batches: (readonly AppEditOp[])[] = [];
+    const editBatch = vi.fn(async (ops: readonly AppEditOp[]) => {
       batches.push(ops);
       return Promise.resolve();
     });
@@ -725,28 +729,10 @@ describe("DocumentView", () => {
     expect(batches).toHaveLength(1);
     expect(batches[0]).toEqual([
       {
-        op: "input.add",
-        name: "dates",
-        input: {
-          type: "date_range",
-          label: "Dates",
-          default: { operator: "in_last", count: 1, unit: "month", completed: true },
-        },
-      },
-      {
-        op: "dataset.add",
-        name: "metric_sales_net_revenue",
-        dataset: {
-          measures: ["sales.net_revenue"],
-          timeDimension: { dimension: "sales.happened_at", dateRange: "$dates" },
-        },
-      },
-      {
-        op: "document.block.update",
-        id: "b1",
-        set: {
-          text: "March revenue reached {{metric:metric_sales_net_revenue:sales.net_revenue}}",
-        },
+        op: "document.metric.insert",
+        block: "b1",
+        metric: "sales.net_revenue",
+        text: "March revenue reached {{metric}}",
       },
     ]);
   });
@@ -779,8 +765,8 @@ describe("DocumentView", () => {
 
   it("clicks an existing live metric chip in Notebook mode to swap or remove it", async () => {
     const edit = vi.fn(async () => Promise.resolve());
-    const batches: (readonly AppOp[])[] = [];
-    const editBatch = vi.fn(async (ops: readonly AppOp[]) => {
+    const batches: (readonly AppEditOp[])[] = [];
+    const editBatch = vi.fn(async (ops: readonly AppEditOp[]) => {
       batches.push(ops);
       return Promise.resolve();
     });
@@ -834,9 +820,10 @@ describe("DocumentView", () => {
 
     expect(batches).toHaveLength(1);
     expect(batches[0]).toContainEqual({
-      op: "document.block.update",
-      id: "lead",
-      set: { text: "Revenue reached {{metric:metric_orders_count:orders.count}} last month." },
+      op: "document.metric.insert",
+      block: "lead",
+      metric: "orders.count",
+      text: "Revenue reached {{metric}} last month.",
     });
 
     // Click the updated chip and remove it cleanly.
