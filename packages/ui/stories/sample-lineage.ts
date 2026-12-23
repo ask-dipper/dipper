@@ -80,7 +80,7 @@ export const SAMPLE_LINEAGE: LineageGraph = {
 
     // Staging
     {
-      id: "staging:shopify_orders:stg_shopify_orders__orders",
+      id: "model:stg_shopify_orders__orders",
       name: "stg_shopify_orders__orders",
       title: "stg_shopify_orders__orders",
       layer: "staging",
@@ -91,7 +91,7 @@ export const SAMPLE_LINEAGE: LineageGraph = {
       freshness: { status: "fresh", at: "2026-11-18T14:08:54.000Z" },
     },
     {
-      id: "staging:shopify_orders:stg_shopify_orders__order_lines",
+      id: "model:stg_shopify_orders__order_lines",
       name: "stg_shopify_orders__order_lines",
       title: "stg_shopify_orders__order_lines",
       layer: "staging",
@@ -102,7 +102,7 @@ export const SAMPLE_LINEAGE: LineageGraph = {
       freshness: { status: "fresh", at: "2026-11-18T14:08:54.000Z" },
     },
     {
-      id: "staging:shopify_orders:stg_shopify_orders__refunds",
+      id: "model:stg_shopify_orders__refunds",
       name: "stg_shopify_orders__refunds",
       title: "stg_shopify_orders__refunds",
       layer: "staging",
@@ -113,7 +113,7 @@ export const SAMPLE_LINEAGE: LineageGraph = {
       freshness: { status: "fresh", at: "2026-11-18T14:08:54.000Z" },
     },
     {
-      id: "staging:shopify_costs:stg_shopify_costs__sale_costs",
+      id: "model:stg_shopify_costs__sale_costs",
       name: "stg_shopify_costs__sale_costs",
       title: "stg_shopify_costs__sale_costs",
       layer: "staging",
@@ -291,44 +291,44 @@ export const SAMPLE_LINEAGE: LineageGraph = {
     {
       id: "e1",
       from: "raw:raw/shopify_orders/orders",
-      to: "staging:shopify_orders:stg_shopify_orders__orders",
+      to: "model:stg_shopify_orders__orders",
       origin: "dagster",
     },
     {
       id: "e2",
       from: "raw:raw/shopify_orders/orders",
-      to: "staging:shopify_orders:stg_shopify_orders__order_lines",
+      to: "model:stg_shopify_orders__order_lines",
       origin: "dagster",
     },
     {
       id: "e3",
       from: "raw:raw/shopify_orders/orders",
-      to: "staging:shopify_orders:stg_shopify_orders__refunds",
+      to: "model:stg_shopify_orders__refunds",
       origin: "dagster",
     },
     {
       id: "e4",
       from: "raw:raw/shopify_costs/sale_costs",
-      to: "staging:shopify_costs:stg_shopify_costs__sale_costs",
+      to: "model:stg_shopify_costs__sale_costs",
       origin: "dagster",
     },
 
     // Staging -> Intermediate / Marts
     {
       id: "e5",
-      from: "staging:shopify_orders:stg_shopify_orders__order_lines",
+      from: "model:stg_shopify_orders__order_lines",
       to: "model:int_order_economics",
       origin: "dbt",
     },
     {
       id: "e6",
-      from: "staging:shopify_costs:stg_shopify_costs__sale_costs",
+      from: "model:stg_shopify_costs__sale_costs",
       to: "model:int_order_economics",
       origin: "dbt",
     },
     {
       id: "e7",
-      from: "staging:shopify_orders:stg_shopify_orders__orders",
+      from: "model:stg_shopify_orders__orders",
       to: "model:fct_orders",
       origin: "dbt",
     },
@@ -340,7 +340,7 @@ export const SAMPLE_LINEAGE: LineageGraph = {
     },
     {
       id: "e9",
-      from: "staging:shopify_orders:stg_shopify_orders__orders",
+      from: "model:stg_shopify_orders__orders",
       to: "model:fct_sales",
       origin: "dbt",
     },
@@ -358,7 +358,7 @@ export const SAMPLE_LINEAGE: LineageGraph = {
     },
     {
       id: "e12",
-      from: "staging:shopify_orders:stg_shopify_orders__refunds",
+      from: "model:stg_shopify_orders__refunds",
       to: "model:fct_returns",
       origin: "dbt",
     },

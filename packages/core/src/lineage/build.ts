@@ -6,14 +6,15 @@ import { visibleMeta } from "../cube/request.ts";
 import { freshnessOf, type SourceCoverage } from "../query/coverage.ts";
 import { cubesByMart } from "../model/reads.ts";
 import type { DraftBodies } from "../drafts/stores.ts";
-import { CommandError } from "../errors.ts";
+import { CommandError, type ErrorCode } from "../errors.ts";
 import { DBT_BUILD_JOB } from "../loads/pipelines-jobs.ts";
 import { readClientYaml } from "../loads/current.ts";
-import { readRelations, type Mart } from "../marts/dbt.ts";
+import type { Mart } from "../marts/dbt.ts";
 import { feedsOf, readFeeds, type Feeds } from "../marts/feeds.ts";
 import { readModel, type Located } from "../model/model.ts";
 import { memberDrafts } from "../model/open-drafts.ts";
 import { EMPTY_REACH, readModelReach, type ModelReach } from "../model/view-reach.ts";
+import { optionalMarts } from "../model/warehouse.ts";
 import { clientBlocks } from "../sources/client-yaml.ts";
 import { readStaging, type Staging } from "../sources/library.ts";
 import { buildConsumers } from "./consumers.ts";
@@ -26,9 +27,10 @@ import {
   isRawAsset,
   loadOfAsset,
   readDagsterSnapshot,
+  titleWords,
   type DagsterSnapshot,
 } from "./dagster.ts";
-import { LINEAGE_LAYER_ORDER } from "./graph.ts";
+import { LINEAGE_LAYER_ORDER, rawMatchesTable } from "./graph.ts";
 import type {
   LineageEdge,
   LineageEdgeOrigin,
@@ -56,11 +58,6 @@ interface DraftMarks {
   readonly cubes: ReadonlySet<string>;
 }
 
-function titleWords(raw: string): string {
-  const words = raw.replaceAll("_", " ").trim();
-  return words === "" ? "Source" : words.charAt(0).toUpperCase() + words.slice(1);
-}
-
 async function listKindNames(context: Context, kind: keyof DraftBodies): Promise<string[]> {
   const store = context.draftStores?.[kind];
   if (store === undefined) {
@@ -82,62 +79,15 @@ async function readDraftMarks(context: Context): Promise<DraftMarks> {
   };
 }
 
-async function safeRelations(repoDir: string): Promise<Mart[]> {
-  try {
-    return await readRelations(repoDir);
-  } catch (error) {
-    if (error instanceof CommandError && error.code === "not_found") {
-      return [];
+/** Turns a refusal with one of the codes into the fallback, and passes on every other error. */
+const ifRefused =
+  <T>(fallback: T, ...codes: ErrorCode[]) =>
+  (error: unknown): T => {
+    if (error instanceof CommandError && codes.includes(error.code)) {
+      return fallback;
     }
     throw error;
-  }
-}
-
-async function safeFeeds(repoDir: string): Promise<Map<string, Feeds>> {
-  try {
-    return await readFeeds(repoDir);
-  } catch (error) {
-    if (error instanceof CommandError && error.code === "not_found") {
-      return new Map();
-    }
-    throw error;
-  }
-}
-
-async function safeStaging(context: Context): Promise<Staging | undefined> {
-  if (context.sources === undefined) {
-    return undefined;
-  }
-  try {
-    return await readStaging(context.sources);
-  } catch (error) {
-    if (
-      error instanceof CommandError &&
-      (error.code === "not_set_up" || error.code === "upstream")
-    ) {
-      return undefined;
-    }
-    throw error;
-  }
-}
-
-async function safeModel(repoDir: string): Promise<Located[]> {
-  return readModel(repoDir).catch((error: unknown) => {
-    if (error instanceof CommandError && error.code === "invalid_file") {
-      return [];
-    }
-    throw error;
-  });
-}
-
-async function safeReach(repoDir: string): Promise<ModelReach> {
-  return readModelReach(repoDir).catch((error: unknown) => {
-    if (error instanceof CommandError && error.code === "invalid_file") {
-      return EMPTY_REACH;
-    }
-    throw error;
-  });
-}
+  };
 
 function addEdge(
   edges: Map<string, LineageEdge>,
@@ -222,7 +172,7 @@ function addStagingNodes(
     if (!added && !names.some((name) => referenced.has(name))) {
       continue;
     }
-    const group = titleWords(source);
+    const group = titleWords(source, "Source");
     for (const [name, columns] of Object.entries(tables)) {
       const id = `model:${name}`;
       if (nodes.has(id)) {
@@ -242,27 +192,23 @@ function addStagingNodes(
   }
 }
 
-function buildNonRawNode(
+/** The node of a model only Dagster knows, once something connects it to the rest. */
+function unlistedModel(
   asset: DagsterSnapshot["assets"][number],
   dependedOn: ReadonlySet<string>,
-  health: LineageFreshness | undefined,
 ): LineageNode | undefined {
   const connected =
     asset.dependsOn.length > 0 || dependedOn.has(asset.key) || asset.jobs.includes(DBT_BUILD_JOB);
-  if (!connected) {
-    return undefined;
-  }
   const leaf = assetLeaf(asset.key);
-  return {
-    id: `model:${leaf}`,
-    name: leaf,
-    title: leaf,
-    layer: inferAssetLayer(asset),
-    group: titleWords(asset.group ?? "Models"),
-    ...(asset.description === undefined ? {} : { description: asset.description }),
-    dagster: dagsterMetaOf(asset),
-    ...(health === undefined ? {} : { freshness: health }),
-  };
+  return connected
+    ? {
+        id: `model:${leaf}`,
+        name: leaf,
+        title: leaf,
+        layer: inferAssetLayer(asset),
+        group: titleWords(asset.group ?? "Models", "Source"),
+      }
+    : undefined;
 }
 
 function mergeNonRawAsset(
@@ -271,26 +217,18 @@ function mergeNonRawAsset(
   dependedOn: ReadonlySet<string>,
   context: { readonly dagster: DagsterSnapshot; readonly now: Date },
 ): void {
-  const id = `model:${assetLeaf(asset.key)}`;
-  const existing = nodes.get(id);
-  const load = loadOfAsset(asset, context.dagster.loadsByName);
-  const meta = dagsterMetaOf(asset);
-  const health = healthOfAsset(asset, load, context.now);
-
-  if (existing === undefined) {
-    const created = buildNonRawNode(asset, dependedOn, health);
-    if (created !== undefined) {
-      nodes.set(id, created);
-    }
+  const node = nodes.get(`model:${assetLeaf(asset.key)}`) ?? unlistedModel(asset, dependedOn);
+  if (node === undefined) {
     return;
   }
-
-  const desc = existing.description ?? asset.description;
-  nodes.set(id, {
-    ...existing,
-    ...(desc === undefined ? {} : { description: desc }),
-    dagster: meta,
-    ...(health === undefined ? {} : { freshness: health }),
+  const load = loadOfAsset(asset, context.dagster.loadsByName);
+  const freshness = healthOfAsset(asset, load, context.now);
+  const description = node.description ?? asset.description;
+  nodes.set(node.id, {
+    ...node,
+    ...(description === undefined ? {} : { description }),
+    dagster: dagsterMetaOf(asset),
+    ...(freshness === undefined ? {} : { freshness }),
   });
 }
 
@@ -382,18 +320,22 @@ function addCubeNodes(nodes: Map<string, LineageNode>, input: CubeBuildInput): v
   }
 }
 
-function findRawMatch(nodes: ReadonlyMap<string, LineageNode>, table: string): string | undefined {
-  const sought = table.toLowerCase();
-  for (const node of nodes.values()) {
-    if (
-      node.layer === "raw" &&
-      (node.name.toLowerCase() === sought ||
-        (node.rawTables ?? []).some((each) => each.toLowerCase() === sought))
-    ) {
-      return node.id;
-    }
+/** The node a source() reads: a cleaned table, else a raw one, else a staging node added for it. */
+function sourceNodeId(nodes: Map<string, LineageNode>, sourceRef: string): string {
+  const [schema = "", table = ""] = sourceRef.split(".");
+  const id = `model:${table}`;
+  if (nodes.has(id)) {
+    return id;
   }
-  return undefined;
+  const raw = [...nodes.values()].find(
+    (node) => node.layer === "raw" && rawMatchesTable(node, table),
+  );
+  if (raw !== undefined) {
+    return raw.id;
+  }
+  const group = titleWords(schema, "Source");
+  nodes.set(id, { id, name: table, title: table, layer: "staging", group });
+  return id;
 }
 
 function addDbtEdges(
@@ -411,30 +353,7 @@ function addDbtEdges(
       addEdge(edges, nodes, { from: `model:${upstream}`, to: modelId, origin: "dbt" });
     }
     for (const sourceRef of feed.sources) {
-      const dot = sourceRef.lastIndexOf(".");
-      const schema = dot === -1 ? "source" : sourceRef.slice(0, dot);
-      const table = dot === -1 ? sourceRef : sourceRef.slice(dot + 1);
-      const modelSourceId = `model:${table}`;
-      if (modelSourceId === modelId) {
-        continue;
-      }
-      if (nodes.has(modelSourceId)) {
-        addEdge(edges, nodes, { from: modelSourceId, to: modelId, origin: "dbt" });
-        continue;
-      }
-      const rawId = findRawMatch(nodes, table);
-      if (rawId !== undefined) {
-        addEdge(edges, nodes, { from: rawId, to: modelId, origin: "dbt" });
-        continue;
-      }
-      nodes.set(modelSourceId, {
-        id: modelSourceId,
-        name: table,
-        title: table,
-        layer: "staging",
-        group: titleWords(schema),
-      });
-      addEdge(edges, nodes, { from: modelSourceId, to: modelId, origin: "dbt" });
+      addEdge(edges, nodes, { from: sourceNodeId(nodes, sourceRef), to: modelId, origin: "dbt" });
     }
   }
 }
@@ -514,13 +433,14 @@ function sortNodes(nodes: Iterable<LineageNode>): LineageNode[] {
 export async function buildLineage(context: Context): Promise<LineageGraph> {
   const [relations, feeds, staging, clientYaml, meta, located, reach, freshness, dagster, drafts] =
     await Promise.all([
-      safeRelations(context.repoDir),
-      safeFeeds(context.repoDir),
-      safeStaging(context),
+      optionalMarts(context.repoDir),
+      readFeeds(context.repoDir).catch(ifRefused(new Map<string, Feeds>(), "not_found")),
+      context.sources &&
+        readStaging(context.sources).catch(ifRefused(undefined, "not_set_up", "upstream")),
       readClientYaml(context),
       visibleMeta(context),
-      safeModel(context.repoDir),
-      safeReach(context.repoDir),
+      readModel(context.repoDir).catch(ifRefused<Located[]>([], "invalid_file")),
+      readModelReach(context.repoDir).catch(ifRefused(EMPTY_REACH, "invalid_file")),
       freshnessOf(context).catch(() => []),
       readDagsterSnapshot(context),
       readDraftMarks(context),

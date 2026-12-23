@@ -8,6 +8,7 @@ import {
   mustBeNamed,
   parseCsv,
   readSeedCsv,
+  readTable,
   SEED_FILE_CAP,
   SEED_PREVIEW_ROWS,
   summaryOf,
@@ -58,18 +59,9 @@ function summary(result: unknown, limit: number): Summary | undefined {
 }
 
 export function previewCsv(text: string, limit = SEED_PREVIEW_ROWS): Summary {
-  const preview = summary(scanner(text)?.previewCsv(text, limit), limit);
-  if (preview) {
-    return preview;
-  }
-  const table = parseCsv(text);
-  const header = table[0] ?? [];
-  return {
-    header,
-    columns: header.length,
-    rows: Math.max(0, table.length - 1),
-    firstRows: table.slice(1, limit + 1),
-  };
+  return (
+    summary(scanner(text)?.previewCsv(text, limit), limit) ?? summaryOf(readTable(text), limit)
+  );
 }
 
 export interface PreparedSeed {

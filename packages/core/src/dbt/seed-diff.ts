@@ -3,7 +3,7 @@
 // personal data. A seed changes only by replacing its whole table, so this is all a person reads
 // of the change before publishing it.
 import { compareMatchingCsv, type PreparedSeed } from "./csv-preview.ts";
-import { parseCsv, summaryOf, type Summary, type Table } from "./seed-csv.ts";
+import { readTable, summaryOf, type Summary, type Table } from "./seed-csv.ts";
 import type { SeedColumn } from "./seed.ts";
 import type { DescribedColumn } from "./seed-files.ts";
 
@@ -90,11 +90,6 @@ function rowChanges(before: Table, after: Table, key?: readonly string[]): RowCh
     { keys: project(before, key), rows: rows.before },
     { keys: project(after, key), rows: rows.after },
   );
-}
-
-function readTable(text: string): Table {
-  const [header = [], ...rows] = parseCsv(text);
-  return { header, rows };
 }
 
 /** A comparison needs every record. Drafting and publishing only need the sample. */

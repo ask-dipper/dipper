@@ -1,20 +1,25 @@
 // File resolution, freshness checks, YAML validation, and splicing for file-based dbt model
 // drafts (concept/data-stack.md#changing-dbt-models).
 import { readFile } from "node:fs/promises";
-import { basename, join, sep } from "node:path";
-import { parseDocument, YAMLMap, YAMLSeq } from "yaml";
+import { join } from "node:path";
+import { parseDocument, YAMLMap, YAMLSeq, type Document } from "yaml";
 import { hashOf, mustStillBe } from "../drafts/text-edit.ts";
 import type { Kept } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
-import { martsIn, projectFiles, readMarts } from "../marts/dbt.ts";
-import { layerOf, readLayerFolders } from "../marts/layer.ts";
+import { martsIn, projectFiles, YAML } from "../marts/dbt.ts";
 import type { ModelColumn } from "../marts/results.ts";
 import type { StoredDbtDraft } from "./draft.ts";
 import { isDbtEditDraft, type DbtEditDraft } from "./edit-draft.ts";
-import { draftFiles, withEntry, type DraftFiles } from "./files.ts";
+import {
+  draftFiles,
+  layerFor,
+  modelFilesOf,
+  mustRead,
+  withEntry,
+  type DraftFiles,
+  type Written,
+} from "./files.ts";
 import { FORBIDDEN_CONFIG_KEYS } from "./jinja.ts";
-import { layerSection } from "./layers.ts";
-import { readSql } from "./sql.ts";
 
 /** Published files for a dbt model in the client repo. */
 export interface PublishedModelFiles {
@@ -25,12 +30,8 @@ export interface PublishedModelFiles {
 }
 
 /** The exact editable files and published base hashes for a model or an open draft. */
-export interface EditableModelFiles {
-  readonly sqlFile: string;
-  readonly sql: string;
+export interface EditableModelFiles extends PublishedModelFiles {
   readonly sqlBase?: string;
-  readonly yamlFile?: string;
-  readonly yaml?: string;
   readonly yamlBase?: string;
 }
 
@@ -39,13 +40,10 @@ export async function publishedModelFiles(
   repoDir: string,
   model: string,
 ): Promise<PublishedModelFiles | undefined> {
-  const [marts, { files }] = await Promise.all([readMarts(repoDir), projectFiles(repoDir)]);
-  const sqlFile = files.find((file) => basename(file) === `${model}.sql`);
+  const { sqlFile, yamlFile } = await modelFilesOf(repoDir, model);
   if (sqlFile === undefined) {
     return undefined;
   }
-  const described = marts.find(({ name }) => name === model)?.file ?? "";
-  const yamlFile = /\.ya?ml$/.test(described) ? described : undefined;
   const [sql, yaml] = await Promise.all([
     readFile(join(repoDir, sqlFile), "utf8"),
     yamlFile === undefined ? undefined : readFile(join(repoDir, yamlFile), "utf8"),
@@ -54,20 +52,6 @@ export async function publishedModelFiles(
     sqlFile,
     sql,
     ...(yamlFile === undefined || yaml === undefined ? {} : { yamlFile, yaml }),
-  };
-}
-
-function editDraftEditable(definition: DbtEditDraft): EditableModelFiles {
-  const yaml =
-    definition.yamlFile === undefined || definition.yaml === undefined
-      ? {}
-      : { yamlFile: definition.yamlFile, yaml: definition.yaml };
-  return {
-    sqlFile: definition.sqlFile,
-    sql: definition.sql,
-    ...(definition.sqlBase === undefined ? {} : { sqlBase: definition.sqlBase }),
-    ...yaml,
-    ...(definition.yamlBase === undefined ? {} : { yamlBase: definition.yamlBase }),
   };
 }
 
@@ -80,7 +64,7 @@ function structuredDraftEditable(
   if (sqlEntry === undefined) {
     throw new CommandError("invalid_file", `Draft of ${model} has no SQL file.`);
   }
-  const yamlEntry = files.find(({ file }) => /\.ya?ml$/.test(file));
+  const yamlEntry = files.find(({ file }) => YAML.test(file));
   const pubSql = published?.sqlFile === sqlEntry.file ? published.sql : undefined;
   const pubYaml =
     yamlEntry !== undefined && published?.yamlFile === yamlEntry.file ? published.yaml : undefined;
@@ -104,7 +88,7 @@ export async function editableDraftFiles(
 ): Promise<EditableModelFiles> {
   const { definition } = kept;
   if (isDbtEditDraft(definition)) {
-    return editDraftEditable(definition);
+    return definition;
   }
   const published = await publishedModelFiles(repoDir, definition.model);
   const written =
@@ -124,23 +108,21 @@ export async function mustBeFreshFile(
   await mustStillBe(repoDir, { file, base }, { name: file, readCommand: "dbt.get" });
 }
 
+/** Every entry in a parsed YAML file's list of models. */
+function modelMaps(doc: Document): YAMLMap[] {
+  const models = doc.get("models");
+  return models instanceof YAMLSeq
+    ? models.items.filter((item): item is YAMLMap => item instanceof YAMLMap)
+    : [];
+}
+
 /** Parsed JSON snapshots of every model entry in a YAML file, keyed by model name. */
 function modelEntriesOf(text: string): Map<string, string[]> {
-  const doc = parseDocument(text);
-  const models = doc.get("models");
   const entries = new Map<string, string[]>();
-  if (!(models instanceof YAMLSeq)) {
-    return entries;
-  }
-  for (const item of models.items) {
-    if (!(item instanceof YAMLMap)) {
-      continue;
-    }
+  for (const item of modelMaps(parseDocument(text))) {
     const name: unknown = item.get("name");
     if (typeof name === "string") {
-      const list = entries.get(name) ?? [];
-      list.push(JSON.stringify(item.toJSON()));
-      entries.set(name, list);
+      entries.set(name, [...(entries.get(name) ?? []), JSON.stringify(item.toJSON())]);
     }
   }
   return entries;
@@ -196,12 +178,8 @@ function forbiddenKeysIn(value: unknown): string[] {
  */
 function mustHaveNoForbiddenConfig(file: string, model: string, text: string): void {
   const doc = parseDocument(text, { merge: true });
-  const models = doc.get("models");
-  if (!(models instanceof YAMLSeq)) {
-    return;
-  }
-  const bad = models.items
-    .filter((item): item is YAMLMap => item instanceof YAMLMap && item.get("name") === model)
+  const bad = modelMaps(doc)
+    .filter((item) => item.get("name") === model)
     .flatMap((entry) => forbiddenKeysIn(entry.toJS(doc)));
   if (bad.length > 0) {
     throw new CommandError(
@@ -314,9 +292,6 @@ function spliceModelYaml(file: string, model: string, baseYaml: string, draftYam
   });
 }
 
-/** Files other drafts written alongside this one already hold, by path. */
-type Written = ReadonlyMap<string, string>;
-
 async function checkEditFreshness(repoDir: string, draft: DbtEditDraft): Promise<void> {
   await mustBeFreshFile(repoDir, draft.sqlFile, draft.sqlBase);
   if (draft.yamlFile !== undefined) {
@@ -337,46 +312,29 @@ export async function editDraftFiles(
   written: Written = new Map(),
 ): Promise<DraftFiles> {
   await checkEditFreshness(repoDir, draft);
-  const read = readSql(draft.sql);
-  if ("problems" in read) {
-    throw new CommandError("invalid_input", read.problems.join(" "));
-  }
+  const reads = mustRead(draft.sql);
   const { folders } = await projectFiles(repoDir);
-  const root = folders.find((each) => draft.sqlFile.startsWith(`${each}/`));
-  const inFolder =
-    root === undefined ? basename(draft.sqlFile) : draft.sqlFile.slice(root.length + 1);
-  const path = inFolder.replace(/\.sql$/, "").split("/");
-  const [section, layers] = await Promise.all([
-    layerSection(repoDir, path, written),
-    readLayerFolders(repoDir),
-  ]);
-  const yamlFile =
-    draft.yamlFile !== undefined && draft.yaml !== undefined
-      ? [
+  const { section, ...layer } = await layerFor(
+    repoDir,
+    { folders, sqlFile: draft.sqlFile },
+    written,
+  );
+  const { yamlFile, yaml, model } = draft;
+  const below = yamlFile === undefined ? undefined : written.get(yamlFile);
+  const described =
+    yamlFile === undefined || yaml === undefined
+      ? []
+      : [
           {
-            file: draft.yamlFile,
-            text:
-              written.get(draft.yamlFile) === undefined
-                ? draft.yaml
-                : spliceModelYaml(
-                    draft.yamlFile,
-                    draft.model,
-                    written.get(draft.yamlFile) ?? "",
-                    draft.yaml,
-                  ),
+            file: yamlFile,
+            text: below === undefined ? yaml : spliceModelYaml(yamlFile, model, below, yaml),
           },
-        ]
-      : [];
+        ];
   return {
-    files: [
-      { file: draft.sqlFile, text: draft.sql },
-      ...yamlFile,
-      ...(section === undefined ? [] : [section]),
-    ],
-    reads: read.reads,
+    files: [{ file: draft.sqlFile, text: draft.sql }, ...described, ...section],
+    reads,
     changes: draft.sqlBase !== undefined,
-    mart: layerOf(path.join(sep), layers) === "mart",
-    path,
+    ...layer,
   };
 }
 
