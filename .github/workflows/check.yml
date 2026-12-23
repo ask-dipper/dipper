@@ -202,6 +202,10 @@ jobs:
         with:
           sparse-checkout-cone-mode: false
           sparse-checkout: *without-pipelines
+          # Without a filter of its own, a sparse checkout fetches old files one at a time.
+          filter: blob:limit=1g
+      # Released contracts, which contract.test.ts reads. It fails without them.
+      - run: git fetch --quiet --no-tags --depth=1 origin 'refs/tags/pipelines-v*:refs/tags/pipelines-v*'
       - uses: ./.github/actions/setup-node-pnpm
       - name: Run the affected unit tests
         if: needs.last-pass.outputs.scope == 'related'

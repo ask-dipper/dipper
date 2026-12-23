@@ -1,0 +1,46 @@
+# Checks that Dipper can use Pipelines' contract as both are on main: its parser reads the file, and
+# the file has the jobs and tags Dipper names. No release of either product waits for this. A client
+# runs the contract of the Pipelines version it pins, so main can't break it. When this fails, fix
+# Dipper's reader or the contract before the next Pipelines release.
+# check.yml tests Dipper on released contracts, and pipelines.yml compares this one with the last.
+name: contract
+
+on:
+  push:
+    branches: [main]
+    # contract.test.ts holds this list to the modules the check imports.
+    paths:
+      - pipelines/contract.json
+      - .github/workflows/contract.yml
+      - packages/core/src/test/contract.ts
+      - packages/core/src/dagster/jobs.ts
+      - packages/core/src/dagster/schedules.ts
+      - packages/core/src/dbt/checks.ts
+      - packages/core/src/loads/drop-runner.ts
+      - packages/core/src/loads/pipelines-jobs.ts
+      - packages/core/src/pipes/checks.ts
+      - packages/core/src/pipes/turn-on.ts
+      - packages/core/src/sources/encrypt.ts
+      - packages/core/src/sources/library.ts
+      - packages/core/src/sources/schemas.ts
+      - packages/core/src/sources/sheet-tabs.ts
+  workflow_dispatch:
+
+concurrency:
+  # The whole repo shares group names, so this one says whose it is.
+  group: contract-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node-pnpm
+      - run: node packages/core/src/test/contract.ts pipelines/contract.json

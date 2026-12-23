@@ -100,6 +100,12 @@ Each GitHub release starts with what the upgrade takes: **restart only**, when e
 "Upgrade step: none." and none is breaking, or **needs steps**, with the entries whose steps to do
 first. The changes follow.
 
+The two products meet at Pipelines' `contract.json`. On each push to `main` that changes it or the
+code that reads it, the [contract workflow](../.github/workflows/contract.yml) checks that Dipper
+can use it as it is there. No release waits for that, because a client runs the contract of the
+Pipelines version it pins. Dipper's own unit tests read the contract of every released version from
+its tag.
+
 The release commit lands on `main` after your PR merges. Update your branch from `main` before
 opening the next PR.
 
