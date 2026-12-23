@@ -2,8 +2,6 @@
 // editing, publishing, listing, summarizing, and rewriting shared app drafts. Repo write locking
 // and post-publish self-healing (wasSent/unlessSent) are completely internal to this module.
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { hasRole } from "../../access/access.ts";
@@ -18,7 +16,7 @@ import {
   type Stored,
 } from "../../drafts/store.ts";
 import { CommandError } from "../../errors.ts";
-import { commitOrUndo } from "../../repo/change.ts";
+import { applyRepoChanges } from "../../repo/change.ts";
 import { repoText } from "../../repo/files.ts";
 import { withWriteLock } from "../../repo/lock.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
@@ -436,22 +434,6 @@ export function withEntries(
   };
 }
 
-async function writePublished(
-  context: Context,
-  file: string,
-  text: string,
-  before: string | undefined,
-  message: string,
-  gitRoot: boolean,
-): Promise<void> {
-  const path = join(context.repoDir, file);
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, text);
-  if (gitRoot) {
-    await commitOrUndo(context, file, message, before);
-  }
-}
-
 async function releaseDraft(
   store: AppDraftStore,
   id: string,
@@ -516,7 +498,8 @@ export async function publishAppDraft(
       const sent = { hash: hashOf(text), entries: draft.entries.map((entry) => entry.id) };
       const marked = written(await store.update(id, opened.stored.version, { ...draft, sent }), id);
       if (text !== opened.text) {
-        await writePublished(context, appFile(id), text, opened.text, message, gitRoot);
+        const change = { file: appFile(id), before: opened.text, text };
+        await applyRepoChanges(context, [change], message, gitRoot, false);
       }
       const warning = await releaseDraft(store, id, marked);
       return warning === undefined ? { app, message } : { app, message, warning };
