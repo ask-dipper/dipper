@@ -24,6 +24,9 @@ const NEAR_FLOOR = 0.095;
 /** Longer text is a question, not a name, so its spelling ranks nothing. */
 const MOST_LETTERS = 60;
 
+/** Reading each unknown word against every entry takes time, so a long text has only its first read. */
+const MOST_MISSPELLED = 20;
+
 export interface Finder {
   /** The entries that match: exact ones first, then the most words, then the nearest spelling. */
   readonly find: <T extends Searchable>(catalog: Catalog<T>) => T[];
@@ -45,9 +48,11 @@ export const textsOf = <T extends Searchable>({ entries, nameOf }: Catalog<T>): 
 export function finder(text: string, words: readonly string[], texts: readonly string[]): Finder {
   const keys = catalogKeys();
   const known = new Set(texts.flatMap((each) => keys(each)));
-  const misspelled = words.filter(
-    (word) => word.length >= NEAR_MIN_LENGTH && word.length <= MOST_LETTERS && !known.has(word),
-  );
+  const misspelled = words
+    .filter(
+      (word) => word.length >= NEAR_MIN_LENGTH && word.length <= MOST_LETTERS && !known.has(word),
+    )
+    .slice(0, MOST_MISSPELLED);
   const nearness = ({ title, aliases = [] }: Searchable): number => {
     const scores = misspelled.map((word) => matchScore(title, word, aliases));
     return scores.filter((score) => score >= NEAR_FLOOR).reduce((sum, score) => sum + score, 0);

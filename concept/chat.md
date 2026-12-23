@@ -181,7 +181,7 @@ As someone types a question, Dipper matches words against metric and dimension n
 - A choice holds for the rest of the conversation, so the agent asks once per word.
 - Tags in questions use the same format as tags in answers, so the agent receives exactly which metric or dimension was meant.
 - Only typed words are tagged. Pasted text stays as it was, with no highlight, menu, or tag, so pasted SQL or code reaches the agent unchanged: a column such as `net_revenue_amount` never becomes a tag. Words typed after a paste are tagged as usual, and `discover` still flags an ambiguous word in pasted text.
-- Synonyms live in each measure's and dimension's `aliases` (`aliases: [sales, revenue]`). Matching runs in the browser over the client's names and aliases with `cmdk`'s exported `defaultFilter`, the fuzzy scorer behind shadcn's command menu, so matching needs no new dependency.
+- Synonyms live in each measure's and dimension's `aliases` (`aliases: [sales, revenue]`). Matching runs in the browser over the client's names and aliases with core's copy of `cmdk`'s `defaultFilter`, the fuzzy scorer behind shadcn's command menu, so commands rank as the page does.
 - A plain text box can't hold chips, so the message box is a Tiptap editor with its Mention extension. The same editor handles @-mentions of components.
 - In Claude and ChatGPT, `discover` returns every close match with its definition and flags a word that fits more than one. Its tool description tells the host agent to ask the person then ([external MCP](external-mcp.md)).
 

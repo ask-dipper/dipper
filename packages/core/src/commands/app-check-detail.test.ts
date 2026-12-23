@@ -186,6 +186,34 @@ it("splits a node by a dimension, ranked, and refuses one it can't split", async
   });
 });
 
+it("drops the splits under a node that is split again, and won't split by one dimension twice", async () => {
+  fake.members.get("everyone")?.push({ name: "orders.region", kind: "dimension", type: "string" });
+  const byRegion = {
+    annotation: {
+      measures: annotated(["orders.count"]),
+      dimensions: { "orders.region": { title: "Region", type: "string" } },
+      timeDimensions: {},
+    },
+    data: [
+      { "orders.region": "East", "orders.count": 9 },
+      { "orders.region": "West", "orders.count": 3 },
+    ],
+  };
+  const channel = { component: "tree", node: "count", dimension: "orders.channel" };
+  const region = { ...channel, dimension: "orders.region" };
+  const slice = { ...region, node: "count__split__0" };
+  fake.replies.push(weeks, weeks, split, split, byRegion, byRegion, byRegion, byRegion);
+  const reply = await check(["tree"], { detail: true, splits: [channel, slice, region] });
+  // Web's regions belong to the split the last one replaced, so East mustn't show them.
+  expect(reply).toMatchObject({ ok: true, result: { components: [{ rows: 5 }] } });
+  expect(JSON.stringify(reply)).not.toContain("count__split__0__split__");
+  fake.replies.length = 0;
+  fake.replies.push(weeks, weeks, split, split);
+  expect(
+    await check(["tree"], { splits: [channel, { ...channel, node: "count__split__0" }] }),
+  ).toHaveProperty("error.message", expect.stringContaining("already split by orders.channel"));
+});
+
 it("gives a table's highlights and a chart's reference lines", async () => {
   fake.replies.push(byChannel());
   expect(await check(["rows", "bars"], { detail: true })).toMatchObject({

@@ -1,5 +1,5 @@
 // What a series chart's tooltip writes for the hovered bucket: a row for each value the chart
-// draws, and a stack's stackTotals.
+// draws, and a stack's totals.
 import { COMPARISON, type ChartSeries, stackTotals } from "@dipper/core/browser";
 import type { TooltipRow } from "@dipper/charts";
 import { formatNumber } from "../data/format.ts";

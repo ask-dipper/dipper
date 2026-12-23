@@ -91,6 +91,9 @@ async function splitOne(
   { context, app, inputs }: DrawReads,
 ): Promise<DriverNodeSplitState> {
   const { dataset, slice } = splittable(tree, component, node);
+  if (slice.some(({ member }) => member === dimension)) {
+    throw new CommandError("invalid_input", `Node ${node} is already split by ${dimension}.`);
+  }
   const { dimensions } = await listSplitDimensions(context, { app, dataset });
   const chosen = dimensions.find(({ name }) => name === dimension);
   if (chosen === undefined) {
@@ -110,6 +113,15 @@ async function splitOne(
   return "problem" in loaded
     ? { status: "error", spec, message: loaded.problem }
     : { status: "ready", spec, result: loaded.result };
+}
+
+/** A new split's slices take the place of the old ones, so what split those goes with them. */
+function dropSplitsUnder(node: string, active: Map<string, DriverNodeSplitState>): void {
+  for (const id of active.keys()) {
+    if (id.startsWith(`${node}__split__`)) {
+      active.delete(id);
+    }
+  }
 }
 
 async function openTree(
@@ -136,6 +148,7 @@ async function openTree(
   // One at a time, in the order given: a split can name a slice an earlier one made.
   for (const split of splits.filter((each) => each.component === component.id)) {
     const state = await splitOne(tree, split, reads);
+    dropSplitsUnder(split.node, active);
     active.set(split.node, state);
     expanded.add(split.node);
     tree = resolved(active);

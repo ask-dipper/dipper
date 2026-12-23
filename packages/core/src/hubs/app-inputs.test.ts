@@ -7,6 +7,7 @@ import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { inputsIn } from "./app-inputs.ts";
 import { CommandError } from "../errors.ts";
 import { findApp } from "../apps/files.ts";
+import { runCommand } from "../registry.ts";
 
 const fake = salesCube();
 let repo: DraftsRepo;
@@ -86,4 +87,23 @@ it("gives dataset.run and app.check the hub's filters", async () => {
       hub: "none-such",
     }),
   ).toMatchObject({ ok: false, error: { code: "not_found" } });
+});
+
+it("opens the app's page with the hub's filters for export.app and view.screenshot", async () => {
+  const opened: string[] = [];
+  const capture = async ({ url }: { readonly url: string }) => {
+    opened.push(url);
+    return Promise.resolve(Buffer.from("made-up picture"));
+  };
+  const context = { ...repo.as("sam@acme.com"), webUrl: "http://localhost:4000", capture };
+  const asked = { app: "sales", hub: "trade", inputs: { period: yesterday } };
+  const replies = [
+    await runCommand("export.app", { ...asked, format: "png" }, context),
+    await runCommand("view.screenshot", asked, context),
+  ];
+  expect(replies).toMatchObject([{ ok: true }, { ok: true }]);
+  expect(opened).toHaveLength(2);
+  for (const url of opened) {
+    expect(JSON.parse(new URL(url).searchParams.get("range") ?? "")).toMatchObject({ count: 1 });
+  }
 });
