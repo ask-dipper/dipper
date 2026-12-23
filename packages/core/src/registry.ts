@@ -165,7 +165,6 @@ import {
   sourceTableOptions,
   sourceTableRemove,
 } from "./commands/source-table.ts";
-import { sourceTableEstimate } from "./commands/source-estimate.ts";
 import { sourceTables } from "./commands/source-tables.ts";
 import { sourceAdd, sourceKeyForm, sourceList, sourceScheduleAdd } from "./commands/sources.ts";
 import { docsCommands } from "./commands/docs.ts";
@@ -362,7 +361,6 @@ export const commands: readonly Command[] = [
   sourceKeyRemove,
   sourceAdd,
   sourceTableOptions,
-  sourceTableEstimate,
   sourceTableAdd,
   sourceTableRemove,
   sourceTableDataRemove,

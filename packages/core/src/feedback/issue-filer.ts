@@ -10,6 +10,9 @@ export interface FiledIssue {
 
 /** Files issues with the Dipper team for feedback.file. */
 export interface IssueFiler {
+  /** Client and release lines shown before filing. */
+  readonly destination?: string;
+  readonly details?: readonly string[];
   readonly file: (
     issue: { readonly title: string; readonly body: string },
     signal?: AbortSignal,

@@ -27,7 +27,10 @@ export interface Workspace {
   readonly post: (name: string, input: object, options?: CommandOptions) => Promise<unknown>;
 }
 
-const supportCommands = commandsOn({ name: "chat" });
+// Only hosted chat can show and bind the workspace identity and destination before filing.
+const supportCommands = commandsOn({ name: "chat" }).filter(
+  (command) => command.effects !== "external",
+);
 const byName = new Map(supportCommands.map((command) => [command.name, command]));
 
 function refused(code: string, message: string): Envelope {

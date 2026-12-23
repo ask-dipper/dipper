@@ -370,13 +370,16 @@ const GITHUB_REPO = /^(?!\.{1,2}\/)[\w.-]+\/(?!\.{1,2}$)[\w.-]+$/;
  * and never the token.
  */
 function feedbackSettings(env: Env): Pick<Config, "feedback"> {
-  const set = pair(env, "DIPPER_FEEDBACK_GITHUB_TOKEN", "DIPPER_FEEDBACK_GITHUB_REPO");
+  // The wizard uses a separate pair so older pinned releases cannot pick up new credentials.
+  const set =
+    pair(env, "DIPPER_PRIVATE_FEEDBACK_TOKEN", "DIPPER_PRIVATE_FEEDBACK_REPO") ??
+    pair(env, "DIPPER_FEEDBACK_GITHUB_TOKEN", "DIPPER_FEEDBACK_GITHUB_REPO");
   if (set === undefined) {
     return {};
   }
   const [token, repo] = set;
   if (!GITHUB_REPO.test(repo)) {
-    throw new Error("DIPPER_FEEDBACK_GITHUB_REPO isn't a GitHub repo as owner/name.");
+    throw new Error("The feedback repository must be a GitHub repo as owner/name.");
   }
   return { feedback: { token, repo } };
 }

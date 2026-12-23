@@ -9,6 +9,12 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 ## Unreleased
 
 - The guide's "Build and use a custom app" page now explains how to have Dipper test an app's controls, and points to **Ask** in the top bar instead of a header button that was removed. Upgrade step: none.
+
+## 0.10.0
+
+- Breaking: Dipper no longer previews how much data a BigQuery query would scan. BigQuery loads and schedules are unchanged. Upgrade step: remove calls to `source.table.estimate` from scripts and routines.
+- Developers, admins and support accounts can ask in chat to send feedback, report bugs or request features. Review the full issue before it goes to the Dipper team's private GitHub inbox. Breaking: `feedback.file` no longer runs outside chat or files in public repos. Create a `feedback` label in the private inbox. Run `pnpm feedback:setup [ssh-host ...]` for managed web services, or set `DIPPER_PRIVATE_FEEDBACK_REPO` and `DIPPER_PRIVATE_FEEDBACK_TOKEN` with metadata read and issues write access. Older settings still work.
+
 - Dipper opens chats with large query results faster, previews large CSV attachments sooner and spends less time preparing, editing and comparing large seed drafts. Follow-up charts still use all the saved rows.
 - Large queries with true/false fields or freshness details and SQL results with dates and timestamps load faster. Large time series CSV downloads start sooner. Dipper also recognizes summary information when Cube escapes a letter in the field name.
 - The Data page opens models and lineage faster in projects with large dbt source declarations or long Cube SQL, including US geography lookups. Large spreadsheets open and save faster, especially when changes affect long chains of formulas. For these improvements and those above, rebuild the optional native library with `pnpm setup:native` and restart the server.

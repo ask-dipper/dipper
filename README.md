@@ -19,6 +19,12 @@
   <a href="https://github.com/orgs/ask-dipper/projects/1/views/1">Explore the roadmap</a>
 </p>
 
+> [!WARNING]
+> **Public preview.** Dipper is early software that changes quickly. Expect bugs, edge cases
+> and frequent breaking changes between releases, and read the [changelog](CHANGELOG.md)
+> before you upgrade. When something breaks or looks wrong, please
+> [open an issue](https://github.com/ask-dipper/dipper/issues/new/choose).
+
 <!-- Storybook: Shell / App Shell / On an App, 1320 × 800 at 2x. -->
 
 ![Dipper’s Weekly sales dashboard showing net revenue, order count, sales by channel and notes on how each metric is calculated.](docs/weekly-sales.png)
@@ -73,8 +79,9 @@ Your team keeps its metric definitions, models and published dashboards as reada
 
 ## Contributing
 
-[Report an issue](https://github.com/ask-dipper/dipper/issues), [pick up a task](CONTRIBUTING.md)
-or explore the [developer guide and repo map](DEVELOPMENT.md). See [what’s changed](CHANGELOG.md).
+Dipper isn't accepting outside pull requests right now, but [issues](https://github.com/ask-dipper/dipper/issues)
+are welcome. The team picks up tasks through the [contributing guide](CONTRIBUTING.md)
+and can explore the [developer guide and repo map](DEVELOPMENT.md). See [what’s changed](CHANGELOG.md).
 
 ## License
 

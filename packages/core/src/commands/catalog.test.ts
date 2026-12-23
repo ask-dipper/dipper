@@ -1,8 +1,16 @@
 import { describe, expect, it } from "bun:test";
 import { rm } from "node:fs/promises";
 import { startFakeCube } from "../cube/fake.ts";
-import { runCommand } from "../registry.ts";
+import { commandsOn, runCommand } from "../registry.ts";
 import { clientRepo, contextIn, SALES } from "./client-repo.ts";
+
+it("lists table options as the only table job chat can start without confirmation", () => {
+  const lookups = commandsOn({ name: "chat" }).filter(
+    ({ name, starts, unasked }) =>
+      name.startsWith("source.table.") && starts === "run" && unasked === true,
+  );
+  expect(lookups.map(({ name }) => name)).toEqual(["source.table.options"]);
+});
 
 describe("catalog batch lookup", () => {
   it("describes multiple commands in one call and lists missing ones", async () => {

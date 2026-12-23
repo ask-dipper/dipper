@@ -13,7 +13,6 @@ function profileWith(sandbox?: boolean) {
     web: true,
     dagster: true,
     lakeMoves: false,
-    estimates: false,
     ...(sandbox === undefined ? {} : { sandbox }),
   };
 }

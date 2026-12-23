@@ -89,6 +89,7 @@ function routineWriteQuestion(
 
 interface WriteOpenSpec {
   readonly question: Question;
+  readonly feedback?: string;
   readonly routineGrant?: PendingGrant;
   readonly testRun?: true;
 }
@@ -109,6 +110,11 @@ function writeOpenSpec(
     return { question: routineCreateQuestion(key.command, input), testRun: true };
   }
   const base = writeQuestion(key.command, input, shown);
+  if (key.command === "feedback.file") {
+    return shown.summary === undefined
+      ? { block: "Use hosted Dipper chat with a configured private inbox to send feedback." }
+      : { question: base, feedback: shown.summary };
+  }
   const grantable = routine === undefined ? undefined : grantTargetOf(key.command, input);
   if (routine === undefined || grantable === undefined) {
     return { question: base };
@@ -176,7 +182,7 @@ async function openWrite(
     await openQuestions(tx, api.conversationId, {
       id,
       kind: "write",
-      call: key,
+      call: spec.feedback === undefined ? key : { ...key, feedback: spec.feedback },
       questions: [spec.question],
       ...(spec.routineGrant === undefined ? {} : { routineGrant: spec.routineGrant }),
       ...(spec.testRun === undefined ? {} : { testRun: true }),

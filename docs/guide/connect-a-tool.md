@@ -1,7 +1,7 @@
 ---
 title: Connect a tool
 for: developers
-commands: [source.list, source.tables, source.key.form, source.add, source.table.options, source.table.estimate, source.table.add, source.table.remove, source.table.data.remove]
+commands: [source.list, source.tables, source.key.form, source.add, source.table.options, source.table.add, source.table.remove, source.table.data.remove]
 ---
 
 # Connect a tool
@@ -45,14 +45,6 @@ tables to bring in. Name the connection and each table. To add one later, ask
 “Also load the returns table from the warehouse connection.” You can stop
 loading one table without affecting the others. Stopping a table keeps the rows
 already loaded. [Deleting them](remove-a-source.md) is a separate step.
-
-For a BigQuery table already on a connection, you can check scan size before
-loading rows: ask “How much data would reading orders from retail last week
-scan?” Dipper asks BigQuery to estimate the read without loading rows, including
-any separate deletion check (which reads keys across all dates, so a shorter
-period can scan just as much data). The upper bound is an estimate, not a bill.
-If an estimate is still waiting, give Dipper its run ID to check progress rather
-than starting another.
 
 ## Where settings and keys are kept
 

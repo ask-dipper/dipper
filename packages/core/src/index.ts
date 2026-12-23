@@ -140,6 +140,7 @@ export { savedRoutineSkill, skillsFor } from "./skills/repo.ts";
 export { skillAnswers } from "./skills/summary.ts";
 export { validateRepo } from "./validate-repo.ts";
 export type { WebReader } from "./web/reader.ts";
+export { feedbackFooter } from "./commands/feedback.ts";
 export type { IssueFiler } from "./feedback/issue-filer.ts";
 export { proxyWebReader } from "./web/proxy-reader.ts";
 export type { Sandbox } from "./sandbox/sandbox.ts";

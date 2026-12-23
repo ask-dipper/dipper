@@ -28,13 +28,22 @@ export interface GithubSettings {
 // What Dipper reads from GitHub's reply to a new issue. Other fields are ignored.
 const Created = Type.Object({ html_url: Type.String(), number: Type.Number() });
 
-/** The body with a line each for the client and the release, when they are known. */
-function bodyOf(body: string, { client, release }: GithubSettings): string {
-  return [
-    body,
-    ...(client === undefined ? [] : [`Client: ${client}`]),
-    ...(release === undefined ? [] : [`Release: ${release}`]),
-  ].join("\n");
+const PrivateRepo = Type.Object({ visibility: Type.Literal("private") });
+
+async function requirePrivate(check: Response): Promise<void> {
+  const metadata: unknown = check.ok
+    ? await check.json().catch((cause: unknown) => {
+        throw new CommandError("upstream", "Couldn't verify the private feedback inbox.", {
+          cause,
+        });
+      })
+    : undefined;
+  if (!Value.Check(PrivateRepo, metadata)) {
+    throw new CommandError(
+      "upstream",
+      "Feedback wasn't sent. Dipper couldn't verify a private GitHub inbox.",
+    );
+  }
 }
 
 const GITHUB: Upstream = {
@@ -57,12 +66,11 @@ function unread(error: unknown): CommandError {
  * the token. Tests pass a local `url` in place of GitHub's.
  */
 export function githubIssues(settings: GithubSettings, url = GITHUB_URL): IssueFiler {
-  const send = async (
-    issue: { readonly title: string; readonly body: string },
-    signal: AbortSignal | undefined,
-  ): Promise<Response> =>
-    fetch(`${url}/repos/${settings.repo}/issues`, {
-      method: "POST",
+  const { client, release } = settings;
+  const repo = `${url}/repos/${settings.repo}`;
+  const request = async (path: string, signal?: AbortSignal, body?: string): Promise<Response> =>
+    fetch(repo + path, {
+      method: body === undefined ? "GET" : "POST",
       headers: {
         accept: "application/vnd.github+json",
         authorization: `Bearer ${settings.token}`,
@@ -70,20 +78,38 @@ export function githubIssues(settings: GithubSettings, url = GITHUB_URL): IssueF
         "content-type": "application/json",
         "user-agent": "dipper",
       },
-      body: JSON.stringify({
-        title: issue.title,
-        body: bodyOf(issue.body, settings),
-        labels: [LABEL],
-      }),
+      ...(body === undefined ? {} : { body }),
       // A redirect would resend the token, and turn the POST into a GET.
       redirect: "error",
       signal: within(TIMEOUT_MS, signal),
+    }).catch((error: unknown) => {
+      throw noReply(GITHUB, error, signal);
     });
   return {
+    destination: settings.repo,
+    details: [
+      ...(client === undefined ? [] : [`Client: ${client}`]),
+      ...(release === undefined ? [] : [`Release: ${release}`]),
+    ],
     file: async (issue, signal): Promise<FiledIssue> => {
-      const response = await send(issue, signal).catch((error: unknown) => {
-        throw noReply(GITHUB, error, signal);
-      });
+      const check = await request("", signal);
+      await requirePrivate(check);
+      const label = await request(`/labels/${LABEL}`, signal);
+      if (!label.ok) {
+        throw new CommandError(
+          "upstream",
+          "Feedback wasn't sent. Check the feedback label in the private inbox.",
+        );
+      }
+      const response = await request(
+        "/issues",
+        signal,
+        JSON.stringify({
+          title: issue.title,
+          body: issue.body,
+          labels: [LABEL],
+        }),
+      );
       if (!response.ok) {
         throw new CommandError(
           "upstream",
