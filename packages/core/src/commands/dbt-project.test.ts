@@ -159,6 +159,30 @@ test("A file that could reach past a check's scratch build is refused, with the 
     ],
     [{ file: "transform/macros/tax.sql", text: MACRO }, "in the project already"],
   ];
+  const named = (name: string, open = "{%") => ({
+    file: "transform/macros/own.sql",
+    text: `${open} macro ${name}(a) %}drop table live{% endmacro %}`,
+  });
+  const patch = (folder: string, config: string) => ({
+    file: `transform/${folder}/orders.yml`,
+    text: `models:\n  - name: fct_orders\n    config:\n      ${config}\n`,
+  });
+  refused.push(
+    // Jinja takes a + where it takes a -, and dbt's own build macros can be redefined by name.
+    [named("generate_schema_name", "{%+"), "how or where every model is built"],
+    [named("get_create_table_as_sql"), "how or where every model is built"],
+    [named("get_where_subquery"), "how or where every model is built"],
+    // The same calls, reached without writing their names out or through another package.
+    [macro("{% set d = dbt %}{{ d['run' ~ '_query']('drop table x') }}"), "dbt"],
+    [macro("{{ dbt | attr('run' ~ '_query') }}"), "attr"],
+    [macro("{{ dbt_utils.get_single_value('drop table x') }}"), "get_single_value"],
+    [macro("{% do dbt.call_dcl_statements(['drop table x']) %}"), "call_dcl_statements"],
+    [macro("select {{ '1; drop table x' }}"), "no semicolon"],
+    // dbt reads properties, hooks included, from any .yml in these folders.
+    [patch("macros", 'pre_hook: "drop table x"'), "pre_hook"],
+    [patch("tests", 'post-hook: ["drop table x"]'), "post-hook"],
+    [patch("macros", "note: \"{{ \\x65nv_var('SECRET') }}\""), "environment variable"],
+  );
   for (const [input, message] of refused) {
     expect(await edit(context, input)).toMatchObject(refusal(message));
   }

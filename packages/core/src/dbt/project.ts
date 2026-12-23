@@ -14,7 +14,6 @@ import { readSql, statementsOf, stripComments } from "./sql.ts";
 /** The one draft every file of the project shares, which its check and scratch build go by. */
 export const PROJECT_DRAFT = "dbt_project_files";
 
-const SETTINGS = "transform/dbt_project.yml";
 const PACKAGES = "transform/packages.yml";
 
 export const ProjectFile = Type.String({
@@ -53,16 +52,22 @@ export function isProjectDraft(value: unknown): value is ProjectDraftBody {
 
 /** Jinja that reaches past SQL text: secrets, dbt's internals, and SQL run as the project loads. */
 const REACHES =
-  /\b(?:env_var|run_query|statement|load_result|adapter|modules|builtins|graph|context|getattr|sql_header|materialization|(?:pre|post)[-_]hook|on-run-(?:start|end))\b|\bdbt\s*\[|\b(?:drop|create|truncate|alter|rename|grant|revoke|load|run)_\w+\s*\(/u;
+  /\b(?:env_var|run_query|statement|load_result|adapter|modules|builtins|graph|context|getattr|sql_header|materialization|(?:pre|post)[-_]hook|on-run-(?:start|end)|submit_python_job|call_dcl_statements|apply_grants|get_single_value|get_query_results_as_dict)\b|\|\s*attr\b|\b(?:drop|create|truncate|alter|rename|grant|revoke|load|run|write)_\w+\s*\(/u;
+
+/** dbt's own macros taken as a value, by which a name that isn't written out could be called. */
+const DBT_AS_VALUE = /[=(,[~:|]\s*dbt\b(?!\s*\.)|\bdbt\s*[[|]/u;
 
 /** Macros dbt looks up by name: where models are built, how they are named, and its own steps. */
 const BUILT_IN =
-  /\{%-?\s*macro\s+(\w+__\w+|generate_(?:schema|alias|database)_name|ref|source|config|is_incremental|this)\b/u;
+  /\{%[-+]?\s*macro\s+(\w+__\w+|generate_(?:schema|alias|database)_name|ref|source|config|is_incremental|this|get_(?:create|replace|drop|rename|alter|insert|delete|merge|incremental|snapshot|intermediate|test|true|unit_test|where|limit|show|grant|revoke|dcl|empty|csv|assert|or_create|column|relation|catalog)\w*|(?:make|create|drop|rename|truncate|alter|load|run|reset|persist|refresh|snapshot|should|strategy|list|incremental_validate|build_snapshot|materialized_view|process_schema|sync_column|check_for_schema|scalar_function|function_execute)_\w+|post_snapshot|handle_existing_table|copy_grants|validate_sql|set_sql_header|collect_freshness\w*)\b/u;
+
+/** What each Jinja tag holds, where quoted text can become SQL. */
+const TAGS = /\{[{%][\s\S]*?[}%]\}/gu;
 
 function macroProblems(text: string): string[] {
   const problems: string[] = [];
   const plain = stripComments(text, problems);
-  const reaches = REACHES.exec(plain)?.[0];
+  const reaches = (REACHES.exec(plain) ?? DBT_AS_VALUE.exec(plain))?.[0];
   if (reaches !== undefined) {
     problems.push(
       `It uses ${reaches.trim()}. A macro drafted in Dipper returns SQL text only: it can't run SQL of its own, read an environment variable, or use dbt's internals, since a check would run it with the warehouse's write login.`,
@@ -74,7 +79,8 @@ function macroProblems(text: string): string[] {
       `It defines ${named}, which dbt looks up by name to decide how or where every model is built. A check could then build over the tables people read.`,
     );
   }
-  if (statementsOf(plain).includes(";")) {
+  const inTags = (plain.match(TAGS) ?? []).some((tag) => tag.includes(";"));
+  if (inTags || statementsOf(plain).includes(";")) {
     problems.push("The SQL must have no semicolon.");
   }
   return problems;
@@ -113,6 +119,10 @@ const FROZEN = new Set([
   "sql_header",
   "database",
   "catalog",
+  "query_comment",
+  "target_path",
+  "log_path",
+  "clean_targets",
 ]);
 
 /** Whether a key is a frozen setting. A folder of models may be called name, database, or catalog. */
@@ -121,8 +131,11 @@ function isFrozen(plain: string, inner: unknown, depth: number): boolean {
   return FROZEN.has(plain) && !folder && (plain !== "name" || depth === 0);
 }
 
-/** Every frozen setting a YAML value holds, however deep, by its path. */
+/** Every frozen setting a YAML value holds, however deep and in lists too, by its path. */
 function frozenIn(value: unknown, path: readonly string[] = []): Map<string, unknown> {
+  if (Array.isArray(value)) {
+    return new Map(value.flatMap((each, at) => [...frozenIn(each, [...path, String(at)])]));
+  }
   if (!Value.Check(Mapping, value)) {
     return new Map();
   }
@@ -188,12 +201,14 @@ function yamlProblems(file: string, before: string | undefined, text: string): s
   if (file === PACKAGES) {
     return packageProblems(old, after.value);
   }
-  const secret = (value: string | undefined) => (value ?? "").split("env_var").length;
+  // Counted in the values, since YAML can write a letter as an escape.
+  const secret = (value: unknown) => JSON.stringify([value]).split("env_var").length;
   const reads =
-    secret(text) > secret(before)
+    secret(after.value) > secret(old)
       ? ["It reads an environment variable, which may be a secret."]
       : [];
-  return file === SETTINGS ? [...projectProblems(old, after.value), ...reads] : reads;
+  // dbt takes a model's properties, hooks included, from a .yml in any of the project's folders.
+  return [...projectProblems(old, after.value), ...reads];
 }
 
 /** Refuses a file dbt couldn't be trusted to run, with every reason. */

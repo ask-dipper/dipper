@@ -105,9 +105,13 @@ function mustBeLater({ before, after }: Changed, label: string): void {
 function onlyWhileEmpty(target: Target, changed: readonly Changed[]): string[] {
   return changed.flatMap((each) => {
     const { key } = each;
-    const elsewhere = ELSEWHERE[key];
+    const [top = key, ...inner] = key.split(".");
+    const elsewhere = ELSEWHERE[top];
     if (elsewhere !== undefined) {
       throw new CommandError("invalid_input", `${key} isn't changed here: ${elsewhere}.`);
+    }
+    if (inner.length > 0) {
+      throw new CommandError("invalid_input", `Give the whole of ${top}, not ${key}.`);
     }
     if (target.table !== undefined && WITH_THE_TABLE.has(key)) {
       throw new CommandError(

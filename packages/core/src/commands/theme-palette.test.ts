@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
 import { runCommand } from "../registry.ts";
@@ -48,6 +48,14 @@ test("A workspace with no theme file gets one, in the same commit as the line th
     "timezone: UTC # ours\ntheme: ./themes/workspace.yaml\n",
   );
   expect((await logOf(repoDir))[0]).toBe("maya@acme.com: Change the chart palette");
+
+  // The file alone colors nothing: with its line gone, the same palette is a change again.
+  await writeFile(join(repoDir, "dipper.config.yaml"), "timezone: UTC\n");
+  expect(await set(repoDir, "maya@acme.com", "dipper")).toMatchObject({
+    ok: true,
+    result: { changed: true },
+  });
+  expect(await readFile(join(repoDir, "dipper.config.yaml"), "utf8")).toContain("theme: ");
 });
 
 test("A palette that fails its checks, or a person who isn't an admin, changes nothing.", async () => {

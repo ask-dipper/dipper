@@ -175,6 +175,14 @@ test("An admin lowers the monthly amounts, and only the host raises them or take
     );
   }
   expect(await set(admin, { "usage.ceiling": 100 })).toMatchObject({ ok: true });
+  // An amount written as a YAML alias is still one the host set.
+  const aliased = CONFIG.replace(
+    "fair_use: 50, ceiling: 150",
+    "fair_use: &most 150, ceiling: *most",
+  );
+  expect(
+    await set(as(await repoWith(aliased), "maya@acme.com"), { "usage.ceiling": 500 }),
+  ).toMatchObject(refusal("Only Dipper's host raises", "forbidden"));
   const remote = { ...admin, surface: { name: "cli", via: "signin" } as const };
   expect(await set(remote, { "usage.ceiling": 500 })).toMatchObject({ ok: false });
   const operator = { ...admin, surface: { name: "cli" } as const };

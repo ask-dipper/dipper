@@ -198,6 +198,13 @@ test("source.table.set changes one table, and guards how its rows are kept.", as
   holds("refunds");
   expect(await runCommand("source.table.set", input, context)).toMatchObject({ ok: true });
   expect(await clientYaml()).toBe(YAML.replace("mode: snapshot", "mode: scd2"));
+  for (const [key, message] of [
+    ["schedule.refresh", "load.cadence.set"],
+    ["header_aliases.Name", "Give the whole of header_aliases"],
+  ] as const) {
+    const dotted = { ...input, settings: { [key]: "x" } };
+    expect(await runCommand("source.table.set", dotted, context)).toMatchObject(refusal(message));
+  }
   expect(await runCommand("source.table.set", { ...input, table: "none" }, context)).toMatchObject(
     refusal("It lists orders, refunds", "not_found"),
   );

@@ -38,7 +38,10 @@ export async function setPalette(context: Context, palette: PaletteSetting): Pro
     const file = normalize(theme);
     const before = await repoText(context.repoDir, file);
     const text = withValues(before ?? "", file, new Map([["palette", palette]]));
-    const same = isDeepStrictEqual(clientBlocks(before ?? "").value(["palette"]), palette);
+    // A file nothing names colors no chart, so its palette is still to be set.
+    const same =
+      settings.theme !== undefined &&
+      isDeepStrictEqual(clientBlocks(before ?? "").value(["palette"]), palette);
     const message = "Change the chart palette";
     return same
       ? { text: config, message, result: { file, changed: false } }

@@ -168,7 +168,8 @@ interface Changed {
 
 /** More than before, or no limit where there was one. A first limit only lowers what may be spent. */
 const raises = ({ before, after }: Changed): boolean =>
-  typeof before === "number" && (typeof after !== "number" || after > before);
+  before !== undefined &&
+  (typeof before !== "number" || typeof after !== "number" || after > before);
 
 function mustBeHosts({ person, surface }: Context, changed: readonly Changed[]): void {
   const raised = changed.find((each) => HOST_RAISES.has(each.key) && raises(each));
