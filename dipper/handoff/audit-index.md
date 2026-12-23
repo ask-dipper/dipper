@@ -1,0 +1,118 @@
+# Audit findings by number
+
+What the CLI could not reach on main at 949c6c5d. Titles only: the evidence is in audit.md, which was sent to the owner and is not in this public repo.
+
+- **0** (chat) The whole conversation API (13 operations) has no registry command and no CLI path
+- **1** (chat) Questions and approvals the agent leaves open cannot be answered from the CLI
+- **2** (chat) routine.run is offered on the CLI but always fails, with a misleading reason
+- **3** (chat) CSV tables over 20,000 characters can only become a dbt seed through a chat attachment
+- **4** (chat) feedback.file and answer.chart are refused on the CLI
+- **5** (chat) Thumbs up/down ratings cannot be given or read per conversation from the CLI, and bypass runCommand
+- **6** (chat) Routine permission grants can be revoked by command but only created by a chat click, written without a command
+- **7** (chat) Agent background work changes routine and conversation state without a command
+- **8** (chat) What a write will do is explained only by the in-app agent; the CLI runs the same write with no warning
+- **9** (chat) Per-conversation choices (approval mode, thinking level, speed) exist only on the web
+- **10** (chat) A chat answer's PNG and CSV downloads have no CLI equivalent
+- **11** (chat) The scripts that do reach chat are repo tooling, not part of the dipper CLI, and cover a fraction of it
+- **12** (chat) The developer support window adds a second web-only door with logic outside commands
+- **13** (chat) app.summary on the CLI can show a saved summary but never write one
+- **14** (chat) A CLI user cannot find the conversation ID that routine commands accept, and a wrong one is not checked
+- **15** (ui) Changing your own display name has no command
+- **16** (ui) No command says who you are: session, role, groups and admins come from /api/session
+- **17** (ui) Every conversation action in the client goes to /api/chat routes, not commands
+- **18** (ui) Copying one component from another app is planned entirely in the browser
+- **19** (ui) Inserting a live inline metric in a document is a browser-only recipe
+- **20** (ui) Driver tree attribution and the waterfall never leave the browser
+- **21** (ui) Split by dimension: the raw query is a command, the finished answer is not
+- **22** (ui) KPI percent change, points change and good/bad verdict are computed only in the client
+- **23** (ui) Trendlines and average/median reference lines are computed only in the client
+- **24** (ui) Importing a CSV into a spreadsheet: parsing and typing live in the browser
+- **25** (ui) Alert presets ('goes above 50,000') write their SQL in the form
+- **26** (ui) Search (Cmd-K), Apps and Metrics search have no command with the same matching
+- **27** (ui) Lineage 'affected by a stale source' is worked out only on the page
+- **28** (ui) The size of a history load is shown before starting only in the UI
+- **29** (ui) UI buttons whose commands refuse or degrade on the CLI
+- **30** (ui) CSV and PNG of a chat answer are made outside any command
+- **31** (ui) Mode and accent changes from the CLI have no effect
+- **32** (ui) Sign-in, sign-out and approving a connected AI client are web-only auth routes
+- **33** (server) The CLI cannot be used against a hosted Dipper as a signed-in person
+- **34** (server) token.create, token.list and token.revoke always fail on the CLI
+- **35** (server) A person's display name is changed through Better Auth, with no command
+- **36** (server) No 'who am I' command: role, groups and admins come only from GET /api/session
+- **37** (server) Connected apps (Claude, ChatGPT) cannot be listed or disconnected anywhere in Dipper
+- **38** (server) access.person.invite and 'has signed in' work only from the web app
+- **39** (server) Removing a person with access.edit on the CLI does not revoke their sessions, app grants or tokens
+- **40** (server) routine.run fails on the CLI and on developer MCP, with a misleading reason
+- **41** (server) home.mirror.refresh fails on the CLI, and Home tiles there read Cube live
+- **42** (server) app.custom.bundle, which draws every custom app, works only in the web server
+- **43** (server) app.summary cannot write a dynamic summary on the CLI
+- **44** (server) Sign-in, sign-out, sessions and OAuth consent happen entirely outside commands
+- **45** (server) Only the web server creates or migrates the stack's database tables
+- **46** (server) export.dataset streams CSV on the web but returns one JSON string on the CLI
+- **47** (server) The MCP server reads the brand context and the skill list without a command
+- **48** (timers) routine.run is offered on the CLI but always fails there, with a misleading reason
+- **49** (timers) Alerts and routines run only inside the web server; no command runs the due pass
+- **50** (timers) Running an existing alert for real, with its message and run record, has no command
+- **51** (timers) Scheduled alert checks bypass runCommand and leave no usage event
+- **52** (timers) Routine lifecycle changes made by the scheduler and chat skip the routine commands
+- **53** (timers) Standing routine permissions can be granted only from a chat card
+- **54** (timers) routine.create on the CLI skips the conversation check and leaves the conversation unset
+- **55** (timers) home.mirror.refresh is offered on the CLI but always refused
+- **56** (timers) The CLI and the web Home can show different numbers for the same tile
+- **57** (timers) The Home mirror's scheduled refresh runs with all groups' access, outside runCommand
+- **58** (timers) app.summary on the CLI cannot write or refresh a dynamic summary, yet returns ok
+- **59** (timers) Background dynamic summaries spend AI money without a command call
+- **60** (timers) Usage rollup and its 90-day deletion of named events run only in the web server, with no command
+- **61** (timers) The usage daily totals are written but no command or page reads them
+- **62** (timers) Alert and routine run retention deletes happen only in the web server's passes
+- **63** (timers) The CLI cannot create or update the database, so a new or upgraded stack loses features until a web server starts
+- **64** (timers) Without sign-in set, alerts, routines, pins and Home choices work in the web app but not the CLI
+- **65** (timers) After a confirmed history trim, the reporting build starts by itself only while a web server runs
+- **66** (timers) Automatic work is recorded as the person using the CLI
+- **67** (timers) Followed runs: only chat-started runs get an unattended follow-up, and following adds usage events every 15 seconds
+- **68** (timers) Whether the schedulers are alive can be seen only in the server's log
+- **69** (timers) Startup recovery and one-time cleanup happen only when the web server opens
+- **70** (cli-runtime) In the default local setup (no sign-in configured), every store-backed command fails on the CLI but works in the web app
+- **71** (cli-runtime) routine.run always fails on the CLI, with a misleading message
+- **72** (cli-runtime) The CLI cannot send an invite or see who has signed in, even when email is configured
+- **73** (cli-runtime) The CLI cannot create, list or revoke API tokens
+- **74** (cli-runtime) The CLI cannot set a source's key
+- **75** (cli-runtime) home.mirror.refresh always fails on the CLI
+- **76** (cli-runtime) Compile errors in a custom app cannot be found from the CLI
+- **77** (cli-runtime) The CLI cannot generate or refresh a dynamic summary
+- **78** (cli-runtime) A CSV over 20,000 characters cannot become a seed from the CLI
+- **79** (cli-runtime) CSV exports and screenshots cannot be saved to a file from the CLI, and a very large export would crash
+- **80** (cli-runtime) Removing and re-adding a person from the CLI leaves their old sessions and tokens alive
+- **81** (cli-runtime) The CLI runs only on the machine that holds the client's repo, database and secrets
+- **82** (cli-runtime) feedback.file and answer.chart do not exist on the CLI
+- **83** (cli-runtime) code.run and code.read are not CLI commands, though 'dipper mcp' reaches them
+- **84** (cli-runtime) The CLI saves a one-off routine aimed at a conversation that does not exist
+- **85** (cli-runtime) The CLI has no stores until the web server has started once on a new database
+- **86** (cli-runtime) feedback-review and validate bypass the command registry
+- **87** (cli-runtime) pnpm dipper always points at port 5173, whichever port the web server took
+- **88** (cli-runtime) The Data health sample data is shown only in the web app
+- **89** (cli-runtime) discover gives chat extra date fields that the CLI does not get
+- **90** (ops) Most dipper.config.yaml settings have no command to change them
+- **91** (ops) client.yaml workspace-level settings have no command
+- **92** (ops) Settings of a source or table already turned on can't be edited
+- **93** (ops) Cube model edits that Dipper refuses and sends to the client repo
+- **94** (ops) Theme file and palette can't be changed by command
+- **95** (ops) access.person.invite is listed on the CLI but always fails there
+- **96** (ops) access.list and access.edit do less on the CLI than on the web
+- **97** (ops) home.mirror.refresh always fails on the CLI
+- **98** (ops) toolkit.get and stack.get lose the release notes on the CLI
+- **99** (ops) Changing your own display name works only in the web app and bypasses the registry
+- **100** (ops) Appearance (mode and accent) can't be set from the CLI
+- **101** (ops) Creating a workspace and its first admin is a separate script, not a dipper command
+- **102** (ops) Restarting, upgrading and moving a stack happen outside dipper
+- **103** (ops) Finishing a DuckLake bucket move needs host scripts
+- **104** (ops) No backup command for Dipper's own data
+- **105** (ops) Only starting the web server creates or updates the database tables
+- **106** (ops) .env settings can't be listed, checked or changed through dipper
+- **107** (ops) Source key files with no form are written by hand
+- **108** (ops) dbt project files other than models, seeds and snapshots have no command
+- **109** (ops) Support account changes and mixed policy lines need a hand edit
+- **110** (ops) Operator scripts read chats and run the agent outside dipper
+- **111** (ops) dipper validate and feedback-review bypass the registry
+- **112** (ops) Feedback setup and public access are shell procedures
+- **113** (ops) The written instructions steer people away from the CLI
