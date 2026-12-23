@@ -3,7 +3,7 @@
 // (way-cells.tsx). A load kept by day carries an inline History button beside its name
 // (history-button.tsx). A connector's loads sit in a group that opens from its summary row
 // (load-group-row.tsx) onto a subtly recessed band with a left guide rail.
-import { placeOfLoad, type LoadList } from "@dipper/core/browser";
+import { placeOfLoad, type OneLoad } from "@dipper/core/browser";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { EASE_CSS, MOVE_MS, isReduced } from "../../motion.ts";
 import { cn } from "../../../vendor/shadcn/utils.ts";
@@ -17,8 +17,6 @@ import type { Clock } from "../../data/clock.ts";
 import type { RunActions } from "./run-details.tsx";
 import { SourceIcon } from "../../components/source-icon.tsx";
 import { rowKey, waysOf, WayCells, type LoadEdits } from "./way-cells.tsx";
-
-type OneLoad = LoadList["loads"][number];
 
 /** Which groups are open, and how the person opens or closes one. */
 export interface GroupToggles {

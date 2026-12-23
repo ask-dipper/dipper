@@ -1,15 +1,13 @@
 // A load's History button in the Loads table, which opens its History dialog. While the page's
 // runs show one of the load's history load runs in flight, it shows the share of days loaded so
 // far: from the open dialog's reading when its dialog is open, and otherwise read on each tick.
-import { historyGoing, type LoadHistory, type LoadList } from "@dipper/core/browser";
+import { historyGoing, type LoadHistory, type OneLoad } from "@dipper/core/browser";
 import { HistoryIcon } from "lucide-react";
 import { useCallback, type ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { useLoad, type Load } from "../../data/load.ts";
 import { percentOf } from "./history-days.ts";
 import type { HistoryReads } from "./open-history.ts";
-
-type OneLoad = LoadList["loads"][number];
 
 interface ButtonProps {
   readonly load: OneLoad;

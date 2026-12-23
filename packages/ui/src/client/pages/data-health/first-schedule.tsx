@@ -1,4 +1,4 @@
-import { cadenceInWords, type LoadList } from "@dipper/core/browser";
+import { cadenceInWords, type OneLoad } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
@@ -10,7 +10,7 @@ import { LABEL } from "./schedule-windows.tsx";
 
 export type AddSchedule = (input: Parameters<HealthCommands["addSchedule"]>[0]) => Promise<void>;
 
-type Target = NonNullable<LoadList["loads"][number]["firstSchedule"]>;
+type Target = NonNullable<OneLoad["firstSchedule"]>;
 
 /** Giving a source its first schedule never switches it on. */
 export function FirstSchedule({

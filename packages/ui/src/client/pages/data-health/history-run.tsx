@@ -4,7 +4,7 @@ import {
   intersectHistorySpans,
   type HistoryDays,
   type HistoryLoad,
-  type LoadList,
+  type OneLoad,
 } from "@dipper/core/browser";
 import { LoaderCircleIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -17,8 +17,6 @@ import type { Clock } from "../../data/clock.ts";
 import { When } from "./parts.tsx";
 import { STATUS } from "./run-details.tsx";
 import { durationInWords } from "./timeline-model.ts";
-
-type OneLoad = LoadList["loads"][number];
 
 /** How far a history load has come: loaded days, then failed ones, of the days asked. */
 function ProgressBar({ run }: { readonly run: HistoryLoad }): ReactNode {

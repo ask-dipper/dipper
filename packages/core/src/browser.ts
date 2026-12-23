@@ -327,11 +327,15 @@ export {
 } from "./loads/calendar.ts";
 export {
   canPrecede,
+  isAudit,
   isScheduled,
   LoadList,
   LoadRun,
   LoadStarted,
+  startsLoad,
   SwitchedLoad,
+  type Load as OneLoad,
+  type LoadSchedule,
 } from "./loads/runner.ts";
 export { FIRST_CADENCE, PipeCheckNow } from "./pipes/checks.ts";
 export { HistoryCanceled, HistoryLoad, HistoryStarted, LoadHistory } from "./loads/history.ts";

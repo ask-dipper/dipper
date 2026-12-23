@@ -1,5 +1,10 @@
 // One batch is reviewed and applied together, whether opened from the card or a row.
-import type { CalendarPreview, CalendarRequest, LoadList } from "@dipper/core/browser";
+import {
+  isAudit,
+  type CalendarPreview,
+  type CalendarRequest,
+  type OneLoad,
+} from "@dipper/core/browser";
 import { CalendarClockIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -17,7 +22,7 @@ import { type Choice, ScheduleForm } from "./schedule-form.tsx";
 import { rowKey } from "./way-cells.tsx";
 
 type Api = Pick<HealthCommands, "previewSchedules" | "applySchedules">;
-type Loads = readonly LoadList["loads"][number][];
+type Loads = readonly OneLoad[];
 
 function eligible(loads: Loads): Choice[] {
   return loads.flatMap((load) =>
@@ -30,7 +35,7 @@ function eligible(loads: Loads): Choice[] {
               load: load.name,
               location: load.location,
               schedule: schedule.name,
-              audit: schedule.role?.endsWith("_audit") === true,
+              audit: isAudit(schedule),
               timing: schedule.calendar,
               on: schedule.on,
               when: schedule.when,

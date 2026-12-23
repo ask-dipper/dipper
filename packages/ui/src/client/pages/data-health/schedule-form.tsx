@@ -6,7 +6,7 @@ import {
   type CalendarRequest,
   type CalendarTiming,
   type CalendarWindow,
-  type LoadList,
+  type OneLoad,
 } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -233,7 +233,6 @@ function Shift({ form, update }: { readonly form: Fields; readonly update: Updat
   );
 }
 
-type OneLoad = LoadList["loads"][number];
 interface FormProps {
   readonly selected: Choice[];
   readonly loads: readonly OneLoad[];

@@ -4,12 +4,13 @@
 // names it. For a standard-library source it stars the cadence Dipper recommends and marks the
 // faster ones, whose runs can overlap.
 import {
+  isAudit,
   cadenceAdvice,
   cadenceInWords,
   hasCustomTiming,
   runsAt,
   type CadenceAdvice,
-  type LoadList,
+  type LoadSchedule,
 } from "@dipper/core/browser";
 import {
   CheckIcon,
@@ -23,8 +24,6 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 
-type OneSchedule = LoadList["loads"][number]["schedules"][number];
-
 /** One choice the developer has confirmed, if it needed confirmation. */
 export type ScheduleEdit = { readonly on: boolean } | { readonly cadence: string };
 
@@ -35,7 +34,7 @@ const wordOf = (choice: string): string =>
   choice === OFF ? "Off" : choice === ON ? "On" : cadenceInWords(choice);
 
 /** The choices a schedule offers, and the one it stands at. */
-function choicesOf(schedule: OneSchedule): {
+function choicesOf(schedule: LoadSchedule): {
   readonly all: readonly string[];
   readonly at: string;
 } {
@@ -46,19 +45,19 @@ function choicesOf(schedule: OneSchedule): {
   return { all: [OFF, ...schedule.cadence.allowed], at: schedule.on ? current : OFF };
 }
 
-function custom(schedule: OneSchedule): boolean {
+function custom(schedule: LoadSchedule): boolean {
   return hasCustomTiming(schedule.calendar?.value, Date.now());
 }
 
-function currentWords(schedule: OneSchedule): string {
-  if (schedule.on && (custom(schedule) || schedule.role?.endsWith("_audit") === true)) {
+function currentWords(schedule: LoadSchedule): string {
+  if (schedule.on && (custom(schedule) || isAudit(schedule))) {
     return schedule.when;
   }
   return wordOf(choicesOf(schedule).at);
 }
 
 /** How often the schedule runs now, in a word, for someone who may not change it. */
-export function HowOftenWord({ schedule }: { readonly schedule: OneSchedule }): ReactNode {
+export function HowOftenWord({ schedule }: { readonly schedule: LoadSchedule }): ReactNode {
   return (
     <span className={schedule.on ? "text-foreground" : "text-fg-3"}>{currentWords(schedule)}</span>
   );
@@ -67,7 +66,7 @@ export function HowOftenWord({ schedule }: { readonly schedule: OneSchedule }): 
 interface HowOftenProps {
   /** What the choices are for, such as "How often Shopify orders Keep up to date runs". */
   readonly label: string;
-  readonly schedule: OneSchedule;
+  readonly schedule: LoadSchedule;
   /** Whether to say which cadence Dipper recommends: only for a standard-library source. */
   readonly advise: boolean;
   readonly advanced?: (() => void) | undefined;
@@ -76,7 +75,7 @@ interface HowOftenProps {
 }
 
 /** What the person has picked and not yet confirmed, and the changes a pick or a confirm makes. */
-function usePick(schedule: OneSchedule, change: HowOftenProps["change"]) {
+function usePick(schedule: LoadSchedule, change: HowOftenProps["change"]) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string>();
   const { at } = choicesOf(schedule);
@@ -105,7 +104,7 @@ function usePick(schedule: OneSchedule, change: HowOftenProps["change"]) {
 }
 
 /** The cadences Dipper has advice on, fastest first: none where it gives no advice. */
-const advisedOf = (schedule: OneSchedule, advise: boolean): readonly string[] =>
+const advisedOf = (schedule: LoadSchedule, advise: boolean): readonly string[] =>
   advise ? (schedule.cadence?.allowed ?? []) : [];
 
 function FrequencyButton({
@@ -204,8 +203,8 @@ export function HowOften({
   );
 }
 
-function SwitchNote({ schedule }: { readonly schedule: OneSchedule }): ReactNode {
-  const audit = schedule.role?.endsWith("_audit") === true;
+function SwitchNote({ schedule }: { readonly schedule: LoadSchedule }): ReactNode {
+  const audit = isAudit(schedule);
   if (!schedule.on && !audit) {
     return null;
   }

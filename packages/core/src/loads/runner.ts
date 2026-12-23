@@ -210,6 +210,7 @@ export type Load = Static<typeof Load>;
 export type LoadList = Static<typeof LoadList>;
 export type LoadSchedule = Static<typeof LoadSchedule>;
 
+/** Whether the schedule audits the load, rather than refreshing it. */
 export function isAudit({ role }: Pick<LoadSchedule, "role">): boolean {
   return role?.endsWith("_audit") === true;
 }

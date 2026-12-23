@@ -1,7 +1,7 @@
 // How a schedule's last run went, in the Loads table: an icon and a word unless it succeeded, and
 // when it ended or started. A failed run says why, from run.get, when the person points at it or
 // moves to it.
-import type { LoadList } from "@dipper/core/browser";
+import type { OneLoad } from "@dipper/core/browser";
 import {
   CircleCheckIcon,
   CircleSlashIcon,
@@ -17,7 +17,7 @@ import type { Clock } from "../../data/clock.ts";
 import { When } from "./parts.tsx";
 import { Reason, type RunActions } from "./run-details.tsx";
 
-export type Run = NonNullable<LoadList["loads"][number]["lastRun"]>;
+export type Run = NonNullable<OneLoad["lastRun"]>;
 
 const STATUS: Readonly<
   Record<
