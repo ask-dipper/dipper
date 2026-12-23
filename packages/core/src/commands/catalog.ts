@@ -6,6 +6,7 @@ import Type, { IsObject } from "typebox";
 import { defineCommand, mayRun, type Command, type Context } from "../command.ts";
 import { agentGuidesFor } from "../guide/agent.ts";
 import { CommandError } from "../errors.ts";
+import { RemoteCommand as CommandDetails } from "../hosts/catalog.ts";
 import { draft2020 } from "./json-schema.ts";
 import { browsableOn, connectionOf, credentialAllowsWrite, offersLoads } from "../surface.ts";
 import { componentHelp, firstSentence, opsShown, pointersShown } from "./describe-input.ts";
@@ -356,17 +357,6 @@ const DescribeInput = Type.Object(
   },
   { additionalProperties: false },
 );
-
-const CommandDetails = Type.Object({
-  name: Type.String(),
-  description: Type.String(),
-  guidance: Type.Optional(Type.String()),
-  guides: Type.Optional(Type.Array(Type.String())),
-  effects: Type.String(),
-  role: Type.String(),
-  input: Type.Optional(Type.Unknown()),
-  component: Type.Optional(Type.Unknown()),
-});
 
 const BatchDetails = Type.Object({
   commands: Type.Array(CommandDetails),

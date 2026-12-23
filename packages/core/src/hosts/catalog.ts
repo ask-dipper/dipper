@@ -16,6 +16,7 @@ export const RemoteCommands = Type.Object({
   ),
 });
 
+/** What command.describe returns for one command, on this server as on another. */
 export const RemoteCommand = Type.Object({
   name: Type.String(),
   description: Type.String(),
