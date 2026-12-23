@@ -346,7 +346,9 @@ that deferred gate.
   ([ADR 0076](docs/adrs/0076-reserve-major-versions-for-shape-changes.md)).
   An entry for a fix that changes nothing else starts with "Fix:".
   *(checked: `scripts/ci_docs.py`)* A change to `contract.json` changes
-  `CHANGELOG.md` too.
+  `CHANGELOG.md` too. *(checked: `scripts/contract_changes.py`)* A name or type
+  that the last release's `contract.json` had, and this one lacks, has a
+  "Breaking:" entry.
 - A push to main is nightly: once the checks its change needs pass, the
   `pipelines.yml` workflow moves the `pipelines-nightly` tag and prerelease to it
   ([ADR 0083](docs/adrs/0083-ship-nightly-on-each-push-and-stable-each-night.md),

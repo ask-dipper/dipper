@@ -35,7 +35,7 @@ JSON files needs no package installed.
 differs from the records. ``python3 scripts/contract.py --write`` rewrites it.
 A change needs a CHANGELOG entry. Removing, renaming or retyping an entry
 breaks users and needs a major version; a changed tuning value does not
-(ADR 0076).
+(ADR 0076). ``scripts/contract_changes.py`` finds such a change.
 """
 
 import json
