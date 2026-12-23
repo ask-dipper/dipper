@@ -251,10 +251,13 @@ async function runCube(
   const plan = planDataset(context, request, dataset, compare);
   const { comparison } = plan;
   const extraFilters = sliceFilters(request.slice);
-  const loader = purpose === "sql" ? loadEveryRow : loadQuery;
   const limit = purpose === "sql" ? SQL_ROW_LIMIT : ROW_LIMIT;
   const load = async (inputs: Readonly<Record<string, ResolvedValue>>): Promise<QueryResult> => {
-    const result = await loader(context.cube, loadRequest(context, dataset, inputs, extraFilters));
+    const asked = loadRequest(context, dataset, inputs, extraFilters);
+    // Charts take their series' order and colors from the rows, so ties can't move between loads.
+    const result = await (purpose === "sql"
+      ? loadEveryRow(context.cube, asked)
+      : loadQuery(context.cube, asked, { breakTies: true }));
     const read = asRead(context, { dataset, inputs }, result, true);
     return read.rows.length > limit
       ? { ...read, rows: read.rows.slice(0, limit), truncated: true }

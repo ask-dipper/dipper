@@ -16,6 +16,7 @@ import {
 import { displayFor, maskedMembers, memberOf, refuseProbes } from "./personal.ts";
 import { queryReader } from "./column-page.ts";
 import type { DecodedPage, DirectPage, FirstPageReader } from "./native-reader.ts";
+import { withFixedOrder } from "./fixed-order.ts";
 import { CommandError } from "../errors.ts";
 import { refuseMissingGranularities } from "./granularities.ts";
 import type { JoinReach } from "./view-reach.ts";
@@ -166,16 +167,23 @@ export type Members = ReadonlyMap<string, readonly string[]>;
  */
 export type Loaded = Omit<QueryResult, "truncated"> & { readonly total?: number };
 
+interface LoadOptions {
+  readonly total?: boolean;
+  /** Gives rows that tie in the query's order a fixed place. A query with no order keeps Cube's. */
+  readonly breakTies?: boolean;
+}
+
 /**
  * Runs a query in Cube with the caller's groups, and returns at most ROW_LIMIT rows. Throws a
  * CommandError for expected failures.
  */
 export async function loadQuery(
   cube: CubeConnection,
-  request: LoadRequest,
-  { total }: { readonly total?: boolean } = {},
+  asked: LoadRequest,
+  { total, breakTies = false }: LoadOptions = {},
 ): Promise<QueryResult> {
-  const facts = await checkMembers(cube, request);
+  const facts = await checkMembers(cube, asked);
+  const request = breakTies ? withoutTies(asked, facts) : asked;
   const counted = total === true ? { total } : {};
   const { limit } = request.query;
   const reader = queryReader(request.query);
@@ -189,6 +197,17 @@ export async function loadQuery(
     loaded.rows.length = ROW_LIMIT;
   }
   return { ...loaded, truncated };
+}
+
+/**
+ * Sorts by the grouping the query's order leaves out, but never by personal data the caller can't
+ * see, whose order a sort would reveal.
+ */
+function withoutTies(request: LoadRequest, { personal }: Facts): LoadRequest {
+  const { query } = request;
+  return (query.order ?? []).length === 0
+    ? request
+    : { ...request, query: withFixedOrder(query, personal) };
 }
 
 /**
