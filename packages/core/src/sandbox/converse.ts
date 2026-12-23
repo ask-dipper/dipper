@@ -4,6 +4,8 @@ import type { Readable } from "node:stream";
 import { Value } from "typebox/value";
 import type { Envelope } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { hearingWaits } from "../gate.ts";
+import { startClock } from "./clock.ts";
 import { LIMITS, type Limits } from "./limits.ts";
 import { linesOf } from "./lines.ts";
 import { RunLine, type RunDone } from "./protocol.ts";
@@ -45,9 +47,9 @@ function tailOf(stream: Readable, keep = 2000): () => string {
 function stopper(child: SandboxProcess, limits: Limits, caller: AbortSignal | undefined) {
   const stop = new AbortController();
   const seconds = String(limits.ms / 1000);
-  const deadline = setTimeout(() => {
+  const clock = startClock(limits, () => {
     stop.abort(stopped(`it took longer than ${seconds} seconds.`));
-  }, limits.ms);
+  });
   const onCaller = () => {
     stop.abort(new CommandError("upstream", "The run was stopped before it finished."));
   };
@@ -55,11 +57,12 @@ function stopper(child: SandboxProcess, limits: Limits, caller: AbortSignal | un
   stop.signal.addEventListener("abort", child.stop, { once: true });
   return {
     signal: stop.signal,
+    onWait: clock.onWait,
     abort: (reason: CommandError) => {
       stop.abort(reason);
     },
     end: () => {
-      clearTimeout(deadline);
+      clock.end();
       caller?.removeEventListener("abort", onCaller);
       child.stop();
     },
@@ -106,10 +109,10 @@ export async function converse(sandbox: Sandbox, talk: Talk): Promise<Finished> 
       if (calls.length >= limits.calls) {
         throw stopped(`it called more than ${String(limits.calls)} commands.`);
       }
-      const envelope = await talk.call(message.call, message.input, {
-        signal: stop.signal,
-        show: message.show === true,
-      });
+      const asked = { signal: stop.signal, show: message.show === true };
+      const envelope = await hearingWaits(stop.onWait, async () =>
+        talk.call(message.call, message.input, asked),
+      );
       stop.signal.throwIfAborted();
       calls.push({ command: message.call, ok: envelope.ok });
       const reply = `${JSON.stringify({ envelope })}\n`;

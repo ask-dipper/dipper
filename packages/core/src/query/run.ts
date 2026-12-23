@@ -4,7 +4,7 @@ import type { Context } from "../command.ts";
 import { runSql, type SqlCaller } from "../derived/run-sql.ts";
 import { CommandError } from "../errors.ts";
 import type { SqlPage } from "../cube/column-page.ts";
-import { loadForSql, openForSql, type PagedQuery } from "../cube/all-rows.ts";
+import { collected, loadForSql, openForSql, type PagedQuery } from "../cube/all-rows.ts";
 import { loadQuery, membersOf, type LoadRequest } from "../cube/client.ts";
 import type { ModelEdits } from "../model/model.ts";
 import { withCalendarSwitch } from "./calendar-switch.ts";
@@ -201,9 +201,12 @@ async function comparedSql(
   );
   const select = async () => {
     const input = await opened;
+    const columns = rangeColumns(input);
     const pages = inOrder(input, first.label, others);
     const caller = callerOf({ ...context, signal });
-    const result = await runSql({ columns: rangeColumns(input), pages }, sql, caller);
+    // Only a large first range is worth streaming. Others wait for their rows without a database.
+    const rows = "pages" in input ? { columns, pages } : await collected(pages, columns);
+    const result = await runSql(rows, sql, caller);
     return { result, total: input.total };
   };
   try {

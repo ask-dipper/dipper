@@ -9,7 +9,7 @@ import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { fixtureRepo } from "../commands/client-repo.ts";
 import type { Envelope } from "../command.ts";
 import { callLine, doneLine, fakeSandbox } from "./fake.ts";
-import { LIMITS } from "./limits.ts";
+import { LIMITS, type Limits } from "./limits.ts";
 import type { Sandbox } from "./sandbox.ts";
 import { calculationTurn, containerSlots, scriptTurn } from "./turns.ts";
 
@@ -94,6 +94,46 @@ describe.each([
     expect((await rejectionOf(waiting)).message).toMatch("The caller stopped waiting");
     await running;
     expect(count.started).toBe(1);
+  });
+});
+
+describe("a script that calls a calculation while others hold every place", () => {
+  /** Runs it with these limits, behind calculations that each take 300 ms. */
+  async function behindOthers(limits: Partial<Limits>) {
+    const { sandbox } = countedSandbox(300);
+    const others = people(containerSlots()).map(async (person) =>
+      calculationTurn(sandbox, person, { code: "", call }),
+    );
+    const quick = countedSandbox(0).sandbox;
+    const script = fakeSandbox(async (run) => {
+      await run.read();
+      run.write(callLine("stats.trend"));
+      await run.read();
+      run.write(doneLine({ answer: "Done." }));
+    });
+    const ended = scriptTurn(script, "sam@acme.com", {
+      code: "",
+      call: async (_name, _input, { signal }) => {
+        await calculationTurn(quick, "sam@acme.com", { code: "", call, signal });
+        return call();
+      },
+      limits: { ...LIMITS, ...limits },
+    }).then(
+      ({ done }) => done.answer,
+      (error: unknown) => error,
+    );
+    const [answer] = await Promise.all([ended, ...others]);
+    return answer;
+  }
+
+  it("isn't stopped for the time it waited", async () => {
+    expect(await behindOthers({ ms: 150 })).toBe("Done.");
+  });
+
+  it("is stopped once it has waited as long as a run may", async () => {
+    expect(await behindOthers({ ms: 50, waitMs: 50 })).toMatchObject({
+      message: "The run stopped: it took longer than 0.05 seconds.",
+    });
   });
 });
 

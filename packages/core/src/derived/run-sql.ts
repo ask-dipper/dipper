@@ -6,7 +6,7 @@ import { openDuckDB } from "../db/duckdb.ts";
 import { CommandError } from "../errors.ts";
 import { createGate } from "../gate.ts";
 import { callerStopped } from "../in-turn.ts";
-import { checkSqlColumns, type PagedQuery } from "../cube/all-rows.ts";
+import { checkSqlColumns, SQL_READ_TIME_LIMIT_MS, type PagedQuery } from "../cube/all-rows.ts";
 import type { SqlPage } from "../cube/column-page.ts";
 import { SQL_ROW_LIMIT, type QueryResult } from "../cube/schema.ts";
 import type { SqlParameters } from "./parameters.ts";
@@ -29,6 +29,20 @@ const LOCKED_DOWN = {
 };
 
 /**
+ * How many runs read their rows from Cube a page at a time, each holding a database meanwhile. It
+ * is half the databases below, so slow reads never keep out SQL whose rows are here already. A
+ * wait may outlast the longest read, so a run behind one gets its turn and isn't refused.
+ */
+const reads = createGate({
+  name: "sql reads",
+  slots: 3,
+  perOwner: 2,
+  waitingPerOwner: 32,
+  waiting: 128,
+  waitMs: SQL_READ_TIME_LIMIT_MS + 60_000,
+});
+
+/**
  * How many databases are open, which bounds their memory. A run takes one of these, loads its
  * tables, and only then waits for a statement below, so slow rows from Cube hold up no statement.
  */
@@ -42,13 +56,14 @@ const databases = createGate({
 });
 
 /**
- * How many statements run. Each blocks one of the four threads that Node also reads files on, so
- * more would stall every request. One person may use both while nobody else waits. Only runs with
- * a database wait here, so the line never fills.
+ * How many slow statements run: each SELECT, and the reading of dates from text before it. Each
+ * blocks one of the four threads that Node also reads files on, so one is left for those. One
+ * person never has all three, so another's SQL needn't wait for theirs to end. Only runs with a
+ * database wait here, so the line never fills.
  */
 const statements = createGate({
   name: "sql statements",
-  slots: 2,
+  slots: 3,
   perOwner: 2,
   waitingPerOwner: 8,
   waiting: 64,
@@ -79,12 +94,19 @@ export interface SqlRun {
  */
 export async function runSqlOver(run: SqlRun, caller: SqlCaller): Promise<QueryResult> {
   const { owner, signal } = caller;
-  return databases.run(owner, signal, async () => {
-    using resources = new DisposableStack();
-    const connection = await openDuckDB(resources, ":memory:", LOCKED_DOWN);
-    const tables = await loadTables(connection, run.tables);
-    return await statements.run(owner, signal, async () => select(connection, tables, run, signal));
-  });
+  const inDatabase = async () =>
+    databases.run(owner, signal, async () => {
+      using resources = new DisposableStack();
+      const connection = await openDuckDB(resources, ":memory:", LOCKED_DOWN);
+      const tables = await loadTables(connection, run.tables, async (statement) =>
+        statements.run(owner, signal, statement),
+      );
+      return await statements.run(owner, signal, async () =>
+        select(connection, tables, run, signal),
+      );
+    });
+  const paged = run.tables.some(({ result }) => !Array.isArray(result.rows));
+  return paged ? reads.run(owner, signal, inDatabase) : inDatabase();
 }
 
 /** Runs one SELECT over a query's rows, as the table `result`. */

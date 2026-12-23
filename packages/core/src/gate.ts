@@ -1,10 +1,21 @@
 // A fair limit on heavy work, such as SQL in DuckDB or a headless browser. It decides only when
 // work runs, never what it reads, so nothing passes between two people through it.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { CommandError } from "./errors.ts";
 import { callerStopped } from "./in-turn.ts";
 
 /** Runs the callback after a delay, and returns how to call it off. */
 type After = (ms: number, run: () => void) => () => void;
+
+/** Hears that work starts to wait for a slot, and returns what to call once the wait ends. */
+export type OnWait = () => () => void;
+
+const listeners = new AsyncLocalStorage<OnWait>();
+
+/** Runs the work, telling `onWait` whenever any part of it waits in a gate, however deep. */
+export async function hearingWaits<T>(onWait: OnWait, work: () => Promise<T>): Promise<T> {
+  return listeners.run(onWait, work);
+}
 
 export interface GateLimits {
   /** What the gate limits, for the log. */
@@ -171,9 +182,11 @@ export function createGate(limits: GateLimits): Gate {
     const cancel = after(waitMs, () => {
       giveUp(() => busy(`waited ${String(waitMs)} ms`));
     });
+    const waited = listeners.getStore()?.();
     try {
       await turn.promise;
     } finally {
+      waited?.();
       cancel();
       signal?.removeEventListener("abort", onAbort);
     }

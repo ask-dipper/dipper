@@ -14,7 +14,7 @@ import { AnalysisResult, type StatisticsRequest } from "./schema.ts";
  * A code run's container, for 30 seconds from when it has its turn, with no calls and room for a
  * 10,000-point table.
  */
-const LIMITS: Limits = { ms: 30_000, calls: 0, bytesIn: 0, bytesOut: 32 * 1024 * 1024 };
+const LIMITS: Limits = { ms: 30_000, waitMs: 0, calls: 0, bytesIn: 0, bytesOut: 32 * 1024 * 1024 };
 
 /** Whom a calculation runs for, so it takes its turn among theirs and stops when they do. */
 export interface StatisticsCaller {

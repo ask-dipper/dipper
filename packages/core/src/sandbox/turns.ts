@@ -21,7 +21,7 @@ const containers = (name: string, waitingPerOwner: number) =>
     perOwner: 1,
     waitingPerOwner,
     waiting: 64,
-    // Long enough for two runs ahead that each take their full minute.
+    // Long enough for one run ahead that takes its full minute and waits for another (limits.ts).
     waitMs: 120_000,
   });
 

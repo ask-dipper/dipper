@@ -2,8 +2,13 @@
 // stops and says which.
 
 export interface Limits {
-  /** How long a run may take, from starting its container to its last line. */
+  /**
+   * How long a run may take, from starting its container to its last line, less the time commands
+   * it calls wait for their turn.
+   */
   readonly ms: number;
+  /** The most of that waiting that isn't counted, which bounds how long a run keeps its container. */
+  readonly waitMs: number;
   /** How many commands a run may call. */
   readonly calls: number;
   /** How many bytes of command results a run may read. */
@@ -14,6 +19,8 @@ export interface Limits {
 
 export const LIMITS: Limits = {
   ms: 60_000,
+  // With its own minute, as long as the next script waits for a container (turns.ts).
+  waitMs: 60_000,
   calls: 100,
   bytesIn: 10 * 1024 * 1024,
   bytesOut: 1024 * 1024,

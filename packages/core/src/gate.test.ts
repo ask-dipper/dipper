@@ -1,6 +1,6 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../scripts/test/rejection.ts";
-import { createGate, type Gate, type GateLimits } from "./gate.ts";
+import { createGate, hearingWaits, type Gate, type GateLimits } from "./gate.ts";
 
 const BUSY = "Dipper is busy with other work. Try again in a moment.";
 
@@ -262,5 +262,28 @@ describe("createGate", () => {
     expect(new Set(ended.map(({ status }) => status)).size).toBe(2);
     expect(most).toBe(3);
     expect(gate.stats()).toEqual({ running: 0, waiting: 0 });
+  });
+
+  it("tells whoever listens when work inside starts and stops waiting, and only then", async () => {
+    const jobs = jobsOn(gateOf({ slots: 1 }));
+    const ended = vi.fn();
+    const onWait = vi.fn(() => ended);
+    const first = hearingWaits(onWait, async () => jobs.add("a", "a1"));
+    const unheard = jobs.add("b", "b1");
+    await settled();
+    expect(onWait).not.toHaveBeenCalled();
+    const stop = new AbortController();
+    const second = hearingWaits(onWait, async () => jobs.add("c", "c1"));
+    const left = hearingWaits(onWait, async () => jobs.add("d", "d1", stop.signal));
+    await settled();
+    expect(onWait).toHaveBeenCalledTimes(2);
+    stop.abort();
+    await rejectionOf(left);
+    expect(ended).toHaveBeenCalledTimes(1);
+    await jobs.end("a1");
+    await jobs.end("b1");
+    expect(ended).toHaveBeenCalledTimes(2);
+    await jobs.end("c1");
+    await Promise.all([first, unheard, second]);
   });
 });
