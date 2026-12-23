@@ -395,11 +395,13 @@ function requiredKeysOf(command: Command): string[] {
 
 /**
  * Formats available commands as a compact grouped index for MCP server instructions, marking
- * write commands with `[w]` and listing required input keys in parentheses.
+ * write commands with `[w]` and listing required input keys in parentheses. An index longer than
+ * `limit` characters names only the groups, for command.list to open.
  */
 export function compactCommandIndex(
   commands: readonly Command[],
   exclude: ReadonlySet<string> = new Set(),
+  limit = Number.POSITIVE_INFINITY,
 ): string {
   const byGroup = new Map<string, string[]>();
   for (const command of commands) {
@@ -418,7 +420,16 @@ export function compactCommandIndex(
     list.push(`${command.name}${tag}${args}`);
     byGroup.set(group, list);
   }
-  return [...byGroup.entries()].map(([group, names]) => `${group}: ${names.join(", ")}`).join("\n");
+  return indexWithin(byGroup, limit);
+}
+
+/** One line per group with its commands, or the groups' names alone when that is over the limit. */
+function indexWithin(byGroup: ReadonlyMap<string, readonly string[]>, limit: number): string {
+  const lines = [...byGroup].map(([group, names]) => `${group}: ${names.join(", ")}`);
+  const index = lines.join("\n");
+  return index.length <= limit
+    ? index
+    : `Command groups, which command.list opens: ${[...byGroup.keys()].join(", ")}`;
 }
 
 function listGroupCommands(

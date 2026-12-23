@@ -16,6 +16,7 @@ import {
   KeyForm,
   QueryResult,
   queryPreview,
+  writesCustomDraft,
 } from "@dipper/core";
 import { Compile } from "typebox/schema";
 import { Value } from "typebox/value";
@@ -150,8 +151,6 @@ function queryOf(tool: string, blocks: readonly string[]): { query?: SavedQuery 
   return { query: { name, columns, rows: rows.slice(0, SAVED_ROWS), asOf: found.asOf } };
 }
 
-const CUSTOM_DRAFT_TOOLS = new Set(["app.custom.create", "app.custom.edit"]);
-
 const CustomDraftResult = Type.Object({
   id: Type.String(),
   version: Type.Integer({ minimum: 0 }),
@@ -174,7 +173,7 @@ function customPreviewOf(
   tool: string,
   blocks: readonly string[],
 ): { customPreview?: CustomAppPreview } {
-  const found = CUSTOM_DRAFT_TOOLS.has(tool) ? resultIn(blocks, isCustomDraftResult) : undefined;
+  const found = writesCustomDraft(tool) ? resultIn(blocks, isCustomDraftResult) : undefined;
   if (found === undefined) {
     return {};
   }

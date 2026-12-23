@@ -3,9 +3,9 @@
 import {
   commandsOn,
   draft2020,
+  draftPicture,
   failure,
   runCommand,
-  Screenshot,
   shortInput,
   type Context,
   type McpProfile,
@@ -25,19 +25,8 @@ import { withHubs, type Follow } from "./hubs.ts";
 import { appendDraftPicture, toolResult, withQueryContext } from "./result.ts";
 import { Value } from "typebox/value";
 
-/** The commands the external MCP reaches on a profile, which the command layer decides. */
-function offeredOn(profile: McpProfile) {
-  const offered = commandsOn({ name: "mcp", profile });
-  return {
-    read: offered.filter(({ effects }) => effects === "read"),
-    write: offered.filter(({ effects }) => effects === "write"),
-  };
-}
-
-const OFFERED = { analyst: offeredOn("analyst"), developer: offeredOn("developer") } as const;
-
 /** The commands the fixed tools run, which every profile offers. */
-const offered = [...OFFERED.analyst.read, ...OFFERED.analyst.write];
+const offered = commandsOn({ name: "mcp", profile: "analyst" });
 
 /** Who a request acts as, whether their sign-in lets them change anything, and how they connected. */
 export interface McpPerson {
@@ -177,23 +166,25 @@ export type ContextResult = { readonly context: Context } | { readonly error: st
 
 interface ToolOptions {
   readonly person: McpPerson | undefined;
-  readonly profile: McpProfile;
   readonly context: () => Promise<ContextResult>;
   readonly logError: ((error: Error) => void) | undefined;
   readonly viewHtml: (() => Promise<string>) | undefined;
 }
 
-/** Offer the same fixed tools on both profiles. The profile limits what the run tools reach. */
+/**
+ * Offer the same fixed tools on both profiles. Each call's context holds the profile, which limits
+ * what the run tools reach.
+ */
 export function registerTools(
   server: McpServer,
-  { person, profile, context, logError, viewHtml }: ToolOptions,
+  { person, context, logError, viewHtml }: ToolOptions,
 ): void {
   const run: Run = async (name, input) => runAs(context, name, input);
   const changes = seesChanges(person);
   registerCommandTools(server, { run, logError }, { changes, viewHtml });
-  registerRunTool(server, run, "read", profile);
+  registerRunTool(server, context, "read");
   if (changes) {
-    registerRunTool(server, run, "write", profile);
+    registerRunTool(server, context, "write");
   }
 }
 
@@ -257,17 +248,13 @@ const RUN_DESCRIPTIONS = {
 /**
  * run_read_command and run_write_command: any command with an MCP adapter, by name. The read tool
  * runs only read commands, so hosts run it without asking; the write tool only write commands.
+ * Which is which is decided at each call, since a local connection outlives a change of role.
  */
 function registerRunTool(
   server: McpServer,
-  run: Run,
+  context: () => Promise<ContextResult>,
   effects: "read" | "write",
-  profile: McpProfile,
 ): void {
-  const { read, write } = OFFERED[profile];
-  const [others, otherTool] =
-    effects === "read" ? [write, "run_write_command"] : [read, "run_read_command"];
-  const doing = effects === "read" ? "read" : "write";
   server.registerTool(
     `run_${effects}_command`,
     {
@@ -280,11 +267,7 @@ function registerRunTool(
         return toolResult(failure("invalid_input", "Pass a command name and its input."));
       }
       const { command, input = {} } = args;
-      if (others.some(({ name }) => name === command)) {
-        const wrong = `${command} isn't a ${doing} command. Run it with ${otherTool}.`;
-        return toolResult(failure("invalid_input", wrong));
-      }
-      return run(command, input);
+      return runAs(context, command, input, effects);
     },
   );
 }
@@ -314,56 +297,44 @@ export function jsonSchema(schema: TSchema): StandardSchemaWithJSON<unknown, unk
   return standardJsonSchema(() => draft2020(schema));
 }
 
-const CustomWrite = Type.Object({ id: Type.String() });
-
-/** Attach a draft screenshot after custom app writes without ever failing the write itself. */
-async function withMcpDraftPicture(
-  id: string,
-  context: Context,
-  called: CallToolResult,
-): Promise<CallToolResult> {
-  if (context.webUrl === undefined) {
-    return appendDraftPicture(
-      called,
-      "Draft screenshot unavailable: Dipper's web server (DIPPER_WEB_URL) isn't configured on this connection.",
-    );
+/** Why a run tool won't run a command the connection offers through the other one. */
+function wrongTool(
+  name: string,
+  { surface }: Context,
+  expected: "read" | "write",
+): string | undefined {
+  const command = commandsOn(surface).find((each) => each.name === name);
+  if (command === undefined || command.effects === expected) {
+    return undefined;
   }
-  const shot = await runCommand("view.screenshot", { app: id, draft: true }, context).catch(
-    (error: unknown) => {
-      if (context.signal?.aborted === true) {
-        throw error;
-      }
-      return failure("upstream", "The browser couldn't capture the draft.");
-    },
-  );
-  if (shot.ok && Value.Check(Screenshot, shot.result)) {
-    return appendDraftPicture(called, shot.result);
-  }
-  const reason = shot.ok ? "Invalid image result." : shot.error.message;
-  return appendDraftPicture(called, `Draft screenshot unavailable: ${reason}`);
+  return `${name} isn't a ${expected} command. Run it with run_${expected === "read" ? "write" : "read"}_command.`;
 }
 
 /**
  * Runs a command as the person. The command layer masks contact details for anyone without the
  * pii scope, since the result goes to a model, and refuses a change to a person whose sign-in only reads.
+ * With `expected`, a command that does anything else is refused.
  */
 async function runAs(
   context: () => Promise<ContextResult>,
   name: string,
   input: unknown,
+  expected?: "read" | "write",
 ): Promise<CallToolResult> {
   const opened = await context();
   if ("error" in opened) {
     return toolResult(failure("forbidden", opened.error));
   }
-  const envelope = await runCommand(name, input, opened.context);
-  const called = toolResult(envelope);
-  if (
-    (name === "app.custom.create" || name === "app.custom.edit") &&
-    envelope.ok &&
-    Value.Check(CustomWrite, envelope.result)
-  ) {
-    return withMcpDraftPicture(envelope.result.id, opened.context, called);
+  const { context: person } = opened;
+  const wrong = expected === undefined ? undefined : wrongTool(name, person, expected);
+  if (wrong !== undefined) {
+    return toolResult(failure("invalid_input", wrong));
   }
-  return called;
+  const envelope = await runCommand(name, input, person);
+  const called = toolResult(envelope);
+  const picture = await draftPicture(name, envelope, {
+    run: async (command, given) => runCommand(command, given, person),
+    signal: person.signal,
+  });
+  return picture === undefined ? called : appendDraftPicture(called, picture);
 }

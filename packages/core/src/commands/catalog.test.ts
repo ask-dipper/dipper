@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { rm } from "node:fs/promises";
 import { startFakeCube } from "../cube/fake.ts";
 import { commandsOn, runCommand } from "../registry.ts";
+import { compactCommandIndex } from "./catalog.ts";
 import { clientRepo, contextIn, SALES } from "./client-repo.ts";
 
 it("lists table options as the only table job chat can start without confirmation", () => {
@@ -110,4 +111,13 @@ describe("catalog batch lookup", () => {
       await rm(repoDir, { recursive: true, force: true });
     }
   });
+});
+
+it("names only the groups once the command index is over its limit", () => {
+  const offered = commandsOn({ name: "mcp" });
+  const whole = compactCommandIndex(offered);
+  expect(compactCommandIndex(offered, new Set(), whole.length)).toBe(whole);
+  const short = compactCommandIndex(offered, new Set(), whole.length - 1);
+  expect(short).toMatch(/^Command groups, which command\.list opens: .*\bapp\b/u);
+  expect(short).not.toContain("app.list");
 });

@@ -12,28 +12,30 @@ const SKILLS =
 const READ_ONLY =
   "This connection only reads, even if command.list or the client shows write tools. For changes, use Dipper chat or reconnect with permission to make changes.";
 
+/**
+ * The most characters the command index may take. A longer one names only the command groups, so
+ * the instructions every conversation carries stop growing with the number of commands.
+ */
+export const INDEX_LIMIT = 6000;
+
+/**
+ * Hosts cut long instructions off, some near 2,000 characters. The rules and the brand's context
+ * come first, so what a host loses is the end of the command index, which command.list repeats.
+ */
 export function serverInstructions(
   brandContext: string | undefined,
   scope: "read" | "write" = "read",
   commandIndex?: string,
 ): string {
   const skills = scope === "write" ? SKILLS : `${SKILLS}\n\n${READ_ONLY}`;
-  const sections = [skills];
-  if (commandIndex !== undefined && commandIndex !== "") {
-    sections.push(
-      "",
-      "## Available commands",
-      "",
-      "Commands already exposed as top-level tools are omitted. `[w]` marks write commands (`run_write_command`); others use `run_read_command`. Required input keys appear in parentheses.",
-      "",
-      commandIndex,
-    );
-  }
+  return [skills, ...brandSection(brandContext), ...indexSection(commandIndex)].join("\n");
+}
+
+function brandSection(brandContext: string | undefined): string[] {
   if (brandContext === undefined) {
-    return sections.join("\n");
+    return [];
   }
   return [
-    ...sections,
     "",
     "## The brand's own description",
     "",
@@ -43,5 +45,19 @@ export function serverInstructions(
     // A closing tag inside the file can't end the section early.
     escapeClosingTag(brandContext.trim(), "brand-context"),
     CLOSE,
-  ].join("\n");
+  ];
+}
+
+function indexSection(commandIndex: string | undefined): string[] {
+  if (commandIndex === undefined || commandIndex === "") {
+    return [];
+  }
+  return [
+    "",
+    "## Available commands",
+    "",
+    "Commands already exposed as top-level tools are omitted. `[w]` marks write commands (`run_write_command`); others use `run_read_command`. Required input keys appear in parentheses.",
+    "",
+    commandIndex,
+  ];
 }

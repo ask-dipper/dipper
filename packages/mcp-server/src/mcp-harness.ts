@@ -71,12 +71,16 @@ interface Reply {
   readonly body: unknown;
   /** The WWW-Authenticate header, if any. */
   readonly challenge?: string;
+  /** The Cache-Control header. */
+  readonly cacheControl: string | undefined;
 }
 
 interface Target {
   readonly port: number;
   /** The Host header's name. */
   readonly host?: string;
+  /** The Origin header a browser sends. */
+  readonly origin?: string;
 }
 
 /**
@@ -89,11 +93,12 @@ export async function call(
   method: string,
   params: object,
 ): Promise<Reply> {
-  const { host = "127.0.0.1", port } = target;
+  const { host = "127.0.0.1", port, origin } = target;
   const headers = {
     host: `${host}:${String(port)}`,
     "content-type": "application/json",
     accept: "application/json, text/event-stream",
+    ...(origin === undefined ? {} : { origin }),
   };
   return new Promise<Reply>((resolve, reject) => {
     const options = { host: "127.0.0.1", port, path, method: "POST", headers };
@@ -107,6 +112,7 @@ export async function call(
         resolve({
           status: res.statusCode ?? 0,
           body,
+          cacheControl: res.headers["cache-control"],
           ...(challenge === undefined ? {} : { challenge }),
         });
       });

@@ -8,6 +8,9 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Claude, ChatGPT and other MCP hosts now read your brand's context before Dipper's list of commands, so a host that cuts long instructions short, such as Claude Code, still gets it. A long command list names only its groups. Upgrade step: none.
+- `dipper mcp` checks a person's access again on every call: someone who becomes a developer while connected is still asked before a change, and someone removed from `access.yaml` can no longer load a skill's steps. Upgrade step: none.
+- Error messages beside a form or list now share one size and color across the app. Upgrade step: none.
 - A summary block stands out from a Markdown block: its card is tinted in your accent color, with a sparkle by its title, and its text is larger. Upgrade step: none.
 - Counts of a thousand or more now read with a comma in a few more places: the days a history load has loaded in chat, the rows of a CSV preview and a scatter chart's description for screen readers. A warehouse preview with one column says "1 column". Upgrade step: none.
 - The guide's "Build and use a custom app" page now explains how to have Dipper test an app's controls, and points to **Ask** in the top bar instead of a header button that was removed. Upgrade step: none.

@@ -14,7 +14,7 @@ import {
   type Surface,
 } from "@dipper/core";
 import { McpServer } from "@modelcontextprotocol/server";
-import { serverInstructions } from "./instructions.ts";
+import { INDEX_LIMIT, serverInstructions } from "./instructions.ts";
 import { addSkillPrompts } from "./prompts.ts";
 import { DIRECT_COMMANDS, registerTools, type McpPerson, type ContextResult } from "./tools.ts";
 
@@ -43,24 +43,17 @@ export function serverForStdio(setup: ServerSetup): () => Promise<McpServer> {
 }
 
 async function buildServer(
-  { config, person, profile, logError, viewHtml }: ServerSetup,
+  { config, person, logError, viewHtml }: ServerSetup,
   context: () => Promise<ContextResult>,
 ): Promise<McpServer> {
   const [brandContext, opened] = await Promise.all([readBrandContext(config.repoDir), context()]);
-  const effectiveProfile =
-    profile === "developer" &&
-    !("error" in opened) &&
-    opened.context.surface.name === "mcp" &&
-    opened.context.surface.profile === "developer"
-      ? "developer"
-      : "analyst";
   const commandIndex =
     "error" in opened
       ? undefined
-      : compactCommandIndex(commandsFor(opened.context), DIRECT_COMMANDS);
+      : compactCommandIndex(commandsFor(opened.context), DIRECT_COMMANDS, INDEX_LIMIT);
   const instructions = serverInstructions(brandContext, person?.scope, commandIndex);
   const server = new McpServer({ name: "dipper", version }, { instructions });
-  registerTools(server, { person, profile: effectiveProfile, context, logError, viewHtml });
+  registerTools(server, { person, context, logError, viewHtml });
   await addSkillPrompts(server, context);
   return server;
 }
