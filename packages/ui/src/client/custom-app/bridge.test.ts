@@ -1,6 +1,22 @@
 import { describe, expect, it, vi } from "bun:test";
 import { fakeApi } from "../../../test/client/fake-api.ts";
-import { captureRead, dispatchBridgeCall } from "./bridge.ts";
+import { captureRead, dispatchBridgeCall, type BridgeApi, type BridgeDispatch } from "./bridge.ts";
+
+/** Sends one SDK call from the published CRM app, unless `call` says otherwise. */
+const send = async (
+  api: BridgeApi,
+  method: string,
+  payload?: unknown,
+  call: Partial<BridgeDispatch> = {},
+) =>
+  dispatchBridgeCall({
+    request: { type: "dipper:request", id: "r1", method, payload },
+    appId: "crm",
+    isDraft: false,
+    api,
+    onNavigate: vi.fn(),
+    ...call,
+  });
 
 it("traces only the host result, measure and dates, never raw filters, rows or preference values", () => {
   const dateRange: [string, string] = ["2025-01-01", "2025-02-01"];
@@ -73,7 +89,6 @@ it("keeps a failed query readable when the request includes oversized fields", (
 
 describe("dispatchBridgeCall", () => {
   it("keeps screenshots read-only even on the local picker", async () => {
-    const api = fakeApi({});
     for (const method of [
       "navigate",
       "preferences.set",
@@ -83,15 +98,9 @@ describe("dispatchBridgeCall", () => {
       "tables.delete",
       "python.run",
     ]) {
-      const response = await dispatchBridgeCall({
-        capture: true,
-        request: { type: "dipper:request", id: "shot", method },
-        appId: "crm",
-        isDraft: true,
-        api,
-        onNavigate: vi.fn(),
-      });
-      expect(response).toMatchObject({
+      expect(
+        await send(fakeApi({}), method, undefined, { capture: true, isDraft: true }),
+      ).toMatchObject({
         ok: false,
         error: "This SDK method is unavailable in a read-only screenshot.",
       });
@@ -99,53 +108,30 @@ describe("dispatchBridgeCall", () => {
   });
 
   it("routes dipper.dataset and dipper.query through capability-checked host commands", async () => {
-    const runCustomDataset = vi.fn(async () =>
-      Promise.resolve({
-        columns: [{ name: "orders.count", title: "Orders", type: "number" as const }],
-        current: { dates: null, rows: [{ "orders.count": 12 }], truncated: false },
-        comparison: null,
-        note: null,
-      }),
-    );
-    const runCustomQuery = vi.fn(async () =>
-      Promise.resolve({
-        columns: [{ name: "orders.count", title: "Orders", type: "number" as const }],
-        rows: [{ "orders.count": 9 }],
-        truncated: false,
-      }),
-    );
+    const columns = [{ name: "orders.count", title: "Orders", type: "number" as const }];
+    const dataset = {
+      columns,
+      current: { dates: null, rows: [{ "orders.count": 12 }], truncated: false },
+      comparison: null,
+      note: null,
+    };
+    const answer = { columns, rows: [{ "orders.count": 9 }], truncated: false };
+    const runCustomDataset = vi.fn(async () => Promise.resolve(dataset));
+    const runCustomQuery = vi.fn(async () => Promise.resolve(answer));
     const api = fakeApi({ runCustomDataset, runCustomQuery });
 
-    const ds = await dispatchBridgeCall({
-      capture: true,
-      request: {
-        type: "dipper:request",
-        id: "r1",
-        method: "dataset",
-        payload: { dataset: "directory", inputs: { region: "UK" } },
-      },
-      appId: "crm",
-      isDraft: true,
+    const ds = await send(
       api,
-      onNavigate: vi.fn(),
-    });
-    expect(ds).toMatchObject({ type: "dipper:response", id: "r1", ok: true });
+      "dataset",
+      { dataset: "directory", inputs: { region: "UK" } },
+      { capture: true, isDraft: true },
+    );
+    expect(ds).toEqual({ type: "dipper:response", id: "r1", ok: true, result: dataset });
     expect(runCustomDataset).toHaveBeenCalledWith("crm", "directory", { region: "UK" }, true);
 
-    const q = await dispatchBridgeCall({
-      request: {
-        type: "dipper:request",
-        id: "r2",
-        method: "query",
-        payload: { query: { measures: ["orders.count"] } },
-      },
-      appId: "crm",
-      isDraft: false,
-      api,
-      onNavigate: vi.fn(),
-    });
-    expect(q).toMatchObject({ type: "dipper:response", id: "r2", ok: true });
-    expect(runCustomQuery).toHaveBeenCalledWith("crm", { measures: ["orders.count"] }, false);
+    const query = { measures: ["orders.count"] };
+    expect(await send(api, "query", { query })).toMatchObject({ ok: true, result: answer });
+    expect(runCustomQuery).toHaveBeenCalledWith("crm", query, false);
   });
 
   it("returns minimal viewer identity for dipper.user.current without leaking other workspace users", async () => {
@@ -166,16 +152,9 @@ describe("dispatchBridgeCall", () => {
           ],
         }),
     });
-    const res = await dispatchBridgeCall({
-      request: { type: "dipper:request", id: "r3", method: "user.current", payload: {} },
-      appId: "crm",
-      isDraft: false,
-      api,
-      onNavigate: vi.fn(),
-    });
-    expect(res).toEqual({
+    expect(await send(api, "user.current", {})).toEqual({
       type: "dipper:response",
-      id: "r3",
+      id: "r1",
       ok: true,
       result: { email: "sam@acme.com", name: "Sam Rivera", role: "viewer" },
     });
@@ -184,55 +163,29 @@ describe("dispatchBridgeCall", () => {
   it("allows internal Dipper navigation and blocks external URLs, protocol-relative URLs, and unknown methods", async () => {
     const onNavigate = vi.fn();
     const api = fakeApi({});
-
-    const okNav = await dispatchBridgeCall({
-      request: {
-        type: "dipper:request",
-        id: "r4",
-        method: "navigate",
-        payload: { path: "/apps/weekly-sales?channel=web" },
-      },
-      appId: "crm",
-      isDraft: false,
-      api,
-      onNavigate,
-    });
-    expect(okNav).toEqual({
-      type: "dipper:response",
-      id: "r4",
+    const path = "/apps/weekly-sales?channel=web";
+    expect(await send(api, "navigate", { path }, { onNavigate })).toMatchObject({
       ok: true,
-      result: { path: "/apps/weekly-sales?channel=web" },
+      result: { path },
     });
-    expect(onNavigate).toHaveBeenCalledWith("/apps/weekly-sales?channel=web");
+    expect(onNavigate.mock.calls).toEqual([[path]]);
 
-    for (const badPath of ["https://evil.example", "//evil.example/x", "javascript:alert(1)"]) {
-      const blocked = await dispatchBridgeCall({
-        request: {
-          type: "dipper:request",
-          id: "r5",
-          method: "navigate",
-          payload: { path: badPath },
-        },
-        appId: "crm",
-        isDraft: false,
-        api,
-        onNavigate,
+    for (const bad of ["https://evil.example", "//evil.example/x", "javascript:alert(1)"]) {
+      expect(await send(api, "navigate", { path: bad }, { onNavigate })).toMatchObject({
+        ok: false,
+        error: "dipper.navigate only accepts internal Dipper paths starting with '/'.",
       });
-      expect(blocked).toMatchObject({ ok: false });
     }
+    expect(onNavigate).toHaveBeenCalledTimes(1);
 
-    const unknown = await dispatchBridgeCall({
-      request: { type: "dipper:request", id: "r6", method: "shell.exec", payload: {} },
-      appId: "crm",
-      isDraft: false,
-      api,
-      onNavigate,
+    expect(await send(api, "shell.exec", {})).toMatchObject({
+      ok: false,
+      error: 'SDK method "shell.exec" is not enabled.',
     });
-    expect(unknown).toMatchObject({ ok: false });
   });
 
   it("routes preferences and operational table SDK calls with draft flag and concurrency version", async () => {
-    const sampleRecord = {
+    const record = {
       id: "rec_1",
       version: 1,
       data: { customer_key: "cust_1", stage: "outreach", note: "Called" },
@@ -241,157 +194,89 @@ describe("dispatchBridgeCall", () => {
       updatedBy: "maya@acme.com",
       updatedAt: "2026-04-01T10:00:00.000Z",
     };
-    const getCustomPref = vi.fn(async () => Promise.resolve({ dark: true }));
-    const setCustomPref = vi.fn(async () => Promise.resolve({ dark: false }));
-    const findAppRecords = vi.fn(async () => Promise.resolve([sampleRecord]));
-    const insertAppRecord = vi.fn(async () => Promise.resolve(sampleRecord));
-    const updateAppRecord = vi.fn(async () =>
-      Promise.resolve({
-        ...sampleRecord,
-        version: 2,
-        data: { ...sampleRecord.data, stage: "replied" },
-      }),
-    );
-    const deleteAppRecord = vi.fn(async () =>
-      Promise.resolve({ deleted: true as const, id: "rec_1" }),
-    );
-    const api = fakeApi({
-      getCustomPref,
-      setCustomPref,
-      findAppRecords,
-      insertAppRecord,
-      updateAppRecord,
-      deleteAppRecord,
-    });
-
-    const pGet = await dispatchBridgeCall({
-      request: {
-        type: "dipper:request",
-        id: "p1",
-        method: "preferences.get",
-        payload: { key: "ui" },
-      },
-      appId: "crm",
-      isDraft: false,
-      api,
-      onNavigate: vi.fn(),
-    });
-    expect(pGet).toEqual({ type: "dipper:response", id: "p1", ok: true, result: { dark: true } });
-    expect(getCustomPref).toHaveBeenCalledWith("crm", "ui", false);
-
-    const pSet = await dispatchBridgeCall({
-      request: {
-        type: "dipper:request",
-        id: "p2",
-        method: "preferences.set",
-        payload: { key: "ui", value: { dark: false } },
-      },
-      appId: "crm",
-      isDraft: true,
-      api,
-      onNavigate: vi.fn(),
-    });
-    expect(pSet).toEqual({ type: "dipper:response", id: "p2", ok: true, result: { dark: false } });
-    expect(setCustomPref).toHaveBeenCalledWith("crm", "ui", { dark: false }, true);
-
-    const tFind = await dispatchBridgeCall({
-      request: {
-        type: "dipper:request",
-        id: "t1",
-        method: "tables.find",
-        payload: { table: "winback_notes", filter: { stage: "outreach" }, limit: 25 },
-      },
-      appId: "crm",
-      isDraft: true,
-      api,
-      onNavigate: vi.fn(),
-    });
-    expect(tFind).toEqual({ type: "dipper:response", id: "t1", ok: true, result: [sampleRecord] });
-    expect(findAppRecords).toHaveBeenCalledWith("crm", "winback_notes", {
-      filter: { stage: "outreach" },
-      limit: 25,
-      draft: true,
-    });
-
-    const tInsert = await dispatchBridgeCall({
-      request: {
-        type: "dipper:request",
-        id: "t2",
-        method: "tables.insert",
-        payload: { table: "winback_notes", record: { customer_key: "cust_1", note: "Called" } },
-      },
-      appId: "crm",
-      isDraft: false,
-      api,
-      onNavigate: vi.fn(),
-    });
-    expect(tInsert).toEqual({ type: "dipper:response", id: "t2", ok: true, result: sampleRecord });
-    expect(insertAppRecord).toHaveBeenCalledWith(
-      "crm",
-      "winback_notes",
-      { customer_key: "cust_1", note: "Called" },
-      false,
-    );
-
-    const tUpdate = await dispatchBridgeCall({
-      request: {
-        type: "dipper:request",
-        id: "t3",
-        method: "tables.update",
-        payload: { table: "winback_notes", id: "rec_1", patch: { stage: "replied" }, version: 1 },
-      },
-      appId: "crm",
-      isDraft: false,
-      api,
-      onNavigate: vi.fn(),
-    });
-    expect(tUpdate).toMatchObject({
-      type: "dipper:response",
-      id: "t3",
-      ok: true,
-      result: { version: 2 },
-    });
-    expect(updateAppRecord).toHaveBeenCalledWith(
-      "crm",
-      "winback_notes",
-      "rec_1",
-      { stage: "replied" },
-      { version: 1, draft: false },
-    );
-
-    const tDelete = await dispatchBridgeCall({
-      request: {
-        type: "dipper:request",
-        id: "t4",
-        method: "tables.delete",
-        payload: { table: "winback_notes", id: "rec_1" },
-      },
-      appId: "crm",
-      isDraft: false,
-      api,
-      onNavigate: vi.fn(),
-    });
-    expect(tDelete).toEqual({
-      type: "dipper:response",
-      id: "t4",
-      ok: true,
-      result: { deleted: true, id: "rec_1" },
-    });
-    expect(deleteAppRecord).toHaveBeenCalledWith("crm", "winback_notes", "rec_1", false);
+    const replied = { ...record, version: 2, data: { ...record.data, stage: "replied" } };
+    const deleted = { deleted: true as const, id: "rec_1" };
+    const commands = {
+      getCustomPref: vi.fn(async () => Promise.resolve({ dark: true })),
+      setCustomPref: vi.fn(async () => Promise.resolve({ dark: false })),
+      findAppRecords: vi.fn(async () => Promise.resolve([record])),
+      insertAppRecord: vi.fn(async () => Promise.resolve(record)),
+      updateAppRecord: vi.fn(async () => Promise.resolve(replied)),
+      deleteAppRecord: vi.fn(async () => Promise.resolve(deleted)),
+    };
+    const api = fakeApi(commands);
+    const table = "winback_notes";
+    const filter = { stage: "outreach" };
+    const added = { customer_key: "cust_1", note: "Called" };
+    const patch = { stage: "replied" };
+    // SDK method, payload, draft, command, what the command is called with, result.
+    const calls: [string, unknown, boolean, keyof typeof commands, unknown[], unknown][] = [
+      ["preferences.get", { key: "ui" }, false, "getCustomPref", ["ui", false], { dark: true }],
+      [
+        "preferences.set",
+        { key: "ui", value: { dark: false } },
+        true,
+        "setCustomPref",
+        ["ui", { dark: false }, true],
+        { dark: false },
+      ],
+      [
+        "tables.find",
+        { table, filter, limit: 25 },
+        true,
+        "findAppRecords",
+        [table, { filter, limit: 25, draft: true }],
+        [record],
+      ],
+      [
+        "tables.insert",
+        { table, record: added },
+        false,
+        "insertAppRecord",
+        [table, added, false],
+        record,
+      ],
+      [
+        "tables.update",
+        { table, id: "rec_1", patch, version: 1 },
+        false,
+        "updateAppRecord",
+        [table, "rec_1", patch, { version: 1, draft: false }],
+        replied,
+      ],
+      [
+        "tables.delete",
+        { table, id: "rec_1" },
+        false,
+        "deleteAppRecord",
+        [table, "rec_1", false],
+        deleted,
+      ],
+    ];
+    for (const [method, payload, isDraft, command, args, result] of calls) {
+      expect(await send(api, method, payload, { isDraft })).toEqual({
+        type: "dipper:response",
+        id: "r1",
+        ok: true,
+        result,
+      });
+      expect(commands[command]).toHaveBeenCalledWith("crm", ...args);
+    }
   });
 
   it("routes dipper.python.run with AbortSignal and requires host confirmation for dipper.actions.request", async () => {
-    const controller = new AbortController();
-    const runCustomPython = vi.fn(async () =>
-      Promise.resolve({
-        label: "Analysis" as const,
-        function: "forecast",
-        draft: false,
-        output: { p50: 4200 },
-        printed: "",
-        ms: 320,
-      }),
-    );
+    const { signal } = new AbortController();
+    const analysis = {
+      label: "Analysis" as const,
+      function: "forecast",
+      draft: false,
+      output: { p50: 4200 },
+      printed: "",
+      ms: 320,
+    };
+    const input = { app: "winback-report", title: "Winback Report" };
+    const created = { id: "winback-report", path: "/apps/winback-report" };
+    const runCustomPython = vi.fn(async () => Promise.resolve(analysis));
     const previewCustomAction = vi.fn(async () =>
       Promise.resolve({
         app: "crm",
@@ -400,88 +285,34 @@ describe("dispatchBridgeCall", () => {
         summary: "Creates an app in a draft",
         description: "Creates an app in a draft.",
         role: "editor" as const,
-        input: { app: "winback-report", title: "Winback Report" },
+        input,
         canApprove: true,
       }),
     );
     const runCustomAction = vi.fn(async () =>
-      Promise.resolve({
-        command: "app.create",
-        result: { id: "winback-report", path: "/apps/winback-report" },
-      }),
+      Promise.resolve({ command: "app.create", result: created }),
     );
     const api = fakeApi({ runCustomPython, previewCustomAction, runCustomAction });
 
-    const py = await dispatchBridgeCall({
-      request: {
-        type: "dipper:request",
-        id: "py1",
-        method: "python.run",
-        payload: { fn: "forecast", input: { discount: 15 } },
-      },
-      appId: "crm",
-      isDraft: false,
-      api,
-      onNavigate: vi.fn(),
-      signal: controller.signal,
+    const discount = { discount: 15 };
+    expect(
+      await send(api, "python.run", { fn: "forecast", input: discount }, { signal }),
+    ).toMatchObject({ ok: true, result: analysis });
+    expect(runCustomPython).toHaveBeenCalledWith("crm", "forecast", discount, {
+      draft: false,
+      signal,
     });
-    expect(py).toMatchObject({
-      type: "dipper:response",
-      id: "py1",
-      ok: true,
-      result: { label: "Analysis", output: { p50: 4200 } },
-    });
-    expect(runCustomPython).toHaveBeenCalledWith(
-      "crm",
-      "forecast",
-      { discount: 15 },
-      { draft: false, signal: controller.signal },
-    );
 
-    const cancelled = await dispatchBridgeCall({
-      request: {
-        type: "dipper:request",
-        id: "act1",
-        method: "actions.request",
-        payload: {
-          command: "app.create",
-          payload: { app: "winback-report", title: "Winback Report" },
-        },
-      },
-      appId: "crm",
-      isDraft: false,
-      api,
-      onNavigate: vi.fn(),
-      onConfirmAction: async () => Promise.resolve(false),
-    });
-    expect(cancelled).toMatchObject({ ok: false, error: "Action cancelled by user." });
+    const request = async (approved: boolean) =>
+      send(
+        api,
+        "actions.request",
+        { command: "app.create", payload: input },
+        { onConfirmAction: async () => Promise.resolve(approved) },
+      );
+    expect(await request(false)).toMatchObject({ ok: false, error: "Action cancelled by user." });
     expect(runCustomAction).not.toHaveBeenCalled();
-
-    const approved = await dispatchBridgeCall({
-      request: {
-        type: "dipper:request",
-        id: "act2",
-        method: "actions.request",
-        payload: {
-          command: "app.create",
-          payload: { app: "winback-report", title: "Winback Report" },
-        },
-      },
-      appId: "crm",
-      isDraft: false,
-      api,
-      onNavigate: vi.fn(),
-      onConfirmAction: async () => Promise.resolve(true),
-    });
-    expect(approved).toEqual({
-      type: "dipper:response",
-      id: "act2",
-      ok: true,
-      result: { id: "winback-report", path: "/apps/winback-report" },
-    });
-    expect(runCustomAction).toHaveBeenCalledWith("crm", "app.create", {
-      app: "winback-report",
-      title: "Winback Report",
-    });
+    expect(await request(true)).toMatchObject({ ok: true, result: created });
+    expect(runCustomAction).toHaveBeenCalledWith("crm", "app.create", input);
   });
 });
