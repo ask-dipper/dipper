@@ -11,6 +11,7 @@ import { CommandError } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
 import type { LoadRun } from "../loads/runner.ts";
 import { dropAfter } from "../loads/drops.ts";
+import { actor } from "../loads/guard.ts";
 import { withWaiting } from "../loads/waiting.ts";
 import { exitedWith, git, GIT_FATAL, isGitRoot } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
@@ -201,7 +202,7 @@ export async function commitForCheck(
   );
   return {
     commit,
-    tags: { ...tags, "dipper/started-by": author, "dipper/surface": context.surface.name },
+    tags: { ...tags, ...actor(context) },
   };
 }
 

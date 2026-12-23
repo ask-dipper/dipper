@@ -2,6 +2,7 @@
 // the discards, publishes, and removes that leave a scratch build or a table behind.
 import type { Context } from "../command.ts";
 import type { Drop } from "./drop-runner.ts";
+import { actor } from "./guard.ts";
 import { CommandError, required } from "../errors.ts";
 import type { LoadRun } from "./run.ts";
 
@@ -11,11 +12,7 @@ export async function startDrop(context: Context, drop: Drop, name: string): Pro
     context.drops,
     `There is no Dagster here to start ${drop.job}. Set DIPPER_DAGSTER_URL.`,
   );
-  const tags = {
-    "dipper/started-by": context.person.email,
-    "dipper/surface": context.surface.name,
-  };
-  return drops.start(drop, name, tags, context.signal);
+  return drops.start(drop, name, actor(context), context.signal);
 }
 
 /**

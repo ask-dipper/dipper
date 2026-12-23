@@ -7,6 +7,7 @@ import { clearChecks, Cleared, clearedAll, verifyCheckedFiles } from "../drafts/
 import { namedVersion, type DraftCall, type DraftStep } from "../drafts/kind.ts";
 import { clearPublished, mustBeVersion, readDraft, type Drafts } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
+import { actor } from "../loads/guard.ts";
 import { DBT_BUILD_JOB } from "../loads/pipelines-jobs.ts";
 import { LoadRun } from "../loads/runner.ts";
 import { repoText } from "../repo/files.ts";
@@ -78,11 +79,7 @@ async function startBuild(
   if (context.loads === undefined) {
     return { buildProblem: "There is no Dagster here to build it. Set DIPPER_DAGSTER_URL." };
   }
-  const tags = {
-    "dipper/started-by": context.person.email,
-    "dipper/surface": context.surface.name,
-    ...tag,
-  };
+  const tags = { ...actor(context), ...tag };
   try {
     return {
       build: await context.loads.start({ load: DBT_BUILD_JOB, settings: {}, tags }, context.signal),

@@ -6,7 +6,7 @@ import { hasRole } from "../access/access.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { Day, HistoryCanceled, HistoryStarted, LoadHistory } from "../loads/history.ts";
-import { historiesOf, namedLoad, NO_TRIMS } from "../loads/guard.ts";
+import { actor, historiesOf, namedLoad, NO_TRIMS } from "../loads/guard.ts";
 import { canExtend, historySetting, type HistorySetting } from "../loads/history-settings.ts";
 import { trimSupport } from "../loads/history-trim-configuration.ts";
 import { trimActivity } from "../loads/history-trim-report.ts";
@@ -125,11 +125,7 @@ export const loadHistoryStart = defineCommand({
   ...FOR_DEVELOPERS,
   run: async ({ load, from, to, reload = false }, context) => {
     await namedLoad(context, load);
-    const tags = {
-      "dipper/started-by": context.person.email,
-      "dipper/surface": context.surface.name,
-    };
-    const start = { load, from, to, reload, tags };
+    const start = { load, from, to, reload, tags: actor(context) };
     return { result: await historiesOf(context).start(start, context.signal) };
   },
 });
