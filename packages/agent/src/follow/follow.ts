@@ -13,7 +13,7 @@ import {
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Harness, Tx } from "@earendil-works/pi-durable";
-import { FOLLOWED, FollowedDoc } from "../conversations/docs.ts";
+import { FOLLOWED, FollowedDoc, without } from "../conversations/docs.ts";
 import { instructionIdFor } from "../conversations/turn-instruction.ts";
 
 const context = BACKGROUND_CONTEXT;
@@ -96,9 +96,7 @@ export async function heardFrom(tx: Tx, id: string): Promise<void> {
 export async function forgetFollowed(tx: Tx, id: string): Promise<void> {
   const doc = await tx.doc(FollowedDoc, FOLLOWED, null);
   if (doc.conversations[id] !== undefined) {
-    doc.conversations = Object.fromEntries(
-      Object.entries(doc.conversations).filter(([key]) => key !== id),
-    );
+    doc.conversations = without(doc.conversations, id);
   }
 }
 
@@ -152,9 +150,7 @@ export async function ended(
   }
   kept.runs = kept.runs.filter((each) => !sameRun(each, run));
   if (kept.said?.[runKey(run)] !== undefined) {
-    kept.said = Object.fromEntries(
-      Object.entries(kept.said).filter(([key]) => key !== runKey(run)),
-    );
+    kept.said = without(kept.said, runKey(run));
   }
   kept.quiet = carries ? kept.quiet + 1 : kept.quiet;
   return true;

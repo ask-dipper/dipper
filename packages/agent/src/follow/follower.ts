@@ -4,14 +4,7 @@
 // row with no message from the person, or an owner over the month's ceiling, and Dipper adds the
 // line alone, without the AI model. An owner access.yaml no longer lists pauses following: the runs
 // are kept, nobody is told, and following picks up again once they are listed (concept/chat.md#a-followed-run).
-import {
-  CommandError,
-  followedNow,
-  notFoundLine,
-  type Context,
-  type Followed,
-  type FollowedNow,
-} from "@dipper/core";
+import { CommandError, followedNow, notFoundLine, type Context, type Followed } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
 import { findConversation, type Store } from "../conversations/conversations.ts";
@@ -44,22 +37,15 @@ export interface Following {
   readonly beforeRun: (id: string) => Promise<void>;
   readonly afterRun: (owner: string, id: string, carries: boolean) => Promise<void>;
   readonly onError: (error: unknown) => void;
-  /** Reads how a run stands as the person. Left out, through run.get and load.history. */
-  readonly read?: (run: Followed, as: Context) => Promise<FollowedNow>;
-  readonly every?: number;
 }
 
 /**
  * What to announce, if the run ended or disappeared. Keep waiting while Dagster is down.
  * A run Dagster reports as not_found ends the follow so Dipper stops polling it.
  */
-async function whatToTell(
-  following: Following,
-  run: Followed,
-  as: Context,
-): Promise<Told | undefined> {
+async function whatToTell(run: Followed, as: Context): Promise<Told | undefined> {
   try {
-    const now = await (following.read ?? followedNow)(run, as);
+    const now = await followedNow(run, as);
     return now.ended ? { run, line: now.line, report: now.report } : undefined;
   } catch (error) {
     if (error instanceof CommandError) {
@@ -146,7 +132,7 @@ async function followOne(following: Following, kept: FollowedIn): Promise<void> 
   }
   let quiet = kept.quiet;
   for (const run of kept.runs) {
-    const told = await whatToTell(following, run, as);
+    const told = await whatToTell(run, as);
     if (told !== undefined) {
       const carried = await tell(following, { kept: { ...kept, quiet }, conversation }, told);
       quiet += carried ? 1 : 0;
@@ -174,7 +160,7 @@ export function startFollowing(following: Following): () => void {
   let timer: NodeJS.Timeout | undefined;
   const next = (): void => {
     if (!stopped) {
-      timer = setTimeout(tick, following.every ?? FOLLOW_EVERY_MS);
+      timer = setTimeout(tick, FOLLOW_EVERY_MS);
       timer.unref();
     }
   };

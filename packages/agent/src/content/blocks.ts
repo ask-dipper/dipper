@@ -1,6 +1,6 @@
 // Read Pi message content without knowing which command ran or what the chat displays.
 import type { Message } from "@earendil-works/pi-ai";
-import Type from "typebox";
+import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 
 const Result = Type.Object({
@@ -17,6 +17,12 @@ export function textBlocks(content: Exclude<Message["content"], string>): string
 export function messageText(content: Message["content"]): string {
   return typeof content === "string" ? content : textBlocks(content).join("");
 }
+
+/** A check that a value fits the schema, for resultIn. */
+export const fits =
+  <T extends TSchema>(schema: T) =>
+  (value: unknown): value is Static<T> =>
+    Value.Check(schema, value);
 
 /**
  * The first block that is JSON holding a `result` the check accepts, with the result's as-of time

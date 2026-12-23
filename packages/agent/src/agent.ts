@@ -2,6 +2,7 @@
 // a chat server makes. One process owns the storage at a time (concept/agent-runtime.md).
 import {
   DEFAULT_THINKING_LEVEL,
+  personKey,
   type Context,
   type Decider,
   type FeedbackStore,
@@ -24,7 +25,6 @@ import {
   conversationHomes,
   markUnread,
   ownConversation,
-  personKey,
   summaryWithRuns,
   type Store,
 } from "./conversations/conversations.ts";
@@ -85,18 +85,15 @@ import type { Judge } from "./hooks/judge.ts";
 import { checkCeiling, overCeiling, type Spending } from "./usage/spending.ts";
 import { stepTelemetry } from "./usage/traces.ts";
 import type {
-  ApprovalMode,
   ChatStatus,
   ConversationDetail,
   ConversationSummary,
-  Speed,
   ThinkingOptions,
 } from "./browser.ts";
 import type {
   AgentEvent,
   AnswerOutcome,
   CommandRun,
-  CreateConversationOptions,
   StepTracer,
   UsageAlert,
   UsageTotals,
@@ -106,18 +103,12 @@ import type {
 const context = BACKGROUND_CONTEXT;
 
 /** Dipper's in-app agent. Every call names the person, whose conversations alone it reaches. */
-export interface Agent {
+export interface Agent
+  extends
+    Pick<SpeedConversations, "create" | "speeds" | "setSpeed">,
+    Pick<ApprovalConversations, "approvals" | "setApproval"> {
   readonly modelChoices?: ChatStatus["models"];
   readonly summaryWriter?: SummaryWriter;
-  create(email: string, options?: CreateConversationOptions): Promise<ConversationSummary>;
-  /** The speeds the person can choose for a new conversation, slowest first. Empty for no choice. */
-  speeds(email: string): Promise<readonly Speed[]>;
-  /** Changes a conversation's speed. Throws SpeedRefused when the person or model can't have it. */
-  setSpeed(email: string, id: string, speed: Speed): Promise<void>;
-  /** The approval modes a person can choose, with the one a new conversation starts in. */
-  approvals(): { readonly default: ApprovalMode; readonly modes: ApprovalMode[] };
-  /** Changes a conversation's approval mode. Throws ApprovalRefused when it isn't offered. */
-  setApproval(email: string, id: string, mode: ApprovalMode): Promise<void>;
   /** The default thinking level and choices for new conversations, or undefined when there is none. */
   thinking(): ThinkingOptions | undefined;
   /** Changes a conversation's thinking level. Throws ThinkingLevelRefused when unsupported. */
@@ -184,21 +175,28 @@ interface CommonSetup {
   readonly ultrafast?: boolean;
   readonly maxTurns?: number;
   readonly now?: () => Date;
-  /** Where a failure in the background goes, such as stopping a run. Left out, it is thrown. */
+  /**
+   * Where a failure in the background goes, such as stopping or recording a run, for the host to
+   * log and report. Left out, it is thrown on its own, which ends a process that doesn't catch it.
+   */
   readonly onError?: (error: unknown) => void;
   /** Where the agent reports a question the Cube model can't answer. Left out, it can't. */
   readonly feedback?: Pick<FeedbackStore, "reportGap">;
-  /** Told when the month's spend crosses 80% or 100% of fair use, or the ceiling. */
-  readonly onAlert?: (alert: UsageAlert) => void;
-  /** Where each run's steps go as a trace. Left out, nowhere. */
-  readonly tracer?: StepTracer | undefined;
-  /** Told of each command the agent ran, with its input and result. Left out, nothing is. */
-  readonly onCommand?: ((run: CommandRun) => void) | undefined;
   /**
-   * How Dipper follows the runs the agent starts: how often, and what reads a run. Left out, every
-   * 15 seconds, through run.get and load.history.
+   * Told when the month's spend crosses 80% or 100% of fair use, or the ceiling, for the host to
+   * log and report. The package itself prints nothing.
    */
-  readonly follow?: Pick<Following, "every" | "read"> | undefined;
+  readonly onAlert?: (alert: UsageAlert) => void;
+  /**
+   * Where each run's steps go as a trace, in whatever backend the host adds: the run, its AI model
+   * calls, and its tool calls, never their words. Left out, nowhere.
+   */
+  readonly tracer?: StepTracer | undefined;
+  /**
+   * Told of each command the agent ran, with its input and result, as the evals check them
+   * (concept/evals.md). They hold the person's data, so a host never logs or keeps them.
+   */
+  readonly onCommand?: ((run: CommandRun) => void) | undefined;
   /** Each person's routines, so deleting a conversation pauses any routine targeting it. */
   readonly routines?: RoutineStore | undefined;
   /**
@@ -213,13 +211,15 @@ interface CommonSetup {
         readonly sampleRate?: number | undefined;
         readonly threshold?: number | undefined;
         readonly decide: Decider;
-        readonly random?: (() => number) | undefined;
       }
     | undefined;
 }
 
 export interface AgentSetup extends CommonSetup {
-  /** The command context of a person in the client repo. The agent sets the surface. */
+  /**
+   * The command context of a person in the client repo. The agent sets the surface. openAgent
+   * builds it from the config, as the CLI does, when it is left out there.
+   */
   readonly contextOf: (email: string) => Promise<Context>;
   /** The client's time zone and caps, which a run is recorded in even once its person is gone. */
   readonly clientOf: () => Promise<Pick<Context, "timezone" | "caps">>;
@@ -351,7 +351,6 @@ export async function startAgent(setup: Setup): Promise<Agent> {
       ultrafast: setup.ultrafast === true,
     }),
     beforeRun: before.take,
-    follow: setup.follow,
     routines: setup.routines,
     late,
   });
@@ -392,7 +391,6 @@ function routerConfigOf(
     threshold: router.threshold ?? DEFAULT_ROUTER_THRESHOLD,
     decide: router.decide,
     report,
-    ...(router.random === undefined ? {} : { random: router.random }),
   };
 }
 
@@ -422,7 +420,6 @@ interface Accounts {
   readonly speed: SpeedConversations;
   /** Called with a conversation's ID before a message starts a run in it. */
   readonly beforeRun: (id: string) => Promise<void>;
-  readonly follow: AgentSetup["follow"];
   readonly routines: RoutineStore | undefined;
   readonly late: { runner?: RoutineRunner };
 }
@@ -436,7 +433,6 @@ function followFor(
 ): () => void {
   const { spending, beforeRun, onError } = accounts;
   return startFollowing({
-    ...accounts.follow,
     store,
     contextOf,
     capped: async (owner) => overCeiling(spending, owner),
@@ -556,9 +552,7 @@ async function prepareTurn(
     accounts.router,
     { text: args.message.text, hasAttachments, hasImages, role: person.person.role },
   );
-  if (record !== undefined) {
-    accounts.routingByConversation.set(args.id, record);
-  }
+  accounts.routingByConversation.set(args.id, record);
 }
 
 async function sendChatMessage(
@@ -663,7 +657,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     list: async (email) => listConversations(store, email),
     get: async (email, id) =>
       detailOf(store, email, id, { setting, approvalSetting: approval.setting, models, runtime }),
-    remove: removeFor(store, runtime, accounts),
+    remove: removeFor(store, accounts),
     send: chatSender(store, runtime, accounts, afterRun),
     seesImages: () => seesImages,
     image: async (email, id, ref) => ownImage(store, { email, id, ref }),
@@ -787,12 +781,11 @@ function openingHarness() {
   return { opened, harnessOf };
 }
 
-function removeFor(store: Store, runtime: Runtime, accounts: Accounts) {
+function removeFor(store: Store, accounts: Accounts) {
   return async (email: string, id: string) => {
     const removed = await deleteConversation(store, email, id);
     if (removed) {
       accounts.routingByConversation.delete(id);
-      await runtime.backend.conversationRemoved?.(email, id);
       await pauseConversationRoutines(accounts.routines, email, id, store.now());
     }
     return removed;

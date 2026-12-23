@@ -71,7 +71,6 @@ export interface ChatBackend {
   readonly follow?: (email: string) => Promise<Context>;
   readonly routineContext?: (email: string) => Promise<Context>;
   readonly offerGapTool: boolean;
-  readonly conversationRemoved?: (email: string, id: string) => Promise<void>;
   /** The approved wording must match the workspace copy after contact masking. */
   readonly matchesPreview?: (shown: string, current: string) => boolean;
 }
