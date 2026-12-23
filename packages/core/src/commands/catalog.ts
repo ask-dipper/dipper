@@ -7,7 +7,7 @@ import { defineCommand, mayRun, type Command, type Context } from "../command.ts
 import { agentGuidesFor } from "../guide/agent.ts";
 import { CommandError } from "../errors.ts";
 import { draft2020 } from "./json-schema.ts";
-import { browsableOn, credentialAllowsWrite, offersLoads } from "../surface.ts";
+import { browsableOn, connectionOf, credentialAllowsWrite, offersLoads } from "../surface.ts";
 import { componentHelp, firstSentence, opsShown, pointersShown } from "./describe-input.ts";
 
 export type CliTaskId = "query" | "apps" | "model" | "connect" | "monitor" | "access" | "guide";
@@ -263,7 +263,7 @@ function loadOrRunConnected(name: string, context: CatalogContext): boolean {
 function connected(name: string, context: CatalogContext): boolean {
   if (
     (name === "view.screenshot" || name === "app.custom.interact") &&
-    context.surface.name === "mcp"
+    connectionOf(context.surface).name === "mcp"
   ) {
     return context.webUrl !== undefined;
   }
@@ -273,7 +273,10 @@ function connected(name: string, context: CatalogContext): boolean {
   return loadOrRunConnected(name, context);
 }
 
-/** The commands this person may run from this surface. */
+/**
+ * The commands this person may run from this surface. A script that only reads still learns of the
+ * writes its connection may make outside it.
+ */
 export function availableCommands(all: readonly Command[], context: CatalogContext): Command[] {
   const { surface, person } = context;
   return all.filter(
@@ -282,7 +285,7 @@ export function availableCommands(all: readonly Command[], context: CatalogConte
       mayRun(person, command) &&
       connected(command.name, context) &&
       (!command.name.startsWith("lake.") || offersLakeMoves(context)) &&
-      (command.effects === "read" || credentialAllowsWrite(surface)),
+      (command.effects === "read" || credentialAllowsWrite(connectionOf(surface))),
   );
 }
 
