@@ -2,8 +2,8 @@
 // a chat server makes. One process owns the storage at a time (concept/agent-runtime.md).
 import {
   DEFAULT_THINKING_LEVEL,
+  type AiCatalog,
   type Context,
-  type Decider,
   type FeedbackStore,
   type RoutineRunner,
   type RoutineStore,
@@ -43,23 +43,19 @@ import {
 } from "./conversations/approval-mode.ts";
 import {
   conversationThinking,
-  defaultThinkingOf,
   resetUnpinnedThinking,
   setConversationThinking,
   thinkingOptionsOf,
 } from "./conversations/thinking.ts";
-import {
-  applyTurnOneRouting,
-  DEFAULT_ROUTER_SAMPLE_RATE,
-  DEFAULT_ROUTER_THRESHOLD,
-  type ModelRouterConfig,
-} from "./conversations/router.ts";
+import { applyTurnOneRouting } from "./conversations/router.ts";
+import { currentModels, readsImages, type CurrentModels } from "./models/current.ts";
+import { modelKeeper, type ModelKeeper } from "./models/keep-model.ts";
+import { fixedSettings, type LiveSettings, type ModelSettings } from "./models/live-settings.ts";
 import { startFollowing, type Following } from "./follow/follower.ts";
 import { dipperExtension } from "./extension.ts";
 import { historyFor } from "./chat/history.ts";
 import { refreshKeyForms } from "./chat/key-forms.ts";
 import { usageOf } from "./usage/conversation.ts";
-import { summaryWriter } from "./usage/summary-writer.ts";
 import { baselinesFor } from "./usage/baselines.ts";
 import { allowedRunner } from "./hooks/allowed.ts";
 import { hostedBackend } from "./hosted.ts";
@@ -81,8 +77,7 @@ import { createRoutineRunner } from "./routines/runner.ts";
 import { runRecorder, type RunRecorder } from "./usage/run-recorder.ts";
 import { MAX_TURNS } from "./hooks/run-limits.ts";
 import { runStopper, throwLater, type ChatBackend, type Runtime } from "./runtime.ts";
-import type { Judge } from "./hooks/judge.ts";
-import { checkCeiling, overCeiling, type Spending } from "./usage/spending.ts";
+import { checkLimits, reachedLimit, type Spending } from "./usage/spending.ts";
 import { stepTelemetry } from "./usage/traces.ts";
 import type {
   ApprovalMode,
@@ -108,7 +103,18 @@ const context = BACKGROUND_CONTEXT;
 /** Dipper's in-app agent. Every call names the person, whose conversations alone it reaches. */
 export interface Agent {
   readonly modelChoices?: ChatStatus["models"];
-  readonly summaryWriter?: SummaryWriter;
+  /**
+   * Reads the AI settings and keys again, so a call after it goes by them. Every message, answer,
+   * new conversation and routine does this itself. It never rejects: settings Dipper can't read
+   * leave the last ones in place, and go to onError.
+   */
+  refresh(): Promise<void>;
+  /** Whether an AI model is chosen, so chat is on. */
+  available(): boolean;
+  /** Writes app summaries on the fast model. Undefined while that model can't answer. */
+  readonly summaryWriter: SummaryWriter | undefined;
+  /** What Dipper knows of AI models. Left out by a chat with models of its own. */
+  readonly aiCatalog?: AiCatalog;
   create(email: string, options?: CreateConversationOptions): Promise<ConversationSummary>;
   /** The speeds the person can choose for a new conversation, slowest first. Empty for no choice. */
   speeds(email: string): Promise<readonly Speed[]>;
@@ -129,9 +135,10 @@ export interface Agent {
   remove(email: string, id: string): Promise<boolean>;
   /**
    * Sends a message. It resolves once the message is stored, before the agent answers. Rejects
-   * with UsageCeilingReached once the month's AI model spend reaches the client's ceiling, with
-   * ImagesNotSupported when the message has images the AI model can't read, with ImageRefused
-   * when one of them is wrong, and with FileRefused when one of its CSV files is.
+   * with UsageCeilingReached once the workspace or the person reaches a spending limit, with
+   * ModelNotReady when no AI model can answer, with ImagesNotSupported when the message has images
+   * the AI model can't read, with ImageRefused when one of them is wrong, and with FileRefused when
+   * one of its CSV files is.
    */
   send(email: string, id: string, message: Message): Promise<void>;
   /** Whether the AI model reads images (concept/chat.md#images). */
@@ -164,17 +171,11 @@ export interface Agent {
   close(): Promise<void>;
 }
 
-interface CommonSetup {
+interface CommonSetup extends ModelSettings {
   readonly storage: Storage;
   readonly models: Models;
-  /** The AI model new conversations run on, as provider/model. */
-  readonly model: string;
-  /** The workspace's fast model for app summaries, independent of chat routing. */
-  readonly summaryModel?: string;
-  /** The default thinking level for new conversations, clamped to the model. Defaults to high. */
-  readonly thinking?: ThinkingLevel;
-  /** Fast chats inherit the primary level unless the workspace overrides it. */
-  readonly fastThinking?: ThinkingLevel;
+  /** The settings above as an admin changes them. Left out, they never change. */
+  readonly live?: LiveSettings | undefined;
   /** An extra prompt section for controlled Acme experiments only. */
   readonly experimentInstructions?: string;
   /** The developer's local Pi sign-in is available. */
@@ -188,7 +189,7 @@ interface CommonSetup {
   readonly onError?: (error: unknown) => void;
   /** Where the agent reports a question the Cube model can't answer. Left out, it can't. */
   readonly feedback?: Pick<FeedbackStore, "reportGap">;
-  /** Told when the month's spend crosses 80% or 100% of fair use, or the ceiling. */
+  /** Told when the month's spend crosses 80% or 100% of fair use, or a limit. */
   readonly onAlert?: (alert: UsageAlert) => void;
   /** Where each run's steps go as a trace. Left out, nowhere. */
   readonly tracer?: StepTracer | undefined;
@@ -201,21 +202,6 @@ interface CommonSetup {
   readonly follow?: Pick<Following, "every" | "read"> | undefined;
   /** Each person's routines, so deleting a conversation pauses any routine targeting it. */
   readonly routines?: RoutineStore | undefined;
-  /**
-   * Says whether the person's own message asked for a write, so it runs without asking. Left out,
-   * the agent asks before every write.
-   */
-  readonly judge?: Judge | undefined;
-  /** Optional Turn-1 binary model router (fast vs. primary) backed by TypeSafe's Jev. */
-  readonly router?:
-    | {
-        readonly fast: string;
-        readonly sampleRate?: number | undefined;
-        readonly threshold?: number | undefined;
-        readonly decide: Decider;
-        readonly random?: (() => number) | undefined;
-      }
-    | undefined;
 }
 
 export interface AgentSetup extends CommonSetup {
@@ -229,15 +215,6 @@ export interface AgentSetup extends CommonSetup {
 
 type Setup =
   AgentSetup | (CommonSetup & { readonly backend: ChatBackend; readonly ledger?: never });
-
-/** A provider/model name as Pi Durable takes it. */
-function modelRef(model: string): { provider: string; modelId: string } {
-  const slash = model.indexOf("/");
-  if (slash <= 0 || slash === model.length - 1) {
-    throw new Error(`An AI model is named provider/model, such as openai/gpt-6-sol, not ${model}.`);
-  }
-  return { provider: model.slice(0, slash), modelId: model.slice(slash + 1) };
-}
 
 async function openHarness(
   setup: Setup,
@@ -265,22 +242,30 @@ async function openHarness(
 function runtimeOf(
   setup: Setup,
   harnessOf: () => Harness,
-  seesImages: boolean,
   deps: {
-    readonly writers: Pick<Agent, "summaryWriter">;
+    readonly current: () => CurrentModels;
+    readonly live: LiveSettings;
+    readonly keeper: ModelKeeper;
     readonly now: () => Date;
     readonly late: { runner?: RoutineRunner };
   },
 ): Runtime {
+  const { current, live, keeper } = deps;
   return {
-    seesImages,
+    get seesImages() {
+      return current().seesImages;
+    },
+    get judge() {
+      return current().judge;
+    },
+    keepModel: keeper.keepRunning,
     backend:
       "backend" in setup
         ? setup.backend
         : hostedBackend(
             async (email) => ({
               ...(await setup.contextOf(email)),
-              ...deps.writers,
+              ...aiOf(current().summaryWriter, live.catalog),
               conversations: async () => conversationHomes(harnessOf(), email),
             }),
             deps.late,
@@ -291,7 +276,17 @@ function runtimeOf(
     ...(setup.feedback === undefined ? {} : { gaps: { feedback: setup.feedback, now: deps.now } }),
     onCommand: setup.onCommand,
     experimentInstructions: setup.experimentInstructions,
-    judge: setup.judge,
+  };
+}
+
+/** What a command needs of the agent's models, as they are now. */
+function aiOf(
+  summaryWriter: SummaryWriter | undefined,
+  aiCatalog: AiCatalog | undefined,
+): Pick<Context, "summaryWriter" | "aiCatalog"> {
+  return {
+    ...(summaryWriter === undefined ? {} : { summaryWriter }),
+    ...(aiCatalog === undefined ? {} : { aiCatalog }),
   };
 }
 
@@ -299,54 +294,56 @@ function runtimeOf(
 export async function startAgent(setup: Setup): Promise<Agent> {
   const { opened, harnessOf } = openingHarness();
   const now = setup.now ?? (() => new Date());
-  const model = modelRef(setup.model);
-  const requestedThinking = setup.thinking ?? DEFAULT_THINKING_LEVEL;
-  // A model Pi's catalog doesn't know counts as reading none, so nothing is dropped unseen.
-  const seesImages =
-    setup.models.getModel(model.provider, model.modelId)?.input.includes("image") ?? false;
+  const onError = setup.onError ?? throwLater;
+  const live = setup.live ?? fixedSettings(setup);
+  const { models } = setup;
+  const current = currentModels(live, models, { onAlert: setup.onAlert, report: onError });
   // A phrase that could write stops Dipper here, before any message is settled.
   checkPhrases();
   const routingByConversation = new Map<string, RoutingRecord>();
   const late: { runner?: RoutineRunner } = {};
-  const writers =
-    setup.summaryModel === undefined
-      ? {}
-      : { summaryWriter: summaryWriter(setup.models, setup.summaryModel, setup.onAlert) };
-  const runtime = runtimeOf(setup, harnessOf, seesImages, { now, late, writers });
+  const keeper = modelKeeper({
+    live,
+    models,
+    harness: harnessOf,
+    onRouting: (id, record) => routingByConversation.set(id, record),
+  });
+  const runtime = runtimeOf(setup, harnessOf, { current, live, keeper, now, late });
   const harness = await openHarness(setup, runtime, (id) => routingByConversation.get(id));
   opened.harness = harness;
   const store: Store = {
     harness,
     ids: await knownIds(harness),
     modelIds: setup.modelIds,
-    model,
-    thinking: defaultThinkingOf(setup.models, model, requestedThinking),
-    approval: defaultApproval(setup.judge !== undefined),
+    get model() {
+      return current().model;
+    },
+    get thinking() {
+      return current().startThinking;
+    },
+    get approval() {
+      return defaultApproval(current().judge !== undefined);
+    },
     now,
   };
   // Before the Harness resumes a run, so a resumed run's use counts as from before.
   const before = baselinesFor(setup.ledger, harness, store.ids);
   harness.resume();
   const spending = spendingOf(setup, store.now, before.of);
-  const onError = setup.onError ?? throwLater;
   const recorder = runRecorder(spending, harness, onError);
   if (setup.ledger !== undefined) {
     recordMissed(store, recorder).catch(onError);
   }
-  const agent = agentOver(store, runtime, {
+  return agentOver(store, runtime, {
     spending,
     recorder,
     onError,
-    models: setup.models,
-    seesImages,
-    requestedThinking: {
-      primary: requestedThinking,
-      fast: setup.fastThinking ?? requestedThinking,
-    },
-    thinking: thinkingOptionsOf(setup.models, model, requestedThinking),
-    router: routerConfigOf(setup, onError),
+    models,
+    live,
+    keeper,
+    current,
     routingByConversation,
-    speed: speedConversations(store, setup.models, runtime.backend.contextOf, {
+    speed: speedConversations(store, models, runtime.backend.contextOf, {
       enabled: setup.localCodex === true,
       ultrafast: setup.ultrafast === true,
     }),
@@ -355,7 +352,6 @@ export async function startAgent(setup: Setup): Promise<Agent> {
     routines: setup.routines,
     late,
   });
-  return { ...agent, ...writers };
 }
 
 function spendingOf(
@@ -376,26 +372,6 @@ function spendingOf(
   };
 }
 
-function routerConfigOf(
-  setup: Setup,
-  report: (error: unknown) => void,
-): ModelRouterConfig | undefined {
-  const { router } = setup;
-  if (router === undefined) {
-    return undefined;
-  }
-  return {
-    fast: modelRef(router.fast),
-    fastName: router.fast,
-    primaryName: setup.model,
-    sampleRate: router.sampleRate ?? DEFAULT_ROUTER_SAMPLE_RATE,
-    threshold: router.threshold ?? DEFAULT_ROUTER_THRESHOLD,
-    decide: router.decide,
-    report,
-    ...(router.random === undefined ? {} : { random: router.random }),
-  };
-}
-
 /** Queues a record for each conversation whose use the last process may never have written down. */
 async function recordMissed(store: Store, recorder: RunRecorder): Promise<void> {
   for (const { conversation, owner, updatedAt } of await unrecordedConversations(store)) {
@@ -403,20 +379,16 @@ async function recordMissed(store: Store, recorder: RunRecorder): Promise<void> 
   }
 }
 
-/** What keeps account of AI model spend, and what the AI model can read. */
+/** What keeps account of AI model spend, and which AI models there are. */
 interface Accounts {
   readonly spending: Spending | undefined;
   readonly recorder: RunRecorder;
   readonly onError: (error: unknown) => void;
   readonly models: Models;
-  /** Whether the AI model reads images. */
-  readonly seesImages: boolean;
-  /** The requested default thinking level for unpinned conversations. */
-  readonly requestedThinking: Record<RoutingRecord["tier"], ThinkingLevel>;
-  /** The default thinking level and choices for new conversations, if the model has any. */
-  readonly thinking: ThinkingOptions | undefined;
-  /** Optional Turn-1 binary model router. */
-  readonly router: ModelRouterConfig | undefined;
+  readonly live: LiveSettings;
+  readonly keeper: ModelKeeper;
+  /** The AI settings as they are now. */
+  readonly current: () => CurrentModels;
   /** Cached Turn-1 routing records by conversation ID for synchronous trace attribution. */
   readonly routingByConversation: Map<string, RoutingRecord>;
   readonly speed: SpeedConversations;
@@ -434,13 +406,14 @@ function followFor(
   accounts: Accounts,
   open: Pick<Following, "afterRun"> & { readonly closed: () => boolean },
 ): () => void {
-  const { spending, beforeRun, onError } = accounts;
+  const { spending, keeper, onError } = accounts;
   return startFollowing({
     ...accounts.follow,
     store,
     contextOf,
-    capped: async (owner) => overCeiling(spending, owner),
-    beforeRun,
+    capped: async (owner) => (await reachedLimit(spending, owner)) !== undefined,
+    canAnswer: async (conversation) => (await keeper.next(conversation)) !== undefined,
+    beforeRun: async (id) => startsRun(store, accounts, id),
     afterRun: open.afterRun,
     onError: (error) => {
       if (!droppedOnClose(error, open.closed())) {
@@ -448,6 +421,17 @@ function followFor(
       }
     },
   });
+}
+
+/** Before a run starts: the conversation has a model that can answer, and its use so far is known. */
+async function startsRun(store: Store, accounts: Accounts, id: string): Promise<void> {
+  const known = store.ids.get(id);
+  const conversation =
+    known === undefined ? undefined : await store.harness.conversation(known, context);
+  if (conversation !== undefined) {
+    await accounts.keeper.keep(conversation);
+  }
+  await accounts.beforeRun(id);
 }
 
 /** Once the run a message started ends: its use is recorded, and its reply waits to be read. */
@@ -518,7 +502,9 @@ function openRoutineRunner(
     store,
     runtime,
     spending: accounts.spending,
-    beforeRun: accounts.beforeRun,
+    refresh: accounts.live.refresh,
+    canAnswer: async (conversation) => (await accounts.keeper.next(conversation)) !== undefined,
+    beforeRun: async (id) => startsRun(store, accounts, id),
     recordUsage: (conversation, owner) => {
       accounts.recorder.record(conversation, personKey(owner));
     },
@@ -536,13 +522,9 @@ async function prepareTurn(
   args: { readonly email: string; readonly id: string; readonly message: Message },
 ): Promise<void> {
   const conversation = await ownConversation(store, args.email, args.id);
-  await resetUnpinnedThinking(
-    store.harness,
-    conversation,
-    accounts.models,
-    accounts.requestedThinking,
-  );
-  if (accounts.router === undefined) {
+  const { requestedThinking, router } = accounts.current();
+  await resetUnpinnedThinking(store.harness, conversation, accounts.models, requestedThinking);
+  if (router === undefined) {
     return;
   }
   const person = await runtime.backend.contextOf(args.email);
@@ -552,8 +534,8 @@ async function prepareTurn(
     store.harness,
     conversation,
     accounts.models,
-    accounts.requestedThinking.fast,
-    accounts.router,
+    requestedThinking.fast,
+    router,
     { text: args.message.text, hasAttachments, hasImages, role: person.person.role },
   );
   if (record !== undefined) {
@@ -578,9 +560,11 @@ async function sendChatMessage(
   ) {
     return;
   }
-  const files = checkAttachments(args.message, accounts.seesImages);
-  await checkCeiling(accounts.spending, args.email);
-  await accounts.beforeRun(args.id);
+  // The model that will read the images: its own, or the regular one it is about to move to.
+  const model = await accounts.keeper.next(await ownConversation(store, args.email, args.id));
+  const files = checkAttachments(args.message, readsImages(accounts.models, model ?? store.model));
+  await checkLimits(accounts.spending, args.email);
+  await startsRun(store, accounts, args.id);
   if (
     args.message.bar !== undefined ||
     args.message.node !== undefined ||
@@ -638,15 +622,37 @@ function modelChoices(store: Store, models: Models): ChatStatus["models"] {
   });
 }
 
+function answerer(
+  store: Store,
+  runtime: Runtime,
+  accounts: Accounts,
+  afterRun: ReturnType<typeof afterRunner>,
+): Agent["answer"] {
+  const run = allowedRunner(runtime, accounts.onError);
+  return async (email, id, questionsId, answers) => {
+    await checkLimits(accounts.spending, email);
+    await startsRun(store, accounts, id);
+    const outcome = await answerQuestions(store, email, id, {
+      questionsId,
+      answers,
+      run,
+      onGrant: async (grant) => saveRoutineGrant(accounts.routines, email, grant, store.now()),
+    });
+    if (outcome.ok) {
+      await afterRun(email, id);
+    }
+    return outcome;
+  };
+}
+
 function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
-  const { spending, recorder, onError, models, seesImages, thinking, speed, beforeRun } = accounts;
+  const { recorder, models, speed, live, current } = accounts;
   const own = async (email: string, id: string) => ownConversation(store, email, id);
-  const run = allowedRunner(runtime, onError);
   let closed = false;
   const isClosed = (): boolean => closed;
   const afterRun = afterRunner(store, accounts, isClosed);
   const { setting, ...conversations } = speed;
-  const approval = approvalConversations(store, runtime.judge !== undefined);
+  const approval = approvalConversations(store, () => runtime.judge !== undefined);
   const stopFollowing =
     runtime.backend.follow === undefined
       ? undefined
@@ -655,9 +661,18 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     ...conversations,
     approvals: approval.approvals,
     setApproval: approval.setApproval,
-    create: async (email, options = {}) => conversations.create(email, approval.checked(options)),
+    create: async (email, options = {}) => {
+      await live.refresh();
+      return conversations.create(email, approval.checked(options));
+    },
+    refresh: live.refresh,
+    available: () => live.now().available ?? true,
+    get summaryWriter() {
+      return current().summaryWriter;
+    },
+    ...(live.catalog === undefined ? {} : { aiCatalog: live.catalog }),
     modelChoices: modelChoices(store, models),
-    thinking: () => thinking,
+    thinking: () => current().thinking,
     setThinking: async (email, id, level) =>
       setConversationThinking(await own(email, id), models, level),
     list: async (email) => listConversations(store, email),
@@ -665,22 +680,9 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
       detailOf(store, email, id, { setting, approvalSetting: approval.setting, models, runtime }),
     remove: removeFor(store, runtime, accounts),
     send: chatSender(store, runtime, accounts, afterRun),
-    seesImages: () => seesImages,
+    seesImages: () => current().seesImages,
     image: async (email, id, ref) => ownImage(store, { email, id, ref }),
-    answer: async (email, id, questionsId, answers) => {
-      await checkCeiling(spending, email);
-      await beforeRun(id);
-      const outcome = await answerQuestions(store, email, id, {
-        questionsId,
-        answers,
-        run,
-        onGrant: async (grant) => saveRoutineGrant(accounts.routines, email, grant, store.now()),
-      });
-      if (outcome.ok) {
-        await afterRun(email, id);
-      }
-      return outcome;
-    },
+    answer: answerer(store, runtime, accounts, afterRun),
     read: async (email, id) => markRead(store, email, id),
     abort: async (email, id) => (await own(email, id)).abort(context),
     withdraw: async (email, id, requestId) => withdrawMessage(store, email, id, requestId),

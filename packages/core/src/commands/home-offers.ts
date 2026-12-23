@@ -28,6 +28,7 @@ const FOR: Readonly<Record<HomeThingId, Gate>> = {
   "dynamic-summary": { role: "editor" },
   "test-custom-app": { role: "editor" },
   schedules: { role: "developer" },
+  "ai-settings": { role: "viewer", admin: true },
 };
 
 /** The things Dipper itself can tell are done, from what it keeps for the person. */

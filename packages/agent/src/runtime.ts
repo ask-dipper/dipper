@@ -95,6 +95,11 @@ export interface Runtime {
    */
   readonly judge?: Judge | undefined;
   /**
+   * Moves the conversation off a model that can no longer answer, so a run under way when an admin
+   * removed its provider goes on with the regular one.
+   */
+  readonly keepModel?: (conversationId: ConversationId) => Promise<void>;
+  /**
    * Aborts the conversation's run without waiting, since a hook of the run itself asks: the run
    * can't end while its hook waits for it.
    */

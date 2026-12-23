@@ -34,7 +34,12 @@ type Decided =
       readonly inputTokens?: number;
       readonly probabilities: Readonly<Record<string, number>>;
     }
-  | { readonly ok: false; readonly reason: Undecided };
+  | {
+      readonly ok: false;
+      readonly reason: Undecided;
+      /** The HTTP status, for `http`. */
+      readonly status?: number;
+    };
 
 /** Asks every question about the state in one request. */
 export type Decider = (
@@ -98,7 +103,7 @@ export function typesafeDecider(
         signal: within(timeoutMs, signal),
       });
       if (!response.ok) {
-        return { ok: false, reason: "http" };
+        return { ok: false, reason: "http", status: response.status };
       }
       const reply: unknown = JSON.parse(await response.text());
       const probabilities = probabilitiesOf(reply, Object.keys(questions));

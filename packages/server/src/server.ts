@@ -12,6 +12,7 @@ import { mcpHandler } from "@dipper/mcp-server";
 import type { Agent } from "@dipper/agent";
 import express, { type Request } from "express";
 import { supportRoutes } from "./support.ts";
+import { portsOf } from "./agent-ports.ts";
 import { chatAgentOptions } from "./chat-agent.ts";
 import { chatRoutes } from "./chat.ts";
 import { mountClient } from "./client.ts";
@@ -44,7 +45,7 @@ export interface ServerOptions {
    * it, they are kept in memory while the server runs.
    */
   readonly stores?: Stores;
-  /** The in-app agent, which main.ts opens when an AI model is named. Without it, chat is off. */
+  /** The in-app agent, which main.ts opens. Without it, or a model chosen for it, chat is off. */
   readonly agent?: Agent | undefined;
   /** Closes chat event streams when the process stops. */
   readonly shutdown?: AbortSignal | undefined;
@@ -114,7 +115,7 @@ function mountMcp(
   config: Config,
   signIn: SignIn | undefined,
   stores: Stores,
-  capture: ServerOptions["capture"],
+  { capture, agent }: Pick<ServerOptions, "capture" | "agent">,
 ): void {
   app.all(
     "/mcp{/*rest}",
@@ -126,6 +127,7 @@ function mountMcp(
       logError: reportMcpError,
       challenge: signIn?.mcpChallenge,
       capture,
+      aiCatalog: agent?.aiCatalog,
     }),
   );
 }
@@ -138,7 +140,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
   warnIfUnsandboxed(config.sandbox);
   const app = webApp();
   // MCP checks its own host, origin, and tokens, outside the browser boundary.
-  mountMcp(app, config, signIn, stores, options.capture);
+  mountMcp(app, config, signIn, stores, options);
   app.use(requestBoundary(serverAddresses(config)));
   requestBodies(app, signIn);
   app.use(personRoutes(config, signIn));
@@ -149,12 +151,12 @@ export async function startServer(config: Config, options: ServerOptions): Promi
     ...answerRendering(config, picker),
     capture: options.capture,
   };
-  const shared = { conversations: agent?.list.bind(agent), routineRunner: agent?.routineRunner };
+  const ports = portsOf(agent);
   app.use(
     supportRoutes({
       ...answers,
       contextOf: chatAgentOptions(config, stores, signIn?.tokens).contextOf,
-      ...shared,
+      agent: ports,
     }),
   );
   const bundleCustomApp = createCustomBundler();
@@ -162,8 +164,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
     commandRoutes(config, whoIs, {
       signIn,
       stores,
-      ...shared,
-      summaryWriter: agent?.summaryWriter,
+      agent: ports,
       bundleCustomApp,
     }),
   );

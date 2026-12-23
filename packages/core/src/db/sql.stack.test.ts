@@ -204,6 +204,13 @@ it("books records from two processes one after another, so each crossing is seen
     inOrder.slice(0, -1).map(({ after }) => after),
   );
   expect(inOrder.at(-1)?.after).toBe(156);
+  // Someone else's spend counts for everyone, and not for the person whose record it is.
+  expect(await one.book([{ ...row(4), person: "maya@acme.com" }])).toEqual({
+    before: 156,
+    after: 160,
+    person: { before: 0, after: 4 },
+  });
+  expect((await one.book([row(1)])).person).toEqual({ before: 156, after: 157 });
   expect((await rejectionOf(one.book([row(1), { ...row(1), month: "2026-10" }]))).message).toMatch(
     /one month/,
   );

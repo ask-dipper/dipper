@@ -5,7 +5,8 @@ import Type from "typebox";
 import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
 import { OPEN_COMMAND, RecentApp } from "./events.ts";
 import {
-  bookedMonth,
+  bookedAround,
+  bookedFor,
   costOf,
   LedgerTotals,
   PersonSpend,
@@ -120,10 +121,11 @@ const ModelTotals = Type.Object({ model: Type.String(), ...LedgerTotals.properti
  */
 const LOCK_MONTH = `SELECT pg_advisory_xact_lock(hashtext('usage_ledger ' || $1))`;
 
-const MONTH_COST = `SELECT coalesce(sum(cost_usd), 0)::float8 AS "costUsd"
+const MONTH_COST = `SELECT coalesce(sum(cost_usd), 0)::float8 AS "costUsd",
+    coalesce(sum(cost_usd) FILTER (WHERE person = $2), 0)::float8 AS "personUsd"
   FROM usage_ledger WHERE month = $1`;
 
-const MonthCost = Type.Object({ costUsd: Type.Number() });
+const MonthCost = Type.Object({ costUsd: Type.Number(), personUsd: Type.Number() });
 
 async function addRun(sql: Queries, run: LedgerRun) {
   return sql.query(ADD_RUN, [
@@ -149,15 +151,14 @@ export function sqlLedger(sql: Sql): UsageLedger {
       await addRun(sql, run);
     },
     book: async (runs) => {
-      const month = bookedMonth(runs);
+      const { month, person } = bookedFor(runs);
       return sql.transaction(async (tx) => {
         await tx.query(LOCK_MONTH, [month]);
-        const [spent] = rowsOf(MonthCost, (await tx.query(MONTH_COST, [month])).rows);
-        const before = spent?.costUsd ?? 0;
+        const [spent] = rowsOf(MonthCost, (await tx.query(MONTH_COST, [month, person])).rows);
         for (const run of runs) {
           await addRun(tx, run);
         }
-        return { before, after: before + costOf(runs) };
+        return bookedAround(spent?.costUsd ?? 0, spent?.personUsd ?? 0, costOf(runs));
       });
     },
     spend: async (month) => rowsOf(PersonSpend, (await sql.query(SPEND, [month])).rows),

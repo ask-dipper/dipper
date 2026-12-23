@@ -1,23 +1,35 @@
-// usage.status (concept/models-and-usage.md#caps): the month's AI model spend so far. Admins see
-// the client's total against its fair-use amount and ceiling, and each person's share; anyone else
-// sees only their own spend. No one sees what was asked.
+// usage.status and usage.limits.set (concept/models-and-usage.md#caps): the month's AI model spend
+// so far, and the limits it stops at. Admins see the client's total against its fair-use amount and
+// limit, and each person's share; anyone else sees only their own spend and limit. No one sees what
+// was asked.
+import { parseAccess } from "../access/access.ts";
+import { readAccessFile } from "../access/file.ts";
 import { NOTHING } from "../strict.ts";
-import { defineCommand, type Caps } from "../command.ts";
+import { defineCommand, type Caps, type Context } from "../command.ts";
+import { readClientConfig } from "../context.ts";
 import { kept } from "../kept.ts";
+import { ownLimit, personLimit } from "../usage/caps.ts";
+import { setLimits } from "../usage/edit-limits.ts";
 import { monthIn, personKey, type PersonSpend } from "../usage/ledger.ts";
-import { UsageStatus } from "../usage/status.ts";
+import { UsageLimitsInput, UsageStatus } from "../usage/status.ts";
 
-/** The month's spend against the caps, when the config names any. */
-function measured(spentUsd: number, caps: Caps | undefined) {
-  if (caps === undefined) {
-    return { fairUseUsd: null, ceilingUsd: null, percentOfCeiling: null, overageUsd: 0 };
-  }
-  const percent = caps.ceilingUsd === 0 ? 100 : (spentUsd / caps.ceilingUsd) * 100;
+const NO_CAPS = { fairUseUsd: null, ceilingUsd: null, percentOfCeiling: null, overageUsd: 0 };
+
+/** How much of the limit is spent, to a tenth of a percent. All of it for a limit of zero. */
+function percentOf(spentUsd: number, limitUsd: number): number {
+  return limitUsd === 0 ? 100 : Math.round((spentUsd / limitUsd) * 1000) / 10;
+}
+
+/** The month's spend against the workspace's amounts, those the config names. */
+function measured(spentUsd: number, { fairUseUsd, ceilingUsd }: Partial<Caps>) {
   return {
-    fairUseUsd: caps.fairUseUsd,
-    ceilingUsd: caps.ceilingUsd,
-    percentOfCeiling: Math.round(percent * 10) / 10,
-    overageUsd: Math.max(0, spentUsd - caps.fairUseUsd),
+    ...NO_CAPS,
+    ...(fairUseUsd === undefined
+      ? {}
+      : { fairUseUsd, overageUsd: Math.max(0, spentUsd - fairUseUsd) }),
+    ...(ceilingUsd === undefined
+      ? {}
+      : { ceilingUsd, percentOfCeiling: percentOf(spentUsd, ceilingUsd) }),
   };
 }
 
@@ -25,28 +37,88 @@ function measured(spentUsd: number, caps: Caps | undefined) {
  * The person's own spend this month, nothing when they haven't asked the agent. The ledger keeps
  * a person by personKey, whatever case access.yaml writes their email in.
  */
-function spendOf(people: readonly PersonSpend[], email: string): number {
-  return people.find(({ person }) => person === personKey(email))?.costUsd ?? 0;
+function spendOf(people: readonly PersonSpend[], email: string): PersonSpend {
+  const person = personKey(email);
+  return people.find((each) => each.person === person) ?? { person, costUsd: 0, runs: 0 };
+}
+
+/**
+ * Everyone who spent, most first, then everyone else in access.yaml's order. Dipper's support
+ * account is there only once it spent, since it isn't one of the client's people.
+ */
+function peopleRows(
+  spend: readonly PersonSpend[],
+  accessYaml: string,
+  caps: Caps | undefined,
+): NonNullable<UsageStatus["people"]> {
+  const { people } = parseAccess(accessYaml);
+  const known = new Set(people.map(({ email }) => personKey(email)));
+  const spent = new Set(spend.map(({ person }) => person));
+  const others = people
+    .filter(({ email, support }) => !support && !spent.has(personKey(email)))
+    .map(({ email }) => spendOf([], email));
+  return [...spend, ...others].map((row) => {
+    const listed = known.has(row.person);
+    return {
+      ...row,
+      limitUsd: listed ? (personLimit(caps, row.person) ?? null) : null,
+      ownLimit: listed && ownLimit(caps, row.person) !== undefined,
+      listed,
+    };
+  });
+}
+
+/** The month so far, as much of it as the person may see, against these limits. */
+async function monthSoFar(context: Context, caps: Caps | undefined): Promise<UsageStatus> {
+  const { person } = context;
+  const ledger = kept(context.ledger, "AI model use is");
+  const month = monthIn(context.timezone, context.now());
+  const spend = await ledger.spend(month);
+  const yourLimitUsd = personLimit(caps, person.email) ?? null;
+  if (!person.admin) {
+    const spentUsd = spendOf(spend, person.email).costUsd;
+    return { month, spentUsd, yours: true, ...NO_CAPS, perPersonUsd: null, yourLimitUsd };
+  }
+  const spentUsd = spend.reduce((sum, { costUsd }) => sum + costUsd, 0);
+  return {
+    month,
+    spentUsd,
+    ...measured(spentUsd, caps ?? {}),
+    perPersonUsd: caps?.perPersonUsd ?? null,
+    yourLimitUsd,
+    people: peopleRows(spend, await readAccessFile(context.repoDir), caps),
+  };
 }
 
 export const usageStatus = defineCommand({
   name: "usage.status",
   description:
-    "Shows this month's AI model spend for the in-app agent, in US dollars. Admins see the client's total against its fair-use amount and ceiling, and each person's spend; anyone else sees only their own.",
+    "Shows this month's AI model spend for the in-app agent, in US dollars. Admins see the client's total against its fair-use amount and limit, and each person's spend and limit; anyone else sees only their own.",
   input: NOTHING,
   output: UsageStatus,
   effects: "read",
   role: "viewer",
-  run: async (_input, context) => {
-    const ledger = kept(context.ledger, "AI model use is");
-    const month = monthIn(context.timezone, context.now());
-    const people = await ledger.spend(month);
-    if (!context.person.admin) {
-      const spentUsd = spendOf(people, context.person.email);
-      const own: UsageStatus = { month, spentUsd, yours: true, ...measured(spentUsd, undefined) };
-      return { result: own };
-    }
-    const spentUsd = people.reduce((sum, { costUsd }) => sum + costUsd, 0);
-    return { result: { month, spentUsd, ...measured(spentUsd, context.caps), people } };
+  run: async (_input, context) => ({ result: await monthSoFar(context, context.caps) }),
+});
+
+export const usageLimitsSet = defineCommand({
+  name: "usage.limits.set",
+  description:
+    "Sets where the in-app agent stops each month, in US dollars: for the whole workspace, for each person, and for one person who needs a different amount. A field left out stays as it is, null takes a limit away, and 0 means no AI use.",
+  example: { personUsd: 20, people: [{ email: "sam@acme.com", usd: 40 }] },
+  guidance:
+    "Read usage.status first and say what each limit is now. Set only the amounts the person named. A limit below what is already spent stops the agent at once, until next month.",
+  input: UsageLimitsInput,
+  output: UsageStatus,
+  effects: "write",
+  role: "viewer",
+  admin: true,
+  mcp: "developer",
+  run: async (input, context) => {
+    // Before the write: without a ledger nothing is counted, so a limit would stop nobody.
+    kept(context.ledger, "AI model use is");
+    await setLimits(context, input);
+    const { caps } = await readClientConfig(context.repoDir);
+    return { result: await monthSoFar(context, caps) };
   },
 });

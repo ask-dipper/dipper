@@ -2,7 +2,8 @@
 // this machine) and for tests. They last as long as the process.
 import { OPEN_COMMAND, type UsageEvent } from "./events.ts";
 import {
-  bookedMonth,
+  bookedAround,
+  bookedFor,
   costOf,
   type LedgerRun,
   type LedgerTotals,
@@ -75,7 +76,6 @@ function addTotals(a: LedgerTotals, b: LedgerTotals): LedgerTotals {
 /** The usage ledger in memory. `runs` is every row it holds, for tests to read. */
 export function memoryLedger(): UsageLedger & { readonly runs: () => readonly LedgerRun[] } {
   const runs: LedgerRun[] = [];
-  const monthCost = (month: string): number => costOf(runs.filter((run) => run.month === month));
   return {
     lasts: false,
     runs: () => runs,
@@ -85,10 +85,12 @@ export function memoryLedger(): UsageLedger & { readonly runs: () => readonly Le
     },
     // Reading and writing with no await between them, so no other record comes in between.
     book: async (rows) => {
-      const month = bookedMonth(rows);
-      const before = monthCost(month);
+      const { month, person } = bookedFor(rows);
+      const earlier = runs.filter((run) => run.month === month);
+      const own = earlier.filter((run) => run.person === person);
+      const booked = bookedAround(costOf(earlier), costOf(own), costOf(rows));
       runs.push(...rows.map((row) => ({ ...row, at: instant(row.at) })));
-      return Promise.resolve({ before, after: before + costOf(rows) });
+      return Promise.resolve(booked);
     },
     spend: async (month) => {
       const people = new Map<string, PersonSpend>();

@@ -1,5 +1,5 @@
 // Recurring routine failure and busy-wait pause rules (concept/routines.md#schedule-and-guardrails).
-import { ceilingMessage } from "../usage/caps.ts";
+import { limitMessage, type LimitReached } from "../usage/caps.ts";
 import type { RoutineSkipReason, RoutineWait } from "./runner.ts";
 import type { Routine, RoutineRun } from "./schema.ts";
 
@@ -11,9 +11,17 @@ const WAITING_MESSAGES: Readonly<Record<RoutineWait, string>> = {
 };
 const WAITING_SKIP_ERRORS = new Set(Object.values(WAITING_MESSAGES));
 
+/** Which limit each skip at one is about. */
+const LIMITS: Readonly<Record<Exclude<RoutineSkipReason, RoutineWait>, LimitReached>> = {
+  ceiling: "workspace",
+  person_limit: "person",
+};
+
 /** The same explanation goes in run history and the reply to a manual run. */
 export function skipMessage(reason: RoutineSkipReason): string {
-  return reason === "ceiling" ? ceilingMessage() : WAITING_MESSAGES[reason];
+  return reason === "ceiling" || reason === "person_limit"
+    ? limitMessage(LIMITS[reason])
+    : WAITING_MESSAGES[reason];
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

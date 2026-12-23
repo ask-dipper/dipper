@@ -1,19 +1,20 @@
 ---
 title: Manage workspace settings
 for: everyone
-commands: [access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, theme.get, theme.series.set, stack.get, view.open]
+commands: [access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, usage.limits.set, ai.settings.get, ai.model.list, ai.models.set, source.key.list, theme.get, theme.series.set, stack.get, view.open]
 ---
 
 # Manage workspace settings
 
 Settings is split into two halves: **Your account**, where anyone updates their
 own name, appearance and personal API tokens, and **Workspace**, where admins
-manage people, groups, scopes, alerts and monthly AI spend.
+manage people, groups, scopes, AI models, API keys, alerts and monthly AI
+spend.
 
 **Who can do this:** Everyone can open **Settings** from the account menu to
 manage **Profile**, **Appearance** and **Tokens**. The **Workspace** pages
-(**People**, **Groups and scopes**, **All tokens**, **All alerts** and
-**Usage**) are for admins. Developers and admins can also open **Stack**.
+(**People**, **Groups and scopes**, **AI and API keys**, **All tokens**,
+**All alerts** and **Usage**) are for admins. Developers and admins can also open **Stack**.
 
 ## Your account settings
 
@@ -50,6 +51,63 @@ Admins control who can sign in and what they can see under **Workspace**:
   event, skill or data policy with no group at all, and blocks removing a scope
   while any data policy still names it — telling you which file to update first.
 
+## Choose AI models and enter keys
+
+Open **Settings → AI and API keys**. While chat can’t answer, a line at the top
+says why, with a button for the next step.
+
+1. **Add a provider’s key.** Under **AI providers**, choose **Add provider** and
+   pick one Dipper comes with, such as Anthropic, OpenAI or OpenRouter. Paste
+   the key. Dipper checks it with the provider before saving it. **Enter keys
+   only on this page, never in a chat message.**
+2. **Choose the regular and the fast model.** The regular model answers most
+   questions. The fast one writes app summaries and, if you switch it on,
+   answers simple questions. The list comes from your provider and shows each
+   model’s price. Choose **Try it** to check that a model answers.
+3. **Add a key for Jev, if you want one.** Jev decides which questions are
+   simple, and when a change is one you already asked for, so Dipper needn’t ask
+   again. Your messages go to TypeSafe, which runs Jev. Check its data
+   retention setting first.
+
+Changes apply from the next message. A new regular model is for new
+conversations: ones already under way keep theirs.
+
+**To use your own gateway or a model you host,** choose **Add provider**, then
+**Another OpenAI or Anthropic compatible provider…**. Give it a name, its base
+URL and its request format. For a model Dipper doesn’t know, enter its price, so
+your spending limits count it. A key belongs to the address it was entered for.
+If you move a provider to another address, enter its key again.
+
+Everything people ask, and the results Dipper reads to answer, goes to the
+provider you choose. Check that provider’s terms before you add it.
+
+**Data connections** on the same page lists the key for each tool Dipper loads
+from, such as Shopify or Klaviyo, with who entered it and when. Add or replace
+one here. Entering a key doesn’t turn a source on: a developer does that when
+they [connect the tool](connect-a-tool.md).
+
+You can also ask Dipper in chat which models you use, or to change them. Keys
+and addresses change only on this page.
+
+## Set spending limits
+
+Under **Spending limits** on the same page, enter an amount in US dollars a
+month, or ask Dipper in chat:
+
+> Limit everyone to $20 a month, and give sam@acme.com $40.
+
+- **Workspace:** At this amount, Dipper stops answering everyone until next
+  month.
+- **Each person:** Someone who reaches it waits until next month, and everyone
+  else carries on.
+- **One person:** Give someone a different amount in their row under **Settings →
+  Usage**.
+
+Leave an amount blank for no limit. With $0, nobody it covers can use AI in
+Dipper. A limit below what is already spent stops Dipper straight away. An
+answer under way finishes, so the month can end slightly above a limit. Jev’s
+cost isn’t counted.
+
 ## Monitor alerts, routines, tokens and AI usage
 
 Admins also have workspace-wide oversight without reading anyone’s private
@@ -64,11 +122,12 @@ conversations:
   history.
 - **All tokens:** Review every active personal API token across the workspace
   and **Revoke** any that shouldn’t stay active.
-- **Usage:** Check this month’s **Spent so far**, **Fair use** allowance,
-  **Ceiling**, **Overage** and the **By person** breakdown (answers and cost,
-  never what anyone asked). Above **Fair use**, chat keeps running and tracks
-  overage; at the **Ceiling**, new in-app chat runs pause until next month while
-  apps and [Claude or ChatGPT connections](external-chat.md) keep working.
+- **Usage:** Check this month’s spend against the **Workspace limit**, any
+  **Fair use** allowance, and **By person** (answers, cost and each person’s
+  limit, never what anyone asked). Above **Fair use**, chat keeps running and
+  tracks overage. At a [limit](#set-spending-limits), new in-app chat runs pause
+  until next month while apps and
+  [Claude or ChatGPT connections](external-chat.md) keep working.
 - **Stack:** Admins and developers can check the workspace’s Dipper and
   Pipelines versions and see whether newer Pipelines releases are available.
 
@@ -77,9 +136,13 @@ conversations:
 - **You can’t remove a group or scope.** Dipper names the file that still relies
   on it — usually a Cube access policy, event or skill. Ask a developer to
   update that rule first, then try again.
-- **In-app chat stopped answering mid-month.** Check **Settings → Usage** to see
-  whether the workspace hit its monthly **Ceiling**. Ask whoever hosts your
-  Dipper to raise it if needed.
+- **In-app chat stopped answering mid-month.** The message says whether the
+  workspace or only you reached a limit. An admin can raise it under
+  **Settings → AI and API keys**.
+- **A provider says “Enter the key again”.** Its address, or a secret on your
+  Dipper server, changed since the key was saved. Enter the key once more.
+- **The page won’t take a key.** Sign in to Dipper on the web first. If it still
+  won’t, your Dipper has no place to keep keys: ask whoever hosts it.
 - **You’re an admin, but can’t turn someone else’s alert back on.** Only an
   alert’s owner can resume or edit it; ask them to choose **Turn on** under
   **Alerts**.

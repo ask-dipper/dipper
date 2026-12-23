@@ -10,7 +10,8 @@ import { lastSummaryOf, recordRoutineOutcome } from "./validate.ts";
 
 function runFailure(result: RoutineNotStarted): CommandError {
   if (result.outcome === "skipped") {
-    const code = result.reason === "ceiling" ? "forbidden" : "conflict";
+    const limited = result.reason === "ceiling" || result.reason === "person_limit";
+    const code = limited ? "forbidden" : "conflict";
     return new CommandError(code, skipMessage(result.reason));
   }
   return new CommandError(result.fatal ? "not_found" : "upstream", result.error);

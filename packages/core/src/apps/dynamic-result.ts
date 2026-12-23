@@ -9,6 +9,7 @@ import { maskContacts, seesContacts } from "../privacy/mask.ts";
 import { reportCoverage } from "../query/coverage.ts";
 import { within } from "../upstream.ts";
 import { atLimit, bookGeneration, withWriter } from "../usage/generation.ts";
+import type { LimitReached } from "../usage/caps.ts";
 import type { UsageLedger } from "../usage/ledger.ts";
 import { hashOf } from "./drafts/replay.ts";
 import { summaryData, summaryImages } from "./summary-evidence.ts";
@@ -119,10 +120,40 @@ function currentCoverage(ctx: Context, prior: Entry, revision: string | null) {
   );
 }
 
-async function checkBudget({ ctx, ledger }: Generation) {
-  if (await atLimit(ctx, ledger)) {
-    throw new CommandError("not_set_up", "This month's AI limit has been reached.");
+const LIMITS: Readonly<Record<LimitReached, string>> = {
+  workspace:
+    "This workspace has reached its AI limit for this month. An admin can raise it in Settings.",
+  person: "You've reached your AI limit for this month. An admin can raise it in Settings.",
+};
+
+/** A refusal at a limit, which a shared summary keeps only when it stops everyone. */
+class LimitRefusal extends CommandError {
+  readonly reached: LimitReached;
+  constructor(reached: LimitReached) {
+    super("not_set_up", LIMITS[reached]);
+    this.reached = reached;
   }
+}
+
+async function checkBudget({ ctx, ledger }: Generation) {
+  const reached = await atLimit(ctx, ledger);
+  if (reached !== undefined) {
+    throw new LimitRefusal(reached);
+  }
+}
+
+/** Whether it is one person's limit, which says nothing of the summary everyone else sees. */
+function isPersonal(error: unknown): error is LimitRefusal {
+  return error instanceof LimitRefusal && error.reached === "person";
+}
+
+/** Whether the caller hears of the failure and the saved summary doesn't. */
+function passesUp(error: unknown): boolean {
+  return (
+    isPersonal(error) ||
+    (error instanceof CommandError &&
+      !["upstream", "not_set_up", "invalid_input"].includes(error.code))
+  );
 }
 
 /** A failure can incur usage too. Only a new attempt, not a freshness check, advances this. */
@@ -178,10 +209,7 @@ async function generate(
     if (ctx.signal?.aborted === true) {
       throw callerStopped(ctx.signal.reason);
     }
-    if (
-      error instanceof CommandError &&
-      !["upstream", "not_set_up", "invalid_input"].includes(error.code)
-    ) {
+    if (passesUp(error)) {
       throw error;
     }
     const problem =
@@ -211,7 +239,16 @@ async function whenReady(job: Generation, seen: Entry | undefined, force: boolea
     await checkSummaryView(ctx, target, view);
     return display(latest);
   }
-  return generate(job, latest, force);
+  try {
+    return await generate(job, latest, force);
+  } catch (error) {
+    if (!isPersonal(error)) {
+      throw error;
+    }
+    // The next person to open the app may still refresh it, so this isn't saved.
+    await checkSummaryView(ctx, target, view);
+    return display(latest, error.message);
+  }
 }
 
 /** Opening an app and the background timer take the same path. A render only reads, so

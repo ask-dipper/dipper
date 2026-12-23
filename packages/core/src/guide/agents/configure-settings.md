@@ -1,7 +1,7 @@
 ---
 description: Distinguish personal settings, workspace defaults and admin controls.
 for: everyone
-commands: [view.set, theme.get, theme.series.set, usage.status, stack.get]
+commands: [view.set, theme.get, theme.series.set, usage.status, usage.limits.set, ai.settings.get, ai.model.list, ai.models.set, stack.get]
 ---
 
 ## Identify who should see the change
@@ -33,8 +33,15 @@ with `docs.get`. Use `command.describe` to check what this connection can actual
 - For people, groups, invitations or sensitive-data access consult `guide.get`
   with name manage-access if listed. Don't infer a role from an admin flag.
 - Use `usage.status` for monthly AI usage. Distinguish personal spend from workspace
-  totals and fair use from the ceiling. Reporting a limit doesn't change it.
+  totals, fair use from the workspace's limit, and the default limit for each person
+  from one of a person's own. Reporting a limit doesn't change it. An admin can
+  change one with `usage.limits.set`: say what it is now and what it becomes first,
+  and that a limit below what is already spent stops the agent at once.
   Use `stack.get` if available for installed versions, not to claim an upgrade.
+- For the AI models everyone's chat uses, read `ai.settings.get`. An admin can choose
+  the regular and the fast one with `ai.models.set`, from a provider that has a key.
+  Say what each model is now, what it becomes, and its price. Providers, addresses and
+  keys change only on the AI and API keys page in Settings. Never take a key in a message.
 - For data refresh timing consult `guide.get` with name schedule-loads if listed.
   For a private reminder or recurring chat task use routine commands instead.
 

@@ -41,7 +41,7 @@ What a person can do: viewer, editor, or developer.
 _Avoid_: using "role" for what a component needs
 
 **Admin**:
-A flag on a person, with any role, that lets them manage people, groups, settings, and which groups see a cube. It builds nothing: sources, loads, dbt models, cubes, and metrics take the developer role.
+A flag on a person, with any role, that lets them manage people, groups, which groups see a cube, and the workspace's settings, such as its keys, AI models, and spending limits. It builds nothing: sources, loads, dbt models, cubes, and metrics take the developer role.
 _Avoid_: admin role
 
 **Support account**:
@@ -114,6 +114,10 @@ _Avoid_: upload, lookup table, dataset
 **AI model**:
 The language model behind the agent, such as Claude or DeepSeek.
 _Avoid_: bare "model", LLM
+
+**AI provider**:
+A service that runs AI models for Dipper, such as Anthropic. Dipper comes with several. A **custom provider** is one an admin adds by its base URL.
+_Avoid_: vendor, bare "provider" where a data source could be meant
 
 ## Data
 
@@ -304,12 +308,20 @@ _Avoid_: suggestion
 **Thinking level**:
 How much reasoning the AI model uses before it answers. Anyone can choose a supported level for their conversation. This is separate from Speed. The agent can change it until the person's next message, unless the person chose it.
 
+**Primary model**:
+The AI model a client's conversations run on. The app calls it the regular model.
+_Avoid_: default model, which is the one Dipper uses when nobody chose
+
 **Fast model**:
 A client's cheaper AI model. It writes dynamic summaries, and answers conversations whose first message routing judged simple.
 _Avoid_: small model, cheap model (as a name); Fast, which is a Speed
 
 **Routing**:
 Choosing, on the first message of a new conversation, whether it runs on the primary or the fast model. The choice holds for the conversation.
+
+**Spending limit**:
+The AI model cost in a month at which new runs stop, for the workspace or for one person. The config file calls the workspace's `ceiling`.
+_Avoid_: quota, budget; fair use, above which runs go on
 
 **Speed**:
 How soon a Developer asks the provider to answer a conversation on local Codex: Standard, Fast (the provider’s priority service), or Ultrafast on the models that offer it where `DIPPER_ULTRAFAST` turns it on. It does not change the thinking level, switch models, or bypass usage caps.

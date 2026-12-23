@@ -28,6 +28,7 @@ type McpRequest = IncomingMessage & {
  * - `challenge`, when set, goes out as WWW-Authenticate on the 401 a request made as nobody gets,
  *   which tells the app how to sign in.
  * - `stores`, when set, records each tool's command call as a usage event.
+ * - `aiCatalog`, when set, says which AI models Dipper knows.
  * - `report` hears about draft files the draft list skipped.
  * - `logError` hears about the server's own failures, such as an access.yaml it can't read, which
  *   the host sees only as an internal error, and about requests the MCP SDK rejected.
@@ -46,12 +47,14 @@ export function mcpHandler<R extends McpRequest>(
     report,
     logError,
     capture,
+    aiCatalog,
   }: {
     readonly challenge?: string | undefined;
     readonly stores?: Stores | undefined;
     readonly report?: (error: unknown) => void;
     readonly logError?: ((error: Error) => void) | undefined;
     readonly capture?: Context["capture"] | undefined;
+    readonly aiCatalog?: Context["aiCatalog"] | undefined;
   } = {},
 ): (request: R, response: ServerResponse) => Promise<void> {
   const ownHosts = serverAddresses(config).map((url) => new URL(url).hostname);
@@ -78,7 +81,7 @@ export function mcpHandler<R extends McpRequest>(
       return;
     }
     const profile = person?.profile ?? "analyst";
-    const setup = { config, person, profile, stores, report, viewHtml, capture };
+    const setup = { config, person, profile, stores, report, viewHtml, capture, aiCatalog };
     const handler = createMcpHandler(serverForRequest(setup), handlerOptions);
     try {
       await privateReplies(handler)(request, response, request.body);

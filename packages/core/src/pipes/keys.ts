@@ -3,8 +3,10 @@
 // <pipe>.json in Pipelines' settings folder, beside the presets' own.
 import { isDeepStrictEqual } from "node:util";
 import { Value } from "typebox/value";
+import { hasRole } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { settingTitle } from "../loads/titles.ts";
 import { keyStatus } from "../sources/keys.ts";
 import { presetOfFile, type Preset } from "../sources/library.ts";
 import type { KeyField } from "../sources/schemas.ts";
@@ -86,10 +88,62 @@ export async function findPresetOrPipe(
 }
 
 /**
+ * A published pipe's key form, from the pipe's own file: a field for each setting its sign-in
+ * names, bound to its hosts. Undefined for a pipe that takes no key, or whose file breaks
+ * Pipelines' rules, since its hosts can't be trusted.
+ */
+async function publishedPreset(context: Context, pipe: string): Promise<Preset | undefined> {
+  if (!Value.Check(PipeName, pipe)) {
+    return undefined;
+  }
+  const published = await readPublished(context, pipe);
+  if (
+    published === undefined ||
+    published.problems !== undefined ||
+    published.settings.length === 0
+  ) {
+    return undefined;
+  }
+  const fields: KeyField[] = published.settings.map((name) => ({
+    name,
+    label: settingTitle(name),
+    description: `What the pipe ${pipe} signs in with. Find it in the tool's own settings.`,
+    secret: true,
+    kind: "text",
+    required: true,
+  }));
+  return pipePreset(pipe, { hosts: published.hosts, fields });
+}
+
+/** Whether the person may see pipe drafts, whose hosts and fields a key form would show. */
+const seesDrafts = ({ person }: Context): boolean => hasRole(person, "developer");
+
+/**
+ * Whose key a source.key command acts on: the library's source by name, or the client's own pipe,
+ * from its draft for a developer and otherwise as it is published. An admin who doesn't build
+ * enters a published pipe's key and learns nothing of a draft.
+ */
+export async function findKeyed(
+  context: Context,
+  presets: readonly Preset[],
+  source: string,
+): Promise<Preset | undefined> {
+  const preset = presets.find((each) => each.source === source);
+  if (preset !== undefined || libraryTaking(presets, source) !== undefined) {
+    return preset;
+  }
+  const drafted = seesDrafts(context)
+    ? await findPresetOrPipe(context, presets, source)
+    : undefined;
+  return drafted ?? publishedPreset(context, source);
+}
+
+/**
  * The key a client's own pipe left once its draft is gone, such as after source.pipe.remove, as a
  * preset with no form: enough to delete the key, never to enter one. Undefined when none is set,
  * or when the file is a library source's, such as bigquery_vendor.json for bigquery's connection
- * vendor, which no pipe can have.
+ * vendor, which no pipe can have. An admin who doesn't build deletes only one entered in Dipper: a
+ * file an operator wrote by hand could be anything.
  */
 export async function leftPipeKey(
   context: Context,
@@ -99,8 +153,9 @@ export async function leftPipeKey(
   if (!Value.Check(PipeName, source) || libraryTaking(presets, source) !== undefined) {
     return undefined;
   }
-  const { set } = await keyStatus(sourcesOf(context).settingsDir, pipeSettingsFile(source));
-  return set ? pipePreset(source) : undefined;
+  const key = await keyStatus(sourcesOf(context).settingsDir, pipeSettingsFile(source));
+  const theirs = key.setBy !== undefined || seesDrafts(context);
+  return key.set && theirs ? pipePreset(source) : undefined;
 }
 
 function sameHosts(first: readonly string[], second: readonly string[]): boolean {

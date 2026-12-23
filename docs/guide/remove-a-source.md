@@ -15,7 +15,8 @@ levels of “remove,” and it helps to pick the lightest one that does the job:
    **This can’t be undone.**
 3. **Remove everything built on it.** The tables, metrics and key go too.
 
-**Who can do this:** Developers turn off sources and confirm each removal. Before deleting anything,
+**Who can do this:** Developers turn off sources and confirm each removal. Admins can remove a key
+that nothing still uses. Before deleting anything,
 ask the people who use the reports what they still need.
 
 ## Turn a source off

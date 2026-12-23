@@ -5,7 +5,7 @@ import { personOf } from "../access/person.ts";
 import type { Context } from "../command.ts";
 import { inTurn } from "../in-turn.ts";
 import type { SummaryWriter } from "../apps/summary-writer.ts";
-import { alertsCrossed, ceilingCheck } from "./caps.ts";
+import { alertsCrossed, limitCheck, type LimitReached } from "./caps.ts";
 import { monthIn, type LedgerTotals, type UsageLedger } from "./ledger.ts";
 
 export async function withWriter<T>(
@@ -16,11 +16,12 @@ export async function withWriter<T>(
   return inTurn(`writer:${libraryDir}`, signal, run);
 }
 
-export async function atLimit(ctx: Context, ledger: UsageLedger): Promise<boolean> {
-  if (ctx.caps === undefined) {
-    return false;
-  }
-  return (await ceilingCheck(ledger, ctx.caps, monthIn(ctx.timezone, ctx.now()))).reached;
+/** The limit that stops the person the call runs as, the workspace's or theirs, if one does. */
+export async function atLimit(
+  ctx: Context,
+  ledger: UsageLedger,
+): Promise<LimitReached | undefined> {
+  return limitCheck(ledger, ctx.caps, monthIn(ctx.timezone, ctx.now()), personOf(ctx));
 }
 
 export async function bookGeneration(
@@ -35,25 +36,24 @@ export async function bookGeneration(
     writer: Pick<SummaryWriter, "alert">;
     model: string;
   },
-  kind: "overview" | "summary",
+  kind: "overview" | "summary" | "test",
   usage: LedgerTotals,
 ): Promise<void> {
   const at = ctx.now();
   const month = monthIn(ctx.timezone, at);
-  const { before, after } = await ledger.book([
+  const person = personOf(ctx);
+  const booked = await ledger.book([
     {
       ...usage,
       model,
       month,
-      person: personOf(ctx),
+      person,
       at: at.toISOString(),
       surface: "chat",
       conversation: `${kind}:${randomUUID()}`,
     },
   ]);
-  if (ctx.caps) {
-    for (const alert of alertsCrossed(before, after, ctx.caps)) {
-      writer.alert?.({ alert, month, spentUsd: after, ...ctx.caps });
-    }
+  for (const alert of alertsCrossed(booked, ctx.caps, { month, email: person })) {
+    writer.alert?.(alert);
   }
 }

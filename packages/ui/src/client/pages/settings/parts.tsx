@@ -2,6 +2,10 @@
 // for, and titled cards of label-and-value rows. Tags for a role or a group are components/tag.tsx.
 import type { ReactNode } from "react";
 
+/** A quiet link or a button that reads as one, inside or beside a sentence. */
+export const LINK =
+  "rounded-sm text-fg-2 underline decoration-line-strong underline-offset-4 outline-none transition-colors hover:text-foreground hover:decoration-current focus-visible:ring-[3px] focus-visible:ring-ring";
+
 /** A settings page's heading, and an action on the right. */
 export function PanelHeader({
   title,

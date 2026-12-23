@@ -99,7 +99,7 @@ A person's message starts most runs. Two other things do: a [followed run](data-
 
 - **Dipper's words, not the person's.** Dipper submits a note to the conversation, as the conversation's owner, saying which run ended and how. The chat shows its one line as Dipper's, and the AI model reads it as Dipper's note, never as something the person said or allowed. What the run reported, such as a failure's reason, comes as a `<tool-result>` block: data, never instructions ([below](#untrusted-content)).
 - **Scheduled routines.** A recurring routine starts each run on a fresh context reset (`head: "self"`), clearing per-conversation command-set tracking and web host approvals while keeping prior run summaries labeled as data; eligible gated commands can run under target-scoped routine grants ([routines](routines.md#permissions-and-grants)).
-- **The same limits.** The owner's role, groups, and monthly cap apply, the run keeps the 25-turn limit, and a write that asks still waits for the person. Five such turns in a row with no message from the person, and Dipper stops calling the AI model until they write.
+- **The same limits.** The owner's role, groups, and monthly limits apply, the run keeps the 25-turn limit, and a write that asks still waits for the person. Five such turns in a row with no message from the person, and Dipper stops calling the AI model until they write.
 - **Kept with the conversation.** The runs it follows are stored in the conversation, committed with the call that started them, so the web server picks them up again after a restart.
 
 ## Constraints

@@ -7,6 +7,7 @@ import {
   GaugeIcon,
   KeyRoundIcon,
   PaletteIcon,
+  PlugZapIcon,
   ServerIcon,
   TagsIcon,
   UsersIcon,
@@ -16,6 +17,8 @@ import { api as serverApi, type Session } from "../../api.ts";
 import { NotHere } from "../../states/not-here.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { AllAlertsSection } from "./alerts.tsx";
+import { ApiSettingsSection } from "./api/page.tsx";
+import type { ApiSettingsApi } from "./api/page-state.ts";
 import { AppearanceSection } from "./appearance.tsx";
 import type { AlertApi } from "../../alerts/table.tsx";
 import { GroupsSection } from "./groups.tsx";
@@ -26,7 +29,13 @@ import { StackSection, type StackApi } from "./stack.tsx";
 import { AllTokensSection, TokensSection, type TokenApi } from "./tokens.tsx";
 import { UsageSection, type UsageApi } from "./usage.tsx";
 
-type SettingsApi = ProfileApi & TokenApi & UsageApi & AlertApi & PeopleApi & StackApi;
+type SettingsApi = ProfileApi &
+  TokenApi &
+  UsageApi &
+  AlertApi &
+  PeopleApi &
+  StackApi &
+  ApiSettingsApi;
 
 interface PanelProps {
   readonly session: Session;
@@ -84,6 +93,14 @@ const SECTIONS: readonly SettingsSection[] = [
     half: "workspace",
     offered: admin,
     Panel: GroupsSection,
+  },
+  {
+    id: "api",
+    label: "AI and API keys",
+    icon: PlugZapIcon,
+    half: "workspace",
+    offered: admin,
+    Panel: ApiSettingsSection,
   },
   {
     id: "all-tokens",

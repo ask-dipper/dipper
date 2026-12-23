@@ -46,10 +46,15 @@ export const PersonSpend = Type.Object({
 });
 export type PersonSpend = Static<typeof PersonSpend>;
 
-/** The month's spend just before and just after a record's rows, as the write that added them saw. */
-interface Booked {
+/** Spend in a month just before and just after a record's rows, as the write that added them saw. */
+interface Around {
   readonly before: number;
   readonly after: number;
+}
+
+/** Everyone's spend around a record, and that of the person whose record it is. */
+export interface Booked extends Around {
+  readonly person: Around;
 }
 
 /** The usage ledger: in the stack's Postgres (sql.ts), or in memory where there is none. */
@@ -58,7 +63,7 @@ export interface UsageLedger {
   readonly lasts: boolean;
   readonly add: (run: LedgerRun) => Promise<void>;
   /**
-   * Writes one record's rows, all of one month, and returns the month's spend around them.
+   * Writes one record's rows, all one person's in one month, and returns the spend around them.
    * Records of one month book one at a time, from any process, so no two see the same spend
    * before them, and each crossing of a cap is seen once.
    */
@@ -74,22 +79,36 @@ export function monthIn(timezone: string, now: Date): string {
   return todayIn(timezone, now).slice(0, 7);
 }
 
-/** The one month a record's rows are in. Throws for no rows, or rows of more than one month. */
-export function bookedMonth(runs: readonly LedgerRun[]): string {
+/**
+ * The one month a record's rows are in, and the one person they are of. Throws for no rows, or
+ * rows of more than one month or person.
+ */
+export function bookedFor(runs: readonly LedgerRun[]): {
+  readonly month: string;
+  readonly person: string;
+} {
   const months = new Set(runs.map(({ month }) => month));
   const [month] = months;
   if (month === undefined || months.size > 1) {
     throw new Error(`A record books rows of one month, not ${[...months].join(", ") || "none"}.`);
   }
-  return month;
+  const [person, ...others] = new Set(runs.map((run) => run.person));
+  if (person === undefined || others.length > 0) {
+    throw new Error("A record books rows of one person.");
+  }
+  return { month, person };
+}
+
+/** What a record's spend was around rows that cost `cost`. */
+export function bookedAround(before: number, personBefore: number, cost: number): Booked {
+  return {
+    before,
+    after: before + cost,
+    person: { before: personBefore, after: personBefore + cost },
+  };
 }
 
 /** What the rows cost together. */
 export function costOf(runs: readonly LedgerRun[]): number {
   return runs.reduce((sum, { costUsd }) => sum + costUsd, 0);
-}
-
-/** What everyone spent in the month. */
-export async function monthSpend(ledger: UsageLedger, month: string): Promise<number> {
-  return (await ledger.spend(month)).reduce((sum, { costUsd }) => sum + costUsd, 0);
 }

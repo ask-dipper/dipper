@@ -126,6 +126,7 @@ function DeveloperDisclosure(): ReactNode {
             and cancel runs.
           </li>
           <li>Manage people, groups, scopes, routines, skills, Home settings and chart colors.</li>
+          <li>If you’re an admin, choose the workspace’s AI models and set its spending limits.</li>
         </ul>
       </div>
     </section>

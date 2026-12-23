@@ -1,6 +1,6 @@
 // Runs routine turns inside Pi Durable conversations (concept/routines.md).
 import {
-  ceilingMessage,
+  limitMessage,
   CommandError,
   savedRoutineSkill,
   type Context,
@@ -32,8 +32,9 @@ import {
 import { resetQuestions } from "../conversations/questions-state.ts";
 import { SetRulesDoc } from "../conversations/docs.ts";
 import { usageOf } from "../usage/conversation.ts";
+import { ModelNotReady } from "../errors.ts";
 import type { Runtime } from "../runtime.ts";
-import { overCeiling, type Spending } from "../usage/spending.ts";
+import { reachedLimit, type Spending } from "../usage/spending.ts";
 import { routineLine, routineTurnPrompt } from "./routine-entry.ts";
 import { ROUTINE_ENTRY } from "./routine-entry-data.ts";
 import { awaitSettled, waitingOn } from "./settled.ts";
@@ -44,6 +45,10 @@ export interface RoutineRunnerParts {
   readonly store: Store;
   readonly runtime: Runtime;
   readonly spending: Spending | undefined;
+  /** Reads the AI settings again, so a new conversation runs on the current regular model. */
+  readonly refresh: () => Promise<void>;
+  /** Whether an AI model can answer in the conversation. */
+  readonly canAnswer: (conversation: Conversation) => Promise<boolean>;
   readonly beforeRun: (id: string) => Promise<void>;
   readonly recordUsage: (conversation: Conversation, owner: string) => void;
   readonly onError: (error: unknown) => void;
@@ -177,8 +182,9 @@ async function checkRunAvailability(
   if (ready.state === "duplicate") {
     return { as, conversation, skill, duplicate: true };
   }
-  if (await overCeiling(parts.spending, routine.owner)) {
-    const error = ceilingMessage();
+  const reached = await reachedLimit(parts.spending, routine.owner);
+  if (reached !== undefined) {
+    const error = limitMessage(reached);
     await writeUnrunNote(parts.store, conversation, {
       routine,
       timezone: as.timezone,
@@ -187,7 +193,23 @@ async function checkRunAvailability(
       lineSuffix: `skipped: ${error}`,
       note: `<dipper-note>\nDipper skipped the scheduled routine "${routine.name}": ${error}\n</dipper-note>`,
     });
-    return { outcome: "skipped", conversation: id, reason: "ceiling" };
+    return {
+      outcome: "skipped",
+      conversation: id,
+      reason: reached === "workspace" ? "ceiling" : "person_limit",
+    };
+  }
+  if (!(await parts.canAnswer(conversation))) {
+    const error = new ModelNotReady().message;
+    await writeUnrunNote(parts.store, conversation, {
+      routine,
+      timezone: as.timezone,
+      requestId: options.requestId,
+      at: options.at,
+      lineSuffix: `didn't run: ${error}`,
+      note: `<dipper-note>\nDipper could not run the scheduled routine "${routine.name}": ${error}\n</dipper-note>`,
+    });
+    return { outcome: "failed", conversation: id, error, fatal: false };
   }
   return { as, conversation, skill, duplicate: false };
 }
@@ -209,6 +231,7 @@ async function prepareRun(
       fatal: true,
     };
   }
+  await parts.refresh();
   const conversation = await resolveTargetConversation(parts.store, routine);
   if (conversation === undefined) {
     return {
@@ -358,8 +381,10 @@ function trackSettled(settled: Promise<RoutineTurnResult>, parts: RoutineRunnerP
 export function createRoutineRunner(parts: RoutineRunnerParts): RoutineRunner {
   const { store, recordUsage } = parts;
   return {
-    createConversation: async (owner, title) =>
-      (await createConversation(store, owner, { title })).id,
+    createConversation: async (owner, title) => {
+      await parts.refresh();
+      return (await createConversation(store, owner, { title })).id;
+    },
     hasConversation: async (owner, conversationId) =>
       (await findConversation(store, owner, conversationId)) !== undefined,
     postNote: async (routine, note) => postPauseNote(parts, routine, note),

@@ -21,6 +21,19 @@ export interface Placement {
   readonly label: string;
 }
 
+/** Whether client.yaml takes the text as a connection's name. */
+export const isConnectionName = (text: string): boolean => NAME.test(text);
+
+/** The connection whose key the file holds, such as vendor for bigquery_vendor.json. */
+export function connectionOfFile({ file: template }: Preset, file: string): string | undefined {
+  const [before, after] = template.split(CONNECTION);
+  if (before === undefined || after === undefined) {
+    return undefined;
+  }
+  const name = file.slice(before.length, -after.length);
+  return `${before}${name}${after}` === file && isConnectionName(name) ? name : undefined;
+}
+
 /** The source, or one of its connections, with the connection's name filled in everywhere. */
 export function placementOf(preset: Preset, connection: string | undefined): Placement {
   const { source } = preset;

@@ -32,19 +32,30 @@ export {
   toolEnv,
   pickerIsOn,
   readConfig,
+  aiNetworkOf,
   decisionSettings,
+  jevModel,
   readTestStack,
   serverAddresses,
   type AuthConfig,
   type Config,
 } from "./config.ts";
+export { contextFor, isTimeZone, pagesUrlOf, readClientConfig } from "./context.ts";
+export type { AiCatalog, AiTrial } from "./ai/ai-catalog.ts";
+export { aiKeysOf, TYPESAFE_ORIGIN, type AiKeys } from "./ai/keys.ts";
+export { guardedFetch } from "./ai/guarded-fetch.ts";
+export { AI_PRESETS, RESERVED_PROVIDERS } from "./ai/presets.ts";
+export { resolveProviders, type ResolvedProvider } from "./ai/providers.ts";
 export {
+  DEFAULT_FAST_MODEL,
   DEFAULT_PRIMARY_MODEL,
-  contextFor,
-  isTimeZone,
-  pagesUrlOf,
-  readClientConfig,
-} from "./context.ts";
+  routingChosen,
+  type AiProvidersSettings,
+  type ClientModels,
+  type ConfiguredModel,
+} from "./ai/settings-file.ts";
+export type { AiNetwork } from "./ai/network.ts";
+export { TYPESAFE, type AiApi, type AiKeyStatus, type AiModel } from "./ai/schemas.ts";
 export { ownerContext } from "./schedule/owner.ts";
 export { historyTrimBuildPass } from "./history-trim-builds.ts";
 export {
@@ -166,7 +177,13 @@ export { csvRow } from "./dbt/seed-csv.ts";
 export { withoutTags } from "./chat/mentions.ts";
 export { Day } from "./dates/calendar.ts";
 export type { Caps } from "./command.ts";
-export { alertsCrossed, ceilingCheck, ceilingMessage, type CapAlert } from "./usage/caps.ts";
+export {
+  alertsCrossed,
+  limitCheck,
+  limitMessage,
+  type LimitReached,
+  type UsageAlert,
+} from "./usage/caps.ts";
 export {
   monthIn,
   personKey,

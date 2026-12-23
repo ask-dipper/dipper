@@ -64,6 +64,10 @@ const COMMAND_SETS: readonly CommandSet[] = [
     groups: ["access"],
   },
   {
+    name: "ai",
+    groups: ["ai"],
+  },
+  {
     name: "web",
     groups: ["web"],
   },

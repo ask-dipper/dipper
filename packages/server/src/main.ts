@@ -3,13 +3,12 @@
 // next free port when another one, such as a second worktree's, holds its own. Sign-in starts when its
 // settings are set (.env.example), and usage events and pins then live in its database. This
 // process runs their nightly rollup. Errors, logs, and warnings go to the container's output
-// (telemetry/log.ts). The chat's agent starts when an AI model is named, with --model or in
-// dipper.config.yaml.
+// (telemetry/log.ts). The chat's agent always starts, and answers once an AI model is named: with
+// --model, in Settings, or in dipper.config.yaml, with no restart.
 // `pnpm web:chat` names one and signs in to it with the developer's own Pi login.
 import { parseArgs } from "node:util";
 import { openAgent } from "@dipper/agent";
 import {
-  readClientConfig,
   readConfig,
   THINKING_LEVELS,
   ThinkingLevel,
@@ -22,6 +21,7 @@ import { alertPass, startAlerts } from "./alerts.ts";
 import { startHistoryTrimBuilds } from "./history-trim-builds.ts";
 import { mirrorPass, openHomeMirror, startHomeMirror } from "./home-mirror.ts";
 import { routinePass, startRoutines } from "./routines.ts";
+import { whileOn } from "./agent-ports.ts";
 import { chatAgentOptions } from "./chat-agent.ts";
 import { onFreePort } from "./free-port.ts";
 import { startSummaries } from "./summaries.ts";
@@ -52,7 +52,7 @@ function thinkingArg(value: string | undefined): ThinkingLevel | undefined {
 
 /**
  * The in-app agent on the AI model --model names, such as openai-codex/gpt-6.2-sol on a
- * developer's machine, or else the client's primary one. Without either, chat is off. Its runs
+ * developer's machine, or else the client's primary one. Until there is either, chat is off. Its runs
  * are written to the usage ledger, and its commands reach the drafts and stores as the web's do.
  */
 async function openChat(
@@ -61,12 +61,7 @@ async function openChat(
   tokens: TokenStore | undefined,
   resources: AsyncDisposableStack,
 ) {
-  const configured =
-    values.model !== undefined || (await readClientConfig(settings.repoDir)).models !== undefined;
   const thinking = thinkingArg(values.thinking);
-  if (!configured) {
-    return undefined;
-  }
   return openAgent(settings, {
     ...(values.model === undefined ? {} : { model: values.model }),
     ...(thinking === undefined ? {} : { thinking }),
@@ -107,9 +102,7 @@ await runUntilShutdown(async (resources, shutdown) => {
     resources.defer(signIn.close);
   }
   const agent = await openChat(config, stores, signIn?.tokens, resources);
-  if (agent !== undefined) {
-    resources.defer(async () => agent.close());
-  }
+  resources.defer(async () => agent.close());
   const server = await startServer(config, { agent, dev: values.dev, stores, signIn, shutdown });
   const stops = [async () => closeServer(server)];
   resources.defer(async () => {
@@ -129,12 +122,10 @@ await runUntilShutdown(async (resources, shutdown) => {
   if (stopTrimBuilds !== undefined) {
     stops.push(stopTrimBuilds);
   }
-  if (agent !== undefined) {
-    stops.push(startRoutines(routinePass(config, stores, agent.routineRunner), config));
-    if (agent.summaryWriter !== undefined) {
-      stops.push(startSummaries(config, stores, agent.summaryWriter));
-    }
-  }
+  stops.push(
+    startRoutines(whileOn(agent, routinePass(config, stores, agent.routineRunner)), config),
+    startSummaries(config, stores, agent),
+  );
   if (homeMirror !== undefined) {
     stops.push(startHomeMirror(mirrorPass(config, stores, homeMirror)));
   }

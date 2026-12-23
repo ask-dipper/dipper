@@ -73,31 +73,34 @@ export interface ApprovalConversations {
   ) => Promise<{ readonly approval: ApprovalMode; readonly approvals: ApprovalMode[] }>;
 }
 
-export function approvalConversations(store: Store, hasJudge: boolean): ApprovalConversations {
+export function approvalConversations(
+  store: Store,
+  hasJudge: () => boolean,
+): ApprovalConversations {
   return {
     approvals: () => ({
-      default: defaultApproval(hasJudge),
-      modes: [...offeredApprovals(hasJudge)],
+      default: defaultApproval(hasJudge()),
+      modes: [...offeredApprovals(hasJudge())],
     }),
     setApproval: async (email, id, mode) => {
       const conversation = await findConversation(store, email, id);
       if (conversation === undefined) {
         throw new ConversationNotFound(id);
       }
-      checkApproval(mode, hasJudge);
+      checkApproval(mode, hasJudge());
       await saveApproval(conversation, email, mode);
     },
     checked: (options) => {
       if (options.approval !== undefined) {
-        checkApproval(options.approval, hasJudge);
+        checkApproval(options.approval, hasJudge());
       }
       return options;
     },
     setting: async (conversation) => {
       const info = await store.harness.snapshot(InfoDoc, conversation.id, context);
       return {
-        approval: effectiveApproval(info?.approval, hasJudge),
-        approvals: [...offeredApprovals(hasJudge)],
+        approval: effectiveApproval(info?.approval, hasJudge()),
+        approvals: [...offeredApprovals(hasJudge())],
       };
     },
   };

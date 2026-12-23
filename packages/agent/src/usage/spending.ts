@@ -1,15 +1,17 @@
 // AI model spend (concept/models-and-usage.md): each run's own use goes to the usage ledger once the
-// conversation is idle, a new message is refused once the month's spend reaches the client's
-// ceiling, and crossing 80% or 100% of fair use, or the ceiling, goes to the host's alert handler.
+// conversation is idle, a new message is refused once the month's spend reaches the workspace's
+// limit or the person's own, and crossing 80% or 100% of fair use, or a limit, goes to the host's
+// alert handler.
 // The ledger books one record of a month at a time, from any process, so each alert fires once.
 import {
   alertsCrossed,
-  ceilingCheck,
-  ceilingMessage,
+  limitCheck,
+  limitMessage,
   monthIn,
   type Context,
   type LedgerRun,
   type LedgerTotals,
+  type LimitReached,
   type UsageLedger,
 } from "@dipper/core";
 import type { Usage } from "@earendil-works/pi-ai";
@@ -19,7 +21,7 @@ import { UsageCeilingReached } from "../errors.ts";
 /** What spend tracking needs from the open agent. */
 export interface Spending {
   readonly ledger: UsageLedger;
-  /** The command context of the person sending, for the ceiling check. */
+  /** The command context of the person sending, for the limit check. */
   readonly contextOf: (email: string) => Promise<Pick<Context, "timezone" | "caps">>;
   /**
    * The client's reporting time zone and AI spending caps, for recording a run. They are the
@@ -35,31 +37,23 @@ export interface Spending {
   readonly baseline?: (conversation: string) => Promise<ConversationUsage | undefined>;
 }
 
-/** Throws UsageCeilingReached when the month's spend is at or over the client's ceiling. */
-export async function checkCeiling(spending: Spending | undefined, email: string): Promise<void> {
+/** The limit that stops the person's next run, the workspace's or theirs, or undefined for none. */
+export async function reachedLimit(
+  spending: Spending | undefined,
+  email: string,
+): Promise<LimitReached | undefined> {
   if (spending === undefined) {
-    return;
+    return undefined;
   }
   const { caps, timezone } = await spending.contextOf(email);
-  if (caps === undefined) {
-    return;
-  }
-  const month = monthIn(timezone, spending.now());
-  if ((await ceilingCheck(spending.ledger, caps, month)).reached) {
-    throw new UsageCeilingReached(ceilingMessage());
-  }
+  return limitCheck(spending.ledger, caps, monthIn(timezone, spending.now()), email);
 }
 
-/** Whether the month's spend is at or over the client's ceiling, as checkCeiling refuses it. */
-export async function overCeiling(spending: Spending | undefined, email: string): Promise<boolean> {
-  try {
-    await checkCeiling(spending, email);
-    return false;
-  } catch (error) {
-    if (error instanceof UsageCeilingReached) {
-      return true;
-    }
-    throw error;
+/** Throws UsageCeilingReached when the workspace or the person has reached a limit. */
+export async function checkLimits(spending: Spending | undefined, email: string): Promise<void> {
+  const reached = await reachedLimit(spending, email);
+  if (reached !== undefined) {
+    throw new UsageCeilingReached(limitMessage(reached));
   }
 }
 
@@ -184,11 +178,8 @@ export async function recordRun(spending: Spending | undefined, ended: Ended): P
     model,
     ...totals,
   }));
-  const { before, after } = await ledger.book(runs);
-  if (caps === undefined) {
-    return;
-  }
-  for (const alert of alertsCrossed(before, after, caps)) {
-    spending.onAlert?.({ alert, month, spentUsd: after, ...caps });
+  const booked = await ledger.book(runs);
+  for (const alert of alertsCrossed(booked, caps, { month, email: person })) {
+    spending.onAlert?.(alert);
   }
 }

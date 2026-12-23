@@ -1,0 +1,99 @@
+// AI and API keys (concept/settings.md#workspace): the models Dipper answers with, the keys it
+// uses for AI and for each data connection, and what it may spend. An admin changes each in place,
+// with the command that commits it. No key ever comes back to the page.
+import { useCallback, useEffect, useMemo, type ReactNode } from "react";
+import type { Session } from "../../../api.ts";
+import { useToast } from "../../../components/toast.tsx";
+import { useClock } from "../../../data/clock.ts";
+import { useHash } from "../../../navigation/router.tsx";
+import { Loaded } from "../../../states/loaded.tsx";
+import { TileError } from "../../../states/tile-states.tsx";
+import { PanelHeader, Section } from "../parts.tsx";
+import { ConnectionsSection } from "./connections.tsx";
+import { useFresh } from "./fresh.ts";
+import { JevSection } from "./jev.tsx";
+import { LimitsSection } from "./limits.tsx";
+import { ModelsSection } from "./models.tsx";
+import { useOpened } from "./opened.ts";
+import type { AiProps, ApiSettingsApi } from "./page-state.ts";
+import { ProvidersSection } from "./providers.tsx";
+import { LoadingAi } from "./loading.tsx";
+import { TopLine } from "./top-line.tsx";
+
+interface ApiSettingsProps {
+  readonly api: ApiSettingsApi;
+  readonly session: Session;
+}
+
+/** Shows the part of the page a link names, such as #limits, once the page is there. */
+function useJump(ready: boolean): void {
+  const hash = useHash();
+  useEffect(() => {
+    if (ready && hash !== "") {
+      const parts = [...document.querySelectorAll<HTMLElement>("[data-part]")];
+      const part = parts.find(({ dataset }) => dataset["part"] === hash.slice(1));
+      part?.scrollIntoView({ block: "start" });
+    }
+  }, [ready, hash]);
+}
+
+export function ApiSettingsSection({ api, session }: ApiSettingsProps): ReactNode {
+  const { load, keep, refresh } = useFresh(useCallback(async () => api.getAiSettings(), [api]));
+  const usage = useFresh(useCallback(async () => api.usageStatus(), [api]));
+  const clock = useClock(api);
+  const opened = useOpened();
+  const [shown, toast] = useToast();
+  const reader = useMemo(
+    () => (clock === undefined ? undefined : { ...clock, email: session.current }),
+    [clock, session],
+  );
+  useJump(load.state === "loaded" && usage.load.state !== "loading" && reader !== undefined);
+  return (
+    <div className="flex flex-col gap-5">
+      <PanelHeader
+        title="AI and API keys"
+        intro="The AI models Dipper answers with, the keys it uses, and how much it may spend."
+      />
+      {reader === undefined ? (
+        <LoadingAi />
+      ) : (
+        <>
+          <Loaded
+            load={load}
+            skeleton={<LoadingAi />}
+            failed={({ message, retry }) => (
+              <Section title="AI models and keys">
+                <div className="py-6">
+                  <TileError message={message} onRetry={retry} heading="Couldn’t load this." />
+                </div>
+              </Section>
+            )}
+          >
+            {(settings) => <AiParts {...{ api, settings, opened, reader, toast, keep, refresh }} />}
+          </Loaded>
+          <div data-part="limits" className="scroll-mt-20">
+            <LimitsSection api={api} usage={usage} toast={toast} />
+          </div>
+          <div data-part="connections" className="scroll-mt-20">
+            <ConnectionsSection
+              {...{ api, opened, reader, toast }}
+              canEnter={session.signedIn && !session.picked}
+            />
+          </div>
+        </>
+      )}
+      {shown}
+    </div>
+  );
+}
+
+function AiParts(props: AiProps): ReactNode {
+  return (
+    <>
+      <TopLine {...props} />
+      <ModelsSection {...props} />
+      <ProvidersSection {...props} />
+      <JevSection {...props} />
+    </>
+  );
+}
