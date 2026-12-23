@@ -61,3 +61,11 @@ it("offers the chat's own commands to the CLI's calls, and not to the page's", a
   expect((await describeIt({ "x-dipper-client": "cli" })).body).toContain('"ok":true');
   expect((await describeIt({})).body).toContain('"ok":false');
 });
+
+it("takes a file a CLI sends as a command's input, past what a page may send elsewhere", async () => {
+  const { port } = await startTestServer();
+  const send = async (path: string) =>
+    call(port, `${path}?as=dev@acme.com`, { body: { text: "x".repeat(2 * 1024 * 1024) } });
+  expect((await send("/api/commands/theme.get")).body).toContain("invalid_input");
+  expect((await send("/api/downloads/dataset")).status).toBe(413);
+});

@@ -84,7 +84,8 @@ async function serve() {
   const http = async (name: string, input: object, headers: Record<string, string>) =>
     (await call(port, `/api/commands/${name}`, input, headers)).body;
   const mcp = async (name: string, input: object) => {
-    const params = { name: "run_write_command", arguments: { command: name, input } };
+    const tool = name === "access.list" ? "run_read_command" : "run_write_command";
+    const params = { name: tool, arguments: { command: name, input } };
     const body = { jsonrpc: "2.0", id: 1, method: "tools/call", params };
     const accept = "application/json, text/event-stream";
     // The answer is JSON text inside JSON, so take one level of escaping off.
@@ -110,8 +111,11 @@ async function serve() {
 }
 
 describe.each(SURFACES)("from %s", (from) => {
-  it("sends invites, ends a removed person's sign-ins, and runs a routine", async () => {
+  it("says who has signed in, sends invites, ends a removed person's sign-ins, and runs a routine", async () => {
     const { run, send, revokeAll, startRoutine, repoDir } = await serve();
+    const listed = await run(from, "access.list", {});
+    expect(listed).toContain('"invites":true');
+    expect(listed).toMatch(/"email":"dev@acme.com"[^}]*"signedIn":true/u);
     await run(from, "access.person.invite", { email: "sam@acme.com" });
     expect(send).toHaveBeenCalledWith({ to: "sam@acme.com", from: ADMIN });
 

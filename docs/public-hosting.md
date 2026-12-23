@@ -197,8 +197,8 @@ must not exhaust a different visitor's limits. Stop on any unexpected access or 
 | `POST /api/commands/app.list` without a session or token | 401. No workspace data. Other protected routes refuse access or report unavailable features. |
 
 The browser Host and any Origin must match the same configured address. API and MCP responses
-are `no-store`. JSON commands, MCP and auth bodies are limited to 1 MiB; chat messages and
-selected support uploads allow 14 MiB. Login throttling is in memory, including three magic-link
+are `no-store`. Auth bodies are limited to 1 MiB and MCP bodies to 2 MiB; commands, which carry the
+files a CLI sends, chat messages and selected support uploads allow 14 MiB. Login throttling is in memory, including three magic-link
 requests and ten `dipper login` codes per minute per address and five deliveries per hour per recipient. Restarting clears
 these counters. Set independent edge protections for sustained abuse. The monthly AI limits
 stop new model runs, not work in flight, warehouse costs or an external chat provider's spend.
