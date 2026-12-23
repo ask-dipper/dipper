@@ -285,7 +285,7 @@ function fileStatusesOf(
   const all = new Set([...Object.keys(publishedFiles ?? {}), ...Object.keys(files)]);
   return [...all]
     .toSorted()
-    .filter((path) => Value.Check(CustomFilePath, path))
+    .filter(isValidFilePath)
     .map((path) => {
       const prev = publishedFiles?.[path];
       const next = files[path];
@@ -304,87 +304,61 @@ function fileStatusesOf(
     });
 }
 
+function checkItem(name: string, ok: boolean, passed: string, failed: string): CustomCheckItem {
+  return { name, status: ok ? "pass" : "fail", detail: ok ? passed : failed };
+}
+
+function entryCheckItem(
+  entry: string,
+  files: Readonly<Record<string, string>>,
+  limitProblems: readonly string[],
+): CustomCheckItem {
+  const exists = Object.hasOwn(files, entry);
+  return {
+    name: "Entry & files",
+    status: exists && limitProblems.length === 0 ? "pass" : "fail",
+    detail: exists ? `Entry ${entry} present within size limits.` : `Entry ${entry} is missing.`,
+  };
+}
+
 function migrationCheckItem(
-  migrationOk: boolean,
-  migrationChanges: number,
+  { ok, changes }: CustomReview["migrations"],
   preservedTables: readonly string[],
 ): CustomCheckItem {
-  if (!migrationOk) {
+  const name = "Table migrations";
+  if (ok && preservedTables.length > 0) {
     return {
-      name: "Table migrations",
-      status: "fail",
-      detail: "Destructive table schema changes are blocked in v1.",
-    };
-  }
-  if (preservedTables.length > 0) {
-    return {
-      name: "Table migrations",
+      name,
       status: "warn",
       detail: `Additive-safe; preserving stored table(s): ${preservedTables.join(", ")}.`,
     };
   }
-  return {
-    name: "Table migrations",
-    status: "pass",
-    detail:
-      migrationChanges === 0
-        ? "No schema changes."
-        : `${String(migrationChanges)} safe additive schema change(s).`,
-  };
+  return checkItem(
+    name,
+    ok,
+    changes.length === 0
+      ? "No schema changes."
+      : `${String(changes.length)} safe additive schema change(s).`,
+    "Destructive table schema changes are blocked in v1.",
+  );
 }
 
-function buildChecks(options: {
-  readonly entryExists: boolean;
-  readonly entry: string;
-  readonly limitProblems: readonly string[];
-  readonly safetyProblems: readonly string[];
-  readonly declarationProblems: readonly string[];
-  readonly migrationOk: boolean;
-  readonly migrationChanges: number;
-  readonly preservedTables: readonly string[];
-}): CustomCheckItem[] {
-  return [
-    {
-      name: "Entry & files",
-      status: options.entryExists && options.limitProblems.length === 0 ? "pass" : "fail",
-      detail: options.entryExists
-        ? `Entry ${options.entry} present within size limits.`
-        : `Entry ${options.entry} is missing.`,
-    },
-    {
-      name: "Catalog & sandbox safety",
-      status: options.safetyProblems.length === 0 ? "pass" : "fail",
-      detail:
-        options.safetyProblems.length === 0
-          ? "All imports are in the curated catalog and no blocked browser patterns were found."
-          : `${String(options.safetyProblems.length)} safety issue(s) found in src/.`,
-    },
-    {
-      name: "Declared capabilities",
-      status: options.declarationProblems.length === 0 ? "pass" : "fail",
-      detail:
-        options.declarationProblems.length === 0
-          ? "Declared datasets, tables, functions, and actions match package files."
-          : `${String(options.declarationProblems.length)} declaration mismatch(es).`,
-    },
-    migrationCheckItem(options.migrationOk, options.migrationChanges, options.preservedTables),
-  ];
-}
-
-export interface ReviewCustomInput {
+interface ReviewCustomInput {
   readonly app: App;
   readonly files: Readonly<Record<string, string>>;
   readonly publishedApp?: App | undefined;
   readonly publishedFiles?: Readonly<Record<string, string>> | undefined;
 }
 
-export interface ReviewedCustomApp {
+interface ReviewedCustomApp {
   readonly review: CustomReview;
-  readonly problems: readonly string[];
-  readonly tables: Record<string, CustomTableSchema>;
+  readonly problems: string[];
 }
 
-/** Runs all static checks, capability diff, and migration verification for a custom app. */
+/**
+ * Runs all static checks, capability diff, and migration verification for a custom app. The app
+ * has passed `checkApp`, so its manifest isn't checked again.
+ */
 export function reviewCustomApp({
   app,
   files,
@@ -396,7 +370,6 @@ export function reviewCustomApp({
     throw new Error(`App ${app.id} is not a custom app.`);
   }
   const limitProblems = checkFileLimits(files);
-  const manifestProblems = customAppProblems(app);
   const parsed = parseTablesIn(files);
   const publishedParsed = parseTablesIn(publishedFiles ?? {});
   const declarations = checkDeclarations(custom, files, parsed.tables);
@@ -405,16 +378,23 @@ export function reviewCustomApp({
     .flatMap(([path, content]) => sourceFileProblems(path, content));
   const capabilities = diffCapabilities(publishedApp?.custom?.capabilities, custom.capabilities);
   const migrations = checkTableMigrations(publishedParsed.tables, parsed.tables);
-  const checks = buildChecks({
-    entryExists: Object.hasOwn(files, custom.entry),
-    entry: custom.entry,
-    limitProblems,
-    safetyProblems,
-    declarationProblems: [...manifestProblems, ...declarations.problems, ...parsed.problems],
-    migrationOk: migrations.ok,
-    migrationChanges: migrations.changes.length,
-    preservedTables: declarations.preserved,
-  });
+  const mismatches = declarations.problems.length + parsed.problems.length;
+  const checks: CustomCheckItem[] = [
+    entryCheckItem(custom.entry, files, limitProblems),
+    checkItem(
+      "Catalog & sandbox safety",
+      safetyProblems.length === 0,
+      "All imports are in the curated catalog and no blocked browser patterns were found.",
+      `${String(safetyProblems.length)} safety issue(s) found in src/.`,
+    ),
+    checkItem(
+      "Declared capabilities",
+      mismatches === 0,
+      "Declared datasets, tables, functions, and actions match package files.",
+      `${String(mismatches)} declaration mismatch(es).`,
+    ),
+    migrationCheckItem(migrations, declarations.preserved),
+  ];
   const tests = interactionProblems(files);
   if (tests.length > 0) {
     checks.push({ name: "Interaction files", status: "fail", detail: tests.join(" ") });
@@ -422,7 +402,6 @@ export function reviewCustomApp({
   const problems = [
     ...tests,
     ...limitProblems,
-    ...manifestProblems,
     ...parsed.problems,
     ...declarations.problems,
     ...safetyProblems,
@@ -437,6 +416,5 @@ export function reviewCustomApp({
       tables: Object.values(parsed.tables),
     },
     problems,
-    tables: parsed.tables,
   };
 }

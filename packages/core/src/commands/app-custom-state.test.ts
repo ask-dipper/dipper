@@ -202,6 +202,14 @@ describe("app.table.*", () => {
       },
     });
 
+    expect(
+      await runCommand(
+        "app.table.find",
+        { app: "retention-crm", table: "winback_notes", filter: { customer_key: "cust_2" } },
+        ctxFor("sam@acme.com"),
+      ),
+    ).toMatchObject({ ok: true, result: { records: [] } });
+
     // Stale version update returns conflict; matching version increments version and updates updatedBy.
     const stale = await runCommand(
       "app.table.update",
@@ -237,12 +245,15 @@ describe("app.table.*", () => {
       },
     });
 
-    const removed = await runCommand(
-      "app.table.delete",
-      { app: "retention-crm", table: "winback_notes", id: inserted.result.id },
-      ctxFor("omar@acme.com"),
-    );
-    expect(removed).toEqual({ ok: true, result: { deleted: true, id: inserted.result.id } });
+    const { id } = inserted.result;
+    const remove = async () =>
+      runCommand(
+        "app.table.delete",
+        { app: "retention-crm", table: "winback_notes", id },
+        ctxFor("omar@acme.com"),
+      );
+    expect(await remove()).toEqual({ ok: true, result: { deleted: true, id } });
+    expect(await remove()).toMatchObject({ ok: false, error: { code: "not_found" } });
   });
 
   it("enforces table write policies (viewers vs editors vs owner)", async () => {
