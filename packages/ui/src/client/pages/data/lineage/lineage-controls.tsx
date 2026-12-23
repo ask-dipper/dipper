@@ -1,4 +1,5 @@
 // Top toolbar for the Layered Columns lineage explorer.
+import type { LineageGraph } from "@dipper/core/browser";
 import { AlertTriangleIcon, RefreshCwIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
@@ -24,15 +25,26 @@ function RefreshButton({ onRefresh }: { readonly onRefresh: (() => void) | undef
   );
 }
 
-// Says in plain words why raw tables are missing, with Dagster's own reason when it gave one.
-function DagsterNote({ warning }: { readonly warning: string | undefined }): ReactNode {
-  return (
-    <p className="basis-full text-[12.5px] text-fg-2">
-      {warning === undefined
-        ? "Raw tables are hidden because Dagster isn't connected. This shows lineage from your files."
-        : `Raw tables are hidden because Dagster didn't answer: ${warning}`}
-    </p>
-  );
+/** Says in plain words what the graph lacks, with the server's own reason when it gave one. */
+function missingNotes(graph: LineageGraph): string[] {
+  const { dagsterConnected, dagsterWarning, stagingWarning } = graph;
+  if (dagsterConnected && dagsterWarning !== undefined && dagsterWarning === stagingWarning) {
+    return [`Load health is hidden, and staging tables may be missing: ${dagsterWarning}`];
+  }
+  const dagster = dagsterNote(dagsterConnected, dagsterWarning);
+  return [
+    ...(dagster === undefined ? [] : [dagster]),
+    ...(stagingWarning === undefined ? [] : [`Staging tables may be missing: ${stagingWarning}`]),
+  ];
+}
+
+function dagsterNote(connected: boolean, warning: string | undefined): string | undefined {
+  if (connected) {
+    return warning === undefined ? undefined : `Load health is hidden: ${warning}`;
+  }
+  return warning === undefined
+    ? "Raw tables are hidden because Dagster isn't connected. This shows lineage from your files."
+    : `Raw tables are hidden because Dagster didn't answer: ${warning}`;
 }
 
 export function LineageControls({
@@ -80,7 +92,11 @@ export function LineageControls({
 
       <RefreshButton onRefresh={onRefresh} />
 
-      {graph.dagsterConnected ? null : <DagsterNote warning={graph.dagsterWarning} />}
+      {missingNotes(graph).map((note) => (
+        <p key={note} className="basis-full text-[12.5px] text-fg-2">
+          {note}
+        </p>
+      ))}
     </div>
   );
 }

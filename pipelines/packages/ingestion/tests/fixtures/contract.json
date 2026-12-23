@@ -22,6 +22,13 @@
       "analytics/startable": "true"
     },
     "role_tag": "analytics/job-role",
+    "role_values": [
+      "load",
+      "build",
+      "lookup",
+      "check",
+      "maintenance"
+    ],
     "dataset_tag": "analytics/dataset",
     "by_source": {
       "bigquery": {
@@ -238,6 +245,11 @@
   },
   "schedule_tags": {
     "role": "analytics/schedule-role",
+    "role_values": [
+      "refresh",
+      "daily_audit",
+      "weekly_audit"
+    ],
     "setting": "analytics/cadence-setting",
     "cadences": "analytics/cadences",
     "time_setting": "analytics/time-setting",

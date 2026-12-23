@@ -1,15 +1,13 @@
 """Verify Acme's 2-year seasonal fixture, Loop Returns, Paid Ads, Blended, and Inventory marts."""
 
+import json
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
-from acme_seed.load import open_lake
+from acme_seed.load import SOURCES, open_lake
 from dbt_build import acme_lake
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 
 @pytest.fixture(scope="module")
@@ -28,6 +26,32 @@ def cells(lake: Path, sql: str) -> list[str]:
 def numbers(lake: Path, sql: str) -> list[Decimal]:
     """Every value the query returns, row by row. A missing value raises."""
     return [Decimal(value) for value in cells(lake, sql)]
+
+
+def test_staging_contract_and_ducklake_alignment(lake: Path) -> None:
+    """The pinned toolkit's staging tables are all seeded and staged, and every source covered."""
+    client = Path(__file__).resolve().parents[3] / "fixtures/client"
+    contract = json.loads((client / "generator/staging-contract.json").read_text(encoding="utf8"))
+    pin = f"TOOLKIT_VERSION={contract['toolkit_version']}"
+    assert pin in (client / "toolkit.env").read_text(encoding="utf8").splitlines()
+    tables = set(contract["staging"])
+    views = {path.stem for path in (client / "transform/models/staging").rglob("*.sql")}
+    assert views == tables
+    with open_lake(lake, read_only=True) as conn:
+        staged = {
+            str(row[0])
+            for row in conn.execute(
+                "select table_name from information_schema.tables"
+                " where table_schema = 'acme_staging'"
+            ).fetchall()
+        }
+        assert staged == tables
+        cov = {
+            str(row[0])
+            for row in conn.execute("select source from lake.pipelines.coverage").fetchall()
+        }
+        assert len(cov) == 15
+        assert cov == set(SOURCES)
 
 
 def test_two_year_seasonality_and_calendar_events(lake: Path) -> None:

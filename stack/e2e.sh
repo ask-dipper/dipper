@@ -57,10 +57,10 @@ platform() {
     DUCKLAKE_READER_PASSWORD_HOST_PATH="$work/reader-password" \
     INGESTION_IMAGE="$platform_project-ingestion:local" \
     TRANSFORMATIONS_IMAGE="$platform_project-transformations:local" \
-    E2E_TLS_DIR="$work/tls" E2E_SHOPIFY_TESTS="$pipelines/packages/ingestion/tests" \
+    REHEARSAL_TLS_DIR="$work/tls" REHEARSAL_FIXTURE_IMAGE="$platform_project-ingestion:local" \
     python3 "$pipelines/scripts/run_context.py" --env-file /dev/null -p "$platform_project" \
     -f "$compose/compose.yaml" -f "$compose/host.yaml" -f "$compose/ducklake.yaml" \
-    -f "$root/stack/e2e/pipelines.compose.yaml" -- "$@"
+    -f "$compose/rehearsal.yaml" -f "$root/stack/e2e/pipelines.compose.yaml" -- "$@"
 }
 
 cube() {
@@ -162,6 +162,7 @@ offline=("${clean[@]}" docker run --rm --network none --read-only)
   --mount "type=bind,source=$sources,target=/output" "$image" -ec '
     chown 10001:10001 /input /input/e2e_petstore.json /private /output
   '
+# Pipelines' guide gives operators this command (docs/encrypted-source-settings.md there).
 tool=analytics_ingestion.kit.prepare_settings
 "${offline[@]}" --cap-drop ALL --entrypoint python \
   --mount "type=bind,source=$work/private,target=/private" \
@@ -185,13 +186,7 @@ if [[ $(uname -s) == Darwin ]]; then
 fi
 platform up --detach --wait --wait-timeout 240
 # This current snapshot is unrelated to the Shopify fixture. The trim must leave it alone.
-platform exec -T ingestion python -c '
-import os
-import dlt
-from analytics_ingestion.kit.windowed import pipeline
-snapshot = pipeline("trim_fixture", os.environ)
-snapshot.run(dlt.resource([{"value": 71}, {"value": 84}], name="current_snapshot"))
-'
+platform exec -T ingestion python - <"$root/stack/e2e/snapshot.py"
 cube_started=true
 cube up --detach --wait --wait-timeout 150 cube
 dagster_address=$(address platform port webserver 3000)

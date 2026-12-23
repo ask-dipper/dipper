@@ -1,14 +1,15 @@
 // Pipelines' standard library of sources, read from the contract.json of the toolkit the client
 // pins (concept/connectors.md#the-standard-library): which sources client.yaml may turn on, the
-// settings each takes there, its settings file, and the form a person fills that file in with.
-import { readFileSync } from "node:fs";
+// settings each takes there, its settings file, and the form a person fills that file in with. A
+// contract older than OLDEST_TOOLKIT is refused, so everything read here is in every contract it takes.
 import { readFile } from "node:fs/promises";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
 import type { PipelineJobs } from "../loads/listable.ts";
-import { JOB_ROLE_TAG } from "../loads/pipelines-jobs.ts";
+import { JOB_ROLE_TAG, LISTED_ROLES } from "../loads/pipelines-jobs.ts";
 import { ifMissing } from "../repo/files.ts";
+import { byVersion, NIGHTLY, OLDEST_TOOLKIT, pinnedVersion } from "../toolkit/releases.ts";
 import { requireEncryption } from "./encrypt.ts";
 import { KeyField } from "./schemas.ts";
 import { parsedJson } from "../json.ts";
@@ -31,47 +32,59 @@ const Staging = Type.Object({
 });
 export type Staging = Static<typeof Staging>;
 
+/** The layout of contract.json Dipper reads, which Pipelines raises when it changes the layout. */
+const FORMAT = 1;
+
 /** The parts of contract.json Dipper reads. Pipelines may add more. */
 const Contract = Type.Object({
-  staging: Type.Optional(Staging),
-  ducklake_relocation: Type.Optional(Type.Unknown()),
+  format: Type.Literal(FORMAT),
+  staging: Staging,
+  ducklake_relocation: Type.Unknown(),
   client_yaml: Type.Object({
     cadences: Type.Array(Type.String()),
     lanes: Type.Record(Type.String(), Type.String()),
-    connectors: Type.Optional(Type.Record(Type.String(), Type.String())),
+    connectors: Type.Record(Type.String(), Type.String()),
     settings: Type.Record(Type.String(), Type.Array(Type.String())),
-    blocks: Type.Optional(Type.Record(Type.String(), Schema)),
+    blocks: Type.Record(Type.String(), Schema),
   }),
   startable_jobs: Type.Object({
-    role_tag: Type.Optional(Type.Literal(JOB_ROLE_TAG)),
+    role_tag: Type.Literal(JOB_ROLE_TAG),
+    // Every role a job can have. Toolkits up to 8.2.0 don't list them.
+    role_values: Type.Optional(
+      Type.Intersect(
+        LISTED_ROLES.map((role) => Type.Array(Type.String(), { contains: Type.Literal(role) })),
+      ),
+    ),
     by_source: Type.Record(Type.String(), Type.Record(Type.String(), Type.Unknown())),
   }),
-  drop_jobs: Type.Optional(
-    Type.Object({
-      jobs: Type.Record(
-        Type.String(),
-        Type.Object({
-          warnings: Type.Optional(Type.Record(Type.String(), Type.Array(Type.String()))),
-          sources: Type.Optional(
-            Type.Union([Type.Array(Type.String()), Type.Record(Type.String(), Type.String())]),
-          ),
-        }),
-      ),
-    }),
-  ),
-  secrets_folder: Type.Object({
-    encryption: Type.Optional(Type.Unknown()),
-    files: Type.Record(Type.String(), Type.String()),
-    forms: Type.Optional(Type.Record(Type.String(), Form)),
+  drop_jobs: Type.Object({
+    jobs: Type.Record(
+      Type.String(),
+      Type.Object({
+        // Only the history trim has these: the sources it takes, and what each loses with its rows.
+        sources: Type.Optional(Type.Array(Type.String())),
+        warnings: Type.Optional(Type.Record(Type.String(), Type.Array(Type.String()))),
+      }),
+    ),
   }),
-  client_pipes: Type.Optional(
-    Type.Object({
-      python: Type.Optional(Type.Object({ imports: Type.Array(Type.String()) })),
-    }),
-  ),
+  secrets_folder: Type.Object({
+    encryption: Type.Unknown(),
+    files: Type.Record(Type.String(), Type.String()),
+    forms: Type.Record(Type.String(), Form),
+  }),
+  client_pipes: Type.Object({
+    python: Type.Object({ imports: Type.Array(Type.String()) }),
+  }),
 });
 
 type Contract = Static<typeof Contract>;
+
+const Formatted = Type.Object({ format: Type.Number() });
+
+/** A contract from before OLDEST_TOOLKIT, whose jobs carry no role. */
+const TooOld = Type.Object({
+  startable_jobs: Type.Object({ role_tag: Type.Optional(Type.Never()) }),
+});
 
 /** A source in the library. */
 export interface Preset {
@@ -93,11 +106,11 @@ export interface Preset {
   readonly loads: readonly string[];
   /** Its settings file's form, or undefined for a file an operator writes by hand. */
   readonly form?: Static<typeof Form>;
-  /** The JSON Schema of its block in client.yaml, where the contract has one. */
+  /** The JSON Schema of its block in client.yaml. Undefined for a client's own pipe. */
   readonly block?: Static<typeof Schema>;
   /**
    * The connector it belongs to, the outside tool it loads from, such as shopify for every Shopify
-   * source. Undefined where the contract names none.
+   * source. Undefined for a client's own pipe.
    */
   readonly connector?: string;
 }
@@ -114,8 +127,8 @@ export interface SourceSetup {
   readonly contract: string;
   /** Pipelines' settings folder, as this machine sees it. */
   readonly settingsDir: string;
-  /** Pipelines advertises its two confirmed lake preparation jobs. */
-  readonly lakeMoves?: boolean;
+  /** The client repo, whose toolkit.env pins the toolkit version. */
+  readonly repoDir: string;
 }
 
 /** The fastest cadence of each lane that isn't named after its cadence. */
@@ -138,8 +151,8 @@ function allowed(cadences: readonly string[], lane: string | undefined): string[
 
 /** The presets a parsed contract lists, by name. */
 function presetsOf(contract: Contract): Preset[] {
-  const { cadences, lanes, settings, blocks = {}, connectors = {} } = contract.client_yaml;
-  const { files, forms = {} } = contract.secrets_folder;
+  const { cadences, lanes, settings, blocks, connectors } = contract.client_yaml;
+  const { files, forms } = contract.secrets_folder;
   return (settings["sources"] ?? []).flatMap((source) => {
     const file = files[source];
     if (file === undefined) {
@@ -166,7 +179,7 @@ function presetsOf(contract: Contract): Preset[] {
   });
 }
 
-/** A preset's parts the contract may leave out, where it has them. */
+/** The parts a client's own pipe lacks, and a form, which a file set up by hand has none of. */
 function extras(
   form: Preset["form"],
   block: Preset["block"],
@@ -179,19 +192,44 @@ function extras(
   };
 }
 
+/** Says which toolkit the client is on and how to move it, for a contract Dipper no longer reads. */
+async function tooOld({ contract, repoDir }: SourceSetup): Promise<CommandError> {
+  const pinned = await pinnedVersion(repoDir);
+  const rest = "Queries and apps still work.";
+  if (pinned !== undefined && pinned !== NIGHTLY && byVersion(pinned, OLDEST_TOOLKIT) < 0) {
+    return new CommandError(
+      "not_set_up",
+      `This workspace runs Pipelines toolkit ${pinned}, and Dipper's source and load commands need ${OLDEST_TOOLKIT} or later. Whoever hosts the workspace builds a newer toolkit, sets TOOLKIT_VERSION to it in the client repo's toolkit.env and restarts. ${rest}`,
+    );
+  }
+  return new CommandError(
+    "not_set_up",
+    `The contract at ${contract} is from a Pipelines toolkit before ${OLDEST_TOOLKIT}, the oldest Dipper's source and load commands can use. Point DIPPER_PIPELINES_CONTRACT at the contract.json of the toolkit that toolkit.env pins, as pnpm client:restart does. ${rest}`,
+  );
+}
+
+function unknownFormat(format: number): CommandError {
+  return new CommandError(
+    "not_set_up",
+    `This workspace's Pipelines toolkit writes contract.json in format ${String(format)}, and this version of Dipper reads only format ${String(FORMAT)}. Whoever hosts the workspace updates Dipper, or sets TOOLKIT_VERSION in the client repo's toolkit.env to an older toolkit, and restarts. Queries and apps still work.`,
+  );
+}
+
 /** The parts of the contract Dipper reads, or why it can't. */
 async function readContract(setup: SourceSetup): Promise<Contract> {
   const text = await readFile(setup.contract, "utf8").catch(ifMissing(undefined));
   if (text === undefined) {
     throw new CommandError("not_set_up", `There is no Pipelines contract at ${setup.contract}.`);
   }
-  return parseContract(text);
-}
-
-function parseContract(text: string): Contract {
   const value = parsedJson(text);
   if (value === undefined) {
     throw new CommandError("upstream", "Pipelines' contract.json isn't JSON.");
+  }
+  if (Value.Check(Formatted, value) && value.format !== FORMAT) {
+    throw unknownFormat(value.format);
+  }
+  if (Value.Check(TooOld, value)) {
+    throw await tooOld(setup);
   }
   if (!Value.Check(Contract, value)) {
     throw new CommandError("upstream", "Pipelines' contract.json lacks the sources Dipper reads.");
@@ -207,34 +245,14 @@ const Relocation = Type.Object({
   host_command: Type.Literal("lake-cutover"),
 });
 
+/** Whether the lake move works the way Dipper starts it. */
 export async function canMoveLake(setup: SourceSetup): Promise<boolean> {
   return Value.Check(Relocation, (await readContract(setup)).ducklake_relocation);
 }
 
-/** Read once at startup for the synchronous catalog. An unavailable toolkit
- * must not prevent Dipper starting. Dispatch checks the current file again. */
-export function toolkitFeatures(path: string): { lakeMoves: boolean } {
-  try {
-    const contract = parseContract(readFileSync(path, "utf8"));
-    return { lakeMoves: Value.Check(Relocation, contract.ducklake_relocation) };
-  } catch {
-    return { lakeMoves: false };
-  }
-}
-
-/** Only older contracts need source job templates to identify untagged loads. */
+/** The jobs that delete, which are never loads. */
 export async function pipelineJobs(setup: SourceSetup): Promise<PipelineJobs> {
-  const { drop_jobs, startable_jobs } = await readContract(setup);
-  const drops = new Set(Object.keys(drop_jobs?.jobs ?? {}));
-  if (startable_jobs.role_tag !== undefined) {
-    return { drops, rolesRequired: true };
-  }
-  const templates = Object.values(startable_jobs.by_source).flatMap((jobs) => Object.keys(jobs));
-  return {
-    drops,
-    rolesRequired: false,
-    isSource: (name) => templates.some((template) => fillsTemplate(template, name)),
-  };
+  return { drops: new Set(Object.keys((await readContract(setup)).drop_jobs.jobs)) };
 }
 
 /** The library's presets, from the contract file. */
@@ -254,38 +272,26 @@ export interface PipeCodeRules {
   readonly imports: readonly string[];
 }
 
-/** A supported trim, with a caller-supplied exclusive resource only on older Pipelines. */
-export interface TrimRule {
-  readonly resource?: string;
-  readonly warnings: readonly string[] | undefined;
-}
-
-function ownValue<T>(record: Record<string, T> | undefined, key: string): T | undefined {
-  return record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined;
-}
-
-export async function trimRule(
+/**
+ * What trimming the source's history also takes, which a person confirms first. Undefined for a
+ * source the job doesn't trim, or doesn't say this of.
+ */
+export async function trimWarnings(
   setup: SourceSetup,
   job: string,
   source: string,
-): Promise<TrimRule | undefined> {
-  const rule = (await readContract(setup)).drop_jobs?.jobs[job];
-  const sources = rule?.sources;
-  const warnings = ownValue(rule?.warnings, source);
-  if (Array.isArray(sources)) {
-    return sources.includes(source) ? { warnings } : undefined;
-  }
-  const resource = ownValue(sources, source);
-  return resource === undefined ? undefined : { resource, warnings };
+): Promise<readonly string[] | undefined> {
+  const rule = (await readContract(setup)).drop_jobs.jobs[job];
+  return rule?.sources?.includes(source) === true ? rule.warnings?.[source] : undefined;
 }
 
-/** The rules for a pipe's Python, or undefined where this Pipelines runs settings only. */
-export async function readPipeCodeRules(setup: SourceSetup): Promise<PipeCodeRules | undefined> {
-  return (await readContract(setup)).client_pipes?.python;
+/** The rules for a pipe's Python. */
+export async function readPipeCodeRules(setup: SourceSetup): Promise<PipeCodeRules> {
+  return (await readContract(setup)).client_pipes.python;
 }
 
-/** The tables Pipelines publishes for each source, or undefined where this Pipelines lists none. */
-export async function readStaging(setup: SourceSetup): Promise<Staging | undefined> {
+/** The tables Pipelines publishes for each source. */
+export async function readStaging(setup: SourceSetup): Promise<Staging> {
   return (await readContract(setup)).staging;
 }
 

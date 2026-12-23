@@ -132,6 +132,7 @@ export const LoadsNotConnected: Story = {
   args: {
     api: sampleApi({
       listLoads: failing("Loads aren't set up here. Set DIPPER_DAGSTER_URL.", "not_set_up"),
+      runHistory: failing("Runs aren't set up here. Set DIPPER_DAGSTER_URL.", "not_set_up"),
     }),
   },
 };

@@ -4,7 +4,7 @@ import type { Load } from "../data/load.ts";
 import { LoadingLine } from "./skeleton.tsx";
 import { TileError, TileRestricted } from "./tile-states.tsx";
 
-type Failed = Extract<Load<never>, { state: "failed" }>;
+export type Failed = Extract<Load<never>, { state: "failed" }>;
 
 interface LoadedProps<T> {
   readonly load: Load<T>;

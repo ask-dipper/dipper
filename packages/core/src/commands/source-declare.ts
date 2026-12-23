@@ -57,7 +57,7 @@ async function mustNeedDeclaring(context: Context, load: string): Promise<void> 
     readStaging(context.sources),
   ]);
   const source = presetOfLoad(presets, load)?.source;
-  const [cleaned] = Object.keys(staging?.by_source[source ?? ""] ?? {}).toSorted();
+  const [cleaned] = Object.keys(staging.by_source[source ?? ""] ?? {}).toSorted();
   if (source !== undefined && cleaned !== undefined) {
     throw new CommandError(
       "invalid_input",

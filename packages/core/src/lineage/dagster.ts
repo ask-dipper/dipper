@@ -17,8 +17,11 @@ export interface DagsterSnapshot {
   readonly connected: boolean;
   readonly warning?: string;
   readonly assets: readonly DagsterAsset[];
-  readonly loadsByName: ReadonlyMap<string, Load>;
+  readonly loadsByName: LoadsByName;
 }
+
+/** Undefined when the loads couldn't be read, so nothing says whether they work. */
+type LoadsByName = ReadonlyMap<string, Load> | undefined;
 
 /** Converts `snake_case` group or source names into readable labels. A blank one is the fallback. */
 export function titleWords(raw: string, fallback: string): string {
@@ -40,29 +43,35 @@ function parseRowCount(details: Readonly<Record<string, string>> | undefined): n
   return Number.isSafeInteger(parsed) ? parsed : undefined;
 }
 
+/** The loads, or why Dipper can't list them, such as a toolkit too old for it. */
+async function readLoads(
+  context: Context,
+): Promise<Pick<DagsterSnapshot, "loadsByName" | "warning">> {
+  if (context.loads === undefined) {
+    return { loadsByName: new Map() };
+  }
+  try {
+    const loads = await loadsShown(context, await context.loads.list(context.signal));
+    return { loadsByName: new Map(loads.map((load) => [load.name, load])) };
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return { loadsByName: undefined, warning: error.message };
+    }
+    throw error;
+  }
+}
+
 /** Reads Dagster assets and loads if set up, falling back gracefully when offline or unset. */
 export async function readDagsterSnapshot(context: Context): Promise<DagsterSnapshot> {
   if (context.dagster === undefined) {
     return { connected: false, assets: [], loadsByName: new Map() };
   }
   try {
-    const [assets, rawLoads] = await Promise.all([
+    const [assets, loads] = await Promise.all([
       context.dagster.assets(context.signal),
-      context.loads === undefined
-        ? Promise.resolve<Load[]>([])
-        : context.loads.list(context.signal).catch((error: unknown) => {
-            if (error instanceof CommandError) {
-              return [];
-            }
-            throw error;
-          }),
+      readLoads(context),
     ]);
-    const loads = rawLoads.length === 0 ? [] : await loadsShown(context, rawLoads);
-    return {
-      connected: true,
-      assets,
-      loadsByName: new Map(loads.map((load) => [load.name, load])),
-    };
+    return { connected: true, assets, ...loads };
   } catch (error) {
     if (error instanceof CommandError) {
       return {
@@ -77,12 +86,9 @@ export async function readDagsterSnapshot(context: Context): Promise<DagsterSnap
 }
 
 /** Finds the primary startable load associated with an asset, if any. */
-export function loadOfAsset(
-  asset: DagsterAsset,
-  loadsByName: ReadonlyMap<string, Load>,
-): Load | undefined {
+export function loadOfAsset(asset: DagsterAsset, loadsByName: LoadsByName): Load | undefined {
   for (const job of asset.jobs) {
-    const load = loadsByName.get(job);
+    const load = loadsByName?.get(job);
     if (load !== undefined) {
       return load;
     }
@@ -154,6 +160,17 @@ export function healthOfAsset(
   return at === undefined ? undefined : { status: "fresh", at };
 }
 
+/** An asset's health, left out when the loads couldn't be read. */
+export function healthAmong(
+  loadsByName: LoadsByName,
+  asset: DagsterAsset,
+  now: Date,
+): LineageFreshness | undefined {
+  return loadsByName === undefined
+    ? undefined
+    : healthOfAsset(asset, loadOfAsset(asset, loadsByName), now);
+}
+
 function rawHref(load: Load | undefined, tables: readonly string[]): string | undefined {
   if (load?.dataset === undefined) {
     return undefined;
@@ -186,14 +203,14 @@ function rawGroup(asset: DagsterAsset, load: Load | undefined): string {
 /** Converts a raw Dagster asset into a canonical `raw:<assetKey>` lineage node. */
 export function buildRawNode(
   asset: DagsterAsset,
-  loadsByName: ReadonlyMap<string, Load>,
+  loadsByName: LoadsByName,
   now: Date,
 ): LineageNode {
   const load = loadOfAsset(asset, loadsByName);
   const leaf = assetLeaf(asset.key);
   const tables = rawTablesFor(asset);
   const href = rawHref(load, tables);
-  const freshness = healthOfAsset(asset, load, now);
+  const freshness = healthAmong(loadsByName, asset, now);
 
   return {
     id: `raw:${asset.key}`,

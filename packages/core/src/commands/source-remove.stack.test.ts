@@ -11,19 +11,24 @@ import { SourceList } from "../sources/schemas.ts";
 import { answer } from "../test/result.ts";
 import { runsWith } from "../test/active-runs.ts";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
+import { NO_SOURCES } from "../test/sources.ts";
 
 const active = "shopify_inventory_history";
 const existing = "shopify_orders";
 const orders = { source: existing };
 const history = { source: active };
 const contract = {
+  ...NO_SOURCES,
   client_yaml: {
-    cadences: ["daily"],
+    ...NO_SOURCES.client_yaml,
     lanes: { [active]: "daily", [existing]: "daily" },
     connectors: { [active]: "shopify", [existing]: "shopify" },
     settings: { sources: [active, existing] },
   },
-  secrets_folder: { files: { [active]: "shopify.json", [existing]: "shopify.json" } },
+  secrets_folder: {
+    ...NO_SOURCES.secrets_folder,
+    files: { [active]: "shopify.json", [existing]: "shopify.json" },
+  },
   staging: {
     schema: "acme_staging",
     by_source: {
@@ -32,6 +37,7 @@ const contract = {
     },
   },
   startable_jobs: {
+    ...NO_SOURCES.startable_jobs,
     by_source: {
       [active]: { shopify_inventory_history_load: {} },
       [existing]: { shopify_orders_load: {} },
@@ -43,7 +49,11 @@ async function copyWorkspace(root: string) {
   const config = readTestStack();
   const repoDir = join(root, "repo");
   await cp(config.repoDir, repoDir, { recursive: true, filter: (path) => !path.endsWith("/.git") });
-  const sources = { contract: join(root, "contract.json"), settingsDir: join(root, "settings") };
+  const sources = {
+    contract: join(root, "contract.json"),
+    settingsDir: join(root, "settings"),
+    repoDir,
+  };
   await writeFile(sources.contract, JSON.stringify(contract));
   const as = async (who: string) =>
     contextFor({ ...config, repoDir, sources }, `${who}@acme.com`, { name: "web", via: "session" });

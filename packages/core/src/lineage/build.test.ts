@@ -18,6 +18,7 @@ import type { DraftStores } from "../drafts/stores.ts";
 import { memoryHomeMetrics } from "../home/metrics.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
 import { fakeCube } from "../test/fake-cube.ts";
+import { NO_SOURCES } from "../test/sources.ts";
 import { ACCESS, fixtureRepo } from "../commands/client-repo.ts";
 import { buildLineage } from "./build.ts";
 import { extractNeighborhood, propagateStaleness, resolveLineageNodeId } from "./graph.ts";
@@ -188,6 +189,7 @@ describe("buildLineage", () => {
     await writeFile(
       contractFile,
       JSON.stringify({
+        ...NO_SOURCES,
         staging: {
           schema: "acme_staging",
           by_source: {
@@ -199,9 +201,6 @@ describe("buildLineage", () => {
             },
           },
         },
-        client_yaml: { cadences: ["hourly"], lanes: {}, settings: { sources: [] } },
-        startable_jobs: { by_source: {} },
-        secrets_folder: { files: {} },
       }),
     );
 
@@ -455,7 +454,7 @@ groups: { finance: Finance, marketing: Marketing }
       weekStart: "monday",
       repoDir,
       now: () => new Date("2026-11-18T14:00:00.000Z"),
-      sources: { contract: contractFile, settingsDir: contractDir },
+      sources: { contract: contractFile, settingsDir: contractDir, repoDir },
       dagster: dagsterReads(dagster.url),
       loads,
       alerts,
