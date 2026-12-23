@@ -1,4 +1,6 @@
 {
+  ".config/wt.toml": 1,
+  ".githooks/pre-commit": 1,
   "dependency-cruiser.config.js": 1,
   "oxlint.config.ts": 1,
   "packages/core/src/privacy/redact.test.ts": 1,
