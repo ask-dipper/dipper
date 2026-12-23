@@ -25,9 +25,13 @@ export interface FilePlan {
   readonly name: string;
   readonly file: string;
   readonly text: string;
+  /** The published file, and whatever else the draft was checked against. */
   readonly checkedInputs: string;
+  /** What the draft changes, one sentence for each kind of change. */
   readonly changes: string[];
+  /** What uses each member or view the draft changes. */
   readonly uses: string[];
+  /** What the person should know before publishing, which Dipper doesn't block. */
   readonly warnings: string[];
 }
 

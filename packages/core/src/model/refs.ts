@@ -83,7 +83,7 @@ function granularitySuffix(granularities: readonly string[]): string {
 }
 
 /** Matches `cube.member` as a whole word, allowing an optional `.<granularity>` suffix. */
-export function dottedMemberPattern(target: MemberTarget, flags = ""): RegExp {
+function dottedMemberPattern(target: MemberTarget, flags = ""): RegExp {
   const cube = escapeRegex(target.cube);
   const member = escapeRegex(target.member);
   const suffix = granularitySuffix(target.granularities ?? GRANULARITIES);
@@ -95,7 +95,7 @@ export function dottedMemberPattern(target: MemberTarget, flags = ""): RegExp {
  * Matches `cube.` before any of the cube's members (with optional granularity), or any member of
  * an unknown cube/view when `members` is omitted.
  */
-export function dottedCubePattern(target: CubeTarget, flags = ""): RegExp {
+function dottedCubePattern(target: CubeTarget, flags = ""): RegExp {
   const cube = escapeRegex(target.cube);
   if (target.members === undefined) {
     // The member's first letter is looked at, not matched, so a rename doesn't replace it.
@@ -136,20 +136,27 @@ export function usesMemberInModelSql(
   return ownBracedPattern(target.member).test(sql) || ownCubeDotPattern(target.member).test(sql);
 }
 
-/** Flat DuckDB column names for one member: `cube_member` plus `cube_member_<granularity>`. */
-function flatMemberEntries(
+/**
+ * Flat DuckDB column names for one member, `cube_member` and `cube_member_<granularity>`, to their
+ * new names. None where `source` is given and doesn't name the member.
+ */
+function flatNames(
   target: MemberTarget,
   toCube: string,
   toMember: string,
+  source?: string,
 ): [string, string][] {
-  const baseFrom = `${target.cube}_${target.member}`.toLowerCase();
-  const baseTo = `${toCube}_${toMember}`;
-  const grans = target.granularities ?? GRANULARITIES;
+  if (source !== undefined && !dottedMemberPattern(target).test(source)) {
+    return [];
+  }
+  const from = `${target.cube}_${target.member}`.toLowerCase();
+  const to = `${toCube}_${toMember}`;
+  const granularities = target.granularities ?? GRANULARITIES;
   return [
-    [baseFrom, baseTo],
-    ...grans.map((gran): [string, string] => [
-      `${baseFrom}_${gran.toLowerCase()}`,
-      `${baseTo}_${gran}`,
+    [from, to],
+    ...granularities.map((each): [string, string] => [
+      `${from}_${each.toLowerCase()}`,
+      `${to}_${each}`,
     ]),
   ];
 }
@@ -162,76 +169,73 @@ export interface SqlContext {
   readonly source?: string;
 }
 
-function flatRenamesOfMember(
-  target: MemberTarget,
-  toMember: string,
-  source?: string,
-): Map<string, string> {
-  if (source !== undefined && !dottedMemberPattern(target).test(source)) {
-    return new Map();
+/** How a member's or a cube's name is found, and what takes its place in a rename. */
+export interface Refs {
+  /** The full name in any text. It is global, so look with `namesDotted`: `test` keeps its place. */
+  readonly dotted: RegExp;
+  readonly put: string;
+  /** Flat DuckDB column names, lowercased, to their new names. `source` drops those it doesn't name. */
+  readonly flat: (source?: string) => ReadonlyMap<string, string>;
+}
+
+/** How one member is found, and renamed to `toMember`. */
+export function memberRefs(target: MemberTarget, toMember = target.member): Refs {
+  return {
+    dotted: dottedMemberPattern(target, "g"),
+    put: `${target.cube}.${toMember}`,
+    flat: (source) => new Map(flatNames(target, target.cube, toMember, source)),
+  };
+}
+
+/** How any member of a cube is found, and moved to the cube's new name `toCube`. */
+export function cubeRefs(target: CubeTarget, toCube = target.cube): Refs {
+  const { cube, members = [] } = target;
+  return {
+    dotted: dottedCubePattern(target, "g"),
+    put: `${toCube}.`,
+    flat: (source) =>
+      new Map(
+        members.flatMap((each) => {
+          const member = { cube, member: each.name, granularities: granularitiesOf(each) };
+          return flatNames(member, toCube, each.name, source);
+        }),
+      ),
+  };
+}
+
+/** Whether a text names it by its full name, such as orders.count. */
+export const namesDotted = (text: string, { dotted }: Refs): boolean => text.search(dotted) !== -1;
+
+/** Every name in a DuckDB SQL string, lowercased, outside its strings, comments, and parameters. */
+function* namesIn(sql: string): Generator<{ name: string; at: number; end: number }> {
+  let at = 0;
+  while (at < sql.length) {
+    const { name, end } = pieceAt(sql, at);
+    if (name !== undefined) {
+      yield { name: name.toLowerCase(), at, end };
+    }
+    at = end;
   }
-  return new Map(flatMemberEntries(target, target.cube, toMember));
 }
 
-function flatNamesOfMember(target: MemberTarget, source?: string): Set<string> {
-  return new Set(flatRenamesOfMember(target, target.member, source).keys());
-}
-
-function activeCubeMembers(target: CubeTarget, source?: string): readonly ModelMember[] {
-  const members = target.members ?? [];
-  if (source === undefined) {
-    return members;
-  }
-  return members.filter((member) =>
-    dottedMemberPattern({
-      cube: target.cube,
-      member: member.name,
-      granularities: granularitiesOf(member),
-    }).test(source),
-  );
-}
-
-function flatRenamesOfCube(
-  target: CubeTarget,
-  toCube: string,
-  source?: string,
-): Map<string, string> {
-  const entries = activeCubeMembers(target, source).flatMap((member) =>
-    flatMemberEntries(
-      { cube: target.cube, member: member.name, granularities: granularitiesOf(member) },
-      toCube,
-      member.name,
-    ),
-  );
-  return new Map(entries);
-}
-
-function flatNamesOfCube(target: CubeTarget, source?: string): Set<string> {
-  return new Set(flatRenamesOfCube(target, target.cube, source).keys());
-}
-
-/** Whether a DuckDB SQL string references any of the flat column names outside strings/comments. */
+/** Whether a DuckDB SQL string references any of the flat column names. */
 function usesFlatSql(
   sql: string,
-  names: ReadonlySet<string>,
+  names: ReadonlyMap<string, string>,
   skip: ReadonlySet<string> = EMPTY_SET,
 ): boolean {
   if (names.size === 0) {
     return false;
   }
-  let at = 0;
-  while (at < sql.length) {
-    const piece = pieceAt(sql, at);
-    const key = piece.name?.toLowerCase();
-    if (key !== undefined && !skip.has(key) && names.has(key)) {
+  for (const { name } of namesIn(sql)) {
+    if (!skip.has(name) && names.has(name)) {
       return true;
     }
-    at = piece.end;
   }
   return false;
 }
 
-/** Rewrites flat column names in a DuckDB SQL string, skipping strings, comments, and parameters. */
+/** Rewrites flat column names in a DuckDB SQL string. */
 function rewriteFlatSql(
   sql: string,
   renames: ReadonlyMap<string, string>,
@@ -241,16 +245,11 @@ function rewriteFlatSql(
     return sql;
   }
   const splices: Splice[] = [];
-  let at = 0;
-  while (at < sql.length) {
-    const piece = pieceAt(sql, at);
-    const key = piece.name?.toLowerCase();
-    const next = key !== undefined && !skip.has(key) ? renames.get(key) : undefined;
+  for (const { name, at, end } of namesIn(sql)) {
+    const next = skip.has(name) ? undefined : renames.get(name);
     if (next !== undefined) {
-      const quoted = sql[at] === '"';
-      splices.push({ at, drop: piece.end - at, text: quoted ? `"${next}"` : next });
+      splices.push({ at, drop: end - at, text: sql[at] === '"' ? `"${next}"` : next });
     }
-    at = piece.end;
   }
   return applySplices(sql, splices);
 }
@@ -286,29 +285,15 @@ function yamlDatasetsMap(text: string) {
   return isMap(datasets) ? datasets : undefined;
 }
 
-/** Lowercased SQL identifiers referenced in `sql`, for matching upstream dataset table names. */
-function sqlIdentifiers(sql: string): Set<string> {
-  const names = new Set<string>();
-  let at = 0;
-  while (at < sql.length) {
-    const piece = pieceAt(sql, at);
-    if (piece.name !== undefined) {
-      names.add(piece.name.toLowerCase());
-    }
-    at = piece.end;
-  }
-  return names;
+/** The text of the datasets named in `sql`, for matching upstream dataset table names. */
+function upstreamTextOf(sql: string, prior: ReadonlyMap<string, string>): string {
+  const names = new Set([...namesIn(sql)].map(({ name }) => name));
+  return [...names].flatMap((name) => prior.get(name) ?? []).join("\n");
 }
 
-function upstreamTextOf(sql: string, prior: ReadonlyMap<string, string>): string {
-  const parts: string[] = [];
-  for (const name of sqlIdentifiers(sql)) {
-    const upstream = prior.get(name);
-    if (upstream !== undefined) {
-      parts.push(upstream);
-    }
-  }
-  return parts.join("\n");
+/** A dataset's name, lowercased for DuckDB table matching. */
+function keyOf({ key }: { readonly key: unknown }): string | undefined {
+  return isScalar(key) && typeof key.value === "string" ? key.value.toLowerCase() : undefined;
 }
 
 function rawSliceOf(text: string, value: unknown): string {
@@ -328,15 +313,14 @@ function derivedSqlInYaml(text: string): DerivedYamlSql {
   const prior = new Map<string, string>();
   const entries: DerivedEntry[] = [];
   for (const pair of datasets.items) {
-    const key =
-      isScalar(pair.key) && typeof pair.key.value === "string" ? pair.key.value : undefined;
+    const key = keyOf(pair);
     const sql = derivedSqlOf(pair);
     const upstreamText =
       sql !== undefined && typeof sql.value === "string"
         ? upstreamTextOf(sql.value, prior)
         : rawSliceOf(text, pair.value);
     if (key !== undefined) {
-      prior.set(key.toLowerCase(), upstreamText);
+      prior.set(key, upstreamText);
     }
     if (sql !== undefined) {
       entries.push({ node: sql, upstreamText });
@@ -414,106 +398,32 @@ function rewriteDerivedYamlSql(
 
 /** Every dataset name declared in an app YAML document, lowercased for DuckDB table matching. */
 export function datasetNamesInYaml(text: string): ReadonlySet<string> {
-  const datasets = yamlDatasetsMap(text);
-  if (datasets === undefined) {
-    return EMPTY_SET;
-  }
-  const names = new Set<string>();
-  for (const pair of datasets.items) {
-    if (isScalar(pair.key) && typeof pair.key.value === "string") {
-      names.add(pair.key.value.toLowerCase());
-    }
-  }
-  return names;
+  return new Set((yamlDatasetsMap(text)?.items ?? []).flatMap((pair) => keyOf(pair) ?? []));
 }
 
-/** Whether a file outside the model names the member (dotted, granularity, or flat derived SQL). */
-export function textUsesMember(text: string, target: MemberTarget): boolean {
-  if (dottedMemberPattern(target).test(text)) {
+/** Whether a file outside the model names it: dotted, by granularity, or in flat derived SQL. */
+export function textUses(text: string, refs: Refs): boolean {
+  if (namesDotted(text, refs)) {
     return true;
   }
   const { entries, datasets } = derivedSqlInYaml(text);
   return entries.some(
     ({ node, upstreamText }) =>
-      typeof node.value === "string" &&
-      usesFlatSql(node.value, flatNamesOfMember(target, upstreamText), datasets),
+      typeof node.value === "string" && usesFlatSql(node.value, refs.flat(upstreamText), datasets),
   );
 }
 
-/** Rewrites the member in any file outside the model: dotted, granularity keys, and derived SQL. */
-export function renameMemberInText(text: string, target: MemberTarget, toMember: string): string {
-  const withSql = rewriteDerivedYamlSql(text, (upstreamText) =>
-    flatRenamesOfMember(target, toMember, upstreamText),
-  );
-  return withSql.replaceAll(dottedMemberPattern(target, "g"), `${target.cube}.${toMember}`);
+/** Renames it in any file outside the model: dotted, granularity keys, and derived SQL. */
+export function renameInText(text: string, refs: Refs): string {
+  return rewriteDerivedYamlSql(text, refs.flat).replaceAll(refs.dotted, refs.put);
 }
 
-/** Whether a plain DuckDB SQL string (alert.sql or derived op sql) names the member. */
-export function sqlUsesMember(
-  sql: string,
-  target: MemberTarget,
-  context: SqlContext = {},
-): boolean {
-  return (
-    dottedMemberPattern(target).test(sql) ||
-    usesFlatSql(sql, flatNamesOfMember(target, context.source), context.skip)
-  );
+/** Whether a plain DuckDB SQL string (alert.sql or derived op sql) names it. */
+export function sqlUses(sql: string, refs: Refs, { source, skip }: SqlContext = {}): boolean {
+  return namesDotted(sql, refs) || usesFlatSql(sql, refs.flat(source), skip);
 }
 
-/** Rewrites the member in a plain DuckDB SQL string (alert.sql or derived op sql). */
-export function renameMemberInSql(
-  sql: string,
-  target: MemberTarget,
-  toMember: string,
-  context: SqlContext = {},
-): string {
-  const flat = rewriteFlatSql(
-    sql,
-    flatRenamesOfMember(target, toMember, context.source),
-    context.skip,
-  );
-  return flat.replaceAll(dottedMemberPattern(target, "g"), `${target.cube}.${toMember}`);
-}
-
-/** Whether a file outside the model names any member of the cube (dotted, granularity, or derived SQL). */
-export function textUsesCube(text: string, target: CubeTarget): boolean {
-  if (dottedCubePattern(target).test(text)) {
-    return true;
-  }
-  if (target.members === undefined || target.members.length === 0) {
-    return false;
-  }
-  const { entries, datasets } = derivedSqlInYaml(text);
-  return entries.some(
-    ({ node, upstreamText }) =>
-      typeof node.value === "string" &&
-      usesFlatSql(node.value, flatNamesOfCube(target, upstreamText), datasets),
-  );
-}
-
-/** Rewrites the cube in any file outside the model: dotted, granularity keys, and derived SQL. */
-export function renameCubeInText(text: string, target: CubeTarget, toCube: string): string {
-  const withSql = rewriteDerivedYamlSql(text, (upstreamText) =>
-    flatRenamesOfCube(target, toCube, upstreamText),
-  );
-  return withSql.replaceAll(dottedCubePattern(target, "g"), `${toCube}.`);
-}
-
-/** Whether a plain DuckDB SQL string (alert.sql or derived op sql) names any member of the cube. */
-export function sqlUsesCube(sql: string, target: CubeTarget, context: SqlContext = {}): boolean {
-  return (
-    dottedCubePattern(target).test(sql) ||
-    usesFlatSql(sql, flatNamesOfCube(target, context.source), context.skip)
-  );
-}
-
-/** Rewrites the cube in a plain DuckDB SQL string (alert.sql or derived op sql). */
-export function renameCubeInSql(
-  sql: string,
-  target: CubeTarget,
-  toCube: string,
-  context: SqlContext = {},
-): string {
-  const flat = rewriteFlatSql(sql, flatRenamesOfCube(target, toCube, context.source), context.skip);
-  return flat.replaceAll(dottedCubePattern(target, "g"), `${toCube}.`);
+/** Renames it in a plain DuckDB SQL string (alert.sql or derived op sql). */
+export function renameInSql(sql: string, refs: Refs, { source, skip }: SqlContext = {}): string {
+  return rewriteFlatSql(sql, refs.flat(source), skip).replaceAll(refs.dotted, refs.put);
 }

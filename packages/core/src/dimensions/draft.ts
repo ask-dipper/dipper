@@ -3,10 +3,7 @@
 // column of the dbt mart its cube is on.
 import Type, { type Static } from "typebox";
 import { draftBody } from "../drafts/schemas.ts";
-import { MODEL_NAME } from "../model/names.ts";
-
-/** A column's name as SQL takes it with no quotes, so it is safe inside Cube's SQL. */
-const COLUMN = "^[A-Za-z_][A-Za-z0-9_]*$";
+import { COLUMN_NAME, MODEL_NAME } from "../model/names.ts";
 
 export const DimensionDraft = Type.Object(
   {
@@ -16,7 +13,7 @@ export const DimensionDraft = Type.Object(
     }),
     column: Type.Optional(
       Type.String({
-        pattern: COLUMN,
+        pattern: COLUMN_NAME,
         description:
           "The column of the cube's dbt mart the dimension reads, as mart.get names it. The dbt project's YAML must describe it. Give this or sql, not both.",
       }),

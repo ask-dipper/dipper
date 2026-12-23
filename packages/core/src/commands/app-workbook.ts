@@ -26,7 +26,7 @@ import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { strict } from "../strict.ts";
 import { pathOf } from "../web/view.ts";
-import { AppTitle } from "./app-drafts.ts";
+import { AppTitle } from "../apps/drafts/schema.ts";
 
 export const appWorkbookCreate = defineCommand({
   name: "app.workbook.create",

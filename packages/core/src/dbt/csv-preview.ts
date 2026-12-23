@@ -12,9 +12,9 @@ import {
   SEED_FILE_CAP,
   SEED_PREVIEW_ROWS,
   summaryOf,
-  type Summary,
   type Table,
 } from "./seed-csv.ts";
+import type { TableSummary } from "./seed-change.ts";
 
 const scan = Type.Function([Type.String(), Type.Integer()], Type.Unknown());
 const binding = Compile(
@@ -50,7 +50,7 @@ function scanner(text: string) {
   return binding.Check(addon) ? addon : undefined;
 }
 
-function summary(result: unknown, limit: number): Summary | undefined {
+function summary(result: unknown, limit: number): TableSummary | undefined {
   if (!previewSchema.Check(result) || result.firstRows.length !== Math.min(limit, result.rows)) {
     return undefined;
   }
@@ -58,7 +58,7 @@ function summary(result: unknown, limit: number): Summary | undefined {
   return { header, firstRows, rows, columns: header.length };
 }
 
-export function previewCsv(text: string, limit = SEED_PREVIEW_ROWS): Summary {
+export function previewCsv(text: string, limit = SEED_PREVIEW_ROWS): TableSummary {
   return (
     summary(scanner(text)?.previewCsv(text, limit), limit) ?? summaryOf(readTable(text), limit)
   );
@@ -66,7 +66,7 @@ export function previewCsv(text: string, limit = SEED_PREVIEW_ROWS): Summary {
 
 export interface PreparedSeed {
   readonly text: string;
-  readonly summary: Summary;
+  readonly summary: TableSummary;
   /** The fallback already read these rows. Keep them for a possible comparison. */
   readonly parsed?: Table;
 }
@@ -171,7 +171,7 @@ const difference = Compile(
 );
 
 interface Difference {
-  readonly before: Summary;
+  readonly before: TableSummary;
   readonly added: number;
   readonly removed: number;
   readonly changed: number;

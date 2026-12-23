@@ -2,17 +2,8 @@
 import { readFileSync } from "node:fs";
 import type { Warehouse } from "../cube/client.ts";
 import { geoCubeText } from "./geo-file.ts";
+import type { USLocation } from "./join-schema.ts";
 import { pointSql, sourceField } from "./us-points.ts";
-
-export interface USLocation {
-  readonly country?: string;
-  readonly latitude?: string;
-  readonly longitude?: string;
-  readonly state?: string;
-  readonly city?: string;
-  readonly zip?: string;
-  readonly county_fips?: string;
-}
 
 interface Source {
   readonly warehouse: Warehouse;

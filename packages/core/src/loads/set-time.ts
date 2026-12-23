@@ -10,14 +10,8 @@ import { notSet, withoutTime, withTime } from "./client-yaml.ts";
 import { changeSchedule } from "./change-schedule.ts";
 import { namedSchedule } from "./guard.ts";
 import { loadShown } from "./shown.ts";
-import type { TimeSet } from "./time.ts";
+import type { TimeInput, TimeSet } from "./time.ts";
 import { TIMED_CADENCES, type TimeChange } from "./time.ts";
-
-interface TimeInput {
-  readonly load: string;
-  readonly schedule: string;
-  readonly at: string;
-}
 
 /** The schedule's cron line with the minute and hour of a time of day. */
 function cronAt(cron: string, at: string): string {

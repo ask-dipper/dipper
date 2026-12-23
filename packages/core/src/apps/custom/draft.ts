@@ -6,7 +6,6 @@ import {
   CUSTOM_APP_RUNTIME,
   mergePreservedTables,
   type App,
-  type CustomCapabilities,
   type CustomReview,
   type Dataset,
 } from "@dipper/contracts";
@@ -34,6 +33,7 @@ import { appCan, canSee, mustEdit, mustRestore } from "../permissions.ts";
 import { appCubeProblems } from "../validate.ts";
 import { parseTablesIn, reviewCustomApp } from "./check.ts";
 import { customFilesHash, customTreeAt, readCustomFiles } from "./files.ts";
+import type { CreateCustomInput, CustomFilePatch, EditCustomInput } from "./input.ts";
 import type { CustomCheckResult, CustomPackageView } from "./schema.ts";
 
 type StoredDraft = Stored<DraftBody>;
@@ -324,15 +324,6 @@ async function changeCustomDraft(
   );
 }
 
-export interface CreateCustomInput {
-  readonly app: string;
-  readonly title: string;
-  readonly entry?: string | undefined;
-  readonly capabilities?: CustomCapabilities | undefined;
-  readonly datasets?: Readonly<Record<string, Dataset>> | undefined;
-  readonly files?: Readonly<Record<string, string>> | undefined;
-}
-
 /** Starts a new private custom app draft under the repo write lock. */
 export async function createCustomAppDraft(
   context: Context,
@@ -376,24 +367,6 @@ export async function createCustomAppDraft(
     { signal: context.signal },
   );
   return readCustomDraftView(context, input.app);
-}
-
-interface CustomFilePatchInput {
-  readonly path: string;
-  readonly find: string;
-  readonly replace: string;
-  readonly all?: boolean | undefined;
-}
-
-export interface EditCustomInput {
-  readonly app: string;
-  readonly version?: number | undefined;
-  readonly summary?: string | undefined;
-  readonly entry?: string | undefined;
-  readonly capabilities?: CustomCapabilities | undefined;
-  readonly datasets?: Readonly<Record<string, Dataset | null>> | undefined;
-  readonly files?: Readonly<Record<string, string | null>> | undefined;
-  readonly patches?: readonly CustomFilePatchInput[] | undefined;
 }
 
 function applyDatasetPatch(doc: Document, patch: Readonly<Record<string, Dataset | null>>): void {
@@ -448,7 +421,7 @@ function applyFilePatch(
   return next;
 }
 
-function replaceInFile(current: string, patch: CustomFilePatchInput): string {
+function replaceInFile(current: string, patch: CustomFilePatch): string {
   const parts = current.split(patch.find);
   const count = parts.length - 1;
   if (count === 0) {
@@ -468,7 +441,7 @@ function replaceInFile(current: string, patch: CustomFilePatchInput): string {
 
 function applyFilePatches(
   files: Readonly<Record<string, string>>,
-  patches: readonly CustomFilePatchInput[] | undefined,
+  patches: readonly CustomFilePatch[] | undefined,
 ): Record<string, string> {
   const next: Record<string, string> = { ...files };
   for (const patch of patches ?? []) {

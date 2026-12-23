@@ -26,12 +26,13 @@ const SourcesFile = Type.Object({
 });
 
 /** One column of a declared dbt source table, with its type and personal-data flag if set. */
-interface DeclaredSourceColumn {
-  readonly name: string;
-  readonly type?: string;
-  readonly description?: string;
-  readonly pii?: boolean;
-}
+export const DeclaredSourceColumn = Type.Object({
+  name: Type.String(),
+  type: Type.Optional(Type.String()),
+  description: Type.Optional(Type.String()),
+  pii: Type.Optional(Type.Boolean()),
+});
+type DeclaredSourceColumn = Static<typeof DeclaredSourceColumn>;
 
 /** One table of a declared dbt source. */
 export interface DeclaredSourceTable {

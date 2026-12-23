@@ -7,14 +7,6 @@ import type { ModelCube } from "./model.ts";
 
 const Relation = Type.Object({ table: Type.String(), columns: WarehouseInput.properties.columns });
 export type Relation = Static<typeof Relation>;
-export interface WarehouseRoot {
-  readonly table?: string;
-  readonly tables?: readonly string[];
-  readonly sql?: true;
-  readonly columns: Relation["columns"];
-  readonly lookups: Relation[];
-}
-
 const WarehouseMeta = Type.Object({
   warehouse: Type.Object({
     table: Type.Optional(Type.String()),
@@ -24,6 +16,7 @@ const WarehouseMeta = Type.Object({
     lookups: Type.Array(Relation),
   }),
 });
+export type WarehouseRoot = Static<typeof WarehouseMeta>["warehouse"];
 
 export function relationMart(
   { table, name, columns }: { table?: string; name?: string; columns: Relation["columns"] },

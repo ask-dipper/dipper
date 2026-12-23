@@ -16,6 +16,7 @@ import { hashOf, mustStillBe } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
 import { usesOf, usesOfCube } from "../model-uses.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";
+import type { FilePlan } from "../model/file-edit.ts";
 import { modelFiles, readModel, type Located } from "../model/model.ts";
 import { EVERYONE } from "../model/policy.ts";
 import { refuseBrokenViews } from "../model/view-check.ts";
@@ -27,18 +28,7 @@ import type { ViewEditDraft } from "./view-edit-draft.ts";
 const ViewsFile = Type.Intersect([Fields, Type.Object({ views: Type.Array(Fields) })]);
 
 /** The draft worked out and not yet published. */
-export interface ViewEditPlan {
-  readonly name: string;
-  readonly file: string;
-  readonly text: string;
-  /** The published file, the cubes, and the groups the draft was checked against. */
-  readonly checkedInputs: string;
-  /** What the draft changes, one sentence for each kind of change. */
-  readonly changes: string[];
-  /** What uses each view the draft changes and keeps. */
-  readonly uses: string[];
-  /** What the person should know before publishing, which Dipper doesn't block. */
-  readonly warnings: string[];
+export interface ViewEditPlan extends FilePlan {
   /** What Cube runs: each field of each view the draft adds or changes. */
   readonly checks: { readonly what: string; readonly query: CubeQuery }[];
 }

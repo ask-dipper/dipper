@@ -3,6 +3,7 @@
 // commits it. It takes text, wherever it came from: pasted into the chat, or a file someone
 // attached to a message.
 import { CommandError } from "../errors.ts";
+import type { TableSummary } from "./seed-change.ts";
 
 /**
  * The most CSV text dbt.seed.draft takes pasted into its input. Small, because the text passes
@@ -210,16 +211,8 @@ export function readSeedCsv(
   return { ...table, text: csvText(table) };
 }
 
-/** What a person reads of a table without its every row: the header, the first rows, and counts. */
-export interface Summary {
-  readonly header: string[];
-  readonly firstRows: string[][];
-  readonly rows: number;
-  readonly columns: number;
-}
-
 /** The header, the first rows, ten unless told, and how many rows and columns the table has. */
-export function summaryOf({ header, rows }: Table, limit = SEED_PREVIEW_ROWS): Summary {
+export function summaryOf({ header, rows }: Table, limit = SEED_PREVIEW_ROWS): TableSummary {
   return {
     header: [...header],
     firstRows: rows.slice(0, limit).map((row) => [...row]),

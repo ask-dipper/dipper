@@ -3,7 +3,7 @@
 import { invalidInput } from "../errors.ts";
 import type { Mart } from "../marts/dbt.ts";
 import type { ModelCube } from "../model/model.ts";
-import type { USLocation } from "./us-location.ts";
+import type { USLocation } from "./join-schema.ts";
 
 // The guards on a location join test a column's name by the same patterns.
 export const ZIP = /(?:^|_)(?:zip|postal)(?:_?code)?$/i;

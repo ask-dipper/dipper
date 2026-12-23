@@ -6,7 +6,7 @@ import type { Static } from "typebox";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { Load, LoadSchedule } from "./runner.ts";
-import type { CadenceChange, CadenceSet } from "./cadence.ts";
+import type { CadenceChange, CadenceInput, CadenceSet } from "./cadence.ts";
 import { cadenceAdvice, cadenceInWords } from "./cadence.ts";
 import {
   notSet,
@@ -23,13 +23,6 @@ import { loadShown } from "./shown.ts";
 import { runsAt } from "../sources/schedule-observation.ts";
 import { findLoad, loadsOf, namedSchedule } from "./guard.ts";
 import { TIMED_CADENCES } from "./time.ts";
-
-interface CadenceInput {
-  readonly load: string;
-  readonly schedule: string;
-  readonly cadence: string;
-}
-type CadenceChange = Static<typeof CadenceChange>;
 
 /** The schedule, by name among the load's, when client.yaml sets its cadence. */
 async function timedSchedule(context: Context, { load, schedule }: CadenceInput) {

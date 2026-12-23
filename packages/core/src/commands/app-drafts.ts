@@ -17,6 +17,7 @@ import {
 } from "../apps/drafts/draft.ts";
 import { replay } from "../apps/drafts/replay.ts";
 import {
+  AppTitle,
   CreatedApp,
   DiscardedApp,
   DraftView,
@@ -27,7 +28,7 @@ import {
 } from "../apps/drafts/schema.ts";
 import { checkPicker, filterCatalog } from "./app-filters.ts";
 import { checkApp } from "../apps/check.ts";
-import { AppOp, MAX_APP_EDIT_OPS, AppId, Title, segmentOptions } from "@dipper/contracts";
+import { AppOp, MAX_APP_EDIT_OPS, AppId, segmentOptions } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { pathOf } from "../web/view.ts";
@@ -119,11 +120,6 @@ function newAppText(
     : { id, title, ...(sketch ? { sketch: true } : {}), owner, layout: [] };
   return stringify(app, { lineWidth: 100 });
 }
-
-export const AppTitle = Type.String({
-  ...Title,
-  description: "The app's title, on one line, with no space at either end.",
-});
 
 /** Starts a new app's draft, owned by the person. An id already taken is a conflict. */
 export async function createApp(

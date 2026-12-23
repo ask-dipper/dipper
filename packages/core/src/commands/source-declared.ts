@@ -6,18 +6,12 @@ import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { sourceRead } from "../sources/dbt-source.ts";
 import {
+  DeclaredSourceColumn,
   readDeclaredSources,
   type DeclaredSourceEntry,
   type DeclaredSourceTable,
 } from "../sources/declared.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
-
-const DeclaredColumn = Type.Object({
-  name: Type.String(),
-  type: Type.Optional(Type.String()),
-  description: Type.Optional(Type.String()),
-  pii: Type.Optional(Type.Boolean()),
-});
 
 const DeclaredTableInfo = Type.Object({
   name: Type.String(),
@@ -29,7 +23,7 @@ const DeclaredTableInfo = Type.Object({
   piiColumns: Type.Array(Type.String(), {
     description: "Columns marked pii: true in this table's declaration.",
   }),
-  columns: Type.Optional(Type.Array(DeclaredColumn)),
+  columns: Type.Optional(Type.Array(DeclaredSourceColumn)),
 });
 
 const DeclaredSourceInfo = Type.Object({
