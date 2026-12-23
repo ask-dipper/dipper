@@ -76,6 +76,7 @@ export { blocksOf, placedComponents, withBlocks } from "./apps/tree.ts";
 export { missingSelection } from "./apps/filter-rule.ts";
 export { operatorProtected, savedOperators } from "./apps/filter-sources.ts";
 export { parseInput } from "./apps/inputs.ts";
+export { freeName, renameInputs } from "./apps/rename-inputs.ts";
 export { inputsFromSearch, inputsToSearch } from "./apps/url.ts";
 export { inputDates } from "./dates/compare.ts";
 export { indexNames, phraseOf, spansIn, type Named, type NameIndex } from "./model/match-names.ts";
@@ -162,11 +163,15 @@ export {
 } from "./loads/calendar.ts";
 export {
   canPrecede,
+  isAudit,
   isScheduled,
   LoadList,
   LoadRun,
   LoadStarted,
+  startsLoad,
   SwitchedLoad,
+  type Load as OneLoad,
+  type LoadSchedule,
 } from "./loads/runner.ts";
 export { FIRST_CADENCE, PipeCheckNow } from "./pipes/checks.ts";
 export { HistoryCanceled, HistoryLoad, HistoryStarted, LoadHistory } from "./loads/history.ts";

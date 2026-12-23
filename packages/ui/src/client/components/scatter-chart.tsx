@@ -69,7 +69,6 @@ export function ScatterChart({ id, data, overlays = NO_OVERLAYS }: ScatterChartP
                 margin={MARGIN}
                 xDataKey="x"
                 xLabelKey="label"
-                aspectRatio=""
                 {...revealMotion(reveal)}
                 style={{ height: "100%" }}
               >
@@ -115,16 +114,7 @@ function points(
   return groups
     .filter(({ key }) => !hidden.has(key))
     .map((group) => (
-      <Scatter
-        key={group.key}
-        dataKey={group.key}
-        fill={group.color}
-        radius={4}
-        strokeWidth={0}
-        inactiveOpacity={0.35}
-        inactiveBlur={0}
-        animate={drawIn}
-      />
+      <Scatter key={group.key} dataKey={group.key} fill={group.color} animate={drawIn} />
     ));
 }
 

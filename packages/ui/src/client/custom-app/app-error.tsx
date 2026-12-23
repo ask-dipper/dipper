@@ -3,10 +3,10 @@
 // the chat is on the page, one that sends it to Dipper to look into. A build that failed and a
 // runtime error read the same way; only the heading differs.
 import { CheckIcon, CopyIcon, MessageCircleIcon, RotateCwIcon, XIcon } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Bird } from "../brand/bird.tsx";
-import { copy } from "../components/copy.ts";
+import { useCopy } from "../components/copy.ts";
 import { usePageChat } from "../page-chat.ts";
 
 /** Where the app failed: while Dipper built it, or while it ran in the frame. */
@@ -37,30 +37,14 @@ export function errorReport({ title, kind, message }: Omit<AppErrorProps, "onRet
   return `The custom app “${title}” ${WHAT_HAPPENED[kind]}. Can you look into it and fix it?\n\n${message}`;
 }
 
-type Copied = "idle" | "copied" | "failed";
-
 const COPY_SHOWN = {
   idle: { label: "Copy error", Icon: CopyIcon },
   copied: { label: "Copied", Icon: CheckIcon },
   failed: { label: "Couldn’t copy", Icon: XIcon },
 } as const;
 
-/** How long the copy button says what happened, in milliseconds. */
-const COPY_SAYS_FOR = 1500;
-
 function CopyError({ text, primary }: { readonly text: string; readonly primary: boolean }) {
-  const [state, setState] = useState<Copied>("idle");
-  useEffect(() => {
-    if (state === "idle") {
-      return;
-    }
-    const timer = setTimeout(() => {
-      setState("idle");
-    }, COPY_SAYS_FOR);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [state]);
+  const { state, run } = useCopy();
   const { label, Icon } = COPY_SHOWN[state];
   return (
     <Button
@@ -69,14 +53,7 @@ function CopyError({ text, primary }: { readonly text: string; readonly primary:
       variant={primary ? "default" : "outline"}
       aria-live="polite"
       onClick={() => {
-        copy(text).then(
-          () => {
-            setState("copied");
-          },
-          () => {
-            setState("failed");
-          },
-        );
+        run(text);
       }}
     >
       <Icon aria-hidden="true" />

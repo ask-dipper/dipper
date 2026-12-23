@@ -19,6 +19,7 @@ import { ShimmeringText } from "./shimmering-text.tsx";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { Bird } from "../brand/bird.tsx";
+import { AltText } from "../components/alt-text.tsx";
 
 import { AnswerMention, MentionTag } from "./mention-tag.tsx";
 import { loadAnswerParser, tagged, untagged } from "./answer-tags.ts";
@@ -40,12 +41,11 @@ const ANSWER_TEXT = "text-[14px] leading-relaxed wrap-anywhere text-foreground";
 interface MarkdownProps {
   readonly text: string;
   readonly streaming?: boolean;
-  readonly className?: string;
 }
 
 /** Plain text shown while the Markdown renderer loads. */
-function PendingAnswer({ text, className }: MarkdownProps): ReactNode {
-  return <p className={cn(ANSWER_TEXT, "whitespace-pre-wrap", className)}>{untagged(text)}</p>;
+function PendingAnswer({ text }: MarkdownProps): ReactNode {
+  return <p className={cn(ANSWER_TEXT, "whitespace-pre-wrap")}>{untagged(text)}</p>;
 }
 
 interface PersonBubbleProps {
@@ -241,14 +241,6 @@ const ALLOWED_TAGS = {
 /** Their words are text, not Markdown. */
 const LITERAL_TAGS = ["metric", "pointer", "quoted", "mention"];
 
-/**
- * An image as its alt text alone. A reply loads no images, Markdown or raw HTML, since an image's
- * address could carry data out as soon as the reply draws (concept/agent-runtime.md).
- */
-function AltText({ alt }: { readonly alt?: string | undefined }): ReactNode {
-  return alt;
-}
-
 /** A picture's other sources, which name image addresses too, are left out. */
 const Nothing = (): ReactNode => null;
 
@@ -265,7 +257,7 @@ const COMPONENTS = {
 // and parser together on first use so even the first render leaves code spans alone.
 const { View: AnswerMarkdown } = onDemand(async () => {
   const [{ Streamdown }] = await Promise.all([import("streamdown"), loadAnswerParser()]);
-  return function AnswerText({ text, streaming = false, className }: MarkdownProps): ReactNode {
+  return function AnswerText({ text, streaming = false }: MarkdownProps): ReactNode {
     return (
       <Streamdown
         mode={streaming ? "streaming" : "static"}
@@ -276,7 +268,6 @@ const { View: AnswerMarkdown } = onDemand(async () => {
         className={cn(
           ANSWER_TEXT,
           "[&_a]:underline [&_li]:ml-4 [&_ol]:list-decimal [&_p+p]:mt-2 [&_pre]:wrap-normal [&_strong]:font-semibold [&_table]:wrap-normal [&_ul]:list-disc",
-          className,
         )}
       >
         {tagged(text)}

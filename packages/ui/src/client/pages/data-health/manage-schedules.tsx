@@ -1,5 +1,10 @@
 // One batch is reviewed and applied together, whether opened from the card or a row.
-import type { CalendarPreview, CalendarRequest, LoadList } from "@dipper/core/browser";
+import {
+  isAudit,
+  type CalendarPreview,
+  type CalendarRequest,
+  type OneLoad,
+} from "@dipper/core/browser";
 import { CalendarClockIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -10,14 +15,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../../vendor/shadcn/dialog.tsx";
-import { errorMessage } from "../../data/load.ts";
+import { useAction } from "../../data/action.ts";
 import type { HealthCommands } from "../../stack-api.ts";
 import { Problem } from "../../states/problem.tsx";
 import { type Choice, ScheduleForm } from "./schedule-form.tsx";
 import { rowKey } from "./way-cells.tsx";
 
 type Api = Pick<HealthCommands, "previewSchedules" | "applySchedules">;
-type Loads = readonly LoadList["loads"][number][];
+type Loads = readonly OneLoad[];
 
 function eligible(loads: Loads): Choice[] {
   return loads.flatMap((load) =>
@@ -30,7 +35,7 @@ function eligible(loads: Loads): Choice[] {
               load: load.name,
               location: load.location,
               schedule: schedule.name,
-              audit: schedule.role?.endsWith("_audit") === true,
+              audit: isAudit(schedule),
               timing: schedule.calendar,
               on: schedule.on,
               when: schedule.when,
@@ -180,34 +185,26 @@ interface Pending {
 }
 
 function useReview(api: Api, saved: () => void) {
-  const [problem, setProblem] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const { problem, busy, run, clear } = useAction({ again: true });
   const [pending, show] = useState<Pending>();
-  const execute = async (task: () => Promise<void>) => {
-    setProblem(undefined);
-    setBusy(true);
-    try {
-      await task();
-    } catch (error) {
-      setProblem(errorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  };
   const review = (request: CalendarRequest) => {
-    void execute(async () => {
+    run(async () => {
       show({ request, plan: await api.previewSchedules(request) });
     });
   };
   const apply = () => {
     if (pending) {
-      void execute(async () => {
+      run(async () => {
         await api.applySchedules(pending.request, pending.plan.version);
         saved();
       });
     }
   };
-  return { problem, setProblem, busy, pending, show, review, apply };
+  const back = () => {
+    show(undefined);
+    clear();
+  };
+  return { problem, busy, pending, review, apply, back };
 }
 
 function Editor({
@@ -256,7 +253,7 @@ function Editor({
 function Manager({ api, rows, loads, initial, saved, close }: ManagerProps): ReactNode {
   const [keys, select] = useState(initial ? [initial] : []);
   const selected = rows.filter((row) => keys.includes(row.key));
-  const { problem, setProblem, busy, pending, show, review, apply } = useReview(api, saved);
+  const { problem, busy, pending, review, apply, back } = useReview(api, saved);
   return (
     <Dialog
       open
@@ -283,14 +280,7 @@ function Manager({ api, rows, loads, initial, saved, close }: ManagerProps): Rea
             <>
               <Review plan={pending.plan} />
               <div className="mt-4 flex justify-end gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    show(undefined);
-                    setProblem(undefined);
-                  }}
-                >
+                <Button variant="ghost" size="sm" onClick={back}>
                   Back
                 </Button>
                 <Button size="sm" onClick={apply}>

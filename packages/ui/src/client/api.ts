@@ -635,11 +635,8 @@ export const api = {
   /** Undoes the change with this id, or the person's own most recent change without one. */
   undoChange: async (app: string, change?: string): Promise<DraftView> =>
     run("app.draft.undo", { app, change }, DraftView),
-  /** Makes one op's change in the draft as it is now. Starts the draft if there is none. */
-  editApp: async (app: string, op: AppOp): Promise<DraftView> =>
-    run("app.edit", { app, ops: [op] }, EditedApp),
-  /** Applies several ops atomically in one app.edit call. */
-  editAppBatch: async (app: string, ops: readonly AppOp[]): Promise<DraftView> =>
+  /** Makes the ops' changes together in the draft as it is now. Starts the draft if there is none. */
+  editApp: async (app: string, ops: readonly AppOp[]): Promise<DraftView> =>
     run("app.edit", { app, ops }, EditedApp),
   /** Publishes the draft at the version the person looked at. A draft that changed since is refused. */
   publishDraft: async (app: string, version: number): Promise<Published> =>

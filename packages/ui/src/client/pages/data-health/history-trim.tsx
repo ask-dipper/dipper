@@ -6,7 +6,7 @@ import { formatAsOf } from "../../data/as-of.ts";
 import type { Clock } from "../../data/clock.ts";
 import { formatCount, formatDay } from "../../data/format.ts";
 import { useAction } from "../../data/action.ts";
-import { errorMessage, useLoad } from "../../data/load.ts";
+import { useLoad } from "../../data/load.ts";
 import { sinceText } from "../../data/when.ts";
 import { useRefreshes } from "../../data/refresh.ts";
 import { inFlight } from "../../data/run-status.ts";
@@ -85,44 +85,42 @@ function useTrimSelection({ retainFrom, pending, trimRun }: Props) {
 function useTrimWork(props: Props) {
   const { api, load, changed } = props;
   const { cutoff, work, setDay, setWork } = useTrimSelection(props);
-  const [working, setWorking] = useState(false);
-  const [problem, setProblem] = useState<string>();
+  const { busy: working, problem, run, clear } = useAction({ again: true });
   const { progress, rebuild, rebuildProblem } = useTrimProgress(api, work, changed);
   const now = progress.state === "loaded" ? progress.value : undefined;
-  async function act(next: () => Promise<Work>) {
-    setProblem(undefined);
-    setWorking(true);
-    try {
-      setWork(await next());
-    } catch (error) {
-      setProblem(errorMessage(error));
-      setWork(undefined);
-    } finally {
-      changed();
-      setWorking(false);
-    }
+  function act(next: () => Promise<Work>) {
+    run(async () => {
+      try {
+        setWork(await next());
+      } catch (error) {
+        setWork(undefined);
+        throw error;
+      } finally {
+        changed();
+      }
+    });
   }
   function edit(next: string) {
     setDay(next);
     setWork(undefined);
-    setProblem(undefined);
+    clear();
   }
   function preview() {
-    void act(async () => ({
+    act(async () => ({
       step: "review",
       cutoff,
       preview: await api.preview({ load, cutoff }),
     }));
   }
   function apply(review: Extract<Work, { step: "review" }>) {
-    void act(async () => {
-      const { run } = await api.apply({
+    act(async () => {
+      const { run: applied } = await api.apply({
         load,
         cutoff: review.cutoff,
         preview: review.preview.run.id,
         projectCheck: review.preview.projectCheck.id,
       });
-      return { step: "applied", id: run.id };
+      return { step: "applied", id: applied.id };
     });
   }
   return {
@@ -213,19 +211,10 @@ function CutoffPicker(props: CutoffPickerProps): ReactNode {
     <DayPopover
       id={id}
       day={cutoff === "" ? undefined : cutoff}
-      defaultMonth={last}
-      startMonth={first}
-      endMonth={last}
-      disabled={[{ before: first }, { after: last }]}
+      first={first}
+      last={last}
       locked={locked || pending === true}
       onChange={onPick}
-      trigger={
-        cutoff === "" ? (
-          <span className="font-normal text-fg-3">Choose a date</span>
-        ) : (
-          formatDay(cutoff)
-        )
-      }
     />
   );
 }

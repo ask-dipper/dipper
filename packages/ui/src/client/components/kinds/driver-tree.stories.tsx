@@ -1,4 +1,3 @@
-import type { DriverNodeSelection } from "@dipper/agent/browser";
 import type { App, Column, DatasetResult, DriverTreeComponent } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
@@ -8,7 +7,12 @@ import { ApiError, type Api } from "../../api.ts";
 import { AppView } from "../../app-view/app-view.tsx";
 import { AskBox, type About } from "../../chat/ask-box.tsx";
 import { PersonBubble } from "../../chat/messages.tsx";
-import { PageChatProvider, type Message, type PageChat } from "../../page-chat.ts";
+import {
+  PageChatProvider,
+  type ChatSelection,
+  type Message,
+  type PageChat,
+} from "../../page-chat.ts";
 
 const REV = "orders.net_revenue";
 const GROSS = "orders.gross_revenue";
@@ -406,9 +410,9 @@ function AskAboutNodeDemo(): ReactNode {
   const [about, setAbout] = useState<About>();
   const [entries, setEntries] = useState<readonly SentEntry[]>([]);
 
-  const askAboutNode = useCallback((selection: DriverNodeSelection) => {
+  const askAbout = useCallback((selection: ChatSelection) => {
     setAbout({
-      node: structuredClone(selection),
+      ...selection,
       taken: () => {
         setAbout(undefined);
       },
@@ -420,8 +424,8 @@ function AskAboutNodeDemo(): ReactNode {
   }, []);
 
   const chat = useMemo<PageChat>(
-    () => ({ conversations: undefined, ask: handleSend, open: () => undefined, askAboutNode }),
-    [askAboutNode, handleSend],
+    () => ({ conversations: undefined, ask: handleSend, open: () => undefined, askAbout }),
+    [askAbout, handleSend],
   );
 
   return (

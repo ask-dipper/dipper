@@ -235,7 +235,11 @@ function appMap(current: Page, picked: BarSelection[], map: MapComponent = compo
         },
         open: () => undefined,
         conversations: undefined,
-        askAboutBar: (bar) => picked.push(bar),
+        askAbout: (selection) => {
+          if ("bar" in selection) {
+            picked.push(selection.bar);
+          }
+        },
       }}
     >
       <PageProvider value={current}>{drawMap(map).view}</PageProvider>

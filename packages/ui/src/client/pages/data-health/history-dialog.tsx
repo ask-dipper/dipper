@@ -10,7 +10,7 @@ import {
   type HistorySpan,
   type HistoryStarted,
   type LoadHistory,
-  type LoadList,
+  type OneLoad,
 } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -33,8 +33,6 @@ import { HistoryTrim } from "./history-trim.tsx";
 import { DaysStrip, DaysFacts } from "./history-strip.tsx";
 import type { OpenHistory } from "./open-history.ts";
 import type { Clock } from "../../data/clock.ts";
-
-type OneLoad = LoadList["loads"][number];
 
 /** What a developer does with a load's history. */
 export interface HistoryChanges {

@@ -1,15 +1,13 @@
 // The compact strip above the sources table for Build models, the only load shown there
 // (concept/interface.md#data-health-page; placeOfLoad in core). Keeps it visually distinct from
 // scheduled data sources without filling a table row with dashes.
-import type { LoadList } from "@dipper/core/browser";
+import type { OneLoad } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import type { Clock } from "../../data/clock.ts";
 import { LastRun } from "./last-run.tsx";
 import type { RunActions } from "./run-details.tsx";
 import { SourceIcon } from "../../components/source-icon.tsx";
 import { compactDuration, RunNow, tookMs, waysOf, type LoadEdits } from "./way-cells.tsx";
-
-type OneLoad = LoadList["loads"][number];
 
 interface BuildStripProps {
   readonly load: OneLoad;

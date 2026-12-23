@@ -3,7 +3,7 @@ import type { BarSelection, HistoryItem } from "@dipper/agent/browser";
 import type { DatasetResult, SeriesComponent } from "@dipper/core/browser";
 import { fakeApi } from "../../../test/client/fake-api.ts";
 import { PageProvider, type Page } from "../page.ts";
-import { PageChatProvider } from "../page-chat.ts";
+import { PageChatProvider, type ChatSelection } from "../page-chat.ts";
 import { drawSeries } from "./kinds/series.tsx";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
@@ -146,10 +146,10 @@ function Example() {
   const [about, attach] = useState<About>();
   const chat = useSampleChat();
   const page = pages[channel];
-  const ask = (bar: BarSelection) => {
+  const askAbout = (selection: ChatSelection) => {
     show(true);
     attach({
-      bar,
+      ...selection,
       taken: () => {
         attach(undefined);
       },
@@ -161,9 +161,7 @@ function Example() {
         <div className="mx-auto max-w-5xl">
           <StoreHeader channel={channel} filter={filter} />
           <div className="h-96">
-            <PageChatProvider
-              value={{ askAboutBar: ask, conversations: undefined, ask: noop, open: noop }}
-            >
+            <PageChatProvider value={{ askAbout, conversations: undefined, ask: noop, open: noop }}>
               <PageProvider value={page}>{drawSeries(chart).view}</PageProvider>
             </PageChatProvider>
           </div>

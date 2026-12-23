@@ -5,7 +5,14 @@
 // or closes a connector's group, which stays as they left it while the page is open.
 import { ApiError } from "../../api.ts";
 import { Problem } from "../../states/problem.tsx";
-import { hasCustomTiming, placeOfLoad, runsAt, type LoadList } from "@dipper/core/browser";
+import {
+  hasCustomTiming,
+  placeOfLoad,
+  runsAt,
+  type LoadList,
+  type LoadSchedule,
+  type OneLoad,
+} from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { useAction } from "../../data/action.ts";
 import { errorMessage, listOf, type Load } from "../../data/load.ts";
@@ -21,8 +28,6 @@ import { useScheduleManager } from "./manage-schedules.tsx";
 import { HealthCard, Quiet, Ready } from "./parts.tsx";
 import { draftRows, usePipeDrafts, type PipeDraftApi } from "./pipe-draft-row.tsx";
 import type { RunActions } from "./run-details.tsx";
-
-type OneLoad = LoadList["loads"][number];
 
 let loadOrder = 0;
 
@@ -182,8 +187,6 @@ function addFirst(changes: LoadChanges, say: (text: string) => void): LoadEdits[
   };
 }
 
-type Schedule = OneLoad["schedules"][number];
-
 async function verifyWrite(api: LoadCommands, name: string, error: unknown): Promise<OneLoad> {
   let list: LoadList;
   try {
@@ -201,7 +204,7 @@ async function verifyWrite(api: LoadCommands, name: string, error: unknown): Pro
   return load;
 }
 
-function active(schedule: Schedule, cadence: string) {
+function active(schedule: LoadSchedule, cadence: string) {
   return (
     schedule.cadence?.current === cadence &&
     !hasCustomTiming(schedule.calendar?.value, Date.now()) &&
@@ -213,7 +216,7 @@ function active(schedule: Schedule, cadence: string) {
 async function writeSchedule(
   api: LoadCommands,
   name: string,
-  schedule: Schedule,
+  schedule: LoadSchedule,
   edit: ScheduleEdit,
   keep: (load: OneLoad) => void,
 ): Promise<void> {

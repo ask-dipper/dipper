@@ -8,6 +8,7 @@ import {
 } from "@dipper/core/browser";
 import { Fragment, type ReactNode } from "react";
 import Markdown from "react-markdown";
+import { AltText } from "../components/alt-text.tsx";
 import { MarkdownText } from "../components/markdown.tsx";
 import { TagCard, useMetrics } from "../components/metric-card.tsx";
 import type { Load } from "../data/load.ts";
@@ -103,11 +104,7 @@ function InlineParagraph({ children }: { readonly children?: ReactNode }): React
   return <>{children}</>;
 }
 
-function AltOnly({ alt }: { readonly alt?: string | undefined }): ReactNode {
-  return alt;
-}
-
-const INLINE_MARKDOWN_COMPONENTS = { p: InlineParagraph, img: AltOnly };
+const INLINE_MARKDOWN_COMPONENTS = { p: InlineParagraph, img: AltText };
 
 function renderReaderText(text: string, key: string): ReactNode {
   const body = text.trim();

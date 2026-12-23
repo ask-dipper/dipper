@@ -14,9 +14,6 @@ export function imageType(type: string): Attachment["mimeType"] | undefined {
   return Value.Check(Attachment.properties.mimeType, type) ? type : undefined;
 }
 
-/** What makes an image ready to send. Tests pass their own, since they draw nothing. */
-export type Shrink = (file: Blob) => Promise<Attachment>;
-
 /** A file's bytes as base64, as a message carries them. */
 export async function base64Of(blob: Blob): Promise<string> {
   const reader = new FileReader();
@@ -69,7 +66,7 @@ async function redrawn(bitmap: ImageBitmap, scale: number): Promise<Attachment> 
 }
 
 /** The image as the chat sends it. A GIF goes as a still of its first frame. */
-export const shrinkImage: Shrink = async (file) => {
+export async function shrinkImage(file: Blob): Promise<Attachment> {
   const mimeType = imageType(file.type);
   if (mimeType === undefined) {
     throw new Error("Not an image the chat takes.");
@@ -84,4 +81,4 @@ export const shrinkImage: Shrink = async (file) => {
   } finally {
     bitmap.close();
   }
-};
+}

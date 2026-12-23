@@ -209,7 +209,7 @@ export function CardActions({ id, title, dataset }: CardActionsProps): ReactNode
           onAsk={
             askAbout &&
             defer(() => {
-              askAbout({ id, title: title ?? id });
+              askAbout({ component: { id, title: title ?? id } });
             })
           }
           onAlert={

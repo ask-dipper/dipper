@@ -10,7 +10,7 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { useAction } from "../../data/action.ts";
 import { useLoad } from "../../data/load.ts";
 import type { Clock } from "../../data/clock.ts";
-import { When } from "./parts.tsx";
+import { When } from "../../components/as-of-time.tsx";
 import { durationInWords, ms, type PastRun } from "./timeline-model.ts";
 
 /** What the details read and do about one run. */

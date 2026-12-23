@@ -2,7 +2,7 @@
 // the schedule's name when a load has more than one), how its last run went, when it next runs, how
 // long the last run took and runs usually take, and for a developer, Run now
 // (concept/data-stack.md#loading). A developer changes how often on the row.
-import type { LoadList } from "@dipper/core/browser";
+import { startsLoad, type LoadSchedule, type OneLoad } from "@dipper/core/browser";
 import { PlayIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
@@ -12,11 +12,8 @@ import { FirstSchedule, type AddSchedule } from "./first-schedule.tsx";
 import { HowOften, HowOftenWord, type ScheduleEdit } from "./how-often.tsx";
 import { LastRun, type Run } from "./last-run.tsx";
 import { CELL, NESTED_CELL, NESTED_NUMBER, NUMBER } from "./load-columns.ts";
-import { When } from "./parts.tsx";
+import { When } from "../../components/as-of-time.tsx";
 import type { RunActions } from "./run-details.tsx";
-
-type OneLoad = LoadList["loads"][number];
-type OneSchedule = OneLoad["schedules"][number];
 
 /** What a developer does from a row, once they have asked to. */
 export interface LoadEdits {
@@ -25,7 +22,7 @@ export interface LoadEdits {
   readonly schedules: ReadonlyMap<string, { readonly edit: ScheduleEdit; readonly error?: string }>;
   readonly changeSchedule: (
     load: string,
-    schedule: OneSchedule,
+    schedule: LoadSchedule,
     edit: ScheduleEdit,
   ) => Promise<void>;
   /** Starts the row's run: its schedule's, or the load's own where it has none. */
@@ -37,7 +34,7 @@ export interface LoadEdits {
 /** One way a load runs: one of its schedules, or the load itself where it has none. */
 export interface Way {
   readonly title: string;
-  readonly schedule: OneSchedule | undefined;
+  readonly schedule: LoadSchedule | undefined;
   readonly lastRun: Run | undefined;
   readonly usualSeconds: number | undefined;
 }
@@ -125,7 +122,7 @@ function ScheduleLabel({ show, way }: { readonly show: boolean; readonly way: Wa
   ) : null;
 }
 
-function visibleScheduleDescription(show: boolean, schedule: OneSchedule | undefined): boolean {
+function visibleScheduleDescription(show: boolean, schedule: LoadSchedule | undefined): boolean {
   return (
     show &&
     schedule?.role !== undefined &&
@@ -155,9 +152,7 @@ function ScheduleCell({
           <Often load={load} way={way} edits={edits} />
           <ScheduleLabel show={showSchedule} way={way} />
         </div>
-        {schedule?.role?.endsWith("_audit") === true &&
-        schedule.on &&
-        load.schedules.some((other) => other.role === "refresh" && !other.on) ? (
+        {schedule?.on === true && !startsLoad(schedule, load.schedules) ? (
           <p className="text-[12.5px] text-fg-3">Waiting for the refresh to be switched on.</p>
         ) : null}
         {visibleScheduleDescription(showSchedule, schedule) ? (

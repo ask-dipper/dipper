@@ -413,41 +413,29 @@ class SessionState implements ChatSession {
   }
 
   private loadCapabilities(): void {
-    void settle(this.api.speeds()).then((read) => {
-      if (!this.disposed && read.state === "loaded") {
-        this.newSpeeds = read.value;
-        this.emit();
+    void settle(this.api.status()).then((read) => {
+      if (this.disposed || read.state !== "loaded") {
+        return;
       }
+      const { speeds = [], approvals, thinking, models = [] } = read.value;
+      this.newSpeeds = speeds;
+      this.approvalDefaults = approvals;
+      this.thinkingDefaults = thinking;
+      this.offerModels(piChoices(models));
+      this.emit();
     });
-    if (this.api.models) {
-      void settle(this.api.models()).then((read) => {
-        if (this.disposed || read.state !== "loaded" || !read.value) {
-          return;
-        }
-        const choices = piChoices(read.value);
-        if (choices.length === 0) {
-          return;
-        }
-        this.models = choices;
-        const saved = readKept("dipper.pi-model");
-        const choice = this.models.find((item) => item.id === saved) ?? this.models[0];
-        this.preferred = choice?.id;
-        this.thinkingDefaults = choice?.thinking;
-        this.emit();
-      });
+  }
+
+  /** Models to choose from bring their own thinking levels, in place of the status's. */
+  private offerModels(choices: NonNullable<ChatStatus["models"]>): void {
+    const saved = readKept("dipper.pi-model");
+    const choice = choices.find((item) => item.id === saved) ?? choices[0];
+    if (choice === undefined) {
+      return;
     }
-    void settle(this.api.approvals()).then((read) => {
-      if (!this.disposed && read.state === "loaded") {
-        this.approvalDefaults = read.value;
-        this.emit();
-      }
-    });
-    void settle(this.api.thinking()).then((read) => {
-      if (!this.disposed && !this.models && read.state === "loaded") {
-        this.thinkingDefaults = read.value;
-        this.emit();
-      }
-    });
+    this.models = choices;
+    this.preferred = choice.id;
+    this.thinkingDefaults = choice.thinking;
   }
 
   private syncWatch(): void {

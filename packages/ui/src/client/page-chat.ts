@@ -31,6 +31,14 @@ export interface Mentionable {
   readonly title: string;
 }
 
+/** What someone asks about: a component of the open app, or data drawn in one. */
+export type ChatSelection =
+  | { readonly component: Mentionable }
+  /** A bar, line point or metro. */
+  | { readonly bar: BarSelection }
+  /** A driver tree's node. */
+  | { readonly node: DriverNodeSelection };
+
 export interface ListFailure {
   readonly message: string;
   readonly retry: () => void;
@@ -45,12 +53,8 @@ export interface PageChat {
   readonly ask: (message: Message) => void;
   /** Opens the panel on this conversation. */
   readonly open: (id: string) => void;
-  /** Opens the panel with the component of the open app in the ask box, to ask about it. */
-  readonly askAbout?: (component: Mentionable) => void;
-  /** Opens the composer with a bar, line point or metro as a removable attachment. Does not send. */
-  readonly askAboutBar?: (selection: BarSelection) => void;
-  /** Opens the composer with the driver-tree node as a removable attachment. Does not send. */
-  readonly askAboutNode?: (selection: DriverNodeSelection) => void;
+  /** Opens the panel with the selection in the ask box, to ask about it. Does not send. */
+  readonly askAbout?: (selection: ChatSelection) => void;
 }
 
 const PageChatContext = createContext<PageChat | undefined>(undefined);

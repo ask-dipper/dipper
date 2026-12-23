@@ -10,7 +10,7 @@ import { cn } from "../../vendor/shadcn/utils.ts";
 import { Link } from "../navigation/router.tsx";
 import { MoreMenu } from "../components/more-menu.tsx";
 import { DraftMark } from "../components/draft-mark.tsx";
-import { STATUS_CHIP } from "../components/status-chip.tsx";
+import { KindChip } from "../components/status-chip.tsx";
 import { Block, Shape } from "../states/skeleton.tsx";
 import { Tile } from "../components/look.tsx";
 import { isPinned, keyOf, summaryOf, type Item } from "./rows.ts";
@@ -43,10 +43,7 @@ function HubMark({ hub }: { hub: HubSummary }): ReactNode {
   const count = hub.apps.length;
   return (
     <>
-      <span className={cn(STATUS_CHIP, "gap-1 border text-fg-2")}>
-        <LayersIcon aria-hidden="true" className="size-3" />
-        Hub
-      </span>
+      <KindChip icon={LayersIcon}>Hub</KindChip>
       <span className="shrink-0 text-[12.5px] font-normal text-fg-3 tabular-nums">
         {counted(count, "app")}
       </span>
@@ -107,16 +104,6 @@ function menuOf(item: Item, context: RowContext): ReactNode {
   return item.kind === "app" ? context.menu?.(item.app) : context.hubMenu?.(item.hub);
 }
 
-/** What sets a custom app's row apart from a dashboard's. */
-function CustomAppMark(): ReactNode {
-  return (
-    <span className={cn(STATUS_CHIP, "gap-1 border text-fg-2")}>
-      <AppWindowIcon aria-hidden="true" className="size-3" />
-      Custom app
-    </span>
-  );
-}
-
 /** The name, then the marks beside it: a hub's Hub mark, Custom app mark, the pin, and Draft. */
 function Name({ item, context }: RowProps): ReactNode {
   const { title } = summaryOf(item);
@@ -126,7 +113,9 @@ function Name({ item, context }: RowProps): ReactNode {
         {title}
       </span>
       {item.kind === "hub" ? <HubMark hub={item.hub} /> : null}
-      {item.kind === "app" && item.app.customRuntime !== undefined ? <CustomAppMark /> : null}
+      {item.kind === "app" && item.app.customRuntime !== undefined ? (
+        <KindChip icon={AppWindowIcon}>Custom app</KindChip>
+      ) : null}
       {isPinned(item, context) ? (
         <PinIcon role="img" aria-label="Pinned" className="size-3.5 shrink-0 text-fg-3" />
       ) : null}

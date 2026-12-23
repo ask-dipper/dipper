@@ -91,12 +91,6 @@ export interface SeriesDrawing {
 /** A comparison series' color: the series' own color, faded. */
 export const faded = (color: string): string => `color-mix(in oklab, ${color} 40%, transparent)`;
 
-/** Bklit's chart, drawn in over `reveal` milliseconds (draw-in.tsx), at the height its box gives. */
-const motionOf = (reveal: number, staggered = false) => ({
-  aspectRatio: "",
-  ...revealMotion(reveal, staggered),
-});
-
 type Marks = SeriesDrawing["marks"];
 
 const bars: Marks = ({ key, color, comparisonKey, fills }, _index, _all, drawIn) => {
@@ -192,7 +186,7 @@ function bands({ key, color }: ChartSeries): ReactNode[] {
 const linesIn =
   (Chart: typeof LineChart | typeof AreaChart): SeriesDrawing["chart"] =>
   ({ reveal, ...plot }, children) => (
-    <Chart {...plot} {...motionOf(reveal)} xLabelKey="label" style={{ height: "100%" }}>
+    <Chart {...plot} {...revealMotion(reveal)} xLabelKey="label" style={{ height: "100%" }}>
       {children}
     </Chart>
   );
@@ -207,7 +201,7 @@ const barsIn =
       data={data}
       margin={margin}
       domainLines={domainLines}
-      {...motionOf(reveal, true)}
+      {...revealMotion(reveal, true)}
       xDataKey="label"
       className="h-full"
       stacked={stacked}

@@ -12,6 +12,7 @@ import {
   HoverCardTrigger,
 } from "../../../../vendor/shadcn/hover-card.tsx";
 import { datesLabel } from "../../../data/periods.ts";
+import { numbersOf } from "../../dataset.ts";
 import { useMetrics } from "../../metric-card.tsx";
 import { Sparkline } from "../../sparkline.tsx";
 import {
@@ -31,16 +32,6 @@ export interface NodeHoverCardProps {
   readonly trigger: ReactNode;
   readonly sparkline?: DriverDatasetState | undefined;
   readonly onRequestSparkline: (dataset: string) => void;
-}
-
-function numericSeries(
-  rows: readonly Readonly<Record<string, unknown>>[],
-  field: string,
-): (number | null)[] {
-  return rows.map((row) => {
-    const val = row[field];
-    return typeof val === "number" && Number.isFinite(val) ? val : null;
-  });
 }
 
 const wantsTrend = (node: ResolvedDriverNode): boolean =>
@@ -64,11 +55,11 @@ function SparklineSection({
     return <p className="text-xs text-fg-3">{sparkline.message}</p>;
   }
   const { current, comparison } = sparkline.result;
-  const now = numericSeries(current.rows, field);
+  const now = numbersOf(current.rows, field);
   if (now.length < 2) {
     return <p className="text-xs text-fg-3">Not enough buckets for a trend line.</p>;
   }
-  const previous = numericSeries(comparison?.rows ?? [], field);
+  const previous = numbersOf(comparison?.rows ?? [], field);
   return (
     <div className="pt-0.5">
       <div data-slot="sparkline" className="h-11 w-full">

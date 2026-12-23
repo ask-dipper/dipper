@@ -1,9 +1,8 @@
 // How the Loads table orders and groups the loads (concept/interface.md#data-health-page): jobs that
 // load no source first, such as the dbt build, then the sources' loads by name, with a connector's
 // loads in one group where it has two or more. A group's summary row says how its loads stand.
-import { isScheduled, type LoadList } from "@dipper/core/browser";
+import { isAudit, isScheduled, type OneLoad } from "@dipper/core/browser";
 
-type OneLoad = LoadList["loads"][number];
 type Run = NonNullable<OneLoad["lastRun"]>;
 type Connector = NonNullable<OneLoad["connector"]>;
 
@@ -100,7 +99,7 @@ const endOf = (run: Run): string => run.endedAt ?? run.startedAt ?? "";
 function auditNote(group: LoadGroup): string | undefined {
   for (const load of group.loads) {
     for (const schedule of load.schedules) {
-      if (schedule.role !== "daily_audit" && schedule.role !== "weekly_audit") {
+      if (!isAudit(schedule)) {
         continue;
       }
       const state = !schedule.on

@@ -5,21 +5,13 @@
 // Review, Done, and Publish in the heading (concept/edit-lifecycle.md#app-drafts). Edit and Done
 // sit at the end of the heading's row, not with the filters.
 import type { App, DraftView, LiveApp } from "@dipper/core/browser";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentProps,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Api, AppApi } from "../../api.ts";
 import { draftReads } from "../../drafts/draft-reads.ts";
 import { Notice } from "../../components/notice.tsx";
 import { useWrites } from "../../data/change-signal.ts";
 import { pinIds, usePins, type PinsApi } from "../../data/pins.ts";
-import { DraftHeading } from "../../drafts/heading.tsx";
+import { PageHeading } from "../../drafts/heading.tsx";
 import type { Opened } from "../../drafts/open.ts";
 import {
   useDraft,
@@ -396,40 +388,6 @@ function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedPr
         />
       )}
     </>
-  );
-}
-
-type PageHeadingProps = Omit<ComponentProps<typeof DraftHeading>, "view"> & {
-  readonly view: DraftView | undefined;
-};
-
-/** The draft's heading, or the plain heading row while the app has no draft. */
-function PageHeading({ view, ...props }: PageHeadingProps): ReactNode {
-  return view === undefined ? (
-    <HeadingRow heading={props.heading} status={props.status} end={props.toggle} />
-  ) : (
-    <DraftHeading view={view} {...props} />
-  );
-}
-
-interface HeadingRowProps {
-  readonly heading: ReactNode;
-  readonly status: ReactNode;
-  readonly end: ReactNode;
-}
-
-/** The heading of an app with no draft: its name and a sketch's label, and Edit at the end. */
-function HeadingRow({ heading, status, end }: HeadingRowProps): ReactNode {
-  return (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <div className="flex min-w-0 items-center gap-3">
-        {heading}
-        {status}
-      </div>
-      <div data-export-hidden className="flex items-center empty:hidden">
-        {end}
-      </div>
-    </div>
   );
 }
 
