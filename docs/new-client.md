@@ -29,10 +29,12 @@ The [Snowflake drill](snowflake-check.md) shows the modeled query, group restric
 developer SQL on a separate synthetic development database, with expected results and cleanup.
 
 For MotherDuck, use `--warehouse motherduck --database <database>`, naming the MotherDuck
-database Pipelines loads. Pin a Pipelines toolkit release that has the `motherduck` warehouse in
-`toolkit.env`. In the `.env.example` copy, set `CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN` to a
+database Pipelines loads. The pinned toolkit's contract must list the `motherduck` warehouse, as
+every version from 7.4.0 on does: `pnpm client:restart` refuses one that doesn't. In
+`pipelines.env`, set `MOTHERDUCK_DATABASE`, and `MOTHERDUCK_TOKEN_HOST_PATH` to a private file
+holding the token Pipelines writes with. In the `.env.example` copy, set `CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN` to a
 [read scaling token](https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/read-scaling/),
-which can't write, never to the token Pipelines writes with. Cube attaches every database the
+which can't write, never to Pipelines' own. Cube attaches every database the
 token's account can read, so each cube names its table in full, such as
 `<database>.marts.fct_orders`. A read scaling replica can lag the writer by a few minutes. No
 client has run on MotherDuck yet, so check a known row after the first load.
@@ -40,17 +42,31 @@ client has run on MotherDuck yet, so check a known row after the first load.
 ### Pin a toolkit version
 
 `toolkit.env` pins the Pipelines toolkit version the client runs, and `./check` needs that
-version's images on this machine. A new repo pins Pipelines' current `VERSION`, which may be
-older than Pipelines' main branch.
+version's images on this machine. A new repo pins [`pipelines/VERSION`](../pipelines/VERSION), the
+latest toolkit release, which may be older than the code in `pipelines/`.
 
-Pin a released version, `MAJOR.MINOR.PATCH`, from Pipelines'
-[GitHub releases](https://github.com/ask-dipper/pipelines/releases). Follow Pipelines'
-[release image build and checks](https://github.com/ask-dipper/pipelines/tree/main/deploy/compose#build-and-check-release-images).
+Pin a released version, `MAJOR.MINOR.PATCH`. Its
+[GitHub release](https://github.com/ask-dipper/dipper/releases?q=pipelines-v) and its tag are named
+`pipelines-v<version>`. From this repo, fetch that one tag and build its images in `pipelines/`:
+
+```sh
+tag=pipelines-v8.1.0  # The client's target version.
+git fetch --no-tags origin "refs/tags/$tag:refs/tags/$tag"
+(cd pipelines && umask 022 && ./scripts/platform local release "$tag")
+```
+
+Then follow Pipelines' [release image checks](../pipelines/deploy/compose/README.md#build-and-check-release-images).
+
 Pipelines makes a stable release each night when its changelog has entries and every check passes.
-To run newer code before that, pin `TOOLKIT_VERSION=nightly`: each push to Pipelines' `main` that
-passes its checks moves the
-`nightly` tag. Build its images with `git fetch --tags --force origin` and
-`(umask 022; ./scripts/platform local release nightly)`, and again to move to a newer nightly;
+To run newer code before that, pin `TOOLKIT_VERSION=nightly`: each push that changes `pipelines/`
+and passes its checks moves the `pipelines-nightly` tag. Build its images, and again to move to a
+newer nightly:
+
+```sh
+git fetch --no-tags origin +refs/tags/pipelines-nightly:refs/tags/pipelines-nightly
+(cd pipelines && umask 022 && ./scripts/platform local release nightly)
+```
+
 `pnpm client:restart` refuses nightly images that don't match the tag. Nightly passes only the
 checks its changes need, so prefer a release for a client and try nightly on Acme first. Don't
 hand-build a test version for a client, because no changelog describes it.
@@ -58,11 +74,24 @@ hand-build a test version for a client, because no changelog describes it.
 Set `TOOLKIT_VERSION` in `toolkit.env`, run `./check` in the client's repo, and commit the pin
 there. `./check` passes when it ends with "Client checks passed against toolkit <version>".
 
-Read Pipelines' `CHANGELOG.md` between the old and new versions for upgrade steps. For example,
+Read [`pipelines/CHANGELOG.md`](../pipelines/CHANGELOG.md) between the old and new versions for upgrade steps. For example,
 1.0.0 needs the `read_locations` scope on a client's Shopify app. A developer can ask Dipper
 instead: "what toolkit version are we on, and what's new?" (`toolkit.get`). `pnpm client:restart`
-points Dipper at the Pipelines checkout's `CHANGELOG.md` (`DIPPER_PIPELINES_CHANGELOG`). Dipper
-only reports the versions: moving the pin and restarting stay the steps above.
+points Dipper at that file in this checkout (`DIPPER_PIPELINES_CHANGELOG`), so update the checkout
+to hear of newer versions. Dipper only reports the versions: moving the pin and restarting stay the
+steps above.
+
+### Upgrade a toolkit from before the move
+
+Pipelines had its own repo, now archived, up to the versions in
+[`release-commits.txt`](../pipelines/deploy/release-commits.txt). A client that pins one of those
+keeps running it with the images it has. Update the Dipper checkout you run `pnpm client:restart`
+from, and keep those images. Nothing reads the old Pipelines checkout beside it, or
+`DIPPER_PIPELINES_DIR`, any more: remove both.
+
+To move to a newer toolkit, build its images from this repo and change the pin
+([Pin a toolkit version](#pin-a-toolkit-version)), then restart. A client that pins `nightly` can't
+restart on images from the old repo. Build them again from `pipelines-nightly`, or pin a release.
 
 ### Pin a Dipper version
 
@@ -96,9 +125,9 @@ it ([release-policy.md](release-policy.md#pin-a-client-to-its-machine)).
 
 ### Start the client's Pipelines
 
-Keep the client's Pipelines settings outside both repos, in
-`~/.dipper/clients/<client>/pipelines/`: a `pipelines.env` made from Pipelines'
-`deploy/compose/.env.development.example`, the source settings folder, and the catalog and reader
+Keep the client's Pipelines settings outside this repo and the client's, in
+`~/.dipper/clients/<client>/pipelines/`: a `pipelines.env` made from
+`pipelines/deploy/compose/.env.development.example`, the source settings folder, and the catalog and reader
 password files. In `pipelines.env`, set `CLIENT_REPO_HOST_DIR` to the absolute path of the
 client's Git repository. Draft checks, ref-pinned builds, and client pipes need its commits at
 `/opt/client/repo`; Compose resolves relative paths from `deploy/compose/`.
@@ -137,11 +166,13 @@ Copy `.env.example` to `.env` in the client's repo and fill in every value:
 
 - For DuckLake, `DIPPER_LAKE_VOLUME`, `DIPPER_LAKE_NETWORK`, and `PGHOST` name the client's Pipelines stack:
   `analytics-<client>_lake`, `analytics-<client>_network`, and `analytics-<client>-postgres-1`.
-  The defaults in `.env.example` name a different stack.
+  `pnpm client:new` fills them in.
 - `DIPPER_DAGSTER_URL` uses the `DAGSTER_PORT` from `pipelines.env`, such as
   `http://127.0.0.1:3001`.
-- `DIPPER_PIPELINES_CONTRACT` points at the `contract.json` of the pinned toolkit version, such
-  as the one in the Pipelines checkout you built it from.
+- `DIPPER_PIPELINES_CONTRACT` is the full path of `toolkit/current/contract.json` in the client's
+  data folder, `~/.dipper/clients/<client>` unless `DIPPER_DATA_DIR` moves it. Each
+  `pnpm client:restart` points `current` at the pinned toolkit, so `pnpm dipper` and the web app
+  read the same contract. The file is there after the first restart.
 - `DIPPER_SOURCE_SETTINGS_DIR` is the same source settings folder Pipelines mounts.
 - For DuckLake, `PGPASSWORD` is the reader password, from the reader password file.
 
@@ -220,13 +251,13 @@ ingestion host. Check access as the running web process. It must be able to read
 `source-settings.pub` and write settings, but unable to read the private key or control
 ingestion's containers.
 
-Before the first save, follow [Pipelines' preparation and upgrade guide](https://github.com/ask-dipper/pipelines/blob/main/docs/encrypted-source-settings.md)
+Before the first save, follow [Pipelines' preparation and upgrade guide](../pipelines/docs/encrypted-source-settings.md)
 on the pinned release. Stop writes and drain runs. Prepare a **new** settings directory even
 for a fresh workspace. The offline ingestion tool encrypts and verifies any existing JSON files
 and publishes only `source-settings.pub` alongside them. Preserve Dipper's private notes separately.
 
 For custom pipes with credentials, verify the approved hosts with the key owner. Include
-the [pipe host approvals](https://github.com/ask-dipper/pipelines/blob/main/docs/encrypted-source-settings.md#confirm-custom-pipe-hosts)
+the [pipe host approvals](../pipelines/docs/encrypted-source-settings.md#confirm-custom-pipe-hosts)
 when preparing existing settings, including an earlier encrypted directory whose keys predate
 host checks. A rotation preserves approvals. Confirm each published pipe passes its check
 before resuming its schedule. A draft with different hosts needs its own name and key while

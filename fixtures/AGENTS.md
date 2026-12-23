@@ -16,7 +16,7 @@ repo.
 - `model/cubes/`: the Cube model, which `cube.js` loads.
 - `transform/`: the dbt project that builds Acme's marts from its staging tables.
 - `generator/`: makes Acme's synthetic data in the shapes of Pipelines' staging tables
-  (`staging-contract.json`), so nothing here needs a Pipelines checkout or a source key.
+  (`staging-contract.json`), so nothing here needs Pipelines or a source key.
 
 ## Changing it
 

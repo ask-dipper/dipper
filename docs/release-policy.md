@@ -1,5 +1,22 @@
 # Release Dipper
 
+This repo releases two products, each with its own version, changelog and pin. Neither release
+waits for the other's checks.
+
+| | Dipper | Pipelines |
+| --- | --- | --- |
+| Files | Everything outside `pipelines/` | `pipelines/` |
+| Version and changelog | [`VERSION`](../VERSION), [`CHANGELOG.md`](../CHANGELOG.md) | [`pipelines/VERSION`](../pipelines/VERSION), [`pipelines/CHANGELOG.md`](../pipelines/CHANGELOG.md) |
+| Stable tag | `v<version>` | `pipelines-v<version>` |
+| Nightly tag | `nightly` | `pipelines-nightly` |
+| Workflow | `check.yml` | `pipelines.yml` |
+| A client's pin | `DIPPER_VERSION` in `dipper.env` | `TOOLKIT_VERSION` in `toolkit.env` |
+
+A change goes in the changelog of the product it changes. GitHub's "Latest" badge is always
+Dipper's. The rest of this page is about Dipper; Pipelines' rules are in its
+[engineering standards](../pipelines/engineering-standards.md#containers-and-releases), and
+[new-client.md](new-client.md#pin-a-toolkit-version) says how to pin and build a toolkit.
+
 Dipper ships two ways. **Stable** is a numbered release that passed the full release checks.
 **Nightly** is the latest push to `main` that passed the checks for its changes. New clients
 start on stable. Neither channel updates a running client: a host chooses when to restart it.
