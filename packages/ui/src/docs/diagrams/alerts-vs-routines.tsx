@@ -1,43 +1,34 @@
 // Conceptual comparison for alerts.md and routines.md: exception emails vs. scheduled chat briefings.
 import type { ReactNode } from "react";
+import { Badge, Card, DiagramCanvas, Lines, type Tone } from "./primitives.tsx";
 
 interface CompareSpec {
   readonly x: number;
   readonly badge: string;
   readonly badgeWidth: number;
-  readonly badgeFill: string;
-  readonly badgeClass: string;
+  readonly tone: Tone;
   readonly title: string;
   readonly summary: string;
-  readonly bullets: readonly [string, string, string];
+  readonly bullets: readonly string[];
   readonly preview: ReactNode;
 }
 
-function CompareFrame(spec: CompareSpec) {
-  const innerX = spec.x + 14;
+function CompareFrame({
+  x,
+  badge,
+  badgeWidth,
+  tone,
+  title,
+  summary,
+  bullets,
+  preview,
+}: CompareSpec) {
+  const innerX = x + 14;
   return (
-    <g>
-      <rect
-        x={spec.x}
-        y="16"
-        width="298"
-        height="226"
-        rx="14"
-        fill="var(--theme-card)"
-        stroke="var(--theme-border)"
-        strokeWidth="1.25"
-      />
-      <rect x={innerX} y="30" width={spec.badgeWidth} height="20" rx="6" fill={spec.badgeFill} />
-      <text
-        x={innerX + spec.badgeWidth / 2}
-        y="44"
-        textAnchor="middle"
-        className={`svg-badge ${spec.badgeClass}`}
-      >
-        {spec.badge}
-      </text>
-      <text x={innerX + 10 + spec.badgeWidth} y="44" className="svg-title-sm">
-        {spec.title}
+    <Card x={x} y={16} w={298} h={226}>
+      <Badge x={innerX} y={30} text={badge} width={badgeWidth} tone={tone} />
+      <text x={innerX + 10 + badgeWidth} y="44" className="svg-title-sm">
+        {title}
       </text>
       <g transform={`translate(${String(innerX)}, 60)`}>
         <rect
@@ -47,17 +38,13 @@ function CompareFrame(spec: CompareSpec) {
           fill="var(--theme-page)"
           stroke="var(--theme-border-faint)"
         />
-        {spec.preview}
+        {preview}
       </g>
       <text x={innerX} y="162" className="svg-question">
-        {spec.summary}
+        {summary}
       </text>
-      {spec.bullets.map((line, i) => (
-        <text key={line} x={innerX} y={184 + i * 20} className="svg-sub">
-          {`• ${line}`}
-        </text>
-      ))}
-    </g>
+      <Lines x={innerX} y={184} step={20} lines={bullets.map((line) => `• ${line}`)} />
+    </Card>
   );
 }
 
@@ -122,19 +109,12 @@ function RoutinePreview() {
 
 export function AlertsVsRoutinesDiagram({ label }: { label: string }): ReactNode {
   return (
-    <svg
-      viewBox="0 0 640 258"
-      role="img"
-      aria-label={label}
-      className="diagram-svg"
-      xmlns="http://www.w3.org/2000/svg"
-    >
+    <DiagramCanvas height={258} label={label}>
       <CompareFrame
         x={14}
         badge="ALERT"
         badgeWidth={54}
-        badgeFill="var(--theme-warning-bg)"
-        badgeClass="svg-badge-warn"
+        tone="warn"
         title="Email on an exception"
         summary="Watches one number against a threshold."
         bullets={[
@@ -148,8 +128,7 @@ export function AlertsVsRoutinesDiagram({ label }: { label: string }): ReactNode
         x={328}
         badge="ROUTINE"
         badgeWidth={66}
-        badgeFill="var(--theme-info-bg)"
-        badgeClass="svg-badge-info"
+        tone="info"
         title="Scheduled chat briefing"
         summary="Runs a prompt or saved skill on a schedule."
         bullets={[
@@ -159,6 +138,6 @@ export function AlertsVsRoutinesDiagram({ label }: { label: string }): ReactNode
         ]}
         preview={<RoutinePreview />}
       />
-    </svg>
+    </DiagramCanvas>
   );
 }

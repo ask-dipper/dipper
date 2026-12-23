@@ -28,7 +28,7 @@ export {
 } from "./apps/answer.ts";
 export { boundOf, formatsOf } from "@dipper/contracts";
 export { previewStructure } from "./apps/workbook/line-preview.ts";
-export { CustomBundleResult, CustomCheckResult, CustomPackageView } from "./apps/custom/schema.ts";
+export { CustomBundleResult, CustomPackageView } from "./apps/custom/schema.ts";
 export {
   MAX_INTERACTION_FIELD,
   MAX_INTERACTION_READS,
@@ -315,7 +315,6 @@ export { RecentApp } from "./usage/events.ts";
 export { UsageStatus } from "./usage/status.ts";
 export { PipelinesVersion, StackInfo, ToolkitRelease } from "./toolkit/schema.ts";
 export { Rated, Rating } from "./feedback/feedback.ts";
-export { Freshness } from "./sources/freshness.ts";
 export {
   baseWindow,
   hasCustomTiming,
