@@ -89,7 +89,7 @@ export {
   unreadVersion,
 } from "./commands/approvals.ts";
 export { CommandError } from "./errors.ts";
-export { sandboxFrameCsp } from "./apps/custom/bundle.ts";
+export { sandboxFrameHeaders } from "./apps/custom/bundle.ts";
 export { CustomBundleResult } from "./apps/custom/schema.ts";
 export type {
   CustomBundleInput,
@@ -142,6 +142,15 @@ export { validateRepo } from "./validate-repo.ts";
 export type { WebReader } from "./web/reader.ts";
 export { feedbackFooter } from "./commands/feedback.ts";
 export type { IssueFiler } from "./feedback/issue-filer.ts";
+export { hasContactMask } from "./privacy/mask.ts";
+export { mcpIconOf } from "./commands/mcp-servers.ts";
+export { mcpUseOf } from "./commands/mcp-tools.ts";
+export { KNOWN_MCP_SERVERS, withClientOf } from "./mcp/known.ts";
+export { readMcpServers, whereOf, type McpServer } from "./mcp/file.ts";
+export { clientDocument, MCP_CLIENT_PATH } from "./mcp/oauth.ts";
+export { openMcpServers } from "./mcp/open.ts";
+export type { McpServers } from "./mcp/service.ts";
+export type { McpUse } from "./mcp/schema.ts";
 export { proxyWebReader } from "./web/proxy-reader.ts";
 export type { Sandbox } from "./sandbox/sandbox.ts";
 export { cadenceInWords } from "./loads/cadence.ts";

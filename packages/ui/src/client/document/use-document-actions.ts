@@ -10,6 +10,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
+import { Value } from "typebox/value";
 import type { SendBatch, SendOp } from "../data/app-edit.ts";
 import type { Message } from "../page-chat.ts";
 import type { AskTarget } from "./ask-bar.tsx";
@@ -338,6 +339,7 @@ interface DirtyText {
 
 export interface DocumentActions {
   readonly blocks: readonly DocumentBlock[];
+  /** Counts undos and redos, each of which draws every field again. */
   readonly epoch: number;
   readonly menu: BlockMenuState | undefined;
   readonly drag: BlockDragState;
@@ -543,26 +545,24 @@ function makeMutators(ctx: ActionContext) {
   };
 }
 
+const keepOnScreen = (): void => undefined;
+
+/** Whether the op saves words, or adds a block the person may already be typing in. */
+function savesWords(op: AppOp): boolean {
+  return (
+    op.op === "document.block.add" ||
+    (op.op === "document.block.update" && op.set["type"] === undefined)
+  );
+}
+
 function useSenders(
   edit: SendOp | undefined,
   editBatch: SendBatch | undefined,
   setInFlight: Dispatch<SetStateAction<number>>,
   onRefused: () => void,
 ): { readonly send: (op: AppOp) => void; readonly sendBatch: (ops: readonly AppOp[]) => void } {
-  const send = useCallback(
-    (op: AppOp): void => {
-      if (edit === undefined) {
-        return;
-      }
-      setInFlight((count) => count + 1);
-      void edit(op).finally(() => {
-        setInFlight((count) => Math.max(0, count - 1));
-      });
-    },
-    [edit, setInFlight],
-  );
-  const sendBatch = useCallback(
-    (ops: readonly AppOp[]): void => {
+  const post = useCallback(
+    (ops: readonly AppOp[], refuse: () => void): void => {
       if (ops.length === 0 || (editBatch === undefined && edit === undefined)) {
         return;
       }
@@ -570,13 +570,13 @@ function useSenders(
       const run = editBatch?.(ops) ?? (single && edit?.(single));
       if (!run) {
         // Never split one gesture across separate saves for single-op clients.
-        onRefused();
+        refuse();
         return;
       }
       setInFlight((count) => count + 1);
       const finish = (refused: boolean) => {
         if (refused) {
-          onRefused();
+          refuse();
         }
         setInFlight((count) => Math.max(0, count - 1));
       };
@@ -589,7 +589,21 @@ function useSenders(
         },
       );
     },
-    [edit, editBatch, setInFlight, onRefused],
+    [edit, editBatch, setInFlight],
+  );
+  const sendBatch = useCallback(
+    (ops: readonly AppOp[]): void => {
+      post(ops, onRefused);
+    },
+    [post, onRefused],
+  );
+  // Words whose save failed stay on screen, as nothing else holds them, and the next save sends
+  // them again. Any other refused edit goes back to what is saved.
+  const send = useCallback(
+    (op: AppOp): void => {
+      post([op], savesWords(op) ? keepOnScreen : onRefused);
+    },
+    [post, onRefused],
   );
   return { send, sendBatch };
 }
@@ -626,7 +640,7 @@ function applyImport(
 
 function pushHistorySnapshot(stacks: HistoryStacks, snapshot: readonly DocumentBlock[]): void {
   const last = stacks.past.at(-1);
-  if (last !== undefined && JSON.stringify(last) === JSON.stringify(snapshot)) {
+  if (last !== undefined && Value.Equal(last, snapshot)) {
     return;
   }
   stacks.past.push(snapshot);
@@ -775,7 +789,8 @@ function useSyncedBlocks(serverBlocks: readonly DocumentBlock[], inFlight: numbe
   const [serverEpoch, setServerEpoch] = useState(0);
   if (inFlight === 0 && seenServer !== serverBlocks) {
     setSeenServer(serverBlocks);
-    if (JSON.stringify(blocks) !== JSON.stringify(serverBlocks)) {
+    // The server writes a block's fields in its own order, which is no change.
+    if (!Value.Equal(blocks, serverBlocks)) {
       setServerEpoch((count) => count + 1);
     }
     setBlocks(serverBlocks);
@@ -904,7 +919,7 @@ export function useDocumentActions(options: DocumentActionsOptions): DocumentAct
     sendBatch,
   };
   return assembleActions(ctx, {
-    epoch: history.epoch + serverEpoch,
+    epoch: history.epoch,
     menu,
     askState,
     undoNotice: visibleUndoNotice,

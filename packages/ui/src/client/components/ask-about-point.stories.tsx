@@ -88,8 +88,6 @@ const noop = () => undefined;
 function useSampleChat(): ChatController {
   const [history, update] = useState<HistoryItem[]>([]);
   return {
-    listed: true,
-    listFailure: undefined,
     current: undefined,
     conversations: [],
     view: { ...EMPTY_VIEW, history },

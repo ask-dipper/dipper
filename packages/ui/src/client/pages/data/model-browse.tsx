@@ -88,7 +88,6 @@ const picksOf =
     }));
 
 const NO_DRAFTS: readonly ListedDraft[] = [];
-const NO_LINEAGE_API: LineagePanelApi = {};
 
 interface ModelBrowseProps {
   /** The model on screen. */
@@ -101,8 +100,8 @@ interface ModelBrowseProps {
   /** Reads the model's first rows from the warehouse. Run only when the person asks for rows. */
   readonly readRows: () => Promise<ModelRows>;
   readonly readSql: () => Promise<ModelSql>;
-  /** API for lazy lineage fetching when switched to the lineage view. */
-  readonly api?: LineagePanelApi | undefined;
+  /** What the lineage view reads besides the graph. */
+  readonly api: LineagePanelApi;
   /** The model's draft, when it has one: its columns and changes stand in for the published ones. */
   readonly draft?: DraftParts | undefined;
   /** Every dbt draft, so the picker marks each model that has one. None unless given. */
@@ -133,12 +132,7 @@ function ViewBody(
 ): ReactNode {
   const { view, draft, reads } = props;
   if (view === "lineage") {
-    return (
-      <LineagePanel
-        target={{ kind: "model", name: props.model.name }}
-        api={props.api ?? NO_LINEAGE_API}
-      />
-    );
+    return <LineagePanel target={{ kind: "model", name: props.model.name }} api={props.api} />;
   }
   if (view === "sql") {
     return <SqlSource source={reads.sql} fromPipelines={props.model.source !== undefined} />;
