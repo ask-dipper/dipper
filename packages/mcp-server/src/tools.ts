@@ -3,11 +3,12 @@
 import {
   commandsOn,
   draft2020,
+  draftPicture,
   failure,
   runCommand,
-  Screenshot,
   shortInput,
   type Context,
+  type Envelope,
   type McpProfile,
 } from "@dipper/core";
 import {
@@ -310,35 +311,6 @@ export function jsonSchema(
   };
 }
 
-const CustomWrite = Type.Object({ id: Type.String() });
-
-/** Attach a draft screenshot after custom app writes without ever failing the write itself. */
-async function withMcpDraftPicture(
-  id: string,
-  context: Context,
-  called: CallToolResult,
-): Promise<CallToolResult> {
-  if (context.webUrl === undefined) {
-    return appendPicture(
-      called,
-      "Draft screenshot unavailable: Dipper's web server (DIPPER_WEB_URL) isn't configured on this connection.",
-    );
-  }
-  const shot = await runCommand("view.screenshot", { app: id, draft: true }, context).catch(
-    (error: unknown) => {
-      if (context.signal?.aborted === true) {
-        throw error;
-      }
-      return failure("upstream", "The browser couldn't capture the draft.");
-    },
-  );
-  if (shot.ok && Value.Check(Screenshot, shot.result)) {
-    return appendPicture(called, shot.result);
-  }
-  const reason = shot.ok ? "Invalid image result." : shot.error.message;
-  return appendPicture(called, `Draft screenshot unavailable: ${reason}`);
-}
-
 /**
  * Runs a command as the person. The command layer masks contact details for anyone without the
  * pii scope, since the result goes to a model, and refuses a change to a person whose sign-in only reads.
@@ -354,12 +326,14 @@ async function runAs(
   }
   const envelope = await runCommand(name, input, opened.context);
   const called = toolResult(envelope);
-  if (
-    (name === "app.custom.create" || name === "app.custom.edit") &&
-    envelope.ok &&
-    Value.Check(CustomWrite, envelope.result)
-  ) {
-    return withMcpDraftPicture(envelope.result.id, opened.context, called);
-  }
-  return called;
+  const { webUrl, signal } = opened.context;
+  const shoot = async (shot: object): Promise<Envelope> =>
+    webUrl === undefined
+      ? failure(
+          "not_set_up",
+          "Dipper's web server (DIPPER_WEB_URL) isn't configured on this connection.",
+        )
+      : runCommand("view.screenshot", shot, opened.context);
+  const picture = await draftPicture(name, envelope, shoot, signal);
+  return picture === undefined ? called : appendPicture(called, picture);
 }
