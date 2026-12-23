@@ -1,0 +1,224 @@
+// Dagster's GraphQL transport and the ports a stack builds over it. Dagster's API has no
+// sign-in, so its address is one only the stack's own network reaches.
+import Type, { type Static, type TSchema } from "typebox";
+import { Value } from "typebox/value";
+import { CommandError } from "../errors.ts";
+import { noReply, within, type Upstream } from "../upstream.ts";
+import type { LoadRunner } from "../loads/runner.ts";
+import { CHECK_JOB, CHECK_TAGS, RULES_JOB, type DbtChecks } from "../dbt/checks.ts";
+import {
+  AFTER_TRIM,
+  TRIM_APPLY,
+  TRIM_JOB,
+  trimApplyKey,
+  type Drops,
+  type HistoryTrims,
+} from "../loads/drop-runner.ts";
+import { DBT_BUILD_JOB } from "../loads/pipelines-jobs.ts";
+import { latestCheck, readCheck } from "./checks.ts";
+import { PIPE_CHECK_JOB, PIPE_CHECK_TAGS, type PipeChecks } from "../pipes/checks.ts";
+import { latestPipeCheck } from "./pipe-checks.ts";
+import type { Lookups } from "../sources/table-option.ts";
+import { lookedUp } from "./lookups.ts";
+import type { Ask, Question } from "./ask.ts";
+import { startJob } from "./job-operations.ts";
+import { taggedRuns } from "./job-runs.ts";
+import { lakeMovesThrough, type LakeMoves } from "./lake-moves.ts";
+import { loadsThrough, startableLoad, type ReadJobs } from "./load-jobs.ts";
+import { readsThrough } from "./overview.ts";
+import type { DagsterReads } from "./reads.ts";
+import { finishedTrimApplies, latestTaggedRun, runsThrough, trimRevisions } from "./runs.ts";
+import type { Runs } from "../loads/run-reader.ts";
+import { historiesThrough } from "./history.ts";
+import type { LoadHistories } from "../loads/history.ts";
+
+/** Dagster answers a listing or queues a run within seconds. */
+const TIMEOUT_MS = 15_000;
+
+function dagsterUpstream(url: string, timeoutMs: number): Upstream {
+  return {
+    name: "Dagster",
+    timedOut: `Dagster didn't answer within ${String(timeoutMs / 1000)} seconds.`,
+    unreachable: `Can't reach Dagster at ${url}.`,
+  };
+}
+
+/** Every GraphQL reply holds what was asked for under data. */
+const Envelope = Type.Object({ data: Type.Unknown() });
+
+/** Asks Dagster one question and reads the data it replies with as the schema says. */
+async function fetchGraphQL<T extends TSchema>(
+  url: string,
+  { query, variables, signal, timeoutMs = TIMEOUT_MS }: Question,
+  schema: T,
+): Promise<Static<T>> {
+  const response = await fetch(`${url}/graphql`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ query, variables }),
+    signal: within(timeoutMs, signal),
+  }).catch((error: unknown) => {
+    throw noReply(dagsterUpstream(url, timeoutMs), error, signal);
+  });
+  if (!response.ok) {
+    throw new CommandError("upstream", `Dagster failed (${String(response.status)}).`);
+  }
+  const reply: unknown = await response.json().catch((error: unknown) => {
+    throw new CommandError("upstream", "Dagster sent a reply that isn't JSON.", { cause: error });
+  });
+  const data = Value.Check(Envelope, reply) ? reply.data : undefined;
+  if (!Value.Check(schema, data)) {
+    throw new CommandError("upstream", "Dagster sent a reply Dipper can't read.");
+  }
+  return data;
+}
+
+function askAt(url: string): Ask {
+  return async (question, schema) => fetchGraphQL(url, question, schema);
+}
+
+/** The checks of dbt drafts that Pipelines' `name` job runs. */
+function checkJob(ask: Ask, name: string): Omit<DbtChecks, "rules"> {
+  return {
+    start: async ({ ref, name: build, tags }, signal) =>
+      startJob(
+        ask,
+        name,
+        { settings: { ref, name: build }, tags },
+        `Dagster has no ${name} job, so it can't check dbt drafts. Pipelines adds it.`,
+        signal,
+      ),
+    latest: async (model, signal) =>
+      latestCheck(await readCheck(ask, taggedRuns(name, CHECK_TAGS.model, model), signal)),
+  };
+}
+
+/** The checks of pipe drafts that Pipelines' source_check job runs. */
+function pipeChecks(ask: Ask): PipeChecks {
+  return {
+    start: async ({ ref, name, tags }, signal) =>
+      startJob(
+        ask,
+        PIPE_CHECK_JOB,
+        { settings: { ref, name }, tags },
+        `Dagster has no ${PIPE_CHECK_JOB} job, so it can't check pipes. Pipelines adds it where the client repo is mounted.`,
+        signal,
+      ),
+    latest: async (pipe, signal) =>
+      latestPipeCheck(
+        await readCheck(ask, taggedRuns(PIPE_CHECK_JOB, PIPE_CHECK_TAGS.pipe, pipe), signal),
+      ),
+  };
+}
+
+/** Pipelines' lookup jobs, such as the one that lists a spreadsheet's tabs. */
+function lookups(ask: Ask): Lookups {
+  return {
+    start: async (name, settings, tags, signal) =>
+      startJob(
+        ask,
+        name,
+        { settings, tags },
+        `Dagster has no ${name} job. Upgrade Pipelines to a version that has it.`,
+        signal,
+      ),
+    read: async (run, entry, signal) =>
+      lookedUp(await readCheck(ask, { runIds: [run] }, signal), entry),
+  };
+}
+
+/** Pipelines' jobs that delete what a name owns. */
+function drops(ask: Ask): Drops {
+  return {
+    start: async ({ job, setting }, value, tags, signal) =>
+      startJob(
+        ask,
+        job,
+        { settings: { [setting]: value }, tags },
+        `Dagster has no ${job} job. Pipelines adds it in the release whose contract.json lists it under drop_jobs.`,
+        signal,
+      ),
+  };
+}
+
+/** Pipelines' jobs on the Dagster at `url` that trim a source's history. */
+export function dagsterTrims(url: string): HistoryTrims {
+  const ask = askAt(url);
+  return {
+    finishedTrimApplies: (signal) => finishedTrimApplies(ask, signal),
+    trimRevisions: async (id, signal) => trimRevisions(ask, id, signal),
+    startTrim: async ({ job, settings, tags }, signal) =>
+      startJob(
+        ask,
+        job,
+        { settings, tags },
+        `Dagster has no ${job}. Update Pipelines to trim history.`,
+        signal,
+      ),
+    trimBuild: async (receipt, signal) =>
+      latestTaggedRun(ask, DBT_BUILD_JOB, { key: AFTER_TRIM, value: receipt }, signal),
+    latestTrim: async (source, cutoff, signal) =>
+      latestTaggedRun(
+        ask,
+        TRIM_JOB,
+        { key: TRIM_APPLY, value: trimApplyKey(source, cutoff) },
+        signal,
+      ),
+  };
+}
+
+/** Every run in flight on the Dagster at `url`, one run by id, and cancelling one. */
+export function dagsterRuns(url: string): Runs {
+  return runsThrough(askAt(url));
+}
+
+/** Every job, schedule, sensor, and asset the Dagster at `url` lists. */
+export function dagsterReads(url: string): DagsterReads {
+  return readsThrough(askAt(url));
+}
+
+/**
+ * What the load, run, and check commands reach Dagster through. A context has all of them, or none
+ * where there is no Dagster, and the commands say so.
+ */
+export interface DagsterPorts {
+  /** Prepares a verified lake copy. Host activation is a separate operation. */
+  readonly lakeMoves: LakeMoves;
+  /** Lists and starts loads for load.*. */
+  readonly loads: LoadRunner;
+  /** Reads, starts, and stops loads' history loads for load.history.*. */
+  readonly histories: LoadHistories;
+  /** Reads and cancels Dagster's runs for run.*. */
+  readonly runs: Runs;
+  /** Reads every job, sensor, and asset for dagster.*. */
+  readonly dagster: DagsterReads;
+  /** Starts and reads dbt drafts' checks for draft.check. */
+  readonly dbtChecks: DbtChecks;
+  /** Starts and reads pipe drafts' checks for draft.check. */
+  readonly pipeChecks: PipeChecks;
+  /** Runs Pipelines' lookup jobs for source.table.options. */
+  readonly lookups: Lookups;
+  /** Starts Pipelines' jobs that delete by name. */
+  readonly drops: Drops;
+  /** Starts and reads Pipelines' history trims for load.history.trim.*. */
+  readonly trims: HistoryTrims;
+}
+
+/** Every Dagster port for a stack whose Dagster webserver is at `url`. */
+export function dagsterPorts(url: string, readJobs?: ReadJobs): DagsterPorts {
+  const ask = askAt(url);
+  return {
+    lakeMoves: lakeMovesThrough(ask),
+    loads: loadsThrough(ask, readJobs),
+    histories: historiesThrough(url, ask, async (load, signal) =>
+      startableLoad(ask, load, await readJobs?.(), signal),
+    ),
+    runs: runsThrough(ask),
+    dagster: readsThrough(ask),
+    dbtChecks: { ...checkJob(ask, CHECK_JOB), rules: checkJob(ask, RULES_JOB) },
+    pipeChecks: pipeChecks(ask),
+    lookups: lookups(ask),
+    drops: drops(ask),
+    trims: dagsterTrims(url),
+  };
+}

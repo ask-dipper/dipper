@@ -2,7 +2,7 @@
 
 Pipelines is the `pipelines/` folder of the Dipper repository (ADR 0097). Paths here are relative to
 it: run commands from it, and read the scoped `AGENTS.md` in each folder you work in. The rules in the
-repository's root `AGENTS.md` are Dipper's and don't apply here. Nothing here may read, run or import
+repository's root `AGENTS.md` hold here too; those in `dipper/` are Dipper's and don't. Nothing here may read, run or import
 a file outside this folder (checked: `scripts/check-alone.sh`).
 
 ## Context
@@ -16,7 +16,7 @@ describe unbuilt work.
 ## Current stage: no deployments, one consumer
 
 Nothing is deployed to a server: the platform runs in Docker on a developer
-machine. One system depends on it: Dipper, in the rest of this repository, drives
+machine. One system depends on it: Dipper, in the `dipper/` folder beside this one, drives
 a client's loads, schedules, pipes and dbt checks through Dagster. It reads
 `contract.json`, the job names, and job, schedule and run tags. Pipelines
 verifies its contract with its own tests and CI. A contract change and Dipper's
