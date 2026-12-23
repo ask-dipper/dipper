@@ -56,16 +56,20 @@ function memoryRuns(runs: Map<string, AlertRun[]>, has: (id: string) => boolean)
   };
 }
 
+function normalize(alert: StoredAlert): StoredAlert {
+  return {
+    ...alert,
+    createdAt: isoInstant(alert.createdAt),
+    updatedAt: isoInstant(alert.updatedAt),
+  };
+}
+
 /** Alerts in memory. They last as long as the process. */
 export function memoryAlerts(): AlertStore {
   const alerts = new Map<string, StoredAlert>();
   const runs = new Map<string, AlertRun[]>();
   const { listMatching, ...crud } = memoryItemStore<StoredAlert, Alert, StateChange>(alerts, {
-    normalize: (alert) => ({
-      ...alert,
-      createdAt: isoInstant(alert.createdAt),
-      updatedAt: isoInstant(alert.updatedAt),
-    }),
+    normalize,
     hydrate: (alert) => {
       const last = runs.get(alert.id)?.at(-1);
       return {
@@ -79,6 +83,12 @@ export function memoryAlerts(): AlertStore {
   });
   return {
     ...crud,
+    update: async (alert) => {
+      if (alerts.has(alert.id)) {
+        alerts.set(alert.id, normalize(alert));
+      }
+      return Promise.resolve();
+    },
     list: async (owner) => listMatching((alert) => owner === undefined || alert.owner === owner),
     ...memoryRuns(runs, (id) => alerts.has(id)),
   };

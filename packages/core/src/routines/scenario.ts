@@ -80,18 +80,13 @@ async function seedRoutines(store: RoutineStore): Promise<void> {
 
 async function editRoutines(store: RoutineStore): Promise<void> {
   await store.setConversation("b", "conv-b");
-  const [first] = await store.list({ owner: SAM });
-  if (first !== undefined) {
-    const { lastRun: _lastRun, spendUsd: _spend, ...stored } = first;
-    await store.update({
-      ...stored,
-      name: "Renamed",
-      state: "paused",
-      pausedReason: "Failed 2 times.",
-      updatedAt: "2026-11-19T15:00:00.000Z",
-    });
-  }
-  await store.update(routine("never-made", SAM, "2026-11-19T15:00:00.000Z"));
+  const settings = { ...aCreated, name: "Renamed", updatedAt: "2026-11-19T14:30:00.000Z" };
+  await store.setSettings("a", settings, aCreated.updatedAt);
+  await store.setState(
+    "a",
+    { state: "paused", pausedReason: "Failed 2 times.", updatedAt: "2026-11-19T15:00:00.000Z" },
+    settings.updatedAt,
+  );
 }
 
 async function readAnswers(store: RoutineStore) {
