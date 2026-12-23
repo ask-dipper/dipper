@@ -9,6 +9,10 @@ import { clientBlocks, parseClientYaml } from "../sources/client-yaml.ts";
 /** The file's path in the client repo. */
 export const CLIENT_YAML = "client.yaml";
 
+/** The refusal of a change to a setting client.yaml doesn't have. */
+export const notSet = (setting: string): CommandError =>
+  new CommandError("not_found", `client.yaml in the client repo doesn't set ${setting}.`);
+
 /** A per-tab schedule setting that inherits from its connection's schedule when unset. */
 const TAB_SCHEDULE = /^(sources\.[^.]+\.[^.]+)\.tables\.([^.]+)\.(schedule\.(?:refresh|at))$/u;
 
@@ -147,7 +151,7 @@ export function withCadence(text: string | undefined, setting: string, cadence: 
       return added;
     }
   }
-  throw new CommandError("not_found", `client.yaml in the client repo doesn't set ${setting}.`);
+  throw notSet(setting);
 }
 
 /** The pair at a dotted setting, with the mapping that holds it. */
@@ -214,12 +218,6 @@ function addedAfter(text: string, after: Placed, entry: string): string {
   return `${text.slice(0, end)}\n${indent}${entry}${text.slice(end)}`;
 }
 
-/**
- * The file with the time of day at settings.time, such as sources.shopify_orders.schedule.at,
- * replaced where the file sets it, or added after the cadence at settings.cadence beside it,
- * quoted as Pipelines reads it. Nothing else changes. Throws not_found when the file doesn't set
- * the cadence.
- */
 /** Writes a tab's schedule with its inherited cadence and a new time of day, when applicable. */
 function withInheritedTime(text: string, cadenceSetting: string, time: string): string | undefined {
   const inherited =
@@ -246,11 +244,7 @@ function isEmptyContainer(text: string, path: string): boolean {
   );
 }
 
-/** Where a mapping sits in text, its style, and the offset of its last item if non-empty. */
-function auditSlotOf(slot: string): "daily" | "weekly" | undefined {
-  return slot === "daily" || slot === "weekly" ? slot : undefined;
-}
-
+/** Where an entry goes in a mapping: its style, the span to write at, and its indent when a block. */
 interface MapTarget {
   readonly flow: boolean;
   readonly span: readonly [number, number];
@@ -319,18 +313,12 @@ function withNestedAuditTime(
 ): string {
   const match = AUDIT_TIME.exec(timeSetting);
   if (match?.[1] === undefined || match[2] === undefined) {
-    throw new CommandError(
-      "not_found",
-      `client.yaml in the client repo doesn't set ${cadenceSetting}.`,
-    );
+    throw notSet(cadenceSetting);
   }
   const [, schedulePath, slot] = match;
   const cadence = placed(text, cadenceSetting);
   if (cadence === undefined) {
-    throw new CommandError(
-      "not_found",
-      `client.yaml in the client repo doesn't set ${cadenceSetting}.`,
-    );
+    throw notSet(cadenceSetting);
   }
   const slotPath = `${schedulePath}.audits.${slot}`;
   const slotTarget = mapInsertion(text, slotPath);
@@ -352,16 +340,7 @@ function withNestedAuditTime(
   return addedAfter(text, cadence, entry);
 }
 
-function insertInMap(
-  text: string,
-  target: {
-    readonly flow: boolean;
-    readonly span: readonly [number, number];
-    readonly after?: string;
-  },
-  entry: string,
-  mapPath: string,
-): string {
+function insertInMap(text: string, target: MapTarget, entry: string, mapPath: string): string {
   if (target.flow) {
     if (/^\{\s*\}$/u.test(text.slice(target.span[0], target.span[1]))) {
       return `${text.slice(0, target.span[0])}{${entry}}${text.slice(target.span[1])}`;
@@ -383,6 +362,12 @@ function placedOrKeyEnd(text: string, setting: string): number {
   return keySpan?.[1] ?? 0;
 }
 
+/**
+ * The file with the time of day at settings.time, such as sources.shopify_orders.schedule.at,
+ * replaced where the file sets it, or added after the cadence at settings.cadence beside it,
+ * quoted as Pipelines reads it. Nothing else changes. Throws not_found when the file doesn't set
+ * the cadence.
+ */
 export function withTime(
   text: string | undefined,
   settings: { readonly cadence: string; readonly time: string },
@@ -404,10 +389,7 @@ export function withTime(
   if (inherited !== undefined) {
     return inherited;
   }
-  throw new CommandError(
-    "not_found",
-    `client.yaml in the client repo doesn't set ${settings.cadence}.`,
-  );
+  throw notSet(settings.cadence);
 }
 
 /** The file without an inline mapping's pair, and the comma beside it. */
@@ -472,7 +454,7 @@ function stripPair(text: string, setting: string): string {
 export function withoutAuditSlot(
   text: string | undefined,
   schedulePath: string,
-  slot: "daily" | "weekly",
+  slot: string,
 ): string | undefined {
   if (text === undefined) {
     return undefined;
@@ -499,11 +481,10 @@ function withoutField(text: string, setting: string): string {
     return text;
   }
   const match = AUDIT_FIELD.exec(setting);
-  const slot = match?.[2] === undefined ? undefined : auditSlotOf(match[2]);
-  if (match?.[1] === undefined || slot === undefined) {
+  if (match?.[1] === undefined || match[2] === undefined) {
     return updated;
   }
-  const [, schedulePath] = match;
+  const [, schedulePath, slot] = match;
   const slotPath = `${schedulePath}.audits.${slot}`;
   return isEmptyContainer(updated, slotPath)
     ? (withoutAuditSlot(updated, schedulePath, slot) ?? updated)

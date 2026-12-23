@@ -6,14 +6,14 @@ import type { Static } from "typebox";
 import { CommandError } from "../errors.ts";
 import { historyRunsFor } from "../loads/history-plan.ts";
 import type { LoadHistory } from "../loads/history.ts";
-import type { Tags } from "./schedules.ts";
+import { type Tags, tagValue } from "./reply.ts";
 
 /** Dagster tags the first and last keys when a run loads several days at once. */
 export function partitionRangeOf(
   tags: Static<typeof Tags>,
 ): { readonly first: string; readonly last: string } | undefined {
-  const first = tags.find(({ key }) => key === "dagster/asset_partition_range_start")?.value;
-  const last = tags.find(({ key }) => key === "dagster/asset_partition_range_end")?.value;
+  const first = tagValue(tags, "dagster/asset_partition_range_start");
+  const last = tagValue(tags, "dagster/asset_partition_range_end");
   return first === undefined || last === undefined ? undefined : { first, last };
 }
 

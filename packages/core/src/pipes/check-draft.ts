@@ -17,7 +17,8 @@ import {
   type PipeCheck as Checked,
   type PipeChecks,
 } from "./checks.ts";
-import { pipeCodeFile, pipeFile, pipeText, type PipeDraft } from "./draft.ts";
+import { pipeCodeFile, pipeFile, pipeText } from "./draft.ts";
+import type { PipeDraft } from "./schema.ts";
 import { mustHaveKeyFor, mustNotShadow } from "./keys.ts";
 import { PIPE_DRAFTS } from "./stored.ts";
 

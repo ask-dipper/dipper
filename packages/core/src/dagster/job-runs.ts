@@ -2,6 +2,7 @@
 // usually take (concept/data-stack.md#loading).
 import Type, { type Static } from "typebox";
 import type { LoadRun } from "../loads/runner.ts";
+import { Nullable, Tags } from "./reply.ts";
 
 /** Dagster's times are seconds since 1970. */
 export const instant = (seconds: number): string => new Date(seconds * 1000).toISOString();
@@ -10,8 +11,22 @@ export const instant = (seconds: number): string => new Date(seconds * 1000).toI
 export const Run = Type.Object({
   runId: Type.String(),
   status: Type.String(),
-  startTime: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
-  endTime: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
+  startTime: Nullable(Type.Number()),
+  endTime: Nullable(Type.Number()),
+});
+
+/** A run with its job, when it was asked for, and its tags. */
+export const ListedRun = Type.Object({
+  ...Run.properties,
+  jobName: Type.String(),
+  creationTime: Type.Number(),
+  tags: Tags,
+});
+
+/** The filter that finds a job's runs with this tag. */
+export const taggedRuns = (job: string, key: string, value: string): Record<string, unknown> => ({
+  pipelineName: job,
+  tags: [{ key, value }],
 });
 
 type DagsterRun = Static<typeof Run>;

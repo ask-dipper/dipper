@@ -41,18 +41,16 @@ export async function waitForRun(
   id: string,
   seconds: number,
 ): Promise<OneRun & { ended: boolean }> {
-  const { get, peek } = runsOf(context);
-  const poll = peek ?? get;
+  const { peek } = runsOf(context);
   const until = Date.now() + seconds * 1000;
   for (;;) {
-    const seen = found(await poll(id, context.signal), id);
+    const seen = found(await peek(id, context.signal), id);
     if (context.signal?.aborted === true) {
       return { ...seen, ended: runEnded(seen) };
     }
     const remaining = until - Date.now();
     if (runEnded(seen) || remaining <= 0) {
-      const run =
-        peek === undefined ? await withWaiting(context, seen) : await readRun(context, id);
+      const run = await readRun(context, id);
       return { ...run, ended: runEnded(run) };
     }
     await pause(Math.min(POLL_MS, remaining), context.signal);

@@ -210,12 +210,19 @@ export type Load = Static<typeof Load>;
 export type LoadList = Static<typeof LoadList>;
 export type LoadSchedule = Static<typeof LoadSchedule>;
 
+export function isAudit({ role }: Pick<LoadSchedule, "role">): boolean {
+  return role?.endsWith("_audit") === true;
+}
+
+/** Whether the schedule, among its load's, starts the load: on, and no audit waiting on its refresh. */
+export function startsLoad(schedule: LoadSchedule, schedules: readonly LoadSchedule[]): boolean {
+  const refreshOff = schedules.some(({ role, on }) => role === "refresh" && !on);
+  return schedule.on && !(isAudit(schedule) && refreshOff);
+}
+
 /** An enabled audit waits while its refresh is off. Other schedules run independently. */
 export function isScheduled({ schedules }: Load): boolean {
-  const refreshOff = schedules.some((schedule) => schedule.role === "refresh" && !schedule.on);
-  return schedules.some(
-    (schedule) => schedule.on && !(refreshOff && schedule.role?.endsWith("_audit") === true),
-  );
+  return schedules.some((schedule) => startsLoad(schedule, schedules));
 }
 
 /** A raw-data load may supply a dependency even if it only runs by hand. */

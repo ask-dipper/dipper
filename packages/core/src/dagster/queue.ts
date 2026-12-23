@@ -2,19 +2,14 @@
 // Dagster has no "place in line": it lists the runs in flight and its queue's limits, and its
 // queue takes waiting runs by priority, then oldest first, each as soon as no limit holds it back.
 // This file follows the same rules, so the runs it names ahead are the ones Dagster will run first.
+import type { Static } from "typebox";
 import type { ActiveRun, RunFacts, RunList } from "../loads/run-reader.ts";
 import type { RunAhead, Waiting } from "../loads/run-waiting.ts";
-import { instant } from "./job-runs.ts";
+import { instant, type ListedRun } from "./job-runs.ts";
+import { tagValue } from "./reply.ts";
 
 /** A run in flight as Dagster lists it. */
-export interface FlightRun {
-  readonly runId: string;
-  readonly status: string;
-  readonly jobName: string;
-  readonly creationTime: number;
-  readonly startTime?: number | null | undefined;
-  readonly tags: readonly { readonly key: string; readonly value: string }[];
-}
+type FlightRun = Static<typeof ListedRun>;
 
 /** One of the queue's limits on runs that carry a tag (Dagster's tag_concurrency_limits). */
 export interface TagLimit {
@@ -43,6 +38,8 @@ export interface Flight {
 }
 
 export const BACKFILL_TAG = "dagster/backfill";
+/** Says who started a run or a history load in Dipper. */
+export const STARTED_BY_TAG = "dipper/started-by";
 
 const WAITING = new Set(["QUEUED", "NOT_STARTED", "MANAGED"]);
 const TAGS = {
@@ -51,22 +48,19 @@ const TAGS = {
   backfill: BACKFILL_TAG,
   schedule: "dagster/schedule_name",
   sensor: "dagster/sensor_name",
-  startedBy: "dipper/started-by",
+  startedBy: STARTED_BY_TAG,
   model: "dipper/dbt-draft",
   pipe: "dipper/pipe-draft",
 };
 
-const tagOf = (run: FlightRun, key: string): string | undefined =>
-  run.tags.find((tag) => tag.key === key)?.value;
-
 function priorityOf(run: FlightRun): number {
-  const priority = Number(tagOf(run, TAGS.priority) ?? "0");
+  const priority = Number(tagValue(run.tags, TAGS.priority) ?? "0");
   return Number.isFinite(priority) ? priority : 0;
 }
 
 /** What the run's tags say about it: who or what started it, its partition, the draft it checks. */
-export function factsOf(run: Pick<FlightRun, "tags">): RunFacts {
-  const tag = (key: string): string | undefined => run.tags.find((each) => each.key === key)?.value;
+export function factsOf({ tags }: Pick<FlightRun, "tags">): RunFacts {
+  const tag = (key: string) => tagValue(tags, key);
   const said: [string | undefined, (value: string) => string][] = [
     [tag(TAGS.pipe), (pipe) => `check of pipe ${pipe}`],
     [tag(TAGS.model), (model) => `check of dbt model ${model}`],
@@ -89,7 +83,7 @@ export function factsOf(run: Pick<FlightRun, "tags">): RunFacts {
 
 /** The count a limit keeps for this run, by name, or undefined when the limit doesn't cover it. */
 function bucketOf(run: FlightRun, limit: TagLimit): string | undefined {
-  const value = tagOf(run, limit.key);
+  const value = tagValue(run.tags, limit.key);
   if (value === undefined || (limit.value !== undefined && limit.value !== value)) {
     return undefined;
   }

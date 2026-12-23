@@ -103,7 +103,7 @@ export async function trimActivity(
   source: string,
   cutoff: string,
 ): Promise<Pick<LoadHistory, "trimPending" | "trimRun">> {
-  const trimRun = await context.drops?.latestTrim?.(source, cutoff, context.signal);
+  const trimRun = await context.trims?.latestTrim(source, cutoff, context.signal);
   if (trimRun === undefined) {
     return { trimPending: true };
   }

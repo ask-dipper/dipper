@@ -6,7 +6,7 @@ import { hasCustomTiming } from "./calendar.ts";
 import { calendarPath, readCalendar } from "./calendar-file.ts";
 import { scheduleSettings, type ScheduleSettings } from "./client-yaml.ts";
 import { readClientYaml } from "./current.ts";
-import type { Drops } from "./drop-runner.ts";
+import type { HistoryTrims } from "./drop-runner.ts";
 import type { LoadHistories } from "./history.ts";
 import { listableLoads } from "./listable.ts";
 import { loadsShown } from "./shown.ts";
@@ -36,24 +36,14 @@ export function historiesOf(context: Context): LoadHistories {
   return context.histories;
 }
 
-type TrimJobs = Required<Pick<Drops, "startTrim" | "trimBuild" | "trimRevisions">>;
-
-/** Offer a trim only when the stack supports the whole operation, including its reporting build. */
-export function trimJobSupport({ drops }: Context): TrimJobs | { reason: string } {
-  const { startTrim, trimBuild, trimRevisions } = drops ?? {};
-  if (startTrim === undefined || trimBuild === undefined || trimRevisions === undefined) {
-    return { reason: "Connect to a Pipelines stack that supports history trimming." };
-  }
-  return { startTrim, trimBuild, trimRevisions };
-}
+export const NO_TRIMS = "Connect to a Pipelines stack that supports history trimming.";
 
 /** A command that needs these jobs refuses with the same reason the history view shows. */
-export function trimJobsOf(context: Context): TrimJobs {
-  const support = trimJobSupport(context);
-  if ("reason" in support) {
-    throw new CommandError("not_set_up", support.reason);
+export function trimJobsOf({ trims }: Context): HistoryTrims {
+  if (trims === undefined) {
+    throw new CommandError("not_set_up", NO_TRIMS);
   }
-  return support;
+  return trims;
 }
 
 /** Use the same source origins and inclusion rule for discovery, single jobs and batches. */

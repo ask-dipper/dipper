@@ -1,7 +1,6 @@
 // Connect automatic reporting builds to Dagster and the original developer's current access.
-import type { Context } from "./command.ts";
 import type { Config } from "./config.ts";
-import { dagsterDrops, dagsterRuns } from "./dagster/client.ts";
+import { dagsterRuns, dagsterTrims } from "./dagster/client.ts";
 import { CommandError } from "./errors.ts";
 import {
   trimBuildPass,
@@ -12,13 +11,23 @@ import { runCommand } from "./registry.ts";
 import { ownerContext } from "./schedule/owner.ts";
 import type { CommandStores } from "./store-types.ts";
 
-interface Dependencies extends TrimBuilds {
-  readonly contextOf: (email: string) => Promise<Context | undefined>;
-}
-
-function reconcileTrimBuilds({ contextOf, ...builds }: Dependencies): TrimBuildPass {
+export function historyTrimBuildPass(
+  config: Config,
+  stores: CommandStores,
+  reportError: TrimBuilds["reportError"],
+): TrimBuildPass | undefined {
+  if (config.dagsterUrl === undefined) {
+    return undefined;
+  }
+  const trims = dagsterTrims(config.dagsterUrl);
+  const builds = {
+    applies: trims.finishedTrimApplies,
+    read: dagsterRuns(config.dagsterUrl).get,
+    buildFor: trims.trimBuild,
+    reportError,
+  };
   return trimBuildPass(builds, async (apply, signal) => {
-    const context = await contextOf(apply.startedBy);
+    const context = await ownerContext(config, apply.startedBy, stores);
     if (context === undefined) {
       return "pending";
     }
@@ -29,26 +38,5 @@ function reconcileTrimBuilds({ contextOf, ...builds }: Dependencies): TrimBuildP
       throw new CommandError(result.error.code, result.error.message);
     }
     return "started";
-  });
-}
-
-export function historyTrimBuildPass(
-  config: Config,
-  stores: CommandStores,
-  reportError: TrimBuilds["reportError"],
-): TrimBuildPass | undefined {
-  if (config.dagsterUrl === undefined) {
-    return undefined;
-  }
-  const drops = dagsterDrops(config.dagsterUrl);
-  if (drops.finishedTrimApplies === undefined || drops.trimBuild === undefined) {
-    return undefined;
-  }
-  return reconcileTrimBuilds({
-    applies: drops.finishedTrimApplies,
-    read: dagsterRuns(config.dagsterUrl).get,
-    buildFor: drops.trimBuild,
-    contextOf: async (email) => ownerContext(config, email, stores),
-    reportError,
   });
 }

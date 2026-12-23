@@ -2,7 +2,7 @@
 // name, and shared by developers and Dipper's support account (drafts/versioned.ts).
 import { draftStorage } from "../drafts/stores.ts";
 import type { Drafts } from "../drafts/versioned.ts";
-import { isPipeDraft, type PipeDraft, type PipeDraftBody } from "./draft.ts";
+import { isPipeDraft, type PipeDraft, type PipeDraftBody } from "./schema.ts";
 
 declare module "../drafts/stores.ts" {
   interface DraftBodies {

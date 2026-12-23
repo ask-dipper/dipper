@@ -3,13 +3,11 @@
 import Type, { type Static } from "typebox";
 import { CommandError } from "../errors.ts";
 import { JOB_ROLE_TAG } from "../loads/pipelines-jobs.ts";
-import type { Load, SettingValue } from "../loads/runner.ts";
+import { type Load, type LoadSchedule, type SettingValue, startsLoad } from "../loads/runner.ts";
 import { loadAbout, loadTitle } from "../loads/titles.ts";
 import { recentOf, Run } from "./job-runs.ts";
-import { nextRunOf, Schedule, scheduleOf, Sensor, sensorsOf, Tags } from "./schedules.ts";
-
-/** The tag a stack puts on each job that a person or a tool may start. */
-const STARTABLE = { key: "analytics/startable", value: "true" };
+import { Nullable, Tags, tagValue } from "./reply.ts";
+import { nextRunOf, Schedule, scheduleOf, Sensor, sensorsOf } from "./schedules.ts";
 
 /** Don't turn an unfamiliar or conflicting role into an untagged job. */
 function roleOf(tags: Static<typeof Tags>): Load["jobRole"] {
@@ -29,13 +27,13 @@ const DATASET_NAME = /^[A-Za-z_][A-Za-z0-9_$]*$/u;
 
 /** The dataset the job's tag names, or undefined when it has none or it isn't a plain name. */
 function datasetOf({ tags }: Pick<Static<typeof Job>, "tags">): string | undefined {
-  const dataset = tags.find((tag) => tag.key === DATASET)?.value;
+  const dataset = tagValue(tags, DATASET);
   return dataset !== undefined && DATASET_NAME.test(dataset) ? dataset : undefined;
 }
 
 const Field = Type.Object({
   name: Type.String(),
-  description: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  description: Nullable(Type.String()),
   isRequired: Type.Boolean(),
   configTypeKey: Type.String(),
 });
@@ -45,11 +43,8 @@ const Op = Type.Object({
   solid: Type.Object({
     name: Type.String(),
     definition: Type.Object({
-      configField: Type.Optional(
-        Type.Union([
-          Type.Null(),
-          Type.Object({ configType: Type.Object({ fields: Type.Optional(Type.Array(Field)) }) }),
-        ]),
+      configField: Nullable(
+        Type.Object({ configType: Type.Object({ fields: Type.Optional(Type.Array(Field)) }) }),
       ),
     }),
   }),
@@ -57,7 +52,7 @@ const Op = Type.Object({
 
 export const Job = Type.Object({
   name: Type.String(),
-  description: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  description: Nullable(Type.String()),
   tags: Tags,
   runs: Type.Array(Run),
   schedules: Type.Array(Schedule),
@@ -137,8 +132,9 @@ export interface Place {
   readonly partitionSets: Static<typeof PartitionSets>;
 }
 
-export const isStartable = (job: Pick<Static<typeof Job>, "tags">): boolean =>
-  job.tags.some((tag) => tag.key === STARTABLE.key && tag.value === STARTABLE.value);
+/** Whether the stack tags the job as one that a person or a tool may start. */
+export const isStartable = ({ tags }: Pick<Static<typeof Job>, "tags">): boolean =>
+  tagValue(tags, "analytics/startable") === "true";
 
 /** The repository that holds the startable job of that name, or undefined when none does. */
 export function placeOf(repositories: Static<typeof Named>, name: string): Place | undefined {
@@ -147,30 +143,18 @@ export function placeOf(repositories: Static<typeof Named>, name: string): Place
   );
 }
 
-const ROLE_ORDER: Readonly<Record<string, number>> = {
-  refresh: 0,
-  daily_audit: 1,
-  weekly_audit: 2,
-};
+const ROLE_ORDER: readonly LoadSchedule["role"][] = ["refresh", "daily_audit", "weekly_audit"];
 
-function orderedSchedules(schedules: readonly ReturnType<typeof scheduleOf>[]) {
-  const off = schedules.some((s) => s.role === "refresh" && !s.on);
+/** The refresh first, then its audits, then the rest. One that starts nothing has no next run. */
+function orderedSchedules(schedules: readonly LoadSchedule[]): LoadSchedule[] {
+  const rank = ({ role }: LoadSchedule) =>
+    role === undefined ? ROLE_ORDER.length : ROLE_ORDER.indexOf(role);
   return schedules
     .map((schedule) => {
-      if (off && schedule.role?.endsWith("_audit") === true) {
-        const { nextRunAt: _, ...waiting } = schedule;
-        return waiting;
-      }
-      return schedule;
+      const { nextRunAt: _, ...waiting } = schedule;
+      return startsLoad(schedule, schedules) ? schedule : waiting;
     })
-    .map((schedule, index) => ({
-      schedule,
-      rank:
-        schedule.role === undefined ? Number.POSITIVE_INFINITY : (ROLE_ORDER[schedule.role] ?? 3),
-      index,
-    }))
-    .toSorted((a, b) => (a.rank === b.rank ? a.index - b.index : a.rank - b.rank))
-    .map(({ schedule }) => schedule);
+    .toSorted((a, b) => rank(a) - rank(b));
 }
 
 /** The job, kept in the repository, as a load. */

@@ -9,7 +9,7 @@ import { keyStatus } from "../sources/keys.ts";
 import { presetOfFile, type Preset } from "../sources/library.ts";
 import type { KeyField } from "../sources/schemas.ts";
 import { sourcesOf } from "../sources/setup.ts";
-import { PipeName, type PipeDraft } from "./draft.ts";
+import { PipeName, type PipeDraft } from "./schema.ts";
 import { readPublished } from "./published.ts";
 
 /** The pipe's settings file. */
