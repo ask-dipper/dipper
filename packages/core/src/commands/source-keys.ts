@@ -14,13 +14,12 @@ import { readClientYaml } from "../loads/current.ts";
 import { reloadEach } from "../loads/reload.ts";
 import { clientBlocks } from "../sources/client-yaml.ts";
 import { removeKey, writeKey, type Writer } from "../sources/keys.ts";
-import { Connection, KeySet, KeyStatus } from "../sources/schemas.ts";
+import { KeySet, KeyStatus } from "../sources/schemas.ts";
 import { findPresetOrPipe, leftPipeKey, pipeReading, protectPublishedKey } from "../pipes/keys.ts";
 import { readLibrary, unknownSource } from "../sources/library.ts";
 import { placementOf, type Placement } from "../sources/placement.ts";
 import { credentialDirectory, sourcesOf } from "../sources/setup.ts";
-
-const SourceName = Type.String({ description: "The source's name, as source.list gives it." });
+import { NamedSource } from "./sources.ts";
 
 /** What a key command acts on. */
 interface Keyed {
@@ -124,8 +123,7 @@ export const sourceKeySet = defineCommand({
     "Writes a source's key to Pipelines' settings folder from its form, for developers. Only the form on the web sends it. Returns whether the key is set and whether Dagster loaded the sources that read it, never the key.",
   input: Type.Object(
     {
-      source: SourceName,
-      connection: Type.Optional(Connection),
+      ...NamedSource.properties,
       confirmed: Type.Object(
         { file: Type.String(), hosts: Type.Array(Type.String()) },
         {
@@ -183,10 +181,7 @@ export const sourceKeyRemove = defineCommand({
     "Deletes a source's key from Pipelines' settings folder, for developers: the settings file that every source reading it shares, and Dipper's note of who set it. It can't be undone; entering the key again takes its form. A client's own pipe's key stays after source.pipe.remove, and this deletes it too. Refused while client.yaml turns on a source that reads the file, since Dagster refuses to load a client whose source has no key, or lists the pipe that reads it. Returns that the key is no longer set.",
   guidance:
     "Use when a developer asks to remove or forget a source's key, such as the last step of removing a source completely, once they confirm. When it's refused, offer source.remove for the sources it names first, or source.pipe.remove for a pipe.",
-  input: Type.Object(
-    { source: SourceName, connection: Type.Optional(Connection) },
-    { additionalProperties: false },
-  ),
+  input: NamedSource,
   output: Type.Object({ source: Type.String(), key: KeyStatus }),
   effects: "write",
   mcp: "developer",

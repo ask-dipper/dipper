@@ -10,6 +10,7 @@ import { historiesOf, namedLoad, NO_TRIMS } from "../loads/guard.ts";
 import { canExtend, historySetting, type HistorySetting } from "../loads/history-settings.ts";
 import { trimSupport } from "../loads/history-trim-configuration.ts";
 import { trimActivity } from "../loads/history-trim-report.ts";
+import { FOR_DEVELOPERS } from "./roles.ts";
 
 const LoadName = Type.String({ description: "The load's name, as load.list gives it." });
 
@@ -121,8 +122,7 @@ export const loadHistoryStart = defineCommand({
   output: HistoryStarted,
   effects: "write",
   starts: "run",
-  role: "developer",
-  mcp: "developer",
+  ...FOR_DEVELOPERS,
   run: async ({ load, from, to, reload = false }, context) => {
     await namedLoad(context, load);
     const tags = {
@@ -146,8 +146,7 @@ export const loadHistoryCancel = defineCommand({
   ),
   output: HistoryCanceled,
   effects: "write",
-  role: "developer",
-  mcp: "developer",
+  ...FOR_DEVELOPERS,
   run: async ({ id }, context) => ({
     result: { historyLoad: await historiesOf(context).cancel(id, context.signal) },
   }),

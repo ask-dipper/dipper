@@ -1,9 +1,19 @@
-import { describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { rm } from "node:fs/promises";
 import { commandsOn, runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { clientRepo } from "./client-repo.ts";
 
 const fake = fakeCube();
+let repoDir: string;
+
+beforeAll(async () => {
+  repoDir = await clientRepo(false);
+});
+
+afterAll(async () => {
+  await rm(repoDir, { recursive: true, force: true });
+});
 
 it("lists table options as the only table job chat can start without confirmation", () => {
   const lookups = commandsOn({ name: "chat" }).filter(
@@ -15,7 +25,6 @@ it("lists table options as the only table job chat can start without confirmatio
 
 describe("catalog batch lookup", () => {
   it("describes multiple commands in one call and lists missing ones", async () => {
-    const repoDir = await clientRepo(false);
     const context = fake.as("sam@acme.com", repoDir);
     const reply = await runCommand(
       "command.describe",
@@ -35,7 +44,6 @@ describe("catalog batch lookup", () => {
   });
 
   it("includes compact input schemas when command.list passes includeInput", async () => {
-    const repoDir = await clientRepo(false);
     const context = fake.as("sam@acme.com", repoDir);
     const reply = await runCommand(
       "command.list",
@@ -58,7 +66,6 @@ describe("catalog batch lookup", () => {
   });
 
   it("includes effects and required keys on command.list without includeInput and gates unavailable integrations", async () => {
-    const repoDir = await clientRepo(false);
     const dev = {
       ...fake.as("omar@acme.com", repoDir),
       surface: { name: "mcp" as const, scope: "write" as const, profile: "developer" as const },

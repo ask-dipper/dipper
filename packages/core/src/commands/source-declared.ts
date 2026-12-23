@@ -125,10 +125,15 @@ function filterByTable(
   return matched;
 }
 
+/** The table when the word is in its source, its name, or a column. Every name has the empty word. */
 function formatTable(
   sourceName: string,
   table: DeclaredSourceTable,
-  options: { readonly detailed: boolean; readonly word: string; readonly sourceMatched: boolean },
+  {
+    detailed,
+    word,
+    sourceMatched,
+  }: { readonly detailed: boolean; readonly word: string; readonly sourceMatched: boolean },
 ) {
   const piiColumns = table.columns
     .filter((column) => column.pii === true)
@@ -140,20 +145,16 @@ function formatTable(
     columnCount: table.columns.length,
     piiColumns,
   };
-  if (options.word !== "") {
-    const matching = table.columns.filter((column) =>
-      column.name.toLowerCase().includes(options.word),
-    );
-    const tableMatched = options.sourceMatched || table.name.toLowerCase().includes(options.word);
-    if (!tableMatched && matching.length === 0) {
-      return undefined;
-    }
-    const kept = options.detailed || matching.length === 0 ? table.columns : matching;
-    return { ...base, columns: kept.map((column) => ({ ...column })) };
+  const matching = table.columns.filter((column) => column.name.toLowerCase().includes(word));
+  const tableMatched = sourceMatched || table.name.toLowerCase().includes(word);
+  if (!tableMatched && matching.length === 0) {
+    return undefined;
   }
-  return options.detailed
-    ? { ...base, columns: table.columns.map((column) => ({ ...column })) }
-    : base;
+  if (!detailed && word === "") {
+    return base;
+  }
+  const kept = detailed || matching.length === 0 ? table.columns : matching;
+  return { ...base, columns: kept.map((column) => ({ ...column })) };
 }
 
 function formatSource(
@@ -161,9 +162,8 @@ function formatSource(
   options: { readonly detailed: boolean; readonly word: string },
 ) {
   const sourceMatched =
-    options.word !== "" &&
-    (entry.name.toLowerCase().includes(options.word) ||
-      (entry.schema?.toLowerCase().includes(options.word) ?? false));
+    entry.name.toLowerCase().includes(options.word) ||
+    (entry.schema?.toLowerCase().includes(options.word) ?? false);
   const tables = entry.tables.flatMap(
     (table) => formatTable(entry.name, table, { ...options, sourceMatched }) ?? [],
   );

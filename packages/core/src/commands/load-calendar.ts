@@ -16,6 +16,7 @@ import { CLIENT_YAML } from "../loads/client-yaml.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { loadsOf } from "../loads/guard.ts";
 import { headCommit } from "../repo/git.ts";
+import { FOR_DEVELOPERS } from "./roles.ts";
 
 export const loadSchedulePreview = defineCommand({
   name: "load.schedule.preview",
@@ -26,8 +27,7 @@ export const loadSchedulePreview = defineCommand({
   input: CalendarRequest,
   output: CalendarPreview,
   effects: "read",
-  mcp: "developer",
-  role: "developer",
+  ...FOR_DEVELOPERS,
   run: async (input, context) => ({
     result: (await calendarPlan(context, input, await readClientYaml(context))).preview,
   }),
@@ -138,7 +138,6 @@ export const loadScheduleApply = defineCommand({
   input: ApplyCalendar,
   output: CalendarApplied,
   effects: "write",
-  mcp: "developer",
-  role: "developer",
+  ...FOR_DEVELOPERS,
   run: async (input, context) => ({ result: await apply(input, context) }),
 });

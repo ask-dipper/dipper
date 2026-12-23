@@ -16,7 +16,7 @@ import type { Context } from "../command.ts";
 import type { GroupFile } from "../access/group-files.ts";
 import { describeErrors } from "../schema/describe.ts";
 import { strict } from "../strict.ts";
-import { checkNameFree } from "../access/rules.ts";
+import { checkMayChangeGroupsOf, checkNameFree, listedPerson } from "../access/rules.ts";
 import { CommandError } from "../errors.ts";
 import { changeRepoFile } from "../change-repo.ts";
 
@@ -117,6 +117,18 @@ export function groupInfo(access: Access, name: string): GroupMembers {
     people: peopleIn(access, name),
     scopes: [...scopes],
   };
+}
+
+/**
+ * The people's emails as access.yaml spells them. Throws for anyone it doesn't list, and for a
+ * support account.
+ */
+export function listedEmails(access: Access, people: readonly string[]): string[] {
+  return people.map((email) => {
+    const person = listedPerson(access, email);
+    checkMayChangeGroupsOf(person);
+    return person.email;
+  });
 }
 
 /** One change to access.yaml as an op makes it: the new text, the commit's line, and its result. */
