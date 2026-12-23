@@ -57,7 +57,6 @@ export ANALYTICS_ENVIRONMENT=development ANALYTICS_PROJECT="$lake_project"
 export CLIENT_DIR="$lake_work/client" CLIENT_REPO_HOST_DIR="$lake_work/client"
 export SLACK_WEBHOOK_HOST_PATH=/dev/null CLIENT_REPO_DBT_FOLDER=transform CLIENT_REPO_PIPES_FOLDER=pipes
 export SOURCE_SETTINGS_HOST_DIR="$lake_work/sources" REHEARSAL_TLS_DIR="$lake_work/tls"
-export REHEARSAL_FIXTURE_TESTS="$PWD/packages/ingestion/tests"
 export TOOLKIT_VERSION="$lake_version" TOOLKIT_REVISION=storage-drill
 export INGESTION_IMAGE="analytics-ingestion:$lake_version"
 export TRANSFORMATIONS_IMAGE="$lake_project-transformations:$lake_version"

@@ -56,6 +56,10 @@ const COMMAND_SETS: readonly CommandSet[] = [
     groups: ["load", "lake", "run", "source", "dagster", "toolkit"],
   },
   {
+    name: "mcp",
+    groups: ["mcp"],
+  },
+  {
     name: "code",
     groups: ["code"],
   },

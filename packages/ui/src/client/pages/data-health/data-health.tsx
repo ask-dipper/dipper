@@ -17,6 +17,7 @@ import { useRefreshes } from "../../data/refresh.ts";
 import { usePageTitle } from "../../states/title.ts";
 import { storedChoice } from "../../browser/stored.ts";
 import { loadStamp, LoadsCard, type LoadCommands } from "./loads.tsx";
+import { NOT_SET_UP } from "./parts.tsx";
 import { RunsCard } from "./timeline.tsx";
 import type { RunActions } from "./run-details.tsx";
 import { RANGES, rangeOf, type Range } from "./timeline-model.ts";
@@ -60,6 +61,12 @@ function historyLoading(history: Load<RunHistory>): ReadonlySet<string> {
     runs.filter((run) => run.backfill === true && inFlight(run.status)).map(({ job }) => job),
   );
 }
+
+/** Whether the stack has a Dagster, from the reading of its runs, once that ends. */
+const dagsterOf = (history: Load<RunHistory>): boolean | undefined =>
+  history.state === "loading"
+    ? undefined
+    : !(history.state === "failed" && history.code === NOT_SET_UP);
 
 /** Whether any load's last run hasn't ended. */
 const loadsInFlight = (list: LoadList): boolean =>
@@ -208,6 +215,7 @@ export function DataHealthPage({
       <LoadsCard
         load={loads}
         clock={clock}
+        hasDagster={dagsterOf(runs.history)}
         changes={writes === undefined ? undefined : { api: writes, started }}
         history={{ read: reads.loadHistory, ticks, loading }}
         getRun={reads.getRun}

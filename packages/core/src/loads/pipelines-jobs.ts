@@ -3,8 +3,11 @@
 // so load filtering and People-facing job titles share one catalog. Browser code imports titles.ts,
 // so keep this module free of Node built-ins.
 
-/** When the installed contract declares this tag, every startable job must carry it. */
+/** The tag Pipelines puts on every startable job, saying what kind of job it is. */
 export const JOB_ROLE_TAG = "analytics/job-role";
+
+/** The roles of the jobs Dipper lists as loads. */
+export const LISTED_ROLES = ["load", "build"] as const;
 
 /** Pipelines' build of the client's dbt project. */
 export const DBT_BUILD_JOB = "dbt_build";
@@ -25,8 +28,6 @@ export const NON_LOAD_JOBS = {
   dbt_history_trim_check: "Check history trim",
   lake_move: "Move the lake to a bucket",
   lake_rollback: "Roll the lake back to disk",
-  // Retired drop job an older Pipelines still has: kept out of loads when Dipper upgrades first.
-  google_sheets_tab_drop: "Delete a removed tab",
 } as const satisfies Readonly<Record<string, string>>;
 
 /** A startable Pipelines job that is never listed as a load. */

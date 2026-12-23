@@ -75,6 +75,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     source:
       "Turn data sources on or off, manage keys and tables, and draft or publish custom pipes.",
     load: "List the loads that bring each source's data into the lake, and start one.",
+    mcp: "Use the tools of outside MCP servers the workspace added, such as Gorgias or Gmail, and set what those tools may do.",
     lake: "Prepare a verified DuckLake copy in a bucket or back on disk.",
     warehouse: "Say which warehouse or data lake the workspace's data is in.",
     stack: "Say which Dipper and Pipelines versions run this workspace.",
@@ -203,7 +204,7 @@ function offersLakeMoves(context: CatalogContext): boolean {
   return (
     context.workspaceLakeMoves ??
     (context.warehouse?.kind === "ducklake" &&
-      context.sources?.lakeMoves === true &&
+      context.sources !== undefined &&
       context.lakeMoves !== undefined &&
       context.runs !== undefined)
   );

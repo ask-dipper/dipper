@@ -174,6 +174,22 @@ describe("createCustomBundler outside files", () => {
     expect(text).toMatch(/outside custom app folder/);
   });
 
+  it("checks a file imported under a name that makes Vite read it as CSS", async () => {
+    const { absolute } = await secretFile();
+    for (const [query, css, answer] of [
+      ["x=.css", `.x{background:url("${absolute}")}`, /outside custom app folder/u],
+      ["inline&x=.css", `@import "${absolute}";`, /outside custom app folder/u],
+      ["x=.module.css", `.x{composes:root from "${absolute}"}`, /^compiled$/u],
+    ] as const) {
+      const text = await outcome({
+        "src/App.tsx": `import "./a.json?${query}"; export default function App() { return null; }`,
+        "src/a.json": css,
+      });
+      expect(text).not.toContain(encoded);
+      expect(text).toMatch(answer);
+    }
+  });
+
   it("refuses new URL(..., import.meta.url) that points outside the app", async () => {
     const secret = await secretFile();
     for (const target of [secret.fromSrc, secret.absolute]) {

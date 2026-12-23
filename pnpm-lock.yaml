@@ -355,6 +355,9 @@ importers:
       '@guanmingchiu/sqlparser-ts':
         specifier: 0.64.0
         version: 0.64.0
+      '@modelcontextprotocol/client':
+        specifier: 2.4.0
+        version: 2.4.0
       '@sigstore/bundle':
         specifier: 4.0.0
         version: 4.0.0

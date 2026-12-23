@@ -51,6 +51,8 @@ export function sections(runtime: Runtime): PromptSection[] {
   };
   // One line per skill the person can run. skill.get loads the steps when a skill fits.
   const skills: Render = async (input, context) => (await prompt(input, context)).content.skills();
+  const servers: Render = async (input, context) =>
+    (await prompt(input, context)).content.mcpServers?.();
   // The person's role, so the agent offers what they may do without looking it up first.
   const who: Render = async (input, context) =>
     personSection((await prompt(input, context)).owner.person);
@@ -74,6 +76,7 @@ export function sections(runtime: Runtime): PromptSection[] {
     section("guides", guides),
     section("brand-context", brand),
     section("skills", skills),
+    section("mcp-servers", servers),
     section("person", who),
     ...(runtime.experimentInstructions === undefined
       ? []

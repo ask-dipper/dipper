@@ -27,12 +27,18 @@ const sandboxFrameCsp = (scriptHash: string): string =>
   ].join("; ");
 
 /**
+ * Refuses every script that has an address. Under a hash alone, a script tag whose integrity
+ * repeats the hash is still fetched.
+ */
+const NO_OUTSIDE_SCRIPTS = "script-src 'unsafe-inline'";
+
+/**
  * What the frame's address answers with, to keep its code off the network. The CSP covers requests.
  * The allowlist covers opening a connection without a request, as a preconnect link does, which no
  * CSP stops and which names an address the code chose. Only some browsers follow it yet.
  */
 export const sandboxFrameHeaders = (scriptHash: string): Record<string, string> => ({
-  "content-security-policy": sandboxFrameCsp(scriptHash),
+  "content-security-policy": `${sandboxFrameCsp(scriptHash)}, ${NO_OUTSIDE_SCRIPTS}`,
   "connection-allowlist": "(response-origin)",
 });
 
@@ -70,6 +76,7 @@ export function sandboxDocument({ code, css }: Pick<CustomBundleOutput, "code" |
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta http-equiv="Content-Security-Policy" content="${metaCsp(scriptHash)}" />
+  <meta http-equiv="Content-Security-Policy" content="${NO_OUTSIDE_SCRIPTS}" />
   <style>html,body,#root{margin:0;padding:0;min-height:100%;box-sizing:border-box;}</style>
   ${safeCss}
 </head>

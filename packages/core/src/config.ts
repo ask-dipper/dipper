@@ -6,7 +6,7 @@
 // picker alone. With it, usage events and pins live in the sign-in database too. DIPPER_CLIENT
 // and DIPPER_RELEASE, which name the client and the deployed version, are optional too. The in-app agent's settings are optional: without DIPPER_DATA_DIR its
 // conversations live in memory and app drafts have nowhere to live, and DIPPER_PI_AUTH_FILE is only for a developer's own AI model
-// login on this machine (concept/models-and-usage.md), where DIPPER_ULTRAFAST=1 also offers the Ultrafast speed. DIPPER_OUTBOUND_PROXY_URL is optional as well: without it web.read reads no pages.
+// login on this machine (concept/models-and-usage.md), where DIPPER_ULTRAFAST=1 also offers the Ultrafast speed. DIPPER_OUTBOUND_PROXY_URL is optional as well: without it web.read reads no pages and no MCP server can be used.
 // So is the DIPPER_FEEDBACK_GITHUB_ pair: without it feedback.file files nothing. So is
 // DIPPER_TYPESAFE_API_KEY: without it the chat asks before every write, as it always did. And so is
 // DIPPER_DAGSTER_URL: without it load.* lists and starts no loads. DIPPER_SANDBOX_IMAGE is too:
@@ -18,7 +18,7 @@
 // Dipper writes into the model, and is DuckDB's when unset. With CUBEJS_DB_NAME and
 // CUBEJS_DB_DUCKDB_EXTENSIONS, also Cube's own, it is what warehouse.get says of the warehouse.
 import type { CubeConnection, Warehouse } from "./cube/client.ts";
-import { toolkitFeatures, type SourceSetup } from "./sources/library.ts";
+import type { SourceSetup } from "./sources/library.ts";
 import { databaseConnection } from "./stack-database.ts";
 import { warehouseSettings, type WarehouseFacts } from "./warehouse/settings.ts";
 
@@ -45,8 +45,9 @@ export interface Config {
   readonly repoDir: string;
   readonly cube: CubeConnection;
   /**
-   * Smokescreen, the stack's outbound proxy, such as http://127.0.0.1:4750. web.read sends every
-   * request through it. Unset, web.read reads nothing (concept/agent-runtime.md#untrusted-content).
+   * Smokescreen, the stack's outbound proxy, such as http://127.0.0.1:4750. web.read and
+   * MCP servers send every request through it. Unset, neither works
+   * (concept/agent-runtime.md#untrusted-content, concept/mcp-servers.md#calling-a-tool).
    */
   readonly outboundProxyUrl?: string;
   /**
@@ -240,7 +241,7 @@ export function readConfig(env: Env = process.env, { development = true } = {}):
     ...(sampleDataHealth ? { sampleDataHealth: true } : {}),
     ...feedbackSettings(env),
     ...decisionSettings(env),
-    ...sourceSettings(env),
+    ...sourceSettings(env, repoDir),
     ...changelogSettings(env),
     ...sandboxSettings(env, local),
     warehouse,
@@ -288,13 +289,13 @@ function sandboxSettings(env: Env, local: boolean): Pick<Config, "sandbox" | "sa
 }
 
 /** Pipelines' library and settings folder, left out unless both are set. */
-function sourceSettings(env: Env): Pick<Config, "sources"> {
+function sourceSettings(env: Env, repoDir: string): Pick<Config, "sources"> {
   const found = pair(env, "DIPPER_PIPELINES_CONTRACT", "DIPPER_SOURCE_SETTINGS_DIR");
   if (found === undefined) {
     return {};
   }
   const [contract, settingsDir] = found;
-  return { sources: { contract, settingsDir, ...toolkitFeatures(contract) } };
+  return { sources: { contract, settingsDir, repoDir } };
 }
 
 /** Pipelines' release notes, left out when unset. */

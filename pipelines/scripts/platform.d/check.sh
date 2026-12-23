@@ -9,6 +9,9 @@ python3 scripts/raw_columns.py || exit $?
 python3 scripts/staging_agreement.py || exit $?
 # contract.json, what users may rely on, equals the packages' contract records.
 python3 scripts/contract.py || exit $?
+# A name that contract.json no longer lists, or retypes, since the last release
+# has a "Breaking:" entry in CHANGELOG.md.
+python3 scripts/contract_changes.py || exit $?
 # The table of records in docs/adrs/README.md equals the records.
 python3 scripts/adr_index.py || exit $?
 # Each Dagster instance file equals the template with its run limits.

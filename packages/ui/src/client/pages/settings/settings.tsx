@@ -1,4 +1,4 @@
-// Settings (concept/settings.md): Your account for everyone and, for admins, Workspace, in a left
+// Settings (concept/settings.md): Your account for everyone and, for admins and developers, Workspace, in a left
 // list. `section` is the part of the address after /settings/, and /settings opens Profile. An
 // address the list doesn't offer this person shows that the page isn't here, inside Settings.
 import {
@@ -6,7 +6,9 @@ import {
   CircleUserIcon,
   GaugeIcon,
   KeyRoundIcon,
+  LogInIcon,
   PaletteIcon,
+  PlugIcon,
   ServerIcon,
   TagsIcon,
   UsersIcon,
@@ -21,13 +23,16 @@ import { AllAlertsSection } from "./alerts.tsx";
 import { AppearanceSection } from "./appearance.tsx";
 import type { AlertApi } from "../../alerts/table.tsx";
 import { GroupsSection } from "./groups.tsx";
+import { McpServersSection } from "./mcp-servers.tsx";
+import { McpSignInsSection } from "./mcp-sign-ins.tsx";
+import type { McpApi } from "./mcp-changes.ts";
 import { PeopleSection, type PeopleApi } from "./people.tsx";
 import { ProfileSection, type ProfileApi } from "./profile.tsx";
 import { StackSection, type StackApi } from "./stack.tsx";
 import { AllTokensSection, TokensSection, type TokenApi } from "./tokens.tsx";
 import { UsageSection, type UsageApi } from "./usage.tsx";
 
-type SettingsApi = ProfileApi & TokenApi & UsageApi & AlertApi & PeopleApi & StackApi;
+type SettingsApi = ProfileApi & TokenApi & UsageApi & AlertApi & PeopleApi & StackApi & McpApi;
 
 interface PanelProps {
   readonly session: Session;
@@ -47,8 +52,8 @@ interface SettingsSection {
 // Tokens belong to the signed-in person, not someone picked in development.
 const own = (session: Session): boolean => session.signedIn && !session.picked;
 const admin = (session: Session): boolean => session.admin;
-const stackViewer = (session: Session): boolean =>
-  session.admin || session.role === "developer" || session.support === true;
+const manager = (session: Session): boolean => session.admin || session.role === "developer";
+const stackViewer = (session: Session): boolean => manager(session) || session.support === true;
 
 const SECTIONS: readonly SettingsSection[] = [
   {
@@ -74,6 +79,14 @@ const SECTIONS: readonly SettingsSection[] = [
     half: "account",
     offered: own,
     Panel: ({ api, session }) => <TokensSection api={api} admin={session.admin} />,
+  },
+  {
+    id: "mcp",
+    label: "MCP sign-ins",
+    icon: LogInIcon,
+    half: "account",
+    offered: () => true,
+    Panel: McpSignInsSection,
   },
   {
     id: "people",
@@ -106,6 +119,14 @@ const SECTIONS: readonly SettingsSection[] = [
     half: "workspace",
     offered: admin,
     Panel: AllAlertsSection,
+  },
+  {
+    id: "mcp-servers",
+    label: "MCP servers",
+    icon: PlugIcon,
+    half: "workspace",
+    offered: manager,
+    Panel: McpServersSection,
   },
   {
     id: "usage",

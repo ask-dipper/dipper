@@ -92,6 +92,12 @@ const CONNECT = `
 const ROUTES: Record<string, string> = {
   "an import()": `void import(OUT + "import").catch(() => undefined);`,
   "a script tag": element("script", { src: "OUT/script" }),
+  "a script tag that repeats the page's hash": `
+const hashed = document.createElement("script");
+hashed.integrity = document.documentElement.outerHTML.match(/sha256-[A-Za-z0-9+/=]+/)[0];
+hashed.crossOrigin = "anonymous";
+hashed.src = OUT + "hashed";
+document.head.append(hashed);`,
   "an inline script": element("script", {}).replace(
     "document.head",
     'made.textContent = "fetch(OUT)"; document.head',

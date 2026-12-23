@@ -16,6 +16,7 @@ import { AppPage } from "./pages/app/app-page.tsx";
 import { HubPage } from "./pages/hub/hub-page.tsx";
 import { HomePage } from "./pages/home/home.tsx";
 import { ConsentPage, ResumeConnectPage } from "./pages/auth/consent.tsx";
+import { McpReturnPage } from "./pages/auth/mcp-return.tsx";
 import { SignInPage } from "./pages/auth/sign-in.tsx";
 import { navigate, type Route } from "./navigation/router.tsx";
 
@@ -122,13 +123,22 @@ export function startPageCode(pathname: string): void {
   }
 }
 
+/** Where a provider sends someone back after they sign in to an MCP server the chat uses. */
+const MCP_RETURN = "/connect/mcp";
+
+/** Why signing in to Dipper failed. On the way back from an MCP server, the error is that one's. */
+const signInError = (pathname: string): string | null =>
+  pathname === MCP_RETURN ? null : new URL(window.location.href).searchParams.get("error");
+
 /** The page that must open before the shell, if any. */
 export function authPage(api: Api, session: Session, pathname: string): ReactElement | undefined {
   // An app acts as whoever signed in, never as the person the picker shows.
   const connecting = isConnectPath(pathname);
   if (connecting ? !session.signedIn : session.current === null && session.methods.length > 0) {
-    const error = new URL(window.location.href).searchParams.get("error");
-    return <SignInPage api={api} methods={session.methods} error={error} />;
+    return <SignInPage api={api} methods={session.methods} error={signInError(pathname)} />;
+  }
+  if (pathname === MCP_RETURN) {
+    return <McpReturnPage api={api} />;
   }
   if (connecting) {
     const canUseDeveloper = session.role === "developer" || session.support === true;

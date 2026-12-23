@@ -10,8 +10,6 @@ from acme_seed.load import SOURCES, open_lake, seed
 from dbt_build import build_models
 
 NOW = datetime(2026, 12, 2, 18, tzinfo=UTC)
-EXPECTED_TOOLKIT_VERSION = "2.1.1"
-EXPECTED_STAGING_TABLES = 106
 EXPECTED_COVERAGE_SOURCES = 15
 EXPECTED_LOCATIONS = 3
 EXPECTED_PLACEMENTS = 5
@@ -42,18 +40,23 @@ def lake(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def test_staging_contract_and_ducklake_alignment(lake: Path) -> None:
-    """Staging contract pins toolkit 2.1.1 and every contract table + coverage source loads."""
-    contract_path = (
-        Path(__file__).resolve().parents[3] / "fixtures/client/generator/staging-contract.json"
-    )
-    contract = json.loads(contract_path.read_text(encoding="utf8"))
-    assert contract["toolkit_version"] == EXPECTED_TOOLKIT_VERSION
-    assert len(contract["staging"]) == EXPECTED_STAGING_TABLES
+    """The pinned toolkit's staging tables are all seeded and staged, and every source covered."""
+    client = Path(__file__).resolve().parents[3] / "fixtures/client"
+    contract = json.loads((client / "generator/staging-contract.json").read_text(encoding="utf8"))
+    pin = f"TOOLKIT_VERSION={contract['toolkit_version']}"
+    assert pin in (client / "toolkit.env").read_text(encoding="utf8").splitlines()
+    tables = set(contract["staging"])
+    views = {path.stem for path in (client / "transform/models/staging").rglob("*.sql")}
+    assert views == tables
     with open_lake(lake, read_only=True) as conn:
-        staged_row = conn.execute(
-            "select count(*) from information_schema.tables where table_schema = 'acme_staging'"
-        ).fetchone()
-        assert staged_row == (EXPECTED_STAGING_TABLES,)
+        staged = {
+            str(row[0])
+            for row in conn.execute(
+                "select table_name from information_schema.tables"
+                " where table_schema = 'acme_staging'"
+            ).fetchall()
+        }
+        assert staged == tables
         cov = {
             str(row[0])
             for row in conn.execute("select source from lake.pipelines.coverage").fetchall()

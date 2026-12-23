@@ -7,7 +7,7 @@ import { Value } from "typebox/value";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ConversationId } from "@earendil-works/pi-durable";
 import type { CommandCall } from "../conversations/docs.ts";
-import { ownerContext, type Runtime } from "../runtime.ts";
+import { ownerContext, type AgentContext, type Runtime } from "../runtime.ts";
 import { textBlocks } from "../content/blocks.ts";
 import { startCreatedTestRun } from "../routines/routine-grants.ts";
 import { ranCommand } from "../command-runtime/run.ts";
@@ -16,6 +16,21 @@ import type { Ran, RunAllowed } from "../conversations/write-answer.ts";
 
 function matchesFeedback(call: CommandCall, summary: string | undefined): boolean {
   return call.feedback !== undefined && call.feedback === summary;
+}
+
+/** Why the call can't run any more: what it goes to isn't what the person saw as they allowed it. */
+async function changedSince(
+  as: AgentContext,
+  call: CommandCall,
+  input: unknown,
+): Promise<string | undefined> {
+  if (call.command === "feedback.file") {
+    const { summary } = await as.preview(call.command, input);
+    return matchesFeedback(call, summary)
+      ? undefined
+      : "Feedback details changed. Ask again for approval before sending.";
+  }
+  return undefined;
 }
 
 /**
@@ -35,19 +50,16 @@ async function ran(
     return { ok: false, result: labeledText(call.command, `invalid_input: ${missingVersion}`) };
   }
   const owner = await ownerContext(runtime, runtime.harness(), conversationId, BACKGROUND_CONTEXT);
-  if (call.command === "feedback.file") {
-    const current = await owner.preview(call.command, input);
-    if (!matchesFeedback(call, current.summary)) {
-      return {
-        ok: false,
-        result: labeledText(
-          call.command,
-          "Feedback details changed. Ask again for approval before sending.",
-        ),
-      };
-    }
+  const changed = await changedSince(owner, call, input);
+  if (changed !== undefined) {
+    return { ok: false, result: labeledText(call.command, changed) };
   }
-  const as = { ...owner, origin: { conversation: String(conversationId) } };
+  const as = {
+    ...owner,
+    origin: { conversation: String(conversationId) },
+    // mcp.call sends nothing when the server isn't what the person saw any more.
+    ...(call.server === undefined ? {} : { confirmed: call.server }),
+  };
   const allowed = { name: call.command, input, as, answered: true };
   const { envelope, result } = await ranCommand(runtime, allowed);
   const text = textBlocks(result.output ?? []).join("\n");

@@ -27,12 +27,12 @@ const Listing = Type.Object({
  */
 const KEYS_SUFFIX = "_keys";
 
-/** Refuses a source whose block lists no tables in the Pipelines version the client pins. */
+/** Refuses a source whose block lists no tables. */
 export function mustListTables({ preset, label }: Placement): void {
   if (!Value.Check(Listing, preset.block)) {
     throw new CommandError(
       "not_set_up",
-      `${label} lists no tables in client.yaml in this client's Pipelines version, so there is none to add or take out. source.list says what each source takes. Where it should list them, upgrade Pipelines first.`,
+      `${label} lists no tables in client.yaml, so there is none to add or take out. source.list says what each source takes.`,
     );
   }
 }
