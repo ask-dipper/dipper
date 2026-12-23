@@ -1,4 +1,4 @@
-import { CommandError, DEFAULT_THINKING_LEVEL, type Context } from "@dipper/core";
+import { CommandError, DEFAULT_THINKING_LEVEL, type Context, isRecord } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Model, Models } from "@earendil-works/pi-ai";
 import { clampThinkingLevel, hasApi } from "@earendil-works/pi-ai/models";
@@ -192,9 +192,6 @@ function requestSpeeds(): {
     },
   };
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 type Payload = NonNullable<Parameters<Models["stream"]>[2]>["onPayload"];
 

@@ -3,7 +3,7 @@
 // from, and the one question that covers several changes at once.
 import type { Question } from "../browser.ts";
 import { ALLOW } from "../conversations/permission-choices.ts";
-import { fieldsOf } from "../conversations/write-input.ts";
+import { fieldsOf } from "@dipper/core";
 
 /** What Dipper asks before a call, and what Allow lets through. */
 export interface Wording {

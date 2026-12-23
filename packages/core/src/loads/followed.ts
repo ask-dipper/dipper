@@ -12,6 +12,7 @@ import { OneRun } from "./run-reader.ts";
 import { runEnded } from "./waiting.ts";
 import { loadTitle } from "./titles.ts";
 import { runCommand } from "../registry.ts";
+import { isRecord } from "../json.ts";
 
 /** One run a command started, as Dipper follows it. */
 export type Followed =
@@ -29,20 +30,15 @@ export interface FollowedEnd {
   readonly report: (OneRun | HistoryLoad) & { readonly status: EndStatus };
 }
 
-type Fields = Readonly<Record<string, unknown>>;
-
-const isFields = (value: unknown): value is Fields =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 const idOf = (value: unknown): string | undefined =>
-  isFields(value) && typeof value["id"] === "string" ? value["id"] : undefined;
+  isRecord(value) && typeof value["id"] === "string" ? value["id"] : undefined;
 
 /** Where a result names a run in Dagster the command started. */
 const RUN_KEYS = ["run", "drop", "projectCheck", "build"];
 
 /** The runs a command's result says it started, with the input it ran with. */
 export function startedRuns(input: unknown, result: unknown): Followed[] {
-  if (!isFields(result)) {
+  if (!isRecord(result)) {
     return [];
   }
   const runs = RUN_KEYS.flatMap((key): Followed[] => {
@@ -50,7 +46,7 @@ export function startedRuns(input: unknown, result: unknown): Followed[] {
     return id === undefined ? [] : [{ kind: "run", id }];
   });
   const history = idOf(result["historyLoad"]);
-  const load = isFields(input) && typeof input["load"] === "string" ? input["load"] : undefined;
+  const load = isRecord(input) && typeof input["load"] === "string" ? input["load"] : undefined;
   return history === undefined || load === undefined
     ? runs
     : [...runs, { kind: "history", id: history, load }];

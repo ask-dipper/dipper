@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
-import { parsedJson } from "./content/blocks.ts";
+import { parsedJson } from "@dipper/core";
 
 const reset = Type.Tuple([
   Type.Tuple([

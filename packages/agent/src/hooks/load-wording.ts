@@ -1,8 +1,8 @@
 // What the agent asks before it changes a load's schedule or loads its history, in Dipper's own
 // words: which schedule or days, and what changes (concept/data-stack.md#schedules,
 // concept/data-stack.md#history).
-import { cadenceInWords, listed } from "@dipper/core";
-import { fieldsOf, isPipeDraft } from "../conversations/write-input.ts";
+import { cadenceInWords, listed, fieldsOf } from "@dipper/core";
+import { isPipeDraft } from "../conversations/write-input.ts";
 import type { WritePreview } from "../runtime.ts";
 import { always, type Fields, type Worded, type Wording } from "./approval.ts";
 

@@ -13,7 +13,7 @@ import {
 } from "@dipper/contracts";
 import { findPerson, policyNamesOf } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
-import { canonical } from "../canonical.ts";
+import { canonical } from "../json.ts";
 import type { Context } from "../command.ts";
 import { loadMembers } from "../cube/client.ts";
 import { maskedMembers } from "../cube/personal.ts";

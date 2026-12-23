@@ -6,6 +6,7 @@ import { Value } from "typebox/value";
 import { isNode, parseDocument, type Document } from "yaml";
 import type { Weekday } from "../../dates/calendar.ts";
 import { CommandError } from "../../errors.ts";
+import { fieldsOf } from "../../json.ts";
 import { keepFormat } from "../../repo/yaml-print.ts";
 import { checkApp } from "../check.ts";
 import { applyOp, reapplyOp } from "../ops/apply.ts";
@@ -300,12 +301,6 @@ function skippedProblems(skipped: readonly Skipped[], titleOf: TitleOf): string[
   );
 }
 
-/** The file's top-level keys, each with its value. */
-function keysOf(doc: Document): Map<string, unknown> {
-  const value: unknown = doc.toJS();
-  return new Map(typeof value === "object" && value !== null ? Object.entries(value) : []);
-}
-
 /**
  * Which top-level keys of the published file changed since the draft began: its settings, which
  * their own commands change and commit right away, and the rest, which is drift.
@@ -314,7 +309,7 @@ export function changedSince(
   base: Document,
   now: Document,
 ): { settings: string[]; drift: boolean } {
-  const [was, is] = [keysOf(base), keysOf(now)];
+  const [was, is] = [fieldsOf(base.toJS()), fieldsOf(now.toJS())];
   const changed = [...new Set([...was.keys(), ...is.keys()])].filter(
     (key) => !Value.Equal(was.get(key), is.get(key)),
   );

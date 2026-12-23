@@ -18,6 +18,7 @@ import {
   type Command,
   type Routine,
   type RunAsk,
+  fieldsOf,
 } from "@dipper/core";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
@@ -31,7 +32,6 @@ import { batchProblem, chatWrite, selectionProblem, writeRefusal } from "./write
 import { grantOffer, recurringRoutineFor, withGrantOption } from "../routines/routine-grants.ts";
 import { ownerContext, type AgentContext, type Runtime, type WritePreview } from "../runtime.ts";
 import { CODE_RUN, inputOf, sourceOf } from "../command-runtime/command-names.ts";
-import { fieldsOf } from "../conversations/write-input.ts";
 import { runsUnasked } from "./auto-allow.ts";
 import { routineCreateQuestion, runQuestion, writeQuestion } from "./wordings.ts";
 

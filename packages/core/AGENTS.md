@@ -28,9 +28,9 @@ rules apply here too.
   review, and issue filing. `privacy/` masks sensitive text, `schema/` explains union errors,
   and `web/` holds page addresses and the web reader. `typesafe/` is the client for TypeSafe's
   decision model, and `auto-allow.ts` says which commands the chat may run unasked on its yes.
-- Three small helpers serve several subsystems from the root. `kept.ts` checks for a configured
-  store, `listed.ts` formats lists in sentences, and `upstream.ts` handles timeouts and failures
-  for service clients.
+- Four small helpers serve several subsystems from the root. `kept.ts` checks for a configured
+  store, `listed.ts` formats lists in sentences, `json.ts` reads JSON and values of no known shape,
+  and `upstream.ts` handles timeouts and failures for service clients.
 - SQL that Dipper writes for the warehouse puts a name in with `quotedName` and a value in with
   `textLiteral` from `warehouse/sql-text.ts`, never with its own `replaceAll`. A scheduler asks
   `schedule/cron.ts` whether a schedule can be read (`readableCron`) and from when its times are

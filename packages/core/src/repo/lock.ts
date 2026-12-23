@@ -14,6 +14,7 @@ import { CommandError } from "../errors.ts";
 import { callerStopped, inTurn } from "../in-turn.ts";
 import { ifMissing } from "./files.ts";
 import { revParseAtRoot } from "./git.ts";
+import { parsedJson } from "../json.ts";
 
 /** How long a change waits for another process's change before giving up. */
 const WAIT_MS = 10_000;
@@ -270,15 +271,8 @@ function parseHolder(text: string):
       readonly processStart?: number;
     }
   | undefined {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return Value.Check(Holder, parsed) ? parsed : undefined;
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
-  }
+  const parsed = parsedJson(text);
+  return Value.Check(Holder, parsed) ? parsed : undefined;
 }
 
 /** Removes the lock file, or the mark, unless another process took it over as stale meanwhile. */

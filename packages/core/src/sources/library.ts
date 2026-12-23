@@ -11,6 +11,7 @@ import { JOB_ROLE_TAG } from "../loads/pipelines-jobs.ts";
 import { ifMissing } from "../repo/files.ts";
 import { requireEncryption } from "./encrypt.ts";
 import { KeyField } from "./schemas.ts";
+import { parsedJson } from "../json.ts";
 
 const Form = Type.Object({
   hosts: Type.Array(Type.String()),
@@ -188,14 +189,9 @@ async function readContract(setup: SourceSetup): Promise<Contract> {
 }
 
 function parseContract(text: string): Contract {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      throw new CommandError("upstream", "Pipelines' contract.json isn't JSON.");
-    }
-    throw error;
+  const value = parsedJson(text);
+  if (value === undefined) {
+    throw new CommandError("upstream", "Pipelines' contract.json isn't JSON.");
   }
   if (!Value.Check(Contract, value)) {
     throw new CommandError("upstream", "Pipelines' contract.json lacks the sources Dipper reads.");
