@@ -26,6 +26,16 @@ export function useDrawn<T>(
   );
 }
 
+/** A field's number in each row, in the rows' order, which for a line is the dates'. */
+export const numbersOf = (
+  rows: readonly Readonly<Record<string, unknown>>[],
+  field: string,
+): (number | null)[] =>
+  rows.map((row) => {
+    const value = row[field];
+    return typeof value === "number" ? value : null;
+  });
+
 export const hasNoRows = (result: DatasetResult): boolean => result.current.rows.length === 0;
 
 /**

@@ -7,6 +7,7 @@
 // wants them, each month's numbers, the file, and where in the warehouse the cube reads.
 import type { CubePreviewResult } from "@dipper/core/browser";
 import type { ReactNode } from "react";
+import { numbersOf } from "../components/dataset.ts";
 import { Sparkline } from "../components/sparkline.tsx";
 import { columnLabel, formatCell, formatCount } from "../data/format.ts";
 import { DraftCard, Period } from "./draft-card.tsx";
@@ -14,7 +15,6 @@ import { MonthTable } from "./month-table.tsx";
 import { More } from "./more.tsx";
 
 type Member = CubePreviewResult["members"][number];
-type Table = NonNullable<CubePreviewResult["total"]>;
 
 /** A member's name without its cube's. */
 const shortOf = (name: string): string => name.slice(name.indexOf(".") + 1);
@@ -35,14 +35,6 @@ function fewerThan(member: Member, all: readonly string[]): string | undefined {
     ? visibleTo.includes("everyone")
     : visibleTo.length === all.length;
   return same ? undefined : `Only ${visibleTo.join(", ")}`;
-}
-
-/** A metric's value in each month, in month order. */
-function monthly(table: Table | null, name: string): (number | null)[] {
-  return (table?.rows ?? []).map((row) => {
-    const value = row[name];
-    return typeof value === "number" ? value : null;
-  });
 }
 
 interface MetricsProps {
@@ -94,7 +86,7 @@ function Metrics({ preview, metrics, all }: MetricsProps): ReactNode {
                 {trend ? (
                   <td className="w-24 py-2 pl-3 align-middle">
                     <Sparkline
-                      current={monthly(byMonth, metric.name)}
+                      current={numbersOf(byMonth.rows, metric.name)}
                       previous={[]}
                       className="h-6"
                     />
