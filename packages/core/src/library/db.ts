@@ -6,14 +6,14 @@ import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { CommandError, required } from "../errors.ts";
-import { preparePrivateSqliteSync } from "../private-files.ts";
+import { preparePrivateSqlite } from "../private-files.ts";
 
 export type Library = Pick<Context, "libraryDir">;
 
 function connection<T>(context: Library, work: (db: DatabaseSync) => T): T {
   const dir = required(context.libraryDir, "Set Dipper’s data directory to keep this work.");
   const path = join(dir, "library.sqlite");
-  preparePrivateSqliteSync(path);
+  preparePrivateSqlite(path);
   const db = new DatabaseSync(path, { timeout: 5000 });
   try {
     db.exec(`CREATE TABLE IF NOT EXISTS records (
