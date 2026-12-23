@@ -3,7 +3,7 @@ import { DuckDBAppender, DuckDBVector } from "@duckdb/node-api";
 import { expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { QueryResult } from "../cube/schema.ts";
-import { runSql } from "./run-sql.ts";
+import { runSql } from "../test/sql.ts";
 
 const size = DuckDBVector.standardSize();
 

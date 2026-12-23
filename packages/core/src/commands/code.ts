@@ -18,9 +18,10 @@ import {
 import { QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
-import { converse, type Finished, type Talk } from "../sandbox/converse.ts";
+import type { Finished, Talk } from "../sandbox/converse.ts";
 import { CodeResult, type RunAsk, type ShownQuery } from "../sandbox/protocol.ts";
 import type { Sandbox } from "../sandbox/sandbox.ts";
+import { scriptTurn } from "../sandbox/turns.ts";
 import { strict } from "../strict.ts";
 import { offers } from "../surface.ts";
 import { Value } from "typebox/value";
@@ -178,7 +179,7 @@ async function runScript(
   readOnly: boolean,
 ): Promise<CodeResult> {
   const keep: Kept = { asks: [], shown: [] };
-  const finished = await converse(sandboxOf(context), {
+  const finished = await scriptTurn(sandboxOf(context), context.person.email, {
     code,
     signal: context.signal,
     call: caller(commands, context, readOnly, keep),

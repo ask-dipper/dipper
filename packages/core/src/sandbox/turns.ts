@@ -1,0 +1,45 @@
+// Who gets this machine's containers, and when (concept/sandbox.md#security). Each may use 2 CPUs
+// and 2 GB, so only a few run at a time, one a person. A run's own time limit starts once it has
+// its place.
+import { availableParallelism, totalmem } from "node:os";
+import { createGate, type Gate } from "../gate.ts";
+import { converse, type Finished, type Talk } from "./converse.ts";
+import type { Sandbox } from "./sandbox.ts";
+
+/** Dipper leaves half of the memory a container may use for itself and Cube. */
+const MEMORY_EACH = 4 * 1024 ** 3;
+
+/** How many containers of one kind run at a time: at least one, however small the machine. */
+export function containerSlots(cores = availableParallelism(), memory = totalmem()): number {
+  return Math.max(1, Math.min(Math.floor(cores / 2), Math.floor(memory / MEMORY_EACH)));
+}
+
+const containers = (name: string, waitingPerOwner: number) =>
+  createGate({
+    name,
+    slots: containerSlots(),
+    perOwner: 1,
+    waitingPerOwner,
+    waiting: 64,
+    // Long enough for two runs ahead that each take their full minute.
+    waitMs: 120_000,
+  });
+
+// A script holds its slot while it waits for a command it calls, and that command may need a
+// container too. With one gate for both, scripts could fill it and wait for each other forever.
+const scripts = containers("code runs", 4);
+// An app's page may ask for several at once.
+const calculations = containers("calculations", 16);
+
+type Turn = (sandbox: Sandbox, owner: string, talk: Talk) => Promise<Finished>;
+
+const turnIn =
+  (gate: Gate): Turn =>
+  async (sandbox, owner, talk) =>
+    gate.run(owner, talk.signal, async () => converse(sandbox, talk));
+
+/** Runs a script that may call commands, once the person has their turn. */
+export const scriptTurn = turnIn(scripts);
+
+/** Runs code that calls no command, so it always ends and a script may wait for it. */
+export const calculationTurn = turnIn(calculations);

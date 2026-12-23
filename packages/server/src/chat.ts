@@ -329,7 +329,13 @@ const getShownAnswer: Handler = async (agent, email, request, response) => {
 function answerPng(options: ChatOptions): Handler {
   return async (agent, email, request, response) => {
     const { id, callId } = await shownAnswer(agent, email, request);
-    done(response, await renderAnswer(options, email, id, callId));
+    // A browser that stops waiting gives up its place in line for the render.
+    const stop = new AbortController();
+    response.once("close", () => {
+      stop.abort();
+    });
+    const caller = { owner: email, signal: stop.signal };
+    done(response, await renderAnswer(options, caller, id, callId));
   };
 }
 
@@ -340,13 +346,14 @@ export type AnswerSite = Pick<
 
 export async function renderAnswer(
   { pagesUrl, renderToken, capture = capturePage }: AnswerSite,
-  email: string,
+  caller: Pick<Capture, "owner" | "signal">,
   id: string,
   callId: string,
 ): Promise<{ filename: string; type: string; base64: string }> {
   if (pagesUrl === undefined) {
     throw new CommandError("upstream", NO_PNG);
   }
+  const { owner: email } = caller;
   const page = `/chat/${encodeURIComponent(id)}/answers/${encodeURIComponent(callId)}`;
   const target =
     renderToken === undefined
@@ -354,6 +361,7 @@ export async function renderAnswer(
       : { url: `${pagesUrl}${page}`, renderToken: renderToken(email, id, callId) };
   const bytes = await capture({
     ...target,
+    ...caller,
     format: "png",
     component: ANSWER,
   });

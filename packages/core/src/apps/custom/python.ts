@@ -6,8 +6,8 @@ import { Value } from "typebox/value";
 import type { Context, Envelope } from "../../command.ts";
 import { CommandError } from "../../errors.ts";
 import { sandboxUnavailableError } from "../../sandbox/unavailable.ts";
-import { converse } from "../../sandbox/converse.ts";
 import { LIMITS, type Limits } from "../../sandbox/limits.ts";
+import { calculationTurn } from "../../sandbox/turns.ts";
 import { readCustomPackage } from "./draft.ts";
 import type { CustomPythonResult } from "./schema.ts";
 
@@ -121,7 +121,7 @@ export async function runCustomPython(
   if (Buffer.byteLength(inputJson, "utf8") > MAX_INPUT_BYTES) {
     throw new CommandError("invalid_input", "Python function input exceeds the 256 KB limit.");
   }
-  const finished = await converse(context.sandbox, {
+  const finished = await calculationTurn(context.sandbox, context.person.email, {
     code: buildPythonHarness(source, inputJson, fnName),
     call: denyAllCalls,
     signal: context.signal,

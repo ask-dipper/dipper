@@ -3,6 +3,7 @@
 import type { errors, Page } from "playwright";
 import { toolEnv } from "../config.ts";
 import { CommandError } from "../errors.ts";
+import { createGate } from "../gate.ts";
 import { untilAborted } from "../in-turn.ts";
 import { RENDER_COOKIE } from "./render-token.ts";
 
@@ -13,6 +14,19 @@ const DRAW_TIMEOUT_MS = 150_000;
 /** A laptop screen, the only size Dipper lays apps out for. */
 const VIEWPORT = { width: 1280, height: 800 };
 
+/**
+ * How many browsers run, at about 350 MB each. A page being drawn may wait for SQL or a
+ * calculation, but never for a browser: contextFor gives a render no page address to open.
+ */
+const browsers = createGate({
+  name: "browsers",
+  slots: 2,
+  perOwner: 1,
+  waitingPerOwner: 10,
+  waiting: 20,
+  waitMs: 60_000,
+});
+
 /** The largest picture the AI model is sent, in bytes, as for an image a person pastes. */
 export const MAX_SCREENSHOT_BYTES = 1_500_000;
 
@@ -20,6 +34,8 @@ export const MAX_SCREENSHOT_BYTES = 1_500_000;
 const MAX_SCREENSHOT_HEIGHT = 8000;
 
 export interface Capture {
+  /** The email of the person it is for, who takes turns with others for a browser. */
+  readonly owner: string;
   /** The page to open, already carrying the person and the input values. */
   readonly url: string;
   /**
@@ -32,7 +48,7 @@ export interface Capture {
   /** Short-lived render token sent as an HttpOnly cookie on hosted servers without the picker. */
   readonly renderToken?: string | undefined;
   /** A supplementary screenshot can stop early and leave time to use the data. */
-  readonly signal?: AbortSignal;
+  readonly signal?: AbortSignal | undefined;
 }
 
 /** Opens the page in Chromium and returns the PDF, PNG, or JPEG bytes. */
@@ -40,11 +56,25 @@ export async function capturePage(capture: Capture): Promise<Buffer> {
   return withRenderedPage(capture, async (page) => captured(page, capture));
 }
 
-/** The same private page, render identity, network limits and cleanup for every read. */
+/** What page to draw, and for whom. */
+export type RenderTarget = Pick<Capture, "url" | "renderToken" | "owner" | "signal">;
+
+/**
+ * The same private page, render identity, network limits and cleanup for every read. `observe` is
+ * given the page once its browser has started, before it opens.
+ */
 export async function withRenderedPage<T>(
-  capture: Pick<Capture, "url" | "renderToken" | "signal">,
+  target: RenderTarget,
   read: (page: Page) => Promise<T>,
   observe?: (page: Page) => void,
+): Promise<T> {
+  return browsers.run(target.owner, target.signal, async () => inBrowser(target, read, observe));
+}
+
+async function inBrowser<T>(
+  capture: RenderTarget,
+  read: (page: Page) => Promise<T>,
+  observe: ((page: Page) => void) | undefined,
 ): Promise<T> {
   const { chromium, errors } = await import("playwright");
   const browser = await chromium.launch({ env: toolEnv("chromium") }).catch((error: unknown) => {

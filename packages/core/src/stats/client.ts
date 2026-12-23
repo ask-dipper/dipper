@@ -4,15 +4,26 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
-import { converse, type Finished } from "../sandbox/converse.ts";
+import type { Finished } from "../sandbox/converse.ts";
 import type { Limits } from "../sandbox/limits.ts";
 import type { Sandbox } from "../sandbox/sandbox.ts";
+import { calculationTurn } from "../sandbox/turns.ts";
 import { AnalysisResult, type StatisticsRequest } from "./schema.ts";
 
-/** A code run's container, for 30 seconds, with no calls and room for a 10,000-point table. */
+/**
+ * A code run's container, for 30 seconds from when it has its turn, with no calls and room for a
+ * 10,000-point table.
+ */
 const LIMITS: Limits = { ms: 30_000, calls: 0, bytesIn: 0, bytesOut: 32 * 1024 * 1024 };
 
-const STOPPED = "Statistics stopped: the caller canceled or the 30-second limit was reached.";
+/** Whom a calculation runs for, so it takes its turn among theirs and stops when they do. */
+export interface StatisticsCaller {
+  /** The person's email. */
+  readonly owner: string;
+  readonly signal: AbortSignal | undefined;
+}
+
+const STOPPED = "Statistics stopped: the caller canceled.";
 
 /** What the Python side answers for input it can't use, naming none of the rows. */
 const Invalid = Type.Object({ error: Type.String() });
@@ -30,9 +41,9 @@ function scriptFor(body: StatisticsRequest): string {
 export async function calculate(
   sandbox: Sandbox,
   body: StatisticsRequest,
-  signal: AbortSignal,
+  caller: StatisticsCaller,
 ): Promise<AnalysisResult> {
-  const result = parse(await run(sandbox, body, signal));
+  const result = parse(await run(sandbox, body, caller));
   if (Value.Check(Invalid, result)) {
     throw new CommandError(
       "invalid_input",
@@ -45,10 +56,10 @@ export async function calculate(
   return result;
 }
 
-async function run(sandbox: Sandbox, body: StatisticsRequest, signal: AbortSignal) {
+async function run(sandbox: Sandbox, body: StatisticsRequest, { owner, signal }: StatisticsCaller) {
   let finished: Finished;
   try {
-    finished = await converse(sandbox, {
+    finished = await calculationTurn(sandbox, owner, {
       code: scriptFor(body),
       signal,
       limits: LIMITS,
@@ -62,7 +73,7 @@ async function run(sandbox: Sandbox, body: StatisticsRequest, signal: AbortSigna
   } catch (error) {
     // A deadline, or a container that couldn't start: never the person's input.
     const why = error instanceof Error ? error.message : "Statistics could not run.";
-    throw new CommandError("upstream", signal.aborted ? STOPPED : why, { cause: error });
+    throw new CommandError("upstream", signal?.aborted === true ? STOPPED : why, { cause: error });
   }
   // A traceback can quote the rows, so it isn't passed on.
   if (finished.done.error !== undefined || finished.done.answer === undefined) {

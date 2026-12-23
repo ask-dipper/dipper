@@ -1,7 +1,7 @@
 // The query engine behind query.run (concept/commands.md): Cube's query format, with
 // compareDateRange, ungrouped, total, and a SELECT over the rows Cube returns.
 import type { Context } from "../command.ts";
-import { runSql } from "../derived/run-sql.ts";
+import { runSql, type SqlCaller } from "../derived/run-sql.ts";
 import { CommandError } from "../errors.ts";
 import type { SqlPage } from "../cube/column-page.ts";
 import { loadForSql, openForSql, type PagedQuery } from "../cube/all-rows.ts";
@@ -48,7 +48,7 @@ async function queryRows(input: QueryInput, context: Context): Promise<QueryResu
       return loadQuery(context.cube, request, counted);
     }
     const source = await openForSql(context.cube, request, counted);
-    return { ...(await runSql(source, sql)), ...totalOf(source) };
+    return { ...(await runSql(source, sql, callerOf(context))), ...totalOf(source) };
   }
   const ranges = checkedRanges(query).map((range) => ({
     label: rangeName(range),
@@ -57,6 +57,10 @@ async function queryRows(input: QueryInput, context: Context): Promise<QueryResu
   return sql === undefined
     ? compared(ranges, context, counted)
     : comparedSql(ranges, context, sql, counted);
+}
+
+function callerOf({ person, signal }: Context): SqlCaller {
+  return { owner: person.email, signal };
 }
 
 type Query = Omit<QueryInput, "sql" | "total">;
@@ -198,7 +202,8 @@ async function comparedSql(
   const select = async () => {
     const input = await opened;
     const pages = inOrder(input, first.label, others);
-    const result = await runSql({ columns: rangeColumns(input), pages }, sql);
+    const caller = callerOf({ ...context, signal });
+    const result = await runSql({ columns: rangeColumns(input), pages }, sql, caller);
     return { result, total: input.total };
   };
   try {
