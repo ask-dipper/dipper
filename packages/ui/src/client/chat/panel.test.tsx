@@ -1,5 +1,5 @@
 import type { HistoryItem } from "@dipper/agent/browser";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it } from "bun:test";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";
@@ -76,18 +76,25 @@ it.each(["dock", "full page"])(
     });
     await screen.findByText("costs.csv");
     const scroller = container.querySelector(".overscroll-contain");
-    const kept = (): void => {
+    const kept = async (): Promise<void> => {
       expect(screen.getByRole("textbox")).toBe(box);
+      await waitFor(() => {
+        expect(document.activeElement === box).toBe(true);
+      });
       expect(box.textContent).toBe("half a thought");
       expect(screen.getByText("costs.csv")).toBeDefined();
       expect(container.querySelector(".overscroll-contain")).toBe(scroller);
     };
 
-    fireEvent.click(screen.getByRole("button", { name: "Open live preview" }));
+    const opener = screen.getByRole("button", { name: "Open live preview" });
+    opener.focus();
+    fireEvent.click(opener);
     await screen.findByTitle("Margin Lab");
-    kept();
-    fireEvent.click(screen.getByRole("button", { name: "Close live preview" }));
+    await kept();
+    const closer = screen.getByRole("button", { name: "Close live preview" });
+    closer.focus();
+    fireEvent.click(closer);
     expect(screen.queryByTitle("Margin Lab")).toBeNull();
-    kept();
+    await kept();
   },
 );

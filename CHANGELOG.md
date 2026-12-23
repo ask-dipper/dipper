@@ -9,7 +9,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 ## Unreleased
 
 - Typing in a document is no longer lost when a save returns or someone else edits the document at the same time, such as typing "# " and then a title. Your cursor stays where it is, undo keeps working after your changes save, and other people's changes to other blocks still appear. Upgrade step: none.
-- When a change to a document can't be saved, the document goes back to what is saved instead of still showing the change. Anything you typed since stays. Upgrade step: none.
+- When a block you moved, removed, or turned into another type in a document can't be saved, the document goes back to what is saved instead of still showing the change. Words you typed stay on screen, and your next change to them saves them. Upgrade step: none.
 - Text such as "2 * 3 * 4" in a document's Notebook no longer turns italic, and making a word bold or italic with the space after it now shows the same in Reader. Bold or italic saved earlier with a space just inside its asterisks shows the asterisks in Notebook, as Reader already did, until you mark it again. Upgrade step: none.
 - Opening or closing a custom app preview beside the chat no longer clears your unsent message and attachments or loses your place in the conversation. Upgrade step: none.
 - A driver tree's full view now keeps the keyboard inside it and gives the focus back to the button that opened it. Escape in an open split menu closes the menu, not the whole view. Upgrade step: none.

@@ -141,14 +141,42 @@ describe("typing in a document while the server answers", () => {
     expect(field().textContent).toBe("My words");
   });
 
-  it("puts back the saved text when the server refuses an edit", async () => {
+  it("keeps the words and the caret when their save fails, and saves them with the next", async () => {
     const { saves, answer } = open([text("b1", "Saved")]);
-    type(field(), "Refused");
-    fireEvent.blur(field());
-    await answer(false);
-    expect(field().textContent).toBe("Saved");
-    fireEvent.blur(field());
+    const box = field();
+    type(box, "Saved and more");
+    fireEvent.input(box);
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 700)));
     expect(saves).toHaveLength(1);
+    await answer(false);
+    expect(field()).toBe(box);
+    expect(document.activeElement).toBe(box);
+    expect(box.textContent).toBe("Saved and more");
+    type(box, "Saved and more still");
+    fireEvent.blur(box);
+    expect(saves.at(-1)?.ops).toEqual([setText("b1", "Saved and more still")]);
+  });
+
+  it("keeps a new block and what is typed in it when adding it fails", async () => {
+    const { answer } = open([text("b1", "Saved")]);
+    fireEvent.keyDown(field(), { key: "Enter" });
+    type(field(1), "Second paragraph");
+    await answer(false);
+    expect(field(1).textContent).toBe("Second paragraph");
+  });
+
+  it("puts a block back when changing its type is refused, even at once", async () => {
+    const { saves, answer } = open([text("b1", "")]);
+    await act(async () => {
+      type(field(), "# ");
+      saves[0]?.settle(false);
+      await Promise.resolve();
+    });
+    expect(field().tagName).toBe("DIV");
+    type(field(), "# ");
+    expect(field().tagName).toBe("H1");
+    await answer(false);
+    expect(field().tagName).toBe("DIV");
   });
 
   it("keeps words typed after an edit the server refuses, and saves them", async () => {
@@ -162,18 +190,6 @@ describe("typing in a document while the server answers", () => {
     expect(box.textContent).toBe("Refused, then more");
     fireEvent.blur(box);
     expect(saves.at(-1)?.ops).toEqual([setText("b1", "Refused, then more")]);
-  });
-
-  it("puts a refused edit back even when the refusal comes at once", async () => {
-    const { saves } = open([text("b1", "Saved")]);
-    const box = field();
-    await act(async () => {
-      type(box, "Refused");
-      fireEvent.blur(box);
-      saves[0]?.settle(false);
-      await Promise.resolve();
-    });
-    expect(field().textContent).toBe("Saved");
   });
 
   it("draws arithmetic as typed, and still draws bold and italic", () => {

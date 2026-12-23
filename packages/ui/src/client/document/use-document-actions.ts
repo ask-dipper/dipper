@@ -545,14 +545,24 @@ function makeMutators(ctx: ActionContext) {
   };
 }
 
+const keepOnScreen = (): void => undefined;
+
+/** Whether the op saves words, or adds a block the person may already be typing in. */
+function savesWords(op: AppOp): boolean {
+  return (
+    op.op === "document.block.add" ||
+    (op.op === "document.block.update" && op.set["type"] === undefined)
+  );
+}
+
 function useSenders(
   edit: SendOp | undefined,
   editBatch: SendBatch | undefined,
   setInFlight: Dispatch<SetStateAction<number>>,
   onRefused: () => void,
 ): { readonly send: (op: AppOp) => void; readonly sendBatch: (ops: readonly AppOp[]) => void } {
-  const sendBatch = useCallback(
-    (ops: readonly AppOp[]): void => {
+  const post = useCallback(
+    (ops: readonly AppOp[], refuse: () => void): void => {
       if (ops.length === 0 || (editBatch === undefined && edit === undefined)) {
         return;
       }
@@ -560,13 +570,13 @@ function useSenders(
       const run = editBatch?.(ops) ?? (single && edit?.(single));
       if (!run) {
         // Never split one gesture across separate saves for single-op clients.
-        onRefused();
+        refuse();
         return;
       }
       setInFlight((count) => count + 1);
       const finish = (refused: boolean) => {
         if (refused) {
-          onRefused();
+          refuse();
         }
         setInFlight((count) => Math.max(0, count - 1));
       };
@@ -579,13 +589,21 @@ function useSenders(
         },
       );
     },
-    [edit, editBatch, setInFlight, onRefused],
+    [edit, editBatch, setInFlight],
   );
+  const sendBatch = useCallback(
+    (ops: readonly AppOp[]): void => {
+      post(ops, onRefused);
+    },
+    [post, onRefused],
+  );
+  // Words whose save failed stay on screen, as nothing else holds them, and the next save sends
+  // them again. Any other refused edit goes back to what is saved.
   const send = useCallback(
     (op: AppOp): void => {
-      sendBatch([op]);
+      post([op], savesWords(op) ? keepOnScreen : onRefused);
     },
-    [sendBatch],
+    [post, onRefused],
   );
   return { send, sendBatch };
 }

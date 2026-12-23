@@ -454,6 +454,7 @@ interface ComposerProps {
   readonly empty: boolean;
   readonly about: About | undefined;
   readonly expanded: boolean;
+  readonly hasPreview: boolean;
   readonly fresh: number;
   readonly now?: Date | undefined;
   /** Escape in the ask box with no menu open over it. */
@@ -511,6 +512,7 @@ function Composer({
   empty,
   about,
   expanded,
+  hasPreview,
   fresh,
   now,
   onEscape,
@@ -546,8 +548,8 @@ function Composer({
         said={said}
         about={about}
         // The panel is there to type in: opening, expanding, or docking it readies the box, and
-        // so does each ask for a new conversation.
-        focusOn={chord ? undefined : `${expanded ? "expanded" : "docked"} ${String(fresh)}`}
+        // so does opening or closing a preview, and each ask for a new conversation.
+        focusOn={chord ? undefined : [expanded, hasPreview, fresh].join(" ")}
         onEscape={onEscape}
         model={chat.model}
         thinking={chat.thinking}
@@ -805,6 +807,7 @@ function ConversationColumn({
         empty={empty}
         about={about}
         expanded={expanded}
+        hasPreview={hasPreview}
         fresh={fresh ?? 0}
         now={now}
         onEscape={onEscape}
