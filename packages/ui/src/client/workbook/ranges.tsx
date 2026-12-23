@@ -9,8 +9,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/pop
 import { ActionDialog } from "../components/action-dialog.tsx";
 import { Choice } from "../inputs/fields.tsx";
 import { Consumers } from "./review.tsx";
-import type { Focus, Editor } from "./editor.ts";
-import type { SheetTab } from "./tabs.tsx";
+import type { Editor } from "./editor.ts";
+import type { Focus, SheetTab } from "./structure.ts";
 
 interface RangeProps {
   readonly selection: Focus | undefined;
@@ -214,20 +214,6 @@ function Item({
   );
 }
 
-function toName(selection: Focus | undefined, start: (item: NamedRange) => void) {
-  function create() {
-    if (selection) {
-      start({
-        id: `range-${crypto.randomUUID()}`,
-        name: "",
-        protected: false,
-        sheetId: selection.sheetId,
-        range: selection.range,
-      });
-    }
-  }
-  return create;
-}
 function RangeTrigger({ selected }: { readonly selected: OutputInfo | undefined }) {
   return (
     <PopoverTrigger asChild>
@@ -261,29 +247,24 @@ function OutputList({
   readonly start: (item: NamedRange) => void;
   readonly setOpen: (value: boolean) => void;
 }) {
-  return (
-    <>
-      {" "}
-      {outputs.map((output) => (
-        <Item
-          key={output.id}
-          output={output}
-          label={location(output, tabs)}
-          select={() => {
-            editor?.select(output.sheetId, output.range);
-            setOpen(false);
-          }}
-          edit={
-            change
-              ? () => {
-                  start(output);
-                }
-              : undefined
-          }
-        />
-      ))}
-    </>
-  );
+  return outputs.map((output) => (
+    <Item
+      key={output.id}
+      output={output}
+      label={location(output, tabs)}
+      select={() => {
+        editor?.select(output.sheetId, output.range);
+        setOpen(false);
+      }}
+      edit={
+        change
+          ? () => {
+              start(output);
+            }
+          : undefined
+      }
+    />
+  ));
 }
 
 export function Ranges({ selection, tabs, outputs, editor, change }: RangeProps): ReactNode {
@@ -297,6 +278,12 @@ export function Ranges({ selection, tabs, outputs, editor, change }: RangeProps)
     const { id, name, sheetId, range, protected: protect } = item;
     setActive({ id, name, sheetId, range, protected: protect });
     setOpen(false);
+  }
+  function nameCells() {
+    if (selection) {
+      const { sheetId, range } = selection;
+      start({ id: `range-${crypto.randomUUID()}`, name: "", protected: false, sheetId, range });
+    }
   }
   return (
     <>
@@ -313,7 +300,7 @@ export function Ranges({ selection, tabs, outputs, editor, change }: RangeProps)
               className="mt-3 w-full"
               variant="outline"
               disabled={!selection}
-              onClick={toName(selection, start)}
+              onClick={nameCells}
             >
               Name selected cells
             </Button>

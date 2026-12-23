@@ -12,7 +12,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
 import { useEdit } from "../data/app-edit.ts";
-import { useLoad } from "../data/load.ts";
+import { useLoad, type Load } from "../data/load.ts";
 import { inputId, useReportDrawn } from "../data/ready.tsx";
 import { usePage } from "../page.ts";
 import { inputLabel } from "./label.ts";
@@ -38,13 +38,9 @@ interface Props {
   value: unknown;
   onChange: (name: string, value: unknown) => void;
 }
-export function FilterControl(props: Props): ReactNode {
-  const { name, input, value } = props;
+/** The values a select offers, its own or Cube's. Other inputs have none. */
+export function useInputOptions(name: string, input: Input): Load<string[]> {
   const { app, api } = usePage();
-  const coverage = useCoverage();
-  const [open, setOpen] = useState(false);
-  const editing = useEdit() !== undefined;
-  const label = inputLabel(name, input);
   const load = useLoad(
     useCallback(async () => {
       if (input.type !== "select") {
@@ -56,6 +52,15 @@ export function FilterControl(props: Props): ReactNode {
     }, [api, app.id, name, input]),
   );
   useReportDrawn(inputId(name), load.state !== "loading");
+  return load;
+}
+export function FilterControl(props: Props): ReactNode {
+  const { name, input, value } = props;
+  const coverage = useCoverage();
+  const [open, setOpen] = useState(false);
+  const editing = useEdit() !== undefined;
+  const label = inputLabel(name, input);
+  const load = useInputOptions(name, input);
   const text = summary(input, value);
   const hidden = Boolean(coverage?.mapping);
   return (
@@ -97,7 +102,7 @@ interface PanelProps extends Props {
   error: string | undefined;
 }
 function localTargets(coverage: ReturnType<typeof useCoverage>, name: string) {
-  const fallback =
+  return (
     coverage?.cards.flatMap((card) =>
       sourcesFor(card, name).map((source) => ({
         card: card.id,
@@ -107,8 +112,8 @@ function localTargets(coverage: ReturnType<typeof useCoverage>, name: string) {
         connected: source.inputs.includes(name),
         fields: [],
       })),
-    ) ?? [];
-  return fallback;
+    ) ?? []
+  );
 }
 function useTargets(name: string, editable: boolean) {
   const { api, app } = usePage();

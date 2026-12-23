@@ -1,17 +1,16 @@
 // The app's input controls, above its layout. Each change goes into the URL, and the datasets
 // that read the input run again.
-import { DateRangeValue, FilterChoice, type App, type Input } from "@dipper/core/browser";
-import { useCallback, type ReactNode } from "react";
+import { FilterChoice, type App, type Input } from "@dipper/core/browser";
+import type { ReactNode } from "react";
 import { Value } from "typebox/value";
-import { useLoad } from "../data/load.ts";
 import { inputId, useReportDrawn } from "../data/ready.tsx";
 import { useSearch } from "../navigation/location.tsx";
 import { usePage } from "../page.ts";
 import { DateRangeControl } from "./date-range-control.tsx";
 import { CommitInput, PILL, PillChoice, PillName } from "./fields.tsx";
 import { useCoverage } from "./coverage.tsx";
-import { summary } from "./filter-state.ts";
-import { FilterControl } from "./filter-control.tsx";
+import { dateOf, summary } from "./filter-state.ts";
+import { FilterControl, useInputOptions } from "./filter-control.tsx";
 import { MappingBar } from "./card-mapping.tsx";
 import { MultipleChoice } from "./multiple-choice.tsx";
 import { inputLabel } from "./label.ts";
@@ -122,7 +121,7 @@ export function InputControl({ name, input, value, onChange }: ControlProps): Re
       return (
         <DateRangeControl
           label={label}
-          value={asDateRange(value)}
+          value={dateOf(value)}
           weekStart={weekStart}
           timezone={timezone}
           onChange={onChange}
@@ -149,11 +148,6 @@ export function InputControl({ name, input, value, onChange }: ControlProps): Re
   }
 }
 
-/** A value from the URL that isn't a valid date range shows as all dates. */
-function asDateRange(value: unknown): DateRangeValue | null {
-  return Value.Check(DateRangeValue, value) ? value : null;
-}
-
 const ANY = "";
 
 type SelectProps = Omit<ControlProps, "input"> & {
@@ -161,14 +155,7 @@ type SelectProps = Omit<ControlProps, "input"> & {
 };
 
 function SelectControl({ name, input, value, onChange }: SelectProps) {
-  const { app, api } = usePage();
-  const listed = input.options;
-  const options = useCallback(
-    async () => (Array.isArray(listed) ? listed : (await api.options(app.id, name)).options),
-    [api, app.id, name, listed],
-  );
-  const load = useLoad(options);
-  useReportDrawn(inputId(name), load.state !== "loading");
+  const load = useInputOptions(name, input);
   const label = inputLabel(name, input);
   const list = load.state === "loaded" ? load.value : [];
   if (input.multiple === true) {
