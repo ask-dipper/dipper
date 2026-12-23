@@ -175,4 +175,17 @@ describe("typing in a document while the server answers", () => {
     });
     expect(field().textContent).toBe("Saved");
   });
+
+  it("draws arithmetic as typed, and still draws bold and italic", () => {
+    const { saves } = open([
+      text("b1", "2 * 3 * 4 ** 5 ** 6"),
+      text("b2", "* 3 *"),
+      text("b3", "**a b** *c*"),
+    ]);
+    expect(field(0).innerHTML).toBe("2 * 3 * 4 ** 5 ** 6");
+    expect(field(1).innerHTML).toBe("* 3 *");
+    expect(field(2).innerHTML).toBe("<strong>a b</strong> <em>c</em>");
+    [0, 1, 2].forEach((index) => fireEvent.blur(field(index)));
+    expect(saves).toEqual([]);
+  });
 });
