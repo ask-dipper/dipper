@@ -4,12 +4,11 @@
 // change a cube's icon. Cube decides what a person sees, so a cube or column a person can't see
 // is only counted.
 import type { CubeList } from "@dipper/core/browser";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { api as dipperApi, type Api } from "../../api.ts";
 import { Pond } from "../../brand/pond.tsx";
 import { usePageChat } from "../../page-chat.ts";
 import { useLoad } from "../../data/load.ts";
-import { useOverlay } from "../../data/overlay.ts";
 import { useToast } from "../../components/toast.tsx";
 import { Loaded } from "../../states/loaded.tsx";
 import { CardError } from "../../states/tile-states.tsx";
@@ -46,20 +45,14 @@ interface DataPageProps {
 interface LoadedProps {
   readonly viewer: string;
   readonly refresh: () => void;
-  readonly list: { readonly value: CubeList };
+  readonly list: CubeList;
+  /** Told the cube's new icon once it is saved. */
+  readonly onIcon: (cube: string, icon: string) => void;
   readonly named?: string;
   readonly changesIcons: boolean;
   readonly layers: boolean;
   readonly drafts: readonly CubeDraftKind[];
   readonly api: DataApi;
-}
-
-/** The list with the icons changed on the page since it loaded. */
-function withIcons(list: CubeList, icons: ReadonlyMap<string, string>): CubeList {
-  return {
-    ...list,
-    cubes: list.cubes.map((cube) => ({ ...cube, icon: icons.get(cube.name) ?? cube.icon })),
-  };
 }
 
 /** Lead with what a developer wants to ask, not how a cube will be built. */
@@ -96,12 +89,9 @@ function EmptyCubes({ author, restricted }: { author: boolean; restricted: boole
 }
 
 function CubeContent(props: LoadedProps): ReactNode {
-  const { list: loaded, named, changesIcons, layers, api } = props;
-  const { values: icons, keep } = useOverlay<string>(loaded);
+  const { list, named, changesIcons, layers, api } = props;
   const drafts = useCubeDrafts(api, props.drafts);
   const [toast, notify] = useToast();
-  // The same cube from one render to the next, so its rows are read again only when it changes.
-  const list = useMemo(() => withIcons(loaded.value, icons), [loaded, icons]);
   return (
     <>
       <LayerOf
@@ -125,7 +115,7 @@ function CubeContent(props: LoadedProps): ReactNode {
             changesIcons={changesIcons}
             layers={layers}
             onIcon={(icon) => {
-              keep(cube.name, icon);
+              props.onIcon(cube.name, icon);
             }}
             drafts={drafts}
             notify={notify}
@@ -150,7 +140,7 @@ function CubesPage(props: DataPageProps): ReactNode {
   usePageTitle("Data");
   const cubes = useLoad(
     useCallback(async () => api.listCubes(), [api]),
-    { keepEqual: false, again },
+    { again },
   );
   const layer = layers ? "cubes" : undefined;
   return (
@@ -163,13 +153,19 @@ function CubesPage(props: DataPageProps): ReactNode {
         </LayerLine>
       )}
     >
-      {(_value, snapshot) => (
+      {(list) => (
         <CubeContent
           viewer={props.viewer ?? ""}
           refresh={() => {
             setAgain((count) => count + 1);
           }}
-          list={snapshot}
+          list={list}
+          onIcon={(name, icon) => {
+            cubes.change((now) => ({
+              ...now,
+              cubes: now.cubes.map((each) => (each.name === name ? { ...each, icon } : each)),
+            }));
+          }}
           {...(cube === undefined ? {} : { named: cube })}
           changesIcons={changesIcons}
           layers={layers}
