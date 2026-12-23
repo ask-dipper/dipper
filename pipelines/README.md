@@ -75,7 +75,7 @@ What Dipper relies on is written down, so either side can change safely:
   [ADR 0053](docs/adrs/0053-name-each-loads-dataset-on-its-job.md),
   [ADR 0060](docs/adrs/0060-check-a-drafts-rules-beside-any-run.md)).
 
-The two share one repository, and Pipelines is its `pipelines/` folder. Nothing here needs
+The two share one repository, each in a folder of its own: `pipelines/` and `dipper/`. Nothing here needs
 Dipper, and each has its own versions, checks and releases
 ([ADR 0097](docs/adrs/0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md)). Dipper's
 docs cover what a person does in Dipper. This folder covers running the toolkit by hand.

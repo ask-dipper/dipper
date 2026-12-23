@@ -1,0 +1,66 @@
+// Keeps the Home mirror (concept/interface.md#home-mirror): opens its DuckDB file in the stack's
+// data folder and refreshes it on the client's schedule. This process does both, since a stack
+// has one web server, nothing else wakes, and DuckDB lets one process write a file.
+import {
+  privateHomeMirror,
+  readClientConfig,
+  refreshHomeMirror,
+  refreshIsDue,
+  type Config,
+  type HomeMirror,
+  type Stores,
+} from "@dipper/core";
+import { MINUTE_MS, startEvery } from "./schedule.ts";
+import { errorName, log } from "./telemetry/log.ts";
+
+/**
+ * The mirror in the stack's data folder, or undefined for a server with no folder to keep it in.
+ * Also undefined when the file can't be opened, as when a second server on this machine already
+ * holds it: this one then reads each tile from Cube, and says so once.
+ */
+export async function openHomeMirror(config: Config): Promise<HomeMirror | undefined> {
+  if (config.dataDir === undefined) {
+    return undefined;
+  }
+  try {
+    return await privateHomeMirror(config.dataDir);
+  } catch (error) {
+    if (!(error instanceof Error)) {
+      throw error;
+    }
+    log("warn", "home_mirror_off", { error: errorName(error) });
+    return undefined;
+  }
+}
+
+/**
+ * Refreshes the mirror when the client's schedule says it is due, looking when the server starts
+ * and each minute after. The schedule is read each time, so a change to it needs no restart. A tile
+ * Cube couldn't answer is logged as a count, never by its metric. Returns a function that stops and
+ * drains the schedule.
+ */
+export function startHomeMirror(
+  config: Config,
+  stores: Pick<Stores, "homeChoices">,
+  homeMirror: HomeMirror,
+): () => Promise<void> {
+  const pass = async (): Promise<void> => {
+    const client = await readClientConfig(config.repoDir);
+    const schedule = { cron: client.homeRefresh, timezone: client.timezone };
+    if (!(await refreshIsDue(homeMirror, schedule, new Date()))) {
+      return;
+    }
+    const refreshed = await refreshHomeMirror({
+      cube: config.cube,
+      repoDir: config.repoDir,
+      timezone: client.timezone,
+      weekStart: client.weekStart,
+      homeMetrics: client.homeMetrics,
+      homeChoices: stores.homeChoices,
+      homeMirror,
+      now: () => new Date(),
+    });
+    log("info", "home_mirror_refreshed", { ...refreshed });
+  };
+  return startEvery(MINUTE_MS, pass, "home_mirror_failed");
+}

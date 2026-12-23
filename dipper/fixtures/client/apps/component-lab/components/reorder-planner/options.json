@@ -1,0 +1,18 @@
+{
+  "lead_time": {
+    "type": "number",
+    "title": "Lead time",
+    "default": 30,
+    "min": 5,
+    "max": 90,
+    "help": "Days from ordering to stock arriving."
+  },
+  "safety": {
+    "type": "number",
+    "title": "Safety stock",
+    "default": 14,
+    "min": 0,
+    "max": 90,
+    "help": "Extra days of stock to keep."
+  }
+}

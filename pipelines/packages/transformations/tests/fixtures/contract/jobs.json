@@ -2,6 +2,34 @@
   "tag": {
     "analytics/startable": "true"
   },
+  "metadata": {
+    "dbt_check": [
+      "commit",
+      "namespace",
+      "failed",
+      "nodes",
+      "config_source",
+      "relations",
+      "step",
+      "problems",
+      "skipped_raw_tables",
+      "skipped_models",
+      "deferred_to"
+    ],
+    "dbt_rules": [
+      "commit",
+      "namespace",
+      "failed",
+      "nodes",
+      "config_source",
+      "relations",
+      "step",
+      "problems",
+      "skipped_raw_tables",
+      "skipped_models",
+      "deferred_to"
+    ]
+  },
   "jobs": {
     "dbt_build": {
       "build_dbt_project": {

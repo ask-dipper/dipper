@@ -1,0 +1,162 @@
+import { randomBytes } from "node:crypto";
+import type { Context } from "../command.ts";
+import { personOf } from "../access/person.ts";
+import { CommandError } from "../errors.ts";
+import { changeLibrary } from "../library/db.ts";
+import { withWriteLock } from "../repo/lock.ts";
+import { checkAudience } from "../library/audience.ts";
+import { onlyMe, type Share, type Versioned } from "../library/share-schema.ts";
+import { checkSteps } from "./file.ts";
+import { inspectSkill, selectedSkill, unavailable, checkVersion } from "./inspect.ts";
+import { personalSkills } from "./personal.ts";
+import type { CreateSkill, CopySkill, PersonalSkill, SkillDetail } from "./personal-schema.ts";
+
+export function checkedMethod(
+  input: Pick<CreateSkill, "title" | "description" | "instructions">,
+): Pick<CreateSkill, "title" | "description" | "instructions"> {
+  const instructions = input.instructions.trim();
+  const problems = checkSteps(instructions);
+  if (problems.length > 0) {
+    throw new CommandError("invalid_input", problems.join(" "));
+  }
+  return { title: input.title.trim(), description: input.description.trim(), instructions };
+}
+
+/** A stable slash command even when two people choose the same title, or the title changes. */
+function slash(title: string) {
+  const stem = title
+    .toLowerCase()
+    .slice(0, 42)
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `${stem || "method"}-${randomBytes(8).toString("hex")}`;
+}
+async function saveNew(ctx: Context, input: CreateSkill, inputs: SkillDetail["inputs"]) {
+  const name = slash(input.title);
+  const id = `skill:${name}`;
+  const item: PersonalSkill = {
+    ...checkedMethod(input),
+    name,
+    id,
+    owner: personOf(ctx),
+    inputs,
+    intendedAudience: input.intendedAudience.trim(),
+    version: 1,
+    pending: false,
+    audience: onlyMe(),
+    enabled: true,
+  };
+  changeLibrary(ctx, (db) => {
+    personalSkills.put(db, id, item);
+  });
+  return inspectSkill(ctx, id);
+}
+
+export async function createPersonal(
+  ctx: Context,
+  input: CreateSkill | CopySkill,
+): Promise<SkillDetail> {
+  if (!("id" in input)) {
+    return saveNew(ctx, input, []);
+  }
+  return withWriteLock(
+    ctx.repoDir,
+    async () => {
+      const s = await selectedSkill(ctx, input);
+      if (!s.canCopy) {
+        throw unavailable();
+      }
+      return saveNew(
+        ctx,
+        {
+          title: input.title,
+          description: s.description,
+          instructions: s.instructions,
+          intendedAudience: "Only me",
+        },
+        s.inputs,
+      );
+    },
+    { signal: ctx.signal },
+  );
+}
+
+type Patch = Partial<
+  Pick<PersonalSkill, "title" | "description" | "instructions" | "pending" | "enabled" | "audience">
+>;
+
+export function revisePersonal(
+  ctx: Context,
+  input: Versioned,
+  patch: Patch,
+  decline = false,
+): void {
+  changeLibrary(ctx, (db) => {
+    const prev = personalSkills.get(db, input.id);
+    if (!prev || (!decline && prev.owner !== personOf(ctx))) {
+      throw unavailable();
+    }
+    checkVersion(prev, input);
+    personalSkills.put(db, input.id, { ...prev, ...patch, version: prev.version + 1 });
+  });
+}
+
+/** One change an owner makes to sharing their skill or sending it for review, under the repo's lock. */
+async function changeOwn(
+  ctx: Context,
+  input: Versioned,
+  patchFor: (skill: SkillDetail) => Patch | Promise<Patch>,
+): Promise<SkillDetail> {
+  return withWriteLock(
+    ctx.repoDir,
+    async () => {
+      const s = await selectedSkill(ctx, input);
+      if (!s.sharing) {
+        throw unavailable();
+      }
+      revisePersonal(ctx, input, await patchFor(s));
+      return inspectSkill(ctx, s.id);
+    },
+    { signal: ctx.signal },
+  );
+}
+
+export async function sharePersonal(ctx: Context, input: Share): Promise<SkillDetail> {
+  return changeOwn(ctx, input, async () => ({
+    audience: await checkAudience(ctx, input.audience),
+  }));
+}
+
+export async function requestReview(
+  ctx: Context,
+  input: Versioned,
+  pending: boolean,
+): Promise<SkillDetail> {
+  return changeOwn(ctx, input, (s) => {
+    if (s.pending === pending || (pending && !s.enabled)) {
+      throw new CommandError(
+        "conflict",
+        "Only an enabled skill can be submitted once. Check its current approval status.",
+      );
+    }
+    return { pending };
+  });
+}
+
+export async function deletePersonal(ctx: Context, input: Versioned): Promise<{ id: string }> {
+  return withWriteLock(
+    ctx.repoDir,
+    async () => {
+      const row = personalSkills.find(ctx, input.id);
+      if (!row || row.owner !== personOf(ctx)) {
+        throw unavailable();
+      }
+      checkVersion(row, input);
+      changeLibrary(ctx, (db) => {
+        personalSkills.remove(db, row.id);
+      });
+      return await Promise.resolve({ id: row.id });
+    },
+    { signal: ctx.signal },
+  );
+}

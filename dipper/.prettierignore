@@ -1,0 +1,7 @@
+# Markdown is written by hand; Prettier would realign every table in the spec.
+*.md
+prototypes/
+pnpm-lock.yaml
+uv.lock
+.venv/
+storybook-static/
