@@ -10,14 +10,14 @@ import {
   type SeriesComponent,
   type YAxis,
 } from "@dipper/core/browser";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { update, type SendOp } from "../../data/app-edit.ts";
 import type { ShownField } from "./fields.ts";
 import { kindOf } from "./field-summary.ts";
 import { formatAxisBound, parseAxisBound } from "./numbers.ts";
 import { MENU_BOX } from "./title-box.tsx";
-import { useTyped } from "./typed.ts";
+import { useKeptBox } from "./typed.ts";
 
 export type BoundedComponent = SeriesComponent | ComboComponent;
 
@@ -95,15 +95,17 @@ function BoundInput({
   percent,
   onCommit,
 }: BoundInputProps): ReactNode {
-  const { typed, type, putBack, leave } = useTyped();
-  const shown = formatAxisBound(value, percent);
-  const onKey = (event: KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key === "Enter") {
-      event.currentTarget.blur();
-    } else if (event.key === "Escape") {
-      putBack();
-    }
-  };
+  const box = useKeptBox({
+    text: formatAxisBound(value, percent),
+    keep: (text): Promise<void> | undefined => {
+      const trimmed = text.trim();
+      if (trimmed === "") {
+        return value === undefined ? undefined : onCommit(undefined);
+      }
+      const parsed = parseAxisBound(trimmed, percent);
+      return parsed === undefined || parsed === value ? undefined : onCommit(parsed);
+    },
+  });
   return (
     <label className="flex min-w-0 flex-1 flex-col gap-1">
       <span className="text-xs text-fg-2">{label}</span>
@@ -114,24 +116,7 @@ function BoundInput({
           aria-label={ariaLabel}
           className={cn(MENU_BOX, percent && "pr-7")}
           placeholder={placeholder}
-          value={typed ?? shown}
-          onChange={(event) => {
-            type(event.target.value);
-          }}
-          onKeyDown={onKey}
-          onBlur={() => {
-            leave((text): Promise<void> | undefined => {
-              const trimmed = text.trim();
-              if (trimmed === "") {
-                return value === undefined ? undefined : onCommit(undefined);
-              }
-              const parsed = parseAxisBound(trimmed, percent);
-              if (parsed === undefined || parsed === value) {
-                return undefined;
-              }
-              return onCommit(parsed);
-            });
-          }}
+          {...box}
         />
         {percent ? (
           <span

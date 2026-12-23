@@ -198,7 +198,6 @@ const ChartTooltipInner = memo(function ChartTooltipInnerImpl(props: ChartToolti
         </TooltipContent>
       </TooltipBox>
       <DatePillTracker
-        compact
         containerWidth={chart.width}
         currentIndex={tooltipData?.index ?? 0}
         discreteInteraction={state.discreteInteraction}
@@ -231,7 +230,6 @@ interface DatePillTrackerProps {
   readonly xWithMargin: number;
   readonly containerWidth: number;
   readonly discreteInteraction: boolean;
-  readonly compact: boolean;
 }
 
 function DatePillTracker(props: DatePillTrackerProps): ReactNode {
@@ -247,7 +245,6 @@ function DatePillTrackerInner({
   xWithMargin,
   containerWidth,
   discreteInteraction,
-  compact,
   visible,
 }: DatePillTrackerProps): ReactNode {
   const pillRef = useRef<HTMLDivElement>(null);
@@ -283,7 +280,7 @@ function DatePillTrackerInner({
         maxWidth: containerWidth,
       }}
     >
-      <DateTicker compact={compact} currentIndex={currentIndex} labels={labels} visible={visible} />
+      <DateTicker currentIndex={currentIndex} labels={labels} />
     </motion.div>
   );
 }

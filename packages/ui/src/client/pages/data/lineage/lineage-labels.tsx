@@ -18,91 +18,88 @@ import type { Clock } from "../../../data/clock.ts";
 import { counted } from "../../../data/format.ts";
 import { sinceText } from "../../../data/when.ts";
 
-const LAYER_ICONS: Readonly<Record<LineageLayer, LucideIcon>> = {
-  raw: DatabaseIcon,
-  staging: BrushCleaningIcon,
-  intermediate: GitMergeIcon,
-  model: LayersIcon,
-  cube: BoxIcon,
-  consumer: LayoutGridIcon,
+interface Kind {
+  readonly Icon: LucideIcon;
+  /** The short noun for the item. */
+  readonly short: string;
+  /** The button that opens the item on its own page. */
+  readonly open: string;
+  /** A consumer's line below its title. Other kinds count their columns. */
+  readonly meta?: string;
+}
+
+/** Each layer, and each kind of consumer, which stands in for its layer. */
+const KINDS: Readonly<Record<LineageLayer | LineageConsumerKind, Kind>> = {
+  raw: { Icon: DatabaseIcon, short: "Raw", open: "Open in Raw tables" },
+  staging: { Icon: BrushCleaningIcon, short: "Staging", open: "Open in Staging" },
+  intermediate: { Icon: GitMergeIcon, short: "Intermediate", open: "Open in Staging" },
+  model: { Icon: LayersIcon, short: "Model", open: "Open in Models" },
+  cube: { Icon: BoxIcon, short: "Cube", open: "Open in Cubes" },
+  consumer: { Icon: LayoutGridIcon, short: "App", open: "Open app", meta: "Consumer" },
+  app: { Icon: LayoutGridIcon, short: "App", open: "Open app", meta: "Published app" },
+  alert: { Icon: BellIcon, short: "Alert", open: "Open alert", meta: "Scheduled alert" },
+  home: { Icon: HomeIcon, short: "Home", open: "Open Home", meta: "Home tiles" },
 };
 
-const CONSUMER_ICONS: Readonly<Record<LineageConsumerKind, LucideIcon>> = {
-  app: LayoutGridIcon,
-  alert: BellIcon,
-  home: HomeIcon,
+const RESOURCE_LABELS = { seed: "Seed", snapshot: "Snapshot", view: "View" };
+
+interface KindProps {
+  readonly layer: LineageLayer;
+  readonly consumerKind?: LineageConsumerKind | undefined;
+}
+
+const kindOf = ({ layer, consumerKind }: KindProps): Kind =>
+  KINDS[layer === "consumer" ? (consumerKind ?? layer) : layer];
+
+interface Health {
+  readonly word: string;
+  /** What to say when the node gives no reason of its own. */
+  readonly note: string;
+  readonly border: string;
+  readonly pill: string;
+}
+
+export const HEALTH: Readonly<Record<"failed" | "stale", Health>> = {
+  failed: {
+    word: "Failed",
+    note: "Last run failed",
+    border: "border-bad",
+    pill: "bg-bad-bg text-bad",
+  },
+  stale: {
+    word: "Stale",
+    note: "Source behind",
+    border: "border-warning",
+    pill: "bg-warning-bg text-warning",
+  },
 };
 
-const LAYER_SHORT_LABELS: Readonly<Record<LineageLayer, string>> = {
-  raw: "Raw",
-  staging: "Staging",
-  intermediate: "Intermediate",
-  model: "Model",
-  cube: "Cube",
-  consumer: "App",
-};
+/** What is wrong with the node's own data, or nothing when it is fresh or unknown. */
+export function healthOf({ freshness }: LineageNode): Health | undefined {
+  return freshness === undefined || freshness.status === "fresh"
+    ? undefined
+    : HEALTH[freshness.status];
+}
 
-const OPEN_LABELS: Readonly<Record<LineageLayer, string>> = {
-  raw: "Open in Raw tables",
-  staging: "Open in Staging",
-  intermediate: "Open in Staging",
-  model: "Open in Models",
-  cube: "Open in Cubes",
-  consumer: "Open app",
-};
-
-const CONSUMER_LABELS: Readonly<Record<LineageConsumerKind, string>> = {
-  app: "App",
-  alert: "Alert",
-  home: "Home",
-};
-
-const CONSUMER_OPEN_LABELS: Readonly<Record<LineageConsumerKind, string>> = {
-  app: "Open app",
-  alert: "Open alert",
-  home: "Open Home",
-};
-
-const CONSUMER_META: Readonly<Record<LineageConsumerKind, string>> = {
-  app: "Published app",
-  alert: "Scheduled alert",
-  home: "Home tiles",
-};
+/** How long ago `at` was, once both it and the clock are known. */
+export const agoText = (at: string | undefined, clock: Clock | undefined): string | undefined =>
+  at === undefined || clock === undefined ? undefined : sinceText(at, clock.now, clock.timezone);
 
 /** Layer or consumer icon for a lineage node. */
 export function LayerIcon({
   layer,
   consumerKind,
   className,
-}: {
-  readonly layer: LineageLayer;
-  readonly consumerKind?: LineageConsumerKind | undefined;
-  readonly className?: string | undefined;
-}): ReactNode {
-  const Icon =
-    layer === "consumer" && consumerKind !== undefined
-      ? CONSUMER_ICONS[consumerKind]
-      : LAYER_ICONS[layer];
+}: KindProps & { readonly className?: string }): ReactNode {
+  const { Icon } = kindOf({ layer, consumerKind });
   return <Icon aria-hidden="true" className={cn("size-3.5 shrink-0", className)} />;
 }
 
 /** Short noun for a lineage node's layer or resource type. */
-export function layerShortLabel(
-  node: Pick<LineageNode, "layer" | "consumerKind" | "resource">,
-): string {
-  if (node.layer === "consumer" && node.consumerKind !== undefined) {
-    return CONSUMER_LABELS[node.consumerKind];
-  }
-  if (node.resource === "seed") {
-    return "Seed";
-  }
-  if (node.resource === "snapshot") {
-    return "Snapshot";
-  }
-  if (node.resource === "view") {
-    return "View";
-  }
-  return LAYER_SHORT_LABELS[node.layer];
+export function layerShortLabel(node: LineageNode): string {
+  return node.layer === "consumer" || node.resource === undefined
+    ? kindOf(node).short
+    : RESOURCE_LABELS[node.resource];
 }
 
 /** Whether the node's layer uses a technical identifier (monospace font). */
@@ -111,12 +108,7 @@ export function isTechnicalName(layer: LineageLayer): boolean {
 }
 
 /** Button label for opening the node in its native Dipper page. */
-export function openActionLabel(node: Pick<LineageNode, "layer" | "consumerKind">): string {
-  if (node.layer === "consumer" && node.consumerKind !== undefined) {
-    return CONSUMER_OPEN_LABELS[node.consumerKind];
-  }
-  return OPEN_LABELS[node.layer];
-}
+export const openActionLabel = (node: LineageNode): string => kindOf(node).open;
 
 function cubeFooterText(node: LineageNode, clock: Clock | undefined): string {
   const parts: string[] = [];
@@ -131,19 +123,16 @@ function cubeFooterText(node: LineageNode, clock: Clock | undefined): string {
 
 /** Concise metadata line shown below a lineage card's title. */
 export function nodeFooterText(node: LineageNode, clock: Clock | undefined): string {
-  if (node.dagster?.lastBuiltAt !== undefined && clock !== undefined) {
-    const built = sinceText(node.dagster.lastBuiltAt, clock.now, clock.timezone);
-    return node.dagster.rowCount === undefined
-      ? built
-      : `${built} · ${counted(node.dagster.rowCount, "row")}`;
+  const built = agoText(node.dagster?.lastBuiltAt, clock);
+  if (built !== undefined) {
+    const rows = node.dagster?.rowCount;
+    return rows === undefined ? built : `${built} · ${counted(rows, "row")}`;
   }
   if (node.layer === "cube") {
     return cubeFooterText(node, clock);
   }
-  if (node.layer === "consumer") {
-    return node.consumerKind === undefined ? "Consumer" : CONSUMER_META[node.consumerKind];
-  }
-  return node.columnCount === undefined
-    ? layerShortLabel(node)
-    : counted(node.columnCount, "column");
+  return (
+    kindOf(node).meta ??
+    (node.columnCount === undefined ? layerShortLabel(node) : counted(node.columnCount, "column"))
+  );
 }

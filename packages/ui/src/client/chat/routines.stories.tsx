@@ -207,7 +207,6 @@ function deriveController(
     ),
     busy: undefined,
     error: undefined,
-    refresh: NOOP,
     pause: (id) => {
       update(id, (each) => ({ ...each, state: "paused", nextRunAt: null }));
     },
@@ -237,8 +236,6 @@ function RoutineChatHarness({ current, view, initialRoutines }: StoryHarnessProp
   const controller = deriveController(routines, current, setRoutines);
   const chat: ChatController = {
     conversations: CONVERSATIONS,
-    listed: true,
-    listFailure: undefined,
     refresh: NOOP,
     readAgain: NOOP,
     current,
