@@ -134,6 +134,10 @@ changes or replaces that set. When a run fails before that, even while it upload
 start the workflow again: it removes what that run uploaded, which nobody could install, and
 publishes a new set.
 
+To replace a published set, such as one the workflow's last job couldn't install, or to build the
+same sources with other build tools, delete its `<hash>.sigstore.json` from the `native` release
+and start the workflow by hand on `main`. A machine that already installed the old set keeps it.
+
 Keep the sets that a release a client may pin still uses. GitHub allows 1,000 files on a release,
 which is 200 sets.
 

@@ -64,8 +64,8 @@ function stepsFor(folder: string): Step[] {
 }
 
 /**
- * What the lake's contents depend on. The generator ends its orders on New York's date and its
- * catalog on UTC's, so a new day in either one needs a new load.
+ * What the lake's contents depend on. The generator's data ends on New York's date, so a new day
+ * there needs a new load.
  */
 async function stampOf({ root, files, now }: Refresh): Promise<string> {
   const hash = createHash("sha256");
@@ -73,8 +73,7 @@ async function stampOf({ root, files, now }: Refresh): Promise<string> {
     const content = createHash("sha256").update(await readFile(join(root, path)));
     hash.update(`${path}\0${content.digest("hex")}\0`);
   }
-  const newYork = NEW_YORK.format(now);
-  return `${hash.digest("hex")} ${newYork} ${now.toISOString().slice(0, 10)}\n`;
+  return `${hash.digest("hex")} ${NEW_YORK.format(now)}\n`;
 }
 
 /** Whether the stamp file is there and says exactly this. */

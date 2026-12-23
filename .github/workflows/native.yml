@@ -9,8 +9,9 @@
 # can leave an empty file of that name, whose state is never "uploaded", so that one doesn't count.
 #
 # These files run inside people's servers. So the jobs that build and check hold no permission to
-# write anything, the one job that publishes runs no code from this repo or its packages, and every
-# action, image and build tool is pinned to its content. The jobs that build install no npm package.
+# write anything, and the one job that publishes runs no code from this repo or its packages. Every
+# action, image and pip tool is pinned to its content, and Rust to an exact version. The jobs that
+# build install no npm package.
 # Any job of a run could replace what another uploaded to it, so each build also states its
 # library's hash, and only libraries with those hashes are signed.
 name: native

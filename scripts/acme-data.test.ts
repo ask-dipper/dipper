@@ -89,12 +89,11 @@ describe("refreshAcme", () => {
     expect(await again()).toEqual([]);
   });
 
-  it("loads again on a new day in New York and on a new day in UTC", async () => {
+  it("loads again once a day, when New York's day starts", async () => {
     await again({ now: new Date("2026-03-10T23:59:00Z") });
     // Still March 10 in New York.
-    expect(await again({ now: new Date("2026-03-11T00:01:00Z") })).toEqual(ALL);
+    expect(await again({ now: new Date("2026-03-11T00:01:00Z") })).toEqual([]);
     expect(await again({ now: new Date("2026-03-11T03:59:00Z") })).toEqual([]);
-    // Still March 11 in UTC.
     expect(await again({ now: new Date("2026-03-11T04:01:00Z") })).toEqual(ALL);
   });
 

@@ -1,7 +1,7 @@
 // Fetches the library that .github/workflows/native.yml built from these exact Rust sources. Only
 // pnpm setup:native runs this, never an install or a running server.
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { getTrustedRoot } from "@sigstore/tuf";
@@ -120,9 +120,6 @@ export async function installPrebuilt(
   const temporary = join(folder, `download-${randomUUID()}.node`);
   try {
     writeFileSync(temporary, library, { flag: "wx" });
-    if (sha256(readFileSync(temporary)) !== built.sha256) {
-      throw new Error(`${name} changed while it was saved.`);
-    }
     if (!from.loads(temporary)) {
       throw new Error(`${name} doesn't load on this machine.`);
     }
