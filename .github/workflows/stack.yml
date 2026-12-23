@@ -18,6 +18,12 @@ jobs:
         group: [browser, mixed, writers]
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Without Pipelines, as in check.yml's test jobs.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !pipelines/**
       # Find Python cache inputs before pnpm creates node_modules.
       - uses: astral-sh/setup-uv@v10.4.0
         with:

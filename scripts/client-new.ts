@@ -12,8 +12,12 @@ import { git, ROOT } from "./checks/files.ts";
 import { filesFor, type NewClient } from "./client-new/files.ts";
 import { generateAtRelease } from "./client-new/released.ts";
 
-/** The toolkit version a new client pins until it upgrades. */
-const TOOLKIT = "2.1.1";
+/**
+ * The Pipelines toolkit a new client pins until it upgrades: the latest release at the Dipper
+ * release it pins, whose generator writes the files.
+ */
+const readToolkit = async (): Promise<string> =>
+  readVersion(await readFile(resolve(import.meta.dirname, "../pipelines/VERSION"), "utf8"));
 /**
  * The Dipper release a new client pins until it upgrades: this checkout's VERSION, which names the
  * latest release (docs/release-policy.md).
@@ -78,8 +82,8 @@ function warehouseFrom({
     : "Give --database only with --warehouse motherduck.";
 }
 
-/** The new client the choices describe, or why they can't be used. */
-export function clientFrom(asked: Asked): NewClient | string {
+/** The new client the choices describe, pinned to a toolkit version, or why they can't be used. */
+export function clientFrom(asked: Asked, toolkit: string): NewClient | string {
   const name = basename(resolve(asked.folder));
   const basics = clientBasics(asked, name);
   if (typeof basics === "string") {
@@ -93,7 +97,7 @@ export function clientFrom(asked: Asked): NewClient | string {
   if (adminRole !== "viewer" && adminRole !== "editor" && adminRole !== "developer") {
     return "Give --admin-role viewer, editor, or developer.";
   }
-  return { ...basics, name, toolkit: TOOLKIT, dipper: DIPPER, host: HOST, ...warehouse, adminRole };
+  return { ...basics, name, toolkit, dipper: DIPPER, host: HOST, ...warehouse, adminRole };
 }
 
 /** A release tag in this checkout: what kind of object it is, and the VERSION at it, if any. */
@@ -178,9 +182,7 @@ const USAGE =
 const NEXT = (folder: string) => `Made ${folder} and committed it. What is left:
   1. Copy ${folder}/.env.example to .env and fill it in.
   2. Put pipelines.env in place (docs/new-client.md) and run
-     pnpm client:restart ${folder} (or start Pipelines directly with
-     CLIENT_DIR=${folder} CLIENT_REPO_HOST_DIR=${folder}, and Dipper with
-     DIPPER_CLIENT_DIR=${folder} pnpm stack).
+     pnpm client:restart ${folder}
   3. Have a developer ask Dipper to build a reporting table and define its metrics.`;
 
 async function main(args: readonly string[]): Promise<void> {
@@ -205,11 +207,10 @@ async function main(args: readonly string[]): Promise<void> {
   }
   const folder = folderToken.value;
   const { "admin-role": adminRole, ...choices } = values;
-  const client = clientFrom({
-    folder,
-    ...choices,
-    ...(adminRole === undefined ? {} : { adminRole }),
-  });
+  const client = clientFrom(
+    { folder, ...choices, ...(adminRole === undefined ? {} : { adminRole }) },
+    await readToolkit(),
+  );
   if (typeof client === "string") {
     console.error(`${client}\n${USAGE}`);
     process.exitCode = 2;

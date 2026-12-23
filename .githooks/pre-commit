@@ -15,10 +15,16 @@ done
 gitleaks git --pre-commit --staged --redact --no-banner .
 node scripts/checks/staged-files.ts
 
+# Pipelines has a commit hook of its own for its files.
+if ! git diff --cached --quiet -- pipelines; then
+  sh pipelines/.githooks/pre-commit
+fi
+
 # Added, copied, modified, or renamed files only; deleted files need no formatting. Symbolic
-# links are left out too: Prettier refuses one named on its command line.
+# links are left out too: Prettier refuses one named on its command line. So are
+# Pipelines' files.
 staged() {
-  git diff --cached --name-only --diff-filter=ACMR -z -- "$@" ':!:prototypes/**' |
+  git diff --cached --name-only --diff-filter=ACMR -z -- "$@" ':!:prototypes/**' ':!:pipelines/**' |
     perl -0ne 'chomp; print "$_\0" unless -l'
 }
 

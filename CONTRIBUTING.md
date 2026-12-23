@@ -17,7 +17,8 @@ tasks, their parent issues, assignees, labels and linked pull requests.
    Check the parent, dependencies, recent comments and linked PRs. Comment with your plan
    before starting so others know who's working on it.
 2. Read [AGENTS.md](AGENTS.md), the guide for each folder you touch and the relevant
-   [spec](CONCEPT.md). Follow the [setup instructions](DEVELOPMENT.md#run-it). Use made-up
+   [spec](CONCEPT.md). For loading and staging, follow [Pipelines' guide](pipelines/CONTRIBUTING.md)
+   instead. For the rest, follow the [setup instructions](DEVELOPMENT.md#run-it). Use made-up
    examples. Keep client details, data and secrets out of issues, branches, code and PRs.
 3. For a behavior change, write a failing test first. Run the
    [applicable checks](DEVELOPMENT.md#check-it) and follow the [release policy](docs/release-policy.md).

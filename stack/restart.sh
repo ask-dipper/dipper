@@ -5,8 +5,8 @@
 # client's dipper.env names its live web app's systemd service in DIPPER_WEB_SERVICE, it restarts
 # that service from the release instead (stack/web-service.sh).
 # <client> is the client's folder, or its name in the clients/ folder beside this repo. Its
-# Pipelines settings are in ~/.dipper/clients/<client>/pipelines (docs/new-client.md), and the
-# Pipelines checkout is the one beside this repo unless DIPPER_PIPELINES_DIR names another.
+# Pipelines settings are in ~/.dipper/clients/<client>/pipelines (docs/new-client.md). Pipelines
+# runs the toolkit version the client's toolkit.env pins, from this repo's history (stack/toolkit.sh).
 # Dipper runs the release the client's dipper.env pins, from a checkout of its tag in
 # ~/.dipper/releases/<version>, never this checkout (docs/release-policy.md).
 set -euo pipefail
@@ -32,12 +32,7 @@ name=$(basename "$dir")
 # shellcheck source=stack/host.sh
 source "$root/stack/host.sh"
 check_host "$dir" || exit 2
-pipelines=${DIPPER_PIPELINES_DIR:-$root/../pipelines}
 env_file=$HOME/.dipper/clients/$name/pipelines/pipelines.env
-if [[ ! -x $pipelines/scripts/platform ]]; then
-  echo "No Pipelines checkout at $pipelines. Set DIPPER_PIPELINES_DIR to one." >&2
-  exit 2
-fi
 if [[ ! -f $env_file ]]; then
   echo "No $env_file. docs/new-client.md says how to make it." >&2
   exit 2
@@ -128,6 +123,8 @@ check_runs
 # Run the same release in Dagster services, queued run containers and Dipper. The
 # release images carry the source commit; VERSION alone can also match unreleased main.
 # A client may pin nightly, which Pipelines moves to each push that passes.
+# shellcheck source=stack/toolkit.sh
+source "$root/stack/toolkit.sh"
 version=$(sed -n 's/^TOOLKIT_VERSION=//p' "$dir/toolkit.env")
 if [[ ! $version =~ ^([0-9]+\.[0-9]+\.[0-9]+|nightly)$ ]]; then
   echo "Expected TOOLKIT_VERSION=MAJOR.MINOR.PATCH or nightly in $dir/toolkit.env" >&2
@@ -143,40 +140,19 @@ for service in ingestion control-plane transformations; do
   fi
   revision=$rev
 done
-if [[ $version == nightly ]]; then
-  if ! nightly=$(git -C "$pipelines" rev-parse --verify --quiet 'refs/tags/nightly^{commit}'); then
-    echo "The Pipelines checkout has no nightly tag; run: git -C $pipelines fetch --tags --force origin" >&2
-    exit 2
-  fi
-  if [[ $revision != "$nightly" ]]; then
-    echo "The nightly images are from $revision, but the nightly tag is $nightly. Build them again in $pipelines: ./scripts/platform local release nightly" >&2
-    exit 2
-  fi
-elif [[ $(git -C "$pipelines" show "$revision:VERSION") != "$version" ]]; then
-  echo "The release commit does not match toolkit $version." >&2
-  exit 2
-fi
-warehouse=$(sed -n "s/^warehouse:[[:space:]]*[\"']\{0,1\}\\([a-z]*\\).*/\\1/p" "$dir/client.yaml")
-case $warehouse in ducklake|snowflake) ;; *) echo 'Unknown warehouse in client.yaml.' >&2; exit 2 ;; esac
-# Keep pinned Compose bind mounts and the contract available after this command exits.
+# Keep pinned Compose bind mounts and the contract available after this command exits. A release
+# exported by an earlier restart was checked then, so it needs nothing more from this repo.
 release=$data_dir/toolkit/$revision
-if [[ ! -d $release ]]; then
-  mkdir -p "$data_dir/toolkit"
-  stage=$(mktemp -d "$data_dir/toolkit/export.XXXXXXXX")
-  trap 'rm -rf "$stage"' EXIT
-  git -C "$pipelines" archive "$revision" contract.json deploy/compose scripts/run_context.py | tar -x -C "$stage"
-  mv "$stage" "$release"
-  trap - EXIT
+if [[ $version == nightly || ! -d $release ]]; then
+  commit=$(toolkit_commit "$root" "$version" "$revision") || exit 2
+  [[ -d $release ]] || toolkit_files "$root" "$commit" "$release" || exit 2
 fi
 export DIPPER_PIPELINES_CONTRACT=$release/contract.json
-# toolkit.get reads the notes of releases newer than the pin from the checkout as it is now. A
+warehouse=$(toolkit_warehouse "$dir/client.yaml" "$DIPPER_PIPELINES_CONTRACT") || exit 2
+# toolkit.get reads the notes of releases newer than the pin from this checkout as it is now. A
 # nightly pin reads the notes at its commit, whose Unreleased entries are what nightly carries.
-DIPPER_PIPELINES_CHANGELOG=$(cd "$pipelines" && pwd)/CHANGELOG.md
-if [[ $version == nightly ]]; then
-  DIPPER_PIPELINES_CHANGELOG=$release/CHANGELOG.md
-  [[ -f $DIPPER_PIPELINES_CHANGELOG ]] ||
-    git -C "$pipelines" show "$revision:CHANGELOG.md" >"$DIPPER_PIPELINES_CHANGELOG"
-fi
+DIPPER_PIPELINES_CHANGELOG=$root/pipelines/CHANGELOG.md
+if [[ $version == nightly ]]; then DIPPER_PIPELINES_CHANGELOG=$release/CHANGELOG.md; fi
 export DIPPER_PIPELINES_CHANGELOG
 # A live web service runs from the release with these settings too, checked before anything stops.
 if [[ -n $web_service ]]; then
@@ -290,6 +266,8 @@ echo "Restarting Pipelines ($ANALYTICS_PROJECT, toolkit $version)."
   -f deploy/compose/compose.yaml -f deploy/compose/host.yaml -f deploy/compose/development.yaml \
   -f "deploy/compose/$warehouse.yaml" -f deploy/compose/release.yaml -- up --no-build \
   --detach --wait --wait-timeout 240 --force-recreate)
+# The client's .env names the contract by this path, so commands run by hand read the pinned one.
+ln -sfn "$revision" "$data_dir/toolkit/current"
 
 echo "Restarting Dipper $dipper_version's stack from $dipper_release."
 (cd "$dipper_release" && pnpm stack)
