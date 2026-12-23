@@ -19,24 +19,6 @@ export interface OutlineEntry {
   readonly level: DocumentHeadingLevel;
 }
 
-/** Whether a block carries editable inline prose text. */
-export function isEditableTextBlock(
-  block: DocumentBlock,
-): block is Extract<DocumentBlock, { type: "text" | "heading" | "bullet" | "numbered" }> {
-  return (
-    block.type === "text" ||
-    block.type === "heading" ||
-    block.type === "bullet" ||
-    block.type === "numbered"
-  );
-}
-
-/** Whether the document is one empty paragraph, as a new one is. */
-export function isSingleBlankText(blocks: readonly DocumentBlock[]): boolean {
-  const first = blocks[0];
-  return blocks.length === 1 && first?.type === "text" && first.text === "";
-}
-
 /** 1-based ordinal for a `numbered` block by counting consecutive preceding numbered blocks. */
 export function numberedIndexAt(blocks: readonly DocumentBlock[], index: number): number {
   let count = 1;
@@ -77,7 +59,7 @@ function blockToMarkdown(
   }
 }
 
-/** Serializes document blocks to clean Markdown for clipboard copy when all blocks are selected. */
+/** Serializes document blocks to clean Markdown for a copy of several blocks. */
 export function blocksToMarkdown(blocks: readonly DocumentBlock[]): string {
   let out = "";
   for (let i = 0; i < blocks.length; i += 1) {
@@ -98,22 +80,18 @@ export function blocksToMarkdown(blocks: readonly DocumentBlock[]): string {
   return out;
 }
 
-/** Generates a unique Name-compliant block id (`b1`, `b2`, ...) unused by existing blocks. */
-export function nextBlockId(blocks: readonly DocumentBlock[]): string {
-  const used = new Set(blocks.map((block) => block.id));
-  let n = blocks.length + 1;
-  while (used.has(`b${String(n)}`)) {
-    n += 1;
-  }
-  return `b${String(n)}`;
-}
+/** A new block's ID. It is random, so two people who add a block at once never pick the same. */
+export const newBlockId = (): string => `b${crypto.randomUUID().slice(0, 8)}`;
+
+/** Each heading level's element, below the page's own `h1`. */
+export const HEADING_TAGS = { 1: "h2", 2: "h2", 3: "h3" } as const;
 
 /** Creates an independent copy of a block with fresh unique IDs. */
 export function duplicateBlock(
   block: DocumentBlock,
   blocks: readonly DocumentBlock[],
 ): DocumentBlock {
-  const id = nextBlockId(blocks);
+  const id = newBlockId();
   if (block.type === "component") {
     const taken = new Set(
       blocks.flatMap((item) => (item.type === "component" ? [item.component.id] : [])),

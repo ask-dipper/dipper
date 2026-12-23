@@ -184,7 +184,7 @@ export interface MetricChipMenuProps {
   readonly canSwap: boolean;
   readonly onSwap: () => void;
   readonly onRemove: () => void;
-  readonly onClose: () => void;
+  readonly onClose: (restoreFocus: boolean) => void;
 }
 
 /** Click-to-inspect/edit popover for an existing inline live metric chip in Notebook mode. */
@@ -199,7 +199,15 @@ export function MetricChipMenu({
 }: MetricChipMenuProps): ReactNode {
   const menuRef = useRef<HTMLDivElement>(null);
   const metric = useMetrics().get(metricRef.measure);
-  useDismiss(".doc-metric-chip-menu,[data-metric]", onClose, onClose);
+  useDismiss(
+    ".doc-metric-chip-menu,[data-metric]",
+    () => {
+      onClose(false);
+    },
+    () => {
+      onClose(true);
+    },
+  );
 
   useEffect(() => {
     menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();

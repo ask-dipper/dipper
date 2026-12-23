@@ -209,6 +209,7 @@ export {
   splitInlineMetricParts,
   type DocumentHeadingLevel,
   type InlineMetricRef,
+  MAX_DOCUMENT_BLOCKS,
 } from "./apps/document.ts";
 export {
   CUSTOM_APP_ALLOWED_ACTIONS,

@@ -62,4 +62,7 @@ commands, hosts chat, and serves external MCP is [packages/server](../server/AGE
   ship, so lint skips its size limits there (`oxlint.config.ts`) and the copied-code check skips
   them (`scripts/checks/clones.ts`). Every other check applies.
 - `pnpm storybook` at the repo root shows the screens without the stack. Check keyboard and
-  focus behaviour there or in a real browser; happy-dom does not run ProseMirror's key handling.
+  focus behaviour there or in a real browser. In happy-dom, tests of a document can type and press
+  the keys its editor handles itself, such as Enter, Backspace, and undo
+  (`test/client/document-page.ts`). What the browser does is missing: moving the caret with the
+  arrow keys, dragging, scrolling, and layout.

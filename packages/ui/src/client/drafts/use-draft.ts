@@ -205,10 +205,14 @@ function useDraftState(scope: Scope) {
       waiting: 0,
       ending: false,
     };
-    return () => {
-      activeRef.current = undefined;
-    };
   }, [scope]);
+  // A passive effect, so a page that closes can still send what was typed as it goes.
+  useEffect(
+    () => () => {
+      activeRef.current = undefined;
+    },
+    [],
+  );
   const active = useCallback((): Session | undefined => {
     const session = activeRef.current;
     return session?.scope === scope ? session : undefined;

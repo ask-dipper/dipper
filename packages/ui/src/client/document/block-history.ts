@@ -1,5 +1,5 @@
-// Pure block-list diffing for Document Undo (Cmd/Ctrl+Z) and Redo (Cmd/Ctrl+Y / Cmd+Shift+Z).
-// Turns any transition from one DocumentBlock[] snapshot to another into valid document.block.* ops.
+// The document.block.* ops that save the change from one list of blocks to another, and the keys of
+// Undo and Redo.
 import { MAX_APP_EDIT_OPS, type AppOp, type DocumentBlock } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 
@@ -40,8 +40,17 @@ function syncTargetSlot(
   working: DocumentBlock[],
   target: DocumentBlock,
   index: number,
+  to: readonly DocumentBlock[],
   ops: AppOp[],
 ): void {
+  const ahead = working[index];
+  if (ahead !== undefined && working[index + 1]?.id === target.id) {
+    // One block moved down past this one, which is one op and not one for each block it passed.
+    const position = to.findIndex(({ id }) => id === ahead.id);
+    ops.push({ op: "document.block.move", id: ahead.id, position });
+    working.splice(index, 1);
+    working.splice(position, 0, ahead);
+  }
   const currentIndex = working.findIndex((item) => item.id === target.id);
   if (currentIndex === -1) {
     ops.push({ op: "document.block.add", position: index, block: target });
@@ -86,7 +95,7 @@ export function diffBlockOps(
   for (let i = 0; i < to.length; i += 1) {
     const target = to[i];
     if (target !== undefined) {
-      syncTargetSlot(working, target, i, ops);
+      syncTargetSlot(working, target, i, to, ops);
     }
   }
   // Clear and its inverse can exceed app.edit's 100-op batch limit.
@@ -94,19 +103,4 @@ export function diffBlockOps(
     return [{ op: "document.block.replace", expected: from.map(({ id }) => id), blocks: [...to] }];
   }
   return ops;
-}
-
-/** Picks the best block id in `to` to focus after undoing or redoing from `from` to `to`. */
-export function focusIdAfterHistory(
-  from: readonly DocumentBlock[],
-  to: readonly DocumentBlock[],
-): string | undefined {
-  const fromById = new Map(from.map((block) => [block.id, block]));
-  for (const block of to) {
-    const prev = fromById.get(block.id);
-    if (prev === undefined || !Value.Equal(prev, block)) {
-      return block.id;
-    }
-  }
-  return to[0]?.id;
 }
