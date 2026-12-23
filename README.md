@@ -87,7 +87,5 @@ and can explore the [developer guide and repo map](DEVELOPMENT.md). See [what’
 
 Copyright 2026 Isaac Lyon.
 
-Dipper is source-available under the [Elastic License 2.0](LICENSE) (`Elastic-2.0`). You can read,
-modify, and self-host Dipper for your own business for free. You may not offer Dipper to third
-parties as a hosted or managed service (including agency-hosted client instances) without a
-commercial license from Isaac Lyon.
+Licensed under the [Apache License, Version 2.0](LICENSE). Third-party code keeps its own license,
+such as [the MIT notice in `packages/charts`](packages/charts/LICENSE).
