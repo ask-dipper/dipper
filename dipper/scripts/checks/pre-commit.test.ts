@@ -53,7 +53,14 @@ beforeEach(() => {
   for (const tool of ["gitleaks", "node", "uv"]) {
     write(join(work, "bin", tool), "#!/bin/sh\n");
   }
-  write(join(work, "bin/pnpm"), '#!/bin/sh\necho "$*" >> "$HOME/formatted"\n');
+  // Prettier's stub rewrites what it is given in .github/, so a test sees whether that is committed.
+  write(
+    join(work, "bin/pnpm"),
+    `#!/bin/sh
+echo "$*" >> "$HOME/formatted"
+for file do case $file in ../.github/*) echo formatted > "$file" ;; esac; done
+`,
+  );
   mkdirSync(repo);
   git(repo, "init", "--quiet", "--initial-branch=main");
   write(join(repo, THEIR_HOOK), '#!/bin/sh\ngit rev-parse --show-toplevel >> "$HOME/theirs"\n');
@@ -74,6 +81,16 @@ test("Pipelines' files go through its hook, and stay out of ours", () => {
   expect(recorded("theirs")).toBe(`${repo}\n`);
   expect(recorded("formatted")).toContain(" b.ts");
   expect(recorded("formatted")).not.toContain("a.py");
+});
+
+test("workflows and issue forms at the root are formatted as check:format does", () => {
+  const { status, stderr } = commit(repo, ".github/workflows/a.yml", ".github/b c.yml");
+  expect([status, stderr]).toEqual([0, ""]);
+  expect(recorded("theirs")).toBe("");
+  expect(recorded("formatted")).toBe(
+    "exec prettier --write --config .prettierrc.json --ignore-unknown --log-level warn " +
+      "../.github/b c.yml ../.github/workflows/a.yml\n",
+  );
 });
 
 test("a commit without Pipelines' files leaves its hook alone", () => {
@@ -98,10 +115,11 @@ test.each(["repo", "linked"])("commits what was staged and nothing else, in %s",
   if (name === "linked") {
     git(repo, "worktree", "add", "--quiet", cwd);
   }
-  expect(commit(cwd, "dipper/b.ts", "pipelines/a.py").status).toBe(0);
+  expect(commit(cwd, ".github/a.yml", "dipper/b.ts", "pipelines/a.py").status).toBe(0);
   expect(recorded("theirs")).toBe(`${cwd}\n`);
   const committed = () => git(cwd, "show", "--format=", "--name-only", "HEAD").stdout;
-  expect(committed()).toBe("dipper/b.ts\npipelines/a.py\n");
+  expect(committed()).toBe(".github/a.yml\ndipper/b.ts\npipelines/a.py\n");
+  expect(git(cwd, "show", "HEAD:.github/a.yml").stdout).toBe("formatted\n");
   write(join(cwd, "dipper/b.ts"), "again\n");
   expect(git(cwd, "commit", "--quiet", "--message", "Named", "dipper/b.ts").status).toBe(0);
   expect(committed()).toBe("dipper/b.ts\n");

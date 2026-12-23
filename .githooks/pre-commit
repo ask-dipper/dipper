@@ -1,6 +1,6 @@
 #!/bin/sh
-# Fast gate on every commit: no secrets and no data files, then the hook of each product with staged
-# files. Agents may not skip it (git commit --no-verify).
+# Fast gate on every commit: no secrets and no data files, .github/ formatted, then the hook of each
+# product with staged files. Agents may not skip it (git commit --no-verify).
 set -eu
 # In a linked worktree Git names its own folder to a hook, and then takes any folder a hook enters
 # for the root. Name the root too.
@@ -14,6 +14,14 @@ if ! command -v gitleaks >/dev/null 2>&1; then
 fi
 gitleaks git --pre-commit --staged --redact --no-banner .
 node dipper/scripts/checks/staged-files.ts
+
+# Dipper's check:format covers .github/, so its Prettier formats what is staged there.
+github() {
+  git diff --cached --name-only --diff-filter=ACMR -z -- .github
+}
+github | perl -0pe 's|^|../|' |
+  (cd dipper && xargs -0 -r pnpm exec prettier --write --config .prettierrc.json --ignore-unknown --log-level warn)
+github | xargs -0 -r git add --
 
 for product in dipper pipelines; do
   if ! git diff --cached --quiet -- "$product"; then
