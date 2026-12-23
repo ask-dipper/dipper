@@ -1,10 +1,8 @@
 // The terms a new metric replaces (concept/metrics.md#terms): a term is a word with no data yet,
 // so when a metric arrives under the same name, publishing the metric removes the term in the
 // same commit, and the word means one thing again.
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import type { Context } from "../command.ts";
-import { ifMissing } from "../repo/files.ts";
+import { repoText } from "../repo/files.ts";
 import { namesOf, phraseOf, type Named } from "../model/match-names.ts";
 import type { Term } from "../terms/term.ts";
 import { dropTerm } from "../terms/edit.ts";
@@ -52,9 +50,7 @@ export async function withoutTerms(
   context: Context,
   retires: readonly Term[],
 ): Promise<{ readonly file: string; readonly text: string | undefined }[]> {
-  const before = await readFile(join(context.repoDir, TERMS_FILE), "utf8").catch(
-    ifMissing(undefined),
-  );
+  const before = await repoText(context.repoDir, TERMS_FILE);
   if (before === undefined || retires.length === 0) {
     return [];
   }
