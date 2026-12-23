@@ -69,6 +69,11 @@ class Product:
         """The product's address on the online store, as in ``/products/<handle>``."""
         return re.sub(r"[^a-z0-9]+", "-", self.title.lower()).strip("-")
 
+    @property
+    def variant_sizes(self) -> tuple[str | None, ...]:
+        """The size of each variant, or None for a product's only variant."""
+        return tuple(name for name, _ in self.sizes) or (None,)
+
     def variant(self, size: str | None) -> int:
         """The ID number of the product's variant in ``size``, or its only variant."""
         names = [name for name, _ in self.sizes]

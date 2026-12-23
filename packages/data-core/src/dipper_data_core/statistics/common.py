@@ -57,28 +57,21 @@ def evidence(
     )
 
 
-def plain(value: float) -> str:
-    """A number as a person would say it: 1,149, 12.5, or 0.38."""
+def about(value: float) -> str:
+    """A size as a person would say it, without its sign: 1,149, 12.5, or 0.38."""
     size = abs(value)
     if size >= WHOLE:
-        return f"{value:,.0f}"
+        return f"{size:,.0f}"
     if size >= HUNDREDTHS:
-        return f"{value:.1f}" if size >= TENTHS else f"{value:.2f}"
-    return "0" if value == 0 else f"{value:.2g}"
+        number = f"{size:.1f}" if size >= TENTHS else f"{size:.2f}"
+    else:
+        number = f"{size:.2g}"
+    return number.rstrip("0").rstrip(".") if "." in number else number
 
 
 def moved(value: float) -> str:
     """A difference by its direction: 1,149 higher, or 658 lower."""
-    return f"{_trimmed(plain(abs(value)))} {'higher' if value >= 0 else 'lower'}"
-
-
-def about(value: float) -> str:
-    """A size without its sign or trailing zeros."""
-    return _trimmed(plain(abs(value)))
-
-
-def _trimmed(number: str) -> str:
-    return number.rstrip("0").rstrip(".") if "." in number else number
+    return f"{about(value)} {'higher' if value >= 0 else 'lower'}"
 
 
 @dataclass

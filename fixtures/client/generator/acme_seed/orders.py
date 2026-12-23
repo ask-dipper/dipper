@@ -1,21 +1,19 @@
 """Shopify order, attribution, discount, fulfillment, refund, and cost rows."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
-from zoneinfo import ZoneInfo
 
 from acme_seed.places import address
 from acme_seed.plans import Discount, Item, OrderPlan, order_attribution, retail_location
-from acme_seed.rows import SHOP_ID, JsonObject, StagedRow, day_bounds, gid, timestamp
+from acme_seed.rows import SHOP_ID, ZONE, JsonObject, StagedRow, day_bounds, gid, timestamp
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
 PREFIX = "stg_shopify_orders__"
-DEFAULT_ZONE = ZoneInfo("America/New_York")
-MAX_DISCOUNT_LINE = Decimal("0.01")
+SHIPS_AFTER = timedelta(hours=18)
 
 
 @dataclass(frozen=True)
@@ -31,64 +29,63 @@ class Agreement:
     refund_id: str | None = None
 
 
-def _events(plan: OrderPlan, now: datetime) -> Iterator[Agreement]:
+def _as_of(plan: OrderPlan, now: datetime) -> OrderPlan:
+    """The plan without a cancellation or return that is still to come at ``now``."""
+    cancelled = plan.cancelled if plan.cancelled and plan.cancelled <= now else None
+    returned = plan.returned if plan.returned and plan.returned[0] <= now else None
+    return replace(plan, cancelled=cancelled, returned=returned)
+
+
+def _keys(plan: OrderPlan) -> JsonObject:
+    return {"shop_id": SHOP_ID, "order_id": gid("Order", plan.number)}
+
+
+def _events(plan: OrderPlan) -> Iterator[Agreement]:
     indexed = tuple(enumerate(plan.items, start=1))
     yield Agreement(plan.number * 10 + 1, plan.created, indexed, plan.shipping, reversal=False)
-    if plan.cancelled is not None and plan.cancelled <= now:
+    if plan.cancelled is not None:
         yield Agreement(plan.number * 10 + 2, plan.cancelled, indexed, plan.shipping, reversal=True)
-        return
-    if plan.returned is not None:
+    elif plan.returned is not None:
         returned_at, return_item = plan.returned
-        if returned_at <= now:
-            item = plan.items[return_item]
-            yield Agreement(
-                plan.number * 10 + 3,
-                returned_at,
-                ((return_item + 1, item),),
-                Decimal(0),
-                reversal=True,
-                reason="CUSTOMER",
-                refund_id=gid("Refund", plan.number * 10 + 3),
-            )
+        yield Agreement(
+            plan.number * 10 + 3,
+            returned_at,
+            ((return_item + 1, plan.items[return_item]),),
+            Decimal(0),
+            reversal=True,
+            reason="CUSTOMER",
+            refund_id=gid("Refund", plan.number * 10 + 3),
+        )
 
 
-def _discount(plan: OrderPlan, item: Item) -> Decimal:
-    return plan.discount.of(item.total) if plan.discount else Decimal(0)
-
-
-def _financial_status(plan: OrderPlan, now: datetime) -> str:
-    if plan.cancelled is not None and plan.cancelled <= now:
+def _financial_status(plan: OrderPlan) -> str:
+    if plan.cancelled is not None:
         return "VOIDED"
-    if plan.returned is not None and plan.returned[0] <= now:
+    if plan.returned is not None:
         return "PARTIALLY_REFUNDED" if len(plan.items) > 1 else "REFUNDED"
     return "PAID"
 
 
 def _fulfillment_status(plan: OrderPlan, now: datetime) -> str:
-    if plan.cancelled is not None and plan.cancelled <= now:
-        return "UNFULFILLED"
-    ship_at = plan.created + timedelta(hours=18)
-    return "FULFILLED" if ship_at <= now else "UNFULFILLED"
+    shipped = plan.cancelled is None and plan.created + SHIPS_AFTER <= now
+    return "FULFILLED" if shipped else "UNFULFILLED"
 
 
-def _order(plan: OrderPlan, now: datetime, tz: ZoneInfo) -> JsonObject:
-    discount = sum((_discount(plan, item) for item in plan.items), Decimal(0))
+def _order(plan: OrderPlan, now: datetime) -> JsonObject:
+    discount = sum((plan.discount_on(item) for item in plan.items), Decimal(0))
     subtotal = sum((item.total for item in plan.items), Decimal(0)) - discount
-    refunded = Decimal(0)
-    returned_at = (
-        plan.returned[0] if plan.returned is not None and plan.returned[0] <= now else None
-    )
-    if plan.returned is not None and returned_at is not None:
-        ret_item = plan.items[plan.returned[1]]
-        refunded = ret_item.total - _discount(plan, ret_item)
-    cancelled = plan.cancelled if plan.cancelled is not None and plan.cancelled <= now else None
+    refunded, returned_at = Decimal(0), None
+    if plan.returned is not None:
+        returned_at, return_item = plan.returned
+        item = plan.items[return_item]
+        refunded = item.total - plan.discount_on(item)
+    cancelled = plan.cancelled
     current_total = Decimal(0) if cancelled else (subtotal + plan.shipping - refunded)
     place = address(plan.customer) if plan.channel == "web" else {}
     store = retail_location(plan)
-    local_day = plan.created.astimezone(tz).date()
+    local_day = plan.created.astimezone(ZONE).date()
     return {
-        "shop_id": SHOP_ID,
-        "order_id": gid("Order", plan.number),
+        **_keys(plan),
         "order_name": f"#{plan.number}",
         "customer_id": gid("Customer", plan.customer),
         "created_at": timestamp(plan.created),
@@ -106,7 +103,7 @@ def _order(plan: OrderPlan, now: datetime, tz: ZoneInfo) -> JsonObject:
         "source_name": plan.channel,
         "retail_location_id": store[0] if store else None,
         "retail_location_name": store[1] if store else None,
-        "financial_status": _financial_status(plan, now),
+        "financial_status": _financial_status(plan),
         "fulfillment_status": _fulfillment_status(plan, now),
         "is_tax_included": False,
         "shop_currency_code": "USD",
@@ -134,11 +131,10 @@ def _order(plan: OrderPlan, now: datetime, tz: ZoneInfo) -> JsonObject:
 def _line(plan: OrderPlan, index: int, *, unfulfilled: bool) -> JsonObject:
     item = plan.items[index - 1]
     product = item.product
-    discount = _discount(plan, item)
+    discount = plan.discount_on(item)
     returned_idx = plan.returned[1] if plan.returned is not None else None
     return {
-        "shop_id": SHOP_ID,
-        "order_id": gid("Order", plan.number),
+        **_keys(plan),
         "line_item_id": gid("LineItem", plan.number * 10 + index),
         "line_name": f"{product.title} - {item.size}" if item.size else product.title,
         "title": product.title,
@@ -158,13 +154,13 @@ def _line(plan: OrderPlan, index: int, *, unfulfilled: bool) -> JsonObject:
 
 
 def _sales(
-    plan: OrderPlan, event: Agreement, keys: JsonObject, tz: ZoneInfo, now: datetime
+    plan: OrderPlan, event: Agreement, keys: JsonObject, now: datetime
 ) -> Iterator[StagedRow]:
     sign = -1 if event.reversal else 1
-    sale_day = event.at.astimezone(tz).date()
-    cost_meta = day_bounds(sale_day, tz, now)
+    sale_day = event.at.astimezone(ZONE).date()
+    cost_meta = day_bounds(sale_day, now)
     for index, item in event.items:
-        discount = _discount(plan, item)
+        discount = plan.discount_on(item)
         sale_id = gid("Sale", event.number * 10 + index)
         yield (
             f"{PREFIX}agreement_sales",
@@ -218,8 +214,7 @@ def _attribution_row(plan: OrderPlan, attr: tuple[str, str, str, str]) -> Staged
     return (
         f"{PREFIX}order_attribution",
         {
-            "shop_id": SHOP_ID,
-            "order_id": gid("Order", plan.number),
+            **_keys(plan),
             "channel_app_title": "Online Store",
             "journey_ready": True,
             "journey_customer_order_index": 2 if is_returning else 1,
@@ -240,12 +235,11 @@ def _attribution_row(plan: OrderPlan, attr: tuple[str, str, str, str]) -> Staged
 
 
 def _discount_rows(plan: OrderPlan, discount: Discount) -> Iterator[StagedRow]:
-    order_id = gid("Order", plan.number)
+    keys = _keys(plan)
     yield (
         f"{PREFIX}order_discount_codes",
         {
-            "shop_id": SHOP_ID,
-            "order_id": order_id,
+            **keys,
             "discount_code": discount.code,
             "normalized_discount_code": discount.code.lower(),
         },
@@ -253,8 +247,7 @@ def _discount_rows(plan: OrderPlan, discount: Discount) -> Iterator[StagedRow]:
     yield (
         f"{PREFIX}discount_applications",
         {
-            "shop_id": SHOP_ID,
-            "order_id": order_id,
+            **keys,
             "application_index": 0,
             "discount_application_type": "DISCOUNT_CODE",
             "allocation_method": "ACROSS",
@@ -270,8 +263,7 @@ def _discount_rows(plan: OrderPlan, discount: Discount) -> Iterator[StagedRow]:
         yield (
             f"{PREFIX}line_discount_allocations",
             {
-                "shop_id": SHOP_ID,
-                "order_id": order_id,
+                **keys,
                 "line_item_id": gid("LineItem", plan.number * 10 + index),
                 "allocation_position": 0,
                 "application_index": 0,
@@ -282,13 +274,12 @@ def _discount_rows(plan: OrderPlan, discount: Discount) -> Iterator[StagedRow]:
 
 
 def _refund_and_fulfillment_rows(plan: OrderPlan, now: datetime) -> Iterator[StagedRow]:
-    order_id = gid("Order", plan.number)
+    keys = _keys(plan)
     if plan.shipping > 0:
         yield (
             f"{PREFIX}shipping_lines",
             {
-                "shop_id": SHOP_ID,
-                "order_id": order_id,
+                **keys,
                 "shipping_line_id": gid("ShippingLine", plan.number * 10 + 1),
                 "shipping_title": "Standard Shipping",
                 "shipping_code": "STANDARD",
@@ -300,17 +291,16 @@ def _refund_and_fulfillment_rows(plan: OrderPlan, now: datetime) -> Iterator[Sta
                 "discounted_price_shop_currency_code": "USD",
             },
         )
-    if plan.cancelled is not None and plan.cancelled <= now:
+    if plan.cancelled is not None:
         return
-    ship_at = plan.created + timedelta(hours=18)
+    ship_at = plan.created + SHIPS_AFTER
     if ship_at <= now:
         fulfillment_id = gid("Fulfillment", plan.number * 10 + 1)
         total_qty = sum(item.quantity for item in plan.items)
         yield (
             f"{PREFIX}fulfillments",
             {
-                "shop_id": SHOP_ID,
-                "order_id": order_id,
+                **keys,
                 "fulfillment_id": fulfillment_id,
                 "fulfillment_name": f"#{plan.number}-F1",
                 "fulfillment_status": "SUCCESS",
@@ -326,8 +316,7 @@ def _refund_and_fulfillment_rows(plan: OrderPlan, now: datetime) -> Iterator[Sta
             yield (
                 f"{PREFIX}fulfillment_lines",
                 {
-                    "shop_id": SHOP_ID,
-                    "order_id": order_id,
+                    **keys,
                     "fulfillment_id": fulfillment_id,
                     "fulfillment_line_item_id": gid(
                         "FulfillmentLineItem", plan.number * 10 + index
@@ -336,16 +325,15 @@ def _refund_and_fulfillment_rows(plan: OrderPlan, now: datetime) -> Iterator[Sta
                     "quantity": item.quantity,
                 },
             )
-    if plan.returned is not None and plan.returned[0] <= now:
+    if plan.returned is not None:
         returned_at, return_item = plan.returned
         item = plan.items[return_item]
-        amount = item.total - _discount(plan, item)
+        amount = item.total - plan.discount_on(item)
         refund_id = gid("Refund", plan.number * 10 + 3)
         yield (
             f"{PREFIX}refunds",
             {
-                "shop_id": SHOP_ID,
-                "order_id": order_id,
+                **keys,
                 "refund_id": refund_id,
                 "created_at": timestamp(returned_at),
                 "updated_at": timestamp(returned_at),
@@ -359,8 +347,7 @@ def _refund_and_fulfillment_rows(plan: OrderPlan, now: datetime) -> Iterator[Sta
         yield (
             f"{PREFIX}refund_lines",
             {
-                "shop_id": SHOP_ID,
-                "order_id": order_id,
+                **keys,
                 "refund_id": refund_id,
                 "refund_line_item_id": gid("RefundLineItem", plan.number * 10 + 3),
                 "line_item_id": gid("LineItem", plan.number * 10 + return_item + 1),
@@ -371,12 +358,13 @@ def _refund_and_fulfillment_rows(plan: OrderPlan, now: datetime) -> Iterator[Sta
         )
 
 
-def order_rows(plan: OrderPlan, now: datetime, zone: ZoneInfo | None = None) -> Iterator[StagedRow]:
+def order_rows(plan: OrderPlan, now: datetime) -> Iterator[StagedRow]:
     """Every staging row one ``OrderPlan`` puts in the lake as of ``now``."""
-    tz = zone or DEFAULT_ZONE
     now_utc = now.astimezone(UTC)
-    unfulfilled = (plan.created + timedelta(hours=18)) > now_utc
-    yield (f"{PREFIX}orders", _order(plan, now_utc, tz))
+    seen = _as_of(plan, now_utc)
+    unfulfilled = plan.created + SHIPS_AFTER > now_utc
+    yield (f"{PREFIX}orders", _order(seen, now_utc))
+    # A line's current quantity leaves out a returned item even before the return happens.
     for index in range(1, len(plan.items) + 1):
         yield (f"{PREFIX}order_lines", _line(plan, index, unfulfilled=unfulfilled))
     attr = order_attribution(plan)
@@ -387,17 +375,15 @@ def order_rows(plan: OrderPlan, now: datetime, zone: ZoneInfo | None = None) -> 
     yield (
         f"{PREFIX}order_tags",
         {
-            "shop_id": SHOP_ID,
-            "order_id": gid("Order", plan.number),
+            **_keys(plan),
             "tag": plan.channel,
             "normalized_tag": plan.channel,
         },
     )
-    yield from _refund_and_fulfillment_rows(plan, now_utc)
-    for event in _events(plan, now_utc):
+    yield from _refund_and_fulfillment_rows(seen, now_utc)
+    for event in _events(seen):
         keys: JsonObject = {
-            "shop_id": SHOP_ID,
-            "order_id": gid("Order", plan.number),
+            **_keys(plan),
             "agreement_id": gid("SalesAgreement", event.number),
         }
         yield (
@@ -410,4 +396,4 @@ def order_rows(plan: OrderPlan, now: datetime, zone: ZoneInfo | None = None) -> 
                 "refund_id": event.refund_id,
             },
         )
-        yield from _sales(plan, event, keys, tz, now_utc)
+        yield from _sales(plan, event, keys, now_utc)

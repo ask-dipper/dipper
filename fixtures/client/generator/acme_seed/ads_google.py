@@ -1,16 +1,15 @@
 """Google Ads objects, daily campaign/ad performance, keywords, shopping SKUs, and geo."""
 
 from dataclasses import dataclass
-from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
 from acme_seed.dice import Dice
-from acme_seed.plans import GROWTH_START, YEARLY_GROWTH, cyber_weekend, day_multiplier
+from acme_seed.plans import ad_spend_multiplier, cyber_weekend
+from acme_seed.rows import JsonObject, StagedRow, days
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-
-    from acme_seed.rows import StagedRow
+    from datetime import date
 
 CUSTOMER_ID = "8801001001"
 
@@ -77,10 +76,19 @@ GEOS: tuple[tuple[str, str, float, float], ...] = (
 )
 
 
-def _spend_multiplier(day: date) -> float:
-    years = (day - GROWTH_START).days / 365.25
-    base = 1.15 if date(2026, 10, 14) <= day <= date(2026, 10, 16) else day_multiplier(day)
-    return (YEARLY_GROWTH**years) * (1.0 + (base - 1.0) * 0.6)
+def _metrics(
+    imps: int, clicks: int, spend: float, conv: float, rev: float, *, all_lift: float = 1.0
+) -> JsonObject:
+    """The measures every report shares. ``all_lift`` adds conversions not bid on."""
+    return {
+        "impressions": imps,
+        "clicks": clicks,
+        "cost_amount": f"{spend:.2f}",
+        "conversions": f"{conv:.2f}",
+        "conversions_value_amount": f"{rev:.2f}",
+        "all_conversions": f"{conv * all_lift:.2f}",
+        "all_conversions_value_amount": f"{rev * all_lift:.2f}",
+    }
 
 
 def google_object_rows() -> Iterator[StagedRow]:
@@ -164,13 +172,7 @@ def _campaign_slice(
             "customer_id": CUSTOMER_ID,
             "campaign_id": spec.cid,
             "report_date": day_str,
-            "impressions": imps,
-            "clicks": clicks,
-            "cost_amount": f"{spend:.2f}",
-            "conversions": f"{conv:.2f}",
-            "conversions_value_amount": f"{rev:.2f}",
-            "all_conversions": f"{conv * 1.08:.2f}",
-            "all_conversions_value_amount": f"{rev * 1.08:.2f}",
+            **_metrics(imps, clicks, spend, conv, rev, all_lift=1.08),
             "view_through_conversions": round(conv * 0.15),
         },
     )
@@ -186,13 +188,14 @@ def _campaign_slice(
                 "ad_group_id": ag_id,
                 "ad_id": f"gad_{idx:02d}_{ad_idx}",
                 "report_date": day_str,
-                "impressions": max(1, round(imps * share)),
-                "clicks": max(0, round(clicks * share)),
-                "cost_amount": f"{a_spend:.2f}",
-                "conversions": f"{a_conv:.2f}",
-                "conversions_value_amount": f"{a_rev:.2f}",
-                "all_conversions": f"{a_conv * 1.08:.2f}",
-                "all_conversions_value_amount": f"{a_rev * 1.08:.2f}",
+                **_metrics(
+                    max(1, round(imps * share)),
+                    max(0, round(clicks * share)),
+                    a_spend,
+                    a_conv,
+                    a_rev,
+                    all_lift=1.08,
+                ),
                 "view_through_conversions": round(a_conv * 0.15),
             },
         )
@@ -207,13 +210,13 @@ def _campaign_slice(
                 "country_criterion_id": geo_id,
                 "location_type": loc_type,
                 "report_date": day_str,
-                "impressions": max(1, round(imps * share)),
-                "clicks": max(0, round(clicks * share)),
-                "cost_amount": f"{spend * share:.2f}",
-                "conversions": f"{g_conv:.2f}",
-                "conversions_value_amount": f"{g_rev:.2f}",
-                "all_conversions": f"{g_conv:.2f}",
-                "all_conversions_value_amount": f"{g_rev:.2f}",
+                **_metrics(
+                    max(1, round(imps * share)),
+                    max(0, round(clicks * share)),
+                    spend * share,
+                    g_conv,
+                    g_rev,
+                ),
                 "view_through_conversions": round(g_conv * 0.1),
             },
         )
@@ -221,9 +224,8 @@ def _campaign_slice(
 
 def google_daily_rows(first_day: date, last_day: date) -> Iterator[StagedRow]:
     """Emit daily Google Ads campaign, ad, keyword, shopping, and geo metrics."""
-    day = first_day
-    while day <= last_day:
-        mult = _spend_multiplier(day)
+    for day in days(first_day, last_day):
+        mult = ad_spend_multiplier(day, damping=0.6)
         day_str = day.isoformat()
         for idx, spec in enumerate(GOOGLE_CAMPAIGNS, start=1):
             yield from _campaign_slice(spec, idx, day, mult)
@@ -244,13 +246,7 @@ def google_daily_rows(first_day: date, last_day: date) -> Iterator[StagedRow]:
                     "keyword_text": text,
                     "match_type": match_type,
                     "report_date": day_str,
-                    "impressions": k_imps,
-                    "clicks": k_clicks,
-                    "cost_amount": f"{k_spend:.2f}",
-                    "conversions": f"{k_conv:.2f}",
-                    "conversions_value_amount": f"{k_rev:.2f}",
-                    "all_conversions": f"{k_conv:.2f}",
-                    "all_conversions_value_amount": f"{k_rev:.2f}",
+                    **_metrics(k_imps, k_clicks, k_spend, k_conv, k_rev),
                     "view_through_conversions": 0,
                 },
             )
@@ -267,13 +263,6 @@ def google_daily_rows(first_day: date, last_day: date) -> Iterator[StagedRow]:
                     "campaign_id": "gc_04",
                     "product_item_id": sku,
                     "report_date": day_str,
-                    "impressions": round(s_clicks / 0.019),
-                    "clicks": s_clicks,
-                    "cost_amount": f"{s_spend:.2f}",
-                    "conversions": f"{s_conv:.2f}",
-                    "conversions_value_amount": f"{s_rev:.2f}",
-                    "all_conversions": f"{s_conv:.2f}",
-                    "all_conversions_value_amount": f"{s_rev:.2f}",
+                    **_metrics(round(s_clicks / 0.019), s_clicks, s_spend, s_conv, s_rev),
                 },
             )
-        day += timedelta(days=1)

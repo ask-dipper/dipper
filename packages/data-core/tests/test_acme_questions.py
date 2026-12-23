@@ -11,8 +11,8 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 import pytest
-from acme_seed.load import open_lake, seed
-from dbt_build import build_models
+from acme_seed.load import open_lake
+from dbt_build import acme_lake
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -22,10 +22,7 @@ NOW = datetime(2026, 3, 1, 5, tzinfo=UTC)
 
 @pytest.fixture(scope="module")
 def lake(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    root = tmp_path_factory.mktemp("acme")
-    seed(root / "lake", NOW)
-    build_models(root / "lake", root / "target")
-    return root / "lake"
+    return acme_lake(tmp_path_factory.mktemp("acme"), NOW)
 
 
 def answer(lake: Path, sql: str) -> dict[object, Decimal]:

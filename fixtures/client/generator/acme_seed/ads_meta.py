@@ -1,15 +1,16 @@
 """Meta Ads objects, daily insights, and placement/device/demographic breakdowns."""
 
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from acme_seed.dice import Dice
-from acme_seed.plans import GROWTH_START, YEARLY_GROWTH, cyber_weekend, day_multiplier
-from acme_seed.rows import StagedRow, timestamp
+from acme_seed.plans import ad_spend_multiplier, cyber_weekend
+from acme_seed.rows import JsonObject, StagedRow, days, timestamp
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from datetime import date
 
 ACCOUNT_ID = "act_401001"
 AD_ACCOUNT_ROW_ID = "401001"
@@ -131,15 +132,6 @@ def _q4_cpm_factor(day: date) -> float:
     if day.month in {1, 2}:
         return 0.90
     return 1.0
-
-
-def _spend_multiplier(day: date) -> float:
-    years = (day - GROWTH_START).days / 365.25
-    # Dampen Gear Guide organic spike so Meta doesn't inflate with organic press.
-    base = day_multiplier(day)
-    if date(2026, 10, 14) <= day <= date(2026, 10, 16):
-        base = 1.15
-    return (YEARLY_GROWTH**years) * (1.0 + (base - 1.0) * 0.65)
 
 
 def meta_object_rows(now: datetime) -> Iterator[StagedRow]:
@@ -272,9 +264,21 @@ def _action_rows(
             )
 
 
+def _insight_keys(node: MetaAdNode, day_str: str) -> JsonObject:
+    return {
+        "ad_id": node.ad_id,
+        "report_date": day_str,
+        "account_id": ACCOUNT_ID,
+        "campaign_id": node.campaign.cid,
+        "ad_set_id": node.ad_set_id,
+        "account_currency": "USD",
+    }
+
+
 def _breakdown_rows(
     node: MetaAdNode, day_str: str, totals: tuple[float, int, int, int, float]
 ) -> Iterator[StagedRow]:
+    keys = _insight_keys(node, day_str)
     spend, imps, clicks, purchases, rev = totals
     video = "Video" in node.ad_name
     for platform, position, share, cpm_m, roas_m in PLACEMENTS:
@@ -287,14 +291,9 @@ def _breakdown_rows(
         yield (
             "stg_meta_ads_breakdowns__ad_insights_by_placement",
             {
-                "ad_id": node.ad_id,
-                "report_date": day_str,
+                **keys,
                 "publisher_platform": platform,
                 "platform_position": position,
-                "account_id": ACCOUNT_ID,
-                "campaign_id": node.campaign.cid,
-                "ad_set_id": node.ad_set_id,
-                "account_currency": "USD",
                 "spend_amount": f"{p_spend:.2f}",
                 "impressions": p_imps,
                 "clicks": p_clicks,
@@ -319,13 +318,8 @@ def _breakdown_rows(
         yield (
             "stg_meta_ads_breakdowns__ad_insights_by_device",
             {
-                "ad_id": node.ad_id,
-                "report_date": day_str,
+                **keys,
                 "device_platform": device,
-                "account_id": ACCOUNT_ID,
-                "campaign_id": node.campaign.cid,
-                "ad_set_id": node.ad_set_id,
-                "account_currency": "USD",
                 "spend_amount": f"{spend * share:.2f}",
                 "impressions": max(1, round(imps * share)),
                 "clicks": max(0, round(clicks * share * eff)),
@@ -335,14 +329,9 @@ def _breakdown_rows(
         yield (
             "stg_meta_ads_breakdowns__ad_insights_by_age_gender",
             {
-                "ad_id": node.ad_id,
-                "report_date": day_str,
+                **keys,
                 "age": age,
                 "gender": gender,
-                "account_id": ACCOUNT_ID,
-                "campaign_id": node.campaign.cid,
-                "ad_set_id": node.ad_set_id,
-                "account_currency": "USD",
                 "spend_amount": f"{spend * share:.2f}",
                 "impressions": max(1, round(imps * share)),
                 "clicks": max(0, round(clicks * share)),
@@ -352,10 +341,9 @@ def _breakdown_rows(
 
 def meta_daily_rows(first_day: date, last_day: date) -> Iterator[StagedRow]:
     """Emit daily Meta Ads insights and breakdowns across ``first_day..last_day``."""
-    day = first_day
-    while day <= last_day:
+    for day in days(first_day, last_day):
         day_str = day.isoformat()
-        spend_mult = _spend_multiplier(day)
+        spend_mult = ad_spend_multiplier(day, damping=0.65)
         cpm_mult = _q4_cpm_factor(day)
         is_q4 = day.month in {11, 12}
         for node in AD_NODES:
@@ -377,12 +365,7 @@ def meta_daily_rows(first_day: date, last_day: date) -> Iterator[StagedRow]:
             yield (
                 "stg_meta_ads_insights__ad_insights",
                 {
-                    "ad_id": node.ad_id,
-                    "report_date": day_str,
-                    "account_id": ACCOUNT_ID,
-                    "campaign_id": node.campaign.cid,
-                    "ad_set_id": node.ad_set_id,
-                    "account_currency": "USD",
+                    **_insight_keys(node, day_str),
                     "spend_amount": f"{spend:.2f}",
                     "impressions": imps,
                     "reach": reach,
@@ -405,4 +388,3 @@ def meta_daily_rows(first_day: date, last_day: date) -> Iterator[StagedRow]:
             yield from _action_rows(node.ad_id, day_str, clicks, purchases, rev)
             if node.is_primary:
                 yield from _breakdown_rows(node, day_str, (spend, imps, clicks, purchases, rev))
-        day += timedelta(days=1)
