@@ -12,7 +12,7 @@ import {
   type CustomBundleOutput,
   type CustomBundler,
 } from "@dipper/core";
-import { build, type Plugin } from "vite";
+import type { build, Plugin } from "vite";
 
 const UI_PKG_JSON = fileURLToPath(new URL("../../ui/package.json", import.meta.url));
 const UI_TOKENS_CSS = fileURLToPath(new URL("../../ui/src/client/tokens.css", import.meta.url));
@@ -333,6 +333,8 @@ function extractAssets(result: Awaited<ReturnType<typeof build>>): { code: strin
 }
 
 async function compilePackage(input: CustomBundleInput, hash: string): Promise<CustomBundleOutput> {
+  // Vite is slow to load, and a server that starts may never compile an app.
+  const vite = await import("vite");
   const workDir = await mkdtemp(join(tmpdir(), "dipper-custom-app-"));
   try {
     for (const [rel, content] of Object.entries(input.files)) {
@@ -343,7 +345,7 @@ async function compilePackage(input: CustomBundleInput, hash: string): Promise<C
     const entryFile = join(workDir, "__dipper_entry.tsx");
     await writeFile(entryFile, entryWrapperSource(input.entry), "utf8");
     const realRoot = await realpath(workDir);
-    const result = await build({
+    const result = await vite.build({
       root: realRoot,
       configFile: false,
       mode: "production",

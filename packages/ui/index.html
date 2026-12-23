@@ -6,6 +6,9 @@
     <title>Dipper</title>
     <!-- The default bird also works before JavaScript and in clients that fetch /favicon.ico. -->
     <link rel="icon" href="/favicon.ico" />
+    <!-- Every page asks who is signed in before it draws (src/client/main.tsx). The browser asks
+         while the code still downloads, and the page's own request takes that answer. -->
+    <link rel="preload" as="fetch" crossorigin href="/api/session" />
     <!-- Shows the person's light or dark mode and accent color before the first paint, so the page
          never flashes the wrong ones. src/client/theme/mode.ts and accent.ts keep them up to date
          after, and their tests check that each agrees with this script. -->

@@ -1,7 +1,7 @@
 // The web addresses readConfig accepts: the listener may use HTTP on this machine, and the public
 // address people and MCP clients reach is HTTPS only (concept/hosting.md).
 import { describe, expect, it } from "bun:test";
-import { pickerIsOn, readConfig, serverAddresses } from "./config.ts";
+import { pickerIsOn, readConfig, serverAddresses, toolEnv } from "./config.ts";
 
 const BASE = { DIPPER_REPO: "/repo", DIPPER_CUBE_URL: "http://cube", DIPPER_CUBE_SECRET: "s" };
 const LISTENER = "http://127.0.0.1:5173";
@@ -61,4 +61,19 @@ describe("DIPPER_WEB_URL", () => {
     const config = readConfig({ ...BASE, DIPPER_WEB_URL: "https://acme.askdipper.com" });
     expect(pickerIsOn(config)).toBe(false);
   });
+});
+
+describe("toolEnv", () => {
+  it.each(["git", "chromium", "docker"] as const)(
+    "keeps stack/client.sh's settings for Node, and secrets, from %s",
+    (tool) => {
+      const env = {
+        PATH: "/usr/bin",
+        NODE_COMPILE_CACHE: "/home/dev/.dipper/cache/node",
+        UV_THREADPOOL_SIZE: "16",
+        DIPPER_CUBE_SECRET: "s",
+      };
+      expect(toolEnv(tool, env)).toEqual({ PATH: "/usr/bin" });
+    },
+  );
 });
