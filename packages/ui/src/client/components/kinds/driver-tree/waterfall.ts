@@ -57,14 +57,14 @@ function gapItem(rootDelta: number, drivers: readonly Item[]): Item | undefined 
   return { id: "__unattributed", label: "Not attributed", value: gap, kind: "unattributed" };
 }
 
-function withRest(items: readonly Item[], most: number): Item[] {
-  if (items.length <= most + 1) {
+function withRest(items: readonly Item[]): Item[] {
+  if (items.length <= MOST_BARS + 1) {
     return [...items];
   }
   const bySize = items.toSorted((a, b) => Math.abs(b.value) - Math.abs(a.value));
-  const rest = bySize.slice(most);
+  const rest = bySize.slice(MOST_BARS);
   return [
-    ...bySize.slice(0, most),
+    ...bySize.slice(0, MOST_BARS),
     {
       id: "__rest",
       label: `${String(rest.length)} smaller drivers`,
@@ -75,16 +75,13 @@ function withRest(items: readonly Item[], most: number): Item[] {
 }
 
 /** The waterfall's bars, or nothing when there is no comparison or too little to compare. */
-export function waterfallSteps(
-  root: ResolvedDriverNode,
-  most: number = MOST_BARS,
-): WaterfallStep[] | undefined {
+export function waterfallSteps(root: ResolvedDriverNode): WaterfallStep[] | undefined {
   const drivers = driverItems(root);
   if (root.delta === null || drivers.length < 2) {
     return undefined;
   }
   const gap = gapItem(root.delta, drivers);
-  const items = [...withRest(drivers, most), ...(gap === undefined ? [] : [gap])];
+  const items = [...withRest(drivers), ...(gap === undefined ? [] : [gap])];
   // Largest increase first, largest decrease last: one descending order does both.
   const ordered = items.toSorted((a, b) => b.value - a.value);
   let running = 0;

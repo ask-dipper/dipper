@@ -14,13 +14,14 @@ import { mcpHandler } from "@dipper/mcp-server";
 import type { Agent } from "@dipper/agent";
 import express, { type Request } from "express";
 import { supportRoutes } from "./support.ts";
+import { portsOf } from "./agent-ports.ts";
 import { chatAgentOptions } from "./chat-agent.ts";
 import { chatRoutes } from "./chat.ts";
 import { mcpIconRoutes } from "./mcp-icon.ts";
 import { mcpClientRoutes } from "./mcp-client.ts";
 import { mountClient } from "./client.ts";
 import { commandRoutes, reportDraft } from "./commands.ts";
-import { createCustomBundler } from "./custom-bundler.ts";
+import { codeTools } from "./code-tools.ts";
 import { answerError, keepMcpReply, reportMcpError } from "./errors.ts";
 import { webPort } from "./free-port.ts";
 import { identify, identifyMcp, personRoutes } from "./person.ts";
@@ -50,7 +51,7 @@ export interface ServerOptions {
   readonly stores?: Stores;
   /** The MCP servers the chat uses, which main.ts opens. Without them, the server opens its own. */
   readonly mcp?: McpServers;
-  /** The in-app agent, which main.ts opens when an AI model is named. Without it, chat is off. */
+  /** The in-app agent, which main.ts opens. Without it, or a model chosen for it, chat is off. */
   readonly agent?: Agent | undefined;
   /** Closes chat event streams when the process stops. */
   readonly shutdown?: AbortSignal | undefined;
@@ -104,7 +105,8 @@ function webApp() {
     // A page address can hold an invitation, a sign-in link, or dashboard filters.
     response.setHeader("referrer-policy", "no-referrer");
     response.setHeader("x-frame-options", "DENY");
-    // Nor may a custom app's frame take data to another site by going there.
+    // A custom app or component runs in a frame, which could otherwise open an outside address
+    // with the data in it. Pages with a policy of their own repeat frame-src.
     response.setHeader("content-security-policy", "frame-ancestors 'none'; frame-src 'self'");
     next();
   });
@@ -123,10 +125,12 @@ function mountMcp(
   {
     stores,
     capture,
+    agent,
     mcp,
   }: {
     readonly stores: Stores;
     readonly capture: ServerOptions["capture"];
+    readonly agent: ServerOptions["agent"];
     readonly mcp: McpServers;
   },
 ): void {
@@ -140,6 +144,8 @@ function mountMcp(
       logError: reportMcpError,
       challenge: signIn?.mcpChallenge,
       capture,
+      aiCatalog: agent?.aiCatalog,
+      code: codeTools,
       mcp,
       tokens: signIn?.tokens,
     }),
@@ -155,7 +161,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
   warnIfUnsandboxed(config.sandbox);
   const app = webApp();
   // MCP checks its own host, origin, and tokens, outside the browser boundary.
-  mountMcp(app, config, signIn, { stores, mcp, capture: options.capture });
+  mountMcp(app, config, signIn, { stores, mcp, agent, capture: options.capture });
   app.use(requestBoundary(serverAddresses(config)));
   requestBodies(app, signIn);
   app.use(personRoutes(config, signIn));
@@ -167,24 +173,21 @@ export async function startServer(config: Config, options: ServerOptions): Promi
     ...answerRendering(config, picker),
     capture: options.capture,
   };
+  const ports = portsOf(agent);
   app.use(mcpIconRoutes(config, { mcp, whoIs, signsIn: signIn !== undefined }));
-  const shared = { conversations: agent?.list.bind(agent), routineRunner: agent?.routineRunner };
   app.use(
     supportRoutes({
       ...answers,
       contextOf: chatAgentOptions(config, stores, { tokens: signIn?.tokens, mcp }).contextOf,
-      ...shared,
+      agent: ports,
     }),
   );
-  const bundleCustomApp = createCustomBundler();
   app.use(
     commandRoutes(config, whoIs, {
       signIn,
       stores,
       mcp,
-      ...shared,
-      summaryWriter: agent?.summaryWriter,
-      bundleCustomApp,
+      agent: ports,
     }),
   );
   app.use(

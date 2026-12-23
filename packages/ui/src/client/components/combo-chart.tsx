@@ -21,7 +21,7 @@ import { alignedAxes } from "../data/combo-axes.ts";
 import type { ComboData } from "../data/combo.ts";
 import { seriesLegendId, type ChartSeries } from "../data/series.ts";
 import { ChartLegend, type LegendItem } from "./chart-legend.tsx";
-import { revealMotion, uncover, useDrawIn } from "./draw-in.tsx";
+import { revealMotion, tween, useDrawIn } from "./draw-in.tsx";
 import { fadedKeys, useLegendToggle } from "./legend-toggle.ts";
 import { MARKER_ROOM, useEventMarks } from "./event-markers.tsx";
 import { dashArray } from "./series-types.tsx";
@@ -72,24 +72,18 @@ function useAxes(
   }, [data, yAxis, rightAxis]);
 }
 
+const itemOf = (s: ChartSeries): LegendItem => ({
+  key: s.key,
+  id: seriesLegendId(s),
+  label: s.label,
+  color: s.color,
+});
+
 /** Every measure by name: the bars beside a square, then the lines beside a line. */
-function legendOf(data: ComboData): LegendItem[] {
-  return [
-    ...data.bars.map((s) => ({
-      key: s.key,
-      id: seriesLegendId(s),
-      label: s.label,
-      color: s.color,
-    })),
-    ...data.lines.map((s) => ({
-      key: s.key,
-      id: seriesLegendId(s),
-      label: s.label,
-      color: s.color,
-      mark: s.stroke ?? ("line" as const),
-    })),
-  ];
-}
+const legendOf = (data: ComboData): LegendItem[] => [
+  ...data.bars.map(itemOf),
+  ...data.lines.map((s) => ({ ...itemOf(s), mark: s.stroke ?? ("line" as const) })),
+];
 
 /** A measure's line over the bars. */
 function lineOf({ key, color, stroke }: ChartSeries, time: boolean, reveal: number): ReactElement {
@@ -103,7 +97,7 @@ function lineOf({ key, color, stroke }: ChartSeries, time: boolean, reveal: numb
       curve={time ? curveMonotoneX : undefined}
       dashArray={dashArray(stroke)}
       dots={!time}
-      reveal={uncover(reveal)}
+      reveal={tween(reveal)}
     />
   );
 }
@@ -137,7 +131,6 @@ export function ComboChart({
               data={data.rows}
               margin={marked === undefined ? MARGIN : MARKED_MARGIN}
               domainLines={scales}
-              aspectRatio=""
               {...revealMotion(reveal, true)}
               xDataKey="label"
               className="h-full"

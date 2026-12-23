@@ -27,7 +27,6 @@ export function hostedBackend(
     follow: contextOf,
     routineContext: contextOf,
     offerGapTool: false,
-    conversationRemoved: async () => Promise.resolve(),
     contextOf: async (email, _hosts, conversation) => {
       const owner = await contextOf(email);
       return {

@@ -9,6 +9,7 @@ import { useCallback, useMemo, type ReactNode } from "react";
 import { api as dipperApi, type Api } from "../../api.ts";
 import { useToast } from "../../components/toast.tsx";
 import { orNone, useLoad, type Load } from "../../data/load.ts";
+import { useKeptDrafts } from "../../drafts/use-kept-drafts.ts";
 import { CardError } from "../../states/tile-states.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import {
@@ -45,17 +46,6 @@ type ModelsApi = Pick<
 > &
   ModelDraftApi &
   LayersApi;
-
-const NONE: readonly ListedDraft[] = [];
-
-/**
- * The dbt models' drafts. Only developers read the layer, and only they may publish a model; a
- * list that fails gets none, since the layer shows the project first and drafts are extra.
- */
-function useModelDrafts(api: ModelsApi): readonly ListedDraft[] {
-  const drafts = useLoad(useCallback(async () => api.listKeptDrafts("dbt"), [api]));
-  return drafts.state === "loaded" ? drafts.value : NONE;
-}
 
 /**
  * The models LayersKnown read, with the cubes the lineage line needs. Cubes are left out where
@@ -179,7 +169,8 @@ function Layer(props: ModelsPageProps): ReactNode {
   const says = SAYS[layer];
   usePageTitle("Data");
   const around = useAround(api);
-  const drafts = useModelDrafts(api);
+  // Only developers read the layer, and only they may publish a model.
+  const drafts = useKeptDrafts(api, ["dbt"]);
   const [toast, notify] = useToast();
   if (around.state === "loading") {
     return <LayerLoading layer={layer} />;

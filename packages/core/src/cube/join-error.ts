@@ -9,7 +9,7 @@ import type { CubeQuery } from "./schema.ts";
 const JOIN_PATH_ERROR = /Can't find join path to join\s+(.+)/i;
 const MAX_SUGGESTIONS = 6;
 
-export interface JoinErrorMeta {
+interface JoinErrorMeta {
   readonly cubes: readonly {
     readonly name: string;
     readonly meta?: { readonly date?: unknown } | undefined;
@@ -19,7 +19,7 @@ export interface JoinErrorMeta {
   }[];
 }
 
-type QueryFilter =
+export type QueryFilter =
   | { readonly member: string }
   | { readonly and: readonly QueryFilter[] }
   | { readonly or: readonly QueryFilter[] };
@@ -185,7 +185,7 @@ export function requiredFactsFor(
   return reach.cubes.has(owner) ? new Set([owner]) : undefined;
 }
 
-export function checkFactReach(
+function checkFactReach(
   field: string,
   measureOwner: string,
   fact: string,
@@ -328,6 +328,11 @@ function summarizeField({
     }
   }
   return { incompatible, missingFacts, allFacts, sourceCube, sameView };
+}
+
+/** Whether every fact the measures read can be split by the field. */
+export function canSplitAll(field: string, measures: readonly string[], reach: JoinReach): boolean {
+  return summarizeField({ field, measures, reach }).missingFacts.size === 0;
 }
 
 function problemForField(check: CompatibilityCheck): string | undefined {

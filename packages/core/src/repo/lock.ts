@@ -15,6 +15,7 @@ import { callerStopped, inTurn } from "../in-turn.ts";
 import { ifMissing } from "./files.ts";
 import { revParseAtRoot } from "./git.ts";
 import { repoWriteEnded } from "./writes.ts";
+import { parsedJson } from "../json.ts";
 
 /** How long a change waits for another process's change before giving up. */
 const WAIT_MS = 10_000;
@@ -274,15 +275,8 @@ function parseHolder(text: string):
       readonly processStart?: number;
     }
   | undefined {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return Value.Check(Holder, parsed) ? parsed : undefined;
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
-  }
+  const parsed = parsedJson(text);
+  return Value.Check(Holder, parsed) ? parsed : undefined;
 }
 
 /** Removes the lock file, or the mark, unless another process took it over as stale meanwhile. */
@@ -293,14 +287,7 @@ async function release(path: string, mine: string): Promise<void> {
 }
 
 async function readIfThere(path: string): Promise<string | undefined> {
-  try {
-    return await readFile(path, "utf8");
-  } catch (error) {
-    if (hasCode(error, "ENOENT")) {
-      return undefined;
-    }
-    throw error;
-  }
+  return readFile(path, "utf8").catch(ifMissing(undefined));
 }
 
 function hasCode(error: unknown, code: string): boolean {

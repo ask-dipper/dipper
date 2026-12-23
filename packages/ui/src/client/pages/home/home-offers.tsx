@@ -22,6 +22,7 @@ import {
   PenLineIcon,
   PinIcon,
   PlugIcon,
+  PlugZapIcon,
   RepeatIcon,
   SheetIcon,
   MapIcon,
@@ -78,6 +79,14 @@ const FIXED: Readonly<Record<Exclude<HomeThingId, Named>, Words>> = {
       sends:
         "Ask me which custom app and control to test. Try it in a read-only browser with app.custom.interact and tell me what happened. Don't edit the app.",
     },
+    doneOnPress: true,
+  },
+  "ai-settings": {
+    title: "Choose your AI models",
+    about: "Use your own keys, pick the models Dipper answers with, and set spending limits.",
+    icon: PlugZapIcon,
+    action: "Open AI and API keys",
+    press: { goes: "/settings/api" },
     doneOnPress: true,
   },
   "mcp-servers": {

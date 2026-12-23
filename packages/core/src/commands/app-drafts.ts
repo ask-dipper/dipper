@@ -7,6 +7,7 @@ import { stringify } from "yaml";
 import { readWorkbookDraft, discardWorkbook } from "../apps/workbook/review.ts";
 import { isWorkbookApp } from "../apps/workbook/state.ts";
 import { discardCustomDraft, isCustomApp, readCustomDraftView } from "../apps/custom/draft.ts";
+import type { CodeFiles } from "../apps/components/code.ts";
 import { copyAppDraft } from "../apps/drafts/copy.ts";
 import {
   changeAppDraft,
@@ -14,9 +15,11 @@ import {
   entriesOf,
   readDraftView,
   withEntries,
+  withoutEntry,
 } from "../apps/drafts/draft.ts";
 import { replay } from "../apps/drafts/replay.ts";
 import {
+  AppTitle,
   CreatedApp,
   DiscardedApp,
   DraftView,
@@ -27,7 +30,7 @@ import {
 } from "../apps/drafts/schema.ts";
 import { checkPicker, filterCatalog, type Catalog } from "./app-filters.ts";
 import { checkApp } from "../apps/check.ts";
-import { AppOp, MAX_APP_EDIT_OPS, AppId, Title, segmentOptions } from "@dipper/contracts";
+import { AppOp, MAX_APP_EDIT_OPS, AppId, segmentOptions } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { pathOf } from "../web/view.ts";
@@ -62,10 +65,10 @@ async function editDraft(
     changeAppDraft(
       context,
       id,
-      (draft) =>
+      (draft, { code }) =>
         ops.some(needsPicker)
-          ? checkedEntries(context, draft, entries, catalog)
-          : withEntries(context, draft, entries),
+          ? checkedEntries(context, { draft, code }, entries, catalog)
+          : withEntries(context, draft, entries, code),
       version,
     );
   try {
@@ -82,13 +85,13 @@ async function editDraft(
 /** The draft with the entries added. Throws CatalogNeeded when one needs a catalog not given. */
 function checkedEntries(
   context: Context,
-  draft: DraftBody,
+  { draft, code }: { readonly draft: DraftBody; readonly code: CodeFiles },
   entries: readonly DraftEntry[],
   catalog: Catalog | undefined,
 ): DraftBody {
   let current = draft;
   for (const entry of entries) {
-    const next = withEntries(context, current, [entry]);
+    const next = withEntries(context, current, [entry], code);
     if (entry.kind === "op" && needsPicker(entry.op)) {
       const read = entry.op.op === "input.update" ? next : current;
       const checked = checkApp(
@@ -142,11 +145,6 @@ function newAppText(
   return stringify(app, { lineWidth: 100 });
 }
 
-export const AppTitle = Type.String({
-  ...Title,
-  description: "The app's title, on one line, with no space at either end.",
-});
-
 /** Starts a new app's draft, owned by the person. An id already taken is a conflict. */
 export async function createApp(
   context: Context,
@@ -188,7 +186,7 @@ export const appCreate = defineCommand({
   role: "editor",
   run: async ({ app: id, title, sketch, document }, context) => {
     await createApp(context, id, title, sketch, document);
-    return { result: await created(context, id) };
+    return { result: asCreated(context, await readDraftView(context, id)) };
   },
 });
 
@@ -206,17 +204,17 @@ export const appCopy = defineCommand({
   role: "editor",
   run: async (given, context) => {
     await copyAppDraft(context, given);
-    return { result: await created(context, given.app) };
+    return { result: asCreated(context, await readDraftView(context, given.app)) };
   },
 });
 
-async function created(context: Context, id: string): Promise<CreatedApp> {
-  const next: CreatedApp["next"] = { command: "app.draft.get", input: { app: id } };
-  return { ...linked(context, await readDraftView(context, id)), next };
+/** The new app's draft as a create or copy command returns it, with the command that reads it. */
+export function asCreated(context: Context, view: DraftView): CreatedApp {
+  return { ...linked(context, view), next: { command: "app.draft.get", input: { app: view.id } } };
 }
 
 /** The draft with its address in the web app, and the full link when Dipper knows its own. */
-function linked({ pagesUrl }: Context, view: DraftView): EditedApp {
+export function linked({ pagesUrl }: Context, view: DraftView): EditedApp {
   const path = pathOf({ page: "app", app: view.id });
   return pagesUrl === undefined ? { ...view, path } : { ...view, path, url: pagesUrl + path };
 }
@@ -280,25 +278,14 @@ export const appDraftUndo = defineCommand({
   draft: true,
   role: "editor",
   run: async ({ app, change }, context) => {
-    await changeAppDraft(context, app, (draft) => {
-      const undone = change ?? lastChangeBy(draft.entries, context.person.email);
-      const entries = draft.entries.filter(({ id }) => id !== undone);
-      if (entries.length === draft.entries.length) {
-        throw new CommandError("not_found", `The draft has no change ${undone}.`);
-      }
-      try {
-        replay(draft.base.text, entries, context.weekStart);
-      } catch (error) {
-        if (error instanceof CommandError) {
-          throw new CommandError(
-            "invalid_input",
-            `Undoing that would break a later change: ${error.message} Undo the later change first.`,
-          );
-        }
-        throw error;
-      }
-      return { ...draft, entries, updatedAt: context.now().toISOString() };
-    });
+    await changeAppDraft(context, app, (draft, { code }) =>
+      withoutEntry(
+        context,
+        draft,
+        change ?? lastChangeBy(draft.entries, context.person.email),
+        code,
+      ),
+    );
     return { result: await readDraftView(context, app) };
   },
 });

@@ -3,7 +3,7 @@
 // copied in, as one number for the period. Relative dates stay relative.
 import { inputValues, type InputValue } from "../apps/inputs.ts";
 import { cubeQuery, type ResolvedValue } from "../apps/query.ts";
-import { findDataset } from "../apps/run.ts";
+import { findDataset } from "../apps/run-find.ts";
 import {
   isDateInputRef,
   isDerived,

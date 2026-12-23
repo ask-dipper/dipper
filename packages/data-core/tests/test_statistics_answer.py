@@ -30,67 +30,33 @@ def test_shared_statistics_contract(case: ContractCase) -> None:
     assert response == case["response"]
 
 
-def _imports_without_clustering_or_seasons() -> set[str]:
-    request = Request(method="trend", rows=[{"value": n * 3} for n in range(12)], value="value")
-    assert Result.model_validate_json(answer(request.model_dump_json())).strength.value == 3
-    request.method = "anomaly"
-    assert Result.model_validate_json(answer(request.model_dump_json())).strength.value == 0
-    request = Request(
-        method="drivers",
-        rows=[{"segment": n < 30, "trait": n} for n in range(60)],
-        group="segment",
-        group_value=True,
-        traits=["trait"],
-    )
-    assert Result.model_validate_json(answer(request.model_dump_json())).strength.value == -1
-    return {"sklearn", "statsmodels"}.intersection(sys.modules)
+def _strength(**request: object) -> float | None:
+    body = Request.model_validate(request).model_dump_json()
+    return Result.model_validate_json(answer(body)).strength.value
 
 
-def _imports_without_exact_tests() -> set[str]:
-    weekly = Request(
-        method="anomaly",
-        rows=[{"value": n * 3} for n in range(52)],
-        value="value",
-        candidate_seasons=[52],
-    )
-    assert Result.model_validate_json(answer(weekly.model_dump_json())).strength.value == 0
-    weekly.method = "trend"
-    weekly.seasons = [4]
-    assert Result.model_validate_json(answer(weekly.model_dump_json())).strength.value == 3
-    drivers = Request(
-        method="drivers",
-        rows=[{"segment": n < 30, "trait": str(n % 3)} for n in range(60)],
-        group="segment",
-        group_value=True,
-        traits=["trait"],
-    )
-    assert Result.model_validate_json(answer(drivers.model_dump_json())).strength.value == 0
-    numeric = Request(
-        method="drivers",
-        rows=[{"segment": n < 30, "orders": n} for n in range(60)],
-        group="segment",
-        group_value=True,
-        traits=["orders"],
-    )
-    assert Result.model_validate_json(answer(numeric.model_dump_json())).strength.value == -1
-    comparison = Request(
-        method="compare",
-        rows=[{"orders": n} for n in range(30)],
-        baseline=[{"orders": n - 1} for n in range(30)],
-        value="orders",
-    )
-    assert Result.model_validate_json(answer(comparison.model_dump_json())).strength.value == 1
-    series = Request(
-        method="trend",
-        rows=[{"x": n % 5, "y": n % 3} for n in range(50)],
-        value="x",
-        candidate_seasons=[7],
-    )
-    assert Result.model_validate_json(answer(series.model_dump_json())).strength.value == 0
-    series.method = "correlate"
-    series.other = "y"
-    assert Result.model_validate_json(answer(series.model_dump_json())).strength.value is not None
-    return {"scipy.signal", "scipy.stats"}.intersection(sys.modules)
+def _unneeded_imports() -> tuple[set[str], set[str]]:
+    """What the methods load without needing it: before the exact trend test, then after it."""
+    weeks = [{"value": n * 3} for n in range(52)]
+    assert _strength(method="anomaly", rows=weeks, value="value", candidate_seasons=[52]) == 0
+    assert _strength(method="trend", rows=weeks, value="value", seasons=[4]) == 3
+    halves = {"method": "drivers", "group": "segment", "group_value": True, "traits": ["trait"]}
+    text = [{"segment": n < 30, "trait": str(n % 3)} for n in range(60)]
+    assert _strength(**halves, rows=text) == 0
+    numeric = [{"segment": n < 30, "trait": n} for n in range(60)]
+    assert _strength(**halves, rows=numeric) == -1
+    now = [{"orders": n} for n in range(30)]
+    before = [{"orders": n - 1} for n in range(30)]
+    assert _strength(method="compare", rows=now, baseline=before, value="orders") == 1
+    tied = [{"x": n % 5, "y": n % 3} for n in range(50)]
+    assert _strength(method="trend", rows=tied, value="x", candidate_seasons=[7]) == 0
+    linked = _strength(method="correlate", rows=tied, value="x", other="y", candidate_seasons=[7])
+    assert linked is not None
+    heavy = {"sklearn", "statsmodels", "scipy.signal", "scipy.stats"}
+    loaded = heavy.intersection(sys.modules)
+    # A short series without ties gets the exact test, which may load scipy.stats. Keep it last.
+    assert _strength(method="trend", rows=weeks[:12], value="value") == 3
+    return loaded, {"sklearn", "statsmodels"}.intersection(sys.modules)
 
 
 def test_only_load_the_libraries_each_method_uses(
@@ -101,8 +67,7 @@ def test_only_load_the_libraries_each_method_uses(
     monkeypatch.setattr(sys, "path", [str(Path(__file__).parents[3]), *sys.path])
     fresh = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(max_workers=1, mp_context=fresh) as pool:
-        assert pool.submit(_imports_without_exact_tests).result() == set()
-        assert pool.submit(_imports_without_clustering_or_seasons).result() == set()
+        assert pool.submit(_unneeded_imports).result() == (set(), set())
 
 
 @pytest.mark.parametrize(

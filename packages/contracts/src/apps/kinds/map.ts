@@ -11,8 +11,7 @@ import {
   format,
   formats,
   labels,
-  unshownProblems,
-  fieldFormatProblems,
+  fieldNamingProblems,
   type Bound,
   type Grouped,
 } from "./parts.ts";
@@ -183,10 +182,7 @@ function bind(c: MapComponent): Bound<Static<typeof answer>> {
   const { value, population, type, metrics, sidebar } = c;
   const measures = [value, ...(metrics ?? [])];
   const fields = [fieldOf(c), ...measures, ...(population !== undefined ? [population] : [])];
-  const fieldProblems = [
-    ...fieldFormatProblems(c, measures),
-    ...unshownProblems(c.id, "sets a label for", Object.keys(c.labels ?? {}), measures),
-  ];
+  const fieldProblems = fieldNamingProblems(c, measures);
   fieldProblems.push(...layerProblems(c));
   if (new Set(fields).size !== fields.length) {
     fieldProblems.push(

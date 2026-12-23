@@ -12,14 +12,13 @@ import { closedForChat, watchQuestions } from "../conversations/questions-state.
 import type { QuestionsState } from "../conversations/docs.ts";
 import { stoppedAtLimit } from "../hooks/run-limits.ts";
 import { followedOf } from "../follow/followed-entry.ts";
-import { routineOf } from "../routines/routine-entry.ts";
+import { routineInfoOf } from "../routines/routine-entry.ts";
 import { imageRefs } from "../attachments/images.ts";
 import { phraseOf, type SettledPhrase } from "../phrases/phrases.ts";
 import { calledOf, namesOf } from "./called.ts";
-import { resultIn, textBlocks } from "../content/blocks.ts";
-import { phraseShown, shownOf, type Called } from "../conversations/shown.ts";
-import Type, { type Static } from "typebox";
-import { Value } from "typebox/value";
+import { fits, resultIn, textBlocks } from "../content/blocks.ts";
+import { shownOf, type Called } from "../conversations/shown.ts";
+import Type from "typebox";
 import type { Runtime } from "../runtime.ts";
 import { fromSnapshot, textEvents, type Streamed } from "./text.ts";
 import type { ImageRef } from "../browser.ts";
@@ -59,17 +58,12 @@ function resultOf(entry: EntryRecord | undefined): {
   };
 }
 
-const isOpened = (value: unknown): value is Static<typeof ViewOpened> =>
-  Value.Check(ViewOpened, value);
-
 /** The command that switches light and dark mode and changes the accent, which the client shows. */
 const VIEW_SET = "view.set";
 
-const isViewSet = (value: unknown): value is Static<typeof ViewSet> => Value.Check(ViewSet, value);
-
 /** The mode and the accent a successful view.set call chose, from its result: either or both. */
 function choicesOf(blocks: readonly string[]): AgentEvent[] {
-  const set = resultIn(blocks, isViewSet)?.result;
+  const set = resultIn(blocks, fits(ViewSet))?.result;
   const events: AgentEvent[] = [];
   if (set?.mode !== undefined) {
     events.push({ type: "mode", mode: set.mode });
@@ -89,14 +83,12 @@ const Created = Type.Object({
   app: Type.Union([Type.Object({ title: Type.String() }), Type.Null()]),
 });
 
-const isCreated = (value: unknown): value is Static<typeof Created> => Value.Check(Created, value);
-
 /**
  * The page of the app a successful app creation or copy call made, so the person sees its draft without
  * looking for it (concept/chat.md#three-kinds-of-agent-action). Opening it publishes nothing.
  */
 function createdOf(blocks: readonly string[]): AgentEvent[] {
-  const created = resultIn(blocks, isCreated)?.result;
+  const created = resultIn(blocks, fits(Created))?.result;
   if (created === undefined) {
     return [];
   }
@@ -119,7 +111,7 @@ function viewEvents(tool: string, blocks: readonly string[]): AgentEvent[] {
 
 /** Pages opened by view.open and newly created spreadsheets. */
 function openedOf(blocks: readonly string[]): AgentEvent[] {
-  const opened = resultIn(blocks, isOpened)?.result;
+  const opened = resultIn(blocks, fits(ViewOpened))?.result;
   if (opened === undefined) {
     return [];
   }
@@ -174,7 +166,7 @@ function phraseEvents({ callId, command, reply, blocks }: SettledPhrase): AgentE
   return [
     { type: "run_start" },
     { type: "tool_start", callId, tool: command },
-    { type: "tool_end", callId, tool: command, ok: true, ...phraseShown({ command, blocks }) },
+    { type: "tool_end", callId, tool: command, ok: true, ...shownOf({ tool: command }, blocks) },
     ...viewEvents(command, blocks),
     { type: "text", delta: reply },
   ];
@@ -205,7 +197,9 @@ function submissionEvents(event: PiEvent): AgentEvent[] {
 /** Dipper's line once a run it followed ended, or when a scheduled routine ran. */
 function followedEvents(event: PiEvent): AgentEvent[] {
   const text =
-    event.type === "message_end" ? (followedOf(event.entry) ?? routineOf(event.entry)) : undefined;
+    event.type === "message_end"
+      ? (followedOf(event.entry) ?? routineInfoOf(event.entry)?.line)
+      : undefined;
   return text === undefined ? [] : [{ type: "dipper", text }];
 }
 
@@ -255,9 +249,9 @@ function modelFailure(
 }
 
 /** The run's end: the conversation's use so far, and whether the turn limit stopped it. */
-async function runEnd(runtime: Runtime, conversation: Conversation): Promise<AgentEvent> {
+async function runEnd(conversation: Conversation): Promise<AgentEvent> {
   const { messages } = await conversation.context(context);
-  const cut = stoppedAtLimit(messages, runtime.maxTurns);
+  const cut = stoppedAtLimit(messages);
   return cut ? { type: "run_end", stopped: "turn_limit" } : { type: "run_end" };
 }
 
@@ -346,7 +340,7 @@ export async function watchConversation(
       mapEvent(event, streamed, sources).forEach(listener);
       if (event.type === "run_end") {
         modelFailure(event, events).forEach(listener);
-        listener(await runEnd(runtime, conversation));
+        listener(await runEnd(conversation));
       }
     }
   });

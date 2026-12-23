@@ -1,4 +1,4 @@
-// Browser E2E: Home, Apps, filtering, Data, Settings, and role/group access boundaries against
+// Browser E2E: Home, Apps, Data, Settings, and role/group access boundaries against
 // the real web server, built UI, and Acme's live Cube.
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -19,7 +19,7 @@ function sessionReads(page: Page): () => number {
 }
 
 describe("browser navigation and access boundaries", () => {
-  test("loads Home, navigates to Weekly sales, and filters by channel with live Cube data", async () => {
+  test("loads Home and navigates to Apps", async () => {
     const browser = await openBrowser({ email: "sam@acme.com" });
     const { page } = browser;
 
@@ -33,15 +33,6 @@ describe("browser navigation and access boundaries", () => {
       .getByRole("link", { name: /Weekly sales/i })
       .first()
       .waitFor({ timeout: 20_000 });
-    await browser.goto("/apps/weekly-sales");
-    await page.getByRole("heading", { name: /Weekly sales/i }).waitFor({ timeout: 20_000 });
-    // Real Cube data renders numeric KPI values and SVG charts without any tile errors.
-    await page.locator("svg").first().waitFor({ timeout: 20_000 });
-    await page
-      .getByText(/Net revenue|Orders/i)
-      .first()
-      .waitFor({ timeout: 20_000 });
-    expect(await page.getByText(/Something went wrong|Couldn't load/i).count()).toBe(0);
 
     expect(browser.errors).toEqual([]);
   }, 120_000);

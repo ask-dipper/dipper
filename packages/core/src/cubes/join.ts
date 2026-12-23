@@ -22,30 +22,19 @@ import { refuseUsedJoin } from "../model-uses.ts";
 import { addJoin, dropJoin, addMember } from "../model/write.ts";
 import { readTablesNamed } from "../warehouse/tables.ts";
 import { calendarJoinIsDippers, isCalendar } from "./calendar-file.ts";
-import { checkGeoAccess, geographyKey, isGeography, missingGeoCube } from "./geo-file.ts";
+import {
+  checkGeoAccess,
+  geographyKey,
+  isGeography,
+  matchLevel,
+  missingGeoCube,
+} from "./geo-file.ts";
 import { countKey, withKeyCounts, type KeyCheck } from "./key-count.ts";
 import { keySql, testsKey } from "./key-sql.ts";
-import { locationJoin, matchCounts, matchLevel, removeMatching } from "./location-join.ts";
-import { suggestLocation } from "./location-fields.ts";
-import type { USLocation } from "./us-location.ts";
+import { locationJoin, matchCounts, removeMatching } from "./location-join.ts";
+import { suggestLocation, ZIP } from "./location-fields.ts";
+import type { Joined, JoinInput, JoinPreview, USLocation } from "./join-schema.ts";
 import { columnsOf, tablesOf } from "../model/reads.ts";
-
-interface ColumnPair {
-  readonly column: string;
-  readonly to_column: string;
-}
-
-/** A single pair can come from dbt. A composite join names every pair. */
-export interface JoinAsk {
-  readonly cube: string;
-  readonly to: string;
-  readonly us_location?: USLocation | undefined;
-  readonly column?: string | undefined;
-  readonly to_column?: string | undefined;
-  readonly columns?: readonly ColumnPair[] | undefined;
-  /** many_to_one unless the ask says one_to_one. */
-  readonly relationship?: "many_to_one" | "one_to_one" | undefined;
-}
 
 interface JoinTypes {
   readonly from: string;
@@ -77,29 +66,6 @@ export interface JoinPlan {
   readonly keyCheck?: KeyCheck;
   /** Composite joins must not coerce either side's keys. */
   readonly types?: JoinTypes;
-}
-
-/** What a join tells whoever asked for it. */
-export interface Joined {
-  readonly cube: string;
-  readonly to: string;
-  readonly file: string;
-  readonly sql: string;
-  readonly warnings: string[];
-}
-
-/** A join before it is made, with what tells the joined side's rows apart. */
-export interface JoinPreview extends Joined {
-  readonly suggested?: USLocation;
-  readonly coverage?: { status: string; count: number }[];
-  readonly coverageMeasure?: string;
-  readonly key: {
-    readonly column: string;
-    readonly tested: boolean;
-    /** The joined mart's rows and distinct keys, where Cube counted them. */
-    readonly rows?: number;
-    readonly values?: number;
-  };
 }
 
 /** What one side of a join reads: its cube name, dbt mart (when described), and table. */
@@ -229,7 +195,7 @@ function checkSideColumns(side: Side, columns: readonly string[]): void {
 }
 
 /** The column dbt relates to the joined mart: the one asked for, or the only one there is. */
-function relatedOf(ask: JoinAsk, from: Mart, to: Mart): MartColumn | undefined {
+function relatedOf(ask: JoinInput, from: Mart, to: Mart): MartColumn | undefined {
   const tests = from.columns.filter(({ references }) => references?.mart === to.name);
   if (ask.column !== undefined) {
     return tests.find(({ name }) => name === ask.column);
@@ -249,7 +215,7 @@ function relatedOf(ask: JoinAsk, from: Mart, to: Mart): MartColumn | undefined {
   return only;
 }
 
-function explicitPair(ask: JoinAsk, from: Side, to: Side): Columns {
+function explicitPair(ask: JoinInput, from: Side, to: Side): Columns {
   if (ask.column === undefined) {
     throw invalidInput(
       `Name the columns to join ${from.cube} to ${to.cube} with column and to_column.`,
@@ -261,7 +227,7 @@ function explicitPair(ask: JoinAsk, from: Side, to: Side): Columns {
   return { column: ask.column, toColumn: ask.to_column, related: false };
 }
 
-function singlePair(ask: JoinAsk, from: Mart, to: Mart): Columns {
+function singlePair(ask: JoinInput, from: Mart, to: Mart): Columns {
   const related = relatedOf(ask, from, to);
   const column = ask.column ?? related?.name ?? "";
   const refColumn = related?.references?.column;
@@ -274,7 +240,7 @@ function singlePair(ask: JoinAsk, from: Mart, to: Mart): Columns {
   return { column, toColumn, related: refColumn === toColumn };
 }
 
-function pairsOf(ask: JoinAsk, from: Side, to: Side): Columns[] {
+function pairsOf(ask: JoinInput, from: Side, to: Side): Columns[] {
   if (ask.columns === undefined) {
     if (from.mart === undefined || to.mart === undefined) {
       return [explicitPair(ask, from, to)];
@@ -419,7 +385,7 @@ function automaticJoin(
   home: Located,
   other: Located,
   mart: Mart | undefined,
-  ask: JoinAsk,
+  ask: JoinInput,
   location: USLocation,
 ): JoinPlan {
   if (
@@ -470,7 +436,7 @@ function automaticJoin(
 export function planJoinIn(
   warehouse: Warehouse | undefined,
   { model, marts }: { readonly model: readonly Located[]; readonly marts: readonly Mart[] },
-  ask: JoinAsk,
+  ask: JoinInput,
 ): JoinPlan {
   const home = findCube(model, ask.cube);
   const other = findCube(model, ask.to);
@@ -491,7 +457,7 @@ export function planJoinIn(
   for (const pair of pairs) {
     if (isGeography(ask.to)) {
       checkGeoAccess(model, home.cube, from.mart, pair.column);
-      if (/(?:^|_)(?:zip|postal)(?:_?code)?$/i.test(pair.column)) {
+      if (ZIP.test(pair.column)) {
         throw new CommandError(
           "forbidden",
           "A ZIP is not a metro, county or state code. For metro matching, use us_location instead.",
@@ -523,14 +489,14 @@ export function planJoinIn(
   };
 }
 
-/** Build a new starter model with the same reference SQL and access checks as
+/** Build a new starter model's orders cube with the same reference SQL and access checks as
  * cube.join.add. Only for initial generation, before the repo has a live Cube. */
 export async function starterMetroJoin(
   repoDir: string,
-  cube: string,
   location: Required<Pick<USLocation, "city" | "state" | "country">> & USLocation,
 ): Promise<DraftFile> {
   const [model, marts] = await Promise.all([readModel(repoDir), optionalMarts(repoDir)]);
+  const cube = "orders";
   let home = findCube(model, cube);
   for (const to of ["geo", "geo_states", "geo_counties", "geo_cities"]) {
     const { file, text } = planJoinIn(
@@ -550,7 +516,7 @@ export async function starterMetroJoin(
   return { file: home.file, text: home.text };
 }
 
-function propose(ask: JoinAsk, model: readonly Located[], marts: readonly Mart[]) {
+function propose(ask: JoinInput, model: readonly Located[], marts: readonly Mart[]) {
   if (
     !isGeography(ask.to) ||
     ask.column !== undefined ||
@@ -564,18 +530,15 @@ function propose(ask: JoinAsk, model: readonly Located[], marts: readonly Mart[]
   return suggestLocation(cube, columnsOf(cube, marts), ask.to);
 }
 
-async function installableReference(context: Context, model: readonly Located[], ask: JoinAsk) {
-  const reference =
-    isGeography(ask.to) &&
+async function installableReference(context: Context, model: readonly Located[], ask: JoinInput) {
+  return isGeography(ask.to) &&
     (ask.us_location !== undefined || ask.to_column?.toLowerCase() === geographyKey(ask.to))
-      ? await missingGeoCube(context.repoDir, model, ask.to)
-      : undefined;
-
-  return reference;
+    ? missingGeoCube(context.repoDir, model, ask.to)
+    : undefined;
 }
 
 /** The join as planned from the client repo. Throws when it can't be made. */
-async function planJoin(context: Context, input: JoinAsk, preview = false): Promise<JoinPlan> {
+async function planJoin(context: Context, input: JoinInput, preview = false): Promise<JoinPlan> {
   const [model, marts] = await Promise.all([
     readModel(context.repoDir),
     optionalMarts(context.repoDir),
@@ -583,17 +546,20 @@ async function planJoin(context: Context, input: JoinAsk, preview = false): Prom
   const suggested = preview ? propose(input, model, marts) : undefined;
   const ask = suggested ? { ...input, us_location: suggested } : input;
   const reference = await installableReference(context, model, ask);
+  const installed = reference === undefined ? [] : cubesIn(reference.file, reference.text);
+  const planned = planJoinIn(
+    context.cube.warehouse,
+    { model: [...model, ...installed], marts },
+    ask,
+  );
+  const plan = suggested ? { ...planned, suggested } : planned;
   if (reference === undefined) {
-    const plan = planJoinIn(context.cube.warehouse, { model, marts }, ask);
-    return suggested ? { ...plan, suggested } : plan;
+    return plan;
   }
   const label = ask.to === "geo" ? "US metro" : ask.to;
-  const withGeo = [...model, ...cubesIn(reference.file, reference.text)];
-  const plan = planJoinIn(context.cube.warehouse, { model: withGeo, marts }, ask);
   return {
     ...plan,
     also: [reference],
-    ...(suggested ? { suggested } : {}),
     warnings: [...plan.warnings, `Adding this join also installs the ${label} reference cube.`],
   };
 }
@@ -621,8 +587,14 @@ async function counted(
   return { rows, values: keys };
 }
 
-/** Why a key with repeated or missing values can't be joined on. */
-function repeats(plan: JoinPlan, count: { rows: number; values: number }): string {
+/** Why a counted key can't be joined on: it has repeated or missing values. Nothing when it can. */
+function repeats(
+  plan: JoinPlan,
+  count: { rows: number; values: number } | undefined,
+): string | undefined {
+  if (count === undefined || count.rows === count.values) {
+    return undefined;
+  }
   const columns = plan.toColumns.join(", ");
   if (plan.toColumns.length > 1) {
     return `The key (${columns}) of ${plan.to} has repeated or missing values: its ${String(count.rows)} rows hold ${String(count.values)} values. The join wasn't added. Choose columns that together identify every row of ${plan.to}.`;
@@ -647,7 +619,7 @@ function previewText(plan: JoinPlan) {
 }
 
 /** The join as it would be, checked by Cube, with nothing written. */
-export async function previewJoin(context: Context, ask: JoinAsk): Promise<JoinPreview> {
+export async function previewJoin(context: Context, ask: JoinInput): Promise<JoinPreview> {
   const plan = await planJoin(context, ask, true);
   const count = await counted(context, plan);
   const check = crossing(plan);
@@ -671,27 +643,27 @@ export async function previewJoin(context: Context, ask: JoinAsk): Promise<JoinP
       },
     );
   }
-  const repeated = count !== undefined && count.rows !== count.values;
+  const repeated = repeats(plan, count);
   return {
     ...told(plan),
     ...(plan.suggested ? { suggested: plan.suggested } : {}),
     ...(coverage && plan.coverageMeasure !== undefined
       ? { coverage, coverageMeasure: plan.coverageMeasure }
       : {}),
-    warnings: repeated ? [repeats(plan, count)] : plan.warnings,
+    warnings: repeated === undefined ? plan.warnings : [repeated],
     key: { column: plan.toColumns.join(", "), tested: plan.tested, ...count },
   };
 }
 
 /** Adds the join to the cube's file and commits it as the person, once Cube has checked it. */
-export async function addJoinTo(context: Context, ask: JoinAsk): Promise<Joined> {
+export async function addJoinTo(context: Context, ask: JoinInput): Promise<Joined> {
   return writeChecked(context, {
     done: "changed",
     plan: async () => planJoin(context, ask),
     first: async (plan) => {
-      const count = await counted(context, plan);
-      if (count !== undefined && count.rows !== count.values) {
-        throw new CommandError("conflict", repeats(plan, count));
+      const repeated = repeats(plan, await counted(context, plan));
+      if (repeated !== undefined) {
+        throw new CommandError("conflict", repeated);
       }
     },
     check: crossing,
@@ -744,9 +716,9 @@ export async function joinRepeats(
   const found: string[] = [];
   // One at a time, so Cube is asked for one draft's counts after another.
   for (const join of plan.joins) {
-    const count = await counted(context, join);
-    if (count !== undefined && count.rows !== count.values) {
-      found.push(repeats(join, count));
+    const repeated = repeats(join, await counted(context, join));
+    if (repeated !== undefined) {
+      found.push(repeated);
     }
   }
   return found;

@@ -3,7 +3,6 @@
 import Type, { type Static } from "typebox";
 import { Replacements } from "../drafts/replacement.ts";
 import { draftBody, FILE_DRAFT } from "../drafts/schemas.ts";
-import { hashOf } from "../drafts/text-edit.ts";
 import { MODEL_NAME } from "../model/names.ts";
 
 /** What cube.edit takes: the cube, and the replacements to make in its file, in order. */
@@ -18,5 +17,3 @@ export type CubeEditDraft = Static<typeof CubeEditDraft>;
 
 export const CubeEditBody = draftBody(CubeEditDraft);
 export type CubeEditBody = Static<typeof CubeEditBody>;
-
-export { hashOf };

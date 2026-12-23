@@ -6,14 +6,14 @@ import type { Static } from "typebox";
 import { CommandError } from "../errors.ts";
 import { historyRunsFor } from "../loads/history-plan.ts";
 import type { LoadHistory } from "../loads/history.ts";
-import type { Tags } from "./schedules.ts";
+import { type Tags, tagValue } from "./reply.ts";
 
 /** Dagster tags the first and last keys when a run loads several days at once. */
 export function partitionRangeOf(
   tags: Static<typeof Tags>,
 ): { readonly first: string; readonly last: string } | undefined {
-  const first = tags.find(({ key }) => key === "dagster/asset_partition_range_start")?.value;
-  const last = tags.find(({ key }) => key === "dagster/asset_partition_range_end")?.value;
+  const first = tagValue(tags, "dagster/asset_partition_range_start");
+  const last = tagValue(tags, "dagster/asset_partition_range_end");
   return first === undefined || last === undefined ? undefined : { first, last };
 }
 
@@ -54,17 +54,13 @@ function spansOf(places: readonly number[]): Places[] {
   return spans;
 }
 
-/** The places of the days that are loaded, or that aren't. */
-const placesWhere = (loaded: readonly boolean[], want: boolean): number[] =>
-  loaded.flatMap((each, at) => (each === want ? [at] : []));
-
 /** The load's days as load.history gives them. */
 export function daysOf(
   keys: readonly string[],
   loaded: readonly boolean[],
   perRun: number,
 ): NonNullable<LoadHistory["days"]> {
-  const missing = placesWhere(loaded, false);
+  const missing = loaded.flatMap((each, at) => (each ? [] : [at]));
   return {
     first: keys[0] ?? "",
     last: keys.at(-1) ?? "",

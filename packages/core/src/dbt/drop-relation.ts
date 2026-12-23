@@ -7,6 +7,7 @@ import { DROPS } from "../loads/drop-runner.ts";
 import { dropAfter } from "../loads/drops.ts";
 import { LoadRun } from "../loads/runner.ts";
 import { isRead, namedReaders, readersOf, type Readers as Read } from "./uses.ts";
+import type { RepoChange } from "../repo/files.ts";
 
 /** What a remove returns beside the name. */
 export const Removed = Type.Object({
@@ -17,12 +18,6 @@ export const Removed = Type.Object({
   ),
 });
 
-/** One file a remove changes: its new text, or undefined when it goes. */
-export interface Removing {
-  readonly file: string;
-  readonly text: string | undefined;
-}
-
 /**
  * Removes a model, a snapshot, or a seed, committed as the person, unless a model, a snapshot, or a
  * cube reads it. Once it's committed, Pipelines' dbt_model_drop deletes its table.
@@ -30,7 +25,7 @@ export interface Removing {
 export async function removeUnread(
   context: Context,
   { name, noun }: { readonly name: string; readonly noun: string },
-  planned: () => Promise<readonly Removing[]>,
+  planned: () => Promise<readonly RepoChange[]>,
 ): Promise<Static<typeof Removed>> {
   const files = await withRepoChange(context, async (change) => {
     const readers: Read = await readersOf(context.repoDir, name);

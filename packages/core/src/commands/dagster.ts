@@ -6,15 +6,12 @@
 import Type from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
 import { DagsterAsset, DagsterJob, DagsterSensor, type DagsterReads } from "../dagster/reads.ts";
-import { CommandError } from "../errors.ts";
+import { required } from "../errors.ts";
 import { NOTHING } from "../strict.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 function readsOf(context: Context): DagsterReads {
-  if (context.dagster === undefined) {
-    throw new CommandError("not_set_up", "Dagster isn't set up here. Set DIPPER_DAGSTER_URL.");
-  }
-  return context.dagster;
+  return required(context.dagster, "Dagster isn't set up here. Set DIPPER_DAGSTER_URL.");
 }
 
 const AS_DATA =

@@ -16,19 +16,15 @@ export interface ScatterProps {
   readonly yAxisId?: string | number | undefined;
   /** Marker fill color. Defaults to series stroke or chart palette color. */
   readonly fill?: string | undefined;
-  /** Marker stroke color. */
-  readonly stroke?: string | undefined;
-  /** Marker stroke width. Default: 0 */
-  readonly strokeWidth?: number | undefined;
-  /** Circle radius in px. Default: 5 */
-  readonly radius?: number | undefined;
-  /** Opacity for inactive markers when hovering. Default: 0.5 */
-  readonly inactiveOpacity?: number | undefined;
-  /** Blur in px for inactive markers when hovering. Default: 0 */
-  readonly inactiveBlur?: number | undefined;
   /** Whether to animate markers on reveal. Default: true */
   readonly animate?: boolean | undefined;
 }
+
+/** A marker's radius in pixels. The chart also leaves this much room at each end of its x axis. */
+export const RADIUS = 4;
+
+/** How much every marker but the hovered one shows. */
+const INACTIVE_OPACITY = 0.35;
 
 interface PointAt {
   readonly index: number;
@@ -37,55 +33,24 @@ interface PointAt {
   readonly revealDelay: number;
 }
 
-interface DotStyle {
-  readonly radius: number;
-  readonly fill: string;
-  readonly stroke: string;
-  readonly strokeWidth: number;
-}
-
 const StaticDot = memo(function StaticDotImpl({
   cx,
   cy,
-  style,
+  fill,
   scale = 1,
 }: {
   readonly cx: number;
   readonly cy: number;
-  readonly style: DotStyle;
+  readonly fill: string;
   readonly scale?: number;
 }) {
-  return (
-    <circle
-      cx={cx}
-      cy={cy}
-      fill={style.fill}
-      r={style.radius * scale}
-      stroke={style.strokeWidth > 0 ? style.stroke : undefined}
-      strokeWidth={style.strokeWidth > 0 ? style.strokeWidth : undefined}
-    />
-  );
+  return <circle cx={cx} cy={cy} fill={fill} r={RADIUS * scale} />;
 });
 
-function DimLayer({
-  inactiveOpacity,
-  inactiveBlur,
-  children,
-}: {
-  readonly inactiveOpacity: number;
-  readonly inactiveBlur: number;
-  readonly children: ReactNode;
-}): ReactNode {
-  const tooltipData = useTooltipData();
-  const dim = tooltipData !== null;
+function DimLayer({ children }: { readonly children: ReactNode }): ReactNode {
+  const dim = useTooltipData() !== null;
   return (
-    <g
-      opacity={dim ? inactiveOpacity : 1}
-      style={{
-        transition: "opacity 0.15s ease-in-out, filter 0.15s ease-in-out",
-        filter: dim && inactiveBlur > 0 ? `blur(${String(inactiveBlur)}px)` : "none",
-      }}
-    >
+    <g opacity={dim ? INACTIVE_OPACITY : 1} style={{ transition: "opacity 0.15s ease-in-out" }}>
       {children}
     </g>
   );
@@ -93,10 +58,10 @@ function DimLayer({
 
 function ActiveHighlight({
   points,
-  style,
+  fill,
 }: {
   readonly points: readonly PointAt[];
-  readonly style: DotStyle;
+  readonly fill: string;
 }): ReactNode {
   const tooltipData = useTooltipData();
   if (tooltipData === null) {
@@ -106,18 +71,18 @@ function ActiveHighlight({
   if (active === undefined) {
     return null;
   }
-  return <StaticDot cx={active.cx} cy={active.cy} scale={1.35} style={style} />;
+  return <StaticDot cx={active.cx} cy={active.cy} fill={fill} scale={1.35} />;
 }
 
 function RevealingDots({
   dataKey,
   points,
-  style,
+  fill,
   revealEpoch,
 }: {
   readonly dataKey: string;
   readonly points: readonly PointAt[];
-  readonly style: DotStyle;
+  readonly fill: string;
   readonly revealEpoch: number;
 }): ReactNode {
   return (
@@ -128,7 +93,7 @@ function RevealingDots({
           key={`${dataKey}-${String(point.index)}-${String(revealEpoch)}`}
           style={{ opacity: 0, animationDelay: `${String(point.revealDelay * 1000)}ms` }}
         >
-          <StaticDot cx={point.cx} cy={point.cy} style={style} />
+          <StaticDot cx={point.cx} cy={point.cy} fill={fill} />
         </g>
       ))}
     </g>
@@ -141,12 +106,10 @@ function buildScatterPoints(options: {
   readonly xAt: (d: Record<string, unknown>) => number;
   readonly yScale: (v: number) => number;
   readonly innerWidth: number;
-  readonly radius: number;
   readonly isRevealing: boolean;
   readonly revealDurationSec: number;
 }): PointAt[] {
-  const { data, dataKey, xAt, yScale, innerWidth, radius, isRevealing, revealDurationSec } =
-    options;
+  const { data, dataKey, xAt, yScale, innerWidth, isRevealing, revealDurationSec } = options;
   return data.flatMap((d, index) => {
     const value = d[dataKey];
     if (typeof value !== "number") {
@@ -154,32 +117,15 @@ function buildScatterPoints(options: {
     }
     const cx = xAt(d);
     const cy = yScale(value);
-    const leadingEdge = Math.max(0, cx - radius);
+    const leadingEdge = Math.max(0, cx - RADIUS);
     const revealDelay =
       innerWidth > 0 && isRevealing ? (leadingEdge / innerWidth) * revealDurationSec : 0;
     return [{ index, cx, cy, revealDelay }];
   });
 }
 
-function resolveScatterDotStyle(
-  props: ScatterProps,
-  seriesIndex: number,
-  seriesStroke: string | undefined,
-): DotStyle {
-  const fallback =
-    defaultScatterColors[seriesIndex % defaultScatterColors.length] ?? defaultScatterColors[0];
-  const resolvedFill = props.fill ?? seriesStroke ?? fallback;
-  return {
-    radius: props.radius ?? 5,
-    fill: resolvedFill,
-    stroke: props.stroke ?? resolvedFill,
-    strokeWidth: props.strokeWidth ?? 0,
-  };
-}
-
 function useScatterSeriesPoints(
   dataKey: string,
-  radius: number,
   isRevealing: boolean,
   yScale: ReturnType<typeof useYScale>,
 ): PointAt[] {
@@ -194,24 +140,14 @@ function useScatterSeriesPoints(
         xAt: chart.x.at,
         yScale,
         innerWidth: chart.innerWidth,
-        radius,
         isRevealing,
         revealDurationSec,
       }),
-    [
-      chart.data,
-      chart.innerWidth,
-      chart.x,
-      dataKey,
-      isRevealing,
-      radius,
-      revealDurationSec,
-      yScale,
-    ],
+    [chart.data, chart.innerWidth, chart.x, dataKey, isRevealing, revealDurationSec, yScale],
   );
 }
 
-/** One series of points. The chart reads `dataKey`, `fill`, `radius`, and `yAxisId` from it. */
+/** One series of points. The chart reads `dataKey`, `fill`, and `yAxisId` from it. */
 export function Scatter(props: ScatterProps): ReactNode {
   const { dataKey, yAxisId } = props;
   const chart = useChartStable();
@@ -221,10 +157,10 @@ export function Scatter(props: ScatterProps): ReactNode {
   );
   const seriesConfig = chart.lines[seriesIndex];
   const yScale = useYScale(yAxisId ?? seriesConfig?.yAxisId);
-  const dotStyle = resolveScatterDotStyle(props, seriesIndex, seriesConfig?.stroke);
+  const fill = props.fill ?? seriesConfig?.stroke ?? defaultScatterColors[0];
   const isRevealing = props.animate !== false && !chart.isLoaded;
   const fade = useSeriesFade(dataKey);
-  const points = useScatterSeriesPoints(dataKey, dotStyle.radius, isRevealing, yScale);
+  const points = useScatterSeriesPoints(dataKey, isRevealing, yScale);
 
   if (isRevealing) {
     return (
@@ -232,27 +168,24 @@ export function Scatter(props: ScatterProps): ReactNode {
         dataKey={dataKey}
         points={points}
         revealEpoch={chart.revealEpoch}
-        style={dotStyle}
+        fill={fill}
       />
     );
   }
 
   return (
     <g {...fade}>
-      <DimLayer
-        inactiveBlur={props.inactiveBlur ?? 0}
-        inactiveOpacity={props.inactiveOpacity ?? 0.5}
-      >
+      <DimLayer>
         {points.map((point) => (
           <StaticDot
             cx={point.cx}
             cy={point.cy}
             key={`${dataKey}-${String(point.index)}`}
-            style={dotStyle}
+            fill={fill}
           />
         ))}
       </DimLayer>
-      <ActiveHighlight points={points} style={dotStyle} />
+      <ActiveHighlight points={points} fill={fill} />
     </g>
   );
 }

@@ -1,4 +1,4 @@
-// Shared hashing and exact-match text replacement for file-based drafts (cube.edit, dbt.edit).
+// The hash of a text, for all of core, and exact-match text replacement for file-based drafts (cube.edit, dbt.edit).
 import { createHash } from "node:crypto";
 import type { Stored } from "./store.ts";
 import { repoText } from "../repo/files.ts";

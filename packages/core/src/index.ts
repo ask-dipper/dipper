@@ -7,23 +7,18 @@ export { maskContacts } from "./privacy/mask.ts";
 export {
   failure,
   mayRun,
+  resultOf,
   type Command,
   type Context,
   type Envelope,
   type McpProfile,
   type Surface,
 } from "./command.ts";
-export {
-  listPeople,
-  parseAccess,
-  policyNamesOf,
-  type Access,
-  type Person,
-} from "./access/access.ts";
+export { parseAccess, policyNamesOf, type Access, type Person } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
 export { agentGuidesFor } from "./guide/agent.ts";
 export { builds, guidePages, type GuidePage } from "./guide/pages.ts";
-export { readAccessFile } from "./access/file.ts";
+export { accessLists, readAccessFile } from "./access/file.ts";
 export { starterMetroJoin } from "./cubes/join.ts";
 export { geoCubeText } from "./cubes/geo-file.ts";
 export { calendarCubeText } from "./cubes/calendar-file.ts";
@@ -32,19 +27,32 @@ export {
   toolEnv,
   pickerIsOn,
   readConfig,
+  aiNetworkOf,
   decisionSettings,
+  jevModel,
   readTestStack,
   serverAddresses,
   type AuthConfig,
   type Config,
 } from "./config.ts";
+export { contextFor, isTimeZone, pagesUrlOf, readClientConfig } from "./context.ts";
+export { pricedByDipper, type AiCatalog, type AiTrial } from "./ai/ai-catalog.ts";
+export { aiKeysOf, TYPESAFE_ORIGIN, type AiKeys } from "./ai/keys.ts";
+export { aiHostOf, hostLimitUsd } from "./ai/host.ts";
+export { heldLimitUsd, mayRaiseWorkspace, needsOwnKey } from "./ai/host-key.ts";
+export { guardedFetch } from "./ai/guarded-fetch.ts";
+export { AI_PRESETS, RESERVED_PROVIDERS } from "./ai/presets.ts";
+export { resolveProviders, type ResolvedProvider } from "./ai/providers.ts";
 export {
+  DEFAULT_FAST_MODEL,
   DEFAULT_PRIMARY_MODEL,
-  contextFor,
-  isTimeZone,
-  pagesUrlOf,
-  readClientConfig,
-} from "./context.ts";
+  routingChosen,
+  type AiProvidersSettings,
+  type ClientModels,
+  type ConfiguredModel,
+} from "./ai/settings-file.ts";
+export type { AiNetwork } from "./ai/network.ts";
+export { TYPESAFE, type AiApi, type AiKeyStatus, type AiModel } from "./ai/schemas.ts";
 export { ownerContext } from "./schedule/owner.ts";
 export { historyTrimBuildPass } from "./history-trim-builds.ts";
 export {
@@ -53,17 +61,12 @@ export {
   formatRoutineDivider,
   formatScheduledTime,
 } from "./schedule/words.ts";
+export { SKIPPED_AT } from "./routines/decide.ts";
 export { recordRoutineOutcome } from "./routines/validate.ts";
 export { runDueRoutines } from "./routines/scheduler.ts";
 export { type RoutineStore } from "./routines/store.ts";
 export type { Routine, RoutineGrant } from "./routines/schema.ts";
-export {
-  addRoutineGrant,
-  grantMatches,
-  grantTargetOf,
-  isGrantable,
-  type RoutineGrantTarget,
-} from "./routines/grants.ts";
+export { addRoutineGrant, grantMatches, grantTargetOf, isGrantable } from "./routines/grants.ts";
 export type {
   PreviousRoutineRun,
   RoutineNotStarted,
@@ -88,15 +91,15 @@ export {
   removeSummary,
   unreadVersion,
 } from "./commands/approvals.ts";
-export { CommandError } from "./errors.ts";
-export { sandboxFrameHeaders } from "./apps/custom/bundle.ts";
+export { CommandError, ifRefused } from "./errors.ts";
+export { sandboxHeaders, sandboxPage } from "./apps/custom/bundle.ts";
 export { CustomBundleResult } from "./apps/custom/schema.ts";
 export type {
   CustomBundleInput,
   CustomBundleOutput,
   CustomBundler,
 } from "./apps/custom/bundler.ts";
-export { JoinInput } from "./commands/cube-joins.ts";
+export { JoinInput } from "./cubes/join-schema.ts";
 export {
   COMMAND_GROUPS,
   commandGroup,
@@ -106,6 +109,7 @@ export {
   type CliTaskId,
 } from "./commands/catalog.ts";
 export { draft2020 } from "./commands/json-schema.ts";
+export { replyForModel } from "./apps/drafts/reply.ts";
 export { capturePage, type Capture } from "./apps/render.ts";
 export {
   RENDER_COOKIE,
@@ -152,10 +156,8 @@ export { openMcpServers } from "./mcp/open.ts";
 export type { McpServers } from "./mcp/service.ts";
 export type { McpUse } from "./mcp/schema.ts";
 export { proxyWebReader } from "./web/proxy-reader.ts";
-export type { Sandbox } from "./sandbox/sandbox.ts";
 export { cadenceInWords } from "./loads/cadence.ts";
 export { KeyForm } from "./sources/schemas.ts";
-export type { SourceSetup } from "./sources/library.ts";
 export { CubePreviewResult } from "./cubes/preview-result.ts";
 export { DraftPreview } from "./metrics/segment-preview-result.ts";
 export { reviewSince, reviewText } from "./feedback/review.ts";
@@ -175,8 +177,16 @@ export { previewCsv } from "./dbt/csv-preview.ts";
 export { csvRow } from "./dbt/seed-csv.ts";
 export { withoutTags } from "./chat/mentions.ts";
 export { Day } from "./dates/calendar.ts";
-export type { Caps } from "./command.ts";
-export { alertsCrossed, ceilingCheck, ceilingMessage, type CapAlert } from "./usage/caps.ts";
+export {
+  alertsCrossed,
+  hostKeysUsedUp,
+  limitCheck,
+  limitMessage,
+  type Caps,
+  type HostKeyLimits,
+  type LimitReached,
+  type UsageAlert,
+} from "./usage/caps.ts";
 export {
   monthIn,
   personKey,
@@ -192,13 +202,24 @@ export { Rating, type FeedbackStore } from "./feedback/feedback.ts";
 export { AnalysisResult } from "./stats/schema.ts";
 export { CodeResult, type RunAsk } from "./sandbox/protocol.ts";
 export { Screenshot } from "@dipper/contracts";
+export { draftPicture } from "./commands/screenshot.ts";
+export {
+  APP_PACKAGES,
+  importProblem,
+  packageOf,
+  suppliedBy,
+  type CodeKind,
+} from "@dipper/contracts";
 export { ANSWER, Answer, type ChartResult } from "./apps/answer.ts";
 export { KIND_HINTS } from "@dipper/contracts";
 export { plainWordLines } from "./chat/plain-words.ts";
 export { DEFAULT_HOME_DAYS } from "./home/range.ts";
-export { canonical } from "./canonical.ts";
+export { canonical, fieldsOf, isRecord, parsedJson } from "./json.ts";
 export { listed } from "./listed.ts";
 export { CubeQuery, QueryInput, QueryResult } from "./cube/schema.ts";
 export { says, saysQuoted, VALUE_TAG, type QuotedNumber } from "./chat/number-tags.ts";
 export { DEFAULT_THINKING_LEVEL, THINKING_LEVELS, ThinkingLevel } from "./chat/thinking.ts";
 export { parseYaml } from "./parse.ts";
+export { importsOf } from "./apps/custom/source.ts";
+export type { CodeChecker } from "./apps/components/checks.ts";
+export { ComponentBundleResult } from "./apps/components/schema.ts";

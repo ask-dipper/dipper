@@ -6,7 +6,6 @@ import { Button } from "../../vendor/shadcn/button.tsx";
 
 export interface AskTarget {
   readonly blockId: string;
-  readonly index: number;
   readonly mode: "insert" | "edit";
   readonly replaceEmpty: boolean;
   readonly componentId?: string | undefined;

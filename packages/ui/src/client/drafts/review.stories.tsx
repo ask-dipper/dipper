@@ -1,24 +1,13 @@
 // Review and an app's heading with a draft, with made-up changes.
 import type { DraftView } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { draftView } from "../../../test/client/fake-api.ts";
+import { DRAFT_ACTIONS, draftView } from "../../../test/client/fake-api.ts";
 import { WEEKLY_SALES } from "../../../stories/sample.ts";
 import { AppHeading } from "../pages/app/app-heading.tsx";
-import { DraftHeading } from "./heading.tsx";
+import { PageHeading } from "./heading.tsx";
 import { Review } from "./review.tsx";
-import type { DraftActions } from "./use-draft.ts";
 
 const ignore = (): void => undefined;
-const actions: DraftActions = {
-  busy: false,
-  problem: undefined,
-  undo: ignore,
-  undoLast: ignore,
-  edit: async () => Promise.resolve(),
-  publish: ignore,
-  discard: ignore,
-};
-
 const now = Date.now();
 const ago = (minutes: number): string => new Date(now - minutes * 60_000).toISOString();
 
@@ -40,7 +29,7 @@ const meta = {
     view: DRAFT,
     title: "Weekly sales",
     timezone: "America/New_York",
-    actions,
+    actions: DRAFT_ACTIONS,
     onClose: ignore,
   },
 } satisfies Meta<typeof Review>;
@@ -69,11 +58,11 @@ const HEADING = <AppHeading title="Weekly sales" look={{ icon: "globe", color: "
 
 /** The heading an editor sees on an app with a draft. */
 export const Heading: Story = {
-  render: (args) => <DraftHeading {...args} heading={HEADING} />,
+  render: (args) => <PageHeading {...args} heading={HEADING} />,
 };
 
 /** An app that was never published. */
 export const HeadingNeverPublished: Story = {
   args: { view: { ...DRAFT, published: false } },
-  render: (args) => <DraftHeading {...args} heading={HEADING} />,
+  render: (args) => <PageHeading {...args} heading={HEADING} />,
 };

@@ -14,19 +14,14 @@ import { canLock, canSetOwner, mustEdit } from "./permissions.ts";
 
 export const COMMITS = "The change is committed to the client repo, like a publish.";
 
-/** The commit's one line for a change to who sees an app or a hub. */
-function sharingMessage(
-  noun: string,
-  title: string,
-  groups: readonly string[],
-  workspace: boolean,
-): string {
+/** The commit's one line for a change to who sees an app. */
+function sharingMessage(title: string, groups: readonly string[], workspace: boolean): string {
   if (workspace) {
-    return `Share ${noun} "${title}" with the workspace`;
+    return `Share app "${title}" with the workspace`;
   }
   return groups.length === 0
-    ? `Restrict ${noun} "${title}" to its owner and admins`
-    : `Share ${noun} "${title}" with ${groups.join(", ")}`;
+    ? `Restrict app "${title}" to its owner and admins`
+    : `Share app "${title}" with ${groups.join(", ")}`;
 }
 
 /** Only groups listed in access.yaml can be named on a restricted app. */
@@ -125,7 +120,7 @@ function share(visibility: Visibility, groups: readonly string[]): Change {
   return {
     open: toEdit,
     keys: [{ key: "access", value: groups.length === 0 ? { visibility } : { visibility, groups } }],
-    message: (app) => sharingMessage("app", app.title, groups, visibility === "workspace"),
+    message: (app) => sharingMessage(app.title, groups, visibility === "workspace"),
   };
 }
 

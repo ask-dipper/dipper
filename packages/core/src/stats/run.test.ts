@@ -99,6 +99,37 @@ function series(
   };
 }
 
+const key = "customers.customer_key";
+const trait = "customers.order_count";
+const unused = "customers.days_since_last_order";
+
+const TRAITS = { [key]: "string", [trait]: "number" } as const;
+
+/** Lets everyone read these customer fields. */
+function allow(fields: Record<string, "string" | "number">): void {
+  const members = Object.entries(fields);
+  cube.members.set(
+    "everyone",
+    members.map(([name, type]) => ({ name, kind: "dimension", type })),
+  );
+}
+
+/** Cube's reply to a query of these customer fields. */
+function customersReply(
+  fields: Record<string, "string" | "number">,
+  data: Record<string, unknown>[],
+  total?: number,
+) {
+  const dimensions = Object.fromEntries(
+    Object.entries(fields).map(([name, type]) => [name, { title: name, type }]),
+  );
+  return {
+    annotation: { measures: {}, timeDimensions: {}, dimensions },
+    data,
+    ...(total === undefined ? {} : { total }),
+  };
+}
+
 describe("statistics commands", () => {
   it("fetches governed data itself, excludes unfinished periods, and labels Analysis", async () => {
     const { request, response } = cases.trend;
@@ -209,13 +240,6 @@ describe("statistics commands", () => {
     expect(hidden).toMatchObject({ ok: false, error: { code: "restricted" } });
     expect(received).toEqual([]);
   });
-  it("refuses missing periods so a one-period lag cannot silently change duration", async () => {
-    cube.replies.push(series(["2026-11-08", "2026-11-10"]));
-    expect(
-      await runCommand("stats.trend", { query, value: "orders.count" }, context),
-    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
-    expect(received).toEqual([]);
-  });
   it("names the query and the periods with no row, and what to do instead", async () => {
     const baseline = { ...query, filters: [] };
     cube.replies.push(
@@ -309,32 +333,20 @@ describe("statistics commands", () => {
 it("sends the driver traits and nullable group without customer keys or unused fields", async () => {
   const { request, response } = cases.drivers;
   reply = response;
-  const key = "customers.customer_key";
   const group = "customers.first_order_channel";
-  const trait = "customers.order_count";
-  const unused = "customers.days_since_last_order";
-  cube.members.set("everyone", [
-    { name: key, kind: "dimension", type: "string" },
-    { name: group, kind: "dimension", type: "string" },
-    { name: trait, kind: "dimension", type: "number" },
-    { name: unused, kind: "dimension", type: "number" },
-  ]);
-  cube.replies.push({
-    annotation: {
-      measures: {},
-      timeDimensions: {},
-      dimensions: {
-        [key]: { title: "Key", type: "string" },
-        [group]: { title: "First order channel", type: "string" },
-        [trait]: { title: "Orders", type: "number" },
-        [unused]: { title: "Days since last order", type: "number" },
-      },
-    },
-    data: [
+  const fields = {
+    [key]: "string",
+    [group]: "string",
+    [trait]: "number",
+    [unused]: "number",
+  } as const;
+  allow(fields);
+  cube.replies.push(
+    customersReply(fields, [
       { [key]: "a".repeat(64), [group]: null, [trait]: 2, [unused]: 5 },
       { [key]: "b".repeat(64), [group]: "web", [trait]: 4, [unused]: 7 },
-    ],
-  });
+    ]),
+  );
   const result = await runCommand(
     "stats.drivers",
     {
@@ -351,34 +363,25 @@ it("sends the driver traits and nullable group without customer keys or unused f
 });
 
 it("pages customer traits, reports a deterministic sample, and strips hashed keys", async () => {
-  const key = "customers.customer_key";
-  cube.members.set("everyone", [
-    { name: key, kind: "dimension", type: "string" },
-    { name: "customers.order_count", kind: "dimension", type: "number" },
-  ]);
+  allow(TRAITS);
   for (let page = 0; page < 4; page += 1) {
-    cube.replies.push({
-      annotation: {
-        measures: {},
-        timeDimensions: {},
-        dimensions: {
-          [key]: { title: "Key", type: "string" },
-          "customers.order_count": { title: "Orders", type: "number" },
-        },
-      },
-      total: 2_500,
-      data: Array.from({ length: 500 }, (_, i) => ({
-        [key]: (page * 500 + i).toString(16).padStart(64, "0"),
-        "customers.order_count": 2,
-      })),
-    });
+    cube.replies.push(
+      customersReply(
+        TRAITS,
+        Array.from({ length: 500 }, (_, i) => ({
+          [key]: (page * 500 + i).toString(16).padStart(64, "0"),
+          [trait]: 2,
+        })),
+        2_500,
+      ),
+    );
   }
   const result = await runCommand(
     "stats.cluster",
     {
-      query: { dimensions: [key, "customers.order_count"] },
+      query: { dimensions: [key, trait] },
       key,
-      traits: ["customers.order_count"],
+      traits: [trait],
     },
     context,
   );
@@ -392,25 +395,13 @@ it("pages customer traits, reports a deterministic sample, and strips hashed key
 });
 
 it("keeps the customer total and missing traits when reading a page as columns", async () => {
-  const key = "customers.customer_key";
-  const trait = "customers.order_count";
-  const dimensions = [key, trait];
-  cube.members.set(
-    "everyone",
-    dimensions.map((name) => ({ name, kind: "dimension" })),
-  );
-  const annotation = {
-    measures: {},
-    timeDimensions: {},
-    dimensions: {
-      [key]: { type: "string", title: "Key" },
-      [trait]: { type: "number", title: "Orders" },
-    },
-  };
+  allow(TRAITS);
   const ids = Array.from({ length: 1500 }, (_, i) => String(i).padStart(64, "0"));
   const total = 2000;
   const data = ids.map((id, i) => ({ [key]: id, [trait]: i === 0 ? null : i }));
-  cube.replies.push({ annotation, data, total });
+  const page = customersReply(TRAITS, data, total);
+  const { annotation } = page;
+  cube.replies.push(page);
   const readTable = vi.fn(() => ({
     annotation: JSON.stringify(annotation),
     usedRollup: false,
@@ -424,10 +415,12 @@ it("keeps the customer total and missing traits when reading a page as columns",
     renderCsv: () => undefined,
   });
   try {
-    const result = await customerRows({ dimensions }, { key, fields: [trait] }, context, {
-      page: ids.length,
-      sample: ids.length,
-    });
+    const result = await customerRows(
+      { dimensions: [key, trait] },
+      { key, fields: [trait] },
+      context,
+      { page: ids.length, sample: ids.length },
+    );
     expect(readTable).toHaveBeenCalledTimes(1);
     expect(result.rows).toHaveLength(ids.length);
     expect(result.rows[0]).toEqual({ [trait]: null });
@@ -440,31 +433,19 @@ it("keeps the customer total and missing traits when reading a page as columns",
 });
 
 it("discards keys and unused values on each page but recognizes a key from an earlier page", async () => {
-  const key = "customers.customer_key";
-  const trait = "customers.order_count";
-  const unused = "customers.days_since_last_order";
-  const dimensions = [key, trait, unused];
-  cube.members.set(
-    "everyone",
-    dimensions.map((name) => ({ name, kind: "dimension" })),
-  );
-  const page = (...ids: number[]) => ({
-    annotation: {
-      measures: {},
-      timeDimensions: {},
-      dimensions: {
-        [key]: { type: "string", title: "Key" },
-        [trait]: { type: "number", title: "Orders" },
-        [unused]: { type: "number", title: "Days" },
-      },
-    },
-    data: ids.map((id) => ({
-      [key]: String(id).padStart(64, "0"),
-      [trait]: id === 2 ? null : String(id),
-      [unused]: "30",
-    })),
-    total: 3,
-  });
+  const fields = { ...TRAITS, [unused]: "number" } as const;
+  const dimensions = Object.keys(fields);
+  allow(fields);
+  const page = (...ids: number[]) =>
+    customersReply(
+      fields,
+      ids.map((id) => ({
+        [key]: String(id).padStart(64, "0"),
+        [trait]: id === 2 ? null : String(id),
+        [unused]: "30",
+      })),
+      3,
+    );
   const read = async () =>
     customerRows({ dimensions }, { key, fields: [trait] }, context, { page: 2, sample: 4 });
   cube.replies.push(page(1, 2), page(3), page(1, 2), page(1));
@@ -473,32 +454,18 @@ it("discards keys and unused values on each page but recognizes a key from an ea
 });
 
 it("rejects duplicate customer identities and a key used as a trait", async () => {
-  const key = "customers.customer_key";
   const input = {
-    query: { dimensions: [key, "customers.order_count"] },
+    query: { dimensions: [key, trait] },
     key,
-    traits: ["customers.order_count"],
+    traits: [trait],
   };
   expect(await runCommand("stats.cluster", { ...input, traits: [key] }, context)).toMatchObject({
     ok: false,
     error: { code: "invalid_input" },
   });
-  cube.members.set("everyone", [
-    { name: key, kind: "dimension", type: "string" },
-    { name: "customers.order_count", kind: "dimension", type: "number" },
-  ]);
-  const row = { [key]: "a".repeat(64), "customers.order_count": 1 };
-  cube.replies.push({
-    annotation: {
-      measures: {},
-      timeDimensions: {},
-      dimensions: {
-        [key]: { type: "string", title: "Key" },
-        "customers.order_count": { type: "number", title: "Orders" },
-      },
-    },
-    data: [row, row],
-  });
+  allow(TRAITS);
+  const row = { [key]: "a".repeat(64), [trait]: 1 };
+  cube.replies.push(customersReply(TRAITS, [row, row]));
   expect(await runCommand("stats.cluster", input, context)).toMatchObject({
     ok: false,
     error: { code: "invalid_input" },

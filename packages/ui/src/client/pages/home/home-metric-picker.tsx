@@ -86,7 +86,10 @@ function Choices({ api, home, onDone }: ChoicesProps): ReactNode {
     );
   };
   // A metric that left the list, as one the person can no longer query, drops out of the choice.
-  const offered = all.state === "loaded" ? choosable(all.value.metrics) : undefined;
+  const offered =
+    all.state === "loaded"
+      ? new Set(all.value.metrics.filter(canBeOnHome).map(({ name }) => name))
+      : undefined;
   const kept = offered === undefined ? picked : picked.filter((name) => offered.has(name));
   const same = kept.join() === home.metrics.map(({ name }) => name).join();
   const sameDays = sameRange(range, home.range);
@@ -160,11 +163,6 @@ function Footer({ count, busy, canReset, canSave, onReset, onSave }: FooterProps
   );
 }
 
-/** The names of the metrics that can be on Home. */
-function choosable(metrics: readonly Metric[]): ReadonlySet<string> {
-  return new Set(metrics.filter(canBeOnHome).map(({ name }) => name));
-}
-
 interface AreasProps {
   readonly metrics: readonly Metric[];
   readonly picked: readonly string[];
@@ -177,8 +175,7 @@ function Areas({ metrics, picked, onToggle }: AreasProps): ReactNode {
     const section = metrics.find((metric) => areaOf(metric) === area)?.section;
     return section === undefined ? areaTitle(area) : `${section} · ${areaTitle(area)}`;
   }
-  const names = choosable(metrics);
-  const offered = metrics.filter((metric) => names.has(metric.name));
+  const offered = metrics.filter(canBeOnHome);
   if (offered.length === 0) {
     return <p className="text-sm text-fg-2">No metric here can be on Home yet.</p>;
   }

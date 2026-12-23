@@ -1,6 +1,7 @@
 // The agent's plan in the chat (concept/chat.md#plans), with made-up Acme data. Each story is a
 // conversation partway through a longer job.
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
+import type { Plan } from "@dipper/agent/browser";
 import type { OneRun } from "@dipper/core/browser";
 import { AgentAnswer, PersonBubble } from "./messages.tsx";
 import { PlanCard } from "./plan.tsx";
@@ -54,39 +55,36 @@ const answered =
     </>
   );
 
-const TITLE = "Bring in your Klaviyo data";
+const STEPS = [
+  "Read how Klaviyo shares its data",
+  "Connect to Klaviyo with your key",
+  "Load a week of emails to test",
+  "Load everything for real",
+  "Build an emails table",
+  "Make emails something you can chart",
+];
+
+type State = Omit<Plan["steps"][number], "text">;
+
+const DONE: State = { status: "done" };
+
+/** The Klaviyo plan with its first steps in these states, and the rest not started. */
+const klaviyo = (...states: readonly State[]): Plan => ({
+  title: "Bring in your Klaviyo data",
+  steps: STEPS.map((text, index) => ({ text, ...(states[index] ?? { status: "pending" }) })),
+});
 
 /** The plan as the agent first writes it, with its first step under way. */
 export const Started: Story = {
   args: {
-    plan: {
-      title: TITLE,
-      steps: [
-        { text: "Read how Klaviyo shares its data", status: "running" },
-        { text: "Connect to Klaviyo with your key", status: "pending" },
-        { text: "Load a week of emails to test", status: "pending" },
-        { text: "Load everything for real", status: "pending" },
-        { text: "Build an emails table", status: "pending" },
-        { text: "Make emails something you can chart", status: "pending" },
-      ],
-    },
+    plan: klaviyo({ status: "running" }),
   },
 };
 
 /** A step that needs the person says so, and the steps after it wait. */
 export const WaitingOnYou: Story = {
   args: {
-    plan: {
-      title: TITLE,
-      steps: [
-        { text: "Read how Klaviyo shares its data", status: "done" },
-        { text: "Connect to Klaviyo with your key", status: "waiting" },
-        { text: "Load a week of emails to test", status: "pending" },
-        { text: "Load everything for real", status: "pending" },
-        { text: "Build an emails table", status: "pending" },
-        { text: "Make emails something you can chart", status: "pending" },
-      ],
-    },
+    plan: klaviyo(DONE, { status: "waiting" }),
   },
   decorators: [answered(NEEDS_KEY)],
 };
@@ -94,34 +92,14 @@ export const WaitingOnYou: Story = {
 /** A step that is a real run takes its state from the run: here it still waits its turn. */
 export const RunInLine: Story = {
   args: {
-    plan: {
-      title: TITLE,
-      steps: [
-        { text: "Read how Klaviyo shares its data", status: "done" },
-        { text: "Connect to Klaviyo with your key", status: "done" },
-        { text: "Load a week of emails to test", status: "running", run: "run-1", queued: true },
-        { text: "Load everything for real", status: "pending" },
-        { text: "Build an emails table", status: "pending" },
-        { text: "Make emails something you can chart", status: "pending" },
-      ],
-    },
+    plan: klaviyo(DONE, DONE, { status: "running", run: "run-1", queued: true }),
   },
 };
 
 /** A failed step stays in the plan, and the later steps stay not started. */
 export const Failed: Story = {
   args: {
-    plan: {
-      title: TITLE,
-      steps: [
-        { text: "Read how Klaviyo shares its data", status: "done" },
-        { text: "Connect to Klaviyo with your key", status: "done" },
-        { text: "Load a week of emails to test", status: "failed" },
-        { text: "Load everything for real", status: "pending" },
-        { text: "Build an emails table", status: "pending" },
-        { text: "Make emails something you can chart", status: "pending" },
-      ],
-    },
+    plan: klaviyo(DONE, DONE, { status: "failed" }),
   },
 };
 
@@ -144,17 +122,7 @@ export const Analysis: Story = {
 /** Once every step is done, the plan folds to one line. */
 export const AllDone: Story = {
   args: {
-    plan: {
-      title: TITLE,
-      steps: [
-        { text: "Read how Klaviyo shares its data", status: "done" },
-        { text: "Connect to Klaviyo with your key", status: "done" },
-        { text: "Load a week of emails to test", status: "done", run: "run-1" },
-        { text: "Load everything for real", status: "done" },
-        { text: "Build an emails table", status: "done" },
-        { text: "Make emails something you can chart", status: "done" },
-      ],
-    },
+    plan: klaviyo(DONE, DONE, { status: "done", run: "run-1" }, DONE, DONE, DONE),
   },
   decorators: [answered(ALL_IN)],
 };

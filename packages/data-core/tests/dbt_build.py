@@ -1,11 +1,16 @@
 """The fixture project's dbt build."""
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
+from acme_seed.load import seed
 from dbt.adapters.duckdb.connections import DuckDBConnectionManager
 from dbt.adapters.factory import reset_adapters
 from dbt.cli.main import cli
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 PROJECT = Path(__file__).parents[3] / "fixtures" / "client" / "transform"
 
@@ -23,3 +28,10 @@ def build_models(lake: Path, target: Path) -> None:
             # Even a failed build must release the catalog for the next read.
             reset_adapters()
             DuckDBConnectionManager.close_all_connections()
+
+
+def acme_lake(root: Path, now: datetime) -> Path:
+    """Acme's lake in ``root`` as of ``now``, with its marts built."""
+    seed(root / "lake", now)
+    build_models(root / "lake", root / "target")
+    return root / "lake"

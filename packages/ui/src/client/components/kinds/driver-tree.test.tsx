@@ -101,7 +101,7 @@ function WithChat({ children }: { readonly children: ReactNode }): ReactNode {
     conversations: undefined,
     ask: () => undefined,
     open: () => undefined,
-    askAboutNode: () => {
+    askAbout: () => {
       setAsked(true);
     },
   };

@@ -80,7 +80,7 @@ function validResult(m: Manifest, a: Attempt) {
       c.requiredChecks[index]?.every((key) => t.checks?.[key] === "pass") === true,
   );
 }
-export function complete(m: Manifest, records: Attempt[]): boolean {
+function complete(m: Manifest, records: Attempt[]): boolean {
   const jobs = jobsFor(m);
   const found = new Map(records.map((r) => [r.job.id, r.job]));
   return (

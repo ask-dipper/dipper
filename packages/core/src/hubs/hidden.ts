@@ -2,21 +2,11 @@
 // editor changes, and hub.save keeps them where the file had them, so an editor who sees part of a
 // hub changes only that part and learns nothing of the rest.
 import type { Checked } from "../apps/check.ts";
-import { readApp } from "../apps/files.ts";
 import { canSee } from "../apps/permissions.ts";
 import type { Context } from "../command.ts";
 import { appOf } from "./check.ts";
 import type { Hub, HubApp } from "./schema.ts";
-
-/** Each entry's app as its file reads. Undefined for an app that is missing. */
-async function readEntries(
-  context: Context,
-  apps: readonly HubApp[],
-): Promise<(Checked | undefined)[]> {
-  return Promise.all(
-    apps.map(async (entry) => readApp(context.repoDir, appOf(entry), context.weekStart)),
-  );
-}
+import { readTabApps } from "./tabs.ts";
 
 /**
  * An app that exists but the person can't open: one hidden from them, or one with problems, which
@@ -38,7 +28,7 @@ export function seenEntries(
 
 /** The ids among the apps that are missing, or hidden from the person, in order. */
 export async function unseenIds(context: Context, apps: readonly HubApp[]): Promise<string[]> {
-  const read = await readEntries(context, apps);
+  const read = await readTabApps(context, apps);
   return apps.flatMap((entry, i) => {
     const checked = read[i];
     return checked === undefined || isHidden(checked, context) ? [appOf(entry)] : [];
@@ -47,7 +37,7 @@ export async function unseenIds(context: Context, apps: readonly HubApp[]): Prom
 
 /** The ids among the apps that are hidden from the person. */
 export async function hiddenIds(context: Context, apps: readonly HubApp[]): Promise<string[]> {
-  const read = await readEntries(context, apps);
+  const read = await readTabApps(context, apps);
   return apps.flatMap((entry, i) => (isHidden(read[i], context) ? [appOf(entry)] : []));
 }
 

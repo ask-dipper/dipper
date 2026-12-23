@@ -1,9 +1,7 @@
 // The built-in skills a client switches off, from `skills.off` in dipper.config.yaml
 // (concept/skills.md#built-in-skills). A switched-off skill is on no surface.
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import Type from "typebox";
-import { ifMissing, type FileReport } from "../repo/files.ts";
+import { repoText, type FileReport } from "../repo/files.ts";
 import { parseYaml } from "../parse.ts";
 import { BUILT_IN_NAMES } from "./built-in.ts";
 
@@ -35,7 +33,7 @@ const ConfigFile = Type.Object({ skills: Type.Optional(SkillsSettings) });
 
 /** The names dipper.config.yaml switches off. None when it has no such list, or no file. */
 export async function switchedOff(repoDir: string): Promise<readonly string[]> {
-  const text = await readFile(join(repoDir, CONFIG_FILE), "utf8").catch(ifMissing(undefined));
+  const text = await repoText(repoDir, CONFIG_FILE);
   if (text === undefined) {
     return [];
   }

@@ -74,8 +74,6 @@ interface MetricsView {
   /** How many metrics have rows, before the search and area narrow them. */
   readonly listed: number;
   readonly shown: readonly Metric[];
-  /** Whether unlisted metrics are currently shown (toggled on or opened by direct address). */
-  readonly showingUnlisted: boolean;
   /** The metric shown in full: the picked one if it's shown, or else the first. */
   readonly current: Metric | undefined;
   /** The row to scroll to, for the metric the address named. */
@@ -92,7 +90,6 @@ export function viewOf(metrics: readonly Metric[], browse: Browse): MetricsView 
   return {
     listed: listed.length,
     shown,
-    showingUnlisted,
     current: shown.find((metric) => metric.name === picked) ?? shown[0],
     scrollTo: metricNamed(metrics, browse.addressed),
   };

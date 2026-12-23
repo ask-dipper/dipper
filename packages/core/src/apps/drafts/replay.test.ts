@@ -1,7 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import type { AppOp } from "@dipper/contracts";
 import { reapplyOp } from "../ops/apply.ts";
-import { checkAdded, draftState, formatted, hashOf, replay } from "./replay.ts";
+import { checkAdded, draftState, formatted, replay } from "./replay.ts";
+import { hashOf } from "../../drafts/text-edit.ts";
 import { keptStart } from "./replayed.ts";
 import type { DraftBody, DraftEntry } from "./schema.ts";
 
@@ -119,7 +120,7 @@ const DOCUMENT_OPS = {
     blocks: [{ id: "summary", type: "text", text: "In short" }],
   },
   "document.block.remove": { op: "document.block.remove", id: "closing" },
-} satisfies Record<Exclude<AppOp["op"], keyof typeof GRID_OPS>, AppOp>;
+} satisfies Record<Exclude<AppOp["op"], keyof typeof GRID_OPS | "component.code">, AppOp>;
 
 const CASES: [string, string, AppOp][] = [
   ...Object.values(GRID_OPS).map((op): [string, string, AppOp] => [op.op, GRID, op]),
@@ -222,6 +223,16 @@ describe("replaying a draft", () => {
     expect(second.getIn(["layout", 0, "title"])).toBe("Two");
   });
 
+  it("keeps a component's code from each change that applies, whatever is kept", () => {
+    const write = (text: string) =>
+      entry({ op: "component.code", name: "ring", files: { "index.tsx": text } });
+    const entries = [write("one"), entry({ op: "dataset.remove", name: "gone" }), write("two")];
+    for (const count of [3, 1, 2, 3]) {
+      const { files } = state(GRID, entries.slice(0, count));
+      expect(Object.values(files)).toEqual([count === 3 ? "two" : "one"]);
+    }
+  });
+
   it("hands out documents that callers can change", () => {
     const entries = [entry(rename("Mine"))];
     const expected = fresh(GRID, entries);
@@ -244,8 +255,7 @@ describe("replaying a draft", () => {
     const later = [...entries, entry(resize(4))];
     const refused = "The app has no dataset named gone.";
     for (const all of [entries, later, entries]) {
-      const reasons = state(GRID, all).skipped.map(({ entry: { id }, reason }) => [id, reason]);
-      expect(reasons).toEqual([[gone.id, refused]]);
+      expect(state(GRID, all).problems).toEqual([expect.stringContaining(refused)]);
       expect(() => replay(GRID, entries, "monday")).toThrow(refused);
       expect(() => replay(GRID, later, "monday")).toThrow(refused);
       expect(() => {

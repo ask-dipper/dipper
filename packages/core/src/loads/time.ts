@@ -21,3 +21,21 @@ export type TimeChange = Static<typeof TimeChange>;
 
 /** What load.time.set answers: the change, and the load as Dagster now has it. */
 export const TimeSet = Type.Object({ change: TimeChange, load: Load });
+
+/** What load.time.set takes. */
+export const TimeInput = Type.Object(
+  {
+    load: Type.String({ description: "The load's name, as load.list gives it." }),
+    schedule: Type.String({
+      description:
+        "The schedule's name, as load.list gives it. Its cadence.timeSetting or timeSetting must be set.",
+    }),
+    at: Type.String({
+      pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+      description:
+        "The time of day it should start, HH:MM on the 24-hour clock, such as 00:00 for midnight, in the schedule's timeZone from load.list. Convert a time the person gives in another zone first, and say so.",
+    }),
+  },
+  { additionalProperties: false },
+);
+export type TimeInput = Static<typeof TimeInput>;

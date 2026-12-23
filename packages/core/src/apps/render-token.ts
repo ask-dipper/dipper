@@ -5,6 +5,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
+import { parsedJson } from "../json.ts";
 
 /** Cookie carrying a render token from Chromium to Dipper's web server. */
 export const RENDER_COOKIE = "dipper_render";
@@ -95,15 +96,8 @@ function signatureMatches(secret: string, body: string, encoded: string): boolea
 }
 
 function decodePayload(body: string): Static<typeof Payload> | undefined {
-  try {
-    const parsed: unknown = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
-    return Value.Check(Payload, parsed) ? parsed : undefined;
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
-  }
+  const parsed = parsedJson(Buffer.from(body, "base64url").toString("utf8"));
+  return Value.Check(Payload, parsed) ? parsed : undefined;
 }
 
 /** Verifies a render token's signature, shape, and expiry. Returns undefined when invalid. */

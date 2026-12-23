@@ -1,12 +1,10 @@
 // All Postgres-backed stores tested together against their own database on this run's Postgres.
-import { Pool } from "pg";
-import { afterAll, beforeAll, expect, it } from "bun:test";
+import { expect, it, onTestFinished } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { ALERT_ANSWERS, playAlerts } from "../alerts/scenario.ts";
 import { sqlAlerts } from "../alerts/sql.ts";
 import { playRoutines, ROUTINE_ANSWERS } from "../routines/scenario.ts";
 import { sqlRoutines } from "../routines/sql.ts";
-import { readTestStack } from "../config.ts";
 import { memoryFeedback, sqlFeedback, type FeedbackStore } from "../feedback/feedback.ts";
 import { memoryHomeMetrics, sqlHomeMetrics } from "../home/metrics.ts";
 import { memoryHomeOffers, sqlHomeOffers } from "../home/offer-store.ts";
@@ -26,34 +24,15 @@ import {
   playRanges,
 } from "./scenarios.ts";
 import { postgresStores } from "../stores.ts";
-import { postgres } from "./postgres.ts";
+import { CHANGES } from "./changes.ts";
+import { updateSchema } from "./tables.ts";
+import { fail, testDatabases } from "../test/databases.ts";
 
-const ADMIN_URL = readTestStack().databaseUrl;
 const DATABASE = "dipper_usage_test";
-const DATABASE_URL = ADMIN_URL.replace(/\/dipper$/, `/${DATABASE}`);
-
-const admin = new Pool({ connectionString: ADMIN_URL });
-const closing: (() => Promise<void>)[] = [];
-
-const fail = (error: unknown): void => {
-  throw error;
-};
-
-beforeAll(async () => {
-  await admin.query(`CREATE DATABASE ${DATABASE}`);
-});
-
-afterAll(async () => {
-  await Promise.all(closing.map(async (close) => close()));
-  await admin.end();
-});
-
-/** A connection to the test database, closed when the tests end. */
-function connect() {
-  const sql = postgres(DATABASE_URL, fail);
-  closing.push(sql.close);
-  return sql;
-}
+const UPGRADED = "dipper_ledger_upgrade_test";
+const databases = testDatabases(DATABASE, UPGRADED);
+const DATABASE_URL = databases.urlOf(DATABASE);
+const connect = () => databases.connect(DATABASE);
 
 it("doesn't make tables for a command, and won't open where the web server made none", async () => {
   expect((await rejectionOf(postgresStores(DATABASE_URL, fail))).message).toMatch(/does not exist/);
@@ -152,7 +131,7 @@ it("answers as the stores in memory do: opens, a rerun, a late call, a skipped n
 
 it("records through the log without the caller waiting, and reads the opened app back", async () => {
   const stores = await postgresStores(DATABASE_URL, fail);
-  closing.push(stores.close);
+  onTestFinished(stores.close);
   stores.usage.record({
     at: "2026-11-18T09:00:00.000Z",
     command: "app.get",
@@ -173,7 +152,7 @@ it("writes events recorded together in one go, and loses only the one Postgres r
   await sql.query("TRUNCATE usage_event");
   const reported: unknown[] = [];
   const stores = await postgresStores(DATABASE_URL, (error) => reported.push(error));
-  closing.push(stores.close);
+  onTestFinished(stores.close);
   const record = (command: string, app: string | null): void => {
     const at = "2026-11-18T09:00:00.000Z";
     stores.usage.record({ at, command, person: "o'pat,{}", surface: "web", app, ms: 1, ok: true });
@@ -215,6 +194,7 @@ it("keeps the usage ledger as memory does, with no column for what was said", as
       "cache_read_tokens",
       "cache_write_tokens",
       "cost_usd",
+      "host_key",
     ].map((column_name) => JSON.stringify({ column_name })),
   );
 });
@@ -236,6 +216,7 @@ it("books records from two processes one after another, so each crossing is seen
     cacheReadTokens: 0,
     cacheWriteTokens: 0,
     costUsd,
+    hostKey: costUsd % 2 === 0,
   });
   const costs = Array.from({ length: 12 }, (_, index) => index + 1);
   const booked = await Promise.all(
@@ -247,9 +228,39 @@ it("books records from two processes one after another, so each crossing is seen
     inOrder.slice(0, -1).map(({ after }) => after),
   );
   expect(inOrder.at(-1)?.after).toBe(156);
+  // The host's part is seen one after another too: the even costs, each booked twice.
+  expect(inOrder.at(-1)?.host.after).toBe(84);
+  expect(inOrder.slice(1).map(({ host }) => host.before)).toEqual(
+    inOrder.slice(0, -1).map(({ host }) => host.after),
+  );
+  // Someone else's spend counts for everyone, and not for the person whose record it is.
+  expect(await one.book([{ ...row(4), person: "maya@acme.com" }])).toEqual({
+    before: 156,
+    after: 160,
+    host: { before: 84, after: 88 },
+    person: { before: 0, after: 4 },
+  });
+  expect((await one.book([row(1)])).person).toEqual({ before: 156, after: 157 });
   expect((await rejectionOf(one.book([row(1), { ...row(1), month: "2026-10" }]))).message).toMatch(
     /one month/,
   );
+});
+
+it("counts earlier use as the host's when it updates a ledger from before the column", async () => {
+  const sql = databases.connect(UPGRADED);
+  const before = CHANGES.findIndex((change) => change.join(" ").includes("host_key"));
+  await updateSchema(sql, CHANGES.slice(0, before));
+  await sql.query(
+    `INSERT INTO usage_ledger (at, month, person, surface, conversation, model,
+       input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd)
+     VALUES ('2026-11-02T10:00:00Z', '2026-11', 'sam@acme.com', 'chat', 'c-1', 'test/model', 1, 1, 0, 0, 7)`,
+  );
+  await updateSchema(sql);
+  // Again changes nothing, even on a database that lost count of its changes.
+  await sql.query(`UPDATE schema_version SET version = ${String(before)}`);
+  await updateSchema(sql);
+  expect(await sqlLedger(sql).hostSpend("2026-11")).toBe(7);
+  expect(await sqlLedger(sql).conversation("c-1")).toMatchObject({ "test/model": { costUsd: 7 } });
 });
 
 /** Two people rate answers, and one changes their mind. Returns what each then reads back. */

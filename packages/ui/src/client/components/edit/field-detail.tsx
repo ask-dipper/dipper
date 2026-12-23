@@ -31,16 +31,6 @@ export interface FieldDetailProps {
   readonly edit: SendOp;
 }
 
-/** A small heading over one setting. */
-function Setting({ label, children }: { label: string; children: ReactNode }): ReactNode {
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-xs text-fg-2">{label}</span>
-      {children}
-    </div>
-  );
-}
-
 export function FieldDetail(props: FieldDetailProps): ReactNode {
   const { component, field } = props;
   const takes = takesOf(component, field);
@@ -148,7 +138,8 @@ function FieldWidth({ table, field, shown, edit }: TableDetailProps): ReactNode 
     },
   });
   return (
-    <Setting label="Width">
+    <div className="flex flex-col gap-1">
+      <span className="text-xs text-fg-2">Width</span>
       <div className="flex items-center gap-2">
         <input
           data-no-drag
@@ -160,6 +151,6 @@ function FieldWidth({ table, field, shown, edit }: TableDetailProps): ReactNode 
         />
         <span className="text-xs text-fg-2">px, or empty to fit the values</span>
       </div>
-    </Setting>
+    </div>
   );
 }

@@ -48,6 +48,7 @@ function prepare(): { status: number | null; ran: string[] } {
     release,
     commit,
     "v1.0.0",
+    release,
   );
   return { status, ran: readFileSync(log, "utf8").trim().split("\n") };
 }

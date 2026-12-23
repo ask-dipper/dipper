@@ -11,7 +11,14 @@ import { CardError } from "../states/tile-states.tsx";
 import { ItemRows, RowsSkeleton, type RowContext } from "./app-rows.tsx";
 import { countsOf, itemsOf, rowsOf, type Marks } from "./rows.ts";
 import { SortMenu } from "./sort-menu.tsx";
-import { orderOf, sorted, type ChangeView, type LibraryView, type QuickFilter } from "./view.ts";
+import {
+  EDITOR_FILTERS,
+  orderOf,
+  sorted,
+  type ChangeView,
+  type LibraryView,
+  type QuickFilter,
+} from "./view.ts";
 
 const FILTERS: readonly (readonly [QuickFilter, string])[] = [
   ["all", "All"],
@@ -20,8 +27,6 @@ const FILTERS: readonly (readonly [QuickFilter, string])[] = [
   ["mine", "Mine"],
   ["drafts", "Drafts"],
 ];
-/** Viewers don't make apps or see drafts, so Mine and Drafts are for editors. */
-const VIEWER_FILTERS: ReadonlySet<QuickFilter> = new Set(["all", "pinned", "recent"]);
 
 export interface ListingProps {
   readonly apps: readonly AppSummary[];
@@ -31,7 +36,8 @@ export interface ListingProps {
   readonly change: ChangeView;
   readonly search: (query: string) => void;
   readonly editor: boolean;
-  readonly pins: Load<ReadonlySet<string>>;
+  /** Whether the pins have loaded. The pinned ids are the context's. */
+  readonly pins: Load<unknown>;
   readonly opened: Load<readonly RecentApp[]>;
   readonly context: RowContext;
 }
@@ -159,16 +165,12 @@ function needed(props: ListingProps): Load<unknown> | undefined {
   }
 }
 
-const loadedValue = <T,>(load: Load<T>): T | undefined =>
-  load.state === "loaded" ? load.value : undefined;
-
 function marksOf({ context, pins, opened }: ListingProps): Marks {
-  const pinned = loadedValue(pins);
-  const recent = loadedValue(opened);
+  const { email, pinned, pinnedHubs } = context;
   return {
-    email: context.email,
-    ...(pinned === undefined ? {} : { pinned, pinnedHubs: context.pinnedHubs }),
-    opened: recent,
+    email,
+    ...(pins.state === "loaded" ? { pinned, pinnedHubs } : {}),
+    opened: opened.state === "loaded" ? opened.value : undefined,
   };
 }
 
@@ -194,7 +196,7 @@ function Rows(props: ListingProps): ReactNode {
 export function Listing(props: ListingProps): ReactNode {
   const { apps, view, change, editor, hubs } = props;
   const items = itemsOf(apps, hubs);
-  const filters = FILTERS.filter(([filter]) => editor || VIEWER_FILTERS.has(filter));
+  const filters = FILTERS.filter(([filter]) => editor || !EDITOR_FILTERS.has(filter));
   return (
     <>
       <h2 className="text-[18px] font-semibold tracking-tight text-foreground">

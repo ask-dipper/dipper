@@ -4,17 +4,14 @@ import type { PipelinesVersion, StackInfo, ToolkitRelease } from "@dipper/core/b
 import { useCallback, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import type { Api } from "../../api.ts";
+import { AltText } from "../../components/alt-text.tsx";
 import { StatusChip } from "../../components/status-chip.tsx";
 import { counted } from "../../data/format.ts";
 import { useLoad } from "../../data/load.ts";
 import { Loaded } from "../../states/loaded.tsx";
-import { PanelHeader, Row, Rows, Section } from "./parts.tsx";
+import { Row, Rows, Section, SettingsPanel } from "./parts.tsx";
 
 export type StackApi = Pick<Api, "getStack">;
-
-function AltText({ alt }: { readonly alt?: string | undefined }): ReactNode {
-  return alt;
-}
 
 const NOTE_COMPONENTS = { img: AltText };
 
@@ -40,28 +37,12 @@ function PipelinesChip({ pipelines }: { readonly pipelines: PipelinesVersion }):
   if (pipelines.newer.length === 0) {
     return <StatusChip tone="bg-good-bg text-good">No newer release in local notes</StatusChip>;
   }
-  const latest = pipelines.latest ?? pipelines.newer.at(-1)?.version;
+  const latest = pipelines.latest ?? pipelines.newer.at(-1)?.version ?? "";
   const breaking = pipelines.newer.some((release) => release.breaking);
-  if (latest === undefined) {
-    return null;
-  }
-  return breaking ? (
-    <StatusChip tone="bg-warning-bg text-warning">{`${latest} available · Breaking`}</StatusChip>
-  ) : (
-    <StatusChip tone="bg-selected text-foreground">{`${latest} available`}</StatusChip>
-  );
-}
-
-function PipelinesStatus({ pipelines }: { readonly pipelines: PipelinesVersion }): ReactNode {
-  const versionClass =
-    pipelines.pinned === "nightly"
-      ? "font-semibold text-foreground"
-      : "font-semibold text-foreground tabular-nums";
   return (
-    <>
-      <span className={versionClass}>{pipelines.pinned}</span>
-      <PipelinesChip pipelines={pipelines} />
-    </>
+    <StatusChip tone={breaking ? "bg-warning-bg text-warning" : "bg-selected text-foreground"}>
+      {`${latest} available${breaking ? " · Breaking" : ""}`}
+    </StatusChip>
   );
 }
 
@@ -118,12 +99,8 @@ function UnreleasedChanges({
   );
 }
 
-function unreleasedNotes(pipelines: PipelinesVersion | undefined): string | undefined {
-  if (pipelines?.pinned !== "nightly" || pipelines.unreleased === undefined) {
-    return undefined;
-  }
-  return pipelines.unreleased.length > 0 ? pipelines.unreleased : undefined;
-}
+const unreleasedNotes = (pipelines: PipelinesVersion | undefined): string | undefined =>
+  pipelines?.pinned === "nightly" && pipelines.unreleased !== "" ? pipelines.unreleased : undefined;
 
 function StackDetails({ stack }: { readonly stack: StackInfo }): ReactNode {
   const { pipelines } = stack;
@@ -138,7 +115,8 @@ function StackDetails({ stack }: { readonly stack: StackInfo }): ReactNode {
           </Row>
           {pipelines === undefined ? null : (
             <Row label="Pinned Pipelines version" hint="Source loaders and staging.">
-              <PipelinesStatus pipelines={pipelines} />
+              <span className="font-semibold text-foreground tabular-nums">{pipelines.pinned}</span>
+              <PipelinesChip pipelines={pipelines} />
             </Row>
           )}
         </Rows>
@@ -158,9 +136,8 @@ export function StackSection({ api }: { readonly api: StackApi }): ReactNode {
       ? "The Dipper version running this workspace."
       : "The running Dipper version and pinned Pipelines version for this workspace.";
   return (
-    <div className="flex flex-col gap-5">
-      <PanelHeader title="Stack" intro={intro} />
+    <SettingsPanel title="Stack" intro={intro}>
       <Loaded load={load}>{(stack) => <StackDetails stack={stack} />}</Loaded>
-    </div>
+    </SettingsPanel>
   );
 }

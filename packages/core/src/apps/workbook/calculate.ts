@@ -1,13 +1,11 @@
 import { createHash } from "node:crypto";
 import type { Workbook, WorkbookSheet, WorkbookImpact } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
-import { Value } from "typebox/value";
 import type { Context } from "../../command.ts";
-import { CommandError } from "../../errors.ts";
 import { createGate } from "../../gate.ts";
 import { changesByItself, hasFormulas } from "./formula-cells.ts";
 import { rememberedResults } from "./remembered.ts";
-import { readyWorkers } from "./worker.ts";
+import { answerAs, readyWorkers } from "./worker.ts";
 
 const Reference = Type.Object({
   sheetId: Type.String(),
@@ -33,15 +31,7 @@ const Output = Type.Object({
 });
 export type Calculated = Static<typeof Output>;
 
-function resultOf(data: unknown): Calculated {
-  if (Value.Check(Output, data)) {
-    return data;
-  }
-  if (Value.Check(Type.Object({ problem: Type.String() }), data)) {
-    throw new CommandError("invalid_input", data.problem);
-  }
-  throw new CommandError("upstream", "The spreadsheet returned an unreadable result.");
-}
+const resultOf = answerAs(Output, "The spreadsheet returned an unreadable result.");
 
 /** Whom a calculation runs for, so it takes its turn among theirs and stops when they do. */
 export type Reader = Pick<Context, "person" | "signal">;

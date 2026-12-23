@@ -41,9 +41,16 @@ async function ask(owner: string | undefined, limit: number, signal?: AbortSigna
   });
 }
 
-/** Everything that can reach Cube has. */
-const settled = async () => new Promise((resolve) => setTimeout(resolve, 60));
-const limits = () => held.map(({ limit }) => limit);
+/** Waits until everything that can reach Cube has: nothing more came in the last moment. */
+async function settled(): Promise<void> {
+  let before: number;
+  do {
+    before = fake.queries.length;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+  } while (fake.queries.length > before);
+}
+/** The limits of the queries Cube has, in order: each comes on a connection of its own, in any order. */
+const limits = () => held.map(({ limit }) => Number(limit)).toSorted((a, b) => a - b);
 
 /** Takes a query out of Cube's hands once it is there. */
 async function taken(limit: number): Promise<ServerResponse> {

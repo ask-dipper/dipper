@@ -14,21 +14,22 @@ import { readersOf } from "../model/visibility.ts";
 import { warehouseTable } from "../model/warehouse.ts";
 import { addMember, dropDimension } from "../model/write.ts";
 import { requestFor } from "../query/request.ts";
-import { checkGeoAccess, isBuiltinMetro, geoCubeText, isGeography } from "./geo-file.ts";
-import { resolveFields } from "./location-fields.ts";
 import {
-  cityKeySql,
-  stateCodeSql,
-  countrySql,
-  usLocationSql,
-  type USLocation,
-} from "./us-location.ts";
+  checkGeoAccess,
+  geoCubeText,
+  isBuiltinMetro,
+  isGeography,
+  matchLevel,
+} from "./geo-file.ts";
+import { LATITUDE, LONGITUDE, resolveFields, ZIP } from "./location-fields.ts";
+import { cityKeySql, stateCodeSql, countrySql, usLocationSql } from "./us-location.ts";
+import type { USLocation } from "./join-schema.ts";
 
 // The ZIP exception is for a reviewed postal column only, never a general
 // transformation of personal data or a way to bypass a member's access policy.
 function postalInput(mart: Mart, zip: string) {
   const field = mart.columns.find((c) => c.name === zip);
-  if (!/(?:^|_)(?:zip|postal)(?:_?code)?$/i.test(zip) || field?.pii !== true) {
+  if (!ZIP.test(zip) || field?.pii !== true) {
     throw new CommandError(
       "forbidden",
       "Use a reviewed ZIP or postal code column marked pii: true. Never expose it as a public dimension.",
@@ -56,10 +57,7 @@ function checkPair({ latitude, longitude, city, state, zip }: USLocation) {
   if (latitude === undefined || longitude === undefined) {
     throw invalidInput("Provide both latitude and longitude source columns.");
   }
-  if (
-    !/(?:^|_)(?:latitude|lat)$/i.test(latitude) ||
-    !/(?:^|_)(?:longitude|lon|lng|long)$/i.test(longitude)
-  ) {
+  if (!LATITUDE.test(latitude) || !LONGITUDE.test(longitude)) {
     throw new CommandError(
       "forbidden",
       "Use reviewed latitude and longitude columns, never unrelated personal fields.",
@@ -152,13 +150,6 @@ function sourceOf(cube: ModelCube) {
     return `(${cube.sql})`;
   }
   throw invalidInput("Use a table-backed cube or a reviewed warehouse cube, not hand-written SQL.");
-}
-
-export function matchLevel(target: string): "metro" | "state" | "county" | "city" {
-  if (target === "geo_cities") {
-    return "city";
-  }
-  return target === "geo_states" ? "state" : target === "geo_counties" ? "county" : "metro";
 }
 
 function matching(cube: ModelCube) {

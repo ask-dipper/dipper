@@ -8,7 +8,7 @@ import type { ModelCube, PolicyEntry } from "../model/model.ts";
 import { addMember } from "../model/write.ts";
 import { withKeyCounts, type KeyCheck } from "./key-count.ts";
 import { joinedKeySql, keySql, testsKey } from "./key-sql.ts";
-import { columnOf } from "./members.ts";
+import { keyColumnsOf } from "./members.ts";
 import type { CubeMart } from "../model/reads.ts";
 
 /** A key check with the column names to report if the key repeats. */
@@ -18,9 +18,6 @@ export interface KeyCount extends KeyCheck {
 
 export interface KeyChange {
   readonly text: string;
-  /** The key's columns, with commas between. */
-  readonly column: string;
-  readonly tested: boolean;
   /** Set when dbt doesn't test the key, for Cube to count it. */
   readonly keyCount?: KeyCount;
 }
@@ -41,13 +38,8 @@ const refOf = (cube: string, name: string) => ({
 
 /** The key's columns. Throws when one repeats, the YAML lacks it, or a lookup brings it. */
 function columnsOf(mart: CubeMart, asked: string | readonly string[]): readonly string[] {
-  const columns = typeof asked === "string" ? [asked] : asked;
-  const twice = columns.find((column, index) => columns.indexOf(column) !== index);
-  if (twice !== undefined) {
-    throw invalidInput(`primary_key names ${twice} twice.`);
-  }
+  const columns = keyColumnsOf(mart, asked);
   for (const column of columns) {
-    columnOf(mart, column);
     // A lookup's column is empty where a row has no match, so it can't tell rows apart.
     if (mart.columns.some(({ name, from }) => name === column && from.mart !== mart.name)) {
       throw invalidInput(`${column} comes from a lookup, so it can't be the cube's key.`);
@@ -132,14 +124,9 @@ export function changeKey({ file, text, cube, mart, primaryKey, warehouse }: Ask
   const policy =
     marked.added === undefined ? undefined : withKey(cube.access_policy ?? [], marked.added);
   const changed = policy === undefined ? marked.text : editPolicy(marked.text, cube.name, policy);
-  const tested = testsKey(mart, columns);
-  const check = tested
-    ? undefined
-    : withKeyCounts({ file, text: changed, cube }, keySql(columns, warehouse));
-  return {
-    text: changed,
-    column: columns.join(", "),
-    tested,
-    ...(check === undefined ? {} : { keyCount: { ...check, columns } }),
-  };
+  if (testsKey(mart, columns)) {
+    return { text: changed };
+  }
+  const check = withKeyCounts({ file, text: changed, cube }, keySql(columns, warehouse));
+  return { text: changed, keyCount: { ...check, columns } };
 }

@@ -4,7 +4,6 @@ import { Value } from "typebox/value";
 import type { Context } from "../../command.ts";
 import { changeRepoFile } from "../../change-repo.ts";
 import { CommandError } from "../../errors.ts";
-import { hashOf } from "../drafts/replay.ts";
 import type { DraftBody } from "../drafts/schema.ts";
 import { editYaml } from "../edit.ts";
 import { appFile } from "../files.ts";
@@ -14,6 +13,7 @@ import { assess, checkTabRemoval, evaluate, type Evaluated, type Links } from ".
 import { projection, draftPositions } from "./projection.ts";
 import { consumers, materialize } from "./links.ts";
 import { editState, stamp, update, type State } from "./state.ts";
+import { hashOf } from "../../drafts/text-edit.ts";
 
 async function proposedFile(state: State, ops: PreparedOp[], next: Workbook) {
   if (!state.pending) {
@@ -169,53 +169,41 @@ export async function saveWorkbook(
   context: Context,
   { app: id, revision, ops: requested, report }: Request,
 ): Promise<WorkbookSaved> {
-  let publishedEdit = false;
-  return changeRepoFile<WorkbookSaved>(
-    context,
-    appFile(id),
-    async (text) => {
-      const state = await editState(context, id);
-      if (text === undefined) {
-        throw new CommandError("invalid_input", "Choose a spreadsheet app.");
-      }
-      const ops = await prepare(context, state, requested);
-      const { workbook: next, undo } = await editWorkbook(state.working, revision, ops);
-      const analysis = await examine(
-        context,
-        state,
-        next,
-        ops,
-        report === true || context.surface.name === "chat",
-      );
-      const { file, names, impact } = analysis;
-      const result = { undo, ...(impact ? { impact } : {}) };
-      const message = `Edit spreadsheet "${state.app.title}"`;
-      if (file) {
-        const published = editYaml(text, [{ key: "workbook", value: file }]);
-        publishedEdit = published !== text;
-        const version = await independentSave(context, state, file, next);
-        const draft = state.pending ? { draft: { version, outputs: names } } : {};
-        return {
-          text: published,
-          message,
-          result: { ...result, revision: file.revision + version, ...draft },
-        };
-      }
-      const reverted = Value.Equal(
-        { ...next, revision: state.published.revision },
-        state.published,
-      );
-      const pending = reverted ? null : keepChange(context, state, text, next, names, ops);
-      const version = await update(context, id, state.version, pending);
-      const draft = pending ? { draft: { version, outputs: names } } : {};
+  return changeRepoFile<WorkbookSaved>(context, appFile(id), async (text) => {
+    const state = await editState(context, id);
+    if (text === undefined) {
+      throw new CommandError("invalid_input", "Choose a spreadsheet app.");
+    }
+    const ops = await prepare(context, state, requested);
+    const { workbook: next, undo } = await editWorkbook(state.working, revision, ops);
+    const analysis = await examine(
+      context,
+      state,
+      next,
+      ops,
+      report === true || context.surface.name === "chat",
+    );
+    const { file, names, impact } = analysis;
+    const result = { undo, ...(impact ? { impact } : {}) };
+    const message = `Edit spreadsheet "${state.app.title}"`;
+    if (file) {
+      const published = editYaml(text, [{ key: "workbook", value: file }]);
+      const version = await independentSave(context, state, file, next);
+      const draft = state.pending ? { draft: { version, outputs: names } } : {};
       return {
-        text,
+        text: published,
         message,
-        result: { ...result, revision: state.published.revision + version, ...draft },
+        result: { ...result, revision: file.revision + version, ...draft },
       };
-    },
-    () => {
-      void publishedEdit;
-    },
-  );
+    }
+    const reverted = Value.Equal({ ...next, revision: state.published.revision }, state.published);
+    const pending = reverted ? null : keepChange(context, state, text, next, names, ops);
+    const version = await update(context, id, state.version, pending);
+    const draft = pending ? { draft: { version, outputs: names } } : {};
+    return {
+      text,
+      message,
+      result: { ...result, revision: state.published.revision + version, ...draft },
+    };
+  });
 }

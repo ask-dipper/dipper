@@ -16,14 +16,14 @@ import {
   type ModelCube,
 } from "../model/model.ts";
 import {
-  dottedMemberPattern,
   granularitiesOf,
+  memberRefs,
   ownBracedPattern,
   ownCubeDotPattern,
-  renameMemberInSql,
-  renameMemberInText,
-  textUsesMember,
-  type MemberTarget,
+  renameInSql,
+  renameInText,
+  textUses,
+  type Refs,
 } from "../model/refs.ts";
 import { applyRename, type Renamed, type RenamePlan } from "../model-rename.ts";
 import type { Rewritten } from "../model-uses.ts";
@@ -84,12 +84,7 @@ function matches(
  * cube's date, and the SQL of the cube's other members, which names it as {name}, {CUBE.name}, or
  * by its full name. Throws invalid_file where the cube or the member can't be found in the text.
  */
-function renameMemberIn(
-  text: string,
-  ref: MemberRef,
-  to: string,
-  granularities?: readonly string[],
-): string {
+function renameMemberIn(text: string, ref: MemberRef, to: string, refs: Refs): string {
   const { cube, item } = memberNode(text, ref);
   const { place, name } = ref;
   const range = cubeMap(text, place.cube).item.range;
@@ -98,17 +93,12 @@ function renameMemberIn(
   }
   const within: readonly [number, number] = [range[0], range[1]];
   const dates = place.list === "dimensions" ? asDate(cube, name) : [];
-  const target: MemberTarget = {
-    cube: place.cube,
-    member: name,
-    ...(granularities === undefined ? {} : { granularities }),
-  };
   return applySplices(text, [
     ...swap(item.get("name", true), name, to),
     ...[...inPolicy(cube, name), ...dates].flatMap((node) => swap(node, name, to)),
     ...matches(text, ownBracedPattern(name, "g"), within, `{${to}}`),
     ...matches(text, ownCubeDotPattern(name, "g"), within, `CUBE.${to}`),
-    ...matches(text, dottedMemberPattern(target, "g"), [0, text.length], `${place.cube}.${to}`),
+    ...matches(text, refs.dotted, [0, text.length], refs.put),
   ]);
 }
 
@@ -167,17 +157,11 @@ function checkOf({ cube }: Located, { list }: Kind, name: string): CubeQuery | u
 }
 
 /** The model's other files that name the member, rewritten. */
-function otherModelFiles(
-  model: readonly Located[],
-  home: string,
-  target: MemberTarget,
-  to: string,
-): Rewritten[] {
-  const word = dottedMemberPattern(target);
+function otherModelFiles(model: readonly Located[], home: string, refs: Refs): Rewritten[] {
   const files = new Map(model.map(({ file, text }) => [file, text]));
   return [...files]
-    .filter(([file, text]) => file !== home && word.test(text))
-    .map(([file, before]) => ({ file, before, text: renameMemberInText(before, target, to) }));
+    .filter(([file, text]) => file !== home && textUses(text, refs))
+    .map(([file, before]) => ({ file, before, text: renameInText(before, refs) }));
 }
 
 async function planRename(
@@ -200,33 +184,32 @@ async function planRename(
   await mustBeFree(context, kind, from);
   const after = `${cubeName}.${to}`;
   const member = (home.cube[kind.list] ?? []).find((each) => each.name === short);
-  const target: MemberTarget = {
-    cube: cubeName,
-    member: short,
-    granularities: granularitiesOf(member),
-  };
+  const refs = memberRefs(
+    { cube: cubeName, member: short, granularities: granularitiesOf(member) },
+    to,
+  );
   const text = renameMemberIn(
     home.text,
     { place: { cube: cubeName, list: kind.list }, name: short },
     to,
-    target.granularities,
+    refs,
   );
   const [renamed] = cubesIn(home.file, text).filter(({ cube }) => cube.name === cubeName);
   if (renamed === undefined || !(renamed.cube[kind.list] ?? []).some(({ name }) => name === to)) {
     throw new CommandError("invalid_file", `${home.file} couldn't be rewritten with ${after}.`);
   }
-  const otherModels = otherModelFiles(model, home.file, target, to);
+  const otherModels = otherModelFiles(model, home.file, refs);
   return {
     noun: kind.noun,
     was: from,
     name: after,
     title,
     modelFiles: [{ file: home.file, before: home.text, text }, ...otherModels],
-    matches: (fileText) => textUsesMember(fileText, target),
+    matches: (fileText) => textUses(fileText, refs),
     view: { cube: cubeName, member: short, to },
     check: checkOf(renamed, kind, after),
-    swap: (value) => renameMemberInText(value, target, to),
-    swapSql: (sql, sqlContext) => renameMemberInSql(sql, target, to, sqlContext),
+    swap: (value) => renameInText(value, refs),
+    swapSql: (sql, sqlContext) => renameInSql(sql, refs, sqlContext),
     metrics: [[from, after]],
   };
 }

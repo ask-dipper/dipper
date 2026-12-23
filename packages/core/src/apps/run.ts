@@ -26,15 +26,20 @@ import { CommandError } from "../errors.ts";
 import { fillBuckets, zeroEmptySums, type BucketCalendar } from "./buckets.ts";
 import { clockIn } from "../dates/grain.ts";
 import { inputValues, type InputValue } from "./inputs.ts";
-import { cubeQuery, datesOf, FIXED_DATE_KEY, type ResolvedValue } from "./query.ts";
+import {
+  cubeQuery,
+  dateKey,
+  datesOf,
+  FIXED_DATE_KEY,
+  isDates,
+  type ResolvedValue,
+} from "./query.ts";
 import { runDerived, type Ran } from "./derived-run.ts";
 import { findDataset } from "./run-find.ts";
 import { sliceFilters, splitDataset, unsplittable } from "./split.ts";
 import { totalsDataset } from "./totals.ts";
 import { bucketed, sparklineBucket, unbucketable } from "./sparkline.ts";
 import { renameWeekColumn } from "./weeks.ts";
-
-export { findDataset };
 
 export interface DatasetRequest {
   readonly app: App;
@@ -47,7 +52,6 @@ export interface DatasetRequest {
 
 /** What a dataset reads for the viewer's inputs: the current period, and the comparison if any. */
 export interface DatasetPlan {
-  readonly dataset: CubeDataset;
   readonly current: Readonly<Record<string, ResolvedValue>>;
   readonly comparison?: {
     readonly compare: Compare;
@@ -76,11 +80,15 @@ export function planDataset(
     ? planComparison(dataset, values, today, context)
     : { note: null };
   return {
-    dataset,
     current,
     ...(comparison === undefined
       ? {}
-      : { comparison: { ...comparison, inputs: withDates(dataset, current, comparison.dates) } }),
+      : {
+          comparison: {
+            ...comparison,
+            inputs: { ...current, ...datesFor(dataset, comparison.dates) },
+          },
+        }),
     note,
   };
 }
@@ -258,7 +266,7 @@ async function runCube(
   const [main, prior, totals] = await Promise.all([
     load(plan.current),
     comparison && load(comparison.inputs),
-    purpose === "page" ? loadTotals(context, request, plan) : undefined,
+    purpose === "page" ? loadTotals(context, request, dataset, plan.current) : undefined,
   ]);
   const dates = datesOf(dataset, plan.current);
   const result: DatasetResult = {
@@ -293,13 +301,13 @@ async function runCube(
 async function loadTotals(
   context: Context,
   request: DatasetRequest,
-  plan: DatasetPlan,
+  grouped: CubeDataset,
+  inputs: DatasetPlan["current"],
 ): Promise<QueryResult["rows"][number] | undefined> {
-  const dataset = totalsDataset(request.app, request.dataset, plan.dataset);
+  const dataset = totalsDataset(request.app, request.dataset, grouped);
   if (dataset === undefined) {
     return undefined;
   }
-  const inputs = plan.current;
   const result = await loadQuery(context.cube, loadRequest(context, dataset, inputs));
   return asRead(context, { dataset, inputs }, result, false).rows[0] ?? {};
 }
@@ -313,9 +321,7 @@ function resolved(
   return Object.fromEntries(
     Object.entries(values).map(([name, value]) => [
       name,
-      typeof value !== "object" || value === null || Array.isArray(value) || "op" in value
-        ? value
-        : inputDates(value, today, context.weekStart),
+      isDates(value) ? inputDates(value, today, context.weekStart) : value,
     ]),
   );
 }
@@ -355,11 +361,8 @@ function comparisonValueOf(
   if (!isDateInputRef(ref)) {
     return parseFixedDateRange(ref);
   }
-  const value = values[ref.slice(1)] ?? null;
-  if (typeof value !== "object" || value === null || Array.isArray(value) || "op" in value) {
-    return undefined;
-  }
-  return value;
+  const value = values[ref.slice(1)];
+  return isDates(value) ? value : undefined;
 }
 
 /** The period the viewer's date input or fixed range names, for a dataset that compares. */
@@ -383,22 +386,10 @@ function planComparison(
   };
 }
 
-/** The values with the dataset's date input replaced. */
-function withDates(
-  dataset: CubeDataset,
-  values: Readonly<Record<string, ResolvedValue>>,
-  dates: Resolved,
-): Record<string, ResolvedValue> {
-  return { ...values, ...datesFor(dataset, dates) };
-}
-
 /** The dataset's date input or fixed-range slot, holding these dates. */
 function datesFor(dataset: CubeDataset, dates: Resolved): Record<string, ResolvedValue> {
-  const ref = dataset.timeDimension?.dateRange;
-  if (ref === undefined) {
-    return {};
-  }
-  return { [isDateInputRef(ref) ? ref.slice(1) : FIXED_DATE_KEY]: dates };
+  const key = dateKey(dataset);
+  return key === undefined ? {} : { [key]: dates };
 }
 
 function describe(dates: Resolved): Dates {

@@ -44,8 +44,6 @@ export interface RoutineStore {
   readonly get: (id: string) => Promise<Routine | undefined>;
   /** Routines matching the optional owner and conversation filters, ordered by creation time. */
   readonly list: (filter?: RoutineFilter) => Promise<Routine[]>;
-  /** Overwrites an existing routine with matching ID. */
-  readonly update: (routine: StoredRoutine) => Promise<void>;
   /** Writes editable settings only if the caller's snapshot of the routine is still current. */
   readonly setSettings: (id: string, settings: RoutineSettings, prev: string) => Promise<boolean>;
   /** Replaces the grant list only if the previous list still matches. */
@@ -197,30 +195,29 @@ function matchesFilter(routine: StoredRoutine, filter: RoutineFilter | undefined
 export function memoryRoutines(): RoutineStore {
   const routines = new Map<string, StoredRoutine>();
   const runLog = new Map<string, StoredRun[]>();
-  const crud = memoryItemStore<StoredRoutine, Routine, RoutineStateChange | RoutineSettings>(
-    routines,
-    {
-      normalize: copyRoutine,
-      hydrate: (routine) => {
-        const entries = (runLog.get(routine.id) ?? []).map(({ run }) => run);
-        const newest = sortedRuns(entries)[0];
-        const spendUsd = entries.reduce((sum, { costUsd }) => sum + (costUsd ?? 0), 0);
-        return {
-          ...copyRoutine(routine),
-          lastRun: newest === undefined ? null : { at: newest.at, outcome: newest.outcome },
-          spendUsd,
-        };
-      },
-      onRemove: (id) => {
-        runLog.delete(id);
-      },
+  const { listMatching, ...crud } = memoryItemStore<
+    StoredRoutine,
+    Routine,
+    RoutineStateChange | RoutineSettings
+  >(routines, {
+    normalize: copyRoutine,
+    hydrate: (routine) => {
+      const entries = (runLog.get(routine.id) ?? []).map(({ run }) => run);
+      const newest = sortedRuns(entries)[0];
+      const spendUsd = entries.reduce((sum, { costUsd }) => sum + (costUsd ?? 0), 0);
+      return {
+        ...copyRoutine(routine),
+        lastRun: newest === undefined ? null : { at: newest.at, outcome: newest.outcome },
+        spendUsd,
+      };
     },
-  );
+    onRemove: (id) => {
+      runLog.delete(id);
+    },
+  });
   return {
-    create: crud.create,
-    get: crud.get,
-    list: async (filter) => crud.listMatching((each) => matchesFilter(each, filter)),
-    update: crud.update,
+    ...crud,
+    list: async (filter) => listMatching((each) => matchesFilter(each, filter)),
     setSettings: crud.setState,
     setGrants: async (id, grants, previous, at) => {
       const existing = routines.get(id);
@@ -237,7 +234,6 @@ export function memoryRoutines(): RoutineStore {
       );
       return Promise.resolve(true);
     },
-    setState: crud.setState,
     setConversation: async (id, conversation) => {
       const existing = routines.get(id);
       if (existing !== undefined) {
@@ -245,7 +241,6 @@ export function memoryRoutines(): RoutineStore {
       }
       return Promise.resolve();
     },
-    remove: crud.remove,
     ...memoryRoutineRuns(runLog, (id) => routines.has(id)),
   };
 }

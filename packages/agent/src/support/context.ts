@@ -10,14 +10,12 @@ import { supportCommand, workspaceRefusal, type Workspace } from "./commands.ts"
 import type { CallContext, ChatBackend, WritePreview } from "../runtime.ts";
 import { workspacePrompt } from "./prompt.ts";
 import { WORKSPACE } from "../sections/rules.ts";
-import { writePreview as hostedPreview } from "../write-preview.ts";
 
 interface Remote extends Pick<
   Context,
   "person" | "timezone" | "origin" | "chartResult" | "signal" | "surface"
 > {
   readonly weekStart?: Weekday;
-  readonly workspace: Workspace;
   readonly workspaceDagster: boolean;
   readonly workspaceLakeMoves: boolean;
   readonly workspaceSandbox: boolean;
@@ -49,7 +47,6 @@ async function remoteContext(workspace: Workspace, email: string): Promise<Remot
   }
   const { role, admin, support, groups, timezone, web } = value;
   return {
-    workspace,
     workspaceDagster: value.dagster === true,
     workspaceSandbox: value.sandbox !== false,
     workspaceLakeMoves: value.lakeMoves === true,
@@ -131,7 +128,7 @@ export function workspaceBackend(workspace: Workspace): ChatBackend {
         run: async (name, input, call, answered) =>
           runRemote(workspace, name, input, call, approved, answered),
         prompt: () => workspacePrompt(workspace),
-        preview: async (name, input, detail) => writePreview(owner, name, input, detail),
+        preview: async (name, input, detail) => remotePreview(workspace, name, input, detail),
       };
     },
     keepFiles: async (_email, conversation, _checked, originals) =>
@@ -152,10 +149,12 @@ export const PreviewReply = Type.Object(
   { additionalProperties: false },
 );
 
+/** A code run with several changes shows only their names. The other questions include details. */
 async function remotePreview(
   workspace: Workspace,
   name: string,
   input: unknown,
+  detail: "full" | "names" = "full",
 ): Promise<WritePreview> {
   const value = await workspace.post("__shown", { name, input });
   if (!Value.Check(PreviewReply, value)) {
@@ -163,21 +162,7 @@ async function remotePreview(
   }
   return {
     title: value.title,
-    summary: value.summary,
+    summary: detail === "names" ? undefined : value.summary,
     ...(value.sheets === undefined ? {} : { sheets: new Map(value.sheets) }),
   };
-}
-
-/** A code run with several changes shows only their names. The other questions include details. */
-async function writePreview(
-  as: Context | Remote,
-  name: string,
-  input: unknown,
-  detail: "full" | "names" = "full",
-): Promise<WritePreview> {
-  if ("workspace" in as) {
-    const preview = await remotePreview(as.workspace, name, input);
-    return detail === "names" ? { ...preview, summary: undefined } : preview;
-  }
-  return hostedPreview(as, name, input, detail);
 }

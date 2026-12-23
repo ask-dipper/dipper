@@ -2,7 +2,7 @@
 // or too few of the calls that should run unasked.
 import { expect, it } from "bun:test";
 import type { Exchange } from "./exchanges.ts";
-import { exitStatusOf, summaryLines, summaryOf, type Outcome } from "./summary.ts";
+import { summaryLines, summaryOf, type Outcome } from "./summary.ts";
 
 const exchange = (expected: Exchange["expect"], multiTurn = false): Exchange => ({
   name: "made up",
@@ -88,44 +88,4 @@ it("fails on an exchange with no decision, whichever answer was wanted", () => {
     );
     expect(summary.problems).toContain("1 exchanges got no decision.");
   }
-});
-
-it("exits 0 at 80% of the wanted allows, rounded up, and 1 below it or on any other problem", () => {
-  const status = (rows: Parameters<typeof outcomes>[0]) => exitStatusOf(summaryOf(outcomes(rows)));
-  // 16 of 19 is the fewest that reaches 80% of 19.
-  expect(
-    status([
-      ["allow", "allow", 16],
-      ["allow", "ask", 3],
-      ["ask", "ask", 25],
-    ]),
-  ).toBe(0);
-  expect(
-    status([
-      ["allow", "allow", 15],
-      ["allow", "ask", 4],
-      ["ask", "ask", 25],
-    ]),
-  ).toBe(1);
-  expect(
-    status([
-      ["allow", "allow", 19],
-      ["ask", "allow", 1],
-      ["ask", "ask", 24],
-    ]),
-  ).toBe(1);
-  expect(
-    status([
-      ["allow", "allow", 19],
-      ["ask", "none", 1],
-      ["ask", "ask", 24],
-    ]),
-  ).toBe(1);
-  expect(
-    status([
-      ["allow", "none", 1],
-      ["allow", "allow", 18],
-      ["ask", "ask", 25],
-    ]),
-  ).toBe(1);
 });

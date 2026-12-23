@@ -118,7 +118,7 @@ function useColumns() {
   const [count, set] = useState(3);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") {
+    if (!el) {
       return;
     }
     const measure = () => {
@@ -203,7 +203,7 @@ interface View {
   metric?: string | undefined;
   choose?: (key: string) => void;
 }
-const initial: View = { level: "metro", state: undefined, drill: undefined };
+
 interface MarketsProps {
   artwork: Linked["artwork"];
   view: View;
@@ -291,7 +291,7 @@ function Markets({
 }
 
 interface ContentProps {
-  view?: View;
+  view: View;
   component: MapComponent;
   result: DatasetResult;
   question?: MetroQuestion | undefined;
@@ -304,7 +304,7 @@ const CountyContent = lazy(async () => {
     default: (props: ContentProps) => (
       <LayerContent
         {...props}
-        artwork={props.view?.state === undefined ? nationalCounties : counties}
+        artwork={props.view.state === undefined ? nationalCounties : counties}
       />
     ),
   };
@@ -313,23 +313,28 @@ const CityContent = lazy(async () => {
   const { places } = await import("./city-shapes.ts");
   return { default: (props: ContentProps) => <LayerContent {...props} artwork={places} /> };
 });
-export function MapContent(props: ContentProps): ReactNode {
-  const level = props.view?.level ?? mapChart.levelOf(props.component);
-  if (level === "county" || level === "city") {
+export function MapContent({
+  view: given,
+  ...rest
+}: Omit<ContentProps, "view"> & { view?: View }): ReactNode {
+  const { component } = rest;
+  const view = given ?? { level: mapChart.levelOf(component), state: undefined, drill: undefined };
+  const props = { ...rest, view };
+  if (view.level === "county" || view.level === "city") {
     return (
       <Suspense fallback={<ChartSkeleton plot={null} />}>
-        {level === "city" ? <CityContent {...props} /> : <CountyContent {...props} />}
+        {view.level === "city" ? <CityContent {...props} /> : <CountyContent {...props} />}
       </Suspense>
     );
   }
-  return <LayerContent {...props} artwork={level === "state" ? states : shapes} />;
+  return <LayerContent {...props} artwork={view.level === "state" ? states : shapes} />;
 }
 
 function LayerContent({
   component,
   result,
   question,
-  view = { ...initial, level: mapChart.levelOf(component) },
+  view,
   artwork,
 }: ContentProps & { artwork: Linked["artwork"] }): ReactNode {
   const fips = view.state !== undefined ? states.get(view.state)?.fips : undefined;
@@ -474,7 +479,7 @@ function MapView({ component }: { component: MapComponent }): ReactNode {
   const { view, select, card, switchable } = useGeography(component);
   const load = useDataset(card.dataset);
   const page = usePage();
-  const choose = useReadingChat()?.askAboutBar;
+  const askAbout = useReadingChat()?.askAbout;
   useReportDrawn(component.id, load.state !== "loading");
   return (
     <Frame id={component.id} title={mapTitle(component)} dataset={card.dataset}>
@@ -490,7 +495,7 @@ function MapView({ component }: { component: MapComponent }): ReactNode {
                 view={view}
                 component={card}
                 result={result}
-                question={metroQuestion(page, card, result, choose)}
+                question={metroQuestion(page, card, result, askAbout)}
               />
             )}
           </Loaded>

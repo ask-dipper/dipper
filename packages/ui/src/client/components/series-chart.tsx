@@ -23,6 +23,7 @@ import { referenceMarks } from "../data/reference-lines.ts";
 import { withDepth } from "../data/depth.ts";
 import { COMPARISON, seriesLegendId, type ChartData, type ChartSeries } from "../data/series.ts";
 import { percentRows, stackOf, TOP } from "../data/stack.ts";
+import { ChartNote } from "./chart-note.tsx";
 import { ChartLegend, type LegendItem } from "./chart-legend.tsx";
 import { useDrawIn } from "./draw-in.tsx";
 import { MARKER_ROOM, useEventMarks } from "./event-markers.tsx";
@@ -188,22 +189,13 @@ export function SeriesChart(props: SeriesChartProps): ReactNode {
           </FadedSeries>
         </FixedDomains>
       </div>
-      <Note note={note} />
+      <ChartNote note={note} />
     </div>
   );
 }
 
 function useSeriesDrawing({ kind, data, percent }: SeriesChartProps): ResolvedDrawing {
   return useMemo(() => drawingOf(kind, data, percent === true), [kind, data, percent]);
-}
-
-/** Why the chart isn't drawn as its type says, under it. */
-function Note({ note }: { readonly note: string | undefined }): ReactNode {
-  return note === undefined ? null : (
-    <p role="status" className="text-xs text-fg-2">
-      {note}
-    </p>
-  );
 }
 
 /** What draws over the marks: the tooltip, the events' markers, and the reference lines' labels. */
@@ -300,31 +292,15 @@ interface ResolvedDrawing {
   readonly note?: string;
 }
 
-function percentDrawing(
+function resolved(
   drawing: SeriesDrawing,
   series: readonly ChartSeries[],
-  rows: Record<string, unknown>[],
+  baseRows: Record<string, unknown>[],
+  percent: boolean,
+  note?: string,
 ): ResolvedDrawing {
-  const problem = percentStackProblem(
-    rows,
-    series.map((s) => s.key),
-  );
-  if (problem !== undefined) {
-    return {
-      drawing,
-      baseRows: rows,
-      rows: drawing.rows?.(series, rows) ?? rows,
-      percent: false,
-      note: problem,
-    };
-  }
-  const baseRows = percentRows(series, rows);
-  return {
-    drawing,
-    baseRows,
-    rows: drawing.rows?.(series, baseRows) ?? baseRows,
-    percent: true,
-  };
+  const rows = drawing.rows?.(series, baseRows) ?? baseRows;
+  return { drawing, baseRows, rows, percent, ...(note === undefined ? {} : { note }) };
 }
 
 /**
@@ -339,22 +315,22 @@ function drawingOf(
 ): ResolvedDrawing {
   const drawing = SERIES_DRAWINGS[kind];
   if (drawing.stacks !== true) {
-    return { drawing, baseRows: rows, rows, percent: false };
+    return resolved(drawing, series, rows, false);
   }
   const stack = stackOf(series);
   if (!stack.stacked) {
-    return {
-      drawing: SERIES_DRAWINGS[drawing.unstacked ?? "bar"],
-      baseRows: rows,
-      rows,
-      percent: false,
-      note: stack.reason,
-    };
+    const unstacked = SERIES_DRAWINGS[drawing.unstacked ?? "bar"];
+    return resolved(unstacked, series, rows, false, stack.reason);
   }
-  if (askPercent) {
-    return percentDrawing(drawing, series, rows);
-  }
-  return { drawing, baseRows: rows, rows: drawing.rows?.(series, rows) ?? rows, percent: false };
+  const problem = askPercent
+    ? percentStackProblem(
+        rows,
+        series.map((s) => s.key),
+      )
+    : undefined;
+  return askPercent && problem === undefined
+    ? resolved(drawing, series, percentRows(series, rows), true)
+    : resolved(drawing, series, rows, false, problem);
 }
 
 /**

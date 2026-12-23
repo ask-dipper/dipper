@@ -28,7 +28,8 @@ commands, hosts chat, and serves external MCP is [packages/server](../server/AGE
   `dist/view.html`, which the server reads.
 - `src/client/components/` holds the shared widgets: `search-box.tsx` (a field that narrows a list),
   `confirm-remove.tsx` (a remove button that asks first), `more-menu.tsx` (an ellipsis menu, with `MENU` and `MENU_ITEM` for dropdowns and their items), `status-chip.tsx` (a status as a round
-  chip), `tag.tsx` (a small rounded label), `problem.tsx` and `notice.tsx` (an error and a note),
+  chip), `tag.tsx` (a small rounded label), `key-entry.tsx` (a form that takes a key, in chat and in
+  Settings), `switch.tsx` (on or off), `problem.tsx` and `notice.tsx` (an error and a note),
   and `toast.tsx`.
 - `src/client/data/` holds the shared words and hooks: `format.ts` (numbers, counts such as
   "1,234 rows", days, spans of days, and months), `clock.ts` (`useClock`: the client's time zone,
@@ -61,4 +62,7 @@ commands, hosts chat, and serves external MCP is [packages/server](../server/AGE
   ship, so lint skips its size limits there (`oxlint.config.ts`) and the copied-code check skips
   them (`scripts/checks/clones.ts`). Every other check applies.
 - `pnpm storybook` at the repo root shows the screens without the stack. Check keyboard and
-  focus behaviour there or in a real browser; happy-dom does not run ProseMirror's key handling.
+  focus behaviour there or in a real browser. In happy-dom, tests of a document can type and press
+  the keys its editor handles itself, such as Enter, Backspace, and undo
+  (`test/client/document-page.ts`). What the browser does is missing: moving the caret with the
+  arrow keys, dragging, scrolling, and layout.

@@ -5,20 +5,20 @@
 // Dipper commits the draft beside the repo's history and starts dbt_rules as it saves the draft
 // (dbt/rules-check.ts), and dbt_check when asked, which builds it in a scratch namespace and reports
 // each model's and test's outcome.
-import Type from "typebox";
+import Type, { type Static } from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { DbtDraft, KeptModelDraft, ModelName, type StoredDbtDraft } from "../dbt/draft.ts";
 import { isDbtEditDraft } from "../dbt/edit-draft.ts";
 import { columnsOfEditDraft } from "../dbt/edit-files.ts";
 import { DbtModelPreview, WithBelow } from "../dbt/previewed.ts";
-import { DBT_DRAFTS, SEED_DRAFTS, SNAPSHOT_DRAFTS } from "../dbt/stored.ts";
+import { DBT_DRAFTS } from "../dbt/stored.ts";
 import { dbtDraftSummary } from "../dbt/summary.ts";
 import { chainFiles } from "../dbt/below.ts";
 import { mustBeFreeName } from "../dbt/names.ts";
 import { removalFiles } from "../dbt/remove.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { storeOf } from "../drafts/store.ts";
-import { clearPublished, PREVIEWED, readDraft, saveDraft } from "../drafts/versioned.ts";
+import { PREVIEWED, readDraft, saveDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { projectFiles, readMarts } from "../marts/dbt.ts";
@@ -26,29 +26,19 @@ import { declaredSources } from "../dbt/source-definitions.ts";
 import { DBT_CHECKS, dbtCheckOf, scratchName } from "../dbt/draft-checks.ts";
 import { developerKept } from "../drafts/checks.ts";
 import { previewed } from "../dbt/publish.ts";
-import { removableKind } from "./dbt-kind.ts";
+import { removableKind, WholeFile } from "./dbt-kind.ts";
 import { runRules, RulesResult } from "../dbt/rules-check.ts";
 import type { DraftStep } from "../drafts/kind.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const Named = Type.Object({ model: ModelName }, { additionalProperties: false });
 
-const Files = Type.Array(
-  Type.Object({
-    file: Type.String({ description: "The file's path in the client repo." }),
-    text: Type.String({ description: "The file's whole text as publishing would write it." }),
-  }),
-);
-
 /**
  * Where Pipelines builds the project, its cleaned tables are models of the toolkit's dbt package,
  * so a draft reads them with ref(). source('staging', ...) reaches them only where the project
  * declares that source itself; elsewhere dbt can't parse the draft.
  */
-export async function mustReachStaging(
-  context: Context,
-  sources: readonly string[],
-): Promise<void> {
+async function mustReachStaging(context: Context, sources: readonly string[]): Promise<void> {
   const staged = sources.filter((source) => source.startsWith("staging."));
   if (staged.length === 0 || (await readClientYaml(context)) === undefined) {
     return;
@@ -70,7 +60,7 @@ export const DbtDraftOutput = Type.Object({
   changes: Type.Boolean({
     description: "True when the project has the model, so publishing changes it.",
   }),
-  files: Files,
+  files: Type.Array(WholeFile),
   refs: Type.Array(Type.String(), { description: "The models its SQL reads with ref()." }),
   sources: Type.Array(Type.String(), {
     description: "The sources its SQL reads with source(), each as source.table.",
@@ -87,6 +77,34 @@ function mustNotBeEditDraft(model: string, current: StoredDbtDraft | undefined):
       `The open draft of ${model} is a file edit (dbt.edit). Read it with dbt.get and change it with dbt.edit, or discard it first with draft.discard.`,
     );
   }
+}
+
+/** Checks a model's draft with Pipelines' rules and saves it, whichever way it was written. */
+export async function saveModelDraft(
+  context: Context,
+  draft: StoredDbtDraft,
+  save: {
+    readonly expected: number | undefined;
+    readonly checkCurrent?: (current: StoredDbtDraft | undefined) => void;
+  },
+): Promise<{ result: Static<typeof DbtDraftOutput> }> {
+  const { model } = draft;
+  const { files, reads, changes, with: below } = await chainFiles(context, draft);
+  await mustReachStaging(context, reads.sources);
+  const rules = await runRules(context, { model, name: scratchName(model), files });
+  const version = await saveDraft(DBT_DRAFTS, context, { definition: draft, ...save });
+  return {
+    result: {
+      model,
+      changes,
+      files: [...files],
+      refs: [...reads.refs],
+      sources: [...reads.sources],
+      version,
+      with: below,
+      ...(rules === undefined ? {} : { rules }),
+    },
+  };
 }
 
 export const dbtDraft = defineCommand({
@@ -109,29 +127,12 @@ export const dbtDraft = defineCommand({
     await mustBeFreeName(context, "model", draft.model);
     const open = await storeOf(DBT_DRAFTS.store(context)).get(draft.model);
     mustNotBeEditDraft(draft.model, open.draft?.definition);
-    const { files, reads, changes, with: below } = await chainFiles(context, draft);
-    await mustReachStaging(context, reads.sources);
-    const name = scratchName(draft.model);
-    const rules = await runRules(context, { model: draft.model, name, files });
-    const version = await saveDraft(DBT_DRAFTS, context, {
-      definition: draft,
+    return saveModelDraft(context, draft, {
       expected,
       checkCurrent: (current) => {
         mustNotBeEditDraft(draft.model, current);
       },
     });
-    return {
-      result: {
-        model: draft.model,
-        changes,
-        files: [...files],
-        refs: [...reads.refs],
-        sources: [...reads.sources],
-        version,
-        with: below,
-        ...(rules === undefined ? {} : { rules }),
-      },
-    };
   },
 });
 
@@ -226,20 +227,8 @@ export const { kind: dbtKind, remove: dbtRemove } = removableKind({
     noun: "dbt model",
     tag: "dipper/published-dbt-model",
     filesOf: chainFiles,
-    alongside: (chained) =>
-      chained.below.map((item) => ({
-        name: item.kept.name,
-        version: item.kept.version,
-        clear: async (ctx, lock) => {
-          if (item.kind === "dbt") {
-            return clearPublished(DBT_DRAFTS, ctx, item.kept, lock);
-          }
-          if (item.kind === "dbt.seed") {
-            return clearPublished(SEED_DRAFTS, ctx, item.kept, lock);
-          }
-          return clearPublished(SNAPSHOT_DRAFTS, ctx, item.kept, lock);
-        },
-      })),
+    alongside: ({ below }) =>
+      below.map(({ kept: { name, version }, clear }) => ({ name, version, clear })),
   },
   removal: {
     name: "dbt.remove",

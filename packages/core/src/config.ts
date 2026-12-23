@@ -7,6 +7,9 @@
 // and DIPPER_RELEASE, which name the client and the deployed version, are optional too. The in-app agent's settings are optional: without DIPPER_DATA_DIR its
 // conversations live in memory and app drafts have nowhere to live, and DIPPER_PI_AUTH_FILE is only for a developer's own AI model
 // login on this machine (concept/models-and-usage.md), where DIPPER_ULTRAFAST=1 also offers the Ultrafast speed. DIPPER_OUTBOUND_PROXY_URL is optional as well: without it web.read reads no pages and no MCP server can be used.
+// DIPPER_AI_PRIVATE_HOSTS is optional too: without it AI providers live only on the public internet, but for local development. An AI provider's own
+// variable, such as OPENAI_API_KEY, is read only to say that the server has a key, and by aiServerKey to send it.
+// DIPPER_AI_HOST_LIMIT is optional: what may be spent a month on those keys, as US dollars or none.
 // So is the DIPPER_FEEDBACK_GITHUB_ pair: without it feedback.file files nothing. So is
 // DIPPER_TYPESAFE_API_KEY: without it the chat asks before every write, as it always did. And so is
 // DIPPER_DAGSTER_URL: without it load.* lists and starts no loads. DIPPER_SANDBOX_IMAGE is too:
@@ -17,6 +20,8 @@
 // toolkit.get gives the pinned version and no release notes. CUBEJS_DB_TYPE, Cube's own, says which warehouse's SQL
 // Dipper writes into the model, and is DuckDB's when unset. With CUBEJS_DB_NAME and
 // CUBEJS_DB_DUCKDB_EXTENSIONS, also Cube's own, it is what warehouse.get says of the warehouse.
+import type { AiNetwork } from "./ai/network.ts";
+import { AI_PRESETS, aiPreset } from "./ai/presets.ts";
 import type { CubeConnection, Warehouse } from "./cube/client.ts";
 import type { SourceSetup } from "./sources/library.ts";
 import { databaseConnection } from "./stack-database.ts";
@@ -103,6 +108,20 @@ export interface Config {
    * the chat runs it without asking again (concept/commands.md). Unset, the chat always asks.
    */
   readonly decisions?: { readonly key: string; readonly model: string };
+  /** The built-in AI providers the server has a key for, by ID, without the keys. Unset, none. */
+  readonly aiServerKeys?: readonly string[];
+  /**
+   * What may be spent a month on the server's own AI keys, in US dollars, or `none` for any amount.
+   * Unset, whoever hosts Dipper hasn't decided (concept/models-and-usage.md#caps).
+   */
+  readonly aiHostLimit?: number | "none";
+  /**
+   * The host names and addresses on the private network an AI provider may have. Unset, none
+   * (concept/models-and-usage.md#providers-and-keys).
+   */
+  readonly aiPrivateHosts?: readonly string[];
+  /** Local development, where an AI provider may be on this machine or its network. */
+  readonly aiLocal?: true;
   /**
    * Pipelines' library and settings folder (concept/connectors.md#adding-an-api-source): the
    * contract.json of the toolkit the client pins, and the folder its loaders read keys from. Unset,
@@ -216,12 +235,12 @@ function requiredConnection(env: Env) {
 export function readConfig(env: Env = process.env, { development = true } = {}): Config {
   const { repoDir, apiUrl, secret } = requiredConnection(env);
   const origins = {
-    ...optionalUrl(env, "DIPPER_WEB_URL", "webUrl", listenerOrigin),
-    ...optionalUrl(env, "DIPPER_PUBLIC_URL", "publicUrl", publicOrigin),
+    ...optional(env, "DIPPER_WEB_URL", "webUrl", listenerOrigin),
+    ...optional(env, "DIPPER_PUBLIC_URL", "publicUrl", publicOrigin),
   };
   const local = development && localOrigins(origins);
   const warehouse = warehouseSettings(env);
-  const dagster = optionalUrl(env, "DIPPER_DAGSTER_URL", "dagsterUrl");
+  const dagster = optional(env, "DIPPER_DAGSTER_URL", "dagsterUrl", httpUrl);
   const sampleDataHealth =
     env["DIPPER_SAMPLE_DATA_HEALTH"] === "1" && dagster.dagsterUrl === undefined;
   const cubeSql: Warehouse | undefined = warehouse.kind === "snowflake" ? "snowflake" : undefined;
@@ -234,15 +253,17 @@ export function readConfig(env: Env = process.env, { development = true } = {}):
     },
     ...origins,
     ...authSettings(env),
-    ...deploymentSettings(env),
+    ...optional(env, "DIPPER_CLIENT", "client"),
+    ...optional(env, "DIPPER_RELEASE", "release"),
     ...agentSettings(env, local),
-    ...optionalUrl(env, "DIPPER_OUTBOUND_PROXY_URL", "outboundProxyUrl"),
+    ...optional(env, "DIPPER_OUTBOUND_PROXY_URL", "outboundProxyUrl", httpUrl),
     ...dagster,
     ...(sampleDataHealth ? { sampleDataHealth: true } : {}),
     ...feedbackSettings(env),
     ...decisionSettings(env),
+    ...aiSettings(env, local),
     ...sourceSettings(env, repoDir),
-    ...changelogSettings(env),
+    ...optional(env, "DIPPER_PIPELINES_CHANGELOG", "pipelinesChangelog"),
     ...sandboxSettings(env, local),
     warehouse,
   };
@@ -298,22 +319,6 @@ function sourceSettings(env: Env, repoDir: string): Pick<Config, "sources"> {
   return { sources: { contract, settingsDir, repoDir } };
 }
 
-/** Pipelines' release notes, left out when unset. */
-function changelogSettings(env: Env): Pick<Config, "pipelinesChangelog"> {
-  const pipelinesChangelog = env["DIPPER_PIPELINES_CHANGELOG"] ?? "";
-  return pipelinesChangelog === "" ? {} : { pipelinesChangelog };
-}
-
-/** The client this stack serves and its deployed version, each left out when unset. */
-function deploymentSettings(env: Env): Pick<Config, "client" | "release"> {
-  const client = env["DIPPER_CLIENT"] ?? "";
-  const release = env["DIPPER_RELEASE"] ?? "";
-  return {
-    ...(client === "" ? {} : { client }),
-    ...(release === "" ? {} : { release }),
-  };
-}
-
 /** A private CLI can have no web address. A public address rules out local development defaults. */
 function localOrigins({ webUrl, publicUrl }: Pick<Config, "webUrl" | "publicUrl">): boolean {
   return (
@@ -326,10 +331,9 @@ function agentSettings(
   env: Env,
   personal: boolean,
 ): Pick<Config, "dataDir" | "piAuthFile" | "ultrafast"> {
-  const dataDir = env["DIPPER_DATA_DIR"] ?? "";
   const piAuthFile = env["DIPPER_PI_AUTH_FILE"] ?? "";
   return {
-    ...(dataDir === "" ? {} : { dataDir }),
+    ...optional(env, "DIPPER_DATA_DIR", "dataDir"),
     ...(personal && piAuthFile !== "" ? { piAuthFile } : {}),
     ...(personal && env["DIPPER_ULTRAFAST"] === "1" ? { ultrafast: true } : {}),
   };
@@ -391,19 +395,89 @@ function feedbackSettings(env: Env): Pick<Config, "feedback"> {
  */
 const JEV_MODEL = "jev-1.14.0";
 
+/** The Jev release to ask, whoever entered TypeSafe's key. */
+export function jevModel(env: Env = process.env): string {
+  const model = env["DIPPER_JEV_MODEL"] ?? "";
+  return model === "" ? JEV_MODEL : model;
+}
+
 /** TypeSafe's key and the Jev release to ask, left out when the key is unset. */
 export function decisionSettings(env: Env = process.env): Pick<Config, "decisions"> {
   const key = (env["DIPPER_TYPESAFE_API_KEY"] ?? "").trim();
-  const model = env["DIPPER_JEV_MODEL"] ?? "";
   if (key === "") {
     return {};
   }
   return {
     decisions: {
       key,
-      model: model === "" ? JEV_MODEL : model,
+      model: jevModel(env),
     },
   };
+}
+
+const isSet = (env: Env, name: string): boolean => (env[name] ?? "").trim() !== "";
+
+/** A host name or IP address alone, with no scheme, port or path. */
+const BARE_HOST = /^(?:[a-z0-9_](?:[a-z0-9_.-]*[a-z0-9_])?|\[?[0-9a-f:]*:[0-9a-f:.]*\]?)$/iu;
+
+/** An amount in US dollars, such as 50 or 12.50. */
+const USD = /^\d{1,9}(?:\.\d{1,2})?$/u;
+
+/** What the host lets the workspace spend a month on the server's own keys. */
+function hostLimit(env: Env): Pick<Config, "aiHostLimit"> {
+  const text = (env["DIPPER_AI_HOST_LIMIT"] ?? "").trim();
+  if (text === "") {
+    return {};
+  }
+  if (text !== "none" && !USD.test(text)) {
+    throw new Error(
+      "DIPPER_AI_HOST_LIMIT must be US dollars a month, such as 50 or 12.50, or none for no limit.",
+    );
+  }
+  return { aiHostLimit: text === "none" ? "none" : Number(text) };
+}
+
+/** Which AI providers the server has a key for, and which private hosts one may live on. */
+function aiSettings(
+  env: Env,
+  onThisMachine: boolean,
+): Pick<Config, "aiServerKeys" | "aiHostLimit" | "aiPrivateHosts" | "aiLocal"> {
+  const keys = AI_PRESETS.filter(({ envVars }) => envVars.some((name) => isSet(env, name)));
+  const hosts = (env["DIPPER_AI_PRIVATE_HOSTS"] ?? "")
+    .split(",")
+    .map((host) => host.trim())
+    .filter((host) => host !== "");
+  const wrong = hosts.find((host) => !BARE_HOST.test(host));
+  if (wrong !== undefined) {
+    throw new Error(
+      "DIPPER_AI_PRIVATE_HOSTS takes host names or IP addresses with commas between them, such as ollama.internal,10.0.0.8, and no scheme, port or path.",
+    );
+  }
+  return {
+    ...(keys.length === 0 ? {} : { aiServerKeys: keys.map(({ id }) => id) }),
+    ...hostLimit(env),
+    ...(hosts.length === 0 ? {} : { aiPrivateHosts: hosts }),
+    ...(onThisMachine ? { aiLocal: true } : {}),
+  };
+}
+
+/** What the config lets AI requests reach beside the public internet. */
+export function aiNetworkOf({
+  aiPrivateHosts: privateHosts = [],
+  aiLocal,
+}: Pick<Config, "aiPrivateHosts" | "aiLocal">): AiNetwork {
+  return { privateHosts, local: aiLocal === true };
+}
+
+/**
+ * The API key the server has for a built-in AI provider, only for code that sends it. Undefined
+ * where there is none, or where pi-ai would use a token set beside it, such as
+ * ANTHROPIC_AUTH_TOKEN, which it reads and sends itself.
+ */
+export function aiServerKey(provider: string, env: Env = process.env): string | undefined {
+  const preset = aiPreset(provider);
+  const name = preset?.envVars.find((each) => isSet(env, each));
+  return name === undefined || name !== preset?.keyVar ? undefined : env[name]?.trim();
 }
 
 /** Two settings that only work together: both values, or undefined when neither is set. */
@@ -462,17 +536,17 @@ function publicOrigin(name: string, value: string): string {
   return url.origin;
 }
 
-/** The setting as an http or https URL under the key, or nothing when it is unset. */
-function optionalUrl<K extends string>(
+/** The setting under the key, as `parse` reads it, or nothing when it is unset. */
+function optional<K extends string>(
   env: Env,
   name: string,
   key: K,
-  parse = httpUrl,
+  parse = (_name: string, value: string): string => value,
 ): Partial<Record<K, string>> {
-  const url = env[name] ?? "";
+  const value = env[name] ?? "";
   const set: Partial<Record<K, string>> = {};
-  if (url !== "") {
-    set[key] = parse(name, url);
+  if (value !== "") {
+    set[key] = parse(name, value);
   }
   return set;
 }

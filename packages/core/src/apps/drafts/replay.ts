@@ -1,23 +1,19 @@
 // Pure evaluation of an app's draft (concept/edit-lifecycle.md#app-drafts): replaying ops onto
 // the base YAML, computing drift and problems, highlighting changed components, and wording
 // changes for Review and commit messages.
-import { createHash } from "node:crypto";
 import { Value } from "typebox/value";
 import { isNode, parseDocument, type Document } from "yaml";
 import type { Weekday } from "../../dates/calendar.ts";
 import { CommandError } from "../../errors.ts";
+import { fieldsOf } from "../../json.ts";
 import { keepFormat } from "../../repo/yaml-print.ts";
 import { checkApp } from "../check.ts";
+import { filesIn, sameCode, withCode, type CodeFiles } from "../components/code.ts";
 import { applyOp, reapplyOp } from "../ops/apply.ts";
 import type { AppOp, App, Component } from "@dipper/contracts";
 import { placedComponents } from "../tree.ts";
 import { keep, keptStart, type Replay, type Replayed, type Skipped } from "./replayed.ts";
 import type { DraftBody, DraftEntry } from "./schema.ts";
-
-/** What tells two versions of a file apart. */
-export function hashOf(text: string): string {
-  return createHash("sha256").update(text).digest("hex");
-}
 
 /** The app file's document, printed as Prettier writes YAML, as ops leave it. */
 export function formatted(text: string): Document {
@@ -36,7 +32,7 @@ export function appIn(doc: Document, weekStart: Weekday): App | undefined {
  * The parts of the app file a restore leaves as they are: its settings, which their own commands
  * change and commit (concept/interface.md#app-and-hub-pages), so a restore can't unlock an app.
  */
-const SETTINGS = ["id", "owner", "locked", "access", "archived"];
+export const SETTINGS = ["id", "owner", "locked", "access", "archived"];
 
 /**
  * The settings a draft never changes, which a publish takes from the published file as it is now,
@@ -114,14 +110,15 @@ export function replay(text: string, entries: readonly DraftEntry[], weekStart: 
 
 /**
  * Checks that new changes apply in turn after the draft's own, and leave nothing too small to
- * draw. Throws at the first that doesn't.
+ * draw. Throws at the first that doesn't. Returns the document they leave, which is kept, so
+ * callers must not change it.
  */
 export function checkAdded(
   text: string,
   entries: readonly DraftEntry[],
   added: readonly DraftEntry[],
   weekStart: Weekday,
-): void {
+): Document {
   const before = replayAll({ mode: "strict", text, entries, weekStart });
   const doc = added.reduce(
     (current, entry) =>
@@ -135,16 +132,32 @@ export function checkAdded(
     const all = { mode: "strict", text, entries: [...entries, ...added], weekStart } as const;
     keep(all, { doc, skipped: [] });
   }
+  return doc;
 }
 
 /** Applies each change that still applies, and lists the ones that don't. */
 function replayWhatApplies(
   text: string,
+  code: CodeFiles,
   entries: readonly DraftEntry[],
   weekStart: Weekday,
-): Replayed {
-  const { doc, skipped } = replayAll({ mode: "skipping", text, entries, weekStart });
-  return { doc: doc.clone(), skipped };
+): Replayed & { readonly files: CodeFiles } {
+  const { doc, skipped: refused } = replayAll({ mode: "skipping", text, entries, weekStart });
+  const skipped: Skipped[] = [];
+  let files = code;
+  for (const entry of entries) {
+    const before = refused.find((each) => each.entry.id === entry.id);
+    try {
+      files = before === undefined ? withCode(files, entry) : files;
+    } catch (error) {
+      if (!(error instanceof CommandError)) {
+        throw error;
+      }
+      skipped.push({ entry, reason: error.message });
+    }
+    skipped.push(...(before === undefined ? [] : [before]));
+  }
+  return { doc: doc.clone(), files, skipped };
 }
 
 /** Each component of the app by id. None for an app that doesn't exist. */
@@ -189,6 +202,14 @@ export function changedComponents(
   );
 }
 
+/** The components whose code differs between the two, in folders such as channel-bubbles. */
+export function changedFolders(from: CodeFiles, to: CodeFiles): Set<string> {
+  const folders = [...Object.keys(from), ...Object.keys(to)].map(
+    (path) => path.split("/")[1] ?? "",
+  );
+  return new Set(folders.filter((folder) => !sameCode(filesIn(from, folder), filesIn(to, folder))));
+}
+
 /** A component's title, or its id when it has none. */
 export type TitleOf = (component: string) => string;
 
@@ -196,6 +217,7 @@ const WORDS: Readonly<Record<AppOp["op"], string>> = {
   "component.add": "add",
   "component.update": "change",
   "component.remove": "remove",
+  "component.code": "change the code of",
   "layout.move": "move",
   "layout.resize": "resize",
   "dataset.add": "add dataset",
@@ -291,14 +313,14 @@ export function changesSentence(
 export interface DraftState {
   /** The app file publish would write. */
   readonly doc: Document;
+  /** The code of its custom components, after the draft's changes. */
+  readonly files: CodeFiles;
   /** The app in it, unless it has problems. */
   readonly app: App | undefined;
   /** The published app, unless it was never published or its file has problems. */
   readonly published: App | undefined;
   /** Whether the published file changed since the draft began, besides its settings. */
   readonly drift: boolean;
-  /** Every change that no longer applies. */
-  readonly skipped: readonly Skipped[];
   /** Why the draft can't be published. */
   readonly problems: readonly string[];
 }
@@ -321,12 +343,6 @@ function skippedProblems(skipped: readonly Skipped[], titleOf: TitleOf): string[
   );
 }
 
-/** The file's top-level keys, each with its value. */
-function keysOf(doc: Document): Map<string, unknown> {
-  const value: unknown = doc.toJS();
-  return new Map(typeof value === "object" && value !== null ? Object.entries(value) : []);
-}
-
 /**
  * Which top-level keys of the published file changed since the draft began: its settings, which
  * their own commands change and commit right away, and the rest, which is drift.
@@ -335,7 +351,7 @@ export function changedSince(
   base: Document,
   now: Document,
 ): { settings: string[]; drift: boolean } {
-  const [was, is] = [keysOf(base), keysOf(now)];
+  const [was, is] = [fieldsOf(base.toJS()), fieldsOf(now.toJS())];
   const changed = [...new Set([...was.keys(), ...is.keys()])].filter(
     (key) => !Value.Equal(was.get(key), is.get(key)),
   );
@@ -369,10 +385,15 @@ export function draftState(
   draft: DraftBody,
   text: string | undefined,
   weekStart: Weekday,
+  code: CodeFiles = {},
 ): DraftState {
   const published = text === undefined ? undefined : appIn(parseDocument(text), weekStart);
   const gone = fileGone(draft, text, published);
-  const { doc: replayed, skipped } = replayWhatApplies(draft.base.text, draft.entries, weekStart);
+  const {
+    doc: replayed,
+    files,
+    skipped,
+  } = replayWhatApplies(draft.base.text, code, draft.entries, weekStart);
   const now = draft.base.hash === null || published === undefined ? undefined : text;
   // Most drafts are of a file that hasn't changed since, which there is no need to parse twice.
   const { settings, drift } =
@@ -386,10 +407,10 @@ export function draftState(
   const app = appIn(doc, weekStart);
   return {
     doc,
+    files,
     app,
     published,
     drift,
-    skipped,
     problems: [
       ...gone,
       ...skippedProblems(skipped, titlesIn(published, app)),

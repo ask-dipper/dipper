@@ -373,6 +373,9 @@ export default defineConfig({
     // Code copied from a registry (Bklit, shadcn, Dice UI) follows upstream, so lint skips it.
     // Type checks and formatting still cover it.
     "packages/ui/src/vendor/",
+    // Acme's custom components import modules only Dipper's compiler supplies, so lint can't read
+    // their types. acme-components.test.ts in server compiles and type-checks them instead.
+    "fixtures/client/apps/*/components/",
     // Other checkouts of this repo, each checked on its own.
     ".worktrees/",
     ".claude/worktrees/",

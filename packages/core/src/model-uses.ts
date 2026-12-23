@@ -3,31 +3,32 @@
 // skills, and settings in the client repo, other cubes' SQL, app drafts, people's alerts, and
 // people's Home choices. One module owns both finding references and rewriting external stores so
 // every reference-bearing surface stays in sync.
-import { readdir, readFile } from "node:fs/promises";
+import type { Dirent } from "node:fs";
+import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
 import { Alert } from "./alerts/schema.ts";
 import { rewriteAppDrafts } from "./apps/drafts/draft.ts";
-import { hashOf } from "./apps/drafts/replay.ts";
 import type { DraftBody } from "./apps/drafts/schema.ts";
 import type { Context } from "./command.ts";
 import { CommandError } from "./errors.ts";
-import { membersOf, type Located } from "./model/model.ts";
+import { membersOf, sqlOf, type Located } from "./model/model.ts";
 import {
   allMembersOf,
   datasetNamesInYaml,
-  dottedCubePattern,
+  cubeRefs,
   granularitiesOf,
-  sqlUsesCube,
-  sqlUsesMember,
-  textUsesCube,
-  textUsesMember,
+  memberRefs,
+  sqlUses,
+  textUses,
   usesMemberInModelSql,
-  type CubeTarget,
   type MemberTarget,
+  type Refs,
   type SqlContext,
 } from "./model/refs.ts";
+import { ifMissing, repoText, type RepoFile } from "./repo/files.ts";
+import { hashOf } from "./drafts/text-edit.ts";
 
 /** The folders of the client repo whose files can name a Cube model member, with what each holds. */
 const FOLDERS = [
@@ -42,12 +43,6 @@ const FILES = ["dipper.config.yaml", "terms.yml", "events.yaml", "context.md"];
 /** The keys a query holds its members under, for cross-join checks. */
 const QUERY_KEYS = ["measures", "dimensions", "segments"];
 
-/** A file of the client repo outside the model, with its text. */
-export interface RepoFile {
-  readonly file: string;
-  readonly text: string;
-}
-
 /** One file of the client repo a rename rewrote. */
 export interface Rewritten {
   readonly file: string;
@@ -56,7 +51,7 @@ export interface Rewritten {
 }
 
 /** A rename as the stores need it: how a text changes, the metrics renamed, and the files rewritten. */
-export interface StoreRename {
+interface StoreRename {
   /** A text that names what is renamed, with the new name in its place. */
   readonly swap: (text: string) => string;
   /** A DuckDB SQL string (alert.sql or derived dataset sql) with flat column names renamed. */
@@ -66,11 +61,6 @@ export interface StoreRename {
   readonly files: readonly Rewritten[];
 }
 
-interface ValueMatchers {
-  readonly text: (value: string) => boolean;
-  readonly sql: (value: string, context?: SqlContext) => boolean;
-}
-
 interface StringChangers {
   readonly text: (value: string) => string;
   readonly sql: (value: string) => string;
@@ -78,30 +68,13 @@ interface StringChangers {
 
 /** The rename plan compares two listings. Recursive readdir can return them in different orders. */
 async function filesUnder(dir: string): Promise<string[]> {
-  try {
-    const entries = await readdir(dir, { recursive: true, withFileTypes: true });
-    return entries
-      .filter((entry) => entry.isFile())
-      .map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1))
-      .sort();
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      return [];
-    }
-    throw error;
-  }
-}
-
-/** A file's text, or nothing where there is no such file. */
-async function textOf(path: string): Promise<string> {
-  try {
-    return await readFile(path, "utf8");
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      return "";
-    }
-    throw error;
-  }
+  const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(
+    ifMissing<Dirent[]>([]),
+  );
+  return entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1))
+    .sort();
 }
 
 /** Every file of the apps, hubs, and skills, and the top-level files, that matches. */
@@ -117,31 +90,24 @@ export async function filesNaming(
   const read = await Promise.all(
     [...inFolders.flat(), ...FILES].map(async (file) => ({
       file,
-      text: await textOf(join(repoDir, file)),
+      text: (await repoText(repoDir, file)) ?? "",
     })),
   );
   return read.filter(({ text }) => matches(text));
 }
 
-/** The apps, hubs, and skills whose files match, and the top-level files that do. */
-async function inRepo(repoDir: string, matches: (text: string) => boolean): Promise<string[]> {
-  const found = await Promise.all(
-    FOLDERS.map(async ([folder, noun]) => {
-      const files = await filesUnder(join(repoDir, folder));
-      const naming = await Promise.all(
-        files.map(async (file) =>
-          matches(await textOf(join(repoDir, folder, file))) ? [file] : [],
-        ),
-      );
-      // An app or a skill is a folder, and a hub is one file: either way its id comes first.
-      const ids = naming.flat().map((file) => (file.split("/")[0] ?? file).replace(/\.ya?ml$/, ""));
-      return [...new Set(ids)].map((id) => `the ${noun} ${id}`);
-    }),
-  );
-  const top = await Promise.all(
-    FILES.map(async (file) => (matches(await textOf(join(repoDir, file))) ? [file] : [])),
-  );
-  return [...found.flat(), ...top.flat()];
+/** "the app sales" for apps/sales/app.yaml, "the hub team" for hubs/team.yaml, or a top-level file. */
+function placeOf(file: string): string {
+  // An app or a skill is a folder, and a hub is one file: either way its id comes first.
+  const [folder, id = ""] = file.split("/");
+  const noun = FOLDERS.find(([name]) => name === folder)?.[1];
+  return noun === undefined ? file : `the ${noun} ${id.replace(/\.ya?ml$/, "")}`;
+}
+
+/** The apps, hubs, and skills whose files name it, and the top-level files that do. */
+async function inRepo(repoDir: string, refs: Refs): Promise<string[]> {
+  const files = await filesNaming(repoDir, (text) => textUses(text, refs));
+  return [...new Set(files.map(({ file }) => placeOf(file)))];
 }
 
 /** Dataset table names and upstream query text for disambiguating derived SQL in an app draft. */
@@ -165,24 +131,19 @@ function draftSqlContext(draft: DraftBody): SqlContext {
   return { skip, source: sources.join("\n") };
 }
 
-/** Whether any string or key in a stored value matches, treating derived/alert `sql` as DuckDB SQL. */
-function valueMatches(
-  value: unknown,
-  matchers: ValueMatchers,
-  sqlContext?: SqlContext,
-  isSql = false,
-): boolean {
+/** Whether any string or key in a stored value names it, treating derived/alert `sql` as DuckDB SQL. */
+function valueMatches(value: unknown, refs: Refs, sqlContext?: SqlContext, isSql = false): boolean {
   if (typeof value === "string") {
-    return isSql ? matchers.sql(value, sqlContext) : matchers.text(value);
+    return isSql ? sqlUses(value, refs, sqlContext) : textUses(value, refs);
   }
   if (Array.isArray(value)) {
-    return value.some((each) => valueMatches(each, matchers, sqlContext));
+    return value.some((each) => valueMatches(each, refs, sqlContext));
   }
   if (typeof value !== "object" || value === null) {
     return false;
   }
   return Object.entries(value).some(
-    ([key, each]) => matchers.text(key) || valueMatches(each, matchers, sqlContext, key === "sql"),
+    ([key, each]) => textUses(key, refs) || valueMatches(each, refs, sqlContext, key === "sql"),
   );
 }
 
@@ -205,29 +166,37 @@ function mapStrings(value: unknown, changers: StringChangers, isSql = false): un
   return value;
 }
 
-/** How many people put it on their Home, in words, or nothing when nobody did. */
-async function onHomes(context: Context, names: (value: unknown) => boolean): Promise<string[]> {
-  const homes = (await context.homeChoices?.all()) ?? [];
-  const count = homes.filter(names).length;
+/** How many people's Home it is on, in words, or nothing when it is on nobody's. */
+function homesWords(count: number): string[] {
   if (count === 0) {
     return [];
   }
   return [count === 1 ? "one person's Home" : `the Home of ${String(count)} people`];
 }
 
-/** What Dipper keeps outside the repo that names it: drafts, alerts, and Home choices. */
-async function inStores(context: Context, matchers: ValueMatchers): Promise<string[]> {
+/** The app drafts and the alerts that hold it. */
+async function storesHolding(
+  context: Context,
+  inDraft: (draft: DraftBody) => boolean,
+  inAlert: (alert: Alert) => boolean,
+): Promise<string[]> {
   const apps = (await context.drafts?.list()) ?? [];
   const alerts = (await context.alerts?.list()) ?? [];
   return [
-    ...apps
-      .filter((draft) => valueMatches(draft, matchers, draftSqlContext(draft)))
-      .map(({ app }) => `the draft of the app ${app}`),
-    ...alerts
-      .filter((alert) => valueMatches(alert, matchers, { source: JSON.stringify(alert.query) }))
-      .map(({ name, owner }) => `${owner}'s alert "${name}"`),
-    ...(await onHomes(context, (home) => valueMatches(home, matchers))),
+    ...apps.filter(inDraft).map(({ app }) => `the draft of the app ${app}`),
+    ...alerts.filter(inAlert).map(({ name, owner }) => `${owner}'s alert "${name}"`),
   ];
+}
+
+/** What Dipper keeps outside the repo that names it: drafts, alerts, and Home choices. */
+async function inStores(context: Context, refs: Refs): Promise<string[]> {
+  const held = await storesHolding(
+    context,
+    (draft) => valueMatches(draft, refs, draftSqlContext(draft)),
+    (alert) => valueMatches(alert, refs, { source: JSON.stringify(alert.query) }),
+  );
+  const homes = (await context.homeChoices?.all()) ?? [];
+  return [...held, ...homesWords(homes.filter((home) => valueMatches(home, refs)).length)];
 }
 
 /** The model's other members whose SQL names it by full name, `{short}`, or `CUBE.short`. */
@@ -236,10 +205,8 @@ function inModel(model: readonly Located[], target: MemberTarget): string[] {
   return model.flatMap(({ cube }) =>
     membersOf(cube)
       .filter((member) => `${cube.name}.${member.name}` !== full)
-      .filter(({ sql = "", filters = [] }) =>
-        [sql, ...filters.map((filter) => filter.sql)].some((text) =>
-          usesMemberInModelSql(text, target, cube.name === target.cube),
-        ),
+      .filter((member) =>
+        sqlOf(member).some((sql) => usesMemberInModelSql(sql, target, cube.name === target.cube)),
       )
       .map((member) => `${cube.name}.${member.name}`),
   );
@@ -283,13 +250,11 @@ export async function usesOf(
   searched: readonly Located[] = model,
 ): Promise<string[]> {
   const target = memberTargetOf(model, name);
-  const matchText = (text: string): boolean => textUsesMember(text, target);
-  const matchSql = (sql: string, sqlContext?: SqlContext): boolean =>
-    sqlUsesMember(sql, target, sqlContext);
+  const refs = memberRefs(target);
   return [
-    ...(await inRepo(context.repoDir, matchText)),
+    ...(await inRepo(context.repoDir, refs)),
     ...inModel(searched, target),
-    ...(await inStores(context, { text: matchText, sql: matchSql })),
+    ...(await inStores(context, refs)),
   ];
 }
 
@@ -304,26 +269,15 @@ export async function usesOfCube(
 ): Promise<string[]> {
   const found = model.find(({ cube }) => cube.name === cubeName);
   const members = found === undefined ? undefined : allMembersOf(model, found.cube);
-  const target: CubeTarget =
-    members === undefined ? { cube: cubeName } : { cube: cubeName, members };
-  const dotted = dottedCubePattern(target);
-  const matchText = (text: string): boolean => textUsesCube(text, target);
-  const matchSql = (sql: string, sqlContext?: SqlContext): boolean =>
-    sqlUsesCube(sql, target, sqlContext);
+  const refs = cubeRefs({ cube: cubeName, ...(members === undefined ? {} : { members }) });
   const built = model.flatMap(({ cube }) =>
     cube.name === cubeName
       ? []
       : membersOf(cube)
-          .filter(({ sql = "", filters = [] }) =>
-            [sql, ...filters.map((filter) => filter.sql)].some((text) => dotted.test(text)),
-          )
+          .filter((member) => sqlOf(member).some((sql) => textUses(sql, refs)))
           .map((member) => `${cube.name}.${member.name}`),
   );
-  return [
-    ...(await inRepo(context.repoDir, matchText)),
-    ...built,
-    ...(await inStores(context, { text: matchText, sql: matchSql })),
-  ];
+  return [...(await inRepo(context.repoDir, refs)), ...built, ...(await inStores(context, refs))];
 }
 
 /** Whether the value holds one query that names both sides of a join. */
@@ -352,25 +306,6 @@ function readYamlOrText(text: string): unknown {
     }
     throw error;
   }
-}
-
-/** "the app sales" for apps/sales/app.yaml, and "the hub team" for hubs/team.yaml. */
-function appOrHubName(file: string): string | undefined {
-  const [folder, id = ""] = file.split("/");
-  const noun = folder === "apps" ? "app" : folder === "hubs" ? "hub" : undefined;
-  return noun === undefined ? undefined : `the ${noun} ${id.replace(/\.ya?ml$/, "")}`;
-}
-
-/** What Dipper keeps outside the repo that holds a cross-join query: drafts and alerts. */
-async function inStoresBoth(context: Context, both: RegExp): Promise<string[]> {
-  const apps = (await context.drafts?.list()) ?? [];
-  const alerts = (await context.alerts?.list()) ?? [];
-  return [
-    ...apps.filter((each) => holdsBoth(each, both)).map(({ app }) => `the draft of the app ${app}`),
-    ...alerts
-      .filter((each) => holdsBoth(each, both))
-      .map(({ name, owner }) => `${owner}'s alert "${name}"`),
-  ];
 }
 
 /** The cubes that reach the cube through joins, or that the cube reaches, itself among them. */
@@ -403,20 +338,20 @@ async function usesOfBoth(
   const reaches = new RegExp(String.raw`\{(?:${right.join("|")})[.}]`);
   const rightPattern = new RegExp(any(right));
   const files = await filesNaming(context.repoDir, (text) => rightPattern.test(text));
-  const repoUses = files.flatMap(({ file, text }) => {
-    const name = appOrHubName(file);
-    return name !== undefined && holdsBoth(readYamlOrText(text), both) ? [name] : [];
-  });
+  const repoUses = files
+    .filter(
+      ({ file, text }) => /^(?:apps|hubs)\//.test(file) && holdsBoth(readYamlOrText(text), both),
+    )
+    .map(({ file }) => placeOf(file));
   const built = model.flatMap(({ cube }) =>
     left.includes(cube.name)
       ? membersOf(cube)
-          .filter(({ sql = "", filters = [] }) =>
-            [sql, ...filters.map((filter) => filter.sql)].some((text) => reaches.test(text)),
-          )
+          .filter((member) => sqlOf(member).some((sql) => reaches.test(sql)))
           .map((member) => `${cube.name}.${member.name}`)
       : [],
   );
-  return [...new Set(repoUses), ...built, ...(await inStoresBoth(context, both))];
+  const inStore = (each: unknown): boolean => holdsBoth(each, both);
+  return [...new Set(repoUses), ...built, ...(await storesHolding(context, inStore, inStore))];
 }
 
 /** Refuses removing a join while any app, hub, draft, alert, or metric reads both sides together. */
@@ -471,15 +406,11 @@ async function renameOnHomes(context: Context, { metrics }: StoreRename): Promis
   for (const [from, to] of metrics) {
     counts.push((await context.homeChoices?.rename(from, to)) ?? 0);
   }
-  const [only = 0] = counts;
-  if (counts.every((count) => count === 0)) {
-    return [];
-  }
   // Several metrics may be on one person's Home, so their counts don't add up to people.
   if (counts.length > 1) {
-    return ["people's Home"];
+    return counts.some((count) => count > 0) ? ["people's Home"] : [];
   }
-  return [only === 1 ? "one person's Home" : `the Home of ${String(only)} people`];
+  return homesWords(counts[0] ?? 0);
 }
 
 /**

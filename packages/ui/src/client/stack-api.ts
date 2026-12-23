@@ -26,7 +26,6 @@ import {
   DEFAULT_CUBE_ICON,
   DraftNamed,
   DraftSummary,
-  Freshness,
   GroupMembers,
   HistoryCanceled,
   type HistoryLoad,
@@ -59,6 +58,7 @@ import {
   ModelSql,
   ModelSummary,
   NewToken,
+  type OneLoad,
   OneRun,
   PersonInfo,
   PipeCheckNow,
@@ -85,7 +85,7 @@ import Type, { type Static, type TSchema } from "typebox";
 import { parsed } from "./response.ts";
 
 /** Runs a command and returns its result, checked against the schema. */
-type Run = <T extends TSchema>(
+export type Run = <T extends TSchema>(
   name: string,
   input: object,
   schema: T,
@@ -303,37 +303,23 @@ function scheduleCommands(run: Run) {
     applySchedules: async (input: CalendarRequest, version: string) =>
       run("load.schedule.apply", { ...input, version }, CalendarApplied),
     /** Switches one of a load's schedules on or off, and answers with the load as it now is. */
-    switchSchedule: async (
-      load: string,
-      schedule: string,
-      on: boolean,
-    ): Promise<LoadList["loads"][number]> =>
+    switchSchedule: async (load: string, schedule: string, on: boolean): Promise<OneLoad> =>
       (await run("load.schedule", { load, schedule, on }, SwitchedLoad)).load,
     /** Changes how often one of a load's schedules runs, and answers with the load as it now is. */
-    setCadence: async (
-      load: string,
-      schedule: string,
-      cadence: string,
-    ): Promise<LoadList["loads"][number]> =>
+    setCadence: async (load: string, schedule: string, cadence: string): Promise<OneLoad> =>
       (await run("load.cadence.set", { load, schedule, cadence }, CadenceSet)).load,
   };
 }
 
 function healthCommands(run: Run) {
   return {
-    /** How far each source's data is known to be complete, for the Data health page. */
-    listFreshness: async (): Promise<Freshness> => run("freshness.list", {}, Freshness),
     /** The loads Dagster offers, each with its last and next run, for the Data health page. */
     listLoads: async (signal?: AbortSignal): Promise<LoadList> =>
       run("load.list", {}, LoadList, signal),
     ...scheduleCommands(run),
     /** Starts one run of a load, for developers. */
     startLoad: async (load: string, schedule?: string): Promise<void> => {
-      await run(
-        "load.start",
-        { load, ...(schedule === undefined ? {} : { schedule }) },
-        LoadStarted,
-      );
+      await run("load.start", { load, schedule }, LoadStarted);
     },
     /** A load's days, which of them are loaded, and its newest history loads. */
     loadHistory: async (load: string, signal?: AbortSignal): Promise<LoadHistory> =>
@@ -362,12 +348,7 @@ function healthCommands(run: Run) {
       values: Readonly<Record<string, string>>,
       confirmed: Pick<KeyForm, "file" | "hosts">,
       connection?: string,
-    ): Promise<KeySet> =>
-      run(
-        "source.key.set",
-        { source, values, confirmed, ...(connection === undefined ? {} : { connection }) },
-        KeySet,
-      ),
+    ): Promise<KeySet> => run("source.key.set", { source, values, confirmed, connection }, KeySet),
     /** A pipe's draft: what it loads, the hosts it reaches, and whether it runs its own Python. */
     getPipeDraft: async (pipe: string): Promise<KeptPipeDraft> =>
       run("draft.get", { kind: "source.pipe", name: pipe }, KeptPipeDraft),

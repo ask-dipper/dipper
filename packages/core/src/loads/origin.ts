@@ -2,7 +2,7 @@
 // library, with the connector its contract names, or a pipe of the client's own. The Data health
 // page groups a connector's loads and marks the library's.
 import type { Context } from "../command.ts";
-import { CommandError } from "../errors.ts";
+import { ifRefused } from "../errors.ts";
 import { clientBlocks, type ClientBlocks } from "../sources/client-yaml.ts";
 import { connectionsIn, type ConnectionOfLoad } from "../sources/load-owner.ts";
 import { presetOfLoad, readLibrary, type Preset } from "../sources/library.ts";
@@ -13,17 +13,9 @@ import { connectorTitle } from "./titles.ts";
 
 /** The library's sources, or none where this Dipper has no contract to read. */
 async function libraryOf(context: Pick<Context, "sources">): Promise<readonly Preset[]> {
-  if (context.sources === undefined) {
-    return [];
-  }
-  try {
-    return await readLibrary(context.sources);
-  } catch (error) {
-    if (error instanceof CommandError && error.code === "not_set_up") {
-      return [];
-    }
-    throw error;
-  }
+  return context.sources === undefined
+    ? []
+    : readLibrary(context.sources).catch(ifRefused<readonly Preset[]>([], "not_set_up"));
 }
 
 function firstSchedule(

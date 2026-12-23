@@ -5,13 +5,9 @@ import { format, init, Parser, ParserError, SnowflakeDialect } from "@guanmingch
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
-import { snowflakeOrder } from "./snowflake-order.ts";
+import { Identifier, snowflakeOrder } from "./snowflake-order.ts";
 import { eachNode } from "./tree.ts";
 
-const Identifier = Type.Object({
-  value: Type.String(),
-  quote_style: Type.Optional(Type.Literal('"')),
-});
 const Parts = Type.Array(Identifier, { minItems: 1, maxItems: 4 });
 const Name = Type.Array(Type.Object({ Identifier }), { minItems: 1, maxItems: 3 });
 const Named = Type.Object({ name: Name });

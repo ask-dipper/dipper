@@ -9,7 +9,6 @@ import type { Context } from "../../../command.ts";
 import { cubeCouldNotRun } from "../../../cube/client.ts";
 import { CommandError, invalidInput } from "../../../errors.ts";
 import { NoReply } from "../../../upstream.ts";
-import { hashOf } from "../../drafts/replay.ts";
 import { editYaml } from "../../edit.ts";
 import { appFile } from "../../files.ts";
 import { workbookProblems } from "../../workbook.ts";
@@ -21,6 +20,7 @@ import { transition } from "./changes.ts";
 import type { WarehouseSheet } from "./positions.ts";
 import { authorize } from "./query.ts";
 import { forget, previous, query, remember, type Result } from "./results.ts";
+import { hashOf } from "../../../drafts/text-edit.ts";
 
 interface Request {
   app: string;

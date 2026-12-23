@@ -1,10 +1,8 @@
-// Inline live metric tokens (`{{metric:<dataset>:<measure>}}`) for Document apps: shared parsing
-// from @dipper/core/browser, dataset/input planning, and governed value formatting.
+// Inline live metric tokens (`{{metric:<dataset>:<measure>}}`) for Document apps: dataset and input
+// planning, and governed value formatting.
 import {
   formatMetricToken,
-  inlineMetricDatasets,
-  parseMetricToken,
-  splitInlineMetricParts,
+  freeName,
   type App,
   type AppOp,
   type DatasetResult,
@@ -13,14 +11,6 @@ import {
 } from "@dipper/core/browser";
 import { columnLabel, formatCell } from "../data/format.ts";
 import type { Load } from "../data/load.ts";
-
-export {
-  formatMetricToken,
-  inlineMetricDatasets,
-  parseMetricToken,
-  splitInlineMetricParts,
-  type InlineMetricRef,
-};
 
 export interface ResolvedInlineMetric {
   readonly text: string;
@@ -37,19 +27,6 @@ function sanitizeDatasetName(measure: string): string {
     .replaceAll(/_+/g, "_")
     .replaceAll(/^_+|_+$/g, "");
   return `metric_${cleaned || "value"}`.slice(0, 56);
-}
-
-function uniqueDatasetName(base: string, existing: Readonly<Record<string, unknown>>): string {
-  if (!Object.hasOwn(existing, base)) {
-    return base;
-  }
-  let n = 2;
-  let candidate = `${base}_${String(n)}`;
-  while (Object.hasOwn(existing, candidate)) {
-    n += 1;
-    candidate = `${base}_${String(n)}`;
-  }
-  return candidate;
 }
 
 function firstDateInputName(app: App): string | undefined {
@@ -76,7 +53,7 @@ export function planInlineMetric(
   let dateInput = firstDateInputName(app);
 
   if (metric.date !== undefined && dateInput === undefined) {
-    dateInput = Object.hasOwn(inputs, "dates") ? uniqueDatasetName("dates", inputs) : "dates";
+    dateInput = freeName("dates", new Set(Object.keys(inputs)));
     ops.push({
       op: "input.add",
       name: dateInput,
@@ -101,7 +78,7 @@ export function planInlineMetric(
   if (existing !== undefined) {
     return { token: formatMetricToken(existing[0], metric.name), dataset: existing[0], ops };
   }
-  const dataset = uniqueDatasetName(sanitizeDatasetName(metric.name), datasets);
+  const dataset = freeName(sanitizeDatasetName(metric.name), new Set(Object.keys(datasets)));
   ops.push({ op: "dataset.add", name: dataset, dataset: datasetDef });
   return { token: formatMetricToken(dataset, metric.name), dataset, ops };
 }

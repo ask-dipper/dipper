@@ -1,4 +1,4 @@
-import { cadenceInWords, type LoadList } from "@dipper/core/browser";
+import { cadenceInWords, type OneLoad } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
@@ -10,21 +10,7 @@ import { LABEL } from "./schedule-windows.tsx";
 
 export type AddSchedule = (input: Parameters<HealthCommands["addSchedule"]>[0]) => Promise<void>;
 
-type Target = NonNullable<LoadList["loads"][number]["firstSchedule"]>;
-function useFirstSchedule(target: Target, add: AddSchedule) {
-  const { source, connection, cadences } = target;
-  const [open, show] = useState(false);
-  const [cadence, pick] = useState(cadences.includes("daily") ? "daily" : (cadences[0] ?? ""));
-  const { problem, busy, run } = useAction({ again: true });
-  const save = () => {
-    run(async () => {
-      await add({ source, ...(connection === undefined ? {} : { connection }), cadence });
-      show(false);
-    });
-  };
-
-  return { open, show, cadence, pick, problem, busy, save };
-}
+type Target = NonNullable<OneLoad["firstSchedule"]>;
 
 /** Giving a source its first schedule never switches it on. */
 export function FirstSchedule({
@@ -36,8 +22,16 @@ export function FirstSchedule({
   readonly target: Target;
   readonly add: AddSchedule;
 }): ReactNode {
-  const { cadences, connection, perTable } = target;
-  const { open, show, cadence, pick, problem, busy, save } = useFirstSchedule(target, add);
+  const { source, connection, cadences, perTable } = target;
+  const [open, show] = useState(false);
+  const [cadence, pick] = useState(cadences.includes("daily") ? "daily" : (cadences[0] ?? ""));
+  const { busy, problem, run } = useAction({ again: true });
+  const save = () => {
+    run(async () => {
+      await add({ source, ...(connection === undefined ? {} : { connection }), cadence });
+      show(false);
+    });
+  };
   return (
     <Popover open={open} onOpenChange={show}>
       <PopoverTrigger

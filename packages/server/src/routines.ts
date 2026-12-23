@@ -1,59 +1,52 @@
-// Runs routines on their schedules (concept/routines.md#schedule-and-guardrails). Like alerts, this
-// process makes a pass each minute and logs an alive event every ten minutes after a finished pass.
+// Runs routines on their schedules (concept/routines.md#schedule-and-guardrails).
+import type { Agent } from "@dipper/agent";
 import {
   ownerContext,
   readClientConfig,
   runDueRoutines,
   type Config,
-  type RoutineRunner,
   type Stores,
 } from "@dipper/core";
-import { startMinuteSchedule, type MinuteScheduleOptions } from "./schedule.ts";
+import { whileOn } from "./agent-ports.ts";
+import { startMinuteSchedule } from "./schedule.ts";
 import { reportError } from "./telemetry/log.ts";
 
 const STOP_WAIT_MS = 5_000;
-type RoutinePass = (now: () => Date, signal?: AbortSignal) => Promise<number>;
-
-/** Reports a failed pass or routine error by its class. */
-function failed(error: unknown): void {
-  reportError("routine_scheduler_failed", error);
-}
-
-/** A pass over the stack's routines, each scheduled run executed as its owner. */
-export function routinePass(config: Config, stores: Stores, runner: RoutineRunner): RoutinePass {
-  const inFlight = new Map<string, Promise<void>>();
-  return async (now, signal) =>
-    runDueRoutines(
-      {
-        store: stores.routines,
-        runner,
-        settings: async () => {
-          const { timezone } = await readClientConfig(config.repoDir);
-          return { timezone };
-        },
-        contextOf: async (owner) => ownerContext(config, owner, stores),
-        now,
-        report: failed,
-        signal,
-      },
-      inFlight,
-    );
-}
 
 /**
- * Makes a pass when the server starts and each minute after. Every ten minutes a finished pass logs
- * `routine_scheduler_ran` so a stopped scheduler shows as a missing heartbeat
- * (concept/measurement.md#uptime-and-missed-schedules).
+ * Starts the stack's due routines each minute, each one run as its owner. The function it returns
+ * aborts the runs in progress and waits for them, but no longer than STOP_WAIT_MS.
  */
 export function startRoutines(
-  pass: RoutinePass,
-  options: MinuteScheduleOptions = {},
+  config: Config,
+  stores: Stores,
+  agent: Pick<Agent, "refresh" | "available" | "routineRunner">,
 ): () => Promise<void> {
+  const failed = "routine_scheduler_failed";
+  const inFlight = new Map<string, Promise<void>>();
   const shutdown = new AbortController();
   const stop = startMinuteSchedule(
-    async (now) => pass(now, shutdown.signal),
-    { alive: "routine_scheduler_ran", failed: "routine_scheduler_failed" },
-    options,
+    whileOn(agent, async () =>
+      runDueRoutines(
+        {
+          store: stores.routines,
+          runner: agent.routineRunner,
+          settings: async () => {
+            const { timezone } = await readClientConfig(config.repoDir);
+            return { timezone };
+          },
+          contextOf: async (owner) => ownerContext(config, owner, stores),
+          now: () => new Date(),
+          report: (error) => {
+            reportError(failed, error);
+          },
+          signal: shutdown.signal,
+        },
+        inFlight,
+      ),
+    ),
+    { alive: "routine_scheduler_ran", failed },
+    config.client,
   );
   return async () => {
     shutdown.abort();

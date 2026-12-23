@@ -20,17 +20,12 @@ import {
 import { columnLabel, counted, formatNumber, formatTick } from "../data/format.ts";
 import { NO_OVERLAYS, type ScatterOverlays } from "../data/scatter-overlays.ts";
 import type { ScatterAxis, ScatterData } from "../data/scatter.ts";
+import { ChartNote } from "./chart-note.tsx";
 import { ChartLegend } from "./chart-legend.tsx";
 import { revealMotion, useDrawIn } from "./draw-in.tsx";
 import { fadedKeys, useLegendToggle } from "./legend-toggle.ts";
 import { ReferenceLabels, referenceLines } from "./reference-lines.tsx";
-import {
-  overlayLabels,
-  overlayMarks,
-  OverlayNote,
-  overlaySummary,
-  domainsOf,
-} from "./scatter-overlays.tsx";
+import { overlayLabels, overlayMarks, overlaySummary, domainsOf } from "./scatter-overlays.tsx";
 
 /** As a series chart's, with room on the right for half of the last x label. */
 const MARGIN = { top: 8, right: 16, bottom: 40, left: 56 };
@@ -74,7 +69,6 @@ export function ScatterChart({ id, data, overlays = NO_OVERLAYS }: ScatterChartP
                 margin={MARGIN}
                 xDataKey="x"
                 xLabelKey="label"
-                aspectRatio=""
                 {...revealMotion(reveal)}
                 style={{ height: "100%" }}
               >
@@ -98,7 +92,7 @@ export function ScatterChart({ id, data, overlays = NO_OVERLAYS }: ScatterChartP
         </FixedDomains>
       </div>
       <XTitle data={data} />
-      <OverlayNote note={overlays.note} />
+      <ChartNote note={overlays.note} />
     </div>
   );
 }
@@ -120,16 +114,7 @@ function points(
   return groups
     .filter(({ key }) => !hidden.has(key))
     .map((group) => (
-      <Scatter
-        key={group.key}
-        dataKey={group.key}
-        fill={group.color}
-        radius={4}
-        strokeWidth={0}
-        inactiveOpacity={0.35}
-        inactiveBlur={0}
-        animate={drawIn}
-      />
+      <Scatter key={group.key} dataKey={group.key} fill={group.color} animate={drawIn} />
     ));
 }
 
@@ -157,7 +142,7 @@ function XTitle({ data }: { readonly data: ScatterData }): ReactNode {
         {columnLabel(data.x.column)}
         {data.logX === true ? " (log scale)" : null}
       </p>
-      <OverlayNote note={data.note} />
+      <ChartNote note={data.note} />
     </>
   );
 }

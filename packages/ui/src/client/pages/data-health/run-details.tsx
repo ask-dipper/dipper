@@ -11,8 +11,8 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { useAction } from "../../data/action.ts";
 import { useLoad } from "../../data/load.ts";
 import type { Clock } from "../../data/clock.ts";
-import { When } from "./parts.tsx";
-import { durationInWords, type PastRun } from "./timeline-model.ts";
+import { When } from "../../components/as-of-time.tsx";
+import { durationInWords, ms, type PastRun } from "./timeline-model.ts";
 
 /** What the details read and do about one run. */
 export interface RunActions {
@@ -31,17 +31,15 @@ interface SampleRetry {
 }
 
 export const STATUS: Readonly<
-  Record<PastRun["status"], { readonly word: string; readonly tone: string }>
+  Record<PastRun["status"] | "canceling", { readonly word: string; readonly tone: string }>
 > = {
   succeeded: { word: "Succeeded", tone: "bg-good-bg text-good" },
   failed: { word: "Failed", tone: "bg-bad-bg text-bad" },
   running: { word: "Running", tone: "bg-info-bg text-info" },
   queued: { word: "Queued", tone: "bg-neutral-bg text-neutral" },
+  canceling: { word: "Canceling", tone: "bg-neutral-bg text-neutral" },
   canceled: { word: "Canceled", tone: "bg-neutral-bg text-neutral" },
 };
-
-const ms = (iso: string | undefined): number | undefined =>
-  iso === undefined ? undefined : Date.parse(iso);
 
 /** What started the run, in words. */
 function starterOf(run: PastRun): string | undefined {

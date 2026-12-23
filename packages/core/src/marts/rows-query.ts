@@ -2,6 +2,7 @@
 // against the warehouse table's schema and produces safe SQL for the temporary read-only Cube.
 import Type, { type Static } from "typebox";
 import type { Context } from "../command.ts";
+import { FilterOperator } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import {
   quotedTable,
@@ -15,29 +16,7 @@ import {
 } from "../warehouse/tables.ts";
 import { quotedName as quoted, textLiteral } from "../warehouse/sql-text.ts";
 
-const MartFilterOperator = Type.Enum([
-  "equals",
-  "notEquals",
-  "contains",
-  "notContains",
-  "startsWith",
-  "notStartsWith",
-  "endsWith",
-  "notEndsWith",
-  "gt",
-  "gte",
-  "lt",
-  "lte",
-  "set",
-  "notSet",
-  "inDateRange",
-  "notInDateRange",
-  "beforeDate",
-  "beforeOrOnDate",
-  "afterDate",
-  "afterOrOnDate",
-]);
-type MartFilterOperator = Static<typeof MartFilterOperator>;
+type FilterOperator = Static<typeof FilterOperator>;
 
 const FilterValue = Type.Union([Type.String(), Type.Number(), Type.Boolean()]);
 type FilterValue = Static<typeof FilterValue>;
@@ -45,7 +24,7 @@ type FilterValue = Static<typeof FilterValue>;
 export const MartFilter = Type.Object(
   {
     column: Type.String({ minLength: 1, description: "Column name in the model." }),
-    operator: MartFilterOperator,
+    operator: FilterOperator,
     values: Type.Optional(
       Type.Array(FilterValue, {
         maxItems: 50,
@@ -133,7 +112,7 @@ function sqlLiteral(value: FilterValue, column: string, type: string): string {
 }
 
 function requireCount(
-  op: MartFilterOperator,
+  op: FilterOperator,
   values: readonly FilterValue[] | undefined,
   min: number,
   max?: number,
@@ -157,7 +136,7 @@ const COMPARE_OPS: Readonly<Record<string, string>> = {
   afterOrOnDate: ">=",
 };
 
-function likeClause(col: string, op: MartFilterOperator, values: readonly FilterValue[]): string {
+function likeClause(col: string, op: FilterOperator, values: readonly FilterValue[]): string {
   const negated = op.startsWith("not");
   const parts = values.map((val) => {
     const raw = String(val);

@@ -13,19 +13,24 @@ const LATEST_ORDERS = Date.parse("2026-11-18T14:07:00.000Z");
 /** The hourly load that failed, six hours before the latest. */
 const FAILED_AGO = 6;
 
-/** One hourly load of orders, `ago` hours before the latest. */
-function ordersRun(ago: number): PastRun {
-  const queued = LATEST_ORDERS - ago * HOUR;
-  const failed = ago === FAILED_AGO;
+/** A finished load of orders. One that failed stopped after 21 seconds. */
+function orderLoad(id: string, queued: number, failed: boolean, tookMs: number): PastRun {
   return {
-    id: ago === 0 ? "r-1" : `orders-${String(ago)}`,
+    id,
     job: "shopify_orders_dlt_load",
     status: failed ? "failed" : "succeeded",
     schedule: "shopify_orders_refresh_schedule",
     queuedAt: iso(queued),
     startedAt: iso(queued + 2000),
-    endedAt: iso(queued + (failed ? 21_000 : 41_000 + (ago % 3) * 60_000)),
+    endedAt: iso(queued + (failed ? 21_000 : tookMs)),
   };
+}
+
+/** One hourly load of orders, `ago` hours before the latest. */
+function ordersRun(ago: number): PastRun {
+  const id = ago === 0 ? "r-1" : `orders-${String(ago)}`;
+  const tookMs = 41_000 + (ago % 3) * 60_000;
+  return orderLoad(id, LATEST_ORDERS - ago * HOUR, ago === FAILED_AGO, tookMs);
 }
 
 const SESSIONS: PastRun = {
@@ -116,16 +121,7 @@ const FIVE_MINUTES = 300_000;
 /** One load of orders on a five-minute schedule, `ago` loads before the latest. */
 function quickRun(ago: number): PastRun {
   const queued = Date.parse("2026-11-18T14:15:00.000Z") - ago * FIVE_MINUTES;
-  const failed = ago === 9;
-  return {
-    id: `quick-${String(ago)}`,
-    job: "shopify_orders_dlt_load",
-    status: failed ? "failed" : "succeeded",
-    schedule: "shopify_orders_refresh_schedule",
-    queuedAt: iso(queued),
-    startedAt: iso(queued + 2000),
-    endedAt: iso(queued + (failed ? 21_000 : 38_000 + (ago % 4) * 25_000)),
-  };
+  return orderLoad(`quick-${String(ago)}`, queued, ago === 9, 38_000 + (ago % 4) * 25_000);
 }
 
 /** Orders loading every five minutes for a day, beside the session load and the waiting build. */

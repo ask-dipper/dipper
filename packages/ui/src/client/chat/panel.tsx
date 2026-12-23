@@ -66,7 +66,7 @@ import {
   type Row,
   type TranscriptEntry,
 } from "./rows.ts";
-import type { ChatController } from "./use-chat.ts";
+import type { ChatController } from "./chat-controller.ts";
 import { WaitingLine } from "./waiting.tsx";
 import { useDocks, useWidth } from "./width.tsx";
 import { ResizeCorner, ResizeHandle } from "./resize-handle.tsx";
@@ -752,12 +752,14 @@ function useDockedPlan(rows: readonly Row[], conversation: string | undefined) {
     dismissed !== undefined && dismissed.startsWith(prefix)
       ? dismissed.slice(prefix.length)
       : undefined;
-  const split = useMemo(() => splitActivePlan(rows, dismissedKey), [rows, dismissedKey]);
-  const dockedPlan = split.activePlan?.key === dismissedKey ? undefined : split.activePlan;
+  const { rows: transcriptRows, activePlan: dockedPlan } = useMemo(
+    () => splitActivePlan(rows, dismissedKey),
+    [rows, dismissedKey],
+  );
   const dismissPlan = (key: string) => {
     setDismissed(`${prefix}${key}`);
   };
-  return { transcriptRows: split.rows, dockedPlan, dismissPlan };
+  return { transcriptRows, dockedPlan, dismissPlan };
 }
 
 function ConversationColumn({

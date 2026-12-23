@@ -11,14 +11,8 @@ import { parseDocument } from "yaml";
 import type { Context } from "../command.ts";
 import { ifMissing, repoText } from "../repo/files.ts";
 import { redacted } from "../privacy/redact.ts";
-import {
-  PipeDraft,
-  PIPES_FOLDER,
-  pipeCodeFile,
-  pipeFile,
-  pipeProblems,
-  secretsOf,
-} from "./draft.ts";
+import { PIPES_FOLDER, pipeCodeFile, pipeFile, pipeProblems } from "./draft.ts";
+import { PipeDraft, secretsOf } from "./schema.ts";
 
 /** What the pipe's file holds: a draft without its name, description, key form, and code. */
 const Written = Type.Omit(PipeDraft, ["pipe", "description", "keys", "code"]);

@@ -3,9 +3,10 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import { Value } from "typebox/value";
 import { CustomActionPreview, CustomPythonResult } from "../apps/custom/schema.ts";
+import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { doneLine, fakeSandbox } from "../sandbox/fake.ts";
-import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
+import { draftsRepo, salesCube, shareCustomApp, type DraftsRepo } from "../test/drafts-repo.ts";
 
 const fake = salesCube();
 let repo: DraftsRepo;
@@ -17,7 +18,7 @@ const FORECAST_PY = `def run(params):
 
 beforeEach(async () => {
   repo = await draftsRepo(fake.cube);
-  await repo.run("omar@acme.com", "app.custom.create", {
+  await shareCustomApp(repo, {
     app: "winback-lab",
     title: "Winback Lab",
     capabilities: {
@@ -29,18 +30,21 @@ beforeEach(async () => {
       "functions/forecast.py": FORECAST_PY,
     },
   });
-  const pub = await repo.run("omar@acme.com", "app.publish", { app: "winback-lab", version: 1 });
-  if (!pub.ok) {
-    throw new Error("Setup publish failed");
-  }
-  const shared = await repo.run("omar@acme.com", "app.set", {
-    app: "winback-lab",
-    visibility: "workspace",
-  });
-  if (!shared.ok) {
-    throw new Error("Setup share failed");
-  }
 });
+
+const runPython = async (email: string, input: object, extras: Partial<Context> = {}) =>
+  runCommand("app.python.run", { app: "winback-lab", ...input }, { ...repo.as(email), ...extras });
+
+const CREATE_BRIEF = {
+  command: "app.create",
+  input: { app: "winback-brief", title: "Winback Brief" },
+};
+
+const preview = async (email: string, action: object) =>
+  repo.run(email, "app.custom.action.preview", { app: "winback-lab", ...action });
+
+const runAction = async (email: string, action: object) =>
+  repo.run(email, "app.custom.action.run", { app: "winback-lab", ...action });
 
 describe("app.python.run", () => {
   it("runs a declared Python function as a viewer and labels output Analysis", async () => {
@@ -51,10 +55,10 @@ describe("app.python.run", () => {
         doneLine({ printed: "trials=10000\n", answer: JSON.stringify({ output: { p50: 4200 } }) }),
       );
     });
-    const res = await runCommand(
-      "app.python.run",
-      { app: "winback-lab", fn: "functions/forecast.py", input: { discount: 20 } },
-      { ...repo.as("sam@acme.com"), sandbox },
+    const res = await runPython(
+      "sam@acme.com",
+      { fn: "functions/forecast.py", input: { discount: 20 } },
+      { sandbox },
     );
     expect(res.ok).toBe(true);
     if (!res.ok || !Value.Check(CustomPythonResult, res.result)) {
@@ -76,28 +80,24 @@ describe("app.python.run", () => {
       await run.read();
       run.write(doneLine({ printed: "", answer: JSON.stringify({ output: { ok: true } }) }));
     });
-    const undeclared = await runCommand(
-      "app.python.run",
-      { app: "winback-lab", fn: "secret_fn" },
-      { ...repo.as("omar@acme.com"), sandbox: okSandbox },
+    const undeclared = await runPython(
+      "omar@acme.com",
+      { fn: "secret_fn" },
+      { sandbox: okSandbox },
     );
     expect(undeclared).toMatchObject({ ok: false, error: { code: "forbidden" } });
 
-    const noSandbox = await runCommand(
-      "app.python.run",
-      { app: "winback-lab", fn: "forecast" },
-      repo.as("sam@acme.com"),
-    );
+    const noSandbox = await runPython("sam@acme.com", { fn: "forecast" });
     expect(noSandbox).toMatchObject({ ok: false, error: { code: "not_set_up" } });
 
     await repo.run("omar@acme.com", "app.custom.edit", {
       app: "winback-lab",
       files: { "functions/forecast.py": "def run(p): return {'v': 2}\n" },
     });
-    const viewerDraft = await runCommand(
-      "app.python.run",
-      { app: "winback-lab", fn: "forecast", draft: true },
-      { ...repo.as("sam@acme.com"), sandbox: okSandbox },
+    const viewerDraft = await runPython(
+      "sam@acme.com",
+      { fn: "forecast", draft: true },
+      { sandbox: okSandbox },
     );
     expect(viewerDraft).toMatchObject({ ok: false, error: { code: "forbidden" } });
 
@@ -105,10 +105,10 @@ describe("app.python.run", () => {
       await run.read();
       run.write(doneLine({ printed: "", error: "ZeroDivisionError: division by zero" }));
     });
-    const failed = await runCommand(
-      "app.python.run",
-      { app: "winback-lab", fn: "forecast", draft: true },
-      { ...repo.as("omar@acme.com"), sandbox: failingSandbox },
+    const failed = await runPython(
+      "omar@acme.com",
+      { fn: "forecast", draft: true },
+      { sandbox: failingSandbox },
     );
     expect(failed).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
@@ -120,10 +120,10 @@ describe("app.python.run", () => {
       controller.abort();
       await run.read();
     });
-    const res = await runCommand(
-      "app.python.run",
-      { app: "winback-lab", fn: "forecast" },
-      { ...repo.as("sam@acme.com"), sandbox: slowSandbox, signal: controller.signal },
+    const res = await runPython(
+      "sam@acme.com",
+      { fn: "forecast" },
+      { sandbox: slowSandbox, signal: controller.signal },
     );
     expect(res).toMatchObject({ ok: false, error: { code: "upstream" } });
     expect(slowSandbox.stops).toBe(1);
@@ -132,50 +132,27 @@ describe("app.python.run", () => {
 
 describe("app.custom.action.preview and app.custom.action.run", () => {
   it("refuses drafts, non-allowlisted commands, undeclared actions, and invalid target inputs", async () => {
-    const draftBlocked = await runCommand(
-      "app.custom.action.preview",
-      {
-        app: "winback-lab",
-        command: "app.create",
-        input: { app: "winback-brief", title: "Winback Brief" },
-        draft: true,
-      },
-      repo.as("omar@acme.com"),
-    );
+    const draftBlocked = await preview("omar@acme.com", { ...CREATE_BRIEF, draft: true });
     expect(draftBlocked).toMatchObject({ ok: false, error: { code: "forbidden" } });
 
-    const notAllowlisted = await runCommand(
-      "app.custom.action.preview",
-      { app: "winback-lab", command: "source.remove", input: { source: "shopify" } },
-      repo.as("omar@acme.com"),
-    );
+    const notAllowlisted = await preview("omar@acme.com", {
+      command: "source.remove",
+      input: { source: "shopify" },
+    });
     expect(notAllowlisted).toMatchObject({ ok: false, error: { code: "forbidden" } });
 
-    const undeclared = await runCommand(
-      "app.custom.action.preview",
-      { app: "winback-lab", command: "alert.create", input: {} },
-      repo.as("omar@acme.com"),
-    );
+    const undeclared = await preview("omar@acme.com", { command: "alert.create", input: {} });
     expect(undeclared).toMatchObject({ ok: false, error: { code: "forbidden" } });
 
-    const badInput = await runCommand(
-      "app.custom.action.preview",
-      { app: "winback-lab", command: "app.create", input: { app: "INVALID ID!" } },
-      repo.as("omar@acme.com"),
-    );
+    const badInput = await preview("omar@acme.com", {
+      command: "app.create",
+      input: { app: "INVALID ID!" },
+    });
     expect(badInput).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 
   it("blocks viewer approval and executes confirmed editor action through Dipper's registry", async () => {
-    const viewerPreview = await runCommand(
-      "app.custom.action.preview",
-      {
-        app: "winback-lab",
-        command: "app.create",
-        input: { app: "winback-brief", title: "Winback Brief" },
-      },
-      repo.as("sam@acme.com"),
-    );
+    const viewerPreview = await preview("sam@acme.com", CREATE_BRIEF);
     expect(viewerPreview.ok).toBe(true);
     if (!viewerPreview.ok || !Value.Check(CustomActionPreview, viewerPreview.result)) {
       throw new Error("Expected valid CustomActionPreview");
@@ -183,27 +160,10 @@ describe("app.custom.action.preview and app.custom.action.run", () => {
     expect(viewerPreview.result.canApprove).toBe(false);
     expect(viewerPreview.result.reason).toMatch(/editor/i);
 
-    const viewerRun = await runCommand(
-      "app.custom.action.run",
-      {
-        app: "winback-lab",
-        command: "app.create",
-        input: { app: "winback-brief", title: "Winback Brief" },
-        confirmed: true,
-      },
-      repo.as("sam@acme.com"),
-    );
+    const viewerRun = await runAction("sam@acme.com", { ...CREATE_BRIEF, confirmed: true });
     expect(viewerRun).toMatchObject({ ok: false, error: { code: "forbidden" } });
 
-    const editorPreview = await runCommand(
-      "app.custom.action.preview",
-      {
-        app: "winback-lab",
-        command: "app.create",
-        input: { app: "winback-brief", title: "Winback Brief" },
-      },
-      repo.as("omar@acme.com"),
-    );
+    const editorPreview = await preview("omar@acme.com", CREATE_BRIEF);
     expect(editorPreview).toMatchObject({
       ok: true,
       result: {
@@ -214,16 +174,7 @@ describe("app.custom.action.preview and app.custom.action.run", () => {
       },
     });
 
-    const editorRun = await runCommand(
-      "app.custom.action.run",
-      {
-        app: "winback-lab",
-        command: "app.create",
-        input: { app: "winback-brief", title: "Winback Brief" },
-        confirmed: true,
-      },
-      repo.as("omar@acme.com"),
-    );
+    const editorRun = await runAction("omar@acme.com", { ...CREATE_BRIEF, confirmed: true });
     expect(editorRun).toMatchObject({
       ok: true,
       result: {

@@ -92,7 +92,8 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
   }),
   ...cliTask("access", {
     access: "Read people, roles, and groups.",
-    usage: "Read this month's AI model spend against the client's caps.",
+    ai: "Read and choose the AI models the workspace uses, and manage their providers.",
+    usage: "Read this month's AI model spend, and set where it stops.",
     feedback: "File an issue with the Dipper team about a problem in Dipper.",
   }),
   ...cliTask("guide", {
@@ -129,7 +130,7 @@ function metadata({
   guidance,
   effects,
   role,
-}: Pick<Command, "name" | "description" | "effects" | "role"> & Pick<Command, "guidance">) {
+}: Pick<Command, "name" | "description" | "guidance" | "effects" | "role">) {
   return { name, description, ...(guidance === undefined ? {} : { guidance }), effects, role };
 }
 
@@ -165,18 +166,6 @@ export function shortInput(
   return opsShown(command.name, pointersShown(draft2020(command.input), inputOf), op);
 }
 
-/**
- * The command's details as command.describe shows them: a list of ops by name, or with `op` that
- * op's whole schema, and a part another command describes as a pointer to it.
- */
-function shortDescription(
-  all: readonly Command[],
-  command: Command,
-  op: string | undefined,
-): ReturnType<typeof describeCommand> {
-  return { ...metadata(command), input: shortInput(all, command, op) };
-}
-
 export type CatalogContext = Pick<
   Context,
   | "person"
@@ -210,68 +199,52 @@ function offersLakeMoves(context: CatalogContext): boolean {
   );
 }
 
-const SANDBOX_COMMANDS = new Set(["code.run", "code.read", "source.pipe.test", "app.python.run"]);
-const DBT_DRAFT_COMMANDS = new Set([
-  "dbt.draft",
-  "dbt.edit",
-  "dbt.snapshot.draft",
-  "dbt.snapshot.edit",
-  "dbt.seed.draft",
-  "dbt.seed.edit",
+type Ready = (context: CatalogContext) => boolean;
+
+const sandbox: Ready = ({ workspaceSandbox, sandbox: local }) =>
+  workspaceSandbox ?? local !== undefined;
+const dbtChecks: Ready = ({ workspaceDagster, dbtChecks: checks }) =>
+  workspaceDagster ?? checks !== undefined;
+const anyChecks: Ready = ({ workspaceDagster, dbtChecks: checks, pipeChecks }) =>
+  workspaceDagster ?? (checks !== undefined || pipeChecks !== undefined);
+const browser: Ready = ({ surface, webUrl }) =>
+  connectionOf(surface).name !== "mcp" || webUrl !== undefined;
+
+/** What a command, or every command of a group, needs the workspace to have configured. */
+const NEEDS: ReadonlyMap<string, Ready> = new Map([
+  ["stats", sandbox],
+  ["code.run", sandbox],
+  ["code.read", sandbox],
+  ["source.pipe.test", sandbox],
+  ["app.python.run", sandbox],
+  ["dbt.draft", dbtChecks],
+  ["dbt.edit", dbtChecks],
+  ["dbt.snapshot.draft", dbtChecks],
+  ["dbt.snapshot.edit", dbtChecks],
+  ["dbt.seed.draft", dbtChecks],
+  ["dbt.seed.edit", dbtChecks],
+  ["dbt.cleanup", ({ workspaceDagster, drops }) => workspaceDagster ?? drops !== undefined],
+  ["draft.check", anyChecks],
+  ["draft.check.get", anyChecks],
+  ["load", offersLoads],
+  ["run", ({ workspaceDagster, runs }) => workspaceDagster ?? runs !== undefined],
+  ["dagster", ({ workspaceDagster, dagster }) => workspaceDagster ?? dagster !== undefined],
+  ["lake", offersLakeMoves],
+  ["view.screenshot", browser],
+  ["app.custom.interact", browser],
 ]);
-const CHECK_COMMANDS = new Set(["draft.check", "draft.check.get"]);
-
-function needsSandbox(name: string): boolean {
-  return commandGroup(name) === "stats" || SANDBOX_COMMANDS.has(name);
-}
-
-function dagsterConnected(name: string, context: CatalogContext): boolean {
-  const { workspaceDagster } = context;
-  if (DBT_DRAFT_COMMANDS.has(name)) {
-    return workspaceDagster ?? context.dbtChecks !== undefined;
-  }
-  if (name === "dbt.cleanup") {
-    return workspaceDagster ?? context.drops !== undefined;
-  }
-  if (CHECK_COMMANDS.has(name)) {
-    return (
-      workspaceDagster ?? (context.dbtChecks !== undefined || context.pipeChecks !== undefined)
-    );
-  }
-  return true;
-}
-
-function loadOrRunConnected(name: string, context: CatalogContext): boolean {
-  const { workspaceDagster } = context;
-  switch (commandGroup(name)) {
-    case "load":
-      return (
-        offersLoads(context) &&
-        (!name.startsWith("load.history") ||
-          workspaceDagster === true ||
-          context.histories !== undefined)
-      );
-    case "run":
-      return workspaceDagster ?? context.runs !== undefined;
-    case "dagster":
-      return workspaceDagster ?? context.dagster !== undefined;
-    default:
-      return dagsterConnected(name, context);
-  }
-}
 
 /** Advertise only commands whose backing runtime integration is configured on this workspace. */
 function connected(name: string, context: CatalogContext): boolean {
   if (
-    (name === "view.screenshot" || name === "app.custom.interact") &&
-    connectionOf(context.surface).name === "mcp"
+    name.startsWith("load.history") &&
+    context.workspaceDagster !== true &&
+    context.histories === undefined
   ) {
-    return context.webUrl !== undefined;
+    return false;
   }
-  if (needsSandbox(name)) {
-    return context.workspaceSandbox ?? context.sandbox !== undefined;
-  }
-  return loadOrRunConnected(name, context);
+  const ready = NEEDS.get(name) ?? NEEDS.get(commandGroup(name));
+  return ready?.(context) ?? true;
 }
 
 /**
@@ -285,7 +258,6 @@ export function availableCommands(all: readonly Command[], context: CatalogConte
       browsableOn(surface, command) &&
       mayRun(person, command) &&
       connected(command.name, context) &&
-      (!command.name.startsWith("lake.") || offersLakeMoves(context)) &&
       (command.effects === "read" || credentialAllowsWrite(connectionOf(surface))),
   );
 }
@@ -405,24 +377,16 @@ export function compactCommandIndex(
   commands: readonly Command[],
   exclude: ReadonlySet<string> = new Set(),
 ): string {
-  const byGroup = new Map<string, string[]>();
-  for (const command of commands) {
-    if (
-      exclude.has(command.name) ||
-      command.name === "command.list" ||
-      command.name === "command.describe"
-    ) {
-      continue;
-    }
-    const group = commandGroup(command.name);
-    const req = requiredKeysOf(command);
+  const hidden = new Set([...exclude, "command.list", "command.describe"]);
+  const shown = commands.filter(({ name }) => !hidden.has(name));
+  const entry = (command: Command): string => {
+    const required = requiredKeysOf(command);
     const tag = command.effects === "write" ? "[w]" : "";
-    const args = req.length === 0 ? "" : `(${req.join(", ")})`;
-    const list = byGroup.get(group) ?? [];
-    list.push(`${command.name}${tag}${args}`);
-    byGroup.set(group, list);
-  }
-  return [...byGroup.entries()].map(([group, names]) => `${group}: ${names.join(", ")}`).join("\n");
+    return `${command.name}${tag}${required.length === 0 ? "" : `(${required.join(", ")})`}`;
+  };
+  return [...Map.groupBy(shown, ({ name }) => commandGroup(name))]
+    .map(([group, each]) => `${group}: ${each.map(entry).join(", ")}`)
+    .join("\n");
 }
 
 function listGroupCommands(
@@ -483,6 +447,17 @@ function commandList(all: () => readonly Command[]): Command {
   });
 }
 
+/** A command's details with the agent guides that name it, when any does. */
+function withGuides<T extends { readonly name: string }>(
+  details: T,
+  available: readonly { readonly name: string; readonly commands: readonly string[] }[],
+) {
+  const guides = available
+    .filter(({ commands }) => commands.includes(details.name))
+    .map(({ name }) => name);
+  return guides.length === 0 ? details : { ...details, guides };
+}
+
 async function describeBatch(all: readonly Command[], names: readonly string[], context: Context) {
   const available = availableCommands(all, context);
   const guides = await agentGuidesFor(context);
@@ -494,11 +469,7 @@ async function describeBatch(all: readonly Command[], names: readonly string[], 
       missing.push(name);
       continue;
     }
-    const details = shortDescription(all, command, undefined);
-    const related = guides
-      .filter((guide) => guide.commands.includes(name))
-      .map((guide) => guide.name);
-    commands.push(related.length === 0 ? details : { ...details, guides: related });
+    commands.push(withGuides({ ...metadata(command), input: shortInput(all, command) }, guides));
   }
   return missing.length === 0 ? { commands } : { commands, missing };
 }
@@ -510,12 +481,7 @@ async function describeSingle(
     op,
     type,
     field,
-  }: {
-    name: string;
-    op?: string | undefined;
-    type?: string | undefined;
-    field?: string | undefined;
-  },
+  }: { name: string } & Partial<Record<"op" | "type" | "field", string | undefined>>,
   context: Context,
 ) {
   const command = availableCommands(all, context).find((each) => each.name === name);
@@ -525,11 +491,8 @@ async function describeSingle(
   const details =
     type !== undefined || field !== undefined
       ? { ...metadata(command), component: componentHelp(name, op, type, field) }
-      : shortDescription(all, command, op);
-  const guides = (await agentGuidesFor(context))
-    .filter((guide) => guide.commands.includes(name))
-    .map((guide) => guide.name);
-  return guides.length === 0 ? details : { ...details, guides };
+      : { ...metadata(command), input: shortInput(all, command, op) };
+  return withGuides(details, await agentGuidesFor(context));
 }
 
 /** command.list and command.describe over the registry's commands. */

@@ -2,9 +2,9 @@
 // page opens with what the reader gets, then uses the headings its own tasks need. They ship with Dipper, so every client has them, and the agent reads the same pages people
 // do. A page for developers is shown only to the people who build.
 import { readdir, readFile } from "node:fs/promises";
-import Type, { type Static } from "typebox";
+import Type, { type Static, type TSchema } from "typebox";
 import { hasRole, type Person } from "../access/access.ts";
-import { checkYaml, MARKDOWN_PARTS } from "../parse.ts";
+import { MARKDOWN_PARTS, parseYaml } from "../parse.ts";
 
 const FOLDER = new URL("../../../../docs/guide/", import.meta.url);
 
@@ -32,29 +32,28 @@ export interface GuidePage {
   readonly text: string;
 }
 
-/** A page from its file's text. Throws for a file that isn't a page, which the tests prevent. */
-function guidePage(name: string, file: string): GuidePage {
-  const [, yaml = "", body = ""] = MARKDOWN_PARTS.exec(file) ?? [];
-  const checked = checkYaml(FrontMatter, yaml);
-  if ("problems" in checked) {
-    throw new Error(`docs/guide/${name}.md: ${checked.problems.join(" ")}`);
-  }
-  return { name, ...checked.value, text: body.trim() };
+/** Every Markdown page in the folder, sorted by name, with its front matter checked. */
+export async function markdownPages<const T extends TSchema>(
+  folder: URL,
+  frontMatter: T,
+): Promise<{ name: string; header: Static<T>; text: string }[]> {
+  const files = (await readdir(folder)).filter((file) => file.endsWith(".md")).toSorted();
+  return Promise.all(
+    files.map(async (file) => {
+      const text = await readFile(new URL(file, folder), "utf8");
+      const [, yaml = "", body = ""] = MARKDOWN_PARTS.exec(text) ?? [];
+      const header = parseYaml(frontMatter, yaml, file);
+      return { name: file.slice(0, -3), header, text: body.trim() };
+    }),
+  );
 }
 
 let loaded: Promise<GuidePage[]> | undefined;
 
 /** Every page, sorted by name. Read once, since they change only with Dipper. */
 export async function guidePages(): Promise<GuidePage[]> {
-  loaded ??= readdir(FOLDER).then(async (files) =>
-    Promise.all(
-      files
-        .filter((file) => file.endsWith(".md"))
-        .toSorted()
-        .map(async (file) =>
-          guidePage(file.slice(0, -3), await readFile(new URL(file, FOLDER), "utf8")),
-        ),
-    ),
+  loaded ??= markdownPages(FOLDER, FrontMatter).then((pages) =>
+    pages.map(({ name, header, text }) => ({ name, ...header, text })),
   );
   return loaded;
 }

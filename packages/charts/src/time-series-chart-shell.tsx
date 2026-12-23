@@ -4,15 +4,18 @@ import { scaleLinear } from "@visx/scale";
 import type { Transition } from "motion/react";
 import { memo, type ReactNode, useContext, useId, useMemo } from "react";
 import { DEFAULT_CHART_ENTER_TRANSITION } from "./animation.ts";
-import { ChartProvider, type LineConfig, type TooltipState } from "./chart-context.tsx";
+import { ChartProvider, type LineConfig } from "./chart-context.tsx";
 import { dateBucketFormatter, labelOf, shortDateFmt } from "./chart-formatters.ts";
 import { ChartRevealClip } from "./chart-reveal-clip.tsx";
 import { ChartSvgFrame } from "./chart-svg-frame.tsx";
 import { FixedDomains } from "./fixed-domains.tsx";
 import { includeReferenceLines } from "./reference-line.tsx";
-import type { TimeSeriesChartInnerProps as FrameProps } from "./time-series-chart-frame.tsx";
+import {
+  buildPlotContext,
+  type TimeSeriesChartInnerProps as FrameProps,
+} from "./time-series-chart-frame.tsx";
 import { useChartInteraction } from "./use-chart-interaction.ts";
-import { useChartReveal, type ChartReveal } from "./use-chart-reveal.ts";
+import { useChartReveal } from "./use-chart-reveal.ts";
 import { EMPTY_PLOT, extentOf, rangeOf } from "./value-extents.ts";
 import { buildYScales } from "./y-axis-scales.ts";
 import { computeYDomainsByAxis } from "./y-domain-utils.ts";
@@ -126,39 +129,6 @@ function useTimeSeriesScales(
   return { x, yScales, yScale, xLabels };
 }
 
-/** The width each row has across the plot: a band each, or a gap between each pair of numbers. */
-function computeColumnWidth(length: number, kind: XKind, innerWidth: number): number {
-  const slotted = kind !== "number";
-  return length < (slotted ? 1 : 2) ? 0 : innerWidth / (slotted ? length : length - 1);
-}
-
-function buildTimeSeriesContext(
-  props: TimeSeriesChartInnerProps,
-  scales: ReturnType<typeof useTimeSeriesScales>,
-  interaction: TooltipState,
-  reveal: ChartReveal,
-) {
-  const { width, height, data, margin, animationDuration, lines } = props;
-  const innerWidth = width - margin.left - margin.right;
-  const innerHeight = height - margin.top - margin.bottom;
-  return {
-    ...scales,
-    ...interaction,
-    ...reveal,
-    data,
-    width,
-    height,
-    innerWidth,
-    innerHeight,
-    margin,
-    columnWidth: computeColumnWidth(data.length, scales.x.kind, innerWidth),
-    containerRef: props.containerRef,
-    lines,
-    animationDuration,
-    enterTransition: props.enterTransition,
-  };
-}
-
 function resolveEnterTransition(
   enterTransition: Transition | undefined,
   animationDuration: number,
@@ -201,7 +171,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCoreImpl(
   ) : null;
 
   return (
-    <ChartProvider value={buildTimeSeriesContext(props, scales, interaction, reveal)}>
+    <ChartProvider value={buildPlotContext(props, scales, interaction, reveal)}>
       <ChartSvgFrame
         boundsClipPadY={2}
         extraDefs={extraDefs}

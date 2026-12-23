@@ -51,7 +51,8 @@ export function usesChoices(op: Form["op"]): boolean {
 function multipleOf(input: Input): boolean {
   return input.type === "select" && input.multiple === true;
 }
-function dateOf(value: unknown): DateRangeValue | null {
+/** A value from the URL that isn't a valid date range shows as all dates. */
+export function dateOf(value: unknown): DateRangeValue | null {
   return Value.Check(DateRangeValue, value) ? value : null;
 }
 export function choiceText(value: string | number): string {

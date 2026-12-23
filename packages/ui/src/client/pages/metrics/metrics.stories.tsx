@@ -2,7 +2,7 @@
 // (stories/sample.ts).
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
-import { CALENDAR, failing, never } from "../../../../test/client/fake-api.ts";
+import { failing, never } from "../../../../test/client/fake-api.ts";
 import { atAddress } from "../../../../stories/address.ts";
 import { sampleApi } from "../../../../stories/sample.ts";
 import {
@@ -61,7 +61,6 @@ export const MayEditWording: Story = {
 
 /** A developer's view with two drafts in Orders: a new metric, and a change to Orders. */
 const withDrafts = sampleApi({
-  calendar: async () => Promise.resolve(CALENDAR),
   listMetrics: async () =>
     Promise.resolve({ ...ACME_METRICS, can: { ...ACME_METRICS.can, addMetric: true } }),
   listKeptDrafts: async () => Promise.resolve([BIG_ORDERS_DRAFT, ORDERS_COUNT_DRAFT]),

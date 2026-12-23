@@ -73,7 +73,7 @@ elif [[ $dipper_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     echo "$tag is not an annotated release tag (docs/release-policy.md)." >&2
     exit 2
   fi
-  if [[ $(git -C "$root" show "$ref:VERSION" 2>/dev/null) != "$dipper_version" ]]; then
+  if [[ $(git -C "$root" show "$ref:dipper/VERSION" 2>/dev/null || git -C "$root" show "$ref:VERSION" 2>/dev/null) != "$dipper_version" ]]; then
     echo "VERSION at $tag is not $dipper_version, so it is not that release." >&2
     exit 2
   fi
@@ -83,6 +83,9 @@ else
   exit 2
 fi
 dipper_release=$HOME/.dipper/releases/$dipper_version
+# Dipper's folder in that checkout: dipper/ once it moved there, the root before.
+dipper_dir=$dipper_release
+if git -C "$root" cat-file -e "$dipper_commit:dipper/VERSION" 2>/dev/null; then dipper_dir=$dipper_release/dipper; fi
 # The release runs this checkout's .env, or the one DIPPER_ENV_FILE names from where this started.
 if [[ -n ${DIPPER_ENV_FILE:-} && $DIPPER_ENV_FILE != /* ]]; then
   DIPPER_ENV_FILE=$PWD/$DIPPER_ENV_FILE
@@ -158,7 +161,7 @@ if [[ $version == nightly ]]; then DIPPER_PIPELINES_CHANGELOG=$release/CHANGELOG
 export DIPPER_PIPELINES_CHANGELOG
 # A live web service runs from the release with these settings too, checked before anything stops.
 if [[ -n $web_service ]]; then
-  check_web_service "$web_service" "$dir" "$dipper_release" "$DIPPER_ENV_FILE" \
+  check_web_service "$web_service" "$dir" "$dipper_dir" "$DIPPER_ENV_FILE" \
     "$DIPPER_PIPELINES_CONTRACT" "$DIPPER_PIPELINES_CHANGELOG" "$data_dir"
 fi
 export TOOLKIT_VERSION=$version TOOLKIT_REVISION=$revision CLIENT_DIR=$dir CLIENT_REPO_HOST_DIR=$dir
@@ -175,9 +178,9 @@ mkdir -p "$(dirname "$dipper_release")"
 # release the lock on exit, including when the build is interrupted.
 lock=$dipper_release.lock
 if command -v lockf >/dev/null; then
-  lockf -k "$lock" "$root/stack/prepare-web-release.sh" "$dipper_release" "$dipper_commit" "$tag"
+  lockf -k "$lock" "$root/stack/prepare-web-release.sh" "$dipper_release" "$dipper_commit" "$tag" "$dipper_dir"
 else
-  flock "$lock" "$root/stack/prepare-web-release.sh" "$dipper_release" "$dipper_commit" "$tag"
+  flock "$lock" "$root/stack/prepare-web-release.sh" "$dipper_release" "$dipper_commit" "$tag" "$dipper_dir"
 fi
 
 "${client_compose[@]}" build transformations-check
@@ -271,10 +274,10 @@ echo "Restarting Pipelines ($ANALYTICS_PROJECT, toolkit $version)."
 ln -sfn "$revision" "$data_dir/toolkit/current"
 
 echo "Restarting Dipper $dipper_version's stack from $dipper_release."
-(cd "$dipper_release" && pnpm stack)
+(cd "$dipper_dir" && pnpm stack)
 
 if [[ -n $web_service ]]; then
-  restart_web_service "$web_service" "$dir" "$dipper_release" "$DIPPER_ENV_FILE" \
+  restart_web_service "$web_service" "$dir" "$dipper_dir" "$DIPPER_ENV_FILE" \
     "$DIPPER_SANDBOX_IMAGE" "$DIPPER_PIPELINES_CONTRACT" "$DIPPER_PIPELINES_CHANGELOG" "$data_dir"
   echo "Dipper $dipper_version for $name is at $web_service_url ($web_service)."
   exit 0
@@ -285,7 +288,7 @@ log=$data_dir/web.log
 echo "Starting the web app with chat."
 # It holds none of this script's output open, so a caller reading that output stops waiting.
 set -m
-(cd "$dipper_release" && exec nohup pnpm web:chat --built --fixed-port) </dev/null >"$log" 2>&1 &
+(cd "$dipper_dir" && exec nohup pnpm web:chat --built --fixed-port) </dev/null >"$log" 2>&1 &
 web=$!
 set +m
 trap 'kill -TERM -- "-$web" 2>/dev/null || true' EXIT

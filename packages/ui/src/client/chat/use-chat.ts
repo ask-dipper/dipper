@@ -3,6 +3,7 @@
 import type { PageContext, StreamEvent } from "@dipper/agent/browser";
 import { useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import {
+  reportAnswered,
   reportDraftChanged,
   reportEventsChanged,
   reportHubChanged,
@@ -14,9 +15,8 @@ import { navigate } from "../navigation/router.tsx";
 import { pageTitleNow } from "../states/title.ts";
 import { setAccent } from "../theme/accent.ts";
 import { setMode } from "../theme/mode.ts";
-import type { ChatApi } from "./chat-api.ts";
+import { forgetStatus, type ChatApi } from "./chat-api.ts";
 import type { ChatController } from "./chat-controller.ts";
-export type { ChatController } from "./chat-controller.ts";
 import { useRoutines } from "./chat-routines.ts";
 import { ChatSession, type ChatHost } from "./chat-session.ts";
 import { selectedIn } from "./mentions.ts";
@@ -52,7 +52,11 @@ function pageOf(store: OpenAppStore, text: string): PageContext {
   };
 }
 
-function showChoice(event: StreamEvent): void {
+/** Tells the rest of the app what an event means for it. */
+function tellApp(event: StreamEvent): void {
+  if (event.type === "run_end") {
+    reportAnswered();
+  }
   if (event.type === "mode") {
     setMode(event.mode);
   }
@@ -62,6 +66,10 @@ function showChoice(event: StreamEvent): void {
 }
 
 function reportChanges(tool: string): void {
+  if (tool.startsWith("ai.")) {
+    // Pages read again as the write is reported, and then the server has to be asked.
+    forgetStatus();
+  }
   reportWrote();
   if (tool.startsWith("event.")) {
     reportEventsChanged();
@@ -107,7 +115,7 @@ function browserChatHost(store: OpenAppStore): ChatHost {
             askPanel("docked");
             follow(event, store.get());
           }
-          showChoice(event);
+          tellApp(event);
           if (event.type === "questions_closed") {
             reportRoutinesChanged();
           }
@@ -154,6 +162,5 @@ export function useChat(api: ChatApi, session: ChatSession, list: Listing): Chat
 
 function selectedComponent(open: OpenApp, text: string) {
   const named = selectedIn(text);
-  const selected = open.components?.some(({ id }) => id === named) === true ? named : undefined;
-  return selected;
+  return open.components?.some(({ id }) => id === named) === true ? named : undefined;
 }

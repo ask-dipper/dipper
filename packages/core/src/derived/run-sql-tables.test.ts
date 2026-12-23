@@ -4,8 +4,8 @@ import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { failure } from "../test/command-error.ts";
 import type { Column, QueryResult } from "../cube/schema.ts";
 import { runSql, runSqlOver } from "../test/sql.ts";
-import type { SqlTable } from "./run-sql.ts";
 import { sqlTime, TIME_LIMIT_MS } from "./sql-time.ts";
+import type { SqlTable } from "./tables.ts";
 
 const channel: Column = { name: "sales.channel", title: "Sales Channel", type: "string" };
 const week: Column = { name: "sales.ordered_at.week", title: "Sales Order date", type: "time" };
@@ -82,24 +82,6 @@ describe("runSqlOver several tables", () => {
     });
     expect(result.rows).toEqual([{ total: 800 }]);
     expect(appender).toHaveBeenCalledExactlyOnceWith("spend.daily", "main");
-  });
-
-  it("closes the appender if writing a row fails", async () => {
-    const close = vi.spyOn(DuckDBAppender.prototype, "closeSync");
-    vi.spyOn(DuckDBAppender.prototype, "appendVarchar").mockImplementationOnce(() => {
-      throw new Error("Write failed");
-    });
-    expect(
-      (
-        await rejectionOf(
-          runSqlOver({
-            tables: [{ name: "spend", result: spendByChannel }],
-            sql: "SELECT * FROM spend",
-          }),
-        )
-      ).message,
-    ).toMatch("Write failed");
-    expect(close).toHaveBeenCalledOnce();
   });
 
   it("appends a page before reading the next and closes on a read failure without running SQL", async () => {
@@ -265,11 +247,14 @@ describe("runSqlOver several tables", () => {
     expect(error.message).toMatch(message);
   });
 
-  it("refuses member names that flatten to the same column in one table", async () => {
+  it.each([
+    ["flatten to the same column", "a.b_c", "a_b.c"],
+    ["differ only by capitals, as DuckDB reads them", "a.B", "a.b"],
+  ])("refuses member names in one table that %s", async (_, one, two) => {
     const clash: QueryResult = {
       columns: [
-        { name: "a.b_c", title: "One", type: "number" },
-        { name: "a_b.c", title: "Two", type: "number" },
+        { name: one, title: "One", type: "number" },
+        { name: two, title: "Two", type: "number" },
       ],
       rows: [],
       truncated: false,
@@ -277,23 +262,8 @@ describe("runSqlOver several tables", () => {
     const error = await failure(
       runSqlOver({ tables: [...tables, { name: "clash", result: clash }], sql: "SELECT 1 AS n" }),
     );
-    expect(error.message).toMatch(/a\.b_c and a_b\.c/);
-  });
-
-  it("refuses member names in one table that differ only by capitals, as DuckDB reads them", async () => {
-    const clash: QueryResult = {
-      columns: [
-        { name: "a.B", title: "One", type: "number" },
-        { name: "a.b", title: "Two", type: "number" },
-      ],
-      rows: [],
-      truncated: false,
-    };
-    const error = await failure(
-      runSqlOver({ tables: [{ name: "clash", result: clash }], sql: "SELECT 1 AS n" }),
-    );
     expect(error.code).toBe("invalid_input");
-    expect(error.message).toMatch(/a\.B and a\.b would both be/);
+    expect(error.message).toContain(`${one} and ${two} would both be`);
   });
 
   it.each([

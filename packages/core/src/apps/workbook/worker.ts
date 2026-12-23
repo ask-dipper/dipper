@@ -1,6 +1,23 @@
 import { Worker } from "node:worker_threads";
+import Type, { type Static, type TSchema } from "typebox";
+import { Value } from "typebox/value";
 import { CommandError } from "../../errors.ts";
 import { untilAborted } from "../../in-turn.ts";
+
+const Problem = Type.Object({ problem: Type.String() });
+
+/** Reads what a worker answers: what the schema describes, or the problem it found. */
+export const answerAs =
+  <S extends TSchema>(schema: S, unreadable: string) =>
+  (data: unknown): Static<S> => {
+    if (Value.Check(schema, data)) {
+      return data;
+    }
+    if (Value.Check(Problem, data)) {
+      throw new CommandError("invalid_input", data.problem);
+    }
+    throw new CommandError("upstream", unreadable);
+  };
 
 const NOT_STARTED = "Couldn’t start the spreadsheet calculator. Try again.";
 const NOT_CALCULATED =

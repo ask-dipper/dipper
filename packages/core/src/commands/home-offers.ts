@@ -29,6 +29,7 @@ const FOR: Readonly<Record<HomeThingId, Gate>> = {
   "dynamic-summary": { role: "editor" },
   "test-custom-app": { role: "editor" },
   schedules: { role: "developer" },
+  "ai-settings": { role: "viewer", admin: true },
   "mcp-servers": MCP_MANAGERS,
 };
 
@@ -40,17 +41,12 @@ async function keptDone(context: Context): Promise<ReadonlySet<HomeThingId>> {
     context.alerts?.list(person) ?? [],
     context.routines?.list({ owner: person }) ?? [],
   ]);
-  const done = new Set<HomeThingId>();
-  if (pins.length > 0) {
-    done.add("pin");
-  }
-  if (alerts.length > 0) {
-    done.add("alert");
-  }
-  if (routines.length > 0) {
-    done.add("repeat");
-  }
-  return done;
+  const keeps: [HomeThingId, readonly unknown[]][] = [
+    ["pin", pins],
+    ["alert", alerts],
+    ["repeat", routines],
+  ];
+  return new Set(keeps.flatMap(([thing, items]) => (items.length > 0 ? [thing] : [])));
 }
 
 /** Whether this stack has what the thing needs. */

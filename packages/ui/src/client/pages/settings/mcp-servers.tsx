@@ -15,7 +15,7 @@ import { useEditedUses, useMcpServers, type McpApi, type PatchServer } from "./m
 import { AddServer, EditServer } from "./mcp-server-form.tsx";
 import { McpServerRow, Unreachable } from "./mcp-server-row.tsx";
 import { SaveSecret, secretName } from "./mcp-secret.tsx";
-import { PanelHeader, Section } from "./parts.tsx";
+import { Section, SettingsPanel } from "./parts.tsx";
 
 /** The dialog that is open, and where the keyboard goes when it closes. */
 type Open =
@@ -32,33 +32,32 @@ export function McpServersSection({ api }: { readonly api: McpApi }): ReactNode 
   const [open, setOpen] = useState<Open>();
   const adding = useRef<HTMLButtonElement>(null);
   return (
-    <div className="flex flex-col gap-5">
-      <PanelHeader
-        title="MCP servers"
-        intro={
-          <>
-            Services outside Dipper whose tools the chat can use. What you allow here is the limit
-            for everyone, in every chat and routine. People sign in for themselves in{" "}
-            <Link href="/settings/mcp" className="text-brand-strong hover:underline">
-              MCP sign-ins
-            </Link>
-            .
-          </>
-        }
-        action={
-          <Button
-            ref={adding}
-            size="sm"
-            disabled={load.state !== "loaded"}
-            onClick={() => {
-              setOpen({ kind: "add" });
-            }}
-          >
-            <PlusIcon aria-hidden="true" />
-            Add server
-          </Button>
-        }
-      />
+    <SettingsPanel
+      title="MCP servers"
+      intro={
+        <>
+          Services outside Dipper whose tools the chat can use. What you allow here is the limit for
+          everyone, in every chat and routine. People sign in for themselves in{" "}
+          <Link href="/settings/mcp" className="text-brand-strong hover:underline">
+            MCP sign-ins
+          </Link>
+          .
+        </>
+      }
+      action={
+        <Button
+          ref={adding}
+          size="sm"
+          disabled={load.state !== "loaded"}
+          onClick={() => {
+            setOpen({ kind: "add" });
+          }}
+        >
+          <PlusIcon aria-hidden="true" />
+          Add server
+        </Button>
+      }
+    >
       <Section title="Servers">
         <Loaded load={load}>
           {(list) => (
@@ -83,7 +82,7 @@ export function McpServersSection({ api }: { readonly api: McpApi }): ReactNode 
           )}
         </Loaded>
       </Section>
-    </div>
+    </SettingsPanel>
   );
 }
 

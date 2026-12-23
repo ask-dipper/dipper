@@ -11,6 +11,7 @@ import { withKeyCounts } from "./key-count.ts";
 import { changeKey, type KeyCount } from "./key-change.ts";
 import { testsKey } from "./key-sql.ts";
 import { lookupsIn } from "../model/lookups.ts";
+import { isColumnName } from "../model/names.ts";
 import { columnOf, findMart } from "./members.ts";
 import { columnsOf, tablesOf, withLookups, type CubeMart } from "../model/reads.ts";
 import { tableOf } from "../marts/table.ts";
@@ -27,8 +28,6 @@ export interface ReadingChange {
   readonly table?: string;
   readonly keyCount?: KeyCount;
 }
-
-const PLAIN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /** The mart whose columns a cube's SQL written by hand returns, as asked. It reads no table. */
 function handMart(cube: ModelCube, ask: ReadingAsk, marts: readonly Mart[]): { mart: Mart } {
@@ -82,7 +81,7 @@ function newMart(
 function mustRead(cube: ModelCube, mart: Mart): void {
   for (const member of [...(cube.measures ?? []), ...(cube.dimensions ?? [])]) {
     const sql = member.sql ?? "";
-    if (PLAIN.test(sql)) {
+    if (isColumnName(sql)) {
       columnOf(mart, sql);
     }
   }
@@ -92,7 +91,7 @@ function mustRead(cube: ModelCube, mart: Mart): void {
 function keptKeyCount(located: Located, text: string, mart: Mart): KeyCount | undefined {
   const keys = (located.cube.dimensions ?? []).filter(({ primary_key: key }) => key === true);
   const [key] = keys;
-  if (key === undefined || (PLAIN.test(key.sql ?? "") && testsKey(mart, [key.sql ?? ""]))) {
+  if (key === undefined || (isColumnName(key.sql ?? "") && testsKey(mart, [key.sql ?? ""]))) {
     return undefined;
   }
   return {

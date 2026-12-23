@@ -49,17 +49,17 @@ function normalized(text: string): string {
 }
 
 /** The phrase the message is exactly, or undefined. */
-export function matchPhrase(text: string, table: readonly Phrase[] = PHRASES): Phrase | undefined {
+export function matchPhrase(text: string): Phrase | undefined {
   const said = normalized(text);
-  return table.find(({ phrases }) => phrases.includes(said));
+  return PHRASES.find(({ phrases }) => phrases.includes(said));
 }
 
 /**
  * Throws when a phrase runs a command that isn't a read. A write is asked about first
  * (hooks/writes.ts), and a phrase runs without asking, so none may name one.
  */
-export function checkPhrases(table: readonly Phrase[] = PHRASES): void {
-  for (const { phrases, command } of table) {
+export function checkPhrases(): void {
+  for (const { phrases, command } of PHRASES) {
     if (commandDefinition(command)?.effects !== "read") {
       throw new Error(`The phrase "${phrases.join('", "')}" runs ${command}, which isn't a read.`);
     }

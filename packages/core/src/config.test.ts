@@ -1,7 +1,14 @@
 // The web addresses readConfig accepts: the listener may use HTTP on this machine, and the public
 // address people and MCP clients reach is HTTPS only (concept/hosting.md).
 import { describe, expect, it } from "bun:test";
-import { pickerIsOn, readConfig, serverAddresses, toolEnv } from "./config.ts";
+import {
+  aiNetworkOf,
+  aiServerKey,
+  pickerIsOn,
+  readConfig,
+  serverAddresses,
+  toolEnv,
+} from "./config.ts";
 
 const BASE = { DIPPER_REPO: "/repo", DIPPER_CUBE_URL: "http://cube", DIPPER_CUBE_SECRET: "s" };
 const LISTENER = "http://127.0.0.1:5173";
@@ -74,6 +81,77 @@ describe("toolEnv", () => {
         DIPPER_CUBE_SECRET: "s",
       };
       expect(toolEnv(tool, env)).toEqual({ PATH: "/usr/bin" });
+    },
+  );
+});
+
+describe("AI providers", () => {
+  const PUBLIC_URL = { DIPPER_PUBLIC_URL: "https://acme.askdipper.com" };
+
+  it("names the providers the server has a key for, and never a key", () => {
+    const config = readConfig({
+      ...BASE,
+      OPENAI_API_KEY: "sk-one",
+      ANTHROPIC_AUTH_TOKEN: "sk-two",
+      GROQ_API_KEY: " ",
+    });
+    expect(config.aiServerKeys).toEqual(["openai", "anthropic"]);
+    expect(JSON.stringify(config)).not.toContain("sk-");
+    expect(readConfig(BASE)).not.toHaveProperty("aiServerKeys");
+  });
+
+  it("reads a server's key only as the API key pi-ai would send", () => {
+    expect(aiServerKey("openai", { OPENAI_API_KEY: " sk-one " })).toBe("sk-one");
+    expect(aiServerKey("anthropic", { ANTHROPIC_API_KEY: "sk-two" })).toBe("sk-two");
+    expect(
+      aiServerKey("anthropic", { ANTHROPIC_API_KEY: "sk-two", ANTHROPIC_AUTH_TOKEN: "token" }),
+    ).toBeUndefined();
+    expect(aiServerKey("acme", { ACME_API_KEY: "sk-three" })).toBeUndefined();
+    expect(aiServerKey("openai", {})).toBeUndefined();
+  });
+
+  it("allows private addresses only in local development or by name", () => {
+    expect(aiNetworkOf(readConfig(BASE))).toEqual({ privateHosts: [], local: true });
+    const hosted = { privateHosts: [], local: false };
+    expect(aiNetworkOf(readConfig(BASE, { development: false }))).toEqual(hosted);
+    expect(aiNetworkOf(readConfig({ ...BASE, ...PUBLIC_URL }))).toEqual(hosted);
+    expect(
+      aiNetworkOf(
+        readConfig({
+          ...BASE,
+          ...PUBLIC_URL,
+          DIPPER_AI_PRIVATE_HOSTS: "ollama.internal, 10.0.0.8,,fd12::8",
+        }),
+      ),
+    ).toEqual({ privateHosts: ["ollama.internal", "10.0.0.8", "fd12::8"], local: false });
+  });
+
+  it.each(["http://ollama.internal", "ollama.internal:11434", "10.0.0.0/8", "*.internal", "a b"])(
+    "refuses %s as a private host",
+    (host) => {
+      expect(() => readConfig({ ...BASE, DIPPER_AI_PRIVATE_HOSTS: host })).toThrow(
+        "DIPPER_AI_PRIVATE_HOSTS takes host names",
+      );
+    },
+  );
+
+  it.each([
+    [undefined, undefined],
+    ["", undefined],
+    ["none", "none"],
+    [" 50 ", 50],
+    ["12.50", 12.5],
+    ["0", 0],
+  ] as const)("reads a host's limit of %s", (text, limit) => {
+    expect(readConfig({ ...BASE, DIPPER_AI_HOST_LIMIT: text }).aiHostLimit).toBe(limit);
+  });
+
+  it.each(["-1", "$50", "50 USD", "1e9", "Infinity", "NaN", "unlimited", "1,000", "0x10"])(
+    "refuses %s as the host's limit at startup",
+    (text) => {
+      expect(() => readConfig({ ...BASE, DIPPER_AI_HOST_LIMIT: text })).toThrow(
+        "DIPPER_AI_HOST_LIMIT must be US dollars a month",
+      );
     },
   );
 });

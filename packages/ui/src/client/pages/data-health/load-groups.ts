@@ -1,9 +1,8 @@
 // How the Loads table orders and groups the loads (concept/interface.md#data-health-page): jobs that
 // load no source first, such as the dbt build, then the sources' loads by name, with a connector's
 // loads in one group where it has two or more. A group's summary row says how its loads stand.
-import { isScheduled, type LoadList } from "@dipper/core/browser";
+import { isAudit, isScheduled, type OneLoad } from "@dipper/core/browser";
 
-type OneLoad = LoadList["loads"][number];
 type Run = NonNullable<OneLoad["lastRun"]>;
 type Connector = NonNullable<OneLoad["connector"]>;
 
@@ -11,42 +10,25 @@ type Connector = NonNullable<OneLoad["connector"]>;
 export interface LoadGroup {
   readonly id: string;
   readonly connector: Connector;
-  readonly connection?: Connector;
+  readonly connection?: Connector | undefined;
   readonly title: string;
   readonly loads: readonly OneLoad[];
 }
 
 /** One load's rows, or a connector's group. */
-export type Entry =
-  | { readonly kind: "load"; readonly load: OneLoad }
-  | { readonly kind: "group"; readonly group: LoadGroup };
-
-const titleOf = (entry: Entry): string =>
-  entry.kind === "load" ? entry.load.title : entry.group.title;
+export type Entry = OneLoad | LoadGroup;
 
 /** One load's rows, or a group for the loads of a connector/connection that has more than one. */
-function entryOf(loads: readonly OneLoad[]): Entry | undefined {
-  const [first, second] = loads;
-  const connector = first?.connector;
-  if (first === undefined || second === undefined || connector === undefined) {
-    return first === undefined ? undefined : { kind: "load", load: first };
+function entryOf(id: string, loads: readonly OneLoad[]): readonly Entry[] {
+  const { connector, connection } = loads[0] ?? {};
+  if (connector === undefined || loads.length < 2) {
+    return loads;
   }
-  const { connection } = first;
-  const id = connection === undefined ? connector.name : `${connector.name}.${connection.name}`;
   const title =
     connection === undefined ? connector.title : `${connector.title} — ${connection.title}`;
   const on = loads.filter(isScheduled);
   const off = loads.filter((load) => !isScheduled(load));
-  return {
-    kind: "group",
-    group: {
-      id,
-      connector,
-      ...(connection === undefined ? {} : { connection }),
-      title,
-      loads: [...on, ...off],
-    },
-  };
+  return [{ id, connector, connection, title, loads: [...on, ...off] }];
 }
 
 /** The group key for a source load: per connection when set, else per connector, else alone. */
@@ -66,11 +48,10 @@ export function entriesOf(loads: readonly OneLoad[]): Entry[] {
     loads.filter(({ origin }) => origin !== undefined),
     groupKeyOf,
   );
-  const sources = [...bySource.values()]
-    .map(entryOf)
-    .filter((entry) => entry !== undefined)
-    .toSorted((a, b) => titleOf(a).localeCompare(titleOf(b)));
-  return [...own.map((load): Entry => ({ kind: "load", load })), ...sources];
+  const sources = [...bySource]
+    .flatMap(([id, each]) => entryOf(id, each))
+    .toSorted((a, b) => a.title.localeCompare(b.title));
+  return [...own, ...sources];
 }
 
 /** A load's name inside its group, without the connector's (and connection's) name: "Orders". */
@@ -118,19 +99,17 @@ const endOf = (run: Run): string => run.endedAt ?? run.startedAt ?? "";
 function auditNote(group: LoadGroup): string | undefined {
   for (const load of group.loads) {
     for (const schedule of load.schedules) {
-      if (schedule.role !== "daily_audit" && schedule.role !== "weekly_audit") {
+      if (!isAudit(schedule)) {
         continue;
       }
-      if (
-        !schedule.on ||
-        schedule.lastRun === undefined ||
-        schedule.lastRun.status === "canceled"
-      ) {
-        const state = !schedule.on
-          ? "off"
-          : schedule.lastRun === undefined
-            ? "not run yet"
-            : "canceled";
+      const state = !schedule.on
+        ? "off"
+        : schedule.lastRun === undefined
+          ? "not run yet"
+          : schedule.lastRun.status === "canceled"
+            ? "canceled"
+            : undefined;
+      if (state !== undefined) {
         return `${titleInGroup(load, group)} · ${schedule.title} ${state}`;
       }
     }

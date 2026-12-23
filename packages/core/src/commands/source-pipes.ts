@@ -8,17 +8,10 @@ import { saveDraft, unsummed } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { PIPE_CHECKING, pipeCheck } from "../pipes/check-draft.ts";
 import { PUBLISHED_VERSION } from "../pipes/checks.ts";
-import {
-  PipeDraft,
-  pipeCodeFile,
-  pipeFile,
-  pipeProblems,
-  pipeText,
-  secretsOf,
-} from "../pipes/draft.ts";
+import { pipeCodeFile, pipeFile, pipeProblems, pipeText } from "../pipes/draft.ts";
 import { mustNotShadow } from "../pipes/keys.ts";
 import { sourcePipePublish } from "../pipes/publish-draft.ts";
-import { KeptPipeDraft, NamedPipe } from "../pipes/schema.ts";
+import { KeptPipeDraft, NamedPipe, PipeDraft, secretsOf } from "../pipes/schema.ts";
 import { PIPE_DRAFTS } from "../pipes/stored.ts";
 import { readLibrary } from "../sources/library.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";

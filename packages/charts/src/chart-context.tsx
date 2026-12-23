@@ -12,6 +12,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import type { ChartReveal } from "./use-chart-reveal.ts";
 import type { XModel } from "./x-model.ts";
 import { type LineConfig, normalizeYAxisId, type YScale, type YScales } from "./y-axis-scales.ts";
@@ -23,19 +24,14 @@ export const chartCssVars = {
   background: "var(--chart-background)",
   foreground: "var(--chart-foreground)",
   foregroundMuted: "var(--chart-foreground-muted)",
-  label: "var(--chart-label)",
   linePrimary: "var(--chart-line-primary)",
-  lineSecondary: "var(--chart-line-secondary)",
   crosshair: "var(--chart-crosshair)",
   grid: "var(--chart-grid)",
-  indicatorColor: "var(--chart-indicator-color)",
-  indicatorSecondaryColor: "var(--chart-indicator-secondary-color)",
   markerBackground: "var(--chart-marker-background)",
   markerBorder: "var(--chart-marker-border)",
   markerForeground: "var(--chart-marker-foreground)",
   badgeBackground: "var(--chart-marker-badge-background)",
   badgeForeground: "var(--chart-marker-badge-foreground)",
-  tooltipBackground: "var(--chart-tooltip-background)",
 };
 
 /** Default scatter series colors from the chart palette (`--chart-1` … `--chart-5`). */
@@ -92,7 +88,6 @@ export interface ChartContextValue extends TooltipState, ChartReveal, YScales {
   innerWidth: number;
   innerHeight: number;
   margin: Margin;
-  columnWidth: number;
   containerRef: RefObject<HTMLDivElement | null>;
   lines: LineConfig[];
   animationDuration: number;
@@ -113,7 +108,7 @@ export type ChartStableContextValue = Omit<ChartContextValue, "tooltipData">;
 const ChartStableContext = createContext<ChartStableContextValue | null>(null);
 const TooltipDataContext = createContext<TooltipData | null | undefined>(undefined);
 
-function useScaleSlice(v: ChartContextValue) {
+function useStableSlice(v: ChartContextValue): ChartStableContextValue {
   return useMemo(
     () => ({
       data: v.data,
@@ -125,30 +120,8 @@ function useScaleSlice(v: ChartContextValue) {
       innerWidth: v.innerWidth,
       innerHeight: v.innerHeight,
       margin: v.margin,
-      columnWidth: v.columnWidth,
       containerRef: v.containerRef,
       lines: v.lines,
-    }),
-    [
-      v.data,
-      v.x,
-      v.yScale,
-      v.yScales,
-      v.width,
-      v.height,
-      v.innerWidth,
-      v.innerHeight,
-      v.margin,
-      v.columnWidth,
-      v.containerRef,
-      v.lines,
-    ],
-  );
-}
-
-function useMetaSlice(v: ChartContextValue) {
-  return useMemo(
-    () => ({
       isLoaded: v.isLoaded,
       animationDuration: v.animationDuration,
       enterTransition: v.enterTransition,
@@ -160,6 +133,17 @@ function useMetaSlice(v: ChartContextValue) {
       setTooltipData: v.setTooltipData,
     }),
     [
+      v.data,
+      v.x,
+      v.yScale,
+      v.yScales,
+      v.width,
+      v.height,
+      v.innerWidth,
+      v.innerHeight,
+      v.margin,
+      v.containerRef,
+      v.lines,
       v.isLoaded,
       v.animationDuration,
       v.enterTransition,
@@ -171,12 +155,6 @@ function useMetaSlice(v: ChartContextValue) {
       v.setTooltipData,
     ],
   );
-}
-
-function useStableSlice(v: ChartContextValue): ChartStableContextValue {
-  const scales = useScaleSlice(v);
-  const meta = useMetaSlice(v);
-  return useMemo<ChartStableContextValue>(() => ({ ...scales, ...meta }), [scales, meta]);
 }
 
 export function ChartProvider({
@@ -205,6 +183,17 @@ export function usePortalContainer(
     setContainer(containerRef.current);
   }, [containerRef]);
   return container;
+}
+
+/** Draws HTML over the whole chart, outside its svg. */
+export function ChartOverlay({ children }: { readonly children: ReactNode }): ReactNode {
+  const container = usePortalContainer(useChartStable().containerRef);
+  return container === null
+    ? null
+    : createPortal(
+        <div className="pointer-events-none absolute inset-0">{children}</div>,
+        container,
+      );
 }
 
 export function useChartStable(): ChartStableContextValue {

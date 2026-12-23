@@ -3,7 +3,7 @@ import { mapChart, formatCell, type DatasetResult, type MapComponent } from "@di
 import type { Page } from "../../page.ts";
 import type { PageChat } from "../../page-chat.ts";
 import { datesLabel } from "../../data/periods.ts";
-import { chartCanSelect, derivedInputs } from "./bar-selection.ts";
+import { chartCanSelect, derivedInputs, periodFields } from "./bar-selection.ts";
 import type { Linked, Metro } from "./metro-data.ts";
 
 export type MetroQuestion = (metro: Metro, link: Linked) => { ask: () => void; average: string };
@@ -34,23 +34,18 @@ export function metroQuestion(
   page: Page,
   c: MapComponent,
   result: DatasetResult,
-  choose: PageChat["askAboutBar"],
+  askAbout: PageChat["askAbout"],
 ): MetroQuestion | undefined {
   const { app } = page;
   const cube = app.datasets?.[c.dataset];
-  if (!choose || page.changed !== undefined || !cube || !chartCanSelect(cube)) {
+  if (!askAbout || page.changed !== undefined || !cube || !chartCanSelect(cube)) {
     return undefined;
   }
   const inputs = derivedInputs(app, c.dataset, page.inputs, result);
   if (!inputs) {
     return undefined;
   }
-  const period =
-    cube.source === "derived"
-      ? { derivedPeriod: "current" as const }
-      : cube.timeDimension
-        ? { dateMember: cube.timeDimension.dimension }
-        : {};
+  const period = periodFields(cube, false);
   const dates = result.current.dates;
   return (market, link) => {
     const { caption, metric, metro, average } = comparison(c, market, link);
@@ -78,7 +73,7 @@ export function metroQuestion(
     return {
       average,
       ask: () => {
-        choose(selection);
+        askAbout({ bar: selection });
       },
     };
   };

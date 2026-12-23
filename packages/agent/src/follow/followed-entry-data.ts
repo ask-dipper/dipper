@@ -12,7 +12,7 @@ export const FollowedEntryData = Type.Object({
   line: Type.String(),
   /** Whether the agent carried on. */
   carried: Type.Boolean(),
-  /** Whether the owner was over the month's ceiling, so writing "go on" wouldn't help. */
+  /** Whether the owner was at a spending limit, so writing "go on" wouldn't help. */
   capped: Type.Optional(Type.Boolean()),
   /**
    * When the agent carried on, the ID of the entry holding the person's instruction in the turn

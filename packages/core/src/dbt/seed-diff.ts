@@ -3,33 +3,10 @@
 // personal data. A seed changes only by replacing its whole table, so this is all a person reads
 // of the change before publishing it.
 import { compareMatchingCsv, type PreparedSeed } from "./csv-preview.ts";
-import { parseCsv, summaryOf, type Summary, type Table } from "./seed-csv.ts";
+import { readTable, summaryOf, type Table } from "./seed-csv.ts";
+import type { SeedChange, TableSummary } from "./seed-change.ts";
 import type { SeedColumn } from "./seed.ts";
 import type { DescribedColumn } from "./seed-files.ts";
-
-/** How many rows a change adds, removes, and changes. */
-export interface RowChanges {
-  readonly added: number;
-  readonly removed: number;
-  readonly changed: number;
-  /** True when rows were matched by the key, so a row whose values changed counts as changed. */
-  readonly byKey: boolean;
-}
-
-/** A column whose type or pii decision a change sets differently. */
-interface ColumnChange<T> {
-  readonly name: string;
-  readonly before?: T;
-  readonly after: T;
-}
-
-/** What a change does to the seed's columns. */
-export interface ColumnChanges {
-  readonly added: string[];
-  readonly removed: string[];
-  readonly retyped: ColumnChange<string>[];
-  readonly pii: ColumnChange<boolean>[];
-}
 
 /** Each row as text of its values in the columns given, in their order, empty where it has none. */
 function project(table: Table, columns: readonly string[]): string[] {
@@ -38,7 +15,7 @@ function project(table: Table, columns: readonly string[]): string[] {
 }
 
 /** Rows compared whole, as many of each as either table holds: none counts as changed. */
-function wholeRows(before: readonly string[], after: readonly string[]): RowChanges {
+function wholeRows(before: readonly string[], after: readonly string[]): SeedChange["rows"] {
   const left = new Map<string, number>();
   for (const row of before) {
     left.set(row, (left.get(row) ?? 0) + 1);
@@ -60,7 +37,7 @@ function wholeRows(before: readonly string[], after: readonly string[]): RowChan
 function keyedRows(
   before: { readonly keys: string[]; readonly rows: string[] },
   after: { readonly keys: string[]; readonly rows: string[] },
-): RowChanges {
+): SeedChange["rows"] {
   const old = new Map(before.keys.map((key, at) => [key, before.rows[at]]));
   const now = new Set(after.keys);
   let added = 0;
@@ -80,7 +57,7 @@ function keyedRows(
  * The rows the new table adds, removes, and changes, compared on the columns both tables have. By
  * the key, where both tables have its columns, or else row by row, so none counts as changed.
  */
-function rowChanges(before: Table, after: Table, key?: readonly string[]): RowChanges {
+function rowChanges(before: Table, after: Table, key?: readonly string[]): SeedChange["rows"] {
   const shared = after.header.filter((name) => before.header.includes(name));
   const rows = { before: project(before, shared), after: project(after, shared) };
   if (key === undefined || key.some((name) => !shared.includes(name))) {
@@ -92,17 +69,12 @@ function rowChanges(before: Table, after: Table, key?: readonly string[]): RowCh
   );
 }
 
-function readTable(text: string): Table {
-  const [header = [], ...rows] = parseCsv(text);
-  return { header, rows };
-}
-
 /** A comparison needs every record. Drafting and publishing only need the sample. */
 export async function compareCsv(
   source: string,
   after: PreparedSeed,
   key?: readonly string[],
-): Promise<{ before: Summary; rows: RowChanges }> {
+): Promise<{ before: TableSummary; rows: SeedChange["rows"] }> {
   const native = await compareMatchingCsv(source, after, key);
   if (native) {
     const { before, added, removed, changed } = native;
@@ -122,7 +94,7 @@ export async function compareCsv(
 export function columnChanges(
   before: { readonly header: readonly string[]; readonly columns: readonly DescribedColumn[] },
   after: readonly SeedColumn[],
-): ColumnChanges {
+): SeedChange["columns"] {
   const names = after.map(({ name }) => name);
   const described = new Map(before.columns.map((column) => [column.name, column]));
   const kept = after.filter(({ name }) => before.header.includes(name));

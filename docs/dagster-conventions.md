@@ -118,7 +118,7 @@ Dipper loads a load's past days (`load.history`, `load.history.start`, `load.his
 
 ## Sources from the library
 
-Dipper turns sources from Pipelines' standard library on and off (`source.list`, `source.key.form`, `source.add`, `source.remove`), for developers, when two settings name where the library is:
+Dipper turns sources from Pipelines' standard library on and off (`source.list`, `source.key.form`, `source.add`, `source.remove`), for developers, and for admins too where it is a key (`source.key.*`), when two settings name where the library is:
 
 | Setting | Value |
 | --- | --- |

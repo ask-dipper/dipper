@@ -19,6 +19,9 @@ and agents writing custom app code can read the full `@dipper/app-sdk` method
 signatures, table schema format, and Python contract in the
 [Custom app SDK](custom-app-sdk.md) guide.
 
+To give one card of an ordinary dashboard its own code, use a
+[custom component](custom-components.md) instead.
+
 **Who can do this:** Viewers can open custom apps shared with them, interact
 with controls, save their own personal preferences, and run allowed Python
 analysis. Creating, editing, and publishing custom apps takes an editor or

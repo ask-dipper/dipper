@@ -27,6 +27,7 @@ import { LoadStarted } from "../loads/runner.ts";
 import { headCommit } from "../repo/git.ts";
 import type { Placement } from "../sources/placement.ts";
 import { historySetting, planHistoryTrim } from "../loads/history-settings.ts";
+import { FOR_DEVELOPERS } from "./roles.ts";
 
 const Inputs = { load: Type.String(), cutoff: Day };
 const RunInput = { run: Type.String({ description: "The history trim run's ID." }) };
@@ -71,8 +72,7 @@ export const loadHistoryTrimPreview = defineCommand({
   effects: "write",
   starts: "run",
   unasked: true,
-  role: "developer",
-  mcp: "developer",
+  ...FOR_DEVELOPERS,
   run: async ({ load, cutoff }, context) => {
     const { source, warnings } = await trimOf(context, load);
     const revision = await revisionOf(context);
@@ -171,8 +171,7 @@ export const loadHistoryTrimApply = defineCommand({
   output: LoadStarted,
   effects: "write",
   starts: "run",
-  role: "developer",
-  mcp: "developer",
+  ...FOR_DEVELOPERS,
   run: async ({ load, cutoff, preview, projectCheck }, context) => {
     const setting = await trimOf(context, load);
     const edit = planHistoryTrim(setting, cutoff);
@@ -212,8 +211,7 @@ export const loadHistoryTrimStatus = defineCommand({
   input: Type.Object(RunInput, { additionalProperties: false }),
   output: TrimStatus,
   effects: "read",
-  role: "developer",
-  mcp: "developer",
+  ...FOR_DEVELOPERS,
   run: async ({ run: id }, context) => ({ result: await trimStatus(context, id) }),
 });
 
@@ -230,8 +228,7 @@ export const loadHistoryTrimRebuild = defineCommand({
   output: LoadStarted,
   effects: "write",
   starts: "run",
-  role: "developer",
-  mcp: "developer",
+  ...FOR_DEVELOPERS,
   run: async ({ run, retry }, context) => ({
     result: { run: await rebuildAfterTrim(context, run, retry === true) },
   }),

@@ -3,6 +3,7 @@
 // commits it. It takes text, wherever it came from: pasted into the chat, or a file someone
 // attached to a message.
 import { CommandError } from "../errors.ts";
+import type { TableSummary } from "./seed-change.ts";
 
 /**
  * The most CSV text dbt.seed.draft takes pasted into its input. Small, because the text passes
@@ -120,6 +121,12 @@ export function parseCsv(text: string, { strictQuotes = false } = {}): string[][
   return rows;
 }
 
+/** CSV text as a header and its rows, with none of a seed's checks. */
+export function readTable(text: string): Table {
+  const [header = [], ...rows] = parseCsv(text);
+  return { header, rows };
+}
+
 /** Refuses a header whose names aren't plain, distinct snake_case column names. */
 export function mustBeNamed(header: readonly string[]): void {
   const odd = header.filter((name) => !COLUMN_NAME.test(name) || name.length > 60);
@@ -204,19 +211,11 @@ export function readSeedCsv(
   return { ...table, text: csvText(table) };
 }
 
-/** What a person reads of a table without its every row: the header, the first rows, and counts. */
-export interface Summary {
-  readonly header: string[];
-  readonly firstRows: string[][];
-  readonly rows: number;
-  readonly columns: number;
-}
-
-/** The header, the first ten rows, and how many rows and columns the table has. */
-export function summaryOf({ header, rows }: Table): Summary {
+/** The header, the first rows, ten unless told, and how many rows and columns the table has. */
+export function summaryOf({ header, rows }: Table, limit = SEED_PREVIEW_ROWS): TableSummary {
   return {
     header: [...header],
-    firstRows: rows.slice(0, SEED_PREVIEW_ROWS).map((row) => [...row]),
+    firstRows: rows.slice(0, limit).map((row) => [...row]),
     rows: rows.length,
     columns: header.length,
   };

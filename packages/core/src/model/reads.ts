@@ -168,7 +168,7 @@ export interface Reading {
 }
 
 /** What a cube in the model reads. Undefined for SQL of its own that names no mart. */
-export function readingOf(cube: ModelCube): Reading | undefined {
+function readingOf(cube: ModelCube): Reading | undefined {
   const mart = martNameOf(cube);
   return mart === undefined
     ? undefined

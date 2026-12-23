@@ -1,14 +1,7 @@
-// What source.pipe.draft takes (concept/connectors.md#the-draft): a custom pipe, as dlt's REST API
-// settings for the tool and the hosts it may reach, which Pipelines reads from pipes/<pipe>.yaml in
-// the client repo. Settings first: a resource names a Python function only where the settings fall
-// short, and its code goes in pipes/<pipe>.py (code.ts). These are Pipelines' own rules (ADRs 0049
-// and 0051), checked here so a draft fails before its check does; Pipelines checks them again when
-// it reads the files.
+// Pipelines' rules for a pipe's draft (schema.ts) that a schema can't say, and the pipe's files.
 import { Document } from "yaml";
 import { codeProblems } from "./code.ts";
 import { secretsOf, type PipeDraft } from "./schema.ts";
-
-export { isPipeDraft, PipeDraft, PipeDraftBody, PipeName, secretsOf } from "./schema.ts";
 
 /** The folder in the client repo that holds the client's own pipes. */
 export const PIPES_FOLDER = "pipes";

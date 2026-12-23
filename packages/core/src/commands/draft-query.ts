@@ -20,7 +20,7 @@ import { CommandError } from "../errors.ts";
 import { METRIC_DRAFTS, SEGMENT_DRAFTS } from "../metrics/stored.ts";
 import { withCubeDrafts, type DraftFile } from "../model/cube-draft.ts";
 import { runQuery } from "../query/run.ts";
-import { loadItem, orderByDeps, planOrderedBatch, type LoadedDraft } from "./model-batch.ts";
+import { loadItem, orderByDeps, planOrderedBatch } from "./model-batch.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 const CUBE_DRAFT_KINDS = [
@@ -81,98 +81,51 @@ async function allOpenCubeDrafts(context: Context): Promise<SelectedDraft[]> {
   return lists.flat();
 }
 
-function pickByKind(
-  items: readonly SelectedDraft[],
+/** The model's files with the drafts laid over them so far, and the drafts they hold. */
+interface Overlay {
+  readonly context: Context;
+  readonly selected: readonly SelectedDraft[];
+  readonly edits: Map<string, string>;
+  readonly applied: AppliedDraft[];
+}
+
+/** Lays the selected drafts of one kind over the model, in the files each one plans. */
+async function applyKind<D extends object>(
+  { context, selected, edits, applied }: Overlay,
   kind: CubeDraftKind,
-): readonly SelectedDraft[] {
-  return items.filter((item) => item.kind === kind);
-}
-
-async function applyCubeDrafts(
-  context: Context,
-  items: readonly SelectedDraft[],
-  edits: Map<string, string>,
-  applied: AppliedDraft[],
-): Promise<void> {
-  for (const item of items) {
-    const kept = await readDraft(CUBE_DRAFTS, context, item.name);
-    const plan = await planCube(context, kept.definition);
-    edits.set(plan.file, plan.text);
-    for (const beside of plan.beside) {
-      edits.set(beside.file, beside.text);
-    }
-    applied.push({ kind: "cube", name: kept.name, version: kept.version });
-  }
-}
-
-async function applyFileEdits<D extends { readonly file: string; readonly text: string }>(
-  context: Context,
   drafts: Drafts<D>,
-  kind: "cube.edit" | "cube.view.edit",
-  items: readonly SelectedDraft[],
-  edits: Map<string, string>,
-  applied: AppliedDraft[],
+  plan: (definition: D) => readonly DraftFile[] | Promise<readonly DraftFile[]>,
 ): Promise<void> {
-  for (const item of items) {
-    const kept = await readDraft(drafts, context, item.name);
-    edits.set(kept.definition.file, kept.definition.text);
-    applied.push({ kind, name: kept.name, version: kept.version });
+  for (const item of selected.filter((each) => each.kind === kind)) {
+    const { definition, name, version } = await readDraft(drafts, context, item.name);
+    for (const { file, text } of await plan(definition)) {
+      edits.set(file, text);
+    }
+    applied.push({ kind, name, version });
   }
 }
 
 async function applyMembers(
-  context: Context,
-  items: readonly SelectedDraft[],
-  edits: Map<string, string>,
-  applied: AppliedDraft[],
+  { context, selected, edits, applied }: Overlay,
   includeDeps: boolean,
 ): Promise<void> {
-  if (items.length === 0) {
+  const loaded = await Promise.all(
+    selected.flatMap(({ kind, name }) =>
+      kind === "metric" || kind === "segment" || kind === "dimension"
+        ? [loadItem(context, { kind, name })]
+        : [],
+    ),
+  );
+  if (loaded.length === 0) {
     return;
   }
-  const loaded: LoadedDraft[] = await Promise.all(
-    items.map(async (item) => {
-      if (item.kind !== "metric" && item.kind !== "segment" && item.kind !== "dimension") {
-        throw new CommandError("invalid_input", `${item.kind} isn't a member draft.`);
-      }
-      return loadItem(context, { kind: item.kind, name: item.name });
-    }),
-  );
   const ordered = await orderByDeps(context, loaded, { includeDeps, edits });
-  const planned = await planOrderedBatch(context, ordered, edits);
+  const planned = await planOrderedBatch(ordered, edits);
   for (const [file, text] of planned.edits) {
     edits.set(file, text);
   }
   for (const item of ordered) {
     applied.push({ kind: item.kind, name: item.name, version: item.kept.version });
-  }
-}
-
-async function applyViews(
-  context: Context,
-  items: readonly SelectedDraft[],
-  edits: Map<string, string>,
-  applied: AppliedDraft[],
-): Promise<void> {
-  for (const item of items) {
-    const kept = await readDraft(VIEW_DRAFTS, context, item.name);
-    const plan = await planView(context, kept.definition);
-    edits.set(plan.file, plan.text);
-    applied.push({ kind: "cube.view", name: kept.name, version: kept.version });
-  }
-}
-
-async function applyAudiences(
-  context: Context,
-  items: readonly SelectedDraft[],
-  edits: Map<string, string>,
-  applied: AppliedDraft[],
-): Promise<void> {
-  for (const item of items) {
-    const kept = await readDraft(AUDIENCE_DRAFTS, context, item.name);
-    const plan = await planAudience(context, kept.definition);
-    edits.set(plan.file, plan.text);
-    applied.push({ kind: "cube.access", name: kept.name, version: kept.version });
   }
 }
 
@@ -193,29 +146,20 @@ async function buildOverlay(
   }
   const edits = new Map<string, string>();
   const applied: AppliedDraft[] = [];
-  await applyCubeDrafts(context, pickByKind(selected, "cube"), edits, applied);
-  await applyFileEdits(
-    context,
-    CUBE_EDIT_DRAFTS,
-    "cube.edit",
-    pickByKind(selected, "cube.edit"),
-    edits,
-    applied,
-  );
-  const members = selected.filter(
-    (item) => item.kind === "metric" || item.kind === "segment" || item.kind === "dimension",
-  );
-  await applyMembers(context, members, edits, applied, requested !== undefined);
-  await applyViews(context, pickByKind(selected, "cube.view"), edits, applied);
-  await applyFileEdits(
-    context,
-    VIEW_EDIT_DRAFTS,
-    "cube.view.edit",
-    pickByKind(selected, "cube.view.edit"),
-    edits,
-    applied,
-  );
-  await applyAudiences(context, pickByKind(selected, "cube.access"), edits, applied);
+  const overlay: Overlay = { context, selected, edits, applied };
+  await applyKind(overlay, "cube", CUBE_DRAFTS, async (definition) => {
+    const plan = await planCube(context, definition);
+    return [plan, ...plan.beside];
+  });
+  await applyKind(overlay, "cube.edit", CUBE_EDIT_DRAFTS, (definition) => [definition]);
+  await applyMembers(overlay, requested !== undefined);
+  await applyKind(overlay, "cube.view", VIEW_DRAFTS, async (definition) => [
+    await planView(context, definition),
+  ]);
+  await applyKind(overlay, "cube.view.edit", VIEW_EDIT_DRAFTS, (definition) => [definition]);
+  await applyKind(overlay, "cube.access", AUDIENCE_DRAFTS, async (definition) => [
+    await planAudience(context, definition),
+  ]);
   const files = [...edits.entries()].map(([file, text]) => ({ file, text }));
   return { files, edits, drafts: applied };
 }

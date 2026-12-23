@@ -1,7 +1,7 @@
 // Unit tests for copying governed components (plus datasets and inputs) from another app.
 import type { App, Component } from "@dipper/core/browser";
 import { describe, expect, it } from "bun:test";
-import { isCopyableComponent, planComponentCopy } from "./copy-component.ts";
+import { copyableKind, planComponentCopy } from "./copy-component.ts";
 
 const SOURCE_APP: App = {
   id: "exec-overview",
@@ -61,16 +61,16 @@ function firstLayoutComponent(app: App): Component {
 
 describe("planComponentCopy", () => {
   it("filters out sections, markdown notes, and driver trees as non-copyable", () => {
-    expect(isCopyableComponent(firstLayoutComponent(SOURCE_APP))).toBe(true);
-    expect(isCopyableComponent({ id: "s1", type: "section", title: "Heading" })).toBe(false);
-    expect(isCopyableComponent({ id: "n1", type: "markdown", text: "Note" })).toBe(false);
+    expect(copyableKind(firstLayoutComponent(SOURCE_APP))?.label).toBe("Line chart");
+    expect(copyableKind({ id: "s1", type: "section", title: "Heading" })).toBeUndefined();
+    expect(copyableKind({ id: "n1", type: "markdown", text: "Note" })).toBeUndefined();
     expect(
-      isCopyableComponent({
+      copyableKind({
         id: "t1",
         type: "driver_tree",
         root: { id: "r", label: "Revenue", dataset: "revenue_raw", field: "sales.net_revenue" },
       }),
-    ).toBe(false);
+    ).toBeUndefined();
   });
 
   it("copies transitive datasets and inputs in order, strips grid at and shared scale", () => {
@@ -79,8 +79,6 @@ describe("planComponentCopy", () => {
       targetBlocks: BLANK_DOC.document?.blocks ?? [],
       sourceApp: SOURCE_APP,
       component: firstLayoutComponent(SOURCE_APP),
-      insertIndex: 0,
-      replaceEmpty: true,
     });
 
     expect(plan.ops.map((op) => op.op)).toEqual([
@@ -88,8 +86,6 @@ describe("planComponentCopy", () => {
       "input.add",
       "dataset.add",
       "dataset.add",
-      "document.block.remove",
-      "document.block.add",
     ]);
     expect(plan.block.component.id).toBe("rev_line");
     expect("at" in plan.block.component).toBe(false);
@@ -142,8 +138,6 @@ describe("planComponentCopy", () => {
       targetBlocks: targetApp.document?.blocks ?? [],
       sourceApp: SOURCE_APP,
       component: firstLayoutComponent(SOURCE_APP),
-      insertIndex: 0,
-      replaceEmpty: false,
     });
 
     // Only channel_2 added (dates reused).
@@ -163,10 +157,8 @@ describe("planComponentCopy", () => {
       "SELECT revenue_raw_2.net_revenue AS revenue_raw FROM revenue_raw_2 WHERE $channel_2 != '' AND channel != 'revenue_raw'",
     );
 
-    // Component id renamed to rev_line_2 and inserted after block 0.
+    // The component is renamed, as the document has one with its ID.
     expect(plan.block.component.id).toBe("rev_line_2");
-    const blockAdd = plan.ops.find((op) => op.op === "document.block.add");
-    expect(blockAdd?.position).toBe(1);
   });
 
   it("rewrites renamed segmentInputs and leaves $range parameters untouched when a dataset is named range", () => {
@@ -227,8 +219,6 @@ describe("planComponentCopy", () => {
       targetBlocks: targetApp.document?.blocks ?? [],
       sourceApp,
       component: firstLayoutComponent(sourceApp),
-      insertIndex: 0,
-      replaceEmpty: true,
     });
     const dsAdds = plan.ops.filter((op) => op.op === "dataset.add");
     const copiedCube = dsAdds.find((op) => op.name === "range_2");
@@ -243,5 +233,49 @@ describe("planComponentCopy", () => {
         ? copiedDerived.dataset.sql
         : "",
     ).toBe("SELECT * FROM range_2 WHERE created_at >= $range.start AND label != 'range'");
+  });
+
+  it("points a KPI's sparkline and comparison, and a map's layers, at the renamed datasets", () => {
+    const names = ["areas", "trend", "goal"];
+    const definitions = (measure: string): NonNullable<App["datasets"]> =>
+      Object.fromEntries(names.map((name) => [name, { measures: [`${measure}.${name}`] }]));
+    const copyOf = (component: Component): Component =>
+      planComponentCopy({
+        targetApp: { ...BLANK_DOC, datasets: definitions("orders") },
+        targetBlocks: [],
+        sourceApp: { id: "src", title: "Src", datasets: definitions("sales"), layout: [component] },
+        component,
+      }).block.component;
+
+    const at = { x: 0, y: 0, w: 6, h: 16 };
+    const kpi = {
+      id: "k",
+      type: "kpi",
+      dataset: "areas",
+      field: "sales.areas",
+      sparkline: "trend",
+      compare: { label: "Goal", dataset: "goal" },
+    } satisfies Component;
+    expect(copyOf({ ...kpi, at })).toEqual({
+      ...kpi,
+      dataset: "areas_2",
+      sparkline: "trend_2",
+      compare: { label: "Goal", dataset: "goal_2" },
+    });
+    const map = {
+      id: "m",
+      type: "map",
+      dataset: "areas",
+      metro: "cbsa",
+      value: "sales.areas",
+      states: { dataset: "trend", code: "state" },
+      counties: { dataset: "goal", code: "county" },
+    } satisfies Component;
+    expect(copyOf({ ...map, at })).toEqual({
+      ...map,
+      dataset: "areas_2",
+      states: { dataset: "trend_2", code: "state" },
+      counties: { dataset: "goal_2", code: "county" },
+    });
   });
 });

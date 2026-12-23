@@ -12,6 +12,7 @@ import { ifMissing } from "../repo/files.ts";
 import { byVersion, NIGHTLY, OLDEST_TOOLKIT, pinnedVersion } from "../toolkit/releases.ts";
 import { requireEncryption } from "./encrypt.ts";
 import { KeyField } from "./schemas.ts";
+import { parsedJson } from "../json.ts";
 
 const Form = Type.Object({
   hosts: Type.Array(Type.String()),
@@ -220,7 +221,10 @@ async function readContract(setup: SourceSetup): Promise<Contract> {
   if (text === undefined) {
     throw new CommandError("not_set_up", `There is no Pipelines contract at ${setup.contract}.`);
   }
-  const value = parsed(text);
+  const value = parsedJson(text);
+  if (value === undefined) {
+    throw new CommandError("upstream", "Pipelines' contract.json isn't JSON.");
+  }
   if (Value.Check(Formatted, value) && value.format !== FORMAT) {
     throw unknownFormat(value.format);
   }
@@ -231,17 +235,6 @@ async function readContract(setup: SourceSetup): Promise<Contract> {
     throw new CommandError("upstream", "Pipelines' contract.json lacks the sources Dipper reads.");
   }
   return value;
-}
-
-function parsed(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      throw new CommandError("upstream", "Pipelines' contract.json isn't JSON.");
-    }
-    throw error;
-  }
 }
 
 const Relocation = Type.Object({
@@ -319,7 +312,7 @@ export function presetNamed(presets: readonly Preset[], source: string): Preset 
 const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 
 /** Whether a text fills the template, with any valid name for <connection> and <table>. */
-function fillsTemplate(template: string, text: string): boolean {
+export function fillsTemplate(template: string, text: string): boolean {
   if (!template.includes(CONNECTION) && !template.includes(TABLE)) {
     return template === text;
   }
@@ -328,11 +321,6 @@ function fillsTemplate(template: string, text: string): boolean {
     .map((part) => (part === CONNECTION || part === TABLE ? "[a-z][a-z0-9_]*" : literal(part)))
     .join("");
   return new RegExp(`^${pattern}$`, "u").test(text);
-}
-
-/** Whether a load matches the job template, with any valid name for <connection> and <table>. */
-export function isJob(job: string, load: string): boolean {
-  return fillsTemplate(job, load);
 }
 
 /**
@@ -345,5 +333,5 @@ export function presetOfFile(presets: readonly Preset[], file: string): Preset |
 
 /** The preset whose loads include the load, such as veracore for veracore_east_load. */
 export function presetOfLoad(presets: readonly Preset[], load: string): Preset | undefined {
-  return presets.find(({ loads }) => loads.some((job) => isJob(job, load)));
+  return presets.find(({ loads }) => loads.some((job) => fillsTemplate(job, load)));
 }

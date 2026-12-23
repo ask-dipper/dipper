@@ -10,17 +10,16 @@ import { Loaded } from "../../states/loaded.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { useEditedUses, useMcpServers, type McpApi, type PatchServer } from "./mcp-changes.ts";
 import { McpServerRow, SignInButton, Unreachable } from "./mcp-server-row.tsx";
-import { PanelHeader, Section } from "./parts.tsx";
+import { Section, SettingsPanel } from "./parts.tsx";
 
 export function McpSignInsSection({ api }: { readonly api: McpApi }): ReactNode {
   const { load, reload, patch } = useMcpServers(api);
   const clock = useClock(api);
   return (
-    <div className="flex flex-col gap-5">
-      <PanelHeader
-        title="MCP sign-ins"
-        intro="The chat can use tools from these services as you, once you sign in. Your settings hold in your own chats and routines, and can only be stricter than the workspace’s."
-      />
+    <SettingsPanel
+      title="MCP sign-ins"
+      intro="The chat can use tools from these services as you, once you sign in. Your settings hold in your own chats and routines, and can only be stricter than the workspace’s."
+    >
       <Section title="Servers">
         <Loaded load={load}>
           {({ servers }) =>
@@ -48,7 +47,7 @@ export function McpSignInsSection({ api }: { readonly api: McpApi }): ReactNode 
           }
         </Loaded>
       </Section>
-    </div>
+    </SettingsPanel>
   );
 }
 

@@ -3,6 +3,7 @@
 // private Cube draft, re-plans under the repo write lock before committing, and rewrites external
 // stores (app drafts, alerts, Home choices).
 import { isMap, isScalar, isSeq, parseDocument, type Scalar, type YAMLMap } from "yaml";
+import Type, { type Static } from "typebox";
 import type { Context } from "./command.ts";
 import type { CubeQuery } from "./cube/schema.ts";
 import { modelFiles, VIEWS_DIR } from "./model/model.ts";
@@ -41,15 +42,22 @@ export interface RenamePlan {
   readonly metrics: readonly (readonly [from: string, to: string])[];
 }
 
-export interface Renamed {
-  readonly name: string;
-  readonly was: string;
-  readonly title: string;
-  /** The client repo files rewritten, with the cube's own file first. */
-  readonly files: string[];
-  /** What was renamed outside the repo: drafts, alerts, and people's Home. */
-  readonly also: string[];
-}
+/** What a rename changed. */
+export const Renamed = Type.Object({
+  name: Type.String({
+    description: "Its name in queries after, such as orders.cost, or purchases for a cube.",
+  }),
+  was: Type.String({ description: "Its name in queries before." }),
+  title: Type.String(),
+  files: Type.Array(Type.String(), {
+    description: "Each file in the client repo the rename rewrote, the cube's own first.",
+  }),
+  also: Type.Array(Type.String(), {
+    description:
+      "What it renamed outside the repo: drafts of apps and hubs, alerts, and people's Home.",
+  }),
+});
+export type Renamed = Static<typeof Renamed>;
 
 function pathsOf(text: string): YAMLMap[] {
   const views = parseDocument(text).get("views", true);

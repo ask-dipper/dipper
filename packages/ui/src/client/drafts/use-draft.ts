@@ -14,8 +14,7 @@ import { isTyping } from "../navigation/typing.ts";
 export type DraftCalls = Pick<
   Api,
   "getDraft" | "undoChange" | "editApp" | "publishDraft" | "discardDraft"
-> &
-  Partial<Pick<Api, "editAppBatch">>;
+>;
 
 /** How a draft ended: published (maybe with a warning), discarded, or gone by someone else's hand. */
 export type DraftEnd =
@@ -33,8 +32,8 @@ export interface DraftActions {
   readonly undoLast: () => void;
   /** A gesture on the page: the same op the agent calls. Settles once the page shows the result. */
   readonly edit: SendOp;
-  /** Sends several ops in one atomic app.edit call when supported. */
-  readonly editBatch?: SendBatch | undefined;
+  /** Sends several ops in one atomic app.edit call. */
+  readonly editBatch: SendBatch;
   readonly publish: () => void;
   readonly discard: () => void;
 }
@@ -206,10 +205,14 @@ function useDraftState(scope: Scope) {
       waiting: 0,
       ending: false,
     };
-    return () => {
-      activeRef.current = undefined;
-    };
   }, [scope]);
+  // A passive effect, so a page that closes can still send what was typed as it goes.
+  useEffect(
+    () => () => {
+      activeRef.current = undefined;
+    },
+    [],
+  );
   const active = useCallback((): Session | undefined => {
     const session = activeRef.current;
     return session?.scope === scope ? session : undefined;
@@ -331,18 +334,9 @@ function useBatchEdit(
       if (ops.length === 0) {
         return true;
       }
-      const batch = api.editAppBatch;
       let saved = false;
       await changed(
-        async () => {
-          if (ops.length === 1 && ops[0] !== undefined) {
-            return api.editApp(app, ops[0]);
-          }
-          if (batch === undefined) {
-            throw new ApiError("This client cannot save multiple edits together.");
-          }
-          return batch(app, ops);
-        },
+        async () => api.editApp(app, ops),
         "wait",
         () => {
           saved = true;
@@ -374,7 +368,7 @@ export function useDraft(options: DraftOptions): DraftOnPage {
   }, [changed, api, app]);
   useUndoKey(undoLast, editor && view !== undefined && view.changes.length > 0, canUndo);
   const edit = useCallback<SendOp>(
-    async (op, onSaved) => changed(async () => api.editApp(app, op), "wait", onSaved),
+    async (op, onSaved) => changed(async () => api.editApp(app, [op]), "wait", onSaved),
     [changed, api, app],
   );
   const editBatch = useBatchEdit(api, app, changed);

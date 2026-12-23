@@ -21,25 +21,21 @@ const PATHS: Readonly<Record<string, { readonly title: string; readonly steps: (
 };
 
 const USAGE = `Usage: node scripts/e2e/main.ts [--path petstore|shopify|history-trim]...
-  [--admin <email>] [--developer <email>] [--report <file.md>] [--timeout-minutes <minutes>]
+  [--report <file.md>] [--timeout-minutes <minutes>]
 Run it through \`pnpm e2e\`, which starts the scratch client's stacks first.`;
 
 interface Options {
   readonly paths: readonly string[];
-  readonly admin: string;
-  readonly developer: string;
   readonly report: string | undefined;
   readonly timeoutMinutes: number;
 }
 
 /** The options, or what is wrong with the arguments. */
-export function optionsOf(args: readonly string[]): Options | string {
+function optionsOf(args: readonly string[]): Options | string {
   const { values } = parseArgs({
     args: [...args],
     options: {
       path: { type: "string", multiple: true },
-      admin: { type: "string", default: "admin@e2e.test" },
-      developer: { type: "string", default: "dev@e2e.test" },
       report: { type: "string" },
       "timeout-minutes": { type: "string", default: "30" },
     },
@@ -53,16 +49,11 @@ export function optionsOf(args: readonly string[]): Options | string {
   if (!Number.isFinite(timeoutMinutes) || timeoutMinutes <= 0) {
     return "--timeout-minutes takes a number of minutes above zero.";
   }
-  const { admin, developer, report } = values;
-  return { paths, admin, developer, report, timeoutMinutes };
+  return { paths, report: values.report, timeoutMinutes };
 }
 
 async function run(options: Options): Promise<PathReport[]> {
-  const kit = kitFor(dipper, {
-    people: { admin: options.admin, developer: options.developer },
-    marts: "lake.development_marts",
-    patience: { timeoutMs: options.timeoutMinutes * 60_000, everyMs: 5000 },
-  });
+  const kit = kitFor(dipper, options.timeoutMinutes * 60_000);
   const reports: PathReport[] = [];
   // One path at a time: Pipelines runs one job at a time, and both paths commit to one repo.
   for (const name of options.paths) {

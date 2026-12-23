@@ -1,8 +1,6 @@
 import { type Workbook, type WorkbookOp, SheetId } from "@dipper/contracts";
 import Type from "typebox";
-import { Value } from "typebox/value";
-import { CommandError } from "../../errors.ts";
-import { workbookWorker } from "./worker.ts";
+import { answerAs, workbookWorker } from "./worker.ts";
 import type { LineOp } from "./lines.ts";
 import { applyFormulas, hasFormulas } from "./formula-cells.ts";
 
@@ -13,16 +11,7 @@ const Updates = Type.Array(
     formula: Type.String(),
   }),
 );
-
-function updates(raw: unknown) {
-  if (Value.Check(Updates, raw)) {
-    return raw;
-  }
-  if (Value.Check(Type.Object({ problem: Type.String() }), raw)) {
-    throw new CommandError("invalid_input", raw.problem);
-  }
-  throw new CommandError("upstream", "Couldn’t read the updated spreadsheet references.");
-}
+const updates = answerAs(Updates, "Couldn’t read the updated spreadsheet references.");
 
 export async function rewriteReferences(
   book: Workbook,

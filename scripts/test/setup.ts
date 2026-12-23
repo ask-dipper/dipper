@@ -1,5 +1,4 @@
 import "./matchers.ts";
-import { restoreStubs } from "./stubs.ts";
 // Bun's fetch bypasses node:net. Guard both paths, including in browser tests.
 import { Socket } from "node:net";
 import { afterEach, afterAll, setDefaultTimeout, setSystemTime, vi } from "bun:test";
@@ -91,7 +90,6 @@ const monitor = setInterval(checkHeap, 500).unref();
 afterEach(() => {
   checkHeap();
   vi.restoreAllMocks();
-  restoreStubs();
   vi.clearAllMocks();
 });
 

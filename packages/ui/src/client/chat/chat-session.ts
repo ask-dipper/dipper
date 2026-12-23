@@ -10,8 +10,9 @@ import type {
   ThinkingLevel,
   ThinkingOptions,
 } from "@dipper/agent/browser";
+import type { Message } from "../page-chat.ts";
 import { errorMessage, hasCode, settle } from "../data/load.ts";
-import type { ChatApi, ConversationSetting, Message } from "./chat-api.ts";
+import type { ChatApi, ConversationSetting } from "./chat-api.ts";
 import { readKept, writeKept } from "../browser/stored.ts";
 import type {
   ModelControl,
@@ -135,36 +136,21 @@ export function lastMessage(
   return view.unsent ?? view.sent?.message ?? historyPersonMessage(view.history);
 }
 
-function newChatThinking(
+/**
+ * The thinking level in force and the levels to offer. A new conversation goes by the defaults until
+ * the server sends its own. None when there is no choice.
+ */
+function activeThinking(
   view: ChatView,
   defaults: ThinkingOptions | undefined,
 ): { readonly level: ThinkingLevel; readonly levels: readonly ThinkingLevel[] } | undefined {
-  if (defaults === undefined || defaults.levels.length <= 1) {
-    return undefined;
-  }
-  return { level: view.thinking ?? defaults.default, levels: defaults.levels };
-}
-
-function openChatThinking(
-  view: ChatView,
-  defaults: ThinkingOptions | undefined,
-): { readonly level: ThinkingLevel; readonly levels: readonly ThinkingLevel[] } | undefined {
-  const fallback = view.starting === true ? defaults : undefined;
+  const fallback = view.conversation === undefined || view.starting === true ? defaults : undefined;
   const levels = view.thinkingLevels ?? fallback?.levels;
   const level = view.thinking ?? fallback?.default;
   if (levels === undefined || levels.length <= 1 || level === undefined) {
     return undefined;
   }
   return { level, levels };
-}
-
-function activeThinking(
-  view: ChatView,
-  defaults: ThinkingOptions | undefined,
-): { readonly level: ThinkingLevel; readonly levels: readonly ThinkingLevel[] } | undefined {
-  return view.conversation === undefined
-    ? newChatThinking(view, defaults)
-    : openChatThinking(view, defaults);
 }
 
 type SettingName = "speed" | "thinking" | "approval";
@@ -490,41 +476,29 @@ export class ChatSession {
   }
 
   private loadCapabilities(): void {
-    void settle(this.api.speeds()).then((read) => {
-      if (this.connected && read.state === "loaded") {
-        this.newSpeeds = read.value;
-        this.emit();
+    void settle(this.api.status()).then((read) => {
+      if (!this.connected || read.state !== "loaded") {
+        return;
       }
+      const { speeds = [], approvals, thinking, models = [] } = read.value;
+      this.newSpeeds = speeds;
+      this.approvalDefaults = approvals;
+      this.thinkingDefaults = thinking;
+      this.offerModels(piChoices(models));
+      this.emit();
     });
-    if (this.api.models) {
-      void settle(this.api.models()).then((read) => {
-        if (!this.connected || read.state !== "loaded" || !read.value) {
-          return;
-        }
-        const choices = piChoices(read.value);
-        if (choices.length === 0) {
-          return;
-        }
-        this.models = choices;
-        const saved = readKept("dipper.pi-model");
-        const choice = this.models.find((item) => item.id === saved) ?? this.models[0];
-        this.preferred = choice?.id;
-        this.thinkingDefaults = choice?.thinking;
-        this.emit();
-      });
+  }
+
+  /** Models to choose from bring their own thinking levels, in place of the status's. */
+  private offerModels(choices: NonNullable<ChatStatus["models"]>): void {
+    const saved = readKept("dipper.pi-model");
+    const choice = choices.find((item) => item.id === saved) ?? choices[0];
+    if (choice === undefined) {
+      return;
     }
-    void settle(this.api.approvals()).then((read) => {
-      if (this.connected && read.state === "loaded") {
-        this.approvalDefaults = read.value;
-        this.emit();
-      }
-    });
-    void settle(this.api.thinking()).then((read) => {
-      if (this.connected && !this.models && read.state === "loaded") {
-        this.thinkingDefaults = read.value;
-        this.emit();
-      }
-    });
+    this.models = choices;
+    this.preferred = choice.id;
+    this.thinkingDefaults = choice.thinking;
   }
 
   private syncWatch(): void {

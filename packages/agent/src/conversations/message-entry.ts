@@ -30,13 +30,13 @@ export type MessageData = Static<typeof MessageData>;
 
 /** What is kept for a message, as the sender has it. */
 export interface SentMessage {
-  readonly requestId?: string;
-  readonly text?: string;
-  readonly typed?: string;
-  readonly files?: readonly Static<typeof FileRef>[];
-  readonly bar?: SentBar;
-  readonly node?: SentNode;
-  readonly sets?: readonly Static<typeof Answered>[];
+  readonly requestId?: string | undefined;
+  readonly text?: string | undefined;
+  readonly typed?: string | undefined;
+  readonly files?: readonly Static<typeof FileRef>[] | undefined;
+  readonly bar?: SentBar | undefined;
+  readonly node?: SentNode | undefined;
+  readonly sets?: readonly Static<typeof Answered>[] | undefined;
 }
 
 type Json = JsonObject[string];

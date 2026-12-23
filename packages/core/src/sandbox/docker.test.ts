@@ -1,8 +1,8 @@
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import { readConfig } from "../config.ts";
 import { converse } from "./converse.ts";
 import { dockerArgs, dockerSandbox } from "./docker.ts";
@@ -102,76 +102,49 @@ describe("code runs in Docker", () => {
 
   it("require a runtime unless the dev opt-in is set, and refuse option-like names", () => {
     expect(readConfig(BASE).sandbox).toBeUndefined();
-    expect(() => readConfig({ ...BASE, DIPPER_SANDBOX_IMAGE: "dipper-sandbox:local" })).toThrow(
-      "DIPPER_SANDBOX_RUNTIME",
-    );
-    expect(() =>
-      readConfig({
-        ...BASE,
-        DIPPER_SANDBOX_IMAGE: "dipper-sandbox:local",
-        DIPPER_SANDBOX_RUNTIME: "",
-      }),
-    ).toThrow("DIPPER_SANDBOX_RUNTIME");
-    expect(() =>
-      readConfig({
-        ...BASE,
-        DIPPER_SANDBOX_IMAGE: "dipper-sandbox:local",
-        DIPPER_SANDBOX_ALLOW_NO_RUNTIME: "true",
-      }),
-    ).toThrow("DIPPER_SANDBOX_RUNTIME");
-    expect(
-      readConfig({
-        ...BASE,
-        DIPPER_SANDBOX_IMAGE: "dipper-sandbox:local",
-        DIPPER_SANDBOX_RUNTIME: "runsc",
-      }).sandbox,
-    ).toEqual({ image: "dipper-sandbox:local", runtime: "runsc" });
-    expect(
-      readConfig({
-        ...BASE,
-        DIPPER_SANDBOX_IMAGE: "dipper-sandbox:local",
-        DIPPER_SANDBOX_ALLOW_NO_RUNTIME: "1",
-      }).sandbox,
-    ).toEqual({ image: "dipper-sandbox:local" });
-    expect(() =>
-      readConfig({
-        ...BASE,
-        DIPPER_SANDBOX_IMAGE: "--privileged",
-        DIPPER_SANDBOX_RUNTIME: "runsc",
-      }),
-    ).toThrow("DIPPER_SANDBOX_IMAGE isn't a Docker name: --privileged");
-    expect(() =>
-      readConfig({ ...BASE, DIPPER_SANDBOX_IMAGE: "img", DIPPER_SANDBOX_RUNTIME: "-x" }),
-    ).toThrow("DIPPER_SANDBOX_RUNTIME isn't a Docker name");
+    const image = "dipper-sandbox:local";
+    const read = (env: Record<string, string>) =>
+      readConfig({ ...BASE, DIPPER_SANDBOX_IMAGE: image, ...env }).sandbox;
+    expect(read({ DIPPER_SANDBOX_RUNTIME: "runsc" })).toEqual({ image, runtime: "runsc" });
+    expect(read({ DIPPER_SANDBOX_ALLOW_NO_RUNTIME: "1" })).toEqual({ image });
+    const refused: [env: Record<string, string>, message: string][] = [
+      [{}, "DIPPER_SANDBOX_RUNTIME"],
+      [{ DIPPER_SANDBOX_RUNTIME: "" }, "DIPPER_SANDBOX_RUNTIME"],
+      [{ DIPPER_SANDBOX_ALLOW_NO_RUNTIME: "true" }, "DIPPER_SANDBOX_RUNTIME"],
+      [
+        { DIPPER_SANDBOX_IMAGE: "--privileged", DIPPER_SANDBOX_RUNTIME: "runsc" },
+        "DIPPER_SANDBOX_IMAGE isn't a Docker name: --privileged",
+      ],
+      [{ DIPPER_SANDBOX_RUNTIME: "-x" }, "DIPPER_SANDBOX_RUNTIME isn't a Docker name"],
+    ];
+    for (const [env, message] of refused) {
+      expect(() => read(env)).toThrow(message);
+    }
   });
 
   it("kills the client and removes the container by name when docker kill exits non-zero", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "dipper-docker-test-"));
-    try {
-      const { docker, logFile } = await fakeDockerFailingKill(dir);
-      const sandbox = dockerSandbox({ image: "dipper-sandbox:local", runtime: "runsc" }, docker);
-      expect(
-        (
-          await rejectionOf(
-            converse(sandbox, {
-              code: "pass",
-              call: async () => Promise.resolve({ ok: true, result: {} }),
-              limits: { ms: 100, waitMs: 0, calls: 1, bytesIn: 1024, bytesOut: 1024 },
-            }),
-          )
-        ).message,
-      ).toMatch("The run stopped: it took longer than 0.1 seconds.");
-      let lines: string[] = [];
-      await waitUntil(async () => {
-        lines = (await readFile(logFile, "utf8")).trim().split("\n");
-        return lines.some((line) => line.startsWith("rm -f dipper-run-"));
-      });
-      const killLine = lines.find((line) => line.startsWith("kill dipper-run-"));
-      const rmLine = lines.find((line) => line.startsWith("rm -f dipper-run-"));
-      expect(killLine).toBeDefined();
-      expect(rmLine).toBe(killLine?.replace(/^kill /, "rm -f "));
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    const dir = await tempFolder();
+    const { docker, logFile } = await fakeDockerFailingKill(dir);
+    const sandbox = dockerSandbox({ image: "dipper-sandbox:local", runtime: "runsc" }, docker);
+    expect(
+      (
+        await rejectionOf(
+          converse(sandbox, {
+            code: "pass",
+            call: async () => Promise.resolve({ ok: true, result: {} }),
+            limits: { ms: 100, waitMs: 0, calls: 1, bytesIn: 1024, bytesOut: 1024 },
+          }),
+        )
+      ).message,
+    ).toMatch("The run stopped: it took longer than 0.1 seconds.");
+    let lines: string[] = [];
+    await waitUntil(async () => {
+      lines = (await readFile(logFile, "utf8")).trim().split("\n");
+      return lines.some((line) => line.startsWith("rm -f dipper-run-"));
+    });
+    const killLine = lines.find((line) => line.startsWith("kill dipper-run-"));
+    const rmLine = lines.find((line) => line.startsWith("rm -f dipper-run-"));
+    expect(killLine).toBeDefined();
+    expect(rmLine).toBe(killLine?.replace(/^kill /, "rm -f "));
   });
 });

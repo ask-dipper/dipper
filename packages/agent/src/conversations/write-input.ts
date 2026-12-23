@@ -1,9 +1,5 @@
 // A permission question and the preview it describes must refer to the same command target.
-import { commandGroup } from "@dipper/core";
-
-/** The fields of a call's input, which the AI model wrote. None when it isn't an object. */
-export const fieldsOf = (input: unknown): ReadonlyMap<string, unknown> =>
-  new Map(typeof input === "object" && input !== null ? Object.entries(input) : []);
+import { commandGroup, fieldsOf } from "@dipper/core";
 
 /**
  * Whether a draft.* call is about a client's own pipe, which the loads commands teach and ask about

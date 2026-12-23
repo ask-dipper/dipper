@@ -26,8 +26,24 @@ it("limits custom app screenshot tokens to reads of their own app and frame", as
   expect(frame.status).toBe(403);
 });
 
-it("keeps every page's frames on Dipper's own address, so a custom app can't leave with data", async () => {
+it("sends a component's frame compressed, under its own policy, on a page that frames only this server", async () => {
   const { port } = await startTestServer();
-  const page = await call(port, "/apps/margins");
-  expect(page.headers["content-security-policy"]).toContain("frame-src 'self'");
-});
+  const path = "/api/app-components/component-lab/goal/frame?as=maya@acme.com";
+  const ask = async (coding: string) =>
+    call(port, path, { headers: { "accept-encoding": coding } });
+  const { status, headers, body } = await ask("identity");
+  expect([status, headers["content-encoding"]]).toEqual([200, undefined]);
+  expect(headers["connection-allowlist"]).toBe("()");
+  const policy = String(headers["content-security-policy"]);
+  const [, hash = "none"] = /script-src '(sha256-[^']+)'/u.exec(policy) ?? [];
+  expect(body).toContain(`script-src '${hash}'`);
+  expect(policy).toContain("sandbox allow-scripts");
+  for (const coding of ["br", "gzip"]) {
+    const sent = await ask(coding);
+    expect(sent.headers).toMatchObject({ "content-encoding": coding, vary: "Accept-Encoding" });
+    expect(Number(sent.headers["content-length"])).toBeLessThan(body.length / 2);
+  }
+  // The developer's server sends pages with this default, and a frame can open what it allows.
+  const other = await call(port, "/api/session");
+  expect(other.headers["content-security-policy"]).toBe("frame-ancestors 'none'; frame-src 'self'");
+}, 30_000);

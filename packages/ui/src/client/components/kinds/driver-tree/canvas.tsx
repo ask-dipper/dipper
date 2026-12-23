@@ -37,7 +37,6 @@ import { Waterfall, WATERFALL_RESERVE } from "./waterfall.tsx";
 
 export interface SplitCallbacks {
   readonly app: App;
-  readonly canSplitApi: boolean;
   readonly origins: ReadonlyMap<string, DriverNodeOrigin>;
   readonly splits: ReadonlyMap<string, DriverNodeSplitState>;
   readonly dimensionsFor: (dataset: string) => Load<readonly SplitDimension[]> | undefined;
@@ -70,13 +69,21 @@ export interface DriverTreeCanvasProps extends TreeProps {
   readonly className?: string | undefined;
 }
 
-const OPERATOR_LABEL: Readonly<Record<JunctionOperator, string>> = {
-  "+": "Sum of drivers",
-  "-": "Added and subtracted drivers",
-  "×": "Product of drivers",
-  "÷": "Quotient of drivers",
-  ƒ: "Formula over drivers",
-  "~": "Directional drivers",
+const OPERATORS: Readonly<
+  Record<JunctionOperator, { readonly label: string; readonly path: string }>
+> = {
+  "+": { label: "Sum of drivers", path: "M6 2.5V9.5M2.5 6H9.5" },
+  "-": { label: "Added and subtracted drivers", path: "M2.5 6H9.5" },
+  "×": { label: "Product of drivers", path: "M3.2 3.2L8.8 8.8M8.8 3.2L3.2 8.8" },
+  "÷": { label: "Quotient of drivers", path: "M2.5 6H9.5M6 3.3H6.01M6 8.7H6.01" },
+  ƒ: {
+    label: "Formula over drivers",
+    path: "M8.8 2.4C7.4 2 6.5 2.8 6.3 4.2L5.5 8.6C5.3 9.9 4.5 10.3 3.3 9.9M4.1 5.4H8.1",
+  },
+  "~": {
+    label: "Directional drivers",
+    path: "M2.2 6.3C3.6 4.2 4.9 4.2 6 6C7.1 7.8 8.4 7.8 9.8 5.7",
+  },
 };
 
 function OperatorGlyph({ operator }: { readonly operator: JunctionOperator }): ReactNode {
@@ -90,14 +97,7 @@ function OperatorGlyph({ operator }: { readonly operator: JunctionOperator }): R
       className="size-2.5 shrink-0"
       aria-hidden="true"
     >
-      {operator === "+" ? <path d="M6 2.5V9.5M2.5 6H9.5" /> : null}
-      {operator === "-" ? <path d="M2.5 6H9.5" /> : null}
-      {operator === "×" ? <path d="M3.2 3.2L8.8 8.8M8.8 3.2L3.2 8.8" /> : null}
-      {operator === "÷" ? <path d="M2.5 6H9.5M6 3.3H6.01M6 8.7H6.01" /> : null}
-      {operator === "ƒ" ? (
-        <path d="M8.8 2.4C7.4 2 6.5 2.8 6.3 4.2L5.5 8.6C5.3 9.9 4.5 10.3 3.3 9.9M4.1 5.4H8.1" />
-      ) : null}
-      {operator === "~" ? <path d="M2.2 6.3C3.6 4.2 4.9 4.2 6 6C7.1 7.8 8.4 7.8 9.8 5.7" /> : null}
+      <path d={OPERATORS[operator].path} />
     </svg>
   );
 }
@@ -168,17 +168,7 @@ function TreeEdgesLayer({
 const CTL_BTN =
   "flex size-7 items-center justify-center rounded-md text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring";
 
-function ZoomControls({
-  zoom,
-  onZoomBy,
-  onResetZoom,
-  onFit,
-}: {
-  readonly zoom: number;
-  readonly onZoomBy: (factor: number) => void;
-  readonly onResetZoom: () => void;
-  readonly onFit: () => void;
-}): ReactNode {
+function ZoomControls({ viewport }: { readonly viewport: ViewportState }): ReactNode {
   return (
     <>
       <button
@@ -186,7 +176,7 @@ function ZoomControls({
         aria-label="Zoom out"
         title="Zoom out"
         onClick={() => {
-          onZoomBy(1 / 1.18);
+          viewport.zoomBy(1 / 1.18);
         }}
         className={CTL_BTN}
       >
@@ -195,11 +185,11 @@ function ZoomControls({
 
       <button
         type="button"
-        onClick={onResetZoom}
+        onClick={viewport.resetZoomToOne}
         title="Reset to 100%"
         className="h-7 min-w-11 rounded-md px-1.5 text-[12px] font-medium text-fg-2 tabular-nums outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
       >
-        {`${String(Math.round(zoom * 100))}%`}
+        {`${String(Math.round(viewport.transform.zoom * 100))}%`}
       </button>
 
       <button
@@ -207,7 +197,7 @@ function ZoomControls({
         aria-label="Zoom in"
         title="Zoom in"
         onClick={() => {
-          onZoomBy(1.18);
+          viewport.zoomBy(1.18);
         }}
         className={CTL_BTN}
       >
@@ -216,7 +206,9 @@ function ZoomControls({
 
       <button
         type="button"
-        onClick={onFit}
+        onClick={() => {
+          viewport.fitToView(true);
+        }}
         title="Fit tree to view"
         className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
       >
@@ -286,24 +278,15 @@ function FullscreenButton({
 }
 
 function ViewportControls({
-  zoom,
+  viewport,
   allExpanded,
   isFullscreen,
   onToggleExpandAll,
-  onZoomBy,
-  onResetZoom,
-  onFit,
   onToggleFullscreen,
-}: {
-  readonly zoom: number;
-  readonly allExpanded: boolean;
-  readonly isFullscreen?: boolean | undefined;
-  readonly onToggleExpandAll: () => void;
-  readonly onZoomBy: (factor: number) => void;
-  readonly onResetZoom: () => void;
-  readonly onFit: () => void;
-  readonly onToggleFullscreen?: ((button: HTMLElement) => void) | undefined;
-}): ReactNode {
+}: Pick<
+  DriverTreeCanvasProps,
+  "allExpanded" | "isFullscreen" | "onToggleExpandAll" | "onToggleFullscreen"
+> & { readonly viewport: ViewportState }): ReactNode {
   return (
     <div
       data-node-interactive="true"
@@ -312,7 +295,7 @@ function ViewportControls({
     >
       <ExpandAllButton allExpanded={allExpanded} onToggleExpandAll={onToggleExpandAll} />
       <span className="h-4 w-px bg-border" aria-hidden="true" />
-      <ZoomControls zoom={zoom} onZoomBy={onZoomBy} onResetZoom={onResetZoom} onFit={onFit} />
+      <ZoomControls viewport={viewport} />
       {onToggleFullscreen !== undefined ? (
         <FullscreenButton isFullscreen={isFullscreen} onToggleFullscreen={onToggleFullscreen} />
       ) : null}
@@ -326,8 +309,8 @@ function TreeOverlayBadges({ layout }: { readonly layout: TreeLayout }): ReactNo
       {layout.junctions.map((junction) => (
         <div
           key={junction.id}
-          aria-label={OPERATOR_LABEL[junction.operator]}
-          title={OPERATOR_LABEL[junction.operator]}
+          aria-label={OPERATORS[junction.operator].label}
+          title={OPERATORS[junction.operator].label}
           className="pointer-events-none absolute flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-card text-fg-2 shadow-card"
           style={{ left: junction.x, top: junction.y }}
         >
@@ -364,7 +347,6 @@ function splitControlFor(
 ): SplitControl | undefined {
   if (
     splitCallbacks === undefined ||
-    !splitCallbacks.canSplitApi ||
     node.status !== "ready" ||
     node.isSynthetic === true ||
     node.depth >= MAX_SPLIT_DEPTH
@@ -611,15 +593,10 @@ export function DriverTreeCanvas(props: DriverTreeCanvasProps): ReactNode {
       </PannedWorld>
 
       <ViewportControls
-        zoom={viewport.transform.zoom}
+        viewport={viewport}
         allExpanded={allExpanded}
         isFullscreen={isFullscreen}
         onToggleExpandAll={toggleExpandAll}
-        onZoomBy={viewport.zoomBy}
-        onResetZoom={viewport.resetZoomToOne}
-        onFit={() => {
-          viewport.fitToView(true);
-        }}
         onToggleFullscreen={onToggleFullscreen}
       />
     </div>

@@ -3,7 +3,7 @@ import type { Context } from "../command.ts";
 import { checkedWaiting, commitForCheck, type Checking } from "../drafts/checks.ts";
 import type { DraftCheck } from "../drafts/kind.ts";
 import { mustBeVersion, readDraft, type Kept } from "../drafts/versioned.ts";
-import { CommandError } from "../errors.ts";
+import { required } from "../errors.ts";
 import { DROPS } from "../loads/drop-runner.ts";
 import { withWaiting } from "../loads/waiting.ts";
 import { seesContacts } from "../privacy/mask.ts";
@@ -17,7 +17,8 @@ import {
   type PipeCheck as Checked,
   type PipeChecks,
 } from "./checks.ts";
-import { pipeCodeFile, pipeFile, pipeText, type PipeDraft } from "./draft.ts";
+import { pipeCodeFile, pipeFile, pipeText } from "./draft.ts";
+import type { PipeDraft } from "./schema.ts";
 import { mustHaveKeyFor, mustNotShadow } from "./keys.ts";
 import { PIPE_DRAFTS } from "./stored.ts";
 
@@ -28,13 +29,10 @@ export const PIPE_CHECKING = {
 } satisfies Pick<Checking, "branch" | "scratch">;
 
 export function pipeChecksOf(context: Context): PipeChecks {
-  if (context.pipeChecks === undefined) {
-    throw new CommandError(
-      "not_set_up",
-      "Checking pipes needs Pipelines' Dagster. Set DIPPER_DAGSTER_URL.",
-    );
-  }
-  return context.pipeChecks;
+  return required(
+    context.pipeChecks,
+    "Checking pipes needs Pipelines' Dagster. Set DIPPER_DAGSTER_URL.",
+  );
 }
 
 /**

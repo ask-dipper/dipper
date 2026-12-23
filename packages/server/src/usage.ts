@@ -10,8 +10,8 @@ import {
   type LostEvents,
   type OpenStores,
 } from "@dipper/core";
-import { startEvery, systemClock, type Clock } from "./schedule.ts";
-import { errorName, log, reportError } from "./telemetry/log.ts";
+import { startEvery } from "./schedule.ts";
+import { errorName, log } from "./telemetry/log.ts";
 
 /**
  * Usage events were lost, or Postgres dropped an idle connection. Logged by the error's class, as
@@ -46,23 +46,14 @@ const HOUR_MS = 60 * 60 * 1000;
  * midnight UTC. A run that fails is logged and tried again the next hour, and running twice for
  * the same day changes nothing. Returns a function that stops and drains the schedule.
  */
-export function startNightly(
-  rollUp: (today: string) => Promise<void>,
-  clock: Clock = systemClock,
-  failed: (error: unknown) => void = rollUpFailed,
-): () => Promise<void> {
+export function startNightly(rollUp: (today: string) => Promise<void>): () => Promise<void> {
   let done = "";
   const pass = async (): Promise<void> => {
-    const today = clock.now().toISOString().slice(0, 10);
+    const today = new Date().toISOString().slice(0, 10);
     if (today !== done) {
       await rollUp(today);
       done = today;
     }
   };
-  return startEvery(HOUR_MS, pass, { clock, failed });
-}
-
-/** Reports a failed rollup by its class. It runs again within the hour. */
-function rollUpFailed(error: unknown): void {
-  reportError("usage_rollup_failed", error);
+  return startEvery(HOUR_MS, pass, "usage_rollup_failed");
 }

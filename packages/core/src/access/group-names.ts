@@ -88,18 +88,26 @@ export function namesGroup(kind: GroupFileKind, text: string, group: string): bo
   return namesOf(parseDocument(yamlPart(kind, text).yaml), kind, group).length > 0;
 }
 
+/** A change to a text: where the part it replaces starts and ends, and what goes there instead. */
+type Splice = readonly [start: number, end: number, put: string];
+
+/** The text with each splice made. `at` is where the text the splices count from starts. */
+function spliced(text: string, splices: readonly Splice[], at = 0): string {
+  let changed = text;
+  // From the last back, so a splice doesn't move the ones still to make.
+  for (const [start, end, put] of splices.toSorted((a, b) => b[0] - a[0])) {
+    changed = `${changed.slice(0, at + start)}${put}${changed.slice(at + end)}`;
+  }
+  return changed;
+}
+
 /** The text with each name of the group swapped for its new name, and nothing else changed. */
 export function renameGroupIn(kind: GroupFileKind, text: string, from: string, to: string): string {
   const { at, yaml } = yamlPart(kind, text);
-  const names = namesOf(parseDocument(yaml), kind, from)
-    .map((node) => node.range)
-    .filter((range) => range !== null && range !== undefined)
-    .toSorted((a, b) => b[0] - a[0]);
-  let renamed = text;
-  for (const [start, end] of names) {
-    renamed = `${renamed.slice(0, at + start)}${to}${renamed.slice(at + end)}`;
-  }
-  return renamed;
+  const splices = namesOf(parseDocument(yaml), kind, from).flatMap(({ range }): Splice[] =>
+    range ? [[range[0], range[1], to]] : [],
+  );
+  return spliced(text, splices, at);
 }
 
 /** What a removal makes of one file: its new text, or why the group can't leave it. */
@@ -137,8 +145,8 @@ function namingLists(doc: Document, kind: GroupFileKind, group: string): Naming[
       const place = placeOf([...path, seq], false);
       const named = seq.items.some((item) => isScalar(item) && item.value === group);
       if (named && PLACES[kind].some((each) => each.test(place))) {
-        const kept = seq.items.filter((item) => isScalar(item) && item.value !== group);
-        lists.push({ seq, kept: kept.filter((item) => isScalar(item)) });
+        const kept = seq.items.filter((item) => isScalar(item));
+        lists.push({ seq, kept: kept.filter((item) => item.value !== group) });
       }
     },
   });
@@ -161,20 +169,11 @@ function removeFromLists(kind: GroupFileKind, text: string, group: string, file:
     };
   }
   const splices = lists.flatMap(({ seq, kept }) => listSplices(yaml, seq, kept, group));
-  let removed = text;
-  for (const [start, end, put] of splices.toSorted((a, b) => b[0] - a[0])) {
-    removed = `${removed.slice(0, at + start)}${put}${removed.slice(at + end)}`;
-  }
-  return { text: removed };
+  return { text: spliced(text, splices, at) };
 }
 
-/** The splices that take the group out of one list: [start, end, new text]. */
-function listSplices(
-  yaml: string,
-  seq: YAMLSeq,
-  kept: readonly Scalar[],
-  group: string,
-): [number, number, string][] {
+/** The splices that take the group out of one list. */
+function listSplices(yaml: string, seq: YAMLSeq, kept: readonly Scalar[], group: string): Splice[] {
   const range = seq.range;
   if (range === null || range === undefined) {
     return [];
@@ -185,7 +184,7 @@ function listSplices(
       [range[0], seq.flow === true ? range[1] : lineEnd(yaml, seq) - 1, `[${items.join(", ")}]`],
     ];
   }
-  return seq.items.flatMap((item): [number, number, string][] =>
+  return seq.items.flatMap((item): Splice[] =>
     isScalar(item) && item.value === group && item.range
       ? [[yaml.lastIndexOf("\n", item.range[0] - 1) + 1, lineEnd(yaml, item), ""]]
       : [],
@@ -194,11 +193,9 @@ function listSplices(
 
 /**
  * Takes the group out of every list that names it, and the group's own line out of access.yaml's
- * groups. A person left in no group loses the groups key, as access.yaml writes them. Returns
- * whether a list other than a person's was left empty.
+ * groups. A person left in no group loses the groups key, as access.yaml writes them.
  */
-function dropNames(doc: Document, kind: GroupFileKind, group: string): boolean {
-  let emptied = false;
+function dropNames(doc: Document, kind: "access" | "scopes", group: string): void {
   visit(doc, {
     Pair: (_key, pair, path) => {
       const place = placeOf([...path, pair], false);
@@ -211,17 +208,9 @@ function dropNames(doc: Document, kind: GroupFileKind, group: string): boolean {
       pair.value.items = pair.value.items.filter(
         (item) => !(isScalar(item) && item.value === group),
       );
-      if (pair.value.items.length > 0) {
-        return undefined;
-      }
-      if (kind === "access" || kind === "scopes") {
-        return visit.REMOVE;
-      }
-      emptied = true;
-      return undefined;
+      return pair.value.items.length === 0 ? visit.REMOVE : undefined;
     },
   });
-  return emptied;
 }
 
 /**
@@ -235,7 +224,7 @@ function removeFromModel(text: string, group: string, file: string): Removed {
     const list = doc.get(key, true);
     return isSeq(list) ? list.items.filter((item) => isMap(item)) : [];
   });
-  const drops: [number, number][] = [];
+  const drops: Splice[] = [];
   for (const cube of cubes) {
     const lines = policyLines(text, cube, group, file);
     if ("refused" in lines) {
@@ -243,11 +232,7 @@ function removeFromModel(text: string, group: string, file: string): Removed {
     }
     drops.push(...lines.drops);
   }
-  let removed = text;
-  for (const [start, end] of drops.toSorted((a, b) => b[0] - a[0])) {
-    removed = `${removed.slice(0, start)}${removed.slice(end)}`;
-  }
-  return { text: removed };
+  return { text: spliced(text, drops) };
 }
 
 /** Whether the policy line names the group in a list of groups. */
@@ -256,13 +241,13 @@ function namesAmong(entry: unknown, group: string): boolean {
   return isSeq(groups) && groups.items.some((item) => isScalar(item) && item.value === group);
 }
 
-/** The text ranges of one cube's access policy lines for the group, or why they can't go. */
+/** The splices that take out one cube's access policy lines for the group, or why they can't go. */
 function policyLines(
   text: string,
   cube: YAMLMap,
   group: string,
   file: string,
-): { readonly drops: [number, number][] } | { readonly refused: string } {
+): { readonly drops: Splice[] } | { readonly refused: string } {
   const policy = cube.get("access_policy", true);
   if (!isSeq(policy)) {
     return { drops: [] };
@@ -286,9 +271,9 @@ function policyLines(
     );
   }
   return {
-    drops: lines.flatMap((entry): [number, number][] =>
+    drops: lines.flatMap((entry): Splice[] =>
       isMap(entry) && entry.range
-        ? [[text.lastIndexOf("\n", entry.range[0] - 1) + 1, lineEnd(text, entry)]]
+        ? [[text.lastIndexOf("\n", entry.range[0] - 1) + 1, lineEnd(text, entry), ""]]
         : [],
     ),
   };

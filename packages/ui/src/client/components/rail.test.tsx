@@ -38,6 +38,7 @@ it("lists the settings under their halves, with the open one marked", () => {
     "Workspace",
     "/settings/people People",
     "/settings/groups Groups and scopes",
+    "/settings/api AI and API keys",
     "/settings/all-tokens All tokens",
     "/settings/all-alerts All alerts",
     "/settings/mcp-servers MCP servers",

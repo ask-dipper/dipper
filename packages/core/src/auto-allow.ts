@@ -5,6 +5,7 @@
 import { asksFirst } from "./asks.ts";
 import { directConfirmation } from "./library/confirmation.ts";
 import type { Command } from "./command.ts";
+import { fieldsOf } from "./json.ts";
 
 /**
  * "judge": the decision model may let the call run unasked. "never": the person is always asked.
@@ -38,6 +39,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "app.workbook.edit": JUDGE,
   "app.workbook.refresh": NEVER,
   "theme.series.set": NEVER,
+  "usage.limits.set": NEVER,
   "app.discard": JUDGE,
   "app.publish": JUDGE,
   "app.restore_version": JUDGE,
@@ -99,6 +101,13 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "token.revoke": NEVER,
   "source.key.set": NEVER,
   "source.key.remove": NEVER,
+  // Which AI models and providers read the workspace's conversations, and what they cost.
+  "ai.models.set": NEVER,
+  "ai.model.test": NEVER,
+  "ai.key.set": NEVER,
+  "ai.key.remove": NEVER,
+  "ai.provider.save": NEVER,
+  "ai.provider.remove": NEVER,
   // Who sees what: an event's or a skill's groups come with its text, and leaving them out opens it
   // to everyone, so whether the groups change or not, the person is asked.
   "event.publish": SEES,
@@ -128,10 +137,6 @@ const APP_ACCESS_FIELDS = ["visibility", "groups", "owner", "locked"];
 /** The kinds of draft whose publish can change who sees something. */
 const SEEN_KINDS = ["cube.access", "cube.edit", "cube.view.edit"];
 
-/** The input's fields and their values. None when it isn't an object. */
-const entriesOf = (input: unknown): [string, unknown][] =>
-  typeof input === "object" && input !== null ? Object.entries(input) : [];
-
 /**
  * Whether the call can change who sees something: a command the table marks so, a draft of who sees
  * a cube or of a cube's file, or an app setting that changes who sees or owns the app, or locks it.
@@ -141,24 +146,21 @@ export function changesWhoSees(name: string, input: unknown): boolean {
   if (AUTO_ALLOW_POLICY[name] === SEES) {
     return true;
   }
-  const fields = entriesOf(input);
+  const fields = fieldsOf(input);
   if (name === "draft.publish") {
     // Who sees a cube, and a cube's or a view's file, which can change who sees a member.
-    return fields.some(([key, value]) => key === "kind" && SEEN_KINDS.includes(String(value)));
+    return SEEN_KINDS.includes(String(fields.get("kind")));
   }
-  return name === "app.set" && fields.some(([key]) => APP_ACCESS_FIELDS.includes(key));
+  return name === "app.set" && APP_ACCESS_FIELDS.some((key) => fields.has(key));
 }
 
 function hasWorkbookOp(name: string, input: unknown, kinds: readonly string[]): boolean {
   if (name !== "app.workbook.edit") {
     return false;
   }
-  const ops = entriesOf(input).find(([key]) => key === "ops")?.[1];
+  const ops = fieldsOf(input).get("ops");
   return (
-    Array.isArray(ops) &&
-    ops.some((op: unknown) =>
-      entriesOf(op).some(([key, value]) => key === "op" && kinds.includes(String(value))),
-    )
+    Array.isArray(ops) && ops.some((op: unknown) => kinds.includes(String(fieldsOf(op).get("op"))))
   );
 }
 

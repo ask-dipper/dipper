@@ -22,6 +22,11 @@ rules apply here too.
 - `home/offers.ts` is the catalog behind Home's list of things to do. A pull request that adds
   something people would want to try adds a dated thing to it, by the steps written on
   `HOME_THINGS` there.
+- `ai/` holds the AI providers and models an admin sets: `presets.ts` (the providers Dipper comes
+  with), `settings-file.ts` (what `dipper.config.yaml` says of them), `keys.ts` (keys at rest),
+  `catalog.ts` (a provider's own list of models), and `guarded-fetch.ts`, which every request to an
+  address an admin can set goes through. `usage/` counts spend and checks the limits.
+  `client-config.ts` edits `dipper.config.yaml` and refuses a change that wouldn't load.
 - `loads/` defines the load, history, and drop ports. `dagster/` holds the run and Dagster read
   ports alongside their adapters.
 - `chat/` holds attachments, mentions, and text shared with the agent. `feedback/` holds ratings,
@@ -31,9 +36,9 @@ rules apply here too.
 - `native/` finds the optional Rust library (`file.ts`), whose sources are in the package's own
   `native/`, and gets it for `pnpm setup:native` (`setup.ts`, `download.ts`). Every caller keeps a
   TypeScript way to do the same work.
-- Three small helpers serve several subsystems from the root. `kept.ts` checks for a configured
-  store, `listed.ts` formats lists in sentences, and `upstream.ts` handles timeouts and failures
-  for service clients.
+- Four small helpers serve several subsystems from the root. `kept.ts` checks for a configured
+  store, `listed.ts` formats lists in sentences, `json.ts` reads JSON and values of no known shape,
+  and `upstream.ts` handles timeouts and failures for service clients.
 - SQL that Dipper writes for the warehouse puts a name in with `quotedName` and a value in with
   `textLiteral` from `warehouse/sql-text.ts`, never with its own `replaceAll`. A scheduler asks
   `schedule/cron.ts` whether a schedule can be read (`readableCron`) and from when its times are
@@ -77,7 +82,7 @@ rules apply here too.
 
 - `src/commands/client-repo.ts` makes a copy of Acme in a temporary folder (`fixtureRepo`,
   `contextIn`). `src/test/` holds fakes for Cube and helpers; `src/dagster/fake.ts` stands in for
-  Dagster with replies recorded under `src/dagster/fixtures/`.
+  Dagster with queued replies.
 - Tests that need the real stack are `*.stack.test.ts` and run with `pnpm test:stack`.
 - `src/test/contract.ts` checks Dipper against a Pipelines contract, and `src/test/released-contracts.ts`
   finds the released ones. Their test needs the `pipelines-v*` tags.

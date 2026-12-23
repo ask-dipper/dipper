@@ -1,7 +1,6 @@
 // The first release check in concept/spreadsheets.md. Only the AI model is scripted.
 // All values come from Acme's real Cube and the grid, including the viewer's copy.
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { cp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, onTestFinished, test } from "bun:test";
 import { chromium, type Page, type Response } from "playwright";
@@ -19,6 +18,7 @@ import {
 } from "@dipper/core/browser";
 import { closeServers, startTestServer } from "@dipper/server/testing";
 import { eventually } from "../test/eventually.ts";
+import { tempFolder } from "../test/temp-folder.ts";
 
 const title = "Acme operating plan";
 const owner = "priya@acme.com";
@@ -71,8 +71,7 @@ function growth(plan: Plan) {
 
 async function acme(plan: Plan) {
   const config = readTestStack();
-  const dataDir = await mkdtemp(join(tmpdir(), "dipper-plan-"));
-  onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
+  const dataDir = await tempFolder();
   const repoDir = join(dataDir, "repo");
   const skip = new Set(
     [".git", "generator", "orchestration", "transform"].map((dir) => join(config.repoDir, dir)),

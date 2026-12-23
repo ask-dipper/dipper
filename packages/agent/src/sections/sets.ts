@@ -5,7 +5,7 @@
 import { commandGroup } from "@dipper/core";
 import { section, type PromptInput, type PromptSection } from "@earendil-works/pi-durable";
 import type { Context as PiContext } from "@earendil-works/chord/context";
-import { isShort, lineText, RULES, ruleText } from "./rules.ts";
+import { isShort, lineText, RULES, ruleText, type Rule } from "./rules.ts";
 
 /** A set of commands, with the rules that go with them, which the prompt lists together. */
 interface CommandSet {
@@ -15,62 +15,24 @@ interface CommandSet {
 }
 
 const COMMAND_SETS: readonly CommandSet[] = [
-  {
-    name: "query",
-    groups: ["query"],
-  },
-  {
-    name: "answers",
-    groups: ["answer"],
-  },
-  {
-    name: "stats",
-    groups: ["stats"],
-  },
+  { name: "query", groups: ["query"] },
+  { name: "answers", groups: ["answer"] },
+  { name: "stats", groups: ["stats"] },
   {
     name: "model",
     groups: ["metric", "segment", "dimension", "cube", "model", "mart", "dbt", "draft", "lineage"],
   },
-  {
-    name: "apps",
-    groups: ["app", "hub", "input", "theme", "pin"],
-  },
-  {
-    name: "alerts",
-    groups: ["alert"],
-  },
-  {
-    name: "routines",
-    groups: ["routine"],
-  },
-  {
-    name: "brand",
-    groups: ["term", "event", "context"],
-  },
-  {
-    name: "skills",
-    groups: ["skill"],
-  },
-  {
-    name: "loads",
-    groups: ["load", "lake", "run", "source", "dagster", "toolkit"],
-  },
-  {
-    name: "mcp",
-    groups: ["mcp"],
-  },
-  {
-    name: "code",
-    groups: ["code"],
-  },
-  {
-    name: "access",
-    groups: ["access"],
-  },
-  {
-    name: "web",
-    groups: ["web"],
-  },
+  { name: "apps", groups: ["app", "hub", "input", "theme", "pin"] },
+  { name: "alerts", groups: ["alert"] },
+  { name: "routines", groups: ["routine"] },
+  { name: "brand", groups: ["term", "event", "context"] },
+  { name: "skills", groups: ["skill"] },
+  { name: "loads", groups: ["load", "lake", "run", "source", "dagster", "toolkit"] },
+  { name: "mcp", groups: ["mcp"] },
+  { name: "code", groups: ["code"] },
+  { name: "access", groups: ["access"] },
+  { name: "ai", groups: ["ai"] },
+  { name: "web", groups: ["web"] },
 ];
 
 /** Commands every conversation lists, though their group is in a set: reads most answers use. */
@@ -85,29 +47,23 @@ export function setOf(command: string): string | undefined {
   return COMMAND_SETS.find((set) => set.groups.includes(group))?.name;
 }
 
-/** The rules every conversation reads. */
-export function sharedRules(): string {
-  return RULES.filter((rule) => rule.set === undefined)
-    .map(ruleText)
-    .join("\n\n");
+/** The rules of a set, or of none, as text, or undefined when it has none. */
+function rulesFor(set: string | undefined, text: (rule: Rule) => string): string | undefined {
+  const texts = RULES.filter((rule) => rule.set === set).map(text);
+  return texts.length === 0 ? undefined : texts.join("\n\n");
 }
+
+/** The rules every conversation reads. */
+export const sharedRules = (): string => rulesFor(undefined, ruleText) ?? "";
 
 /** A set's own rules, or undefined when it has none. */
-export function setRules(set: string): string | undefined {
-  const texts = RULES.filter((rule) => rule.set === set).map(ruleText);
-  return texts.length === 0 ? undefined : texts.join("\n\n");
-}
+export const setRules = (set: string): string | undefined => rulesFor(set, ruleText);
 
 /**
- * A set's rules in their short form, for the prompt: each rule's first line and the lines it marks
- * kept. Undefined when it has no rules. The rest comes on request (hooks/set-rules.ts).
+ * A rule's short form, for the prompt: its first line and the lines it marks kept. The rest comes
+ * on request (hooks/set-rules.ts).
  */
-function shortRules(set: string): string | undefined {
-  const texts = RULES.filter((rule) => rule.set === set).map((rule) =>
-    rule.lines.filter(isShort).map(lineText).join("\n"),
-  );
-  return texts.length === 0 ? undefined : texts.join("\n\n");
-}
+const shortText = (rule: Rule): string => rule.lines.filter(isShort).map(lineText).join("\n");
 
 /** Shared commands first, then each set's short rules and the commands this person may run. */
 export function setSections(
@@ -120,7 +76,7 @@ export function setSections(
 ): PromptSection[] {
   function forSet(name?: string) {
     const key = name === undefined ? "commands" : `commands-${name}`;
-    const rules = name === undefined ? undefined : shortRules(name);
+    const rules = name === undefined ? undefined : rulesFor(name, shortText);
     return section(key, async (input, context) => {
       const names = (await prompt(input, context)).commands.get(name);
       if (names === undefined) {

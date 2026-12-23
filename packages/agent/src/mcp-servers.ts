@@ -3,6 +3,7 @@
 import {
   CommandError,
   escapeClosingTag,
+  fieldsOf,
   hasContactMask,
   KNOWN_MCP_SERVERS,
   listed,
@@ -13,7 +14,6 @@ import {
   type Context,
   type McpServer,
 } from "@dipper/core";
-import { fieldsOf } from "./conversations/write-input.ts";
 import type { McpCallFirst, WritePreview } from "./runtime.ts";
 
 /** The servers in mcp.yaml, or none while the file is broken, so chats go on without them. */

@@ -22,7 +22,7 @@ import { Choice } from "../../inputs/fields.tsx";
 import { Link } from "../../navigation/location.tsx";
 import { cronOf, DEFAULT_TIMING, ScheduleChoices, type Timing } from "./schedule.tsx";
 
-export type FormApi = Pick<AlertCommands, "previewAlert" | "createAlert">;
+type FormApi = Pick<AlertCommands, "previewAlert" | "createAlert">;
 
 /** The schedule in words, whose cron parser loads the first time the form shows. */
 const ScheduleWords = lazy(async () => {

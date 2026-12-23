@@ -1,8 +1,8 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
+import { tempFolder } from "../test/temp-folder.ts";
 
 const RULES = [
   "no-swallowed-errors",
@@ -16,7 +16,7 @@ const RULES = [
 
 /** The Dipper rules oxlint reports in this code, as rule(line). */
 async function reported(code: string, file = "code.ts"): Promise<string[]> {
-  const folder = await mkdtemp(join(tmpdir(), "dipper-lint-"));
+  const folder = await tempFolder();
   const config = {
     categories: { correctness: "off" },
     jsPlugins: [join(import.meta.dirname, "rules.ts")],
@@ -141,32 +141,28 @@ test("accepts numbers written with toLocaleString, and dates written with a time
 
 // A plugin which recognizes only Jest's own imports silently accepts mistakes here.
 test("the repo lint rules recognize tests imported from bun:test", async () => {
-  const folder = await mkdtemp(join(tmpdir(), "dipper-lint-bun-"));
-  try {
-    const file = join(folder, "example.test.ts");
-    await writeFile(
-      file,
-      [
-        'import { it as check, test, expect, mock } from "bun:test";',
-        'import { test as other } from "node:test";',
-        'check.only("focused", () => { expect(true).toBe(true); });',
-        'check.skip("disabled", () => { expect(true).toBe(true); });',
-        'check("missing assertion", () => { Math.random(); });',
-        'check.concurrent("snapshot", () => { expect(1).toMatchSnapshot(); });',
-        'test("two assertions", () => { const f = mock(); expect(f).toHaveBeenCalledOnce(); expect(f).toHaveBeenCalledWith(1); });',
-      ].join("\n"),
-    );
-    const result = spawnSync("oxlint", ["-f", "unix", file], { encoding: "utf8" });
-    expect(result.status).toBe(1);
-    expect(result.stdout).toContain("bun-test(no-focused-tests)");
-    expect(result.stdout).toContain("bun-test(no-disabled-tests)");
-    expect(result.stdout).toContain("bun-test(expect-expect)");
-    expect(result.stdout).toContain("no-import-node-test");
-    expect(result.stdout).toContain("prefer-called-exactly-once-with");
-    expect(result.stdout).toContain("no-concurrent-snapshots");
-  } finally {
-    await rm(folder, { recursive: true, force: true });
-  }
+  const folder = await tempFolder();
+  const file = join(folder, "example.test.ts");
+  await writeFile(
+    file,
+    [
+      'import { it as check, test, expect, mock } from "bun:test";',
+      'import { test as other } from "node:test";',
+      'check.only("focused", () => { expect(true).toBe(true); });',
+      'check.skip("disabled", () => { expect(true).toBe(true); });',
+      'check("missing assertion", () => { Math.random(); });',
+      'check.concurrent("snapshot", () => { expect(1).toMatchSnapshot(); });',
+      'test("two assertions", () => { const f = mock(); expect(f).toHaveBeenCalledOnce(); expect(f).toHaveBeenCalledWith(1); });',
+    ].join("\n"),
+  );
+  const result = spawnSync("oxlint", ["-f", "unix", file], { encoding: "utf8" });
+  expect(result.status).toBe(1);
+  expect(result.stdout).toContain("bun-test(no-focused-tests)");
+  expect(result.stdout).toContain("bun-test(no-disabled-tests)");
+  expect(result.stdout).toContain("bun-test(expect-expect)");
+  expect(result.stdout).toContain("no-import-node-test");
+  expect(result.stdout).toContain("prefer-called-exactly-once-with");
+  expect(result.stdout).toContain("no-concurrent-snapshots");
 });
 
 test("reports the product's name written without its capital", async () => {

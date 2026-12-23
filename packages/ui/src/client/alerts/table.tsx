@@ -8,22 +8,16 @@ import { Button } from "../../vendor/shadcn/button.tsx";
 import { TableCell, TableRow } from "../../vendor/shadcn/table.tsx";
 import type { Api } from "../api.ts";
 import type { Clock } from "../data/clock.ts";
-import { formatAsOf } from "../data/as-of.ts";
 import { errorMessage, type Change } from "../data/load.ts";
 import { Link } from "../navigation/router.tsx";
 import { useAction } from "../data/action.ts";
 import { ConfirmRemove } from "../components/confirm-remove.tsx";
+import { When } from "../components/as-of-time.tsx";
 import { ActionTable } from "../components/action-table.tsx";
 
 export type AlertApi = Pick<
   Api,
-  | "listAlerts"
-  | "getAlert"
-  | "pauseAlert"
-  | "resumeAlert"
-  | "removeAlert"
-  | "alertRuns"
-  | "calendar"
+  "listAlerts" | "pauseAlert" | "resumeAlert" | "removeAlert" | "calendar"
 >;
 
 const STATES: Readonly<Record<AlertView["state"], string>> = {
@@ -50,15 +44,6 @@ export function StateOf({ alert }: { readonly alert: AlertView }): ReactNode {
         <span className="max-w-[320px] text-[12.5px] text-fg-3">{alert.pausedReason}</span>
       )}
     </span>
-  );
-}
-
-/** A time as "9:00 AM" today, or "Nov 17, 12:00 AM" on another day. */
-export function When({ at, clock }: { readonly at: string; readonly clock: Clock }): ReactNode {
-  return (
-    <time dateTime={at} className="whitespace-nowrap tabular-nums">
-      {formatAsOf(at, clock.timezone, clock.now)}
-    </time>
   );
 }
 

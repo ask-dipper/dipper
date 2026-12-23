@@ -1,7 +1,8 @@
 // Executes Dipper commands for both tool calls and approved calls.
 import { runAs } from "./run-as.ts";
-import { failure, type Envelope, type RunAsk } from "@dipper/core";
+import { failure, replyForModel, type Envelope, type RunAsk } from "@dipper/core";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
+import { failed, said } from "../content/blocks.ts";
 import { keepStarted } from "../follow/follow.ts";
 import type { AgentContext, Runtime } from "../runtime.ts";
 import { checkAfter } from "./checked.ts";
@@ -15,7 +16,7 @@ export type CommandResult = ToolExecutionResult & { readonly [CODE_ASKS]?: reado
 export function toolResult(envelope: Envelope, check?: unknown): ToolExecutionResult {
   if (!envelope.ok) {
     const { code, message } = envelope.error;
-    return { output: [{ type: "text", text: `${code}: ${message}` }], isError: true };
+    return failed(`${code}: ${message}`);
   }
   const { result, asOf } = envelope;
   const picture = screenshotOutput(result, asOf);
@@ -23,8 +24,7 @@ export function toolResult(envelope: Envelope, check?: unknown): ToolExecutionRe
     return picture;
   }
   // `check` is what the app's components show after a change to its draft (checked.ts).
-  const body = { result, asOf, check };
-  return { output: [{ type: "text", text: JSON.stringify(body) }] };
+  return said(JSON.stringify({ result, asOf, check }));
 }
 
 /** A command to run as a person, by its name, with its input. */
@@ -59,7 +59,10 @@ export async function ranCommand(
     await keepStarted(runtime.harness(), { name, input, as, envelope, answered });
   }
   runtime.onCommand?.({ command: name, input, envelope });
-  const checked = toolResult(envelope, await checkAfter(name, envelope, as, input));
-  const result = runtime.seesImages ? await withDraftPicture(name, envelope, as, checked) : checked;
+  const check = await checkAfter(name, envelope, as, input);
+  const checked = toolResult(replyForModel(name, envelope), check);
+  const result = runtime.seesImages
+    ? await withDraftPicture({ name, input }, envelope, as, checked)
+    : checked;
   return { envelope, result: asks === undefined ? result : { ...result, [CODE_ASKS]: asks } };
 }

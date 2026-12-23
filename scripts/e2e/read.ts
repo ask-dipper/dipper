@@ -1,9 +1,7 @@
 // Reads values out of a command's result, which arrives as JSON of no known type. Each reader
 // answers undefined, or an empty list, where the result holds something else, so a step says what
 // it expected instead of failing on a missing field.
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+import { isRecord } from "@dipper/core";
 
 /** The value at a path of keys, such as at(result, "check", "run", "status"). */
 export function at(value: unknown, ...path: readonly string[]): unknown {

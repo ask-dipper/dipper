@@ -3,6 +3,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { comboData, type ComboSpec } from "../data/combo.ts";
 import {
   BY_CHANNEL,
+  CUMULATIVE,
+  PARETO,
   resultOf,
   RETURNS,
   REVENUE,
@@ -99,39 +101,17 @@ export const NoRows: Story = {
   args: chartOf({ ...WEEKLY, current: { ...WEEKLY.current, rows: [] } }),
 };
 
-const CUMULATIVE: Column = {
-  name: "sales.cumulative_share",
-  title: "Cumulative Share",
-  shortTitle: "Cumulative %",
-  type: "number",
-  format: "percent",
-};
-
-const PARETO_CHANNELS: DatasetResult = (() => {
-  const rows = [
-    { "orders.channel": "Direct", [REVENUE.name]: 420_000, [CUMULATIVE.name]: 0.42 },
-    { "orders.channel": "Paid Search", [REVENUE.name]: 260_000, [CUMULATIVE.name]: 0.68 },
-    { "orders.channel": "Social", [REVENUE.name]: 170_000, [CUMULATIVE.name]: 0.85 },
-    { "orders.channel": "Email", [REVENUE.name]: 100_000, [CUMULATIVE.name]: 0.95 },
-    { "orders.channel": "Referral", [REVENUE.name]: 50_000, [CUMULATIVE.name]: 1 },
-  ];
-  return resultOf(
-    [{ name: "orders.channel", title: "Channel", type: "string" }, REVENUE, CUMULATIVE],
-    rows,
-  );
-})();
-
 const PARETO_SPEC: ComboSpec = { bars: [REVENUE.name], lines: [CUMULATIVE.name] };
 
 /** Pareto chart: auto-scaled cumulative share lands at 125% instead of jumping to 200%. */
 export const ParetoAutoScale: Story = {
-  args: chartOf(PARETO_CHANNELS, PARETO_SPEC),
+  args: chartOf(PARETO, PARETO_SPEC),
 };
 
 /** Pareto chart with pinned right axis (0%–100%) and left axis ($0–$500K). */
 export const PinnedAxes: Story = {
   args: {
-    ...chartOf(PARETO_CHANNELS, PARETO_SPEC),
+    ...chartOf(PARETO, PARETO_SPEC),
     yAxis: { min: 0, max: 500_000 },
     rightAxis: { min: 0, max: 1 },
   },

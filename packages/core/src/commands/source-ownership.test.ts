@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "bun:test";
 import { parse } from "yaml";
 import { runsWith } from "../test/active-runs.ts";
 import { runCommand } from "../registry.ts";
+import { commitAll } from "./client-repo.ts";
 import { git } from "../repo/git.ts";
 import { contractWithSheets, setUp } from "../test/sources.ts";
 import type { Load } from "../loads/runner.ts";
@@ -199,16 +200,7 @@ describe("overlapping per-tab job names", () => {
         `version: 2\nsources: [{name: ${name}, tables: [{name: prices}]}]\n`,
       );
     }
-    await git(repoDir, ["add", "--all"]);
-    await git(repoDir, [
-      "-c",
-      "user.name=Setup",
-      "-c",
-      "user.email=setup@acme.com",
-      "commit",
-      "-qm",
-      "Set up source declarations",
-    ]);
+    await commitAll(repoDir, "Set up source declarations");
     const runs = runsWith([
       { id: "r", job: JOB, status: "running", queuedAt: "2026-01-01T00:00:00Z" },
     ]);

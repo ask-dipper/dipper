@@ -30,7 +30,7 @@ export function analysisFixture(): AnalysisResult {
 const Start = Type.Object({ code: Type.String() });
 
 /** The request a statistics run's script holds (client.ts, scriptFor). */
-export function requestOf(line: string | undefined): unknown {
+function requestOf(line: string | undefined): unknown {
   const start: unknown = JSON.parse(line ?? "");
   const literal = Value.Check(Start, start) ? /answer\((".*")\)\)$/m.exec(start.code)?.[1] : "";
   const text: unknown = JSON.parse(literal ?? "");
