@@ -14,6 +14,7 @@ import { privateDirectory, readPrivateText, restrictDirectory } from "../private
 import { ifMissing } from "../repo/files.ts";
 import { strict } from "../strict.ts";
 import { parseBaseUrl } from "./base-url.ts";
+import { heldLimitIn, type HeldLimit } from "./held-limit.ts";
 import { aiPreset } from "./presets.ts";
 import { ProviderId, TYPESAFE, type AiKeyStatus } from "./schemas.ts";
 
@@ -30,6 +31,12 @@ interface NewAiKey {
   readonly setAt: Date;
 }
 
+/** A key to send, and whose it is. */
+interface OpenedKey {
+  readonly source: AiKeyStatus["source"];
+  readonly key?: string | undefined;
+}
+
 /** The keys Dipper holds. `address` is the provider's base URL now. */
 export interface AiKeys {
   /** Whether this server can keep a key: it has a sign-in secret and a data folder. */
@@ -43,7 +50,11 @@ export interface AiKeys {
    * key, which pi-ai reads and sends itself while the status says "server".
    */
   readonly open: (provider: string, address: string) => Promise<string | undefined>;
+  /** The same key, with where it came from in the same reading: another could replace it between two. */
+  readonly openFrom: (provider: string, address: string) => Promise<OpenedKey>;
   readonly save: (key: NewAiKey) => Promise<AiKeyStatus>;
+  /** The workspace's limit as it was on the host's key, kept beside the keys that replaced it. */
+  readonly heldLimit: HeldLimit;
   /** Removes the saved key. One that isn't there is already removed. */
   readonly remove: (provider: string) => Promise<void>;
 }
@@ -246,6 +257,22 @@ async function saveKey(
   return savedStatus("saved", note);
 }
 
+/** No provider's name starts with an underscore, so this file is never one's key. */
+const HELD_LIMIT = "_workspace-limit";
+
+function heldLimitBeside(folder: string | undefined): HeldLimit {
+  return heldLimitIn(
+    folder === undefined
+      ? undefined
+      : {
+          read: async () =>
+            parseJson(Type.Unknown(), (await keyFileText(folder, HELD_LIMIT)) ?? ""),
+          write: async (text) => writeKeyFile(folder, HELD_LIMIT, text),
+          forget: async () => removeKeyFile(folder, HELD_LIMIT),
+        },
+  );
+}
+
 /**
  * The keys this server holds. A saved key comes first. A saved key that can't be used doesn't give
  * way to the server's: the page says to enter it again or remove it. `serverKey` reads a key set
@@ -262,9 +289,24 @@ export function aiKeysOf(
       ? undefined
       : { folder, secret: sealingKey(auth.secret) };
   const server = serverKeysOf(config, serverKey);
+  /** Says when the server's own key waits behind the saved one. */
+  const overServer = (provider: string, address: string, status: AiKeyStatus): AiKeyStatus =>
+    server.has(provider, address) ? { ...status, hostKeyBehind: true } : status;
   const saved = async (provider: string, address: string): Promise<Saved> => {
     checkProvider(provider);
     return vault === undefined ? { state: "none" } : readSaved(vault, provider, address);
+  };
+  const openFrom = async (provider: string, baseUrl: string): Promise<OpenedKey> => {
+    const address = parseBaseUrl(baseUrl);
+    const found = await saved(provider, address);
+    if (found.state !== "none") {
+      return found.state === "saved"
+        ? { source: "saved", key: found.key }
+        : { source: "unreadable" };
+    }
+    return server.has(provider, address)
+      ? { source: "server", key: server.read(provider) }
+      : { source: "none" };
   };
   return {
     canSave: vault !== undefined,
@@ -273,26 +315,20 @@ export function aiKeysOf(
       const address = parseBaseUrl(baseUrl);
       const found = await saved(provider, address);
       if (found.state !== "none") {
-        return savedStatus(found.state, found.note);
+        return overServer(provider, address, savedStatus(found.state, found.note));
       }
       return { source: server.has(provider, address) ? "server" : "none" };
     },
-    open: async (provider, baseUrl) => {
-      const address = parseBaseUrl(baseUrl);
-      const found = await saved(provider, address);
-      if (found.state === "saved") {
-        return found.key;
-      }
-      return found.state === "none" && server.has(provider, address)
-        ? server.read(provider)
-        : undefined;
-    },
+    open: async (provider, baseUrl) => (await openFrom(provider, baseUrl)).key,
+    openFrom,
     save: async (key) => {
       if (vault === undefined) {
         throw cannotKeepKeys();
       }
-      return saveKey(vault, key);
+      const status = await saveKey(vault, key);
+      return overServer(key.provider, parseBaseUrl(key.address), status);
     },
+    heldLimit: heldLimitBeside(folder),
     remove: async (provider) => {
       checkProvider(provider);
       if (folder !== undefined) {

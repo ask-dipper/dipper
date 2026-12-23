@@ -10,10 +10,14 @@ import { printYaml } from "./repo/yaml-print.ts";
 
 export const CONFIG_FILE = "dipper.config.yaml";
 
-/** Throws a CommandError that says what is wrong with the text, if anything is. */
-export async function checkConfig(repoDir: string, text: string, about: string): Promise<void> {
+/** The text's settings. Throws a CommandError that says what is wrong with it, if anything is. */
+export async function checkConfig(
+  repoDir: string,
+  text: string,
+  about: string,
+): Promise<ClientConfig> {
   try {
-    await checkClientConfig(repoDir, text);
+    return await checkClientConfig(repoDir, text);
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error);
     throw new CommandError("invalid_file", `${about} ${why}`);
@@ -41,27 +45,36 @@ interface ConfigEdited<T> {
   readonly result: T;
 }
 
+/** What else a change does, with the write lock held. */
+interface Around<T> {
+  /** Throws to refuse the settings the edit would leave. */
+  readonly check?: (after: ClientConfig, before: ClientConfig, result: T) => Promise<void>;
+  /** What is kept beside the file, such as a key, changes with it. */
+  readonly afterWrite?: (result: T) => Promise<void>;
+}
+
 /**
  * Hands the file's document and its settings to `edit`, which changes the document or throws to
- * refuse, then commits it as the person. `afterWrite` runs with the write lock still held, so what
- * is kept beside the file, such as a key, changes with it.
+ * refuse, then commits it as the person.
  */
 export async function editClientConfig<T>(
   context: Context,
   edit: (doc: Document, config: ClientConfig) => ConfigEdited<T> | Promise<ConfigEdited<T>>,
-  afterWrite?: (result: T) => Promise<void>,
+  { check, afterWrite }: Around<T> = {},
 ): Promise<T> {
   return withRepoChange(context, async (change) => {
     const result = await change(CONFIG_FILE, async (before = "") => {
       await checkConfig(context.repoDir, before, `Fix ${CONFIG_FILE} first.`);
       const doc = parseDocument(before);
       const was = canonical(doc.toJS());
-      const edited = await edit(doc, await readClientConfig(context.repoDir));
+      const config = await readClientConfig(context.repoDir);
+      const edited = await edit(doc, config);
       if (canonical(doc.toJS()) === was) {
         return { text: before, ...edited };
       }
       const text = printYaml(doc);
-      await checkConfig(context.repoDir, text, "This can't be saved.");
+      const after = await checkConfig(context.repoDir, text, "This can't be saved.");
+      await check?.(after, config, edited.result);
       return { text, ...edited };
     });
     await afterWrite?.(result);

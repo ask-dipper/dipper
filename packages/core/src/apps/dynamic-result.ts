@@ -3,6 +3,8 @@ import type { Context } from "../command.ts";
 import { cubeForRequest } from "../cube/request.ts";
 import { todayIn } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
+import { mayRaiseWorkspace } from "../ai/host-key.ts";
+import { readClientConfig } from "../context.ts";
 import { callerStopped } from "../in-turn.ts";
 import { changeLibrary, records } from "../library/db.ts";
 import { maskContacts, seesContacts } from "../privacy/mask.ts";
@@ -80,7 +82,7 @@ async function compose(job: Generation, data: string): Promise<string> {
   const contacts = seesContacts(ctx.person.scopes);
   const prompt = contacts ? view.summary.prompt : maskContacts(view.summary.prompt);
   const answer = await writer.generate({ prompt, data, images });
-  await bookGeneration({ ctx, ledger, writer, model: writer.model }, "summary", answer.usage);
+  await bookGeneration({ ctx, ledger, writer, model: writer.model }, "summary", answer);
   return (contacts ? answer.text : maskContacts(answer.text)).trim().slice(0, 6000);
 }
 
@@ -123,22 +125,27 @@ function currentCoverage(ctx: Context, prior: Entry, revision: string | null) {
 const LIMITS: Readonly<Record<LimitReached, string>> = {
   workspace:
     "This workspace has reached its AI limit for this month. An admin can raise it in Settings.",
+  host: "This workspace has used up the AI its host pays for this month. An admin can add your own key in Settings.",
   person: "You've reached your AI limit for this month. An admin can raise it in Settings.",
 };
+
+const ONLY_HOST_RAISES =
+  "This workspace has reached its AI limit for this month. An admin can add the workspace's own AI key in Settings to raise it.";
 
 /** A refusal at a limit, which a shared summary keeps only when it stops everyone. */
 class LimitRefusal extends CommandError {
   readonly reached: LimitReached;
-  constructor(reached: LimitReached) {
-    super("not_set_up", LIMITS[reached]);
+  constructor(reached: LimitReached, canRaise: boolean) {
+    super("not_set_up", reached === "workspace" && !canRaise ? ONLY_HOST_RAISES : LIMITS[reached]);
     this.reached = reached;
   }
 }
 
-async function checkBudget({ ctx, ledger }: Generation) {
-  const reached = await atLimit(ctx, ledger);
+async function checkBudget({ ctx, ledger, writer }: Generation) {
+  const reached = await atLimit(ctx, ledger, writer.model);
   if (reached !== undefined) {
-    throw new LimitRefusal(reached);
+    const canRaise = await mayRaiseWorkspace(ctx, await readClientConfig(ctx.repoDir));
+    throw new LimitRefusal(reached, canRaise);
   }
 }
 

@@ -1,6 +1,6 @@
 // What an admin does next to get chat answering, or nothing when it does.
 import { listed, type AiProvider, type AiSettings, type UsageStatus } from "@dipper/core/browser";
-import { isReady, providerOf } from "./names.ts";
+import { isReady, onHostKey, providerOf } from "./names.ts";
 
 export type NextStep =
   | { readonly kind: "key"; readonly text: string; readonly provider: AiProvider }
@@ -8,23 +8,48 @@ export type NextStep =
   /** Another provider can answer, once one of its models is chosen. */
   | { readonly kind: "choose"; readonly text: string }
   | { readonly kind: "limit"; readonly text: string }
+  /** The host pays for no more, so the admin's own key takes over from the host's. */
+  | { readonly kind: "own_key"; readonly text: string; readonly provider: AiProvider }
   /** Nothing an admin can do here, so only the words. */
   | { readonly kind: "ask"; readonly text: string };
 
-/** Only the workspace's limit stops a chat that is on. */
-function limitReached({ spentUsd, ceilingUsd }: UsageStatus): NextStep | undefined {
-  return ceilingUsd === null || spentUsd < ceilingUsd
-    ? undefined
-    : {
-        kind: "limit",
-        text: "Dipper stopped answering: the workspace reached its limit for this month.",
-      };
+/** Only a limit stops a chat that is on: the workspace's first, then the host's. */
+function limitReached(settings: AiSettings, usage: UsageStatus): NextStep | undefined {
+  const { spentUsd, ceilingUsd, canRaiseWorkspace, host } = usage;
+  if (ceilingUsd !== null && spentUsd >= ceilingUsd) {
+    const text = "Dipper stopped answering: the workspace reached its limit for this month.";
+    return canRaiseWorkspace
+      ? { kind: "limit", text }
+      : ownKey(
+          settings,
+          onHostKey(settings),
+          `${text} Only your host can raise it while Dipper runs on their key.`,
+        );
+  }
+  const regular = providerOf(settings, settings.regular.model);
+  return host?.used === true && regular?.key.source === "server"
+    ? ownKey(
+        settings,
+        regular,
+        "Dipper stopped answering: the AI your host pays for is used up for this month.",
+      )
+    : undefined;
 }
+
+/** Offers the admin's own key where one can be entered. */
+const ownKey = (
+  { canSaveKeys }: AiSettings,
+  provider: AiProvider | undefined,
+  text: string,
+): NextStep =>
+  provider === undefined || !canSaveKeys
+    ? { kind: "ask", text }
+    : { kind: "own_key", text, provider };
 
 /** `usage` is the month's, once it is read. */
 export function nextStep(settings: AiSettings, usage?: UsageStatus): NextStep | undefined {
   if (settings.chat === "on") {
-    return usage === undefined ? undefined : limitReached(usage);
+    return usage === undefined ? undefined : limitReached(settings, usage);
   }
   return toAnswer(settings);
 }

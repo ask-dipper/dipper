@@ -1,6 +1,7 @@
 // Before a conversation's next turn, a model that can no longer answer gives way to the workspace's
 // regular one (concept/models-and-usage.md#providers-and-keys): its provider was removed or lost its
-// key, or nobody offers the model any more. Any other conversation keeps the model it has.
+// key, or nobody offers the model any more. So does one on a host's AI key with nothing left to
+// spend this month, when the regular one can go on without it. Any other conversation keeps the model it has.
 import { DEFAULT_THINKING_LEVEL, type ThinkingLevel } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Models } from "@earendil-works/pi-ai";
@@ -17,6 +18,10 @@ interface KeeperParts {
   readonly live: LiveSettings;
   readonly models: Models;
   readonly harness: () => Harness;
+  /** Whether the model would run on a host's key that has nothing left to spend this month. */
+  readonly usedUp: (model: ModelRef) => Promise<boolean>;
+  /** Whether the run under way may go on using a host's key, since their limit let it start on it. */
+  readonly letThrough: (id: ConversationId) => Promise<boolean>;
   /** Told of a routing record a move changed. */
   readonly onRouting: (conversation: string, record: RoutingRecord) => void;
 }
@@ -37,19 +42,48 @@ export interface ModelKeeper {
 const same = (a: ModelRef | undefined, b: ModelRef): boolean =>
   a?.provider === b.provider && a.modelId === b.modelId;
 
-export function modelKeeper({ live, models, harness, onRouting }: KeeperParts): ModelKeeper {
-  const next = async (conversation: Conversation): Promise<ModelRef | undefined> => {
+/** Which models can answer in a conversation, and which of them its next turn runs on. */
+function choosing({ live, usedUp }: Pick<KeeperParts, "live" | "usedUp">) {
+  /** The models that can answer in the conversation: its own, then the regular one. */
+  const answering = async (conversation: Conversation): Promise<ModelRef[]> => {
     await live.refresh();
     if (live.now().available === false) {
-      return undefined;
+      return [];
     }
     const { model } = await conversation.agent(context);
-    if (model !== undefined && (await live.ready(model))) {
-      return model;
+    const ready: ModelRef[] = [];
+    for (const each of [...(model === undefined ? [] : [model]), modelRef(live.now().model)]) {
+      if (await live.ready(each)) {
+        ready.push(each);
+      }
     }
-    const regular = modelRef(live.now().model);
-    return (await live.ready(regular)) ? regular : undefined;
+    return ready;
   };
+
+  /** The first not used up. When every one is, the first, which the limits say to the person. */
+  const firstWithMoney = async (ready: readonly ModelRef[]): Promise<ModelRef | undefined> => {
+    for (const model of ready) {
+      if (!(await usedUp(model))) {
+        return model;
+      }
+    }
+    return ready[0];
+  };
+  const next = async (conversation: Conversation): Promise<ModelRef | undefined> => {
+    return firstWithMoney(await answering(conversation));
+  };
+  return { answering, next, firstWithMoney };
+}
+
+export function modelKeeper({
+  live,
+  models,
+  harness,
+  usedUp,
+  letThrough,
+  onRouting,
+}: KeeperParts): ModelKeeper {
+  const { answering, next, firstWithMoney } = choosing({ live, usedUp });
 
   const move = async (conversation: Conversation, to: ModelRef): Promise<void> => {
     const { thinkingLevel } = await conversation.agent(context);
@@ -74,8 +108,10 @@ export function modelKeeper({ live, models, harness, onRouting }: KeeperParts): 
     onRouting(String(conversation.id), routing);
   };
 
-  const moveIfNeeded = async (conversation: Conversation): Promise<boolean> => {
-    const to = await next(conversation);
+  const moveIfNeeded = async (
+    conversation: Conversation,
+    to: ModelRef | undefined,
+  ): Promise<boolean> => {
     if (to !== undefined && !same((await conversation.agent(context)).model, to)) {
       await move(conversation, to);
     }
@@ -85,14 +121,18 @@ export function modelKeeper({ live, models, harness, onRouting }: KeeperParts): 
   return {
     next,
     keep: async (conversation) => {
-      if (!(await moveIfNeeded(conversation))) {
+      if (!(await moveIfNeeded(conversation, await next(conversation)))) {
         throw new ModelNotReady();
       }
     },
     keepRunning: async (id) => {
       const conversation = await harness().conversation(id, context);
       if (conversation !== undefined) {
-        await moveIfNeeded(conversation);
+        const ready = await answering(conversation);
+        // A run the host's limit let start on their key finishes, even past it. One that ran on
+        // another key may not take the host's up once theirs is used up.
+        const to = (await letThrough(id)) ? ready[0] : await firstWithMoney(ready);
+        await moveIfNeeded(conversation, to);
       }
     },
   };

@@ -60,7 +60,7 @@ at any time.
 ## Troubleshooting
 
 - **A report is missing.** Ask “When did my Monday routine last run?” Dipper
-  skips a run when the workspace has reached its monthly AI limit, and pauses
+  skips a run when a monthly AI limit is reached, and pauses
   a routine that’s waiting for your answer or keeps failing. The routine’s
   conversation says which happened. Deal with the cause, then resume it.
 - **The report isn’t what you wanted.** Reply in the routine’s conversation with

@@ -37,7 +37,15 @@ with `docs.get`. Use `command.describe` to check what this connection can actual
   from one of a person's own. Reporting a limit doesn't change it. An admin can
   change one with `usage.limits.set`: say what it is now and what it becomes first,
   and that a limit below what is already spent stops the agent at once.
-  Use `stack.get` if available for installed versions, not to claim an upgrade.
+  Setting a limit can be refused when Dipper runs on the host's key, the one whoever
+  hosts Dipper put on the server. If `canRaiseWorkspace` is false, an admin can lower
+  the workspace's limit but not raise or clear it. Before lowering it, say that they
+  can't raise it again without their own key.
+- `host` in `usage.status` is what the host's keys cost this month and the host's own
+  limit. No command changes that limit or those keys, so never offer to. When it is
+  used up, an admin can add the workspace's own key on the AI and API keys page, and
+  chat goes on from the next message.
+- Use `stack.get` if available for installed versions, not to claim an upgrade.
 - For the AI models everyone's chat uses, read `ai.settings.get`. An admin can choose
   the regular and the fast one with `ai.models.set`, from a provider that has a key.
   Say what each model is now, what it becomes, and its price. Providers, addresses and

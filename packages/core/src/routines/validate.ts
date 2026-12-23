@@ -387,7 +387,8 @@ export async function recordRoutineOutcome(
     at: finished.at.toISOString(),
     outcome: result.outcome,
     summary: "summary" in result ? result.summary : null,
-    error: result.outcome === "skipped" ? skipMessage(result.reason) : result.error,
+    error:
+      result.outcome === "skipped" ? (result.error ?? skipMessage(result.reason)) : result.error,
     conversation: result.conversation,
     costUsd: "costUsd" in result ? result.costUsd : null,
   };

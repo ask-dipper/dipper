@@ -3,6 +3,7 @@ import { join } from "node:path";
 import Type, { type Static } from "typebox";
 import { findPerson } from "./access/access.ts";
 import type { AiCatalog } from "./ai/ai-catalog.ts";
+import { aiHostOf } from "./ai/host.ts";
 import { aiKeysOf } from "./ai/keys.ts";
 import {
   aiProvidersOf,
@@ -181,9 +182,9 @@ export async function readClientConfig(repoDir: string): Promise<ClientConfig> {
   return structuredClone(currentSettings(text, clientYaml));
 }
 
-/** Checks what a command would write to dipper.config.yaml. Throws if Dipper couldn't read it. */
-export async function checkClientConfig(repoDir: string, text: string): Promise<void> {
-  settingsOf(text, await repoText(repoDir, "client.yaml"));
+/** The settings a command would write to dipper.config.yaml. Throws if Dipper couldn't read it. */
+export async function checkClientConfig(repoDir: string, text: string): Promise<ClientConfig> {
+  return settingsOf(text, await repoText(repoDir, "client.yaml"));
 }
 
 function settingsOf(text: string, clientYaml?: string): ClientConfig {
@@ -348,6 +349,7 @@ export async function contextFor(
     ...renderingOf(config, person.email, surface, now),
     ...(options.capture === undefined ? {} : { capture: options.capture }),
     aiKeys: aiKeysOf(config),
+    aiHost: aiHostOf(config),
     aiNetwork: aiNetworkOf(config),
     aiCatalog: options.aiCatalog,
     pagesUrl,

@@ -8,7 +8,7 @@ const SAM = "sam@acme.com";
 const MAYA = "maya@acme.com";
 const MONTH = "2026-06";
 
-function run(person: string, costUsd: number): LedgerRun {
+function run(person: string, costUsd: number, hostKey = false): LedgerRun {
   return {
     at: "2026-06-10T12:00:00Z",
     month: MONTH,
@@ -21,13 +21,14 @@ function run(person: string, costUsd: number): LedgerRun {
     cacheReadTokens: 0,
     cacheWriteTokens: 0,
     costUsd,
+    hostKey,
   };
 }
 
-async function spent(...runs: readonly [string, number][]) {
+async function spent(...runs: readonly [string, number, hostKey?: boolean][]) {
   const ledger = memoryLedger();
-  for (const [person, cost] of runs) {
-    await ledger.add(run(person, cost));
+  for (const [person, cost, hostKey] of runs) {
+    await ledger.add(run(person, cost, hostKey));
   }
   return ledger;
 }
@@ -58,6 +59,25 @@ describe("limitCheck", () => {
 
   it("names the workspace's when both are reached", async () => {
     expect(await reached({ ceilingUsd: 7, perPersonUsd: 1, people: {} })).toBe("workspace");
+  });
+
+  it("stops a run on the host's key at the host's limit, whoever spent it", async () => {
+    const ledger = await spent([SAM, 3, true], [MAYA, 50]);
+    const caps = { ceilingUsd: 100, perPersonUsd: 60, people: {} };
+    expect(await limitCheck(ledger, caps, MONTH, MAYA, 3)).toBe("host");
+    expect(await limitCheck(ledger, undefined, MONTH, "new@acme.com", 3)).toBe("host");
+    expect(await limitCheck(ledger, caps, MONTH, MAYA, 3.01)).toBeUndefined();
+    expect(await limitCheck(ledger, caps, "2026-07", MAYA, 3)).toBeUndefined();
+    expect(await limitCheck(memoryLedger(), caps, MONTH, MAYA, 0)).toBe("host");
+    // On the workspace's own key no host's limit is given.
+    expect(await limitCheck(ledger, caps, MONTH, MAYA)).toBeUndefined();
+  });
+
+  it("names the workspace's before the host's, and the host's before the person's", async () => {
+    const ledger = await spent([SAM, 5, true]);
+    const all = { ceilingUsd: 5, perPersonUsd: 5, people: {} };
+    expect(await limitCheck(ledger, all, MONTH, SAM, 5)).toBe("workspace");
+    expect(await limitCheck(ledger, { ...all, ceilingUsd: 6 }, MONTH, SAM, 5)).toBe("host");
   });
 
   it("takes zero as no AI use, even before any", async () => {
@@ -101,6 +121,24 @@ describe("alertsCrossed", () => {
     expect(JSON.stringify(alerts)).not.toContain("@");
   });
 
+  it("tells of 80% and 100% of the host's limit once, counting only what ran on their keys", async () => {
+    const ledger = await spent([MAYA, 90]);
+    const told = async (...runs: LedgerRun[]) =>
+      alertsCrossed(await ledger.book(runs), undefined, {
+        month: MONTH,
+        email: SAM,
+        hostLimitUsd: 10,
+      });
+    expect(await told(run(SAM, 40))).toEqual([]);
+    expect(await told(run(SAM, 7, true), run(SAM, 9))).toEqual([]);
+    const shared = { month: MONTH, hostLimitUsd: 10 };
+    expect(await told(run(SAM, 1, true))).toEqual([{ alert: "host_80", spentUsd: 8, ...shared }]);
+    expect(await told(run(SAM, 2, true))).toEqual([
+      { alert: "host_limit", spentUsd: 10, ...shared },
+    ]);
+    expect(await told(run(SAM, 2, true))).toEqual([]);
+  });
+
   it("crosses no line that isn't set", async () => {
     expect(await crossed(undefined)).toEqual([]);
     expect(await crossed({ people: {} })).toEqual([]);
@@ -120,5 +158,8 @@ it("finds a person's limit in any case, and words neither refusal with an amount
   expect(personLimit({ perPersonUsd: 20, people: {} }, "constructor")).toBe(20);
   expect(limitMessage("person")).toContain("You've reached your AI limit");
   expect(limitMessage("workspace")).toContain("This workspace has reached its AI limit");
+  expect(limitMessage("host")).toBe(
+    "This workspace has used up the AI its host pays for this month. An admin can add your own key in Settings, or it starts over next month. Apps keep working.",
+  );
   expect(limitMessage("workspace") + limitMessage("person")).not.toContain("$");
 });

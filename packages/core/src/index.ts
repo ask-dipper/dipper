@@ -41,8 +41,10 @@ export {
   type Config,
 } from "./config.ts";
 export { contextFor, isTimeZone, pagesUrlOf, readClientConfig } from "./context.ts";
-export type { AiCatalog, AiTrial } from "./ai/ai-catalog.ts";
+export { pricedByDipper, type AiCatalog, type AiTrial } from "./ai/ai-catalog.ts";
 export { aiKeysOf, TYPESAFE_ORIGIN, type AiKeys } from "./ai/keys.ts";
+export { aiHostOf, hostLimitUsd } from "./ai/host.ts";
+export { mayRaiseWorkspace, needsOwnKey } from "./ai/host-key.ts";
 export { guardedFetch } from "./ai/guarded-fetch.ts";
 export { AI_PRESETS, RESERVED_PROVIDERS } from "./ai/presets.ts";
 export { resolveProviders, type ResolvedProvider } from "./ai/providers.ts";
@@ -64,6 +66,7 @@ export {
   formatRoutineDivider,
   formatScheduledTime,
 } from "./schedule/words.ts";
+export { SKIPPED_AT } from "./routines/decide.ts";
 export { recordRoutineOutcome } from "./routines/validate.ts";
 export { runDueRoutines } from "./routines/scheduler.ts";
 export { type RoutineStore } from "./routines/store.ts";

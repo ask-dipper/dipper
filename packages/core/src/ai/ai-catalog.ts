@@ -5,13 +5,19 @@ import type { AiModel } from "./schemas.ts";
 
 /** What one tiny question to a model came to. The caller books its use. */
 export type AiTrial =
-  | { readonly ok: true; readonly usage: LedgerTotals }
+  | {
+      readonly ok: true;
+      readonly usage: LedgerTotals;
+      /** Whether the request went out on the host's key. */
+      readonly hostKey: boolean;
+    }
   | {
       readonly ok: false;
       /** Why, in plain words, with nothing of the provider's reply. */
       readonly problem: string;
       /** What the provider charged before it failed, if anything. */
       readonly usage?: LedgerTotals;
+      readonly hostKey?: boolean;
     };
 
 export interface AiCatalog {
@@ -23,4 +29,16 @@ export interface AiCatalog {
   readonly test: (model: string, signal?: AbortSignal) => Promise<AiTrial>;
   /** The model the server was started with, which overrides the chosen ones. */
   readonly pinnedModel?: string;
+}
+
+/**
+ * Whether Dipper's own catalog says what the model costs. A price an admin typed doesn't count, and
+ * neither does zero: a router such as openrouter/auto is listed at zero and bills for the model it picks.
+ */
+export function pricedByDipper(
+  aiCatalog: Pick<AiCatalog, "find"> | undefined,
+  model: string,
+): boolean {
+  const price = aiCatalog?.find(model)?.price;
+  return price !== undefined && price !== null && price.input > 0 && price.output > 0;
 }

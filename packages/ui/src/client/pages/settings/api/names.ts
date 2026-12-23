@@ -32,6 +32,15 @@ export function hostOf(url: string): string {
 export const isReady = ({ keyless, key }: Pick<AiProvider, "keyless" | "key">): boolean =>
   keyless || key.source === "saved" || key.source === "server";
 
+/**
+ * The provider of a model in use that runs on the host's key, which an admin's own key would take
+ * over from: the regular model's first.
+ */
+export function onHostKey({ providers }: Pick<AiSettings, "providers">): AiProvider | undefined {
+  const used = providers.filter(({ key, uses }) => key.source === "server" && uses.length > 0);
+  return used.find(({ uses }) => uses.includes("primary")) ?? used[0];
+}
+
 /** Who is looking and in which time zone, to write "Saved by you on Nov 3". */
 export interface Reader extends Clock {
   readonly email: string | null;
@@ -50,7 +59,7 @@ export function aiKeyText(key: AiKeyStatus, reader: Reader): string {
     case "saved":
       return `${savedText(key, reader)}${key.ending === undefined ? "" : `, ends\u00a0in\u00a0${key.ending}`}`;
     case "server":
-      return "Set on the server";
+      return "Your host’s key";
     case "none":
       return "No key";
     case "unreadable":

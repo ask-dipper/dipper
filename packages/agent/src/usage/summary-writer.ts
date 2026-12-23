@@ -1,6 +1,7 @@
 import { escapeClosingTag, type SummaryWriter } from "@dipper/core";
 import type { ImageContent, Models } from "@earendil-works/pi-ai";
 import { labeledOutput } from "../command-runtime/result-label.ts";
+import type { HostUse } from "./host-use.ts";
 import { writeOnce, writerModel } from "./writer-call.ts";
 
 const systemPrompt = `Write a concise dashboard summary in plain Markdown. Lead with the most important fact, then support it with figures. No links, images, URLs or HTML.
@@ -10,7 +11,13 @@ Use only the supplied evidence. Prefer the data over screenshots for numbers. Pr
 export function summaryWriter(
   models: Models,
   name: string,
-  alert?: SummaryWriter["alert"],
+  {
+    alert,
+    during,
+  }: {
+    readonly alert?: SummaryWriter["alert"];
+    readonly during?: HostUse["during"] | undefined;
+  } = {},
 ): SummaryWriter {
   const model = writerModel(models, name);
   const supportsImages = model?.input.includes("image") ?? false;
@@ -29,7 +36,7 @@ export function summaryWriter(
             data: image,
           }))
         : [];
-      return writeOnce(models, model, {
+      return writeOnce({ models, during }, model, {
         systemPrompt,
         content: [
           { type: "text", text: `<brief>\n${escapeClosingTag(prompt, "brief")}\n</brief>` },

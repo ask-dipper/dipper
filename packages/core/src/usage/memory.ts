@@ -5,6 +5,7 @@ import {
   bookedAround,
   bookedFor,
   costOf,
+  onHostKeys,
   type LedgerRun,
   type LedgerTotals,
   type PersonSpend,
@@ -88,7 +89,12 @@ export function memoryLedger(): UsageLedger & { readonly runs: () => readonly Le
       const { month, person } = bookedFor(rows);
       const earlier = runs.filter((run) => run.month === month);
       const own = earlier.filter((run) => run.person === person);
-      const booked = bookedAround(costOf(earlier), costOf(own), costOf(rows));
+      const before = {
+        all: costOf(earlier),
+        host: costOf(onHostKeys(earlier)),
+        person: costOf(own),
+      };
+      const booked = bookedAround(before, rows);
       runs.push(...rows.map((row) => ({ ...row, at: instant(row.at) })));
       return Promise.resolve(booked);
     },
@@ -102,6 +108,8 @@ export function memoryLedger(): UsageLedger & { readonly runs: () => readonly Le
         [...people.values()].toSorted((a, b) => b.costUsd - a.costUsd || order(a.person, b.person)),
       );
     },
+    hostSpend: async (month) =>
+      Promise.resolve(costOf(onHostKeys(runs.filter((run) => run.month === month)))),
     conversation: async (conversation) => {
       const models: Record<string, LedgerTotals> = {};
       for (const run of runs.filter((each) => each.conversation === conversation)) {

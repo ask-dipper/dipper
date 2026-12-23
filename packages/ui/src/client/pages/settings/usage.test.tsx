@@ -1,7 +1,7 @@
 import type { UsageLimitsInput } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it } from "bun:test";
-import { AI_SETTINGS, sampleAi, USAGE } from "../../../../stories/sample-ai.ts";
+import { AI_SETTINGS, sampleAi, USAGE, USAGE_HOST_USED } from "../../../../stories/sample-ai.ts";
 import { sampleApi } from "../../../../stories/sample.ts";
 import { UsageSection } from "./usage.tsx";
 
@@ -52,4 +52,22 @@ it("calls a cleared limit no limit where everyone has none", async () => {
   fireEvent.change(field, { target: { value: "" } });
   fireEvent.submit(field);
   expect(await screen.findByText("sam@acme.com has no limit now.")).toBeTruthy();
+});
+
+it("shows what the host's keys cost beside the workspace's limit", async () => {
+  const of = async (usage: typeof USAGE): Promise<string | null | undefined> => {
+    const { unmount } = render(<UsageSection api={sampleApi(sampleAi(AI_SETTINGS, usage))} />);
+    await screen.findByText("Workspace limit");
+    const row = screen.queryByText("On your host’s keys")?.closest("[data-row]")?.textContent;
+    unmount();
+    return row;
+  };
+  expect(await of(USAGE)).toBe("On your host’s keysLimit set by your host$12.40 of $50.00");
+  expect(await of(USAGE_HOST_USED)).toBe(
+    "On your host’s keysLimit set by your host$50.18 of $50.00Used up",
+  );
+  expect(await of({ ...USAGE, host: { spentUsd: 3, limitUsd: null, used: false } })).toBe(
+    "On your host’s keysThis month$3.00",
+  );
+  expect(await of({ ...USAGE, host: null })).toBeUndefined();
 });

@@ -62,6 +62,21 @@ developer subscription.
 - To set a provider's key yourself instead, put it in a protected file for this web service only, such
   as `ANTHROPIC_API_KEY`. A key an admin enters wins over it. Dipper sends a key from the
   environment only to that provider's own address.
+- When you set a key there, set `DIPPER_AI_HOST_LIMIT` too: the US dollars a month that may be spent
+  on your keys, or `none`. Nobody can change it, or read or remove your keys, from inside Dipper. At
+  the limit, chat, routines and app summaries stop on your keys, and go on as soon as an admin
+  enters the workspace's own. The server logs `ai_usage_alert` with `host_80` at 80% and
+  `host_limit` at the limit. A run under way finishes, so the month can end a little over. Unset,
+  the server warns with `ai_host_limit_not_set` as it starts, and admins can lower the workspace's
+  limit but not raise it while Dipper runs on your key. On their own key they can raise it, and
+  Dipper then goes back to yours only once it is no higher than it last was there. Someone who
+  edits the client's repo by hand isn't held to that, so set a limit here, and a spending cap with
+  the provider as well.
+- An answer that is stopped or cut off on your key counts as about its size, since most providers
+  say what an answer used only at its end. One stopped before any of it showed counts as nothing,
+  and thinking Dipper never saw isn't counted.
+- On your keys Dipper runs only models whose price it knows. A model an admin priced by hand, a free
+  one, or a router such as `openrouter/auto` needs the workspace's own key.
 - For optional first-message routing, the admin adds Jev's key on the same page, or you supply
   `DIPPER_TYPESAFE_API_KEY`. Omit `--model`: it overrides the admin's choice and disables routing.
   Jev also checks proposed changes in Auto mode. Its charges aren't counted toward the limits.

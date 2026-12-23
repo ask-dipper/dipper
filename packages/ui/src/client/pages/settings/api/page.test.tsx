@@ -210,7 +210,7 @@ it("saves a limit, takes blank as none, and warns before one that stops Dipper",
   open(AI_SETTINGS, {
     setUsageLimits: async (change) => {
       saved.push(change);
-      return Promise.resolve({ ...USAGE, ceilingUsd: null });
+      return Promise.resolve({ ...USAGE, ceilingUsd: null, host: null });
     },
   });
   const label = "Workspace limit, dollars a month";

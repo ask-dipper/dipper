@@ -39,7 +39,7 @@ export interface Following {
   readonly store: Store;
   readonly contextOf: (email: string) => Promise<Context>;
   /** Whether the workspace or the owner is at a spending limit, so the AI model isn't called. */
-  readonly capped: (owner: string) => Promise<boolean>;
+  readonly capped: (owner: string, conversation: Conversation) => Promise<boolean>;
   /** Whether an AI model can answer in the conversation, so a note doesn't start a run that fails. */
   readonly canAnswer: (conversation: Conversation) => Promise<boolean>;
   /** Called before Dipper's note starts a run, and once it is sent, as for a person's message. */
@@ -99,7 +99,7 @@ async function tell(
   if (!(await stillFollowed(store.harness, kept.id, told.run))) {
     return false;
   }
-  const capped = await following.capped(kept.owner);
+  const capped = await following.capped(kept.owner, conversation);
   const carries = carriesOn(kept.quiet, capped) && (await following.canAnswer(conversation));
   const requestId = `followed:${told.run.kind}:${told.run.id}`;
   const note = followedNote(told, carries);

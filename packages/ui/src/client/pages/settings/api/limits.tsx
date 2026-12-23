@@ -16,10 +16,13 @@ import type { ApiSettingsApi, PartProps } from "./page-state.ts";
 export function LimitsSection({
   api,
   usage,
+  onHost,
   toast,
 }: Pick<PartProps, "toast"> & {
   readonly api: Pick<ApiSettingsApi, "setUsageLimits">;
   readonly usage: Fresh<UsageStatus>;
+  /** A model in use runs on the host's key. */
+  readonly onHost: boolean;
 }): ReactNode {
   return (
     <Section
@@ -36,6 +39,7 @@ export function LimitsSection({
             <div className="px-5 py-4">
               <Meter status={status} />
             </div>
+            {status.host === null ? null : <HostLimit host={status.host} onHost={onHost} />}
             <WorkspaceLimit
               status={status}
               onSave={async (workspaceUsd) => {
@@ -62,6 +66,70 @@ interface OneLimitProps {
   readonly onSave: (amount: number | null) => Promise<void>;
 }
 
+type Host = NonNullable<UsageStatus["host"]>;
+
+/** What the host's keys cost, against the limit only the host sets. */
+function HostLimit({ host, onHost }: { readonly host: Host; readonly onHost: boolean }): ReactNode {
+  const now = along(host.spentUsd, host.limitUsd);
+  return (
+    <LimitRow {...hostWords(host)}>
+      <p className="flex flex-wrap items-baseline justify-between gap-x-4 pt-1 text-[13.5px]">
+        <HostSpend host={host} />
+        {host.used ? (
+          <span className="text-fg-2">
+            <span className="font-medium text-bad">Used up.</span>
+            {onHost ? " Add your own key to keep going." : ""}
+          </span>
+        ) : null}
+      </p>
+      {now === undefined ? null : <Bar label="Spent of your host’s limit" {...now} />}
+    </LimitRow>
+  );
+}
+
+/** What the row about the host's keys is called, here and on the Usage page. */
+export const hostWords = ({
+  limitUsd,
+}: Host): { readonly label: string; readonly hint: string } => ({
+  label: "On your host’s keys",
+  hint: limitUsd === null ? "This month" : "Limit set by your host",
+});
+
+/** $12.40 of $50.00, or just the amount without a limit. */
+export function HostSpend({ host: { spentUsd, limitUsd } }: { readonly host: Host }): ReactNode {
+  return (
+    <span className="text-fg-2 tabular-nums">
+      <span className="font-medium text-foreground">{usd(spentUsd)}</span>
+      {limitUsd === null ? "" : ` of ${usd(limitUsd)}`}
+    </span>
+  );
+}
+
+const NO_RAISE = "You can’t raise it again without your own key.";
+
+/** What the workspace's limit does, and who can change it. */
+function workspaceSays({ ceilingUsd, canRaiseWorkspace, host }: UsageStatus): string {
+  if (ceilingUsd === null) {
+    return host === null || host.limitUsd === null
+      ? "Dipper keeps answering, whatever it costs."
+      : "No workspace limit. Your host’s limit still applies.";
+  }
+  return canRaiseWorkspace
+    ? "At this amount, Dipper stops answering everyone until next month."
+    : "You can lower this. Only your host can raise it while Dipper runs on their key.";
+}
+
+/** Why an amount can't be saved: it is over a limit that only the host can raise. */
+function onlyHost(
+  amount: number | null,
+  { ceilingUsd, canRaiseWorkspace }: UsageStatus,
+): string | undefined {
+  const raises = ceilingUsd !== null && (amount === null || amount > ceilingUsd);
+  return canRaiseWorkspace || !raises
+    ? undefined
+    : "Only your host can raise this. Add your own key to raise it yourself.";
+}
+
 function WorkspaceLimit({ status, onSave }: OneLimitProps): ReactNode {
   return (
     <Limit
@@ -69,12 +137,13 @@ function WorkspaceLimit({ status, onSave }: OneLimitProps): ReactNode {
       label="Workspace"
       hint="Everyone together"
       amount={status.ceilingUsd}
-      says={
-        status.ceilingUsd === null
-          ? "Dipper keeps answering, whatever it costs."
-          : "At this amount, Dipper stops answering everyone until next month."
+      says={workspaceSays(status)}
+      refuse={(amount) => onlyHost(amount, status)}
+      warn={(amount) =>
+        [workspaceWarning(amount, status.spentUsd), status.canRaiseWorkspace ? undefined : NO_RAISE]
+          .filter((each) => each !== undefined)
+          .join(" ") || undefined
       }
-      warn={(amount) => workspaceWarning(amount, status.spentUsd)}
       onSave={onSave}
     />
   );
@@ -150,27 +219,35 @@ interface LimitProps {
   readonly amount: number | null;
   readonly says: ReactNode;
   readonly warn: (amount: number | null) => string | undefined;
+  readonly refuse?: (amount: number | null) => string | undefined;
   readonly onSave: (amount: number | null) => Promise<void>;
 }
 
-function Limit({ id, label, hint, amount, says, warn, onSave }: LimitProps): ReactNode {
+function Limit({ label, hint, ...field }: LimitProps): ReactNode {
+  return (
+    <LimitRow label={label} hint={hint}>
+      <LimitField label={`${label} limit, dollars a month`} blank="No limit" {...field} />
+    </LimitRow>
+  );
+}
+
+/** One limit: what it is, beside what it allows. */
+function LimitRow({
+  label,
+  hint,
+  children,
+}: {
+  readonly label: string;
+  readonly hint: string;
+  readonly children: ReactNode;
+}): ReactNode {
   return (
     <div className="flex flex-wrap gap-x-6 gap-y-2.5 border-t px-5 py-4">
       <div className="flex w-44 shrink-0 flex-col gap-0.5 pt-1">
         <span className="text-[13.5px] font-medium text-foreground">{label}</span>
         <span className="text-[12.5px] text-pretty text-fg-3">{hint}</span>
       </div>
-      <div className="flex min-w-0 grow basis-72 flex-col gap-1.5">
-        <LimitField
-          {...(id === undefined ? {} : { id })}
-          label={`${label} limit, dollars a month`}
-          amount={amount}
-          blank="No limit"
-          says={says}
-          warn={warn}
-          onSave={onSave}
-        />
-      </div>
+      <div className="flex min-w-0 grow basis-72 flex-col gap-1.5">{children}</div>
     </div>
   );
 }
@@ -185,16 +262,16 @@ interface Along {
   readonly says?: string;
 }
 
-/** How far along the limit the spend is, once there is a limit. */
-function along({ spentUsd, ceilingUsd }: UsageStatus): Along | undefined {
-  if (ceilingUsd === null) {
+/** How far along a limit the spend is, once there is a limit. */
+function along(spentUsd: number, limitUsd: number | null): Along | undefined {
+  if (limitUsd === null) {
     return undefined;
   }
-  if (spentUsd >= ceilingUsd) {
+  if (spentUsd >= limitUsd) {
     const says = "Limit reached, so Dipper isn’t answering";
     return { share: 1, bar: "bg-bad", tone: "text-bad", says };
   }
-  const share = spentUsd / ceilingUsd;
+  const share = spentUsd / limitUsd;
   return share < NEAR
     ? { share, bar: "bg-water-deep", tone: "" }
     : { share, bar: "bg-warning", tone: "text-warning", says: "Close to the limit" };
@@ -205,7 +282,7 @@ const NEAR = 0.8;
 /** The month's spend, and how far along the limit it is. */
 export function Meter({ status }: { readonly status: UsageStatus }): ReactNode {
   const { month, spentUsd, ceilingUsd } = status;
-  const now = along(status);
+  const now = along(spentUsd, ceilingUsd);
   return (
     <div className="flex flex-col gap-2">
       <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-[13.5px] text-fg-2 tabular-nums">
@@ -218,16 +295,16 @@ export function Meter({ status }: { readonly status: UsageStatus }): ReactNode {
           <span className={cn("font-medium", now.tone)}>{now.says}</span>
         )}
       </p>
-      {now === undefined ? null : <Bar {...now} />}
+      {now === undefined ? null : <Bar label="Spent of the workspace limit" {...now} />}
     </div>
   );
 }
 
-function Bar({ share, bar }: Along): ReactNode {
+function Bar({ label, share, bar }: Along & { readonly label: string }): ReactNode {
   return (
     <div
       role="meter"
-      aria-label="Spent of the workspace limit"
+      aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(share * 100)}

@@ -19,6 +19,8 @@ interface LimitFieldProps {
   readonly says?: ReactNode;
   /** What saving this amount does, when it is worth saying first. */
   readonly warn?: (amount: number | null) => string | undefined;
+  /** Why this amount can't be saved, said while it is typed. */
+  readonly refuse?: ((amount: number | null) => string | undefined) | undefined;
   readonly onSave: (amount: number | null) => Promise<void>;
   /** Where the field opens in place of an amount: closes it, saved or not. */
   readonly onDone?: () => void;
@@ -27,7 +29,7 @@ interface LimitFieldProps {
 const NOT_AMOUNT = "Enter an amount in dollars, such as 150, or leave it blank.";
 
 export function LimitField(props: LimitFieldProps): ReactNode {
-  const { id, label, amount, blank, says, warn, onSave, onDone } = props;
+  const { id, label, amount, blank, says, onSave, onDone } = props;
   const [typed, setTyped] = useState<string>();
   /** What was last entered, so a problem shows only beside the amount that had it. */
   const [sent, setSent] = useState<string>();
@@ -37,6 +39,7 @@ export function LimitField(props: LimitFieldProps): ReactNode {
   const next = amountOf(text);
   const wrong = sent === text && next === undefined;
   const changed = next !== amount;
+  const { refused, warning } = saysOf(props, next);
   const shown = changed || onDone !== undefined;
   const done = (): void => {
     setTyped(undefined);
@@ -47,7 +50,7 @@ export function LimitField(props: LimitFieldProps): ReactNode {
   const submit = (event: SyntheticEvent): void => {
     event.preventDefault();
     setSent(text);
-    if (next === undefined) {
+    if (next === undefined || refused) {
       return;
     }
     run(async () => {
@@ -70,7 +73,7 @@ export function LimitField(props: LimitFieldProps): ReactNode {
           id={id}
           ref={input}
           aria-label={label}
-          aria-invalid={wrong}
+          aria-invalid={wrong || refused}
           className="w-28"
           placeholder={blank}
           value={text}
@@ -78,25 +81,38 @@ export function LimitField(props: LimitFieldProps): ReactNode {
           autoFocus={onDone !== undefined}
           onValue={setTyped}
         />
-        <SaveOrCancel shown={shown} busy={busy} changed={changed} onCancel={done} />
+        <SaveOrCancel shown={shown} busy={busy} ready={changed && !refused} onCancel={done} />
       </span>
-      <Consequence warning={changed && next !== undefined ? warn?.(next) : undefined} says={says} />
+      <Consequence warning={warning} refused={refused} says={says} />
       <Problem text={wrong ? NOT_AMOUNT : sent === text ? problem : undefined} />
     </form>
   );
+}
+
+/** What to say about a changed amount before it is saved, and whether it can be. */
+function saysOf(
+  { amount, refuse, warn }: LimitFieldProps,
+  next: number | null | undefined,
+): { readonly refused: boolean; readonly warning: string | undefined } {
+  if (next === undefined || next === amount) {
+    return { refused: false, warning: undefined };
+  }
+  const refusal = refuse?.(next);
+  return { refused: refusal !== undefined, warning: refusal ?? warn?.(next) };
 }
 
 /** The buttons beside a changed amount. Their place is kept, so nothing moves as they come. */
 function SaveOrCancel(props: {
   readonly shown: boolean;
   readonly busy: boolean;
-  readonly changed: boolean;
+  /** The amount changed and can be saved. */
+  readonly ready: boolean;
   readonly onCancel: () => void;
 }): ReactNode {
-  const { shown, busy, changed, onCancel } = props;
+  const { shown, busy, ready, onCancel } = props;
   return (
     <span className={shown ? "flex gap-1" : "invisible flex gap-1"}>
-      <Button type="submit" size="sm" variant="outline" disabled={busy || !changed}>
+      <Button type="submit" size="sm" variant="outline" disabled={busy || !ready}>
         {busy ? "Saving…" : "Save"}
       </Button>
       <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
@@ -108,18 +124,20 @@ function SaveOrCancel(props: {
 
 interface ConsequenceProps {
   readonly warning: string | undefined;
+  /** The warning says why the amount can't be saved. */
+  readonly refused: boolean;
   readonly says: ReactNode;
 }
 
 /** What the limit does. A warning about the typed amount takes its place, so nothing moves. */
-function Consequence({ warning, says }: ConsequenceProps): ReactNode {
+function Consequence({ warning, refused, says }: ConsequenceProps): ReactNode {
   const text = warning ?? says;
   return text === undefined ? null : (
     <p
       role="status"
       className={cn(
         "text-[12.5px] text-pretty",
-        warning === undefined ? "text-fg-3" : "text-warning",
+        warning === undefined ? "text-fg-3" : refused ? "text-bad" : "text-warning",
       )}
     >
       {text}

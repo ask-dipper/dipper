@@ -38,6 +38,7 @@ async function agentWith(caps: Caps) {
     cacheReadTokens: 0,
     cacheWriteTokens: 0,
     costUsd: 5,
+    hostKey: true,
   });
   const { agent } = await testAgent({
     repoDir,

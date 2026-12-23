@@ -5,6 +5,7 @@ export type { Caps } from "./usage/caps.ts";
 import type { ChartResult } from "./apps/answer.ts";
 import type { SummaryWriter } from "./apps/summary-writer.ts";
 import type { AiCatalog } from "./ai/ai-catalog.ts";
+import type { AiHost } from "./ai/host.ts";
 import type { AiKeys } from "./ai/keys.ts";
 import type { AiNetwork } from "./ai/network.ts";
 import type { AttachedFiles } from "./chat/attached-files.ts";
@@ -99,6 +100,8 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly summaryWriter?: SummaryWriter | undefined;
   /** The keys admins entered for AI providers, and whether the server has one (ai/keys.ts). */
   readonly aiKeys?: AiKeys | undefined;
+  /** What whoever hosts Dipper lets the server's own AI keys be used for (ai/host.ts). */
+  readonly aiHost?: AiHost | undefined;
   /** What AI requests may reach beside the public internet. Unset, nothing. */
   readonly aiNetwork?: AiNetwork | undefined;
   /** What Dipper knows of AI models, from the agent. Unset where no agent runs, as in the CLI. */

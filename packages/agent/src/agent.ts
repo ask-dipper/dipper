@@ -2,6 +2,8 @@
 // a chat server makes. One process owns the storage at a time (concept/agent-runtime.md).
 import {
   DEFAULT_THINKING_LEVEL,
+  mayRaiseWorkspace,
+  readClientConfig,
   type AiCatalog,
   type Context,
   type FeedbackStore,
@@ -13,7 +15,15 @@ import {
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Models } from "@earendil-works/pi-ai";
-import { createRegistry, Harness, type Storage } from "@earendil-works/pi-durable";
+import {
+  createRegistry,
+  Harness,
+  ProviderDoc,
+  type Conversation,
+  type ConversationId,
+  type ModelRef,
+  type Storage,
+} from "@earendil-works/pi-durable";
 import { droppedOnClose, onceIdle } from "./conversations/after-run.ts";
 import {
   deleteConversation,
@@ -29,6 +39,7 @@ import {
   type Store,
 } from "./conversations/conversations.ts";
 import type { RoutingRecord } from "./conversations/docs.ts";
+import { unrecorded } from "./conversations/usage-marks.ts";
 import { questionSnapshot } from "./conversations/questions-state.ts";
 import { watchConversation } from "./chat/events.ts";
 import {
@@ -47,7 +58,7 @@ import {
   setConversationThinking,
   thinkingOptionsOf,
 } from "./conversations/thinking.ts";
-import { applyTurnOneRouting } from "./conversations/router.ts";
+import { applyTurnOneRouting, awaitsRouting } from "./conversations/router.ts";
 import { currentModels, readsImages, type CurrentModels } from "./models/current.ts";
 import { modelKeeper, type ModelKeeper } from "./models/keep-model.ts";
 import { fixedSettings, type LiveSettings, type ModelSettings } from "./models/live-settings.ts";
@@ -77,7 +88,13 @@ import { createRoutineRunner } from "./routines/runner.ts";
 import { runRecorder, type RunRecorder } from "./usage/run-recorder.ts";
 import { MAX_TURNS } from "./hooks/run-limits.ts";
 import { runStopper, throwLater, type ChatBackend, type Runtime } from "./runtime.ts";
-import { checkLimits, reachedLimit, type Spending } from "./usage/spending.ts";
+import {
+  checkLimits,
+  hostLimitReached,
+  hostUsedUp,
+  reachedLimit,
+  type Spending,
+} from "./usage/spending.ts";
 import { stepTelemetry } from "./usage/traces.ts";
 import type {
   ApprovalMode,
@@ -211,6 +228,8 @@ export interface AgentSetup extends CommonSetup {
   readonly clientOf: () => Promise<Pick<Context, "timezone" | "caps">>;
   /** Where each run's AI model use is written. Left out, nothing is recorded or capped. */
   readonly ledger?: UsageLedger;
+  /** The host's limit for their own AI keys, in US dollars a month. Left out, there is none. */
+  readonly hostLimitUsd?: number | undefined;
 }
 
 type Setup =
@@ -290,31 +309,16 @@ function aiOf(
   };
 }
 
-/** Opens the Harness, installs the dipper extension, and resumes work a last process left. */
-export async function startAgent(setup: Setup): Promise<Agent> {
-  const { opened, harnessOf } = openingHarness();
-  const now = setup.now ?? (() => new Date());
-  const onError = setup.onError ?? throwLater;
-  const live = setup.live ?? fixedSettings(setup);
-  const { models } = setup;
-  const current = currentModels(live, models, { onAlert: setup.onAlert, report: onError });
-  // A phrase that could write stops Dipper here, before any message is settled.
-  checkPhrases();
-  const routingByConversation = new Map<string, RoutingRecord>();
-  const late: { runner?: RoutineRunner } = {};
-  const keeper = modelKeeper({
-    live,
-    models,
-    harness: harnessOf,
-    onRouting: (id, record) => routingByConversation.set(id, record),
-  });
-  const runtime = runtimeOf(setup, harnessOf, { current, live, keeper, now, late });
-  const harness = await openHarness(setup, runtime, (id) => routingByConversation.get(id));
-  opened.harness = harness;
-  const store: Store = {
+/** The conversations in the Harness, and what a new one starts with as the settings are now. */
+async function storeOver(
+  harness: Harness,
+  current: () => CurrentModels,
+  { modelIds, now }: Pick<Store, "modelIds" | "now">,
+): Promise<Store> {
+  return {
     harness,
     ids: await knownIds(harness),
-    modelIds: setup.modelIds,
+    modelIds,
     get model() {
       return current().model;
     },
@@ -326,11 +330,73 @@ export async function startAgent(setup: Setup): Promise<Agent> {
     },
     now,
   };
+}
+
+/** What is made after what needs it. */
+interface Late {
+  runner?: RoutineRunner;
+  spending?: Spending | undefined;
+  recorder?: RunRecorder;
+}
+
+/** What a run may still use of the host's keys. It has every request on one ask the limit too. */
+function hostMoney(
+  { hostKeys }: LiveSettings,
+  harnessOf: () => Harness,
+  late: Late,
+): Pick<Parameters<typeof modelKeeper>[0], "usedUp" | "letThrough"> {
+  hostKeys?.use.limitedBy(
+    async () => late.spending !== undefined && (await hostLimitReached(late.spending)),
+  );
+  return {
+    usedUp: async (model) => hostUsedUp(late.spending, model),
+    letThrough: async (id) => {
+      const session = await sessionOf(harnessOf(), id);
+      return session !== undefined && hostKeys?.use.isLetThrough(session) === true;
+    },
+  };
+}
+
+/** Opens the Harness, installs the dipper extension, and resumes work a last process left. */
+export async function startAgent(setup: Setup): Promise<Agent> {
+  const { opened, harnessOf } = openingHarness();
+  const now = setup.now ?? (() => new Date());
+  const onError = setup.onError ?? throwLater;
+  const live = setup.live ?? fixedSettings(setup);
+  const { models } = setup;
+  const current = currentModels(live, models, { onAlert: setup.onAlert, report: onError });
+  // A phrase that could write stops Dipper here, before any message is settled.
+  checkPhrases();
+  const routingByConversation = new Map<string, RoutingRecord>();
+  const late: Late = {};
+  const keeper = modelKeeper({
+    live,
+    models,
+    harness: harnessOf,
+    ...hostMoney(live, harnessOf, late),
+    onRouting: (id, record) => routingByConversation.set(id, record),
+  });
+  const runtime = runtimeOf(setup, harnessOf, { current, live, keeper, now, late });
+  const harness = await openHarness(setup, runtime, (id) => routingByConversation.get(id));
+  opened.harness = harness;
+  const store = await storeOver(harness, current, { modelIds: setup.modelIds, now });
   // Before the Harness resumes a run, so a resumed run's use counts as from before.
   const before = baselinesFor(setup.ledger, harness, store.ids);
+  const spending = spendingOf(setup, store.now, live, {
+    baseline: before.of,
+    unbooked: async () => (await late.recorder?.unbooked()) ?? [],
+  });
+  late.spending = spending;
+  const leftOver = new Set((await unrecorded(harness)).map(({ id }) => id));
   harness.resume();
-  const spending = spendingOf(setup, store.now, before.of);
-  const recorder = runRecorder(spending, harness, onError);
+  const recorder = runRecorder({
+    spending,
+    harness,
+    report: onError,
+    hostKeys: live.hostKeys,
+    leftOver,
+  });
+  late.recorder = recorder;
   if (setup.ledger !== undefined) {
     recordMissed(store, recorder).catch(onError);
   }
@@ -357,7 +423,8 @@ export async function startAgent(setup: Setup): Promise<Agent> {
 function spendingOf(
   setup: Setup,
   now: () => Date,
-  baseline: NonNullable<Spending["baseline"]>,
+  { hostKeys, catalog }: LiveSettings,
+  counted: Pick<Spending, "baseline" | "unbooked">,
 ): Spending | undefined {
   if (setup.ledger === undefined) {
     return undefined;
@@ -368,7 +435,14 @@ function spendingOf(
     clientOf: setup.clientOf,
     now,
     onAlert: setup.onAlert,
-    baseline,
+    hostLimitUsd: setup.hostLimitUsd,
+    onHostKey: hostKeys?.on,
+    mayRaise: async (email) => {
+      const person = await setup.contextOf(email);
+      const config = await readClientConfig(person.repoDir);
+      return mayRaiseWorkspace({ ...person, aiCatalog: catalog }, config);
+    },
+    ...counted,
   };
 }
 
@@ -411,7 +485,8 @@ function followFor(
     ...accounts.follow,
     store,
     contextOf,
-    capped: async (owner) => (await reachedLimit(spending, owner)) !== undefined,
+    capped: async (owner, conversation) =>
+      (await reachedLimit(spending, owner, await keeper.next(conversation))) !== undefined,
     canAnswer: async (conversation) => (await keeper.next(conversation)) !== undefined,
     beforeRun: async (id) => startsRun(store, accounts, id),
     afterRun: open.afterRun,
@@ -423,6 +498,26 @@ function followFor(
   });
 }
 
+/** The name the conversation's requests carry to its provider. */
+async function sessionOf(harness: Harness, id: ConversationId): Promise<string | undefined> {
+  return (await harness.snapshot(ProviderDoc, id, context))?.sessionId;
+}
+
+/** Notes whether the run about to start does so on a host's key with money left, so it may finish. */
+async function noteLetThrough(
+  { harness }: Store,
+  { live: { hostKeys }, spending }: Accounts,
+  conversation: Conversation,
+): Promise<void> {
+  const session = await sessionOf(harness, conversation.id);
+  if (hostKeys === undefined || session === undefined) {
+    return;
+  }
+  const { model } = await conversation.agent(context);
+  const onHost = model !== undefined && hostKeys.on(model) && !(await hostUsedUp(spending, model));
+  hostKeys.use.letThrough(session, onHost);
+}
+
 /** Before a run starts: the conversation has a model that can answer, and its use so far is known. */
 async function startsRun(store: Store, accounts: Accounts, id: string): Promise<void> {
   const known = store.ids.get(id);
@@ -430,6 +525,7 @@ async function startsRun(store: Store, accounts: Accounts, id: string): Promise<
     known === undefined ? undefined : await store.harness.conversation(known, context);
   if (conversation !== undefined) {
     await accounts.keeper.keep(conversation);
+    await noteLetThrough(store, accounts, conversation);
   }
   await accounts.beforeRun(id);
 }
@@ -503,7 +599,7 @@ function openRoutineRunner(
     runtime,
     spending: accounts.spending,
     refresh: accounts.live.refresh,
-    canAnswer: async (conversation) => (await accounts.keeper.next(conversation)) !== undefined,
+    nextModel: accounts.keeper.next,
     beforeRun: async (id) => startsRun(store, accounts, id),
     recordUsage: (conversation, owner) => {
       accounts.recorder.record(conversation, personKey(owner));
@@ -515,11 +611,54 @@ function openRoutineRunner(
   return runner;
 }
 
+/** Whether the fast model can take a message now: it is ready, has money left, and reads its images. */
+async function fastCanAnswer(
+  { live, models, spending }: Accounts,
+  fast: ModelRef,
+  { images = [] }: Message,
+): Promise<boolean> {
+  return (
+    !(await hostUsedUp(spending, fast)) &&
+    (await live.ready(fast)) &&
+    (images.length === 0 || readsImages(models, fast))
+  );
+}
+
+/**
+ * The model a message's run would start on: the conversation's next one or, for a first message
+ * routing decides on, the fast one when only the regular one's host key is used up.
+ */
+async function modelForMessage(
+  store: Store,
+  accounts: Accounts,
+  {
+    email,
+    id,
+    message,
+  }: { readonly email: string; readonly id: string; readonly message: Message },
+): Promise<{ readonly model: ModelRef | undefined; readonly onlyFast: boolean }> {
+  const conversation = await ownConversation(store, email, id);
+  const model = await accounts.keeper.next(conversation);
+  const fast = accounts.current().router?.fast;
+  const onlyFast =
+    model !== undefined &&
+    fast !== undefined &&
+    (await hostUsedUp(accounts.spending, model)) &&
+    (await fastCanAnswer(accounts, fast, message)) &&
+    (await awaitsRouting(store.harness, conversation));
+  return { model: onlyFast ? fast : model, onlyFast };
+}
+
 async function prepareTurn(
   store: Store,
   runtime: Runtime,
   accounts: Accounts,
-  args: { readonly email: string; readonly id: string; readonly message: Message },
+  args: {
+    readonly email: string;
+    readonly id: string;
+    readonly message: Message;
+    readonly onlyFast: boolean;
+  },
 ): Promise<void> {
   const conversation = await ownConversation(store, args.email, args.id);
   const { requestedThinking, router } = accounts.current();
@@ -535,7 +674,11 @@ async function prepareTurn(
     conversation,
     accounts.models,
     requestedThinking.fast,
-    router,
+    {
+      ...router,
+      fastUsedUp: async () => hostUsedUp(accounts.spending, router.fast),
+      onlyFast: args.onlyFast,
+    },
     { text: args.message.text, hasAttachments, hasImages, role: person.person.role },
   );
   if (record !== undefined) {
@@ -560,10 +703,10 @@ async function sendChatMessage(
   ) {
     return;
   }
-  // The model that will read the images: its own, or the regular one it is about to move to.
-  const model = await accounts.keeper.next(await ownConversation(store, args.email, args.id));
+  // The model that will read the images: its own, or the one it is about to move to.
+  const { model, onlyFast } = await modelForMessage(store, accounts, args);
   const files = checkAttachments(args.message, readsImages(accounts.models, model ?? store.model));
-  await checkLimits(accounts.spending, args.email);
+  await checkLimits(accounts.spending, args.email, model);
   await startsRun(store, accounts, args.id);
   if (
     args.message.bar !== undefined ||
@@ -576,7 +719,7 @@ async function sendChatMessage(
       message: args.message,
       files,
     });
-    await prepareTurn(store, runtime, accounts, args);
+    await prepareTurn(store, runtime, accounts, { ...args, onlyFast });
     await sendMessage(store, args.email, args.id, sending);
   }
   await args.afterRun(args.email, args.id);
@@ -630,7 +773,8 @@ function answerer(
 ): Agent["answer"] {
   const run = allowedRunner(runtime, accounts.onError);
   return async (email, id, questionsId, answers) => {
-    await checkLimits(accounts.spending, email);
+    const model = await accounts.keeper.next(await ownConversation(store, email, id));
+    await checkLimits(accounts.spending, email, model);
     await startsRun(store, accounts, id);
     const outcome = await answerQuestions(store, email, id, {
       questionsId,

@@ -1,6 +1,7 @@
 // The workspace's AI as an admin sees it: which model has each role, each provider with where its
 // key comes from, and whether chat can answer (concept/models-and-usage.md#providers-and-keys).
 // Commands read the config again here rather than from the context, so a change shows at once.
+import { pricedByDipper } from "./ai-catalog.ts";
 import type { Context } from "../command.ts";
 import { DEFAULT_THINKING_LEVEL } from "../chat/thinking.ts";
 import type { ClientConfig } from "../context.ts";
@@ -153,6 +154,28 @@ async function providersOf(context: Context, config: AiConfig): Promise<AiProvid
   return [...providers, ...others.map((id) => namedByHand(config, id))];
 }
 
+/** Whether the model may run on the key its provider has: on the host's, only at Dipper's price. */
+const hostAllows = (
+  { aiCatalog, aiHost }: Context,
+  { key }: Pick<AiProvider, "key">,
+  model: string,
+): boolean => key.source !== "server" || aiHost?.login === true || pricedByDipper(aiCatalog, model);
+
+/** Whether the provider can answer for the model with the key it has. */
+function modelReady(
+  context: Context,
+  provider: AiProvider,
+  known: AiModel | undefined,
+  model: string,
+): boolean {
+  // Without a catalog, as in the CLI, Dipper can't tell a model that is gone from any other.
+  return (
+    isReady(provider) &&
+    (context.aiCatalog === undefined ||
+      (known !== undefined && hostAllows(context, provider, model)))
+  );
+}
+
 function chosenModel(
   context: Context,
   config: AiConfig,
@@ -167,11 +190,7 @@ function chosenModel(
     isDefault,
     price: known?.price ?? null,
     reasoning: known?.reasoning ?? null,
-    // Without a catalog, as in the CLI, Dipper can't tell a model that is gone from any other.
-    ready:
-      provider !== undefined &&
-      isReady(provider) &&
-      (known !== undefined || context.aiCatalog === undefined),
+    ready: provider !== undefined && modelReady(context, provider, known, model),
   };
 }
 

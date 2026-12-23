@@ -22,10 +22,13 @@ import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messag
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 import { openAIResponsesApi } from "@earendil-works/pi-ai/api/openai-responses.lazy";
 import { createProvider, type Provider } from "@earendil-works/pi-ai/models";
+import type { HostUse } from "../usage/host-use.ts";
 
 /** What reaches a provider at an address of the workspace's own. */
 export interface Reach {
   readonly keys: AiKeys;
+  /** Told as the server's own key is about to be used. */
+  readonly using: HostUse["using"];
   readonly network: AiNetwork;
   /** pi-ai's own provider of this name, for one Dipper comes with. */
   readonly builtin: Provider | undefined;
@@ -44,7 +47,7 @@ const NO_KEY = "none";
  */
 function authOf(
   provider: ResolvedProvider,
-  { keys, builtin }: Pick<Reach, "keys" | "builtin">,
+  { keys, builtin, using }: Pick<Reach, "keys" | "builtin" | "using">,
 ): Provider["auth"] {
   const { id, baseUrl, guarded, keyless, name } = provider;
   return {
@@ -54,11 +57,13 @@ function authOf(
         if (keyless) {
           return { auth: { apiKey: NO_KEY } };
         }
-        const apiKey = await keys.open(id, baseUrl);
+        const { source, key: apiKey } = await keys.openFrom(id, baseUrl);
+        if (source === "server") {
+          await using();
+        }
         if (apiKey !== undefined) {
           return { auth: { apiKey } };
         }
-        const { source } = await keys.status(id, baseUrl);
         return source === "server" && !guarded
           ? builtin?.auth.apiKey?.resolve({ ctx, signal })
           : undefined;

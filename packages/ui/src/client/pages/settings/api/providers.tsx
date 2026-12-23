@@ -30,7 +30,12 @@ const inUse = ({ custom, key, uses, baseUrl, defaultBaseUrl }: AiProvider): bool
   uses.length > 0 ||
   (defaultBaseUrl !== undefined && defaultBaseUrl !== baseUrl);
 
-export function ProvidersSection(props: AiProps): ReactNode {
+interface ProvidersProps extends AiProps {
+  /** Whether the AI the host pays for is used up for this month. */
+  readonly hostUsed: boolean;
+}
+
+export function ProvidersSection(props: ProvidersProps): ReactNode {
   const { api, settings, opened, refresh, toast } = props;
   const [adding, setAdding] = useState(false);
   const add = useRef<HTMLButtonElement>(null);
@@ -140,30 +145,31 @@ function AddProvider({ buttonRef, others, onPick, onCustom }: AddProviderProps):
 
 type Asking = "edit" | "reset" | "remove";
 
-interface ProviderRowProps extends AiProps {
+interface ProviderRowProps extends ProvidersProps {
   readonly provider: AiProvider;
   /** Add provider, which has the focus once the row goes. */
   readonly addRef: RefObject<HTMLButtonElement | null>;
 }
 
-/** What stops once the provider's key is removed. A model in use may stop it from being removed. */
-function losingText({ name, uses, custom }: AiProvider): string {
-  if (custom) {
+/** What happens once the provider's key is removed. */
+function losingText({ name, uses, key }: AiProvider, hostUsed: boolean): string {
+  if (key.hostKeyBehind !== true) {
     return `Dipper can’t use ${name}’s models without one.`;
   }
-  return uses.some((role) => role !== "fallback")
-    ? "A model in use runs on this key, so choose another model first, unless a key is also set on the server."
-    : `Dipper can’t use ${name}’s models without one, unless a key is set on the server.`;
+  if (!hostUsed) {
+    return "Dipper goes back to your host’s key.";
+  }
+  const stops = uses.includes("primary")
+    ? "Dipper stops answering until next month"
+    : `Dipper can’t use ${name}’s models until next month`;
+  return `Dipper goes back to your host’s key, which is used up for this month, so ${stops}.`;
 }
 
-/**
- * What has to change before the key can go. A provider an admin added never has a key on the
- * server, so a model that runs on its saved key always keeps it. A backup model doesn't.
- */
-const removeKeyFirst = ({ custom, key, uses }: AiProvider): string | undefined =>
-  custom && key.source === "saved"
-    ? removeFirst(uses.filter((role) => role !== "fallback"))
-    : undefined;
+/** What has to change before the key can go: a model that would be left with no key at all. */
+function removeKeyFirst({ key, uses }: AiProvider, chatOff: boolean): string | undefined {
+  const spare = key.source !== "saved" || key.hostKeyBehind === true || chatOff;
+  return spare ? undefined : removeFirst(uses.filter((role) => role !== "fallback"));
+}
 
 function ProviderRow({ provider, addRef, ...props }: ProviderRowProps): ReactNode {
   const [asking, setAsking] = useState<Asking>();
@@ -181,8 +187,8 @@ function ProviderRow({ provider, addRef, ...props }: ProviderRowProps): ReactNod
           <Tag key={role}>{ROLE_NAMES[role]}</Tag>
         ))}
         about={<span title={baseUrl}>{hostOf(baseUrl)}</span>}
-        losing={losingText(provider)}
-        removeFirst={removeKeyFirst(provider)}
+        losing={losingText(provider, props.hostUsed)}
+        removeFirst={removeKeyFirst(provider, props.settings.chat === "off")}
         rowRef={addRef}
         goes={!inUse(provider)}
         more={provider.api === null ? undefined : <ProviderItems of={provider} ask={setAsking} />}

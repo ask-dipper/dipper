@@ -59,7 +59,7 @@ function routerOf(
 
 /** Reads the settings as they are now, worked out. */
 export function currentModels(
-  live: Pick<LiveSettings, "now">,
+  live: Pick<LiveSettings, "now" | "hostKeys">,
   models: Models,
   {
     onAlert,
@@ -83,7 +83,10 @@ export function currentModels(
       summaryWriter:
         settings.summaryModel === undefined
           ? undefined
-          : summaryWriter(models, settings.summaryModel, onAlert),
+          : summaryWriter(models, settings.summaryModel, {
+              alert: onAlert,
+              during: live.hostKeys?.use.during,
+            }),
     };
   };
   let from = live.now();

@@ -112,4 +112,24 @@ describe("AI providers", () => {
       );
     },
   );
+
+  it.each([
+    [undefined, undefined],
+    ["", undefined],
+    ["none", "none"],
+    [" 50 ", 50],
+    ["12.50", 12.5],
+    ["0", 0],
+  ] as const)("reads a host's limit of %s", (text, limit) => {
+    expect(readConfig({ ...BASE, DIPPER_AI_HOST_LIMIT: text }).aiHostLimit).toBe(limit);
+  });
+
+  it.each(["-1", "$50", "50 USD", "1e9", "Infinity", "NaN", "unlimited", "1,000", "0x10"])(
+    "refuses %s as the host's limit at startup",
+    (text) => {
+      expect(() => readConfig({ ...BASE, DIPPER_AI_HOST_LIMIT: text })).toThrow(
+        "DIPPER_AI_HOST_LIMIT must be US dollars a month",
+      );
+    },
+  );
 });

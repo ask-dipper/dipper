@@ -1,10 +1,16 @@
 // Jev, TypeSafe's yes or no model: what it does here, and the TypeSafe key it answers with.
-import { TYPESAFE } from "@dipper/core/browser";
+import { TYPESAFE, type AiKeyStatus } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Section } from "../parts.tsx";
 import { KeyRow } from "./key-row.tsx";
 import { hostOf, TYPESAFE_URL } from "./names.ts";
 import type { AiProps } from "./page-state.ts";
+
+/** What changes once the TypeSafe key is gone. */
+const losingText = ({ hostKeyBehind }: AiKeyStatus): string =>
+  hostKeyBehind === true
+    ? "Dipper goes back to your host’s key."
+    : "Every question goes to the regular model, and Dipper asks before each change.";
 
 export function JevSection(props: AiProps): ReactNode {
   return (
@@ -23,7 +29,7 @@ export function JevSection(props: AiProps): ReactNode {
           }}
           status={props.settings.typesafe}
           about={hostOf(TYPESAFE_URL)}
-          losing="Without one, every question goes to the regular model, and Dipper asks before each change."
+          losing={losingText(props.settings.typesafe)}
         />
       </ul>
     </Section>

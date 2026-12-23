@@ -2,8 +2,10 @@
 // models it runs on, and which providers have what they need. Admins change them while Dipper runs,
 // so each message, routine and summary reads them again. Unchanged settings rebuild nothing.
 import {
+  AI_PRESETS,
   DEFAULT_FAST_MODEL,
   DEFAULT_PRIMARY_MODEL,
+  pricedByDipper,
   resolveProviders,
   routingChosen,
   TYPESAFE,
@@ -22,7 +24,8 @@ import {
 import type { Models } from "@earendil-works/pi-ai";
 import type { ModelRef } from "@earendil-works/pi-durable";
 import { jevJudge, type Judge } from "../hooks/judge.ts";
-import { aiCatalog } from "./catalog.ts";
+import { hostUse, type HostUse } from "../usage/host-use.ts";
+import { aiCatalog, findIn } from "./catalog.ts";
 import { liveModels, type LiveModels } from "./live-models.ts";
 import { modelRef } from "./model-ref.ts";
 import { providerFor } from "./providers.ts";
@@ -57,6 +60,16 @@ export interface ModelSettings {
   readonly router?: RouterSettings | undefined;
 }
 
+/** The host's AI keys, the ones set on the server. */
+export interface HostKeys {
+  /** Whether the model's next request would go out on one, by the settings last read. */
+  readonly on: (model: ModelRef) => boolean;
+  /** Whether the server has one for the provider, whatever key is saved over it. */
+  readonly held: (provider: string) => boolean;
+  /** The use that ran on one. */
+  readonly use: HostUse;
+}
+
 export interface LiveSettings {
   /** The settings as last read. The same object until something changes. */
   readonly now: () => ModelSettings;
@@ -65,6 +78,8 @@ export interface LiveSettings {
   /** Whether the model exists and its provider has what it needs to answer. */
   readonly ready: (model: ModelRef) => Promise<boolean>;
   readonly catalog?: AiCatalog;
+  /** Left out, nothing says whose key a request uses, so all of it counts as the host's. */
+  readonly hostKeys?: HostKeys;
 }
 
 /** Settings that never change, as in tests and a developer's own window. */
@@ -102,6 +117,7 @@ interface LiveOptions {
 export interface OpenSettings extends LiveSettings {
   readonly models: Models;
   readonly catalog: AiCatalog;
+  readonly hostKeys: HostKeys;
 }
 
 /** Where a provider's key comes from, or that it needs none. */
@@ -191,7 +207,7 @@ async function find({ read, keys }: LiveOptions): Promise<Found> {
 /** Puts the workspace's providers in place. */
 function useProviders(
   live: LiveModels,
-  { base, builtin, keys, network, localCodex }: LiveOptions,
+  { base, builtin, keys, network, localCodex, using }: LiveOptions & Pick<HostUse, "using">,
   { aiProviders, held }: Found,
 ): void {
   const alike = builtin.getModels();
@@ -204,6 +220,7 @@ function useProviders(
     own.map((provider) =>
       providerFor(provider, aiProviders, {
         keys,
+        using,
         network,
         builtin: provider.custom ? undefined : builtin.getProvider(provider.id),
         known: provider.custom ? [] : base.getModels(provider.id),
@@ -253,16 +270,35 @@ function regularModel(pinned: string | undefined, chosen: ClientModels | undefin
   return pinned ?? chosen?.primary ?? DEFAULT_PRIMARY_MODEL;
 }
 
+/** Whether the server has a key for the provider at its own address, whatever is saved over it. */
+function serverHolds({ keys, localCodex }: LiveOptions, id: string, own: boolean): boolean {
+  if (localCodex) {
+    return false;
+  }
+  const preset = AI_PRESETS.find((each) => each.id === id);
+  return preset === undefined ? !own : keys.hasServerKey(id, preset.baseUrl);
+}
+
 /** Opens the settings, and reads them once: a file Dipper can't read stops it here. */
 export async function openSettings(options: LiveOptions): Promise<OpenSettings> {
   const { base, keys, localCodex, pinnedModel, onError } = options;
-  const live = liveModels(base);
+  const priced = (model: string): boolean => pricedByDipper({ find: findIn(base) }, model);
+  const use = hostUse(priced);
+  const live = liveModels(base, { use, onServer: !localCodex });
   const { models } = live;
   const decide = liveDecider(keys, options.jev);
   const judge = jevJudge(decide, onError);
 
-  const readyIn = async ({ held }: Found, model: ModelRef): Promise<boolean> => {
-    if (models.getModel(model.provider, model.modelId) === undefined) {
+  /** pi-ai's own providers have only the server's keys, except on a developer's own login. */
+  const onHostKey = ({ held }: Found, { provider }: ModelRef): boolean =>
+    live.has(provider) ? held.get(provider) === "server" : !localCodex;
+
+  const readyIn = async (found: Found, model: ModelRef): Promise<boolean> => {
+    const { held } = found;
+    if (
+      models.getModel(model.provider, model.modelId) === undefined ||
+      (onHostKey(found, model) && !priced(`${model.provider}/${model.modelId}`))
+    ) {
       return false;
     }
     return live.has(model.provider)
@@ -275,7 +311,7 @@ export async function openSettings(options: LiveOptions): Promise<OpenSettings> 
     const found = await find(options);
     const said = JSON.stringify({ ...found, held: [...found.held] });
     if (said !== last?.said) {
-      useProviders(live, options, found);
+      useProviders(live, { ...options, using: use.using }, found);
     }
     const regular = regularModel(pinnedModel, found.models);
     const named = summaryModel(models, found.models, regular, localCodex);
@@ -299,7 +335,12 @@ export async function openSettings(options: LiveOptions): Promise<OpenSettings> 
     now: () => last.settings,
     refresh,
     ready,
-    catalog: aiCatalog({ base, models, refresh, ready, pinnedModel }),
+    catalog: aiCatalog({ base, models, refresh, ready, during: use.during, pinnedModel }),
+    hostKeys: {
+      on: (model) => onHostKey(last.found, model),
+      held: (provider) => serverHolds(options, provider, live.has(provider)),
+      use,
+    },
   };
 }
 

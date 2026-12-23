@@ -72,7 +72,7 @@ export function EntryRow(props: EntryRowProps): ReactNode {
           </div>
           {standing}
         </div>
-        <div className="ml-auto flex shrink-0 items-center justify-end gap-1 @lg:w-[156px]">
+        <div className="ml-auto flex shrink-0 items-center justify-end gap-1 @lg:w-[168px]">
           {actions}
         </div>
       </div>

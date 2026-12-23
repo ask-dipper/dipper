@@ -22,7 +22,7 @@ import { startHistoryTrimBuilds } from "./history-trim-builds.ts";
 import { mirrorPass, openHomeMirror, startHomeMirror } from "./home-mirror.ts";
 import { routinePass, startRoutines } from "./routines.ts";
 import { whileOn } from "./agent-ports.ts";
-import { chatAgentOptions } from "./chat-agent.ts";
+import { chatAgentOptions, warnNoHostLimit } from "./chat-agent.ts";
 import { onFreePort } from "./free-port.ts";
 import { startSummaries } from "./summaries.ts";
 import { startServer } from "./server.ts";
@@ -90,6 +90,7 @@ const config =
   values.dev && !values["fixed-port"] && settings.webUrl !== undefined
     ? { ...settings, webUrl: await onFreePort(settings.webUrl) }
     : settings;
+warnNoHostLimit(config);
 await runUntilShutdown(async (resources, shutdown) => {
   const homeMirror = await openHomeMirror(config);
   if (homeMirror !== undefined) {

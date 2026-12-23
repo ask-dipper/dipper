@@ -1,11 +1,13 @@
 // Changes the spending limits in dipper.config.yaml's `usage` block, keeping the rest of the file
 // and its comments, while holding the client repo's write lock.
 import { isMap, isScalar, parseDocument, type Document } from "yaml";
+import { holdLimit, mayRaiseWorkspace } from "../ai/host-key.ts";
 import { listPeople } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { changeRepoFile } from "../change-repo.ts";
 import { checkConfig, CONFIG_FILE } from "../client-config.ts";
 import type { Context } from "../command.ts";
+import { readClientConfig } from "../context.ts";
 import { CommandError } from "../errors.ts";
 import { listed } from "../listed.ts";
 import { printYaml } from "../repo/yaml-print.ts";
@@ -59,6 +61,28 @@ function checkPeople(
   }
 }
 
+/**
+ * Refuses to raise or clear the workspace's limit while it is all that protects the host's key.
+ * Run under the write lock, so neither the limit nor the models can change in between.
+ */
+async function checkRaise(
+  context: Context,
+  doc: Document,
+  workspaceUsd: number | null | undefined,
+): Promise<void> {
+  const now = doc.getIn(["usage", "ceiling"]);
+  const raises =
+    workspaceUsd !== undefined &&
+    typeof now === "number" &&
+    (workspaceUsd === null || workspaceUsd > now);
+  if (raises && !(await mayRaiseWorkspace(context, await readClientConfig(context.repoDir)))) {
+    throw new CommandError(
+      "forbidden",
+      "Dipper runs on your host's AI key, so only your host can raise the workspace limit. Add your own key to raise it yourself.",
+    );
+  }
+}
+
 /** Whether the change altered the document. It also forgets the limits of people who left. */
 function applyLimits(
   doc: Document,
@@ -85,12 +109,16 @@ export async function setLimits(context: Context, input: UsageLimitsInput): Prom
     const known = new Set(listPeople(await readAccessFile(context.repoDir)).map(personKey));
     checkPeople(input.people ?? [], known);
     const doc = parseDocument(before);
+    await checkRaise(context, doc, input.workspaceUsd);
     const message = "Change AI spending limits";
     if (!applyLimits(doc, input, known)) {
       return { text: before, message, result: undefined };
     }
     const text = printYaml(doc);
     await checkConfig(context.repoDir, text, "These limits can't be saved.");
+    if (input.workspaceUsd !== undefined) {
+      await holdLimit(context, await readClientConfig(context.repoDir));
+    }
     return { text, message, result: undefined };
   });
 }

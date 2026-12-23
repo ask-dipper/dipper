@@ -12,6 +12,7 @@ import {
   sampleAi,
   SOURCE_KEYS,
   USAGE,
+  USAGE_HOST_USED,
 } from "../../../../../stories/sample-ai.ts";
 import { MAYA, sampleApi } from "../../../../../stories/sample.ts";
 import { failing, never } from "../../../../../test/client/fake-api.ts";
@@ -148,7 +149,7 @@ it("names a refused key's problem on its field", async () => {
 });
 
 it("puts the focus on Add key once a removed key's menu goes", async () => {
-  open({ ...AI_SETTINGS, typesafe: ANTHROPIC.key });
+  open({ ...AI_SETTINGS, typesafe: { source: "saved" } });
   await choose("More for TypeSafe", "Remove key…");
   await press("Remove key");
   await focused("Add key for TypeSafe");
@@ -171,14 +172,39 @@ it("puts the focus on Add provider when a new provider's key form is left", asyn
   expect(screen.queryByText("Groq")).toBeNull();
 });
 
-it("says before a key is removed that a model runs on it", async () => {
-  open();
-  await choose("More for Anthropic", "Remove key…");
-  expect(
-    within(await screen.findByRole("dialog")).getByText(
-      /^A model in use runs on this key, so choose another model first/u,
-    ),
-  ).toBeTruthy();
+it("says what a key's removal does, by whose key is left and what is left on it", async () => {
+  const asks = async (settings: typeof AI_SETTINGS, used = false): Promise<string> => {
+    const usage = used ? USAGE_HOST_USED : USAGE;
+    open(settings, { usageStatus: async () => Promise.resolve(usage) });
+    await screen.findByLabelText("Workspace limit, dollars a month");
+    await choose("More for Anthropic", "Remove key…");
+    const { textContent } = await screen.findByRole("dialog");
+    cleanup();
+    return textContent;
+  };
+  const back = "Dipper goes back to your host’s key";
+  expect(await asks(AI_SETTINGS)).toContain(`${back}. This can’t`);
+  const usedUp = `${back}, which is used up for this month, so Dipper`;
+  expect(await asks(AI_SETTINGS, true)).toContain(`${usedUp} stops answering until next month.`);
+  const spare = { ...AI_SETTINGS, providers: [{ ...ANTHROPIC, uses: [] }, FIREWORKS] };
+  expect(await asks(spare, true)).toContain(`${usedUp} can’t use Anthropic’s models until next`);
+});
+
+it("won't remove the only key a provider in use has, with no host's behind it", async () => {
+  const key = { source: "saved" } as const;
+  open({ ...AI_SETTINGS, providers: [{ ...ANTHROPIC, key }, FIREWORKS] });
+  fireEvent.keyDown(await button("More for Anthropic"), { key: "Enter" });
+  const item = await screen.findByRole("menuitem", { name: /^Remove key/u });
+  expect(item.getAttribute("aria-disabled")).toBe("true");
+  expect(item.textContent).toContain("Choose another regular model first");
+});
+
+it("says before Jev's key is removed what is left", async () => {
+  open({ ...AI_SETTINGS, typesafe: { source: "saved" } });
+  await choose("More for TypeSafe", "Remove key…");
+  const { textContent } = await screen.findByRole("dialog");
+  expect(textContent).toContain("Every question goes to the regular model");
+  expect(textContent).not.toContain("host");
 });
 
 it("won't remove the only key a custom provider in use can have", async () => {
@@ -199,7 +225,7 @@ it("won't remove the only key a custom provider in use can have", async () => {
   expect(unreadable.getAttribute("aria-disabled")).not.toBe("true");
 });
 
-it("names a server key only for a provider that can have one", async () => {
+it("names a host's key only for a provider that can have one", async () => {
   open({ ...AI_SETTINGS, providers: [{ ...ANTHROPIC, uses: [] }, FIREWORKS, GATEWAY] });
   const asks = async (name: string): Promise<string> => {
     await choose(`More for ${name}`, "Remove key…");
@@ -211,8 +237,8 @@ it("names a server key only for a provider that can have one", async () => {
     });
     return textContent;
   };
-  expect(await asks("Acme gateway")).not.toContain("server");
-  expect(await asks("Anthropic")).toContain("unless a key is set on the server");
+  expect(await asks("Acme gateway")).not.toContain("host");
+  expect(await asks("Anthropic")).toContain("goes back to your host’s key.");
 });
 
 it("puts the focus back in a connection's form once its key is refused", async () => {

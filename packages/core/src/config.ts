@@ -9,6 +9,7 @@
 // login on this machine (concept/models-and-usage.md), where DIPPER_ULTRAFAST=1 also offers the Ultrafast speed. DIPPER_OUTBOUND_PROXY_URL is optional as well: without it web.read reads no pages.
 // DIPPER_AI_PRIVATE_HOSTS is optional too: without it AI providers live only on the public internet, but for local development. An AI provider's own
 // variable, such as OPENAI_API_KEY, is read only to say that the server has a key, and by aiServerKey to send it.
+// DIPPER_AI_HOST_LIMIT is optional: what may be spent a month on those keys, as US dollars or none.
 // So is the DIPPER_FEEDBACK_GITHUB_ pair: without it feedback.file files nothing. So is
 // DIPPER_TYPESAFE_API_KEY: without it the chat asks before every write, as it always did. And so is
 // DIPPER_DAGSTER_URL: without it load.* lists and starts no loads. DIPPER_SANDBOX_IMAGE is too:
@@ -108,6 +109,11 @@ export interface Config {
   readonly decisions?: { readonly key: string; readonly model: string };
   /** The built-in AI providers the server has a key for, by ID, without the keys. Unset, none. */
   readonly aiServerKeys?: readonly string[];
+  /**
+   * What may be spent a month on the server's own AI keys, in US dollars, or `none` for any amount.
+   * Unset, whoever hosts Dipper hasn't decided (concept/models-and-usage.md#caps).
+   */
+  readonly aiHostLimit?: number | "none";
   /**
    * The host names and addresses on the private network an AI provider may have. Unset, none
    * (concept/models-and-usage.md#providers-and-keys).
@@ -429,11 +435,28 @@ const isSet = (env: Env, name: string): boolean => (env[name] ?? "").trim() !== 
 /** A host name or IP address alone, with no scheme, port or path. */
 const BARE_HOST = /^(?:[a-z0-9_](?:[a-z0-9_.-]*[a-z0-9_])?|\[?[0-9a-f:]*:[0-9a-f:.]*\]?)$/iu;
 
+/** An amount in US dollars, such as 50 or 12.50. */
+const USD = /^\d{1,9}(?:\.\d{1,2})?$/u;
+
+/** What the host lets the workspace spend a month on the server's own keys. */
+function hostLimit(env: Env): Pick<Config, "aiHostLimit"> {
+  const text = (env["DIPPER_AI_HOST_LIMIT"] ?? "").trim();
+  if (text === "") {
+    return {};
+  }
+  if (text !== "none" && !USD.test(text)) {
+    throw new Error(
+      "DIPPER_AI_HOST_LIMIT must be US dollars a month, such as 50 or 12.50, or none for no limit.",
+    );
+  }
+  return { aiHostLimit: text === "none" ? "none" : Number(text) };
+}
+
 /** Which AI providers the server has a key for, and which private hosts one may live on. */
 function aiSettings(
   env: Env,
   onThisMachine: boolean,
-): Pick<Config, "aiServerKeys" | "aiPrivateHosts" | "aiLocal"> {
+): Pick<Config, "aiServerKeys" | "aiHostLimit" | "aiPrivateHosts" | "aiLocal"> {
   const keys = AI_PRESETS.filter(({ envVars }) => envVars.some((name) => isSet(env, name)));
   const hosts = (env["DIPPER_AI_PRIVATE_HOSTS"] ?? "")
     .split(",")
@@ -447,6 +470,7 @@ function aiSettings(
   }
   return {
     ...(keys.length === 0 ? {} : { aiServerKeys: keys.map(({ id }) => id) }),
+    ...hostLimit(env),
     ...(hosts.length === 0 ? {} : { aiPrivateHosts: hosts }),
     ...(onThisMachine ? { aiLocal: true } : {}),
   };

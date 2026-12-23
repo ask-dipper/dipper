@@ -51,6 +51,7 @@ async function as(repoDir: string, email: string, spent: Record<string, number> 
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
       costUsd,
+      hostKey: false,
     });
   }
   const { caps } = await readClientConfig(repoDir);
@@ -121,6 +122,8 @@ describe("usage.status", () => {
         overageUsd: 0,
         perPersonUsd: null,
         yourLimitUsd: 40,
+        host: null,
+        canRaiseWorkspace: false,
       },
     });
   });

@@ -3,9 +3,11 @@
 // page in Settings runs these, never the chat or MCP, since an address decides who reads every
 // conversation. Only the page's form sends a key, and no result, error, or commit holds one.
 import Type from "typebox";
+import { pricedByDipper } from "../ai/ai-catalog.ts";
 import { parseBaseUrl } from "../ai/base-url.ts";
 import { checkKey, type KeyCheck } from "../ai/catalog.ts";
 import { removeProvider, ROLE_WORDS, saveProvider, unknownProvider } from "../ai/edit-settings.ts";
+import { checkReturn, forgetHeldOnHost, withoutSaved } from "../ai/host-key.ts";
 import { checkJevKey } from "../ai/jev-key.ts";
 import { cannotKeepKeys, cleanKey, TYPESAFE_ORIGIN, type AiKeys } from "../ai/keys.ts";
 import { PUBLIC_ONLY } from "../ai/network.ts";
@@ -19,7 +21,7 @@ import {
   ProviderId,
   TYPESAFE,
 } from "../ai/schemas.ts";
-import { aiSettings, keyStatusOf, rolesOf } from "../ai/settings.ts";
+import { aiSettings, keyStatusOf, providerIdOf, roleModels, rolesOf } from "../ai/settings.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { readClientConfig, type ClientConfig } from "../context.ts";
 import { CommandError } from "../errors.ts";
@@ -121,6 +123,35 @@ export const aiKeySet = defineCommand({
   },
 });
 
+/** Whether the host has a key for the address, and lets the provider's models in use run on it. */
+function hostCanTakeOver(
+  { aiKeys, aiCatalog }: Context,
+  config: ClientConfig,
+  id: string,
+  address: string,
+): boolean {
+  const { primary, fast } = roleModels(config);
+  return (
+    aiKeys?.hasServerKey(id, address) === true &&
+    (aiCatalog === undefined ||
+      [primary, fast]
+        .filter((model) => providerIdOf(model) === id)
+        .every((model) => pricedByDipper(aiCatalog, model)))
+  );
+}
+
+/** Removes the saved key, unless that puts Dipper on the host's under a limit raised since. */
+async function removeKey(context: Context, id: string): Promise<void> {
+  const { aiKeys } = context;
+  if (aiKeys === undefined) {
+    return;
+  }
+  const config = await readClientConfig(context.repoDir);
+  await checkReturn(context, config, { config, aiKeys: withoutSaved(aiKeys, id) });
+  await aiKeys.remove(id);
+  await forgetHeldOnHost(context, config);
+}
+
 /** Refuses while the regular or the fast model would be left with no key. */
 async function mustBeSpare(context: Context, id: string): Promise<void> {
   const config = await readClientConfig(context.repoDir);
@@ -130,7 +161,7 @@ async function mustBeSpare(context: Context, id: string): Promise<void> {
     return;
   }
   const { source } = await keyStatusOf(context, id, address);
-  if (source === "saved" && context.aiKeys?.hasServerKey(id, address) !== true) {
+  if (source === "saved" && !hostCanTakeOver(context, config, id, address)) {
     const word = ROLE_WORDS[role];
     throw new CommandError(
       "conflict",
@@ -155,7 +186,7 @@ export const aiKeyRemove = defineCommand({
       context.repoDir,
       async () => {
         await mustBeSpare(context, provider);
-        await context.aiKeys?.remove(provider);
+        await removeKey(context, provider);
       },
       { signal: context.signal },
     );

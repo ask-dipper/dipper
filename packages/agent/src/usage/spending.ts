@@ -1,7 +1,7 @@
 // AI model spend (concept/models-and-usage.md): each run's own use goes to the usage ledger once the
-// conversation is idle, a new message is refused once the month's spend reaches the workspace's
-// limit or the person's own, and crossing 80% or 100% of fair use, or a limit, goes to the host's
-// alert handler.
+// conversation is idle. A new message is refused once the month's spend reaches the workspace's
+// limit, the person's own, or, for a model on the host's AI key, the host's. Crossing 80% or 100%
+// of fair use, or a limit, goes to the host's alert handler.
 // The ledger books one record of a month at a time, from any process, so each alert fires once.
 import {
   alertsCrossed,
@@ -15,6 +15,7 @@ import {
   type UsageLedger,
 } from "@dipper/core";
 import type { Usage } from "@earendil-works/pi-ai";
+import type { ModelRef } from "@earendil-works/pi-durable";
 import type { UsageAlert } from "../types.ts";
 import { UsageCeilingReached } from "../errors.ts";
 
@@ -29,6 +30,14 @@ export interface Spending {
    */
   readonly clientOf: () => Promise<Pick<Context, "timezone" | "caps">>;
   readonly now: () => Date;
+  /** The host's limit for their own AI keys, in US dollars a month. Left out, there is none. */
+  readonly hostLimitUsd?: number | undefined;
+  /** Whether the model's next request would go out on a host's key. Left out, none does. */
+  readonly onHostKey?: ((model: ModelRef) => boolean) | undefined;
+  /** What runs still under way used that isn't in the ledger yet. Left out, nothing. */
+  readonly unbooked?: () => Promise<readonly Unbooked[]>;
+  /** Whether an admin may raise the workspace's limit now. Left out, they may. */
+  readonly mayRaise?: ((email: string) => Promise<boolean>) | undefined;
   readonly onAlert: ((alert: UsageAlert) => void) | undefined;
   /**
    * A conversation's use from before this process, for a ledger that doesn't outlast it
@@ -37,23 +46,108 @@ export interface Spending {
   readonly baseline?: (conversation: string) => Promise<ConversationUsage | undefined>;
 }
 
-/** The limit that stops the person's next run, the workspace's or theirs, or undefined for none. */
+/** What a run still under way used since its conversation's last ledger rows. */
+export interface Unbooked {
+  readonly person: string;
+  /** When it ran, for one the last process left. Left out, now. */
+  readonly at?: Date | undefined;
+  readonly costUsd: number;
+  /** The part that ran on a host's key. */
+  readonly hostUsd: number;
+}
+
+/**
+ * The month's spend with that of the runs under way, so one that people keep busy with new messages
+ * can't go on past a limit. It is read before the ledger: a run booked in between counts twice for
+ * a moment, and is never missed.
+ */
+function spendNow(
+  { ledger, unbooked = async () => Promise.resolve([]), now }: Spending,
+  timezone: string,
+): Pick<UsageLedger, "spend" | "hostSpend"> {
+  const running = async (month: string) =>
+    (await unbooked()).filter(({ at }) => monthIn(timezone, at ?? now()) === month);
+  return {
+    spend: async (month) => {
+      const more = await running(month);
+      return [
+        ...(await ledger.spend(month)),
+        ...more.map(({ person, costUsd }) => ({ person, costUsd, runs: 0 })),
+      ];
+    },
+    hostSpend: async (month) => {
+      const more = await running(month);
+      return more.reduce((sum, { hostUsd }) => sum + hostUsd, await ledger.hostSpend(month));
+    },
+  };
+}
+
+/** The host's limit, when it holds for this model: only a host's key counts against it. */
+function limitFor(
+  { hostLimitUsd, onHostKey }: Spending,
+  model: ModelRef | undefined,
+): number | undefined {
+  return model !== undefined && onHostKey?.(model) === true ? hostLimitUsd : undefined;
+}
+
+/**
+ * The limit that stops the person's next run on the model: the workspace's, the host's, or theirs.
+ * Undefined for none.
+ */
 export async function reachedLimit(
   spending: Spending | undefined,
   email: string,
+  model: ModelRef | undefined,
 ): Promise<LimitReached | undefined> {
   if (spending === undefined) {
     return undefined;
   }
   const { caps, timezone } = await spending.contextOf(email);
-  return limitCheck(spending.ledger, caps, monthIn(timezone, spending.now()), email);
+  const month = monthIn(timezone, spending.now());
+  return limitCheck(spendNow(spending, timezone), caps, month, email, limitFor(spending, model));
 }
 
-/** Throws UsageCeilingReached when the workspace or the person has reached a limit. */
-export async function checkLimits(spending: Spending | undefined, email: string): Promise<void> {
-  const reached = await reachedLimit(spending, email);
+/** Whether the model would run on a host's key that has nothing left to spend this month. */
+export async function hostUsedUp(
+  spending: Spending | undefined,
+  model: ModelRef,
+): Promise<boolean> {
+  return (
+    spending !== undefined &&
+    limitFor(spending, model) !== undefined &&
+    (await hostLimitReached(spending))
+  );
+}
+
+/** Whether nothing more may be spent on the host's keys this month. */
+export async function hostLimitReached(spending: Spending): Promise<boolean> {
+  const { hostLimitUsd, clientOf, now } = spending;
+  if (hostLimitUsd === undefined) {
+    return false;
+  }
+  const { timezone } = await clientOf();
+  return (await spendNow(spending, timezone).hostSpend(monthIn(timezone, now()))) >= hostLimitUsd;
+}
+
+/** What the person is told of the limit that stopped them, and what an admin can do about it. */
+export async function whyStopped(
+  spending: Spending | undefined,
+  email: string,
+  reached: LimitReached,
+): Promise<string> {
+  const canRaise = reached !== "workspace" || ((await spending?.mayRaise?.(email)) ?? true);
+  return limitMessage(reached, { canRaise });
+}
+
+/** Throws UsageCeilingReached when a limit stops the person's next run on the model. */
+export async function checkLimits(
+  spending: Spending | undefined,
+  email: string,
+  model: ModelRef | undefined,
+): Promise<void> {
+  const reached = await reachedLimit(spending, email, model);
   if (reached !== undefined) {
-    throw new UsageCeilingReached(limitMessage(reached));
+    throw new UsageCeilingReached(await whyStopped(spending, email, reached));
   }
 }
 
@@ -114,10 +208,9 @@ function bucketsOf(usage: ConversationUsage | undefined): [string, LedgerTotals]
 /** What the conversation used before this record: its ledger rows, and any baseline. */
 async function usedBefore(
   spending: Spending,
-  ledger: UsageLedger,
   conversation: string,
 ): Promise<Record<string, LedgerTotals>> {
-  const before = { ...(await ledger.conversation(conversation)) };
+  const before = { ...(await spending.ledger.conversation(conversation)) };
   for (const [model, totals] of bucketsOf(await spending.baseline?.(conversation))) {
     before[model] = combine(totals, before[model], 1);
   }
@@ -130,12 +223,11 @@ const used = (totals: LedgerTotals): boolean => Object.values(totals).some((valu
  * The conversation's use since its last ledger rows, by AI model, and by tool as tool:<name>. It is
  * read against what the ledger already holds, so a run the agent missed lands in the next row.
  */
-async function newUse(
+export async function newUse(
   spending: Spending,
-  ledger: UsageLedger,
-  { conversation, usage }: Ended,
+  { conversation, usage }: Pick<Ended, "conversation" | "usage">,
 ): Promise<[string, LedgerTotals][]> {
-  const before = await usedBefore(spending, ledger, conversation);
+  const before = await usedBefore(spending, conversation);
   return bucketsOf(usage)
     .map(([model, totals]): [string, LedgerTotals] => [model, combine(totals, before[model], -1)])
     .filter(([, totals]) => used(totals));
@@ -147,6 +239,11 @@ export interface Ended {
   /** The person whose conversation it is, in lowercase. */
   readonly person: string;
   readonly usage: ConversationUsage | undefined;
+  /**
+   * Whether any of the row's use ran on a host's key, for an AI model or a tool as tool:<name>.
+   * Left out, all of it counts as the host's.
+   */
+  readonly onHost?: ((row: string) => boolean) | undefined;
   /** When the run happened, for one recorded late. Left out, now. */
   readonly at?: Date;
 }
@@ -161,8 +258,8 @@ export async function recordRun(spending: Spending | undefined, ended: Ended): P
     return;
   }
   const { ledger } = spending;
-  const { conversation, person } = ended;
-  const rows = await newUse(spending, ledger, ended);
+  const { conversation, person, onHost = () => true } = ended;
+  const rows = await newUse(spending, ended);
   if (rows.length === 0) {
     return;
   }
@@ -177,9 +274,14 @@ export async function recordRun(spending: Spending | undefined, ended: Ended): P
     conversation,
     model,
     ...totals,
+    hostKey: onHost(model),
   }));
   const booked = await ledger.book(runs);
-  for (const alert of alertsCrossed(booked, caps, { month, email: person })) {
+  for (const alert of alertsCrossed(booked, caps, {
+    month,
+    email: person,
+    hostLimitUsd: spending.hostLimitUsd,
+  })) {
     spending.onAlert?.(alert);
   }
 }

@@ -2,6 +2,7 @@
 // AI models the workspace runs on, for admins. ai-providers.ts has the providers and their keys.
 import Type from "typebox";
 import { listModels } from "../ai/catalog.ts";
+import { mayRaiseWorkspace, needsOwnKey, onHostKey } from "../ai/host-key.ts";
 import { setModels, unknownProvider } from "../ai/edit-settings.ts";
 import { PUBLIC_ONLY } from "../ai/network.ts";
 import { resolveProvider, type ResolvedProvider } from "../ai/providers.ts";
@@ -15,7 +16,7 @@ import {
 } from "../ai/schemas.ts";
 import { aiSettings, findModel, keyStatusOf, knownModels, type AiConfig } from "../ai/settings.ts";
 import { configuredModels } from "../ai/settings-file.ts";
-import type { AiTrial } from "../ai/ai-catalog.ts";
+import { pricedByDipper, type AiCatalog, type AiTrial } from "../ai/ai-catalog.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { readClientConfig } from "../context.ts";
 import { CommandError } from "../errors.ts";
@@ -111,7 +112,7 @@ export const aiModelList = defineCommand({
 export const aiModelsSet = defineCommand({
   name: "ai.models.set",
   description:
-    "Chooses the regular and the fast AI model for everyone in the workspace, whether simple questions go to the fast one, and how long each thinks. A field left out stays as it is, and null goes back to Dipper's default. Choosing a regular model turns chat on. A model Dipper doesn't know needs its price in details, so spending limits count it.",
+    "Chooses the regular and the fast AI model for everyone in the workspace, whether simple questions go to the fast one, and how long each thinks. A field left out stays as it is, and null goes back to Dipper's default. Choosing a regular model turns chat on. A model Dipper doesn't know needs its price in details, so spending limits count it, and the workspace's own key.",
   example: { regular: { model: "anthropic/claude-<version>" }, thinking: "high" },
   guidance:
     "Read ai.settings.get first, and say what each model is now and becomes. The provider must have a key already. For a model Dipper doesn't know, ask the person for its price per million tokens, and never guess one. Conversations already under way keep their model.",
@@ -135,19 +136,29 @@ const NOTHING_USED = {
   cacheWriteTokens: 0,
 };
 
+/** Refuses a model Dipper doesn't know, and one on the host's key that Dipper can't price. */
+async function checkKnown(context: Context, aiCatalog: AiCatalog, model: string): Promise<void> {
+  const config = await readClientConfig(context.repoDir);
+  if (findModel(context, config, model) === undefined) {
+    throw new CommandError("not_found", `Dipper doesn't know the model ${model}.`);
+  }
+  if (!pricedByDipper(aiCatalog, model) && (await onHostKey(context, config.aiProviders, model))) {
+    throw new CommandError("conflict", needsOwnKey(model));
+  }
+}
+
 /** Asks the model, says how long it took, and books what it cost to the person who asked. */
 async function tryModel(context: Context, model: string): Promise<AiModelTested> {
   const { aiCatalog } = context;
   if (aiCatalog === undefined) {
     throw new CommandError("not_set_up", "Dipper's web app tries models. This doesn't run them.");
   }
-  if (findModel(context, await readClientConfig(context.repoDir), model) === undefined) {
-    throw new CommandError("not_found", `Dipper doesn't know the model ${model}.`);
-  }
+  await checkKnown(context, aiCatalog, model);
   const ledger = kept(context.ledger, "AI model use is");
-  const reached = await atLimit(context, ledger);
+  const reached = await atLimit(context, ledger, model);
   if (reached !== undefined) {
-    throw new CommandError("conflict", limitMessage(reached));
+    const canRaise = await mayRaiseWorkspace(context, await readClientConfig(context.repoDir));
+    throw new CommandError("conflict", limitMessage(reached, { canRaise }));
   }
   const started = performance.now();
   const trial: AiTrial = await aiCatalog.test(model, context.signal);
@@ -155,7 +166,9 @@ async function tryModel(context: Context, model: string): Promise<AiModelTested>
   const usage = trial.usage ?? NOTHING_USED;
   if (trial.usage !== undefined) {
     const booking = { ctx: context, ledger, writer: context.summaryWriter ?? {}, model };
-    await bookGeneration(booking, "test", trial.usage);
+    // A trial that can't say whose key it used counts as the host's.
+    const { hostKey = true } = trial;
+    await bookGeneration(booking, "test", { usage: trial.usage, hostKey });
   }
   return {
     model,

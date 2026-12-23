@@ -18,7 +18,11 @@ interface SummaryPass {
  */
 async function writerOf(pass: SummaryPass, owner: string): Promise<Context | undefined> {
   const ctx = await pass.contextOf(owner);
-  const reached = ctx?.ledger === undefined ? undefined : await atLimit(ctx, ctx.ledger);
+  const { ledger, summaryWriter: writer } = ctx ?? {};
+  const reached =
+    ctx === undefined || ledger === undefined || writer === undefined
+      ? undefined
+      : await atLimit(ctx, ledger, writer.model);
   return reached === "person" ? undefined : ctx;
 }
 

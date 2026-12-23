@@ -4,8 +4,11 @@
 import { isMap, isSeq, type Document } from "yaml";
 import { editClientConfig, removeIn } from "../client-config.ts";
 import type { Context } from "../command.ts";
+import { readClientConfig } from "../context.ts";
 import { CommandError } from "../errors.ts";
 import { checkBaseUrl } from "./base-url.ts";
+import { pricedByDipper } from "./ai-catalog.ts";
+import { checkReturn, forgetHeldOnHost, needsOwnKey, onHostKey, withoutSaved } from "./host-key.ts";
 import { PUBLIC_ONLY } from "./network.ts";
 import { aiPreset, customProviderId, RESERVED_PROVIDERS, type AiPreset } from "./presets.ts";
 import { resolveProvider } from "./providers.ts";
@@ -147,10 +150,18 @@ export async function saveProvider(context: Context, input: AiProviderInput): Pr
         result: losesKey(config, id, saved) ? id : undefined,
       };
     },
-    async (gone) => {
-      if (gone !== undefined) {
-        await context.aiKeys?.remove(gone);
-      }
+    {
+      check: async (after, before, gone) => {
+        const { aiKeys } = context;
+        const left = aiKeys && gone !== undefined ? withoutSaved(aiKeys, gone) : aiKeys;
+        await checkReturn(context, before, { config: after, aiKeys: left });
+      },
+      afterWrite: async (gone) => {
+        if (gone !== undefined) {
+          await context.aiKeys?.remove(gone);
+        }
+        await forgetHeldOnHost(context, await readClientConfig(context.repoDir));
+      },
     },
   );
 }
@@ -192,7 +203,7 @@ export async function removeProvider(context: Context, id: string): Promise<void
       removeIn(doc, ["ai_providers", id], 0);
       return { message: `Remove AI provider ${provider.name}`, result: undefined };
     },
-    async () => context.aiKeys?.remove(id),
+    { afterWrite: async () => context.aiKeys?.remove(id) },
   );
 }
 
@@ -300,12 +311,23 @@ async function chooseModel(
   }
   if (choice !== null && (model !== now || choice.details !== undefined)) {
     keepDetails(doc, context, config, choice);
+    await checkPriced(context, config, model);
   }
   // `models` with nothing in it still says that chat is on, with Dipper's default.
   if (choice === null && config.models !== undefined) {
     removeIn(doc, ["models", key]);
   } else {
     doc.setIn(["models", key], model);
+  }
+}
+
+/** Refuses a model on the host's key whose price Dipper would have to take from an admin. */
+async function checkPriced(context: Context, config: AiConfig, model: string): Promise<void> {
+  if (
+    !pricedByDipper(context.aiCatalog, model) &&
+    (await onHostKey(context, config.aiProviders, model))
+  ) {
+    throw new CommandError("conflict", needsOwnKey(model));
   }
 }
 
@@ -342,7 +364,7 @@ function setThinking(doc: Document, key: string, level: AiModelsInput["thinking"
 
 /** Saves the choices, committed as the person. A field left out stays as it is. */
 export async function setModels(context: Context, input: AiModelsInput): Promise<void> {
-  await editClientConfig(context, async (doc, config) => {
+  const edit = async (doc: Document, config: AiConfig) => {
     const { models } = config;
     if (models === undefined && input.regular === undefined) {
       throw new CommandError("conflict", "Choose the regular model first, which turns chat on.");
@@ -368,5 +390,10 @@ export async function setModels(context: Context, input: AiModelsInput): Promise
       doc.setIn(["models", "router", "sample_rate"], wanted ? 1 : 0);
     }
     return { message: "Change AI models", result: undefined };
+  };
+  await editClientConfig(context, edit, {
+    check: async (after, before) =>
+      checkReturn(context, before, { config: after, aiKeys: context.aiKeys }),
+    afterWrite: async () => forgetHeldOnHost(context, await readClientConfig(context.repoDir)),
   });
 }

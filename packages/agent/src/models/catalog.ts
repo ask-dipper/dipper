@@ -4,6 +4,7 @@ import type { AiCatalog, AiModel, AiTrial } from "@dipper/core";
 import type { Api, Model, Models } from "@earendil-works/pi-ai";
 import { calculateCost } from "@earendil-works/pi-ai/models";
 import type { ModelRef } from "@earendil-works/pi-durable";
+import type { HostUse } from "../usage/host-use.ts";
 import { totalsOf } from "../usage/spending.ts";
 import { modelRef } from "./model-ref.ts";
 
@@ -14,6 +15,8 @@ interface CatalogParts {
   readonly models: Models;
   readonly refresh: () => Promise<void>;
   readonly ready: (model: ModelRef) => Promise<boolean>;
+  /** Says whether a trial ran on the server's own key. */
+  readonly during: HostUse["during"];
   readonly pinnedModel?: string | undefined;
 }
 
@@ -74,22 +77,28 @@ function reasonFor(message: string | undefined): string {
 }
 
 /** Asks the model for one word. Its answer isn't read, only that it gave one. */
-async function ask(models: Models, model: Model<Api>, signal?: AbortSignal): Promise<AiTrial> {
+async function ask(
+  { models, during }: Pick<CatalogParts, "models" | "during">,
+  model: Model<Api>,
+  signal?: AbortSignal,
+): Promise<AiTrial> {
   const timeout = AbortSignal.timeout(TRIAL_MS);
-  const reply = await models.completeSimple(
-    model,
-    { messages: [{ role: "user", content: "Reply with the word OK.", timestamp: Date.now() }] },
-    {
-      maxTokens: 256,
-      maxRetries: 0,
-      cacheRetention: "none",
-      signal: signal === undefined ? timeout : AbortSignal.any([timeout, signal]),
-    },
+  const { value: reply, hostKey } = await during(async () =>
+    models.completeSimple(
+      model,
+      { messages: [{ role: "user", content: "Reply with the word OK.", timestamp: Date.now() }] },
+      {
+        maxTokens: 256,
+        maxRetries: 0,
+        cacheRetention: "none",
+        signal: signal === undefined ? timeout : AbortSignal.any([timeout, signal]),
+      },
+    ),
   );
   const usage = totalsOf({ ...reply.usage, cost: calculateCost(model, reply.usage) });
   // A thinking model may use all it is allowed before it says anything, which still answers.
   if (reply.stopReason === "stop" || reply.stopReason === "length") {
-    return { ok: true, usage };
+    return { ok: true, usage, hostKey };
   }
   const problem = timeout.aborted
     ? "The model didn't answer in 30 seconds."
@@ -97,11 +106,21 @@ async function ask(models: Models, model: Model<Api>, signal?: AbortSignal): Pro
   return {
     ok: false,
     problem,
-    ...(Object.values(usage).some((each) => each > 0) ? { usage } : {}),
+    ...(Object.values(usage).some((each) => each > 0) ? { usage, hostKey } : {}),
   };
 }
 
-export function aiCatalog({ base, models, refresh, ready, pinnedModel }: CatalogParts): AiCatalog {
+/** What pi-ai lists of a model named as provider/model, with its price. */
+export const findIn =
+  (base: Models): AiCatalog["find"] =>
+  (name) => {
+    const { provider, modelId } = modelRef(name);
+    const model = base.getModel(provider, modelId);
+    return model === undefined ? undefined : described(model);
+  };
+
+export function aiCatalog(parts: CatalogParts): AiCatalog {
+  const { base, models, refresh, ready, pinnedModel } = parts;
   return {
     known: (provider) =>
       base
@@ -110,11 +129,7 @@ export function aiCatalog({ base, models, refresh, ready, pinnedModel }: Catalog
         .filter(({ id }) => !id.includes("realtime"))
         .toSorted(newestFirst)
         .map(described),
-    find: (name) => {
-      const { provider, modelId } = modelRef(name);
-      const model = base.getModel(provider, modelId);
-      return model === undefined ? undefined : described(model);
-    },
+    find: findIn(base),
     test: async (name, signal) => {
       await refresh();
       const ref = modelRef(name);
@@ -123,7 +138,7 @@ export function aiCatalog({ base, models, refresh, ready, pinnedModel }: Catalog
         return { ok: false, problem: "Dipper doesn't know this model yet. Choose it first." };
       }
       return (await ready(ref))
-        ? ask(models, model, signal)
+        ? ask(parts, model, signal)
         : { ok: false, problem: "This model's provider has no key Dipper can use." };
     },
     ...(pinnedModel === undefined ? {} : { pinnedModel }),

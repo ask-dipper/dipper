@@ -1,9 +1,11 @@
 // Dipper's in-app agent on Pi Durable (concept/agent-runtime.md). Pi is experimental, so every Pi
 // import stays inside this package, and nothing it exports names a Pi type.
 import {
+  aiHostOf,
   aiKeysOf,
   aiNetworkOf,
   contextFor,
+  hostLimitUsd,
   jevModel,
   readClientConfig,
   type Config,
@@ -140,6 +142,7 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     ...live.now(),
     localCodex,
     ultrafast: config.ultrafast === true,
+    hostLimitUsd: hostLimitUsd(aiHostOf(config)),
     contextOf: contextOf ?? (async (email) => contextFor(config, email, { name: "chat" })),
     clientOf,
     ...(options.onError === undefined ? {} : { onError: options.onError }),

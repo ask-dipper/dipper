@@ -26,6 +26,8 @@ export interface LedgerRun {
   readonly cacheReadTokens: number;
   readonly cacheWriteTokens: number;
   readonly costUsd: number;
+  /** Whether any of it ran on the key whoever hosts Dipper set on the server. */
+  readonly hostKey: boolean;
 }
 
 /** What a run used, as the ledger adds it up. */
@@ -52,8 +54,9 @@ interface Around {
   readonly after: number;
 }
 
-/** Everyone's spend around a record, and that of the person whose record it is. */
+/** Everyone's spend around a record, the part on the host's keys, and that of the record's person. */
 export interface Booked extends Around {
+  readonly host: Around;
   readonly person: Around;
 }
 
@@ -70,6 +73,8 @@ export interface UsageLedger {
   readonly book: (runs: readonly LedgerRun[]) => Promise<Booked>;
   /** Each person's spend in the month, most first. */
   readonly spend: (month: string) => Promise<PersonSpend[]>;
+  /** Everyone's spend in the month on the host's keys. */
+  readonly hostSpend: (month: string) => Promise<number>;
   /** What the conversation's rows add up to, by model, so a run's row holds only its own use. */
   readonly conversation: (conversation: string) => Promise<Record<string, LedgerTotals>>;
 }
@@ -99,13 +104,23 @@ export function bookedFor(runs: readonly LedgerRun[]): {
   return { month, person };
 }
 
-/** What a record's spend was around rows that cost `cost`. */
-export function bookedAround(before: number, personBefore: number, cost: number): Booked {
+/** The spend around the rows, from the month's spend before them. */
+export function bookedAround(
+  before: { readonly all: number; readonly host: number; readonly person: number },
+  runs: readonly LedgerRun[],
+): Booked {
+  const cost = costOf(runs);
   return {
-    before,
-    after: before + cost,
-    person: { before: personBefore, after: personBefore + cost },
+    before: before.all,
+    after: before.all + cost,
+    host: { before: before.host, after: before.host + costOf(onHostKeys(runs)) },
+    person: { before: before.person, after: before.person + cost },
   };
+}
+
+/** The rows whose use was on the host's keys. */
+export function onHostKeys(runs: readonly LedgerRun[]): LedgerRun[] {
+  return runs.filter(({ hostKey }) => hostKey);
 }
 
 /** What the rows cost together. */

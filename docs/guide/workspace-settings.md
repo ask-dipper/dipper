@@ -69,6 +69,13 @@ says why, with a button for the next step.
    again. Your messages go to TypeSafe, which runs Jev. Check its data
    retention setting first.
 
+**Your host’s key.** A provider marked **Your host’s key** runs on a key set by
+whoever hosts your Dipper. Only they can change or remove it. Choose **Use your
+own key** to run on yours instead. If you later remove yours, Dipper goes back
+to your host’s key if there is one. On your host’s key, Dipper runs only models
+whose price it knows. A model you priced yourself, or a free one, needs your own
+key.
+
 Changes apply from the next message. A new regular model is for new
 conversations: ones already under way keep theirs.
 
@@ -108,6 +115,19 @@ Dipper. A limit below what is already spent stops Dipper straight away. An
 answer under way finishes, so the month can end slightly above a limit. Jev’s
 cost isn’t counted.
 
+### When Dipper runs on your host’s key
+
+Your host can set a monthly limit of their own for what their keys may cost. You
+see it as **On your host’s keys**, but only they can change it. When it is used
+up, Dipper stops answering on their keys until next month. To keep going now,
+add your own key: it works from the next message, and what you spend on it never
+counts toward your host’s limit.
+
+If your host hasn’t decided on a limit, you can lower the **Workspace** limit
+but not raise or clear it while Dipper runs on their key. With your own key on
+every model you use, you can raise it yourself. Before Dipper goes back to your
+host’s key, lower it again to what it was there.
+
 ## Monitor alerts, routines, tokens and AI usage
 
 Admins also have workspace-wide oversight without reading anyone’s private
@@ -137,8 +157,12 @@ conversations:
   on it — usually a Cube access policy, event or skill. Ask a developer to
   update that rule first, then try again.
 - **In-app chat stopped answering mid-month.** The message says whether the
-  workspace or only you reached a limit. An admin can raise it under
-  **Settings → AI and API keys**.
+  workspace, your host’s keys or only you reached a limit. An admin can raise the
+  workspace’s or yours under **Settings → AI and API keys**. For your host’s, an
+  admin adds your own key there.
+- **You can’t raise the workspace limit.** Dipper runs on your host’s key, and
+  they haven’t set a limit for it.
+  [Add your own key](#when-dipper-runs-on-your-hosts-key), or ask your host.
 - **A provider says “Enter the key again”.** Its address, or a secret on your
   Dipper server, changed since the key was saved. Enter the key once more.
 - **The page won’t take a key.** Sign in to Dipper on the web first. If it still

@@ -209,4 +209,7 @@ export const CHANGES: readonly (readonly string[])[] = [
       ON custom_apps.record (app_id, scope, table_name, entity_key)
       WHERE entity_key IS NOT NULL`,
   ],
+  // Whether a run's use was on the server's own AI key. Rows from before anyone could enter
+  // another were (concept/models-and-usage.md#the-usage-ledger).
+  ["ALTER TABLE usage_ledger ADD COLUMN IF NOT EXISTS host_key boolean NOT NULL DEFAULT true"],
 ];

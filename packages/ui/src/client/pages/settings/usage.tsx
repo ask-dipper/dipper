@@ -23,7 +23,7 @@ import { Loaded } from "../../states/loaded.tsx";
 import { amountText, usd } from "./api/amounts.ts";
 import { useFresh } from "./api/fresh.ts";
 import { LimitField } from "./api/limit-field.tsx";
-import { Meter } from "./api/limits.tsx";
+import { HostSpend, hostWords, Meter } from "./api/limits.tsx";
 import { LINK, PanelHeader, Row, Rows, Section } from "./parts.tsx";
 
 export type UsageApi = Pick<Api, "usageStatus" | "setUsageLimits">;
@@ -61,7 +61,7 @@ export function UsageSection({ api }: { readonly api: UsageApi }): ReactNode {
     <div className="flex flex-col gap-5">
       <PanelHeader
         title="Usage"
-        intro="What the agent’s AI models cost this month, at list price. At a limit the agent stops answering until next month, or until an admin raises it."
+        intro="What the agent’s AI models cost this month, at list price. At a limit the agent stops answering until next month, or until the limit is raised."
       />
       <Loaded load={load}>
         {(status) => (
@@ -96,6 +96,12 @@ function Month({ status }: { readonly status: UsageStatus }): ReactNode {
         <Meter status={status} />
       </div>
       <Rows>
+        {status.host === null ? null : (
+          <Row {...hostWords(status.host)}>
+            <HostSpend host={status.host} />
+            {status.host.used ? <span className="font-medium text-bad">Used up</span> : null}
+          </Row>
+        )}
         <Row label="Workspace limit" hint="The agent stops for everyone here.">
           <span className="tabular-nums">{amount(status.ceilingUsd)}</span>
         </Row>

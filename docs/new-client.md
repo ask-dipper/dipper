@@ -412,7 +412,9 @@ mount. Do not grant it access to the entire data directory.
 For hosted chat, an admin signs in, opens **Settings → AI and API keys**, enters a provider's key
 and chooses a model ([how](guide/workspace-settings.md#choose-ai-models-and-enter-keys)). Chat turns
 on without a restart. Or set `models.primary` in the client's `dipper.config.yaml` to an API-backed
-`provider/model` and give the service that provider's credentials. Keep credentials out of
+`provider/model` and give the service that provider's credentials. When you pay for the client's
+AI this way, set `DIPPER_AI_HOST_LIMIT` beside the key: the US dollars a month your keys may cost, or
+`none` ([what it does](public-hosting.md#optional-enable-in-app-chat)). Keep credentials out of
 the client repo. An explicit `--model` takes precedence. Without either model, chat stays off.
 Entered keys are encrypted with a key made from `DIPPER_AUTH_SECRET`, in `ai-keys` in
 `DIPPER_DATA_DIR`. After changing that secret, enter them again.

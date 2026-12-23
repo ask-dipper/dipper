@@ -104,6 +104,12 @@ export const AiKeyStatus = Type.Object({
   ending: Type.Optional(
     Type.String({ maxLength: 4, description: "The saved key's last four characters." }),
   ),
+  hostKeyBehind: Type.Optional(
+    Type.Literal(true, {
+      description:
+        "Set for a saved key when the server has its own for the address, which Dipper goes back to once the saved one is removed.",
+    }),
+  ),
 });
 export type AiKeyStatus = Static<typeof AiKeyStatus>;
 

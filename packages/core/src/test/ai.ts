@@ -5,6 +5,7 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AiCatalog, AiTrial } from "../ai/ai-catalog.ts";
+import { aiHostOf } from "../ai/host.ts";
 import { aiKeysOf } from "../ai/keys.ts";
 import type { AiModel } from "../ai/schemas.ts";
 import type { Context, Envelope } from "../command.ts";
@@ -80,7 +81,7 @@ const USAGE = {
 
 /** What Dipper knows of models, with an answer for ai.model.test. */
 export function fakeCatalog(
-  trial: AiTrial = { ok: true, usage: USAGE },
+  trial: AiTrial = { ok: true, usage: USAGE, hostKey: false },
   pinnedModel?: string,
 ): AiCatalog {
   return {
@@ -91,7 +92,7 @@ export function fakeCatalog(
   };
 }
 
-type KeyConfig = Pick<Config, "aiServerKeys" | "decisions">;
+type KeyConfig = Pick<Config, "aiServerKeys" | "decisions" | "aiHostLimit" | "aiLocal">;
 
 interface AiAdmin {
   readonly context: Context;
@@ -118,6 +119,7 @@ export async function aiAdmin(
       { auth, dataDir, ...server },
       { serverKey: (provider) => `server-key-of-${provider}` },
     ),
+    aiHost: aiHostOf(server),
     aiNetwork: { privateHosts: [], local: true },
     aiCatalog: fakeCatalog(),
     ledger: memoryLedger(),

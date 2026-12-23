@@ -15,6 +15,7 @@ import { useFresh } from "./fresh.ts";
 import { JevSection } from "./jev.tsx";
 import { LimitsSection } from "./limits.tsx";
 import { ModelsSection } from "./models.tsx";
+import { onHostKey } from "./names.ts";
 import { useOpened } from "./opened.ts";
 import { followedByChat, type ApiSettingsApi } from "./page-state.ts";
 import { ProvidersSection } from "./providers.tsx";
@@ -73,6 +74,7 @@ export function ApiSettingsSection({ api: calls, session }: ApiSettingsProps): R
     [clock, session],
   );
   const spent = usage.load.state === "loaded" ? usage.load.value : undefined;
+  const settings = load.state === "loaded" ? load.value : undefined;
   useJump(load.state === "loaded" && usage.load.state !== "loading" && reader !== undefined);
   return (
     <div className="flex flex-col gap-5">
@@ -87,20 +89,21 @@ export function ApiSettingsSection({ api: calls, session }: ApiSettingsProps): R
           <Loaded
             load={load}
             skeleton={<LoadingAi />}
-            failed={({ message, retry }) => (
-              <Section title="AI models and keys">
-                <div className="py-6">
-                  <TileError message={message} onRetry={retry} heading="Couldn’t load this." />
-                </div>
-              </Section>
-            )}
+            failed={({ message, retry }) => <FailedAi message={message} onRetry={retry} />}
           >
-            {(settings) => (
-              <AiParts {...{ api, settings, opened, reader, toast, keep, refresh }} usage={spent} />
+            {(loaded) => (
+              <AiParts
+                {...{ api, opened, reader, toast, keep, refresh }}
+                settings={loaded}
+                usage={spent}
+              />
             )}
           </Loaded>
           <div data-part="limits" className="scroll-mt-20">
-            <LimitsSection api={api} usage={usage} toast={toast} />
+            <LimitsSection
+              {...{ api, usage, toast }}
+              onHost={settings !== undefined && onHostKey(settings) !== undefined}
+            />
           </div>
           <div data-part="connections" className="scroll-mt-20">
             <ConnectionsSection
@@ -115,12 +118,25 @@ export function ApiSettingsSection({ api: calls, session }: ApiSettingsProps): R
   );
 }
 
+function FailedAi(props: {
+  readonly message: string;
+  readonly onRetry: (() => void) | undefined;
+}): ReactNode {
+  return (
+    <Section title="AI models and keys">
+      <div className="py-6">
+        <TileError {...props} heading="Couldn’t load this." />
+      </div>
+    </Section>
+  );
+}
+
 function AiParts({ usage, ...props }: TopLineProps): ReactNode {
   return (
     <>
       <TopLine {...props} usage={usage} />
       <ModelsSection {...props} />
-      <ProvidersSection {...props} />
+      <ProvidersSection {...props} hostUsed={usage?.host?.used === true} />
       <JevSection {...props} />
     </>
   );

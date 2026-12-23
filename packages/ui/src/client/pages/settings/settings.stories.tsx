@@ -3,7 +3,7 @@ import type { NewToken, TokenInfo } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 import type { Api, Session } from "../../api.ts";
-import { AI_SETTINGS, sampleAi, USAGE } from "../../../../stories/sample-ai.ts";
+import { AI_SETTINGS, sampleAi, USAGE, USAGE_HOST_USED } from "../../../../stories/sample-ai.ts";
 import { MAYA, PICTURE, sampleApi, sampleSession } from "../../../../stories/sample.ts";
 import { SettingsPage } from "./settings.tsx";
 
@@ -165,6 +165,15 @@ export const Usage: Story = {
   args: { section: "usage", session: MAYA, api: apiFor(MAYA) },
 };
 
+/** The host's limit is reached. */
+export const UsageHostLimitUsedUp: Story = {
+  args: {
+    section: "usage",
+    session: MAYA,
+    api: apiFor(MAYA, TOKENS, sampleAi(AI_SETTINGS, USAGE_HOST_USED)),
+  },
+};
+
 /** Changing one person's limit in their row. */
 export const UsageEditingLimit: Story = {
   args: { section: "usage", session: MAYA, api: apiFor(MAYA) },
@@ -193,6 +202,7 @@ export const UsageNoCaps: Story = {
         overageUsd: 0,
         perPersonUsd: null,
         yourLimitUsd: null,
+        host: null,
         people: [],
       }),
     ),

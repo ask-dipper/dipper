@@ -11,7 +11,7 @@ import { RowMenu } from "./row-menu.tsx";
 
 const ACTION: Readonly<Record<AiKeyStatus["source"], string>> = {
   saved: "Replace key",
-  server: "Use another key",
+  server: "Use your own key",
   none: "Add key",
   unreadable: "Enter key again",
 };
@@ -52,7 +52,14 @@ function Standing({ status, keyless, reader }: StandingProps): ReactNode {
   if (keyless) {
     return <KeyStanding standing="keyless">Needs no key</KeyStanding>;
   }
-  return <KeyStanding standing={status.source}>{aiKeyText(status, reader)}</KeyStanding>;
+  return (
+    <KeyStanding standing={status.source}>
+      {aiKeyText(status, reader)}
+      {status.source === "server" ? (
+        <span className="block text-[12.5px] text-fg-3">Only your host can change it</span>
+      ) : null}
+    </KeyStanding>
+  );
 }
 
 /** The settings with this key as it now stands. */

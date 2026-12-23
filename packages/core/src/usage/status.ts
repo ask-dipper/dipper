@@ -7,6 +7,15 @@ import { PersonSpend } from "./ledger.ts";
 const Usd = Type.Number({ description: "US dollars at the AI models' list prices." });
 const OrNull = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()]);
 
+/** The month's spend on the keys whoever hosts Dipper set on the server. */
+const HostUsage = Type.Object({
+  spentUsd: Usd,
+  limitUsd: OrNull(
+    Type.Number({ description: "What the host pays for a month. Null: they set no limit." }),
+  ),
+  used: Type.Boolean({ description: "Whether that limit is reached." }),
+});
+
 /** One person's month, with the limit that holds for them. */
 const PersonUsage = Type.Object({
   ...PersonSpend.properties,
@@ -36,6 +45,14 @@ export const UsageStatus = Type.Object({
   yourLimitUsd: OrNull(
     Type.Number({ description: "The caller's own limit a month. Null when they have none." }),
   ),
+  host: Type.Union([HostUsage, Type.Null()], {
+    description:
+      "Only for admins: spend on the host's AI keys, which only the host's own limit stops. Null when no model in use runs on one and nothing was spent on one this month.",
+  }),
+  canRaiseWorkspace: Type.Boolean({
+    description:
+      "Whether this person can raise or clear the workspace's limit. False for an admin while a model in use runs on the host's key and the host set no limit for it, and for anyone else.",
+  }),
   people: Type.Optional(
     Type.Array(PersonUsage, {
       description: "Only for admins: everyone in access.yaml, and anyone else who spent.",

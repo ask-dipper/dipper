@@ -48,7 +48,7 @@ function provider(id: string, name: string, baseUrl: string, more: More = {}): A
 
 export const ANTHROPIC = provider("anthropic", "Anthropic", "https://api.anthropic.com", {
   api: "anthropic-messages",
-  key: SAVED,
+  key: { ...SAVED, hostKeyBehind: true },
   uses: ["primary"],
 });
 export const FIREWORKS = provider(
@@ -200,6 +200,8 @@ export const USAGE: UsageStatus = {
   overageUsd: 12.5,
   perPersonUsd: 20,
   yourLimitUsd: 20,
+  host: { spentUsd: 12.4, limitUsd: 50, used: false },
+  canRaiseWorkspace: true,
   people: [
     {
       person: "sam@acme.com",
@@ -227,6 +229,28 @@ export const USAGE: UsageStatus = {
     },
     { person: "priya@acme.com", costUsd: 0, runs: 0, limitUsd: 20, ownLimit: false, listed: true },
   ],
+};
+
+const HOST_KEY = { source: "server" } as const;
+
+/** Every model runs on the host's keys, and nobody at Acme has added one. */
+export const AI_ON_HOST: AiSettings = {
+  ...AI_SETTINGS,
+  providers: [{ ...ANTHROPIC, key: HOST_KEY }, FIREWORKS, ...OTHERS],
+  typesafe: HOST_KEY,
+};
+
+/** The host's limit is reached, so nothing answers on the host's keys. */
+export const USAGE_HOST_USED: UsageStatus = {
+  ...USAGE,
+  host: { spentUsd: 50.18, limitUsd: 50, used: true },
+};
+
+/** The host set no limit on its keys, so only it can raise the workspace's. */
+export const USAGE_LOCKED: UsageStatus = {
+  ...USAGE,
+  host: { spentUsd: 62.5, limitUsd: null, used: false },
+  canRaiseWorkspace: false,
 };
 
 const SET = { set: true, setBy: "maya@acme.com", setAt: "2026-09-18T15:00:00.000Z" };
@@ -338,6 +362,12 @@ function withModels(settings: AiSettings, change: AiModelsInput): AiSettings {
   };
 }
 
+/** Whether the server has its own key behind the saved one, for a provider or Jev. */
+function isBehind({ providers, typesafe }: AiSettings, id: string): boolean {
+  const key = id === "typesafe" ? typesafe : providers.find((each) => each.id === id)?.key;
+  return key?.hostKeyBehind === true;
+}
+
 /** The settings with a provider's key, or Jev's, as it now stands. */
 function withKey(settings: AiSettings, id: string, key: AiKeyStatus): AiSettings {
   if (id === "typesafe") {
@@ -392,7 +422,7 @@ function aiReplies(first: AiSettings): Partial<Api> {
       );
     },
     removeAiKey: async (id) => {
-      settings = withKey(settings, id, NONE);
+      settings = withKey(settings, id, isBehind(settings, id) ? HOST_KEY : NONE);
       return Promise.resolve();
     },
     saveAiProvider: async (input) => {

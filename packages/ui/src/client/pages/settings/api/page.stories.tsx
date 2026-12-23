@@ -6,6 +6,7 @@ import { userEvent, within } from "storybook/test";
 import type { Api } from "../../../api.ts";
 import {
   AI_NEW,
+  AI_ON_HOST,
   AI_SETTINGS,
   ANTHROPIC,
   FIREWORKS,
@@ -13,6 +14,8 @@ import {
   sampleAi,
   SOURCE_KEYS,
   USAGE,
+  USAGE_HOST_USED,
+  USAGE_LOCKED,
 } from "../../../../../stories/sample-ai.ts";
 import { MAYA, sampleApi } from "../../../../../stories/sample.ts";
 import { failing, never } from "../../../../../test/client/fake-api.ts";
@@ -41,7 +44,14 @@ const press =
 export const Everything: Story = {};
 
 /** Nobody has asked anything yet, so nothing is spent. */
-const NOTHING_SPENT = { ...USAGE, spentUsd: 0, percentOfCeiling: 0, overageUsd: 0, people: [] };
+const NOTHING_SPENT = {
+  ...USAGE,
+  spentUsd: 0,
+  percentOfCeiling: 0,
+  overageUsd: 0,
+  host: null,
+  people: [],
+};
 
 /** A new workspace: no key anywhere, and one thing to do. */
 export const NewWorkspace: Story = {
@@ -237,6 +247,29 @@ export const NoLimits: Story = {
         people: [],
       }),
     ),
+  },
+};
+
+/** Everything runs on the host's keys, up to the limit the host set. */
+export const HostKeyWithLimit: Story = { args: { api: apiWith(AI_ON_HOST) } };
+
+/** The host's limit is reached, so the admin's own key is the way on. */
+export const HostLimitUsedUp: Story = {
+  args: { api: apiWith(AI_ON_HOST, sampleAi(AI_ON_HOST, USAGE_HOST_USED)) },
+};
+
+/** The host set no limit on its keys, so an admin can only lower the workspace's. */
+export const WorkspaceLimitLocked: Story = {
+  args: { api: apiWith(AI_ON_HOST, sampleAi(AI_ON_HOST, USAGE_LOCKED)) },
+};
+
+/** More than a limit only the host can raise, which can't be saved. */
+export const RaisingLockedLimit: Story = {
+  ...WorkspaceLimitLocked,
+  play: async ({ canvasElement }) => {
+    const field = await within(canvasElement).findByLabelText("Workspace limit, dollars a month");
+    await userEvent.clear(field);
+    await userEvent.type(field, "200");
   },
 };
 

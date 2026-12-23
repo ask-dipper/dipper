@@ -56,6 +56,9 @@ function labelOf(step: Exclude<NextStep, { kind: "ask" }>): string {
   if (step.kind === "limit") {
     return "Change the limit";
   }
+  if (step.kind === "own_key") {
+    return "Use your own key";
+  }
   const { name, key } = step.provider;
   return key.source === "unreadable" ? `Enter ${name} key` : `Add ${name} key`;
 }
@@ -91,7 +94,7 @@ function Action({ api, settings, opened, keep, toast, step, quiet }: ActionProps
         aria-disabled={busy}
         className="aria-disabled:opacity-50"
         onClick={() => {
-          if (step.kind === "key") {
+          if (step.kind === "key" || step.kind === "own_key") {
             opened.open(keyForm(step.provider.id));
           } else if (step.kind === "choose") {
             // The list opens at the model's button, which can be below the window.
