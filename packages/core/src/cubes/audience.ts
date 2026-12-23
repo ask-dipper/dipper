@@ -23,33 +23,16 @@ import { peersShow, type Peer } from "../model/visibility.ts";
 import { EVERYONE, sees } from "../model/policy.ts";
 import { printPolicy } from "../model/write.ts";
 import type { AudienceDraft } from "./audience-draft.ts";
+import type { AudienceChange } from "./audience-preview.ts";
 import { checkOf } from "./change.ts";
 import { peersAround } from "../model/reads.ts";
 
-/** One of the cube's members, with the groups that see it now and once published. */
-interface Seen {
-  readonly name: string;
-  readonly title: string;
-  readonly before: string[];
-  readonly after: string[];
-}
+type Seen = AudienceChange["members"][number];
 
 /** The change worked out and not yet made. */
-export interface AudiencePlan {
-  readonly name: string;
-  readonly file: string;
+export interface AudiencePlan extends AudienceChange {
   /** The file's text once changed. */
   readonly text: string;
-  /** The access policy as the file will hold it, in YAML. */
-  readonly policy: string;
-  readonly groups: string[];
-  /** The groups that see nothing of the cube now and will see some of it. */
-  readonly gains: string[];
-  /** The groups that see some of the cube now and will see nothing of it. */
-  readonly loses: string[];
-  readonly members: Seen[];
-  readonly warnings: string[];
-  readonly uses: string[];
   /** A query that makes Cube compile and run the cube, when it has a metric. */
   readonly check: CubeQuery | undefined;
 }
