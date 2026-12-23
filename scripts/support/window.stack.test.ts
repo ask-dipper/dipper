@@ -157,7 +157,9 @@ test("the same chat accepts Enter and Send, but a web page cannot initiate follo
   await ask(page);
   const panel = page.getByRole("complementary", { name: "Ask Dipper" });
   const editor = panel.locator('[contenteditable="true"]').first();
-  await say(page, "What about orders?");
+  await editor.click();
+  await page.keyboard.insertText("What about orders?");
+  await page.keyboard.press("Enter");
   await page.getByText("Keyboard follow-up.", { exact: false }).first().waitFor({ timeout: 5000 });
   await page.reload();
   await page.getByText("What commands can I use?", { exact: false }).first().click();
