@@ -47,7 +47,7 @@ An admin brings the client's own keys, for the providers Dipper comes with or fo
 - **A host key is the host's alone.** No command or page shows, changes, or removes it. An admin can only enter the workspace's own key, which is used instead. On a host key Dipper runs only models with a price above 0 in its own catalog, so nothing is spent there that the host limit doesn't count.
 - **Only the public internet.** Dipper reaches a custom provider or a changed address over HTTPS, checks where the name leads each time it connects, and refuses private addresses and redirects, so an address can't be used to reach the stack's own network. Whoever hosts Dipper can allow a private host by name with `DIPPER_AI_PRIVATE_HOSTS`, for a model the client runs itself. A cloud's metadata address is always refused.
 - **Jev's key** is TypeSafe's, and is entered the same way. It turns on [routing](#routing-the-first-message), where that is chosen, and the Auto [approval mode](commands.md).
-- **Where.** `ai.key.set`, `ai.key.remove`, `ai.provider.save`, and `ai.provider.remove` are for the page alone, not the chat or external MCP: a key never passes through an AI model, and an address decides who receives every conversation.
+- **Where.** `ai.key.set`, `ai.key.remove`, `ai.provider.save`, and `ai.provider.remove` are for the page and the CLI, not the chat or external MCP: a key never passes through an AI model, and an address decides who receives every conversation.
 - **Nothing in use is taken away.** Removing a key that the primary or fast model runs on is refused unless a host key that can run the model would take over, and so is removing a custom provider while a model in use is one of its own. The admin chooses another model first.
 
 ### Choosing models

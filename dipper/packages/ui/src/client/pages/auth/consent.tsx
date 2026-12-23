@@ -8,8 +8,8 @@ import { usePageTitle } from "../../states/title.ts";
 import { Problem } from "../../states/problem.tsx";
 import { Dipping } from "../../states/dipping.tsx";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Button } from "../../../vendor/shadcn/button.tsx";
 import type { Api, McpClient } from "../../api.ts";
+import { AnswerButton, Card } from "./connect-card.tsx";
 import { Loaded } from "../../states/loaded.tsx";
 import { useLoad } from "../../data/load.ts";
 
@@ -24,17 +24,6 @@ function signedRequest(search: string): string {
   const params = new URLSearchParams(search);
   const signed = new Set(["sig", "ba_param", ...params.getAll("ba_param")]);
   return new URLSearchParams([...params].filter(([key]) => signed.has(key))).toString();
-}
-
-/** The card in the middle of a page that opens outside the app's shell. */
-export function Card({ children }: { readonly children: ReactNode }): ReactNode {
-  return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col justify-center px-2 py-4 sm:p-6">
-      <div className="flex flex-col gap-5 rounded-card bg-card px-4 py-5 shadow-card sm:p-8">
-        {children}
-      </div>
-    </main>
-  );
 }
 
 /** Carries on the app's request once the person has signed in. */
@@ -85,28 +74,6 @@ type Answer = (allow: boolean, scope?: string) => void;
 /** The scopes the app's request asks for, such as read, write, and offline_access. */
 function requestedScopes(request: string): string[] {
   return (new URLSearchParams(request).get("scope") ?? "").split(" ").filter((s) => s !== "");
-}
-
-function AnswerButton(props: {
-  readonly label: string;
-  readonly answered: boolean;
-  readonly onClick: () => void;
-  readonly variant?: "outline" | "ghost";
-}): ReactNode {
-  return (
-    <Button
-      variant={props.variant ?? "default"}
-      className={`h-auto min-h-11 whitespace-normal px-2 py-2 text-[13px] transition-colors sm:min-h-10 sm:px-4 sm:text-sm ${
-        props.variant === "ghost"
-          ? "bg-(--theme-accent-coral-tint) text-(--theme-accent-coral-strong) hover:bg-(--theme-accent-coral-tint) hover:text-(--theme-accent-coral-strong) hover:ring-1 hover:ring-inset hover:ring-current"
-          : ""
-      }`}
-      disabled={props.answered}
-      onClick={props.onClick}
-    >
-      {props.label}
-    </Button>
-  );
 }
 
 function DeveloperDisclosure(): ReactNode {

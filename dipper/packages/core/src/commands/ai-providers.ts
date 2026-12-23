@@ -78,7 +78,7 @@ function keysToSave({ surface, aiKeys }: Context): AiKeys {
   if (!signedIn(surface)) {
     throw new CommandError(
       "forbidden",
-      "Sign in to Dipper’s web app and enter the key on the AI and API keys page in Settings.",
+      "Sign in to Dipper’s web app and enter the key on the AI and API keys page in Settings, or run ai.key.set on its CLI.",
     );
   }
   if (aiKeys?.canSave !== true) {
@@ -91,7 +91,7 @@ export const aiKeySet = defineCommand({
   name: "ai.key.set",
   webSession: true,
   description:
-    "Checks an AI provider's key with the provider, or Jev's with TypeSafe, then keeps it encrypted on the server, for that provider's address only. Only the form on the web sends it. A key the provider refuses isn't kept. Returns where the key stands, never the key.",
+    "Checks an AI provider's key with the provider, or Jev's with TypeSafe, then keeps it encrypted on the server, for that provider's address only. Only the form on the web and the CLI send it, never an AI model. A key the provider refuses isn't kept. Returns where the key stands, never the key.",
   input: AiKeyInput,
   output: AiKeySaved,
   effects: "write",

@@ -28,8 +28,7 @@ const GATES = {
  * CLI running on it, never one signed in from elsewhere.
  */
 const onHostMachine = (surface: Surface): boolean =>
-  surface.name === "cli" &&
-  (!("via" in surface) || surface.via === "process" || surface.via === "operator");
+  surface.name === "cli" && (surface.via === "process" || surface.via === "operator");
 
 export const mayChange = (
   { person, surface }: Pick<Context, "person" | "surface">,

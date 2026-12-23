@@ -6,6 +6,7 @@ import { editClientConfig, removeIn, type Around } from "../client-config.ts";
 import type { Context } from "../command.ts";
 import { readClientConfig } from "../context.ts";
 import { CommandError } from "../errors.ts";
+import { needsWebServer } from "../kept.ts";
 import { checkBaseUrl } from "./base-url.ts";
 import { pricedByDipper } from "./ai-catalog.ts";
 import {
@@ -287,9 +288,10 @@ function keepDetails(
     ({ id }) => id === modelIdOf(model),
   );
   if (context.aiCatalog === undefined && aiPreset(provider) !== undefined && !saved) {
-    throw new CommandError(
-      "not_set_up",
-      "The command line can't look up AI models. Choose this one in Dipper's Settings or in chat.",
+    throw needsWebServer(
+      context,
+      "Looking up an AI model",
+      "This web server knows no AI models, so give the price in details of a provider of your own.",
     );
   }
   if (details !== undefined) {

@@ -91,7 +91,11 @@ export async function expectedOf(
   if (expect?.query === undefined) {
     return undefined;
   }
-  const context = await contextFor(config, evalCase.as, { name: "cli" });
+  const context = await contextFor(config, evalCase.as, {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const envelope = await runCommand("query.run", expect.query, context);
   if (!envelope.ok) {
     throw new Error(`${evalCase.name}: its query failed. ${envelope.error.message}`);

@@ -111,7 +111,11 @@ it("adds a metric and one that reads it in one draft, which Cube then answers fo
     result: { changes: ["Adds the metrics base, twice."], version },
   });
   // Cube answers for both from the draft, before anything is published.
-  const context = await contextFor(stackConfig, "dev@acme.com", { name: "cli" });
+  const context = await contextFor(stackConfig, "dev@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
   const text = CUBE.replace(KEY, `${metric("base")}${twice}${KEY}`);
   const plan = await planCubeEdit(context, {
     cube: NAME,

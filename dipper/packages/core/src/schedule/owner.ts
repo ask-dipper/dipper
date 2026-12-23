@@ -18,5 +18,5 @@ export async function ownerContext(
   if (!(await accessLists(config.repoDir, owner))) {
     return undefined;
   }
-  return contextFor(config, owner, { name: "cli" }, { stores });
+  return contextFor(config, owner, { name: "cli", via: "process", scope: "write" }, { stores });
 }

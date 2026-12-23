@@ -51,7 +51,7 @@ export const accessList = defineCommand({
           ...personInfo(person),
           ...(signedIn === undefined ? {} : { signedIn: signedIn.has(person.email.toLowerCase()) }),
         })),
-        invites: context.invites !== undefined,
+        invites: context.invites?.send !== undefined,
         groups: access.groups
           .filter(({ name }) => name !== EVERYONE)
           .map(({ name }) => groupInfo(access, name)),
