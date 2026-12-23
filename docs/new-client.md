@@ -91,9 +91,11 @@ keeps running it with the images it has, so keep those images. In this order:
 1. Update the Dipper checkout you run `pnpm client:restart` from. A client that pins `nightly`
    can't restart on images from the old repo: build them again from `pipelines-nightly`, or pin a
    release ([Pin a toolkit version](#pin-a-toolkit-version)).
-2. If the client pins a toolkit before 7.3.0, move it to a newer one as part of this restart: build
-   the images and change the pin ([Pin a toolkit version](#pin-a-toolkit-version)). Dipper's source
-   and load commands refuse an older toolkit.
+2. If the client pins a toolkit before 7.3.0, move it to a newer one as part of this restart, since
+   Dipper's source and load commands refuse an older one. First read `pipelines/CHANGELOG.md`
+   between the two versions and do its upgrade steps. A lake that still has raw schemas named before
+   toolkit 2.1 stops at 6.0.0 for `raw_upgrade`, with the Dipper it has now. Then build the images
+   and change the pin ([Pin a toolkit version](#pin-a-toolkit-version)).
 3. Run `pnpm client:restart <client>`. It no longer reads the old Pipelines checkout or
    `DIPPER_PIPELINES_DIR`, and puts the pinned toolkit's contract in the client's data folder.
 4. In the client's `.env`, set `DIPPER_PIPELINES_CONTRACT` to the full path of
@@ -360,7 +362,9 @@ port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<clie
 3. Pause source key changes and scheduled launches. Wait for Dagster to drain queued and running
    work. If the new contract requires a newer Dipper, verify that Dipper with the old toolkit
    first, keeping saves closed. From a toolkit before 7.3.0, change both pins and restart once
-   instead, since Dipper's source and load commands refuse the old one. For encrypted settings, check that the pinned contract declares
+   instead, since Dipper's source and load commands refuse the old one. If the lake still has raw
+   schemas named before toolkit 2.1, first run `raw_upgrade` on toolkit 6.0.0 with the Dipper it has
+   now: later toolkits no longer rename them. For encrypted settings, check that the pinned contract declares
    `secrets_folder.encryption.format` as `compact-jwe-v1` and
    `secrets_folder.encryption.pipe_hosts` as `required-for-client-pipes`. Follow the
    [offline preparation and switch instructions](#share-source-credentials-with-dagster).
