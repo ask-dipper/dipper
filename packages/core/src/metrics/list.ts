@@ -2,7 +2,7 @@
 // (concept/metrics.md).
 import { datasetMembers, type App } from "@dipper/contracts";
 import type { Meta } from "../cube/client.ts";
-import { titleOf, wordingOf, type MetaMember } from "../cube/wording.ts";
+import { titledMember, wordingOf, type MetaMember } from "../cube/wording.ts";
 import { shortName, type ViewReach } from "../cube/view-reach.ts";
 import type { ModelReach } from "../model/view-reach.ts";
 import { catalogKeys } from "../model/match-names.ts";
@@ -38,7 +38,7 @@ export function metricsOf(meta: Meta, apps: readonly App[], reach?: ModelReach):
       const date = view?.isMultiFact === true ? dateOf(cube, allowed) : defaultDate;
       return {
         ...describe(measure, date),
-        targets: (targets.get(measure.name) ?? []).map(listed),
+        targets: (targets.get(measure.name) ?? []).map(titledMember),
         apps: readers.get(measure.name) ?? [],
         splitBy,
       };
@@ -51,7 +51,7 @@ type Description = Omit<Metric, "targets" | "apps" | "splitBy">;
 function describe(measure: MetaMember, date: string | undefined): Description {
   const { aliases = [], icon = DEFAULT_METRIC_ICON, ...wording } = wordingOf(measure.meta);
   return {
-    ...listed(measure),
+    ...titledMember(measure),
     icon,
     aliases,
     ...wording,
@@ -110,11 +110,6 @@ function dateOf(
     : undefined;
 }
 
-function listed(member: MetaMember): Pick<Metric, "name" | "title" | "description"> {
-  const { name, description } = member;
-  return { name, title: titleOf(member), ...(description === undefined ? {} : { description }) };
-}
-
 /** The dimensions a metric is offered to split by: every one that isn't unlisted. */
 function splitsOf(dimensions: readonly MetaMember[]): Metric["splitBy"] {
   return dimensions.filter((dimension) => wordingOf(dimension.meta).unlisted !== true).map(toSplit);
@@ -122,7 +117,7 @@ function splitsOf(dimensions: readonly MetaMember[]): Metric["splitBy"] {
 
 function toSplit(dimension: MetaMember): Metric["splitBy"][number] {
   const { nuance } = wordingOf(dimension.meta);
-  return { ...listed(dimension), ...(nuance === undefined ? {} : { nuance }) };
+  return { ...titledMember(dimension), ...(nuance === undefined ? {} : { nuance }) };
 }
 
 /** The apps whose datasets name each member, in the apps' order. */
