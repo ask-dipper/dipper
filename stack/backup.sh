@@ -31,7 +31,7 @@ data=$(cd "$DIPPER_DATA_DIR" && pwd -P)
 parent=$to
 while [[ ! -d $parent ]]; do parent=$(dirname "$parent"); done
 real=$(cd "$parent" && pwd -P)
-if git -C "$real" rev-parse --git-dir >/dev/null 2>&1; then
+if git -c safe.directory="*" -C "$real" rev-parse --git-dir >/dev/null 2>&1; then
   fail "$to is inside a git repo. A backup holds conversations and accounts: choose a folder outside every repo." 2
 fi
 if [[ $real/ == "$data"/* ]]; then
@@ -87,30 +87,38 @@ done < <(find "$data" -type f -name '*.sqlite' -print0)
 gzip "$archive"
 
 client=${DIPPER_CLIENT_DIR:-}
+settings=${client:+DIPPER_CLIENT_DIR=$(printf %q "$client") }
 cat >"$backup/RESTORE.md" <<EOF
 # Restore this backup
 
 Stack: $COMPOSE_PROJECT_NAME. Data folder: $data. Run every command from a checkout of the Dipper
 release that made it, or a newer one. Test it on an isolated stack first.
 
-1. Stop the web app. Start the stack with \`dipper host stack${client:+ --client $client}\`.
-2. Restore the database, which replaces what it holds:
+1. Stop the web app.
+2. Move the current data folder aside, and unpack this one in its place:
 
    \`\`\`sh
-   ${client:+DIPPER_CLIENT_DIR=$(printf %q "$client") }stack/client.sh docker compose exec -T postgres \\
-     pg_restore --username=dipper --dbname=dipper --clean --if-exists --exit-on-error --single-transaction \\
-     < $(printf %q "$backup/database.dump")
-   \`\`\`
-
-3. Move the current data folder aside, and unpack this one in its place:
-
-   \`\`\`sh
-   mv $(printf %q "$data") $(printf %q "$data.before-restore")
+   mv $(printf %q "$data") $(printf %q "$data.before-restore").\$(date +%s)
    (umask 077 && mkdir -p $(printf %q "$data"))
    tar -xpzf $(printf %q "$backup/data.tar.gz") -C $(printf %q "$data")
    \`\`\`
 
-4. Start the web app. Sign in, and open a conversation and an alert from before the backup.
+3. Start the stack with \`pnpm dipper host stack${client:+ --client $(printf %q "$client")}\`. Run it even when the stack is
+   up: Cube still reads the folder you moved until it restarts.
+4. Set the current database aside, and restore this one into an empty one. A database that a newer
+   release has changed can't be restored over:
+
+   \`\`\`sh
+   ${settings}stack/client.sh docker compose exec -T postgres \\
+     psql --username=dipper --dbname=postgres --set=ON_ERROR_STOP=1 \\
+     --command="ALTER DATABASE dipper RENAME TO dipper_before_\$(date +%s)" \\
+     --command='CREATE DATABASE dipper'
+   ${settings}stack/client.sh docker compose exec -T postgres \\
+     pg_restore --username=dipper --dbname=dipper --exit-on-error --single-transaction \\
+     < $(printf %q "$backup/database.dump")
+   \`\`\`
+
+5. Start the web app. Sign in, and open a conversation and an alert from before the backup.
 
 It doesn't hold the client's repo, the .env files, the database password, the source keys, the
 warehouse or lake outside the data folder, or Pipelines. Keep their own copies. Dipper fills Home's

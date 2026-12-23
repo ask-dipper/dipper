@@ -15,12 +15,8 @@ columns:
   - { name: note, type: text, required: true }
 `;
 
-const removed = async (customState?: CustomAppStateStore) =>
-  runCommand(
-    "app.remove",
-    { app: "crm", confirm: true },
-    { ...repo.as("omar@acme.com"), customState },
-  );
+const removed = async (customState?: CustomAppStateStore, app = "crm") =>
+  runCommand("app.remove", { app, confirm: true }, { ...repo.as("omar@acme.com"), customState });
 
 describe("app.remove on an app with tables", () => {
   beforeEach(async () => {
@@ -43,6 +39,20 @@ describe("app.remove on an app with tables", () => {
   it("refuses, and keeps the app, where the rows can't be reached", async () => {
     expect(await removed()).toMatchObject({ ok: false, error: { code: "not_set_up" } });
     expect(await repo.run("omar@acme.com", "app.get", { app: "crm" })).toMatchObject({ ok: true });
+  });
+
+  it("refuses an app that keeps only preferences there too", async () => {
+    await repo.run("omar@acme.com", "app.custom.create", {
+      app: "prefs",
+      title: "Prefs",
+      capabilities: { preferences: true },
+      files: { "src/App.tsx": "export default function App() { return <main>Hi</main>; }\n" },
+    });
+    await repo.run("omar@acme.com", "app.publish", { app: "prefs", version: 1 });
+    expect(await removed(undefined, "prefs")).toMatchObject({
+      ok: false,
+      error: { code: "not_set_up" },
+    });
   });
 
   it("clears the rows with the app", async () => {

@@ -28,6 +28,8 @@ interface Verb {
   readonly run: readonly [program: string, ...args: string[]];
   /** Whether the script acts on the client DIPPER_CLIENT_DIR names, so --client may name it. */
   readonly picksClient?: true;
+  /** Whether the script ignores what it is given, so a mistyped option must not start it. */
+  readonly takesNothing?: true;
 }
 
 const VERBS: ReadonlyMap<string, Verb> = new Map<string, Verb>([
@@ -54,6 +56,7 @@ const VERBS: ReadonlyMap<string, Verb> = new Map<string, Verb>([
       about: "Start the local stack.",
       run: ["stack/client.sh", "stack/up.sh"],
       picksClient: true,
+      takesNothing: true,
     },
   ],
   [
@@ -155,12 +158,13 @@ function checkRun(args: readonly string[]): HostRun | { readonly error: string }
 }
 
 function verbRun(verb: Verb, args: readonly string[]): HostRun | { readonly error: string } {
-  if (verb.picksClient !== true || args[0] !== "--client") {
-    return scriptRun([...verb.run, ...args]);
-  }
-  const [, client, ...rest] = args;
-  if (client === undefined) {
+  const named = verb.picksClient === true && args[0] === "--client";
+  const [client, ...rest] = named ? args.slice(1) : [undefined, ...args];
+  if ((named && client === undefined) || (verb.takesNothing === true && rest.length > 0)) {
     return { error: `Usage: dipper host ${verb.usage}` };
+  }
+  if (client === undefined) {
+    return scriptRun([...verb.run, ...rest]);
   }
   const dir = clientDir(client);
   return dir === undefined
@@ -191,12 +195,27 @@ async function startHere({ program, args, cwd }: HostRun): Promise<number> {
   }
 }
 
+const asksHelp = (arg: string | undefined) => arg === "--help" || arg === "-h";
+
+/** Starts the run, or says why it can't. */
+async function startOr(
+  run: HostRun | { readonly error: string },
+  start: NonNullable<HostIo["start"]>,
+  err: HostIo["err"],
+): Promise<number> {
+  if ("error" in run) {
+    err(`dipper: ${run.error}`);
+    return 2;
+  }
+  return start(run);
+}
+
 /** Runs one verb, and returns the script's own exit code. */
 export async function host(
   [name, ...args]: readonly string[],
   { out, err, start = startHere }: HostIo,
 ): Promise<number> {
-  if (name === undefined || name === "help" || name === "--help" || name === "-h") {
+  if (name === undefined || name === "help" || asksHelp(name)) {
     out(HOST_HELP);
     return 0;
   }
@@ -205,10 +224,11 @@ export async function host(
     err(`dipper: There is no host verb named ${name}.\n\n${HOST_HELP}`);
     return 2;
   }
-  const run = verb === undefined ? checkRun(args) : verbRun(verb, args);
-  if ("error" in run) {
-    err(`dipper: ${run.error}`);
-    return 2;
+  // Most scripts read --help as nothing, or as a client, and would start.
+  if (asksHelp(args[0])) {
+    const { usage, about } = verb ?? CHECK;
+    out(`Usage: dipper host ${usage}\n\n${about}`);
+    return 0;
   }
-  return start(run);
+  return startOr(verb === undefined ? checkRun(args) : verbRun(verb, args), start, err);
 }

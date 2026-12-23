@@ -68,7 +68,13 @@ describe("dipper host backup", () => {
     expect((await stat(made)).mode & 0o077).toBe(0);
     expect((await stat(join(made, "database.dump"))).mode & 0o077).toBe(0);
     expect(await readFile(join(made, "database.dump"), "utf8")).toBe("made-up dump");
-    expect(await readFile(join(made, "RESTORE.md"), "utf8")).toContain("pg_restore");
+    const steps = await readFile(join(made, "RESTORE.md"), "utf8");
+    // A newer release's tables would block restoring over the database, so it is set aside, and
+    // Cube restarts only once the data folder it mounts is back.
+    const order = ["tar -xpzf", "dipper host stack", "ALTER DATABASE dipper RENAME", "pg_restore"];
+    const places = order.map((step) => steps.indexOf(step));
+    expect(places).not.toContain(-1);
+    expect(places).toEqual(places.toSorted((a, b) => a - b));
 
     const restored = join(home, "restored");
     await mkdir(restored);

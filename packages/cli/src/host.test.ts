@@ -73,6 +73,14 @@ describe("dipper host", () => {
     expect(nobody.text).toContain("no-such-client is not a client folder");
   });
 
+  it("explains a verb without starting it, and refuses a mistyped option", async () => {
+    const asked = await run("stack", "--help");
+    expect(asked).toMatchObject({ code: 0, command: undefined });
+    expect(asked.text).toContain("Usage: dipper host stack [--client <client>]");
+    expect(await run("check", "-h")).toMatchObject({ code: 0, command: undefined });
+    expect(await run("stack", "--cleint", "juno")).toMatchObject({ code: 2, command: undefined });
+  });
+
   it("lists its verbs, and loads no stack settings for them", async () => {
     expect((await run()).text).toContain("backup [--client <client>] [--to <folder>]");
     expect(needsStack(["host", "restart", "juno"])).toBe(false);

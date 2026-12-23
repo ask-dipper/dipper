@@ -35,14 +35,16 @@ async function checkUse(ctx: Context, id: string): Promise<void> {
   }
 }
 /**
- * A custom app's rows live in the database, not the repo, so it can't go while they can't be
- * reached: a later app with its ID would find them.
+ * What a custom app stores, its tables' rows and each person's preferences, lives in the database,
+ * not the repo. So the app can't go while they can't be reached: a later app with its ID would
+ * find them.
  */
 function mustReachRows(ctx: Context, app: App): void {
-  if ((app.custom?.capabilities.tables ?? []).length > 0 && ctx.customState === undefined) {
+  const { tables = [], preferences = false } = app.custom?.capabilities ?? {};
+  if ((tables.length > 0 || preferences) && ctx.customState === undefined) {
     throw new CommandError(
       "not_set_up",
-      `${app.title} keeps rows in Dipper's database, which this process can't reach, so they would stay behind. Delete the app where the database is connected.`,
+      `${app.title} keeps rows or preferences in Dipper's database, which this process can't reach, so they would stay behind. Delete the app where the database is connected.`,
     );
   }
 }
@@ -55,7 +57,7 @@ async function clearRows(ctx: Context, id: string): Promise<{ rowsLeft?: string 
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     return {
-      rowsLeft: `The app is deleted, but the rows its tables kept are still in Dipper's database: ${reason}`,
+      rowsLeft: `The app is deleted, but the rows and preferences it kept are still in Dipper's database: ${reason}`,
     };
   }
 }
