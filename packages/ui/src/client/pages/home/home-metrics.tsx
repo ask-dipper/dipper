@@ -47,17 +47,7 @@ interface HomeMetricsProps {
 }
 
 export function HomeMetricsSection({ api, calendar, now }: HomeMetricsProps): ReactNode {
-  // Each read is a new list, even one equal to the last, so a choice made here never outlasts it.
-  const list = useLoad(
-    useCallback(async () => api.listHomeMetrics(), [api]),
-    { keepEqual: false },
-  );
-  // What the person chose in the picker, and the list it changed. Once the list is read again,
-  // as after Dipper's chat changes the metrics, the list is newer and wins.
-  const [changed, setChanged] = useState<{
-    readonly from: HomeMetrics;
-    readonly home: HomeMetrics;
-  }>();
+  const list = useLoad(useCallback(async () => api.listHomeMetrics(), [api]));
   switch (list.state) {
     // Home still works where the metrics can't be read, as with no Cube behind the server.
     case "failed":
@@ -73,9 +63,9 @@ export function HomeMetricsSection({ api, calendar, now }: HomeMetricsProps): Re
         </Section>
       );
     case "loaded": {
-      const home = changed?.from === list.value ? changed.home : list.value;
+      const home = list.value;
       const onChange = (next: HomeMetrics): void => {
-        setChanged({ from: list.value, home: next });
+        list.change(() => next);
       };
       // Without a database there is nowhere to keep a choice, so there is nothing to choose.
       const picker = home.canChoose ? (
@@ -107,7 +97,10 @@ function NoMetrics({ picker }: { readonly picker: ReactNode }): ReactNode {
             ? `No metrics on Home yet. Your workspace can name up to ${String(HOME_METRICS)} to show here.`
             : `No metrics on Home yet. Choose up to ${String(HOME_METRICS)} to keep an eye on, with the button above.`}
         </p>
-        <Link href={pathOf({ page: "metrics" })} className="font-medium text-brand hover:underline">
+        <Link
+          href={pathOf({ page: "metrics" })}
+          className="font-medium text-brand-strong hover:underline"
+        >
           Browse metrics
         </Link>
       </Callout>

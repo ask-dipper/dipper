@@ -10,8 +10,7 @@ import type { Api } from "../../api.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { useAction } from "../../data/action.ts";
 import { useClock, type Clock } from "../../data/clock.ts";
-import { errorMessage, useLoad } from "../../data/load.ts";
-import { useOverlay } from "../../data/overlay.ts";
+import { errorMessage, useLoad, type Change } from "../../data/load.ts";
 import { dayOf } from "../../data/when.ts";
 import { Choice } from "../../inputs/fields.tsx";
 import { Link } from "../../navigation/router.tsx";
@@ -32,10 +31,7 @@ export function TokensSection({
   readonly api: TokenApi;
   readonly admin: boolean;
 }): ReactNode {
-  const load = useLoad(
-    useCallback(async () => api.listTokens(false), [api]),
-    { keepEqual: false },
-  );
+  const load = useLoad(useCallback(async () => api.listTokens(false), [api]));
   return (
     <SettingsPanel
       title="Tokens"
@@ -55,7 +51,7 @@ export function TokensSection({
       }
     >
       <Loaded load={load}>
-        {(tokens) => <YourTokens api={api} first={tokens} snapshot={load} />}
+        {(tokens) => <YourTokens api={api} tokens={tokens} change={load.change} />}
       </Loaded>
     </SettingsPanel>
   );
@@ -71,7 +67,15 @@ export function AllTokensSection({ api }: { readonly api: TokenApi }): ReactNode
     >
       <Section title="Everyone’s tokens">
         <Loaded load={load}>
-          {(tokens) => <TokenTable api={api} tokens={tokens} owners empty="Nobody has a token." />}
+          {(tokens) => (
+            <TokenTable
+              api={api}
+              tokens={tokens}
+              change={load.change}
+              owners
+              empty="Nobody has a token."
+            />
+          )}
         </Loaded>
       </Section>
     </SettingsPanel>
@@ -80,22 +84,17 @@ export function AllTokensSection({ api }: { readonly api: TokenApi }): ReactNode
 
 function YourTokens({
   api,
-  first,
-  snapshot,
+  tokens,
+  change,
 }: {
   readonly api: TokenApi;
-  readonly first: TokenInfo[];
-  readonly snapshot: object;
+  readonly tokens: TokenInfo[];
+  readonly change: Change<TokenInfo[]>;
 }): ReactNode {
-  const { values: made, keep } = useOverlay<TokenInfo>(snapshot);
-  const [last, setLast] = useState<{ readonly token: NewToken; readonly snapshot: object }>();
-  const ids = new Set(first.map(({ id }) => id));
-  const latest =
-    last !== undefined && (last.snapshot === snapshot || ids.has(last.token.id))
-      ? last.token
-      : undefined;
-  if (last !== undefined && latest === undefined) {
-    setLast(undefined);
+  const [made, setMade] = useState<NewToken>();
+  // Forgotten once it is off the list, as when it is revoked.
+  if (made !== undefined && !tokens.some(({ id }) => id === made.id)) {
+    setMade(undefined);
   }
   return (
     <>
@@ -104,19 +103,17 @@ function YourTokens({
           api={api}
           onMade={(token) => {
             const { token: _secret, ...info } = token;
-            keep(token.id, info);
-            setLast({ token, snapshot });
+            change((now) => (now.some(({ id }) => id === info.id) ? now : [...now, info]));
+            setMade(token);
           }}
         />
       </Section>
-      {latest === undefined ? null : <ShownOnce made={latest} />}
+      {made === undefined ? null : <ShownOnce made={made} />}
       <Section title="Your tokens">
         <TokenTable
           api={api}
-          tokens={[...first, ...[...made.values()].filter(({ id }) => !ids.has(id))]}
-          onRevoked={(id) => {
-            setLast((current) => (current?.token.id === id ? undefined : current));
-          }}
+          tokens={tokens}
+          change={change}
           owners={false}
           empty="You have no tokens yet."
         />
@@ -217,29 +214,27 @@ function ShownOnce({ made }: { readonly made: NewToken }): ReactNode {
   );
 }
 
-/** The tokens, less the ones revoked here. */
+/** The tokens, each with a button that revokes it. */
 function TokenTable({
   api,
   tokens,
+  change,
   owners,
   empty,
-  onRevoked,
 }: {
   readonly api: TokenApi;
   readonly tokens: TokenInfo[];
-  readonly onRevoked?: (id: string) => void;
+  readonly change: Change<TokenInfo[]>;
   readonly owners: boolean;
   readonly empty: string;
 }): ReactNode {
-  const [revoked, setRevoked] = useState<ReadonlySet<string>>(new Set());
   const [problem, setProblem] = useState<string>();
   const clock = useClock(api);
   const revoke = async (id: string) => {
     setProblem(undefined);
     try {
       await api.revokeToken(id);
-      setRevoked((now) => new Set([...now, id]));
-      onRevoked?.(id);
+      change((now) => now.filter((token) => token.id !== id));
     } catch (error) {
       setProblem(errorMessage(error));
     }
@@ -247,15 +242,14 @@ function TokenTable({
   if (clock === undefined) {
     return null;
   }
-  const shown = tokens.filter((token) => !revoked.has(token.id));
   const headings = ["Name", ...(owners ? ["Owner"] : []), "Starts with", "Expires", "Last used"];
   return (
     <ActionTable
       headings={headings}
       problem={problem}
-      empty={shown.length === 0 ? empty : undefined}
+      empty={tokens.length === 0 ? empty : undefined}
     >
-      {shown.map((token) => (
+      {tokens.map((token) => (
         <TokenRow key={token.id} token={token} owner={owners} clock={clock} revoke={revoke} />
       ))}
     </ActionTable>

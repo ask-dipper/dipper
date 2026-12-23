@@ -1,101 +1,51 @@
 // Layered Columns lineage explorer: horizontal scrollable layer columns with clipped SVG
 // Bezier connectors, click-to-inspect trace highlighting, search, and freshness propagation.
-import {
-  LINEAGE_LAYER_LABEL,
-  LINEAGE_LAYER_ORDER,
-  propagateStaleness,
-  traceConnected,
-  type LineageEdge,
-  type LineageGraph,
-  type LineageLayer,
-  type LineageNode,
-} from "@dipper/core/browser";
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, type ReactNode } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
-import type { Clock } from "../../../data/clock.ts";
 import { LineageCard } from "./lineage-card.tsx";
-import { LineageControls, type ExploreScope } from "./lineage-controls.tsx";
+import { LineageControls } from "./lineage-controls.tsx";
 import { LineageInspector } from "./lineage-inspector.tsx";
 import { LayerIcon } from "./lineage-labels.tsx";
-import { useConnectors, type MeasuredPath } from "./use-connectors.ts";
-
-export interface LineageExplorerProps {
-  readonly graph: LineageGraph;
-  readonly focusId: string;
-  readonly clock?: Clock | undefined;
-  readonly initialScope?: ExploreScope | undefined;
-  readonly initialShowFreshness?: boolean | undefined;
-  readonly onFocusNode: (node: LineageNode) => void;
-  readonly onOpenNode: (node: LineageNode) => void;
-  readonly onRefresh?: (() => void) | undefined;
-}
-
-function matchesQuery(node: LineageNode, query: string): boolean {
-  if (query === "") {
-    return true;
-  }
-  const fields = [node.title, node.name, node.group, node.description ?? ""];
-  return fields.some((field) => field.toLowerCase().includes(query));
-}
-
-function buildColumns(nodes: readonly LineageNode[]) {
-  const byLayer = Map.groupBy(nodes, (node) => node.layer);
-  return LINEAGE_LAYER_ORDER.map((layer) => ({
-    layer,
-    label: LINEAGE_LAYER_LABEL[layer],
-    nodes: byLayer.get(layer) ?? [],
-  })).filter((col) => col.nodes.length > 0);
-}
+import { useConnectors, type ConnectorMeasurement } from "./use-connectors.ts";
+import {
+  useExplorer,
+  type Explorer,
+  type ExplorerColumn,
+  type ExplorerOptions,
+} from "./use-explorer.ts";
 
 // One neutral wire colour in both scopes: a trace shows by weight and opacity, amber means stale.
-function edgeStrokeClass({
-  isStale,
-  inSelection,
-  hasSelection,
-}: {
-  readonly isStale: boolean;
-  readonly inSelection: boolean;
-  readonly hasSelection: boolean;
-}): string {
-  if (isStale) {
-    return "stroke-warning";
-  }
-  return hasSelection && inSelection ? "stroke-foreground" : "stroke-fg-3";
-}
-
 function EdgeLayer({
-  paths,
-  clipPath,
-  showFreshness,
-  staleEdgeIds,
-  hasSelection,
-  activeEdgeIds,
+  explorer,
+  overlay,
 }: {
-  readonly paths: readonly MeasuredPath[];
-  readonly clipPath: string | undefined;
-  readonly showFreshness: boolean;
-  readonly staleEdgeIds: ReadonlySet<string>;
-  readonly hasSelection: boolean;
-  readonly activeEdgeIds: ReadonlySet<string>;
+  readonly explorer: Explorer;
+  readonly overlay: ConnectorMeasurement["overlay"];
 }): ReactNode {
+  const { focusId, selectedId, showFreshness, staleness, trace } = explorer;
+  const hasSelection = selectedId !== undefined && selectedId !== focusId;
+  const { paths, clipPath } = overlay;
   return (
     <svg
       aria-hidden="true"
       style={clipPath === undefined ? undefined : { clipPath }}
       className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible"
     >
-      {paths.map((item) => {
-        const isStale = showFreshness && staleEdgeIds.has(item.edge.id);
-        const inSelection = !hasSelection || activeEdgeIds.has(item.edge.id);
-        const strokeClass = edgeStrokeClass({ isStale, inSelection, hasSelection });
-        const opacity = inSelection ? (isStale ? "opacity-95" : "opacity-80") : "opacity-30";
+      {paths.map(({ id, d }) => {
+        const isStale = showFreshness && staleness.edgeIds.has(id);
+        const inTrace = trace.edgeIds.has(id);
+        const isPicked = hasSelection && inTrace;
         return (
           <path
-            key={item.edge.id}
-            d={item.d}
+            key={id}
+            d={d}
             fill="none"
-            className={cn(strokeClass, "transition-opacity duration-150", opacity)}
-            strokeWidth={isStale || (hasSelection && inSelection) ? 2 : 1.4}
+            className={cn(
+              isStale ? "stroke-warning" : isPicked ? "stroke-foreground" : "stroke-fg-3",
+              "transition-opacity duration-150",
+              inTrace ? (isStale ? "opacity-95" : "opacity-80") : "opacity-30",
+            )}
+            strokeWidth={isStale || isPicked ? 2 : 1.4}
             strokeLinecap="round"
           />
         );
@@ -104,111 +54,47 @@ function EdgeLayer({
   );
 }
 
-function neighborCounts(edges: readonly LineageEdge[], nodeId: string) {
-  return {
-    upstreamCount: edges.filter((edge) => edge.to === nodeId).length,
-    downstreamCount: edges.filter((edge) => edge.from === nodeId).length,
-  };
-}
-
-interface ColumnRenderProps {
-  readonly focusId: string;
-  readonly selectedId: string | undefined;
-  readonly scope: ExploreScope;
-  readonly hasSelection: boolean;
-  readonly activeNodeIds: ReadonlySet<string>;
-  readonly showFreshness: boolean;
-  readonly stalePathNodeIds: ReadonlySet<string>;
-  readonly clock: Clock | undefined;
-  readonly registerCard: (id: string, el: HTMLElement | null) => void;
-  readonly onSelect: (id: string) => void;
-  readonly onFocus: (node: LineageNode) => void;
-}
-
-function ColumnGroup({
-  group,
-  items,
-  showHeader,
-  render,
-}: {
-  readonly group: string;
-  readonly items: readonly LineageNode[];
-  readonly showHeader: boolean;
-  readonly render: ColumnRenderProps;
-}): ReactNode {
-  return (
-    <div className="flex flex-col gap-1.5">
-      {showHeader ? <p className="px-1 text-[11px] font-medium text-fg-3">{group}</p> : null}
-      {items.map((node) => {
-        const inTrace = render.activeNodeIds.has(node.id);
-        const isDimmed = render.scope === "all" ? !inTrace : render.hasSelection && !inTrace;
-        const isSourceUnhealthy =
-          node.freshness?.status === "stale" || node.freshness?.status === "failed";
-        return (
-          <LineageCard
-            key={node.id}
-            node={node}
-            isFocus={node.id === render.focusId}
-            isSelected={node.id === render.selectedId}
-            isDimmed={isDimmed}
-            showFreshness={render.showFreshness}
-            isDownstreamStale={
-              render.showFreshness && !isSourceUnhealthy && render.stalePathNodeIds.has(node.id)
-            }
-            clock={render.clock}
-            registerCard={render.registerCard}
-            onSelect={render.onSelect}
-            onFocus={render.onFocus}
-          />
-        );
-      })}
-    </div>
-  );
-}
-
 function ColumnList({
-  col,
+  column: { layer, label, nodes },
+  explorer,
+  registerCard,
   registerColBody,
   onColumnScroll,
-  render,
 }: {
-  readonly col: {
-    readonly layer: LineageLayer;
-    readonly label: string;
-    readonly nodes: readonly LineageNode[];
-  };
-  readonly registerColBody: (layer: LineageLayer, el: HTMLElement | null) => void;
-  readonly onColumnScroll: () => void;
-  readonly render: ColumnRenderProps;
-}): ReactNode {
-  const groups = [...Map.groupBy(col.nodes, (node) => node.group)];
-  const showHeaders = groups.length > 1 || col.layer === "consumer";
-
+  readonly column: ExplorerColumn;
+  readonly explorer: Explorer;
+} & Pick<ConnectorMeasurement, "registerCard" | "registerColBody" | "onColumnScroll">): ReactNode {
+  const groups = [...Map.groupBy(nodes, (node) => node.group)];
+  const showHeaders = groups.length > 1 || layer === "consumer";
   return (
-    <section aria-label={col.label} className="relative z-10 flex w-[212px] shrink-0 flex-col">
+    <section aria-label={label} className="relative z-10 flex w-[212px] shrink-0 flex-col">
       <header className="flex shrink-0 items-center justify-between px-1 pb-2 text-[12.5px] font-semibold text-fg-2">
         <span className="inline-flex items-center gap-1.5">
-          <LayerIcon layer={col.layer} />
-          <span>{col.label}</span>
+          <LayerIcon layer={layer} />
+          <span>{label}</span>
         </span>
-        <span className="tabular-nums">{col.nodes.length}</span>
+        <span className="tabular-nums">{nodes.length}</span>
       </header>
 
       <div
         ref={(el) => {
-          registerColBody(col.layer, el);
+          registerColBody(layer, el);
         }}
         onScroll={onColumnScroll}
         className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-y-contain pr-1 pb-2"
       >
         {groups.map(([group, items]) => (
-          <ColumnGroup
-            key={group}
-            group={group}
-            items={items}
-            showHeader={showHeaders}
-            render={render}
-          />
+          <div key={group} className="flex flex-col gap-1.5">
+            {showHeaders ? <p className="px-1 text-[11px] font-medium text-fg-3">{group}</p> : null}
+            {items.map((node) => (
+              <LineageCard
+                key={node.id}
+                node={node}
+                explorer={explorer}
+                registerCard={registerCard}
+              />
+            ))}
+          </div>
         ))}
       </div>
     </section>
@@ -216,15 +102,9 @@ function ColumnList({
 }
 
 function NoMatches({
-  search,
-  scope,
-  onSearch,
-  onScope,
+  explorer: { scope, search, setScope, setSearch },
 }: {
-  readonly search: string;
-  readonly scope: ExploreScope;
-  readonly onSearch: (next: string) => void;
-  readonly onScope: (next: ExploreScope) => void;
+  readonly explorer: Explorer;
 }): ReactNode {
   const ghost =
     "inline-flex h-8 items-center rounded-control px-3 text-[12.5px] font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring";
@@ -241,7 +121,7 @@ function NoMatches({
             type="button"
             className={ghost}
             onClick={() => {
-              onScope("all");
+              setScope("all");
             }}
           >
             Search the whole stack
@@ -251,7 +131,7 @@ function NoMatches({
           type="button"
           className={ghost}
           onClick={() => {
-            onSearch("");
+            setSearch("");
           }}
         >
           Clear search
@@ -261,119 +141,11 @@ function NoMatches({
   );
 }
 
-function useSelection(focusId: string) {
-  const [selection, setSelection] = useState<
-    { readonly focusId: string; readonly id: string } | undefined
-  >(undefined);
-  const selectedId = selection?.focusId === focusId ? selection.id : undefined;
-  return {
-    selectedId,
-    toggleSelect: (id: string) => {
-      setSelection((prev) =>
-        prev?.focusId === focusId && prev.id === id ? undefined : { focusId, id },
-      );
-    },
-    clearSelection: () => {
-      setSelection(undefined);
-    },
-  };
-}
-
-function useVisibleGraph({
-  graph,
-  focusId,
-  scope,
-  search,
-  selectedId,
-}: {
-  readonly graph: LineageGraph;
-  readonly focusId: string;
-  readonly scope: ExploreScope;
-  readonly search: string;
-  readonly selectedId: string | undefined;
-}) {
-  const focused = useMemo(() => traceConnected(graph.edges, focusId), [graph.edges, focusId]);
-  const activeTrace = useMemo(
-    () =>
-      selectedId === undefined || selectedId === focusId
-        ? focused
-        : traceConnected(graph.edges, selectedId),
-    [graph.edges, selectedId, focusId, focused],
-  );
-  const staleness = useMemo(() => propagateStaleness(graph), [graph]);
-  const query = search.trim().toLowerCase();
-  const visibleNodes = useMemo(
-    () =>
-      graph.nodes.filter(
-        (node) =>
-          (scope !== "connected" || focused.nodeIds.has(node.id)) && matchesQuery(node, query),
-      ),
-    [graph.nodes, focused.nodeIds, query, scope],
-  );
-  const edgeIds = scope === "connected" ? focused.edgeIds : activeTrace.edgeIds;
-  const drawnEdges = useMemo(() => {
-    const visibleIds = new Set(visibleNodes.map((node) => node.id));
-    return graph.edges.filter(
-      (edge) => edgeIds.has(edge.id) && visibleIds.has(edge.from) && visibleIds.has(edge.to),
-    );
-  }, [edgeIds, graph.edges, visibleNodes]);
-
-  const columns = useMemo(() => buildColumns(visibleNodes), [visibleNodes]);
-  const layoutKey = useMemo(() => visibleNodes.map((n) => n.id).join("\0"), [visibleNodes]);
-  return { staleness, activeTrace, drawnEdges, columns, layoutKey };
-}
-
-function useExplorerState({
-  graph,
-  focusId,
-  initialScope,
-  initialShowFreshness,
-}: {
-  readonly graph: LineageGraph;
-  readonly focusId: string;
-  readonly initialScope: ExploreScope;
-  readonly initialShowFreshness: boolean;
-}) {
-  const [scope, setScope] = useState<ExploreScope>(initialScope);
-  const [search, setSearch] = useState("");
-  const [showFreshness, setShowFreshness] = useState(initialShowFreshness);
-  const selection = useSelection(focusId);
-  const visible = useVisibleGraph({
-    graph,
-    focusId,
-    scope,
-    search,
-    selectedId: selection.selectedId,
-  });
-  const selectedNode = useMemo(
-    () =>
-      selection.selectedId === undefined
-        ? undefined
-        : graph.nodes.find((n) => n.id === selection.selectedId),
-    [graph.nodes, selection.selectedId],
-  );
-
-  return {
-    scope,
-    setScope,
-    search,
-    setSearch,
-    showFreshness,
-    toggleFreshness: () => {
-      setShowFreshness((prev) => !prev);
-    },
-    ...selection,
-    ...visible,
-    selectedNode,
-    hasSelection: selection.selectedId !== undefined && selection.selectedId !== focusId,
-  };
-}
-
 // Brings the focus card into view once it mounts, so a narrow window never opens with it clipped.
 function useRevealFocus(
   focusId: string,
-  registerCard: (id: string, el: HTMLElement | null) => void,
-): (id: string, el: HTMLElement | null) => void {
+  registerCard: ConnectorMeasurement["registerCard"],
+): ConnectorMeasurement["registerCard"] {
   const revealed = useRef<string | undefined>(undefined);
   return useCallback(
     (id: string, el: HTMLElement | null) => {
@@ -382,120 +154,60 @@ function useRevealFocus(
         return;
       }
       revealed.current = focusId;
-      el.scrollIntoView({ block: "nearest", inline: "center" });
+      if (typeof el.scrollIntoView === "function") {
+        el.scrollIntoView({ block: "nearest", inline: "center" });
+      }
     },
     [focusId, registerCard],
   );
 }
 
-function ExplorerCanvas({
-  state,
-  focusId,
-  clock,
-  onFocusNode,
-}: Pick<LineageExplorerProps, "focusId" | "clock" | "onFocusNode"> & {
-  readonly state: ReturnType<typeof useExplorerState>;
-}): ReactNode {
-  const { search, scope, hasSelection, showFreshness, activeTrace, staleness } = state;
-  const { innerRef, overlay, registerCard, registerColBody, onColumnScroll } = useConnectors(
-    state.drawnEdges,
-    state.layoutKey,
-  );
-  const registerAndReveal = useRevealFocus(focusId, registerCard);
-  if (state.columns.length === 0) {
-    return (
-      <NoMatches
-        search={search}
-        scope={scope}
-        onSearch={state.setSearch}
-        onScope={state.setScope}
-      />
-    );
-  }
-  const render: ColumnRenderProps = {
-    focusId,
-    selectedId: state.selectedId,
-    scope,
-    hasSelection,
-    activeNodeIds: activeTrace.nodeIds,
-    showFreshness,
-    stalePathNodeIds: staleness.nodeIds,
-    clock,
-    registerCard: registerAndReveal,
-    onSelect: state.toggleSelect,
-    onFocus: onFocusNode,
-  };
-  return (
-    <div ref={innerRef} className="relative flex h-full min-w-max items-stretch gap-8 px-4 py-3">
-      <EdgeLayer
-        paths={overlay.paths}
-        clipPath={overlay.clipPath}
-        showFreshness={showFreshness}
-        staleEdgeIds={staleness.edgeIds}
-        hasSelection={hasSelection}
-        activeEdgeIds={activeTrace.edgeIds}
-      />
-      {state.columns.map((col) => (
-        <ColumnList
-          key={col.layer}
-          col={col}
-          registerColBody={registerColBody}
-          onColumnScroll={onColumnScroll}
-          render={render}
-        />
-      ))}
-    </div>
-  );
-}
-
 export function LineageExplorer({
-  graph,
-  focusId,
-  clock,
-  initialScope = "connected",
-  initialShowFreshness = false,
-  onFocusNode,
-  onOpenNode,
   onRefresh,
-}: LineageExplorerProps): ReactNode {
-  const state = useExplorerState({ graph, focusId, initialScope, initialShowFreshness });
+  ...options
+}: ExplorerOptions & { readonly onRefresh?: (() => void) | undefined }): ReactNode {
+  const explorer = useExplorer(options);
+  const { columns, selectedId } = explorer;
+  const { innerRef, overlay, registerCard, registerColBody, onColumnScroll } = useConnectors(
+    explorer.drawnEdges,
+    explorer.layoutKey,
+  );
+  const registerAndReveal = useRevealFocus(explorer.focusId, registerCard);
+  const selected = explorer.graph.nodes.find((node) => node.id === selectedId);
 
   return (
     <div
       onKeyDown={(event) => {
-        if (event.key === "Escape" && state.selectedId !== undefined) {
-          state.clearSelection();
+        if (event.key === "Escape" && selectedId !== undefined) {
+          explorer.clearSelection();
         }
       }}
       className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-control bg-sunken"
     >
-      <LineageControls
-        scope={state.scope}
-        onScope={state.setScope}
-        search={state.search}
-        onSearch={state.setSearch}
-        showFreshness={state.showFreshness}
-        onToggleFreshness={state.toggleFreshness}
-        dagsterConnected={graph.dagsterConnected}
-        dagsterWarning={graph.dagsterWarning}
-        onRefresh={onRefresh}
-      />
+      <LineageControls explorer={explorer} onRefresh={onRefresh} />
       <div className="relative min-h-[360px] flex-1 overflow-x-auto overflow-y-hidden">
-        <ExplorerCanvas state={state} focusId={focusId} clock={clock} onFocusNode={onFocusNode} />
+        {columns.length === 0 ? (
+          <NoMatches explorer={explorer} />
+        ) : (
+          <div
+            ref={innerRef}
+            className="relative flex h-full min-w-max items-stretch gap-8 px-4 py-3"
+          >
+            <EdgeLayer explorer={explorer} overlay={overlay} />
+            {columns.map((column) => (
+              <ColumnList
+                key={column.layer}
+                column={column}
+                explorer={explorer}
+                registerCard={registerAndReveal}
+                registerColBody={registerColBody}
+                onColumnScroll={onColumnScroll}
+              />
+            ))}
+          </div>
+        )}
       </div>
-      {state.selectedNode === undefined ? null : (
-        <LineageInspector
-          node={state.selectedNode}
-          focusId={focusId}
-          {...neighborCounts(graph.edges, state.selectedNode.id)}
-          dagsterConnected={graph.dagsterConnected}
-          showFreshness={state.showFreshness}
-          clock={clock}
-          onFocus={onFocusNode}
-          onOpen={onOpenNode}
-          onClose={state.clearSelection}
-        />
-      )}
+      {selected === undefined ? null : <LineageInspector node={selected} explorer={explorer} />}
     </div>
   );
 }

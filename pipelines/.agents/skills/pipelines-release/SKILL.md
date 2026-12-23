@@ -1,0 +1,48 @@
+---
+name: pipelines-release
+description: Explain, retry or recover a Pipelines toolkit release, nightly or stable, and build a version's images. Use when the user asks to release Pipelines, bump its toolkit VERSION, move pipelines-nightly, or build a version's images. Not for Dipper's own releases.
+---
+
+# Release the Pipelines Toolkit
+
+Releases are automatic ([ADR 0082](../../../docs/adrs/0082-release-every-passing-push-to-main.md), [ADR 0083](../../../docs/adrs/0083-ship-nightly-on-each-push-and-stable-each-night.md), [ADR 0097](../../../docs/adrs/0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md), [engineering-standards.md](../../../engineering-standards.md), "Containers and releases"). Never edit `VERSION` or `examples/sample-client/toolkit.env` by hand, and never open a release pull request: `scripts/ci_docs.py` refuses both.
+
+Scope: the toolkit's releases and their images, not Dipper's, which are `v<version>` and `nightly` in the same repository. Run the commands from `pipelines/`. Moving a client's pin stays outside this skill.
+
+## How a release happens
+
+1. A change users would notice adds an entry under `## Unreleased` in [CHANGELOG.md](../../../CHANGELOG.md), ending with its upgrade step or "Upgrade step: none." A change of shape starts with "Breaking:" ([ADR 0076](../../../docs/adrs/0076-reserve-major-versions-for-shape-changes.md)); a fix that changes nothing else starts with "Fix:".
+2. **Nightly.** When that change reaches `main`, the `pipelines.yml` workflow runs the lanes it needs, side by side. Once they pass, its `nightly` job moves the `pipelines-nightly` tag and the "Pipelines nightly" [prerelease](https://github.com/ask-dipper/dipper/releases/tag/pipelines-nightly) to that commit.
+3. **Stable.** Each night at 09:17 UTC, when `## Unreleased` has entries, the workflow runs every lane: each package with every dbt test, the stack, and the upgrade rehearsal. Once all pass, its `release` job runs [release.py](../../../scripts/release.py): "Breaking:" raises the first number, "Fix:" entries only the last, anything else the middle. It commits "Release Pipelines v<version>" on `main` as it is then, tags it `pipelines-v<version>` and publishes a [GitHub release](https://github.com/ask-dipper/dipper/releases?q=pipelines). When `pipelines/` changed on `main` during the checks, the next stable run releases instead ([release-push.sh](../../../scripts/release-push.sh)).
+4. Pull after a stable release, since its commit lands on `main`.
+
+## To release now, or retry
+
+To release what is waiting without waiting for the night, start the check by hand on `main` and watch it:
+
+```sh
+gh workflow run pipelines.yml --repo ask-dipper/dipper --ref main
+gh run watch --repo ask-dipper/dipper "$(gh run list --repo ask-dipper/dipper -w pipelines.yml -L 1 --json databaseId -q '.[0].databaseId')"
+```
+
+When the checks passed but the `release` or `nightly` job failed, re-run only the failed jobs; the checks do not run again:
+
+```sh
+gh run rerun <run-id> --failed --repo ask-dipper/dipper
+```
+
+When a tag exists without its GitHub release, the next run on `main` publishes it from the tag.
+
+## Build a version's images
+
+On the machine that runs a client, build the images from the tag. [release.sh](../../../scripts/platform.d/release.sh) refuses to rebuild a numbered version from another commit; images from before the move count as their version ([release-commits.txt](../../../deploy/release-commits.txt)). Nightly builds again whenever its tag has moved.
+
+```sh
+git fetch --no-tags --force origin 'refs/tags/pipelines-*:refs/tags/pipelines-*'
+./scripts/platform local release pipelines-v<version>   # or: ./scripts/platform local release nightly
+for component in control-plane ingestion transformations; do
+  docker image inspect --format "{{.RepoTags}} {{ index .Config.Labels \"org.opencontainers.image.revision\" }}" "analytics-$component:<version>"
+done
+```
+
+Report the version, its GitHub release, and the image revisions. To upgrade a client, follow the release's notes, set `TOOLKIT_VERSION` in its `toolkit.env`, and run its `./check`.

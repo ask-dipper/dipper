@@ -2,7 +2,7 @@
 // whether publishing replaces changes made to the published app, and every change with who made it and when, each with Undo. Publish
 // commits the whole draft, and Discard drops it.
 import type { DraftChange, DraftView } from "@dipper/core/browser";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import {
   Dialog,
@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../vendor/shadcn/dialog.tsx";
+import { ConfirmAction } from "../components/confirm-action.tsx";
 import { usePageChat } from "../page-chat.ts";
 import { Problem } from "../states/problem.tsx";
 import { sinceText } from "../data/when.ts";
@@ -128,38 +129,21 @@ function Changes({ changes, timezone, onUndo, busy }: ChangesProps): ReactNode {
 
 /** Discard asks once more, since it drops every change. */
 function Discard({ actions, count }: { actions: DraftActions; count: number }): ReactNode {
-  const [asking, setAsking] = useState(false);
-  if (!asking) {
-    return (
-      <Button
-        type="button"
-        variant="outline"
-        disabled={actions.busy}
-        onClick={() => {
-          setAsking(true);
-        }}
-      >
-        Discard draft…
-      </Button>
-    );
-  }
   return (
-    <span className="flex items-center gap-2 text-[13px]">
+    <ConfirmAction
+      className="flex items-center gap-2 text-[13px]"
+      confirm="Discard"
+      keep="Keep"
+      busy={actions.busy}
+      onConfirm={actions.discard}
+      trigger={(ask) => (
+        <Button type="button" variant="outline" disabled={actions.busy} onClick={ask}>
+          Discard draft…
+        </Button>
+      )}
+    >
       Drop {count === 1 ? "the change" : `all ${String(count)} changes`}?
-      <Button type="button" variant="destructive" disabled={actions.busy} onClick={actions.discard}>
-        Discard
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        disabled={actions.busy}
-        onClick={() => {
-          setAsking(false);
-        }}
-      >
-        Keep
-      </Button>
-    </span>
+    </ConfirmAction>
   );
 }
 

@@ -10,7 +10,6 @@ import { api as dipperApi, type Api } from "../../api.ts";
 import { AskButton } from "../../chat/ask-button.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { useLoad, type Load } from "../../data/load.ts";
-import { useOverlay } from "../../data/overlay.ts";
 import { TileError } from "../../states/tile-states.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { useBrowse, viewOf, type Browse } from "./browse.ts";
@@ -35,17 +34,13 @@ interface MetricsPageProps {
 
 export function MetricsPage({ api = dipperApi }: MetricsPageProps): ReactNode {
   usePageTitle("Metrics");
-  const metrics = useLoad(
+  const shown = useLoad(
     useCallback(async () => api.listMetrics({ include_unlisted: true }), [api]),
-    { keepEqual: false },
   );
   const terms = useLoad(useCallback(async () => api.listTerms(), [api]));
   const browse = useBrowse();
-  // The wording saved since the page opened, by metric, shown in place of what the page loaded.
-  const { values: saved, keep } = useOverlay<MetricWording>(metrics);
   const [editing, setEditing] = useState<Metric>();
   const [toast, showToast] = useToast();
-  const shown = withSaved(metrics, saved);
   const all = shown.state === "loaded" ? shown.value.metrics : [];
   const showingUnlisted = browse.showUnlisted || isUnlistedMetric(all, browse.addressed);
   const drafting = useDrafting({ api, load: shown, browse, notify: showToast });
@@ -75,7 +70,7 @@ export function MetricsPage({ api = dipperApi }: MetricsPageProps): ReactNode {
           metric={editing}
           api={api}
           onSaved={(wording) => {
-            keep(wording.name, wording);
+            shown.change(reworded(wording));
             showToast(wording.warnings[0] ?? "Saved.");
           }}
           onClose={() => {
@@ -123,32 +118,27 @@ function MetricsHeader({ canAdd }: { canAdd: boolean }): ReactNode {
   );
 }
 
-/** The loaded metrics with the wording saved since in place of what they loaded with. */
-function withSaved(
-  load: Load<MetricList>,
-  saved: ReadonlyMap<string, MetricWording>,
-): Load<MetricList> {
-  if (load.state !== "loaded" || saved.size === 0) {
-    return load;
-  }
-  const metrics = load.value.metrics.map((metric): Metric => {
-    const wording = saved.get(metric.name);
-    if (wording === undefined) {
-      return metric;
-    }
-    const { unlisted: _before, ...rest } = metric;
-    const isUnlisted = wording.unlisted ?? metric.unlisted === true;
-    return {
-      ...rest,
-      title: wording.title,
-      description: wording.description,
-      aliases: wording.aliases,
-      icon: wording.icon ?? metric.icon,
-      ...(isUnlisted ? { unlisted: true } : {}),
-    };
+/** The metrics with one's new wording. */
+const reworded =
+  (wording: MetricWording) =>
+  (list: MetricList): MetricList => ({
+    ...list,
+    metrics: list.metrics.map((metric): Metric => {
+      if (metric.name !== wording.name) {
+        return metric;
+      }
+      const { unlisted: _before, ...rest } = metric;
+      const isUnlisted = wording.unlisted ?? metric.unlisted === true;
+      return {
+        ...rest,
+        title: wording.title,
+        description: wording.description,
+        aliases: wording.aliases,
+        icon: wording.icon ?? metric.icon,
+        ...(isUnlisted ? { unlisted: true } : {}),
+      };
+    }),
   });
-  return { ...load, value: { ...load.value, metrics } };
-}
 
 interface Parts {
   readonly list: ReactNode;

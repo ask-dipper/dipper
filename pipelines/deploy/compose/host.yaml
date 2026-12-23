@@ -1,0 +1,51 @@
+# Running on a developer's machine (local and development targets): ports on
+# loopback only, and the developer's own source credentials and Slack webhook,
+# kept outside the checkout and mounted read-only. CI does not use this file,
+# so it publishes no ports and receives no credentials.
+services:
+  webserver:
+    ports: ["127.0.0.1:${DAGSTER_PORT:-3000}:3000"]
+
+  docs:
+    ports: ["127.0.0.1:${DOCS_PORT:-8080}:8080"]
+
+  ingestion:
+    environment:
+      # Read only when client.yaml turns on Slack alerts (alerts.slack).
+      SLACK_WEBHOOK_PATH: /run/secrets/slack_webhook
+      # Only ingestion and the runs launched from this location can decrypt
+      # an encrypted source directory (ADR 0091). No key material in the env.
+      ANALYTICS_SOURCE_KEY_PATH: ${SOURCE_SETTINGS_KEY_HOST_PATH:+/run/secrets/source-settings-key}
+      # Set only with CLIENT_REPO_HOST_DIR: source_check and the loads of the
+      # pipes client.yaml lists then read a client's own pipes from that
+      # repository's commits.
+      ANALYTICS_CLIENT_REPO: ${CLIENT_REPO_HOST_DIR:+/opt/client/repo}
+      ANALYTICS_CLIENT_PIPES_FOLDER: ${CLIENT_REPO_PIPES_FOLDER:-pipes}
+    volumes:
+      # Unset mounts an empty file; Slack alerts then stop definitions loading.
+      - ${SLACK_WEBHOOK_HOST_PATH:-/dev/null}:/run/secrets/slack_webhook:ro
+      # Each source that client.yaml lists reads its settings file from this
+      # folder, such as shopify.json. Unset mounts an empty folder; those
+      # sources then fail before they read anything.
+      - ${SOURCE_SETTINGS_HOST_DIR:-./no-source-settings}:/run/secrets/sources:ro
+      - type: bind
+        source: ${SOURCE_SETTINGS_KEY_HOST_PATH:-/dev/null}
+        target: /run/secrets/source-settings-key
+        read_only: true
+        bind:
+          create_host_path: false
+      # The client repository, read-only, for the client's own pipes
+      # (ADR 0049). Unset mounts an empty folder: source_check stays off, and
+      # a client.yaml that lists pipes stops definitions loading (ADR 0050).
+      - ${CLIENT_REPO_HOST_DIR:-./no-client-repo}:/opt/client/repo:ro
+
+  transformations:
+    environment:
+      # Set only with CLIENT_REPO_HOST_DIR: dbt jobs then read the client's
+      # dbt project from that repository's commits, not the image's copy.
+      ANALYTICS_CLIENT_REPO: ${CLIENT_REPO_HOST_DIR:+/opt/client/repo}
+      ANALYTICS_CLIENT_DBT_FOLDER: ${CLIENT_REPO_DBT_FOLDER:-transform}
+      ANALYTICS_CLIENT_PIPES_FOLDER: ${CLIENT_REPO_PIPES_FOLDER:-pipes}
+    volumes:
+      # The client repository, read-only. Unset mounts an empty folder.
+      - ${CLIENT_REPO_HOST_DIR:-./no-client-repo}:/opt/client/repo:ro

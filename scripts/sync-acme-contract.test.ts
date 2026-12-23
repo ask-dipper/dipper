@@ -4,7 +4,6 @@ import { describe, expect, it } from "bun:test";
 import {
   ACME_SOURCES,
   buildAcmeStagingContract,
-  findPipelinesDir,
   parseToolkitVersion,
   syncAcmeContract,
 } from "./sync-acme-contract.ts";
@@ -66,11 +65,10 @@ describe("buildAcmeStagingContract", () => {
   });
 });
 
-describe("findPipelinesDir & syncAcmeContract", () => {
-  it("walks ancestor directories and detects drift in --check mode before syncing", async () => {
-    const workspace = await tempFolder();
-    const pipelinesDir = join(workspace, "pipelines");
-    const repoRoot = join(workspace, "dipper", ".worktrees", "demo");
+describe("syncAcmeContract", () => {
+  it("detects drift from the repo's own Pipelines before syncing", async () => {
+    const repoRoot = await tempFolder();
+    const pipelinesDir = join(repoRoot, "pipelines");
     await mkdir(join(pipelinesDir, "examples", "sample-client"), { recursive: true });
     await mkdir(join(repoRoot, "fixtures", "client", "generator"), { recursive: true });
     await writeFile(
@@ -81,8 +79,6 @@ describe("findPipelinesDir & syncAcmeContract", () => {
       join(pipelinesDir, "examples", "sample-client", "toolkit.env"),
       "TOOLKIT_VERSION=2.1.1\n",
     );
-
-    expect(findPipelinesDir(repoRoot)).toBe(pipelinesDir);
 
     const checkBefore = await syncAcmeContract({ repoRoot, check: true });
     expect(checkBefore.driftedFiles).toHaveLength(2);

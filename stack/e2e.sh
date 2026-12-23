@@ -27,18 +27,14 @@ if [[ $endpoint != unix:///* ]]; then
   echo 'The end-to-end check needs a local Docker socket.' >&2
   exit 2
 fi
-if ! pipelines=$(cd "${DIPPER_E2E_PIPELINES_DIR:-$root/../pipelines}" 2>/dev/null && pwd -P) ||
-   [[ ! -f $pipelines/scripts/run_context.py ]]; then
-  echo 'Set DIPPER_E2E_PIPELINES_DIR to a Pipelines checkout.' >&2
-  exit 2
-fi
+pipelines=$root/pipelines
 
 if [[ $bucket == true ]]; then
   if [[ $keep == true || ${#args[@]} != 1 ]]; then
     echo 'Run --bucket on its own.' >&2
     exit 2
   fi
-  exec "${clean[@]}" bash "$root/stack/e2e-bucket.sh" "$pipelines"
+  exec "${clean[@]}" bash "$root/stack/e2e-bucket.sh"
 fi
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/dipper-e2e.XXXXXXXXXX")

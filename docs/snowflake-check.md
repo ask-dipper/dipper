@@ -51,7 +51,7 @@ from the reader. It creates one transient schema named `DIPPER_CHECK_<random suf
 loads [six made-up rows](../fixtures/snowflake/orders.sql). A temporary client made by the
 `client:new` generator uses the [orders model](../fixtures/snowflake/orders.yml), the generated
 `cube.js` and the usual Cube settings loader. Only Cube starts, on a random loopback port.
-No lake volume, bucket settings, Pipelines checkout or client files are needed.
+No lake volume, bucket settings, Pipelines settings or client files are needed.
 
 ### Check the modeled numbers
 

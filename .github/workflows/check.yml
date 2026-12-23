@@ -15,19 +15,31 @@ name: check
 # the commit v<version> and publishes it. The workflow token's push starts no new run. If only
 # publishing failed, the next run on main can publish the notes from the tag.
 # Without entries the schedule still checks unit tests, unless main was idle all day.
+# A push that changed only Pipelines starts no run here, and never holds a release back.
 # See docs/release-policy.md.
 on:
   push:
     branches: [main]
+    # A later pattern wins. files.test.ts holds this list and OWN_PATHS to scripts/checks/files.ts.
+    paths:
+      - "**"
+      - "!pipelines/**"
+      - "!.github/workflows/pipelines.yml"
+      - "!.github/workflows/contract.yml"
   schedule:
     # 09:47 UTC, in the night in the Americas.
     - cron: "47 9 * * *"
   workflow_dispatch:
 
 concurrency:
+  # The whole repo shares group names, so this one says whose it is.
   # New pushes cover older ones. Retrying an old push must not cancel a newer one.
-  group: check-${{ github.ref }}-${{ github.event_name != 'push' && 'stable' || github.run_attempt == '1' && 'push' || 'retry' }}
+  group: dipper-check-${{ github.ref }}-${{ github.event_name != 'push' && 'stable' || github.run_attempt == '1' && 'push' || 'retry' }}
   cancel-in-progress: ${{ github.event_name == 'push' && github.run_attempt == '1' }}
+
+env:
+  # Dipper's own files, as git pathspecs.
+  OWN_PATHS: ". :!pipelines :!.github/workflows/pipelines.yml :!.github/workflows/contract.yml"
 
 permissions:
   contents: read
@@ -48,6 +60,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # In a shallow clone the newest commit seems to change every file.
+          fetch-depth: 0
       - &node-only
         uses: actions/setup-node@v7.1.0
         with:
@@ -93,10 +107,11 @@ jobs:
           PASSED: ${{ steps.passed.outputs.sha }}
         run: |
           scope=full
+          # --first-parent: a merge counts on the day it reached main, however old its commits are.
           if [ "$EVENT" = schedule ] && [ "$CHANNEL" = none ] && [ "$PUBLISH" = false ] &&
-            [ -z "$(git log -1 --since='25 hours ago' --format=%H)" ]; then
+            [ -z "$(git log -1 --first-parent --since='25 hours ago' --format=%H -- $OWN_PATHS)" ]; then
             scope=skip
-          elif [ "$CHANNEL" = nightly ] && [ -n "$PASSED" ] && git fetch --quiet --depth=1 origin "$PASSED"; then
+          elif [ "$CHANNEL" = nightly ] && [ -n "$PASSED" ] && git fetch --quiet origin "$PASSED"; then
             git update-ref refs/dipper/pushed-from "$PASSED"
             scope=$(node --input-type=module -e '
               import { changedSinceBase } from "./scripts/checks/py-test.ts";
@@ -143,7 +158,8 @@ jobs:
           PASSED: ${{ needs.last-pass.outputs.sha }}
         run: |
           git update-ref -d refs/dipper/pushed-from
-          if [ -n "$PASSED" ] && git fetch --quiet --depth=1 origin "$PASSED"; then
+          # A --depth here would cut off the history that check:secrets scans.
+          if [ -n "$PASSED" ] && git fetch --quiet origin "$PASSED"; then
             git update-ref refs/dipper/pushed-from "$PASSED"
           fi
       # Ordinary pushes select the affected Python tests here. Releases run them all in parallel below.
@@ -163,6 +179,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # The test jobs leave out Pipelines, so they show that Dipper works without it.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: &without-pipelines |
+            /*
+            !pipelines/**
       - *node-only
       - *setup-uv
       - *duckdb-extensions
@@ -178,6 +199,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: *without-pipelines
       - uses: ./.github/actions/setup-node-pnpm
       - name: Run the affected unit tests
         if: needs.last-pass.outputs.scope == 'related'
@@ -288,16 +312,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TESTED: ${{ github.sha }}
         run: |
-          git fetch --quiet origin main
-          if [ "$(git rev-parse FETCH_HEAD)" != "$TESTED" ]; then
-            echo "main is no longer $TESTED: wait for the next stable run, or this release has landed."
-            exit 0
-          fi
           notes="$RUNNER_TEMP/notes.md"
-          version=$(node scripts/release.ts --cut "$notes")
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit --quiet --all --message "Release v$version"
-          { printf 'Dipper %s\n\n' "$version"; cat "$notes"; } | git tag --annotate --cleanup=verbatim "v$version" --file -
-          git push --atomic origin HEAD:main "v$version"
+          # It runs on main as it is now, where every file it runs is still as tested.
+          version=$(scripts/release-push.sh "$TESTED" "$notes" $OWN_PATHS)
+          if [ -z "$version" ]; then exit 0; fi
           gh release create "v$version" --title "Dipper $version" --notes-file "$notes" --verify-tag --latest

@@ -45,6 +45,12 @@ export interface Watcher {
   readonly onDrop: (closed: boolean) => void;
 }
 
+/** One setting of a conversation to change. The server takes one at a time. */
+export type ConversationSetting =
+  | { readonly speed: Speed }
+  | { readonly thinking: ThinkingLevel }
+  | { readonly approval: ApprovalMode };
+
 /** A thumbs up or down, with what the person wrote about it. */
 interface NewRating {
   readonly rating: Rating;
@@ -68,14 +74,12 @@ export interface ChatApi extends Pick<
   readonly status: () => Promise<ChatStatus>;
   readonly list: () => Promise<ConversationSummary[]>;
   readonly create: (options?: {
-    readonly model?: string | undefined;
-    readonly speed?: Speed | undefined;
-    readonly thinking?: ThinkingLevel | undefined;
-    readonly approval?: ApprovalMode | undefined;
+    readonly model?: string;
+    readonly speed?: Speed;
+    readonly thinking?: ThinkingLevel;
+    readonly approval?: ApprovalMode;
   }) => Promise<ConversationSummary>;
-  readonly setSpeed: (id: string, speed: Speed) => Promise<void>;
-  readonly setThinking: (id: string, thinking: ThinkingLevel) => Promise<void>;
-  readonly setApproval: (id: string, approval: ApprovalMode) => Promise<void>;
+  readonly change: (id: string, setting: ConversationSetting) => Promise<void>;
   readonly get: (id: string, signal?: AbortSignal) => Promise<ConversationDetail>;
   /** One shown answer from a conversation, for its standalone PNG page. */
   readonly getAnswer: (id: string, callId: string, signal?: AbortSignal) => Promise<ShownAnswer>;
@@ -162,14 +166,8 @@ export const chatApi: ChatApi = {
     parsed(Type.Array(ConversationSummary), await callRoute("/api/chat/conversations", "GET")),
   create: async (options = {}) =>
     parsed(ConversationSummary, await callRoute("/api/chat/conversations", "POST", options)),
-  setSpeed: async (id, speed) => {
-    await callRoute(path(id), "PATCH", { speed });
-  },
-  setThinking: async (id, thinking) => {
-    await callRoute(path(id), "PATCH", { thinking });
-  },
-  setApproval: async (id, approval) => {
-    await callRoute(path(id), "PATCH", { approval });
+  change: async (id, setting) => {
+    await callRoute(path(id), "PATCH", setting);
   },
   get: async (id, signal) =>
     parsed(ConversationDetail, await callRoute(path(id), "GET", undefined, signal)),

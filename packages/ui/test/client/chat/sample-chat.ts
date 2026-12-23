@@ -18,6 +18,7 @@ export function sampleChatController(overrides: Partial<ChatController> = {}): C
     select: none,
     startNew: none,
     remove: done,
+    refresh: none,
     readAgain: none,
     ...overrides,
   };

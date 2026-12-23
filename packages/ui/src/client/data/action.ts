@@ -13,7 +13,7 @@ export interface Action {
    * Calls while busy do nothing, even before React updates.
    */
   readonly run: (work: () => Promise<unknown>) => void;
-  /** Puts the problem away without running anything. */
+  /** Drops the problem, as when the person changes what failed. */
   readonly clear: () => void;
 }
 
@@ -50,7 +50,7 @@ export function useAction({ again = false, message = errorMessage }: ActionOptio
     },
     [again, message],
   );
-  const clear = useCallback((): void => {
+  const clear = useCallback(() => {
     setProblem(undefined);
   }, []);
   return { busy, problem, run, clear };

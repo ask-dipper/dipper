@@ -2,6 +2,7 @@
 // the agent's events. The history is the truth once a run ends, so the run's own part is dropped
 // whenever a fresh history arrives after it.
 import type { Message } from "../page-chat.ts";
+import type { ConversationSetting } from "./chat-api.ts";
 import {
   toolDisplayOf,
   type StreamEvent,
@@ -108,7 +109,7 @@ export type ChatAction =
   | {
       readonly type: "setting";
       readonly conversation: string | undefined;
-      readonly change: Pick<ChatView, "speed" | "thinking" | "approval">;
+      readonly setting: ConversationSetting;
     }
   | { readonly type: "event"; readonly event: StreamEvent }
   | { readonly type: "sent"; readonly submission: Submitted; readonly starting?: true }
@@ -464,7 +465,7 @@ export function chatReducer(view: ChatView, action: ChatAction): ChatView {
     case "loaded":
       return withDetail(view, action.detail);
     case "setting":
-      return { ...view, ...action.change };
+      return { ...view, ...action.setting };
     case "event":
       return withEvent(view, action.event);
     case "answered":

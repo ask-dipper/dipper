@@ -16,21 +16,25 @@ import { Link } from "../navigation/location.tsx";
 import { usePage } from "../page.ts";
 import { resolveInlineMetric, type ResolvedInlineMetric } from "./inline-metrics.ts";
 
-const INLINE_MARKS = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/;
+// As in markdown-shortcuts.ts, a bold or italic span has no space just inside its asterisks, so
+// "2 * 3 * 4" stays as typed.
+const INLINE_MARKS = /(\*\*[^*\s](?:[^*]*[^*\s])?\*\*|\*[^*\s](?:[^*]*[^*\s])?\*|`[^`]+`)/;
 
 function renderFormattedText(text: string, prefix: string): ReactNode[] {
   return text.split(INLINE_MARKS).map((part, index) => {
+    // Splitting on the one group puts the marked spans at the odd places.
+    if (index % 2 === 0) {
+      return part;
+    }
     const key = `${prefix}-${String(index)}`;
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+    if (part.startsWith("**")) {
       return <strong key={key}>{part.slice(2, -2)}</strong>;
     }
-    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
-      return <em key={key}>{part.slice(1, -1)}</em>;
-    }
-    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
-      return <code key={key}>{part.slice(1, -1)}</code>;
-    }
-    return part;
+    return part.startsWith("*") ? (
+      <em key={key}>{part.slice(1, -1)}</em>
+    ) : (
+      <code key={key}>{part.slice(1, -1)}</code>
+    );
   });
 }
 

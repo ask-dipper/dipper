@@ -8,10 +8,7 @@ import { AlertTable, type AlertApi } from "../../alerts/table.tsx";
 import { Section, SettingsPanel } from "./parts.tsx";
 
 export function AllAlertsSection({ api }: { readonly api: AlertApi }): ReactNode {
-  const load = useLoad(
-    useCallback(async () => api.listAlerts(true), [api]),
-    { keepEqual: false },
-  );
+  const load = useLoad(useCallback(async () => api.listAlerts(true), [api]));
   const clock = useClock(api);
   return (
     <SettingsPanel
@@ -25,7 +22,7 @@ export function AllAlertsSection({ api }: { readonly api: AlertApi }): ReactNode
               <AlertTable
                 api={api}
                 alerts={alerts}
-                snapshot={load}
+                change={load.change}
                 clock={clock}
                 everyone
                 empty="Nobody has an alert."

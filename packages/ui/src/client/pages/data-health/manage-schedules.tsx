@@ -204,7 +204,7 @@ function useReview(api: Api, saved: () => void) {
     show(undefined);
     clear();
   };
-  return { problem, busy, pending, review, apply, back };
+  return { problem, busy, pending, back, review, apply };
 }
 
 function Editor({
@@ -253,7 +253,7 @@ function Editor({
 function Manager({ api, rows, loads, initial, saved, close }: ManagerProps): ReactNode {
   const [keys, select] = useState(initial ? [initial] : []);
   const selected = rows.filter((row) => keys.includes(row.key));
-  const { problem, busy, pending, review, apply, back } = useReview(api, saved);
+  const { problem, busy, pending, back, review, apply } = useReview(api, saved);
   return (
     <Dialog
       open

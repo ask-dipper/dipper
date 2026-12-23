@@ -16,6 +16,9 @@ const DIPPER = (await readFile(resolve(import.meta.dirname, "../VERSION"), "utf8
 /** This machine's short host name, which a new client's repo names as the one it runs on. */
 const HOST = hostname().split(".")[0] ?? "";
 
+/** The toolkit release a new client pins: Pipelines' latest, which `pnpm client:new` reads. */
+const TOOLKIT = "8.1.0";
+
 const ASKED = { timezone: "America/Los_Angeles", admin: "dev@beta.com", offset: "7" };
 
 let target: string;
@@ -36,7 +39,7 @@ const git = (args: readonly string[]) =>
 async function made(
   options: { warehouse?: string; adminRole?: string; database?: string } = {},
 ): Promise<void> {
-  const client = clientFrom({ folder: target, ...ASKED, ...options });
+  const client = clientFrom({ folder: target, ...ASKED, ...options }, TOOLKIT);
   if (typeof client === "string") {
     throw new Error(client);
   }
@@ -45,12 +48,12 @@ async function made(
 
 describe("clientFrom", () => {
   it("names the client after its folder and pins the toolkit and this Dipper release", () => {
-    expect(clientFrom({ folder: target, ...ASKED })).toEqual({
+    expect(clientFrom({ folder: target, ...ASKED }, TOOLKIT)).toEqual({
       name: "beta-blankets",
       timezone: "America/Los_Angeles",
       admin: "dev@beta.com",
       offset: 7,
-      toolkit: "2.1.1",
+      toolkit: TOOLKIT,
       dipper: DIPPER,
       host: HOST,
       warehouse: "snowflake",
@@ -69,7 +72,7 @@ describe("clientFrom", () => {
     [{ warehouse: "snowflake", database: "beta" }, /--database/u],
     [{ adminRole: "owner" }, /--admin-role/u],
   ])("refuses %o", (change, problem) => {
-    expect(clientFrom({ folder: target, ...ASKED, ...change })).toMatch(problem);
+    expect(clientFrom({ folder: target, ...ASKED, ...change }, TOOLKIT)).toMatch(problem);
   });
 });
 
@@ -134,6 +137,7 @@ describe("makeClientRepo", () => {
     expect(await read(".env.example")).toContain("DIPPER_PORT_OFFSET=7\n");
     // pnpm client:restart runs the Dipper release this pins.
     expect(await read("dipper.env")).toMatch(new RegExp(`^DIPPER_VERSION=${DIPPER}$`, "mu"));
+    expect(await read("toolkit.env")).toMatch(/^TOOLKIT_VERSION=8\.1\.0$/mu);
     // Every stack command for the client refuses to run on another machine.
     expect(await read("dipper.env")).toMatch(new RegExp(`^DIPPER_HOST=${HOST}$`, "mu"));
   });
@@ -205,9 +209,9 @@ describe("makeClientRepo", () => {
     expect(await read("access.yaml")).toContain("email: dev@beta.com, role: editor, admin: true");
     const env = await read(".env.example");
     expect(env).toContain("CUBEJS_DB_TYPE=duckdb\n");
-    expect(env).toContain("DIPPER_LAKE_VOLUME=analytics-pipelines-development_lake\n");
-    expect(env).toContain("DIPPER_LAKE_NETWORK=analytics-pipelines-development_network\n");
-    expect(env).toContain("PGHOST=analytics-pipelines-development-postgres-1\n");
+    expect(env).toContain("DIPPER_LAKE_VOLUME=analytics-beta-blankets_lake\n");
+    expect(env).toContain("DIPPER_LAKE_NETWORK=analytics-beta-blankets_network\n");
+    expect(env).toContain("PGHOST=analytics-beta-blankets-postgres-1\n");
     expect(env).toContain("PGUSER=ducklake_reader\n");
     expect(env).toContain("CUBEJS_DB_DUCKDB_EXTENSIONS=ducklake,postgres\n");
     expect(env).not.toContain("SNOWFLAKE");

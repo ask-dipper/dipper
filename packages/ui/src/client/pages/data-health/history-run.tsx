@@ -7,8 +7,9 @@ import {
   type OneLoad,
 } from "@dipper/core/browser";
 import { LoaderCircleIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
+import { ConfirmAction } from "../../components/confirm-action.tsx";
 import { StatusChip } from "../../components/status-chip.tsx";
 import { skipsWords } from "./history-form.tsx";
 import { counted, formatCount, spanWords } from "../../data/format.ts";
@@ -103,41 +104,25 @@ interface CancelProps {
 
 /** Cancel, which asks once more and says what stays. */
 function CancelHistory({ run, cancel }: CancelProps): ReactNode {
-  const [asking, setAsking] = useState(false);
-  if (!asking) {
-    return (
-      <Button
-        size="xs"
-        variant="ghost"
-        className="-ml-2 self-start"
-        onClick={() => {
-          setAsking(true);
-        }}
-      >
-        Cancel this history load…
-      </Button>
-    );
-  }
   const rest = run.days - run.loaded - run.failed;
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <ConfirmAction
+      className="flex flex-wrap items-center gap-1.5"
+      size="xs"
+      confirm="Cancel history load"
+      keep="Keep loading"
+      onConfirm={cancel}
+      trigger={(ask) => (
+        <Button size="xs" variant="ghost" className="-ml-2 self-start" onClick={ask}>
+          Cancel this history load…
+        </Button>
+      )}
+    >
       <span className="w-full text-[12.5px] text-fg-2">
         The {counted(run.loaded, "day")} loaded so far stay loaded. The other {formatCount(rest)}{" "}
         won’t load.
       </span>
-      <Button size="xs" variant="destructive" onClick={cancel}>
-        Cancel history load
-      </Button>
-      <Button
-        size="xs"
-        variant="ghost"
-        onClick={() => {
-          setAsking(false);
-        }}
-      >
-        Keep loading
-      </Button>
-    </div>
+    </ConfirmAction>
   );
 }
 

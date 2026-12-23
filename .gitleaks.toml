@@ -1,0 +1,11 @@
+# Secret scanning in the hooks and CI. gitleaks reads this file whenever it runs from the root.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Pipelines' documented offline fixture password"
+# Its path before and after Pipelines moved into this repo.
+paths = ['''^(pipelines/)?deploy/compose/\.env\.local\.example$''']
+regexTarget = "line"
+regexes = ['''^\s*DOCS_PASSWORD_HASH=''']
+condition = "AND"

@@ -68,6 +68,8 @@ type Send = (message: Message) => void;
 
 export interface ChatController {
   readonly conversations: readonly ConversationSummary[];
+  /** Loads the conversations again. */
+  readonly refresh: () => void;
   /** Reads the open conversation and the conversations again, as when a run Dipper waits on ends. */
   readonly readAgain: () => void;
   /** The open conversation. None for a new chat that has no message yet. */

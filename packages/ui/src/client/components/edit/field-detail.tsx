@@ -17,7 +17,8 @@ import { withField } from "../../data/field-map.ts";
 import { fieldLabel, sampleOf, type ShownField } from "./fields.ts";
 import { FormatField } from "./format-field.tsx";
 import { ownFormat, takesOf, wholeFormat } from "./field-summary.ts";
-import { MENU_BOX, TitleBox, TypedInput } from "./title-box.tsx";
+import { MENU_BOX, TitleBox } from "./title-box.tsx";
+import { useKeptBox } from "./typed.ts";
 
 type TableComponent = Extract<Component, { type: "table" }>;
 
@@ -127,22 +128,26 @@ function widthOf(typed: string): number | undefined {
 function FieldWidth({ table, field, shown, edit }: TableDetailProps): ReactNode {
   const { name } = field;
   const width = table.cells?.[name]?.width;
+  const box = useKeptBox({
+    text: width === undefined ? "" : String(width),
+    keep: (text): Promise<void> | undefined => {
+      const next = widthOf(text);
+      return next === width
+        ? undefined
+        : edit(update(table.id, { cells: withCellPart(table.cells, name, "width", next) }));
+    },
+  });
   return (
     <div className="flex flex-col gap-1">
       <span className="text-xs text-fg-2">Width</span>
       <div className="flex items-center gap-2">
-        <TypedInput
+        <input
+          data-no-drag
           inputMode="numeric"
           aria-label={`Width of ${shown} in pixels`}
           className={cn(MENU_BOX, "w-20")}
           placeholder="Fit"
-          value={width === undefined ? "" : String(width)}
-          keep={(text): Promise<void> | undefined => {
-            const next = widthOf(text);
-            return next === width
-              ? undefined
-              : edit(update(table.id, { cells: withCellPart(table.cells, name, "width", next) }));
-          }}
+          {...box}
         />
         <span className="text-xs text-fg-2">px, or empty to fit the values</span>
       </div>

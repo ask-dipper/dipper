@@ -44,6 +44,15 @@ export default {
       to: { couldNotResolve: true },
     },
     {
+      name: "pipelines-stays-separate",
+      comment:
+        "Dipper uses only what Pipelines publishes, read from the version a client runs, never " +
+        "from its folder in this repo. scripts/checks/boundary.ts finds what isn't an import.",
+      severity: "error",
+      from: {},
+      to: { path: "^pipelines/" },
+    },
+    {
       name: "no-relative-import-across-packages",
       comment:
         "Import another package by its name, so its package.json exports decide what is public.",

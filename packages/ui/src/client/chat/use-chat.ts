@@ -1,24 +1,23 @@
 // React adapter over the plain-TypeScript Chat Session module (`chat-session.ts`): wires browser
-// side effects (`ChatHost`), subscribes via `useSyncExternalStore`, and adds sends that start a new chat.
+// side effects (`ChatHost`), subscribes via `useSyncExternalStore`, and adds the list and the routines.
 import type { PageContext, StreamEvent } from "@dipper/agent/browser";
-import { useCallback, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
+import { useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import {
   reportDraftChanged,
   reportEventsChanged,
   reportHubChanged,
   reportRoutinesChanged,
   reportWrote,
-  subscribeRoutinesChanged,
 } from "../data/change-signal.ts";
 import type { OpenApp, OpenAppStore } from "../data/open-app.ts";
-import type { Message } from "../page-chat.ts";
 import { navigate } from "../navigation/router.tsx";
 import { pageTitleNow } from "../states/title.ts";
 import { setAccent } from "../theme/accent.ts";
 import { setMode } from "../theme/mode.ts";
 import type { ChatApi } from "./chat-api.ts";
 import type { ChatController } from "./chat-controller.ts";
-import { createChatSession, type ChatHost } from "./chat-session.ts";
+import { useRoutines } from "./chat-routines.ts";
+import { ChatSession, type ChatHost } from "./chat-session.ts";
 import { selectedIn } from "./mentions.ts";
 import { askPanel } from "./panel-size.ts";
 import { pointer } from "./point.tsx";
@@ -124,54 +123,32 @@ function browserChatHost(store: OpenAppStore): ChatHost {
       };
     },
     onRoutinesChanged: reportRoutinesChanged,
-    subscribeRoutinesChanged,
   };
 }
 
-export function useChat(
+/** The chat's session. It reads nothing until useChat connects it. */
+export function useChatSession(
   api: ChatApi,
   store: OpenAppStore,
-  list: Listing,
-): { chat: ChatController; sendNew: ChatController["send"] } {
-  const { conversations, refresh } = list;
-  const session = useMemo(
-    () =>
-      createChatSession({
-        api,
-        refreshConversations: refresh,
-        host: browserChatHost(store),
-      }),
-    [api, store, refresh],
+  refreshConversations: () => void,
+): ChatSession {
+  return useMemo(
+    () => new ChatSession({ api, refreshConversations, host: browserChatHost(store) }),
+    [api, store, refreshConversations],
   );
+}
+
+/** What the panel shows and does: the session's open conversation, the list, and the routines. */
+export function useChat(api: ChatApi, session: ChatSession, list: Listing): ChatController {
+  const { conversations = NO_CONVERSATIONS, refresh } = list;
   useLayoutEffect(() => session.connect(), [session]);
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
-  const sendNew = useCallback(
-    (message: Message) => {
-      const { current, view } = session.getSnapshot();
-      const replace = current !== undefined || view.starting === true;
-      if (replace) {
-        session.startNew();
-      }
-      session.send(message, replace);
-    },
-    [session],
-  );
-  const chat: ChatController = useMemo(
-    () => ({
-      conversations: conversations ?? NO_CONVERSATIONS,
-      readAgain: session.readAgain,
-      ...snapshot,
-      send: session.send,
-      answer: session.answer,
-      stop: session.stop,
-      withdraw: session.withdraw,
-      select: session.select,
-      startNew: session.startNew,
-      remove: session.remove,
-    }),
-    [conversations, session, snapshot],
-  );
-  return { chat, sendNew };
+  const routines = useRoutines(api, snapshot.current, session.readAgain);
+  return useMemo(() => {
+    const { send, answer, stop, withdraw, select, startNew, remove, readAgain } = session;
+    const actions = { send, answer, stop, withdraw, select, startNew, remove, readAgain };
+    return { conversations, refresh, ...snapshot, routines, ...actions };
+  }, [conversations, refresh, session, snapshot, routines]);
 }
 
 function selectedComponent(open: OpenApp, text: string) {

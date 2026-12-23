@@ -29,26 +29,29 @@ import {
   nodeTitle,
 } from "./format.ts";
 import { NodeHoverCard } from "./hover-card.tsx";
+import type { TreeLayout } from "./layout.ts";
 import { SplitNodeMenu, type SplitControl } from "./split-menu.tsx";
 
 export type TreeSurface = "page" | "well";
 
-export interface NodeCardProps {
-  readonly node: ResolvedDriverNode;
-  readonly parent?: ResolvedDriverNode | undefined;
+/** What every card in one tree shares. */
+export interface TreeCards {
   readonly root: ResolvedDriverNode;
   readonly impactUnits?: DriverImpactUnits | undefined;
-  readonly suppressHover?: boolean | undefined;
+  readonly suppressHover: boolean;
   readonly surface: TreeSurface;
-  readonly width: number;
-  readonly height: number;
+  readonly onSelectNode: (nodeId: string) => void;
+  readonly onToggleExpand: (nodeId: string) => void;
+  readonly onRequestSparkline: (dataset: string) => void;
+}
+
+export interface NodeCardProps {
+  readonly item: TreeLayout["nodes"][number];
+  readonly tree: TreeCards;
   readonly isSelected: boolean;
   readonly isExpanded: boolean;
   readonly sparkline?: DriverDatasetState | undefined;
-  readonly onSelectNode: (nodeId: string) => void;
-  readonly onToggleExpand: (nodeId: string) => void;
-  readonly onRetryDataset: (dataset: string) => void;
-  readonly onRequestSparkline: (dataset: string) => void;
+  readonly onRetry: () => void;
   readonly onAskAbout?: (() => void) | undefined;
   readonly splitControl?: SplitControl | undefined;
 }
@@ -314,14 +317,15 @@ function ImpactRow({ impact }: { readonly impact: CardImpact }): ReactNode {
 type CardContentProps = NodeCardProps & { readonly impact?: CardImpact | undefined };
 
 function ReadyCardBody(props: CardContentProps): ReactNode {
-  const { node, impact, isSelected, onSelectNode, onAskAbout, splitControl } = props;
+  const { impact, isSelected, onAskAbout, splitControl } = props;
+  const { node } = props.item;
   const title = nodeTitle(node);
   const amount = cardAmount(node, node.current);
   const displayValue = amount?.text ?? "–";
   return (
     <>
       <div className="flex items-start justify-between gap-1.5">
-        <NodeTitleButton node={node} onSelectNode={onSelectNode} />
+        <NodeTitleButton node={node} onSelectNode={props.tree.onSelectNode} />
         {splitControl === undefined && onAskAbout === undefined ? null : (
           <div className="flex shrink-0 items-center gap-0.5">
             {splitControl === undefined ? null : (
@@ -381,33 +385,20 @@ function ActiveSplitBadge({
   );
 }
 
-function impactOf(props: NodeCardProps): CardImpact | undefined {
-  const { node, parent, root, impactUnits } = props;
-  return parent === undefined || node.status !== "ready"
-    ? undefined
-    : cardImpact(parent, node, { root, impactUnits });
-}
-
 function CardContent(props: CardContentProps): ReactNode {
-  const { node, onRetryDataset } = props;
-  if (node.status === "ready") {
-    return <ReadyCardBody {...props} />;
-  }
-  return (
-    <NonReadyBody
-      node={node}
-      onRetry={() => {
-        onRetryDataset(node.node.dataset);
-      }}
-    />
+  const { node } = props.item;
+  return node.status === "ready" ? (
+    <ReadyCardBody {...props} />
+  ) : (
+    <NonReadyBody node={node} onRetry={props.onRetry} />
   );
 }
 
 export function NodeCard(props: NodeCardProps): ReactNode {
-  const { node, parent, root, impactUnits, suppressHover, surface, width, height } = props;
-  const { isSelected, isExpanded, sparkline, onToggleExpand, onRequestSparkline, splitControl } =
-    props;
-  const impact = impactOf(props);
+  const { item, tree, isSelected, isExpanded, sparkline, splitControl } = props;
+  const { node, parent, width, height } = item;
+  const impact =
+    parent === undefined || node.status !== "ready" ? undefined : cardImpact(parent, node, tree);
   const stepsBack = impact?.negligible === true && !isSelected;
   const cardSurface = (
     <div
@@ -415,7 +406,7 @@ export function NodeCard(props: NodeCardProps): ReactNode {
       data-negligible={stepsBack ? "true" : undefined}
       className={cn(
         "relative flex h-full w-full flex-col justify-between overflow-hidden rounded-card px-3.5 py-2.5 transition-[box-shadow,border-color,opacity] duration-150 motion-reduce:transition-none",
-        surfaceClass(surface, isSelected),
+        surfaceClass(tree.surface, isSelected),
         stepsBack
           ? "opacity-60 group-hover/node:opacity-100 group-focus-within/node:opacity-100"
           : "",
@@ -431,11 +422,11 @@ export function NodeCard(props: NodeCardProps): ReactNode {
         <NodeHoverCard
           node={node}
           parent={parent}
-          root={root}
-          impactUnits={impactUnits}
-          suppressed={suppressHover}
+          root={tree.root}
+          impactUnits={tree.impactUnits}
+          suppressed={tree.suppressHover}
           sparkline={sparkline}
-          onRequestSparkline={onRequestSparkline}
+          onRequestSparkline={tree.onRequestSparkline}
           trigger={cardSurface}
         />
       ) : (
@@ -449,7 +440,7 @@ export function NodeCard(props: NodeCardProps): ReactNode {
           onClear={splitControl.onClearSplit}
         />
       ) : null}
-      <BranchToggle node={node} isExpanded={isExpanded} onToggleExpand={onToggleExpand} />
+      <BranchToggle node={node} isExpanded={isExpanded} onToggleExpand={tree.onToggleExpand} />
     </div>
   );
 }

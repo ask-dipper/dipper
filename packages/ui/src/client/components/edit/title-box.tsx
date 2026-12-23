@@ -1,9 +1,9 @@
 // A component's title as a text box while the layout is edited (concept/apps.md#hand-edits), as a
 // section's heading and a card's title both are. A new title goes to the draft like any gesture.
 import { LONGEST_TITLE } from "@dipper/core/browser";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { update, type SendOp } from "../../data/app-edit.ts";
-import { useTyped } from "./typed.ts";
+import { useKeptBox } from "./typed.ts";
 
 /** A text box in the Edit menu. */
 export const MENU_BOX =
@@ -41,54 +41,24 @@ function nextTitle(
   return next === title ? undefined : next;
 }
 
-interface TypedInputProps extends Omit<
-  ComponentProps<"input">,
-  "value" | "onChange" | "onBlur" | "onKeyDown"
-> {
-  /** The saved text, which shows until someone types over it. */
-  readonly value: string;
-  /** Saves what was typed, or returns undefined when there is nothing to save. */
-  readonly keep: (typed: string) => Promise<void> | undefined;
-}
-
-/** Enter or leaving the box keeps what was typed. Escape puts the old text back. */
-export function TypedInput({ value, keep, ...input }: TypedInputProps): ReactNode {
-  const { typed, type, putBack, leave } = useTyped();
+/** Enter or leaving the box saves a new title. Escape puts the old one back. */
+export function TitleBox(props: TitleBoxProps): ReactNode {
+  const { title, clearable = false, placeholder, label, className, onRename } = props;
+  const box = useKeptBox({
+    text: title ?? "",
+    keep: (text): Promise<void> | undefined => {
+      const next = nextTitle(text, title, clearable);
+      return next === undefined ? undefined : onRename(next);
+    },
+  });
   return (
     <input
       data-no-drag
-      {...input}
-      value={typed ?? value}
-      onChange={(event) => {
-        type(event.target.value);
-      }}
-      onBlur={() => {
-        leave(keep);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          event.currentTarget.blur();
-        } else if (event.key === "Escape") {
-          putBack();
-        }
-      }}
-    />
-  );
-}
-
-export function TitleBox(props: TitleBoxProps): ReactNode {
-  const { title, clearable = false, placeholder, label, className, onRename } = props;
-  return (
-    <TypedInput
       aria-label={label}
       className={className}
-      value={title ?? ""}
       placeholder={placeholder}
       maxLength={LONGEST_TITLE}
-      keep={(text): Promise<void> | undefined => {
-        const next = nextTitle(text, title, clearable);
-        return next === undefined ? undefined : onRename(next);
-      }}
+      {...box}
     />
   );
 }

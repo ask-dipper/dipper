@@ -103,9 +103,8 @@ function metricChip(token: string): Element {
   return chip;
 }
 
-/** Puts the caret in the element's text, `offset` characters in. */
+/** Puts the caret in the element's text, `offset` characters in, without focusing the field. */
 function caretIn(element: HTMLElement, offset: number): void {
-  element.focus();
   window.getSelection()?.collapse(element.firstChild ?? element, offset);
 }
 
@@ -234,11 +233,13 @@ describe("DocumentView", () => {
     const box = screen.getByRole("textbox");
     box.textContent = "# March summary";
     fireEvent.input(box);
-    expect(edit).toHaveBeenCalledWith({
-      op: "document.block.update",
-      id: "b1",
-      set: { type: "heading", level: 1, text: "March summary" },
-    });
+    expect(editBatch).toHaveBeenCalledWith([
+      {
+        op: "document.block.update",
+        id: "b1",
+        set: { type: "heading", level: 1, text: "March summary" },
+      },
+    ]);
     const heading = screen.getByRole("textbox", { name: "Heading 1" });
     expect(heading.tagName).toBe("H1");
     expect(heading.textContent).toBe("March summary");
@@ -246,29 +247,35 @@ describe("DocumentView", () => {
     // Backspace at the start of a heading unwraps it back to plain text.
     caretIn(heading, 0);
     fireEvent.keyDown(heading, { key: "Backspace" });
-    expect(edit).toHaveBeenCalledWith({
-      op: "document.block.update",
-      id: "b1",
-      set: { type: "text", level: null, text: "March summary" },
-    });
+    expect(editBatch).toHaveBeenCalledWith([
+      {
+        op: "document.block.update",
+        id: "b1",
+        set: { type: "text", level: null, text: "March summary" },
+      },
+    ]);
 
     // Typing `1. ` creates a numbered list item, and Enter continues numbering.
     const textBox = screen.getByRole("textbox");
     textBox.textContent = "1. First item";
     fireEvent.input(textBox);
-    expect(edit).toHaveBeenCalledWith({
-      op: "document.block.update",
-      id: "b1",
-      set: { type: "numbered", text: "First item" },
-    });
+    expect(editBatch).toHaveBeenCalledWith([
+      {
+        op: "document.block.update",
+        id: "b1",
+        set: { type: "numbered", text: "First item" },
+      },
+    ]);
     const numbered = screen.getByRole("textbox", { name: "Numbered list item" });
     caretIn(numbered, "First item".length);
     fireEvent.keyDown(numbered, { key: "Enter" });
-    expect(edit).toHaveBeenCalledWith({
-      op: "document.block.add",
-      position: 1,
-      block: { id: "b2", type: "numbered", text: "" },
-    });
+    expect(editBatch).toHaveBeenCalledWith([
+      {
+        op: "document.block.add",
+        position: 1,
+        block: { id: "b2", type: "numbered", text: "" },
+      },
+    ]);
     expect(screen.getByText("1.")).toBeDefined();
     expect(screen.getByText("2.")).toBeDefined();
 
@@ -276,11 +283,13 @@ describe("DocumentView", () => {
     const secondItem = fieldAt(1);
     caretIn(secondItem, 0);
     fireEvent.keyDown(secondItem, { key: "Enter" });
-    expect(edit).toHaveBeenCalledWith({
-      op: "document.block.update",
-      id: "b2",
-      set: { type: "text", text: "" },
-    });
+    expect(editBatch).toHaveBeenCalledWith([
+      {
+        op: "document.block.update",
+        id: "b2",
+        set: { type: "text", text: "" },
+      },
+    ]);
 
     // Typing `---` in that plain text row converts it to a divider and adds a fresh text block.
     const plain = fieldAt(1);
@@ -321,6 +330,7 @@ describe("DocumentView", () => {
     const edit = vi.fn(async () => Promise.resolve());
     show(DOC_APP, { edit });
     const intro = fieldAt(0);
+    intro.focus();
     caretIn(intro, 0);
     window.getSelection()?.extend(intro.firstChild ?? intro, "Revenue".length);
     fireEvent.keyDown(intro, { key: "b", metaKey: true });
@@ -349,11 +359,13 @@ describe("DocumentView", () => {
     const aside = fieldAt(2);
     const h2 = fieldAt(3);
 
+    intro.focus();
     caretIn(intro, 0);
     fireEvent.keyDown(intro, { key: "ArrowDown" });
     expect(document.activeElement).toBe(fieldAt(1));
 
     // Move down from aside across the divider into h2.
+    aside.focus();
     caretIn(aside, 0);
     fireEvent.keyDown(aside, { key: "ArrowDown" });
     expect(document.activeElement).toBe(h2);
@@ -527,6 +539,7 @@ describe("DocumentView", () => {
     const editBatch = vi.fn(async () => Promise.resolve());
     show(DOC_APP, { edit: async () => Promise.resolve(), editBatch });
     const intro = fieldAt(0);
+    intro.focus();
     caretIn(intro, 0);
     fireEvent.keyDown(intro, { key: "a", ctrlKey: true });
     fireEvent.keyDown(intro, { key: "a", ctrlKey: true });
@@ -552,6 +565,7 @@ describe("DocumentView", () => {
     show(DOC_APP, { edit, editBatch });
 
     const intro = fieldAt(0);
+    intro.focus();
     caretIn(intro, 0);
 
     // 1st Cmd+A selects the entire current block (not the whole document yet).
@@ -748,11 +762,13 @@ describe("DocumentView", () => {
     // Click the updated chip and remove it cleanly.
     fireEvent.click(metricChip("{{metric:metric_orders_count:orders.count}}"));
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
-    expect(edit).toHaveBeenCalledWith({
-      op: "document.block.update",
-      id: "lead",
-      set: { text: "Revenue reached  last month." },
-    });
+    expect(editBatch).toHaveBeenCalledWith([
+      {
+        op: "document.block.update",
+        id: "lead",
+        set: { text: "Revenue reached  last month." },
+      },
+    ]);
   });
 
   it("ignores / typed mid-word in prose, closes BlockActionsMenu on Escape, and flushes pending typing on unmount", () => {

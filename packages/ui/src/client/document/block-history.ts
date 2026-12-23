@@ -1,10 +1,7 @@
 // Pure block-list diffing for Document Undo (Cmd/Ctrl+Z) and Redo (Cmd/Ctrl+Y / Cmd+Shift+Z).
 // Turns any transition from one DocumentBlock[] snapshot to another into valid document.block.* ops.
 import { MAX_APP_EDIT_OPS, type AppOp, type DocumentBlock } from "@dipper/core/browser";
-
-function sameBlock(a: DocumentBlock, b: DocumentBlock): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
+import { Value } from "typebox/value";
 
 /** The fields that turn `from` into `to`, with null for one that goes away. */
 function changedFields(from: DocumentBlock, to: DocumentBlock): Record<string, unknown> {
@@ -12,7 +9,7 @@ function changedFields(from: DocumentBlock, to: DocumentBlock): Record<string, u
   const after: Record<string, unknown> = { ...to };
   return Object.fromEntries(
     Object.keys({ ...before, ...after })
-      .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+      .filter((key) => !Value.Equal(before[key], after[key]))
       .map((key) => [key, after[key] ?? null]),
   );
 }
@@ -107,7 +104,7 @@ export function focusIdAfterHistory(
   const fromById = new Map(from.map((block) => [block.id, block]));
   for (const block of to) {
     const prev = fromById.get(block.id);
-    if (prev === undefined || !sameBlock(prev, block)) {
+    if (prev === undefined || !Value.Equal(prev, block)) {
       return block.id;
     }
   }

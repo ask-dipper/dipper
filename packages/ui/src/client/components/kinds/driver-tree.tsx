@@ -12,11 +12,13 @@ import {
   type DriverTreeComponent,
   type ResolvedDriverNode,
 } from "@dipper/core/browser";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Dialog } from "radix-ui";
+import { useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { datasetInputsKey } from "../../data/dataset-key.ts";
 import { useReportDrawn } from "../../data/ready.tsx";
 import { usePage } from "../../page.ts";
 import { useReadingChat } from "../../page-chat.ts";
+import { focusBack } from "../action-dialog.tsx";
 import { CardMenu } from "../edit/menu.tsx";
 import { Frame } from "../frame.tsx";
 import {
@@ -41,44 +43,39 @@ function toggleSetId(set: ReadonlySet<string>, id: string): Set<string> {
 
 function FullscreenOverlay({
   title,
+  returnFocusTo,
   onClose,
   children,
 }: {
   readonly title: string;
+  readonly returnFocusTo: RefObject<HTMLElement | null>;
   readonly onClose: () => void;
   readonly children: ReactNode;
 }): ReactNode {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onClose]);
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      className="fixed inset-4 z-50 flex flex-col overflow-hidden rounded-card border border-border bg-background shadow-pop"
-    >
-      <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-        <h2 className="text-[18px] font-semibold text-foreground">{title}</h2>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-md px-2.5 py-1 text-[13px] font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+    <Dialog.Root open onOpenChange={onClose}>
+      <Dialog.Portal>
+        {/* No zoom as it opens: the tree measures itself to fit. */}
+        <Dialog.Content
+          aria-describedby={undefined}
+          onCloseAutoFocus={focusBack(returnFocusTo)}
+          onPointerDownOutside={(event) => {
+            event.preventDefault();
+          }}
+          className="fixed inset-4 z-50 flex flex-col overflow-hidden rounded-card border border-border bg-background text-card-foreground shadow-pop outline-none"
         >
-          Close
-        </button>
-      </div>
-      <div className="min-h-0 flex-1">{children}</div>
-    </div>
+          <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+            <Dialog.Title className="text-[18px] font-semibold text-foreground">
+              {title}
+            </Dialog.Title>
+            <Dialog.Close className="rounded-md px-2.5 py-1 text-[13px] font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring">
+              Close
+            </Dialog.Close>
+          </div>
+          <div className="min-h-0 flex-1">{children}</div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -105,6 +102,7 @@ function FullPageTree({ id, title, canvasProps }: TreeFrameProps): ReactNode {
 
 function EmbeddedTree({ id, title, canvasProps }: TreeFrameProps): ReactNode {
   const [fullscreen, setFullscreen] = useState(false);
+  const opener = useRef<HTMLElement>(null);
   const { onAskAboutNode } = canvasProps;
 
   return (
@@ -113,7 +111,8 @@ function EmbeddedTree({ id, title, canvasProps }: TreeFrameProps): ReactNode {
         {...canvasProps}
         surface="well"
         isFullscreen={fullscreen}
-        onToggleFullscreen={() => {
+        onToggleFullscreen={(button) => {
+          opener.current = button;
           setFullscreen(true);
         }}
         className="h-full min-h-[260px] w-full"
@@ -121,6 +120,7 @@ function EmbeddedTree({ id, title, canvasProps }: TreeFrameProps): ReactNode {
       {fullscreen ? (
         <FullscreenOverlay
           title={title}
+          returnFocusTo={opener}
           onClose={() => {
             setFullscreen(false);
           }}
@@ -136,6 +136,8 @@ function EmbeddedTree({ id, title, canvasProps }: TreeFrameProps): ReactNode {
               onAskAboutNode === undefined
                 ? undefined
                 : (nodeId) => {
+                    // The chat takes the focus instead.
+                    opener.current = null;
                     setFullscreen(false);
                     onAskAboutNode(nodeId);
                   }

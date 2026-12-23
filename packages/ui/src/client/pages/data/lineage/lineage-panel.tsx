@@ -31,11 +31,7 @@ export function LineagePanel({ target, api }: LineagePanelProps): ReactNode {
   }
   if (load.state === "failed") {
     return (
-      <TileError
-        heading="Couldn’t load lineage."
-        message={load.message}
-        onRetry={load.retry ?? refresh}
-      />
+      <TileError heading="Couldn’t load lineage." message={load.message} onRetry={load.retry} />
     );
   }
 

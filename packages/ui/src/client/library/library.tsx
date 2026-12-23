@@ -13,8 +13,8 @@ import { Archived } from "./archived.tsx";
 import { HubListing } from "./hub-listing.tsx";
 import { Listing, type ListingProps } from "./listing.tsx";
 import { iconOf, inkOf } from "../components/look.tsx";
-import { Rail, type RailEntry, type RailSection } from "./rail.tsx";
-import { hrefOf, useLibraryView, type LibraryView, type Place } from "./view.ts";
+import { Rail, type RailEntry, type RailSection } from "../components/rail.tsx";
+import { hrefOf, samePlace, useLibraryView, type LibraryView, type Place } from "./view.ts";
 
 /** Who is viewing: their email, for Mine, and whether they're an editor, who gets the archive. */
 export interface Viewer {
@@ -44,21 +44,29 @@ const NO_HUBS: readonly HubSummary[] = [];
 const byTitle = (a: HubSummary, b: HubSummary): number =>
   a.title.localeCompare(b.title, "en-US", { sensitivity: "base" }) || a.id.localeCompare(b.id);
 
-function sectionsOf({ apps, hubs, archived }: Archive, editor: boolean): RailSection[] {
+function sectionsOf(
+  { apps, hubs, archived }: Archive,
+  editor: boolean,
+  current: Place,
+): RailSection[] {
+  const link = (place: Place) => ({
+    href: hrefOf(go(place)),
+    here: samePlace(place, current),
+  });
   const all: RailEntry = {
-    place: { kind: "all" },
+    ...link({ kind: "all" }),
     label: "All apps",
     icon: LayoutGridIcon,
     count: apps.length + hubs.length,
   };
   const archive: RailEntry = {
-    place: { kind: "archived" },
+    ...link({ kind: "archived" }),
     label: "Archived",
     icon: ArchiveIcon,
     count: archived.state === "loaded" ? archived.value.length : undefined,
   };
   const entries = hubs.toSorted(byTitle).map((hub): RailEntry => ({
-    place: { kind: "hub", id: hub.id },
+    ...link({ kind: "hub", id: hub.id }),
     label: hub.title,
     icon: iconOf(hub, true),
     ink: inkOf(hub),
@@ -140,9 +148,9 @@ export function Library(props: LibraryProps): ReactNode {
     <div className="grid items-start gap-6 md:grid-cols-[220px_minmax(0,1fr)] md:gap-8">
       <div className="flex flex-col">
         <Rail
-          sections={sectionsOf(archive, viewer.editor)}
-          current={view.place}
-          hrefOf={(place) => hrefOf(go(place))}
+          label="App lists"
+          className="gap-5.5"
+          sections={sectionsOf(archive, viewer.editor, view.place)}
         />
         <NewHub editor={viewer.editor} />
       </div>

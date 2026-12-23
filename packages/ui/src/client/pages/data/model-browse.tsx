@@ -93,6 +93,7 @@ interface ModelBrowseProps {
   /** Reads the model's first rows from the warehouse. Run only when the person asks for rows. */
   readonly readRows: () => Promise<ModelRows>;
   readonly readSql: () => Promise<ModelSql>;
+  /** What the lineage view reads besides the graph. */
   readonly api: LineagePanelApi;
   /** The model's draft, when it has one: its columns and changes stand in for the published ones. */
   readonly draft?: DraftParts | undefined;

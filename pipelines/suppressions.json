@@ -1,0 +1,19 @@
+{
+  "packages/ingestion/src/analytics_ingestion/defs/alerts.py": 1,
+  "packages/ingestion/src/analytics_ingestion/defs/health.py": 1,
+  "packages/ingestion/src/analytics_ingestion/google_sheets/source.py": 1,
+  "packages/ingestion/src/analytics_ingestion/kit/dagster.py": 1,
+  "packages/ingestion/src/analytics_ingestion/kit/google.py": 4,
+  "packages/ingestion/tests/conftest.py": 1,
+  "packages/ingestion/tests/klaviyo_fakes.py": 2,
+  "packages/ingestion/tests/meta_fakes.py": 1,
+  "packages/ingestion/tests/test_alerts.py": 1,
+  "packages/ingestion/tests/test_bigquery_source.py": 2,
+  "packages/ingestion/tests/test_kit_coverage.py": 1,
+  "packages/ingestion/tests/test_shopify_client.py": 1,
+  "packages/transformations/src/analytics_transformations/defs/health.py": 1,
+  "packages/transformations/tests/conftest.py": 4,
+  "packages/transformations/tests/dbt_selection.py": 2,
+  "packages/transformations/tests/test_dbt_selection.py": 2,
+  "packages/transformations/tests/test_shopify_commercial_staging.py": 2
+}

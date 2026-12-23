@@ -2,7 +2,8 @@
 import type { LineageEdge, LineageLayer } from "@dipper/core/browser";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
-export interface MeasuredPath {
+interface MeasuredPath {
+  readonly id: string;
   readonly d: string;
   readonly edge: LineageEdge;
 }
@@ -65,7 +66,7 @@ function measureEdgePaths(
     const toY = Math.round(toRect.top + toRect.height / 2 - rootRect.top);
     const ctrlX = Math.round(fromX + (toX - fromX) * 0.5);
     const d = `M ${String(fromX)} ${String(fromY)} C ${String(ctrlX)} ${String(fromY)}, ${String(ctrlX)} ${String(toY)}, ${String(toX)} ${String(toY)}`;
-    next.push({ d, edge });
+    next.push({ id: edge.id, d, edge });
   }
   return next;
 }

@@ -52,8 +52,8 @@ function emptyLayers(listed: readonly Listed[]): ReadonlySet<Layer> {
   return new Set((["models", "staging"] as const).filter((layer) => !has.has(layer)));
 }
 
-/** What the row reads to know which layers list nothing. */
-export type LayersApi = Pick<Api, "listModels" | "listCleanedTables" | "getLineage">;
+/** What the layers share: the models the row and the layers list, and the lineage each can show. */
+export type LayersApi = Pick<Api, "listModels" | "listCleanedTables" | "getLineage" | "calendar">;
 
 /**
  * Reads mart.list and source.tables once for the layers below it: the row learns which model
@@ -90,7 +90,6 @@ function ReadLayers({
     setLineageRequested(true);
   }, []);
   const refreshLineage = useCallback(() => {
-    setLineageRequested(true);
     setLineageAgain((count) => count + 1);
   }, []);
   const known = useMemo(
@@ -109,17 +108,24 @@ function ReadLayers({
 /** The models LayersKnown read, for the layers that list them. Loading outside LayersKnown. */
 export const useKnownModels = (): Load<KnownModels> => useContext(KnownContext)?.models ?? LOADING;
 
-/** The workspace lineage graph, read when a layer first asks and kept across them. */
+/**
+ * The workspace lineage graph LayersKnown keeps across the layers, read the first time one shows
+ * it. Loading outside LayersKnown.
+ */
 export function useLineage(): {
   readonly load: Load<LineageGraph>;
-  readonly refresh: (() => void) | undefined;
+  readonly refresh: () => void;
 } {
   const known = useContext(KnownContext);
-  const ensure = known?.ensureLineage;
   useEffect(() => {
-    ensure?.();
-  }, [ensure]);
-  return { load: known?.lineage ?? LOADING, refresh: known?.refreshLineage };
+    known?.ensureLineage();
+  }, [known]);
+  return {
+    load: known?.lineage ?? LOADING,
+    refresh: () => {
+      known?.refreshLineage();
+    },
+  };
 }
 
 const LAYERS: readonly { layer: Layer; label: string; href: string; Icon: LucideIcon }[] = [

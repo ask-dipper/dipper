@@ -2,10 +2,11 @@
 // started it, why it failed or why it waits, and Cancel for a run still in flight
 // (concept/data-stack.md#runs).
 import { Problem } from "../../states/problem.tsx";
+import { ConfirmAction } from "../../components/confirm-action.tsx";
 import { StatusChip } from "../../components/status-chip.tsx";
 import { inFlight } from "../../data/run-status.ts";
 import { scheduleTitle, type OneRun } from "@dipper/core/browser";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { useAction } from "../../data/action.ts";
 import { useLoad } from "../../data/load.ts";
@@ -119,56 +120,36 @@ export function Reason({
 
 /** Cancel, which asks once more: a running load stops partway. */
 function Cancel({ run, actions }: { readonly run: PastRun; readonly actions: RunActions }) {
-  const [asking, setAsking] = useState(false);
-  const { busy, problem, run: attempt } = useAction({ again: true });
+  const cancel = useAction({ again: true });
   const { cancelRun } = actions;
   if (cancelRun === undefined) {
     return null;
   }
   return (
     <div className="flex flex-col gap-1.5">
-      <Problem text={problem} className="text-[12.5px] text-bad" />
-      {asking ? (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-auto text-[12.5px] text-fg-2">
-            {run.status === "running" ? "It stops where it is." : "It never starts."}
-          </span>
-          <Button
-            size="xs"
-            variant="destructive"
-            disabled={busy}
-            onClick={() => {
-              attempt(async () => {
-                await cancelRun(run.id);
-                actions.changed();
-              });
-            }}
-          >
-            {busy ? "Canceling…" : "Cancel run"}
+      <Problem text={cancel.problem} className="text-[12.5px] text-bad" />
+      <ConfirmAction
+        className="flex flex-wrap items-center gap-1.5"
+        size="xs"
+        confirm={cancel.busy ? "Canceling…" : "Cancel run"}
+        keep="Keep it"
+        busy={cancel.busy}
+        onConfirm={() => {
+          cancel.run(async () => {
+            await cancelRun(run.id);
+            actions.changed();
+          });
+        }}
+        trigger={(ask) => (
+          <Button size="xs" variant="ghost" className="self-start" onClick={ask}>
+            Cancel this run…
           </Button>
-          <Button
-            size="xs"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => {
-              setAsking(false);
-            }}
-          >
-            Keep it
-          </Button>
-        </div>
-      ) : (
-        <Button
-          size="xs"
-          variant="ghost"
-          className="self-start"
-          onClick={() => {
-            setAsking(true);
-          }}
-        >
-          Cancel this run…
-        </Button>
-      )}
+        )}
+      >
+        <span className="mr-auto text-[12.5px] text-fg-2">
+          {run.status === "running" ? "It stops where it is." : "It never starts."}
+        </span>
+      </ConfirmAction>
     </div>
   );
 }

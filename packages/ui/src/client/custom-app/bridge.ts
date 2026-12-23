@@ -111,6 +111,7 @@ const ActionRequestPayload = Type.Object({
 
 /** Allows only internal Dipper paths (leading slash, no protocol-relative //, no scheme). */
 const SAFE_INTERNAL_PATH = /^\/(?!\/)[A-Za-z0-9/_-]*(?:\?[A-Za-z0-9_=&%.-]*)?$/;
+const NAVIGATE_REFUSAL = "dipper.navigate only accepts internal Dipper paths starting with '/'.";
 
 export interface BridgeDispatch {
   readonly capture?: boolean;
@@ -188,45 +189,52 @@ export function captureRead(request: SandboxRequest, response: BridgeResponse): 
 
 type MethodHandler = (call: BridgeDispatch) => Promise<unknown>;
 
-/** A method whose payload is checked against its schema before it reaches Dipper's API. */
-function checked<T extends TSchema>(
-  schema: T,
-  problem: string,
-  handle: (payload: Static<T>, call: BridgeDispatch) => Promise<unknown>,
+/** A handler that runs only with a payload its schema accepts, and refuses any other in one line. */
+function checked<Schema extends TSchema>(
+  schema: Schema,
+  refusal: string,
+  run: (payload: Static<Schema>, call: BridgeDispatch) => Promise<unknown>,
 ): MethodHandler {
   return async (call) => {
     const { payload } = call.request;
     if (!Value.Check(schema, payload)) {
-      throw new Error(problem);
+      throw new Error(refusal);
     }
-    return handle(payload, call);
+    return run(payload, call);
   };
 }
 
-async function viewer({ api }: BridgeDispatch) {
+async function currentUser({ api }: BridgeDispatch): Promise<{
+  readonly email: string;
+  readonly name: string;
+  readonly role: string;
+}> {
   const session = await api.session();
   if (session.current === null || session.role === null) {
     throw new Error("Sign in first.");
   }
-  const { current: email, role } = session;
-  return { email, name: session.name ?? email, role };
+  return {
+    email: session.current,
+    name: session.name ?? session.current,
+    role: session.role,
+  };
 }
 
 async function requestAction(
   { command, payload = {} }: Static<typeof ActionRequestPayload>,
-  { api, appId, isDraft, onConfirmAction }: BridgeDispatch,
-) {
-  const preview = await api.previewCustomAction(appId, command, payload, isDraft);
-  if (onConfirmAction === undefined) {
+  call: BridgeDispatch,
+): Promise<unknown> {
+  const preview = await call.api.previewCustomAction(call.appId, command, payload, call.isDraft);
+  if (call.onConfirmAction === undefined) {
     throw new Error("Action confirmation isn't available here.");
   }
-  if (!(await onConfirmAction(preview))) {
+  const approved = await call.onConfirmAction(preview);
+  if (!approved) {
     throw new Error("Action cancelled by user.");
   }
-  return (await api.runCustomAction(appId, command, payload)).result;
+  const executed = await call.api.runCustomAction(call.appId, command, payload);
+  return executed.result;
 }
-
-const BAD_PATH = "dipper.navigate only accepts internal Dipper paths starting with '/'.";
 
 const HANDLERS: Readonly<Record<string, MethodHandler>> = {
   dataset: checked(
@@ -240,10 +248,10 @@ const HANDLERS: Readonly<Record<string, MethodHandler>> = {
     "dipper.query requires a valid Cube query.",
     async ({ query }, { api, appId, isDraft }) => api.runCustomQuery(appId, query, isDraft),
   ),
-  "user.current": viewer,
-  navigate: checked(NavigatePayload, BAD_PATH, async ({ path }, { onNavigate }) => {
+  "user.current": currentUser,
+  navigate: checked(NavigatePayload, NAVIGATE_REFUSAL, async ({ path }, { onNavigate }) => {
     if (!SAFE_INTERNAL_PATH.test(path)) {
-      throw new Error(BAD_PATH);
+      throw new Error(NAVIGATE_REFUSAL);
     }
     onNavigate(path);
     return Promise.resolve({ path });
