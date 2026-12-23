@@ -12,7 +12,7 @@ function structured(content: Record<string, unknown>): CallToolResult {
 
 /**
  * A success as `{ result, asOf }` in JSON, or a tool error with the code and message. `asOf` is
- * there only for a data result, such as run_dataset's or query's, and no tool declares an output
+ * there only for a data result, such as query's or dataset.run's, and no tool declares an output
  * schema, so hosts that don't read it see only the result they always did.
  */
 export function toolResult(envelope: Envelope): CallToolResult {

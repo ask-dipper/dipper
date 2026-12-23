@@ -277,6 +277,7 @@ The statistics commands run their fixed methods the same way.
 ```mermaid
 flowchart LR
   agent(["Chat agent"]) -- code.run --> core["packages/core<br/><i>sandbox/</i>"]
+  mcp(["Claude or ChatGPT<br/>over MCP"]) -- "code.read or code.run" --> core
   core -- "starts one container per run" --> box
   subgraph box["Sandbox container: no network, no secrets, 60 seconds"]
     script["The script<br/>pandas, SciPy, DuckDB"] --> mod["dipper module<br/><i>packages/data-core</i>"]
@@ -284,7 +285,7 @@ flowchart LR
   mod -- "one JSON line out" --> door{{"runCommand<br/>as the person"}}
   door -- "one JSON line back" --> mod
   door --> reads["Reads and draft edits run"]
-  door --> held["Writes that would ask are listed,<br/>and the agent asks once for the batch"]
+  door --> held["In chat, writes that would ask are listed<br/>and the agent asks once for the batch.<br/>Over MCP they are refused"]
 
   classDef door fill:#1f2a44,stroke:#1f2a44,color:#ffffff
   classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
