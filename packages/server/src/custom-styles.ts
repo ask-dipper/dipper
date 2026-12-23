@@ -2,6 +2,7 @@
 // Tailwind classes its own files name, against the theme the web app uses.
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CommandError, type CodeKind } from "@dipper/core";
 import { compile } from "tailwindcss";
@@ -19,9 +20,30 @@ const RESET: Readonly<Record<CodeKind, string>> = {
   component: `${BOX}html,body{background:var(--theme-card);${TEXT}font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;}`,
 };
 
-/** Dipper's tokens, and the page's own background and text. */
+const FONT = "@fontsource-variable/plus-jakarta-sans/index.css";
+const FONT_FILE = /url\(\.\/(files\/[\w-]*-latin(?:-ext)?-wght-normal\.woff2)\)/u;
+
+/** The web app's font, for Latin text, inside the CSS. A frame has no network to load it with. */
+async function fontFaces(): Promise<string> {
+  const path = createRequire(client("main.tsx")).resolve(FONT);
+  const faces = (await readFile(path, "utf8")).match(/@font-face \{[^}]*\}/gu) ?? [];
+  const inlined = faces.map(async (face) => {
+    const file = FONT_FILE.exec(face)?.[1];
+    if (file === undefined) {
+      return "";
+    }
+    const data = await readFile(join(dirname(path), file), "base64");
+    return face.replace(FONT_FILE, `url(data:font/woff2;base64,${data})`);
+  });
+  return (await Promise.all(inlined)).filter((face) => face !== "").join("\n");
+}
+
+let fonts: Promise<string> | undefined;
+
+/** Dipper's tokens and font, and the page's own background and text. */
 export async function baseStyles(kind: CodeKind): Promise<string> {
-  return `${await readFile(client("tokens.css"), "utf8")}\n${RESET[kind]}`;
+  fonts ??= fontFaces();
+  return [await fonts, await readFile(client("tokens.css"), "utf8"), RESET[kind]].join("\n");
 }
 
 const TAILWIND: Readonly<Record<string, string>> = {

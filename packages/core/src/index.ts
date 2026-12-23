@@ -106,6 +106,7 @@ export {
   type CliTaskId,
 } from "./commands/catalog.ts";
 export { draft2020 } from "./commands/json-schema.ts";
+export { pictureAfter } from "./apps/components/picture.ts";
 export { capturePage, type Capture } from "./apps/render.ts";
 export {
   RENDER_COOKIE,
@@ -200,5 +201,5 @@ export { says, saysQuoted, VALUE_TAG, type QuotedNumber } from "./chat/number-ta
 export { DEFAULT_THINKING_LEVEL, THINKING_LEVELS, ThinkingLevel } from "./chat/thinking.ts";
 export { parseYaml } from "./parse.ts";
 export { importsOf } from "./apps/custom/source.ts";
-export type { CodeChecker } from "./apps/components/draw.ts";
+export type { CodeChecker } from "./apps/components/checks.ts";
 export { ComponentBundleResult } from "./apps/components/schema.ts";

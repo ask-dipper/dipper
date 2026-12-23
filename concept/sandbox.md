@@ -1,6 +1,6 @@
 # Sandbox and code
 
-Being built. The in-app agent runs scripts that read and edit drafts, and asks once for the changes a script lists, and a pipe's draft can hold Python (phases 3 to 5). [Custom components](custom-components.md) are designed separately: their code runs in the browser, not here.
+Being built. The in-app agent runs scripts that read and edit drafts, and asks once for the changes a script lists, and a pipe's draft can hold Python (phases 3 to 5). [Custom components](custom-components.md) are separate: their code runs in the browser, not here.
 
 Some work has no command to do it, or needs more than one command at a time: a forecast over a query's rows, the same tile made twelve times, or a loader for a tool no pipe covers. The sandbox runs code for that. It sits on top of commands and never goes around them, so Dipper keeps one way to change a workspace.
 
@@ -9,7 +9,7 @@ Some work has no command to do it, or needs more than one command at a time: a f
 - **Commands are the only way to change the workspace.** Apps, hubs, the Cube model, dbt models, `access.yaml`, and every other file in the client repo change only through typed commands ([commands](commands.md)). Neither the in-app agent nor code it writes edits a file directly. Role checks, the Allow question, commits as the person, the page changing live, [phrases](agent-runtime.md#phrases), and the [evals](evals.md) all live in commands, and a direct file write would skip every one of them at once.
 - **Code in the sandbox calls the same commands.** It has `dipper`, a Python module that runs commands as the person, so a script that makes twelve tiles makes twelve `app.edit` calls, each checked as if the agent had made it.
 - **Reading and math are free.** A script may read through any read command the person may run and compute what it likes over the rows ([below](#analysis)).
-- **Raw code only where no command fits.** Today that is a [pipe's loader](connectors.md#adding-an-api-source). A [custom app](custom-apps.md) is code too, and so is a [custom component](custom-components.md), designed but not built. Raw code always goes through a draft, a check, and a publish, like the Cube model and dbt models.
+- **Raw code only where no command fits.** Today that is a [pipe's loader](connectors.md#adding-an-api-source). A [custom app](custom-apps.md) is code too, and so is a [custom component](custom-components.md). Raw code always goes through a draft, a check, and a publish, like the Cube model and dbt models.
 
 ## The sandbox
 

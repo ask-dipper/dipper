@@ -313,15 +313,8 @@ export { periodOf, resolveDates } from "./dates/resolve.ts";
 export type { Bounded, Period as DatePeriod, Resolved, Span } from "./dates/resolve.ts";
 export { pieceAt } from "./sql/scan.ts";
 export type { SqlParameter, SqlParameters } from "./sql/parameter.ts";
-export {
-  APP_PACKAGES,
-  PACKAGE_AREAS,
-  importProblem,
-  packageOf,
-  packagesMarkdown,
-  suppliedBy,
-} from "./apps/packages.ts";
-export type { AppPackage, CodeKind } from "./apps/packages.ts";
+export { APP_PACKAGES, importProblem, packageOf, suppliedBy } from "./apps/packages.ts";
+export type { CodeKind } from "./apps/packages.ts";
 export {
   custom,
   CodeName,

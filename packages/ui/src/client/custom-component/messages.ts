@@ -4,7 +4,7 @@ import Type, { type Static } from "typebox";
 import { SandboxErrorEvent, SandboxKeyEvent } from "../custom-app/bridge.ts";
 
 /** The most rows "Export what's shown" holds. */
-export const MOST_OFFERED = 10_000;
+const MOST_OFFERED = 10_000;
 
 const strict = { additionalProperties: false } as const;
 const Cell = Type.Union([Type.String(), Type.Number(), Type.Boolean(), Type.Null()]);

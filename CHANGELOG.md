@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Editors can add custom components to a dashboard: a card drawn by code Dipper writes for that app, for a chart or control no other card type has. Ask for one in chat. It follows the app's filters, permissions and dates, downloads as CSV, and shows in PNG and PDF exports. It can also change a filter when someone clicks it, offer the rows it worked out as "Export what's shown", and have settings that editors change in its Edit menu. Its code runs in a sandboxed frame with no network, is reviewed and published with the app, and can't be published if it fails to draw. Upgrade step: none.
+- Custom apps and custom components can import any of nearly 100 packages by name, such as Recharts, ECharts, Plot, D3, Nivo, Three.js, React Flow and Radix, and use Tailwind classes. The guide's "Packages for custom code" page lists them. Upgrade step: none.
 - A summary block stands out from a Markdown block: its card is tinted in your accent color, with a sparkle by its title, and its text is larger. Upgrade step: none.
 - Counts of a thousand or more now read with a comma in a few more places: the days a history load has loaded in chat, the rows of a CSV preview and a scatter chart's description for screen readers. A warehouse preview with one column says "1 column". Upgrade step: none.
 - The guide's "Build and use a custom app" page now explains how to have Dipper test an app's controls, and points to **Ask** in the top bar instead of a header button that was removed. Upgrade step: none.

@@ -140,8 +140,8 @@ export function reportError(message: string): void {
 
 /**
  * Changes one of the inputs the card lists in `sets`, as if the person had used the filter bar.
- * Rejects a value the input doesn't take, and any change before the person clicks or types in the
- * component.
+ * Rejects a value the input doesn't take, and any change that doesn't follow the person's click or
+ * key press in the component.
  */
 export async function setInput(name: string, value: unknown): Promise<void> {
   const id = nextRequest;

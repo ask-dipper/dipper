@@ -54,7 +54,7 @@ function sentDataset({ columns, current, comparison, asOf }: DatasetAnswer): Sen
 }
 
 /** The values of the inputs the card's datasets read and those it may set, with their defaults. */
-export function inputsOf(
+function inputsOf(
   { inputs: declared = {}, datasets = {} }: Pick<App, "inputs" | "datasets">,
   component: CustomComponent,
   values: Page["inputs"],

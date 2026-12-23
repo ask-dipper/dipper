@@ -4,6 +4,7 @@ import {
   commandsOn,
   draft2020,
   failure,
+  pictureAfter,
   runCommand,
   Screenshot,
   shortInput,
@@ -314,11 +315,9 @@ export function jsonSchema(schema: TSchema): StandardSchemaWithJSON<unknown, unk
   return standardJsonSchema(() => draft2020(schema));
 }
 
-const CustomWrite = Type.Object({ id: Type.String() });
-
-/** Attach a draft screenshot after custom app writes without ever failing the write itself. */
+/** Attach a picture of what custom code drew after an edit to it, without ever failing the write itself. */
 async function withMcpDraftPicture(
-  id: string,
+  look: NonNullable<ReturnType<typeof pictureAfter>>,
   context: Context,
   called: CallToolResult,
 ): Promise<CallToolResult> {
@@ -328,7 +327,7 @@ async function withMcpDraftPicture(
       "Draft screenshot unavailable: Dipper's web server (DIPPER_WEB_URL) isn't configured on this connection.",
     );
   }
-  const shot = await runCommand("view.screenshot", { app: id, draft: true }, context).catch(
+  const shot = await runCommand("view.screenshot", { ...look, draft: true }, context).catch(
     (error: unknown) => {
       if (context.signal?.aborted === true) {
         throw error;
@@ -358,12 +357,6 @@ async function runAs(
   }
   const envelope = await runCommand(name, input, opened.context);
   const called = toolResult(envelope);
-  if (
-    (name === "app.custom.create" || name === "app.custom.edit") &&
-    envelope.ok &&
-    Value.Check(CustomWrite, envelope.result)
-  ) {
-    return withMcpDraftPicture(envelope.result.id, opened.context, called);
-  }
-  return called;
+  const look = envelope.ok ? pictureAfter(name, input, envelope.result) : undefined;
+  return look === undefined ? called : withMcpDraftPicture(look, opened.context, called);
 }

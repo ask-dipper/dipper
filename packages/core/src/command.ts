@@ -22,7 +22,7 @@ import type { Quiet } from "./schedule/cron.ts";
 import type { Invites } from "./access/invites.ts";
 import type { TokenStore } from "./access/tokens.ts";
 import type { Capture } from "./apps/render.ts";
-import type { CodeChecker, DrawCheck } from "./apps/components/draw.ts";
+import type { CodeChecker, DrawCheck } from "./apps/components/checks.ts";
 import type { CustomBundler } from "./apps/custom/bundler.ts";
 import type { RenderScope } from "./apps/render-token.ts";
 import type { CommandStores } from "./store-types.ts";

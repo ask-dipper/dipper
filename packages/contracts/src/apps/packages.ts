@@ -3,7 +3,7 @@
 // packages/app-kit installs them, and the server's tests compile and draw each one.
 
 /** What a package is for, in the order people read the list. */
-export const PACKAGE_AREAS = [
+const PACKAGE_AREAS = [
   "Interface",
   "Icons",
   "Charts",
@@ -17,7 +17,7 @@ export const PACKAGE_AREAS = [
 ] as const;
 type PackageArea = (typeof PACKAGE_AREAS)[number];
 
-export interface AppPackage {
+interface AppPackage {
   readonly name: string;
   readonly area: PackageArea;
   readonly about: string;
@@ -174,7 +174,7 @@ export const APP_PACKAGES: readonly AppPackage[] = [
 ];
 
 /** The modules Dipper writes itself, which only the code of the kind named can import. */
-export const DIPPER_MODULES = {
+const DIPPER_MODULES = {
   "@dipper/app-sdk": "app",
   "@dipper/component-sdk": "component",
   "@dipper/kit": "both",
@@ -205,7 +205,7 @@ export function suppliedBy(specifier: string): string | undefined {
 }
 
 /** Whether this kind of code can import one of Dipper's own modules. */
-export function isDipperModule(specifier: string, kind: CodeKind): boolean {
+function isDipperModule(specifier: string, kind: CodeKind): boolean {
   return Object.entries(DIPPER_MODULES).some(
     ([name, only]) => name === specifier && (only === "both" || only === kind),
   );

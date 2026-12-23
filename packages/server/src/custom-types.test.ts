@@ -1,0 +1,43 @@
+// The code the agent's guide and app.edit's examples show, compiled and type-checked as a person's
+// would be, so what they teach works.
+import { readFile } from "node:fs/promises";
+import { it, expect } from "bun:test";
+import { createCustomBundler } from "./custom-bundler.ts";
+import { checkCustomTypes } from "./custom-types.ts";
+
+async function guideCode(): Promise<string> {
+  const url = new URL("../../core/src/guide/agents/build-a-custom-component.md", import.meta.url);
+  return /```tsx\n([\s\S]*?)```/u.exec(await readFile(url, "utf8"))?.[1] ?? "";
+}
+
+it("finds nothing wrong with the guide's component, which compiles", async () => {
+  const files = { "index.tsx": await guideCode() };
+  expect(files["index.tsx"]).toContain("export default function");
+  expect(await checkCustomTypes(files)).toEqual([]);
+  const { code, css } = await createCustomBundler()({
+    kind: "component",
+    id: "weekly-sales",
+    entry: "index.tsx",
+    files,
+  });
+  expect(code).toContain("dipper:set-input");
+  // Tailwind's classes, and the web app's font inside the CSS, since a frame can't load one.
+  expect(css).toContain(".text-fg-2");
+  expect(css).toContain("url(data:font/woff2;base64,");
+  expect(css).not.toContain("url(./files");
+}, 60_000);
+
+it("names the file and line of a type error, and knows the packages' types", async () => {
+  const errors = await checkCustomTypes({
+    "index.tsx": [
+      'import { scaleLinear } from "d3-scale";',
+      'import type { ComponentProps } from "@dipper/component-sdk";',
+      "export default function Card({ data }: ComponentProps) {",
+      "  return <p>{scaleLinear().domian([0, 1]).name}{data?.row.length}</p>;",
+      "}",
+    ].join("\n"),
+  });
+  expect(errors).toHaveLength(2);
+  expect(errors[0]).toContain("index.tsx(4,");
+  expect(errors.join("\n")).toContain("domian");
+}, 60_000);

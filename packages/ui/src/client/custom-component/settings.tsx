@@ -23,7 +23,7 @@ interface SettingsProps {
 }
 
 /** The card's options with one set, or put back to its default. Null once none are left. */
-export function withOption(
+function withOption(
   options: CustomComponent["options"],
   name: string,
   value: OptionValue | undefined,

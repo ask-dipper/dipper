@@ -1,7 +1,5 @@
 # Custom components
 
-Designed, not built. See [Build order](#build-order).
-
 A custom component is a card in a [grid app](apps.md) whose body is code someone wrote for that app, usually by asking Dipper in chat: a bubble chart with quadrants, a progress ring against a goal, a small what-if slider, a styled callout. It sits beside the governed components, follows the app's filters, and downloads like them.
 
 Use a governed component when one fits. Use a custom component when one part of a dashboard needs its own drawing or interaction. Use a [custom app](custom-apps.md) when the whole page does, or when the tool needs saved records, Python, or Dipper actions.
@@ -50,10 +48,10 @@ When a filter changes, the new results arrive as new props. The frame doesn't re
 
 Everything here is optional, and a component that does none of it still works.
 
-- **Changing a filter.** `setInput(name, value)` changes an input listed in `sets`, as if the person had used the filter bar, so every card that reads it follows. Dipper checks the value against the input's type and options, and keeps to its [locked and required rules](datasets.md#inputs). It refuses a change before the person has clicked or typed in the component, so opening an app never moves its filters.
+- **Changing a filter.** `setInput(name, value)` changes an input listed in `sets`, as if the person had used the filter bar, so every card that reads it follows. Dipper checks the value against the input's type and options, and keeps to its [locked and required rules](datasets.md#inputs). It takes a change only just after the person has clicked or typed in the component, so opening an app never moves its filters.
 - **Downloading what is shown.** The main dataset's CSV holds the query's rows, not what the code worked out from them. A component that computes its own rows can offer them with `offerDownload({ name, columns, rows })`. The "⋯" menu then has a second item, "Export what's shown", and Dipper writes the file. It holds at most 10,000 rows. The code can't start a download itself.
 - **Settings.** An `options.json` beside the code declares its options, each with a name, a type (text, number, on/off, a choice, or a field of the main dataset), and a default. Editors change them in the card's Edit menu, so one piece of code can serve several cards in the app.
-- **Exports and screenshots.** The card counts as drawn once its first render with loaded data has painted. A component that draws later calls `holdReady()` and then the function it returns. One that never finishes counts as failed, and the card says so, instead of holding up the app's PDF.
+- **Exports and screenshots.** The card counts as drawn once its first render with loaded data has painted. A component that draws later calls `holdReady()` and then the function it returns. One that hasn't finished after 20 seconds counts as failed, and the card says so, instead of holding up the app's PDF.
 
 Hover shared between cards doesn't reach inside a custom component yet.
 
@@ -77,14 +75,14 @@ The code is untrusted, as a [custom app's](custom-apps.md#runtime-and-security-b
 - **Fewer powers than a custom app.** There are no queries of its own, saved records, preferences, Python, Dipper actions, or links to other pages. Its only messages out are the ones on this page: change a listed input, offer rows to download, say it is drawing, and report an error. Dipper also takes its own ⌘K and ⌘J shortcuts from the frame.
 - **One card fails alone.** An error in the code shows on its card, with a way to retry and, for editors, to send it to Ask. The rest of the app keeps working.
 
-Each custom component has a frame of its own. Cards load their frames as they near the screen, and an export loads them all. How many one app may hold is set after measuring.
+Each custom component has a frame of its own. Cards load their frames as they near the screen, and an export loads them all. One app holds at most 24: on a four-core machine, 24 drew in 3 seconds and 60 took 28, longer than an export waits.
 
 ## Editing and publishing
 
 - **Any editor.** Whoever can edit and publish the app can add, change, and publish its custom components, under the same [rules and lock](edit-lifecycle.md#who-can-edit-and-publish). It takes no developer: the code reads only what the app already reads and can do less than a custom app, which any editor can publish.
 - **In chat.** A person asks for the component, Dipper drafts it, looks at a screenshot, and fixes what it sees. The same commands serve external MCP, so someone can write the code in their own editor's agent.
 - **One draft.** The code is part of the app's shared draft. A change to it is one change in Review, with who made it, and can be undone like any other. Review shows the card and, for those who want it, the code.
-- **The check.** Before a publish, Dipper compiles and type-checks the code, confirms that its datasets, inputs, and options exist, and draws the card in a headless browser with the app's data. A component that doesn't compile or draw blocks the publish.
+- **The check.** Before a publish, Dipper compiles the code, confirms that its datasets, inputs, and options exist, and draws the card in a headless browser with the app's data. A component that doesn't compile or draw blocks the publish. Type errors and hard-coded colors are notes for the author, and block nothing.
 - **Saved together.** A publish commits `app.yaml` and the code in one commit. Restoring a version brings back the code from that version.
 
 ```text
@@ -101,14 +99,6 @@ A component's code belongs to one app. Duplicating the card makes a second card 
 The card carries no badge or label. Its "⋯" menu ends with a quiet line, "Custom component", for everyone who can see the app. Review always says when a change adds or edits code.
 
 The data going in is governed, but the code can calculate anything from it. So "Ask about this" gives the agent the component's datasets and tells it the card is custom, and the agent never calls a number the code worked out [governed](../GLOSSARY.md).
-
-## Build order
-
-1. **One component, end to end.** Asked for in chat on Acme, with data, filters, comparison, CSV, PNG, PDF, tokens, `format` and `seriesColor`, the check, the draft, publish, and the line in the "⋯" menu.
-2. **Taking part.** `setInput`, options in the Edit menu, and "Export what's shown".
-3. **The kit.** The tooltip, legend, empty state, and basic charts.
-
-Done means an editor on Acme asks for a component, publishes it, and sees it follow a filter; a viewer with fewer permissions sees only their rows in it and in its CSV; and a component that throws leaves the rest of the app working.
 
 ## Later
 

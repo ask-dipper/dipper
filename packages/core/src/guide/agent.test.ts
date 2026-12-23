@@ -11,6 +11,7 @@ it("gives editors a guide for each kind of app they can build", async () => {
   const names = (await agentGuidesFor(person("editor"))).map(({ name }) => name);
   for (const guide of [
     "build-a-custom-app",
+    "build-a-custom-component",
     "build-a-dashboard",
     "build-a-document",
     "build-a-driver-tree",

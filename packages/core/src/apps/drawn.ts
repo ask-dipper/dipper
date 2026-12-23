@@ -504,6 +504,9 @@ async function reviewCode(
   return { problem, warnings: [...types, ...codeNotes(own)] };
 }
 
+const CODE_NOTE =
+  "Its code compiles, and shows is the data the code is given. Only a picture says what it draws: view.screenshot with draft: true.";
+
 /** The rows a custom component's code is given. Only a picture says what it draws from them. */
 async function drawCustom(
   context: Context,
@@ -525,7 +528,7 @@ async function drawCustom(
   }
   const [main] = loads;
   if (dataset === undefined || main === undefined || "problem" in main) {
-    return { id, type, state: "drawn", ...warnings };
+    return { id, type, state: "drawn", note: CODE_NOTE, ...warnings };
   }
   const { rows } = main.result.current;
   const columns = main.result.columns.slice(0, SAMPLE_COLUMNS);
@@ -536,6 +539,7 @@ async function drawCustom(
     id,
     type,
     state: "drawn",
+    note: CODE_NOTE,
     rows: rows.length,
     shows: [columns.map(columnLabel), ...sample],
     ...warnings,

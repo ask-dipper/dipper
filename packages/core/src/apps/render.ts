@@ -12,6 +12,11 @@ const OPEN_TIMEOUT_MS = 30_000;
 const DRAW_TIMEOUT_MS = 150_000;
 /** A laptop screen, the only size Dipper lays apps out for. */
 const VIEWPORT = { width: 1280, height: 800 };
+/**
+ * Pixels per CSS pixel. The browser itself starts at this scale too: emulating it for the page alone
+ * doesn't reach a sandboxed frame, which then measures itself at half its size.
+ */
+const SCALE = 2;
 
 /** The largest picture the AI model is sent, in bytes, as for an image a person pastes. */
 export const MAX_SCREENSHOT_BYTES = 1_500_000;
@@ -47,19 +52,21 @@ export async function withRenderedPage<T>(
   observe?: (page: Page) => void,
 ): Promise<T> {
   const { chromium, errors } = await import("playwright");
-  const browser = await chromium.launch({ env: toolEnv("chromium") }).catch((error: unknown) => {
-    throw new CommandError(
-      "upstream",
-      "Chromium didn't start. Run pnpm exec playwright install chromium-headless-shell.",
-      { cause: error },
-    );
-  });
+  const browser = await chromium
+    .launch({ env: toolEnv("chromium"), args: [`--force-device-scale-factor=${String(SCALE)}`] })
+    .catch((error: unknown) => {
+      throw new CommandError(
+        "upstream",
+        "Chromium didn't start. Run pnpm exec playwright install chromium-headless-shell.",
+        { cause: error },
+      );
+    });
   try {
     // With reduced motion on, the page draws everything still (DESIGN.md, "Motion"), so a capture
     // never catches a chart partway through drawing in.
     const page = await browser.newPage({
       viewport: VIEWPORT,
-      deviceScaleFactor: 2,
+      deviceScaleFactor: SCALE,
       reducedMotion: "reduce",
     });
     const target = new URL(capture.url);

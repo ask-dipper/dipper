@@ -101,10 +101,21 @@ export const missingCode = (app: App, files: CodeFiles): string[] =>
     .filter(({ card }) => !Object.hasOwn(files, card.source))
     .map(({ card }) => `${card.id} is drawn by ${card.source}, which doesn't exist.`);
 
+/**
+ * How many custom components one app holds. Each has a frame of its own: on a four-core machine, 24
+ * drew in 3 seconds and 60 took 28, longer than an export waits.
+ */
+const MAX_CARDS = 24;
+
 export function codeProblems(app: App, files: CodeFiles): string[] {
   const cards = customCards(app);
   const folders = [...new Set(cards.map(({ folder }) => folder))];
   return [
+    ...(cards.length > MAX_CARDS
+      ? [
+          `The app has ${String(cards.length)} custom components, and one app holds at most ${String(MAX_CARDS)}. Draw several parts in one component, or split the app.`,
+        ]
+      : []),
     ...missingCode(app, files),
     ...cards.flatMap(({ card, folder }) => cardProblems(app, card, filesIn(files, folder))),
     ...folders.flatMap((folder) =>
@@ -126,6 +137,6 @@ export function codeNotes(files: Readonly<Record<string, string>>): string[] {
   return colored.length === 0
     ? []
     : [
-        `${colored.join(", ")} ${colored.length === 1 ? "has" : "have"} hard-coded colors, which don't follow dark mode or the theme. Use tokens unless the person asked for these: seriesColor for data, var(--theme-text) and var(--theme-text-2) for words, var(--theme-good) and var(--theme-bad) for changes, var(--theme-border-faint) for lines, and var(--theme-inset) for fills.`,
+        `${colored.join(", ")} ${colored.length === 1 ? "has" : "have"} hard-coded colors, which don't follow dark mode or the theme. Use tokens unless the person asked for these: seriesColor for data, var(--theme-text) and var(--theme-text-2) for words, var(--theme-good) and var(--theme-bad) for changes, var(--theme-border-faint) for lines, and var(--theme-sunken) for fills.`,
       ];
 }

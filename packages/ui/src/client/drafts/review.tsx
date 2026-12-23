@@ -14,6 +14,7 @@ import {
 } from "../../vendor/shadcn/dialog.tsx";
 import { usePageChat } from "../page-chat.ts";
 import { Problem } from "../states/problem.tsx";
+import { counted } from "../data/format.ts";
 import { sinceText } from "../data/when.ts";
 import { CustomReviewSection } from "./custom-review.tsx";
 import { FileDiff } from "./file-diff.tsx";
@@ -84,7 +85,7 @@ function Code({ code = [] }: { readonly code: DraftView["code"] }): ReactNode {
   return code.length === 0 ? null : (
     <details className="group/code">
       <summary className={`${HEADING} cursor-pointer select-none`}>
-        Code in {code.length === 1 ? "1 file" : `${String(code.length)} files`} changes
+        Code changes in {counted(code.length, "file")}
       </summary>
       <div className="flex flex-col gap-3 pt-2">
         {code.map(({ path, before, after }) =>

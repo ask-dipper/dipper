@@ -15,5 +15,5 @@ export interface CustomBundleOutput {
   readonly hash: string;
 }
 
-/** Server-provided compiler that bundles a custom app against Dipper's curated library catalog. */
+/** Server-provided compiler that bundles a custom app with the packages Dipper supplies. */
 export type CustomBundler = (input: CustomBundleInput) => Promise<CustomBundleOutput>;

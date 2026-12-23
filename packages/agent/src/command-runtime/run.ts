@@ -60,6 +60,8 @@ export async function ranCommand(
   }
   runtime.onCommand?.({ command: name, input, envelope });
   const checked = toolResult(envelope, await checkAfter(name, envelope, as, input));
-  const result = runtime.seesImages ? await withDraftPicture(name, envelope, as, checked) : checked;
+  const result = runtime.seesImages
+    ? await withDraftPicture({ name, input }, envelope, as, checked)
+    : checked;
   return { envelope, result: asks === undefined ? result : { ...result, [CODE_ASKS]: asks } };
 }

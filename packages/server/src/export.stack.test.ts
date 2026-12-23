@@ -178,6 +178,51 @@ it("summarizes Acme's chart in a private draft with real rows and a Chromium cap
   }
 }, 120_000);
 
+/** Fails unless its frame measures the card's body, which a capture at 2x once halved. */
+const MEASURES = `import type { ComponentProps } from "@dipper/component-sdk";
+export default function Measures({ data, size }: ComponentProps) {
+  if (size.height < 150) throw new Error("The body is " + size.height + " pixels tall.");
+  return <p>{data?.rows.length} rows</p>;
+}`;
+
+it("draws a custom component at its full size, and refuses to publish one that throws", async () => {
+  await using privateRoot = await mkdtempDisposable(join(tmpdir(), "custom-component-"));
+  const { dataDir, repoDir } = await isolatedDirs(privateRoot.path);
+  const local = { ...settings, dataDir, repoDir, webUrl: "http://127.0.0.1:0" };
+  const preview = await startServer(local, { dev: false });
+  try {
+    const context = await contextFor(
+      { ...local, webUrl: `http://127.0.0.1:${String(portOf(preview))}` },
+      "maya@acme.com",
+      { name: "web", via: "picker" },
+    );
+    const app = "weekly-sales";
+    const edit = async (ops: readonly object[]) => runCommand("app.edit", { app, ops }, context);
+    const code = (text: string) => ({
+      op: "component.code",
+      name: "measures",
+      files: { "index.tsx": text },
+    });
+    const component = {
+      id: "measures",
+      type: "custom",
+      source: "components/measures/index.tsx",
+      dataset: "by_channel",
+      at: { x: 0, y: 200, w: 6, h: 14 },
+    };
+    expect(await edit([code(MEASURES), { op: "component.add", component }])).toMatchObject({
+      ok: true,
+      result: { problems: [] },
+    });
+    expect(await runCommand("app.publish", { app }, context)).toMatchObject({ ok: true });
+    await edit([code('export default function Broken() { throw new Error("No good"); }')]);
+    const refused = await runCommand("app.publish", { app }, context);
+    expect(JSON.stringify(refused)).toContain("measures doesn't draw: No good");
+  } finally {
+    preview.close();
+  }
+}, 120_000);
+
 describe("hosted mode (render tokens)", () => {
   let hostedRoot = "";
   let hostedServer: Server | undefined;

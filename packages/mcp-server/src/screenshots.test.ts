@@ -156,6 +156,37 @@ describe("MCP screenshots and app tool descriptions", () => {
     expect(captures.some((shot) => shot.url.includes("customCapture=draft"))).toBe(true);
   });
 
+  it("attaches a picture of the card whose code an app.edit changed, and of no other edit", async () => {
+    captures.length = 0;
+    const maya = "/mcp?as=maya@acme.com";
+    const edit = async (op: object) =>
+      callTool(port, maya, "edit_app", { app: "weekly-sales", ops: [op] });
+    const plain = await edit({ op: "component.update", id: "rev", set: { title: "Revenue" } });
+    expect(plain.result.content.some((item) => item.type === "image")).toBe(false);
+    const coded = await callTool(port, maya, "edit_app", {
+      app: "weekly-sales",
+      ops: [
+        {
+          op: "component.code",
+          name: "ring",
+          files: { "index.tsx": "export default function Ring() { return <p>Ring</p>; }" },
+        },
+        {
+          op: "component.add",
+          component: {
+            id: "ring",
+            type: "custom",
+            source: "components/ring/index.tsx",
+            at: { x: 0, y: 200, w: 4, h: 6 },
+          },
+        },
+      ],
+    });
+    expect(coded.result.isError).toBeUndefined();
+    expect(coded.result.content.some((item) => item.type === "image")).toBe(true);
+    expect(captures.map(({ component }) => component)).toEqual(["ring"]);
+  });
+
   it("keeps custom app writes successful with a note when screenshot capture fails", async () => {
     const dev = "/mcp?as=dev@acme.com&profile=developer";
     const created = await callTool(failShotPort, dev, "run_write_command", {

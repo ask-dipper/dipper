@@ -120,20 +120,10 @@ async function writeAllOrUndo(repoDir: string, changes: readonly FileChange[]): 
 }
 
 /**
- * Commits the file as the person. Puts the file back as it was if git refuses, removing a file
- * that didn't exist and a folder made for it: the lock is still held, so what it was is this
- * change's own starting point.
+ * Commits the files as one commit by the person. Puts them all back as they were if git refuses,
+ * removing a file that didn't exist and a folder made for it: the lock is still held, so what they
+ * were is this change's own starting point.
  */
-export async function commitOrUndo(
-  context: Pick<Context, "repoDir" | "person">,
-  file: string,
-  message: string,
-  before: string | undefined,
-): Promise<void> {
-  await commitAllOrUndo(context, [{ file, before, text: "" }], message);
-}
-
-/** Commits the files as one commit, as commitOrUndo commits one, and puts them all back if git refuses. */
 async function commitAllOrUndo(
   context: Pick<Context, "repoDir" | "person">,
   changes: readonly FileChange[],

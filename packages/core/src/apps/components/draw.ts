@@ -4,15 +4,11 @@ import type { App } from "@dipper/contracts";
 import type { Context } from "../../command.ts";
 import { CommandError } from "../../errors.ts";
 import { appCaptureTarget } from "../capture-target.ts";
-import { withRenderedPage, type Capture } from "../render.ts";
+import { withRenderedPage } from "../render.ts";
+import type { DrawCheck } from "./checks.ts";
 import { customCards, filesIn, type CodeFiles } from "./code.ts";
 
 type Card = ReturnType<typeof customCards>[number];
-
-/** Why the cards the page drew failed, by their ids. The page writes it in data-code-error. */
-export type DrawCheck = (
-  capture: Pick<Capture, "url" | "renderToken" | "signal">,
-) => Promise<Readonly<Record<string, string>>>;
 
 const drawnInChromium: DrawCheck = async (capture) =>
   withRenderedPage(capture, async (page) => {
@@ -23,9 +19,6 @@ const drawnInChromium: DrawCheck = async (capture) =>
     }
     return failures;
   });
-
-/** The type errors in a component's files, by their paths in its folder. */
-export type CodeChecker = (files: Readonly<Record<string, string>>) => Promise<string[]>;
 
 /** Why the code doesn't compile, or undefined when it does or nothing here can compile it. */
 export async function compileProblem(

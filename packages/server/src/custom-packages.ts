@@ -5,7 +5,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { packageOf, suppliedBy } from "@dipper/core";
 
-const APP_KIT = fileURLToPath(new URL("../../app-kit/", import.meta.url));
+const MOUNT = fileURLToPath(import.meta.resolve("@dipper/app-kit/mount"));
+const APP_KIT = join(dirname(MOUNT), "..");
 
 /** The folder that holds every supplied package. */
 export const SUPPLIED = join(APP_KIT, "node_modules");
@@ -14,9 +15,9 @@ export const SUPPLIED = join(APP_KIT, "node_modules");
 export const PLOTLY = "plotly.js/dist/plotly";
 
 const SDK_FILES: Readonly<Record<string, string>> = {
-  "@dipper/component-sdk": join(APP_KIT, "src/component-sdk.ts"),
-  "@dipper/kit": join(APP_KIT, "src/kit.tsx"),
-  "@dipper/app-kit/mount": join(APP_KIT, "src/mount.tsx"),
+  "@dipper/component-sdk": fileURLToPath(import.meta.resolve("@dipper/app-kit/component-sdk")),
+  "@dipper/kit": fileURLToPath(import.meta.resolve("@dipper/app-kit/kit")),
+  "@dipper/app-kit/mount": MOUNT,
 };
 
 /** The file behind one of Dipper's own modules, or undefined for any other. */
