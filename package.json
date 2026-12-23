@@ -17,7 +17,7 @@
   "scripts": {
     "pnpm:devPreinstall": "bash scripts/preflight.sh install",
     "prepare": "git config core.hooksPath .githooks && bash scripts/setup-duckdb.sh --optional",
-    "setup:native": "node packages/core/src/cube/build-native.ts",
+    "setup:native": "NODE_USE_ENV_PROXY=1 node scripts/setup-native.ts",
     "setup:duckdb": "bash scripts/setup-duckdb.sh",
     "dipper": "DIPPER_WEB_URL=http://127.0.0.1:5173 node packages/cli/src/launch.ts",
     "support": "node scripts/support.ts",

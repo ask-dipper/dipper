@@ -41,3 +41,6 @@ overrides:
   "@npmcli/map-workspaces@3.0.6>minimatch": "11.0.10"
   "@eslint/config-array@0.23.5>minimatch": "11.0.10"
   "eslint@10.13.0>minimatch": "11.0.10"
+  # Sigstore's 4.x line, the last to run on every Node the repo allows, still pins the older ones.
+  "@tufjs/models@4.1.0>minimatch": "11.0.10"
+  "cacache@20.0.4>glob": "14.0.7"

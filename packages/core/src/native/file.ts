@@ -8,7 +8,8 @@ import { join, resolve } from "node:path";
 export const crate = resolve(import.meta.dirname, "../../native");
 export const target = resolve(import.meta.dirname, "../../../../node_modules/.cache/dipper-cube");
 
-export function nativeFile(): string {
+/** The native workflow names its builds with this too, so a download can only match these sources. */
+export function sourceHash(): string {
   const hash = createHash("sha256");
   const sources = readdirSync(join(crate, "src"))
     .filter((name) => name.endsWith(".rs"))
@@ -21,7 +22,11 @@ export function nativeFile(): string {
   ]) {
     hash.update(readFileSync(join(crate, file)));
   }
-  return join(target, `${process.platform}-${process.arch}-${hash.digest("hex")}.node`);
+  return hash.digest("hex");
+}
+
+export function nativeFile(): string {
+  return join(target, `${process.platform}-${process.arch}-${sourceHash()}.node`);
 }
 
 /** A cached binary may belong to a different system library, even on the same architecture. */

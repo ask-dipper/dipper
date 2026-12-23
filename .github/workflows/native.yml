@@ -1,0 +1,273 @@
+# Builds the optional Rust library (packages/core/native) for each system Dipper supports, so that
+# `pnpm setup:native` can download it and nobody needs Rust. See docs/release-policy.md.
+#
+# The builds go on one rolling prerelease and tag, `native`. It is no version of Dipper: check.yml
+# and pipelines.yml never read it, and this file never touches their tags or releases. Each file
+# is named <platform>-<arch>-<hash of the Rust sources>.node, and <hash>.sigstore.json is GitHub's
+# signed statement that this workflow, on main, made the four files of that hash. It is uploaded
+# last, so finding it means the set is complete. A complete set never changes. An upload that fails
+# can leave an empty file of that name, whose state is never "uploaded", so that one doesn't count.
+#
+# These files run inside people's servers. So the jobs that build and check hold no permission to
+# write anything, the one job that publishes runs no code from this repo or its packages, and every
+# action, image and build tool is pinned to its content. The jobs that build install no npm package.
+# Any job of a run could replace what another uploaded to it, so each build also states its
+# library's hash, and only libraries with those hashes are signed.
+name: native
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - packages/core/native/**
+      # It names the builds.
+      - packages/core/src/native/file.ts
+      - .github/workflows/native.yml
+  # On main this publishes too. On another branch it only builds and checks.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # Named, so that a failure inside a pipe fails the step.
+    shell: bash
+
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      hash: ${{ steps.source.outputs.hash }}
+      published: ${{ steps.source.outputs.published }}
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          hash=$(node --input-type=module -e '
+            import { sourceHash } from "./packages/core/src/native/file.ts";
+            console.log(sourceHash());')
+          published=false
+          if assets=$(gh release view native --json assets \
+            --jq '.assets[] | select(.state == "uploaded") | .name' 2> /dev/null) &&
+            grep -qxF "$hash.sigstore.json" <<< "$assets"; then
+            echo "These sources are built already."
+            published=true
+          fi
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: source
+    if: needs.source.outputs.published == 'false'
+    strategy:
+      matrix:
+        include:
+          - { platform: linux-x64, runner: ubuntu-24.04, target: x86_64-unknown-linux-gnu }
+          - { platform: linux-arm64, runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
+          - { platform: darwin-arm64, runner: macos-15 }
+          - { platform: darwin-x64, runner: macos-15-intel }
+    name: build (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    # Each system sets its own.
+    outputs:
+      linux-x64: ${{ steps.library.outputs.linux-x64 }}
+      linux-arm64: ${{ steps.library.outputs.linux-arm64 }}
+      darwin-arm64: ${{ steps.library.outputs.darwin-arm64 }}
+      darwin-x64: ${{ steps.library.outputs.darwin-x64 }}
+    env:
+      RUSTUP_TOOLCHAIN: 1.97.0
+      LIBRARY: library/${{ matrix.platform }}-${{ needs.source.outputs.hash }}.node
+    steps:
+      - *checkout
+      - *node
+      - name: Test the Rust sources
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+          mkdir library
+          cd packages/core/native
+          cargo test --locked --release --target-dir "$RUNNER_TEMP/cargo"
+
+      # Ubuntu's own linker would ask for glibc 2.34. Zig links for 2.28, the oldest Node 24 runs on.
+      - name: Build for Linux
+        if: runner.os == 'Linux'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          cat > "$RUNNER_TEMP/tools.txt" <<'EOF'
+          cargo-zigbuild==0.24.1 --hash=sha256:238a1ab54a95053a4eadc34775c81f795a8ad75f80bfed63f3f445f518102375 --hash=sha256:07c5e3dcddf208500462ec927c556bb306cca2b533b0abe29446bffb63767b85
+          ziglang==0.17.1 --hash=sha256:ea6cc5d87b033cf0aedfbc8f9549a908cae6c50ac31f1698188fa48a74524b54 --hash=sha256:b7c5f02fccd40f89b999ee16a1f5ddced56e6182370f8affe494bcf8a28cf07e
+          EOF
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install --quiet --require-hashes --only-binary :all: -r "$RUNNER_TEMP/tools.txt"
+          (cd packages/core/native && PATH="$RUNNER_TEMP/tools/bin:$PATH" \
+            cargo zigbuild --locked --release --target "$TARGET.2.28" --target-dir "$RUNNER_TEMP/cargo")
+          cp "$RUNNER_TEMP/cargo/$TARGET/release/libdipper_cube.so" "$LIBRARY"
+          newest=$(readelf --wide --version-info "$LIBRARY" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+          echo "The library needs $newest."
+          [ "$(printf '%s\nGLIBC_2.28\n' "$newest" | sort -V | tail -1)" = GLIBC_2.28 ]
+      - name: Load it on the oldest systems
+        if: runner.os == 'Linux'
+        run: |
+          # Alma's image has no Node, so it borrows this one, which is built for glibc 2.28 too.
+          docker run --rm --network none -v "$PWD:/repo:ro" -v "$(node -p process.execPath):/node:ro" \
+            almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342 \
+            /node /repo/packages/core/src/native/try-load.ts "/repo/$LIBRARY"
+          docker run --rm --network none -v "$PWD:/repo:ro" \
+            node:24-bullseye-slim@sha256:f7818cba7c85740e6f9dd31553636131d01e9992fb7d112b9b0893afd884d1d6 \
+            node /repo/packages/core/src/native/try-load.ts "/repo/$LIBRARY"
+
+      # Stripping it afterwards would break the signature the linker gives it, which macOS requires.
+      - name: Build for macOS
+        if: runner.os == 'macOS'
+        env:
+          # Node 24's own oldest macOS.
+          MACOSX_DEPLOYMENT_TARGET: "13.5"
+        run: |
+          (cd packages/core/native && cargo build --locked --release --target-dir "$RUNNER_TEMP/cargo")
+          cp "$RUNNER_TEMP/cargo/release/libdipper_cube.dylib" "$LIBRARY"
+      - run: node packages/core/src/native/try-load.ts "$LIBRARY"
+
+      - id: library
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: echo "$PLATFORM=$(shasum -a 256 < "$LIBRARY" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.platform }}
+          path: ${{ env.LIBRARY }}
+          if-no-files-found: error
+          retention-days: 7
+
+  readers:
+    needs: [source, build]
+    strategy:
+      matrix:
+        include:
+          - { platform: linux-x64, runner: ubuntu-24.04 }
+          - { platform: linux-arm64, runner: ubuntu-24.04-arm }
+    name: readers (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *node
+      - &install
+        name: Install the packages
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.platform }}
+          path: node_modules/.cache/dipper-cube
+      - name: Check that it reads what the TypeScript readers read
+        run: |
+          node --input-type=module -e '
+            import { nativeBinding } from "./packages/core/src/native/file.ts";
+            if (nativeBinding() === undefined) throw new Error("The tests would not use the library.");'
+          pnpm test packages/core/src/apps packages/core/src/dbt packages/core/src/model packages/core/src/native
+
+  publish:
+    needs: [source, build, readers]
+    if: github.ref == 'refs/heads/main'
+    # Two pushes with the same Rust sources take turns, and the second finds the set complete.
+    concurrency: publish-dipper-native-${{ needs.source.outputs.hash }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      HASH: ${{ needs.source.outputs.hash }}
+    outputs:
+      done: ${{ steps.upload.outcome == 'success' }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: library
+          merge-multiple: true
+      - name: Check that these are the libraries the build jobs made
+        env:
+          BUILT: |-
+            linux-x64 ${{ needs.build.outputs.linux-x64 }}
+            linux-arm64 ${{ needs.build.outputs.linux-arm64 }}
+            darwin-arm64 ${{ needs.build.outputs.darwin-arm64 }}
+            darwin-x64 ${{ needs.build.outputs.darwin-x64 }}
+        run: |
+          while read -r platform sha256; do
+            [ "$(shasum -a 256 < "library/$platform-$HASH.node")" = "$sha256  -" ]
+          done <<< "$BUILT"
+          [ "$(find library -type f | wc -l)" = 4 ]
+      - id: release
+        name: Find the release, and what it holds of these sources
+        run: |
+          if ! gh release view native --json tagName > /dev/null 2>&1; then
+            # Another set's first run can create it in between.
+            gh release create native --title "Native library builds" --prerelease --latest=false \
+              --target "$GITHUB_SHA" --notes "Prebuilt copies of Dipper's optional native library, which \`pnpm setup:native\` downloads and checks. Each file is named for its system and the hash of its Rust sources. This is not a version of Dipper." ||
+              gh release view native --json tagName > /dev/null
+          fi
+          assets=$(gh release view native --json assets \
+            --jq '.assets[] | select(.state == "uploaded") | .name')
+          if grep -qxF "$HASH.sigstore.json" <<< "$assets"; then
+            echo "Another run published these sources."
+            exit 0
+          fi
+          # A run that failed halfway left files nobody could use without their attestation, and
+          # perhaps an empty attestation.
+          assets=$(gh release view native --json assets --jq '.assets[].name')
+          for asset in $(grep -F -e "-$HASH.node" -e "$HASH.sigstore.json" <<< "$assets" || true); do
+            gh release delete-asset native "$asset" --yes
+          done
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+      - id: attest
+        if: steps.release.outputs.publish == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: library/*.node
+      - id: upload
+        name: Upload the libraries, then their attestation
+        if: steps.release.outputs.publish == 'true'
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          cp "$BUNDLE" "$HASH.sigstore.json"
+          # Without --clobber, uploading a name that exists fails.
+          gh release upload native library/*.node
+          gh release upload native "$HASH.sigstore.json"
+
+  # What a person's machine does next, on each system.
+  installed:
+    needs: publish
+    if: needs.publish.outputs.done == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *node
+      - *install
+      - run: |
+          pnpm setup:native --prebuilt
+          node --input-type=module -e '
+            import { nativeBinding } from "./packages/core/src/native/file.ts";
+            if (nativeBinding() === undefined) throw new Error("The library was not installed.");'
