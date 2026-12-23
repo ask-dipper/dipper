@@ -11,14 +11,14 @@ import { DbtDraft, KeptModelDraft, ModelName, type StoredDbtDraft } from "../dbt
 import { isDbtEditDraft } from "../dbt/edit-draft.ts";
 import { columnsOfEditDraft } from "../dbt/edit-files.ts";
 import { DbtModelPreview, WithBelow } from "../dbt/previewed.ts";
-import { DBT_DRAFTS, SEED_DRAFTS, SNAPSHOT_DRAFTS } from "../dbt/stored.ts";
+import { DBT_DRAFTS } from "../dbt/stored.ts";
 import { dbtDraftSummary } from "../dbt/summary.ts";
 import { chainFiles } from "../dbt/below.ts";
 import { mustBeFreeName } from "../dbt/names.ts";
 import { removalFiles } from "../dbt/remove.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { storeOf } from "../drafts/store.ts";
-import { clearPublished, PREVIEWED, readDraft, saveDraft } from "../drafts/versioned.ts";
+import { PREVIEWED, readDraft, saveDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { projectFiles, readMarts } from "../marts/dbt.ts";
@@ -227,20 +227,8 @@ export const { kind: dbtKind, remove: dbtRemove } = removableKind({
     noun: "dbt model",
     tag: "dipper/published-dbt-model",
     filesOf: chainFiles,
-    alongside: (chained) =>
-      chained.below.map((item) => ({
-        name: item.kept.name,
-        version: item.kept.version,
-        clear: async (ctx, lock) => {
-          if (item.kind === "dbt") {
-            return clearPublished(DBT_DRAFTS, ctx, item.kept, lock);
-          }
-          if (item.kind === "dbt.seed") {
-            return clearPublished(SEED_DRAFTS, ctx, item.kept, lock);
-          }
-          return clearPublished(SNAPSHOT_DRAFTS, ctx, item.kept, lock);
-        },
-      })),
+    alongside: ({ below }) =>
+      below.map(({ kept: { name, version }, clear }) => ({ name, version, clear })),
   },
   removal: {
     name: "dbt.remove",
