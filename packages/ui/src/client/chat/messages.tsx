@@ -19,6 +19,7 @@ import { ShimmeringText } from "./shimmering-text.tsx";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { Bird } from "../brand/bird.tsx";
+import { AltText } from "../components/alt-text.tsx";
 
 import { AnswerMention, MentionTag } from "./mention-tag.tsx";
 import { loadAnswerParser, tagged, untagged } from "./answer-tags.ts";
@@ -240,14 +241,6 @@ const ALLOWED_TAGS = {
 
 /** Their words are text, not Markdown. */
 const LITERAL_TAGS = ["metric", "pointer", "quoted", "mention"];
-
-/**
- * An image as its alt text alone. A reply loads no images, Markdown or raw HTML, since an image's
- * address could carry data out as soon as the reply draws (concept/agent-runtime.md).
- */
-function AltText({ alt }: { readonly alt?: string | undefined }): ReactNode {
-  return alt;
-}
 
 /** A picture's other sources, which name image addresses too, are left out. */
 const Nothing = (): ReactNode => null;

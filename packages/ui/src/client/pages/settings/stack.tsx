@@ -4,6 +4,7 @@ import type { PipelinesVersion, StackInfo, ToolkitRelease } from "@dipper/core/b
 import { useCallback, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import type { Api } from "../../api.ts";
+import { AltText } from "../../components/alt-text.tsx";
 import { StatusChip } from "../../components/status-chip.tsx";
 import { counted } from "../../data/format.ts";
 import { useLoad } from "../../data/load.ts";
@@ -11,10 +12,6 @@ import { Loaded } from "../../states/loaded.tsx";
 import { Row, Rows, Section, SettingsPanel } from "./parts.tsx";
 
 export type StackApi = Pick<Api, "getStack">;
-
-function AltText({ alt }: { readonly alt?: string | undefined }): ReactNode {
-  return alt;
-}
 
 const NOTE_COMPONENTS = { img: AltText };
 
