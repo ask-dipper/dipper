@@ -1,23 +1,17 @@
 // Slash block-insertion menu and six-dot block actions menu for document Notebook mode.
 import {
-  ArrowDownIcon,
-  ArrowUpIcon,
   ArrowUpRightIcon,
-  Columns2Icon,
-  CopyIcon,
   Heading1Icon,
   Heading2Icon,
   Heading3Icon,
   ListIcon,
   ListOrderedIcon,
   MinusIcon,
-  PencilIcon,
   SparklesIcon,
-  Trash2Icon,
   TypeIcon,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 export type SlashAction =
   | "text"
@@ -307,40 +301,18 @@ export function SlashMenu({
   );
 }
 
-export interface BlockActionsMenuProps {
-  readonly above: boolean;
-  readonly canAsk: boolean;
-  readonly isComponent: boolean;
-  readonly hasAside: boolean;
-  readonly canMoveUp: boolean;
-  readonly canMoveDown: boolean;
-  readonly onAskBlock: () => void;
-  readonly onEditComponent: () => void;
-  readonly onToggleAside: () => void;
-  readonly onDuplicate: () => void;
-  readonly onMoveUp: () => void;
-  readonly onMoveDown: () => void;
-  readonly onDelete: () => void;
-  readonly onClose: () => void;
+export interface MenuAction {
+  readonly label: string;
+  readonly icon: LucideIcon;
+  readonly run: () => void;
+  readonly danger?: boolean;
 }
 
-function ComponentActionItems({
-  hasAside,
-  onEditComponent,
-  onToggleAside,
-}: Pick<BlockActionsMenuProps, "hasAside" | "onEditComponent" | "onToggleAside">): ReactNode {
-  return (
-    <>
-      <button type="button" role="menuitem" onClick={onEditComponent}>
-        <PencilIcon aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
-        Edit formatting
-      </button>
-      <button type="button" role="menuitem" onClick={onToggleAside}>
-        <Columns2Icon aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
-        {hasAside ? "Remove commentary" : "Add commentary"}
-      </button>
-    </>
-  );
+export interface BlockActionsMenuProps {
+  readonly above: boolean;
+  /** The items, with a separator drawn between groups. */
+  readonly groups: readonly (readonly MenuAction[])[];
+  readonly onClose: () => void;
 }
 
 function moveMenuFocus(menu: HTMLDivElement, key: string): boolean {
@@ -366,66 +338,49 @@ function moveMenuFocus(menu: HTMLDivElement, key: string): boolean {
 }
 
 /** Actions opened from a block's six-dot handle, with keyboard roving focus and Escape dismissal. */
-export function BlockActionsMenu(p: BlockActionsMenuProps): ReactNode {
+export function BlockActionsMenu({ above, groups, onClose }: BlockActionsMenuProps): ReactNode {
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
   }, []);
 
-  const hasContentActions = p.canAsk || p.isComponent;
-
   return (
     <div
       ref={menuRef}
       className="doc-menu"
-      data-above={p.above ? "true" : undefined}
+      data-above={above ? "true" : undefined}
       role="menu"
       aria-label="Block actions"
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.preventDefault();
-          p.onClose();
+          onClose();
         } else if (menuRef.current !== null && moveMenuFocus(menuRef.current, event.key)) {
           event.preventDefault();
         }
       }}
     >
-      {p.canAsk ? (
-        <button type="button" role="menuitem" onClick={p.onAskBlock}>
-          <SparklesIcon aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
-          Ask Dipper
-        </button>
-      ) : null}
-      {p.isComponent ? (
-        <ComponentActionItems
-          hasAside={p.hasAside}
-          onEditComponent={p.onEditComponent}
-          onToggleAside={p.onToggleAside}
-        />
-      ) : null}
-      {hasContentActions ? <div className="doc-menu-sep" role="separator" /> : null}
-      <button type="button" role="menuitem" onClick={p.onDuplicate}>
-        <CopyIcon aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
-        Duplicate
-      </button>
-      {p.canMoveUp ? (
-        <button type="button" role="menuitem" onClick={p.onMoveUp}>
-          <ArrowUpIcon aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
-          Move up
-        </button>
-      ) : null}
-      {p.canMoveDown ? (
-        <button type="button" role="menuitem" onClick={p.onMoveDown}>
-          <ArrowDownIcon aria-hidden="true" className="size-4 shrink-0 text-fg-3" />
-          Move down
-        </button>
-      ) : null}
-      <div className="doc-menu-sep" role="separator" />
-      <button type="button" role="menuitem" className="doc-menu-danger" onClick={p.onDelete}>
-        <Trash2Icon aria-hidden="true" className="size-4 shrink-0" />
-        Delete
-      </button>
+      {groups.map((group, index) => (
+        <Fragment key={group[0]?.label}>
+          {index > 0 ? <div className="doc-menu-sep" role="separator" /> : null}
+          {group.map(({ label, icon: Icon, run, danger = false }) => (
+            <button
+              key={label}
+              type="button"
+              role="menuitem"
+              className={danger ? "doc-menu-danger" : undefined}
+              onClick={run}
+            >
+              <Icon
+                aria-hidden="true"
+                className={danger ? "size-4 shrink-0" : "size-4 shrink-0 text-fg-3"}
+              />
+              {label}
+            </button>
+          ))}
+        </Fragment>
+      ))}
     </div>
   );
 }

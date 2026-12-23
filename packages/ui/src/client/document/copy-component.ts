@@ -18,60 +18,51 @@ import {
   type Component,
   type DocumentBlock,
 } from "@dipper/core/browser";
-import { nextBlockId } from "./blocks.ts";
+import {
+  AreaChartIcon,
+  BarChart3Icon,
+  ChartLineIcon,
+  GitForkIcon,
+  HashIcon,
+  MapIcon,
+  ScatterChartIcon,
+  Table2Icon,
+  type LucideIcon,
+} from "lucide-react";
+import { freeName, nextBlockId } from "./blocks.ts";
 
 type Dataset = NonNullable<App["datasets"]>[string];
 type CubeDataset = Exclude<Dataset, { readonly source: "derived" }>;
 type DatasetFilter = NonNullable<CubeDataset["filters"]>[number];
 type MemberFilter = Extract<DatasetFilter, { readonly member: string }>;
 
-const KIND_LABELS: Readonly<Record<Component["type"], string>> = {
-  area: "Area chart",
-  bar: "Bar chart",
-  combo: "Combo chart",
-  driver_tree: "Driver tree",
-  dynamic_summary: "Summary",
-  kpi: "KPI",
-  line: "Line chart",
-  markdown: "Note",
-  map: "US map",
-  sankey: "Sankey",
-  scatter: "Scatter plot",
-  section: "Section",
-  stacked_area: "Stacked area",
-  stacked_bar: "Stacked bar",
-  table: "Table",
+export interface ComponentKind {
+  readonly label: string;
+  readonly icon: LucideIcon;
+}
+
+/** How the picker shows each kind it can copy, or undefined for a kind that isn't live data to copy. */
+const COPYABLE: Readonly<Record<Component["type"], ComponentKind | undefined>> = {
+  area: { label: "Area chart", icon: AreaChartIcon },
+  bar: { label: "Bar chart", icon: BarChart3Icon },
+  combo: { label: "Combo chart", icon: BarChart3Icon },
+  driver_tree: undefined,
+  dynamic_summary: undefined,
+  kpi: { label: "KPI", icon: HashIcon },
+  line: { label: "Line chart", icon: ChartLineIcon },
+  markdown: undefined,
+  map: { label: "US map", icon: MapIcon },
+  sankey: { label: "Sankey", icon: GitForkIcon },
+  scatter: { label: "Scatter plot", icon: ScatterChartIcon },
+  section: undefined,
+  stacked_area: { label: "Stacked area", icon: AreaChartIcon },
+  stacked_bar: { label: "Stacked bar", icon: BarChart3Icon },
+  table: { label: "Table", icon: Table2Icon },
 };
 
-/** Whether a component from another app is a live data component suitable for copying. */
-export function isCopyableComponent(component: Component): boolean {
-  return (
-    component.type !== "section" &&
-    component.type !== "markdown" &&
-    component.type !== "driver_tree" &&
-    component.type !== "dynamic_summary" &&
-    !placeholder.is(component)
-  );
-}
-
-/** Human-readable label for a component's visualization kind. */
-export function componentKindLabel(type: Component["type"]): string {
-  return KIND_LABELS[type];
-}
-
-function uniqueName(base: string, used: Set<string>): string {
-  if (!used.has(base)) {
-    used.add(base);
-    return base;
-  }
-  let n = 2;
-  let candidate = `${base}_${String(n)}`;
-  while (used.has(candidate)) {
-    n += 1;
-    candidate = `${base}_${String(n)}`;
-  }
-  used.add(candidate);
-  return candidate;
+/** The kind of a live data component another app can lend, or undefined for one not to copy. */
+export function copyableKind(component: Component): ComponentKind | undefined {
+  return placeholder.is(component) ? undefined : COPYABLE[component.type];
 }
 
 function rootDatasetsOf(component: Component): string[] {
@@ -200,37 +191,33 @@ function withoutSharedScale(
   return Object.keys(ends).length === 0 ? rest : { ...rest, y_axis: ends };
 }
 
+type Rename = (name: string) => string;
+
+function withoutAt(component: Component): Component {
+  const { at: _at, ...rest } = component;
+  return rest;
+}
+
 function renameKpi(
   component: Extract<Component, { readonly type: "kpi"; readonly dataset: string }>,
   id: string,
-  renames: ReadonlyMap<string, string>,
+  rename: Rename,
 ): Component {
   const { at: _at, ...base } = component;
-  const dataset = renames.get(base.dataset) ?? base.dataset;
-  const sparkline =
-    typeof base.sparkline === "string"
-      ? (renames.get(base.sparkline) ?? base.sparkline)
-      : base.sparkline;
-  const compare =
-    typeof base.compare === "object" && base.compare.dataset !== undefined
-      ? { ...base.compare, dataset: renames.get(base.compare.dataset) ?? base.compare.dataset }
-      : base.compare;
+  const { sparkline, compare } = base;
   return {
     ...base,
     id,
-    dataset,
-    ...(sparkline === undefined ? {} : { sparkline }),
-    ...(compare === undefined ? {} : { compare }),
+    dataset: rename(base.dataset),
+    ...(typeof sparkline === "string" ? { sparkline: rename(sparkline) } : {}),
+    ...(typeof compare === "object" && compare.dataset !== undefined
+      ? { compare: { ...compare, dataset: rename(compare.dataset) } }
+      : {}),
   };
 }
 
-function renameMap(
-  component: MapComponent,
-  id: string,
-  renames: ReadonlyMap<string, string>,
-): Component {
+function renameMap(component: MapComponent, id: string, rename: Rename): Component {
   const { at: _at, states, counties, ...base } = component;
-  const rename = (name: string) => renames.get(name) ?? name;
   return {
     ...base,
     id,
@@ -240,53 +227,47 @@ function renameMap(
   };
 }
 
-function renameComponentDatasets(
-  component: Component,
-  id: string,
-  renames: ReadonlyMap<string, string>,
-): Component {
+function renameComponentDatasets(component: Component, id: string, rename: Rename): Component {
   if (component.type === "kpi" && !placeholder.is(component)) {
-    return renameKpi(component, id, renames);
+    return renameKpi(component, id, rename);
   }
   if (mapChart.is(component)) {
-    return renameMap(component, id, renames);
+    return renameMap(component, id, rename);
   }
-  if (series.is(component)) {
-    const cleaned = withoutSharedScale(component);
-    return readsDataset(cleaned)
-      ? { ...cleaned, id, dataset: renames.get(cleaned.dataset) ?? cleaned.dataset }
-      : { ...cleaned, id };
-  }
-  const { at: _at, ...base } = component;
-  if (readsDataset(base)) {
-    return { ...base, id, dataset: renames.get(base.dataset) ?? base.dataset };
-  }
-  return { ...base, id };
+  const base = series.is(component) ? withoutSharedScale(component) : withoutAt(component);
+  return readsDataset(base) ? { ...base, id, dataset: rename(base.dataset) } : { ...base, id };
+}
+
+/** Finds names in the target app for copied definitions, keeping the ones that had to change. */
+function namesIn(existing: Readonly<Record<string, unknown>>) {
+  const used = new Set(Object.keys(existing));
+  const renames = new Map<string, string>();
+  /** The name to add `definition` under, or undefined when the target already has it as it is. */
+  const place = (name: string, definition: unknown): string | undefined => {
+    if (JSON.stringify(existing[name]) === JSON.stringify(definition)) {
+      return undefined;
+    }
+    const free = freeName(name, used);
+    used.add(free);
+    if (free !== name) {
+      renames.set(name, free);
+    }
+    return free;
+  };
+  return { renames, place };
 }
 
 function planInputs(
-  targetInputs: Readonly<Record<string, NonNullable<App["inputs"]>[string]>>,
-  sourceInputs: Readonly<Record<string, NonNullable<App["inputs"]>[string]>>,
+  targetInputs: NonNullable<App["inputs"]>,
+  sourceInputs: NonNullable<App["inputs"]>,
   needed: readonly string[],
-): { readonly ops: AppOp[]; readonly renames: Map<string, string> } {
-  const ops: AppOp[] = [];
-  const renames = new Map<string, string>();
-  const used = new Set(Object.keys(targetInputs));
-  for (const name of needed) {
-    const sourceInput = sourceInputs[name];
-    if (sourceInput === undefined) {
-      continue;
-    }
-    const existing = targetInputs[name];
-    if (existing !== undefined && JSON.stringify(existing) === JSON.stringify(sourceInput)) {
-      continue;
-    }
-    const finalName = uniqueName(name, used);
-    if (finalName !== name) {
-      renames.set(name, finalName);
-    }
-    ops.push({ op: "input.add", name: finalName, input: sourceInput });
-  }
+): { readonly ops: AppOp[]; readonly renames: ReadonlyMap<string, string> } {
+  const { renames, place } = namesIn(targetInputs);
+  const ops = needed.flatMap((source): AppOp[] => {
+    const input = sourceInputs[source];
+    const name = input === undefined ? undefined : place(source, input);
+    return input === undefined || name === undefined ? [] : [{ op: "input.add", name, input }];
+  });
   return { ops, renames };
 }
 
@@ -295,26 +276,18 @@ function planDatasets(
   sourceDatasets: Readonly<Record<string, Dataset>>,
   ordered: readonly string[],
   inputRenames: ReadonlyMap<string, string>,
-): { readonly ops: AppOp[]; readonly renames: Map<string, string> } {
-  const ops: AppOp[] = [];
-  const renames = new Map<string, string>();
-  const used = new Set(Object.keys(targetDatasets));
-  for (const name of ordered) {
-    const sourceDataset = sourceDatasets[name];
-    if (sourceDataset === undefined) {
-      continue;
+): { readonly ops: AppOp[]; readonly renames: ReadonlyMap<string, string> } {
+  const { renames, place } = namesIn(targetDatasets);
+  const ops = ordered.flatMap((source): AppOp[] => {
+    const original = sourceDatasets[source];
+    if (original === undefined) {
+      return [];
     }
-    const rewritten = rewriteDataset(sourceDataset, inputRenames, renames);
-    const existing = targetDatasets[name];
-    if (existing !== undefined && JSON.stringify(existing) === JSON.stringify(rewritten)) {
-      continue;
-    }
-    const finalName = uniqueName(name, used);
-    if (finalName !== name) {
-      renames.set(name, finalName);
-    }
-    ops.push({ op: "dataset.add", name: finalName, dataset: rewritten });
-  }
+    // Upstream datasets come first, so `renames` already holds the ones this dataset reads.
+    const dataset = rewriteDataset(original, inputRenames, renames);
+    const name = place(source, dataset);
+    return name === undefined ? [] : [{ op: "dataset.add", name, dataset }];
+  });
   return { ops, renames };
 }
 
@@ -359,8 +332,8 @@ export function planComponentCopy(req: CopyComponentRequest): CopyComponentPlan 
   );
   const copiedComponent = renameComponentDatasets(
     req.component,
-    uniqueName(req.component.id, usedComponentIds),
-    datasets.renames,
+    freeName(req.component.id, usedComponentIds),
+    (name) => datasets.renames.get(name) ?? name,
   );
   const block: Extract<DocumentBlock, { type: "component" }> = {
     id: nextBlockId(req.targetBlocks),

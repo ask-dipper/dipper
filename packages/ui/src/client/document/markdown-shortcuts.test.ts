@@ -4,14 +4,14 @@ import { matchBlockShortcut, matchInlineShortcut } from "./markdown-shortcuts.ts
 
 describe("matchBlockShortcut", () => {
   it("matches #, ##, and ### heading prefixes including non-breaking spaces", () => {
-    expect(matchBlockShortcut("# ")).toEqual({ kind: "heading", level: 1, text: "" });
+    expect(matchBlockShortcut("# ")).toEqual({ type: "heading", level: 1, text: "" });
     expect(matchBlockShortcut("## Overview")).toEqual({
-      kind: "heading",
+      type: "heading",
       level: 2,
       text: "Overview",
     });
     expect(matchBlockShortcut("###\u00a0Details")).toEqual({
-      kind: "heading",
+      type: "heading",
       level: 3,
       text: "Details",
     });
@@ -20,20 +20,20 @@ describe("matchBlockShortcut", () => {
   });
 
   it("matches bullet and numbered list prefixes without false positives on numbers", () => {
-    expect(matchBlockShortcut("- ")).toEqual({ kind: "bullet", text: "" });
-    expect(matchBlockShortcut("* Wholesale")).toEqual({ kind: "bullet", text: "Wholesale" });
+    expect(matchBlockShortcut("- ")).toEqual({ type: "bullet", text: "" });
+    expect(matchBlockShortcut("* Wholesale")).toEqual({ type: "bullet", text: "Wholesale" });
     expect(matchBlockShortcut("1. First step")).toEqual({
-      kind: "numbered",
+      type: "numbered",
       text: "First step",
     });
-    expect(matchBlockShortcut("2) Second")).toEqual({ kind: "numbered", text: "Second" });
+    expect(matchBlockShortcut("2) Second")).toEqual({ type: "numbered", text: "Second" });
     expect(matchBlockShortcut("2026 forecast")).toBeUndefined();
     expect(matchBlockShortcut("-dash")).toBeUndefined();
   });
 
   it("matches horizontal rule dashes", () => {
-    expect(matchBlockShortcut("---")).toEqual({ kind: "divider" });
-    expect(matchBlockShortcut("----")).toEqual({ kind: "divider" });
+    expect(matchBlockShortcut("---")).toEqual({ type: "divider" });
+    expect(matchBlockShortcut("----")).toEqual({ type: "divider" });
     expect(matchBlockShortcut("--")).toBeUndefined();
     expect(matchBlockShortcut("--- text")).toBeUndefined();
   });

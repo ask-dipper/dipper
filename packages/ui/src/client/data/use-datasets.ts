@@ -7,6 +7,7 @@ import {
   defaultDriverExpandedIds,
   driverTree,
   driverTreeDatasets,
+  inlineMetricDatasets,
   placedComponents,
   readsDataset,
   sparklineSource,
@@ -17,7 +18,6 @@ import {
 } from "@dipper/core/browser";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppApi, DatasetAnswer, Inputs } from "../api.ts";
-import { inlineMetricDatasets } from "../document/inline-metrics.ts";
 import { datasetInputsKey } from "./dataset-key.ts";
 import { LOADING, settle, type Load } from "./load.ts";
 

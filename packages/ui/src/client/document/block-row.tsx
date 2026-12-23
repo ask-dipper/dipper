@@ -1,7 +1,18 @@
 // Renders one document block (text, heading, bullet, numbered, divider, or governed component
 // with optional aside) along with Notebook-mode hover handles, drag-and-drop, and inline menus.
 import type { AppOp, Component, DocumentBlock } from "@dipper/core/browser";
-import { GripVerticalIcon, PlusIcon } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  Columns2Icon,
+  CopyIcon,
+  GripVerticalIcon,
+  PencilIcon,
+  PlusIcon,
+  SparklesIcon,
+  Trash2Icon,
+  type LucideIcon,
+} from "lucide-react";
 import { memo, useMemo, type ReactNode } from "react";
 import { ComponentView } from "../components/kinds/component.tsx";
 import { tileDatasets } from "../data/use-datasets.ts";
@@ -9,8 +20,8 @@ import { TilePageProvider, usePage, type Page } from "../page.ts";
 import { AskBar, AskPendingBar, type AskTarget } from "./ask-bar.tsx";
 import { componentHeight } from "./blocks.ts";
 import { InlineProse } from "./inline-prose.tsx";
-import type { BlockTransform } from "./markdown-shortcuts.ts";
-import { BlockActionsMenu, SlashMenu, type SlashAction } from "./menus.tsx";
+import { BlockActionsMenu, SlashMenu, type MenuAction } from "./menus.tsx";
+import type { BlockDragState, BlockMenuState, DocumentActions } from "./use-document-actions.ts";
 import { Writing } from "./writing.tsx";
 
 const HEADING_TAGS = { 1: "h2", 2: "h2", 3: "h3" } as const;
@@ -47,63 +58,19 @@ const TileSlice = memo(function TileSlice({
   );
 });
 
-export interface BlockMenuState {
-  readonly blockId: string;
-  readonly kind: "slash" | "actions";
-  readonly above: boolean;
-}
-
-export interface BlockDragState {
-  readonly draggingId: string | undefined;
-  readonly overId: string | undefined;
-  readonly overAfter: boolean;
-}
-
 export interface BlockRowProps {
   readonly block: DocumentBlock;
   readonly index: number;
   readonly total: number;
-  readonly epoch: number;
   readonly listNumber?: number | undefined;
   readonly domId: string;
   readonly notebook: boolean;
   readonly showPlaceholder: boolean;
   readonly canAsk: boolean;
   readonly canImport: boolean;
-  readonly menu: BlockMenuState | undefined;
-  readonly drag: BlockDragState;
-  readonly askTarget: AskTarget | undefined;
-  readonly pendingAsk: { readonly blockId: string; readonly prompt: string } | undefined;
-  readonly onOpenMenu: (blockId: string, kind: "slash" | "actions") => void;
-  readonly onCloseMenu: (restoreBlockId?: string) => void;
-  readonly onSlashPick: (index: number, action: SlashAction) => void;
-  readonly onAskBlock: (index: number) => void;
-  readonly onSubmitAsk: (prompt: string) => void;
-  readonly onCancelAsk: () => void;
-  readonly onDismissPendingAsk: () => void;
+  readonly actions: DocumentActions;
   readonly onEditComponent: (componentId: string, title: string) => void;
-  readonly onTransform: (index: number, transform: BlockTransform) => void;
-  readonly onUnwrap: (index: number, text: string) => void;
-  readonly onCommitText: (blockId: string, value: string) => void;
-  readonly onCommitAside: (blockId: string, value: string | null) => void;
-  readonly onCommitMetricText: (blockId: string, value: string, extraOps: readonly AppOp[]) => void;
-  readonly onCommitMetricAside: (
-    blockId: string,
-    value: string,
-    extraOps: readonly AppOp[],
-  ) => void;
-  readonly onEnter: (index: number, left: string, right: string) => void;
-  readonly onRemoveEmpty: (index: number) => void;
   readonly onSelectAllBlocks: () => void;
-  readonly onUndo: (blockId: string, dirtyText?: string) => boolean;
-  readonly onRedo: () => boolean;
-  readonly onDuplicate: (index: number) => void;
-  readonly onMove: (from: number, to: number) => void;
-  readonly onDelete: (index: number) => void;
-  readonly onDragStart: (blockId: string) => void;
-  readonly onDragOver: (blockId: string, after: boolean) => void;
-  readonly onDrop: (targetIndex: number) => void;
-  readonly onDragEnd: () => void;
 }
 
 function dropClass(blockId: string, drag: BlockDragState): string {
@@ -116,17 +83,44 @@ function dropClass(blockId: string, drag: BlockDragState): string {
   return "";
 }
 
+/** The keys every editable field handles the same way: select all, undo, and redo. */
+function sharedHandlers({ block, actions, onSelectAllBlocks }: BlockRowProps) {
+  return {
+    onSelectAllBlocks,
+    onUndo: (dirtyText?: string) =>
+      actions.undo(dirtyText === undefined ? undefined : { blockId: block.id, text: dirtyText }),
+    onRedo: actions.redo,
+  };
+}
+
+/** The handlers of a field that holds the block's own text, where Enter and `/` add blocks. */
+function textHandlers(row: BlockRowProps) {
+  const { block, index, actions } = row;
+  return {
+    ...sharedHandlers(row),
+    onCommit: (value: string, extraOps?: readonly AppOp[]) => {
+      actions.commitText(block.id, value, extraOps);
+    },
+    onSlash: () => {
+      actions.openMenu(block.id, "slash");
+    },
+    onEnter: (left: string, right: string) => {
+      actions.splitEnter(index, left, right);
+    },
+    onRemoveEmpty: () => {
+      actions.removeAt(index);
+    },
+  };
+}
+
 function ComponentBlockBody({
   block,
-  epoch,
-  notebook,
-  callbacks,
+  row,
 }: {
   readonly block: Extract<DocumentBlock, { type: "component" }>;
-  readonly epoch: number;
-  readonly notebook: boolean;
-  readonly callbacks: BodyCallbacks;
+  readonly row: BlockRowProps;
 }): ReactNode {
+  const { notebook, actions } = row;
   const chart = <DocumentComponent component={block.component} />;
   if (block.aside === undefined) {
     return chart;
@@ -137,15 +131,14 @@ function ComponentBlockBody({
       <div className="doc-aside">
         {notebook ? (
           <Writing
-            key={`aside-${String(epoch)}`}
+            key={`aside-${String(actions.epoch)}`}
             text={block.aside}
             label="Component commentary"
             placeholder="Add context for this block"
-            onCommit={callbacks.onCommitAside}
-            onCommitMetric={callbacks.onCommitMetricAside}
-            onSelectAllBlocks={callbacks.onSelectAllBlocks}
-            onUndo={callbacks.onUndo}
-            onRedo={callbacks.onRedo}
+            {...sharedHandlers(row)}
+            onCommit={(value, extraOps) => {
+              actions.commitAside(block.id, value, extraOps);
+            }}
           />
         ) : (
           <InlineProse text={block.aside} />
@@ -155,48 +148,26 @@ function ComponentBlockBody({
   );
 }
 
-interface BodyCallbacks {
-  readonly onOpenSlash: () => void;
-  readonly onTransform: (transform: BlockTransform) => void;
-  readonly onUnwrap: (text: string) => void;
-  readonly onCommitText: (value: string) => void;
-  readonly onCommitAside: (value: string) => void;
-  readonly onCommitMetricText: (value: string, extraOps: readonly AppOp[]) => void;
-  readonly onCommitMetricAside: (value: string, extraOps: readonly AppOp[]) => void;
-  readonly onEnter: (left: string, right: string) => void;
-  readonly onRemoveEmpty: () => void;
-  readonly onSelectAllBlocks: () => void;
-  readonly onUndo: (dirtyText?: string) => boolean;
-  readonly onRedo: () => boolean;
-}
-
 function HeadingBlockBody({
   block,
-  epoch,
-  notebook,
-  callbacks,
+  row,
 }: {
   readonly block: Extract<DocumentBlock, { type: "heading" }>;
-  readonly epoch: number;
-  readonly notebook: boolean;
-  readonly callbacks: BodyCallbacks;
+  readonly row: BlockRowProps;
 }): ReactNode {
+  const { index, notebook, actions } = row;
   const level = block.level ?? 2;
   if (notebook) {
     return (
       <Writing
-        key={`heading-${String(level)}-${String(epoch)}`}
+        key={`heading-${String(level)}-${String(actions.epoch)}`}
         text={block.text}
         headingLevel={level}
         placeholder={HEADING_PLACEHOLDERS[level]}
-        onCommit={callbacks.onCommitText}
-        onSlash={callbacks.onOpenSlash}
-        onEnter={callbacks.onEnter}
-        onUnwrap={callbacks.onUnwrap}
-        onRemoveEmpty={callbacks.onRemoveEmpty}
-        onSelectAllBlocks={callbacks.onSelectAllBlocks}
-        onUndo={callbacks.onUndo}
-        onRedo={callbacks.onRedo}
+        {...textHandlers(row)}
+        onUnwrap={(text) => {
+          actions.unwrapAt(index, text);
+        }}
       />
     );
   }
@@ -206,17 +177,12 @@ function HeadingBlockBody({
 
 function ListBlockBody({
   block,
-  epoch,
-  listNumber,
-  notebook,
-  callbacks,
+  row,
 }: {
   readonly block: Extract<DocumentBlock, { type: "bullet" | "numbered" }>;
-  readonly epoch: number;
-  readonly listNumber: number | undefined;
-  readonly notebook: boolean;
-  readonly callbacks: BodyCallbacks;
+  readonly row: BlockRowProps;
 }): ReactNode {
+  const { index, listNumber, notebook, actions } = row;
   const ordered = block.type === "numbered";
   const marker = ordered ? `${String(listNumber ?? 1)}.` : "•";
   return (
@@ -230,19 +196,14 @@ function ListBlockBody({
       <div className="doc-list-content">
         {notebook ? (
           <Writing
-            key={`${block.type}-${String(epoch)}`}
+            key={`${block.type}-${String(actions.epoch)}`}
             text={block.text}
             label={ordered ? "Numbered list item" : "Bulleted list item"}
             placeholder="List item"
-            onCommit={callbacks.onCommitText}
-            onCommitMetric={callbacks.onCommitMetricText}
-            onSlash={callbacks.onOpenSlash}
-            onEnter={callbacks.onEnter}
-            onUnwrap={callbacks.onUnwrap}
-            onRemoveEmpty={callbacks.onRemoveEmpty}
-            onSelectAllBlocks={callbacks.onSelectAllBlocks}
-            onUndo={callbacks.onUndo}
-            onRedo={callbacks.onRedo}
+            {...textHandlers(row)}
+            onUnwrap={(text) => {
+              actions.unwrapAt(index, text);
+            }}
           />
         ) : block.text.trim() === "" ? null : (
           <InlineProse text={block.text} />
@@ -254,100 +215,53 @@ function ListBlockBody({
 
 function TextBlockBody({
   block,
-  epoch,
-  notebook,
-  showPlaceholder,
-  callbacks,
+  row,
 }: {
   readonly block: Extract<DocumentBlock, { type: "text" }>;
-  readonly epoch: number;
-  readonly notebook: boolean;
-  readonly showPlaceholder: boolean;
-  readonly callbacks: BodyCallbacks;
+  readonly row: BlockRowProps;
 }): ReactNode {
+  const { index, notebook, showPlaceholder, actions } = row;
   if (!notebook) {
     return block.text.trim() === "" ? null : <InlineProse text={block.text} />;
   }
   return (
     <Writing
-      key={`text-${String(epoch)}`}
+      key={`text-${String(actions.epoch)}`}
       text={block.text}
       placeholder={showPlaceholder ? "Write something, / for blocks, @ for metrics" : ""}
-      onCommit={callbacks.onCommitText}
-      onCommitMetric={callbacks.onCommitMetricText}
-      onSlash={callbacks.onOpenSlash}
-      onTransform={callbacks.onTransform}
-      onEnter={callbacks.onEnter}
-      onRemoveEmpty={callbacks.onRemoveEmpty}
-      onSelectAllBlocks={callbacks.onSelectAllBlocks}
-      onUndo={callbacks.onUndo}
-      onRedo={callbacks.onRedo}
+      {...textHandlers(row)}
+      onTransform={(transform) => {
+        actions.transformAt(index, transform);
+      }}
     />
   );
 }
 
-function BlockBody({
-  block,
-  epoch,
-  listNumber,
-  notebook,
-  showPlaceholder,
-  callbacks,
-}: {
-  readonly block: DocumentBlock;
-  readonly epoch: number;
-  readonly listNumber: number | undefined;
-  readonly notebook: boolean;
-  readonly showPlaceholder: boolean;
-  readonly callbacks: BodyCallbacks;
-}): ReactNode {
-  if (block.type === "divider") {
-    return <hr />;
+function BlockBody({ row }: { readonly row: BlockRowProps }): ReactNode {
+  const { block } = row;
+  switch (block.type) {
+    case "divider":
+      return <hr />;
+    case "component":
+      return <ComponentBlockBody block={block} row={row} />;
+    case "heading":
+      return <HeadingBlockBody block={block} row={row} />;
+    case "bullet":
+    case "numbered":
+      return <ListBlockBody block={block} row={row} />;
+    case "text":
+      return <TextBlockBody block={block} row={row} />;
   }
-  if (block.type === "component") {
-    return (
-      <ComponentBlockBody block={block} epoch={epoch} notebook={notebook} callbacks={callbacks} />
-    );
-  }
-  if (block.type === "heading") {
-    return (
-      <HeadingBlockBody block={block} epoch={epoch} notebook={notebook} callbacks={callbacks} />
-    );
-  }
-  if (block.type === "bullet" || block.type === "numbered") {
-    return (
-      <ListBlockBody
-        block={block}
-        epoch={epoch}
-        listNumber={listNumber}
-        notebook={notebook}
-        callbacks={callbacks}
-      />
-    );
-  }
-  return (
-    <TextBlockBody
-      block={block}
-      epoch={epoch}
-      notebook={notebook}
-      showPlaceholder={showPlaceholder}
-      callbacks={callbacks}
-    />
-  );
 }
 
 function BlockHandles({
   blockId,
   openKind,
-  onOpenMenu,
-  onDragStart,
-  onDragEnd,
+  actions,
 }: {
   readonly blockId: string;
-  readonly openKind: "slash" | "actions" | undefined;
-  readonly onOpenMenu: (blockId: string, kind: "slash" | "actions") => void;
-  readonly onDragStart: (blockId: string) => void;
-  readonly onDragEnd: () => void;
+  readonly openKind: BlockMenuState["kind"] | undefined;
+  readonly actions: DocumentActions;
 }): ReactNode {
   return (
     <div className="doc-handles">
@@ -357,7 +271,7 @@ function BlockHandles({
         aria-expanded={openKind === "slash"}
         title="Add block below"
         onClick={() => {
-          onOpenMenu(blockId, "slash");
+          actions.openMenu(blockId, "slash");
         }}
       >
         <PlusIcon aria-hidden="true" className="size-4" />
@@ -370,11 +284,11 @@ function BlockHandles({
         title="Drag to move or click for actions"
         onDragStart={(event) => {
           event.dataTransfer.setData("text/plain", blockId);
-          onDragStart(blockId);
+          actions.startDrag(blockId);
         }}
-        onDragEnd={onDragEnd}
+        onDragEnd={actions.endDrag}
         onClick={() => {
-          onOpenMenu(blockId, "actions");
+          actions.openMenu(blockId, "actions");
         }}
       >
         <GripVerticalIcon aria-hidden="true" className="size-4" />
@@ -383,119 +297,104 @@ function BlockHandles({
   );
 }
 
-function ActionMenuFor({
-  above,
-  props,
-}: {
-  readonly above: boolean;
-  readonly props: BlockRowProps;
-}): ReactNode {
-  const { block, index, total } = props;
-  const comp = block.type === "component" ? block : undefined;
-  return (
-    <BlockActionsMenu
-      above={above}
-      canAsk={props.canAsk}
-      isComponent={comp !== undefined}
-      hasAside={comp?.aside !== undefined}
-      canMoveUp={index > 0}
-      canMoveDown={index < total - 1}
-      onAskBlock={() => {
-        props.onAskBlock(index);
-      }}
-      onEditComponent={() => {
-        if (comp !== undefined) {
-          props.onEditComponent(comp.component.id, comp.component.title ?? comp.component.id);
-        }
-        props.onCloseMenu();
-      }}
-      onToggleAside={() => {
-        if (comp !== undefined) {
-          props.onCommitAside(comp.id, comp.aside === undefined ? "" : null);
-        }
-        props.onCloseMenu();
-      }}
-      onDuplicate={() => {
-        props.onDuplicate(index);
-      }}
-      onMoveUp={() => {
-        props.onMove(index, index - 1);
-      }}
-      onMoveDown={() => {
-        props.onMove(index, index + 1);
-      }}
-      onDelete={() => {
-        props.onDelete(index);
-      }}
-      onClose={() => {
-        props.onCloseMenu(block.id);
-      }}
-    />
-  );
+function componentItems(
+  block: Extract<DocumentBlock, { type: "component" }>,
+  { actions, onEditComponent }: BlockRowProps,
+): MenuAction[] {
+  const { component, aside } = block;
+  return [
+    {
+      label: "Edit formatting",
+      icon: PencilIcon,
+      run: () => {
+        onEditComponent(component.id, component.title ?? component.id);
+        actions.closeMenu();
+      },
+    },
+    {
+      label: aside === undefined ? "Add commentary" : "Remove commentary",
+      icon: Columns2Icon,
+      run: () => {
+        actions.commitAside(block.id, aside === undefined ? "" : null);
+        actions.closeMenu();
+      },
+    },
+  ];
+}
+
+function arrangeItems({ index, total, actions }: BlockRowProps): MenuAction[] {
+  const move = (label: string, icon: LucideIcon, to: number): MenuAction => ({
+    label,
+    icon,
+    run: () => {
+      actions.moveBlock(index, to);
+    },
+  });
+  return [
+    {
+      label: "Duplicate",
+      icon: CopyIcon,
+      run: () => {
+        actions.duplicateAt(index);
+      },
+    },
+    ...(index > 0 ? [move("Move up", ArrowUpIcon, index - 1)] : []),
+    ...(index < total - 1 ? [move("Move down", ArrowDownIcon, index + 1)] : []),
+  ];
+}
+
+function actionGroups(row: BlockRowProps): MenuAction[][] {
+  const { block, index, canAsk, actions } = row;
+  const ask: MenuAction = {
+    label: "Ask Dipper",
+    icon: SparklesIcon,
+    run: () => {
+      actions.openAskOnBlock(index);
+    },
+  };
+  const remove: MenuAction = {
+    label: "Delete",
+    icon: Trash2Icon,
+    danger: true,
+    run: () => {
+      actions.removeAt(index);
+    },
+  };
+  const content = [
+    ...(canAsk ? [ask] : []),
+    ...(block.type === "component" ? componentItems(block, row) : []),
+  ];
+  return [content, arrangeItems(row), [remove]].filter((group) => group.length > 0);
 }
 
 function BlockMenus({
   openMenu,
-  props,
+  row,
 }: {
   readonly openMenu: BlockMenuState | undefined;
-  readonly props: BlockRowProps;
+  readonly row: BlockRowProps;
 }): ReactNode {
   if (openMenu === undefined) {
     return null;
   }
-  if (openMenu.kind === "slash") {
-    return (
-      <SlashMenu
-        above={openMenu.above}
-        canAsk={props.canAsk}
-        canImport={props.canImport}
-        onPick={(action) => {
-          props.onSlashPick(props.index, action);
-        }}
-        onClose={() => {
-          props.onCloseMenu(props.block.id);
-        }}
-      />
-    );
-  }
-  return <ActionMenuFor above={openMenu.above} props={props} />;
-}
-
-function makeBodyCallbacks(props: BlockRowProps): BodyCallbacks {
-  const { block, index } = props;
-  return {
-    onOpenSlash: () => {
-      props.onOpenMenu(block.id, "slash");
-    },
-    onTransform: (transform) => {
-      props.onTransform(index, transform);
-    },
-    onUnwrap: (text) => {
-      props.onUnwrap(index, text);
-    },
-    onCommitText: (value) => {
-      props.onCommitText(block.id, value);
-    },
-    onCommitAside: (value) => {
-      props.onCommitAside(block.id, value);
-    },
-    onCommitMetricText: (value, extraOps) => {
-      props.onCommitMetricText(block.id, value, extraOps);
-    },
-    onCommitMetricAside: (value, extraOps) => {
-      props.onCommitMetricAside(block.id, value, extraOps);
-    },
-    onEnter: (left, right) => {
-      props.onEnter(index, left, right);
-    },
-    onRemoveEmpty: () => {
-      props.onRemoveEmpty(index);
-    },
-    onSelectAllBlocks: props.onSelectAllBlocks,
-    onUndo: (dirtyText) => props.onUndo(block.id, dirtyText),
-    onRedo: props.onRedo,
+  const { block, index, actions } = row;
+  const close = (): void => {
+    actions.closeMenu(block.id);
   };
+  if (openMenu.kind === "actions") {
+    return <BlockActionsMenu above={openMenu.above} groups={actionGroups(row)} onClose={close} />;
+  }
+  return (
+    <SlashMenu
+      above={openMenu.above}
+      canAsk={row.canAsk}
+      canImport={row.canImport}
+      onPick={(action) => {
+        actions.slashPick(index, action);
+      }}
+      onClose={close}
+    />
+  );
 }
 
 function rowClassName(blockId: string, drag: BlockDragState): string {
@@ -507,40 +406,30 @@ function headingLevelAttr(block: DocumentBlock): string | undefined {
   return block.type === "heading" ? String(block.level ?? 2) : undefined;
 }
 
-function askingTargetFor(
-  notebook: boolean,
-  askTarget: AskTarget | undefined,
-  blockId: string,
-): AskTarget | undefined {
-  return notebook && askTarget?.blockId === blockId ? askTarget : undefined;
-}
-
 function BlockAskSlot({
-  notebook,
-  blockId,
-  askTarget,
-  pendingAsk,
-  onSubmitAsk,
-  onCancelAsk,
-  onDismissPendingAsk,
-}: Pick<
-  BlockRowProps,
-  "notebook" | "askTarget" | "pendingAsk" | "onSubmitAsk" | "onCancelAsk" | "onDismissPendingAsk"
-> & { readonly blockId: string }): ReactNode {
-  const askingHere = askingTargetFor(notebook, askTarget, blockId);
-  if (askingHere !== undefined) {
-    return <AskBar target={askingHere} onSubmit={onSubmitAsk} onCancel={onCancelAsk} />;
+  asking,
+  row,
+}: {
+  readonly asking: AskTarget | undefined;
+  readonly row: BlockRowProps;
+}): ReactNode {
+  const { block, notebook, actions } = row;
+  if (asking !== undefined) {
+    return <AskBar target={asking} onSubmit={actions.submitAsk} onCancel={actions.closeAsk} />;
   }
-  if (notebook && pendingAsk?.blockId === blockId) {
-    return <AskPendingBar prompt={pendingAsk.prompt} onDismiss={onDismissPendingAsk} />;
+  if (notebook && actions.pendingAsk?.blockId === block.id) {
+    return (
+      <AskPendingBar prompt={actions.pendingAsk.prompt} onDismiss={actions.dismissPendingAsk} />
+    );
   }
   return null;
 }
 
 export function BlockRow(props: BlockRowProps): ReactNode {
-  const { block, index, domId, notebook, menu, drag, askTarget } = props;
+  const { block, index, domId, notebook, actions } = props;
+  const { menu, drag, askTarget } = actions;
   const openMenu = menu?.blockId === block.id ? menu : undefined;
-  const askingHere = askingTargetFor(notebook, askTarget, block.id);
+  const asking = notebook && askTarget?.blockId === block.id ? askTarget : undefined;
   const canAcceptDrop = notebook && drag.draggingId !== undefined;
 
   return (
@@ -549,49 +438,28 @@ export function BlockRow(props: BlockRowProps): ReactNode {
       data-block={block.id}
       data-block-type={block.type}
       data-heading-level={headingLevelAttr(block)}
-      data-asking={askingHere !== undefined ? "true" : undefined}
+      data-asking={asking !== undefined ? "true" : undefined}
       className={rowClassName(block.id, drag)}
       onDragOver={(event) => {
         if (canAcceptDrop && drag.draggingId !== block.id) {
           event.preventDefault();
           const rect = event.currentTarget.getBoundingClientRect();
-          props.onDragOver(block.id, event.clientY > rect.top + rect.height / 2);
+          actions.dragOver(block.id, event.clientY > rect.top + rect.height / 2);
         }
       }}
       onDrop={(event) => {
         if (canAcceptDrop) {
           event.preventDefault();
-          props.onDrop(index);
+          actions.dropAt(index);
         }
       }}
     >
       {notebook ? (
-        <BlockHandles
-          blockId={block.id}
-          openKind={openMenu?.kind}
-          onOpenMenu={props.onOpenMenu}
-          onDragStart={props.onDragStart}
-          onDragEnd={props.onDragEnd}
-        />
+        <BlockHandles blockId={block.id} openKind={openMenu?.kind} actions={actions} />
       ) : null}
-      <BlockBody
-        block={block}
-        epoch={props.epoch}
-        listNumber={props.listNumber}
-        notebook={notebook}
-        showPlaceholder={props.showPlaceholder}
-        callbacks={makeBodyCallbacks(props)}
-      />
-      <BlockAskSlot
-        notebook={notebook}
-        blockId={block.id}
-        askTarget={askTarget}
-        pendingAsk={props.pendingAsk}
-        onSubmitAsk={props.onSubmitAsk}
-        onCancelAsk={props.onCancelAsk}
-        onDismissPendingAsk={props.onDismissPendingAsk}
-      />
-      <BlockMenus openMenu={openMenu} props={props} />
+      <BlockBody row={props} />
+      <BlockAskSlot asking={asking} row={props} />
+      <BlockMenus openMenu={openMenu} row={props} />
     </div>
   );
 }

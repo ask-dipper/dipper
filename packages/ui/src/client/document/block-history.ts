@@ -6,18 +6,15 @@ function sameBlock(a: DocumentBlock, b: DocumentBlock): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-function componentUpdateFields(
-  from: Extract<DocumentBlock, { type: "component" }>,
-  to: Extract<DocumentBlock, { type: "component" }>,
-): Record<string, unknown> | undefined {
-  const set: Record<string, unknown> = {};
-  if (JSON.stringify(from.component) !== JSON.stringify(to.component)) {
-    set["component"] = to.component;
-  }
-  if (from.aside !== to.aside) {
-    set["aside"] = to.aside ?? null;
-  }
-  return Object.keys(set).length > 0 ? set : undefined;
+/** The fields that turn `from` into `to`, with null for one that goes away. */
+function changedFields(from: DocumentBlock, to: DocumentBlock): Record<string, unknown> {
+  const before: Record<string, unknown> = { ...from };
+  const after: Record<string, unknown> = { ...to };
+  return Object.fromEntries(
+    Object.keys({ ...before, ...after })
+      .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+      .map((key) => [key, after[key] ?? null]),
+  );
 }
 
 /** Classifies a keyboard event as an undo (Cmd/Ctrl+Z) or redo (Cmd/Ctrl+Y, Cmd/Ctrl+Shift+Z). */
@@ -36,40 +33,6 @@ export function historyShortcut(event: {
     return event.shiftKey ? "redo" : "undo";
   }
   return key === "y" && !event.shiftKey ? "redo" : undefined;
-}
-
-function textOf(block: DocumentBlock): string | undefined {
-  return "text" in block ? block.text : undefined;
-}
-
-function levelOf(block: DocumentBlock): number | undefined {
-  return block.type === "heading" ? block.level : undefined;
-}
-
-function proseUpdateFields(
-  from: DocumentBlock,
-  to: DocumentBlock,
-): Record<string, unknown> | undefined {
-  const set: Record<string, unknown> = {};
-  if (from.type !== to.type) {
-    set["type"] = to.type;
-  }
-  if (textOf(from) !== textOf(to)) {
-    set["text"] = textOf(to) ?? null;
-  }
-  if (levelOf(from) !== levelOf(to)) {
-    set["level"] = levelOf(to) ?? null;
-  }
-  return Object.keys(set).length > 0 ? set : undefined;
-}
-
-function updateFields(from: DocumentBlock, to: DocumentBlock): Record<string, unknown> | undefined {
-  if (from.type === "component" && to.type === "component") {
-    return componentUpdateFields(from, to);
-  }
-  return from.type === "component" || to.type === "component"
-    ? undefined
-    : proseUpdateFields(from, to);
 }
 
 function canUpdateInPlace(from: DocumentBlock, to: DocumentBlock): boolean {
@@ -94,9 +57,9 @@ function syncTargetSlot(
     working.splice(currentIndex, 1);
     working.splice(index, 0, target);
   }
-  if (current !== undefined && !sameBlock(current, target)) {
-    const set = updateFields(current, target);
-    if (set !== undefined) {
+  if (current !== undefined) {
+    const set = changedFields(current, target);
+    if (Object.keys(set).length > 0) {
       ops.push({ op: "document.block.update", id: target.id, set });
     }
     working[index] = target;

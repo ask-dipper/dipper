@@ -1,10 +1,10 @@
 // Tests for DocumentView inside AppView: Reader, Notebook, Present, slash menu, block actions,
 // and keyboard writing behavior.
 import type { DocumentFocus } from "@dipper/agent/browser";
-import type { App, AppOp, DocumentBlock, LiveApp } from "@dipper/core/browser";
+import type { App, AppOp, DocumentBlock, LiveApp, Metric } from "@dipper/core/browser";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { useLayoutEffect } from "react";
-import { useDocumentActions } from "./use-document-actions.ts";
+import { useDocumentActions, type DocumentActionsOptions } from "./use-document-actions.ts";
 import { describe, expect, it, vi } from "bun:test";
 import { sampleApi, WEEKLY_SALES } from "../../../stories/sample.ts";
 import { THEME } from "../../../test/client/fake-api.ts";
@@ -52,24 +52,92 @@ const BLANK_DOC: App = {
   layout: [],
 };
 
-function show(
-  app: App,
-  edit?: (op: AppOp) => Promise<void>,
-  extra?: { readonly api?: AppApi; readonly editBatch?: (ops: readonly AppOp[]) => Promise<void> },
-): void {
-  render(
+interface ViewOptions {
+  readonly edit?: ((op: AppOp) => Promise<void>) | undefined;
+  readonly editBatch?: (ops: readonly AppOp[]) => Promise<void>;
+  readonly api?: AppApi;
+}
+
+function view(app: App, { edit, editBatch, api = sampleApi() }: ViewOptions = {}) {
+  return (
     <AppView
       app={app}
       theme={THEME}
       weekStart="monday"
       timezone="America/New_York"
-      api={extra?.api ?? sampleApi()}
-      onInputsChange={() => undefined}
+      api={api}
       edit={edit}
-      editBatch={extra?.editBatch}
+      editBatch={editBatch}
       canEdit={edit !== undefined}
-    />,
+    />
   );
+}
+
+const show = (app: App, options?: ViewOptions) => render(view(app, options));
+
+/** The document's editable fields, in order. */
+const fields = () =>
+  screen.getAllByRole("textbox").filter((el) => el.classList.contains("doc-writing"));
+
+function fieldAt(index: number): HTMLElement {
+  const field = fields()[index];
+  if (field === undefined) {
+    throw new Error(`No editable field at ${String(index)}`);
+  }
+  return field;
+}
+
+function clickButton(name: string, index: number): void {
+  const button = screen.getAllByRole("button", { name })[index];
+  if (button === undefined) {
+    throw new Error(`No "${name}" button at ${String(index)}`);
+  }
+  fireEvent.click(button);
+}
+
+function metricChip(token: string): Element {
+  const chip = document.querySelector(`[data-metric='${token}']`);
+  if (chip === null) {
+    throw new Error(`No chip for ${token}`);
+  }
+  return chip;
+}
+
+/** Puts the caret in the element's text, `offset` characters in. */
+function caretIn(element: HTMLElement, offset: number): void {
+  element.focus();
+  window.getSelection()?.collapse(element.firstChild ?? element, offset);
+}
+
+function actionsFor(options: Partial<DocumentActionsOptions>) {
+  return renderHook(() =>
+    useDocumentActions({
+      app: BLANK_DOC,
+      uid: "doc",
+      serverBlocks: [],
+      edit: undefined,
+      ask: undefined,
+      ...options,
+    }),
+  ).result;
+}
+
+function apiWithMetrics(...metrics: readonly Pick<Metric, "name" | "title" | "date">[]): AppApi {
+  return {
+    ...sampleApi(),
+    listMetrics: async () =>
+      Promise.resolve({
+        metrics: metrics.map((metric) => ({
+          icon: "hash" as const,
+          aliases: [],
+          targets: [],
+          apps: [],
+          splitBy: [],
+          ...metric,
+        })),
+        can: { editWording: false, openCalculation: false, addMetric: false },
+      }),
+  };
 }
 
 describe("DocumentView", () => {
@@ -98,7 +166,7 @@ describe("DocumentView", () => {
 
   it("edits text on blur, inserts blocks via the + menu, and supports block actions", () => {
     const edit = vi.fn(async () => Promise.resolve());
-    show(DOC_APP, edit);
+    show(DOC_APP, { edit });
 
     // Notebook mode is active by default when edit is provided.
     expect(screen.getByRole("button", { name: "Notebook" }).getAttribute("aria-pressed")).toBe(
@@ -106,13 +174,9 @@ describe("DocumentView", () => {
     );
 
     // Blur a modified paragraph commits document.block.update.
-    const boxes = screen.getAllByRole("textbox");
-    const first = boxes[0];
-    expect(first).toBeDefined();
-    if (first !== undefined) {
-      first.textContent = "Updated intro text.";
-      fireEvent.blur(first);
-    }
+    const first = fieldAt(0);
+    first.textContent = "Updated intro text.";
+    fireEvent.blur(first);
     expect(edit).toHaveBeenCalledWith({
       op: "document.block.update",
       id: "intro",
@@ -120,12 +184,7 @@ describe("DocumentView", () => {
     });
 
     // Insert a heading via the + button on the first block.
-    const plusButtons = screen.getAllByRole("button", { name: "Insert block" });
-    const firstPlus = plusButtons[0];
-    expect(firstPlus).toBeDefined();
-    if (firstPlus !== undefined) {
-      fireEvent.click(firstPlus);
-    }
+    clickButton("Insert block", 0);
     fireEvent.click(screen.getByRole("option", { name: /Heading 2/ }));
     expect(edit).toHaveBeenCalledWith({
       op: "document.block.add",
@@ -133,14 +192,8 @@ describe("DocumentView", () => {
       block: { id: "b7", type: "heading", level: 2, text: "" },
     });
 
-    // Block actions: remove commentary on the component block.
-    const handles = screen.getAllByRole("button", { name: "Block actions" });
-    // After inserting b7 at index 1, chart_block is at index 3.
-    const chartHandle = handles[3];
-    expect(chartHandle).toBeDefined();
-    if (chartHandle !== undefined) {
-      fireEvent.click(chartHandle);
-    }
+    // Remove commentary on the component block, at index 3 now that b7 is at index 1.
+    clickButton("Block actions", 3);
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove commentary" }));
     expect(edit).toHaveBeenCalledWith({
       op: "document.block.update",
@@ -151,7 +204,7 @@ describe("DocumentView", () => {
 
   it("shows the placeholder only on a single blank paragraph and leaves new Enter rows blank", () => {
     const edit = vi.fn(async () => Promise.resolve());
-    show(BLANK_DOC, edit);
+    show(BLANK_DOC, { edit });
 
     const first = screen.getByRole("textbox");
     expect(first.getAttribute("data-placeholder")).toBe(
@@ -161,26 +214,22 @@ describe("DocumentView", () => {
     // Insert a second paragraph via + menu -> neither row repeats the blank-doc placeholder.
     fireEvent.click(screen.getByRole("button", { name: "Insert block" }));
     fireEvent.click(screen.getByRole("option", { name: "Text" }));
-    const boxes = screen.getAllByRole("textbox");
-    expect(boxes.length).toBe(1); // replaced the empty first text block
+    expect(fields()).toHaveLength(1); // replaced the empty first text block
 
     // Now type into it and add a second text block.
-    const box = boxes[0];
-    if (box !== undefined) {
-      box.textContent = "First line";
-      fireEvent.blur(box);
-    }
+    const box = fieldAt(0);
+    box.textContent = "First line";
+    fireEvent.blur(box);
     fireEvent.click(screen.getByRole("button", { name: "Insert block" }));
     fireEvent.click(screen.getByRole("option", { name: "Text" }));
-    const after = screen.getAllByRole("textbox");
-    expect(after.length).toBe(2);
-    expect(after[1]?.getAttribute("data-placeholder")).toBe("");
+    expect(fields()).toHaveLength(2);
+    expect(fieldAt(1).getAttribute("data-placeholder")).toBe("");
   });
 
   it("turns Notion markdown prefixes into headings, lists, and dividers", () => {
     const edit = vi.fn(async () => Promise.resolve());
     const editBatch = vi.fn(async () => Promise.resolve());
-    show(BLANK_DOC, edit, { editBatch });
+    show(BLANK_DOC, { edit, editBatch });
 
     const box = screen.getByRole("textbox");
     box.textContent = "# March summary";
@@ -195,12 +244,7 @@ describe("DocumentView", () => {
     expect(heading.textContent).toBe("March summary");
 
     // Backspace at the start of a heading unwraps it back to plain text.
-    const range = document.createRange();
-    range.setStart(heading.firstChild ?? heading, 0);
-    range.collapse(true);
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
+    caretIn(heading, 0);
     fireEvent.keyDown(heading, { key: "Backspace" });
     expect(edit).toHaveBeenCalledWith({
       op: "document.block.update",
@@ -218,11 +262,7 @@ describe("DocumentView", () => {
       set: { type: "numbered", text: "First item" },
     });
     const numbered = screen.getByRole("textbox", { name: "Numbered list item" });
-    const endRange = document.createRange();
-    endRange.selectNodeContents(numbered);
-    endRange.collapse(false);
-    sel?.removeAllRanges();
-    sel?.addRange(endRange);
+    caretIn(numbered, "First item".length);
     fireEvent.keyDown(numbered, { key: "Enter" });
     expect(edit).toHaveBeenCalledWith({
       op: "document.block.add",
@@ -233,16 +273,9 @@ describe("DocumentView", () => {
     expect(screen.getByText("2.")).toBeDefined();
 
     // Pressing Enter on an empty numbered item exits the list back to plain text.
-    const secondItem = screen.getAllByRole("textbox", { name: "Numbered list item" })[1];
-    expect(secondItem).toBeDefined();
-    if (secondItem !== undefined) {
-      const emptyRange = document.createRange();
-      emptyRange.setStart(secondItem, 0);
-      emptyRange.collapse(true);
-      sel?.removeAllRanges();
-      sel?.addRange(emptyRange);
-      fireEvent.keyDown(secondItem, { key: "Enter" });
-    }
+    const secondItem = fieldAt(1);
+    caretIn(secondItem, 0);
+    fireEvent.keyDown(secondItem, { key: "Enter" });
     expect(edit).toHaveBeenCalledWith({
       op: "document.block.update",
       id: "b2",
@@ -250,12 +283,9 @@ describe("DocumentView", () => {
     });
 
     // Typing `---` in that plain text row converts it to a divider and adds a fresh text block.
-    const plain = screen.getAllByRole("textbox")[1];
-    expect(plain).toBeDefined();
-    if (plain !== undefined) {
-      plain.textContent = "---";
-      fireEvent.input(plain);
-    }
+    const plain = fieldAt(1);
+    plain.textContent = "---";
+    fireEvent.input(plain);
     expect(editBatch).toHaveBeenCalledWith([
       {
         op: "document.block.update",
@@ -272,18 +302,11 @@ describe("DocumentView", () => {
 
   it("formats inline **bold**, *italic*, and `code` live while typing", () => {
     const edit = vi.fn(async () => Promise.resolve());
-    show(BLANK_DOC, edit);
+    show(BLANK_DOC, { edit });
 
     const box = screen.getByRole("textbox");
-    const textNode = document.createTextNode("Revenue is **strong**");
-    box.replaceChildren(textNode);
-    const range = document.createRange();
-    range.setStart(textNode, textNode.data.length);
-    range.collapse(true);
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
-
+    box.textContent = "Revenue is **strong**";
+    caretIn(box, box.textContent.length);
     fireEvent.input(box);
     expect(box.querySelector("strong")?.textContent).toBe("strong");
     fireEvent.blur(box);
@@ -294,39 +317,44 @@ describe("DocumentView", () => {
     });
   });
 
+  it("bolds the selection with Cmd+B and unwraps it the second time", () => {
+    const edit = vi.fn(async () => Promise.resolve());
+    show(DOC_APP, { edit });
+    const intro = fieldAt(0);
+    caretIn(intro, 0);
+    window.getSelection()?.extend(intro.firstChild ?? intro, "Revenue".length);
+    fireEvent.keyDown(intro, { key: "b", metaKey: true });
+    expect(edit).toHaveBeenLastCalledWith({
+      op: "document.block.update",
+      id: "intro",
+      set: { text: "**Revenue** rose in March." },
+    });
+
+    window.getSelection()?.selectAllChildren(intro.querySelector("strong") ?? intro);
+    fireEvent.keyDown(intro, { key: "b", metaKey: true });
+    expect(edit).toHaveBeenLastCalledWith({
+      op: "document.block.update",
+      id: "intro",
+      set: { text: "Revenue rose in March." },
+    });
+  });
+
   it("navigates vertically between editable blocks with ArrowUp and ArrowDown, skipping dividers", () => {
     const edit = vi.fn(async () => Promise.resolve());
-    show(DOC_APP, edit);
+    show(DOC_APP, { edit });
 
     // Editable blocks in DOC_APP: intro (0), h1 (1), chart aside (2), h2 (3), closing (4).
-    const boxes = screen
-      .getAllByRole("textbox")
-      .filter((el) => el.classList.contains("doc-writing"));
-    expect(boxes.length).toBe(5);
-    const intro = boxes[0];
-    const h1 = boxes[1];
-    const aside = boxes[2];
-    const h2 = boxes[3];
-    if (intro === undefined || h1 === undefined || aside === undefined || h2 === undefined) {
-      throw new Error("Expected editable blocks");
-    }
+    expect(fields()).toHaveLength(5);
+    const intro = fieldAt(0);
+    const aside = fieldAt(2);
+    const h2 = fieldAt(3);
 
-    const focusAtStart = (el: HTMLElement): void => {
-      el.focus();
-      const range = document.createRange();
-      range.setStart(el.firstChild ?? el, 0);
-      range.collapse(true);
-      const sel = window.getSelection();
-      sel?.removeAllRanges();
-      sel?.addRange(range);
-    };
-
-    focusAtStart(intro);
+    caretIn(intro, 0);
     fireEvent.keyDown(intro, { key: "ArrowDown" });
-    expect(document.activeElement).toBe(h1);
+    expect(document.activeElement).toBe(fieldAt(1));
 
     // Move down from aside across the divider into h2.
-    focusAtStart(aside);
+    caretIn(aside, 0);
     fireEvent.keyDown(aside, { key: "ArrowDown" });
     expect(document.activeElement).toBe(h2);
 
@@ -372,7 +400,7 @@ describe("DocumentView", () => {
       getApp: async () => Promise.resolve(liveWeekly),
     };
 
-    show(BLANK_DOC, edit, { api, editBatch });
+    show(BLANK_DOC, { edit, api, editBatch });
 
     // Open slash menu via + button and pick "From another app".
     fireEvent.click(screen.getByRole("button", { name: "Insert block" }));
@@ -395,22 +423,17 @@ describe("DocumentView", () => {
 
   it("opens component hand-edit formatting from the block actions menu", () => {
     const edit = vi.fn<(op: AppOp) => Promise<void>>(async () => Promise.resolve());
-    show(DOC_APP, edit);
+    show(DOC_APP, { edit });
 
     // Block index 2 is chart_block ("Net revenue").
-    const handles = screen.getAllByRole("button", { name: "Block actions" });
-    const chartHandle = handles[2];
-    expect(chartHandle).toBeDefined();
-    if (chartHandle !== undefined) {
-      fireEvent.click(chartHandle);
-    }
+    clickButton("Block actions", 2);
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit formatting" }));
     expect(screen.getByRole("complementary", { name: "Edit Net revenue" })).toBeDefined();
   });
 
   it("does not save discarded typing when Undo remounts the paragraph", () => {
     const edit = vi.fn(async () => Promise.resolve());
-    show(BLANK_DOC, edit);
+    show(BLANK_DOC, { edit });
     const box = screen.getByRole("textbox");
     box.textContent = "Temporary note";
     fireEvent.input(box);
@@ -423,16 +446,7 @@ describe("DocumentView", () => {
     const edit = vi.fn(async () => Promise.resolve());
     const editBatch = vi.fn(async () => Promise.resolve());
     const serverBlocks: DocumentBlock[] = [{ id: "b1", type: "text", text: "left right" }];
-    const { result } = renderHook(() =>
-      useDocumentActions({
-        app: BLANK_DOC,
-        uid: "split",
-        serverBlocks,
-        edit,
-        editBatch,
-        ask: undefined,
-      }),
-    );
+    const result = actionsFor({ serverBlocks, edit, editBatch });
     act(() => {
       result.current.splitEnter(0, "left ", "right");
     });
@@ -445,16 +459,10 @@ describe("DocumentView", () => {
 
   it("restores both halves and resets history when the server refuses a split", async () => {
     const serverBlocks: DocumentBlock[] = [{ id: "b1", type: "text", text: "left right" }];
-    const { result } = renderHook(() =>
-      useDocumentActions({
-        app: BLANK_DOC,
-        uid: "refused",
-        serverBlocks,
-        edit: undefined,
-        editBatch: async () => Promise.resolve(false as const),
-        ask: undefined,
-      }),
-    );
+    const result = actionsFor({
+      serverBlocks,
+      editBatch: async () => Promise.resolve(false as const),
+    });
     await act(async () => {
       result.current.splitEnter(0, "left ", "right");
       await Promise.resolve();
@@ -472,16 +480,7 @@ describe("DocumentView", () => {
     const editBatch = vi.fn<(ops: readonly AppOp[]) => Promise<void>>(async () =>
       Promise.resolve(),
     );
-    const { result } = renderHook(() =>
-      useDocumentActions({
-        app: BLANK_DOC,
-        uid: "full",
-        serverBlocks,
-        edit: undefined,
-        editBatch,
-        ask: undefined,
-      }),
-    );
+    const result = actionsFor({ serverBlocks, editBatch });
     act(() => {
       result.current.clearAll();
     });
@@ -502,13 +501,9 @@ describe("DocumentView", () => {
 
   it("releases document selection when focus moves to another control", () => {
     const editBatch = vi.fn(async () => Promise.resolve());
-    show(DOC_APP, async () => Promise.resolve(), { editBatch });
-    const intro = screen.getAllByRole("textbox")[0];
-    if (intro === undefined) {
-      throw new Error("Missing paragraph");
-    }
-    intro.focus();
-    window.getSelection()?.collapse(intro, 0);
+    show(DOC_APP, { edit: async () => Promise.resolve(), editBatch });
+    const intro = fieldAt(0);
+    caretIn(intro, 0);
     fireEvent.keyDown(intro, { key: "a", ctrlKey: true });
     fireEvent.keyDown(intro, { key: "a", ctrlKey: true });
     const paper = screen.getByRole("article");
@@ -530,22 +525,10 @@ describe("DocumentView", () => {
     const editBatch = vi.fn<(ops: readonly AppOp[]) => Promise<void>>(async () =>
       Promise.resolve(),
     );
-    show(DOC_APP, edit, { editBatch });
+    show(DOC_APP, { edit, editBatch });
 
-    const intro = screen.getAllByRole("textbox").find((el) => el.classList.contains("doc-writing"));
-    expect(intro).toBeDefined();
-    if (intro === undefined) {
-      return;
-    }
-
-    // Put collapsed caret inside the first paragraph.
-    intro.focus();
-    const range = document.createRange();
-    range.setStart(intro.firstChild ?? intro, 0);
-    range.collapse(true);
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
+    const intro = fieldAt(0);
+    caretIn(intro, 0);
 
     // 1st Cmd+A selects the entire current block (not the whole document yet).
     fireEvent.keyDown(intro, { key: "a", metaKey: true });
@@ -566,21 +549,13 @@ describe("DocumentView", () => {
 
     // Cmd+Z restores all 6 blocks; Cmd+Y clears them again; Cmd+Shift+Z also redoes.
     fireEvent.keyDown(window, { key: "z", metaKey: true });
-    expect(
-      screen.getAllByRole("textbox").filter((el) => el.classList.contains("doc-writing")).length,
-    ).toBe(5);
+    expect(fields()).toHaveLength(5);
     fireEvent.keyDown(window, { key: "y", metaKey: true });
-    expect(
-      screen.getAllByRole("textbox").filter((el) => el.classList.contains("doc-writing")).length,
-    ).toBe(1);
+    expect(fields()).toHaveLength(1);
     fireEvent.keyDown(window, { key: "z", metaKey: true });
-    expect(
-      screen.getAllByRole("textbox").filter((el) => el.classList.contains("doc-writing")).length,
-    ).toBe(5);
+    expect(fields()).toHaveLength(5);
     fireEvent.keyDown(window, { key: "z", metaKey: true, shiftKey: true });
-    expect(
-      screen.getAllByRole("textbox").filter((el) => el.classList.contains("doc-writing")).length,
-    ).toBe(1);
+    expect(fields()).toHaveLength(1);
   });
 
   it("undoes and redoes mid-paragraph typing and block transforms with Cmd+Z and Cmd+Y", () => {
@@ -588,7 +563,7 @@ describe("DocumentView", () => {
     const editBatch = vi.fn<(ops: readonly AppOp[]) => Promise<void>>(async () =>
       Promise.resolve(),
     );
-    show(BLANK_DOC, edit, { editBatch });
+    show(BLANK_DOC, { edit, editBatch });
 
     const box = screen.getByRole("textbox");
     box.textContent = "# Headline";
@@ -624,26 +599,13 @@ describe("DocumentView", () => {
     render(
       <OpenAppProvider value={store}>
         <PageChatProvider value={chat}>
-          <AppView
-            app={DOC_APP}
-            theme={THEME}
-            weekStart="monday"
-            timezone="America/New_York"
-            api={sampleApi()}
-            edit={vi.fn(async () => Promise.resolve())}
-            canEdit
-          />
+          {view(DOC_APP, { edit: async () => Promise.resolve() })}
         </PageChatProvider>
       </OpenAppProvider>,
     );
 
     // Ask Dipper on the component block ("Net revenue", index 2) via six-dot menu.
-    const handles = screen.getAllByRole("button", { name: "Block actions" });
-    const chartHandle = handles[2];
-    expect(chartHandle).toBeDefined();
-    if (chartHandle !== undefined) {
-      fireEvent.click(chartHandle);
-    }
+    clickButton("Block actions", 2);
     fireEvent.click(screen.getByRole("menuitem", { name: "Ask Dipper" }));
     expect(screen.getByText("Editing Net revenue")).toBeDefined();
 
@@ -664,54 +626,22 @@ describe("DocumentView", () => {
       batches.push(ops);
       return Promise.resolve();
     });
-    const api: AppApi = {
-      ...sampleApi(),
-      listMetrics: async () =>
-        Promise.resolve({
-          metrics: [
-            {
-              name: "sales.net_revenue",
-              icon: "dollar-sign",
-              title: "Net revenue",
-              aliases: ["revenue"],
-              date: "sales.happened_at",
-              targets: [],
-              apps: [],
-              splitBy: [],
-            },
-            {
-              name: "orders.count",
-              icon: "hash",
-              title: "Orders",
-              aliases: [],
-              targets: [],
-              apps: [],
-              splitBy: [],
-            },
-          ],
-          can: { editWording: false, openCalculation: false, addMetric: false },
-        }),
-    };
+    const api = apiWithMetrics(
+      { name: "sales.net_revenue", title: "Net revenue", date: "sales.happened_at" },
+      { name: "orders.count", title: "Orders" },
+    );
 
-    show(BLANK_DOC, edit, { api, editBatch });
+    show(BLANK_DOC, { edit, api, editBatch });
 
     const box = screen.getByRole("textbox");
     box.textContent = "maya";
-    const emailRange = document.createRange();
-    emailRange.setStart(box.firstChild ?? box, 4);
-    emailRange.collapse(true);
-    window.getSelection()?.removeAllRanges();
-    window.getSelection()?.addRange(emailRange);
+    caretIn(box, 4);
     fireEvent.keyDown(box, { key: "@" });
     expect(screen.queryByRole("listbox", { name: "Insert live metric" })).toBeNull();
 
     // After whitespace, typing `@` opens the governed metric picker.
     box.textContent = "March revenue reached ";
-    const atRange = document.createRange();
-    atRange.setStart(box.firstChild ?? box, "March revenue reached ".length);
-    atRange.collapse(true);
-    window.getSelection()?.removeAllRanges();
-    window.getSelection()?.addRange(atRange);
+    caretIn(box, box.textContent.length);
     fireEvent.keyDown(box, { key: "@" });
 
     const picker = screen.getByRole("listbox", { name: "Insert live metric" });
@@ -751,32 +681,6 @@ describe("DocumentView", () => {
     ]);
   });
 
-  it("resolves live inline metric tokens in Reader and Notebook modes", async () => {
-    const docWithMetric: App = {
-      ...WEEKLY_SALES,
-      id: "metric-doc",
-      title: "Live metric check",
-      icon: "file-text",
-      document: {
-        blocks: [
-          {
-            id: "lead",
-            type: "text",
-            text: "Total revenue reached {{metric:totals:sales.net_revenue}} across **all channels**.",
-          },
-        ],
-      },
-      layout: [],
-    };
-    show(docWithMetric);
-    await waitFor(() => {
-      const el = document.querySelector("[data-metric='{{metric:totals:sales.net_revenue}}']");
-      expect(el).not.toBeNull();
-      expect(el?.getAttribute("data-state")).toBe("loaded");
-      expect(el?.textContent).toMatch(/^\$/);
-    });
-  });
-
   it("clicks an existing live metric chip in Notebook mode to swap or remove it", async () => {
     const edit = vi.fn(async () => Promise.resolve());
     const batches: (readonly AppOp[])[] = [];
@@ -784,24 +688,7 @@ describe("DocumentView", () => {
       batches.push(ops);
       return Promise.resolve();
     });
-    const api: AppApi = {
-      ...sampleApi(),
-      listMetrics: async () =>
-        Promise.resolve({
-          metrics: [
-            {
-              name: "orders.count",
-              icon: "hash",
-              title: "Orders",
-              aliases: [],
-              targets: [],
-              apps: [],
-              splitBy: [],
-            },
-          ],
-          can: { editWording: false, openCalculation: false, addMetric: false },
-        }),
-    };
+    const api = apiWithMetrics({ name: "orders.count", title: "Orders" });
     const docWithMetric: App = {
       ...WEEKLY_SALES,
       id: "metric-swap-doc",
@@ -818,14 +705,9 @@ describe("DocumentView", () => {
       },
       layout: [],
     };
-    show(docWithMetric, edit, { api, editBatch });
+    show(docWithMetric, { edit, api, editBatch });
 
-    const chip = document.querySelector("[data-metric='{{metric:totals:sales.net_revenue}}']");
-    expect(chip).not.toBeNull();
-    if (chip !== null) {
-      fireEvent.click(chip);
-    }
-    expect(screen.getByRole("button", { name: "Swap metric" })).toBeDefined();
+    fireEvent.click(metricChip("{{metric:totals:sales.net_revenue}}"));
     fireEvent.click(screen.getByRole("button", { name: "Swap metric" }));
     await waitFor(() => {
       expect(screen.getByRole("option", { name: /Orders/ })).toBeDefined();
@@ -840,13 +722,7 @@ describe("DocumentView", () => {
     });
 
     // Click the updated chip and remove it cleanly.
-    const swapped = document.querySelector(
-      "[data-metric='{{metric:metric_orders_count:orders.count}}']",
-    );
-    expect(swapped).not.toBeNull();
-    if (swapped !== null) {
-      fireEvent.click(swapped);
-    }
+    fireEvent.click(metricChip("{{metric:metric_orders_count:orders.count}}"));
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     expect(edit).toHaveBeenCalledWith({
       op: "document.block.update",
@@ -857,26 +733,11 @@ describe("DocumentView", () => {
 
   it("ignores / typed mid-word in prose, closes BlockActionsMenu on Escape, and flushes pending typing on unmount", () => {
     const edit = vi.fn(async () => Promise.resolve());
-    const { unmount } = render(
-      <AppView
-        app={BLANK_DOC}
-        theme={THEME}
-        weekStart="monday"
-        timezone="America/New_York"
-        api={sampleApi()}
-        onInputsChange={() => undefined}
-        edit={edit}
-        canEdit
-      />,
-    );
+    const { unmount } = show(BLANK_DOC, { edit });
 
     const box = screen.getByRole("textbox");
     box.textContent = "Q4";
-    const midRange = document.createRange();
-    midRange.setStart(box.firstChild ?? box, 2);
-    midRange.collapse(true);
-    window.getSelection()?.removeAllRanges();
-    window.getSelection()?.addRange(midRange);
+    caretIn(box, 2);
     fireEvent.keyDown(box, { key: "/" });
     expect(screen.queryByRole("listbox", { name: "Insert block" })).toBeNull();
 
@@ -957,38 +818,18 @@ describe("DocumentView", () => {
     };
 
     // Reader mode preserves Markdown links alongside live metric chips.
-    const reader = render(
-      <AppView
-        app={initialDoc}
-        theme={THEME}
-        weekStart="monday"
-        timezone="America/New_York"
-        api={sampleApi()}
-        onInputsChange={() => undefined}
-      />,
-    );
+    const reader = show(initialDoc);
     await waitFor(() => {
-      const chip = document.querySelector("[data-metric='{{metric:totals:sales.net_revenue}}']");
-      expect(chip?.getAttribute("data-state")).toBe("loaded");
+      const chip = metricChip("{{metric:totals:sales.net_revenue}}");
+      expect(chip.getAttribute("data-state")).toBe("loaded");
+      expect(chip.textContent).toMatch(/^\$/);
     });
     const link = screen.getByRole("link", { name: "sales overview" });
     expect(link.getAttribute("href")).toBe("/apps/sales");
     reader.unmount();
 
     // External server block update clears local undo stack so Cmd+Z does not wipe agent edits.
-    const { rerender } = render(
-      <AppView
-        app={BLANK_DOC}
-        theme={THEME}
-        weekStart="monday"
-        timezone="America/New_York"
-        api={sampleApi()}
-        onInputsChange={() => undefined}
-        edit={edit}
-        editBatch={editBatch}
-        canEdit
-      />,
-    );
+    const { rerender } = show(BLANK_DOC, { edit, editBatch });
     const box = screen.getByRole("textbox");
     box.textContent = "Local note";
     fireEvent.blur(box);
@@ -1002,19 +843,7 @@ describe("DocumentView", () => {
         ],
       },
     };
-    rerender(
-      <AppView
-        app={agentUpdated}
-        theme={THEME}
-        weekStart="monday"
-        timezone="America/New_York"
-        api={sampleApi()}
-        onInputsChange={() => undefined}
-        edit={edit}
-        editBatch={editBatch}
-        canEdit
-      />,
-    );
+    rerender(view(agentUpdated, { edit, editBatch }));
 
     await waitFor(() => {
       expect(screen.getAllByRole("textbox")).toHaveLength(2);

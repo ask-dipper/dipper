@@ -1,12 +1,13 @@
 // Notion-style Markdown input rules for document Notebook mode: block prefix transforms
 // (# / ## / ###, - / *, 1., ---) and live inline formatting (**bold**, *italic*, `code`).
 import type { DocumentHeadingLevel } from "@dipper/core/browser";
+import { rangeAfterNode, selectRange } from "./block-nav.ts";
 
 export type BlockTransform =
-  | { readonly kind: "heading"; readonly level: DocumentHeadingLevel; readonly text: string }
-  | { readonly kind: "bullet"; readonly text: string }
-  | { readonly kind: "numbered"; readonly text: string }
-  | { readonly kind: "divider" };
+  | { readonly type: "heading"; readonly level: DocumentHeadingLevel; readonly text: string }
+  | { readonly type: "bullet"; readonly text: string }
+  | { readonly type: "numbered"; readonly text: string }
+  | { readonly type: "divider" };
 
 export type InlineMarkTag = "strong" | "em" | "code";
 
@@ -34,18 +35,18 @@ export function matchBlockShortcut(rawText: string): BlockTransform | undefined 
   const normalized = rawText.replaceAll("\u00a0", " ").replaceAll("\u200b", "");
   const heading = HEADING_RE.exec(normalized);
   if (heading?.[1] !== undefined && heading[2] !== undefined) {
-    return { kind: "heading", level: headingLevel(heading[1]), text: heading[2] };
+    return { type: "heading", level: headingLevel(heading[1]), text: heading[2] };
   }
   const bullet = BULLET_RE.exec(normalized);
   if (bullet?.[1] !== undefined) {
-    return { kind: "bullet", text: bullet[1] };
+    return { type: "bullet", text: bullet[1] };
   }
   const numbered = NUMBERED_RE.exec(normalized);
   if (numbered?.[1] !== undefined) {
-    return { kind: "numbered", text: numbered[1] };
+    return { type: "numbered", text: numbered[1] };
   }
   if (DIVIDER_RE.test(normalized)) {
-    return { kind: "divider" };
+    return { type: "divider" };
   }
   return undefined;
 }
@@ -80,15 +81,13 @@ export function matchInlineShortcut(beforeCaret: string): InlineShortcutMatch | 
   return undefined;
 }
 
-function insideCode(node: Node, root: HTMLElement): boolean {
-  let current: Node | null = node;
-  while (current !== null && current !== root) {
-    if (current.nodeName === "CODE") {
-      return true;
-    }
-    current = current.parentNode;
-  }
-  return false;
+const MARK_SELECTORS = { strong: "strong,b", em: "em,i", code: "code" } as const;
+
+/** The closest `tag` mark inside `root` that holds `node`. */
+export function markAround(node: Node, root: HTMLElement, tag: InlineMarkTag): Element | null {
+  const start = node instanceof Element ? node : node.parentElement;
+  const mark = start?.closest(MARK_SELECTORS[tag]) ?? null;
+  return root.contains(mark) ? mark : null;
 }
 
 function replaceTextWithMark(
@@ -125,7 +124,7 @@ export function applyInlineShortcutInDom(root: HTMLElement): boolean {
     return false;
   }
   const node = selection.anchorNode;
-  if (!(node instanceof Text) || !root.contains(node) || insideCode(node, root)) {
+  if (!(node instanceof Text) || !root.contains(node) || markAround(node, root, "code") !== null) {
     return false;
   }
   const match = matchInlineShortcut(node.data.slice(0, selection.anchorOffset));
@@ -148,15 +147,11 @@ function lastTextNode(node: Node): Text | undefined {
   return undefined;
 }
 
-function moveCaretAfterMetric(prev: Node | null, selection: Selection): boolean {
+function moveCaretAfterMetric(prev: Node | null): boolean {
   if (!(prev instanceof HTMLElement) || prev.dataset["metric"] === undefined) {
     return false;
   }
-  const afterChip = document.createRange();
-  afterChip.setStartAfter(prev);
-  afterChip.collapse(true);
-  selection.removeAllRanges();
-  selection.addRange(afterChip);
+  selectRange(rangeAfterNode(prev));
   return true;
 }
 
@@ -188,7 +183,7 @@ export function skipZeroWidthOnBackspace(root: HTMLElement): void {
   }
   const prev = node.previousSibling;
   node.remove();
-  if (moveCaretAfterMetric(prev, selection)) {
+  if (moveCaretAfterMetric(prev)) {
     return;
   }
   const target = prev === null ? undefined : lastTextNode(prev);

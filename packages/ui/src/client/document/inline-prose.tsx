@@ -1,6 +1,11 @@
 // Renders inline prose (bold, italic, code, and live {{metric:dataset:measure}} tokens) for both
 // Notebook editable mounts and Reader/Present views.
-import { pathOf, type DatasetResult } from "@dipper/core/browser";
+import {
+  pathOf,
+  splitInlineMetricParts,
+  type DatasetResult,
+  type InlineMetricRef,
+} from "@dipper/core/browser";
 import { Fragment, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import { MarkdownText } from "../components/markdown.tsx";
@@ -8,12 +13,7 @@ import { TagCard, useMetrics } from "../components/metric-card.tsx";
 import type { Load } from "../data/load.ts";
 import { Link } from "../navigation/location.tsx";
 import { usePage } from "../page.ts";
-import {
-  resolveInlineMetric,
-  splitInlineMetricParts,
-  type InlineMetricRef,
-  type ResolvedInlineMetric,
-} from "./inline-metrics.ts";
+import { resolveInlineMetric, type ResolvedInlineMetric } from "./inline-metrics.ts";
 
 const INLINE_MARKS = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/;
 
@@ -87,7 +87,7 @@ function ReaderMetricChip({
       data-state={resolved.state}
       aria-label={`${resolved.text}, live metric: ${label}`}
       title={resolved.title}
-      className="doc-metric-inline"
+      className="doc-metric-chip"
     >
       {resolved.text}
     </button>
