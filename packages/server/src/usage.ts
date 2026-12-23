@@ -3,16 +3,25 @@
 // picker on this machine. The web server also serves /mcp, so MCP calls are recorded here too.
 // This process runs the nightly rollup, since a stack has one web server and nothing else that
 // wakes each night.
-import { memoryStores, postgresStores, type Config, type OpenStores } from "@dipper/core";
+import {
+  memoryStores,
+  postgresStores,
+  type Config,
+  type LostEvents,
+  type OpenStores,
+} from "@dipper/core";
 import { startEvery, systemClock, type Clock } from "./schedule.ts";
-import { reportError } from "./telemetry/log.ts";
+import { errorName, log, reportError } from "./telemetry/log.ts";
 
 /**
- * A usage write nothing waits on failed, or Postgres dropped an idle connection. Logged by its
- * class, and reported (reportError).
+ * Usage events were lost, or Postgres dropped an idle connection. Logged by the error's class, as
+ * reportError does, with how many events were lost and why.
  */
-function report(error: unknown): void {
-  reportError("usage_store_failed", error);
+function report(error: unknown, lost?: LostEvents): void {
+  log("error", "usage_store_failed", {
+    error: errorName(error),
+    ...(lost === undefined ? {} : { lost_events: lost.count, reason: lost.reason }),
+  });
 }
 
 /** Stores that last as long as the server, for one with no database. */

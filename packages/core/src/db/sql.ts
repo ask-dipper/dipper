@@ -27,9 +27,15 @@ export function rowsOf<T extends TSchema>(schema: T, rows: readonly unknown[]): 
 }
 
 /**
- * Whether Postgres answered the statement with an error, so it changed nothing. False for a
- * connection that failed, which leaves that unknown. Only Postgres's own errors have a severity.
+ * Whether Postgres refused the statement for a value in it: one it can't store (class 22), that
+ * breaks a constraint (23), or that is too large (54). It wrote nothing, and may take the statement
+ * without that value. False when the database is stopping, full or gone, whatever the values.
  */
-export function refused(error: unknown): boolean {
-  return error instanceof Error && "severity" in error;
+export function refusedValue(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    typeof error.code === "string" &&
+    /^(?:22|23|54)[0-9A-Z]{3}$/.test(error.code)
+  );
 }

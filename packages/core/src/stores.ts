@@ -12,14 +12,14 @@ import { sqlRoutines } from "./routines/sql.ts";
 import { memoryRoutines } from "./routines/store.ts";
 import { memoryLedger, memoryUsage } from "./usage/memory.ts";
 import { sqlLedger, sqlUsage } from "./usage/sql.ts";
-import { usageLog, type UsageStore } from "./usage/store.ts";
+import { usageLog, type LostEvents, type UsageStore } from "./usage/store.ts";
 import { postgres } from "./db/postgres.ts";
 import type { Sql } from "./db/sql.ts";
 import { checkSchema, updateSchema } from "./db/tables.ts";
 import type { OpenStores, Stores } from "./store-types.ts";
 
-/** Told of a failure nothing waits on: a usage write, or a dropped idle connection. */
-type Report = (error: unknown) => void;
+/** Told of a failure nothing waits on: lost usage events, or a dropped idle connection. */
+type Report = (error: unknown, lost?: LostEvents) => void;
 
 /** The tables behind a surface's stores. */
 type DomainStores = Omit<Stores, "usage" | "homeMirror"> & { readonly usage: UsageStore };

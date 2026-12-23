@@ -261,10 +261,38 @@ describe("replaying a draft", () => {
     expect(keptStart(replayed)?.rest).toEqual(entries.slice(2));
     expect(keptStart({ ...replayed, mode: "skipping" })).toBeUndefined();
     expect(keptStart({ ...replayed, weekStart: "sunday" })).toBeUndefined();
-    for (let n = 0; n < 32; n += 1) {
-      replay(GRID, [entry(rename(`Other ${String(n)}`))], "monday");
+    for (let n = 0; n < 256; n += 1) {
+      replay(`id: other_${String(n)}\n`, [], "monday");
     }
     expect(keptStart(replayed)).toBeUndefined();
+  });
+
+  it("keeps few drafts when they are large", () => {
+    const large = (n: number): string => `# ${String(n)}${"-".repeat(900_000)}\nid: large\n`;
+    const kept = (n: number): boolean =>
+      keptStart({ mode: "strict", text: large(n), entries: [], weekStart: "monday" }) !== undefined;
+    for (const n of [1, 2, 3]) {
+      replay(large(n), [], "monday");
+    }
+    expect([1, 2, 3].map(kept)).toEqual([false, true, true]);
+  });
+
+  it("applies one change for each edit while people edit 20 drafts in turn", () => {
+    const drafts = Array.from({ length: 20 }, (_, n) => [entry(rename(`Draft ${String(n)}`))]);
+    const edit = (entries: DraftEntry[]): void => {
+      const added = entry(rename(`Edit ${String(entries.length)}`));
+      checkAdded(GRID, entries, [added], "monday");
+      entries.push(added);
+      state(GRID, entries);
+    };
+    const unapplied = (entries: DraftEntry[]) =>
+      (["strict", "skipping"] as const).map(
+        (mode) => keptStart({ mode, text: GRID, entries, weekStart: "monday" })?.rest,
+      );
+    for (let round = 0; round < 3; round += 1) {
+      drafts.forEach(edit);
+    }
+    expect(drafts.map(unapplied)).toEqual(drafts.map(() => [[], []]));
   });
 
   it("still refuses a new change that leaves a card too small, though a replay allows it", () => {

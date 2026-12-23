@@ -29,8 +29,11 @@ export interface Replay {
   readonly weekStart: Weekday;
 }
 
-/** Enough for the drafts people edit at once, and an undo or two in each. */
-const MAX_KEPT = 32;
+/**
+ * Each edit uses about four: the draft before it and after it, in both modes. So this is enough for
+ * about 60 drafts edited in turn. Most memory goes by the text, which MAX_TEXT limits.
+ */
+const MAX_KEPT = 256;
 
 /** The most text the kept drafts come from, in characters. A document takes about 20 bytes each. */
 const MAX_TEXT = 2_000_000;
