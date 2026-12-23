@@ -100,9 +100,10 @@ Each GitHub release starts with what the upgrade takes: **restart only**, when e
 "Upgrade step: none." and none is breaking, or **needs steps**, with the entries whose steps to do
 first. The changes follow.
 
-The two products meet at Pipelines' `contract.json`. On each push to `main` that changes it or the
-code that reads it, the [contract workflow](../.github/workflows/contract.yml) checks that Dipper
-can use it as it is there. No release waits for that, because a client runs the contract of the
+The two products meet at Pipelines' `contract.json`. On each push to `main` that changes
+`pipelines/`, a Markdown file or the code that reads the contract, the
+[contract workflow](../.github/workflows/contract.yml) checks that Dipper can use the contract as
+it is there. No release waits for that, because a client runs the contract of the
 Pipelines version it pins. Dipper's own unit tests read released contracts from their tags, from
 `OLDEST_TOOLKIT` (`packages/core/src/toolkit/releases.ts`) to `NEWEST_CHECKED`
 (`packages/core/src/test/released-contracts.ts`), and check that the release before those is refused
@@ -110,6 +111,10 @@ with a clear message. The upper end is there so that a Pipelines release can't s
 The contract workflow covers the releases after it: when it passes on them, raise `NEWEST_CHECKED`
 to the latest. Raising `OLDEST_TOOLKIT` is a breaking change with an upgrade step. A job that only a
 later toolkit has goes in `JOBS_SINCE` (`packages/core/src/test/contract.ts`) with that version.
+
+The contract workflow also runs `pnpm check:links`, which checks the links from Dipper's docs into
+`pipelines/`. The check workflow leaves those out, so a file or heading renamed in Pipelines can't
+hold back a Dipper release. When it fails, fix the link.
 
 The release commit lands on `main` after your PR merges. Update your branch from `main` before
 opening the next PR.

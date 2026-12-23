@@ -5,6 +5,9 @@
 # break it. When this fails, fix Dipper's reader or the contract before the next Pipelines release.
 # check.yml tests Dipper on the releases up to NEWEST_CHECKED, and pipelines.yml compares this
 # contract with the last release's.
+#
+# It also checks the links in Dipper's docs, those into pipelines/ included, so a file or heading
+# renamed there shows here and not in check.yml. Fix the link, or the name, in a follow-up.
 name: contract
 
 on:
@@ -12,7 +15,9 @@ on:
     branches: [main]
     # contract.test.ts holds this list to the modules the check imports.
     paths:
-      - pipelines/contract.json
+      # What Dipper's docs link to, and the docs. The contract is one of these.
+      - pipelines/**
+      - "**/*.md"
       - .github/workflows/contract.yml
       - packages/core/src/test/contract.ts
       - packages/core/src/test/released-contracts.ts
@@ -41,6 +46,14 @@ permissions:
   contents: read
 
 jobs:
+  links:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-node-pnpm
+      - run: pnpm check:links
+
   contract:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
