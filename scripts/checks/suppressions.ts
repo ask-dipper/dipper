@@ -3,6 +3,8 @@
 // suppression, run `pnpm fix` to lower the allowance.
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import Type from "typebox";
+import { Value } from "typebox/value";
 import { repoFiles, report, ROOT } from "./files.ts";
 
 const ALLOWANCES = resolve(ROOT, "suppressions.json");
@@ -52,19 +54,14 @@ export function compare(
   return problems;
 }
 
+const AllowanceFile = Type.Record(Type.String(), Type.Integer({ minimum: 1 }));
+
 function readAllowances(): Record<string, number> {
   const parsed: unknown = JSON.parse(readFileSync(ALLOWANCES, "utf8"));
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    throw new Error("suppressions.json must hold an object of file paths and counts.");
+  if (!Value.Check(AllowanceFile, parsed)) {
+    throw new Error("suppressions.json must give each file path a whole number above 0.");
   }
-  const allowances: Record<string, number> = {};
-  for (const [file, count] of Object.entries(parsed)) {
-    if (!Number.isInteger(count) || typeof count !== "number" || count < 1) {
-      throw new Error(`suppressions.json: ${file} needs a whole number above 0.`);
-    }
-    allowances[file] = count;
-  }
-  return allowances;
+  return parsed;
 }
 
 function countAll(): Map<string, number> {

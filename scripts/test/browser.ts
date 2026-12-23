@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, onTestFinished } from "bun:test";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright";
 import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
 import { readTestStack, toolEnv } from "@dipper/core";
 import {
@@ -148,4 +148,16 @@ export async function openBrowser(options: BrowserOptions): Promise<BrowserSessi
   };
 
   return { page, context, origin, errors, goto, signInAs };
+}
+
+/** Opens the chat panel once the page offers it, and returns the panel. */
+export async function openChat(page: Page): Promise<Locator> {
+  await page.locator('button[title^="Ask Dipper ("]').click({ timeout: 45_000 });
+  return page.getByRole("complementary", { name: "Ask Dipper" });
+}
+
+/** Sends a message from the open chat panel. */
+export async function sendChat(panel: Locator, text: string): Promise<void> {
+  await panel.getByRole("textbox").fill(text);
+  await panel.getByRole("button", { name: "Send" }).click();
 }

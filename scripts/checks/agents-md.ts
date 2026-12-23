@@ -2,7 +2,7 @@
 // advice. Agents skim long instruction files, and a rule with no check goes out of date.
 import { existsSync, lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { resolve } from "node:path";
-import { report, ROOT } from "./files.ts";
+import { packageScripts, report, ROOT } from "./files.ts";
 
 const MAX_LINES = 80;
 const MARKER = /\*\((?:advice|check: (.+))\)\*$/;
@@ -53,15 +53,9 @@ export function agentsProblems(text: string, exists: (name: string) => boolean):
 }
 
 function isFileOrScript(name: string): boolean {
-  if (name.startsWith("pnpm ")) {
-    const manifest: unknown = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8"));
-    const scripts =
-      typeof manifest === "object" && manifest !== null && "scripts" in manifest
-        ? manifest.scripts
-        : {};
-    return typeof scripts === "object" && scripts !== null && name.slice(5) in scripts;
-  }
-  return existsSync(resolve(ROOT, name));
+  return name.startsWith("pnpm ")
+    ? packageScripts().includes(name.slice(5))
+    : existsSync(resolve(ROOT, name));
 }
 
 function claudeProblems(): string[] {

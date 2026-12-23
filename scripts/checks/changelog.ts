@@ -121,32 +121,8 @@ function shape(value: unknown, reading: Reading = "schema"): unknown {
   return Object.fromEntries(kept);
 }
 
-/** What a command's shape is read from. */
-interface Shaped {
-  readonly name: string;
-  readonly role: unknown;
-  readonly effects: unknown;
-  readonly input: unknown;
-  readonly output: unknown;
-  readonly toolInput?: unknown;
-  readonly mcp?: unknown;
-  readonly agent?: unknown;
-  readonly chatOnly?: unknown;
-  readonly webSession?: unknown;
-  readonly support?: unknown;
-  readonly admin?: unknown;
-  readonly orSupport?: unknown;
-  readonly orAdmin?: unknown;
-  readonly starts?: unknown;
-}
-
 /** What makes up a command's shape: its schemas, and where and by whom it runs. */
-function shapeOf(command: Shaped): unknown {
-  const kept = Object.entries(command).filter(([key]) => SHAPED_KEYS.has(key));
-  return shape(Object.fromEntries(kept));
-}
-
-const SHAPED_KEYS = new Set([
+const SHAPED_KEYS = [
   "role",
   "effects",
   "input",
@@ -161,7 +137,9 @@ const SHAPED_KEYS = new Set([
   "orSupport",
   "orAdmin",
   "starts",
-]);
+] as const;
+
+type Shaped = { readonly name: string } & Partial<Record<(typeof SHAPED_KEYS)[number], unknown>>;
 
 /**
  * An 8-character fingerprint of each command's shape, by name in order. Longer ones beside a name
@@ -169,7 +147,8 @@ const SHAPED_KEYS = new Set([
  */
 export function commandShapes(commands: readonly Shaped[]): Record<string, string> {
   const fingerprints = commands.map((command): [string, string] => {
-    const text = JSON.stringify(shapeOf(command));
+    const shaped = Object.fromEntries(SHAPED_KEYS.map((key) => [key, command[key]]));
+    const text = JSON.stringify(shape(shaped));
     return [command.name, createHash("sha256").update(text).digest("hex").slice(0, 8)];
   });
   return Object.fromEntries(fingerprints.toSorted(([a], [b]) => (a < b ? -1 : 1)));

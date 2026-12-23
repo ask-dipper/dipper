@@ -14,9 +14,10 @@ type Reply =
   | { readonly ok: true; readonly result: unknown }
   | { readonly ok: false; readonly code: string; readonly message: string };
 
-/** One call: who runs it, the command, and its input. */
+/** The scratch client's developer (access.yaml), who runs every command. */
+export const DEVELOPER = "dev@e2e.test";
+
 export interface Call {
-  readonly as: string;
   readonly command: string;
   readonly input?: unknown;
 }
@@ -46,30 +47,26 @@ function replyOf(stdout: string, stderr: string): Reply {
 }
 
 /** The fixture's developer signs in only on the isolated local stack. */
-async function fixtureKey(as: string, input: unknown): Promise<Reply> {
-  const refused = {
-    ok: false,
-    code: "fixture_only",
-    message: "Source keys require the scratch developer and local test services.",
-  } satisfies Reply;
-  if (as !== "dev@e2e.test") {
-    return refused;
-  }
+async function fixtureKey(input: unknown): Promise<Reply> {
   const config = readConfig();
   if (!isLocalRun(config)) {
-    return refused;
+    return {
+      ok: false,
+      code: "fixture_only",
+      message: "Source keys require the scratch developer and local test services.",
+    };
   }
   const { submitFixtureKey } = await import("@dipper/server/testing");
-  return replyOf(await submitFixtureKey(config, as, input), "");
+  return replyOf(await submitFixtureKey(config, DEVELOPER, input), "");
 }
 
 /** A failed command isn't an error here. Return the envelope from the person's surface. */
-export const dipper: Dipper = async ({ as, command, input }) => {
+export const dipper: Dipper = async ({ command, input }) => {
   if (command === "source.key.set") {
-    return fixtureKey(as, input);
+    return fixtureKey(input);
   }
   return new Promise((done) => {
-    const args = [CLI, "--as", as, command, JSON.stringify(input ?? {})];
+    const args = [CLI, "--as", DEVELOPER, command, JSON.stringify(input ?? {})];
     execFile(process.execPath, args, { maxBuffer: 64 * 1024 * 1024 }, (_error, stdout, stderr) => {
       // A command that fails exits 1 with its envelope printed, which replyOf reads.
       done(replyOf(stdout, stderr));

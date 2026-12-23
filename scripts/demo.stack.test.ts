@@ -8,13 +8,19 @@ import { Value } from "typebox/value";
 import { makeAcmeRepo } from "./acme-repo.ts";
 import { seedDemo } from "./demo.ts";
 
-test("Acme keeps the promotion scenario in review and shows Sam the published plan on restart", async () => {
-  const dataDir = await mkdtemp(join(tmpdir(), "acme-demo-"));
+/** A copy of Acme's repo of its own, and two people in it. */
+async function acme(prefix: string) {
+  const dataDir = await mkdtemp(join(tmpdir(), prefix));
   onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
   const config = { ...readTestStack(), dataDir, repoDir: join(dataDir, "repo") };
   await makeAcmeRepo(config.repoDir);
   const maya = await contextFor(config, "maya@acme.com", { name: "cli" });
   const sam = await contextFor(config, "sam@acme.com", { name: "cli" });
+  return { config, maya, sam };
+}
+
+test("Acme keeps the promotion scenario in review and shows Sam the published plan on restart", async () => {
+  const { config, maya, sam } = await acme("acme-demo-");
   await seedDemo(maya);
   const app = "promotion-plan";
   const opened = await runCommand("app.get", { app }, sam);
@@ -57,12 +63,7 @@ test("Acme keeps the promotion scenario in review and shows Sam the published pl
 }, 60000);
 
 test("demo resumes setup before preview or sharing and skips archived dashboards", async () => {
-  const dataDir = await mkdtemp(join(tmpdir(), "acme-retry-"));
-  onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
-  const config = { ...readTestStack(), dataDir, repoDir: join(dataDir, "repo") };
-  await makeAcmeRepo(config.repoDir);
-  const maya = await contextFor(config, "maya@acme.com", { name: "cli" });
-  const sam = await contextFor(config, "sam@acme.com", { name: "cli" });
+  const { maya, sam } = await acme("acme-retry-");
   const app = "promotion-plan";
   const title = "Setting up Acme promotion plan";
   expect(await runCommand("app.workbook.create", { app, title }, maya)).toMatchObject({ ok: true });
