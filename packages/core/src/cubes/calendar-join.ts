@@ -16,6 +16,7 @@ import { addJoin, dropJoin } from "../model/write.ts";
 import { CALENDAR, DATE_KEY, isCalendar, withCalendarCube } from "./calendar-file.ts";
 import { dayStartSql, isDateOnly, type DayZone } from "./day-sql.ts";
 import { columnsOf } from "../model/reads.ts";
+import type { RepoFile } from "../repo/files.ts";
 
 /** A cube's calendar join as Dipper would write it, or why it writes none. */
 export type CalendarJoin =
@@ -130,7 +131,7 @@ export interface Dated {
   /** The cube's file with its calendar join written, rewritten, or removed. */
   readonly text: string;
   /** The calendar cube's file, when the model lacks it and the cube now joins it. */
-  readonly beside: readonly { readonly file: string; readonly text: string }[];
+  readonly beside: readonly RepoFile[];
   /** Whether the cube now joins the calendar. */
   readonly joined: boolean;
   /** Why Dipper wrote no join, when the cube has a date and no join. */

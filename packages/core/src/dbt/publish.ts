@@ -10,23 +10,17 @@ import { CommandError } from "../errors.ts";
 import { actor } from "../loads/guard.ts";
 import { DBT_BUILD_JOB } from "../loads/pipelines-jobs.ts";
 import { LoadRun } from "../loads/runner.ts";
-import { repoText } from "../repo/files.ts";
+import { repoText, type RepoFile } from "../repo/files.ts";
 import type { Held } from "../repo/lock.ts";
 import type { DbtCheck as Check } from "./checks.ts";
 import { checksOf, DBT_CHECKING } from "./draft-checks.ts";
 import type { Previewed } from "./previewed.ts";
 import { readersOf } from "./uses.ts";
 
-/** One file a draft writes: its path in the client repo and its new text. */
-interface Planned {
-  readonly file: string;
-  readonly text: string;
-}
-
 /** Each file as it is now and as publishing would write it, what reads it, and its check. */
 export async function previewed(
   context: Context,
-  { name, version, files }: { name: string; version: number; files: readonly Planned[] },
+  { name, version, files }: { name: string; version: number; files: readonly RepoFile[] },
 ): Promise<Static<typeof Previewed>> {
   const { repoDir } = context;
   const [readers, check, shown] = await Promise.all([
@@ -129,7 +123,7 @@ export interface Publishing<D extends object, F extends Writes = Writes> {
 
 /** What a kind's drafts write when published. */
 export interface Writes {
-  readonly files: readonly Planned[];
+  readonly files: readonly RepoFile[];
 }
 
 /**

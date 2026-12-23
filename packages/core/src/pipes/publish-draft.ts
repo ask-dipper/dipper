@@ -17,6 +17,7 @@ import type { PipeDraft } from "./schema.ts";
 import { PIPE_DRAFTS } from "./stored.ts";
 import { turnOnPipe } from "./turn-on.ts";
 import { mustHaveKeyFor } from "./keys.ts";
+import type { RepoFile } from "../repo/files.ts";
 
 /** The latest check, which a publish needs to have loaded this version, with something in it. */
 async function passedCheck(context: Context, kept: Kept<PipeDraft>): Promise<Checked> {
@@ -45,7 +46,7 @@ async function dbtSourceOf(
   kept: Kept<PipeDraft>,
   pii: PiiDecisions,
   check: Checked,
-): Promise<{ file: string; text: string } | undefined> {
+): Promise<RepoFile | undefined> {
   const text = sourceText(kept.definition, check.tables, pii);
   const file = await sourceFile(context.repoDir, kept.name);
   return file === undefined ? undefined : { file, text };

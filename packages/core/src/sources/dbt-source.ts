@@ -3,7 +3,7 @@
 import Type, { type Static, type TArray, type TRecord, type TString } from "typebox";
 import { Document, isMap, isSeq, parseDocument, type YAMLMap } from "yaml";
 import { CommandError } from "../errors.ts";
-import { repoText } from "../repo/files.ts";
+import { repoText, type RepoFile } from "../repo/files.ts";
 import { projectFiles } from "../marts/dbt.ts";
 
 /** Each declared table names the columns its publisher marked as personal data. */
@@ -272,10 +272,7 @@ export async function sourceFile(repoDir: string, source: string): Promise<strin
 }
 
 /** The source's file in the client repo with its text, or undefined where the repo has none. */
-export async function declaredFile(
-  repoDir: string,
-  source: string,
-): Promise<{ file: string; text: string } | undefined> {
+export async function declaredFile(repoDir: string, source: string): Promise<RepoFile | undefined> {
   const file = await sourceFile(repoDir, source);
   const text = file === undefined ? undefined : await repoText(repoDir, file);
   return file === undefined || text === undefined ? undefined : { file, text };

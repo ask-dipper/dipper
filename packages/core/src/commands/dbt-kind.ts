@@ -1,9 +1,10 @@
 // Installs each dbt kind's shared publish steps and its command for removing a relation.
 import Type, { type TString } from "typebox";
 import { defineCommand, type Command } from "../command.ts";
-import { Removed, removeUnread, type Removing } from "../dbt/drop-relation.ts";
+import { Removed, removeUnread } from "../dbt/drop-relation.ts";
 import { publishStep, type Publishing, type Writes } from "../dbt/publish.ts";
 import type { DraftStep, KeptKind } from "../drafts/kind.ts";
+import type { RepoChange } from "../repo/files.ts";
 import { FOR_AUTHORS } from "./roles.ts";
 
 /** A file a draft writes, with its whole text. */
@@ -17,7 +18,7 @@ interface Removal {
   readonly name: string;
   readonly description: string;
   readonly Name: TString;
-  readonly files: (repoDir: string, name: string) => Promise<readonly Removing[]>;
+  readonly files: (repoDir: string, name: string) => Promise<readonly RepoChange[]>;
 }
 
 /** The remove command of a model, a snapshot, or a seed. */

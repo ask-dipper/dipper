@@ -13,6 +13,7 @@ import { runRules, type RulesResult } from "./rules-check.ts";
 import { CheckedNow, type Started } from "../drafts/schemas.ts";
 import { checkedWaiting, commitForCheck, type Checking } from "../drafts/checks.ts";
 import type { DraftCheck } from "../drafts/kind.ts";
+import type { RepoFile } from "../repo/files.ts";
 
 /** Where a model draft's checks commit, and the scratch build dbt_check leaves, by its name. */
 export const DBT_CHECKING = {
@@ -56,10 +57,7 @@ export function scratchName(model: string): string {
 }
 
 /** The files a draft writes, as dbt_check builds them. */
-type FilesOf<D> = (
-  context: Context,
-  draft: D,
-) => Promise<{ readonly files: readonly { readonly file: string; readonly text: string }[] }>;
+type FilesOf<D> = (context: Context, draft: D) => Promise<{ readonly files: readonly RepoFile[] }>;
 
 /**
  * Commits the version named of a model's, a snapshot's, or a seed's draft on its check's branch
@@ -115,7 +113,7 @@ export function dbtCheckOf<D extends object>(
 /** A draft to save under its name, the files it writes, and the version the person last read. */
 interface Saving<D> {
   readonly name: string;
-  readonly files: readonly { readonly file: string; readonly text: string }[];
+  readonly files: readonly RepoFile[];
   readonly draft: D;
   readonly expected: number | undefined;
 }

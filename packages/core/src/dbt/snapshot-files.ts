@@ -9,10 +9,10 @@ import { Value } from "typebox/value";
 import { parse, YAMLMap, YAMLSeq, type Document } from "yaml";
 import { hashOf, mustStillBe } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
-import { repoText } from "../repo/files.ts";
+import { repoText, type RepoChange, type RepoFile } from "../repo/files.ts";
 import { fileTexts, projectFiles, seedFiles, snapshotFiles, SQL, YAML } from "../marts/dbt.ts";
 import { entryNodeOf, withEntry } from "./files.ts";
-import { entryRemoval, type Removed } from "./remove.ts";
+import { entryRemoval } from "./remove.ts";
 import { readsOf } from "../marts/feeds.ts";
 import { withComparisonColumns } from "./sql-snapshot.ts";
 import {
@@ -308,7 +308,7 @@ function entryNode(doc: Document, draft: SnapshotDraft, columns: readonly Snapsh
 
 /** What a drafted snapshot writes, and whether the project has it already. */
 export interface SnapshotFiles {
-  readonly files: readonly { readonly file: string; readonly text: string }[];
+  readonly files: readonly RepoFile[];
   readonly changes: boolean;
 }
 
@@ -403,7 +403,7 @@ export async function snapshotFilesOf(
 }
 
 /** The file removing the snapshot changes: its YAML entry goes, or the whole file with it. */
-export async function snapshotRemoval(repoDir: string, name: string): Promise<Removed> {
+export async function snapshotRemoval(repoDir: string, name: string): Promise<RepoChange> {
   const { snapshots, sql } = await projectSnapshots(repoDir);
   await mustBeYaml(repoDir, sql, name);
   const published = snapshots.find((each) => each.name === name);

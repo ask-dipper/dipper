@@ -8,10 +8,10 @@ import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { parse, type Document } from "yaml";
 import { CommandError } from "../errors.ts";
-import { repoText } from "../repo/files.ts";
+import { repoText, type RepoChange, type RepoFile } from "../repo/files.ts";
 import { fileTexts, seedFiles, YAML } from "../marts/dbt.ts";
 import { entryNodeOf, keyTests, typedColumn, withEntry } from "./files.ts";
-import { entryRemoval, type Removed } from "./remove.ts";
+import { entryRemoval } from "./remove.ts";
 import { prepareSeedCsv, type PreparedSeed } from "./csv-preview.ts";
 import { PASTE_CAP, SEED_FILE_CAP } from "./seed-csv.ts";
 import { SeedDraft } from "./seed.ts";
@@ -231,18 +231,12 @@ function entryOf(draft: SeedDraft): Record<string, unknown> {
   };
 }
 
-/** One file a draft writes: its path in the client repo and its new text. */
-interface SeedFile {
-  readonly file: string;
-  readonly text: string;
-}
-
 /** What a drafted seed writes, its table, and whether the project has it already. */
 export interface SeedFiles {
-  readonly csv: SeedFile;
-  readonly yaml: SeedFile;
+  readonly csv: RepoFile;
+  readonly yaml: RepoFile;
   /** Its CSV, then its YAML. */
-  readonly files: readonly SeedFile[];
+  readonly files: readonly RepoFile[];
   readonly table: PreparedSeed;
   readonly changes: boolean;
 }
@@ -299,7 +293,7 @@ export async function seedFilesOf(
 }
 
 /** The files removing the seed changes: its CSV goes, and its YAML entry, or the whole file with it. */
-export async function seedRemoval(repoDir: string, name: string): Promise<Removed[]> {
+export async function seedRemoval(repoDir: string, name: string): Promise<RepoChange[]> {
   const seed = await projectSeed(repoDir, name);
   if (seed?.csv === undefined) {
     throw new CommandError("not_found", `The dbt project has no seed named ${name}.`);

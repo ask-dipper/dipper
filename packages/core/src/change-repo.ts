@@ -5,7 +5,7 @@ import type { Context } from "./command.ts";
 import { CommandError } from "./errors.ts";
 import { refuseBrokenViews } from "./model/view-check.ts";
 import { applyRepoChanges } from "./repo/change.ts";
-import { repoText } from "./repo/files.ts";
+import { repoText, type RepoChange } from "./repo/files.ts";
 import { withWriteLock, type Held } from "./repo/lock.ts";
 
 /**
@@ -22,7 +22,7 @@ export interface Edited<T> {
    * Other files the change writes in the same commit, each with its new text, or undefined to
    * remove it: a metric's publish removes the term the metric replaces.
    */
-  readonly also?: readonly { readonly file: string; readonly text: string | undefined }[];
+  readonly also?: readonly RepoChange[];
 }
 
 /**

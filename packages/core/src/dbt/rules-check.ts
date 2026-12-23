@@ -13,6 +13,7 @@ import { pause, runEnded, withWaiting } from "../loads/waiting.ts";
 import { projectFiles } from "../marts/dbt.ts";
 import { declaredSources } from "./source-definitions.ts";
 import { commitForCheck } from "../drafts/checks.ts";
+import type { RepoFile } from "../repo/files.ts";
 
 /** How long dbt.draft waits for the rules check, and how often it asks Dagster again. */
 const RULES_WAIT = { ms: 90_000, askEveryMs: 2000 };
@@ -21,7 +22,7 @@ const RULES_WAIT = { ms: 90_000, askEveryMs: 2000 };
 interface Ruled {
   readonly model: string;
   readonly name: string;
-  readonly files: readonly { readonly file: string; readonly text: string }[];
+  readonly files: readonly RepoFile[];
 }
 
 /**

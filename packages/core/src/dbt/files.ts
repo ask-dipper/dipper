@@ -15,16 +15,11 @@ import type { DbtColumn, DbtDraft } from "./draft.ts";
 import { keptEntry } from "./kept.ts";
 import { layerSection } from "./layers.ts";
 import { readSql, type Reads } from "./sql.ts";
-
-/** One file a draft writes: its path in the client repo and its new text. */
-interface DraftFile {
-  readonly file: string;
-  readonly text: string;
-}
+import type { RepoFile } from "../repo/files.ts";
 
 /** What a draft writes, and what its SQL reads. */
 export interface DraftFiles {
-  readonly files: readonly DraftFile[];
+  readonly files: readonly RepoFile[];
   readonly reads: Reads;
   /** True when the project has the model already, so publishing changes it. */
   readonly changes: boolean;
@@ -255,7 +250,7 @@ export async function layerFor(
   repoDir: string,
   { folders, sqlFile }: { readonly folders: readonly string[]; readonly sqlFile: string },
   written: Written,
-): Promise<Pick<DraftFiles, "mart" | "path"> & { readonly section: readonly DraftFile[] }> {
+): Promise<Pick<DraftFiles, "mart" | "path"> & { readonly section: readonly RepoFile[] }> {
   const root = folders.find((each) => sqlFile.startsWith(`${each}/`));
   const inFolder = root === undefined ? basename(sqlFile) : sqlFile.slice(root.length + 1);
   const path = inFolder.replace(/\.sql$/, "").split("/");

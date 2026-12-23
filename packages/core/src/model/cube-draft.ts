@@ -9,7 +9,7 @@ import { dirname, join, relative } from "node:path";
 import type { Context } from "../command.ts";
 import type { CubeConnection } from "../cube/client.ts";
 import { required } from "../errors.ts";
-import { ifMissing } from "../repo/files.ts";
+import { ifMissing, type RepoFile } from "../repo/files.ts";
 
 /** The model folder in a client repo. Cube names a model file by its path inside it. */
 const MODEL = "model";
@@ -23,7 +23,7 @@ export interface DraftFile {
    * Model files the change adds with this one, which Cube needs to compile it: the calendar cube
    * beside the first cube that joins it.
    */
-  readonly beside?: readonly { readonly file: string; readonly text: string }[];
+  readonly beside?: readonly RepoFile[];
 }
 
 /** Refuses work that Cube runs as a draft where the stack keeps none. `doing` starts the sentence. */

@@ -6,11 +6,12 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DIPPER, git } from "./git.ts";
+import type { RepoFile } from "./files.ts";
 
 /** What a scratch commit holds and who it is by. */
 export interface Scratch {
   /** Each file's path in the repo and its whole text. */
-  readonly files: readonly { readonly file: string; readonly text: string }[];
+  readonly files: readonly RepoFile[];
   /** Files HEAD may hold that the commit leaves out, such as a pipe's Python it no longer has. */
   readonly without?: readonly string[];
   /** The person the commit is by, as an email. */

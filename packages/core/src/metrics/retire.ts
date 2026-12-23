@@ -2,7 +2,7 @@
 // so when a metric arrives under the same name, publishing the metric removes the term in the
 // same commit, and the word means one thing again.
 import type { Context } from "../command.ts";
-import { repoText } from "../repo/files.ts";
+import { repoText, type RepoChange } from "../repo/files.ts";
 import { namesOf, phraseOf, type Named } from "../model/match-names.ts";
 import type { Term } from "../terms/term.ts";
 import { dropTerm } from "../terms/edit.ts";
@@ -49,7 +49,7 @@ export function retireNotes(
 export async function withoutTerms(
   context: Context,
   retires: readonly Term[],
-): Promise<{ readonly file: string; readonly text: string | undefined }[]> {
+): Promise<RepoChange[]> {
   const before = await repoText(context.repoDir, TERMS_FILE);
   if (before === undefined || retires.length === 0) {
     return [];
