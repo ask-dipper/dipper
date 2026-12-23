@@ -5,6 +5,7 @@ import { useCallback, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import type { Api } from "../../api.ts";
 import { StatusChip } from "../../components/status-chip.tsx";
+import { counted } from "../../data/format.ts";
 import { useLoad } from "../../data/load.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { PanelHeader, Row, Rows, Section } from "./parts.tsx";
@@ -71,7 +72,7 @@ function NewerReleases({ releases }: { readonly releases: readonly ToolkitReleas
       title="Newer Pipelines releases"
       aside={
         <span className="text-[12px] text-fg-3 tabular-nums">
-          {count === 1 ? "1 release behind" : `${String(count)} releases behind`}
+          {counted(count, "release")} behind
         </span>
       }
     >

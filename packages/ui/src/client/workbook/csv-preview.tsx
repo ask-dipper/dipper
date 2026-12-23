@@ -2,6 +2,7 @@ import { addressOf } from "@dipper/core/browser";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { Input } from "../../vendor/shadcn/input.tsx";
 import { Label } from "../../vendor/shadcn/label.tsx";
+import { counted } from "../data/format.ts";
 import { readSnapshot, type Snapshot } from "./csv.ts";
 
 export function CsvPreview({ table }: { readonly table: Snapshot }): ReactNode {
@@ -10,8 +11,7 @@ export function CsvPreview({ table }: { readonly table: Snapshot }): ReactNode {
   return (
     <div className="grid min-w-0 gap-2 text-sm">
       <p className="text-fg-2">
-        {rows.length === 1 ? "1 data row" : `${String(rows.length)} data rows`} ·{" "}
-        {header.length === 1 ? "1 column" : `${String(header.length)} columns`}
+        {counted(rows.length, "data row")} · {counted(header.length, "column")}
         {rows.length > sample.length ? " · First 5 rows shown" : ""}
       </p>
       <div className="overflow-x-auto rounded-md border">
