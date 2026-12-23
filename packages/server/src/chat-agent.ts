@@ -16,15 +16,40 @@ import {
 import { reportDraft } from "./commands.ts";
 import { log, reportError } from "./telemetry/log.ts";
 
-/** Logs that the month's AI model spend crossed a line, with its numbers and nobody's data. */
+/** Logs that the month's AI model spend crossed a line, with its numbers and nobody's data or name. */
 function logAlert(alert: UsageAlert): void {
+  const { alert: line, month, spentUsd } = alert;
+  const { fairUseUsd, ceilingUsd, hostLimitUsd, personLimitUsd } = alert;
   log("warn", "ai_usage_alert", {
-    alert: alert.alert,
-    month: alert.month,
-    spent_usd: alert.spentUsd,
-    fair_use_usd: alert.fairUseUsd,
-    ceiling_usd: alert.ceilingUsd,
+    alert: line,
+    month,
+    spent_usd: spentUsd,
+    ...(fairUseUsd === undefined ? {} : { fair_use_usd: fairUseUsd }),
+    ...(ceilingUsd === undefined ? {} : { ceiling_usd: ceilingUsd }),
+    ...(hostLimitUsd === undefined ? {} : { host_limit_usd: hostLimitUsd }),
+    ...(personLimitUsd === undefined ? {} : { person_limit_usd: personLimitUsd }),
   });
+}
+
+/**
+ * Warns, as the server starts, that nobody said what may be spent on the server's own AI keys. Until
+ * they do, admins can't raise the workspace's limit while Dipper runs on one of those keys.
+ */
+export function warnNoHostLimit({
+  aiServerKeys = [],
+  aiHostLimit,
+  aiLocal,
+  piAuthFile,
+}: Pick<Config, "aiServerKeys" | "aiHostLimit" | "aiLocal" | "piAuthFile">): void {
+  if (aiServerKeys.length === 0 || aiHostLimit !== undefined) {
+    return;
+  }
+  if (aiLocal !== true && piAuthFile === undefined) {
+    log("warn", "ai_host_limit_not_set", {
+      setting: "DIPPER_AI_HOST_LIMIT",
+      providers: aiServerKeys.join(", "),
+    });
+  }
 }
 
 /**

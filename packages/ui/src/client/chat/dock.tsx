@@ -371,7 +371,9 @@ const UNAVAILABLE = {
 
 export function useChatDock(api: ChatApi, person: DockPerson): Dock {
   const [store] = useState(openAppStore);
-  const load = useLoad(api.available);
+  // Coming back to the tab asks again. While chat is off that reaches the server, since an admin may
+  // have turned it on elsewhere.
+  const load = useLoad(api.available, { again: useFocusCount() });
   const { setPage, leave } = usePage();
   const available = load.state === "loaded" && load.value;
   const { open, opened, setOpen, toggle, close } = useDockChatState();

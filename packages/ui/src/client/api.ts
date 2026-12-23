@@ -65,6 +65,7 @@ import {
 import Type, { type Static, type TSchema } from "typebox";
 import { Compile } from "typebox/schema";
 import { Value } from "typebox/value";
+import { aiCommands } from "./ai-api.ts";
 import { ApiError, parsed, UNREADABLE } from "./response.ts";
 import { stackCommands, type AlertStartCommands } from "./stack-api.ts";
 import { reportSignedOut } from "./states/sign-in-ended.ts";
@@ -752,6 +753,7 @@ export const api = {
   exportApp: async (request: AppExport): Promise<ExportedFile> =>
     run("export.app", request, ExportedFile),
   ...stackCommands(run),
+  ...aiCommands(run),
 };
 
 export type Api = Readonly<typeof api>;

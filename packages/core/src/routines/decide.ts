@@ -1,6 +1,6 @@
 // Recurring routine failure and busy-wait pause rules (concept/routines.md#schedule-and-guardrails).
-import { ceilingMessage } from "../usage/caps.ts";
-import type { RoutineSkipReason, RoutineWait } from "./runner.ts";
+import { limitMessage, type LimitReached } from "../usage/caps.ts";
+import type { RoutineLimit, RoutineSkipReason, RoutineWait } from "./runner.ts";
 import type { Routine, RoutineRun } from "./schema.ts";
 
 // Run history keeps the message. These exact strings also identify past waits for the 7-day rule.
@@ -11,9 +11,28 @@ const WAITING_MESSAGES: Readonly<Record<RoutineWait, string>> = {
 };
 const WAITING_SKIP_ERRORS = new Set(Object.values(WAITING_MESSAGES));
 
+/** Which limit each skip at one is about. */
+const LIMITS: Readonly<Record<RoutineLimit, LimitReached>> = {
+  ceiling: "workspace",
+  host_limit: "host",
+  person_limit: "person",
+};
+
+/** Whether the run was skipped at a limit, and not to wait. */
+export function isLimit(reason: RoutineSkipReason): reason is RoutineLimit {
+  return Object.hasOwn(LIMITS, reason);
+}
+
+/** The reason a run that this limit stops is skipped for. */
+export const SKIPPED_AT: Readonly<Record<LimitReached, RoutineLimit>> = {
+  workspace: "ceiling",
+  host: "host_limit",
+  person: "person_limit",
+};
+
 /** The same explanation goes in run history and the reply to a manual run. */
 export function skipMessage(reason: RoutineSkipReason): string {
-  return reason === "ceiling" ? ceilingMessage() : WAITING_MESSAGES[reason];
+  return isLimit(reason) ? limitMessage(LIMITS[reason]) : WAITING_MESSAGES[reason];
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

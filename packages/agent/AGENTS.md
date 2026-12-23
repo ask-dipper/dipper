@@ -35,7 +35,11 @@ exports names a Pi type, so Pi can be swapped without touching the rest. The rep
 - `follow/` keeps the runs the agent starts with their conversation, reads them every 15 seconds,
   and tells the conversation when one ends (concept/chat.md#a-followed-run).
 - `attachments/` holds what a message carries: pasted images, CSV files, and a chart's bar.
-- `usage/` records AI model spend against the month's caps, and traces each run.
+- `models/` holds the AI settings an admin changes while the agent runs: `live-settings.ts` reads
+  them, `providers.ts` puts keys and addresses on pi-ai's providers, `keep-model.ts` moves a
+  conversation off a model that is gone, and `catalog.ts` answers the `ai.*` commands.
+- `usage/` records AI model spend against the month's limits, the workspace's and each person's,
+  and traces each run.
 - `test/` runs the agent on pi-ai's faux AI model (`fixtures.ts`); `scripted.ts` is the same,
   served to other packages' tests as `@dipper/agent/testing`.
 

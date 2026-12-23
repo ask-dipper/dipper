@@ -47,24 +47,55 @@ Keep the operator inventory, accounts, addresses in actual use and private evide
 ### Optional: enable in-app chat
 
 Browser sign-in and external MCP work without in-app chat. Leave `models` unset and omit
-`--model` to keep chat off. To enable it, get approval for the providers, what they'll receive
-and the monthly spend ceiling. Use dedicated API keys, never a developer subscription.
+`--model` to keep chat off until an admin turns it on. To enable it, get approval for the
+providers, what they'll receive and the monthly spending limits. Use dedicated API keys, never a
+developer subscription.
 
-- In the client’s `dipper.config.yaml`, set `models.primary` to the approved `provider/model`
-  and set `usage.fair_use` and `usage.ceiling` in US dollars per month. Fair use must not exceed
-  the ceiling. Keep provider keys in a protected file for this web service only.
-- For optional first-message routing, set `models.fast` and supply `DIPPER_TYPESAFE_API_KEY`.
-  Omit `--model`: it overrides the client setting and disables routing. Jev also checks proposed
-  changes in Auto mode. Account for its charges separately from the chat ceiling.
+- An admin signs in and opens **Settings → AI and API keys**. They enter the approved provider's
+  key, choose the regular model, which turns chat on, and set the workspace's and each person's
+  [spending limits](guide/workspace-settings.md#set-spending-limits). None of it needs a restart.
+  Dipper commits everything but the keys to the client’s `dipper.config.yaml`. To record overage,
+  set `usage.fair_use` there by hand.
+- Dipper keeps those keys in `ai-keys` in `DIPPER_DATA_DIR`, encrypted with a key made from
+  `DIPPER_AUTH_SECRET`. Back up the two separately. Changing the secret means entering the keys
+  again.
+- To set a provider's key yourself instead, put it in a protected file for this web service only, such
+  as `ANTHROPIC_API_KEY`. A key an admin enters wins over it. Dipper sends a key from the
+  environment only to that provider's own address.
+- When you set a key there, set `DIPPER_AI_HOST_LIMIT` too: the US dollars a month that may be spent
+  on your keys, or `none`. Nobody can change it, or read or remove your keys, from inside Dipper. At
+  the limit, chat, routines and app summaries stop on your keys, and go on as soon as an admin
+  enters the workspace's own. The server logs `ai_usage_alert` with `host_80` at 80% and
+  `host_limit` at the limit. A run under way finishes, so the month can end a little over. Unset,
+  the server warns with `ai_host_limit_not_set` as it starts, and admins can lower the workspace's
+  limit but not raise it while Dipper runs on your key. On their own key they can raise it, and
+  Dipper then goes back to yours only once it is no higher than it last was there. Until then that
+  earlier limit still holds for anything that runs on your key, such as an old chat: once the month's
+  spend reaches it, the chat goes on with the regular model or stops. Dipper keeps it in
+  `ai-keys/_workspace-limit.json` in `DIPPER_DATA_DIR`. If that file is damaged, nothing runs on your
+  key until you put the limit back, such as `{"usd":150}`. Someone who edits the client's repo by hand
+  isn't held to all of this, so set a limit here, and a spending cap with the provider as well.
+- An answer that is stopped or cut off on your key counts as about its size, since most providers
+  say what an answer used only at its end. One stopped before any of it showed counts for the text
+  it was sent. Thinking Dipper never saw isn't counted.
+- On your keys Dipper runs only models whose price it knows. A model an admin priced by hand, a free
+  one, or a router such as `openrouter/auto` needs the workspace's own key.
+- For optional first-message routing, the admin adds Jev's key on the same page, or you supply
+  `DIPPER_TYPESAFE_API_KEY`. Omit `--model`: it overrides the admin's choice and disables routing.
+  Jev also checks proposed changes in Auto mode. Its charges aren't counted toward the limits.
+- An admin can add an AI provider by base URL. Dipper reaches it only over HTTPS on the public
+  internet, checking the address as it connects. To allow a server on the private network, name its
+  host in `DIPPER_AI_PRIVATE_HOSTS`. That lets every admin send requests to that host, over plain
+  HTTP too, so name only AI servers. Cloud metadata addresses are always refused.
 - Chat and queries work without code execution. Leave `DIPPER_SANDBOX_RUNTIME` unset and set
   `DIPPER_SANDBOX_ALLOW_NO_RUNTIME=0` unless you have separately approved and verified an
   [isolated runtime](new-client.md#isolate-code-runs). The launcher supplies a default image,
   but with a public URL and no isolated runtime Dipper disables code runs even with that image.
   Never give the web account access to the stack’s Docker daemon.
-- Restart only this workspace’s web service. Check that `/api/chat` reports `available: true`
+- After changing the service’s environment, restart only this workspace’s web service. Check that `/api/chat` reports `available: true`
   but `/api/chat/conversations` still refuses anonymous access. As an invited user, check a
-  streamed reply and confirm the cost appears in Usage. To disable chat again, restore the
-  previous model settings, remove the keys from the service and restart it.
+  streamed reply and confirm the cost appears in Usage. To disable chat again, remove
+  `models` from `dipper.config.yaml`, then the keys, on the page and from the service.
 
 ## Route only this workspace
 
@@ -169,8 +200,8 @@ The browser Host and any Origin must match the same configured address. API and 
 are `no-store`. JSON commands, MCP and auth bodies are limited to 1 MiB; chat messages and
 selected support uploads allow 14 MiB. Login throttling is in memory, including three magic-link
 requests per minute per address and five deliveries per hour per recipient. Restarting clears
-these counters. Set independent edge protections for sustained abuse. The monthly AI ceiling
-stops new model runs, not work in flight, warehouse costs or an external chat provider's spend.
+these counters. Set independent edge protections for sustained abuse. The monthly AI limits
+stop new model runs, not work in flight, warehouse costs or an external chat provider's spend.
 Inspect only sanitized status, event, request ID and error class. Never log callback queries,
 magic links, tokens, cookies, prompts or data. Check the proxy and tunnel separately from Dipper.
 

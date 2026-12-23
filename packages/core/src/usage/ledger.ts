@@ -26,6 +26,8 @@ export interface LedgerRun {
   readonly cacheReadTokens: number;
   readonly cacheWriteTokens: number;
   readonly costUsd: number;
+  /** Whether any of it ran on the key whoever hosts Dipper set on the server. */
+  readonly hostKey: boolean;
 }
 
 /** What a run used, as the ledger adds it up. */
@@ -46,10 +48,16 @@ export const PersonSpend = Type.Object({
 });
 export type PersonSpend = Static<typeof PersonSpend>;
 
-/** The month's spend just before and just after a record's rows, as the write that added them saw. */
-interface Booked {
+/** Spend in a month just before and just after a record's rows, as the write that added them saw. */
+interface Around {
   readonly before: number;
   readonly after: number;
+}
+
+/** Everyone's spend around a record, the part on the host's keys, and that of the record's person. */
+export interface Booked extends Around {
+  readonly host: Around;
+  readonly person: Around;
 }
 
 /** The usage ledger: in the stack's Postgres (sql.ts), or in memory where there is none. */
@@ -58,13 +66,15 @@ export interface UsageLedger {
   readonly lasts: boolean;
   readonly add: (run: LedgerRun) => Promise<void>;
   /**
-   * Writes one record's rows, all of one month, and returns the month's spend around them.
+   * Writes one record's rows, all one person's in one month, and returns the spend around them.
    * Records of one month book one at a time, from any process, so no two see the same spend
    * before them, and each crossing of a cap is seen once.
    */
   readonly book: (runs: readonly LedgerRun[]) => Promise<Booked>;
   /** Each person's spend in the month, most first. */
   readonly spend: (month: string) => Promise<PersonSpend[]>;
+  /** Everyone's spend in the month on the host's keys. */
+  readonly hostSpend: (month: string) => Promise<number>;
   /** What the conversation's rows add up to, by model, so a run's row holds only its own use. */
   readonly conversation: (conversation: string) => Promise<Record<string, LedgerTotals>>;
 }
@@ -74,22 +84,46 @@ export function monthIn(timezone: string, now: Date): string {
   return todayIn(timezone, now).slice(0, 7);
 }
 
-/** The one month a record's rows are in. Throws for no rows, or rows of more than one month. */
-export function bookedMonth(runs: readonly LedgerRun[]): string {
+/**
+ * The one month a record's rows are in, and the one person they are of. Throws for no rows, or
+ * rows of more than one month or person.
+ */
+export function bookedFor(runs: readonly LedgerRun[]): {
+  readonly month: string;
+  readonly person: string;
+} {
   const months = new Set(runs.map(({ month }) => month));
   const [month] = months;
   if (month === undefined || months.size > 1) {
     throw new Error(`A record books rows of one month, not ${[...months].join(", ") || "none"}.`);
   }
-  return month;
+  const [person, ...others] = new Set(runs.map((run) => run.person));
+  if (person === undefined || others.length > 0) {
+    throw new Error("A record books rows of one person.");
+  }
+  return { month, person };
+}
+
+/** The spend around the rows, from the month's spend before them. */
+export function bookedAround(
+  before: { readonly all: number; readonly host: number; readonly person: number },
+  runs: readonly LedgerRun[],
+): Booked {
+  const cost = costOf(runs);
+  return {
+    before: before.all,
+    after: before.all + cost,
+    host: { before: before.host, after: before.host + costOf(onHostKeys(runs)) },
+    person: { before: before.person, after: before.person + cost },
+  };
+}
+
+/** The rows whose use was on the host's keys. */
+export function onHostKeys(runs: readonly LedgerRun[]): LedgerRun[] {
+  return runs.filter(({ hostKey }) => hostKey);
 }
 
 /** What the rows cost together. */
 export function costOf(runs: readonly LedgerRun[]): number {
   return runs.reduce((sum, { costUsd }) => sum + costUsd, 0);
-}
-
-/** What everyone spent in the month. */
-export async function monthSpend(ledger: UsageLedger, month: string): Promise<number> {
-  return (await ledger.spend(month)).reduce((sum, { costUsd }) => sum + costUsd, 0);
 }

@@ -21,6 +21,10 @@ export interface ModelRouterConfig {
   readonly decide: Decider;
   readonly report: (error: unknown) => void;
   readonly random?: () => number;
+  /** Whether the fast model would run on a host's AI key that has nothing left to spend. */
+  readonly fastUsedUp?: () => Promise<boolean>;
+  /** Only the fast model can answer: the regular one's host key has nothing left to spend. */
+  readonly onlyFast?: boolean;
 }
 
 export interface RouteInput {
@@ -57,6 +61,15 @@ function primaryRecord(
   };
 }
 
+function fastRecord(config: ModelRouterConfig): RoutingRecord {
+  return {
+    cohort: "routed",
+    tier: "fast",
+    model: config.fastName,
+    baselineModel: config.primaryName,
+  };
+}
+
 function shouldFallbackToPrimary(trimmed: string, input: RouteInput): boolean {
   return (
     trimmed === "" ||
@@ -76,7 +89,7 @@ async function routeTurnOne(
     return { record: primaryRecord(config, { cohort: "control" }) };
   }
   const trimmed = input.text.trim();
-  if (shouldFallbackToPrimary(trimmed, input)) {
+  if (shouldFallbackToPrimary(trimmed, input) || (await config.fastUsedUp?.()) === true) {
     return { record: primaryRecord(config, { cohort: "routed", fallback: true }) };
   }
   const state = {
@@ -99,13 +112,7 @@ async function routeTurnOne(
   }
   return {
     model: config.fast,
-    record: {
-      cohort: "routed",
-      tier: "fast",
-      model: config.fastName,
-      baselineModel: config.primaryName,
-      probability,
-    },
+    record: { ...fastRecord(config), probability },
   };
 }
 
@@ -139,6 +146,15 @@ async function configureRoutedModel(
   );
 }
 
+/** Whether the conversation can still be routed: it holds nothing, and no decision was made. */
+export async function awaitsRouting(
+  harness: Harness,
+  conversation: Conversation,
+): Promise<boolean> {
+  const info = await harness.snapshot(InfoDoc, conversation.id, context);
+  return info?.routing === undefined && !(await hasPriorEntries(harness, conversation));
+}
+
 /**
  * Routes a conversation on its first message if routing is configured and hasn't run yet.
  * Commits the routing record onto InfoDoc so later turns skip routing and traces can read it.
@@ -165,7 +181,10 @@ export async function applyTurnOneRouting(
   }
   const fastSeesImages =
     models.getModel(router.fast.provider, router.fast.modelId)?.input.includes("image") ?? false;
-  const decision = await routeTurnOne(router, { ...input, fastSeesImages });
+  const decision: RouteDecision =
+    router.onlyFast === true
+      ? { model: router.fast, record: { ...fastRecord(router), fallback: true } }
+      : await routeTurnOne(router, { ...input, fastSeesImages });
   if (decision.model !== undefined) {
     await configureRoutedModel(
       conversation,

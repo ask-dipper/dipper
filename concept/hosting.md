@@ -7,7 +7,8 @@
   - On phones the web app shows a [notice](interface.md#shared-states) instead of the workspace. Sign-in and consent for an external MCP client still work. This is a display choice, not an access rule.
   - People's accounts and sessions live in the stack's Postgres. Magic-link emails go out through Postmark.
   - On a developer's own machine, the "viewing as" picker stands in for sign-in. A picked person runs read and write commands, with their role, groups, and Lock applied as for anyone. The picker is on only when the server listens on this machine with no public address, so a hosted stack always needs sign-in ([commands](commands.md)).
-- **Usage records:** AI model cost is recorded per person and checked against the client's monthly caps ([models and usage](models-and-usage.md)). Each source also records its rows.
+- **Usage records:** AI model cost is recorded per person and checked against the client's monthly caps, the workspace's and each person's ([models and usage](models-and-usage.md)). Each source also records its rows.
+- **AI keys:** the ones admins enter are encrypted in the stack's data folder, with a key made from its sign-in secret, so changing that secret means entering them again ([keys](privacy-and-retention.md#keys)). Entering one needs no restart. A key can also be set in the stack's `.env`, which does. That one is the host's alone. A host who pays for a client's AI sets `DIPPER_AI_HOST_LIMIT` with it. Unset, the server warns as it starts ([caps](models-and-usage.md#caps)).
 - **An optional external Dagster has no sign-in on its API,** so its address stays on the stack's own network, where only the app server reaches it. Dipper's role check decides who starts a load ([data stack](data-stack.md#loading)).
 - **Errors, logs, and traces** go to the container's output through the app server's structured log, and a backend can be added later as one more destination. `/healthz` and `/mcp/healthz` answer anyone, for any uptime checker, and the alert scheduler logs that it is running. No prompts, answers, or customer data are logged ([logs and measurement](measurement.md)).
 
@@ -51,7 +52,8 @@ timezone: America/New_York
 week_start: monday                                   # the first day of a week in dates and charts
 # A server --thinking override takes precedence for new chats; neither setting raises the usage ceiling.
 models: { primary: fireworks/deepseek-<version>, fallback: anthropic/claude-<version>, thinking: high }
-usage: { fair_use: 50, ceiling: 150 }   # AI model cost in USD per month
+# ai_providers: other addresses and other providers, never a key (concept/models-and-usage.md#providers-and-keys)
+usage: { fair_use: 50, ceiling: 150, per_person: 20 }   # AI model cost in USD per month; an admin sets the limits in Settings
 theme: ./themes/acme.yaml
 home:
   metrics: [sales.net_revenue, orders.count]         # Home's default number tiles, up to eight

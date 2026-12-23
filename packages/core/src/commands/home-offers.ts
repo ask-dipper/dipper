@@ -29,6 +29,7 @@ const FOR: Readonly<Record<HomeThingId, Gate>> = {
   "dynamic-summary": { role: "editor" },
   "test-custom-app": { role: "editor" },
   schedules: { role: "developer" },
+  "ai-settings": { role: "viewer", admin: true },
   "mcp-servers": MCP_MANAGERS,
 };
 

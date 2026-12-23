@@ -1,23 +1,25 @@
 // Dipper's in-app agent on Pi Durable (concept/agent-runtime.md). Pi is experimental, so every Pi
 // import stays inside this package, and nothing it exports names a Pi type.
 import {
+  aiHostOf,
+  aiKeysOf,
+  aiNetworkOf,
   contextFor,
-  DEFAULT_PRIMARY_MODEL,
+  heldLimitUsd,
+  hostLimitUsd,
+  jevModel,
   readClientConfig,
   type Config,
   type Context,
   type FeedbackStore,
   type RoutineStore,
   type ThinkingLevel,
-  typesafeDecider,
   type UsageLedger,
 } from "@dipper/core";
-import type { Models } from "@earendil-works/pi-ai";
 import type { Agent } from "./agent.ts";
 import type { SupportWindow } from "./support/pi.ts";
 import agentPackage from "../package.json" with { type: "json" };
 import type { CommandRun, StepTracer, UsageAlert } from "./types.ts";
-import { jevJudge } from "./hooks/judge.ts";
 
 export type { Agent } from "./agent.ts";
 export { supportOperation } from "./support/operations.ts";
@@ -31,6 +33,7 @@ export {
   FileRefused,
   ImagesNotSupported,
   ImageRefused,
+  ModelNotReady,
   UsageCeilingReached,
 } from "./errors.ts";
 export type { HistoryItem, OpenQuestions } from "./browser.ts";
@@ -42,7 +45,7 @@ export const piDurableVersion: string = agentPackage.dependencies["@earendil-wor
 export interface AgentOptions {
   /**
    * The AI model, as provider/model, such as openai-codex/gpt-6.2-sol on a developer's machine.
-   * Left out, the client's primary model from dipper.config.yaml.
+   * Left out, the client's primary model from dipper.config.yaml, as it is at each message.
    */
   readonly model?: string;
   /**
@@ -60,7 +63,7 @@ export interface AgentOptions {
   readonly contextOf?: (email: string) => Promise<Context>;
   /**
    * The usage ledger each run's AI model use is written to, such as the stack's stores' ledger.
-   * Left out, nothing is recorded and the client's ceiling isn't applied.
+   * Left out, nothing is recorded and no spending limit applies.
    */
   readonly ledger?: UsageLedger;
   /**
@@ -69,7 +72,7 @@ export interface AgentOptions {
    */
   readonly feedback?: Pick<FeedbackStore, "reportGap">;
   /**
-   * Told when the month's spend crosses 80% or 100% of fair use, or the ceiling, for the host to
+   * Told when the month's spend crosses 80% or 100% of fair use, or a limit, for the host to
    * log and report. The package itself prints nothing.
    */
   readonly onAlert?: (alert: UsageAlert) => void;
@@ -93,116 +96,60 @@ export interface AgentOptions {
   readonly routines?: RoutineStore | undefined;
 }
 
-/** Default fast model for routing and dashboard summaries. */
-const FAST_MODEL_ID = "gpt-6-luna";
-const DEFAULT_FAST_MODEL = `openai/${FAST_MODEL_ID}`;
-
 /** A judge that couldn't decide has the write ask, which handles the failure: nothing to raise. */
 const asksInstead = (): void => undefined;
 
-type ClientModels = Awaited<ReturnType<typeof readClientConfig>>["models"];
-
-function summaryModel(
-  models: Models,
-  configured: ClientModels,
-  primary: string,
-  localCodex: boolean,
-): string {
-  if (configured?.fast !== undefined) {
-    return configured.fast;
-  }
-  if (!localCodex || !primary.startsWith("openai-codex/")) {
-    return DEFAULT_FAST_MODEL;
-  }
-  // Pi's local login doesn't supply an OpenAI API key. Its offline catalog can lag web:chat.
-  const fast = [FAST_MODEL_ID, "gpt-6.2-sol", "gpt-6.1-sol"].find(
-    (id) => models.getModel("openai-codex", id)?.input.includes("text") === true,
-  );
-  return fast === undefined ? primary : `openai-codex/${fast}`;
-}
-
-function routerOption(
-  models: ClientModels,
-  explicitModel: string | undefined,
-  decide: ReturnType<typeof typesafeDecider>,
-) {
-  if (explicitModel !== undefined || models === undefined) {
-    return undefined;
-  }
-  if (models.fast === undefined && models.router === undefined) {
-    return undefined;
-  }
-  return {
-    fast: models.fast ?? DEFAULT_FAST_MODEL,
-    sampleRate: models.router?.sampleRate,
-    threshold: models.router?.threshold,
-    decide,
-  };
-}
-
-/** The TypeSafe key enables write checks, and Turn-1 model routing when models.fast or models.router is set. */
-function decisionsFor(
-  { decisions }: Config,
-  models: ClientModels,
-  explicitModel: string | undefined,
-  onError: AgentOptions["onError"] = asksInstead,
-) {
-  if (decisions === undefined) {
-    return {};
-  }
-  const decide = typesafeDecider(decisions);
-  const router = routerOption(models, explicitModel, decide);
-  return {
-    judge: jevJudge(decide, onError),
-    ...(router === undefined ? {} : { router }),
-  };
-}
-
-function thinkingDefaults(models: ClientModels, override: AgentOptions["thinking"]) {
-  const thinking = override ?? models?.thinking;
-  const fastThinking = override ?? models?.fastThinking;
-  return {
-    ...(thinking === undefined ? {} : { thinking }),
-    ...(fastThinking === undefined ? {} : { fastThinking }),
-  };
-}
-
 /**
  * Opens the agent: its conversations in DIPPER_DATA_DIR, or in memory without it, and the AI
- * model the options or the client's config name. Resumes any run a last process left unfinished.
+ * models the options or the client's config name, which it reads again as an admin changes them. It
+ * opens with no model chosen too, and `available` says so. Resumes any run a last process left
+ * unfinished.
  */
 export async function openAgent(config: Config, options: AgentOptions = {}): Promise<Agent> {
-  const client = await readClientConfig(config.repoDir);
-  const model = options.model ?? client.models?.primary ?? DEFAULT_PRIMARY_MODEL;
-  const [{ startAgent }, { openModels, openStorage }] = await Promise.all([
+  const [{ startAgent }, { openModels, openStorage }, { openSettings }] = await Promise.all([
     import("./agent.ts"),
     import("./setup.ts"),
-  ]);
-  const [storage, models] = await Promise.all([
-    openStorage(config.dataDir),
-    openModels(config.piAuthFile, options.installedModelsOnly, options.observeOpenAI),
+    import("./models/live-settings.ts"),
   ]);
   const {
-    model: _named,
-    thinking: _thinking,
-    installedModelsOnly: _installed,
-    observeOpenAI: _observe,
+    model: pinnedModel,
+    thinking,
+    installedModelsOnly,
+    observeOpenAI,
     contextOf,
+    onError = asksInstead,
     ...rest
   } = options;
   const localCodex = config.piAuthFile !== undefined;
+  const { base, builtin } = await openModels(config.piAuthFile, installedModelsOnly, observeOpenAI);
+  // Read each time, as contextFor reads it, so a raised limit counts at once.
+  const clientOf = async () => readClientConfig(config.repoDir);
+  const keys = aiKeysOf(config);
+  const aiHost = aiHostOf(config);
+  const live = await openSettings({
+    read: clientOf,
+    keys,
+    network: aiNetworkOf(config),
+    base,
+    builtin,
+    localCodex,
+    jev: config.decisions?.model ?? jevModel(),
+    pinnedModel,
+    thinking,
+    onError,
+  });
   return startAgent({
-    storage,
-    models,
-    model,
-    summaryModel: summaryModel(models, client.models, model, localCodex),
-    ...thinkingDefaults(client.models, options.thinking),
+    storage: await openStorage(config.dataDir),
+    models: live.models,
+    live,
+    ...live.now(),
     localCodex,
     ultrafast: config.ultrafast === true,
+    hostLimitUsd: hostLimitUsd(aiHost),
+    heldLimitUsd: async () => heldLimitUsd({ aiKeys: keys, aiHost }),
     contextOf: contextOf ?? (async (email) => contextFor(config, email, { name: "chat" })),
-    // Read each time, as contextFor reads it, so a raised ceiling counts at once.
-    clientOf: async () => readClientConfig(config.repoDir),
-    ...decisionsFor(config, client.models, options.model, options.onError),
+    clientOf,
+    ...(options.onError === undefined ? {} : { onError: options.onError }),
     ...rest,
   });
 }

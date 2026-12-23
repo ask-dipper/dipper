@@ -5,8 +5,8 @@ import Type from "typebox";
 import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
 import { OPEN_COMMAND, RecentApp } from "./events.ts";
 import {
-  bookedMonth,
-  costOf,
+  bookedAround,
+  bookedFor,
   LedgerTotals,
   PersonSpend,
   type LedgerRun,
@@ -95,8 +95,8 @@ export function sqlUsage(sql: Sql): UsageStore {
 }
 
 const ADD_RUN = `INSERT INTO usage_ledger (at, month, person, surface, conversation, model,
-    input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`;
+    input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, host_key)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`;
 
 const SPEND = `SELECT person, sum(cost_usd)::float8 AS "costUsd", count(*)::int AS runs
   FROM usage_ledger
@@ -120,10 +120,17 @@ const ModelTotals = Type.Object({ model: Type.String(), ...LedgerTotals.properti
  */
 const LOCK_MONTH = `SELECT pg_advisory_xact_lock(hashtext('usage_ledger ' || $1))`;
 
-const MONTH_COST = `SELECT coalesce(sum(cost_usd), 0)::float8 AS "costUsd"
+const MONTH_COST = `SELECT coalesce(sum(cost_usd), 0)::float8 AS "all",
+    coalesce(sum(cost_usd) FILTER (WHERE host_key), 0)::float8 AS host,
+    coalesce(sum(cost_usd) FILTER (WHERE person = $2), 0)::float8 AS person
   FROM usage_ledger WHERE month = $1`;
 
-const MonthCost = Type.Object({ costUsd: Type.Number() });
+const MonthCost = Type.Object({ all: Type.Number(), host: Type.Number(), person: Type.Number() });
+
+const HOST_SPEND = `SELECT coalesce(sum(cost_usd), 0)::float8 AS host
+  FROM usage_ledger WHERE month = $1 AND host_key`;
+
+const HostSpend = Type.Object({ host: Type.Number() });
 
 async function addRun(sql: Queries, run: LedgerRun) {
   return sql.query(ADD_RUN, [
@@ -138,6 +145,7 @@ async function addRun(sql: Queries, run: LedgerRun) {
     run.cacheReadTokens,
     run.cacheWriteTokens,
     run.costUsd,
+    run.hostKey,
   ]);
 }
 
@@ -149,18 +157,19 @@ export function sqlLedger(sql: Sql): UsageLedger {
       await addRun(sql, run);
     },
     book: async (runs) => {
-      const month = bookedMonth(runs);
+      const { month, person } = bookedFor(runs);
       return sql.transaction(async (tx) => {
         await tx.query(LOCK_MONTH, [month]);
-        const [spent] = rowsOf(MonthCost, (await tx.query(MONTH_COST, [month])).rows);
-        const before = spent?.costUsd ?? 0;
+        const [spent] = rowsOf(MonthCost, (await tx.query(MONTH_COST, [month, person])).rows);
         for (const run of runs) {
           await addRun(tx, run);
         }
-        return { before, after: before + costOf(runs) };
+        return bookedAround(spent ?? { all: 0, host: 0, person: 0 }, runs);
       });
     },
     spend: async (month) => rowsOf(PersonSpend, (await sql.query(SPEND, [month])).rows),
+    hostSpend: async (month) =>
+      rowsOf(HostSpend, (await sql.query(HOST_SPEND, [month])).rows)[0]?.host ?? 0,
     conversation: async (conversation) => {
       const rows = rowsOf(ModelTotals, (await sql.query(CONVERSATION, [conversation])).rows);
       return Object.fromEntries(rows.map(({ model, ...totals }) => [model, totals]));

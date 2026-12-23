@@ -1,8 +1,8 @@
 // Dipper follows the runs the in-app agent started (concept/data-stack.md#runs, "Followed runs"):
 // every 15 seconds it reads each one as its conversation's owner, and once one ends it adds a line
 // to the conversation, marked as Dipper's, and the agent carries on from there. Five turns in a
-// row with no message from the person, or an owner over the month's ceiling, and Dipper adds the
-// line alone, without the AI model. An owner access.yaml no longer lists pauses following: the runs
+// row with no message from the person, an owner at a spending limit, or no AI model that can answer,
+// and Dipper adds the line alone. An owner access.yaml no longer lists pauses following: the runs
 // are kept, nobody is told, and following picks up again once they are listed (concept/chat.md#a-followed-run).
 import {
   CommandError,
@@ -38,8 +38,10 @@ const FOLLOW_EVERY_MS = 15_000;
 export interface Following {
   readonly store: Store;
   readonly contextOf: (email: string) => Promise<Context>;
-  /** Whether the owner's month is over the client's ceiling, so the AI model isn't called. */
-  readonly capped: (owner: string) => Promise<boolean>;
+  /** Whether the workspace or the owner is at a spending limit, so the AI model isn't called. */
+  readonly capped: (owner: string, conversation: Conversation) => Promise<boolean>;
+  /** Whether an AI model can answer in the conversation, so a note doesn't start a run that fails. */
+  readonly canAnswer: (conversation: Conversation) => Promise<boolean>;
   /** Called before Dipper's note starts a run, and once it is sent, as for a person's message. */
   readonly beforeRun: (id: string) => Promise<void>;
   readonly afterRun: (owner: string, id: string, carries: boolean) => Promise<void>;
@@ -97,8 +99,8 @@ async function tell(
   if (!(await stillFollowed(store.harness, kept.id, told.run))) {
     return false;
   }
-  const capped = await following.capped(kept.owner);
-  const carries = carriesOn(kept.quiet, capped);
+  const capped = await following.capped(kept.owner, conversation);
+  const carries = carriesOn(kept.quiet, capped) && (await following.canAnswer(conversation));
   const requestId = `followed:${told.run.kind}:${told.run.id}`;
   const note = followedNote(told, carries);
   const instruction = carries ? saidFor(kept, told.run) : undefined;

@@ -38,6 +38,7 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "app.workbook.edit": JUDGE,
   "app.workbook.refresh": NEVER,
   "theme.series.set": NEVER,
+  "usage.limits.set": NEVER,
   "app.discard": JUDGE,
   "app.publish": JUDGE,
   "app.restore_version": JUDGE,
@@ -99,6 +100,13 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "token.revoke": NEVER,
   "source.key.set": NEVER,
   "source.key.remove": NEVER,
+  // Which AI models and providers read the workspace's conversations, and what they cost.
+  "ai.models.set": NEVER,
+  "ai.model.test": NEVER,
+  "ai.key.set": NEVER,
+  "ai.key.remove": NEVER,
+  "ai.provider.save": NEVER,
+  "ai.provider.remove": NEVER,
   // Who sees what: an event's or a skill's groups come with its text, and leaving them out opens it
   // to everyone, so whether the groups change or not, the person is asked.
   "event.publish": SEES,

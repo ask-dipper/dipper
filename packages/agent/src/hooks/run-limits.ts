@@ -63,7 +63,7 @@ async function mustStop(runtime: Runtime, api: HookApi, context: PiContext): Pro
   return runAtLimit(runtime, api.conversationId, context);
 }
 
-/** The generation hook: stops the run once a round leaves it nowhere to go. */
+/** The generation hook: stops the run once a round leaves it nowhere to go, or readies the next. */
 export async function afterRound(
   runtime: Runtime,
   api: HookApi,
@@ -71,5 +71,7 @@ export async function afterRound(
 ): Promise<void> {
   if (await mustStop(runtime, api, context)) {
     runtime.stopRun(api.conversationId);
+    return;
   }
+  await runtime.keepModel?.(api.conversationId);
 }

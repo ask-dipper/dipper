@@ -22,10 +22,11 @@ interface ServerSetup {
   readonly config: Config;
   readonly person: McpPerson | undefined;
   readonly profile: McpProfile;
-  readonly stores: Stores | undefined;
-  readonly report: ((error: unknown) => void) | undefined;
+  readonly stores?: Stores | undefined;
+  readonly report?: ((error: unknown) => void) | undefined;
   readonly viewHtml: (() => Promise<string>) | undefined;
   readonly capture?: Context["capture"] | undefined;
+  readonly aiCatalog?: Context["aiCatalog"] | undefined;
   readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
   readonly mcp?: Context["mcp"];
   readonly tokens?: Context["tokens"];
@@ -79,6 +80,7 @@ async function personContext({
   report,
   profile,
   capture,
+  aiCatalog,
   code,
   mcp,
   tokens,
@@ -92,6 +94,7 @@ async function personContext({
       report,
       stores,
       capture,
+      aiCatalog,
       code,
       mcp,
       tokens,

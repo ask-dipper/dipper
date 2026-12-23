@@ -1,8 +1,10 @@
 // The package's public types. None of them names a Pi type, so the web server and the CLI can use
 // them without importing Pi (concept/agent-runtime.md#constraints).
-import type { CapAlert, Envelope } from "@dipper/core";
+import type { Envelope } from "@dipper/core";
 import type { ApprovalMode, Speed, ThinkingLevel } from "./browser.ts";
 export type { AgentEvent } from "./browser.ts";
+/** What the host is told when the month's spend crosses a line, for it to log. */
+export type { UsageAlert } from "@dipper/core";
 
 /** Options when starting a new conversation. */
 export interface CreateConversationOptions {
@@ -32,20 +34,6 @@ export interface UsageTotals {
   readonly outputTokens: number;
   readonly cacheReadTokens: number;
   readonly cacheWriteTokens: number;
-}
-
-/**
- * A month's AI model spend crossed a line: 80% or 100% of the client's fair-use amount, or its
- * ceiling. The host logs it (concept/models-and-usage.md#caps).
- */
-export interface UsageAlert {
-  readonly alert: CapAlert;
-  /** The month, in the client's time zone, such as 2026-11. */
-  readonly month: string;
-  /** The month's spend so far, in US dollars. */
-  readonly spentUsd: number;
-  readonly fairUseUsd: number;
-  readonly ceilingUsd: number;
 }
 
 /** Why an answer wasn't accepted, such as "Already answered by maya@acme.com." */

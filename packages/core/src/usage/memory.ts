@@ -2,8 +2,10 @@
 // this machine) and for tests. They last as long as the process.
 import { OPEN_COMMAND, type UsageEvent } from "./events.ts";
 import {
-  bookedMonth,
+  bookedAround,
+  bookedFor,
   costOf,
+  onHostKeys,
   type LedgerRun,
   type LedgerTotals,
   type PersonSpend,
@@ -75,7 +77,6 @@ function addTotals(a: LedgerTotals, b: LedgerTotals): LedgerTotals {
 /** The usage ledger in memory. `runs` is every row it holds, for tests to read. */
 export function memoryLedger(): UsageLedger & { readonly runs: () => readonly LedgerRun[] } {
   const runs: LedgerRun[] = [];
-  const monthCost = (month: string): number => costOf(runs.filter((run) => run.month === month));
   return {
     lasts: false,
     runs: () => runs,
@@ -85,10 +86,17 @@ export function memoryLedger(): UsageLedger & { readonly runs: () => readonly Le
     },
     // Reading and writing with no await between them, so no other record comes in between.
     book: async (rows) => {
-      const month = bookedMonth(rows);
-      const before = monthCost(month);
+      const { month, person } = bookedFor(rows);
+      const earlier = runs.filter((run) => run.month === month);
+      const own = earlier.filter((run) => run.person === person);
+      const before = {
+        all: costOf(earlier),
+        host: costOf(onHostKeys(earlier)),
+        person: costOf(own),
+      };
+      const booked = bookedAround(before, rows);
       runs.push(...rows.map((row) => ({ ...row, at: instant(row.at) })));
-      return Promise.resolve({ before, after: before + costOf(rows) });
+      return Promise.resolve(booked);
     },
     spend: async (month) => {
       const people = new Map<string, PersonSpend>();
@@ -100,6 +108,8 @@ export function memoryLedger(): UsageLedger & { readonly runs: () => readonly Le
         [...people.values()].toSorted((a, b) => b.costUsd - a.costUsd || order(a.person, b.person)),
       );
     },
+    hostSpend: async (month) =>
+      Promise.resolve(costOf(onHostKeys(runs.filter((run) => run.month === month)))),
     conversation: async (conversation) => {
       const models: Record<string, LedgerTotals> = {};
       for (const run of runs.filter((each) => each.conversation === conversation)) {
