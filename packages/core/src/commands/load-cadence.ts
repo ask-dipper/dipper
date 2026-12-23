@@ -6,6 +6,7 @@ import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { CadenceChange, CadenceSet } from "../loads/cadence.ts";
 import { previewCadence, setCadence } from "../loads/set-cadence.ts";
+import { FOR_DEVELOPERS } from "./roles.ts";
 
 const CadenceInput = Type.Object(
   {
@@ -27,8 +28,7 @@ export const loadCadencePreview = defineCommand({
   input: CadenceInput,
   output: CadenceChange,
   effects: "read",
-  mcp: "developer",
-  role: "developer",
+  ...FOR_DEVELOPERS,
   run: async (input, context) => ({ result: await previewCadence(context, input) }),
 });
 
@@ -39,7 +39,6 @@ export const loadCadenceSet = defineCommand({
   input: CadenceInput,
   output: CadenceSet,
   effects: "write",
-  mcp: "developer",
-  role: "developer",
+  ...FOR_DEVELOPERS,
   run: async (input, context) => ({ result: await setCadence(context, input) }),
 });

@@ -9,6 +9,7 @@ import { readRun, runEnded, runsOf, waitForRun } from "../loads/waiting.ts";
 import { HISTORY_DAYS, withinHistory } from "../dagster/run-window.ts";
 import { OneRun, RunCanceled, RunHistory, RunList, RunLog } from "../loads/run-reader.ts";
 import { NOTHING } from "../strict.ts";
+import { FOR_DEVELOPERS } from "./roles.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long run.wait waits when not told, and at most, in seconds. */
@@ -147,8 +148,7 @@ const runCancel = defineCommand({
   input: Type.Object({ run: RunId }, { additionalProperties: false }),
   output: RunCanceled,
   effects: "write",
-  role: "developer",
-  mcp: "developer",
+  ...FOR_DEVELOPERS,
   run: async ({ run: id }, context) => {
     const before = await readRun(context, id);
     if (runEnded(before)) {
@@ -188,8 +188,7 @@ const runLogs = defineCommand({
   ),
   output: Type.Object({ run: OneRun, ...RunLog.properties }),
   effects: "read",
-  role: "developer",
-  mcp: "developer",
+  ...FOR_DEVELOPERS,
   run: async ({ run: id, lines = LINES.usual }, context) => {
     const run = await readRun(context, id);
     const log = await runsOf(context).logs(id, lines, context.signal);

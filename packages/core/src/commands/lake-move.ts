@@ -11,6 +11,7 @@ import { runsOf } from "../loads/waiting.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import { canMoveLake } from "../sources/library.ts";
 import { sourcesOf } from "../sources/setup.ts";
+import { FOR_DEVELOPERS } from "./roles.ts";
 
 const Direction = Type.Enum(["bucket", "disk"], {
   description: "Prepare a copy in the configured bucket or prepare a rollback to disk.",
@@ -92,8 +93,7 @@ export const lakeMovePreview = defineCommand({
     rollback: Type.String(),
   }),
   effects: "read",
-  role: "developer",
-  mcp: "developer",
+  ...FOR_DEVELOPERS,
   run: async ({ direction }, context) => {
     const selected = await operation(context, direction);
     return {
@@ -129,8 +129,7 @@ export const lakeMoveStart = defineCommand({
   output: Type.Object({ direction: Direction, run: LoadRun, next: Type.String() }),
   effects: "write",
   starts: "run",
-  role: "developer",
-  mcp: "developer",
+  ...FOR_DEVELOPERS,
   run: async ({ direction, version }, context) =>
     withWriteLock(
       context.repoDir,

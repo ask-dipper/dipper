@@ -66,26 +66,15 @@ export const skillPublish = defineCommand({
   run: async ({ skill, text }, context) => {
     const file = skillFile(skill);
     const saved = withEnding(text);
-    let changed = false;
     return {
-      result: await changeRepoFile(
-        context,
-        file,
-        async (before) => {
-          changed = saved !== before;
-          return {
-            text: saved,
-            message: `${before === undefined ? "Add" : "Change"} skill ${skill}`,
-            result: {
-              file,
-              warnings: await checkPublication(context, skill, saved, before === undefined),
-            },
-          };
+      result: await changeRepoFile(context, file, async (before) => ({
+        text: saved,
+        message: `${before === undefined ? "Add" : "Change"} skill ${skill}`,
+        result: {
+          file,
+          warnings: await checkPublication(context, skill, saved, before === undefined),
         },
-        () => {
-          void changed;
-        },
-      ),
+      })),
     };
   },
 });

@@ -18,8 +18,7 @@ import { lookUp } from "../sources/look-up.ts";
 import { LOOKUPS } from "../sources/table-lookup.ts";
 import { TableOption } from "../sources/table-option.ts";
 import { listingOf } from "../sources/tables.ts";
-
-const FOR_DEVELOPERS = { role: "developer", mcp: "developer" } as const;
+import { FOR_DEVELOPERS } from "./roles.ts";
 
 const Source = Type.String({
   description: "The source's name in Pipelines' library, as source.list gives it.",
