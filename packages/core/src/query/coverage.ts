@@ -7,7 +7,7 @@ import { DIPPER_GROUP } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { cubeCouldNotRun, loadMeta, loadQuery } from "../cube/client.ts";
 import { modelGroups, visibleMeta } from "../cube/request.ts";
-import { readModel } from "../model/model.ts";
+import { readModel, type ModelCube } from "../model/model.ts";
 import { CommandError } from "../errors.ts";
 import { ManagedView, viewCoverageMeta, type CubeCoverageMeta } from "./view-coverage.ts";
 
@@ -72,16 +72,27 @@ export async function reportCoverage(
 const RAW_COVERAGE_TABLE = /(?:^|\.)\s*"?pipelines"?\s*\.\s*"?coverage"?$/iu;
 const RAW_COVERAGE_SQL = /\b"?pipelines"?\s*\.\s*"?coverage"?\b/iu;
 
+/** Whether each cube reads that relation. A cube can hold megabytes of SQL, so read it once. */
+const readsRaw = new WeakMap<ModelCube, boolean>();
+
+function readsRawCoverage(cube: ModelCube): boolean {
+  const known = readsRaw.get(cube);
+  if (known !== undefined) {
+    return known;
+  }
+  const reads =
+    RAW_COVERAGE_TABLE.test(cube.sql_table?.trim() ?? "") || RAW_COVERAGE_SQL.test(cube.sql ?? "");
+  // A cube nothing else can change, as every cube from readModel is.
+  if (Object.isFrozen(cube)) {
+    readsRaw.set(cube, reads);
+  }
+  return reads;
+}
+
 async function rawCoverageCubes(repoDir: string): Promise<string[] | undefined> {
   try {
     const model = await readModel(repoDir);
-    return model
-      .filter(
-        ({ cube }) =>
-          RAW_COVERAGE_TABLE.test(cube.sql_table?.trim() ?? "") ||
-          RAW_COVERAGE_SQL.test(cube.sql ?? ""),
-      )
-      .map(({ cube }) => cube.name);
+    return model.filter(({ cube }) => readsRawCoverage(cube)).map(({ cube }) => cube.name);
   } catch (error) {
     if (error instanceof CommandError && error.code === "invalid_file") {
       return undefined;

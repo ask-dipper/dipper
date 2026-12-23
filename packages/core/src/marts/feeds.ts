@@ -1,7 +1,8 @@
 // What feeds each dbt model in the client repo and what it feeds: the models its SQL names with
 // ref() and the staging tables it names with source(). Read from the SQL files alone, so it holds
 // for a model written by hand with Jinja a draft may not hold, and nothing asks the warehouse.
-import { mapModelSql } from "./dbt.ts";
+import { perFile } from "../repo/live-files.ts";
+import { modelSqlFiles } from "./dbt.ts";
 
 /** What one model reads and which models read it. */
 export interface Feeds {
@@ -39,13 +40,18 @@ export function readsOf(sql: string): Pick<Feeds, "models" | "sources"> {
   };
 }
 
+const readsIn = perFile(({ text }) => readsOf(text));
+
 /** The feeds of a model, or none for one with no SQL file. */
 export const feedsOf = (feeds: ReadonlyMap<string, Feeds>, model: string): Feeds =>
   feeds.get(model) ?? { models: [], sources: [], readBy: [] };
 
 /** Every model with a SQL file in the client repo's dbt project, with what it reads and feeds. */
 export async function readFeeds(repoDir: string): Promise<Map<string, Feeds>> {
-  const reads = await mapModelSql(repoDir, (name, sql) => ({ name, ...readsOf(sql) }));
+  const reads = (await modelSqlFiles(repoDir)).map(({ name, entry }) => ({
+    name,
+    ...readsIn(entry),
+  }));
   const readers = new Map<string, string[]>();
   for (const { name, models } of reads) {
     for (const model of models) {
