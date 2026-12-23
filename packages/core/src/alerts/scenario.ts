@@ -1,5 +1,5 @@
-// One scenario for the alert stores, which memory answers in a unit test and Postgres in a stack
-// test, so the two can't drift apart.
+// One scenario for the alert store, which the stack test plays against Postgres.
+import type { AlertRun } from "./schema.ts";
 import type { AlertStore, StoredAlert } from "./store.ts";
 
 const SAM = "sam@acme.com";
@@ -26,28 +26,35 @@ function alert(id: string, owner: string, createdAt: string): StoredAlert {
   };
 }
 
+const created = alert("a", SAM, "2026-11-18T12:00:00.000Z");
+
+const falseRun: AlertRun = {
+  at: "2026-11-18T14:00:00.000Z",
+  outcome: "false",
+  row: { triggered: false, value: 41_000 },
+  asOf: "2026-11-18T05:00:00.000Z",
+  error: null,
+  sent: false,
+};
+
+const failedRun: AlertRun = {
+  at: "2026-11-19T14:00:00.000Z",
+  outcome: "failed",
+  row: null,
+  asOf: null,
+  error: "Cube failed (500)",
+  sent: false,
+};
+
 /** Creates, changes, runs, and removes alerts, and reads it all back. */
 export async function playAlerts(store: AlertStore): Promise<unknown> {
   await store.create(alert("b", SAM, B_MADE));
-  await store.create(alert("a", SAM, "2026-11-18T12:00:00.000Z"));
+  await store.create(created);
   await store.create(alert("c", MAYA, "2026-11-18T12:00:02.000Z"));
-  const run = {
-    row: { triggered: false, value: 41_000 },
-    asOf: "2026-11-18T05:00:00.000Z",
-    error: null,
-    sent: false,
-  };
-  await store.addRun("a", { at: "2026-11-18T14:00:00.000Z", outcome: "false", ...run });
-  await store.addRun("a", {
-    at: "2026-11-19T14:00:00.000Z",
-    outcome: "failed",
-    row: null,
-    asOf: null,
-    error: "Cube failed (500)",
-    sent: false,
-  });
+  await store.addRun("a", falseRun);
+  await store.addRun("a", failedRun);
   // A run of an alert that is gone is dropped.
-  await store.addRun("gone", { at: "2026-11-19T14:00:00.000Z", outcome: "true", ...run });
+  await store.addRun("gone", { ...falseRun, at: "2026-11-19T14:00:00.000Z", outcome: "true" });
   const [first] = await store.list(SAM);
   if (first !== undefined) {
     const { lastRun: _lastRun, ...stored } = first;
@@ -90,8 +97,6 @@ export async function playAlerts(store: AlertStore): Promise<unknown> {
   };
 }
 
-const created = alert("a", SAM, "2026-11-18T12:00:00.000Z");
-
 export const ALERT_ANSWERS = {
   setState: [true, false, false],
   sam: [
@@ -110,34 +115,8 @@ export const ALERT_ANSWERS = {
   everyone: ["a", "b", "c"],
   one: { ...alert("c", MAYA, "2026-11-18T12:00:02.000Z"), lastRun: null },
   missing: undefined,
-  runs: [
-    {
-      at: "2026-11-19T14:00:00.000Z",
-      outcome: "failed",
-      row: null,
-      asOf: null,
-      error: "Cube failed (500)",
-      sent: false,
-    },
-    {
-      at: "2026-11-18T14:00:00.000Z",
-      outcome: "false",
-      row: { triggered: false, value: 41_000 },
-      asOf: "2026-11-18T05:00:00.000Z",
-      error: null,
-      sent: false,
-    },
-  ],
-  newestRun: [
-    {
-      at: "2026-11-19T14:00:00.000Z",
-      outcome: "failed",
-      row: null,
-      asOf: null,
-      error: "Cube failed (500)",
-      sent: false,
-    },
-  ],
+  runs: [failedRun, falseRun],
+  newestRun: [failedRun],
   keptAfterForget: ["2026-11-19T14:00:00.000Z"],
   afterRemove: ["b", "c"],
   runsAfterRemove: [],

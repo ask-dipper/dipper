@@ -60,7 +60,7 @@ function memoryRuns(runs: Map<string, AlertRun[]>, has: (id: string) => boolean)
 export function memoryAlerts(): AlertStore {
   const alerts = new Map<string, StoredAlert>();
   const runs = new Map<string, AlertRun[]>();
-  const crud = memoryItemStore<StoredAlert, Alert, StateChange>(alerts, {
+  const { listMatching, ...crud } = memoryItemStore<StoredAlert, Alert, StateChange>(alerts, {
     normalize: (alert) => ({
       ...alert,
       createdAt: isoInstant(alert.createdAt),
@@ -78,13 +78,8 @@ export function memoryAlerts(): AlertStore {
     },
   });
   return {
-    create: crud.create,
-    get: crud.get,
-    list: async (owner) =>
-      crud.listMatching((alert) => owner === undefined || alert.owner === owner),
-    update: crud.update,
-    setState: crud.setState,
-    remove: crud.remove,
+    ...crud,
+    list: async (owner) => listMatching((alert) => owner === undefined || alert.owner === owner),
     ...memoryRuns(runs, (id) => alerts.has(id)),
   };
 }

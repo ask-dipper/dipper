@@ -1,11 +1,9 @@
 // Task instructions shipped with Dipper, separate from the public articles and client skills.
-import { readdir, readFile } from "node:fs/promises";
 import Type, { type Static } from "typebox";
 import { hasRole } from "../access/access.ts";
 import type { Context, Surface } from "../command.ts";
-import { MARKDOWN_PARTS, parseYaml } from "../parse.ts";
 import { connectionOf, credentialAllowsWrite, offersLoads } from "../surface.ts";
-import { builds } from "./pages.ts";
+import { builds, markdownPages } from "./pages.ts";
 
 const FOLDER = new URL("agents/", import.meta.url);
 const Header = Type.Object(
@@ -20,13 +18,6 @@ const Header = Type.Object(
 interface AgentGuide extends Static<typeof Header> {
   readonly name: string;
   readonly instructions: string;
-}
-
-async function readGuide(file: string): Promise<AgentGuide> {
-  const text = await readFile(new URL(file, FOLDER), "utf8");
-  const [, yaml = "", body = ""] = MARKDOWN_PARTS.exec(text) ?? [];
-  const header = parseYaml(Header, yaml, file);
-  return { name: file.slice(0, -3), ...header, instructions: body.trim() };
 }
 
 let catalog: Promise<AgentGuide[]> | undefined;
@@ -77,13 +68,8 @@ function available(guide: AgentGuide, context: Reader): boolean {
 }
 
 export async function agentGuidesFor(context: Reader): Promise<AgentGuide[]> {
-  catalog ??= readdir(FOLDER).then(async (files) =>
-    Promise.all(
-      files
-        .filter((file) => file.endsWith(".md"))
-        .toSorted()
-        .map(readGuide),
-    ),
+  catalog ??= markdownPages(FOLDER, Header).then((pages) =>
+    pages.map(({ name, header, text }) => ({ name, ...header, instructions: text })),
   );
   return (await catalog).filter((guide) => available(guide, context));
 }
