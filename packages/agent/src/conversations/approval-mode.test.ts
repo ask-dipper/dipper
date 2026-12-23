@@ -1,5 +1,5 @@
-// A conversation's approval mode: what a new one starts in, what one from before modes reads as,
-// and what a workspace without the decision model offers (concept/commands.md).
+// A conversation's approval mode: what a new one starts in, and what a workspace without the
+// decision model offers (concept/commands.md). auto-allow.test.ts covers one from before modes.
 import { join } from "node:path";
 import { expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
