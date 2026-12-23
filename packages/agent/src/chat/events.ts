@@ -225,6 +225,14 @@ function mapEvent(event: PiEvent, streamed: Streamed, sources: Map<string, Calle
   ];
 }
 
+/** What the person reads when the AI model fails, from what Pi kept of the failure. */
+export function failureLine(detail: unknown): string {
+  if (detail === "terminated") {
+    return "The connection to the AI model was interrupted. Dipper couldn’t finish this reply.";
+  }
+  return typeof detail === "string" && detail !== "" ? detail : "The AI model failed.";
+}
+
 /**
  * Pi records every interrupted attempt, even ones it retries. Only the run's settlement says
  * it gave up. All inputs settle together in this batch, so report the first one's failure once.
@@ -239,16 +247,7 @@ function modelFailure(
     }
     const { status, reason, detail } = event.record;
     if (status === "unanswered" && reason === "model_error") {
-      const message = typeof detail === "string" && detail !== "" ? detail : "The AI model failed.";
-      return [
-        {
-          type: "error",
-          message:
-            message === "terminated"
-              ? "The connection to the AI model was interrupted. Dipper couldn’t finish this reply."
-              : message,
-        },
-      ];
+      return [{ type: "error", message: failureLine(detail) }];
     }
   }
   return [];

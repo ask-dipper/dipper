@@ -143,18 +143,6 @@ export async function createConversation(
 const waitingMark = (waiting: boolean): Pick<ConversationSummary, "waiting"> =>
   waiting ? { waiting: true } : {};
 
-/** Only stable keys and dates leave the private index. Never copy first-message titles. */
-export async function conversationHomes(
-  harness: Harness,
-  email: string,
-): Promise<{ id: string; createdAt: string }[]> {
-  const index = await harness.snapshot(OwnerIndexDoc, personKey(email), context);
-  return Object.entries(index?.conversations ?? {}).map(([id, { createdAt }]) => ({
-    id,
-    createdAt,
-  }));
-}
-
 /** The person's conversations, most recently active first. */
 export async function listConversations(
   store: Store,

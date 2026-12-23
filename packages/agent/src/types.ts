@@ -1,17 +1,11 @@
 // The package's public types. None of them names a Pi type, so the web server and the CLI can use
 // them without importing Pi (concept/agent-runtime.md#constraints).
-import type { CapAlert, Envelope } from "@dipper/core";
-import type { ApprovalMode, Speed, ThinkingLevel } from "./browser.ts";
+import type { CapAlert, Envelope, NewConversation } from "@dipper/core";
 export type { AgentEvent } from "./browser.ts";
 
 /** Options when starting a new conversation. */
-export interface CreateConversationOptions {
+export interface CreateConversationOptions extends NewConversation {
   readonly model?: string;
-  readonly title?: string | undefined;
-  readonly speed?: Speed | undefined;
-  readonly thinking?: ThinkingLevel | undefined;
-  /** How the conversation settles a write that asks first. Left out, the workspace's default. */
-  readonly approval?: ApprovalMode | undefined;
 }
 
 /**
@@ -47,18 +41,6 @@ export interface UsageAlert {
   readonly fairUseUsd: number;
   readonly ceilingUsd: number;
 }
-
-/** Why an answer wasn't accepted, such as "Already answered by maya@acme.com." */
-export type AnswerOutcome =
-  | { readonly ok: true }
-  /** `closed` when the questions aren't open any more, as after an earlier answer. */
-  | { readonly ok: false; readonly message: string; readonly closed?: true };
-
-/**
- * What taking back a message did: `withdrawn` before the agent read it, `read` once it had, and
- * `missing` when the conversation holds no message sent with that ID.
- */
-export type WithdrawOutcome = "withdrawn" | "read" | "missing";
 
 /** A step's facts: names, counts, and flags, never words. */
 export type StepAttributes = Readonly<Record<string, string | number | boolean>>;

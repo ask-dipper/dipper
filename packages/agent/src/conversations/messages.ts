@@ -6,15 +6,20 @@ import type { Conversation } from "@earendil-works/pi-durable";
 import { escapeClosingTag } from "@dipper/core";
 import { ownConversation, personKey, touch, type Store } from "./conversations.ts";
 import { PageDoc, type PageState } from "./docs.ts";
-import type { Attachment, CsvFile, FileRef, PageContext } from "../browser.ts";
+import type {
+  Attachment,
+  BarSelection,
+  CsvFile,
+  DriverNodeSelection,
+  FileRef,
+  PageContext,
+} from "../browser.ts";
 import { BAR_IMAGE_NOTE, barBlock } from "../attachments/bar-message.ts";
-import type { BarSelection } from "../attachments/bar-selection.ts";
 import { nodeBlock } from "../attachments/node-message.ts";
-import type { DriverNodeSelection } from "../attachments/node-selection.ts";
 import { FILE_NOTE } from "../attachments/csv-files.ts";
 import { contentOf } from "../attachments/images.ts";
 import { declineQuestions } from "./questions-state.ts";
-import type { WithdrawOutcome } from "../types.ts";
+import type { WithdrawOutcome } from "@dipper/core";
 import { messageEntry } from "./message-entry.ts";
 
 const context = BACKGROUND_CONTEXT;

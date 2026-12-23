@@ -1,7 +1,7 @@
 // An answer's "..." menu (concept/chat.md#answers), headed by the line that describes its query: Add to app for an editor, View as table,
 // Download CSV, made on the page from the saved rows, and Download PNG, which the server draws. The
 // card shows the menu in its top-right corner and what the PNG is doing in the line under it.
-import { ANSWER, csvHeader, csvRows, type DatasetResult } from "@dipper/core/browser";
+import { answerCsv, answerFileName } from "@dipper/core/browser";
 import { EllipsisIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
@@ -18,28 +18,6 @@ import { download } from "../download.ts";
 import { AddToAppBox } from "./add-to-app.tsx";
 import { useAnswerTools } from "./answer-tools.ts";
 import type { ShownAnswer } from "@dipper/agent/browser";
-
-/** The answer's rows as a CSV, with the period first when it compares two. */
-function answerCsv(result: DatasetResult): string {
-  const { columns, current, comparison } = result;
-  if (comparison === null) {
-    return csvHeader(columns, false) + csvRows(columns, current.rows, undefined);
-  }
-  return (
-    csvHeader(columns, true) +
-    csvRows(columns, current.rows, "current") +
-    csvRows(columns, comparison.rows, "comparison")
-  );
-}
-
-/** A file name from the answer's line, such as net-revenue-by-week. */
-function fileName(line: string): string {
-  const name = line
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/g, "-")
-    .replaceAll(/^-|-$/g, "");
-  return name.slice(0, 60) || ANSWER;
-}
 
 /** Download PNG: whether the server is drawing it, and why it couldn't. */
 export interface PngState {
@@ -83,7 +61,11 @@ interface ItemsProps extends Omit<AnswerMenuProps, "png"> {
 
 function Items({ answer, table, onTable, onAdd, onPng, working }: ItemsProps): ReactNode {
   const csv = (): void => {
-    download(`${fileName(answer.line)}.csv`, "text/csv", new Blob([answerCsv(answer.result)]));
+    download(
+      `${answerFileName(answer.line)}.csv`,
+      "text/csv",
+      new Blob([answerCsv(answer.result)]),
+    );
   };
   return (
     <>

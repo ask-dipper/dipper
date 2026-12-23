@@ -1,0 +1,246 @@
+// The conversation.* commands over a real agent on the faux AI model: sending, waiting, answering,
+// and who reaches what. The caller is on the CLI, as someone at a terminal is.
+import { contextFor, memoryStores, runCommand, type Context, type WebReader } from "@dipper/core";
+import { expect, it, onTestFinished } from "bun:test";
+import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
+import Type, { type Static, type TSchema } from "typebox";
+import { Value } from "typebox/value";
+import { ConversationDetail, HistoryItem, OpenQuestions } from "../browser.ts";
+import { testAgent, type TestAgentOptions } from "../test/fixtures.ts";
+
+const MAYA = "maya@acme.com";
+const SAM = "sam@acme.com";
+const config = {
+  repoDir: "fixtures/client",
+  cube: { apiUrl: "http://127.0.0.1:1", secret: "test" },
+};
+
+const Started = Type.Object({ id: Type.String() });
+const Sent = Type.Object({ message: Type.String(), cursor: Type.Integer() });
+const Waited = Type.Object({
+  working: Type.Boolean(),
+  problem: Type.Optional(Type.String()),
+  messages: Type.Array(HistoryItem),
+  questions: Type.Array(OpenQuestions),
+  cursor: Type.Integer(),
+});
+
+type Options = Pick<TestAgentOptions, "responses" | "web" | "tokensPerSecond" | "judge">;
+
+async function open(options: Options) {
+  const stores = memoryStores((error) => {
+    throw error;
+  });
+  const { agent } = await testAgent({
+    ...options,
+    repoDir: config.repoDir,
+    apiUrl: config.cube.apiUrl,
+    routines: stores.routines,
+  });
+  onTestFinished(async () => agent.close());
+  const as = async (email: string): Promise<Context> =>
+    contextFor(
+      config,
+      email,
+      { name: "cli" },
+      {
+        stores,
+        conversations: agent,
+        routineRunner: agent.routineRunner,
+        feedback: stores.feedback,
+      },
+    );
+  const context = await as(MAYA);
+  const run = async <T extends TSchema>(
+    name: string,
+    input: object,
+    schema: T,
+  ): Promise<Static<T>> => {
+    const answer = await runCommand(name, input, context);
+    return Value.Parse(schema, answer.ok ? answer.result : answer);
+  };
+  const codeOf = async (name: string, input: object, by = context): Promise<string> => {
+    const answer = await runCommand(name, input, by);
+    return answer.ok ? "ok" : answer.error.code;
+  };
+  return { agent, as, run, codeOf, context, stores };
+}
+
+const said = (messages: Static<typeof Waited>["messages"]): string[] =>
+  messages.flatMap((item) => (item.type === "agent" ? [item.text] : []));
+
+it("sends, waits for the reply, and reads on from the cursor", async () => {
+  const { run } = await open({
+    responses: [fauxAssistantMessage("Net revenue was $5."), fauxAssistantMessage("Up 2%.")],
+  });
+  const { id: conversation } = await run("conversation.create", {}, Started);
+  const first = await run("conversation.send", { conversation, text: "Revenue?" }, Sent);
+  const reply = await run("conversation.wait", { conversation, after: first.cursor }, Waited);
+  expect(reply).toMatchObject({ working: false, questions: [] });
+  expect(reply.problem).toBeUndefined();
+  expect(said(reply.messages)).toEqual(["Net revenue was $5."]);
+  await run("conversation.send", { conversation, text: "Change?" }, Sent);
+  // Without a cursor, it returns what follows the last message.
+  const next = await run("conversation.wait", { conversation }, Waited);
+  expect(next.messages.map(({ type }) => type)).toEqual(["agent"]);
+  expect(said(next.messages)).toEqual(["Up 2%."]);
+  const nothing = await run("conversation.wait", { conversation, after: next.cursor }, Waited);
+  expect(nothing.messages).toEqual([]);
+});
+
+it("returns while Dipper is still working once the time is up, and when the caller leaves", async () => {
+  const { run, codeOf, context } = await open({
+    tokensPerSecond: 5,
+    responses: [fauxAssistantMessage("word ".repeat(400))],
+  });
+  const { id: conversation } = await run("conversation.create", {}, Started);
+  await run("conversation.send", { conversation, text: "Go" }, Sent);
+  const waited = await run("conversation.wait", { conversation, seconds: 1 }, Waited);
+  expect(waited.working).toBe(true);
+  const left = { ...context, signal: AbortSignal.timeout(50) };
+  const started = performance.now();
+  expect(await codeOf("conversation.wait", { conversation, seconds: 50 }, left)).toBe("ok");
+  expect(performance.now() - started).toBeLessThan(5000);
+  expect(await codeOf("conversation.stop", { conversation })).toBe("ok");
+  const stopped = await run("conversation.wait", { conversation }, Waited);
+  expect(stopped.working).toBe(false);
+});
+
+it("says why a reply failed, even when the wait began after it did", async () => {
+  const { agent, run } = await open({
+    responses: [
+      fauxAssistantMessage("", { stopReason: "error", errorMessage: "invalid api request" }),
+    ],
+  });
+  const { id: conversation } = await run("conversation.create", {}, Started);
+  await run("conversation.send", { conversation, text: "Go" }, Sent);
+  await agent.idle(MAYA, conversation);
+  const waited = await run("conversation.wait", { conversation }, Waited);
+  expect(waited).toMatchObject({ working: false, problem: "invalid api request" });
+});
+
+it("answers a multiple-choice question once, by its exact label", async () => {
+  const question = {
+    question: "Which year?",
+    header: "Year",
+    options: [
+      { label: "Fiscal", description: "From February" },
+      { label: "Calendar", description: "From January" },
+    ],
+    multiSelect: false,
+  };
+  const { run, codeOf } = await open({
+    responses: [
+      fauxAssistantMessage(fauxToolCall("ask", { questions: [question] }), {
+        stopReason: "toolUse",
+      }),
+      fauxAssistantMessage("Fiscal it is."),
+    ],
+  });
+  const { id: conversation } = await run("conversation.create", {}, Started);
+  await run("conversation.send", { conversation, text: "Revenue?" }, Sent);
+  const { questions } = await run("conversation.wait", { conversation }, Waited);
+  const [asked] = questions;
+  const questionsId = asked?.id ?? "";
+  expect(asked?.questions[0]?.options.map(({ label }) => label)).toEqual(["Fiscal", "Calendar"]);
+  const pick = (label: string) => ({
+    conversation,
+    questionsId,
+    answers: [{ question: 0, picked: [label] }],
+  });
+  expect(await codeOf("conversation.answer", pick("Lunar"))).toBe("invalid_input");
+  expect(await codeOf("conversation.answer", pick("Fiscal"))).toBe("ok");
+  expect(await codeOf("conversation.answer", pick("Calendar"))).toBe("conflict");
+  const reply = await run("conversation.wait", { conversation }, Waited);
+  expect(said(reply.messages)).toEqual(["Fiscal it is."]);
+  expect(reply.questions).toEqual([]);
+});
+
+it("reaches only the caller's own conversations", async () => {
+  const { as, run, codeOf } = await open({ responses: [] });
+  const { id: conversation } = await run("conversation.create", {}, Started);
+  const sam = await as(SAM);
+  const calls: [string, object][] = [
+    ["conversation.get", {}],
+    ["conversation.send", { text: "Hi" }],
+    ["conversation.wait", { seconds: 1 }],
+    ["conversation.answer", { questionsId: "x", answers: [{ question: 0, picked: ["Allow"] }] }],
+    ["conversation.withdraw", { message: "x" }],
+    ["conversation.stop", {}],
+    ["conversation.read", {}],
+    ["conversation.set", { approval: "all" }],
+    ["conversation.image.get", { ref: "1-0" }],
+    ["conversation.answer.get", { call: "x" }],
+    ["conversation.answer.export", { call: "x", format: "csv" }],
+    ["conversation.rate", { answer: 0, rating: "up" }],
+    ["conversation.ratings", {}],
+    ["conversation.remove", {}],
+  ];
+  for (const [name, input] of calls) {
+    expect([name, await codeOf(name, { conversation, ...input }, sam)]).toEqual([
+      name,
+      "not_found",
+    ]);
+  }
+  expect(await codeOf("conversation.get", { conversation })).toBe("ok");
+});
+
+it("changes one setting at a time, and checks messages and ratings", async () => {
+  const { run, codeOf } = await open({ responses: [fauxAssistantMessage("Hi.")] });
+  const { id: conversation } = await run("conversation.create", { approval: "manual" }, Started);
+  expect(await codeOf("conversation.set", { conversation })).toBe("invalid_input");
+  const both = { conversation, approval: "all", thinking: "low" };
+  expect(await codeOf("conversation.set", both)).toBe("invalid_input");
+  expect(await codeOf("conversation.set", { conversation, approval: "all" })).toBe("ok");
+  const detail = await run("conversation.get", { conversation }, ConversationDetail);
+  expect(detail.approval).toBe("all");
+
+  expect(await codeOf("conversation.send", { conversation })).toBe("invalid_input");
+  const fake = [{ mimeType: "image/png", base64: "aGVsbG8=" }];
+  expect(await codeOf("conversation.send", { conversation, images: fake })).toBe("invalid_input");
+  await run("conversation.send", { conversation, text: "Hello" }, Sent);
+  await run("conversation.wait", { conversation }, Waited);
+  const up = { conversation, answer: 0, rating: "up", comment: " Nice " };
+  expect(await codeOf("conversation.rate", { ...up, answer: 1 })).toBe("invalid_input");
+  expect(await codeOf("conversation.rate", up)).toBe("ok");
+  const Ratings = Type.Array(Type.Object({ rating: Type.String() }));
+  expect(await run("conversation.ratings", { conversation }, Ratings)).toMatchObject([
+    { rating: "up" },
+  ]);
+});
+
+const page: WebReader = {
+  read: async (url) => Promise.resolve({ url, text: "Prices went up." }),
+};
+
+it("allows what a routine asked for, and always, from the command line", async () => {
+  const url = "https://example.com/prices";
+  const { run, context, stores } = await open({
+    web: page,
+    responses: [
+      fauxAssistantMessage(fauxToolCall("run_command", { command: "web.read", input: { url } }), {
+        stopReason: "toolUse",
+      }),
+      fauxAssistantMessage("Prices went up."),
+    ],
+  });
+  const routine = await run(
+    "routine.create",
+    { name: "Prices", prompt: "Read the prices", schedule: "0 9 * * 1" },
+    Type.Object({ id: Type.String(), conversation: Type.String() }),
+  );
+  const { conversation } = routine;
+  expect(await runCommand("routine.run", { id: routine.id }, context)).toMatchObject({ ok: true });
+  const { questions } = await run("conversation.wait", { conversation }, Waited);
+  const labels = questions[0]?.questions[0]?.options.map(({ label }) => label) ?? [];
+  expect(labels).toContain("Allow always for this routine");
+  const answers = [{ question: 0, picked: ["Allow always for this routine"] }];
+  await run(
+    "conversation.answer",
+    { conversation, questionsId: questions[0]?.id ?? "", answers },
+    Type.Object({ cursor: Type.Integer() }),
+  );
+  expect((await stores.routines.get(routine.id))?.grants).toMatchObject([
+    { command: "web.read", target: url },
+  ]);
+});

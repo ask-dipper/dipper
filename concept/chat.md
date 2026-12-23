@@ -250,6 +250,16 @@ A box to ask a question, the [things to do in Dipper](interface.md#things-to-do)
 - A recurring [routine](routines.md) keeps one conversation in Recent with a recurring mark, date dividers between runs, collapsed quiet runs that leave the unread dot off, and a header strip for its schedule, pause or resume, Run now, and routine grants; an ordinary conversation with a scheduled one-off shows a pending follow-up bar.
 - ⌘J (Ctrl J) opens and closes the chat from any page. ⌘⇧J (Ctrl Shift J) starts a new conversation from any page, opening the chat if it is closed, with the keyboard in the ask box.
 
+### From the command line
+
+Everything the chat panel does with a conversation is a `conversation.*` command ([commands](commands.md)), and the page's own routes only run those commands. So a person at a terminal, or a program of theirs, can hold the same conversation the page shows. The page gets two things in a form of its own, once a command has let the person read them: the live events of a reply, and an image's bytes.
+
+- **One question.** `dipper ask "<text>"` sends a message, waits, and prints the reply as plain text. Files can go along, within the limits of [images](#images) and CSV files.
+- **Waiting.** `conversation.wait` holds on until the agent stops working or the time asked for is up, 50 seconds at most, then returns what is new, the open questions with their choices, why a reply ended unfinished, and where to read on from.
+- **Answering.** `conversation.answer` answers what the page's cards answer: the agent's own questions, and Dipper's confirmations, with the same choices and the same "first answer wins".
+- **Only a person's.** A conversation is its owner's here too. No AI model is offered these commands, in chat, in a code run, or over MCP, since one that could send, answer, or change the approval mode could approve its own changes. A personal API token can't use them.
+- **Where they run.** The running web server holds the conversations, so the commands answer only through it.
+
 ### A run in progress
 
 - While the agent works, the bird dips beside one italic line naming what it is doing, such as "Querying the data…". The send button becomes Stop. It cancels a first message that has not been sent yet, or asks the server to end the run. The person can keep typing, and once the box has words, Send shows beside Stop. A follow-up stays in the box until the first message starts sending.

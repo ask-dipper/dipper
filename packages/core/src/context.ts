@@ -6,6 +6,7 @@ import { parseCron, type Quiet } from "./schedule/cron.ts";
 import { DEFAULT_FAILURES, type FailureSettings } from "./alerts/decide.ts";
 import { readAccessFile } from "./access/file.ts";
 import { folderFiles } from "./chat/attached-files.ts";
+import type { Conversations } from "./chat/conversations.ts";
 import { ThinkingLevel } from "./chat/thinking.ts";
 import type { Caps, Context, Surface } from "./command.ts";
 import { pickerIsOn, serverAddresses, type Config } from "./config.ts";
@@ -314,6 +315,10 @@ interface ContextOptions {
   readonly web?: WebReader | undefined;
   /** Runner for starting routine turns in chat conversations. */
   readonly routineRunner?: RoutineRunner | undefined;
+  /** People's chats, which the web server's agent holds. */
+  readonly conversations?: Conversations | undefined;
+  /** Where ratings of the agent's replies are kept. */
+  readonly feedback?: Context["feedback"];
   /** Captures Dipper pages for view.screenshot. Unset, Chromium does. Tests pass a stand-in. */
   readonly capture?: Context["capture"] | undefined;
 }
@@ -349,8 +354,17 @@ function draftsOf(dir: string | undefined, report: Report | undefined) {
 
 function servicesOf(
   config: Config,
-  { stores, tokens, invites, web, routineRunner }: ContextOptions,
-): Pick<Context, keyof CommandStores | "tokens" | "invites" | "web" | "routineRunner"> {
+  { stores, tokens, invites, web, routineRunner, conversations, feedback }: ContextOptions,
+): Pick<
+  Context,
+  | keyof CommandStores
+  | "tokens"
+  | "invites"
+  | "web"
+  | "routineRunner"
+  | "conversations"
+  | "feedback"
+> {
   const reader =
     web ??
     (config.outboundProxyUrl === undefined ? undefined : proxyWebReader(config.outboundProxyUrl));
@@ -360,6 +374,8 @@ function servicesOf(
     ...(invites === undefined ? {} : { invites }),
     ...(reader === undefined ? {} : { web: reader }),
     ...(routineRunner === undefined ? {} : { routineRunner }),
+    conversations,
+    feedback,
   };
 }
 

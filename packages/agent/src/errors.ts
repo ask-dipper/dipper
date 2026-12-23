@@ -1,19 +1,21 @@
-// The server recognizes these refusals even when chat is off. Keep them independent of
-// Pi so importing the public API doesn't initialize the agent runtime.
-import type { ThinkingLevel } from "@dipper/core";
+// The agent's refusals. Each is a CommandError, so the conversation.* commands answer with it as
+// any command does. Keep them independent of Pi so importing the public API doesn't initialize the
+// agent runtime.
+import { CommandError, type ThinkingLevel } from "@dipper/core";
 import type { ApprovalMode, Speed } from "./browser.ts";
 
 /** Thrown for a conversation the person doesn't have. */
-export class ConversationNotFound extends Error {
+export class ConversationNotFound extends CommandError {
   constructor(id: string) {
-    super(`There is no conversation ${id}.`);
+    super("not_found", `There is no conversation ${id}.`);
     this.name = "ConversationNotFound";
   }
 }
 
-export class SpeedRefused extends Error {
+export class SpeedRefused extends CommandError {
   constructor(speed: Speed, offered: readonly Speed[]) {
     super(
+      "forbidden",
       offered.length === 0
         ? "Only Developers can choose a faster speed, and only for local Codex chats."
         : `This AI model doesn't offer the ${speed} speed (it offers: ${offered.join(", ")}).`,
@@ -23,18 +25,20 @@ export class SpeedRefused extends Error {
 }
 
 /** An approval mode the workspace doesn't offer: Auto, without a decision model. */
-export class ApprovalRefused extends Error {
+export class ApprovalRefused extends CommandError {
   constructor(mode: ApprovalMode, offered: readonly ApprovalMode[]) {
     super(
+      "forbidden",
       `This workspace doesn't offer the ${mode} approval mode (it offers: ${offered.join(", ")}).`,
     );
     this.name = "ApprovalRefused";
   }
 }
 
-export class ThinkingLevelRefused extends Error {
+export class ThinkingLevelRefused extends CommandError {
   constructor(level: ThinkingLevel, supported: readonly ThinkingLevel[]) {
     super(
+      "invalid_input",
       `Thinking level "${level}" isn't supported by this model (supported: ${supported.join(", ")}).`,
     );
     this.name = "ThinkingLevelRefused";
@@ -42,33 +46,33 @@ export class ThinkingLevelRefused extends Error {
 }
 
 /** A file that is too large, isn't UTF-8 CSV text with a header and rows, or is one too many. */
-export class FileRefused extends Error {
+export class FileRefused extends CommandError {
   constructor(message: string) {
-    super(message);
+    super("invalid_input", message);
     this.name = "FileRefused";
   }
 }
 
 /** The conversation's AI model can't read images. */
-export class ImagesNotSupported extends Error {
+export class ImagesNotSupported extends CommandError {
   constructor() {
-    super("This AI model can't read images.");
+    super("invalid_input", "This AI model can't read images.");
     this.name = "ImagesNotSupported";
   }
 }
 
 /** An image that isn't what it claims, is too large, or is one too many. */
-export class ImageRefused extends Error {
+export class ImageRefused extends CommandError {
   constructor(message: string) {
-    super(message);
+    super("invalid_input", message);
     this.name = "ImageRefused";
   }
 }
 
 /** A new message was refused because the month's AI model spend reached the client's ceiling. */
-export class UsageCeilingReached extends Error {
+export class UsageCeilingReached extends CommandError {
   constructor(message: string) {
-    super(message);
+    super("forbidden", message);
     this.name = "UsageCeilingReached";
   }
 }

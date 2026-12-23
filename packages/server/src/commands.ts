@@ -12,8 +12,10 @@ import {
   failure,
   runCommand,
   sandboxFrameCsp,
+  type Capture,
   type Config,
   type Context,
+  type Conversations,
   type CustomBundler,
   type Envelope,
   type RenderScope,
@@ -21,6 +23,7 @@ import {
   type Stores,
   type Surface,
 } from "@dipper/core";
+import Type from "typebox";
 import { Value } from "typebox/value";
 import { Router, type Request, type Response } from "express";
 import { refuseNobody, type RequestPerson } from "./person.ts";
@@ -31,11 +34,11 @@ import { errorName, log } from "./telemetry/log.ts";
  * The context a command runs in for the person. The command layer decides who reaches the tokens,
  * and records each call in the usage log.
  */
-async function contextOf(
+export async function contextOf(
   config: Config,
   person: RequestPerson,
-  { signIn, stores, routineRunner, summaryWriter, conversations, bundleCustomApp }: Kept,
-) {
+  { signIn, stores, routineRunner, summaryWriter, conversations, bundleCustomApp, capture }: Kept,
+): Promise<Context> {
   const surface: Surface = { name: "web", via: person.via };
   const context = await contextFor(config, person.email, surface, {
     report: reportDraft,
@@ -43,21 +46,15 @@ async function contextOf(
     tokens: signIn?.tokens,
     invites: signIn?.invites,
     routineRunner,
+    conversations,
+    feedback: stores.feedback,
+    ...(capture === undefined ? {} : { capture }),
   });
   const base = bundleCustomApp === undefined ? context : { ...context, bundleCustomApp };
   if (person.via !== "session" && person.via !== "picker") {
     return base;
   }
-  return {
-    ...base,
-    summaryWriter,
-    ...(conversations === undefined
-      ? {}
-      : {
-          conversations: async () =>
-            (await conversations(person.email)).map(({ id, createdAt }) => ({ id, createdAt })),
-        }),
-  };
+  return { ...base, summaryWriter };
 }
 
 /** A draft file the draft list skipped. The log says only what kind of error, never the data. */
@@ -66,9 +63,11 @@ export function reportDraft(error: unknown): void {
 }
 
 /** What the server keeps between requests and hands to commands. */
-interface Kept {
-  readonly conversations?:
-    ((email: string) => Promise<readonly { id: string; createdAt: string }[]>) | undefined;
+export interface Kept {
+  /** People's chats, when chat is enabled. */
+  readonly conversations?: Conversations | undefined;
+  /** What draws a page's PNG. Left out, a headless browser. */
+  readonly capture?: ((capture: Capture) => Promise<Buffer>) | undefined;
   readonly summaryWriter?: Context["summaryWriter"];
   readonly signIn: SignIn | undefined;
   /** Usage events, pins, alerts, and routines. */
@@ -223,7 +222,7 @@ async function sendData(
   }
 }
 
-function refuseRenderCommand(
+export function refuseRenderCommand(
   person: RequestPerson,
   name: string,
   input: unknown,
@@ -259,11 +258,23 @@ const RENDER_SCOPE_REFUSAL =
   "A headless render token can only read the single page it was minted to draw.";
 const RENDER_DOWNLOAD_REFUSAL = "Headless render tokens can't download datasets.";
 
+const OneAnswer = Type.Object({ conversation: Type.String(), call: Type.String() });
+
+/** Whether the token was minted to draw this answer. */
+export const drawsAnswer = (
+  scope: RenderScope,
+  { conversation, call }: { readonly conversation: string; readonly call: string },
+): boolean =>
+  scope.kind === "answer" && scope.conversation === conversation && scope.callId === call;
+
+const readsAnswer = (scope: RenderScope, input: unknown): boolean =>
+  Value.Check(OneAnswer, input) && drawsAnswer(scope, input);
+
 /** Whether a render token's signed scope permits running this read command with this input. */
 function renderAllowsCommand(scope: RenderScope, name: string, input: unknown): boolean {
   const shared = RENDER_SHARED_COMMANDS.has(name);
   if (scope.kind !== "app") {
-    return shared;
+    return shared || (name === "conversation.answer.get" && readsAnswer(scope, input));
   }
   if (shared || name === "event.list") {
     return true;

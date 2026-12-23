@@ -26,10 +26,21 @@ const DRAW_COMMANDS: ReadonlySet<string> = new Set([
   "calendar.get",
 ]);
 
+/** The reads a page makes to draw the chat, again and again while it is open. */
+const CHAT_READS: ReadonlySet<string> = new Set([
+  "conversation.options",
+  "conversation.list",
+  "conversation.get",
+  "conversation.read",
+  "conversation.image.get",
+  "conversation.answer.get",
+  "conversation.ratings",
+]);
+
 /** Whether a call of the command from the surface gets a usage event of its own. */
 function isRecorded(command: string, surface: Context["surface"]): boolean {
   const draws = surface.name === "mcp" || (surface.name === "web" && surface.via !== "token");
-  return !draws || !DRAW_COMMANDS.has(command);
+  return !draws || !(DRAW_COMMANDS.has(command) || CHAT_READS.has(command));
 }
 
 const NamesApp = Type.Object({ app: AppId });

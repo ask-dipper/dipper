@@ -2,11 +2,14 @@
 // a chat server makes. One process owns the storage at a time (concept/agent-runtime.md).
 import {
   DEFAULT_THINKING_LEVEL,
+  saveRoutineGrant,
   type Context,
+  type Conversations,
   type Decider,
   type FeedbackStore,
   type RoutineRunner,
   type RoutineStore,
+  type StoredImage,
   type SummaryWriter,
   type ThinkingLevel,
   type UsageLedger,
@@ -21,16 +24,16 @@ import {
   unrecordedConversations,
   knownIds,
   listConversations,
-  conversationHomes,
   markUnread,
   ownConversation,
   personKey,
   summaryWithRuns,
   type Store,
 } from "./conversations/conversations.ts";
-import type { RoutingRecord } from "./conversations/docs.ts";
+import type { PendingGrant, RoutingRecord } from "./conversations/docs.ts";
 import { questionSnapshot } from "./conversations/questions-state.ts";
 import { watchConversation } from "./chat/events.ts";
+import { settledWithin } from "./chat/settled.ts";
 import {
   speedConversations,
   speedRequests,
@@ -64,7 +67,7 @@ import { baselinesFor } from "./usage/baselines.ts";
 import { allowedRunner } from "./hooks/allowed.ts";
 import { hostedBackend } from "./hosted.ts";
 import { checkFiles, type CheckedFile } from "./attachments/csv-files.ts";
-import { checkImages, imageOf, type StoredImage } from "./attachments/images.ts";
+import { checkImages, imageOf } from "./attachments/images.ts";
 import { answerQuestions } from "./conversations/answer-questions.ts";
 import {
   alreadySent,
@@ -75,7 +78,6 @@ import {
 import { settlePhrase } from "./phrases/phrase-run.ts";
 import { checkPhrases } from "./phrases/phrases.ts";
 import { withSkill } from "./conversations/skill-run.ts";
-import { saveRoutineGrant } from "./routines/routine-grants.ts";
 import { finishWaiting } from "./routines/settled.ts";
 import { createRoutineRunner } from "./routines/runner.ts";
 import { runRecorder, type RunRecorder } from "./usage/run-recorder.ts";
@@ -85,70 +87,41 @@ import type { Judge } from "./hooks/judge.ts";
 import { checkCeiling, overCeiling, type Spending } from "./usage/spending.ts";
 import { stepTelemetry } from "./usage/traces.ts";
 import type {
-  ApprovalMode,
   ChatStatus,
   ConversationDetail,
   ConversationSummary,
-  Speed,
   ThinkingOptions,
 } from "./browser.ts";
 import type {
   AgentEvent,
-  AnswerOutcome,
   CommandRun,
   CreateConversationOptions,
   StepTracer,
   UsageAlert,
   UsageTotals,
-  WithdrawOutcome,
 } from "./types.ts";
 
 const context = BACKGROUND_CONTEXT;
 
-/** Dipper's in-app agent. Every call names the person, whose conversations alone it reaches. */
-export interface Agent {
+/**
+ * Dipper's in-app agent. Every call names the person, whose conversations alone it reaches.
+ * Conversations is what core's conversation.* commands call. The rest serves the web server's
+ * event streams, its timers, and tests.
+ */
+export interface Agent extends Conversations {
   readonly modelChoices?: ChatStatus["models"];
   readonly summaryWriter?: SummaryWriter;
-  create(email: string, options?: CreateConversationOptions): Promise<ConversationSummary>;
-  /** The speeds the person can choose for a new conversation, slowest first. Empty for no choice. */
-  speeds(email: string): Promise<readonly Speed[]>;
-  /** Changes a conversation's speed. Throws SpeedRefused when the person or model can't have it. */
-  setSpeed(email: string, id: string, speed: Speed): Promise<void>;
-  /** The approval modes a person can choose, with the one a new conversation starts in. */
-  approvals(): { readonly default: ApprovalMode; readonly modes: ApprovalMode[] };
-  /** Changes a conversation's approval mode. Throws ApprovalRefused when it isn't offered. */
-  setApproval(email: string, id: string, mode: ApprovalMode): Promise<void>;
-  /** The default thinking level and choices for new conversations, or undefined when there is none. */
-  thinking(): ThinkingOptions | undefined;
-  /** Changes a conversation's thinking level. Throws ThinkingLevelRefused when unsupported. */
-  setThinking(email: string, id: string, thinking: ThinkingLevel): Promise<void>;
-  list(email: string): Promise<ConversationSummary[]>;
-  /** The conversation with its history, or undefined when the person has none with this ID. */
-  get(email: string, id: string): Promise<ConversationDetail | undefined>;
-  /** Deletes the conversation. False when the person has none with this ID. */
-  remove(email: string, id: string): Promise<boolean>;
+  readonly create: (
+    email: string,
+    options?: CreateConversationOptions,
+  ) => Promise<ConversationSummary>;
   /**
    * Sends a message. It resolves once the message is stored, before the agent answers. Rejects
    * with UsageCeilingReached once the month's AI model spend reaches the client's ceiling, with
    * ImagesNotSupported when the message has images the AI model can't read, with ImageRefused
    * when one of them is wrong, and with FileRefused when one of its CSV files is.
    */
-  send(email: string, id: string, message: Message): Promise<void>;
-  /** Whether the AI model reads images (concept/chat.md#images). */
-  seesImages(): boolean;
-  /** An image of the person's conversation, by its reference in the history, or undefined. */
-  image(email: string, id: string, ref: string): Promise<StoredImage | undefined>;
-  /**
-   * Answers the agent's open questions, by their ID. The first valid answer wins. `answers` is
-   * checked as Answer[], since it comes from a client.
-   */
-  answer(email: string, id: string, questionsId: string, answers: unknown): Promise<AnswerOutcome>;
-  /** Marks the conversation's replies as read. False when the person has none with this ID. */
-  read(email: string, id: string): Promise<boolean>;
-  /** Stops the agent's current run, and takes back the messages it hasn't read. */
-  abort(email: string, id: string): Promise<void>;
-  /** Takes back a message the agent hasn't read yet, by the ID it was sent with. */
-  withdraw(email: string, id: string, requestId: string): Promise<WithdrawOutcome>;
+  readonly send: (email: string, id: string, message: Message) => Promise<void>;
   /** Resolves once the agent has finished working on the conversation. */
   idle(email: string, id: string): Promise<void>;
   /** Sends the conversation's events to the listener until the returned function is called. */
@@ -281,7 +254,6 @@ function runtimeOf(
             async (email) => ({
               ...(await setup.contextOf(email)),
               ...deps.writers,
-              conversations: async () => conversationHomes(harnessOf(), email),
             }),
             deps.late,
           ),
@@ -674,7 +646,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
         questionsId,
         answers,
         run,
-        onGrant: async (grant) => saveRoutineGrant(accounts.routines, email, grant, store.now()),
+        onGrant: async (grant) => grantOn(accounts.routines, email, grant, store.now()),
       });
       if (outcome.ok) {
         await afterRun(email, id);
@@ -685,6 +657,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     abort: async (email, id) => (await own(email, id)).abort(context),
     withdraw: async (email, id, requestId) => withdrawMessage(store, email, id, requestId),
     idle: async (email, id) => (await own(email, id)).waitForIdle(context),
+    settled: async (email, id, limit) => settledWithin(runtime, await own(email, id), limit),
     watch: async (email, id, listener) =>
       watchConversation(runtime, await own(email, id), listener),
     usage: async (email, id) => usageOf(store.harness, (await own(email, id)).id),
@@ -696,6 +669,18 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
       await store.harness.close(context);
     },
   };
+}
+
+/** Keeps the permission an "Allow always for this routine" gave, as routine.grant.add does. */
+async function grantOn(
+  routines: RoutineStore | undefined,
+  email: string,
+  { routineId, ...grant }: PendingGrant,
+  now: Date,
+): Promise<void> {
+  if (routines !== undefined) {
+    await saveRoutineGrant(routines, { id: routineId, owner: personKey(email) }, grant, now);
+  }
 }
 
 /** Refuses a message's images and CSV files when one is wrong, and returns its checked files. */

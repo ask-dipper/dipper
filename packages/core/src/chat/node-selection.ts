@@ -1,4 +1,4 @@
-import { DatasetResult } from "@dipper/core/browser";
+import { DatasetResult } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 
 const Name = Type.String({ minLength: 1, maxLength: 300 });

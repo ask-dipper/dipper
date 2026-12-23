@@ -183,10 +183,14 @@ async function resolveOneOffConversation(
     }
     return origin;
   }
-  if (
-    context.routineRunner !== undefined &&
-    !(await context.routineRunner.hasConversation(owner, conversation))
-  ) {
+  if (context.routineRunner === undefined) {
+    // Saved unchecked, a wrong ID would only show when the routine fires.
+    throw new CommandError(
+      "not_set_up",
+      `Dipper can't check conversation ${conversation} from here. That needs its running web server, with an AI model set. Leave conversation out for a new one.`,
+    );
+  }
+  if (!(await context.routineRunner.hasConversation(owner, conversation))) {
     throw new CommandError("not_found", `There is no conversation ${conversation}.`);
   }
   return conversation;

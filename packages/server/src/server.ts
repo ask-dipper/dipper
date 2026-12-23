@@ -1,13 +1,6 @@
 // Dipper's web server. It listens on 127.0.0.1 only, until a stack is hosted.
 import { createServer, type Server } from "node:http";
-import {
-  pickerIsOn,
-  serverAddresses,
-  signRenderToken,
-  type Capture,
-  type Config,
-  type Stores,
-} from "@dipper/core";
+import { pickerIsOn, serverAddresses, type Capture, type Config, type Stores } from "@dipper/core";
 import { mcpHandler } from "@dipper/mcp-server";
 import type { Agent } from "@dipper/agent";
 import express, { type Request } from "express";
@@ -15,7 +8,7 @@ import { supportRoutes } from "./support.ts";
 import { chatAgentOptions } from "./chat-agent.ts";
 import { chatRoutes } from "./chat.ts";
 import { mountClient } from "./client.ts";
-import { commandRoutes, reportDraft } from "./commands.ts";
+import { commandRoutes, contextOf, reportDraft, type Kept } from "./commands.ts";
 import { createCustomBundler } from "./custom-bundler.ts";
 import { answerError, keepMcpReply, reportMcpError } from "./errors.ts";
 import { webPort } from "./free-port.ts";
@@ -70,20 +63,6 @@ function verifiedWebUrl(config: Config, signIn: SignIn | undefined, picker: bool
     );
   }
   return config.webUrl;
-}
-
-/** How answer PNG rendering authenticates: render tokens when auth is set, else local picker. */
-function answerRendering(config: Config, picker: boolean) {
-  const secret = config.auth?.secret;
-  const renderToken =
-    secret === undefined
-      ? undefined
-      : (email: string, conversation: string, callId: string) =>
-          signRenderToken(secret, { email, scope: { kind: "answer", conversation, callId } });
-  return {
-    pagesUrl: picker || secret !== undefined ? config.webUrl : undefined,
-    renderToken,
-  };
 }
 
 /** Common response headers, including on errors before the routes run. */
@@ -143,34 +122,31 @@ export async function startServer(config: Config, options: ServerOptions): Promi
   requestBodies(app, signIn);
   app.use(personRoutes(config, signIn));
   const whoIs = identify(config, signIn);
-  const answers = {
-    whoIs,
-    feedback: stores.feedback,
-    ...answerRendering(config, picker),
-    capture: options.capture,
-  };
-  const shared = { conversations: agent?.list.bind(agent), routineRunner: agent?.routineRunner };
   app.use(
     supportRoutes({
-      ...answers,
+      whoIs,
+      feedback: stores.feedback,
       contextOf: chatAgentOptions(config, stores, signIn?.tokens).contextOf,
-      ...shared,
+      routineRunner: agent?.routineRunner,
+      capture: options.capture,
     }),
   );
   const bundleCustomApp = createCustomBundler();
-  app.use(
-    commandRoutes(config, whoIs, {
-      signIn,
-      stores,
-      ...shared,
-      summaryWriter: agent?.summaryWriter,
-      bundleCustomApp,
-    }),
-  );
+  const kept: Kept = {
+    signIn,
+    stores,
+    conversations: agent,
+    routineRunner: agent?.routineRunner,
+    summaryWriter: agent?.summaryWriter,
+    bundleCustomApp,
+    capture: options.capture,
+  };
+  app.use(commandRoutes(config, whoIs, kept));
   app.use(
     chatRoutes({
       agent,
-      ...answers,
+      whoIs,
+      contextOf: async (person) => contextOf(config, person, kept),
       signsIn: signIn !== undefined,
       shutdown: options.shutdown,
     }),
@@ -197,7 +173,10 @@ function requestBodies(app: express.Express, signIn: SignIn | undefined): void {
     app.get("/.well-known/{*rest}", signIn.handler);
   }
   // An Ask message, a local chart table or CSV upload may be larger than a normal command.
-  app.post("/api/chat/conversations/:id/messages", express.json({ limit: MESSAGE_LIMIT }));
+  app.post(
+    ["/api/chat/conversations/:id/messages", "/api/commands/conversation.send"],
+    express.json({ limit: MESSAGE_LIMIT }),
+  );
   app.post(
     ["/api/support/__files", "/api/support/__png", "/api/support/answer.chart"],
     express.json({ limit: MESSAGE_LIMIT }),

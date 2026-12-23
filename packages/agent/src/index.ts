@@ -23,16 +23,7 @@ export type { Agent } from "./agent.ts";
 export { supportOperation } from "./support/operations.ts";
 export { offered as supportCommandFor } from "./support/commands.ts";
 export { jevJudge } from "./hooks/judge.ts";
-export {
-  ConversationNotFound,
-  ApprovalRefused,
-  SpeedRefused,
-  ThinkingLevelRefused,
-  FileRefused,
-  ImagesNotSupported,
-  ImageRefused,
-  UsageCeilingReached,
-} from "./errors.ts";
+export { ConversationNotFound, FileRefused, ImagesNotSupported, ImageRefused } from "./errors.ts";
 export type { HistoryItem, OpenQuestions } from "./browser.ts";
 export type { AgentEvent, CommandRun, UsageAlert, UsageTotals } from "./types.ts";
 

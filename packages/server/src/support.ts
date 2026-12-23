@@ -1,7 +1,7 @@
 // A development Pi window sends only workspace operations over the signed-in
 // browser session. This transport has no provider settings or generation route.
 import { createHash, randomUUID } from "node:crypto";
-import { supportCommandFor, type Agent } from "@dipper/agent";
+import { supportCommandFor } from "@dipper/agent";
 import {
   asksFirst,
   CommandError,
@@ -17,8 +17,7 @@ import { DatasetResult } from "@dipper/core/browser";
 import { Router, type Request } from "express";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import type { AnswerSite } from "./chat.ts";
-import { supportAnswers } from "./support-answers.ts";
+import { supportAnswers, type AnswerSite } from "./support-answers.ts";
 
 const Chart = Type.Object(
   {
@@ -75,7 +74,8 @@ function reviews() {
 }
 
 interface Site extends AnswerSite {
-  readonly conversations?: Agent["list"] | undefined;
+  /** What draws a page's PNG. Left out, a headless browser. */
+  readonly capture?: Context["capture"] | undefined;
   readonly contextOf: (email: string) => Promise<Context>;
   readonly routineRunner?: RoutineRunner | undefined;
 }
@@ -92,6 +92,7 @@ function forConversation(as: Context, site: Site, body: Operation): Context | un
   return {
     ...as,
     ...(origin === undefined ? {} : { origin }),
+    ...(site.capture === undefined ? {} : { capture: site.capture }),
     ...(site.routineRunner === undefined ? {} : { routineRunner: site.routineRunner }),
     ...(body.chart === undefined ? {} : { chartResult: async () => Promise.resolve(body.chart) }),
   };

@@ -5,6 +5,8 @@ export type { Caps } from "./usage/caps.ts";
 import type { ChartResult } from "./apps/answer.ts";
 import type { SummaryWriter } from "./apps/summary-writer.ts";
 import type { AttachedFiles } from "./chat/attached-files.ts";
+import type { Conversations } from "./chat/conversations.ts";
+import type { FeedbackStore } from "./feedback/feedback.ts";
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { hasRole, type Person, type Role } from "./access/access.ts";
@@ -89,10 +91,13 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
   readonly repoDir: string;
   /** Private skill records, outside the client repo. */
   readonly libraryDir?: string;
-  /** Live index of this caller’s chats. No titles or transcript content crosses this boundary. */
-  readonly conversations?: () => Promise<
-    readonly { readonly id: string; readonly createdAt: string }[]
-  >;
+  /**
+   * People's chats, for conversation.*, which only the running web server holds. Unset anywhere
+   * else, and where no AI model is set.
+   */
+  readonly conversations?: Conversations | undefined;
+  /** Where conversation.rate keeps a rating of Dipper's reply. */
+  readonly feedback?: Pick<FeedbackStore, "rate" | "rated"> | undefined;
   readonly summaryWriter?: SummaryWriter | undefined;
   /** Dipper's web server, which export.app opens pages on. Unset where nothing serves pages. */
   readonly webUrl?: string;

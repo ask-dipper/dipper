@@ -7,8 +7,7 @@ import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { Answered } from "./docs.ts";
 import { BarSelection, DriverNodeSelection, FileRef } from "../browser.ts";
-import type { BarSelection as SentBar } from "../attachments/bar-selection.ts";
-import type { DriverNodeSelection as SentNode } from "../attachments/node-selection.ts";
+import type { BarSelection as SentBar, DriverNodeSelection as SentNode } from "../browser.ts";
 
 /** The kind of a person's message entry. */
 const MESSAGE_ENTRY = "dipper.message";

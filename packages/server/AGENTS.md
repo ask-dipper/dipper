@@ -11,7 +11,7 @@ too. [ARCHITECTURE.md](ARCHITECTURE.md) draws how the parts connect. The client 
   agent, mounts the routes in `src/server.ts`, and starts the timers in `src/schedule.ts`.
   *(advice)*
 - `src/commands.ts` is the one JSON endpoint that runs a command as the signed-in person.
-  `src/chat.ts` is the chat API over `@dipper/agent`. `/mcp` mounts `@dipper/mcp-server`.
+  `src/chat.ts` is the chat's routes, which run core's `conversation.*` commands and stream events. `/mcp` mounts `@dipper/mcp-server`.
   *(advice)*
 - `src/person.ts` decides who is asking: a sign-in, a token, or `?as=` on this machine.
   `src/sign-in.ts` and `src/oauth.ts` hold Better Auth, invites, and email. *(advice)*

@@ -1,231 +1,233 @@
-// The chat's API (concept/chat.md): a person's conversations with the in-app agent, and each
-// conversation's events as server-sent events. Conversations are private, so someone else's answers
-// as if it didn't exist. Without an AI model, every route but the status says chat isn't set up.
+// The chat's routes (concept/chat.md), which the page calls. Each runs one conversation.* command as
+// the person and sends its result, so the page can do nothing a terminal can't. What stays here is
+// what a command's JSON can't carry: a conversation's events as server-sent events, and an image's
+// bytes, each sent once a command has let the person read it.
 import { addAbortListener } from "node:events";
-import {
-  ApprovalRefused,
-  ConversationNotFound,
-  SpeedRefused,
-  ThinkingLevelRefused,
-  UsageCeilingReached,
-  type Agent,
-} from "@dipper/agent";
-import {
-  ApprovalMode,
-  NewMessage,
-  Speed,
-  ThinkingLevel,
-  type ChatStatus,
-  type StreamEvent,
-} from "@dipper/agent/browser";
-import {
-  ANSWER,
-  capturePage,
-  CommandError,
-  failure,
-  personKey,
-  Rating,
-  type Capture,
-  type FeedbackStore,
-  type RenderScope,
-} from "@dipper/core";
+import { ConversationNotFound, type Agent } from "@dipper/agent";
+import { Attachment, type ChatStatus, type StreamEvent } from "@dipper/agent/browser";
+import { CommandError, failure, runCommand, type Context, type ErrorCode } from "@dipper/core";
 import { Router, type NextFunction, type Request, type Response } from "express";
-import Type, { type Static, type TSchema } from "typebox";
+import Type from "typebox";
 import { Value } from "typebox/value";
-import { attachmentRefusal, sendImage } from "./chat-images.ts";
+import { refuseRenderCommand } from "./commands.ts";
 import { isInteractive, refuseNobody, type RequestPerson } from "./person.ts";
 import { sseWriter } from "./sse-writer.ts";
 import { errorName, log } from "./telemetry/log.ts";
 
-const NO_TOKENS = "The chat needs a signed-in person, not an API token.";
-const NO_RENDER = "A render token can only read the chat answer it was minted to draw.";
-
-const NOT_SET_UP =
-  "Chat isn't set up. Name the agent's AI model in dipper.config.yaml as models.primary.";
-
-const CreateConversation = Type.Object(
-  {
-    title: Type.Optional(Type.String({ maxLength: 200 })),
-    speed: Type.Optional(Speed),
-    thinking: Type.Optional(ThinkingLevel),
-    approval: Type.Optional(ApprovalMode),
-  },
-  { additionalProperties: false },
-);
-const UpdateConversation = Type.Union([
-  Type.Object({ speed: Speed }, { additionalProperties: false }),
-  Type.Object({ thinking: ThinkingLevel }, { additionalProperties: false }),
-  Type.Object({ approval: ApprovalMode }, { additionalProperties: false }),
-]);
-
-const Answers = Type.Object({ questionsId: Type.String(), answers: Type.Unknown() });
-
-export const NewRating = Type.Object({
-  rating: Rating,
-  comment: Type.Optional(Type.String({ maxLength: 2000 })),
-});
-
 /** How long a quiet event stream waits before a comment keeps proxies from closing it. */
 const KEEPALIVE_MS = 15_000;
 
-type Handler = (agent: Agent, email: string, request: Request, response: Response) => Promise<void>;
-
 interface ChatOptions {
-  readonly agent: Agent | undefined;
+  /** Sends a conversation's events. Everything else goes through the commands. */
+  readonly agent: Pick<Agent, "watch" | "idle" | "seesImages" | "thinking"> | undefined;
   readonly whoIs: (request: Request) => Promise<RequestPerson | undefined>;
+  /** What the person's commands run with (commands.ts). */
+  readonly contextOf: (person: RequestPerson) => Promise<Context>;
   /** Whether people sign in, so a missing person is asked to sign in again (401). */
   readonly signsIn: boolean;
-  /** Where a rating of an answer is kept. */
-  readonly feedback: FeedbackStore;
   /** Closes event streams when the server shuts down. */
   readonly shutdown?: AbortSignal | undefined;
-  /**
-   * The web server's own address, when a headless browser on this machine may open its pages as
-   * the person (with a render token or `?as=`). Left out, an answer has no PNG.
-   */
-  readonly pagesUrl?: string | undefined;
-  /** Mints a short-lived render token for an answer PNG when sign-in is configured. */
-  readonly renderToken?:
-    ((email: string, conversation: string, callId: string) => string) | undefined;
-  /** What draws a page's PNG. Left out, a headless browser. */
-  readonly capture?: ((capture: Capture) => Promise<Buffer>) | undefined;
 }
 
-const NO_PNG =
-  "PNG downloads need Dipper's web server on this machine (DIPPER_WEB_URL), so they don't work here yet.";
+/** The command a route runs, and its input. */
+type Call = readonly [name: string, input: object];
+
+interface Exchange {
+  readonly request: Request;
+  readonly response: Response;
+  readonly context: Context;
+}
+type Reply = (result: unknown, exchange: Exchange) => Promise<void> | void;
+
+type Run = (call: (request: Request) => Call, reply?: Reply) => ReturnType<typeof route>;
+
+/** The route's conversation ID. */
+const idOf = (request: Request): string => String(request.params["id"]);
+const one = (request: Request) => ({ conversation: idOf(request) });
+const shown = (request: Request) => ({ ...one(request), call: String(request.params["callId"]) });
+
+/** The request's body, whose fields the command checks. */
+function bodyOf(request: Request): object {
+  const body: unknown = request.body;
+  return typeof body === "object" && body !== null ? body : {};
+}
+
+/** The page reads nothing back from a change, so its reply says only that it was made. */
+const made: Reply = (_result, { response }) => {
+  done(response);
+};
 
 /** Only the status route works without an agent. Every conversation route checks the caller. */
 export function chatRoutes(options: ChatOptions): Router {
   const router = Router();
-  const asPerson = (handler: Handler) => route(options, handler);
-
   router.get("/api/chat", async (request, response) => {
-    done(response, await chatStatus(options, request));
+    await sendStatus(options, request, response);
   });
-  router.get("/api/chat/conversations", asPerson(listConversations));
-  router.post("/api/chat/conversations", asPerson(createConversation));
-  router.get("/api/chat/conversations/:id", asPerson(getConversation));
-  router.get(
-    "/api/chat/conversations/:id/answers/:callId",
-    route(options, getShownAnswer, { allowRender: true }),
-  );
-  router.delete("/api/chat/conversations/:id", asPerson(deleteConversation));
-
-  // Register HEAD first so Express doesn't open a second stream for a sign-in check.
-  router.head("/api/chat/conversations/:id/events", asPerson(checkSignIn));
-  router.get("/api/chat/conversations/:id/events", asPerson(sendEvents(options.shutdown)));
-  router.get("/api/chat/conversations/:id/answers/:callId/png", asPerson(answerPng(options)));
-  router.get("/api/chat/conversations/:id/images/:ref", asPerson(sendImage));
-
-  router.patch("/api/chat/conversations/:id", asPerson(updateConversation));
-  router.post("/api/chat/conversations/:id/messages", asPerson(sendMessage));
-  router.post("/api/chat/conversations/:id/answers", asPerson(answerQuestions));
-  router.post("/api/chat/conversations/:id/read", asPerson(markRead));
-  router.post("/api/chat/conversations/:id/abort", asPerson(abortRun));
-  router.post("/api/chat/conversations/:id/messages/:requestId/withdraw", asPerson(withdraw));
-
-  router.get("/api/chat/conversations/:id/feedback", asPerson(getFeedback(options.feedback)));
-  router.post(
-    "/api/chat/conversations/:id/feedback/:answer",
-    asPerson(rateAnswer(options.feedback)),
-  );
+  const run: Run = (call, reply) => route(options, call, reply);
+  conversationRoutes(router, run);
+  shownRoutes(router, run);
+  eventRoutes(router, run, options);
+  replyRoutes(router, run);
   return router;
 }
 
-/** A body checked against its schema, or undefined once the reply says what's wrong. */
-function bodyOf<T extends TSchema>(
-  schema: T,
-  request: Request,
-  response: Response,
-): Static<T> | undefined {
-  const body: unknown = request.body ?? {};
-  if (!Value.Check(schema, body)) {
-    response
-      .status(400)
-      .json(failure("invalid_input", "The request's body isn't what it expects."));
-    return undefined;
-  }
-  return body;
-}
-
-/** The reply to an error a route expects, or undefined for one that is a crash. */
-function refusalOf(
-  error: unknown,
-): { readonly status: number; readonly body: ReturnType<typeof failure> } | undefined {
-  if (error instanceof ConversationNotFound) {
-    return { status: 404, body: failure("not_found", "There is no such conversation.") };
-  }
-  if (error instanceof SpeedRefused || error instanceof ApprovalRefused) {
-    return { status: 403, body: failure("forbidden", error.message) };
-  }
-  if (error instanceof ThinkingLevelRefused) {
-    return { status: 400, body: failure("invalid_input", error.message) };
-  }
-  // The month's AI model spend reached the client's ceiling: the panel shows why.
-  if (error instanceof UsageCeilingReached) {
-    return { status: 429, body: failure("forbidden", error.message) };
-  }
-  // An answer's PNG the headless browser couldn't draw.
-  if (error instanceof CommandError) {
-    return { status: 502, body: failure(error.code, error.message) };
-  }
-  const attachments = attachmentRefusal(error);
-  return attachments === undefined ? undefined : { status: 400, body: attachments };
-}
-
-export function renderAllowed(scope: RenderScope, request: Request): boolean {
-  return (
-    scope.kind === "answer" &&
-    scope.conversation === idOf(request) &&
-    scope.callId === String(request.params["callId"])
+/** The conversations themselves: listed, started, read, changed, and removed. */
+function conversationRoutes(router: Router, run: Run): void {
+  router.get(
+    "/api/chat/conversations",
+    run(() => ["conversation.list", {}]),
+  );
+  router.post(
+    "/api/chat/conversations",
+    run((request) => ["conversation.create", bodyOf(request)]),
+  );
+  router.get(
+    "/api/chat/conversations/:id",
+    run((request) => ["conversation.get", one(request)]),
+  );
+  router.patch(
+    "/api/chat/conversations/:id",
+    run((request) => ["conversation.set", { ...bodyOf(request), ...one(request) }], made),
+  );
+  router.delete(
+    "/api/chat/conversations/:id",
+    run((request) => ["conversation.remove", one(request)], made),
   );
 }
 
-function credentialRefusal(
-  person: RequestPerson,
-  request: Request,
-  allowRender: boolean,
-): string | undefined {
-  if (person.via === "token") {
-    return NO_TOKENS;
+/** What a conversation holds besides its words: shown answers and images. */
+function shownRoutes(router: Router, run: Run): void {
+  router.get(
+    "/api/chat/conversations/:id/answers/:callId",
+    run((request) => ["conversation.answer.get", shown(request)]),
+  );
+  router.get(
+    "/api/chat/conversations/:id/answers/:callId/png",
+    run((request) => ["conversation.answer.export", { ...shown(request), format: "png" }]),
+  );
+  router.get(
+    "/api/chat/conversations/:id/images/:ref",
+    run(
+      (request) => [
+        "conversation.image.get",
+        { ...one(request), ref: String(request.params["ref"]) },
+      ],
+      sendImage,
+    ),
+  );
+}
+
+function eventRoutes(router: Router, run: Run, options: ChatOptions): void {
+  // Register HEAD first so Express doesn't open a second stream for a sign-in check.
+  router.head(
+    "/api/chat/conversations/:id/events",
+    run(
+      () => ["conversation.options", {}],
+      (_result, { response }) => {
+        response.status(204).end();
+      },
+    ),
+  );
+  router.get(
+    "/api/chat/conversations/:id/events",
+    run((request) => ["conversation.get", one(request)], sendEvents(options)),
+  );
+}
+
+/** What the person does in a conversation: writing, answering, stopping, and rating. */
+function replyRoutes(router: Router, run: Run): void {
+  router.post(
+    "/api/chat/conversations/:id/messages",
+    run((request) => ["conversation.send", { ...bodyOf(request), ...one(request) }], made),
+  );
+  router.post(
+    "/api/chat/conversations/:id/messages/:requestId/withdraw",
+    run(
+      (request) => [
+        "conversation.withdraw",
+        { ...one(request), message: String(request.params["requestId"]) },
+      ],
+      made,
+    ),
+  );
+  router.post(
+    "/api/chat/conversations/:id/answers",
+    run((request) => ["conversation.answer", { ...bodyOf(request), ...one(request) }], made),
+  );
+  router.post(
+    "/api/chat/conversations/:id/read",
+    run((request) => ["conversation.read", one(request)], made),
+  );
+  router.post(
+    "/api/chat/conversations/:id/abort",
+    run((request) => ["conversation.stop", one(request)], made),
+  );
+  router.get(
+    "/api/chat/conversations/:id/feedback",
+    run((request) => ["conversation.ratings", one(request)]),
+  );
+  router.post(
+    "/api/chat/conversations/:id/feedback/:answer",
+    run(
+      (request) => [
+        "conversation.rate",
+        { ...bodyOf(request), ...one(request), answer: placeOf(request) },
+      ],
+      made,
+    ),
+  );
+}
+
+/** The place of the rated answer, or -1, which the command refuses, for text that isn't one. */
+function placeOf(request: Request): number {
+  const text = String(request.params["answer"]);
+  return /^\d{1,6}$/.test(text) ? Number(text) : -1;
+}
+
+const STATUS: Partial<Record<ErrorCode, number>> = {
+  not_found: 404,
+  forbidden: 403,
+  conflict: 409,
+  not_set_up: 503,
+  upstream: 502,
+};
+
+function refuse(response: Response, { code, message }: { code: ErrorCode; message: string }): void {
+  if (!response.destroyed && !response.writableEnded) {
+    response.status(STATUS[code] ?? 400).json(failure(code, message));
   }
-  if (person.via === "render" && (!allowRender || !renderAllowed(person.scope, request))) {
-    return NO_RENDER;
-  }
-  return undefined;
 }
 
 /**
- * Run a conversation handler as the person. A personal API token only reads and
- * the agent can make changes. A render token may only read the answer it was minted to draw.
+ * Runs the route's command as the person, and sends its result. The command refuses a personal API
+ * token, since the agent can make changes, and a render token reads only the answer it was minted
+ * to draw.
  */
-function route(options: ChatOptions, handler: Handler, { allowRender = false } = {}) {
+function route(options: ChatOptions, call: (request: Request) => Call, reply: Reply = sendResult) {
   return async (request: Request, response: Response, next: NextFunction): Promise<void> => {
     const person = await options.whoIs(request);
     if (person === undefined) {
       refuseNobody(response, options.signsIn);
       return;
     }
-    const denied = credentialRefusal(person, request, allowRender);
-    if (denied !== undefined) {
-      response.status(403).json(failure("forbidden", denied));
-      return;
-    }
-    if (options.agent === undefined) {
-      response.status(503).json(failure("upstream", NOT_SET_UP));
+    const [name, input] = call(request);
+    if (refuseRenderCommand(person, name, input, response)) {
       return;
     }
     try {
-      await handler(options.agent, person.email, request, response);
+      const context = await options.contextOf(person);
+      const answer = await runCommand(name, input, context);
+      if (answer.ok) {
+        await reply(answer.result, { request, response, context });
+      } else {
+        refuse(response, answer.error);
+      }
     } catch (error) {
-      const refusal = refusalOf(error);
-      if (refusal === undefined || response.headersSent) {
+      if (response.headersSent || !(error instanceof CommandError)) {
         next(error);
         return;
       }
-      if (!response.destroyed && !response.writableEnded) {
-        response.status(refusal.status).json(refusal.body);
-      }
+      refuse(response, error);
     }
   };
 }
@@ -233,17 +235,42 @@ function route(options: ChatOptions, handler: Handler, { allowRender = false } =
 const done = (response: Response, result: unknown = null): void => {
   response.json({ ok: true, result });
 };
+const sendResult: Reply = (result, { response }) => {
+  done(response, result);
+};
 
-/** The route's conversation ID. */
-const idOf = (request: Request): string => String(request.params["id"]);
+const Image = Type.Object({ mimeType: Attachment.properties.mimeType, base64: Type.String() });
+
+/**
+ * Sends one image of the person's conversation as its bytes. The owner must still have access on
+ * each visit, so this keeps the API’s no-store policy.
+ */
+const sendImage: Reply = (image, { request, response }) => {
+  // Only the types a message may hold are sent, so a stored type can never make a page of it.
+  if (!Value.Check(Image, image)) {
+    throw new ConversationNotFound(idOf(request));
+  }
+  response
+    .status(200)
+    .set({
+      "content-type": image.mimeType,
+      "content-security-policy": "default-src 'none'",
+    })
+    .send(Buffer.from(image.base64, "base64"));
+};
 
 /**
  * Sends the conversation's events until the browser leaves. The watch starts before the headers
  * go, so a browser that sees the stream open receives every event after it. Events the watch sends
  * while it starts, such as the answer so far, wait for the headers.
  */
-function sendEvents(shutdown: AbortSignal | undefined): Handler {
-  return async (agent, email, request, response) => {
+function sendEvents({ agent, shutdown }: ChatOptions): Reply {
+  return async (_result, { request, response, context }) => {
+    // conversation.get answered, so there is an agent and the conversation is this person's.
+    if (agent === undefined) {
+      return;
+    }
+    const { email } = context.person;
     const { closed, start, write } = sseWriter(response);
     const send = (event: StreamEvent): void => {
       write(`data: ${JSON.stringify(event)}\n\n`);
@@ -303,249 +330,33 @@ function watchUntilClosed(
   });
 }
 
-/** The answer page and its PNG must both belong to this caller and match the same tool call. */
-async function shownAnswer(agent: Agent, email: string, request: Request) {
-  const id = idOf(request);
-  const callId = String(request.params["callId"]);
-  const { history } = await ownedConversation(agent, email, id);
-  for (const item of history) {
-    if (item.type === "tool_result" && item.callId === callId && item.answer !== undefined) {
-      return { id, callId, answer: item.answer };
-    }
-  }
-  throw new ConversationNotFound(id);
-}
-
-/** One shown answer from a conversation, for the standalone PNG page. */
-const getShownAnswer: Handler = async (agent, email, request, response) => {
-  const { answer } = await shownAnswer(agent, email, request);
-  done(response, answer);
-};
-
 /**
- * A PNG of an answer the agent showed, drawn by the page that shows that answer alone
- * (packages/ui/src/client/chat/answer-page.tsx), which a headless browser opens as the person.
+ * What the page can offer. Someone who can chat gets conversation.options. The page asks before
+ * sign-in too, so everyone else reads only whether chat is on and what its AI model takes.
  */
-function answerPng(options: ChatOptions): Handler {
-  return async (agent, email, request, response) => {
-    const { id, callId } = await shownAnswer(agent, email, request);
-    done(response, await renderAnswer(options, email, id, callId));
-  };
-}
-
-export type AnswerSite = Pick<
-  ChatOptions,
-  "whoIs" | "feedback" | "pagesUrl" | "renderToken" | "capture"
->;
-
-export async function renderAnswer(
-  { pagesUrl, renderToken, capture = capturePage }: AnswerSite,
-  email: string,
-  id: string,
-  callId: string,
-): Promise<{ filename: string; type: string; base64: string }> {
-  if (pagesUrl === undefined) {
-    throw new CommandError("upstream", NO_PNG);
-  }
-  const page = `/chat/${encodeURIComponent(id)}/answers/${encodeURIComponent(callId)}`;
-  const target =
-    renderToken === undefined
-      ? { url: `${pagesUrl}${page}?as=${encodeURIComponent(email)}` }
-      : { url: `${pagesUrl}${page}`, renderToken: renderToken(email, id, callId) };
-  const bytes = await capture({
-    ...target,
-    format: "png",
-    component: ANSWER,
-  });
-  return { filename: "answer.png", type: "image/png", base64: bytes.toString("base64") };
-}
-
-/** The conversation, which the person must own. */
-async function ownedConversation(agent: Agent, email: string, id: string) {
-  const detail = await agent.get(email, id);
-  if (detail === undefined) {
-    throw new ConversationNotFound(id);
-  }
-  return detail;
-}
-
-/** The place of an answer among the conversation's, from 0, or undefined when it holds no such. */
-function feedbackAnswerIndex(text: string, answers: number): number | undefined {
-  const answer = /^\d{1,6}$/.test(text) ? Number(text) : Number.NaN;
-  return answer < answers ? answer : undefined;
-}
-
-export async function saveRating(
-  feedback: FeedbackStore,
-  email: string,
-  conversation: string,
-  answer: number,
-  body: Static<typeof NewRating>,
+async function sendStatus(
+  options: ChatOptions,
+  request: Request,
+  response: Response,
 ): Promise<void> {
-  const comment = body.comment?.trim() ?? "";
-  await feedback.rate({
-    at: new Date().toISOString(),
-    person: personKey(email),
-    conversation,
-    answer,
-    rating: body.rating,
-    comment: comment === "" ? null : comment,
-  });
-}
-
-/**
- * Thumbs up and down on the agent's answers (concept/chat.md#feedback). What is kept names the
- * conversation and the answer, with the person's comment, and none of the conversation's words.
- */
-function getFeedback(feedback: FeedbackStore): Handler {
-  return async (agent, email, request, response) => {
-    const id = idOf(request);
-    await ownedConversation(agent, email, id);
-    done(response, await feedback.rated(personKey(email), id));
-  };
-}
-
-function rateAnswer(feedback: FeedbackStore): Handler {
-  return async (agent, email, request, response) => {
-    const id = idOf(request);
-    const { history } = await ownedConversation(agent, email, id);
-    const answers = history.filter((item) => item.type === "agent").length;
-    const answer = feedbackAnswerIndex(String(request.params["answer"]), answers);
-    if (answer === undefined) {
-      response.status(400).json(failure("invalid_input", "The conversation has no such answer."));
-      return;
-    }
-    const body = bodyOf(NewRating, request, response);
-    if (body === undefined) {
-      return;
-    }
-    await saveRating(feedback, email, id, answer, body);
-    done(response);
-  };
-}
-
-/** The approval modes, for a person who can chat. */
-function approvalsFor(
-  agent: ChatOptions["agent"],
-  person: Awaited<ReturnType<ChatOptions["whoIs"]>> | undefined,
-): Pick<ChatStatus, "approvals"> {
-  return agent !== undefined && isInteractive(person) ? { approvals: agent.approvals() } : {};
-}
-
-async function chatStatus(options: ChatOptions, request: Request): Promise<ChatStatus> {
-  const { agent, whoIs } = options;
+  const { agent, contextOf, whoIs } = options;
   const person = agent === undefined ? undefined : await whoIs(request);
-  const speeds = isInteractive(person) ? ((await agent?.speeds(person.email)) ?? []) : [];
+  if (isInteractive(person)) {
+    try {
+      response.json(await runCommand("conversation.options", {}, await contextOf(person)));
+    } catch (error) {
+      if (!(error instanceof CommandError)) {
+        throw error;
+      }
+      refuse(response, error);
+    }
+    return;
+  }
   const thinking = agent?.thinking();
-  return {
+  const status: ChatStatus = {
     available: agent !== undefined,
     images: agent?.seesImages() ?? false,
-    ...(speeds.length > 1 ? { speeds: [...speeds] } : {}),
     ...(thinking === undefined ? {} : { thinking }),
-    ...approvalsFor(agent, person),
   };
+  done(response, status);
 }
-
-const listConversations: Handler = async (agent, email, _request, response) => {
-  done(response, await agent.list(email));
-};
-
-const createConversation: Handler = async (agent, email, request, response) => {
-  const body = bodyOf(CreateConversation, request, response);
-  if (body === undefined) {
-    return;
-  }
-  done(response, await agent.create(email, body));
-};
-
-const getConversation: Handler = async (agent, email, request, response) => {
-  done(response, await ownedConversation(agent, email, idOf(request)));
-};
-
-const deleteConversation: Handler = async (agent, email, request, response) => {
-  const id = idOf(request);
-  if (!(await agent.remove(email, id))) {
-    throw new ConversationNotFound(id);
-  }
-  done(response);
-};
-
-const checkSignIn: Handler = async (_agent, _email, _request, response) => {
-  response.status(204).end();
-  return Promise.resolve();
-};
-
-const updateConversation: Handler = async (agent, email, request, response) => {
-  const body = bodyOf(UpdateConversation, request, response);
-  if (body === undefined) {
-    return;
-  }
-  const id = idOf(request);
-  if ("speed" in body) {
-    await agent.setSpeed(email, id, body.speed);
-  } else if ("thinking" in body) {
-    await agent.setThinking(email, id, body.thinking);
-  } else {
-    await agent.setApproval(email, id, body.approval);
-  }
-  done(response);
-};
-
-const sendMessage: Handler = async (agent, email, request, response) => {
-  const body = bodyOf(NewMessage, request, response);
-  if (body === undefined) {
-    return;
-  }
-  if (body.text === "" && (body.images ?? []).length + (body.files ?? []).length === 0) {
-    response
-      .status(400)
-      .json(failure("invalid_input", "A message needs text, an image, or a file."));
-    return;
-  }
-  await agent.send(email, idOf(request), body);
-  done(response);
-};
-
-const answerQuestions: Handler = async (agent, email, request, response) => {
-  const body = bodyOf(Answers, request, response);
-  if (body === undefined) {
-    return;
-  }
-  const outcome = await agent.answer(email, idOf(request), body.questionsId, body.answers);
-  if (outcome.ok) {
-    done(response);
-  } else {
-    // Closed questions took an earlier answer, which stands, so the page shows no failure.
-    const code = outcome.closed === true ? "conflict" : "invalid_input";
-    response.status(409).json(failure(code, outcome.message));
-  }
-};
-
-const markRead: Handler = async (agent, email, request, response) => {
-  const id = idOf(request);
-  if (!(await agent.read(email, id))) {
-    throw new ConversationNotFound(id);
-  }
-  done(response);
-};
-
-const abortRun: Handler = async (agent, email, request, response) => {
-  await agent.abort(email, idOf(request));
-  done(response);
-};
-
-/**
- * Takes back a message the agent hasn't read yet (concept/chat.md#a-run-in-progress). One the agent
- * already read stays, so the page shows no failure for it.
- */
-const withdraw: Handler = async (agent, email, request, response) => {
-  const requestId = String(request.params["requestId"]);
-  const outcome = await agent.withdraw(email, idOf(request), requestId);
-  if (outcome === "withdrawn") {
-    done(response);
-  } else if (outcome === "read") {
-    response.status(409).json(failure("conflict", "Dipper has already read this message."));
-  } else {
-    response.status(404).json(failure("not_found", "There is no such message."));
-  }
-};
