@@ -3,7 +3,9 @@
 import type { AppOp, DatasetResult, DocumentHeadingLevel, Metric } from "@dipper/core/browser";
 import { BoldIcon, CodeIcon, ItalicIcon } from "lucide-react";
 import {
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ClipboardEvent,
@@ -385,16 +387,22 @@ function pastePlainText(
   onChanged(event.currentTarget);
 }
 
-function useDebouncedCommit(text: string, onCommit: (value: string) => void) {
+function useDebouncedCommit(text: string, onCommit: (value: string) => void, redraw: () => void) {
   const pending = useRef<string | undefined>(undefined);
   const saved = useRef(text);
   const commitRef = useRef(onCommit);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  useEffect(() => {
+  // Text this field didn't save itself came from someone else, or from a refused save. It shows
+  // unless the person is typing here, whose words then win on screen and at the next save.
+  useLayoutEffect(() => {
+    const outside = text !== saved.current && pending.current === undefined;
     saved.current = text;
     commitRef.current = onCommit;
-  }, [text, onCommit]);
+    if (outside) {
+      redraw();
+    }
+  }, [text, onCommit, redraw]);
 
   function clearTimer(): void {
     if (timer.current !== undefined) {
@@ -910,11 +918,20 @@ function writingClassName(headingLevel: DocumentHeadingLevel | undefined): strin
     : "doc-writing";
 }
 
+/** A field to write in. The browser owns its words, so text from outside draws it afresh. */
 export function Writing(props: WritingProps): ReactNode {
+  const [drawing, setDrawing] = useState(0);
+  const redraw = useCallback(() => {
+    setDrawing((count) => count + 1);
+  }, []);
+  return <WritingField key={drawing} {...props} redraw={redraw} />;
+}
+
+function WritingField(props: WritingProps & { readonly redraw: () => void }): ReactNode {
   const { text, headingLevel, placeholder = "", label, onCommit, onCommitMetric } = props;
   const rootRef = useRef<HTMLElement | null>(null);
   const [toolbar, setToolbar] = useState<{ top: number; left: number } | null>(null);
-  const save = useDebouncedCommit(text, onCommit);
+  const save = useDebouncedCommit(text, onCommit, props.redraw);
   const isHeading = headingLevel !== undefined;
   const canPick = !isHeading && onCommitMetric !== undefined;
   const metric = useWritingMetricPicker(rootRef, canPick, onCommit, onCommitMetric, save);
