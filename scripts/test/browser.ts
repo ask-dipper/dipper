@@ -1,8 +1,5 @@
 // Shared Playwright harness for browser E2E tests against the disposable Acme stack.
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, onTestFinished } from "bun:test";
+import { afterEach } from "bun:test";
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright";
 import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
 import { readTestStack, toolEnv } from "@dipper/core";
@@ -13,6 +10,7 @@ import {
   startTestServer,
 } from "@dipper/server/testing";
 import { destinationOf, watchRequestFailures } from "./browser-network.ts";
+import { tempFolder } from "./temp-folder.ts";
 
 // One test can open several sessions. Stop all clients before closeServers tears down
 // their shared connections, and before onTestFinished removes the temporary folders.
@@ -101,8 +99,7 @@ async function createAgent(
 
 /** Copies the stack's Acme repo into a temp folder for tests that commit writes. */
 export async function copyAcmeRepo(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), "dipper-browser-repo-"));
-  onTestFinished(async () => rm(dir, { recursive: true, force: true }));
+  const dir = await tempFolder();
   await copyRepoSnapshot(readTestStack().repoDir, dir);
   return dir;
 }
@@ -114,8 +111,7 @@ export async function copyAcmeRepo(): Promise<string> {
 export async function openBrowser(options: BrowserOptions): Promise<BrowserSession> {
   const stack = readTestStack();
   const repoDir = options.repoDir ?? stack.repoDir;
-  const dataDir = await mkdtemp(join(tmpdir(), "dipper-browser-e2e-"));
-  onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
+  const dataDir = await tempFolder();
 
   const signIn = fakeSignIn({
     methods: ["email"],

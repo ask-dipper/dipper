@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { tempFolder } from "../../../scripts/test/temp-folder.ts";
 import { createCustomBundler } from "./custom-bundler.ts";
 
 describe("createCustomBundler", () => {
@@ -104,7 +104,7 @@ describe("createCustomBundler outside files", () => {
   const encoded = Buffer.from(`${SECRET}\n`).toString("base64");
 
   async function secretFile(): Promise<{ readonly absolute: string; readonly fromSrc: string }> {
-    const dir = await mkdtemp(join(tmpdir(), "dipper-bundler-secret-"));
+    const dir = await tempFolder();
     const absolute = join(dir, "server.env");
     await writeFile(absolute, `${SECRET}\n`, "utf8");
     // The bundler writes the app under tmpdir()/dipper-custom-app-*/src/.

@@ -1,17 +1,15 @@
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { expect, it } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { clientRepo, contextIn } from "../commands/client-repo.ts";
 import { runCommand } from "../registry.ts";
+import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 
 const refused = (code: string) => ({ ok: false, error: { code } });
 
 it("lets only a skill's owner share it and send it for review, on its current version", async () => {
   const repoDir = await clientRepo(false);
-  const libraryDir = await mkdtemp(join(tmpdir(), "dipper-library-"));
+  const libraryDir = await tempFolder();
   const as = (email: string) => async (command: string, input: unknown) =>
     runCommand(command, input, {
       ...contextIn(repoDir, email, { apiUrl: "http://127.0.0.1", secret: "test" }),

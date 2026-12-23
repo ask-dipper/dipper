@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { expect, it } from "bun:test";
+import { tempFolder } from "./test/temp-folder.ts";
 
 const QUEUE = resolve(import.meta.dirname, "queue.sh");
 const COMMAND = ["sh", "-c", 'printf "finished\\n"; exit 7'];
@@ -33,17 +33,13 @@ async function runQueue() {
       encoding: "utf8",
     });
   }
-  const dir = await mkdtemp(join(tmpdir(), "dipper-queue-"));
-  try {
-    const queue = await isolatedQueue(dir, 3);
-    return spawnSync("sh", [queue, ...COMMAND], {
-      env: { DIPPER_TEST_QUEUE_LOCK: join(dir, "heavy-checks.lock") },
-      encoding: "utf8",
-      timeout: 10_000,
-    });
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
+  const dir = await tempFolder();
+  const queue = await isolatedQueue(dir, 3);
+  return spawnSync("sh", [queue, ...COMMAND], {
+    env: { DIPPER_TEST_QUEUE_LOCK: join(dir, "heavy-checks.lock") },
+    encoding: "utf8",
+    timeout: 10_000,
+  });
 }
 
 it("passes through the command status and clears the timer without a terminal", async () => {
@@ -55,16 +51,15 @@ it("passes through the command status and clears the timer without a terminal", 
 }, 15_000);
 
 it("cancels a stuck stack build before the queue kills the cleanup supervisor", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "dipper-cancel-"));
-  try {
-    await isolatedQueue(dir, 10);
-    const stub = async (name: string, body: string) =>
-      writeFile(join(dir, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
-    await stub("node", "echo services");
-    await stub("uv", "exit 0");
-    await stub(
-      "docker",
-      `
+  const dir = await tempFolder();
+  await isolatedQueue(dir, 10);
+  const stub = async (name: string, body: string) =>
+    writeFile(join(dir, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  await stub("node", "echo services");
+  await stub("uv", "exit 0");
+  await stub(
+    "docker",
+    `
       case " $* " in
         " build "*) trap '' TERM; echo $$ > "$TMPDIR/build"; exec sleep 8 ;;
         *" down "*)
@@ -74,12 +69,12 @@ it("cancels a stuck stack build before the queue kills the cleanup supervisor", 
           fi ;;
         *" image inspect "*) exit 1 ;;
       esac`,
-    );
-    const result = spawnSync(
-      "bash",
-      [
-        "-c",
-        `
+  );
+  const result = spawnSync(
+    "bash",
+    [
+      "-c",
+      `
       "$TMPDIR/queue.sh" bash stack/test.sh --group mixed &
       job=$!
       for _ in {1..100}; do
@@ -88,20 +83,17 @@ it("cancels a stuck stack build before the queue kills the cleanup supervisor", 
       done
       kill -TERM "$job"
       wait "$job"`,
-      ],
-      {
-        env: {
-          TMPDIR: dir,
-          PATH: `${dir}:/usr/bin:/bin`,
-          DIPPER_TEST_QUEUE_LOCK: join(dir, "lock"),
-        },
-        timeout: 12_000,
+    ],
+    {
+      env: {
+        TMPDIR: dir,
+        PATH: `${dir}:/usr/bin:/bin`,
+        DIPPER_TEST_QUEUE_LOCK: join(dir, "lock"),
       },
-    );
-    expect(result.error).toBeUndefined();
-    expect(result.status).toBe(143);
-    expect(await readFile(join(dir, "cleanup"), "utf8")).toBe("done\n");
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
+      timeout: 12_000,
+    },
+  );
+  expect(result.error).toBeUndefined();
+  expect(result.status).toBe(143);
+  expect(await readFile(join(dir, "cleanup"), "utf8")).toBe("done\n");
 }, 15_000);

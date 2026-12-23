@@ -1,14 +1,14 @@
 // Pipelines' library as a made-up client sees it, for the source.* commands' tests: a slice of
 // contract.json, a client repo whose client.yaml turns on Shopify orders, a settings folder, and a
 // Dagster that lists the new source's load once it reloads.
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { vi } from "bun:test";
 import { ENCRYPTION, prepareSettings } from "./source-encryption.ts";
 import type { Context } from "../command.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
 import { clientRepoWith, contextIn } from "../commands/client-repo.ts";
+import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 
@@ -281,7 +281,7 @@ export interface SourcesSetUp {
 
 /** Writes a contract.json in a folder of its own, and returns the folder and the file. */
 async function contractFile(contract: object): Promise<{ folder: string; file: string }> {
-  const folder = await mkdtemp(join(tmpdir(), "dipper-sources-"));
+  const folder = await tempFolder();
   const file = join(folder, "contract.json");
   await writeFile(file, JSON.stringify(contract));
   return { folder, file };

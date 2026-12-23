@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { rejectionOf } from "../../../scripts/test/rejection.ts";
+import { tempFolder } from "../../../scripts/test/temp-folder.ts";
 import { startFakeCube } from "./cube/fake.ts";
 import { calendarCubeText } from "./cubes/calendar-file.ts";
 import { dateWarnings } from "./cubes/date-check.ts";
@@ -13,7 +13,7 @@ const cube = { apiUrl: "http://localhost:1", secret: "test" };
 
 /** A repo with one viewer and the default theme. */
 async function repoWith(files: Record<string, string>): Promise<string> {
-  const repoDir = await mkdtemp(join(tmpdir(), "dipper-validate-"));
+  const repoDir = await tempFolder();
   await writeFile(
     join(repoDir, "access.yaml"),
     "people:\n  - { email: sam@acme.com, role: viewer }\n",

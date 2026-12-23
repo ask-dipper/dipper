@@ -1,9 +1,9 @@
 // End-to-end lineage graph builder tests across Acme (no Dagster), Dagster + Pipelines contract,
 // Cube lookups & views, permission boundaries, drafts, staleness propagation, and Dagster fallback.
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { memoryAlerts } from "../alerts/store.ts";
@@ -23,7 +23,6 @@ import { buildLineage } from "./build.ts";
 import { extractNeighborhood, propagateStaleness, resolveLineageNodeId } from "./graph.ts";
 
 const fake = fakeCube();
-const tempDirs: string[] = [];
 let acmeDir: string;
 let acmeAccess: string;
 let dagster: FakeDagster;
@@ -42,18 +41,9 @@ beforeEach(async () => {
   fake.cubeWording.clear();
 });
 
-afterEach(async () => {
+afterEach(() => {
   dagster.close();
-  await Promise.all(
-    tempDirs.splice(0).map(async (dir) => rm(dir, { recursive: true, force: true })),
-  );
 });
-
-async function makeTempDir(prefix: string): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), prefix));
-  tempDirs.push(dir);
-  return dir;
-}
 
 function fakeLoads(loads: readonly Load[]): LoadRunner {
   return {
@@ -186,8 +176,8 @@ describe("buildLineage", () => {
   });
 
   it("stitches Dagster raw assets, Pipelines staging, dbt intermediate, Cube views, alerts, and staleness", async () => {
-    const repoDir = await makeTempDir("dipper-lineage-");
-    const contractDir = await makeTempDir("dipper-contract-");
+    const repoDir = await tempFolder();
+    const contractDir = await tempFolder();
     const contractFile = join(contractDir, "contract.json");
 
     await writeFile(join(repoDir, "access.yaml"), ACCESS);

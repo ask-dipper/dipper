@@ -1,10 +1,9 @@
 // A conversation's approval mode: what a new one starts in, what one from before modes reads as,
 // and what a workspace without the decision model offers (concept/commands.md).
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it, onTestFinished } from "bun:test";
+import { expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import type { Judge } from "../hooks/judge.ts";
 import { testAgent } from "../test/fixtures.ts";
 import { ApprovalRefused } from "../errors.ts";
@@ -27,8 +26,7 @@ async function start(file: string | undefined, hasJudge: boolean) {
 
 /** A file each agent opens the same saved conversations from, as a server does on restart. */
 async function savedStore(): Promise<string> {
-  const folder = await mkdtemp(join(tmpdir(), "dipper-approval-"));
-  onTestFinished(async () => rm(folder, { recursive: true, force: true }));
+  const folder = await tempFolder();
   return join(folder, "pi.sqlite");
 }
 
