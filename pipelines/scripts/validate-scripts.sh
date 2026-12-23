@@ -1,6 +1,6 @@
 #!/bin/sh
 # Shared offline validation used by platform ci verify.
-# Run from the repository root.
+# Run from the root of this tree.
 set -eu
 
 shellcheck scripts/platform scripts/platform.d/*.sh scripts/*.sh \

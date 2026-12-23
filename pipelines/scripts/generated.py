@@ -1,7 +1,7 @@
 """Hold generated files equal to what builds them, or rewrite them.
 
 A generator script calls ``main`` with its builder. ``build(root)`` returns
-each generated path, relative to the repository root, with its expected text.
+each generated path, relative to the root, with its expected text.
 Without ``--write`` the script fails when a file differs; with it, the files
 are rewritten.
 """
@@ -17,7 +17,7 @@ def main(script: str, build: Build, arguments: list[str], advice: str = "") -> i
     write = "--write" in arguments
     roots = [argument for argument in arguments if argument != "--write"]
     if len(roots) > 1:
-        _ = sys.stderr.write(f"Usage: {script} [--write] [repository root]\n")
+        _ = sys.stderr.write(f"Usage: {script} [--write] [root]\n")
         return 2
     root = Path(roots[0]) if roots else Path(__file__).parent.parent
     try:

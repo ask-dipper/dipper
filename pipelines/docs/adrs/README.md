@@ -17,7 +17,7 @@ rules for implementing those choices.
 | 0004 | [Launch Dagster runs in isolated containers](0004-launch-dagster-runs-in-isolated-containers.md) | Accepted |
 | 0005 | [Promote immutable release images](0005-promote-immutable-release-images.md) | Accepted; extended by 0036 |
 | 0006 | [Isolate development and production environments](0006-isolate-development-and-production-environments.md) | Local serving equivalence superseded by 0025; targets superseded by 0031, now 0038 |
-| 0007 | [Use a monorepo](0007-use-a-monorepo.md) | Accepted |
+| 0007 | [Use a monorepo](0007-use-a-monorepo.md) | Accepted; extended by 0097 |
 | 0008 | [Isolate package dependencies](0008-isolate-package-dependencies.md) | Accepted |
 | 0009 | [Use Python for data pipelines](0009-use-python-for-data-pipelines.md) | Accepted |
 | 0010 | [Use Snowflake as the warehouse](0010-use-snowflake-as-the-warehouse.md) | Superseded by 0031, now 0038 |
@@ -92,12 +92,12 @@ rules for implementing those choices.
 | 0079 | [Build only what changed since the last build](0079-build-only-what-changed-since-the-last-build.md) | Accepted by the owner on 2026-12-06; amended by 0086 and 0093 |
 | 0080 | [Count a run as a load by its tag](0080-count-a-run-as-a-load-by-its-tag.md) | Accepted |
 | 0081 | [Give each Google Sheets tab its own job](0081-give-each-google-sheets-tab-its-own-job.md) | Accepted |
-| 0082 | [Release every passing push to main](0082-release-every-passing-push-to-main.md) | Accepted by the owner on 2026-12-06; push releases amended by 0083 |
-| 0083 | [Ship nightly on each push, and stable each night](0083-ship-nightly-on-each-push-and-stable-each-night.md) | Accepted by the owner on 2026-12-06 |
-| 0084 | [Store DuckLake data in a bucket](0084-store-ducklake-data-in-a-bucket.md) | Accepted for Pipelines #293; extended by 0094 |
-| 0085 | [Fence DuckLake writes while backing up the warehouse](0085-fence-ducklake-writes-during-backup.md) | Accepted for Pipelines #294 |
+| 0082 | [Release every passing push to main](0082-release-every-passing-push-to-main.md) | Accepted by the owner on 2026-12-06; push releases amended by 0083; names amended by 0097 |
+| 0083 | [Ship nightly on each push, and stable each night](0083-ship-nightly-on-each-push-and-stable-each-night.md) | Accepted by the owner on 2026-12-06; names amended by 0097 |
+| 0084 | [Store DuckLake data in a bucket](0084-store-ducklake-data-in-a-bucket.md) | Accepted for ask-dipper/pipelines#293; extended by 0094 |
+| 0085 | [Fence DuckLake writes while backing up the warehouse](0085-fence-ducklake-writes-during-backup.md) | Accepted for ask-dipper/pipelines#294 |
 | 0086 | [Build only the tables a load affects](0086-build-only-the-tables-a-load-affects.md) | Accepted by the owner on 2026-12-06; amended by 0093 |
-| 0087 | [Relocate DuckLake files under a writer hold](0087-relocate-ducklake-files-under-a-writer-hold.md) | Accepted for Pipelines #295 |
+| 0087 | [Relocate DuckLake files under a writer hold](0087-relocate-ducklake-files-under-a-writer-hold.md) | Accepted for ask-dipper/pipelines#295 |
 | 0088 | [Turn audit schedules on with their refresh](0088-turn-audit-schedules-on-with-their-refresh.md) | Accepted |
 | 0089 | [Let a table say which scheduled run reads it](0089-let-a-table-say-which-scheduled-run-reads-it.md) | Accepted |
 | 0090 | [Batch DuckLake expiry, vacuum the catalog, and compact sources](0090-batch-ducklake-expiry-vacuum-catalog-and-compact-sources.md) | Accepted |
@@ -107,6 +107,7 @@ rules for implementing those choices.
 | 0094 | [Reuse DuckLake Parquet blocks between dbt runs](0094-reuse-ducklake-parquet-blocks-between-dbt-runs.md) | Accepted; extended by 0095 |
 | 0095 | [Share DuckLake blocks between loads and builds](0095-share-ducklake-blocks-between-loads-and-builds.md) | Accepted |
 | 0096 | [Add MotherDuck as a serving warehouse](0096-add-motherduck-as-a-serving-warehouse.md) | Accepted |
+| 0097 | [Keep the toolkit in a folder of the Dipper repository](0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md) | Accepted by the owner on 2026-12-23 |
 
 ## Convention
 
@@ -124,5 +125,5 @@ rules for implementing those choices.
   records, so do not add, order or title a row by hand. It keeps each status
   cell: write there what the record's Status says now, with the records that
   changed it.
-- Use the [repository ADR skill](../../.agents/skills/architecture-decision-record-skill/SKILL.md)
+- Use the [ADR skill](../../.agents/skills/architecture-decision-record-skill/SKILL.md)
   when writing records.

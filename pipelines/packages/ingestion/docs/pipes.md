@@ -4,7 +4,7 @@ A client may keep pipes of its own for tools the toolkit doesn't cover
 ([ADR 0049](../../../docs/adrs/0049-run-a-clients-own-pipes-from-its-repository.md)).
 Each is dlt's REST API settings in `pipes/<name>.yaml` in the client
 repository, with the hosts it may reach; its key is in `<name>.json` in the
-settings folder. The client owns the pipe: this repository never holds it.
+settings folder. The client owns the pipe: the toolkit never holds it.
 
 ```yaml
 hosts: [api.example.com]

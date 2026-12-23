@@ -26,12 +26,12 @@ keeps the record equal to the code:
 * ``packages/client-config/tests/fixtures/ducklake_storage.json``: the
   settings for DuckLake data in a bucket.
 
-``contract.json`` at the repository root joins them, so a release ships one
+``contract.json`` at the root joins them, so a release ships one
 file. Raw tables are not in it: staging is what users read, and ``raw_look``
 reads a raw dataset's tables from the warehouse. Joining committed
 JSON files needs no package installed.
 
-``python3 scripts/contract.py [repository root]`` fails when ``contract.json``
+``python3 scripts/contract.py [root]`` fails when ``contract.json``
 differs from the records. ``python3 scripts/contract.py --write`` rewrites it.
 A change needs a CHANGELOG entry. Removing, renaming or retyping an entry
 breaks users and needs a major version; a changed tuning value does not

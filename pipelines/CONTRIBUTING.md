@@ -3,7 +3,7 @@
 > [!NOTE]
 > Pipelines isn't accepting outside contributions right now, so we close pull requests from
 > people outside the team without review. You're welcome to
-> [open an issue](https://github.com/ask-dipper/pipelines/issues/new) to report a bug or
+> [open an issue](https://github.com/ask-dipper/dipper/issues/new) to report a bug or
 > suggest a source.
 
 The team works from the [Dipper roadmap](https://github.com/orgs/ask-dipper/projects/1/views/1).

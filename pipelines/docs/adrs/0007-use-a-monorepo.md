@@ -4,7 +4,9 @@ Date: 2026-10-07
 
 ## Status
 
-Accepted.
+Accepted. Extended by
+[0097](0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md), which moves
+the platform into a folder of the Dipper repository.
 
 ## Context
 

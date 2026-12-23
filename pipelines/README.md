@@ -23,7 +23,7 @@
 > **Public preview.** Pipelines is early software that changes quickly. Expect bugs, edge
 > cases and frequent breaking changes between releases, and read the
 > [changelog](CHANGELOG.md) before you upgrade. When something breaks or looks wrong,
-> please [open an issue](https://github.com/ask-dipper/pipelines/issues/new).
+> please [open an issue](https://github.com/ask-dipper/dipper/issues/new).
 
 ## What Pipelines does
 
@@ -75,14 +75,18 @@ What Dipper relies on is written down, so either side can change safely:
   [ADR 0053](docs/adrs/0053-name-each-loads-dataset-on-its-job.md),
   [ADR 0060](docs/adrs/0060-check-a-drafts-rules-beside-any-run.md)).
 
-Dipper's docs cover what a person does in Dipper. This repository covers running the
-toolkit by hand.
+The two share one repository, and Pipelines is its `pipelines/` folder. Nothing here needs
+Dipper, and each has its own versions, checks and releases
+([ADR 0097](docs/adrs/0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md)). Dipper's
+docs cover what a person does in Dipper. This folder covers running the toolkit by hand.
 
 ## Quickstart
 
-Install Python 3.10 or newer and Docker with Compose. Then, from a local copy of this repo:
+Install Python 3.10 or newer and Docker with Compose. Then clone the
+[repository](https://github.com/ask-dipper/dipper) and work in its `pipelines/` folder:
 
 ```sh
+cd pipelines
 ./scripts/platform local check
 ```
 
@@ -122,7 +126,7 @@ passwords and the host folder of source settings files, such as `shopify.json` o
 `google_sheets_<connection>.json`. See
 [settings each service reads](deploy/compose/README.md#settings-each-service-reads).
 
-## Repository map
+## Map
 
 ```text
 packages/
@@ -149,18 +153,19 @@ and build environment.
 ## Contributing
 
 Pipelines isn't accepting outside pull requests right now, but
-[issues](https://github.com/ask-dipper/pipelines/issues) are welcome. The team works from the
+[issues](https://github.com/ask-dipper/dipper/issues) are welcome. The team works from the
 [contributing guide](CONTRIBUTING.md) and these references:
 
-- [Development setup](docs/development.md): Worktrunk worktrees, two local stacks side by
-  side, and the agents' MCP configuration
+- [Development setup](docs/development.md): Worktrunk worktrees, and two local stacks side
+  by side
 - [Architecture decisions](docs/adrs/README.md) and
   [engineering standards](engineering-standards.md), which set the current direction
 - [Delivery policy](docs/delivery-policy.md): outcomes, acceptance, focus and tracking
 - [Shared terminology](GLOSSARY.md)
 
-Enable the commit hook once per clone. It blocks secrets, data files and files over 500 KB,
-and needs [gitleaks](https://github.com/gitleaks/gitleaks):
+Enable the repository's commit hook once per clone. For a file here it runs
+[Pipelines' own hook](.githooks/pre-commit), which blocks secrets, client names, data files
+and files over 500 KB. It needs [gitleaks](https://github.com/gitleaks/gitleaks), uv and Node 24:
 
 ```sh
 git config core.hooksPath .githooks

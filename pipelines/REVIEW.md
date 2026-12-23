@@ -1,7 +1,7 @@
 # Review guidance
 
-This is the manual for any agent or person reviewing a change in this
-repository. The rules themselves live in
+This is the manual for any agent or person reviewing a change to Pipelines, the
+`pipelines/` folder. Paths here are relative to it. The rules themselves live in
 [`engineering-standards.md`](engineering-standards.md), [`AGENTS.md`](AGENTS.md),
 the scoped `AGENTS.md` in each folder, and the accepted
 [ADRs](docs/adrs/README.md). This file says which of them apply to the code in
@@ -22,13 +22,13 @@ front of you, what blocks a merge, and how to report.
 5. Report as [Report findings with evidence](#report-findings-with-evidence)
    says.
 
-Review what the standards say today, in the repository at the change's head.
+Review what the standards say today, at the change's head.
 When a rule and the code disagree and the change does not explain why, report
 it; do not pick one silently.
 
 ## Which standards apply
 
-Every path also falls under the root [`AGENTS.md`](AGENTS.md). "Standards"
+Every path also falls under [`AGENTS.md`](AGENTS.md). "Standards"
 means the named sections of
 [`engineering-standards.md`](engineering-standards.md).
 
@@ -44,13 +44,13 @@ means the named sections of
 | Any `tests/` folder | The owning package's guide | Tests |
 | `deploy/compose/`, Dockerfiles | [Deployment guide](deploy/AGENTS.md), [Compose guide](deploy/compose/AGENTS.md), [Compose README](deploy/compose/README.md) | Containers and releases, Environment isolation |
 | `deploy/dagster/` | [Dagster guide](deploy/dagster/AGENTS.md), [Dagster README](deploy/dagster/README.md) | Freshness ownership, Environment isolation |
-| `scripts/`, `.github/workflows/`, `.githooks/` | [Scripts guide](scripts/AGENTS.md) | Tooling, Environment isolation |
+| `scripts/`, `deploy/actions/`, `.githooks/`, the repository's `.github/workflows/pipelines.yml` | [Scripts guide](scripts/AGENTS.md) | Tooling, Environment isolation |
 | `suppressions.json`, `size-limits.json`, `ruff.toml`, `.gitleaks.toml` | [Scripts guide](scripts/AGENTS.md) | Strict typing, Tooling |
 | `examples/sample-client/` | [Sample client README](examples/sample-client/README.md) | Transformation naming, Personal-data classification and exposure |
 | `docs/`, READMEs, `GLOSSARY.md` | [Documentation guide](docs/AGENTS.md), [delivery policy](docs/delivery-policy.md) | Documentation and work tracking |
-| `.agents/`, any `AGENTS.md` | Root [`AGENTS.md`](AGENTS.md), "Shared agent configuration" | Documentation and work tracking |
+| `.agents/`, any `AGENTS.md` | [`AGENTS.md`](AGENTS.md), "Shared agent configuration" | Documentation and work tracking |
 
-A path with no row still falls under the root guide and the checks below.
+A path with no row still falls under [`AGENTS.md`](AGENTS.md) and the checks below.
 Say so in the report when a change touches an area that no standard covers.
 
 ## Checks for every change
@@ -79,10 +79,14 @@ Say so in the report when a change touches an area that no standard covers.
   optional setting made required. A changed tuning value, such as
   `days_per_run`, is not
   ([ADR 0076](docs/adrs/0076-reserve-major-versions-for-shape-changes.md)).
-- **Dipper.** [Dipper](https://github.com/ask-dipper/dipper) reads
-  `contract.json`, job names and tags. A change to one of them names its
-  companion Dipper pull request and the merge order. No behavior here depends
-  on Dipper, and no job takes SQL or relation names from a caller.
+- **Dipper.** Dipper, in the rest of this repository, reads `contract.json`,
+  job names and tags. A change to one of them and the Dipper code that reads it
+  land together. Dipper must still read the contracts of released versions,
+  since a client keeps the version it pins. No behavior here depends on Dipper,
+  and no job takes SQL or relation names from a caller.
+- **On its own.** Nothing here reads, runs or imports a file outside this
+  folder, and Dipper uses only what Pipelines publishes
+  ([ADR 0097](docs/adrs/0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md)).
 - **Current stage.** Read "Current stage" in [`AGENTS.md`](AGENTS.md). Today
   it asks for breaking changes over shims: flag fallbacks, deprecated paths
   and migration windows kept for existing users.
@@ -128,7 +132,7 @@ non-blocking one as lower.
 ## Prefer existing tools
 
 Before accepting new framework code, ask what already does the job. Check, in
-order: this repository, the language's standard library, current
+order: this folder, the language's standard library, current
 dependencies (dlt, dbt, Dagster), then well-known maintained libraries.
 Require a concrete prevented failure and a contributor-cost justification for
 new governance declarations or validators. Naming preferences are review

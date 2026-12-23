@@ -4,7 +4,7 @@ Date: 2026-12-06
 
 ## Status
 
-Accepted for Pipelines #295.
+Accepted for ask-dipper/pipelines#295.
 
 ## Context
 

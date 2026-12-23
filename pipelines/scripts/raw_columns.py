@@ -12,7 +12,7 @@ For each table a dbt source declares, the column names must equal the names
 ingestion declares for that table. dlt's own ``_dlt_*`` columns are ignored.
 Ingestion tables no dbt source reads are not checked.
 
-Run from anywhere: ``python3 scripts/raw_columns.py [repository root]``.
+Run from anywhere: ``python3 scripts/raw_columns.py [root]``.
 """
 
 import json
@@ -135,7 +135,7 @@ def problems(root: Path) -> list[str]:
 
 def main() -> None:
     if len(sys.argv) > 2:
-        print("Usage: raw_columns.py [repository root]", file=sys.stderr)
+        print("Usage: raw_columns.py [root]", file=sys.stderr)
         sys.exit(2)
     root = Path(sys.argv[1]) if len(sys.argv) == 2 else Path(__file__).parent.parent
     found = problems(root)

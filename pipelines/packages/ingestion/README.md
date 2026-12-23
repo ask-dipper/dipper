@@ -9,7 +9,7 @@ ingestion Dagster code location. This independent Python project owns its
 ./scripts/platform local dg ingestion list defs
 ```
 
-Run commands from the repository root. Checks exercise an installed wheel,
+Run commands from `pipelines/`. Checks exercise an installed wheel,
 strict typing, formatting, dependency compatibility, and blocked sibling imports.
 The `scaffold_check` job verifies non-root execution in an isolated run directory
 without a Docker socket.
@@ -339,7 +339,7 @@ schema or local file, neither moves it.
 
 ## Contract record
 
-`tests/fixtures/contract.json` is ingestion's part of the repository's
+`tests/fixtures/contract.json` is ingestion's part of the toolkit's
 `contract.json`: the coverage relation, the tagged jobs with their run
 settings, each source's settings file and, under `secrets_folder.forms`, the
 form for each file a person may fill in. `secrets_folder.encryption`
@@ -373,7 +373,7 @@ of each completed batch. Every Shopify source
 `analytics_ingestion.declared_columns`, keeps it equal to the declarations and
 fails when a Shopify model module has no snapshot. It also writes
 `tests/fixtures/raw_schema_sources.json`, which names each source's snapshot
-for the repository check, and `tests/fixtures/raw_schema_names.json`, which
+for the shared check, and `tests/fixtures/raw_schema_names.json`, which
 lists each current schema and every earlier name. Regenerating keeps the
 earlier names. The test requires a migration for each earlier name except
 the specific pre-2.1 names retired in `tests/test_raw_schema.py`. Review the
@@ -383,7 +383,7 @@ diff and regenerate after a deliberate change with:
 UPDATE_RAW_SCHEMA_SNAPSHOT=1 uv run pytest tests/test_raw_schema.py
 ```
 
-The repository check `scripts/raw_columns.py` (run by
+The shared check `scripts/raw_columns.py` (run by
 `scripts/platform ci check` and `local check`) compares the snapshots' column
 names with the transformations source-field inventory, which the model checks
 keep equal to the dbt source declarations. For each table a dbt source

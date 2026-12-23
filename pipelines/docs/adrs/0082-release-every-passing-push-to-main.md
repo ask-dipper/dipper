@@ -13,6 +13,8 @@ Amended by [0083](0083-ship-nightly-on-each-push-and-stable-each-night.md):
 a push now moves the nightly channel, and the numbered release runs each
 night or by hand. Images stay built on each machine:
 [0005](0005-promote-immutable-release-images.md)'s registry is still unbuilt.
+[0097](0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md) renames
+the tag and the workflow, and lets a release go on a `main` that Dipper moved.
 
 ## Context
 

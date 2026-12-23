@@ -36,6 +36,6 @@ never plain `dbt`: the project reads `ANALYTICS_ENABLED_SOURCES` and
 `client.yaml`. A client project can disable or reconfigure toolkit models
 under `models: analytics_toolkit:` in its own `dbt_project.yml`.
 
-`examples/sample-client/` in the toolkit repository is a working client
+`examples/sample-client/` in the toolkit is a working client
 project. See the [transformations README](../README.md) for the settings,
 the model checks and `analytics-check-client`.

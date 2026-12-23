@@ -22,15 +22,18 @@ local, CI, and deployment operations; `scripts/platform help` lists commands.
 - Add a command when it encodes ordering, safety rules, or target knowledge.
   Use `scripts/platform <target> compose ...` for plain Compose operations.
 - Keep scripts POSIX `sh` and ShellCheck-clean; CI runs ShellCheck on `scripts/`.
-- This tree may be a folder of a larger repository with its own `VERSION` and
-  tags. Read a commit's file as `REV:./file`, list changes with `--relative`,
+- This tree is a folder of a repository with its own `VERSION` and tags, and
+  works as a repository of its own too. Read a commit's file as `REV:./file`, list changes with `--relative`,
   and archive with `git archive REV path`: `REV:./folder` archives nothing and
-  still exits 0. `test-nested-checkout.sh` runs the scripts that way.
+  still exits 0. `test-nested-checkout.sh` runs the scripts in a folder, and
+  `check-alone.sh` runs the host checks on a copy with nothing around it.
 
 ## Other scripts
 
 - `release-names.env` holds the release tag's prefix, the nightly tag and the
-  workflow's file name. Read them from there.
+  workflow's file name. Read them from there. `release-push.sh` puts a stable
+  release on main as it is, unless this tree changed there
+  (`test-release-push.sh`).
 - `ci_docs.py` classifies a diff into required check lanes, checks documentation
   links and instruction symlinks, and fails a `contract.json` change that leaves
   `CHANGELOG.md` untouched. `test_ci_docs.py` covers it.
@@ -58,7 +61,7 @@ local, CI, and deployment operations; `scripts/platform help` lists commands.
 - `run_tag_spellings.py` fails a run tag that package or control-plane code
   spells outside `run_tags.py`; `platform ci check` runs it.
 - `staged_files.py` blocks staged data files and files over 500 KB; the
-  `.githooks/pre-commit` hook runs it after gitleaks.
+  `.githooks/pre-commit` hook, which the repository's hook calls, runs it.
 - `run_context.py` renders Dagster run-container context from resolved Compose
   configuration. `test_run_context.py` covers it.
 - `queue.sh` runs one heavy command at a time on a developer machine, sharing

@@ -1,18 +1,36 @@
 # Changelog
 
 Each toolkit version is one set of images built from one tagged commit by
-`./scripts/platform local release v<version>` ([ADR 0036](docs/adrs/0036-upgrade-clients-one-at-a-time-on-pinned-toolkit-versions.md)).
-Each push to main that passes the checks it needs moves the `nightly` tag
-and prerelease, which a client can pin as `TOOLKIT_VERSION=nightly`. Each
+`./scripts/platform local release pipelines-v<version>` ([ADR 0036](docs/adrs/0036-upgrade-clients-one-at-a-time-on-pinned-toolkit-versions.md)).
+Each push to main that passes the checks it needs moves the
+`pipelines-nightly` tag and prerelease, which a client can pin as `TOOLKIT_VERSION=nightly`. Each
 night, entries under `## Unreleased` become a stable release once every
 check passes, and the entries move under its version
 ([ADR 0082](docs/adrs/0082-release-every-passing-push-to-main.md),
 [ADR 0083](docs/adrs/0083-ship-nightly-on-each-push-and-stable-each-night.md)). Each
 section lists breaking changes and the steps a client upgrade needs. Its
-[GitHub release](https://github.com/ask-dipper/pipelines/releases) says
+[GitHub release](https://github.com/ask-dipper/dipper/releases?q=pipelines) says
 first whether an upgrade needs any step.
 
 ## Unreleased
+
+- Pipelines moved to the `pipelines/` folder of the
+  [Dipper repository](https://github.com/ask-dipper/dipper)
+  ([ADR 0097](docs/adrs/0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md)).
+  The images, `contract.json` and a client's own repository are unchanged. The
+  old repository is archived and keeps its issues and earlier releases.
+  Upgrade step: clone Dipper, copy your `deploy/compose/.env.local` and
+  `.env.development` into its `pipelines/deploy/compose/`, and run
+  `./scripts/platform` from `pipelines/`.
+  - Version tags are now `pipelines-v<version>`: build with
+    `./scripts/platform local release pipelines-v<version>`. Images you built
+    before the move still count as that version's, so keep them.
+  - The nightly tag is now `pipelines-nightly`. Clients still pin
+    `TOOLKIT_VERSION=nightly`.
+  - A stack you start with `./scripts/platform` is now named after the Dipper
+    checkout, such as `analytics-dipper`, so it starts with new, empty volumes.
+    To keep the old stack and its data, set `ANALYTICS_PROJECT` to its name,
+    such as `analytics-pipelines` or `analytics-pipelines-development`.
 
 ## 8.1.0
 
@@ -295,7 +313,7 @@ first whether an upgrade needs any step.
   field, `reads`, replacing `weekly`, `weekly_rereads`, `daily` and
   `prune_weekly` on `SourceDeclaration` and `Plan`
   ([ADR 0089](docs/adrs/0089-let-a-table-say-which-scheduled-run-reads-it.md),
-  #341). A windowed table may now wait for the weekly audit, and the
+  ask-dipper/pipelines#341). A windowed table may now wait for the weekly audit, and the
   pruning snapshots of Shopify orders, customers and discounts, Klaviyo and
   Postscript are found by rule instead of listed by name. No schedule, job
   or table changes for a client. Upgrade step: none.
@@ -318,7 +336,7 @@ first whether an upgrade needs any step.
   `.sources.loop_returns` and `ShopifyCustomers` from `.sources.shopify`.
   `weekly_windowed_source` is now `windowed_source(..., weekly_audit=True)`, and a
   `SourceDeclaration`'s `parse` and `schema` take the `Rules` the declaration
-  derives from its lane and flags (#343, #344). client.yaml and `contract.json`
+  derives from its lane and flags (ask-dipper/pipelines#343, ask-dipper/pipelines#344). client.yaml and `contract.json`
   are unchanged. Upgrade step: none.
 - Fix: `google_ads` `shopping_product_daily` defaults omitted
   `segments.product_item_id` values (such as unattributed Performance Max rows)
@@ -452,7 +470,7 @@ first whether an upgrade needs any step.
 
 - Breaking: `contract.json` lists the sources `source_history_trim` trims,
   `drop_jobs.jobs.source_history_trim.sources`, as a list of names in place
-  of a map from each source to its exclusive-resource tag (#251). Every job
+  of a map from each source to its exclusive-resource tag (ask-dipper/pipelines#251). Every job
   that writes a source's data holds the source's
   `analytics/exclusive-resource` tag the same way (ADR 0061): a run of
   `source_history_trim`, `source_table_drop` or `raw_upgrade` started
@@ -466,14 +484,14 @@ first whether an upgrade needs any step.
   changes before it upgrades.
 
 - Docker removes each Dagster run container when it exits, so stopped run
-  containers no longer pile up on the host (#193). A run's status and logs
+  containers no longer pile up on the host (ask-dipper/pipelines#193). A run's status and logs
   stay in Postgres and the `artifacts` volume. Upgrade step: remove the run
   containers earlier releases left with
   `docker container prune --filter label=analytics/project=<project>`.
 
 - `dbt_check` and `analytics-check-client` check what each model reads in
   its compiled SQL, after the build, in place of a pattern scan of the
-  uncompiled SQL (#276). A read through a macro, a second relation in a
+  uncompiled SQL (ask-dipper/pipelines#276). A read through a macro, a second relation in a
   FROM list, or a relation in parentheses now fails unless `ref()` or
   `source()` declares it, and SQL that sqlglot cannot parse fails too.
   `dbt_check` reports these under the `rules` step, with the rule
@@ -492,7 +510,7 @@ first whether an upgrade needs any step.
   `raw_meta_ads_objects.listings`, even when the listing finds nothing.
   Staging compares objects against it, so an account whose every campaign,
   ad set or ad is gone marks them all `DELETED`; before, an empty listing
-  marked none (#272). Upgrade step: none; builds leave out the three Meta
+  marked none (ask-dipper/pipelines#272). Upgrade step: none; builds leave out the three Meta
   object staging models until the next `meta_ads_objects` load writes the
   table.
 
@@ -1030,7 +1048,7 @@ first whether an upgrade needs any step.
   continue to work. Upgrade step: switch on the per-tab schedules you want in
   Dagster/Dipper after upgrading.
 - Breaking: Named connections now belong to their connector rather than the
-  whole client (ADR 0069 / #212). `CONNECTION_CONNECTORS` replaces per-source
+  whole client (ADR 0069 / ask-dipper/pipelines#212). `CONNECTION_CONNECTORS` replaces per-source
   connection ownership, connection settings files are named
   `<connector>_<connection>.json`, two connectors may reuse the same connection
   name, and a connection may share a toolkit source or connector name. Pipes
@@ -1040,7 +1058,7 @@ first whether an upgrade needs any step.
   connector and source names match; remove any workarounds for cross-connector
   connection name collisions if desired.
 - Breaking: Every raw dataset and local state folder follows one naming rule
-  (ADR 0069 / #211): single sources load `raw_<source>` (state `<source>`) and
+  (ADR 0069 / ask-dipper/pipelines#211): single sources load `raw_<source>` (state `<source>`) and
   named connections load `raw_<source>_<connection>` (state
   `<source>_<connection>`). The `<SOURCE>_DATASET` and `LOOP_RETURNS_DATASET`
   override variables are removed. Upgrade steps (coordinate with Dipper before
@@ -1061,7 +1079,7 @@ first whether an upgrade needs any step.
     variables and update client dbt sources that read named connections to
     `raw_<source>_<connection>`.
 - Breaking: GoodDay staging (`stg_goodday__inventory_daily`) and per-connection
-  staging are removed from the toolkit (#214). Named connections without shared
+  staging are removed from the toolkit (ask-dipper/pipelines#214). Named connections without shared
   staging (BigQuery, Snowflake, Google Sheets) no longer have toolkit staging
   views; `source_drop` no longer drops per-connection staging views for them.
   Upgrade step: clients that read `stg_goodday__inventory_daily` move the

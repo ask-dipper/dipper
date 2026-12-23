@@ -13,9 +13,9 @@ described above. Enable directory switching with `wt config shell install`.
 wt switch --create my-change
 ```
 
-The shared [Worktrunk config](../.config/wt.toml) runs
-[`scripts/worktree-setup.sh`](../scripts/worktree-setup.sh) synchronously when a
-worktree is created. Worktrunk asks you to approve the hook on first use.
+The repository's Worktrunk config, `.config/wt.toml` at its root, runs
+[`scripts/worktree-setup.sh`](../scripts/worktree-setup.sh) in the background
+when a worktree is created. Worktrunk asks you to approve the hook on first use.
 Your personal Worktrunk `worktree-path` setting controls its location;
 `.worktrees/` is ignored for nested worktrees.
 
@@ -28,13 +28,14 @@ It runs `uv sync --frozen` independently in each Python package
 the isolated `packages/transformations/lineage` CLI environment, and
 `deploy/dagster`, including
 declared development dependencies. Each Python project gets its own `.venv`; lockfiles stay fixed.
-To retry setup or prepare an existing checkout, run from its root:
+To retry setup or prepare an existing checkout, run from its `pipelines/` folder:
 
 ```sh
 sh scripts/worktree-setup.sh /absolute/path/to/primary-checkout
 ```
 
-Each checkout's local stack is named after its folder (`analytics-<folder>`),
+Each checkout's local stack is named after the checkout's folder
+(`analytics-<folder>`),
 so worktrees keep separate volumes. To run two stacks at once, select distinct
 ports:
 
@@ -45,17 +46,3 @@ DAGSTER_PORT=3100 DOCS_PORT=8180 ./scripts/platform local up
 The `local` target reads `deploy/compose/.env.local` when it exists and the
 fixture example otherwise. Use the same ports for subsequent commands. See
 [deployment configuration](../deploy/compose/README.md) for details.
-
-## Agent MCP configuration
-
-`.agents/mcp.json` is the canonical project MCP configuration. `.pi/mcp.json`
-and Claude Code's root `.mcp.json` symlink to it, matching the shared skills setup.
-
-The Dagster MCP server runs through `uv` in an isolated tool environment, using
-a pinned upstream commit and MCP SDK version. Install `uv` and restart the agent
-to load the configuration; Pi requires project trust and Claude Code may prompt
-for project MCP approval.
-
-The server starts and exposes its tools before a Dagster project exists. Tool
-calls require a running Dagster instance at `http://localhost:3000/graphql`.
-Once the project is ready, start its local Dagster webserver on port 3000.

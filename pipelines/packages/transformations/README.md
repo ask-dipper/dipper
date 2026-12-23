@@ -14,7 +14,7 @@ package that each client's dbt project installs; see
 ./scripts/platform local dbt build
 ```
 
-Run commands from the repository root. The package check runs strict typing,
+Run commands from `pipelines/`. The package check runs strict typing,
 Ruff, pytest, dependency and import-boundary probes, Dagster definition checks,
 `dbt parse`, the [model checks](#model-checks) and SQLFluff.
 `scripts/platform local dbt` runs `analytics-dbt` with the selected client's
@@ -822,5 +822,5 @@ sizes between releases.
 Colibri uses the separately locked `lineage/` environment. Images install it
 at `/opt/lineage` and set `COLIBRI_EXECUTABLE=/opt/lineage/bin/colibri`.
 Worktree setup also syncs `lineage/.venv`; to prepare it by hand, run
-`uv sync --project packages/transformations/lineage --frozen` from the
-repository root.
+`uv sync --project packages/transformations/lineage --frozen` from
+`pipelines/`.

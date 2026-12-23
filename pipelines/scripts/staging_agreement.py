@@ -8,7 +8,7 @@ package's tests keep its record equal to its code. Comparing the two committed
 JSON files links ingestion to dbt without importing either package or parsing
 YAML.
 
-Run from anywhere: ``python3 scripts/staging_agreement.py [repository root]``.
+Run from anywhere: ``python3 scripts/staging_agreement.py [root]``.
 """
 
 import json
@@ -65,7 +65,7 @@ def problems(root: Path) -> list[str]:
 
 def main(arguments: list[str]) -> int:
     if len(arguments) > 1:
-        _ = sys.stderr.write("Usage: staging_agreement.py [repository root]\n")
+        _ = sys.stderr.write("Usage: staging_agreement.py [root]\n")
         return 2
     root = Path(arguments[0]) if arguments else Path(__file__).parent.parent
     try:

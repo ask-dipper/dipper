@@ -6,7 +6,9 @@ Date: 2026-12-06
 
 Accepted by the owner on 2026-12-06. Amends
 [0082](0082-release-every-passing-push-to-main.md): a push no longer makes a
-numbered release, and its version rule and release job stay.
+numbered release, and its version rule and release job stay. Amended by
+[0097](0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md), which
+renames the tags and the workflow.
 
 ## Context
 

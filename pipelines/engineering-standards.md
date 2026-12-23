@@ -33,7 +33,7 @@ are enforced in review.
   no client-specific code.
 - Sources keep no progress of their own: no stored cursor, lookback,
   reconciliation, checkpoint or backfill code. dlt `incremental` takes its
-  `initial_value` and `end_value` from the window. The in-repo Dagster
+  `initial_value` and `end_value` from the window. The Dagster here
   (`kit.partitioned`) is a reference consumer: one asset per table,
   partitions, backfills, retries, late-data rereads and schedules.
 - Each source declares its keys, filter field, update and deletion behavior,
@@ -325,7 +325,8 @@ that deferred gate.
   carry no developer tools.
 - Secrets never appear in source, images, build arguments, or logs.
   *(checked: gitleaks in CI and the `.githooks/pre-commit` hook)* Allowlist
-  only documented fixture values in `.gitleaks.toml`.
+  only documented fixture values, in `.gitleaks.toml` for the hook and in the
+  repository's own for CI.
 - *(checked: `scripts/client_identifiers.py` in `platform ci check` and the
   `.githooks/pre-commit` hook)* No client's name, handle or codes in a tracked
   file: the repository is public, so fixtures use made-up values. Add a new
@@ -347,21 +348,23 @@ that deferred gate.
   *(checked: `scripts/ci_docs.py`)* A change to `contract.json` changes
   `CHANGELOG.md` too.
 - A push to main is nightly: once the checks its change needs pass, the
-  `check` workflow moves the `nightly` tag and prerelease to it
-  ([ADR 0083](docs/adrs/0083-ship-nightly-on-each-push-and-stable-each-night.md)).
+  `pipelines.yml` workflow moves the `pipelines-nightly` tag and prerelease to it
+  ([ADR 0083](docs/adrs/0083-ship-nightly-on-each-push-and-stable-each-night.md),
+  [ADR 0097](docs/adrs/0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md)).
   Each night, or when the workflow is started by hand on main, a
   `## Unreleased` with entries makes a stable release once the whole check
   and the upgrade rehearsal pass
   ([ADR 0082](docs/adrs/0082-release-every-passing-push-to-main.md)). The
   `release` job (`scripts/release.py`) raises `VERSION`, moves the entries
-  under it, sets the sample client's pin, commits "Release v<version>", tags
-  it and publishes a GitHub release. A "Breaking:" entry makes a major
+  under it, sets the sample client's pin, commits "Release Pipelines v<version>",
+  tags it `pipelines-v<version>` and publishes a GitHub release. Dipper's own
+  versions, `v<version>` and `nightly`, are separate. A "Breaking:" entry makes a major
   version, a release of "Fix:" entries only a patch, and any other a minor
   one. *(checked: `scripts/ci_docs.py`)* Only that job changes `VERSION` and
   `examples/sample-client/toolkit.env`. Pull after a stable release. To retry
   a failed `release` or `nightly` job, re-run the run's failed jobs. A machine
   builds a version's images with `./scripts/platform local release
-  v<version>`, or nightly's with `./scripts/platform local release nightly`.
+  pipelines-v<version>`, or nightly's with `./scripts/platform local release nightly`.
 - Recoverable state lives outside container layers, with a documented backup or
   rebuild path.
 - Clients pin a toolkit release (ADR 0036). Make breaking changes directly,
@@ -407,4 +410,4 @@ that deferred gate.
   durable documentation. Describe the behavior instead; the tracker and pull
   requests hold the history.
 - Shared agent instructions and skills live in `.agents/`
-  ([repository instructions](.agents/AGENTS.md)).
+  ([instructions](.agents/AGENTS.md)).

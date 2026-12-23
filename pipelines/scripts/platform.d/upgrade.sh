@@ -33,7 +33,7 @@ upgrade_old=$(git show "$upgrade_from:./VERSION")
 upgrade_new=rehearsal-${ANALYTICS_PROJECT#analytics-}-$$
 upgrade_project=$ANALYTICS_PROJECT-upgrade-$$
 upgrade_work=$(mktemp -d)
-# scripts/platform runs every command from the repository root.
+# scripts/platform runs every command from this tree's root.
 upgrade_root=$PWD
 
 if [ "$(uname -s)" = Linux ] && [ -z "${DOCKER_SOCKET_GID:-}" ]; then

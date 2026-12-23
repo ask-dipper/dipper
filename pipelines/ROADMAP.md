@@ -59,7 +59,7 @@ or dashboards (ADR 0039).
 
 The reporting layer stays out of the toolkit under ADR 0039.
 
-## Where the repository stands
+## Where the toolkit stands
 
 - Containers, Dagster code locations, dlt loaders and package checks work locally.
 - The [source guides](packages/ingestion/README.md#source-guides) list the
@@ -153,7 +153,7 @@ The reporting layer stays out of the toolkit under ADR 0039.
 - `source_table_drop` deletes one table a BigQuery, Snowflake or Google
   Sheets connection no longer lists
   ([0071](docs/adrs/0071-list-and-drop-a-connections-tables-one-way.md)).
-- [Dipper](https://github.com/ask-dipper/dipper) drives all of the above for
+- [Dipper](https://github.com/ask-dipper/dipper), in the same repository, drives all of the above for
   a client: turning sources and pipes on, schedules, loads and dbt checks.
 - There is no server deployment, Elementary or reverse ETL.
 

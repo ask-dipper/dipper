@@ -1,24 +1,26 @@
 # Analytics Platform agent instructions
 
-Paths in this guide are relative to the repository root. Read the scoped
-`AGENTS.md` in each folder you work in; scoped instructions supplement this guide.
+Pipelines is the `pipelines/` folder of the Dipper repository (ADR 0097). Paths here are relative to
+it: run commands from it, and read the scoped `AGENTS.md` in each folder you work in. The rules in the
+repository's root `AGENTS.md` are Dipper's and don't apply here. Nothing here may read, run or import
+a file outside this folder (checked: `scripts/check-alone.sh`).
 
-## Repository context
+## Context
 
-This monorepo contains dlt ingestion, dbt Core transformations and Dagster
-orchestration. Clients choose DuckLake, MotherDuck or Snowflake; offline checks use DuckDB. Read `README.md` (the
-repository map), `engineering-standards.md` and the relevant accepted ADRs in
-`docs/adrs/`, which define the direction. Verify implementation in source and
-configuration; an accepted decision or a README may describe unbuilt work.
+This folder contains dlt ingestion, dbt Core transformations and Dagster orchestration. Clients
+choose DuckLake, MotherDuck or Snowflake; offline checks use DuckDB. Read `README.md` (the map),
+`engineering-standards.md` and the relevant accepted ADRs in `docs/adrs/`, which define the
+direction. Verify implementation in source and configuration; an accepted decision or a README may
+describe unbuilt work.
 
 ## Current stage: no deployments, one consumer
 
 Nothing is deployed to a server: the platform runs in Docker on a developer
-machine. One system depends on it: [Dipper](https://github.com/ask-dipper/dipper)
-drives a client's loads, schedules, pipes and dbt checks through Dagster. It
-reads `contract.json`, the job names, and job, schedule and run tags. Pipelines
-verifies its contract with its own tests and CI. Coordinate consumer changes with
-Dipper. Its `pnpm e2e` verifies compatibility and does not gate Pipelines merges.
+machine. One system depends on it: Dipper, in the rest of this repository, drives
+a client's loads, schedules, pipes and dbt checks through Dagster. It reads
+`contract.json`, the job names, and job, schedule and run tags. Pipelines
+verifies its contract with its own tests and CI. A contract change and Dipper's
+code that reads it land together, and Dipper must still read released contracts.
 
 - Make breaking changes freely when they produce a simpler design. Do not keep
   shims, fallbacks, deprecated paths or migration windows for existing users.
@@ -48,31 +50,29 @@ Dipper. Its `pnpm e2e` verifies compatibility and does not gate Pipelines merges
 - Keep package dependencies, lockfiles and environments independent, and use
   another package's public API, not its internals.
 - Follow `engineering-standards.md` and the owning package's guide for data
-  tooling. Use the repository ADR skill for architectural decisions.
+  tooling. Use the ADR skill in `.agents/skills/` for architectural decisions.
 - For nontrivial behavior changes, start with a meaningful failing test. Run relevant checks in the
   owning component's container and update its docs. `scripts/check-python.sh` holds the Python gates.
-- Pull requests have no CI, so a PR shows no checks; never wait for them. CI runs on main after the
-  merge. While fixing, rerun only the failing test; run `scripts/platform local check` once at most.
+- Pull requests have no CI, so a PR shows no checks; never wait for them. CI (`pipelines.yml`) runs on
+  main after the merge. While fixing, rerun only the failing test; run `scripts/platform local check` once at most.
 - For documentation-only changes, verify paths, links, and instruction symlinks.
   Report checks actually run and distinguish local validation from deployment.
 - Keep secrets out of source and output. Live integration and deployment commands
   require explicit environment selection; ordinary checks use offline fixtures.
 - Add a `CHANGELOG.md` entry for a change users would notice. A passing run on main promotes it
-  to `nightly`; a failing run promotes nothing, and its changes wait for the next pass. Each night,
+  to `pipelines-nightly`; a failing run promotes nothing, and its changes wait for the next pass. Each night,
   a passing run turns entries into a stable release. Never edit `VERSION` by hand
   (`engineering-standards.md`, "Containers and releases").
 
 ## Review guidelines
 
-Follow [`REVIEW.md`](../REVIEW.md): it routes each changed path to the
-standards that apply, and says what blocks a merge and how to report. Keep it a
-regular file at the root: review tools read the base branch and reject a link.
+Follow [`REVIEW.md`](../REVIEW.md): it routes each changed path to the standards that apply, and says
+what blocks a merge and how to report. Keep it a regular file: review tools reject a link.
 
 ## Shared agent configuration
 
-- `.agents/` is the one canonical place for skills (`.agents/skills/`), MCP
-  configuration and agent instructions; never create `.agent/`. `.pi/` and
-  `.claude/` link into it. Edit the canonical files and check the links resolve.
+- `.agents/` is the one canonical place for skills (`.agents/skills/`) and agent instructions; never
+  create `.agent/`. `.claude/` links into it. Edit the canonical files and check the links resolve.
 - Folder guides live in `.agents/instructions/`, mirroring the folder paths.
   Each owning folder has an `AGENTS.md` symlink to its guide and a `CLAUDE.md`
   symlink beside it, since Claude Code reads only `CLAUDE.md`.

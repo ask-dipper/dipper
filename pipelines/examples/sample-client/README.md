@@ -8,7 +8,7 @@ one version it pins, and needs no toolkit checkout
 
 The toolkit's own checks build and check this folder against the current
 toolkit source, and its local stack runs it. Links into `../../` point to the
-toolkit repository, so they break in a copy.
+toolkit's folder, so they break in a copy.
 
 ## Files
 
@@ -17,7 +17,7 @@ toolkit repository, so they break in a copy.
 | `client.yaml` | The client's settings: enabled sources, schedules, reporting time zone, warehouse and alert channels. Not secret; checked in |
 | `toolkit.env` | `TOOLKIT_VERSION`, the one toolkit version the client runs |
 | `Dockerfile.transformations` | The client's transformations image: the toolkit image plus `transform/`, with its dbt packages installed at build time |
-| `transform/` | The client's dbt root project, which installs the toolkit's dbt package; see [`transform/README.md`](transform/README.md). Dipper reads the same folder ([one client repository](#one-repository-for-the-toolkit-and-dipper)) |
+| `transform/` | The client's dbt root project, which installs the toolkit's dbt package; see [`transform/README.md`](transform/README.md). Dipper reads the same folder ([one client repository](#one-client-repository-for-the-toolkit-and-dipper)) |
 | `compose.yaml` | Builds the client image and defines the offline check service |
 | `check` | Builds the image and runs the offline check |
 | `.env.example` | Every secret and host-specific setting a deployment reads. Copy it to `.env`, which Git ignores |
@@ -51,12 +51,19 @@ another toolkit version without editing `toolkit.env`, run
 
 `toolkit.env` holds the only pin. Each toolkit release lists its breaking
 changes and upgrade steps in the toolkit's `CHANGELOG.md` and in its
-[GitHub release](https://github.com/ask-dipper/pipelines/releases). To
-upgrade, follow ADR 0036:
+[GitHub release](https://github.com/ask-dipper/dipper/releases?q=pipelines),
+tagged `pipelines-v<version>`. The toolkit is the `pipelines/` folder of the
+[Dipper repository](https://github.com/ask-dipper/dipper). To upgrade, follow
+ADR 0036:
 
-1. Build the new toolkit images in the toolkit checkout with
-   `./scripts/platform local release v<version>`, and set `TOOLKIT_VERSION`
-   in `toolkit.env`.
+1. Fetch the toolkit's tags, build the new images in `pipelines/`, and set
+   `TOOLKIT_VERSION` in `toolkit.env`:
+
+   ```sh
+   git fetch --no-tags --force origin 'refs/tags/pipelines-*:refs/tags/pipelines-*'
+   ./scripts/platform local release pipelines-v<version>
+   ```
+
 2. Fix anything the release notes list, then run `./check`. Then check against
    the client's development target.
 3. Stop scheduled runs, deploy the new version, and run any data change the
@@ -65,7 +72,7 @@ upgrade, follow ADR 0036:
 
 To run the newest changes before their release, pin `TOOLKIT_VERSION=nightly`
 and build its images with `./scripts/platform local release nightly`, after
-`git fetch --tags --force origin`. Nightly passed only the checks its changes
+the same fetch. Nightly passed only the checks its changes
 need, and its upgrade steps are the `## Unreleased` entries its prerelease
 lists. Build it again to move to a newer nightly.
 
@@ -92,7 +99,7 @@ The toolkit's sources, staging models and macros come from the
 Run dbt through `analytics-dbt`, not `dbt`. It passes the sources and reporting
 time zone from `client.yaml` to dbt.
 
-## One repository for the toolkit and Dipper
+## One client repository for the toolkit and Dipper
 
 A client that also runs [Dipper](https://github.com/ask-dipper/dipper) keeps
 one repository for both
@@ -109,7 +116,7 @@ A client that keeps its dbt project in another folder names it in
 
 ## Run the client on the toolkit's local stack
 
-From a toolkit checkout, point the local stack at a client repository and its
+From the toolkit's `pipelines/` folder, point the local stack at a client repository and its
 `.env`:
 
 ```sh

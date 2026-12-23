@@ -4,7 +4,7 @@ Date: 2026-12-06
 
 ## Status
 
-Accepted for Pipelines #293. Resolves the object storage decision left open in
+Accepted for ask-dipper/pipelines#293. Resolves the object storage decision left open in
 [0038](0038-serve-each-client-from-ducklake-or-snowflake.md).
 [0094](0094-reuse-ducklake-parquet-blocks-between-dbt-runs.md) adds a
 disposable local read cache to the server's disk requirements.
@@ -20,7 +20,7 @@ Loads, builds, draft checks and maintenance each open their own connections.
 - For a new lake, choose the default mounted directory or a dedicated
   `s3://bucket/client/prefix/` as `DUCKLAKE_DATA_PATH`. Each prefix component
   starts with a letter, digit, hyphen or underscore. Keep a separate catalog
-  per lake. For an existing lake follow the migration in Pipelines #295.
+  per lake. For an existing lake follow the migration in ask-dipper/pipelines#295.
 - Use S3 Signature V4, path-style addressing and a regional HTTPS endpoint.
   The synthetic stack uses HTTP on its own network. Providers must implement
   prefix listing with modification times, ranged reads, writes, multipart

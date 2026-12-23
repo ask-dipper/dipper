@@ -4,7 +4,7 @@ Date: 2026-12-10
 
 ## Status
 
-Accepted by the owner on 2026-12-10. It implements the shape of issue #341.
+Accepted by the owner on 2026-12-10. It implements the shape of ask-dipper/pipelines#341.
 Amends
 [0077](0077-pair-source-refreshes-with-described-audit-schedules.md), which
 has the daily audit read every non-weekly table and the weekly audit read

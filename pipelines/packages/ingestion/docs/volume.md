@@ -1,6 +1,6 @@
 # Rehearse a busy interval offline
 
-Run from the repository root after building the ingestion check image from
+Run from `pipelines/` after building the ingestion check image from
 this checkout (`scripts/platform local check ingestion`). No account, warehouse
 or source settings are needed. The temporary files disappear with the container.
 
