@@ -7,6 +7,7 @@ export { maskContacts } from "./privacy/mask.ts";
 export {
   failure,
   mayRun,
+  resultOf,
   type Command,
   type Context,
   type Envelope,

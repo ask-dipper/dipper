@@ -5,7 +5,7 @@
 // each other go in one draft.publish, so they are checked together and land in one commit, as
 // drafts that rely on each other must (concept/metrics.md#adding-a-metric).
 import { runAs } from "../command-runtime/run-as.ts";
-import { CommandError, DRAFT_KINDS, JoinInput, type RunAsk } from "@dipper/core";
+import { CommandError, DRAFT_KINDS, JoinInput, resultOf, type RunAsk } from "@dipper/core";
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import { PUBLISH_CUBE_DRAFTS } from "../command-runtime/command-names.ts";
@@ -74,11 +74,7 @@ const keyOf = (change: Change): string =>
 
 /** The draft's version as it stands now. Throws when the person can't read it. */
 async function versionOf(as: AgentContext, { kind, name }: Draft): Promise<unknown> {
-  const read = await runAs("draft.get", { kind, name }, as);
-  if (!read.ok) {
-    throw new CommandError(read.error.code, read.error.message);
-  }
-  const { result } = read;
+  const result = resultOf(await runAs("draft.get", { kind, name }, as));
   return typeof result === "object" && result !== null && "version" in result
     ? result.version
     : undefined;

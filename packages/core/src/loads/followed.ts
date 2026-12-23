@@ -4,7 +4,7 @@
 // `historyLoad`, which ends when all its days end. The chat follows them for its conversation, and the CLI waits on them with --wait.
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
-import type { Context } from "../command.ts";
+import { resultOf, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { LoadHistory, type HistoryLoad } from "./history.ts";
 import type { EndStatus } from "./run.ts";
@@ -68,14 +68,11 @@ async function read<S extends TSchema>(
   schema: S,
   context: Context,
 ): Promise<Static<S>> {
-  const envelope = await runCommand(name, input, context);
-  if (!envelope.ok) {
-    throw new CommandError(envelope.error.code, envelope.error.message);
-  }
-  if (!Value.Check(schema, envelope.result)) {
+  const result = resultOf(await runCommand(name, input, context));
+  if (!Value.Check(schema, result)) {
     throw new CommandError("upstream", `${name} returned an invalid result.`);
   }
-  return envelope.result;
+  return result;
 }
 
 async function runNow(id: string, context: Context): Promise<FollowedNow> {
