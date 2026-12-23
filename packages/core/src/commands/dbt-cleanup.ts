@@ -75,6 +75,7 @@ export const dbtCleanupList = defineCommand({
   input: NOTHING,
   output: Type.Array(ModelName),
   effects: "read",
+  thread: true,
   ...FOR_DEVELOPERS,
   run: async (_input, context) => {
     const { repoDir } = context;

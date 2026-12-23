@@ -14,7 +14,7 @@ import {
   type TokenStore,
   type UsageAlert,
 } from "@dipper/core";
-import { reportDraft } from "./commands.ts";
+import { reportDraft } from "./command-context.ts";
 import { log, reportError } from "./telemetry/log.ts";
 
 /** Logs that the month's AI model spend crossed a line, with its numbers and nobody's data or name. */

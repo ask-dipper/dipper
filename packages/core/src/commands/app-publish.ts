@@ -83,6 +83,7 @@ export const appHistory = defineCommand({
   input: Type.Object({ app: AppId }, strict),
   output: Type.Array(PublishedVersion),
   effects: "read",
+  thread: true,
   role: "viewer",
   run: async ({ app: id }, context) => {
     await findApp(context, id);

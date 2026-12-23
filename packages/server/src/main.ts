@@ -9,8 +9,11 @@
 import { parseArgs } from "node:util";
 import { openAgent } from "@dipper/agent";
 import {
+  configureCubeGate,
+  cubeShare,
   openMcpServers,
   readConfig,
+  readWorkerCount,
   THINKING_LEVELS,
   ThinkingLevel,
   type Config,
@@ -25,6 +28,9 @@ import { openHomeMirror, startHomeMirror } from "./home-mirror.ts";
 import { startRoutines } from "./routines.ts";
 import { chatAgentOptions, warnNoHostLimit } from "./chat-agent.ts";
 import { onFreePort } from "./free-port.ts";
+import { createReadPool, type ReadPool } from "./read-pool.ts";
+import { readerConfig } from "./read-protocol.ts";
+import { readWorker } from "./read-threads.ts";
 import { startSummaries } from "./summaries.ts";
 import { startServer } from "./server.ts";
 import { closeServer, runUntilShutdown } from "./shutdown.ts";
@@ -86,6 +92,33 @@ async function openSignIn(config: Config, mcp: McpServers) {
   return signInFor(config, config.auth, async (person) => mcp.forgetPerson(person));
 }
 
+/**
+ * The threads that answer people's reads (read-pool.ts), or none where the machine or the settings
+ * leave no room for one. They share Cube's turns with this thread while any of them runs.
+ */
+function openReaders(stores: Stores, resources: AsyncDisposableStack): ReadPool | undefined {
+  const size = readWorkerCount(config);
+  if (config.auth === undefined || size === 0) {
+    return undefined;
+  }
+  const readers = createReadPool({
+    size,
+    thread: readWorker({
+      config: readerConfig(config),
+      databaseUrl: config.auth.databaseUrl,
+      workers: size,
+      homeMirror: stores.homeMirror !== undefined,
+    }),
+    usage: stores.usage,
+    serving: (yes) => {
+      const { warehouse } = config.cube;
+      configureCubeGate(cubeShare({ warehouse, workers: yes ? size : 0, thread: "main" }));
+    },
+  });
+  resources.defer(readers.close);
+  return readers;
+}
+
 const settings = readConfig(undefined, { development: values.dev });
 const config =
   values.dev && !values["fixed-port"] && settings.webUrl !== undefined
@@ -106,12 +139,14 @@ await runUntilShutdown(async (resources, shutdown) => {
   }
   const agent = await openChat(config, stores, { tokens: signIn?.tokens, mcp }, resources);
   resources.defer(async () => agent.close());
+  const readers = openReaders(stores, resources);
   const server = await startServer(config, {
     agent,
     dev: values.dev,
     stores,
     mcp,
     signIn,
+    readers,
     shutdown,
   });
   const stops = [async () => closeServer(server)];
@@ -127,6 +162,7 @@ await runUntilShutdown(async (resources, shutdown) => {
       throw new AggregateError(failures, "Could not stop the web server or its schedules.");
     }
   });
+  readers?.start();
   stops.push(startNightly(stores.rollUp), startAlerts(config, stores));
   const stopTrimBuilds = startHistoryTrimBuilds(config, stores);
   if (stopTrimBuilds !== undefined) {

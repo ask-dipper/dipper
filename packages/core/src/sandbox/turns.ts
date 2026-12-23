@@ -17,6 +17,7 @@ export function containerSlots(cores = availableParallelism(), memory = totalmem
 const containers = (name: string, waitingPerOwner: number) =>
   createGate({
     name,
+    onMain: true,
     slots: containerSlots(),
     perOwner: 1,
     waitingPerOwner,

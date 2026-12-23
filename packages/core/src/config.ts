@@ -20,6 +20,8 @@
 // toolkit.get gives the pinned version and no release notes. CUBEJS_DB_TYPE, Cube's own, says which warehouse's SQL
 // Dipper writes into the model, and is DuckDB's when unset. With CUBEJS_DB_NAME and
 // CUBEJS_DB_DUCKDB_EXTENSIONS, also Cube's own, it is what warehouse.get says of the warehouse.
+// DIPPER_READ_WORKERS is optional: without it the web server chooses how many by the machine.
+import { availableParallelism, totalmem } from "node:os";
 import type { AiNetwork } from "./ai/network.ts";
 import { AI_PRESETS, aiPreset } from "./ai/presets.ts";
 import type { CubeConnection, Warehouse } from "./cube/client.ts";
@@ -219,6 +221,63 @@ export function toolEnv(tool: "git" | "chromium" | "docker", env: Env = process.
       ([name]) => SYSTEM_ENV.has(name.toUpperCase()) || (tool === "docker" && DOCKER_ENV.has(name)),
     ),
   );
+}
+
+/**
+ * What a read worker may know of the environment: the machine's own settings, and those Node and
+ * pg read themselves. Dipper's settings reach it in a message, without the secrets it can do
+ * without.
+ */
+export function readWorkerEnv(env: Env = process.env): Env {
+  return {
+    ...toolEnv("chromium", env),
+    ...Object.fromEntries(
+      Object.entries(env).filter(
+        ([name]) => /^PG[A-Z]+$/.test(name) || name === "NODE_COMPILE_CACHE",
+      ),
+    ),
+  };
+}
+
+const MOST_READ_WORKERS = 8;
+/** Below this, a second worker's memory could be what Cube or a code run needs. */
+const ROOMY = 4 * 1024 ** 3;
+
+/** This machine, or the part of it a container may use. */
+function thisMachine(): { readonly cores: number; readonly memory: number } {
+  // Zero when nothing limits it.
+  const limit = process.constrainedMemory();
+  return {
+    cores: availableParallelism(),
+    memory: limit > 0 ? Math.min(limit, totalmem()) : totalmem(),
+  };
+}
+
+/** One core has nothing to share. The main thread, Cube and the database need the others. */
+function readWorkersFor({ cores, memory }: ReturnType<typeof thisMachine>): number {
+  const fits = cores < 4 ? Math.floor(cores / 2) : cores < 8 ? 2 : 3;
+  return memory < ROOMY ? Math.min(fits, 1) : fits;
+}
+
+/**
+ * How many worker threads the web server answers reads on, from DIPPER_READ_WORKERS or the machine.
+ * None without a database, since the stores then live in the main thread's memory.
+ */
+export function readWorkerCount(
+  config: Pick<Config, "auth">,
+  env: Env = process.env,
+  machine = thisMachine(),
+): number {
+  const asked = (env["DIPPER_READ_WORKERS"] ?? "").trim();
+  if (asked !== "" && !(/^\d$/.test(asked) && Number(asked) <= MOST_READ_WORKERS)) {
+    throw new Error(
+      `DIPPER_READ_WORKERS must be a whole number from 0 to ${String(MOST_READ_WORKERS)}.`,
+    );
+  }
+  if (config.auth === undefined) {
+    return 0;
+  }
+  return asked === "" ? readWorkersFor(machine) : Number(asked);
 }
 
 function requiredConnection(env: Env) {

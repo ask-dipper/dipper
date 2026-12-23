@@ -42,6 +42,7 @@ export const lineageGet = defineCommand({
   ),
   output: LineageGraph,
   effects: "read",
+  thread: true,
   ...FOR_AUTHORS,
   example: { node: "fct_orders" },
   run: async ({ node, direction, hops }, context) => {

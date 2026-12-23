@@ -21,6 +21,10 @@ flowchart LR
   main --> srv["server.ts<br/>Express, 127.0.0.1 only"]
   main --> timers["Timers<br/>schedule.ts"]
 
+  main --> pool["read-pool.ts<br/>shares reads out"]
+  routes --> pool
+  pool --> workers["Worker threads<br/>read-worker.ts"]
+
   srv --> health["telemetry/routes.ts<br/>health and version"]
   srv --> mcp["/mcp<br/>identifyMcp, mcpHandler"]
   srv --> boundary["request-boundary.ts<br/>browser requests"]
@@ -39,8 +43,8 @@ flowchart LR
   classDef way fill:#e8f1ff,stroke:#3b6fd4,color:#0b2a66
   classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
   class main top
-  class srv,health,mcp,boundary,person,routes,signin,client way
-  class agent,timers,alerts,routines,trim,mirror,usage,stores work
+  class srv,health,mcp,boundary,person,routes,signin,client,pool way
+  class agent,timers,alerts,routines,trim,mirror,usage,stores,workers work
 ```
 
 ## Follow a request
@@ -63,6 +67,34 @@ Read `webApp` and `startServer` in [server.ts](src/server.ts) in registration or
    [client.ts](src/client.ts) serves the page after the API routes.
    [errors.ts](src/errors.ts) handles errors passed along by the routes.
 
+## Reads on worker threads
+
+One thread uses one core, so a page of big queries would keep chat, sign-in and everyone's small
+requests waiting. With a database and more than one core, the server answers reads on worker threads
+instead. `readWorkerCount` in [config.ts](../core/src/config.ts) picks how many, or
+`DIPPER_READ_WORKERS` does.
+
+1. A command says `thread: true` when nothing it reaches lives only on the main thread.
+   [commands.ts](src/commands.ts) decides who is asking, then
+   [read-elsewhere.ts](src/read-elsewhere.ts) hands such a command to the
+   [pool](src/read-pool.ts). While no worker is ready, the main thread runs it.
+2. The [worker](src/read-worker.ts) reads `access.yaml` again, builds the same context as
+   [the main thread](src/command-context.ts), and sends back the reply's bytes and its usage event,
+   which the main thread records. [read-protocol.ts](src/read-protocol.ts) lists every message and
+   the settings a worker gets, which leave out the sign-in secret.
+3. DuckDB, browsers, code runs and anything else with one limit for the whole server stay on the
+   main thread. [main-only.ts](src/main-only.ts) stands in for them. A read that needs one stops with
+   `NeedsMain` ([main-thread.ts](../core/src/main-thread.ts)), and the main thread runs the whole
+   command itself, which `read_worker_needs_main` logs.
+4. A write to the client repo tells the workers before its reply is sent, so the next read shows it.
+5. [read-threads.ts](src/read-threads.ts) replaces a worker that ends or hangs. Its reads go to
+   another worker once, never to the main thread, which a read too big for a worker would take down.
+   When five end within a minute, the main thread serves alone for five minutes. A worker's memory
+   limit holds only while `NODE_OPTIONS` doesn't set `--max-old-space-size`, which wins over it.
+
+Each thread has a share of Cube's turns (`cubeShare` in [turns.ts](../core/src/cube/turns.ts)), so all
+of them together ask no more of Cube than one did. A person's own limit counts per thread.
+
 ## Schedules and shutdown
 
 [startEvery](src/schedule.ts) runs a pass immediately and skips a tick if the previous pass
@@ -78,9 +110,10 @@ start on this stack.
 - [Usage](src/usage.ts) checks hourly and rolls up once per UTC day.
 
 [runUntilShutdown](src/shutdown.ts) releases resources in reverse order, including on a failed
-startup. The server and schedules stop together before the agent and stores close.
+startup. The server and schedules stop together, then the read workers, before the agent and stores
+close.
 
 ## Keeping this current
 
 Change this page in the same pull request as a change that moves a box: a new server route, a new
-timer, or a new store.
+timer, a new store, or something else that only the main thread may do.

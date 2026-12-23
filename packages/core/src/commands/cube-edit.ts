@@ -34,6 +34,7 @@ export const cubeGet: Command = defineCommand({
     draft: OpenFileDraft,
   }),
   effects: "read",
+  thread: true,
   ...FOR_AUTHORS,
   example: { name: "orders" },
   run: async ({ name: cube }, context) => {

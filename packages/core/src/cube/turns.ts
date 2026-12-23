@@ -37,6 +37,31 @@ export function configureCubeGate(slots: CubeSlots): void {
   gate = gateWith(slots);
 }
 
+/** How many threads ask one Cube, and which of them this is. */
+interface CubeShare {
+  readonly warehouse: keyof typeof SLOTS | undefined;
+  /** The read workers beside the main thread. */
+  readonly workers: number;
+  readonly thread: "main" | "worker";
+}
+
+/**
+ * This thread's part of the slots, so all of them together ask Cube as much as one thread did.
+ * The main thread keeps two fifths, for the chat and SQL over rows. A person's limits may add up
+ * to a little more than on one thread, since a read has only its own thread's to use. Where a
+ * thread has two slots or more, one always stays free for someone else.
+ */
+export function cubeShare({ warehouse, workers, thread }: CubeShare): CubeSlots {
+  const all = SLOTS[warehouse ?? "duckdb"];
+  if (workers === 0) {
+    return all;
+  }
+  const main = Math.floor(all.slots * 0.4);
+  const slots = thread === "main" ? main : Math.max(1, Math.floor((all.slots - main) / workers));
+  const perOwner = thread === "main" ? all.perOwner / 2 : Math.ceil(all.perOwner / workers);
+  return { slots, perOwner: Math.max(1, Math.min(perOwner, slots - 1)) };
+}
+
 /** Whom work with nobody behind it runs for, such as the Home mirror's. It isn't an email. */
 const BACKGROUND = "background";
 

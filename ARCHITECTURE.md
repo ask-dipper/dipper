@@ -102,7 +102,8 @@ flowchart TB
 
 What to notice:
 
-- The **web server** handles browser commands, chat and `/mcp` in one Node process.
+- The **web server** handles browser commands, chat and `/mcp` in one Node process, and answers most
+  reads on [worker threads](packages/server/ARCHITECTURE.md#reads-on-worker-threads) of it.
   The **CLI** can run a command directly or serve the same MCP tools over stdio with `dipper mcp`.
 - **The web client composes `@dipper/charts` with application data.** The renderer has no
   Dipper package dependencies. The agent, MCP server, and CLI each reach commands through

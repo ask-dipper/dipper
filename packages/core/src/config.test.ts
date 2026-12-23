@@ -6,6 +6,8 @@ import {
   aiServerKey,
   pickerIsOn,
   readConfig,
+  readWorkerCount,
+  readWorkerEnv,
   serverAddresses,
   toolEnv,
 } from "./config.ts";
@@ -154,4 +156,53 @@ describe("AI providers", () => {
       );
     },
   );
+});
+
+describe("DIPPER_READ_WORKERS", () => {
+  const GB = 1024 ** 3;
+  const config = { auth: { secret: "s", databaseUrl: "postgres://db" } };
+  const roomy = { cores: 4, memory: 16 * GB };
+
+  it.each([
+    { cores: 1, gb: 16, workers: 0 },
+    { cores: 2, gb: 16, workers: 1 },
+    { cores: 3, gb: 16, workers: 1 },
+    { cores: 4, gb: 16, workers: 2 },
+    { cores: 7, gb: 16, workers: 2 },
+    { cores: 8, gb: 16, workers: 3 },
+    { cores: 64, gb: 64, workers: 3 },
+    { cores: 8, gb: 3, workers: 1 },
+    { cores: 1, gb: 3, workers: 0 },
+  ])("is $workers when unset, with $cores cores and $gb GB", ({ cores, gb, workers }) => {
+    expect(readWorkerCount(config, {}, { cores, memory: gb * GB })).toBe(workers);
+  });
+
+  it("chooses the number itself, and none is an answer too", () => {
+    expect(readWorkerCount(config, { DIPPER_READ_WORKERS: "8" }, roomy)).toBe(8);
+    expect(readWorkerCount(config, { DIPPER_READ_WORKERS: "0" }, roomy)).toBe(0);
+    expect(readWorkerCount(config, { DIPPER_READ_WORKERS: "" }, roomy)).toBe(2);
+  });
+
+  it("changes nothing without a database, whose stores live on the main thread", () => {
+    expect(readWorkerCount({}, { DIPPER_READ_WORKERS: "4" }, roomy)).toBe(0);
+  });
+
+  it.each(["9", "-1", "2.5", "two"])("rejects %s at startup", (value) => {
+    expect(() => readWorkerCount(config, { DIPPER_READ_WORKERS: value }, roomy)).toThrow(
+      "DIPPER_READ_WORKERS must be a whole number from 0 to 8.",
+    );
+  });
+
+  it("gives a worker none of Dipper's own settings in its environment", () => {
+    const env = {
+      ...{ PATH: "/bin", HOME: "/home/dipper", PGSSLMODE: "require" },
+      ...{ NODE_COMPILE_CACHE: "/cache", DIPPER_AUTH_SECRET: "x", CUBEJS_DB_PASS: "x" },
+    };
+    expect(Object.keys(readWorkerEnv(env)).toSorted()).toEqual([
+      "HOME",
+      "NODE_COMPILE_CACHE",
+      "PATH",
+      "PGSSLMODE",
+    ]);
+  });
 });

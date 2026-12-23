@@ -36,6 +36,7 @@ export const metricList = defineCommand({
   ),
   output: MetricList,
   effects: "read",
+  thread: true,
   role: "viewer",
   run: async ({ include_unlisted, include_calculation }, context) => {
     const [meta, apps, reach, saved, model] = await Promise.all([

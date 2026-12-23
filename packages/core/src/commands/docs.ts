@@ -78,6 +78,7 @@ export function docsCommands(available: (context: Context) => readonly Command[]
     ),
     output: Type.Object({ pages: Type.Array(Type.Object(PageInfo)), commands: Hints }),
     effects: "read",
+    thread: true,
     role: "viewer",
     run: async ({ query }, context) => {
       const pages = (await guidePages()).filter((page) => reads(page, context.person));

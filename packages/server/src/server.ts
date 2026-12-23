@@ -20,11 +20,13 @@ import { chatRoutes } from "./chat.ts";
 import { mcpIconRoutes } from "./mcp-icon.ts";
 import { mcpClientRoutes } from "./mcp-client.ts";
 import { mountClient } from "./client.ts";
-import { commandRoutes, reportDraft } from "./commands.ts";
 import { codeTools } from "./code-tools.ts";
+import { reportDraft } from "./command-context.ts";
+import { commandRoutes } from "./commands.ts";
 import { answerError, keepMcpReply, reportMcpError } from "./errors.ts";
 import { webPort } from "./free-port.ts";
 import { identify, identifyMcp, personRoutes } from "./person.ts";
+import type { ReadPool } from "./read-pool.ts";
 import { requestBoundary } from "./request-boundary.ts";
 import type { SignIn } from "./sign-in.ts";
 import { memoryOnly } from "./usage.ts";
@@ -53,6 +55,8 @@ export interface ServerOptions {
   readonly mcp?: McpServers;
   /** The in-app agent, which main.ts opens. Without it, or a model chosen for it, chat is off. */
   readonly agent?: Agent | undefined;
+  /** The worker threads that answer reads, which main.ts starts. Without them, none does. */
+  readonly readers?: ReadPool | undefined;
   /** Closes chat event streams when the process stops. */
   readonly shutdown?: AbortSignal | undefined;
   /** What draws an answer's PNG. Left out, a headless browser. */
@@ -188,6 +192,8 @@ export async function startServer(config: Config, options: ServerOptions): Promi
       stores,
       mcp,
       agent: ports,
+      code: codeTools,
+      readers: options.readers,
     }),
   );
   app.use(
