@@ -191,10 +191,11 @@ describe("makeClientRepo", () => {
     expect(calendar).toContain("reference: { id: calendar, version: 1 }");
     expect(calendar).toContain("TABLE(GENERATOR(ROWCOUNT => 18263))");
     expect(calendar).toContain("America/Los_Angeles");
+    expect(calendar).not.toContain("generate_series");
     for (const level of ["states", "counties"]) {
-      expect(await read(`model/cubes/geo_${level}.yml`)).toContain(
-        `id: us_${level}, version: 1, vintage: 2024`,
-      );
+      const cube = await read(`model/cubes/geo_${level}.yml`);
+      expect(cube).toContain(`id: us_${level}, version: 1, vintage: 2024`);
+      expect(cube).toContain("population_2024");
     }
   });
 
@@ -311,8 +312,8 @@ esac
       ],
       { env: { PATH: `${bin}:/usr/bin:/bin`, TMPDIR: folder } },
     );
-    expect(await readFile(join(target, "result.txt"), "utf8")).toBe("released template");
-    expect(await readFile(join(target, "dipper.env"), "utf8")).toBe("DIPPER_VERSION=1.2.3\n");
+    expect(await read("result.txt")).toBe("released template");
+    expect(await read("dipper.env")).toBe("DIPPER_VERSION=1.2.3\n");
     expect(runGit("worktree", "list", "--porcelain")).toBe(before);
   } finally {
     await rm(folder, { recursive: true, force: true });

@@ -40,6 +40,13 @@ OUTPUT = Path(__file__).resolve().parents[1] / "packages/core/src/cubes"
 type Candidates = dict[str, set[tuple[str, str]]]
 
 
+def verify(folder: Path, checks: dict[str, str]) -> None:
+    """Refuse a file that differs from the pinned release."""
+    for name, digest in checks.items():
+        if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
+            raise ValueError(name)
+
+
 def metro_by_county(folder: Path) -> dict[str, str]:
     """Map a county to a metro only where the 2024 delineation names one."""
     with (folder / PEOPLE).open(encoding="latin1") as source:
@@ -58,10 +65,14 @@ def _towns(folder: Path) -> dict[str, tuple[str, str]]:
         }
 
 
+def short_name(name: str) -> str:
+    """Strip legal designations, not the City in Kansas City."""
+    return re.sub(r" (?:CDP|city|town|village|borough|municipality)(?: \(balance\))?$", "", name)
+
+
 def city_key(name: str) -> str:
-    """Keep word boundaries and strip legal designations, not the City in Kansas City."""
-    short = re.sub(r" (?:CDP|city|town|village|borough|municipality)(?: \(balance\))?$", "", name)
-    return re.sub("[^A-Z0-9]+", " ", short.upper()).strip()
+    """Join on the short name in capitals, keeping its word boundaries."""
+    return re.sub("[^A-Z0-9]+", " ", short_name(name).upper()).strip()
 
 
 def _places(
@@ -128,9 +139,7 @@ def _write(kind: str, candidates: Candidates, metros: dict[str, str]) -> None:
 
 def main(folder: Path) -> None:
     """Rebuild both lookups only from the reviewed Census vintages."""
-    for name, digest in CHECKS.items():
-        if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
-            raise ValueError(name)
+    verify(folder, CHECKS)
     metros, towns = metro_by_county(folder), _towns(folder)
     counties = {
         code: code

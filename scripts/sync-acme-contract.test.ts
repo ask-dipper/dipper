@@ -74,9 +74,9 @@ describe("buildAcmeStagingContract", () => {
       { name: "complete_until", type: "timestamp with time zone" },
     ]);
 
-    expect(() =>
-      buildAcmeStagingContract(makeFakePipelinesContract(), "2.1.1", ["nonexistent"]),
-    ).toThrow("nonexistent");
+    const incomplete = makeFakePipelinesContract();
+    delete incomplete.staging.by_source["loop_returns"];
+    expect(() => buildAcmeStagingContract(incomplete, "2.1.1")).toThrow("loop_returns");
   });
 });
 
@@ -99,16 +99,14 @@ describe("findPipelinesDir & syncAcmeContract", () => {
     expect(findPipelinesDir(repoRoot)).toBe(pipelinesDir);
 
     const checkBefore = await syncAcmeContract({ repoRoot, check: true });
-    expect(checkBefore.changed).toBe(true);
     expect(checkBefore.driftedFiles).toHaveLength(2);
 
     const synced = await syncAcmeContract({ repoRoot, check: false });
-    expect(synced.changed).toBe(true);
+    expect(synced.driftedFiles).toHaveLength(2);
     expect(synced.toolkitVersion).toBe("2.1.1");
     expect(synced.tableCount).toBe(ACME_SOURCES.length);
 
     const checkAfter = await syncAcmeContract({ repoRoot, check: true });
-    expect(checkAfter.changed).toBe(false);
     expect(checkAfter.driftedFiles).toEqual([]);
 
     const writtenToolkit = await readFile(
