@@ -14,6 +14,8 @@ export interface FlightRun {
   readonly creationTime: number;
   readonly startTime?: number | null | undefined;
   readonly tags: readonly { readonly key: string; readonly value: string }[];
+  /** Whether this connection may cancel it. */
+  readonly hasTerminatePermission: boolean;
 }
 
 /** One of the queue's limits on runs that carry a tag (Dagster's tag_concurrency_limits). */
@@ -64,8 +66,11 @@ function priorityOf(run: FlightRun): number {
   return Number.isFinite(priority) ? priority : 0;
 }
 
-/** What the run's tags say about it: who or what started it, its partition, the draft it checks. */
-export function factsOf(run: Pick<FlightRun, "tags">): RunFacts {
+/**
+ * What the run's tags say about it: who or what started it, its partition, the draft it checks. Also
+ * whether this connection is refused canceling it.
+ */
+export function factsOf(run: Pick<FlightRun, "tags" | "hasTerminatePermission">): RunFacts {
   const tag = (key: string): string | undefined => run.tags.find((each) => each.key === key)?.value;
   const said: [string | undefined, (value: string) => string][] = [
     [tag(TAGS.pipe), (pipe) => `check of pipe ${pipe}`],
@@ -83,6 +88,7 @@ export function factsOf(run: Pick<FlightRun, "tags">): RunFacts {
     schedule: tag(TAGS.schedule),
     sensor: tag(TAGS.sensor),
     backfill: tag(TAGS.backfill) === undefined ? undefined : true,
+    cancelable: run.hasTerminatePermission ? undefined : (false as const),
   };
   return Object.fromEntries(Object.entries(facts).filter(([, value]) => value !== undefined));
 }

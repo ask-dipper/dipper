@@ -409,6 +409,28 @@ function sentencesOf(question: Question): string[] {
   return allowing === "" ? [] : allowing.split(/(?<=[.!?])\s+/);
 }
 
+/** Why changes asked about together can't be put to the person. */
+interface Refused {
+  readonly refused: string;
+}
+
+/** What the person sees of each change, or every reason the connected Dagster won't make them. */
+async function previews(
+  as: AgentContext,
+  asks: readonly RunAsk[],
+  detail: "full" | "names",
+): Promise<Refused | { readonly shown: readonly (RunAsk & { readonly shown: WritePreview })[] }> {
+  const shown = await Promise.all(
+    asks.map(async ({ command, input }) => ({
+      command,
+      input,
+      shown: await as.preview(command, input, detail),
+    })),
+  );
+  const refusals = shown.flatMap((each) => each.shown.refusal ?? []);
+  return refusals.length === 0 ? { shown } : { refused: [...new Set(refusals)].join("\n") };
+}
+
 /**
  * One question for changes the agent asked about together (tools/ask-together.ts). Each line holds
  * what the change's own question would say, so the person sees all they allow, such as whether a
@@ -417,11 +439,13 @@ function sentencesOf(question: Question): string[] {
 export async function togetherQuestion(
   as: AgentContext,
   asks: readonly RunAsk[],
-): Promise<Question> {
-  const own = await Promise.all(
-    asks.map(async ({ command, input }) =>
-      writeQuestion(command, input, await as.preview(command, input)),
-    ),
+): Promise<Question | Refused> {
+  const previewed = await previews(as, asks, "full");
+  if ("refused" in previewed) {
+    return previewed;
+  }
+  const own = previewed.shown.map(({ command, input, shown }) =>
+    writeQuestion(command, input, shown),
   );
   const said = own.map(sentencesOf);
   const shared = (said[0] ?? []).filter((each) => said.every((other) => other.includes(each)));
@@ -438,12 +462,16 @@ export async function togetherQuestion(
 }
 
 /** The one question for a code run's changes, each named as its own question would name it. */
-export async function runQuestion(as: AgentContext, asks: readonly RunAsk[]): Promise<Question> {
-  const named = await Promise.all(
-    asks.map(async ({ command, input }) => {
-      const names = await as.preview(command, input, "names");
-      return writeQuestion(command, input, names).question;
-    }),
+export async function runQuestion(
+  as: AgentContext,
+  asks: readonly RunAsk[],
+): Promise<Question | Refused> {
+  const previewed = await previews(as, asks, "names");
+  if ("refused" in previewed) {
+    return previewed;
+  }
+  const named = previewed.shown.map(
+    ({ command, input, shown }) => writeQuestion(command, input, shown).question,
   );
   return batchQuestion({
     question: batchWording(asks),

@@ -29,6 +29,9 @@ export function askTogetherTool(runtime: Runtime): ToolRegistration {
         return failed(problem);
       }
       const question = await togetherQuestion(as, asks);
+      if ("refused" in question) {
+        return failed(question.refused);
+      }
       await keepBatch(runtime, api, { asks, question }, context);
       return {
         output: [

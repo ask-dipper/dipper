@@ -94,6 +94,9 @@ async function switchSchedule(
   if (switched.__typename === "ScheduleNotFoundError") {
     throw new CommandError("not_found", `${load} has no schedule named ${schedule}.`);
   }
+  if (switched.__typename === "UnauthorizedError") {
+    throw new CommandError("forbidden", `Dagster did not allow switching ${schedule}.`);
+  }
   if (switched.__typename !== "ScheduleStateResult") {
     throw new CommandError(
       "upstream",

@@ -8,6 +8,7 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- A team can let Dipper start its refresh job in Dagster and keep the schedule and cancellations to itself. Dipper reads Dagster's own permission fields: where the connection doesn't allow a schedule change or a cancel, the Data health page and chat don't offer it, and the commands refuse it. A Dagster that allows everything works as before. Upgrade step: none for a stack that runs Dagster 1.13. If a gateway in front of Dagster limits what Dipper may do, have it report those permissions too ([Dagster conventions](docs/dagster-conventions.md#a-start-only-connection)).
 - A summary block stands out from a Markdown block: its card is tinted in your accent color, with a sparkle by its title, and its text is larger. Upgrade step: none.
 - Counts of a thousand or more now read with a comma in a few more places: the days a history load has loaded in chat, the rows of a CSV preview and a scatter chart's description for screen readers. A warehouse preview with one column says "1 column". Upgrade step: none.
 - The guide's "Build and use a custom app" page now explains how to have Dipper test an app's controls, and points to **Ask** in the top bar instead of a header button that was removed. Upgrade step: none.

@@ -21,6 +21,8 @@ export interface WritePreview {
   readonly title: string | undefined;
   readonly summary: string | undefined;
   readonly sheets?: ReadonlyMap<string, string>;
+  /** Why the connected Dagster won't let it happen, so nobody is asked to allow it. */
+  readonly refusal?: string;
 }
 
 export interface PromptContent {

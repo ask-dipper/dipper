@@ -32,7 +32,8 @@ import { detailsOf } from "./overview.ts";
 import { oneLine, raisedLine, runLog } from "./run-logs.ts";
 import { Tags } from "./schedules.ts";
 
-const RUN = "runId status jobName creationTime startTime endTime tags { key value }";
+const RUN =
+  "runId status jobName creationTime startTime endTime hasTerminatePermission tags { key value }";
 
 const FLIGHT_SIZE = 200;
 const FLIGHT = `query Flight($cursor: String, $limit: Int!) {
@@ -99,6 +100,7 @@ const Listed = Type.Object({
   creationTime: Type.Number(),
   startTime: Seconds,
   endTime: Seconds,
+  hasTerminatePermission: Type.Boolean(),
   tags: Tags,
 });
 
@@ -422,6 +424,9 @@ async function cancel(ask: Ask, id: string, signal: AbortSignal | undefined): Pr
   }
   if (stopped.__typename === "TerminateRunFailure") {
     return { canceled: false, reason: stopped.message ?? "Dagster gave no reason." };
+  }
+  if (stopped.__typename === "UnauthorizedError") {
+    throw new CommandError("forbidden", `Dagster did not allow canceling run ${id}.`);
   }
   throw new CommandError("upstream", `Dagster didn't cancel the run (${stopped.__typename}).`);
 }

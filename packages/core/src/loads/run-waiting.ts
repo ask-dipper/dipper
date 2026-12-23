@@ -2,7 +2,7 @@
 // how long until it starts. A file of its own, since a load's run carries it too (loads/runner.ts).
 import Type, { type Static } from "typebox";
 
-/** What a run's tags say about it. Each is unset where no tag says. */
+/** What a run's tags say about it, each unset where no tag says, and whether it can be canceled. */
 export const FACTS = {
   about: Type.Optional(
     Type.String({
@@ -21,6 +21,12 @@ export const FACTS = {
   schedule: Type.Optional(Type.String({ description: "The schedule that started it." })),
   sensor: Type.Optional(Type.String({ description: "The sensor that started it." })),
   backfill: Type.Optional(Type.Boolean({ description: "True for a run of a backfill." })),
+  cancelable: Type.Optional(
+    Type.Literal(false, {
+      description:
+        "Set when the connected Dagster doesn't let Dipper cancel this run, so run.cancel is refused. Unset, it may.",
+    }),
+  ),
 };
 
 /** A run that is ahead of a waiting one. */

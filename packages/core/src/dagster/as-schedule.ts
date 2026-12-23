@@ -67,6 +67,12 @@ export async function scheduledStart(
     at: Date.now() / 1000,
   };
   const { scheduleDryRun: dry } = (await ask({ query: DRY_RUN, variables, signal }, DryRun)).data;
+  if (dry.__typename === "UnauthorizedError") {
+    throw new CommandError(
+      "forbidden",
+      `Dagster did not allow working out what ${schedule} would start. Start the load without naming a schedule.`,
+    );
+  }
   const result = dry.evaluationResult;
   if (result === undefined || result === null || typeof result.error?.message === "string") {
     throw new CommandError(

@@ -144,6 +144,7 @@ export { feedbackFooter } from "./commands/feedback.ts";
 export type { IssueFiler } from "./feedback/issue-filer.ts";
 export { proxyWebReader } from "./web/proxy-reader.ts";
 export type { Sandbox } from "./sandbox/sandbox.ts";
+export { connectionRefusal } from "./loads/connection-refusal.ts";
 export { cadenceInWords } from "./loads/cadence.ts";
 export { KeyForm } from "./sources/schemas.ts";
 export type { SourceSetup } from "./sources/library.ts";
@@ -153,10 +154,11 @@ export { reviewSince, reviewText } from "./feedback/review.ts";
 export type { Stores, OpenStores } from "./store-types.ts";
 export { memoryStores, postgresStores } from "./stores.ts";
 export { readBrandContext, readBrandContextForModel } from "./repo/brand-context.ts";
-// For other packages' tests: a copy of fixtures/client, a fake Cube on this machine, and a fake
-// code run. These helpers import nothing from the test runner.
+// For other packages' tests: a copy of fixtures/client, a fake Cube and a start-only
+// Dagster on this machine, and a fake code run. These helpers import nothing from the test runner.
 export { fixtureRepo } from "./commands/client-repo.ts";
 export { startFakeCube } from "./cube/fake.ts";
+export { REFRESH, startOnlyDagster } from "./dagster/start-only-fake.ts";
 export { escapeAttribute, escapeClosingTag } from "./chat/closing-tag.ts";
 export { appEditHelp, type AppEditHelpQuery } from "./commands/app-edit-help.ts";
 export { firstSentence } from "./commands/describe-input.ts";

@@ -274,7 +274,7 @@ function HistoryBody({ load, history, acts, after, clock, close }: BodyProps): R
             run={run}
             clock={clock}
             cancel={
-              acts.cancel === undefined
+              acts.cancel === undefined || run.cancelable === false
                 ? undefined
                 : () => {
                     acts.cancel?.(run.id);

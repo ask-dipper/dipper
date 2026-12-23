@@ -34,6 +34,12 @@ export const HistoryLoad = Type.Object({
       description: "The email of who started it in Dipper. Unset when it was started in Dagster.",
     }),
   ),
+  cancelable: Type.Optional(
+    Type.Literal(false, {
+      description:
+        "Set when the connected Dagster doesn't let Dipper stop it, so load.history.cancel is refused. Unset, it may.",
+    }),
+  ),
 });
 
 /** A span of days, oldest first. */

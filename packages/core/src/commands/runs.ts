@@ -7,6 +7,7 @@ import { defineCommand, type Command } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { readRun, runEnded, runsOf, waitForRun } from "../loads/waiting.ts";
 import { HISTORY_DAYS, withinHistory } from "../dagster/run-window.ts";
+import { mustCancelRun } from "../loads/connection-allows.ts";
 import { OneRun, RunCanceled, RunHistory, RunList, RunLog } from "../loads/run-reader.ts";
 import { NOTHING } from "../strict.ts";
 
@@ -141,7 +142,7 @@ const runWait = defineCommand({
 const runCancel = defineCommand({
   name: "run.cancel",
   description:
-    "Cancels one run that is queued or running, for developers: a queued run never starts, and a running one is stopped where it is, so what it had loaded so far may stay. Any job's run, including one Dipper didn't start, such as a history backfill's. Returns the run as it then stands. A run that has ended is refused.",
+    "Cancels one run that is queued or running, for developers: a queued run never starts, and a running one is stopped where it is, so what it had loaded so far may stay. Any job's run, including one Dipper didn't start, such as a history backfill's. Returns the run as it then stands. A run that has ended is refused, and so is one with cancelable false.",
   guidance:
     "Name the run's job and what it is for when you ask, and say that a running load stops partway. Never cancel a run to move another one along unless the person asked for that.",
   input: Type.Object({ run: RunId }, { additionalProperties: false }),
@@ -157,6 +158,7 @@ const runCancel = defineCommand({
         `That run of ${before.job} has already ended (${before.status}), so there is nothing to cancel.`,
       );
     }
+    mustCancelRun(before);
     const outcome = await runsOf(context).cancel(id, context.signal);
     if (!outcome.canceled) {
       throw new CommandError("upstream", `Dagster didn't cancel ${before.job}: ${outcome.reason}`);

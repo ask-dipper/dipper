@@ -100,6 +100,9 @@ function writeOpenSpec(
   shown: WritePreview,
   routine: Routine | undefined,
 ): WriteOpenSpec | { block: string } {
+  if (shown.refusal !== undefined) {
+    return { block: shown.refusal };
+  }
   if (key.command === "load.schedule.apply" && shown.summary === undefined) {
     return {
       block:
@@ -234,6 +237,9 @@ async function askScript(
     await openWrite(runtime, { id: `write-${call.id}`, key, spec }, api, context);
   } else {
     const question = await runQuestion(as, asks);
+    if ("refused" in question) {
+      return `No changes listed under asks were queued for approval. ${question.refused}`;
+    }
     await keepBatch(
       runtime,
       { conversationId: api.conversationId, callId: call.id },

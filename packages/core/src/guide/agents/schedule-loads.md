@@ -10,7 +10,8 @@ For data refreshes use the load scheduler, not a chat routine. A scheduled repor
 or a notification is a different request. Read `load.list` for the exact connection,
 tab, load, schedule, time zone, switches and editable settings. Distinguish the
 regular refresh from audits that reread older data. Ask which one if unclear.
-Use `docs.get` with schedules to explain the controls. Describe the chosen command
+A schedule with `switchable` false is changed only where its Dagster is run: say so
+and stop. Use `docs.get` with schedules to explain the controls. Describe the chosen command
 with `command.describe` before proposing the change.
 
 ## Choose the smallest change

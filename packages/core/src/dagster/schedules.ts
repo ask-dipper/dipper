@@ -25,6 +25,8 @@ export const Schedule = Type.Object({
   scheduleState: Type.Object({
     id: Type.String(),
     status: Type.String(),
+    hasStartPermission: Type.Boolean(),
+    hasStopPermission: Type.Boolean(),
     runs: Type.Optional(Type.Array(Run)),
   }),
   futureTicks: Type.Object({ results: Type.Array(Type.Object({ timestamp: Type.Number() })) }),
@@ -39,6 +41,10 @@ export const Sensor = Type.Object({
 });
 
 const isOn = (schedule: DagsterSchedule): boolean => schedule.scheduleState.status === "RUNNING";
+
+/** One switch goes both ways, so a connection that may only start or only stop it may not switch it. */
+const isSwitchable = ({ scheduleState: state }: DagsterSchedule): boolean =>
+  state.hasStartPermission && state.hasStopPermission;
 
 /** When the schedule next starts its job, while it is on. */
 function nextTickOf(schedule: DagsterSchedule): number | undefined {
@@ -141,6 +147,7 @@ export function scheduleOf(schedule: DagsterSchedule, job: string): LoadSchedule
     ...timesOf(schedule),
     ...(typeof zone === "string" ? { timeZone: zone } : {}),
     on: isOn(schedule),
+    ...(isSwitchable(schedule) ? {} : { switchable: false }),
     ...(cadence === undefined ? {} : { cadence }),
     ...(timeSetting === undefined ? {} : { timeSetting }),
     ...recentOf(schedule.scheduleState.runs),

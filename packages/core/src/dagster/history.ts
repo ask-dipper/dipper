@@ -11,6 +11,7 @@ import {
   type LoadHistories,
   type LoadHistory,
 } from "../loads/history.ts";
+import { mustCancelHistory } from "../loads/connection-allows.ts";
 import { loadTitle } from "../loads/titles.ts";
 import type { Ask } from "./ask.ts";
 import {
@@ -50,8 +51,9 @@ const BACKFILL = `fragment Backfill on PartitionBackfill {
   partitionNames
   timestamp
   endTimestamp
+  hasCancelPermission
   tags { key value }
-  runs(limit: ${String(MOST_RUNS)}) { status tags { key value } }
+  runs(limit: ${String(MOST_RUNS)}) { status hasTerminatePermission tags { key value } }
 }`;
 
 /** The job's tables, its days, and its newest history loads. */
@@ -144,8 +146,11 @@ const Backfill = Type.Object({
   partitionNames: Type.Optional(Type.Union([Type.Null(), Type.Array(Type.String())])),
   timestamp: Type.Number(),
   endTimestamp: Type.Optional(Type.Union([Type.Null(), Type.Number()])),
+  hasCancelPermission: Type.Boolean(),
   tags: Tags,
-  runs: Type.Array(Type.Object({ status: Type.String(), tags: Tags })),
+  runs: Type.Array(
+    Type.Object({ status: Type.String(), hasTerminatePermission: Type.Boolean(), tags: Tags }),
+  ),
 });
 
 /** Dagster's answer when it has no such thing, or failed to read it. */
@@ -259,6 +264,10 @@ function dayStatuses(days: readonly string[], runs: Backfill["runs"]): Map<strin
   return statuses;
 }
 
+/** Stopping a history load also stops its runs, so the connection must allow both. */
+const isCancelable = ({ hasCancelPermission, runs }: Backfill): boolean =>
+  hasCancelPermission && runs.every((run) => run.hasTerminatePermission);
+
 function historyLoadOf(backfill: Backfill): HistoryLoad {
   const days = [...(backfill.partitionNames ?? [])].sort();
   const statuses = [...dayStatuses(days, backfill.runs).values()];
@@ -279,6 +288,7 @@ function historyLoadOf(backfill: Backfill): HistoryLoad {
       ? { endedAt: instant(backfill.endTimestamp) }
       : {}),
     ...(startedBy === undefined ? {} : { startedBy }),
+    ...(isCancelable(backfill) ? {} : { cancelable: false }),
   };
 }
 
@@ -444,6 +454,7 @@ async function cancel(ask: Ask, id: string, signal: AbortSignal | undefined) {
       `History load ${id} has already ended (${before.status}), so there is nothing to stop.`,
     );
   }
+  mustCancelHistory(before);
   const { cancelPartitionBackfill: canceled } = (
     await ask({ query: CANCEL, variables: { id }, signal }, Canceled)
   ).data;
@@ -465,6 +476,12 @@ async function cancel(ask: Ask, id: string, signal: AbortSignal | undefined) {
     // Dagster refuses to stop a run its launcher hasn't picked up yet. That refusal is left be.
     const { terminateRuns } = (await ask({ query: STOP, variables: { ids }, signal }, Stopped))
       .data;
+    if (terminateRuns.__typename === "UnauthorizedError") {
+      throw new CommandError(
+        "forbidden",
+        `History load ${id} starts no more runs, but Dagster did not allow stopping those queued or running.`,
+      );
+    }
     if (terminateRuns.__typename !== "TerminateRunsResult") {
       throw new CommandError(
         "upstream",

@@ -171,6 +171,14 @@ export const ACME_LOADS: LoadList = {
   ],
 };
 
+/** Acme's loads on a Dagster that starts them and keeps their schedules to itself. */
+export const START_ONLY_LOADS: LoadList = {
+  loads: ACME_LOADS.loads.map((load) => ({
+    ...load,
+    schedules: load.schedules.map((schedule) => ({ ...schedule, switchable: false as const })),
+  })),
+};
+
 /** When a sample schedule runs at each cadence, as Pipelines would set it. */
 const SAMPLE_TIMES: Readonly<Record<string, { readonly when: string; readonly cron: string }>> = {
   every_5_minutes: { when: "Every 5 minutes", cron: "*/5 * * * *" },

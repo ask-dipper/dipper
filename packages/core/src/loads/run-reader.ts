@@ -122,7 +122,10 @@ export interface RunWindow {
 
 export type RunHistory = Static<typeof RunHistory>;
 export type RunFacts = Partial<
-  Pick<ActiveRun, "about" | "startedBy" | "partition" | "schedule" | "sensor" | "backfill">
+  Pick<
+    ActiveRun,
+    "about" | "startedBy" | "partition" | "schedule" | "sensor" | "backfill" | "cancelable"
+  >
 >;
 export type ActiveRun = Static<typeof ActiveRun>;
 export type OneRun = Static<typeof OneRun>;
