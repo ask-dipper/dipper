@@ -1,7 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import type { DatasetResult, DriverNode } from "@dipper/contracts";
 import { resolveDriverTree, type DriverDatasetState } from "./driver-tree-math.ts";
-import { applyDriverSplits, type DriverNodeSplitState } from "./driver-tree-split.ts";
+import {
+  applyDriverSplits,
+  driverSliceId,
+  type DriverNodeSplitState,
+} from "./driver-tree-split.ts";
 
 const REV = "sales.net_revenue";
 const AOV = "orders.average_order_value";
@@ -168,6 +172,7 @@ describe("applyDriverSplits", () => {
       `Tier ${String(i + 1)}`,
       40 + i,
     ]);
+    const web = driverSliceId("net_rev", "sales.sales_channel", "web");
     const splits = new Map<string, DriverNodeSplitState>([
       [
         "net_rev",
@@ -191,7 +196,7 @@ describe("applyDriverSplits", () => {
         },
       ],
       [
-        "net_rev__split__0",
+        web,
         {
           status: "ready",
           spec: { dimension: "products.product_type", dimensionTitle: "Product type" },
@@ -219,10 +224,12 @@ describe("applyDriverSplits", () => {
     const channelBlank = nested.root.children?.[1];
     expect(channelWeb?.subtitle).toBe("Sales channel = web");
     expect(channelBlank?.subtitle).toBe("Sales channel = (blank)");
-    expect(nested.origins.get("net_rev__split__1")?.slice).toEqual([
-      { member: "sales.sales_channel", value: null },
-    ]);
-    expect(nested.origins.get("net_rev__split__0__split__0")?.slice).toEqual([
+    expect(
+      nested.origins.get(driverSliceId("net_rev", "sales.sales_channel", null))?.slice,
+    ).toEqual([{ member: "sales.sales_channel", value: null }]);
+    expect(
+      nested.origins.get(driverSliceId(web, "products.product_type", "Apparel"))?.slice,
+    ).toEqual([
       { member: "sales.sales_channel", value: "web" },
       { member: "products.product_type", value: "Apparel" },
     ]);
