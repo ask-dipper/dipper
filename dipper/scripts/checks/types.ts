@@ -9,7 +9,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ROOT } from "./files.ts";
 
-/** The folders whose tsconfig.json is checked: the repo's root, then each package that has one. */
+/** The folders whose tsconfig.json is checked: dipper/, then each package that has one. */
 export function typeProjects(
   packages: readonly string[],
   hasConfig: (folder: string) => boolean,

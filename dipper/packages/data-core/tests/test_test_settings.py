@@ -1,4 +1,4 @@
-"""The settings in the root conftest.py and pyproject.toml apply to every test."""
+"""The settings in dipper/'s conftest.py and pyproject.toml apply to every test."""
 
 import socket
 import time

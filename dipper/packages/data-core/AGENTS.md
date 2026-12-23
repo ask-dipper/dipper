@@ -18,4 +18,4 @@ rules apply here too.
   `uv run --locked pytest packages/data-core/tests/test_statistics.py`.
 - `pnpm check` runs the Python tests only when Python, SQL, or the files they read changed
   (`scripts/checks/py-test.ts`).
-- Ruff and pyright settings are in the root `pyproject.toml`.
+- Ruff and pyright settings are in `dipper/pyproject.toml`.

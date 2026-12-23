@@ -13,16 +13,15 @@ plus the stack that holds it.
 ## Privacy first
 
 A thread holds a brand's words and figures. Read one only when someone handed you its ID to look
-into a problem ([reading conversations](../../../concept/measurement.md#reading-conversations)).
-Don't copy its contents into commits, issues, test fixtures, or pull requests. Describe what went
+into a problem ("Reading conversations" in `dipper/concept/measurement.md`). Don't copy its contents into commits, issues, test fixtures, or pull requests. Describe what went
 wrong in your own words, and use made-up values in any test you write from it.
 
 ## Reading one
 
-Run from `dipper/`, the folder beside `pipelines/`. Don't search the disk for `pi.sqlite` or read the agent's storage code; the reader
-finds the stack. The reader only reads, and it works while the stack's server runs. Don't pass
-`pnpm -s`: pnpm 12 refuses it. pnpm prints its `$ node …` line to stderr, so stdout holds only
-the thread.
+Run from `dipper/`, the folder beside `pipelines/`. Don't search the disk for `pi.sqlite` or read
+the agent's storage code; the reader finds the stack. The reader only reads, and it works while the
+stack's server runs. Don't pass `pnpm -s`: pnpm 12 refuses it. pnpm prints its `$ node …` line to
+stderr, so stdout holds only the thread.
 
 ```bash
 pnpm thread 865                          # finds the stack on this machine that has it
@@ -81,10 +80,10 @@ pnpm thread 865 --ssh <host> --data-dir <data dir on that host>
     `run_command` is the generic runner; its arguments name the Dipper command it ran.
 - Long tool arguments, results, and thinking are cut at 1,500 characters unless `--full`.
 - `unrecognised entry` is a record the reader doesn't know, printed raw. A warning about the
-  schema means Pi Durable changed its storage; update `scripts/thread/` to match.
+  schema means Pi Durable changed its storage; update `dipper/scripts/thread/` to match.
 
 ## When it can't
 
 - No stack has the ID: ask which client and machine it came from.
-- The code is in `scripts/thread/`: `read.ts` runs the query, `thread.ts` parses the entries, and
+- The code is in `dipper/scripts/thread/`: `read.ts` runs the query, `thread.ts` parses the entries, and
   `format.ts` prints them. Fix it there, with a test, when the output is wrong.

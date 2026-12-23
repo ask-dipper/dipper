@@ -240,7 +240,7 @@ run `pnpm test:stack --group browser`, `--group mixed`, or `--group writers`. Th
 runs the non-browser readers, then `cube-writes.stack.test.ts`. The writers group runs the
 remaining `-writes.stack.test.ts` files. Writes are serial within each copy of Acme. For a new
 Chromium test outside `scripts/browser/`, check `usesBrowser` in `scripts/checks/run-tests.ts`.
-The manual `stack` workflow runs the same groups as `check` without publishing a release.
+The manual `stack` workflow runs the same groups as the `Dipper` workflow without publishing a release.
 
 ## Read and build the docs
 

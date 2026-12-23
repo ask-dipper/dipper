@@ -53,7 +53,7 @@ the repository. See [GitHub's push protection limits][limits].
 
 ## Set up hosted CI
 
-The `check` and `stack` workflows run on GitHub's standard Ubuntu runner, which is free and has no
+The `Dipper` and `stack` workflows run on GitHub's standard Ubuntu runner, which is free and has no
 minute limit while the repository is public. Neither workflow needs runner or billing credentials.
 If the repository becomes private again, these runs count against the organization's GitHub
 Actions minutes.

@@ -8,6 +8,8 @@ description: Run a hot-reload dev UI demo for visual changes and a Storybook pro
 Every visual task in Dipper follows one of two tracks: a **hot-reload dev UI demo** for changes to
 the real app, or a **Storybook prototype** for prototyping and exploration.
 
+Run every command from `dipper/`, the folder beside `pipelines/`. Paths here are from there.
+
 ## 1. Visual changes to the existing UI
 
 Use this track when changing how an existing page, component, chart, or style looks or behaves.
@@ -66,8 +68,7 @@ interaction, comparing layout directions, or mocking up a visual redesign before
 
 1. Create the prototype under `packages/ui/src/client/prototypes/` with a `*.stories.tsx` entry
    file titled `Prototypes/<Name>` (for example, `title: "Prototypes/Home sky"`).
-2. Follow the UI conventions in [packages/ui/AGENTS.md](../../../packages/ui/AGENTS.md) and
-   [DESIGN.md](../../../DESIGN.md):
+2. Follow the UI conventions in `packages/ui/AGENTS.md` and `DESIGN.md`:
    - Use `--theme-*` tokens from `packages/ui/src/client/styles.css` and existing components in
      `packages/ui/src/client/components/`.
    - Use made-up data (`sampleApi` from `packages/ui/stories/sample.ts` or

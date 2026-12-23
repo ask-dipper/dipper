@@ -1,6 +1,6 @@
 // Asks the in-app agent one question as a person, against the local stack, and prints its tool
 // calls, its answer, and the conversation's AI model use. `pnpm agent:ask --as sam@acme.com "…"`.
-// The root package.json sets the stack's settings, and DIPPER_PI_AUTH_FILE to the developer's own
+// Its script in dipper/package.json sets the stack's settings, and DIPPER_PI_AUTH_FILE to the developer's own
 // Pi login, which pi-ai reads and refreshes itself.
 import { parseArgs } from "node:util";
 import { openAgent, type AgentEvent } from "@dipper/agent";

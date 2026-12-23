@@ -225,7 +225,7 @@ function requiredConnection(env: Env) {
   const missing = NAMES.filter((name) => (env[name] ?? "") === "");
   if (missing.length > 0) {
     throw new Error(
-      `Set ${missing.join(", ")}. The root package.json's dipper script shows local values.`,
+      `Set ${missing.join(", ")}. The dipper script in dipper/package.json shows local values.`,
     );
   }
   const [repoDir = "", apiUrl = "", secret = ""] = NAMES.map((name) => env[name]);

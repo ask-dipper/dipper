@@ -1,4 +1,4 @@
-# This build starts at the repository root. Send only the sandbox's inputs.
+# This build starts at dipper/. Send only the sandbox's inputs.
 **
 !.python-version
 !pyproject.toml
