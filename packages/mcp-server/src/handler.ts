@@ -48,6 +48,7 @@ export function mcpHandler<R extends McpRequest>(
     report,
     logError,
     capture,
+    code,
     mcp,
     tokens,
   }: {
@@ -56,6 +57,7 @@ export function mcpHandler<R extends McpRequest>(
     readonly report?: (error: unknown) => void;
     readonly logError?: ((error: Error) => void) | undefined;
     readonly capture?: Context["capture"] | undefined;
+    readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
     readonly mcp?: Context["mcp"];
     readonly tokens?: Context["tokens"];
   } = {},
@@ -83,7 +85,7 @@ export function mcpHandler<R extends McpRequest>(
         .end(JSON.stringify(SIGN_IN_FIRST));
       return;
     }
-    const setup = { config, person, stores, report, viewHtml, capture, mcp, tokens };
+    const setup = { config, person, stores, report, viewHtml, capture, code, mcp, tokens };
     const handler = createMcpHandler(serverForRequest(setup), handlerOptions);
     try {
       await privateReplies(handler)(request, response, request.body);

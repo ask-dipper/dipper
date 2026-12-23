@@ -38,15 +38,15 @@ export function screenshotOutput(
   };
 }
 
-/** Keep the draft receipt and checks even if the optional visual review fails. */
+/** Adds a picture of what code drew, after an edit to it. Keep the draft receipt and checks even if the optional visual review fails. */
 export async function withDraftPicture(
-  name: string,
+  call: { readonly name: string; readonly input: unknown },
   envelope: Envelope,
   as: AgentContext,
   result: ToolExecutionResult,
 ): Promise<ToolExecutionResult> {
   const picture = await draftPicture(
-    name,
+    call,
     envelope,
     async (input) => runAs(SCREENSHOT, input, as),
     as.signal,

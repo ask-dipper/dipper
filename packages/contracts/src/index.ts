@@ -148,7 +148,7 @@ export { AxisEnds, YAxis, scaleProblems } from "./apps/kinds/y-axis.ts";
 export { COLORS, Color, ICONS, Icon, lookOf } from "./apps/look.ts";
 export type { Look } from "./apps/look.ts";
 export { FilterPicker } from "./apps/filter-picker.ts";
-export { AppOp, MAX_APP_EDIT_OPS } from "./apps/ops/schema.ts";
+export { AppOp, ComponentCode, MAX_APP_EDIT_OPS } from "./apps/ops/schema.ts";
 export type { Request } from "./apps/ops/schema.ts";
 export {
   COLUMNS,
@@ -315,3 +315,18 @@ export { periodOf, resolveDates } from "./dates/resolve.ts";
 export type { Bounded, Period as DatePeriod, Resolved, Span } from "./dates/resolve.ts";
 export { pieceAt } from "./sql/scan.ts";
 export type { SqlParameter, SqlParameters } from "./sql/parameter.ts";
+export { APP_PACKAGES, importProblem, packageOf, suppliedBy } from "./apps/packages.ts";
+export type { CodeKind } from "./apps/packages.ts";
+export {
+  custom,
+  CodeName,
+  CodePath,
+  ComponentFilePath,
+  ComponentOption,
+  ComponentOptions,
+  OPTIONS_FILE,
+  optionProblem,
+  optionValues,
+  OptionValue,
+} from "./apps/kinds/custom.ts";
+export type { CustomComponent } from "./apps/kinds/custom.ts";

@@ -28,6 +28,8 @@ export {
   type AnswerParts,
 } from "./apps/answer.ts";
 export { previewStructure } from "./apps/workbook/line-preview.ts";
+export { cardReads } from "./apps/components/reads.ts";
+export { ComponentBundleResult } from "./apps/components/schema.ts";
 export { CustomBundleResult, CustomPackageView } from "./apps/custom/schema.ts";
 export {
   MAX_INTERACTION_FIELD,
@@ -73,7 +75,7 @@ export { isDbtEditDraft } from "./dbt/edit-draft.ts";
 export { ALL, HubSummary, HubTab, LiveHub, type HubFilter } from "./hubs/schema.ts";
 export { summarySources } from "./apps/dynamic-sources.ts";
 export { blocksOf, placedComponents, withBlocks } from "./apps/tree.ts";
-export { missingSelection } from "./apps/filter-rule.ts";
+export { missingSelection, startValue } from "./apps/filter-rule.ts";
 export { operatorProtected, savedOperators } from "./apps/filter-sources.ts";
 export { parseInput } from "./apps/inputs.ts";
 export { freeName, renameInputs } from "./apps/rename-inputs.ts";

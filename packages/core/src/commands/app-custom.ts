@@ -98,7 +98,7 @@ export const appCustomCheck = defineCommand({
   summary: "Runs pre-publish safety, capability, migration, and Cube checks on a custom app.",
   example: { app: "retention-crm", draft: true },
   description:
-    "Checks a custom app's entry point, curated library imports, sandbox safety rules, declared capabilities, additive-only table migrations, and Cube model references. Pass draft: true to verify a draft before calling app.publish.",
+    "Checks a custom app's entry point, imports of packages Dipper supplies, sandbox safety rules, declared capabilities, additive-only table migrations, and Cube model references. Pass draft: true to verify a draft before calling app.publish.",
   input: Type.Object({ app: AppId, draft: FromDraft }, strict),
   output: CustomCheckResult,
   effects: "read",
@@ -113,7 +113,7 @@ export const appCustomBundle = defineCommand({
   name: "app.custom.bundle",
   summary: "Compiles a custom app into a strict-CSP HTML document for its sandboxed iframe.",
   description:
-    "Compiles a custom app against Dipper's curated library catalog and returns a self-contained HTML document with a strict no-network Content Security Policy for rendering inside an isolated iframe.",
+    "Compiles a custom app with the packages Dipper supplies and returns a self-contained HTML document with a strict no-network Content Security Policy for rendering inside an isolated iframe.",
   input: Type.Object({ app: AppId, draft: FromDraft }, strict),
   output: CustomBundleResult,
   effects: "read",

@@ -45,6 +45,8 @@ const COPYABLE: Readonly<Record<Component["type"], ComponentKind | undefined>> =
   area: { label: "Area chart", icon: AreaChartIcon },
   bar: { label: "Bar chart", icon: BarChart3Icon },
   combo: { label: "Combo chart", icon: BarChart3Icon },
+  // Its code belongs to its app.
+  custom: undefined,
   driver_tree: undefined,
   dynamic_summary: undefined,
   kpi: { label: "KPI", icon: HashIcon },

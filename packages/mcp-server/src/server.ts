@@ -25,6 +25,7 @@ interface ServerSetup {
   /** Reads the view's HTML. Left out, tools answer with no view. */
   readonly viewHtml?: () => Promise<string>;
   readonly capture?: Context["capture"] | undefined;
+  readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
   readonly mcp?: Context["mcp"];
   readonly tokens?: Context["tokens"];
 }
@@ -71,6 +72,7 @@ async function personContext({
   stores,
   report,
   capture,
+  code,
   mcp,
   tokens,
 }: ServerSetup): Promise<ContextResult> {
@@ -84,6 +86,7 @@ async function personContext({
       report,
       stores,
       capture,
+      code,
       mcp,
       tokens,
     });

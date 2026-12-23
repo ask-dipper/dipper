@@ -1,0 +1,390 @@
+/* What Tailwind knows of Dipper: its dark mode, and names for the tokens. The web app reads it, and so
+   does the compiler for custom apps and components (packages/server/src/custom-styles.ts), so the same
+   classes work in both. */
+
+/* Dark mode is the `dark` class on <html>, which theme/mode.ts sets. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tailwind names for the tokens. Components use these utilities, never a color of their own. */
+@theme inline {
+  --font-sans: var(--theme-font);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-card: var(--theme-radius-card);
+  --radius-control: var(--theme-radius-control);
+  --radius-chip: var(--theme-radius-chip);
+
+  --shadow-card: var(--theme-shadow-card);
+  --shadow-pop: var(--theme-shadow-pop);
+  --shadow-panel: var(--theme-shadow-panel);
+
+  /* A loading line shows only once a load takes a moment, so a quick one doesn't flash
+     (states/skeleton.tsx, LoadingLine). */
+  --animate-late: late 150ms ease-out 400ms both;
+  @keyframes late {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* Grow bars from their initial SVG geometry. Each chart supplies its timing and final sizes. */
+  --animate-bar-in: bar-in both;
+  @keyframes bar-in {
+    to {
+      height: var(--bar-height);
+      width: var(--bar-width);
+      y: var(--bar-y);
+    }
+  }
+
+  /* The plot staggers one fade by x position, without a Motion component per point. */
+  --animate-scatter-in: scatter-in 350ms ease-out both;
+  @keyframes scatter-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* A toast rises in, stays, and settles back out the same way (components/toast.tsx). */
+  --animate-toast: toast 4s cubic-bezier(0.32, 0.72, 0, 1) both;
+  @keyframes toast {
+    0% {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    4.5%,
+    95.5% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  /* The search palette unfolds downward from the top-bar pill and folds back up the same way
+     (shell/search/palette.tsx). */
+  --animate-palette-in: palette 240ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  --animate-palette-out: palette-close 150ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  @keyframes palette {
+    from {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98, 0.94);
+    }
+  }
+  @keyframes palette-close {
+    to {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98, 0.94);
+    }
+  }
+
+  /* Uncover the line and its water together, without clipping the stroke at rest. */
+  --animate-sparkline: sparkline 600ms cubic-bezier(0.32, 0.72, 0, 1);
+  @keyframes sparkline {
+    from {
+      clip-path: inset(-4px 100% -4px -4px);
+    }
+    to {
+      clip-path: inset(-4px);
+    }
+  }
+
+  /* A single quiet blink when hovering or focusing the top-bar bird (brand/bird.tsx). */
+  --animate-bird-hover-blink: bird-hover-blink 220ms ease-in-out 1;
+  @keyframes bird-hover-blink {
+    0%,
+    100% {
+      transform: scaleY(1);
+    }
+    45% {
+      transform: scaleY(0.12);
+    }
+  }
+
+  /* New answers and expanded connector rows settle into place. */
+  --animate-row-in: row-in 150ms cubic-bezier(0.32, 0.72, 0, 1);
+  @keyframes row-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* The G hint (shell/go-hint.tsx) rises in, its empty key's caret blinks, and the bar under it
+     runs out over the moment the next letter still counts (shell/keys.ts, GO_MS). The key just
+     pressed springs back up. */
+  --animate-go-in: go-in 140ms ease-out both;
+  --animate-go-caret: go-caret 1s ease-in-out infinite;
+  --animate-go-drain: go-drain 1800ms linear both;
+  --animate-go-press: go-press 220ms ease-out both;
+  @keyframes go-press {
+    from {
+      transform: translateY(5px);
+      border-bottom-width: 2px;
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes go-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes go-caret {
+    0%,
+    100% {
+      opacity: 0.35;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  @keyframes go-drain {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(0);
+    }
+  }
+
+  /* The working bird (brand/bird.tsx). Three loops of different lengths, so they drift against
+     each other and the whole takes minutes to repeat:
+     - The dips, 12 seconds: it tilts back to think, dips, waits, dips twice close together, and
+       thinks again. The ripple shares this loop, so each one starts as the beak touches down
+       (19%, 51%, and 67%).
+     - The glances, 17 seconds: the pupil looks up, then left, then left again.
+     - The blinks, 7 seconds while it works, and 14 for an idle bird: a blink, a long gap, then
+       two close together. */
+  --animate-bird-work: bird-work 12s ease-in-out infinite;
+  --animate-bird-ripple: bird-ripple 12s ease-out infinite;
+  /* Water rising through a loading block, then clearing (states/skeleton.tsx). */
+  --animate-water-rise: water-rise 2.6s ease-in-out infinite;
+  /* A ring spreading across the empty app's pond (brand/pond.tsx). */
+  --animate-pond-ring: pond-ring 3s ease-out infinite;
+  @keyframes pond-ring {
+    from {
+      opacity: 0.8;
+      transform: scale(0.4);
+    }
+    to {
+      opacity: 0;
+      transform: scale(2.4);
+    }
+  }
+  @keyframes water-rise {
+    0% {
+      opacity: 1;
+      transform: scaleY(0.05);
+    }
+    60%,
+    100% {
+      opacity: 0;
+      transform: scaleY(1);
+    }
+  }
+  --animate-bird-glance: bird-glance 17s ease-in-out infinite;
+  --animate-bird-work-blink: bird-work-blink 7s ease-in-out infinite;
+  --animate-bird-blink: bird-blink 14s ease-in-out infinite;
+  @keyframes bird-work-blink {
+    0%,
+    40%,
+    44%,
+    100% {
+      transform: scaleY(1);
+    }
+    42% {
+      transform: scaleY(0.1);
+    }
+  }
+  @keyframes bird-blink {
+    0%,
+    20%,
+    22%,
+    57%,
+    59%,
+    61%,
+    63%,
+    100% {
+      transform: scaleY(1);
+    }
+    21%,
+    58%,
+    62% {
+      transform: scaleY(0.1);
+    }
+  }
+  @keyframes bird-work {
+    0%,
+    29%,
+    46%,
+    59%,
+    62%,
+    76%,
+    100% {
+      transform: rotate(0deg);
+    }
+    3%,
+    13%,
+    81%,
+    94% {
+      transform: rotate(-9deg);
+    }
+    19%,
+    23%,
+    51%,
+    54%,
+    67%,
+    70% {
+      transform: rotate(55deg);
+    }
+  }
+  @keyframes bird-glance {
+    0%,
+    6%,
+    20%,
+    44%,
+    56%,
+    78%,
+    88%,
+    100% {
+      transform: translate(0, 0);
+    }
+    9%,
+    17% {
+      transform: translate(2px, -3px);
+    }
+    47%,
+    53%,
+    81%,
+    85% {
+      transform: translate(-3.5px, -1px);
+    }
+  }
+  @keyframes bird-ripple {
+    0%,
+    18.9%,
+    28.1%,
+    50.9%,
+    60.1%,
+    66.9%,
+    76.1%,
+    100% {
+      opacity: 0;
+      transform: scale(0.15);
+    }
+    19%,
+    51%,
+    67% {
+      opacity: 1;
+      transform: scale(0.15);
+    }
+    28%,
+    60%,
+    76% {
+      opacity: 0;
+      transform: scale(1);
+    }
+  }
+
+  /* shadcn's names */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  /* Muted aliases are for vendor styles. App components use hover and fg-2. */
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Dipper's names. "brand" is the accent color, since shadcn took "accent". */
+  --color-hover: var(--theme-hover);
+  --color-selected: var(--theme-selected);
+  --color-sunken: var(--theme-sunken);
+  --color-bubble: var(--theme-bubble);
+  --color-scrim: var(--theme-scrim);
+  --color-fg-2: var(--theme-text-2);
+  --color-fg-3: var(--theme-text-3);
+  --color-line-faint: var(--theme-border-faint);
+  --color-line-strong: var(--theme-border-strong);
+  --color-brand: var(--theme-accent);
+  --color-brand-foreground: var(--theme-accent-foreground);
+  --color-brand-strong: var(--theme-accent-strong);
+  --color-brand-tint: var(--theme-accent-tint);
+  --color-bird-eye: var(--theme-bird-eye);
+  --color-bird-pupil: var(--theme-bird-pupil);
+  --color-good: var(--theme-good);
+  --color-good-bg: var(--theme-good-bg);
+  --color-bad: var(--theme-bad);
+  --color-bad-bg: var(--theme-bad-bg);
+  --color-neutral: var(--theme-neutral);
+  --color-neutral-bg: var(--theme-neutral-bg);
+  --color-warning: var(--theme-warning);
+  --color-warning-bg: var(--theme-warning-bg);
+  --color-info: var(--theme-info);
+  --color-info-bg: var(--theme-info-bg);
+  /* The colors an app or a hub's icon wears: the series colors, by name. */
+  --color-look-sky: var(--theme-series-1);
+  --color-look-honey: var(--theme-series-2);
+  --color-look-sage: var(--theme-series-3);
+  --color-look-lavender: var(--theme-series-4);
+  --color-look-teal: var(--theme-series-5);
+  --color-look-plum: var(--theme-series-6);
+  --color-look-slate: var(--theme-series-7);
+  --color-look-olive: var(--theme-series-8);
+  --color-water: var(--theme-water);
+  --color-water-deep: var(--theme-water-deep);
+  --color-band: var(--theme-band);
+  --color-reed: var(--theme-reed);
+  --color-prior: var(--theme-prior);
+
+  /* The Bklit classes for axis labels, the hover tooltip, and the date ticker under the
+     crosshair. */
+  --color-chart-label: var(--chart-label);
+  --color-chart-tooltip-background: var(--chart-tooltip-background);
+  --color-chart-tooltip-foreground: var(--chart-tooltip-foreground);
+  --color-chart-tooltip-muted: var(--chart-tooltip-muted);
+  --color-chart-tooltip-border: var(--chart-tooltip-border);
+  --color-chart-ticker: var(--foreground);
+  --color-chart-ticker-foreground: var(--card);
+  --radius-chart-ticker: var(--theme-radius-chip);
+  --shadow-chart-tooltip: var(--theme-shadow-pop);
+  --text-chart-body: 0.8125rem;
+  --text-chart-body--line-height: 1.4;
+  --text-chart-caption: 0.75rem;
+  --text-chart-caption--line-height: 1.35;
+  --font-weight-chart-strong: 600;
+}

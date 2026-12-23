@@ -17,8 +17,10 @@ export const navigation = [
     names: [
       "use-an-app",
       "build-an-app",
+      "custom-components",
       "custom-apps",
       "custom-app-sdk",
+      "custom-code-packages",
       "hubs",
       "share-an-app",
       "spreadsheets",

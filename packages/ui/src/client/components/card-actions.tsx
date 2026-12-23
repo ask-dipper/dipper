@@ -14,6 +14,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../vendor/shadcn/dropdown-menu.tsx";
@@ -23,10 +24,17 @@ import { AlertMeDialog, useAlertApi } from "./alert/alert-me.tsx";
 import { type Download, ExportFeedback, useComponentDownloads, useExports } from "./exports.tsx";
 import { MENU_ITEM } from "./more-menu.tsx";
 
+/** What the menu adds for a card drawn by code written for its app. */
+export interface CustomMenu {
+  /** Downloads the rows the code offers. Undefined while it offers none. */
+  readonly shown: Download | undefined;
+}
+
 interface CardActionsProps {
   readonly id: string;
   readonly title?: string | undefined;
   readonly dataset?: string | undefined;
+  readonly custom?: CustomMenu | undefined;
 }
 
 function ExportItems({
@@ -127,6 +135,16 @@ function visibilityClass(keepVisible: boolean): string {
   );
 }
 
+/** The rows a custom component offers, then the card's own exports. */
+function useCardDownloads(
+  id: string,
+  dataset: string | undefined,
+  custom: CustomMenu | undefined,
+): readonly Download[] {
+  const own = useComponentDownloads(id, dataset);
+  return custom?.shown === undefined ? own : [custom.shown, ...own];
+}
+
 /** Defers a focus-taking action until Radix's dropdown finishes tearing down its focus trap. */
 function useAfterMenuClose(): {
   readonly defer: (action: () => void) => () => void;
@@ -182,17 +200,29 @@ function ActionsMenu({
   );
 }
 
-export function CardActions({ id, title, dataset }: CardActionsProps): ReactNode {
+/** The quiet last line of a custom component's menu (concept/custom-components.md#how-it-is-marked). */
+function CustomLine(): ReactNode {
+  return (
+    <>
+      <DropdownMenuSeparator />
+      <DropdownMenuLabel className="px-2.5 py-1 text-xs font-normal text-fg-3">
+        Custom component
+      </DropdownMenuLabel>
+    </>
+  );
+}
+
+export function CardActions({ id, title, dataset, custom }: CardActionsProps): ReactNode {
   const askAbout = usePageChat()?.askAbout;
   const alertApi = useAlertApi(dataset);
-  const downloads = useComponentDownloads(id, dataset);
+  const downloads = useCardDownloads(id, dataset, custom);
   const { problem, working, run } = useExports();
   const [alertOpen, setAlertOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const { defer, onCloseAutoFocus } = useAfterMenuClose();
 
   const hasTop = [askAbout, alertApi].some((value) => value !== undefined);
-  if (!hasTop && downloads.length === 0) {
+  if (!hasTop && downloads.length === 0 && custom === undefined) {
     return null;
   }
 
@@ -220,6 +250,7 @@ export function CardActions({ id, title, dataset }: CardActionsProps): ReactNode
           }
         />
         <ExportItems downloads={downloads} working={working} run={run} separated={hasTop} />
+        {custom === undefined ? null : <CustomLine />}
       </ActionsMenu>
       {alertApi && dataset !== undefined ? (
         <AlertMeDialog

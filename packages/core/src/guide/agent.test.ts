@@ -1,4 +1,5 @@
 import { expect, it } from "bun:test";
+import { declaredOptions } from "../apps/components/review.ts";
 import { commands } from "../registry.ts";
 import { agentGuidesFor } from "./agent.ts";
 
@@ -11,6 +12,7 @@ it("gives editors a guide for each kind of app they can build", async () => {
   const names = (await agentGuidesFor(person("editor"))).map(({ name }) => name);
   for (const guide of [
     "build-a-custom-app",
+    "build-a-custom-component",
     "build-a-dashboard",
     "build-a-document",
     "build-a-driver-tree",
@@ -66,4 +68,11 @@ it("offers the custom app guide to an external assistant only where it can write
   expect(await over("analyst")).not.toContain("build-a-custom-app");
   expect(await over("developer")).toContain("build-a-custom-app");
   expect(await over("developer")).not.toContain("build-a-pipeline");
+});
+
+it("shows a custom component's settings as the check takes them", async () => {
+  const guides = await agentGuidesFor(person("editor"));
+  const guide = guides.find(({ name }) => name === "build-a-custom-component")?.instructions ?? "";
+  const settings = /## Settings[\s\S]*?```json\n([\s\S]*?)```/u.exec(guide)?.[1] ?? "";
+  expect(declaredOptions({ "options.json": settings })).toHaveProperty("options.target");
 });

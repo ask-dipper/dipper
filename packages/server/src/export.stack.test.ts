@@ -172,6 +172,116 @@ it("summarizes Acme's chart in a private draft with real rows and a Chromium cap
   }
 }, 120_000);
 
+/** Fails unless its frame measures the card's body, which a capture at 2x once halved. */
+const MEASURES = `import type { ComponentProps } from "@dipper/component-sdk";
+export default function Measures({ data, size }: ComponentProps) {
+  if (size.height < 150) throw new Error("The body is " + size.height + " pixels tall.");
+  return <p>{data?.rows.length} rows</p>;
+}`;
+
+it("draws a custom component at its full size, and refuses to publish one that throws", async () => {
+  await using privateRoot = await mkdtempDisposable(join(tmpdir(), "custom-component-"));
+  const { dataDir, repoDir } = await isolatedDirs(privateRoot.path);
+  const local = { ...settings, dataDir, repoDir, webUrl: "http://127.0.0.1:0" };
+  const preview = await startServer(local, { dev: false });
+  try {
+    const context = await contextFor(
+      { ...local, webUrl: `http://127.0.0.1:${String(portOf(preview))}` },
+      "maya@acme.com",
+      { name: "web", via: "picker" },
+    );
+    const app = "weekly-sales";
+    const edit = async (ops: readonly object[]) => runCommand("app.edit", { app, ops }, context);
+    const code = (text: string) => ({
+      op: "component.code",
+      name: "measures",
+      files: { "index.tsx": text },
+    });
+    const component = {
+      id: "measures",
+      type: "custom",
+      source: "components/measures/index.tsx",
+      dataset: "by_channel",
+      at: { x: 0, y: 200, w: 6, h: 14 },
+    };
+    expect(await edit([code(MEASURES), { op: "component.add", component }])).toMatchObject({
+      ok: true,
+      result: { problems: [] },
+    });
+    expect(await runCommand("app.publish", { app }, context)).toMatchObject({ ok: true });
+    await edit([code('export default function Broken() { throw new Error("No good"); }')]);
+    const refused = await runCommand("app.publish", { app }, context);
+    expect(JSON.stringify(refused)).toContain("measures doesn't draw: No good");
+  } finally {
+    preview.close();
+  }
+}, 120_000);
+
+/** The same chart and 3D drawing twice: as libraries draw them unasked, and made easy to capture. */
+const CHART = (animation: boolean) => `import ReactECharts from "echarts-for-react";
+export default function Chart() {
+  return <ReactECharts style={{ height: 180 }} option={{ animation: ${String(animation)},
+    xAxis: { type: "category", data: ["Hoodie", "Tee"] }, yAxis: { type: "value" },
+    series: [{ type: "bar", data: [48, 12] }] }} />;
+}`;
+const BOX = (preserveDrawingBuffer: boolean) => `import { Canvas } from "@react-three/fiber";
+export default function Box() {
+  return <Canvas ${preserveDrawingBuffer ? "gl={{ preserveDrawingBuffer: true }}" : ""} camera={{ position: [2, 2, 3] }}>
+    <mesh><boxGeometry args={[2, 2, 2]} /><meshBasicMaterial color="#06c" /></mesh>
+  </Canvas>;
+}`;
+
+it("captures an ECharts chart and a 3D drawing finished, with the libraries' own defaults", async () => {
+  await using privateRoot = await mkdtempDisposable(join(tmpdir(), "library-defaults-"));
+  const { dataDir, repoDir } = await isolatedDirs(privateRoot.path);
+  const local = { ...settings, dataDir, repoDir, webUrl: "http://127.0.0.1:0" };
+  const preview = await startServer(local, { dev: false });
+  try {
+    const context = await contextFor(
+      { ...local, webUrl: `http://127.0.0.1:${String(portOf(preview))}` },
+      "maya@acme.com",
+      { name: "web", via: "picker" },
+    );
+    const app = "weekly-sales";
+    const codes = {
+      // Its shadow falls on the next card, so each pair below has the same kind of card above it.
+      above: CHART(false),
+      moving: CHART(true),
+      still: CHART(false),
+      box: BOX(false),
+      kept: BOX(true),
+    };
+    const ops = Object.entries(codes).flatMap(([id, text], index) => [
+      { op: "component.code", name: id, files: { "index.tsx": text } },
+      {
+        op: "component.add",
+        component: {
+          id,
+          type: "custom",
+          title: "Card",
+          source: `components/${id}/index.tsx`,
+          at: { x: 0, y: 200 + index * 14, w: 6, h: 14 },
+        },
+      },
+    ]);
+    expect(await runCommand("app.edit", { app, ops }, context)).toMatchObject({
+      ok: true,
+      result: { problems: [] },
+    });
+    const picture = async (component: string) => {
+      const shot = await runCommand("view.screenshot", { app, draft: true, component }, context);
+      if (!shot.ok || !Value.Check(Screenshot, shot.result)) {
+        throw new Error(`view.screenshot failed: ${JSON.stringify(shot)}`);
+      }
+      return shot.result.base64;
+    };
+    expect((await picture("moving")) === (await picture("still"))).toBe(true);
+    expect((await picture("box")) === (await picture("kept"))).toBe(true);
+  } finally {
+    preview.close();
+  }
+}, 120_000);
+
 describe("hosted mode (render tokens)", () => {
   let hostedRoot = "";
   let hostedServer: Server | undefined;

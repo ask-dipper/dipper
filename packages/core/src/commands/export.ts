@@ -38,6 +38,7 @@ export const exportApp = defineCommand({
     const capture = context.capture ?? capturePage;
     const bytes = await capture({
       ...appCaptureTarget(app, inputs, context, NO_DOWNLOADS),
+      ...(context.signal === undefined ? {} : { signal: context.signal }),
       format,
       component,
     });

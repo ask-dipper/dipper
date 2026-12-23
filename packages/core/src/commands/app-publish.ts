@@ -15,6 +15,7 @@ import {
 import { publishWorkbook } from "../apps/workbook/review.ts";
 import { isWorkbookApp } from "../apps/workbook/state.ts";
 import { isCustomApp, publishCustomDraft, restoreCustomVersion } from "../apps/custom/draft.ts";
+import { codeAt } from "../apps/components/files.ts";
 import {
   DraftView,
   Published,
@@ -74,6 +75,7 @@ export const appPublish = defineCommand({
   },
 });
 
+/** The app's whole folder, which holds its code when it has any, besides its app.yaml. */
 export const appHistory = defineCommand({
   name: "app.history",
   description:
@@ -83,9 +85,8 @@ export const appHistory = defineCommand({
   effects: "read",
   role: "viewer",
   run: async ({ app: id }, context) => {
-    const { custom } = await findApp(context, id);
-    const file = custom === undefined ? appFile(id) : join("apps", id);
-    return { result: await fileLog(context.repoDir, file) };
+    await findApp(context, id);
+    return { result: await fileLog(context.repoDir, join("apps", id)) };
   },
 });
 
@@ -128,6 +129,7 @@ export const appRestoreVersion = defineCommand({
     const { app } = await openAppDraft(context, id, { change: true });
     const text = await versionAt(context.repoDir, id, commit);
     mustRestore(app, text, context.person);
+    const files = await codeAt(context.repoDir, id, commit);
     const entry: DraftEntry = {
       kind: "restore",
       id: randomUUID(),
@@ -135,11 +137,12 @@ export const appRestoreVersion = defineCommand({
       at: context.now().toISOString(),
       commit,
       text,
+      files,
     };
     await changeAppDraft(
       context,
       id,
-      (draft, { text: now }) => {
+      (draft, { text: now, code }) => {
         if (draft.entries.length > 0 && !replace) {
           throw new CommandError(
             "conflict",
@@ -150,7 +153,7 @@ export const appRestoreVersion = defineCommand({
           replace && now !== undefined
             ? { ...draft, base: { text: now, hash: hashOf(now) }, entries: [] }
             : draft;
-        return withEntries(context, from, [entry]);
+        return withEntries(context, from, [entry], code);
       },
       version,
     );

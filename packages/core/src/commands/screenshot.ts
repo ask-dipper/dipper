@@ -3,6 +3,7 @@
 // agent's tool sends the picture to its AI model as an image, and the chat shows it too.
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
+import { pictureAfter, type Look } from "../apps/components/picture.ts";
 import { readCustomPackage } from "../apps/custom/draft.ts";
 import { openApp } from "../apps/files.ts";
 import { InputValues, inputValues } from "../apps/inputs.ts";
@@ -111,26 +112,21 @@ export const viewScreenshot = defineCommand({
   },
 });
 
-const CustomWrite = Type.Object({ id: Type.String() });
-
 /**
- * The draft a custom app's write just left, as a picture or a note of why there is none, and
- * undefined after anything else. `shoot` runs view.screenshot as the surface runs commands.
+ * A picture of what code drew after an edit to it, or a note of why there is none, and undefined
+ * when the edit's result says enough. `shoot` runs view.screenshot as the surface runs commands.
  */
 export async function draftPicture(
-  name: string,
+  { name, input }: { readonly name: string; readonly input: unknown },
   written: Envelope,
-  shoot: (input: { app: string; draft: true }) => Promise<Envelope>,
+  shoot: (shot: Look & { readonly draft: true }) => Promise<Envelope>,
   signal: AbortSignal | undefined,
 ): Promise<Screenshot | string | undefined> {
-  if (
-    (name !== "app.custom.create" && name !== "app.custom.edit") ||
-    !written.ok ||
-    !Value.Check(CustomWrite, written.result)
-  ) {
+  const look = written.ok ? pictureAfter(name, input, written.result) : undefined;
+  if (look === undefined) {
     return undefined;
   }
-  const shot = await shoot({ app: written.result.id, draft: true }).catch((error: unknown) => {
+  const shot = await shoot({ ...look, draft: true }).catch((error: unknown) => {
     if (signal?.aborted === true) {
       throw error;
     }

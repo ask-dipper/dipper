@@ -5,6 +5,7 @@ import {
   draft2020,
   draftPicture,
   failure,
+  replyForModel,
   runCommand,
   shortInput,
   type Context,
@@ -325,7 +326,7 @@ async function runAs(
     return toolResult(failure("forbidden", opened.error));
   }
   const envelope = await runCommand(name, input, opened.context);
-  const called = toolResult(envelope);
+  const called = toolResult(replyForModel(name, envelope));
   const { webUrl, signal } = opened.context;
   const shoot = async (shot: object): Promise<Envelope> =>
     webUrl === undefined
@@ -334,6 +335,6 @@ async function runAs(
           "Dipper's web server (DIPPER_WEB_URL) isn't configured on this connection.",
         )
       : runCommand("view.screenshot", shot, opened.context);
-  const picture = await draftPicture(name, envelope, shoot, signal);
+  const picture = await draftPicture({ name, input }, envelope, shoot, signal);
   return picture === undefined ? called : appendPicture(called, picture);
 }

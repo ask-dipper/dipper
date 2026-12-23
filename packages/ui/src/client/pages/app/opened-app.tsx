@@ -335,8 +335,11 @@ interface DraftedProps extends Omit<DraftPageProps, "draft" | "reopen" | "api"> 
 function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedProps): ReactNode {
   const { view, actions } = draft;
   const draftApi = useMemo(() => draftReads(api), [api]);
-  const changed = useMemo(
-    () => (view === undefined || view.app === null ? undefined : new Set(view.changed)),
+  const changes = useMemo(
+    () =>
+      view === undefined || view.app === null
+        ? {}
+        : { changed: new Set(view.changed), code: view.code },
     [view],
   );
   const [editing, setEditing] = useEditMode(editor, view !== undefined);
@@ -380,7 +383,7 @@ function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedPr
           key={drawKey(shown)}
           app={shown}
           api={drawn === undefined ? api : draftApi}
-          changed={changed}
+          {...changes}
           {...editProps}
           heading={head}
           canEdit={editor}

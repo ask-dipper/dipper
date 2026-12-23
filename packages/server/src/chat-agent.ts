@@ -3,6 +3,7 @@
 // ledger each run's AI model use is written to; and AI usage alerts and failures in the agent's
 // background work, in the server's log (concept/models-and-usage.md#caps).
 import type { AgentOptions } from "@dipper/agent";
+import { codeTools } from "./code-tools.ts";
 import {
   contextFor,
   proxyWebReader,
@@ -56,7 +57,12 @@ export function chatAgentOptions(
   const proxy = config.outboundProxyUrl;
   const web = proxy === undefined ? undefined : proxyWebReader(proxy);
   const contextOf = async (email: string): Promise<Context> =>
-    contextFor(config, email, { name: "chat" }, { report: reportDraft, stores, web, tokens, mcp });
+    contextFor(
+      config,
+      email,
+      { name: "chat" },
+      { report: reportDraft, stores, web, tokens, mcp, code: codeTools },
+    );
   return {
     contextOf,
     feedback: stores.feedback,

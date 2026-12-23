@@ -15,6 +15,8 @@ import {
   AppOp,
   App,
   AppCan,
+  ComponentCode,
+  ComponentFilePath,
   AppId,
   AppSummary,
   Name,
@@ -33,13 +35,32 @@ export const AppTitle = Type.String({
 /** Who made a change, when, and its id, which app.draft.undo takes. */
 const Made = { id: Type.String({ minLength: 1 }), by: Email, at: Instant };
 
+const ComponentFiles = Type.Record(ComponentFilePath, Type.String(), {
+  ...strict,
+  description: "The code of the app's custom components.",
+});
+
+/**
+ * A component.code op with any file names, as drafts kept them before Dipper checked the names.
+ * Replaying it refuses a bad name, so the draft still opens and says which change to undo.
+ */
+const KeptCode = Type.Object(
+  {
+    ...ComponentCode.properties,
+    files: Type.Optional(
+      Type.Record(Type.String(), Type.Union([Type.String(), Type.Null()]), { minProperties: 1 }),
+    ),
+  },
+  strict,
+);
+
 /** One change in a draft: an op, or an earlier version put back (app.restore_version). */
 export const DraftEntry = Type.Union([
   Type.Object(
     {
       ...Made,
       kind: Type.Literal("op"),
-      op: AppOp,
+      op: Type.Union([AppOp, KeptCode]),
       fixedSections: Type.Optional(Type.Literal(true)),
     },
     strict,
@@ -50,6 +71,7 @@ export const DraftEntry = Type.Union([
       kind: Type.Literal("restore"),
       commit: Type.String({ description: "The commit the version comes from." }),
       text: Type.String({ description: "The app file as it was at that commit." }),
+      files: Type.Optional(ComponentFiles),
     },
     strict,
   ),
@@ -61,7 +83,13 @@ export type DraftEntry = Static<typeof DraftEntry>;
  * afterwards is told from one still to publish.
  */
 const Sent = Type.Object(
-  { hash: Type.String(), entries: Type.Array(Type.String()) },
+  {
+    hash: Type.String(),
+    entries: Type.Array(Type.String()),
+    code: Type.Optional(
+      Type.String({ description: "The hash of the components' code it wrote, when it had any." }),
+    ),
+  },
   {
     ...strict,
     description:
@@ -194,6 +222,22 @@ export const DraftView = Type.Object(
       description:
         "The components the draft changed, for highlighting: those defined differently from the published app, and those it moved or resized. One that only made room for another isn't listed.",
     }),
+    code: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            path: Type.String(),
+            before: Type.Union([Type.String(), Type.Null()]),
+            after: Type.Union([Type.String(), Type.Null()]),
+          },
+          strict,
+        ),
+        {
+          description:
+            "Each file of a custom component's code the draft changes, as published and as the draft has it. Null for a file that isn't there.",
+        },
+      ),
+    ),
     drift: Type.Boolean({
       description:
         "Whether the published file changed since the draft began, besides its settings. Publishing replaces those changes with the draft.",

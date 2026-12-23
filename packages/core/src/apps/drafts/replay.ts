@@ -8,6 +8,7 @@ import { CommandError } from "../../errors.ts";
 import { fieldsOf } from "../../json.ts";
 import { keepFormat } from "../../repo/yaml-print.ts";
 import { checkApp } from "../check.ts";
+import { filesIn, sameCode, withCode, type CodeFiles } from "../components/code.ts";
 import { applyOp, reapplyOp } from "../ops/apply.ts";
 import type { AppOp, App, Component } from "@dipper/contracts";
 import { placedComponents } from "../tree.ts";
@@ -105,14 +106,17 @@ interface Skipped {
 /** Applies each change that still applies, and lists the ones that don't. */
 function replayWhatApplies(
   text: string,
+  code: CodeFiles,
   entries: readonly DraftEntry[],
   weekStart: Weekday,
-): { readonly doc: Document; readonly skipped: Skipped[] } {
+): { readonly doc: Document; readonly files: CodeFiles; readonly skipped: Skipped[] } {
   const skipped: Skipped[] = [];
   let doc = formatted(text);
+  let files = code;
   for (const entry of entries) {
     try {
       doc = applyEntry(doc, entry, weekStart);
+      files = withCode(files, entry);
     } catch (error) {
       if (!(error instanceof CommandError)) {
         throw error;
@@ -120,7 +124,7 @@ function replayWhatApplies(
       skipped.push({ entry, reason: error.message });
     }
   }
-  return { doc, skipped };
+  return { doc, files, skipped };
 }
 
 /** Each component of the app by id. None for an app that doesn't exist. */
@@ -165,6 +169,14 @@ export function changedComponents(
   );
 }
 
+/** The components whose code differs between the two, in folders such as channel-bubbles. */
+export function changedFolders(from: CodeFiles, to: CodeFiles): Set<string> {
+  const folders = [...Object.keys(from), ...Object.keys(to)].map(
+    (path) => path.split("/")[1] ?? "",
+  );
+  return new Set(folders.filter((folder) => !sameCode(filesIn(from, folder), filesIn(to, folder))));
+}
+
 /** A component's title, or its id when it has none. */
 export type TitleOf = (component: string) => string;
 
@@ -172,6 +184,7 @@ const WORDS: Readonly<Record<AppOp["op"], string>> = {
   "component.add": "add",
   "component.update": "change",
   "component.remove": "remove",
+  "component.code": "change the code of",
   "layout.move": "move",
   "layout.resize": "resize",
   "dataset.add": "add dataset",
@@ -267,6 +280,8 @@ export function changesSentence(
 export interface DraftState {
   /** The app file publish would write. */
   readonly doc: Document;
+  /** The code of its custom components, after the draft's changes. */
+  readonly files: CodeFiles;
   /** The app in it, unless it has problems. */
   readonly app: App | undefined;
   /** The published app, unless it was never published or its file has problems. */
@@ -337,10 +352,15 @@ export function draftState(
   draft: DraftBody,
   text: string | undefined,
   weekStart: Weekday,
+  code: CodeFiles = {},
 ): DraftState {
   const published = text === undefined ? undefined : appIn(parseDocument(text), weekStart);
   const gone = fileGone(draft, text, published);
-  const { doc: replayed, skipped } = replayWhatApplies(draft.base.text, draft.entries, weekStart);
+  const {
+    doc: replayed,
+    files,
+    skipped,
+  } = replayWhatApplies(draft.base.text, code, draft.entries, weekStart);
   const now = draft.base.hash === null || published === undefined ? undefined : text;
   const { settings, drift } =
     now === undefined
@@ -353,6 +373,7 @@ export function draftState(
   const app = appIn(doc, weekStart);
   return {
     doc,
+    files,
     app,
     published,
     drift,

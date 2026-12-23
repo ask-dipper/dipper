@@ -4,6 +4,7 @@
 // KPI's `compare` names. Successful results are cached; failures can be retried.
 import {
   compareDataset,
+  custom,
   defaultDriverExpandedIds,
   driverTree,
   driverTreeDatasets,
@@ -47,6 +48,9 @@ export function sparklineRead(component: Component): string | undefined {
 function readsOf(component: Component): string[] {
   if (driverTree.is(component)) {
     return driverTreeDatasets(component, defaultDriverExpandedIds(component.root));
+  }
+  if (custom.is(component)) {
+    return custom.datasets(component);
   }
   if (!readsDataset(component)) {
     return [];

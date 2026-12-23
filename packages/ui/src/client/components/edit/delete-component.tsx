@@ -11,6 +11,7 @@ const NAMES: Partial<Record<Component["type"], string>> = {
   kpi: "KPI",
   table: "table",
   driver_tree: "driver tree",
+  custom: "component",
 };
 
 const label = (component: Component): string =>

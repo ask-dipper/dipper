@@ -8,6 +8,7 @@ const apps = RULES.filter(({ set }) => set === "apps")
 it("points to the guide for each kind of app instead of carrying its build steps", () => {
   for (const guide of [
     "build-a-custom-app",
+    "build-a-custom-component",
     "build-a-document",
     "build-a-driver-tree",
     "build-a-spreadsheet",

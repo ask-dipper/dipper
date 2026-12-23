@@ -211,6 +211,26 @@ export const COMPONENT_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
     type: "markdown",
     text: "## Summary\nNet revenue after discounts.",
   }),
+  custom: sales(
+    {
+      op: "component.code",
+      name: "channel-list",
+      files: {
+        "index.tsx":
+          'import { EmptyState } from "@dipper/kit";\nimport type { ComponentProps } from "@dipper/component-sdk";\n\nexport default function ChannelList({ data, format }: ComponentProps) {\n  if (data === undefined || data.rows.length === 0) return <EmptyState />;\n  const [name, amount] = data.columns;\n  return (\n    <ul>\n      {data.rows.map((row, i) => (\n        <li key={i}>{format(row[name.name], name)}: {format(row[amount.name], amount)}</li>\n      ))}\n    </ul>\n  );\n}\n',
+      },
+    },
+    {
+      op: "component.add",
+      component: {
+        id: "channel_list",
+        type: "custom",
+        title: "Revenue by channel",
+        source: "components/channel-list/index.tsx",
+        dataset: "by_channel",
+      },
+    },
+  ),
   section: adds({
     id: "sec_overview",
     type: "section",
@@ -257,6 +277,11 @@ export const OP_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
   "component.add": KPI,
   "component.update": sales({ op: "component.update", id: "rev", set: { title: "Total revenue" } }),
   "component.remove": sales({ op: "component.remove", id: "rev" }),
+  "component.code": sales({
+    op: "component.code",
+    name: "channel-list",
+    patches: [{ path: "index.tsx", find: "<ul>", replace: '<ul className="flex flex-col gap-2">' }],
+  }),
   "layout.move": sales({ op: "layout.move", id: "rev", x: 0, y: 0 }),
   "layout.resize": sales({ op: "layout.resize", id: "rev", w: 6, h: 6 }),
   "dataset.add": CUBE_DATASET,

@@ -11,6 +11,7 @@ import {
   readsDateRange,
   boundOf,
   mapChart,
+  custom,
   driverTree,
   walkDriverNodes,
   NAME,
@@ -21,6 +22,7 @@ import {
   parseRef,
   type App,
   type CubeDataset,
+  type CustomComponent,
   type DataComponent,
   type Dataset,
   type Input,
@@ -70,6 +72,9 @@ export function bindingProblems(app: App, weekStart: Weekday): string[] {
           }),
         ];
       }
+      if (custom.is(component)) {
+        return customProblems(component, app);
+      }
       if (!readsDataset(component)) {
         return [];
       }
@@ -83,6 +88,25 @@ export function bindingProblems(app: App, weekStart: Weekday): string[] {
     }),
     ...sparklineProblems(app),
     ...compareProblems(app),
+  ];
+}
+
+/** The datasets and inputs a custom component names have to be the app's. */
+function customProblems(component: CustomComponent, app: App): string[] {
+  const { id, sets = [] } = component;
+  const { datasets = {}, inputs = {} } = app;
+  return [
+    ...custom
+      .datasets(component)
+      .filter((name) => !Object.hasOwn(datasets, name))
+      .map((name) => `${id} reads dataset ${name}, which the app doesn't declare.`),
+    ...sets.flatMap((name) => {
+      const input = Object.hasOwn(inputs, name) ? inputs[name] : undefined;
+      if (input === undefined) {
+        return [`${id} sets input ${name}, which the app doesn't declare.`];
+      }
+      return input.locked === true ? [`${id} sets input ${name}, which is locked.`] : [];
+    }),
   ];
 }
 

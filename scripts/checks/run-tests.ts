@@ -33,6 +33,8 @@ function usesBrowser(file: string): boolean {
     file.startsWith("scripts/support/") ||
     file.startsWith("scripts/workbook/") ||
     file === "packages/core/src/apps/custom/sandbox.stack.test.ts" ||
+    file === "packages/server/src/acme-components.stack.test.ts" ||
+    file === "packages/server/src/custom-frame.stack.test.ts" ||
     file === "packages/core/src/apps/render.stack.test.ts" ||
     file === "packages/server/src/driver-tree.stack.test.ts" ||
     file === "packages/server/src/export.stack.test.ts"

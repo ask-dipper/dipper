@@ -7,6 +7,7 @@ import { parse } from "yaml";
 import { makeAcmeRepo } from "../../../../scripts/acme-repo.ts";
 import type { Weekday } from "../dates/calendar.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
+import { checkApp } from "./check.ts";
 import { validateApps } from "./validate.ts";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 
@@ -130,6 +131,7 @@ describe("validateApps", () => {
         groups: GROUPS,
       }),
     ).toEqual([
+      { file: "apps/component-lab/app.yaml", problems: [] },
       { file: "apps/customer-retention/app.yaml", problems: [] },
       { file: "apps/executive-overview/app.yaml", problems: [] },
       { file: "apps/inventory-health/app.yaml", problems: [] },
@@ -142,6 +144,15 @@ describe("validateApps", () => {
       { file: "apps/storefront-funnel/app.yaml", problems: [] },
       { file: "apps/weekly-sales/app.yaml", problems: [] },
     ]);
+  });
+
+  it("names the mistake in an app with a custom component", () => {
+    const source = "components/ring/index.tsx";
+    const card = { id: "ring", type: "custom", at: { x: 0, y: 0, w: 4, h: 6 }, source };
+    const app = { id: "sales", title: "Sales", icon: "nope", layout: [card] };
+    expect(checkApp(app, "monday")).toMatchObject({
+      problems: ["/icon must be equal to one of the allowed values"],
+    });
   });
 
   it("reports members that aren't in the model", async () => {

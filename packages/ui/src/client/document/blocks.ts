@@ -181,6 +181,7 @@ const BASE_HEIGHTS: Readonly<Record<Component["type"], number | undefined>> = {
   area: 380,
   bar: 380,
   combo: 380,
+  custom: 380,
   line: 380,
   map: 420,
   sankey: 380,

@@ -7,6 +7,7 @@ import { stringify } from "yaml";
 import { readWorkbookDraft, discardWorkbook } from "../apps/workbook/review.ts";
 import { isWorkbookApp } from "../apps/workbook/state.ts";
 import { discardCustomDraft, isCustomApp, readCustomDraftView } from "../apps/custom/draft.ts";
+import type { CodeFiles } from "../apps/components/code.ts";
 import { copyAppDraft } from "../apps/drafts/copy.ts";
 import {
   changeAppDraft,
@@ -14,6 +15,7 @@ import {
   entriesOf,
   readDraftView,
   withEntries,
+  withoutEntry,
 } from "../apps/drafts/draft.ts";
 import { replay } from "../apps/drafts/replay.ts";
 import {
@@ -56,20 +58,25 @@ async function editDraft(
   await changeAppDraft(
     context,
     id,
-    async (draft) =>
+    async (draft, { code }) =>
       ops.some(needsPicker)
-        ? checkedEntries(context, draft, entries)
-        : withEntries(context, draft, entries),
+        ? checkedEntries(context, draft, entries, code)
+        : withEntries(context, draft, entries, code),
     version,
   );
   return readDraftView(context, id);
 }
 
-async function checkedEntries(context: Context, draft: DraftBody, entries: DraftEntry[]) {
+async function checkedEntries(
+  context: Context,
+  draft: DraftBody,
+  entries: DraftEntry[],
+  code: CodeFiles,
+) {
   let catalog;
   let current = draft;
   for (const entry of entries) {
-    const next = withEntries(context, current, [entry]);
+    const next = withEntries(context, current, [entry], code);
     if (entry.kind === "op" && needsPicker(entry.op)) {
       const read = entry.op.op === "input.update" ? next : current;
       const checked = checkApp(
@@ -254,25 +261,14 @@ export const appDraftUndo = defineCommand({
   draft: true,
   role: "editor",
   run: async ({ app, change }, context) => {
-    await changeAppDraft(context, app, (draft) => {
-      const undone = change ?? lastChangeBy(draft.entries, context.person.email);
-      const entries = draft.entries.filter(({ id }) => id !== undone);
-      if (entries.length === draft.entries.length) {
-        throw new CommandError("not_found", `The draft has no change ${undone}.`);
-      }
-      try {
-        replay(draft.base.text, entries, context.weekStart);
-      } catch (error) {
-        if (error instanceof CommandError) {
-          throw new CommandError(
-            "invalid_input",
-            `Undoing that would break a later change: ${error.message} Undo the later change first.`,
-          );
-        }
-        throw error;
-      }
-      return { ...draft, entries, updatedAt: context.now().toISOString() };
-    });
+    await changeAppDraft(context, app, (draft, { code }) =>
+      withoutEntry(
+        context,
+        draft,
+        change ?? lastChangeBy(draft.entries, context.person.email),
+        code,
+      ),
+    );
     return { result: await readDraftView(context, app) };
   },
 });
