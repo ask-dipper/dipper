@@ -1,5 +1,4 @@
-# Each product's folder has a .gitignore of its own. These are for any folder, and for what a
-# checkout from before Dipper moved into dipper/ left at the root.
+# Each product's folder has a .gitignore of its own. These are for any folder.
 .env
 .env.*
 !.env.example
@@ -16,3 +15,23 @@ __pycache__/
 # One laptop's preview servers for Claude.
 .claude/launch.json
 .DS_Store
+# What Dipper built at the root of a checkout from before it moved into dipper/. Only build output, so
+# work left behind in the old folders still shows.
+/.pricing.md
+/coverage/
+/packages/**/coverage/
+.coverage
+.coverage.*
+/packages/**/dist/
+/prototypes/**/dist/
+/packages/**/storybook-static/
+/fixtures/**/dbt_packages/
+/fixtures/**/target/
+/fixtures/**/logs/
+/prototypes/**/target/
+/prototypes/**/logs/
+/.pi/schedule-prompts.json
+/.pi/schedule-prompts-settings.json
+/eval-report*.md
+/eval-report*.json
+/.eval-history/
