@@ -2,7 +2,7 @@
 import { describe, expect, it } from "bun:test";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
-import { commands } from "../registry.ts";
+import { commands, runCommand } from "../registry.ts";
 import { dockerSandbox } from "../sandbox/docker.ts";
 
 const config = readTestStack();
@@ -38,6 +38,22 @@ dipper.answer(f"{int(frame['orders.count'].sum())} orders", table=frame)
         answer: ORDERS,
         calls: [{ command: "query.run", ok: true }],
       },
+    });
+  });
+
+  it("returns the rows of a query it shows, from a script that only reads", async () => {
+    const code = `
+import dipper
+dipper.query({"measures": ["orders.count"]}, show=True)
+try:
+    dipper.call("app.set", {"app": "margins", "title": "No"})
+except dipper.CommandFailedError as error:
+    print(error.code)
+`;
+    const context = await contextFor(config, "sam@acme.com", { name: "mcp", scope: "write" });
+    expect(await runCommand("code.read", { code }, { ...context, sandbox })).toMatchObject({
+      ok: true,
+      result: { printed: "forbidden\n", shown: [{ result: { rows: [{}] } }] },
     });
   });
 

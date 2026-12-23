@@ -20,7 +20,12 @@ import {
 import { Compile } from "typebox/schema";
 import { Value } from "typebox/value";
 import { CODE_RUN, PLAN, QUERY } from "../command-runtime/command-names.ts";
-import { resultNameIn, tableKindOf, type TableKind } from "../command-runtime/result-label.ts";
+import {
+  resultNameIn,
+  shownName,
+  tableKindOf,
+  type TableKind,
+} from "../command-runtime/result-label.ts";
 import { resultIn } from "../content/blocks.ts";
 import {
   Plan,
@@ -93,15 +98,34 @@ function priorChart(blocks: readonly string[]): ChartResult | undefined {
   return { table: { columns, rows, truncated }, dates, note, asOf: found.asOf };
 }
 
-/** Read the typed table before applying the row cap for number tags. */
-export function chartTableOf(kind: TableKind, blocks: readonly string[]): ChartResult | undefined {
+/** A code run's table: its answer's, or the nth query it showed. */
+function codeTable(blocks: readonly string[], shown?: number): ChartResult | undefined {
+  const run = resultIn(blocks, isCode)?.result;
+  if (shown !== undefined) {
+    const query = run?.shown?.[shown - 1];
+    return query === undefined ? undefined : { table: query.result, asOf: query.asOf };
+  }
+  return run?.table === undefined ? undefined : { table: { ...run.table, truncated: false } };
+}
+
+/**
+ * Read the typed table before applying the row cap for number tags. `shown` picks one of the
+ * queries a code run showed, and no other result has any.
+ */
+export function chartTableOf(
+  kind: TableKind,
+  blocks: readonly string[],
+  shown?: number,
+): ChartResult | undefined {
+  if (kind === "code") {
+    return codeTable(blocks, shown);
+  }
+  if (shown !== undefined) {
+    return undefined;
+  }
   if (kind === "query") {
     const found = resultIn(blocks, isQuery);
     return found === undefined ? undefined : { table: found.result, asOf: found.asOf };
-  }
-  if (kind === "code") {
-    const table = resultIn(blocks, isCode)?.result.table;
-    return table === undefined ? undefined : { table: { ...table, truncated: false } };
   }
   if (kind === "chart") {
     return priorChart(blocks);
@@ -150,6 +174,23 @@ function queryOf(tool: string, blocks: readonly string[]): { query?: SavedQuery 
   return { query: { name, columns, rows: rows.slice(0, SAVED_ROWS), asOf: found.asOf } };
 }
 
+/** The queries a script showed, which number tags point into as they do into a query's rows. */
+function shownQueriesOf(tool: string, blocks: readonly string[]): { shown?: SavedQuery[] } {
+  const name = resultNameIn(blocks);
+  const queries = tool === CODE_RUN ? resultIn(blocks, isCode)?.result.shown : undefined;
+  if (name === undefined || queries === undefined) {
+    return {};
+  }
+  return {
+    shown: queries.map(({ result: { columns, rows }, asOf }, index) => ({
+      name: shownName(name, index + 1),
+      columns,
+      rows,
+      asOf,
+    })),
+  };
+}
+
 const CUSTOM_DRAFT_TOOLS = new Set(["app.custom.create", "app.custom.edit"]);
 
 const CustomDraftResult = Type.Object({
@@ -193,7 +234,7 @@ function planOf(tool: string, blocks: readonly string[]): { plan?: Plan } {
 
 /**
  * What the chat keeps of a successful call's result: an Analysis result, a code run's script and
- * result, an answer shown, a query's rows, a new metric's, segment's, or cube's preview, a
+ * result with the queries it showed, an answer shown, a query's rows, a new metric's, segment's, or cube's preview, a
  * source's key form, or the agent's plan.
  */
 export function shownOf(called: Called, blocks: readonly string[]): Omit<ToolDisplay, "image"> {
@@ -203,6 +244,7 @@ export function shownOf(called: Called, blocks: readonly string[]): Omit<ToolDis
     ...scriptOf(called, blocks),
     ...answerOf(tool, blocks),
     ...queryOf(tool, blocks),
+    ...shownQueriesOf(tool, blocks),
     ...previewOf(tool, blocks),
     ...cubePreviewOf(tool, blocks),
     ...customPreviewOf(tool, blocks),

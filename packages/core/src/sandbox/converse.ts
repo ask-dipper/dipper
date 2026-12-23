@@ -13,7 +13,11 @@ import type { Sandbox, SandboxProcess } from "./sandbox.ts";
 export interface Talk {
   readonly code: string;
   /** Runs one command the script calls, as the person. The signal fires when the run stops. */
-  readonly call: (name: string, input: unknown, signal: AbortSignal) => Promise<Envelope>;
+  readonly call: (
+    name: string,
+    input: unknown,
+    asked: { readonly signal: AbortSignal; readonly show: boolean },
+  ) => Promise<Envelope>;
   /** Fires when the caller stops waiting. */
   readonly signal?: AbortSignal | undefined;
   readonly limits?: Limits;
@@ -102,7 +106,10 @@ export async function converse(sandbox: Sandbox, talk: Talk): Promise<Finished> 
       if (calls.length >= limits.calls) {
         throw stopped(`it called more than ${String(limits.calls)} commands.`);
       }
-      const envelope = await talk.call(message.call, message.input, stop.signal);
+      const envelope = await talk.call(message.call, message.input, {
+        signal: stop.signal,
+        show: message.show === true,
+      });
       stop.signal.throwIfAborted();
       calls.push({ command: message.call, ok: envelope.ok });
       const reply = `${JSON.stringify({ envelope })}\n`;

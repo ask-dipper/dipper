@@ -13,8 +13,12 @@ export type Queries = ReadonlyMap<string, SavedQuery>;
 
 export function queriesOf(view: Pick<ChatView, "history" | "live">): Queries {
   const saved = [
-    ...view.history.flatMap((item) => (item.type === "tool_result" ? [item.query] : [])),
-    ...view.live.flatMap((segment) => (segment.kind === "tool" ? [segment.query] : [])),
+    ...view.history.flatMap((item) =>
+      item.type === "tool_result" ? [item.query, ...(item.shown ?? [])] : [],
+    ),
+    ...view.live.flatMap((segment) =>
+      segment.kind === "tool" ? [segment.query, ...(segment.shown ?? [])] : [],
+    ),
   ];
   return new Map(saved.flatMap((query) => (query === undefined ? [] : [[query.name, query]])));
 }
