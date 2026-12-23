@@ -46,12 +46,8 @@ export function MetricsPage({ api = dipperApi }: MetricsPageProps): ReactNode {
   const [editing, setEditing] = useState<Metric>();
   const [toast, showToast] = useToast();
   const shown = withSaved(metrics, saved);
-  const showingUnlisted =
-    shown.state === "loaded" &&
-    (browse.showUnlisted || isUnlistedMetric(shown.value.metrics, browse.addressed));
-  const unlisted = shown.state === "loaded" ? unlistedCount(shown.value.metrics) : 0;
-  const areas =
-    shown.state === "loaded" ? areasOf(listedMetrics(shown.value.metrics, showingUnlisted)) : [];
+  const all = shown.state === "loaded" ? shown.value.metrics : [];
+  const showingUnlisted = browse.showUnlisted || isUnlistedMetric(all, browse.addressed);
   const drafting = useDrafting({ api, load: shown, browse, notify: showToast });
   if (shown.state === "loading") {
     return <Dipping label="Opening Metrics…" />;
@@ -62,13 +58,18 @@ export function MetricsPage({ api = dipperApi }: MetricsPageProps): ReactNode {
       <MetricsHeader canAdd={shown.state === "loaded" && shown.value.can.addMetric} />
       <Toolbar
         browse={browse}
-        areas={areas}
-        unlistedCount={unlisted}
+        areas={areasOf(listedMetrics(all, showingUnlisted))}
+        unlistedCount={unlistedCount(all)}
         showingUnlisted={showingUnlisted}
       />
-      <Columns list={list} detail={detail}>
-        <NotTrackedYet load={terms} query={browse.query} />
-      </Columns>
+      {/* The same in every state, so the terms under the list stay put while it loads. */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="flex min-w-0 flex-col gap-5">
+          {list}
+          <NotTrackedYet load={terms} query={browse.query} />
+        </div>
+        {detail}
+      </div>
       {editing === undefined ? null : (
         <EditWordingDialog
           metric={editing}
@@ -87,6 +88,16 @@ export function MetricsPage({ api = dipperApi }: MetricsPageProps): ReactNode {
   );
 }
 
+/** What the agent is asked to draft with the people who may add to the metrics and have a chat. */
+const ASKS = [
+  {
+    label: "New cube",
+    request:
+      "Add a new cube on a dbt mart. Ask me what data it is for and which groups should see it.",
+  },
+  { label: "New metric", request: "Add a new metric. Ask me what it should count." },
+];
+
 function MetricsHeader({ canAdd }: { canAdd: boolean }): ReactNode {
   return (
     <header className="flex items-start justify-between gap-4">
@@ -97,43 +108,18 @@ function MetricsHeader({ canAdd }: { canAdd: boolean }): ReactNode {
         </p>
       </div>
       <div className="flex shrink-0 gap-2">
-        <NewCube allowed={canAdd} />
-        <NewMetric allowed={canAdd} />
+        {ASKS.map(({ label, request }) => (
+          <AskButton
+            key={label}
+            allowed={canAdd}
+            request={request}
+            label={label}
+            variant="outline"
+            className="shrink-0 gap-1.5"
+          />
+        ))}
       </div>
     </header>
-  );
-}
-
-/** What the agent is asked for a new metric. It asks what the number should count. */
-const NEW_METRIC = "Add a new metric. Ask me what it should count.";
-
-/** New metric, for the people who may add one and have a chat: the agent drafts it with them. */
-function NewMetric({ allowed }: { readonly allowed: boolean }): ReactNode {
-  return (
-    <AskButton
-      allowed={allowed}
-      request={NEW_METRIC}
-      label="New metric"
-      variant="outline"
-      className="shrink-0 gap-1.5"
-    />
-  );
-}
-
-/** What the agent is asked for a new cube. It asks what the data is and who should see it. */
-const NEW_CUBE =
-  "Add a new cube on a dbt mart. Ask me what data it is for and which groups should see it.";
-
-/** New cube, for the same people: the agent reads the dbt marts and drafts it with them. */
-function NewCube({ allowed }: { readonly allowed: boolean }): ReactNode {
-  return (
-    <AskButton
-      allowed={allowed}
-      request={NEW_CUBE}
-      label="New cube"
-      variant="outline"
-      className="shrink-0 gap-1.5"
-    />
   );
 }
 
@@ -164,29 +150,6 @@ function withSaved(
   return { ...load, value: { ...load.value, metrics } };
 }
 
-interface ColumnsProps {
-  readonly list: ReactNode;
-  readonly detail?: ReactNode;
-  /** The terms, under the list. */
-  readonly children: ReactNode;
-}
-
-/**
- * The list with the terms under it, and the details beside them, as in the prototype. The same in
- * every state, so the terms under the list stay put while it loads.
- */
-function Columns({ list, detail, children }: ColumnsProps): ReactNode {
-  return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
-      <div className="flex min-w-0 flex-col gap-5">
-        {list}
-        {children}
-      </div>
-      {detail}
-    </div>
-  );
-}
-
 interface Parts {
   readonly list: ReactNode;
   readonly detail?: ReactNode;
@@ -198,22 +161,20 @@ function partsOf(
   onEdit: (metric: Metric) => void,
   drafting: Drafting,
 ): Parts {
-  switch (load.state) {
-    case "failed":
-      return {
-        list: (
-          <div className={cn(CARD, "px-6 py-10")}>
-            <TileError
-              heading="Couldn’t load the metrics."
-              message={load.message}
-              onRetry={load.retry}
-            />
-          </div>
-        ),
-      };
-    case "loaded":
-      return loadedParts(load.value, browse, onEdit, drafting);
+  if (load.state === "loaded") {
+    return loadedParts(load.value, browse, onEdit, drafting);
   }
+  return {
+    list: (
+      <div className={cn(CARD, "px-6 py-10")}>
+        <TileError
+          heading="Couldn’t load the metrics."
+          message={load.message}
+          onRetry={load.retry}
+        />
+      </div>
+    ),
+  };
 }
 
 function loadedParts(

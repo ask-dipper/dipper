@@ -37,7 +37,6 @@ interface Known {
   /** The layers that list nothing, which the row leaves out unless the person is on one. */
   readonly empty: ReadonlySet<Layer>;
   readonly lineage: Load<LineageGraph>;
-  readonly hasLineageApi: boolean;
   readonly ensureLineage: () => void;
   readonly refreshLineage: () => void;
 }
@@ -54,8 +53,7 @@ function emptyLayers(listed: readonly Listed[]): ReadonlySet<Layer> {
 }
 
 /** What the row reads to know which layers list nothing. */
-export type LayersApi = Pick<Api, "listModels" | "listCleanedTables"> &
-  Partial<Pick<Api, "getLineage" | "calendar">>;
+export type LayersApi = Pick<Api, "listModels" | "listCleanedTables" | "getLineage">;
 
 /**
  * Reads mart.list and source.tables once for the layers below it: the row learns which model
@@ -86,16 +84,8 @@ function ReadLayers({
       return { models: all, listed: listedModels(all, cleaned) };
     }, [api]),
   );
-  const readLineage = useCallback(async () => {
-    if (api.getLineage === undefined) {
-      throw new Error("Lineage is unavailable.");
-    }
-    return api.getLineage();
-  }, [api]);
-  const lineage = useLoad(
-    lineageRequested && api.getLineage !== undefined ? readLineage : undefined,
-    { again: lineageAgain },
-  );
+  const readLineage = useCallback(async () => api.getLineage(), [api]);
+  const lineage = useLoad(lineageRequested ? readLineage : undefined, { again: lineageAgain });
   const ensureLineage = useCallback(() => {
     setLineageRequested(true);
   }, []);
@@ -108,11 +98,10 @@ function ReadLayers({
       models,
       empty: models.state === "loaded" ? emptyLayers(models.value.listed) : NO_EMPTY,
       lineage,
-      hasLineageApi: api.getLineage !== undefined,
       ensureLineage,
       refreshLineage,
     }),
-    [models, lineage, api.getLineage, ensureLineage, refreshLineage],
+    [models, lineage, ensureLineage, refreshLineage],
   );
   return <KnownContext.Provider value={known}>{children}</KnownContext.Provider>;
 }
@@ -120,39 +109,17 @@ function ReadLayers({
 /** The models LayersKnown read, for the layers that list them. Loading outside LayersKnown. */
 export const useKnownModels = (): Load<KnownModels> => useContext(KnownContext)?.models ?? LOADING;
 
-/** Lazily loads and caches the workspace lineage graph across Data layers. */
-export function useLineage(api: Partial<Pick<Api, "getLineage">>): {
+/** The workspace lineage graph, read when a layer first asks and kept across them. */
+export function useLineage(): {
   readonly load: Load<LineageGraph>;
-  readonly refresh: () => void;
+  readonly refresh: (() => void) | undefined;
 } {
-  const ctx = useContext(KnownContext);
-  const useCtx = ctx !== undefined && ctx.hasLineageApi;
-  const [localAgain, setLocalAgain] = useState(0);
-  const readLocal = useCallback(async () => {
-    if (api.getLineage === undefined) {
-      throw new Error("Lineage is unavailable.");
-    }
-    return api.getLineage();
-  }, [api]);
-  const localLoad = useLoad(!useCtx && api.getLineage !== undefined ? readLocal : undefined, {
-    again: localAgain,
-  });
-
+  const known = useContext(KnownContext);
+  const ensure = known?.ensureLineage;
   useEffect(() => {
-    if (useCtx) {
-      ctx.ensureLineage();
-    }
-  }, [ctx, useCtx]);
-
-  const refresh = useCallback(() => {
-    if (useCtx) {
-      ctx.refreshLineage();
-    } else {
-      setLocalAgain((count) => count + 1);
-    }
-  }, [ctx, useCtx]);
-
-  return { load: useCtx ? ctx.lineage : localLoad, refresh };
+    ensure?.();
+  }, [ensure]);
+  return { load: known?.lineage ?? LOADING, refresh: known?.refreshLineage };
 }
 
 const LAYERS: readonly { layer: Layer; label: string; href: string; Icon: LucideIcon }[] = [

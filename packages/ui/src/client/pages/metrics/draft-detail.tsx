@@ -2,7 +2,7 @@
 // mark, who last changed it and when, Discard and Publish, and its preview from draft.preview, the
 // same card the chat draws. Publish sends the version the preview showed, so a draft that changed
 // since is shown again before anyone publishes it.
-import type { ListedDraft, Metric, MetricPreviewResult } from "@dipper/core/browser";
+import type { ListedDraft, Metric } from "@dipper/core/browser";
 import { useCallback, type ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import type { Api } from "../../api.ts";
@@ -10,14 +10,14 @@ import { MetricPreviewCard } from "../../chat/metric-preview.tsx";
 import { CARD } from "../../components/card-style.ts";
 import { DraftMark } from "../../components/draft-mark.tsx";
 import { useClock } from "../../data/clock.ts";
-import { useLoad, type Load } from "../../data/load.ts";
+import { useLoad } from "../../data/load.ts";
 import { areaOf, areaTitle } from "../../data/metric-area.ts";
 import {
   KeptDraftActions,
   KeptDraftMeta,
   type KeptDraftActionsApi,
 } from "../../drafts/kept-draft-controls.tsx";
-import { TileError } from "../../states/tile-states.tsx";
+import { Loaded } from "../../states/loaded.tsx";
 import { DetailSkeleton } from "./skeletons.tsx";
 
 /** A metric's draft as the page shows it. */
@@ -77,7 +77,9 @@ export function DraftDetail(props: DraftDetailProps): ReactNode {
               }
         }
       />
-      <Preview load={preview} />
+      <Loaded load={preview} skeleton={<DetailSkeleton />} heading="Couldn’t preview the draft.">
+        {(value) => <MetricPreviewCard preview={value} />}
+      </Loaded>
     </section>
   );
 }
@@ -98,21 +100,4 @@ function Heading({ row, api }: { row: MetricDraftRow; api: Pick<Api, "calendar">
       <KeptDraftMeta by={by} at={at} clock={clock} />
     </header>
   );
-}
-
-function Preview({ load }: { load: Load<MetricPreviewResult> }): ReactNode {
-  switch (load.state) {
-    case "loading":
-      return <DetailSkeleton framed={false} />;
-    case "failed":
-      return (
-        <TileError
-          heading="Couldn’t preview the draft."
-          message={load.message}
-          onRetry={load.retry}
-        />
-      );
-    case "loaded":
-      return <MetricPreviewCard preview={load.value} />;
-  }
 }

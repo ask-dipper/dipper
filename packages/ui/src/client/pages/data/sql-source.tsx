@@ -4,8 +4,8 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { copy } from "../../components/copy.ts";
 import type { Load } from "../../data/load.ts";
 import type { ModelSql } from "@dipper/core/browser";
+import { Loaded } from "../../states/loaded.tsx";
 import { TableSkeleton } from "../../states/skeleton.tsx";
-import { TileError } from "../../states/tile-states.tsx";
 import { sqlTokens, type SqlTokenKind } from "./sql-highlight.ts";
 
 // The series colors, which have a light and a dark value, so the code reads in both modes.
@@ -89,22 +89,19 @@ export function SqlSource({
   readonly source: Load<ModelSql>;
   readonly fromPipelines: boolean;
 }): ReactNode {
-  if (source.state === "loading") {
-    return <TableSkeleton />;
-  }
-  if (source.state === "failed") {
-    return (
-      <TileError heading="Couldn’t load the SQL." message={source.message} onRetry={source.retry} />
-    );
-  }
-  if (source.value === null) {
-    return (
-      <p className="py-6 text-[13px] text-fg-2">
-        {fromPipelines
-          ? "Pipelines manages this staging table. Its SQL isn’t in this workspace’s dbt project."
-          : "This model has no SQL file in the workspace’s dbt project."}
-      </p>
-    );
-  }
-  return <SourceFile {...source.value} />;
+  return (
+    <Loaded load={source} skeleton={<TableSkeleton />} heading="Couldn’t load the SQL.">
+      {(found) =>
+        found === null ? (
+          <p className="py-6 text-[13px] text-fg-2">
+            {fromPipelines
+              ? "Pipelines manages this staging table. Its SQL isn’t in this workspace’s dbt project."
+              : "This model has no SQL file in the workspace’s dbt project."}
+          </p>
+        ) : (
+          <SourceFile {...found} />
+        )
+      }
+    </Loaded>
+  );
 }
