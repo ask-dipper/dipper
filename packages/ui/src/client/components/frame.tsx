@@ -2,6 +2,7 @@
 // rows left out, and its own loading, error, and restricted states, so one failed dataset leaves
 // the rest of the page working (concept/interface.md#shared-states).
 import { ROW_LIMIT } from "@dipper/core/browser";
+import { SparklesIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { formatCount } from "../data/format.ts";
 import { MetricTitle } from "./metric-card.tsx";
@@ -27,7 +28,7 @@ interface FrameProps {
   readonly gap?: boolean | undefined;
   /** Untitled notes keep no title row, even while editing. Add a title in the Edit menu. */
   readonly bare?: boolean | undefined;
-  /** A summary has a stronger title and a visible refresh action, even at rest. */
+  /** A summary has a tinted card, a stronger title and a visible refresh action, even at rest. */
   readonly briefing?: boolean;
   readonly children: ReactNode;
 }
@@ -67,15 +68,20 @@ function Heading({ id, title, metric }: Pick<FrameProps, "id" | "title" | "metri
   );
 }
 
-/** How the card lays out: its rows, its title bar, and the actions in the bar. */
+const PLAIN = "bg-card";
+
+/** How the card looks: its surface, its rows, its title bar, and the actions in the bar. */
 const LOOK = {
   /** Two rows, the title bar and the body, which takes the height the title leaves. */
   titled: {
+    surface: PLAIN,
     rows: "grid-rows-[auto_minmax(0,1fr)]",
     bar: "flex min-h-6 min-w-0 flex-wrap items-start justify-between gap-x-2",
     actions: "flex cursor-default items-center gap-1",
   },
+  /** The accent's tint sets text an AI model wrote apart from a Markdown card. */
   briefing: {
+    surface: "bg-brand-tint",
     rows: "@container/briefing grid-rows-[auto_minmax(0,1fr)]",
     bar: "flex min-w-0 items-center gap-2 [&>h2]:truncate [&>h2]:text-base [&>h2]:font-semibold [&>h2]:text-foreground",
     actions: "flex cursor-default items-center gap-2",
@@ -85,6 +91,7 @@ const LOOK = {
    * actions take the card's color while they show.
    */
   bare: {
+    surface: PLAIN,
     rows: "grid-rows-[minmax(0,1fr)]",
     bar: "absolute top-3 right-3 z-10 flex min-w-0 items-start",
     actions:
@@ -105,6 +112,9 @@ function Bar({ id, title, dataset, metric, status, look }: BarProps): ReactNode 
       data-drag-handle
       className={`${look.bar} @3xl:group-data-[editable]/tile:cursor-grab @3xl:group-data-[editable]/tile:select-none @3xl:group-data-[editable]/tile:active:cursor-grabbing`}
     >
+      {look === LOOK.briefing ? (
+        <SparklesIcon aria-hidden="true" className="size-4 shrink-0 text-brand" />
+      ) : null}
       {look === LOOK.bare ? null : <Heading id={id} title={title} metric={metric} />}
       <div data-no-drag className={look.actions}>
         {status}
@@ -138,7 +148,7 @@ export function Frame(props: FrameProps): ReactNode {
       aria-busy={load?.state === "loading" ? true : undefined}
       // The chat marks the component the agent points at (chat/point.tsx), which draws a ring.
       // Nothing is wider than the box: a long title wraps, and a wide table scrolls inside it.
-      className={`group data-[filtered=true]:ring-1 data-[filtered=true]:ring-line-strong data-[filtered=false]:opacity-50 relative grid h-full min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] ${look.rows} gap-2 overflow-hidden rounded-card bg-card p-4 shadow-card text-card-foreground transition-shadow data-[changed]:ring-2 data-[changed]:ring-warning data-[pointed]:ring-2 data-[pointed]:ring-brand data-[gap]:outline-[1.5px] data-[gap]:-outline-offset-[1.5px] data-[gap]:outline-warning data-[gap]:outline-dashed`}
+      className={`group data-[filtered=true]:ring-1 data-[filtered=true]:ring-line-strong data-[filtered=false]:opacity-50 relative grid h-full min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] ${look.rows} gap-2 overflow-hidden rounded-card ${look.surface} p-4 shadow-card text-card-foreground transition-shadow data-[changed]:ring-2 data-[changed]:ring-warning data-[pointed]:ring-2 data-[pointed]:ring-brand data-[gap]:outline-[1.5px] data-[gap]:-outline-offset-[1.5px] data-[gap]:outline-warning data-[gap]:outline-dashed`}
     >
       <Bar id={id} title={title} dataset={dataset} metric={metric} status={status} look={look} />
       <div className="flex min-h-0 min-w-0 flex-col gap-2">
