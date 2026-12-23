@@ -18,6 +18,7 @@ export type { FormatCell, Formats } from "./apps/format.ts";
 export {
   boundsOf,
   compares,
+  datasetAt,
   derivedProblems,
   prepareSql,
   readsDateRange,

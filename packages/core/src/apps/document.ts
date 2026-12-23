@@ -1,6 +1,12 @@
 // Checks on a document app's blocks (concept/documents.md). Component bindings and scales are
 // checked alongside grid components through placedComponents (tree.ts).
-import { documentMetricRefs, isDerived, type App, type DocumentBlock } from "@dipper/contracts";
+import {
+  documentMetricRefs,
+  isDerived,
+  type App,
+  type DocumentBlock,
+  datasetAt,
+} from "@dipper/contracts";
 
 function componentBlockProblems(block: Extract<DocumentBlock, { type: "component" }>): string[] {
   const problems: string[] = [];
@@ -21,7 +27,7 @@ function inlineMetricProblems(app: App, blocks: readonly DocumentBlock[]): strin
   const datasets = app.datasets ?? {};
   const problems: string[] = [];
   for (const { blockId, ref } of documentMetricRefs(blocks)) {
-    const dataset = Object.hasOwn(datasets, ref.dataset) ? datasets[ref.dataset] : undefined;
+    const dataset = datasetAt(datasets, ref.dataset);
     if (dataset === undefined) {
       problems.push(
         `Inline metric ${ref.token} in document block ${blockId} reads dataset ${ref.dataset}, which isn't declared in datasets.`,

@@ -1,11 +1,11 @@
 // Lookup helper shared by dataset runners and split discovery to avoid circular imports.
 import { CommandError } from "../errors.ts";
-import type { App, Dataset } from "@dipper/contracts";
+import { datasetAt, type App, type Dataset } from "@dipper/contracts";
 
 /** The app's dataset of that name. Throws not_found if it has none. */
 export function findDataset(app: App, name: string): Dataset {
   const datasets = app.datasets ?? {};
-  const dataset = Object.hasOwn(datasets, name) ? datasets[name] : undefined;
+  const dataset = datasetAt(datasets, name);
   if (dataset === undefined) {
     const names = Object.keys(datasets).toSorted();
     const available =

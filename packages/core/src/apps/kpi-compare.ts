@@ -9,6 +9,7 @@ import {
   type App,
   type Component,
   type Dataset,
+  datasetAt,
 } from "@dipper/contracts";
 import { placedComponents } from "./tree.ts";
 
@@ -53,7 +54,7 @@ function sourceProblems(component: KpiComponent, datasets: Datasets): string[] {
     return [];
   }
   const { dataset: name, field, row } = source;
-  const dataset = Object.hasOwn(datasets, name) ? datasets[name] : undefined;
+  const dataset = datasetAt(datasets, name);
   if (dataset === undefined) {
     return [`${id}'s compare reads dataset ${name}, which the app doesn't declare.`];
   }
