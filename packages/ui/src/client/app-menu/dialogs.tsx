@@ -35,73 +35,27 @@ type Visibility = "restricted" | "workspace";
 const nameOf = (name: string): string =>
   `${name.charAt(0).toUpperCase()}${name.slice(1)}`.replaceAll("-", " ");
 
-function LockDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps): ReactNode {
-  return (
-    <ActionDialog
-      title={`Lock ${app.title}?`}
-      description="Only its owner and admins can then edit and publish it. Other editors see it as viewers do."
-      submit={{ label: "Lock", busy: "Locking…" }}
-      onSubmit={async () => {
-        callbacks.onChanged(await api.lockApp(app.id));
-      }}
-      onClose={onClose}
-      returnFocusTo={returnFocusTo}
-    />
-  );
+interface Confirming {
+  readonly verb: string;
+  readonly description: string;
+  readonly submit: { readonly label: string; readonly busy: string };
+  readonly destructive?: boolean;
+  readonly act: (props: DialogProps) => Promise<void>;
 }
 
-function UnlockDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps): ReactNode {
-  return (
-    <ActionDialog
-      title={`Unlock ${app.title}?`}
-      description="Any editor who can see it can then edit and publish it again."
-      submit={{ label: "Unlock", busy: "Unlocking…" }}
-      onSubmit={async () => {
-        callbacks.onChanged(await api.unlockApp(app.id));
-      }}
-      onClose={onClose}
-      returnFocusTo={returnFocusTo}
-    />
-  );
-}
-
-function RemoveDialog({ app, onClose, returnFocusTo }: DialogProps): ReactNode {
-  return (
-    <ActionDialog
-      title={`Delete ${app.title}?`}
-      description="This removes the app. Git keeps the app file."
-      submit={{ label: "Delete app", busy: "Deleting…" }}
-      destructive
-      onSubmit={async () => {
-        await run(
-          "app.remove",
-          { app: app.id, confirm: true },
-          Type.Object({ app: Type.String() }),
-        );
-        reportWrote();
-        navigate("/apps");
-      }}
-      onClose={onClose}
-      returnFocusTo={returnFocusTo}
-    />
-  );
-}
-
-function ArchiveDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps): ReactNode {
-  return (
-    <ActionDialog
-      title={`Archive ${app.title}?`}
-      description="It disappears for everyone: from Apps, search, Home, and hubs. Nothing is deleted, and an editor can restore it."
-      submit={{ label: "Archive", busy: "Archiving…" }}
-      destructive
-      onSubmit={async () => {
-        callbacks.onArchived(await api.archiveApp(app.id));
-      }}
-      onClose={onClose}
-      returnFocusTo={returnFocusTo}
-    />
-  );
-}
+/** A dialog that only asks first, then acts. */
+const confirming = ({ verb, act, ...words }: Confirming) =>
+  function ConfirmDialog(props: DialogProps): ReactNode {
+    return (
+      <ActionDialog
+        {...words}
+        title={`${verb} ${props.app.title}?`}
+        onSubmit={async () => act(props)}
+        onClose={props.onClose}
+        returnFocusTo={props.returnFocusTo}
+      />
+    );
+  };
 
 function RenameDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps): ReactNode {
   const titleId = useId();
@@ -408,10 +362,44 @@ const DIALOGS = {
   icon: IconDialog,
   visibility: VisibilityDialog,
   owner: OwnerDialog,
-  lock: LockDialog,
-  unlock: UnlockDialog,
-  archive: ArchiveDialog,
-  remove: RemoveDialog,
+  lock: confirming({
+    verb: "Lock",
+    description:
+      "Only its owner and admins can then edit and publish it. Other editors see it as viewers do.",
+    submit: { label: "Lock", busy: "Locking…" },
+    act: async ({ app, api, callbacks }) => {
+      callbacks.onChanged(await api.lockApp(app.id));
+    },
+  }),
+  unlock: confirming({
+    verb: "Unlock",
+    description: "Any editor who can see it can then edit and publish it again.",
+    submit: { label: "Unlock", busy: "Unlocking…" },
+    act: async ({ app, api, callbacks }) => {
+      callbacks.onChanged(await api.unlockApp(app.id));
+    },
+  }),
+  archive: confirming({
+    verb: "Archive",
+    description:
+      "It disappears for everyone: from Apps, search, Home, and hubs. Nothing is deleted, and an editor can restore it.",
+    submit: { label: "Archive", busy: "Archiving…" },
+    destructive: true,
+    act: async ({ app, api, callbacks }) => {
+      callbacks.onArchived(await api.archiveApp(app.id));
+    },
+  }),
+  remove: confirming({
+    verb: "Delete",
+    description: "This removes the app. Git keeps the app file.",
+    submit: { label: "Delete app", busy: "Deleting…" },
+    destructive: true,
+    act: async ({ app }) => {
+      await run("app.remove", { app: app.id, confirm: true }, Type.Object({ app: Type.String() }));
+      reportWrote();
+      navigate("/apps");
+    },
+  }),
   history: HistoryDialog,
 } as const satisfies Readonly<Record<string, (props: DialogProps) => ReactNode>>;
 
@@ -431,17 +419,7 @@ interface MenuDialogProps {
   readonly returnFocusTo: DialogProps["returnFocusTo"];
 }
 
-export function MenuDialog(props: MenuDialogProps): ReactNode {
-  const { dialog, api, notify, onClose, returnFocusTo } = props;
+export function MenuDialog({ dialog, ...rest }: MenuDialogProps): ReactNode {
   const Shown = DIALOGS[dialog.kind];
-  return (
-    <Shown
-      app={dialog.app}
-      api={api}
-      callbacks={dialog.callbacks}
-      notify={notify}
-      onClose={onClose}
-      returnFocusTo={returnFocusTo}
-    />
-  );
+  return <Shown {...rest} app={dialog.app} callbacks={dialog.callbacks} />;
 }

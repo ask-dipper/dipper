@@ -6,10 +6,11 @@ import { ConfirmRemove } from "../../components/confirm-remove.tsx";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Checkbox } from "../../../vendor/shadcn/checkbox.tsx";
 import { TableCell, TableRow } from "../../../vendor/shadcn/table.tsx";
+import { ROLE_NAMES } from "../../data/person.ts";
 import type { Holding } from "../../stack-api.ts";
 import type { Change } from "./access-changes.ts";
 import { PickMany, type PickOption } from "./pick-many.tsx";
-import { RolePicker, ROLES } from "./role-picker.tsx";
+import { RolePicker } from "./role-picker.tsx";
 
 export interface PersonRowProps {
   readonly person: PersonInfo;
@@ -164,7 +165,7 @@ type RoleProps = Pick<PersonRowProps, "person" | "change"> & { readonly locked: 
 function RoleAndAdmin({ person, locked, change }: RoleProps): ReactNode {
   const { email, role, admin } = person;
   if (locked) {
-    const label = ROLES.find(({ value }) => value === role)?.label ?? role;
+    const label = ROLE_NAMES[role];
     return <span className="block py-1.5">{admin ? `${label}, admin` : label}</span>;
   }
   return (

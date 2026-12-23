@@ -5,30 +5,31 @@ import {
   type App,
   type AppSummary,
   type DraftView,
-  type Look,
   type PinnedApp,
 } from "@dipper/core/browser";
 import type { RefObject } from "react";
 import type { Api } from "../api.ts";
 
-/** Who sees it: a restricted one's groups, or the whole workspace. */
-type Sharing = Parameters<Api["setAppVisibility"]>[1];
-
 /** The commands the menu runs. Tests pass their own. */
-export interface MenuApi extends Pick<
+export type MenuApi = Pick<
   Api,
-  "calendar" | "pinApp" | "unpinApp" | "getAccess" | "appHistory" | "restoreVersion" | "getDraft"
-> {
-  readonly setAppDescription: Api["setAppDescription"];
-  readonly renameApp: (app: string, title: string) => Promise<MenuApp>;
-  readonly setAppIcon: (app: string, look: Look) => Promise<MenuApp>;
-  readonly setAppVisibility: (app: string, sharing: Sharing) => Promise<MenuApp>;
-  readonly setAppOwner: (app: string, owner: string) => Promise<MenuApp>;
-  readonly lockApp: (app: string) => Promise<MenuApp>;
-  readonly unlockApp: (app: string) => Promise<MenuApp>;
-  readonly archiveApp: (app: string) => Promise<MenuApp>;
-  readonly restoreApp: (app: string) => Promise<MenuApp>;
-}
+  | "calendar"
+  | "pinApp"
+  | "unpinApp"
+  | "getAccess"
+  | "appHistory"
+  | "restoreVersion"
+  | "getDraft"
+  | "setAppDescription"
+  | "renameApp"
+  | "setAppIcon"
+  | "setAppVisibility"
+  | "setAppOwner"
+  | "lockApp"
+  | "unlockApp"
+  | "archiveApp"
+  | "restoreApp"
+>;
 
 /** What the menu needs to know about an app: a row of app.list has it all. */
 export type MenuApp = Pick<

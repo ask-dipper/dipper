@@ -2,24 +2,24 @@
 // for, and titled cards of label-and-value rows. Tags for a role or a group are components/tag.tsx.
 import type { ReactNode } from "react";
 
-/** A settings page's heading, and an action on the right. */
-export function PanelHeader({
+/** A settings page: its heading, one plain line on what it is for, and its cards. */
+export function SettingsPanel({
   title,
   intro,
-  action,
+  children,
 }: {
   readonly title: string;
   readonly intro: ReactNode;
-  readonly action?: ReactNode;
+  readonly children: ReactNode;
 }): ReactNode {
   return (
-    <header className="flex items-start justify-between gap-6">
-      <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-5">
+      <header className="flex flex-col gap-1">
         <h2 className="text-[20px] font-bold tracking-tight text-foreground">{title}</h2>
         <p className="max-w-[560px] text-[13.5px] text-fg-2">{intro}</p>
-      </div>
-      {action}
-    </header>
+      </header>
+      {children}
+    </div>
   );
 }
 

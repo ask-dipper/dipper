@@ -13,7 +13,7 @@ import { DraftMark } from "../components/draft-mark.tsx";
 import { STATUS_CHIP } from "../components/status-chip.tsx";
 import { Block, Shape } from "../states/skeleton.tsx";
 import { Tile } from "../components/look.tsx";
-import { keyOf, summaryOf, type Item } from "./rows.ts";
+import { isPinned, keyOf, summaryOf, type Item } from "./rows.ts";
 import { sinceText } from "../data/when.ts";
 
 /** The items of an app's "⋯" menu, from vendor/shadcn/dropdown-menu.tsx: the top bar's own. */
@@ -105,12 +105,6 @@ const hrefOf = (item: Item): string =>
 /** The items of the row's "⋯" menu, where the page gave them for its kind. */
 function menuOf(item: Item, context: RowContext): ReactNode {
   return item.kind === "app" ? context.menu?.(item.app) : context.hubMenu?.(item.hub);
-}
-
-function isPinned(item: Item, context: RowContext): boolean {
-  return item.kind === "app"
-    ? context.pinned.has(item.app.id)
-    : context.pinnedHubs.has(item.hub.id);
 }
 
 /** What sets a custom app's row apart from a dashboard's. */

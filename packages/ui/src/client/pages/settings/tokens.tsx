@@ -18,7 +18,7 @@ import { Link } from "../../navigation/router.tsx";
 import { ConfirmRemove } from "../../components/confirm-remove.tsx";
 import { ActionTable } from "../../components/action-table.tsx";
 import { Problem } from "../../states/problem.tsx";
-import { PanelHeader, Section } from "./parts.tsx";
+import { Section, SettingsPanel } from "./parts.tsx";
 
 export type TokenApi = Pick<Api, "listTokens" | "createToken" | "revokeToken" | "calendar">;
 
@@ -37,28 +37,27 @@ export function TokensSection({
     { keepEqual: false },
   );
   return (
-    <div className="flex flex-col gap-5">
-      <PanelHeader
-        title="Tokens"
-        intro={
-          <>
-            A token lets a script, or an MCP client such as Claude Code, read Dipper as you. It
-            can&apos;t change anything. Anyone who has it can read what you can, so keep it secret.
-            {admin ? (
-              <>
-                {" "}
-                <Link href="/settings/all-tokens" className="text-brand-strong hover:underline">
-                  Everyone&apos;s tokens
-                </Link>
-              </>
-            ) : null}
-          </>
-        }
-      />
+    <SettingsPanel
+      title="Tokens"
+      intro={
+        <>
+          A token lets a script, or an MCP client such as Claude Code, read Dipper as you. It
+          can&apos;t change anything. Anyone who has it can read what you can, so keep it secret.
+          {admin ? (
+            <>
+              {" "}
+              <Link href="/settings/all-tokens" className="text-brand-strong hover:underline">
+                Everyone&apos;s tokens
+              </Link>
+            </>
+          ) : null}
+        </>
+      }
+    >
       <Loaded load={load}>
         {(tokens) => <YourTokens api={api} first={tokens} snapshot={load} />}
       </Loaded>
-    </div>
+    </SettingsPanel>
   );
 }
 
@@ -66,17 +65,16 @@ export function TokensSection({
 export function AllTokensSection({ api }: { readonly api: TokenApi }): ReactNode {
   const load = useLoad(useCallback(async () => api.listTokens(true), [api]));
   return (
-    <div className="flex flex-col gap-5">
-      <PanelHeader
-        title="All tokens"
-        intro="Every person’s API tokens. Revoke any that shouldn’t read Dipper anymore."
-      />
+    <SettingsPanel
+      title="All tokens"
+      intro="Every person’s API tokens. Revoke any that shouldn’t read Dipper anymore."
+    >
       <Section title="Everyone’s tokens">
         <Loaded load={load}>
           {(tokens) => <TokenTable api={api} tokens={tokens} owners empty="Nobody has a token." />}
         </Loaded>
       </Section>
-    </div>
+    </SettingsPanel>
   );
 }
 

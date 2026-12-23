@@ -1,6 +1,6 @@
 // Shared dialog and button for creating a blank named app (a document or a spreadsheet).
 import { LONGEST_TITLE } from "@dipper/core/browser";
-import type { LucideIcon } from "lucide-react";
+import { FileTextIcon, SheetIcon, type LucideIcon } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
@@ -9,13 +9,23 @@ import { ActionDialog } from "../../components/action-dialog.tsx";
 import { navigate } from "../../navigation/router.tsx";
 
 export interface NamedAppSpec {
-  readonly slugFallback: string;
-  readonly dialogTitle: string;
-  readonly submitLabel: string;
+  /** What the app is called in the dialog's words, and in its URL when its title has no letters. */
+  readonly noun: string;
   readonly placeholder: string;
-  readonly buttonLabel: string;
   readonly icon: LucideIcon;
 }
+
+export const DOCUMENT: NamedAppSpec = {
+  noun: "document",
+  placeholder: "March business review",
+  icon: FileTextIcon,
+};
+
+export const SPREADSHEET: NamedAppSpec = {
+  noun: "spreadsheet",
+  placeholder: "Revenue plan",
+  icon: SheetIcon,
+};
 
 /** Two apps with the same title still have distinct URLs. */
 function namedAppId(title: string, fallback: string): string {
@@ -27,34 +37,26 @@ function namedAppId(title: string, fallback: string): string {
   return `${slug || fallback}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
-export interface NamedAppDialogProps {
+interface NamedAppDialogProps {
   readonly spec: NamedAppSpec;
-  readonly open: boolean;
   readonly onClose: () => void;
   readonly create: (app: string, title: string) => Promise<{ readonly path: string }>;
 }
 
-/** Dialog to name and create a blank app directly without chat. */
-export function NamedAppDialog({ spec, open, onClose, create }: NamedAppDialogProps): ReactNode {
+/** Dialog to name and create a blank app directly without chat. Render it only while it is open. */
+export function NamedAppDialog({ spec, onClose, create }: NamedAppDialogProps): ReactNode {
   const [name, setName] = useState("");
   const id = useId();
   const title = name.trim();
-  if (!open) {
-    return null;
-  }
-  const close = (): void => {
-    setName("");
-    onClose();
-  };
   return (
     <ActionDialog
-      title={spec.dialogTitle}
+      title={`New ${spec.noun}`}
       description="Only you and admins can see it until you share it."
       disabled={title.length === 0}
-      submit={{ label: spec.submitLabel, busy: "Creating…" }}
-      onClose={close}
+      submit={{ label: `Create ${spec.noun}`, busy: "Creating…" }}
+      onClose={onClose}
       onSubmit={async () => {
-        const { path } = await create(namedAppId(title, spec.slugFallback), title);
+        const { path } = await create(namedAppId(title, spec.noun), title);
         navigate(path);
       }}
     >
@@ -96,16 +98,17 @@ export function NamedAppButton({
         }}
       >
         <Icon aria-hidden="true" className="size-4" />
-        {spec.buttonLabel}
+        New {spec.noun}
       </Button>
-      <NamedAppDialog
-        spec={spec}
-        open={open}
-        onClose={() => {
-          setOpen(false);
-        }}
-        create={create}
-      />
+      {open ? (
+        <NamedAppDialog
+          spec={spec}
+          onClose={() => {
+            setOpen(false);
+          }}
+          create={create}
+        />
+      ) : null}
     </>
   );
 }
