@@ -15,7 +15,7 @@ import type { Api } from "../../api.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { useLoad } from "../../data/load.ts";
 import { utcDateOf } from "../../data/format.ts";
-import { PanelHeader, Row, Rows, Section } from "./parts.tsx";
+import { Row, Rows, Section, SettingsPanel } from "./parts.tsx";
 
 export type UsageApi = Pick<Api, "usageStatus">;
 
@@ -30,13 +30,12 @@ const amount = (usd: number | null): string => (usd === null ? "Not set" : USD.f
 export function UsageSection({ api }: { readonly api: UsageApi }): ReactNode {
   const load = useLoad(useCallback(async () => api.usageStatus(), [api]));
   return (
-    <div className="flex flex-col gap-5">
-      <PanelHeader
-        title="Usage"
-        intro="What the agent’s AI models cost this month, at list price. Use above fair use is overage, and at the ceiling the agent stops answering until next month."
-      />
+    <SettingsPanel
+      title="Usage"
+      intro="What the agent’s AI models cost this month, at list price. Use above fair use is overage, and at the ceiling the agent stops answering until next month."
+    >
       <Loaded load={load}>{(status) => <Month status={status} />}</Loaded>
-    </div>
+    </SettingsPanel>
   );
 }
 

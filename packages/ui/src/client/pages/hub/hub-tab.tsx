@@ -1,15 +1,22 @@
 // One tab of a hub (concept/apps.md#hubs): the app drawn under the hub's tabs, with the hub's
 // shared filters in place of the inputs they replace. The tab shows the published app. Its
 // layout is edited on the app's own page.
-import type { HubTab, LiveApp, LiveHub, ThemeResult, Weekday } from "@dipper/core/browser";
+import {
+  pathOf,
+  type HubTab,
+  type LiveApp,
+  type LiveHub,
+  type OpenedApp,
+  type ThemeResult,
+  type Weekday,
+} from "@dipper/core/browser";
 import { Dipping } from "../../states/dipping.tsx";
-import { pathOf } from "@dipper/core/browser";
 import { StaleChoice } from "../../inputs/input-bar.tsx";
 import { Link, useSearch } from "../../navigation/router.tsx";
 import { useCallback, useMemo, type ReactNode } from "react";
 import type { Api, AppApi } from "../../api.ts";
 import { Loaded } from "../../states/loaded.tsx";
-import { useLoad } from "../../data/load.ts";
+import { useLoad, type Load } from "../../data/load.ts";
 import { useInputs } from "../../data/use-inputs.ts";
 import { tabInputs, type Filters } from "../../hubs/tab-inputs.ts";
 import { TabNav } from "../../hubs/tab-nav.tsx";
@@ -34,33 +41,39 @@ export function HubTabView(props: HubTabProps): ReactNode {
     useCallback(async () => api.getApp(tab.app), [api, tab.app]),
     { followWrites: false },
   );
-  if (load.state === "loaded" && "layout" in load.value) {
-    if (load.value.workbook !== undefined) {
-      return (
-        <>
-          <TabNav hub={hub} weekStart={props.weekStart} current={tab.app} />
-          <div className="p-6 text-sm">
-            <Link
-              className="underline underline-offset-4"
-              href={pathOf({ page: "app", app: tab.app })}
-            >
-              Open {load.value.title}
-            </Link>
-          </div>
-        </>
-      );
-    }
-    return <Tab {...props} app={load.value} />;
-  }
   return (
     <>
       <TabNav hub={hub} weekStart={props.weekStart} current={tab.app} />
+      <TabContent {...props} load={load} />
+    </>
+  );
+}
+
+function TabContent({
+  load,
+  ...props
+}: HubTabProps & { readonly load: Load<OpenedApp> }): ReactNode {
+  if (load.state !== "loaded" || !("layout" in load.value)) {
+    return (
       <div className="flex flex-1 flex-col p-6">
         <Loaded load={load} skeleton={<Dipping />}>
           {() => <p className="text-sm text-fg-2">This app was archived.</p>}
         </Loaded>
       </div>
-    </>
+    );
+  }
+  if (load.value.workbook === undefined) {
+    return <Tab {...props} app={load.value} />;
+  }
+  return (
+    <div className="p-6 text-sm">
+      <Link
+        className="underline underline-offset-4"
+        href={pathOf({ page: "app", app: props.tab.app })}
+      >
+        Open {load.value.title}
+      </Link>
+    </div>
   );
 }
 
@@ -115,10 +128,5 @@ function Tab({ app, hub, tab, ...page }: HubTabProps & { readonly app: LiveApp }
     }),
     [mapped, inputs, stale, change, apply, hub.id, hub.title, filters, tab.unbound],
   );
-  return (
-    <>
-      <TabNav hub={hub} weekStart={page.weekStart} current={tab.app} />
-      <AppBody {...page} app={mapped.app} state={state} titleInTopBar canEdit={app.can.edit} />
-    </>
-  );
+  return <AppBody {...page} app={mapped.app} state={state} titleInTopBar canEdit={app.can.edit} />;
 }

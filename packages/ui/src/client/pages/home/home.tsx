@@ -84,16 +84,6 @@ function Greeting({ calendar, now, name }: GreetingProps): ReactNode {
   );
 }
 
-function Cards({ apps }: { readonly apps: readonly AppSummary[] }): ReactNode {
-  return (
-    <CardGrid>
-      {apps.map((app) => (
-        <AppCard key={app.id} app={app} />
-      ))}
-    </CardGrid>
-  );
-}
-
 /** The apps when pins can't be kept: every app the person can open. */
 function YourApps({ apps }: { readonly apps: readonly AppSummary[] }): ReactNode {
   return (
@@ -101,7 +91,11 @@ function YourApps({ apps }: { readonly apps: readonly AppSummary[] }): ReactNode
       {apps.length === 0 ? (
         <Note>No apps to open yet. Apps shared with you will show up here.</Note>
       ) : (
-        <Cards apps={apps} />
+        <CardGrid>
+          {apps.map((app) => (
+            <AppCard key={app.id} app={app} />
+          ))}
+        </CardGrid>
       )}
     </Section>
   );
@@ -387,10 +381,6 @@ export function HomePage({ api = dipperApi, name, now }: HomePageProps): ReactNo
   const apps = useLoad(useCallback(async () => api.listApps(), [api]));
   // Hubs that don't load leave their pins out, and the apps still show.
   const hubs = useLoad(useCallback(async () => api.listHubs(), [api]));
-  const pinnable = useMemo(
-    () => ({ hubs: hubs.state === "loaded" ? hubs.value : [], unpinHub: api.unpinHub }),
-    [hubs, api],
-  );
   // Coming back to Home shows what was pinned or opened since.
   const pins = usePins(api, { refreshOnMount: true });
   const chat = usePageChat();
@@ -401,7 +391,13 @@ export function HomePage({ api = dipperApi, name, now }: HomePageProps): ReactNo
         {chat === undefined ? null : <HomeQuestion chat={chat} apps={apps} hubs={hubs} />}
         {chat === undefined ? null : <HomeOffersSection api={api} chat={chat} now={clock} />}
         <HomeMetricsSection api={api} calendar={calendar} now={clock} />
-        <HomeApps apps={apps} hubs={pinnable} pins={pins} calendar={calendar} now={clock} />
+        <HomeApps
+          apps={apps}
+          hubs={{ hubs: listOf(hubs), unpinHub: api.unpinHub }}
+          pins={pins}
+          calendar={calendar}
+          now={clock}
+        />
         {chat === undefined ? null : <Conversations chat={chat} calendar={calendar} now={clock} />}
       </main>
     </HomeSky>

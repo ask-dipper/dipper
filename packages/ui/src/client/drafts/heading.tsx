@@ -11,7 +11,7 @@ import { DraftMark } from "../components/draft-mark.tsx";
 import { undoKeys } from "../navigation/keys.ts";
 import { publishable, Review } from "./review.tsx";
 import { counted } from "../data/format.ts";
-import { draftSummary } from "./summary.ts";
+import { sinceText } from "../data/when.ts";
 import type { DraftActions } from "./use-draft.ts";
 
 interface DraftHeadingProps {
@@ -27,22 +27,25 @@ interface DraftHeadingProps {
   readonly toggle?: ReactNode;
 }
 
-/** What stands between the draft and Publish, or nothing when it is ready. */
-function blockers(view: DraftView): string | undefined {
-  return view.problems.length === 0
-    ? undefined
-    : `${counted(view.problems.length, "problem")} to fix.`;
-}
-
 /** Who sees the draft, for the mark's tooltip and for a screen reader. */
 const whoSees = (view: DraftView): string =>
   view.published
     ? "You’re looking at the draft. Viewers see the published app."
     : "This app isn’t published yet. Only editors see it.";
 
+/** How many changes the draft holds, and when and by whom the last was made, with no full stop. */
+function draftSummary(view: DraftView, timezone: string): string {
+  const last = view.changes.at(-1);
+  const changes = counted(view.changes.length, "change");
+  return last === undefined
+    ? changes
+    : `${changes}, the last ${sinceText(view.updatedAt, new Date(), timezone)} by ${last.by}`;
+}
+
 /** What keeps Publish waiting, in words on the page, or nothing for a draft that is ready. */
 function Waiting({ view }: { view: DraftView }): ReactNode {
-  const blocked = blockers(view);
+  const problems = view.problems.length;
+  const blocked = problems === 0 ? "" : `${counted(problems, "problem")} to fix.`;
   const undrawn = view.app === null ? "The draft can’t be drawn until its problems are fixed." : "";
   const said = [blocked, undrawn].filter(Boolean).join(" ");
   return said === "" ? null : <p className="mr-2 text-warning">{said}</p>;
@@ -128,14 +131,10 @@ export function DraftHeading(props: DraftHeadingProps): ReactNode {
           />
         ) : null}
       </aside>
-      <DraftAlert problem={reviewing ? undefined : actions.problem} />
+      <Problem
+        text={reviewing ? undefined : actions.problem}
+        className="basis-full text-destructive"
+      />
     </div>
-  );
-}
-
-/** Why the last change failed, on a line of its own. */
-function DraftAlert({ problem }: { problem: string | undefined }): ReactNode {
-  return problem === undefined ? null : (
-    <Problem text={problem} className="basis-full text-destructive" />
   );
 }

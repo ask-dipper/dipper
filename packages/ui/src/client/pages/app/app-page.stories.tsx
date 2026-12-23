@@ -8,9 +8,8 @@ import { AppHeading } from "./app-heading.tsx";
 import { AppView } from "../../app-view/app-view.tsx";
 import { SketchStatus } from "../../app-view/sketch-status.tsx";
 import { DraftHeading } from "../../drafts/heading.tsx";
-import type { DraftActions } from "../../drafts/use-draft.ts";
 import { EditToggle } from "../../layout/edit/mode.tsx";
-import { draftView } from "../../../../test/client/fake-api.ts";
+import { DRAFT_ACTIONS, draftView } from "../../../../test/client/fake-api.ts";
 
 /** Keeps the inputs out of Storybook's own URL, as a view in a chat does. */
 const keepInputs = (): void => undefined;
@@ -421,19 +420,6 @@ export const KpisWithOneValue: Story = {
   },
 };
 
-/** Asks for nothing: a story's draft buttons change nothing. */
-const doNothing = (): void => undefined;
-
-const DRAFT_ACTIONS: DraftActions = {
-  busy: false,
-  problem: undefined,
-  undo: doNothing,
-  undoLast: doNothing,
-  edit: sendNowhere,
-  publish: doNothing,
-  discard: doNothing,
-};
-
 const CHANGE = { by: "maya@acme.com", at: "2026-11-10T17:30:00.000Z" };
 
 /**
@@ -460,7 +446,7 @@ export const EditingADraft: Story = {
         actions={DRAFT_ACTIONS}
         heading={<AppHeading title={WEEKLY_SALES.title} look={{ icon: "globe", color: "sky" }} />}
         status={<SketchStatus edit={sendNowhere} />}
-        toggle={<EditToggle show on onChange={doNothing} quiet />}
+        toggle={<EditToggle show on onChange={() => undefined} quiet />}
       />
     ),
   },

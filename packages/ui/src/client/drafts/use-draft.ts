@@ -13,9 +13,8 @@ import { isTyping } from "../navigation/typing.ts";
 
 export type DraftCalls = Pick<
   Api,
-  "getDraft" | "undoChange" | "editApp" | "publishDraft" | "discardDraft"
-> &
-  Partial<Pick<Api, "editAppBatch">>;
+  "getDraft" | "undoChange" | "editApp" | "editAppBatch" | "publishDraft" | "discardDraft"
+>;
 
 /** How a draft ended: published (maybe with a warning), discarded, or gone by someone else's hand. */
 export type DraftEnd =
@@ -33,8 +32,8 @@ export interface DraftActions {
   readonly undoLast: () => void;
   /** A gesture on the page: the same op the agent calls. Settles once the page shows the result. */
   readonly edit: SendOp;
-  /** Sends several ops in one atomic app.edit call when supported. */
-  readonly editBatch?: SendBatch | undefined;
+  /** Sends several ops in one atomic app.edit call. */
+  readonly editBatch: SendBatch;
   readonly publish: () => void;
   readonly discard: () => void;
 }
@@ -331,18 +330,9 @@ function useBatchEdit(
       if (ops.length === 0) {
         return true;
       }
-      const batch = api.editAppBatch;
       let saved = false;
       await changed(
-        async () => {
-          if (batch === undefined) {
-            if (ops.length === 1 && ops[0] !== undefined) {
-              return api.editApp(app, ops[0]);
-            }
-            throw new ApiError("This client cannot save multiple edits together.");
-          }
-          return batch(app, ops);
-        },
+        async () => api.editAppBatch(app, ops),
         "wait",
         () => {
           saved = true;

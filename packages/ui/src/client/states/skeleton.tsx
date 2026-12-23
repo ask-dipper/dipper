@@ -6,7 +6,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 
 /** A gray block that water rises through while it waits. Every loading block wears it. */
-export const LOADING_BLOCK =
+const LOADING_BLOCK =
   "relative overflow-hidden bg-hover after:absolute after:inset-0 after:origin-bottom after:animate-water-rise after:bg-water/15 motion-reduce:after:hidden";
 
 /** One gray block. */
