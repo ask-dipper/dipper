@@ -4,6 +4,7 @@ x-release-labels: &release-labels
   org.opencontainers.image.title: analytics-toolkit
   org.opencontainers.image.version: ${TOOLKIT_VERSION:?Set the toolkit version}
   org.opencontainers.image.revision: ${TOOLKIT_REVISION:?Set the source commit}
+  org.opencontainers.image.licenses: Apache-2.0
 
 services:
   webserver:
