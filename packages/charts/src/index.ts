@@ -25,7 +25,6 @@ export type { TooltipRow } from "./tooltip/tooltip-content.tsx";
 export { XAxis } from "./x-axis.tsx";
 export { nearestIndex } from "./x-model.ts";
 export type { XKind, XModel } from "./x-model.ts";
-export { BandTooltip } from "./band-tooltip.tsx";
 export { SankeyChart } from "./sankey-chart.tsx";
 export { YAxis } from "./y-axis.tsx";
 export { niceYDomain } from "./y-domain-utils.ts";
