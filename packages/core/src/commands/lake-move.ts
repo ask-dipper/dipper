@@ -1,5 +1,4 @@
 // Dipper prepares the files. Only the host can switch the catalog and restart readers.
-import { createHash } from "node:crypto";
 import Type, { type Static } from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import type { LakeOperation, LakeJob } from "../dagster/lake-moves.ts";
@@ -12,6 +11,7 @@ import { withWriteLock } from "../repo/lock.ts";
 import { canMoveLake } from "../sources/library.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
+import { hashOf } from "../drafts/text-edit.ts";
 
 const Direction = Type.Enum(["bucket", "disk"], {
   description: "Prepare a copy in the configured bucket or prepare a rollback to disk.",
@@ -74,7 +74,7 @@ function versionOf(context: Context, direction: Direction, job: LakeOperation, i
     job.repository,
     issued,
   ];
-  return `${String(issued)}.${createHash("sha256").update(JSON.stringify(target)).digest("hex")}`;
+  return `${String(issued)}.${hashOf(JSON.stringify(target))}`;
 }
 
 export const lakeMovePreview = defineCommand({

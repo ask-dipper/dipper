@@ -3,12 +3,12 @@ import type { Context } from "../../command.ts";
 import { stale, storeOf } from "../../drafts/store.ts";
 import { publishedDraft } from "../drafts/draft.ts";
 import type { DraftBody } from "../drafts/schema.ts";
-import { hashOf } from "../drafts/replay.ts";
 import { CommandError } from "../../errors.ts";
 import { openApp } from "../files.ts";
 import { canEdit, mustEdit } from "../permissions.ts";
 import { evaluate, outputsOf } from "./dependencies.ts";
 import { consumers, materialize } from "./links.ts";
+import { hashOf } from "../../drafts/text-edit.ts";
 
 type Plan = NonNullable<DraftBody["workbook"]>;
 export interface State {

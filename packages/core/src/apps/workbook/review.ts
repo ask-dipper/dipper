@@ -5,7 +5,6 @@ import { isVersion, versionConflict, type Stored } from "../../drafts/store.ts";
 import { CommandError } from "../../errors.ts";
 import { withWriteLock } from "../../repo/lock.ts";
 import type { PublishedApp } from "../drafts/draft.ts";
-import { hashOf } from "../drafts/replay.ts";
 import type { DraftBody, DraftView } from "../drafts/schema.ts";
 import { editYaml } from "../edit.ts";
 import { appFile, openApp } from "../files.ts";
@@ -14,6 +13,7 @@ import { workbookProblems } from "../workbook.ts";
 import { assess, evaluate, outputsOf } from "./dependencies.ts";
 import { consumers, materialize } from "./links.ts";
 import { editState, update, type State } from "./state.ts";
+import { hashOf } from "../../drafts/text-edit.ts";
 
 async function formattedReview(data: WorkbookReview, before: Workbook, after: Workbook) {
   if (!data.changes.length) {

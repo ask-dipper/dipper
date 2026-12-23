@@ -1,7 +1,6 @@
 // Pure evaluation of an app's draft (concept/edit-lifecycle.md#app-drafts): replaying ops onto
 // the base YAML, computing drift and problems, highlighting changed components, and wording
 // changes for Review and commit messages.
-import { createHash } from "node:crypto";
 import { Value } from "typebox/value";
 import { isNode, parseDocument, type Document } from "yaml";
 import type { Weekday } from "../../dates/calendar.ts";
@@ -13,11 +12,6 @@ import { applyOp, reapplyOp } from "../ops/apply.ts";
 import type { AppOp, App, Component } from "@dipper/contracts";
 import { placedComponents } from "../tree.ts";
 import type { DraftBody, DraftEntry } from "./schema.ts";
-
-/** What tells two versions of a file apart. */
-export function hashOf(text: string): string {
-  return createHash("sha256").update(text).digest("hex");
-}
 
 /** The app file's document, printed as Prettier writes YAML, as ops leave it. */
 export function formatted(text: string): Document {
