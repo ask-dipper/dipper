@@ -126,7 +126,7 @@ prepare_group() {
   build_sandbox &
   jobs+=("$!")
   if [[ $1 == browser && ${GITHUB_ACTIONS:-} == true ]]; then
-    pnpm --filter @dipper/core exec playwright install --with-deps chromium-headless-shell &
+    pnpm --filter @dipper/core exec playwright install --with-deps chromium &
     jobs+=("$!")
   fi
   for pid in "${jobs[@]}"; do
