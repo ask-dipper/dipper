@@ -188,4 +188,19 @@ describe("typing in a document while the server answers", () => {
     [0, 1, 2].forEach((index) => fireEvent.blur(field(index)));
     expect(saves).toEqual([]);
   });
+
+  it("keeps the space at the edge of a selection outside its bold", () => {
+    const { saves } = open([text("b1", "one two")]);
+    const box = field();
+    box.focus();
+    const words = box.firstChild;
+    if (words === null) {
+      throw new Error("The field is empty");
+    }
+    window.getSelection()?.setBaseAndExtent(words, 0, words, 4);
+    fireEvent.keyDown(box, { key: "b", ctrlKey: true, metaKey: true });
+    expect(saves[0]?.ops).toEqual([
+      { op: "document.block.update", id: "b1", set: { text: "**one** two" } },
+    ]);
+  });
 });

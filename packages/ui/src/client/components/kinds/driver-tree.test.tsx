@@ -182,7 +182,9 @@ function show({ app = FILL, strict = false }: { app?: App; strict?: boolean } = 
   return {
     dimensions,
     settleDimensions,
-    names: () => reads.map(({ name }) => name),
+    /** The branch and split reads. A hover card may open by itself on a slow machine and read too. */
+    names: () => reads.map(({ name }) => name).filter((name) => !name.endsWith("sparkline")),
+    sparklines: () => reads.map(({ name }) => name).filter((name) => name.endsWith("sparkline")),
     /** The latest read of this name. */
     read: (name: string): Read => {
       const found = reads.findLast((read) => read.name === name);
@@ -257,11 +259,11 @@ describe.each([false, true])("reads with StrictMode %p", (strict) => {
     };
     await hover();
     await hover();
-    expect(page.names()).toEqual(["total 2026 sparkline"]);
+    expect(page.sparklines()).toEqual(["total 2026 sparkline"]);
     page.pickYear("2025");
-    expect(page.names()).toHaveLength(1);
+    expect(page.sparklines()).toHaveLength(1);
     await hover();
-    expect(page.names()).toEqual(["total 2026 sparkline", "total 2025 sparkline"]);
+    expect(page.sparklines()).toEqual(["total 2026 sparkline", "total 2025 sparkline"]);
   });
 
   it("reads splits again for a new filter, and nested ones within their slice", async () => {

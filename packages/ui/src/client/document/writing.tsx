@@ -44,6 +44,18 @@ const MARK_DELIMITERS: Readonly<Record<string, string>> = {
   CODE: "`",
 };
 
+/**
+ * The words in their mark. Markdown draws no bold or italic with a space just inside it, so a
+ * marked "word " is saved as "**word** ".
+ */
+function withMark(content: string, delimiter: string): string {
+  const words = content.trim();
+  if (delimiter === "`") {
+    return `${delimiter}${content}${delimiter}`;
+  }
+  return words === "" ? content : content.replace(words, () => `${delimiter}${words}${delimiter}`);
+}
+
 /** Converts the editable DOM subtree back into Markdown (plain text, marks, and metric tokens). */
 function serializeWriting(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) {
@@ -57,7 +69,7 @@ function serializeWriting(node: Node): string {
     return "";
   }
   const delimiter = MARK_DELIMITERS[node.nodeName];
-  return delimiter === undefined ? content : `${delimiter}${content}${delimiter}`;
+  return delimiter === undefined ? content : withMark(content, delimiter);
 }
 
 function syncMetricChips(
