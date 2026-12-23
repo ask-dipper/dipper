@@ -8,6 +8,7 @@ import type {
   DriverNodeSplitSpec,
   DriverNodeSplitState,
   ResolvedDriverNode,
+  SplitDimension,
 } from "@dipper/core/browser";
 import {
   ChevronsLeftIcon,
@@ -29,7 +30,7 @@ import {
 } from "./layout.ts";
 import { NodeCard, type TreeSurface } from "./node-card.tsx";
 import type { SplitControl } from "./split-menu.tsx";
-import type { DimensionsLoadState } from "./use-tree-splits.ts";
+import type { Load } from "../../../data/load.ts";
 import { useTreeViewport, type ViewportState } from "./use-viewport.ts";
 import { waterfallSteps } from "./waterfall.ts";
 import { Waterfall, WATERFALL_RESERVE } from "./waterfall.tsx";
@@ -39,7 +40,7 @@ export interface SplitCallbacks {
   readonly canSplitApi: boolean;
   readonly origins: ReadonlyMap<string, DriverNodeOrigin>;
   readonly splits: ReadonlyMap<string, DriverNodeSplitState>;
-  readonly dimensionsFor: (dataset: string) => DimensionsLoadState | undefined;
+  readonly dimensionsFor: (dataset: string) => Load<readonly SplitDimension[]> | undefined;
   readonly onOpenDimensions: (dataset: string) => void;
   readonly onSelectSplit: (
     nodeId: string,
