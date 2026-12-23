@@ -278,8 +278,6 @@ export interface DraftState {
   readonly published: App | undefined;
   /** Whether the published file changed since the draft began, besides its settings. */
   readonly drift: boolean;
-  /** Every change that no longer applies. */
-  readonly skipped: readonly Skipped[];
   /** Why the draft can't be published. */
   readonly problems: readonly string[];
 }
@@ -369,7 +367,6 @@ export function draftState(
     app,
     published,
     drift,
-    skipped,
     problems: [
       ...gone,
       ...skippedProblems(skipped, titlesIn(published, app)),
