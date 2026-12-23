@@ -30,8 +30,7 @@ type McpRequest = IncomingMessage & {
  * - `stores`, when set, records each tool's command call as a usage event.
  * - `report` hears about draft files the draft list skipped.
  * - `logError` hears about the server's own failures, such as an access.yaml it can't read, which
- *   the host sees only as an internal error, or hubs list_apps couldn't list, and about requests
- *   the MCP SDK rejected.
+ *   the host sees only as an internal error, and about requests the MCP SDK rejected.
  *
  * It answers only at /mcp: any other path under it gets a bare 404. It refuses a request whose
  * Host isn't this machine or one of the server's addresses (serverAddresses), or whose Origin isn't
@@ -81,7 +80,7 @@ export function mcpHandler<R extends McpRequest>(
       return;
     }
     const profile = person?.profile ?? "analyst";
-    const setup = { config, person, profile, stores, report, logError, viewHtml, capture, code };
+    const setup = { config, person, profile, stores, report, viewHtml, capture, code };
     const handler = createMcpHandler(serverForRequest(setup), handlerOptions);
     try {
       await privateReplies(handler)(request, response, request.body);

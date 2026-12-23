@@ -2,20 +2,15 @@
 // schema errors they would otherwise cause.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { listed } from "../listed.ts";
-import { COMPONENT_TYPES } from "@dipper/contracts";
 
 const Entries = Type.Record(Type.String(), Type.Unknown());
 const Sourced = Type.Object({ source: Type.String() });
 const TableInput = Type.Object({ type: Type.Literal("table") });
-const CustomComponent = Type.Object({ type: Type.Literal("custom") });
 /** The sources Dipper runs. Provisional and MCP datasets come later. */
 const SOURCES = new Set(["cube", "derived"]);
-const KINDS = listed(COMPONENT_TYPES, "or");
 const Parts = Type.Object({
   inputs: Type.Optional(Entries),
   datasets: Type.Optional(Entries),
-  layout: Type.Optional(Type.Unknown()),
 });
 
 export function unsupportedParts(value: unknown): string[] {
@@ -30,19 +25,5 @@ export function unsupportedParts(value: unknown): string[] {
       ? [`Dataset ${name} uses source: ${dataset.source}, which Dipper doesn't support yet.`]
       : [],
   );
-  const custom = hasCustom(value.layout)
-    ? [`Custom components aren't supported yet. Use ${KINDS}.`]
-    : [];
-  return [...inputs, ...datasets, ...custom];
-}
-
-function hasCustom(value: unknown): boolean {
-  if (Value.Check(CustomComponent, value)) {
-    return true;
-  }
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const children: unknown[] = Object.values(value);
-  return children.some(hasCustom);
+  return [...inputs, ...datasets];
 }

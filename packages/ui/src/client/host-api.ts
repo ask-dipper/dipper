@@ -96,7 +96,9 @@ export function hostApi(host: Host): AppApi & Pick<Api, "theme" | "calendar"> {
         ...(options?.splitBy === undefined ? {} : { splitBy: options.splitBy }),
         ...(options?.slice === undefined ? {} : { slice: options.slice }),
       };
-      return datasetAnswer(await answer("run_dataset", args));
+      return datasetAnswer(
+        await answer("run_read_command", { command: "dataset.run", input: args }),
+      );
     },
     options: async (app, input) => read("input.options", { app, input }, OptionsResult),
     listEvents: async (range) => read("event.list", range, Type.Array(Event)),

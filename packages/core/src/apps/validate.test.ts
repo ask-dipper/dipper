@@ -8,6 +8,7 @@ import { parse } from "yaml";
 import { makeAcmeRepo } from "../../../../scripts/acme-repo.ts";
 import type { Weekday } from "../dates/calendar.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
+import { checkApp } from "./check.ts";
 import { validateApps } from "./validate.ts";
 
 const GROUPS = ["everyone", "pii", "lake", "finance", "marketing"];
@@ -146,6 +147,15 @@ describe("validateApps", () => {
     } finally {
       await rm(home, { recursive: true, force: true });
     }
+  });
+
+  it("names the mistake in an app with a custom component", () => {
+    const source = "components/ring/index.tsx";
+    const card = { id: "ring", type: "custom", at: { x: 0, y: 0, w: 4, h: 6 }, source };
+    const app = { id: "sales", title: "Sales", icon: "nope", layout: [card] };
+    expect(checkApp(app, "monday")).toMatchObject({
+      problems: ["/icon must be equal to one of the allowed values"],
+    });
   });
 
   it("reports members that aren't in the model", async () => {

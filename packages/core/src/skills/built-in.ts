@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { hasRole, type Person } from "../access/access.ts";
 import type { Surface } from "../command.ts";
 import { builds } from "../guide/pages.ts";
+import { connectionOf } from "../surface.ts";
 import { checkSkill, type Audience, type Skill } from "./file.ts";
 
 const FOLDER = fileURLToPath(new URL("built-in/", import.meta.url));
@@ -41,7 +42,8 @@ export function inAudience(audience: Audience, person: Person): boolean {
 }
 
 /** Why a built-in skill can't run over this external connection, and where to continue. */
-export function skillHandoff(skill: Skill, surface: Surface): string | undefined {
+export function skillHandoff(skill: Skill, from: Surface): string | undefined {
+  const surface = connectionOf(from);
   if (skill.kind !== "built-in" || surface.name !== "mcp") {
     return undefined;
   }

@@ -2,9 +2,9 @@
 import { readdir, readFile } from "node:fs/promises";
 import Type, { type Static } from "typebox";
 import { hasRole } from "../access/access.ts";
-import type { Context } from "../command.ts";
+import type { Context, Surface } from "../command.ts";
 import { MARKDOWN_PARTS, parseYaml } from "../parse.ts";
-import { credentialAllowsWrite, offersLoads } from "../surface.ts";
+import { connectionOf, credentialAllowsWrite, offersLoads } from "../surface.ts";
 import { builds } from "./pages.ts";
 
 const FOLDER = new URL("agents/", import.meta.url);
@@ -37,7 +37,7 @@ type Reader = Pick<Context, "person" | "surface" | "loads" | "dbtChecks"> & {
 
 /** The analyst profile can edit apps, but not schedules, access or a custom app's code. Setting
  * up a pipeline also needs the secure key form, which neither external profile can present. */
-function onConnection(guide: AgentGuide, { surface }: Reader): boolean {
+function onConnection(guide: AgentGuide, surface: Surface): boolean {
   if (surface.name !== "mcp") {
     return true;
   }
@@ -56,11 +56,12 @@ function buildsAvailable(guide: AgentGuide, context: Reader): boolean {
 
 /** Analysis and personal settings are useful on read-only connections. Other tasks need writes. */
 function available(guide: AgentGuide, context: Reader): boolean {
-  const { person, surface } = context;
+  const { person } = context;
+  const connection = connectionOf(context.surface);
   if (guide.for === "everyone") {
     return true;
   }
-  if (!credentialAllowsWrite(surface) || !onConnection(guide, context)) {
+  if (!credentialAllowsWrite(connection) || !onConnection(guide, connection)) {
     return false;
   }
   if (guide.for === "editors") {

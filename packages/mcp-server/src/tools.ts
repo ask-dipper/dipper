@@ -22,7 +22,6 @@ import type {
   StandardSchemaWithJSON,
 } from "@modelcontextprotocol/server";
 import Type, { type TSchema } from "typebox";
-import { withHubs, type Follow } from "./hubs.ts";
 import { appendDraftPicture, toolResult, withQueryContext } from "./result.ts";
 import { Value } from "typebox/value";
 
@@ -37,8 +36,8 @@ function offeredOn(profile: McpProfile) {
 
 const OFFERED = { analyst: offeredOn("analyst"), developer: offeredOn("developer") } as const;
 
-/** The commands the fixed tools run, which every profile offers. */
-const offered = [...OFFERED.analyst.read, ...OFFERED.analyst.write];
+/** The read commands every profile offers, which the fixed tools run. */
+const offered = OFFERED.analyst.read;
 
 /** Who a request acts as, whether their sign-in lets them change anything, and how they connected. */
 export interface McpPerson {
@@ -57,7 +56,7 @@ export interface McpPerson {
 }
 
 /**
- * Whether the person sees the tools that change things. A personal token that only reads doesn't,
+ * Whether the person sees the tool that changes things. A personal token that only reads doesn't,
  * since its clients, such as Claude Code, read the list again on each connection, and neither does
  * a read-only `dipper mcp`. An app that only reads still does, since ChatGPT keeps the list it saw
  * when a workspace admin approved it.
@@ -66,70 +65,45 @@ function seesChanges(person: McpPerson | undefined): boolean {
   return person?.scope === "write" || (person?.via !== "token" && person?.via !== "local");
 }
 
-/** What a tool does to Dipper, as hosts read it before they run it. */
-type Hint = "read" | "draft" | "publish";
-
 const ANNOTATIONS = {
   read: { readOnlyHint: true },
-  // Drafts change nothing anyone else sees until someone publishes.
-  draft: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-  publish: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+  write: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
 } as const;
 
-/** A tool that runs one command, as COMMAND_TOOLS lists it. */
+/** A read command with a tool of its own, as COMMAND_TOOLS lists it. */
 interface CommandTool {
   readonly tool: string;
   readonly command: string;
-  readonly does?: Hint;
   /** A line for the host, after the command's description, where it needs one. */
   readonly hint?: string;
   /** Hosts that support MCP Apps draw the tool's results in the view. */
   readonly view?: true;
-  /** A step after the command, for a tool whose answer holds more than the command's result. */
-  readonly adds?: (
-    called: CallToolResult,
-    args: unknown,
-    follow: Follow,
-  ) => CallToolResult | Promise<CallToolResult>;
+  /** What the tool adds to the command's result. */
+  readonly adds?: (called: CallToolResult, args: unknown) => CallToolResult;
 }
 
+/**
+ * The commands with a tool of their own: where a question starts, and the two whose results hosts
+ * draw as a view, which belongs to a tool. Every other command runs through the run tools.
+ */
 const COMMAND_TOOLS: readonly CommandTool[] = [
   {
     tool: "discover",
     command: "discover",
-    hint: "Call this first to find the metric, dimension, and app names that query and run_dataset take. If ambiguous lists more than one match, ask the person which they mean. If match is partial or none, say plainly that no exact metric or term exists rather than substituting a similar metric. If a term is untracked, say so rather than substituting a similar metric.",
+    hint: "Call this first to find the metric, dimension, and app names that query and dataset.run take. If ambiguous lists more than one match, ask the person which they mean. If match is partial or none, say plainly that no exact metric or term exists rather than substituting a similar metric. If a term is untracked, say so rather than substituting a similar metric.",
   },
-  { tool: "query", command: "query.run", view: true, adds: withQueryContext },
-  { tool: "run_dataset", command: "dataset.run" },
   {
-    tool: "list_apps",
-    command: "app.list",
-    hint: "The answer's hubs lists the hubs the person can see, each with its apps in tab order, or hubsError says why they couldn't be listed.",
-    adds: withHubs,
+    tool: "query",
+    command: "query.run",
+    view: true,
+    adds: withQueryContext,
+    hint: "Draws the result for the person. To chain queries or calculate across them, use a script with run_read_command.",
   },
   {
     tool: "get_app",
     command: "app.get",
     view: true,
-    hint: "Reads published dashboards, documents, spreadsheets, and custom-app manifests (not custom-app source files). For custom-app files or draft files, run app.custom.get; for any app's draft review/version, run app.draft.get.",
-  },
-  {
-    tool: "create_app",
-    command: "app.create",
-    does: "draft",
-    hint: "Creates dashboard, sketch, or document apps. Use app.workbook.create for spreadsheets and app.custom.create for custom apps.",
-  },
-  {
-    tool: "edit_app",
-    command: "app.edit",
-    does: "draft",
-    hint: "Edits dashboard and document apps only (use app.workbook.edit for spreadsheets and app.custom.edit for custom apps). Pass the draft version get_app, app.draft.get, or a previous edit returned, or 0 / omit when no draft is open.",
-  },
-  {
-    tool: "publish_app",
-    command: "app.publish",
-    does: "publish",
-    hint: "Publishes drafts for any app kind (dashboard, document, spreadsheet, or custom app).",
+    hint: "Reads published dashboards, documents, spreadsheets, and custom-app manifests (not custom-app source files), and draws the app for the person. For custom-app files or draft files, run app.custom.get; for any app's draft review/version, run app.draft.get.",
   },
 ];
 
@@ -157,21 +131,36 @@ function commandTools(table: readonly CommandTool[] = COMMAND_TOOLS): ResolvedTo
 
 const TOOLS = commandTools();
 
-/** Command names already exposed directly as dedicated top-level MCP tools. */
-export const DIRECT_COMMANDS: ReadonlySet<string> = new Set(TOOLS.map(({ command }) => command));
+/** The command that runs each tool's scripts. */
+const SCRIPT_COMMAND = { read: "code.read", write: "code.run" } as const;
+
+/** Commands the index leaves out: those with a tool of their own, and the run tools' scripts. */
+export const DIRECT_COMMANDS: ReadonlySet<string> = new Set([
+  ...TOOLS.map(({ command }) => command),
+  ...Object.values(SCRIPT_COMMAND),
+]);
 
 /** The view: one HTML document that draws a query's rows or an app (concept/external-mcp.md). */
 const VIEW = "ui://dipper/view.html";
 
-const RunCommand = Type.Object(
+const RunInput = Type.Object(
   {
-    command: Type.String({ description: "The command's name, such as calendar.get." }),
+    command: Type.Optional(
+      Type.String({
+        description: "One command's name, such as calendar.get. Leave out with code.",
+      }),
+    ),
     input: Type.Optional(Type.Unknown({ description: "The command's input. Defaults to {}." })),
+    code: Type.Optional(
+      Type.String({
+        description: "A Python script that runs several commands, in place of command and input.",
+      }),
+    ),
   },
   { additionalProperties: false },
 );
 
-type Run = Follow["run"];
+type Run = (name: string, input: unknown) => Promise<CallToolResult>;
 
 /** The person's command context, or why there is none. */
 export type ContextResult = { readonly context: Context } | { readonly error: string };
@@ -180,20 +169,18 @@ interface ToolOptions {
   readonly person: McpPerson | undefined;
   readonly profile: McpProfile;
   readonly context: () => Promise<ContextResult>;
-  readonly logError: ((error: Error) => void) | undefined;
   readonly viewHtml: (() => Promise<string>) | undefined;
 }
 
 /** Offer the same fixed tools on both profiles. The profile limits what the run tools reach. */
 export function registerTools(
   server: McpServer,
-  { person, profile, context, logError, viewHtml }: ToolOptions,
+  { person, profile, context, viewHtml }: ToolOptions,
 ): void {
   const run: Run = async (name, input) => runAs(context, name, input);
-  const changes = seesChanges(person);
-  registerCommandTools(server, { run, logError }, { changes, viewHtml });
+  registerCommandTools(server, run, viewHtml);
   registerRunTool(server, run, "read", profile);
-  if (changes) {
+  if (seesChanges(person)) {
     registerRunTool(server, run, "write", profile);
   }
 }
@@ -204,19 +191,18 @@ export function registerTools(
  */
 function registerCommandTools(
   server: McpServer,
-  follow: Follow,
-  { changes, viewHtml }: { changes: boolean; viewHtml: (() => Promise<string>) | undefined },
+  run: Run,
+  viewHtml: (() => Promise<string>) | undefined,
 ): void {
-  const tools = changes ? TOOLS : TOOLS.filter(({ does = "read" }) => does === "read");
-  for (const { tool, command, hint, view, does = "read", adds, description, input } of tools) {
+  for (const { tool, command, hint, view, adds, description, input } of TOOLS) {
     const registration = {
       description: hint === undefined ? description : `${description} ${hint}`,
       inputSchema: standardJsonSchema(() => input),
-      annotations: ANNOTATIONS[does],
+      annotations: ANNOTATIONS.read,
     };
     const callback = async (args: unknown) => {
-      const called = await follow.run(command, args);
-      return adds === undefined ? called : adds(called, args, follow);
+      const called = await run(command, args);
+      return adds === undefined ? called : adds(called, args);
     };
     if (view === true && viewHtml !== undefined) {
       registerAppTool(
@@ -236,28 +222,40 @@ function registerCommandTools(
   }
 }
 
+/** What a script may use, for both run tools. code.read's and code.run's descriptions say more. */
+const SCRIPTS =
+  "`import dipper`: dipper.query(cube_query) returns rows as a list of dicts, dipper.call(command, input) runs any other command and returns its result, print() and dipper.answer(text, table=rows_or_dataframe) return what you need, and pandas, NumPy, SciPy, scikit-learn and DuckDB are installed. Pass show=True to dipper.query for numbers you'll quote: those rows come back unchanged under shown, and stay governed. Anything a script calculates is Analysis, not a governed metric: say how you worked it out. One script has 60 seconds and 100 calls. If it says code runs aren't set up, run the commands one at a time.";
+
 /**
- * What run_read_command and run_write_command tell hosts. They name no command, so a new command
+ * What run_read_command and run_write_command tell hosts. They name few commands, so a new command
  * changes neither: hosts find commands with command.list and command.describe instead.
  */
 const RUN_DESCRIPTIONS = {
   read: [
-    "Runs one Dipper read command by name with its input. Read commands change nothing.",
+    "Runs Dipper read commands: one by name with its input, or a Python script with code that chains many. Nothing here changes anything.",
+    "Prefer one script whenever a step uses an earlier step's result, the same read repeats, or you calculate across results.",
+    SCRIPTS,
     'For questions about Dipper, use docs.search with {"query": "your task"}, then docs.get with {"name": "article-name"}. Check command.describe for what you can do here.',
     'To find commands, run command.list with this tool: with no input it lists the command groups, and with a group, such as {"group": "app"}, it lists each command with effects and required keys (add "includeInput": true for compact input schemas).',
     'command.describe accepts {"name": "app.get"} for one command or {"names": ["app.get", "dataset.run"]} for batch lookups, returning input schemas and whether each reads or writes.',
-    "Run write commands with run_write_command.",
+    "app.list lists the apps, hub.list the hubs that hold them, and dataset.run runs one of an app's datasets with given inputs. Run write commands with run_write_command.",
   ].join(" "),
   write: [
-    "Runs one Dipper write command by name with its input. Write commands change data in Dipper.",
-    'To find them, run command.list (use {"group": "...", "includeInput": true} for schemas) and command.describe (supports {"names": [...]}) with run_read_command.',
-    "Run read commands with run_read_command.",
+    "Runs Dipper commands that change data: one write command by name with its input, or a Python script with code that chains reads and draft edits.",
+    "A script can't publish, or make any other change that takes effect at once: run that command by name, on its own, after the script.",
+    SCRIPTS,
+    "Edits a script made to drafts before an error stay.",
+    'To find commands, run command.list (use {"group": "...", "includeInput": true} for schemas) and command.describe (supports {"names": [...]}) with run_read_command.',
+    "For apps: app.create makes dashboards, sketches, and documents, app.workbook.create spreadsheets, and app.custom.create custom apps. app.edit edits dashboards and documents only: use app.workbook.edit for spreadsheets and app.custom.edit for custom apps. Pass app.edit the draft version that app.get, app.draft.get, or the last edit returned, or 0 when no draft is open. app.publish publishes a draft of any app kind.",
+    "Run a single read command, or a script that only reads, with run_read_command.",
   ].join(" "),
 } as const;
 
 /**
- * run_read_command and run_write_command: any command with an MCP adapter, by name. The read tool
- * runs only read commands, so hosts run it without asking; the write tool only write commands.
+ * run_read_command and run_write_command: any command with an MCP adapter, by name, or a script
+ * that calls several. The read tool runs only read commands and scripts that only read, so hosts
+ * run it without asking. The write tool runs one write command, or a script that reads and edits
+ * drafts.
  */
 function registerRunTool(
   server: McpServer,
@@ -268,21 +266,28 @@ function registerRunTool(
   const { read, write } = OFFERED[profile];
   const [others, otherTool] =
     effects === "read" ? [write, "run_write_command"] : [read, "run_read_command"];
-  const doing = effects === "read" ? "read" : "write";
   server.registerTool(
     `run_${effects}_command`,
     {
       description: RUN_DESCRIPTIONS[effects],
-      inputSchema: jsonSchema(RunCommand),
-      annotations: effects === "read" ? ANNOTATIONS.read : ANNOTATIONS.publish,
+      inputSchema: jsonSchema(RunInput),
+      annotations: ANNOTATIONS[effects],
     },
     async (args: unknown) => {
-      if (!Value.Check(RunCommand, args)) {
-        return toolResult(failure("invalid_input", "Pass a command name and its input."));
+      if (
+        !Value.Check(RunInput, args) ||
+        (args.command === undefined) === (args.code === undefined)
+      ) {
+        return toolResult(
+          failure("invalid_input", "Pass a command name and its input, or code, not both."),
+        );
       }
-      const { command, input = {} } = args;
+      const { command, input = {}, code } = args;
+      if (command === undefined) {
+        return run(SCRIPT_COMMAND[effects], { code });
+      }
       if (others.some(({ name }) => name === command)) {
-        const wrong = `${command} isn't a ${doing} command. Run it with ${otherTool}.`;
+        const wrong = `${command} isn't a ${effects} command. Run it with ${otherTool}.`;
         return toolResult(failure("invalid_input", wrong));
       }
       return run(command, input);

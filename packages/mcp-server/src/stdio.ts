@@ -56,10 +56,10 @@ export function localMcp(
   };
   input.once("end", end);
   input.once("close", end);
-  const handle = serveStdio(
-    serverForStdio({ config, person, profile, stores, report, logError, viewHtml }),
-    { transport, ...(logError === undefined ? {} : { onerror: logError }) },
-  );
+  const handle = serveStdio(serverForStdio({ config, person, profile, stores, report, viewHtml }), {
+    transport,
+    ...(logError === undefined ? {} : { onerror: logError }),
+  });
   return {
     closed: ended.promise,
     close: async () => {

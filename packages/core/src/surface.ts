@@ -37,9 +37,18 @@ function onProfile(profile: McpProfile, command: Command): boolean {
   return command.mcp === undefined || (command.mcp === "developer" && profile === "developer");
 }
 
-/** Scripts cannot start another run or bypass the question before opening a new host. */
-function inSandbox(command: Command): boolean {
-  return command.agent !== false && command.chatOnly !== true && command.name !== "web.read";
+/**
+ * Scripts cannot start another run or bypass the question before opening a new host, and reach
+ * only what the surface that started them offers.
+ */
+function inSandbox(surface: Extract<Surface, { name: "sandbox" }>, command: Command): boolean {
+  return (
+    command.agent !== false &&
+    command.chatOnly !== true &&
+    command.agentsOnly !== true &&
+    command.name !== "web.read" &&
+    (surface.within === undefined || offers(surface.within, command))
+  );
 }
 
 /**
@@ -58,11 +67,20 @@ export function offers(surface: Surface, command: Command): boolean {
     case "chat":
       return command.agent !== false;
     case "sandbox":
-      return inSandbox(command);
+      return inSandbox(surface, command);
     case "cli":
     case "web":
-      return command.chatOnly !== true;
+      return command.chatOnly !== true && command.agentsOnly !== true;
   }
+}
+
+/**
+ * The connection a call answers for: for a script's call, the one that started the script. What
+ * Dipper tells an agent it can do, such as its guides and commands, depends on this. What the call
+ * itself may do depends on the surface.
+ */
+export function connectionOf(surface: Surface): Surface {
+  return surface.name === "sandbox" ? (surface.within ?? surface) : surface;
 }
 
 /** Whether the surface hands command results to an AI model. */
@@ -95,12 +113,21 @@ export function credentialAllowsWrite(surface: Surface): boolean {
   if (surface.name === "web") {
     return surface.via === "picker" || surface.via === "session";
   }
+  if (surface.name === "sandbox") {
+    return (
+      surface.readOnly !== true &&
+      (surface.within === undefined || credentialAllowsWrite(surface.within))
+    );
+  }
   return surface.name !== "mcp" || surface.scope === "write";
 }
 
-/** Code runs also defer any write that would ask the person (concept/sandbox.md). */
+/** A code run edits drafts, unless it only reads, and never makes a change that asks first. */
 function writes(surface: Surface, command: Command, input: unknown): boolean {
-  return surface.name === "sandbox" ? !asksFirst(command, input) : credentialAllowsWrite(surface);
+  if (surface.name !== "sandbox") {
+    return credentialAllowsWrite(surface);
+  }
+  return credentialAllowsWrite(surface) && !asksFirst(command, input);
 }
 
 const READ_ONLY: Readonly<Record<"web" | "mcp" | "sandbox", string>> = {
@@ -110,7 +137,12 @@ const READ_ONLY: Readonly<Record<"web" | "mcp" | "sandbox", string>> = {
     "A code run doesn't make a change that asks the person first. Make it outside the run, after the run ends.",
 };
 
+const READING_SCRIPT = "This script only reads. Edit drafts from a script that may write.";
+
 function readOnlyFor(surface: Surface): string {
+  if (surface.name === "sandbox" && !credentialAllowsWrite(surface)) {
+    return READING_SCRIPT;
+  }
   return READ_ONLY[surface.name === "mcp" || surface.name === "sandbox" ? surface.name : "web"];
 }
 

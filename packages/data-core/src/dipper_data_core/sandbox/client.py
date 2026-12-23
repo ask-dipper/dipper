@@ -1,8 +1,9 @@
 """The `dipper` module a script imports in a code run (concept/sandbox.md).
 
 `dipper.call` runs a command as the person who asked, with their role and groups, and
-`dipper.query` reads rows through query.run. `dipper.answer` sets the run's answer: text, and at
-most one table, which the chat shows labeled Analysis.
+`dipper.query` reads rows through query.run. With `show=True`, Dipper also puts its own copy of the
+rows in the run's result, where they stay governed. `dipper.answer` sets the run's answer: text,
+and at most one table, which the chat shows labeled Analysis.
 """
 
 import math
@@ -61,13 +62,17 @@ def call(command: str, command_input: Mapping[str, JsonValue] | None = None) -> 
     A read or a draft edit runs now. A change that would ask the person first isn't run: its
     result says it was asked, and Dipper asks the person about it after the run.
     """
+    return _send(Call(call=command, input=dict(command_input or {})))
+
+
+def _send(message: Call) -> JsonValue:
     if _run.pipe is None:
         msg = "dipper.call works only inside a code run."
         raise RuntimeError(msg)
-    _run.pipe.send(Call(call=command, input=dict(command_input or {})))
+    _run.pipe.send(message)
     envelope = _run.pipe.reply()
     if envelope.error is not None:
-        raise CommandFailedError(command, envelope.error.code, envelope.error.message)
+        raise CommandFailedError(message.call, envelope.error.code, envelope.error.message)
     return envelope.result
 
 
@@ -77,9 +82,14 @@ class _Rows(BaseModel):
     rows: list[dict[str, Cell]]
 
 
-def query(cube_query: Mapping[str, JsonValue]) -> list[dict[str, Cell]]:
-    """Run a Cube query through query.run and return its rows, one dict per row."""
-    return _Rows.model_validate(call("query.run", dict(cube_query))).rows
+def query(cube_query: Mapping[str, JsonValue], *, show: bool = False) -> list[dict[str, Cell]]:
+    """Run a Cube query through query.run and return its rows, one dict per row.
+
+    With show, the run's result also holds the rows, unchanged by the script, so the numbers in
+    them can be quoted as governed.
+    """
+    message = Call(call="query.run", input=dict(cube_query), show=True if show else None)
+    return _Rows.model_validate(_send(message)).rows
 
 
 def _cell(value: object) -> Cell:
