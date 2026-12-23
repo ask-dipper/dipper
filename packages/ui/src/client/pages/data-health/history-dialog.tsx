@@ -192,48 +192,48 @@ export function HistoryDialog({ load, reading, changes, clock, close }: DialogPr
   );
 }
 
-/** What the dialog's buttons do: unset for someone who may not. */
+/** What the dialog's buttons do. */
 interface Acts {
-  readonly start: ((span: HistorySpan, reload: boolean) => void) | undefined;
-  readonly cancel: ((id: string) => void) | undefined;
+  readonly start: (span: HistorySpan, reload: boolean) => void;
+  readonly cancel: (id: string) => void;
   readonly starting: boolean;
 }
 
-/** Starting and canceling a history load, each of which reads the history again at once. */
+/**
+ * Starting and canceling a history load, each of which reads the history again at once. The acts
+ * are unset for someone who may not.
+ */
 function useActs(load: string, refresh: () => void, changes: HistoryChanges | undefined) {
   const [problem, setProblem] = useState<string>();
   const [starting, setStarting] = useState(false);
   const [after, setAfter] = useState<HistoryStarted>();
+  if (changes === undefined) {
+    return { problem, acts: undefined, after };
+  }
   const attempt = async (change: () => Promise<void>) => {
     setProblem(undefined);
     try {
       await change();
-      changes?.started();
+      changes.started();
     } catch (error) {
       setProblem(errorMessage(error));
     }
     refresh();
   };
   const acts: Acts = {
-    start:
-      changes === undefined
-        ? undefined
-        : (span, reload) => {
-            setStarting(true);
-            void attempt(async () => {
-              setAfter(await changes.api.startHistory({ load, ...span, reload }));
-            }).finally(() => {
-              setStarting(false);
-            });
-          },
-    cancel:
-      changes === undefined
-        ? undefined
-        : (id) => {
-            void attempt(async () => {
-              await changes.api.cancelHistory(id);
-            });
-          },
+    start: (span, reload) => {
+      setStarting(true);
+      void attempt(async () => {
+        setAfter(await changes.api.startHistory({ load, ...span, reload }));
+      }).finally(() => {
+        setStarting(false);
+      });
+    },
+    cancel: (id) => {
+      void attempt(async () => {
+        await changes.api.cancelHistory(id);
+      });
+    },
     starting,
   };
   return { problem, acts, after };
@@ -242,7 +242,7 @@ function useActs(load: string, refresh: () => void, changes: HistoryChanges | un
 interface BodyProps {
   readonly load: OneLoad;
   readonly history: LoadHistory;
-  readonly acts: Acts;
+  readonly acts: Acts | undefined;
   /** What the last start here said, if one started. */
   readonly after: HistoryStarted | undefined;
   readonly clock: Clock;
@@ -274,11 +274,10 @@ function HistoryBody({ load, history, acts, after, clock, close }: BodyProps): R
             run={run}
             clock={clock}
             cancel={
-              acts.cancel === undefined
-                ? undefined
-                : () => {
-                    acts.cancel?.(run.id);
-                  }
+              acts &&
+              (() => {
+                acts.cancel(run.id);
+              })
             }
           />
           <CloseRow close={close} />
@@ -302,7 +301,7 @@ interface NotRunningProps {
   readonly load: OneLoad;
   readonly days: HistoryDays;
   readonly run: HistoryLoad | undefined;
-  readonly acts: Acts;
+  readonly acts: Acts | undefined;
   readonly after: HistoryStarted | undefined;
   readonly clock: Clock;
   readonly close: () => void;
@@ -310,7 +309,6 @@ interface NotRunningProps {
 
 /** How the last history load went, if one ran, then the form for a developer. */
 function NotRunning({ load, days, run, acts, after, clock, close }: NotRunningProps): ReactNode {
-  const { start } = acts;
   return (
     <>
       {run === undefined ? null : (
@@ -318,7 +316,7 @@ function NotRunning({ load, days, run, acts, after, clock, close }: NotRunningPr
           <HistoryEnded run={run} days={days} clock={clock} />
         </div>
       )}
-      {start === undefined ? (
+      {acts === undefined ? (
         <CloseRow close={close} />
       ) : (
         <div className="flex flex-col gap-3 border-t pt-4">
@@ -340,7 +338,7 @@ function NotRunning({ load, days, run, acts, after, clock, close }: NotRunningPr
             key={`${days.first}:${run?.id ?? "none"}`}
             load={load}
             days={days}
-            start={start}
+            start={acts.start}
             starting={acts.starting}
             close={close}
           />

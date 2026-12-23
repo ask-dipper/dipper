@@ -38,17 +38,9 @@ function piecesOf(days: HistoryDays, run: HistoryLoad | undefined): readonly Pie
   // Each gap in three: before the history load's days, among them, and after them.
   const before = { from: days.first, to: addDays(run.from, -1) };
   const after = { from: addDays(run.to, 1), to: days.last };
-  return [
-    ...intersectHistorySpans(days.missing, before).map((span) => ({
-      ...span,
-      kind: "missing" as const,
-    })),
-    ...intersectHistorySpans(days.missing, run).map((span) => ({ ...span, kind })),
-    ...intersectHistorySpans(days.missing, after).map((span) => ({
-      ...span,
-      kind: "missing" as const,
-    })),
-  ];
+  const marked = (within: HistorySpan, as: Kind): readonly Piece[] =>
+    intersectHistorySpans(days.missing, within).map((span) => ({ ...span, kind: as }));
+  return [...marked(before, "missing"), ...marked(run, kind), ...marked(after, "missing")];
 }
 
 const HATCH = "bg-[repeating-linear-gradient(135deg,var(--hatch)_0_1.5px,transparent_1.5px_6px)]";

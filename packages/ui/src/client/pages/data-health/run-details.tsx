@@ -7,10 +7,11 @@ import { inFlight } from "../../data/run-status.ts";
 import { scheduleTitle, type OneRun } from "@dipper/core/browser";
 import { useCallback, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
-import { errorMessage, useLoad } from "../../data/load.ts";
+import { useAction } from "../../data/action.ts";
+import { useLoad } from "../../data/load.ts";
 import type { Clock } from "../../data/clock.ts";
 import { When } from "./parts.tsx";
-import { durationInWords, type PastRun } from "./timeline-model.ts";
+import { durationInWords, ms, type PastRun } from "./timeline-model.ts";
 
 /** What the details read and do about one run. */
 export interface RunActions {
@@ -29,17 +30,15 @@ interface SampleRetry {
 }
 
 export const STATUS: Readonly<
-  Record<PastRun["status"], { readonly word: string; readonly tone: string }>
+  Record<PastRun["status"] | "canceling", { readonly word: string; readonly tone: string }>
 > = {
   succeeded: { word: "Succeeded", tone: "bg-good-bg text-good" },
   failed: { word: "Failed", tone: "bg-bad-bg text-bad" },
   running: { word: "Running", tone: "bg-info-bg text-info" },
   queued: { word: "Queued", tone: "bg-neutral-bg text-neutral" },
+  canceling: { word: "Canceling", tone: "bg-neutral-bg text-neutral" },
   canceled: { word: "Canceled", tone: "bg-neutral-bg text-neutral" },
 };
-
-const ms = (iso: string | undefined): number | undefined =>
-  iso === undefined ? undefined : Date.parse(iso);
 
 /** What started the run, in words. */
 function starterOf(run: PastRun): string | undefined {
@@ -118,29 +117,10 @@ export function Reason({
   );
 }
 
-/** Canceling one run: whether it is under way, and why it didn't work. */
-function useCancel(run: PastRun, actions: RunActions) {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string>();
-  const cancel = async (cancelRun: (run: string) => Promise<unknown>) => {
-    setBusy(true);
-    setProblem(undefined);
-    try {
-      await cancelRun(run.id);
-      actions.changed();
-    } catch (error) {
-      setProblem(errorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { busy, problem, cancel };
-}
-
 /** Cancel, which asks once more: a running load stops partway. */
 function Cancel({ run, actions }: { readonly run: PastRun; readonly actions: RunActions }) {
   const [asking, setAsking] = useState(false);
-  const { busy, problem, cancel } = useCancel(run, actions);
+  const { busy, problem, run: attempt } = useAction({ again: true });
   const { cancelRun } = actions;
   if (cancelRun === undefined) {
     return null;
@@ -157,7 +137,12 @@ function Cancel({ run, actions }: { readonly run: PastRun; readonly actions: Run
             size="xs"
             variant="destructive"
             disabled={busy}
-            onClick={() => void cancel(cancelRun)}
+            onClick={() => {
+              attempt(async () => {
+                await cancelRun(run.id);
+                actions.changed();
+              });
+            }}
           >
             {busy ? "Canceling…" : "Cancel run"}
           </Button>

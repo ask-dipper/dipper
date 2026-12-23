@@ -25,23 +25,16 @@ export function loadedCheck(now: PipeCheckNow | undefined): Check | undefined {
 }
 
 /** What a check that ran to the end loaded, and when. */
-function loadedWords(
-  tables: number,
-  endedAt: string | undefined,
-  clock: Clock | undefined,
-): string {
+function loadedWords(tables: number, endedAt: string | undefined, clock: Clock): string {
   if (tables === 0) {
     return "The check loaded nothing, so there is nothing to publish yet.";
   }
-  const when =
-    endedAt === undefined || clock === undefined
-      ? ""
-      : `, ${sinceText(endedAt, clock.now, clock.timezone)}`;
+  const when = endedAt === undefined ? "" : `, ${sinceText(endedAt, clock.now, clock.timezone)}`;
   return `The check loaded ${counted(tables, "table")}${when}.`;
 }
 
 /** The check in one line: loaded, running, failed and why, or not run on this version. */
-export function checkWords(now: PipeCheckNow, clock: Clock | undefined): string {
+export function checkWords(now: PipeCheckNow, clock: Clock): string {
   const { check } = now;
   if (check === undefined) {
     return `Not checked yet. ${AGAIN}`;

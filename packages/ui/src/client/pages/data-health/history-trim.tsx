@@ -5,6 +5,7 @@ import { Problem } from "../../states/problem.tsx";
 import { formatAsOf } from "../../data/as-of.ts";
 import type { Clock } from "../../data/clock.ts";
 import { formatCount, formatDay } from "../../data/format.ts";
+import { useAction } from "../../data/action.ts";
 import { errorMessage, useLoad } from "../../data/load.ts";
 import { sinceText } from "../../data/when.ts";
 import { useRefreshes } from "../../data/refresh.ts";
@@ -59,28 +60,15 @@ function useTrimProgress(api: TrimHistoryCommands, work: Work | undefined, chang
     again,
     poll: { ticks, busy: moving, idleEvery: 2 },
   });
-  const refresh = useCallback(() => {
-    setAgain((before) => before + 1);
-    changed();
-  }, [changed]);
-  return { progress, refresh };
-}
-
-function useTrimRebuild(api: TrimHistoryCommands, changed: () => void) {
-  const [problem, setProblem] = useState<string>();
-  const rebuild = useCallback(
-    async (id: string, retry: boolean) => {
-      setProblem(undefined);
-      try {
-        await api.rebuild(id, retry);
-        changed();
-      } catch (error) {
-        setProblem(errorMessage(error));
-      }
-    },
-    [api, changed],
-  );
-  return { rebuild, problem };
+  const { problem, run } = useAction({ again: true });
+  const rebuild = (id: string) => {
+    run(async () => {
+      await api.rebuild(id, true);
+      setAgain((before) => before + 1);
+      changed();
+    });
+  };
+  return { progress, rebuild, rebuildProblem: problem };
 }
 
 function useTrimSelection({ retainFrom, pending, trimRun }: Props) {
@@ -99,9 +87,8 @@ function useTrimWork(props: Props) {
   const { cutoff, work, setDay, setWork } = useTrimSelection(props);
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState<string>();
-  const { progress, refresh } = useTrimProgress(api, work, changed);
+  const { progress, rebuild, rebuildProblem } = useTrimProgress(api, work, changed);
   const now = progress.state === "loaded" ? progress.value : undefined;
-  const build = useTrimRebuild(api, refresh);
   async function act(next: () => Promise<Work>) {
     setProblem(undefined);
     setWorking(true);
@@ -139,11 +126,11 @@ function useTrimWork(props: Props) {
     });
   }
   return {
-    ...build,
+    rebuild,
     cutoff,
     work,
     working,
-    problem: problem ?? build.problem,
+    problem: problem ?? rebuildProblem,
     progress,
     now,
     edit,
@@ -265,7 +252,7 @@ function TrimProgress({
           disabled={state.working}
           apply={state.apply}
           retry={() => {
-            void state.rebuild(now.trim.run.id, true);
+            state.rebuild(now.trim.run.id);
           }}
         />
       )}
