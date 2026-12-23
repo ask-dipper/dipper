@@ -56,6 +56,7 @@ import {
   aiProviderSave,
 } from "./commands/ai-providers.ts";
 import { answerChart } from "./commands/answer-chart.ts";
+import { answerExport } from "./commands/answer-export.ts";
 import { answerShow } from "./commands/answer.ts";
 import { appAddAnswer } from "./commands/answer-add.ts";
 import { appRemove } from "./commands/app-remove.ts";
@@ -230,6 +231,7 @@ export const commands: readonly Command[] = [
   ...personalSkillCommands,
   queryRun,
   answerShow,
+  answerExport,
   answerChart,
   appAddAnswer,
   ...statisticsCommands,

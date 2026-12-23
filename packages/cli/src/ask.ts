@@ -32,8 +32,8 @@ interface Ask {
 
 interface AskIo {
   readonly call: CallCommand;
-  /** Who asks, for the commands it prints. */
-  readonly as: string;
+  /** How the commands it prints start, such as `dipper --as sam@acme.com`. */
+  readonly run: string;
   readonly out: (text: string) => void;
   readonly err: (text: string) => void;
   readonly json: boolean;
@@ -99,19 +99,26 @@ function questionText({ id, questions }: OpenSet, conversation: string, run: str
     commandLine(`${run} conversation.answer`, { conversation, questionsId: id, answers });
   const [only, ...more] = questions;
   const single = only !== undefined && more.length === 0;
-  const asked = questions.map(({ question, options, multiSelect, warehouse = [] }, place) => {
-    // The page shows these rows before anyone can allow them.
-    const previews = warehouse.flatMap(({ app, revision, source }) => [
-      "  See the warehouse rows it would add first:",
-      `    ${commandLine(`${run} app.workbook.preview`, { app, revision, source })}`,
-    ]);
-    const choices = options.flatMap(({ label, description }) => [
-      `  - ${label}: ${description}`,
-      ...(single ? [`    ${command([{ question: place, picked: [label] }])}`] : []),
-    ]);
-    const several = multiSelect === true ? " (picked can hold several)" : "";
-    return [`Dipper asks: ${question}${several}`, ...previews, ...choices].join("\n");
-  });
+  const asked = questions.map(
+    ({ question, options, multiSelect, sends, warehouse = [] }, place) => {
+      // The page shows these rows before anyone can allow them.
+      const previews = warehouse.flatMap(({ app, revision, source }) => [
+        "  See the warehouse rows it would add first:",
+        `    ${commandLine(`${run} app.workbook.preview`, { app, revision, source })}`,
+      ]);
+      // So does all that a call to an outside service would send.
+      const sending =
+        sends === undefined
+          ? []
+          : ["  What it sends:", ...sends.split("\n").map((at) => `    ${at}`)];
+      const choices = options.flatMap(({ label, description }) => [
+        `  - ${label}: ${description}`,
+        ...(single ? [`    ${command([{ question: place, picked: [label] }])}`] : []),
+      ]);
+      const several = multiSelect === true ? " (picked can hold several)" : "";
+      return [`Dipper asks: ${question}${several}`, ...sending, ...previews, ...choices].join("\n");
+    },
+  );
   if (single) {
     return asked.join("\n");
   }
@@ -132,14 +139,13 @@ const printable = (text: string): string => text.replaceAll(/(?![\n\t])\p{Cc}/gu
 
 /** Sends the message and prints the reply. Returns the exit code: 1 when it ended unfinished. */
 export async function ask({ text, conversation, attach = [] }: Ask, io: AskIo): Promise<number> {
-  const { call, json } = io;
+  const { call, json, run } = io;
   const out = (words: string): void => {
     io.out(printable(words));
   };
   const err = (words: string): void => {
     io.err(printable(words));
   };
-  const run = `dipper --as ${io.as}`;
   const attached = await attachmentsOf(attach);
   const messages: Item[] = [];
   let last: ChatReply | undefined;
@@ -164,7 +170,7 @@ export async function ask({ text, conversation, attach = [] }: Ask, io: AskIo): 
     out(`Then read the reply:\n  ${wait}`);
   }
   // Apart from the reply, so stdout can be piped on.
-  err(`Conversation ${id}. Go on with: dipper ask --as ${io.as} --conversation ${id} "<text>"`);
+  err(`Conversation ${id}. Go on with: ${run} ask --conversation ${id} "<text>"`);
   if (problem !== undefined) {
     err(`dipper: ${problem}`);
     return 1;

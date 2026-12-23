@@ -28,7 +28,7 @@ async function asked(waits: readonly Partial<ChatReply>[], json = false) {
   const code = await ask(
     { text: "Revenue?" },
     {
-      as: "sam@acme.com",
+      run: "dipper --as sam@acme.com",
       json,
       out: (text) => out.push(text),
       err: (text) => err.push(text),
@@ -90,6 +90,24 @@ it("prints how to see the warehouse rows an answer would add, as the page shows 
     `dipper --as sam@acme.com app.workbook.preview '${JSON.stringify({ app: "plan", revision: 3, source })}'`,
   );
   expect(out.indexOf("app.workbook.preview")).toBeLessThan(out.indexOf("conversation.answer"));
+});
+
+it("prints all that a call to an outside service would send, before the ways to answer", async () => {
+  const options = [{ label: "Allow", description: "Sends the 2 values above." }];
+  const sends = '{\n  "to": "ann@example.com",\n  "bcc": "bob@example.com"\n}';
+  const { out } = await asked([
+    {
+      questions: [
+        {
+          id: "q1",
+          kind: "write",
+          questions: [{ header: "Permission", question: "Run send_reply?", options, sends }],
+        },
+      ],
+    },
+  ]);
+  expect(out).toContain('"bcc": "bob@example.com"');
+  expect(out.indexOf("bcc")).toBeLessThan(out.indexOf("conversation.answer"));
 });
 
 it("keeps control characters in a reply from reaching the terminal", async () => {

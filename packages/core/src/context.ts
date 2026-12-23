@@ -252,6 +252,8 @@ export interface ContextOptions {
   readonly routineRunner?: RoutineRunner | undefined;
   /** People's chats, which the web server's agent holds. */
   readonly conversations?: Conversations | undefined;
+  /** Lends a chart in no conversation a page to be drawn on. */
+  readonly heldAnswers?: Context["heldAnswers"];
   /** Where ratings of the agent's replies are kept. */
   readonly feedback?: Context["feedback"];
   /** What the agent knows of AI models. Unset, the ai.* commands show only what providers say. */
@@ -305,6 +307,7 @@ function servicesOf(
     mcp,
     routineRunner,
     conversations,
+    heldAnswers,
     feedback,
     summaryWriter,
     served,
@@ -318,6 +321,7 @@ function servicesOf(
   | "mcp"
   | "routineRunner"
   | "conversations"
+  | "heldAnswers"
   | "feedback"
   | "summaryWriter"
   | "served"
@@ -333,6 +337,7 @@ function servicesOf(
     mcp,
     routineRunner,
     conversations,
+    heldAnswers,
     feedback,
     summaryWriter,
     served,

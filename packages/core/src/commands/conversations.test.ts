@@ -60,6 +60,13 @@ it("refuses a personal API token and a render token", async () => {
   );
 });
 
+it("lets a CLI sign-in that only reads list and read, and nothing more", async () => {
+  const context = contextOf({ surface: { name: "cli", via: "signin", scope: "read" } });
+  expect((await errorOf("conversation.list", {}, context))?.code).toBe("not_set_up");
+  const send = { conversation: "1", text: "Hi" };
+  expect((await errorOf("conversation.send", send, context))?.code).toBe("forbidden");
+});
+
 it("won't save a one-off for a conversation it can't check", async () => {
   const context = contextOf();
   const error = await errorOf(

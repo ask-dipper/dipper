@@ -258,7 +258,8 @@ Everything the chat panel does with a conversation is a `conversation.*` command
 - **Waiting.** `conversation.wait` holds on until the agent stops working or the time asked for is up, 50 seconds at most, then returns what is new, the open questions with their choices, why a reply ended unfinished, and where to read on from.
 - **Answering.** `conversation.answer` answers what the page's cards answer: the agent's own questions, and Dipper's confirmations, with the same choices and the same "first answer wins".
 - **Only a person's.** A conversation is its owner's here too. No AI model is offered these commands, in chat, in a code run, or over MCP, since one that could send, answer, or change the approval mode could approve its own changes. A personal API token can't use them.
-- **Where they run.** The running web server holds the conversations, so the commands answer only through it.
+- **An answer as a file.** `conversation.answer.export` saves a chart or table shown in a conversation as the CSV or PNG its menu downloads. `answer.export` does the same for a query of one's own, with no conversation: it runs what `answer.show` would, and nothing is kept.
+- **Where they run.** The running web server holds the conversations and the pages a PNG is drawn on, so the commands answer only through it. A CSV from `answer.export` needs neither.
 
 ### A run in progress
 

@@ -22,6 +22,7 @@ import { mountClient } from "./client.ts";
 import { commandRoutes, contextOf } from "./commands.ts";
 import { answerError, keepMcpReply, reportMcpError } from "./errors.ts";
 import { webPort } from "./free-port.ts";
+import { heldAnswerRoutes } from "./held-answers.ts";
 import { identify, identifyMcp, personRoutes } from "./person.ts";
 import { requestBoundary } from "./request-boundary.ts";
 import { servicesFor, type Services } from "./services.ts";
@@ -149,6 +150,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
       contextOf: chatAgentOptions(config, stores, services).contextOf,
     }),
   );
+  app.use(heldAnswerRoutes(whoIs));
   const kept = { signsIn: signIn !== undefined, services };
   app.use(commandRoutes(config, whoIs, kept));
   app.use(

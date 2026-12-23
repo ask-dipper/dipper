@@ -215,7 +215,7 @@ export type { Attachment, CsvFile } from "./chat/conversation-schema.ts";
 export type { ErrorCode } from "./errors.ts";
 export type { FeedbackStore } from "./feedback/feedback.ts";
 export { NewRating, saveRating } from "./feedback/rate.ts";
-export { answerPicture } from "./apps/answer-picture.ts";
+export { drawnAnswer } from "./apps/answer-picture.ts";
 export type {
   AnswerOutcome,
   Conversations,

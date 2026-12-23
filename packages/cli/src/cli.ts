@@ -268,7 +268,7 @@ async function runAsk({ values, positionals }: Arguments, io: Output): Promise<n
       { stores },
     );
     const call: CallCommand = async (name, input) => runCommand(name, input, context);
-    return await ask({ text, conversation, attach }, { ...io, call, as: email });
+    return await ask({ text, conversation, attach }, { ...io, call, run: `dipper --as ${email}` });
   } catch (error) {
     const code = error instanceof CommandError ? error.code : "not_set_up";
     return reportFailure(io, code, messageOf(error));

@@ -2,8 +2,8 @@
 // saving it as a file, and rating a reply. They follow the rules of conversations.ts.
 import Type from "typebox";
 import { personOf } from "../access/person.ts";
-import { answerCsv, answerFileName } from "../apps/answer-file.ts";
 import { answerPicture } from "../apps/answer-picture.ts";
+import { AnswerFile, answerFile } from "../apps/saved-answer.ts";
 import { ShownAnswer } from "../chat/conversation-schema.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -57,31 +57,16 @@ export const conversationAnswerExport = defineCommand({
   description:
     "Saves a chart or table Dipper showed in one of your conversations: its saved rows as a CSV, or its drawing as a PNG. The result holds the file's name, type, and bytes in base64.",
   input: Type.Object({ conversation, call, format: Type.Enum(["csv", "png"]) }, strict),
-  output: Type.Object({
-    filename: Type.String(),
-    type: Type.Enum(["text/csv", "image/png"]),
-    base64: Type.String({ description: "The file's bytes in base64." }),
-  }),
+  output: AnswerFile,
   effects: "read",
   role: "viewer",
   agent: false,
   mcp: false,
   run: async (input, context) => {
     const answer = await shownAnswer(context, input);
-    const name = answerFileName(answer.line);
-    if (input.format === "csv") {
-      const base64 = Buffer.from(answerCsv(answer.result), "utf8").toString("base64");
-      return { result: { filename: `${name}.csv`, type: "text/csv" as const, base64 } };
-    }
     const site = { ...context, email: context.person.email };
-    const bytes = await answerPicture(site, input.conversation, input.call);
-    return {
-      result: {
-        filename: `${name}.png`,
-        type: "image/png" as const,
-        base64: bytes.toString("base64"),
-      },
-    };
+    const draw = async () => answerPicture(site, input.conversation, input.call);
+    return { result: await answerFile(answer, input.format, draw) };
   },
 });
 

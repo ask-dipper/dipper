@@ -17,6 +17,7 @@ import {
   type Config,
   type RenderClaims,
   type Session,
+  type RenderScope,
 } from "@dipper/core";
 import type { McpPerson } from "@dipper/mcp-server";
 import { Router, type Request, type Response } from "express";
@@ -294,3 +295,10 @@ export function personRoutes(config: Config, signIn: SignIn | undefined): Router
   });
   return router;
 }
+
+/** Whether the token was minted to draw this answer. */
+export const drawsAnswer = (
+  scope: RenderScope,
+  { conversation, call }: { readonly conversation: string; readonly call: string },
+): boolean =>
+  scope.kind === "answer" && scope.conversation === conversation && scope.callId === call;

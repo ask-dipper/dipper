@@ -148,7 +148,7 @@ async function runScript(as: Context, input: unknown) {
 export function supportRoutes(site: Site): Router {
   const review = reviews();
   const router = Router();
-  const auxiliary = supportAnswers(router, site);
+  const auxiliary = supportAnswers(site);
   router.post("/api/support/:name", async (request, response) => {
     const body: unknown = request.body;
     response.setHeader("cache-control", "no-store");

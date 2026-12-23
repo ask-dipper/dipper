@@ -9,6 +9,7 @@ import type { AiHost } from "./ai/host.ts";
 import type { AiKeys } from "./ai/keys.ts";
 import type { AiNetwork } from "./ai/network.ts";
 import type { AttachedFiles } from "./chat/attached-files.ts";
+import type { HeldAnswers } from "./apps/held-answers.ts";
 import type { Conversations } from "./chat/conversations.ts";
 import type { FeedbackStore } from "./feedback/feedback.ts";
 import type { Static, TSchema } from "typebox";
@@ -112,6 +113,8 @@ export interface Context extends Partial<CommandStores>, Partial<DagsterPorts> {
    * else, and where no AI model is set.
    */
   readonly conversations?: Conversations | undefined;
+  /** Lends a chart in no conversation a page, for answer.export to draw. Only the web server has pages. */
+  readonly heldAnswers?: HeldAnswers | undefined;
   /** Where conversation.rate keeps a rating of Dipper's reply. */
   readonly feedback?: Pick<FeedbackStore, "rate" | "rated"> | undefined;
   readonly summaryWriter?: SummaryWriter | undefined;

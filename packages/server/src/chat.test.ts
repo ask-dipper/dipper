@@ -9,6 +9,7 @@ import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
 import {
   askDipper,
   RENDER_COOKIE,
+  signOperatorToken,
   type CallCommand,
   type Capture,
   type ChatReply,
@@ -240,6 +241,26 @@ it("takes the same commands over the command route, with a message's files", asy
     ok: false,
     error: { code: "not_found" },
   });
+});
+
+it("runs them for the CLI on the server's machine, where people sign in", async () => {
+  const secret = "s".repeat(32);
+  const auth = { secret, databaseUrl: "postgres://127.0.0.1:1/test" };
+  const { port } = await chat(["Hi."], testConfig({ auth }));
+  const send = async (path: string, email: string, body: object) => {
+    const headers = { authorization: `Bearer ${signOperatorToken(secret, email)}` };
+    const reply = await call(port, path, { headers, body });
+    return { status: reply.status, json: Value.Parse(Reply, JSON.parse(reply.body)) };
+  };
+  const made = await send("/api/commands/conversation.create", "maya@acme.com", {});
+  const { id } = Value.Parse(Made, made.json.result);
+  const read = { conversation: id };
+  const own = await send("/api/commands/conversation.get", "maya@acme.com", read);
+  expect(own.json.ok).toBe(true);
+  const other = await send("/api/commands/conversation.get", "sam@acme.com", read);
+  expect(other.json.error?.code).toBe("not_found");
+  // The page's own routes are for the page.
+  expect((await send(BASE, "maya@acme.com", {})).status).toBe(403);
 });
 
 it("says chat is off without an agent, and still answers the status", async () => {

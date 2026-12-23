@@ -11,6 +11,7 @@ import {
 } from "@dipper/core";
 import type { AgentPorts } from "./agent-ports.ts";
 import { codeTools } from "./code-tools.ts";
+import { heldAnswers } from "./held-answers.ts";
 import type { SignIn } from "./sign-in.ts";
 import { errorName, log } from "./telemetry/log.ts";
 
@@ -48,6 +49,7 @@ export function servicesFor(
     served: true,
     report: reportDraft,
     stores,
+    heldAnswers,
     feedback: stores.feedback,
     mcp,
     web,

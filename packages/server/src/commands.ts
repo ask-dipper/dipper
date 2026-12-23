@@ -23,7 +23,7 @@ import {
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { Router, type NextFunction, type Request, type Response } from "express";
-import { refuseNobody, type RequestPerson } from "./person.ts";
+import { drawsAnswer, refuseNobody, type RequestPerson } from "./person.ts";
 import type { Services } from "./services.ts";
 
 /** What the server keeps between requests and hands to commands. */
@@ -227,13 +227,6 @@ const RENDER_SCOPE_REFUSAL =
 const RENDER_DOWNLOAD_REFUSAL = "Headless render tokens can't download datasets.";
 
 const OneAnswer = Type.Object({ conversation: Type.String(), call: Type.String() });
-
-/** Whether the token was minted to draw this answer. */
-export const drawsAnswer = (
-  scope: RenderScope,
-  { conversation, call }: { readonly conversation: string; readonly call: string },
-): boolean =>
-  scope.kind === "answer" && scope.conversation === conversation && scope.callId === call;
 
 const readsAnswer = (scope: RenderScope, input: unknown): boolean =>
   Value.Check(OneAnswer, input) && drawsAnswer(scope, input);
