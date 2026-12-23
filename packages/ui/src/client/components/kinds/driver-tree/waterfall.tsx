@@ -3,13 +3,14 @@
 import type { ResolvedDriverNode } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
-import { formatImpact, formatRootDelta, nodeTitle } from "./format.ts";
+import { cardAmount, formatImpact, formatSignedDelta, nodeTitle } from "./format.ts";
+import { TONE_BAR, TONE_TEXT } from "./node-card.tsx";
 import type { WaterfallStep } from "./waterfall.ts";
 
 /** The room the waterfall takes at the top of the canvas, with its margin. */
 export const WATERFALL_RESERVE = 144;
 
-type Tone = "good" | "bad" | "neutral";
+type Tone = ResolvedDriverNode["sentiment"];
 
 function toneOf(value: number, root: ResolvedDriverNode): Tone {
   if (root.direction === "neutral" || Math.abs(value) <= 1e-12) {
@@ -17,17 +18,6 @@ function toneOf(value: number, root: ResolvedDriverNode): Tone {
   }
   return value > 0 === (root.direction === "up_is_good") ? "good" : "bad";
 }
-
-const BAR_CLASS: Readonly<Record<Tone, string>> = {
-  good: "bg-good",
-  bad: "bg-bad",
-  neutral: "bg-fg-3",
-};
-const TEXT_CLASS: Readonly<Record<Tone, string>> = {
-  good: "text-good",
-  bad: "text-bad",
-  neutral: "text-fg-2",
-};
 
 interface Scale {
   readonly low: number;
@@ -70,7 +60,7 @@ function StepPlot({
       <span
         className={cn(
           "absolute inset-x-[18%] min-h-0.5 rounded-[3px]",
-          isTotal ? "bg-fg-2" : BAR_CLASS[tone],
+          isTotal ? "bg-fg-2" : TONE_BAR[tone],
           step.kind === "rest" || step.kind === "unattributed" ? "opacity-60" : "",
         )}
         style={{ bottom: `${String(bottom)}%`, height: `${String(top - bottom)}%` }}
@@ -79,7 +69,7 @@ function StepPlot({
       <span
         className={cn(
           "absolute inset-x-0 pb-0.5 text-center text-xs font-semibold tabular-nums",
-          isTotal ? "text-foreground" : TEXT_CLASS[tone],
+          isTotal ? "text-foreground" : TONE_TEXT[tone],
         )}
         style={{ bottom: `${String(top)}%` }}
       >
@@ -169,10 +159,10 @@ export function Waterfall({
         <span
           className={cn(
             "mt-1 text-[24px] leading-none font-bold tracking-tight tabular-nums",
-            TEXT_CLASS[root.sentiment],
+            TONE_TEXT[root.sentiment],
           )}
         >
-          {formatRootDelta(root) ?? "–"}
+          {cardAmount(root, root.delta, formatSignedDelta)?.text ?? "–"}
         </span>
         <span className="mt-1 text-xs text-fg-3">vs prior period</span>
       </div>

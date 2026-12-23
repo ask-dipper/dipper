@@ -1,9 +1,9 @@
 import type { DriverNodeSelection } from "@dipper/agent/browser";
-import type { App, DatasetResult, DriverTreeComponent } from "@dipper/core/browser";
+import type { App, Column, DatasetResult, DriverTreeComponent } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { CALENDAR, THEME } from "../../../../test/client/fake-api.ts";
-import { sampleApi } from "../../../../stories/sample.ts";
+import { resultOf, sampleApi } from "../../../../stories/sample.ts";
 import { ApiError, type Api } from "../../api.ts";
 import { AppView } from "../../app-view/app-view.tsx";
 import { AskBox, type About } from "../../chat/ask-box.tsx";
@@ -30,98 +30,83 @@ interface SampleMetric {
 }
 
 const SAMPLE_VALUES: Readonly<Record<string, SampleMetric>> = {
-  net_rev: { field: REV, title: "Net revenue", cur: 142000, prev: 127800, format: "currency" },
+  net_rev: { field: REV, title: "Net revenue", cur: 142000, prev: 127800 },
   gross_rev: {
     field: GROSS,
     title: "Gross revenue",
     cur: 158000,
     prev: 140000,
-    format: "currency",
   },
   refunds: {
     field: REFUNDS,
     title: "Refunds & returns",
     cur: 16000,
     prev: 12200,
-    format: "currency",
   },
-  online: { field: REV, title: "Online storefront", cur: 108000, prev: 94000, format: "currency" },
-  retail: { field: REV, title: "Retail stores", cur: 48000, prev: 45200, format: "currency" },
-  paid_social: { field: REV, title: "Flagship", cur: 28000, prev: 26200, format: "currency" },
-  search: { field: REV, title: "Outlet", cur: 20000, prev: 19000, format: "currency" },
+  online: { field: REV, title: "Online storefront", cur: 108000, prev: 94000 },
+  retail: { field: REV, title: "Retail stores", cur: 48000, prev: 45200 },
+  paid_social: { field: REV, title: "Flagship", cur: 28000, prev: 26200 },
+  search: { field: REV, title: "Outlet", cur: 20000, prev: 19000 },
   online_orders: { field: ORDERS, title: "Online orders", cur: 1440, prev: 1320, format: "number" },
   online_aov: {
     field: AOV,
     title: "Average order value",
     cur: 75,
     prev: 71.21,
-    format: "currency",
   },
 };
 
+/** A metric's column. An amount is money unless its metric says otherwise. */
+const columnOf = ({ field, title, format = "currency" }: SampleMetric): Column => ({
+  name: field,
+  title,
+  type: "number",
+  format,
+});
+
 function makeScalar(spec: SampleMetric, compare: boolean): DatasetResult {
-  const fmt = spec.format ?? "currency";
-  return {
-    columns: [{ name: spec.field, title: spec.title, type: "number", format: fmt }],
-    current: {
-      dates: { match: "in", periods: [{ first: "2026-11-01", last: "2026-11-28" }] },
-      rows: [{ [spec.field]: spec.cur }],
-      truncated: false,
-    },
-    comparison:
-      compare && spec.prev !== undefined
-        ? {
-            compare: "previous_period",
-            dates: { match: "in", periods: [{ first: "2026-10-04", last: "2026-10-31" }] },
-            rows: [{ [spec.field]: spec.prev }],
-            truncated: false,
-          }
-        : null,
-    note: null,
-  };
+  const { field, cur, prev } = spec;
+  return resultOf(
+    [columnOf(spec)],
+    [{ [field]: cur }],
+    compare && prev !== undefined ? [{ [field]: prev }] : undefined,
+  );
 }
 
 function makeSparkline(spec: SampleMetric, compare: boolean): DatasetResult {
-  const prev = spec.prev ?? spec.cur;
+  const { field, cur, prev = cur } = spec;
   const factors = [0.88, 0.92, 0.97, 1.0];
-  return {
-    columns: [
-      { name: DAY, title: "Ordered at", type: "time" },
-      { name: spec.field, title: spec.title, type: "number", format: spec.format ?? "currency" },
-    ],
-    current: {
-      dates: { match: "in", periods: [{ first: "2026-11-01", last: "2026-11-28" }] },
-      rows: factors.map((f, i) => ({
-        [DAY]: `2026-11-${String(2 + i * 7).padStart(2, "0")}T00:00:00.000`,
-        [spec.field]: Math.round(spec.cur * f),
-      })),
-      truncated: false,
-    },
-    comparison: compare
-      ? {
-          compare: "previous_period",
-          dates: { match: "in", periods: [{ first: "2026-10-04", last: "2026-10-31" }] },
-          rows: factors.map((f) => ({ [spec.field]: Math.round(prev * f) })),
-          truncated: false,
-        }
-      : null,
-    note: null,
-  };
+  return resultOf(
+    [{ name: DAY, title: "Ordered at", type: "time" }, columnOf(spec)],
+    factors.map((f, i) => ({
+      [DAY]: `2026-11-${String(2 + i * 7).padStart(2, "0")}T00:00:00.000`,
+      [field]: Math.round(cur * f),
+    })),
+    compare ? factors.map((f) => ({ [field]: Math.round(prev * f) })) : undefined,
+  );
 }
 
 type AppDatasets = NonNullable<App["datasets"]>;
 
-function treeDatasets(): AppDatasets {
-  const result: Record<string, AppDatasets[string]> = {};
-  for (const [name, spec] of Object.entries(SAMPLE_VALUES)) {
-    result[name] = {
-      measures: [spec.field],
-      timeDimension: { dimension: "orders.ordered_at", dateRange: "$range" },
-      compare: true,
-    };
-  }
-  return result;
+function treeDatasets(values: Readonly<Record<string, SampleMetric>>): AppDatasets {
+  return Object.fromEntries(
+    Object.entries(values).map(([name, { field }]) => [
+      name,
+      {
+        measures: [field],
+        timeDimension: { dimension: "orders.ordered_at", dateRange: "$range" },
+        compare: true,
+      },
+    ]),
+  );
 }
+
+const RANGE_INPUTS: NonNullable<App["inputs"]> = {
+  range: {
+    type: "date_range",
+    default: { operator: "in_last", count: 4, unit: "week", compare: "previous_period" },
+  },
+};
 
 const TREE_ROOT = {
   id: "net_rev",
@@ -183,13 +168,8 @@ function makeApp(embedded: boolean): App {
   return {
     id: embedded ? "revenue-dashboard" : "revenue-drivers",
     title: embedded ? "Revenue dashboard" : "Net revenue drivers",
-    inputs: {
-      range: {
-        type: "date_range",
-        default: { operator: "in_last", count: 4, unit: "week", compare: "previous_period" },
-      },
-    },
-    datasets: treeDatasets(),
+    inputs: RANGE_INPUTS,
+    datasets: treeDatasets(SAMPLE_VALUES),
     layout: embedded
       ? [
           {
@@ -268,36 +248,25 @@ function makeStorySplit(
   const parts = STORY_SLICES[dimension] ?? [["Other", 1, 1]];
   const isRate = spec.field === AOV;
   const aggType = isRate ? "number" : spec.format === "number" ? "count" : "sum";
-  const fmt = spec.format ?? "currency";
   const scale = (total: number, share: number, idx: number) =>
     isRate ? Math.round(total * (0.9 + idx * 0.06)) : Math.round(total * depthScale * share);
-  return {
-    columns: [
+  const { cur, prev } = spec;
+  return resultOf(
+    [
       { name: dimension, title: dimension, type: "string" },
-      { name: spec.field, title: spec.title, type: "number", format: fmt, aggType },
+      { ...columnOf(spec), aggType },
     ],
-    current: {
-      dates: { match: "in", periods: [{ first: "2026-11-01", last: "2026-11-28" }] },
-      rows: parts.map(([label, share], idx) => ({
-        [dimension]: label,
-        [spec.field]: scale(spec.cur, share, idx),
-      })),
-      truncated: false,
-    },
-    comparison:
-      compare && spec.prev !== undefined
-        ? {
-            compare: "previous_period",
-            dates: { match: "in", periods: [{ first: "2026-10-04", last: "2026-10-31" }] },
-            rows: parts.map(([label, , share], idx) => ({
-              [dimension]: label,
-              [spec.field]: scale(spec.prev ?? spec.cur, share, idx),
-            })),
-            truncated: false,
-          }
-        : null,
-    note: null,
-  };
+    parts.map(([label, share], idx) => ({
+      [dimension]: label,
+      [spec.field]: scale(cur, share, idx),
+    })),
+    compare && prev !== undefined
+      ? parts.map(([label, , share], idx) => ({
+          [dimension]: label,
+          [spec.field]: scale(prev, share, idx),
+        }))
+      : undefined,
+  );
 }
 
 function storyDatasetReply(
@@ -339,6 +308,31 @@ function storyApi(options: { readonly compare?: boolean; readonly restrict?: str
   });
 }
 
+interface TreeAppProps {
+  readonly app: App;
+  readonly api: Api;
+}
+
+function TreeApp({ app, api }: TreeAppProps): ReactNode {
+  return (
+    <AppView
+      app={app}
+      theme={THEME}
+      weekStart={CALENDAR.weekStart}
+      timezone={CALENDAR.timezone}
+      api={api}
+    />
+  );
+}
+
+function TreePage(props: TreeAppProps): ReactNode {
+  return (
+    <div className="flex h-screen flex-col">
+      <TreeApp {...props} />
+    </div>
+  );
+}
+
 const meta: Meta<typeof AppView> = {
   title: "Components/Driver tree",
   component: AppView,
@@ -349,59 +343,23 @@ export default meta;
 type Story = StoryObj<typeof AppView>;
 
 export const FullPage: Story = {
-  render: () => (
-    <div className="flex h-screen flex-col">
-      <AppView
-        app={makeApp(false)}
-        theme={THEME}
-        weekStart={CALENDAR.weekStart}
-        timezone={CALENDAR.timezone}
-        api={storyApi()}
-      />
-    </div>
-  ),
+  render: () => <TreePage app={makeApp(false)} api={storyApi()} />,
 };
 
 export const EmbeddedInDashboard: Story = {
   render: () => (
     <div className="min-h-screen">
-      <AppView
-        app={makeApp(true)}
-        theme={THEME}
-        weekStart={CALENDAR.weekStart}
-        timezone={CALENDAR.timezone}
-        api={storyApi()}
-      />
+      <TreeApp app={makeApp(true)} api={storyApi()} />
     </div>
   ),
 };
 
 export const RestrictedBranch: Story = {
-  render: () => (
-    <div className="flex h-screen flex-col">
-      <AppView
-        app={makeApp(false)}
-        theme={THEME}
-        weekStart={CALENDAR.weekStart}
-        timezone={CALENDAR.timezone}
-        api={storyApi({ restrict: "retail" })}
-      />
-    </div>
-  ),
+  render: () => <TreePage app={makeApp(false)} api={storyApi({ restrict: "retail" })} />,
 };
 
 export const NoComparison: Story = {
-  render: () => (
-    <div className="flex h-screen flex-col">
-      <AppView
-        app={makeApp(false)}
-        theme={THEME}
-        weekStart={CALENDAR.weekStart}
-        timezone={CALENDAR.timezone}
-        api={storyApi({ compare: false })}
-      />
-    </div>
-  ),
+  render: () => <TreePage app={makeApp(false)} api={storyApi({ compare: false })} />,
 };
 
 interface SentEntry {
@@ -470,13 +428,7 @@ function AskAboutNodeDemo(): ReactNode {
     <div className="flex h-screen overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col">
         <PageChatProvider value={chat}>
-          <AppView
-            app={makeApp(false)}
-            theme={THEME}
-            weekStart={CALENDAR.weekStart}
-            timezone={CALENDAR.timezone}
-            api={storyApi()}
-          />
+          <TreeApp app={makeApp(false)} api={storyApi()} />
         </PageChatProvider>
       </div>
       <StoryChatPane entries={entries} about={about} onSend={handleSend} />
@@ -494,7 +446,6 @@ const LARGE_DIRECTIONAL_VALUES: Readonly<Record<string, SampleMetric>> = {
     title: "Net revenue",
     cur: 66_316_568,
     prev: 10_985_916,
-    format: "currency",
   },
   large_orders: {
     field: ORDERS,
@@ -522,21 +473,18 @@ const LARGE_DIRECTIONAL_VALUES: Readonly<Record<string, SampleMetric>> = {
     title: "Average order value",
     cur: 235.83,
     prev: 259.41,
-    format: "currency",
   },
   large_rev_ex: {
     field: REV_EX,
     title: "Revenue excluding shipping per order",
     cur: 229.06,
     prev: 253.78,
-    format: "currency",
   },
   large_shipping: {
     field: SHIPPING_PER_ORDER,
     title: "Net shipping per order",
     cur: 6.77,
     prev: 5.65,
-    format: "currency",
   },
   large_units: {
     field: UNITS_PER_ORDER,
@@ -550,7 +498,6 @@ const LARGE_DIRECTIONAL_VALUES: Readonly<Record<string, SampleMetric>> = {
     title: "Net product sales per unit",
     cur: 154,
     prev: 170.5,
-    format: "currency",
   },
 };
 
@@ -619,53 +566,29 @@ interface ScalarTreeStory {
 }
 
 function scalarTreeApp(story: ScalarTreeStory): App {
-  const datasets: Record<string, AppDatasets[string]> = {};
-  for (const [name, spec] of Object.entries(story.values)) {
-    datasets[name] = {
-      measures: [spec.field],
-      timeDimension: { dimension: "orders.ordered_at", dateRange: "$range" },
-      compare: true,
-    };
-  }
   return {
     id: story.id,
     title: story.title,
-    inputs: {
-      range: {
-        type: "date_range",
-        default: { operator: "in_last", count: 4, unit: "week", compare: "previous_period" },
-      },
-    },
-    datasets,
-    layout: {
-      fill: {
-        id: "rev_tree",
-        type: "driver_tree",
-        root: story.root,
-      },
-    },
+    inputs: RANGE_INPUTS,
+    datasets: treeDatasets(story.values),
+    layout: { fill: { id: "rev_tree", type: "driver_tree", root: story.root } },
   };
 }
 
 function ScalarTreeDemo({ story }: { readonly story: ScalarTreeStory }): ReactNode {
   return (
-    <div className="flex h-screen flex-col">
-      <AppView
-        app={scalarTreeApp(story)}
-        theme={THEME}
-        weekStart={CALENDAR.weekStart}
-        timezone={CALENDAR.timezone}
-        api={sampleApi({
-          runDataset: async (_app, dataset) => {
-            const spec = story.values[dataset];
-            if (spec === undefined) {
-              return Promise.reject(new Error(`Unknown story dataset: ${dataset}`));
-            }
-            return Promise.resolve(makeScalar(spec, true));
-          },
-        })}
-      />
-    </div>
+    <TreePage
+      app={scalarTreeApp(story)}
+      api={sampleApi({
+        runDataset: async (_app, dataset) => {
+          const spec = story.values[dataset];
+          if (spec === undefined) {
+            return Promise.reject(new Error(`Unknown story dataset: ${dataset}`));
+          }
+          return Promise.resolve(makeScalar(spec, true));
+        },
+      })}
+    />
   );
 }
 

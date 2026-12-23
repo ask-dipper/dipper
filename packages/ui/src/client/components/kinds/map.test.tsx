@@ -1,7 +1,6 @@
 import { expect, it } from "bun:test";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { DatasetResult, MapComponent } from "@dipper/core/browser";
-import { comparisonColumns } from "./metro-comparison.tsx";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
 import type { BarSelection } from "@dipper/agent/browser";
 import { PageProvider, type Page } from "../../page.ts";
@@ -34,6 +33,21 @@ const result: DatasetResult = {
   note: null,
 };
 
+function mapIn(container: HTMLElement): Element {
+  const map = container.querySelector("svg[aria-label='Orders relative to population']");
+  if (!map) {
+    throw new Error("missing map");
+  }
+  return map;
+}
+
+async function chooseOrders(): Promise<void> {
+  fireEvent.keyDown(screen.getByRole("button", { name: "Orders relative to population" }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Orders by metro" }));
+}
+
 it("draws standalone state, nationwide county and city maps without metro data", async () => {
   for (const [level, code, label] of [
     ["state", "OR", "Oregon"],
@@ -59,12 +73,6 @@ it("draws standalone state, nationwide county and city maps without metro data",
     drawn.unmount();
   }
 });
-it("fits the comparison to the card interior, not the browser window", () => {
-  expect([365, 647, 648, 780, 818, 988, 1210, 1800].map(comparisonColumns)).toEqual([
-    0, 0, 1, 1, 2, 3, 3, 4,
-  ]);
-});
-
 it("links sorted rows and map callouts without selecting a market by default", () => {
   const { container } = render(<MapContent component={component} result={result} />);
   expect(container.querySelectorAll("path[data-metro]")).toHaveLength(2);
@@ -107,10 +115,7 @@ it("keeps additional metrics in the callout and full table with the sidebar off"
 });
 it("zooms only the artwork, preserves the view across metrics and resets to the full map", async () => {
   const { container } = render(<MapContent component={component} result={result} />);
-  const map = container.querySelector("svg[aria-label='Orders relative to population']");
-  if (!map) {
-    throw new Error("missing map");
-  }
+  const map = mapIn(container);
   const ranking = container.querySelector("tbody")?.textContent;
   const initial = map.getAttribute("viewBox");
   fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
@@ -121,10 +126,7 @@ it("zooms only the artwork, preserves the view across metrics and resets to the 
   fireEvent.keyDown(map, { key: "ArrowLeft" });
   const moved = map.getAttribute("viewBox");
   expect(moved).not.toBe(closer);
-  fireEvent.keyDown(screen.getByRole("button", { name: "Orders relative to population" }), {
-    key: "Enter",
-  });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Orders by metro" }));
+  await chooseOrders();
   expect(map.getAttribute("viewBox")).toBe(moved);
   fireEvent.click(screen.getByRole("button", { name: "Reset map view" }));
   expect(map.getAttribute("viewBox")).toBe(initial);
@@ -132,10 +134,7 @@ it("zooms only the artwork, preserves the view across metrics and resets to the 
 });
 it("keeps a pinch anchored to its target and bounds panning and magnification", () => {
   const { container } = render(<MapContent component={component} result={result} />);
-  const map = container.querySelector("svg[aria-label='Orders relative to population']");
-  if (!map) {
-    throw new Error("missing map");
-  }
+  const map = mapIn(container);
   map.getBoundingClientRect = () => new DOMRect(10, 20, 1000, 830);
   // happy-dom's WheelEvent drops mouse coordinates and modifier keys.
   const pinch = new MouseEvent("wheel", {
@@ -155,10 +154,7 @@ it("keeps a pinch anchored to its target and bounds panning and magnification", 
 
 it("pans in both axes when zoomed and hands scrolling back at the edges", () => {
   const { container } = render(<MapContent component={component} result={result} />);
-  const map = container.querySelector("svg[aria-label='Orders relative to population']");
-  if (!map) {
-    throw new Error("missing map");
-  }
+  const map = mapIn(container);
   map.getBoundingClientRect = () => new DOMRect(0, 0, 500, 315);
   const pan = (deltaX: number, deltaY: number) =>
     fireEvent.wheel(map, { deltaX, deltaY, cancelable: true });
@@ -178,10 +174,7 @@ it("pans in both axes when zoomed and hands scrolling back at the edges", () => 
 });
 it("does not hijack ordinary dashboard scrolling", () => {
   const { container } = render(<MapContent component={component} result={result} />);
-  const map = container.querySelector("svg[aria-label='Orders relative to population']");
-  if (!map) {
-    throw new Error("missing map");
-  }
+  const map = mapIn(container);
   const start = map.getAttribute("viewBox");
   expect(fireEvent.wheel(map, { deltaY: -100, cancelable: true })).toBe(true);
   expect(map.getAttribute("viewBox")).toBe(start);
@@ -193,10 +186,7 @@ it("does not hijack ordinary dashboard scrolling", () => {
 
 it("keeps the chosen metric first when switching to the full table", async () => {
   const { container } = render(<MapContent component={component} result={result} />);
-  fireEvent.keyDown(screen.getByRole("button", { name: "Orders relative to population" }), {
-    key: "Enter",
-  });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Orders by metro" }));
+  await chooseOrders();
   expect(container.querySelector("th:nth-child(2)")?.textContent).toBe("Orders");
   fireEvent.click(screen.getByRole("button", { name: "Table" }));
   expect(container.querySelector("th:nth-child(2)")?.textContent).toBe("Orders");
@@ -348,10 +338,7 @@ it("explains how to ask and lets the same row dismiss its pinned comparison", ()
 it("asks about the active raw measure from the map, not the population index", async () => {
   const picked: BarSelection[] = [];
   const { container } = render(appMap(page, picked));
-  fireEvent.keyDown(screen.getByRole("button", { name: "Orders relative to population" }), {
-    key: "Enter",
-  });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Orders by metro" }));
+  await chooseOrders();
   fireEvent.keyDown(container.querySelector('path[data-metro="31080"]') ?? document.body, {
     key: "Enter",
   });

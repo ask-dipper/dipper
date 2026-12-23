@@ -3,7 +3,7 @@ import { mapChart, formatCell, type DatasetResult, type MapComponent } from "@di
 import type { Page } from "../../page.ts";
 import type { PageChat } from "../../page-chat.ts";
 import { datesLabel } from "../../data/periods.ts";
-import { chartCanSelect, derivedInputs } from "./bar-selection.ts";
+import { chartCanSelect, derivedInputs, periodFields } from "./bar-selection.ts";
 import type { Linked, Metro } from "./metro-data.ts";
 
 export type MetroQuestion = (metro: Metro, link: Linked) => { ask: () => void; average: string };
@@ -45,12 +45,7 @@ export function metroQuestion(
   if (!inputs) {
     return undefined;
   }
-  const period =
-    cube.source === "derived"
-      ? { derivedPeriod: "current" as const }
-      : cube.timeDimension
-        ? { dateMember: cube.timeDimension.dimension }
-        : {};
+  const period = periodFields(cube, false);
   const dates = result.current.dates;
   return (market, link) => {
     const { caption, metric, metro, average } = comparison(c, market, link);

@@ -23,7 +23,7 @@ export function nodeTitle(node: ResolvedDriverNode): string {
   return node.node.label ?? (node.column ? columnLabel(node.column) : node.id);
 }
 
-function formatWithFormat(value: number, column?: Column, set?: NumberFormat): string {
+export function formatWithFormat(value: number, column?: Column, set?: NumberFormat): string {
   if (column !== undefined) {
     return formatSingle(value, column, set);
   }
@@ -67,38 +67,19 @@ function autoCompactSet(
   return set;
 }
 
-export function formatNodeValue(node: ResolvedDriverNode): string {
-  if (node.current === null) {
-    return "–";
-  }
-  const set = autoCompactSet(node.current, node.column, node.format, NODE_AUTO_COMPACT_FROM);
-  return formatWithFormat(node.current, node.column, set);
-}
-
-export function formatNodeExactValue(node: ResolvedDriverNode): string | undefined {
-  if (node.current === null || !isAutoCompacted(node.current, node.column, node.format)) {
+/** An amount as a card writes it, shortened when large, with the full amount when it was. */
+export function cardAmount(
+  { column, format }: ResolvedDriverNode,
+  value: number | null,
+  write = formatWithFormat,
+): { readonly text: string; readonly exact?: string | undefined } | undefined {
+  if (value === null) {
     return undefined;
   }
-  return formatWithFormat(node.current, node.column, node.format);
-}
-
-export function formatPriorValue(node: ResolvedDriverNode): string {
-  return node.prior === null ? "–" : formatWithFormat(node.prior, node.column, node.format);
-}
-
-export function formatCardPriorValue(node: ResolvedDriverNode): string | undefined {
-  if (node.prior === null) {
-    return undefined;
-  }
-  const set = autoCompactSet(node.prior, node.column, node.format, NODE_AUTO_COMPACT_FROM);
-  return formatWithFormat(node.prior, node.column, set);
-}
-
-export function formatCardExactPriorValue(node: ResolvedDriverNode): string | undefined {
-  if (node.prior === null || !isAutoCompacted(node.prior, node.column, node.format)) {
-    return undefined;
-  }
-  return formatWithFormat(node.prior, node.column, node.format);
+  return {
+    text: write(value, column, autoCompactSet(value, column, format, NODE_AUTO_COMPACT_FROM)),
+    exact: isAutoCompacted(value, column, format) ? write(value, column, format) : undefined,
+  };
 }
 
 export function resolvedImpactUnits(
@@ -118,21 +99,6 @@ export function formatSignedDelta(value: number, column?: Column, set?: NumberFo
     return abs;
   }
   return value > 0 ? `+${abs}` : `-${abs}`;
-}
-
-export function formatRootDelta(node: ResolvedDriverNode): string | undefined {
-  if (node.delta === null) {
-    return undefined;
-  }
-  const set = autoCompactSet(node.delta, node.column, node.format, NODE_AUTO_COMPACT_FROM);
-  return formatSignedDelta(node.delta, node.column, set);
-}
-
-export function formatRootExactDelta(node: ResolvedDriverNode): string | undefined {
-  if (node.delta === null || !isAutoCompacted(node.delta, node.column, node.format)) {
-    return undefined;
-  }
-  return formatSignedDelta(node.delta, node.column, node.format);
 }
 
 function isCountLike(column?: Column, set?: NumberFormat): boolean {
@@ -189,8 +155,12 @@ function sharePill(share: number | null): EdgePillContent | undefined {
 }
 
 export interface EdgePillOptions {
-  readonly root?: ResolvedDriverNode | undefined;
+  readonly root: ResolvedDriverNode;
   readonly impactUnits?: DriverImpactUnits | undefined;
+}
+
+function isRootUnits({ root, impactUnits }: EdgePillOptions): boolean {
+  return resolvedImpactUnits(root, impactUnits) === "root";
 }
 
 function rootVarianceEdgePill(
@@ -202,14 +172,10 @@ function rootVarianceEdgePill(
     return undefined;
   }
   const sentiment = attr.rootSentiment ?? attr.sentiment;
-  const significant =
-    attr.rootImpactShare !== null &&
-    attr.rootImpactShare !== undefined &&
-    attr.rootImpactShare >= 0.2;
   return {
-    label: formatEdgeDelta(rootDelta, root.column, root.format),
+    label: formatImpact(rootDelta, root),
     sentiment,
-    emphasized: significant && sentiment !== "neutral",
+    emphasized: (attr.rootImpactShare ?? 0) >= 0.2 && sentiment !== "neutral",
   };
 }
 
@@ -235,7 +201,7 @@ function varianceEdgePill(
 export function edgePillContent(
   parent: ResolvedDriverNode,
   child: ResolvedDriverNode,
-  options?: EdgePillOptions,
+  options: EdgePillOptions,
 ): EdgePillContent | undefined {
   const attr = child.attribution;
   if (attr === undefined || child.status !== "ready") {
@@ -244,10 +210,7 @@ export function edgePillContent(
   if (attr.mode === "share") {
     return sharePill(attr.shareOfParent);
   }
-  if (
-    options?.root !== undefined &&
-    resolvedImpactUnits(options.root, options.impactUnits) === "root"
-  ) {
+  if (isRootUnits(options)) {
     // Below a directional node nothing carries to the root, so a pill falls back to its parent's units.
     return rootVarianceEdgePill(options.root, attr) ?? varianceEdgePill(parent, child, attr);
   }
@@ -277,17 +240,11 @@ function impactShare(
   return rootShare ?? attr.impactShare;
 }
 
-function isRootUnits(options: EdgePillOptions | undefined): boolean {
-  return (
-    options?.root !== undefined && resolvedImpactUnits(options.root, options.impactUnits) === "root"
-  );
-}
-
 /** What a node's card says it contributed: the amount, and how full to draw its bar. */
 export function cardImpact(
   parent: ResolvedDriverNode,
   child: ResolvedDriverNode,
-  options?: EdgePillOptions,
+  options: EdgePillOptions,
 ): CardImpact | undefined {
   const attr = child.attribution;
   const pill = edgePillContent(parent, child, options);
