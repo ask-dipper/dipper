@@ -21,6 +21,7 @@ const HAND_EDITED = new Set([
   "sparkline",
   "y_axis",
   "right_axis",
+  "options",
 ]);
 
 export function drawKey(app: App): string {

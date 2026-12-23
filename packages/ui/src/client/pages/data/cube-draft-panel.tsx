@@ -9,15 +9,15 @@ import type { Api } from "../../api.ts";
 import { SegmentPreviewCard } from "../../chat/segment-preview.tsx";
 import { DraftMark } from "../../components/draft-mark.tsx";
 import { useClock } from "../../data/clock.ts";
-import { useLoad, type Load } from "../../data/load.ts";
+import { useLoad } from "../../data/load.ts";
 import type { CubeDraftKind } from "../../drafts/cube-kinds.ts";
 import {
   KeptDraftActions,
   KeptDraftMeta,
   type KeptDraftActionsApi,
 } from "../../drafts/kept-draft-controls.tsx";
+import { Loaded } from "../../states/loaded.tsx";
 import { TableSkeleton } from "../../states/skeleton.tsx";
-import { TileError } from "../../states/tile-states.tsx";
 import { AccessDraftView, DimensionDraftView, EditDraftView } from "./cube-draft-previews.tsx";
 import type { CubeDraftRow } from "./cube-drafts.ts";
 
@@ -112,7 +112,9 @@ export function CubeDraftPanel(props: PanelProps): ReactNode {
               }
         }
       />
-      <Body load={shown} />
+      <Loaded load={shown} skeleton={<TableSkeleton />} heading="Couldn’t preview the draft.">
+        {({ body }) => <>{body}</>}
+      </Loaded>
     </section>
   );
 }
@@ -145,21 +147,4 @@ function Heading({ row, api, onClose }: PanelProps): ReactNode {
       </Button>
     </header>
   );
-}
-
-function Body({ load }: { load: Load<Shown> }): ReactNode {
-  switch (load.state) {
-    case "loading":
-      return <TableSkeleton />;
-    case "failed":
-      return (
-        <TileError
-          heading="Couldn’t preview the draft."
-          message={load.message}
-          onRetry={load.retry}
-        />
-      );
-    case "loaded":
-      return load.value.body;
-  }
 }

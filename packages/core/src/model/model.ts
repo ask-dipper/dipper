@@ -6,7 +6,7 @@ import { join } from "node:path";
 import Type, { type Static } from "typebox";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
-import { ifMissing, repoText } from "../repo/files.ts";
+import { ifMissing, repoText, type RepoFile } from "../repo/files.ts";
 import { parsedFiles } from "../repo/parsed-files.ts";
 import { checkYaml } from "../parse.ts";
 
@@ -98,7 +98,7 @@ export async function modelFiles(
   repoDir: string,
   dir: string,
   edits?: ModelEdits,
-): Promise<{ file: string; text: string }[]> {
+): Promise<RepoFile[]> {
   const names = await readdir(join(repoDir, dir), { recursive: true }).catch(
     ifMissing<string[]>([]),
   );
@@ -160,6 +160,12 @@ export function findCube(model: readonly Located[], name: string): Located {
 export function membersOf(cube: ModelCube): ModelMember[] {
   return [...(cube.measures ?? []), ...(cube.dimensions ?? []), ...(cube.segments ?? [])];
 }
+
+/** The SQL a member is calculated by: its own, then its filters'. */
+export const sqlOf = ({ sql = "", filters = [] }: ModelMember): string[] => [
+  sql,
+  ...filters.map((filter) => filter.sql),
+];
 
 /** Fully qualified members of this kind that a model check can run. */
 export function runnableMembersOf(cube: ModelCube, kind: "measures" | "dimensions"): string[] {

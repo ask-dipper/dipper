@@ -3,20 +3,14 @@
 // agent asks before each, and a code run collects them for one question after it ends
 // (concept/sandbox.md).
 import type { Command } from "./command.ts";
-
-/** The input's fields and their values. None when it isn't an object. */
-const entriesOf = (input: unknown): [string, unknown][] =>
-  typeof input === "object" && input !== null ? Object.entries(input) : [];
+import { fieldsOf } from "./json.ts";
 
 /**
  * Whether the call throws away the draft's changes, other editors' included, as app.discard does:
  * a restore with replace true (concept/edit-lifecycle.md, "Restore asks first").
  */
 function discardsDraft(name: string, input: unknown): boolean {
-  return (
-    name === "app.restore_version" &&
-    entriesOf(input).some(([key, value]) => key === "replace" && value === true)
-  );
+  return name === "app.restore_version" && fieldsOf(input).get("replace") === true;
 }
 
 /**

@@ -1,14 +1,6 @@
 // Commands for creating, editing, reading, and checking custom apps (concept/custom-apps.md).
 // Draft viewing, discarding, publishing, history, and restore use the shared app.* commands.
-import {
-  AppId,
-  CustomCapabilities,
-  CustomEntryPath,
-  CustomFilePath,
-  Dataset,
-  DatasetResult,
-  Name,
-} from "@dipper/contracts";
+import { AppId, CustomFilePath, DatasetResult, Name } from "@dipper/contracts";
 import Type from "typebox";
 import { bundleCustomPackage } from "../apps/custom/bundle.ts";
 import {
@@ -17,6 +9,7 @@ import {
   editCustomAppDraft,
   readCustomPackage,
 } from "../apps/custom/draft.ts";
+import { CreateCustomInput, EditCustomInput } from "../apps/custom/input.ts";
 import { runCustomPython } from "../apps/custom/python.ts";
 import { runCustomAppDataset, runCustomAppQuery } from "../apps/custom/read.ts";
 import {
@@ -28,44 +21,10 @@ import {
 import { InputValues } from "../apps/inputs.ts";
 import { FromDraft } from "../apps/drafts/draft.ts";
 import { CreatedApp, EditedApp } from "../apps/drafts/schema.ts";
-import { defineCommand, type Context } from "../command.ts";
+import { defineCommand } from "../command.ts";
 import { QueryInput, QueryResult } from "../cube/schema.ts";
 import { strict } from "../strict.ts";
-import { pathOf } from "../web/view.ts";
-import { AppTitle } from "./app-drafts.ts";
-
-const Version = Type.Optional(
-  Type.Integer({
-    minimum: 0,
-    description:
-      "The draft's version you read, from app.get or app.draft.get, or 0 when the app had no draft. If the draft changed since, the change is refused as a conflict.",
-  }),
-);
-
-function withLink(
-  { pagesUrl }: Context,
-  view: Awaited<ReturnType<typeof createCustomAppDraft>>,
-): EditedApp {
-  const path = pathOf({ page: "app", app: view.id });
-  return pagesUrl === undefined ? { ...view, path } : { ...view, path, url: pagesUrl + path };
-}
-
-const CustomFilePatch = Type.Object(
-  {
-    path: CustomFilePath,
-    find: Type.String({ minLength: 1, description: "Exact text to locate in the file." }),
-    replace: Type.String({ description: "Replacement text (empty string to delete)." }),
-    all: Type.Optional(
-      Type.Boolean({
-        description: "Replace every occurrence. Default false requires one unique match.",
-      }),
-    ),
-  },
-  strict,
-);
-
-const InlineFilesDescription =
-  "Inline UTF-8 file contents keyed by package path (not local filesystem paths or file references).";
+import { asCreated, linked } from "./app-drafts.ts";
 
 export const appCustomCreate = defineCommand({
   name: "app.custom.create",
@@ -73,32 +32,15 @@ export const appCustomCreate = defineCommand({
   example: { app: "retention-crm", title: "Retention CRM" },
   description:
     "Creates a custom app in a private draft owned by the caller, with a pinned runtime, entry file, optional datasets, capabilities, and inline UTF-8 package files under src/, functions/, tables/, and tests/. Only its owner and admins see it until shared with app.set after app.publish. An id already taken by an app or draft is a conflict.",
-  input: Type.Object(
-    {
-      app: AppId,
-      title: AppTitle,
-      entry: Type.Optional(CustomEntryPath),
-      capabilities: Type.Optional(CustomCapabilities),
-      datasets: Type.Optional(Type.Record(Name, Dataset, strict)),
-      files: Type.Optional(
-        Type.Record(CustomFilePath, Type.String(), {
-          ...strict,
-          description: InlineFilesDescription,
-        }),
-      ),
-    },
-    strict,
-  ),
+  input: CreateCustomInput,
   output: CreatedApp,
   effects: "write",
   draft: true,
   mcp: "developer",
   role: "editor",
-  run: async (input, context) => {
-    const view = await createCustomAppDraft(context, input);
-    const next: CreatedApp["next"] = { command: "app.draft.get", input: { app: input.app } };
-    return { result: { ...withLink(context, view), next } };
-  },
+  run: async (input, context) => ({
+    result: asCreated(context, await createCustomAppDraft(context, input)),
+  }),
 });
 
 export const appCustomEdit = defineCommand({
@@ -111,44 +53,14 @@ export const appCustomEdit = defineCommand({
   },
   description:
     "Changes a custom app's shared draft atomically: write or remove inline UTF-8 package files under src/, functions/, tables/, and tests/ (pass null to remove a file), apply targeted search-and-replace edits via patches without resending whole files, update declared capabilities or datasets, or change the entry point. Starts a draft from the published package if none exists. Any editor who can see the app can edit it unless locked. Viewers keep seeing the published app until app.publish.",
-  input: Type.Object(
-    {
-      app: AppId,
-      version: Version,
-      summary: Type.Optional(
-        Type.String({
-          minLength: 1,
-          maxLength: 120,
-          description: "Short summary of this change for Review and the publish commit message.",
-        }),
-      ),
-      entry: Type.Optional(CustomEntryPath),
-      capabilities: Type.Optional(CustomCapabilities),
-      datasets: Type.Optional(Type.Record(Name, Type.Union([Dataset, Type.Null()]), strict)),
-      files: Type.Optional(
-        Type.Record(CustomFilePath, Type.Union([Type.String(), Type.Null()]), {
-          ...strict,
-          description: `${InlineFilesDescription} Pass null to delete a file. For small changes to large files, prefer patches.`,
-        }),
-      ),
-      patches: Type.Optional(
-        Type.Array(CustomFilePatch, {
-          minItems: 1,
-          maxItems: 50,
-          description:
-            "Targeted search-and-replace edits on existing files so you don't need to resend whole files inline.",
-        }),
-      ),
-    },
-    strict,
-  ),
+  input: EditCustomInput,
   output: EditedApp,
   effects: "write",
   draft: true,
   mcp: "developer",
   role: "editor",
   run: async (input, context) => ({
-    result: withLink(context, await editCustomAppDraft(context, input)),
+    result: linked(context, await editCustomAppDraft(context, input)),
   }),
 });
 
@@ -186,7 +98,7 @@ export const appCustomCheck = defineCommand({
   summary: "Runs pre-publish safety, capability, migration, and Cube checks on a custom app.",
   example: { app: "retention-crm", draft: true },
   description:
-    "Checks a custom app's entry point, curated library imports, sandbox safety rules, declared capabilities, additive-only table migrations, and Cube model references. Pass draft: true to verify a draft before calling app.publish.",
+    "Checks a custom app's entry point, imports of packages Dipper supplies, sandbox safety rules, declared capabilities, additive-only table migrations, and Cube model references. Pass draft: true to verify a draft before calling app.publish.",
   input: Type.Object({ app: AppId, draft: FromDraft }, strict),
   output: CustomCheckResult,
   effects: "read",
@@ -201,7 +113,7 @@ export const appCustomBundle = defineCommand({
   name: "app.custom.bundle",
   summary: "Compiles a custom app into a strict-CSP HTML document for its sandboxed iframe.",
   description:
-    "Compiles a custom app against Dipper's curated library catalog and returns a self-contained HTML document with a strict no-network Content Security Policy for rendering inside an isolated iframe.",
+    "Compiles a custom app with the packages Dipper supplies and returns a self-contained HTML document with a strict no-network Content Security Policy for rendering inside an isolated iframe.",
   input: Type.Object({ app: AppId, draft: FromDraft }, strict),
   output: CustomBundleResult,
   effects: "read",

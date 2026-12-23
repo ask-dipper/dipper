@@ -4,7 +4,6 @@
 import { createContext, useContext } from "react";
 
 import type { Mentionable } from "../page-chat.ts";
-export type { Mentionable } from "../page-chat.ts";
 
 /** A component tag, with its words and the component's ID. */
 const COMPONENT_TAG = /\[([^\]]*)\]\(component:(\w+)\)/;

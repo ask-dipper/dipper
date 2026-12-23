@@ -7,12 +7,13 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { ROOT } from "../checks/files.ts";
 import { gradingDecider } from "./grading.ts";
-import { attempt, acmeConfig, type Factory } from "./attempt.ts";
+import { attempt, acmeConfig } from "./attempt.ts";
 import { historyRoot, rebuild } from "./history.ts";
 import { pooled } from "./main.ts";
 import { prepare, type Prepared } from "./manifest.ts";
 
-export function stackEnvironment(home = homedir()): Record<string, string> {
+function stackEnvironment(): Record<string, string> {
+  const home = homedir();
   const bin = process.execPath.slice(0, process.execPath.lastIndexOf("/"));
   return {
     HOME: home,
@@ -39,27 +40,22 @@ function stack(file: string, useJev: boolean) {
   }
   return child.status ?? 1;
 }
-export async function execute(
-  plan: Prepared,
-  root: string,
-  factory?: Factory,
-  stackConfig?: Config,
-): Promise<boolean> {
+async function execute(plan: Prepared, config: Config): Promise<boolean> {
   const { manifest } = plan;
   const grader = manifest.experiment.grading ? gradingDecider() : undefined;
-  const dir = join(root, manifest.run ?? randomUUID());
+  const dir = join(historyRoot, manifest.run ?? randomUUID());
   await mkdir(dir, { recursive: true, mode: 0o700 });
   await writeFile(join(dir, "manifest.json"), JSON.stringify(manifest));
   const jobs = manifest.jobs.map((job) => async () => {
-    const result = await attempt(plan, job, factory, undefined, stackConfig, grader);
+    const result = await attempt(plan, job, config, grader);
     await writeFile(join(dir, `${job.id}.attempt.json`), JSON.stringify(result), { flag: "wx" });
     return result.failures.length === 0;
   });
   const passed = await pooled(jobs, manifest.experiment.concurrency);
-  await rebuild(root);
+  await rebuild(historyRoot);
   return passed.every(Boolean);
 }
-export async function experiment(args: string[], start = stack): Promise<number> {
+async function experiment(args: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -82,7 +78,7 @@ export async function experiment(args: string[], start = stack): Promise<number>
   if (settings.grading) {
     gradingDecider();
   }
-  return start(positionals[0], Boolean(settings.grading));
+  return stack(positionals[0], Boolean(settings.grading));
 }
 // Only stack/test.sh runs the worker. Use its local services without enabling the write judge.
 async function worker() {
@@ -92,7 +88,7 @@ async function worker() {
   }
   const plan = await prepare(await readFile(file, "utf8"));
   const { cube, sandbox, dataDir, repoDir } = readTestStack();
-  const passed = await execute(plan, historyRoot, undefined, {
+  const passed = await execute(plan, {
     ...acmeConfig(),
     cube,
     sandbox,

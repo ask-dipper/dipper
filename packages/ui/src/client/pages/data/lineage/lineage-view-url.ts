@@ -19,19 +19,9 @@ export function withLineageParam(href: string): string {
 
 function withoutLineageParam(pathname: string, search: string): string {
   const params = new URLSearchParams(search);
-  if (params.get(VIEW_PARAM) === LINEAGE_VALUE) {
-    params.delete(VIEW_PARAM);
-  }
+  params.delete(VIEW_PARAM);
   const query = params.toString();
   return query === "" ? pathname : `${pathname}?${query}`;
-}
-
-/** Updates `?view=lineage` in place without adding a browser history entry. */
-function setLineageInUrl(pathname: string, search: string, lineage: boolean): void {
-  const next = lineage
-    ? withLineageParam(`${pathname}${search}`)
-    : withoutLineageParam(pathname, search);
-  navigate(next, { replace: true });
 }
 
 /**
@@ -52,12 +42,12 @@ export function useLineageView<T extends string>(
   const setView = useCallback(
     (next: T | "lineage") => {
       if (next === "lineage") {
-        setLineageInUrl(pathname, search, true);
+        navigate(withLineageParam(`${pathname}${search}`), { replace: true });
         return;
       }
       setPicked(next);
       if (urlLineage) {
-        setLineageInUrl(pathname, search, false);
+        navigate(withoutLineageParam(pathname, search), { replace: true });
       }
     },
     [pathname, search, urlLineage],

@@ -13,11 +13,11 @@ include independent cities, parishes, boroughs and Connecticut planning regions.
 """
 
 import csv
-import hashlib
 import sys
 from pathlib import Path
 
 import shapefile
+from us_markets import verify
 
 ROOT = Path(__file__).resolve().parents[1]
 STATES = "cb_2024_us_state_5m.zip"
@@ -91,9 +91,7 @@ cubes:
 
 def main(folder: Path) -> None:
     """Reject any discrepancy between map keys and the two population series."""
-    for name, digest in CHECKSUMS.items():
-        if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
-            raise ValueError(name)
+    verify(folder, CHECKSUMS)
     postal, boundaries = _boundaries(folder)
     states: dict[str, str] = {}
     counties: dict[str, str] = {}

@@ -1,4 +1,5 @@
 // dipper login, logout, hosts, and status: the Dippers this computer is signed in to.
+import { setTimeout as delay } from "node:timers/promises";
 import { hostname } from "node:os";
 import {
   readHosts,
@@ -16,9 +17,8 @@ import {
   CallError,
   messageOf,
   outputEnvelope,
-  pauseFor,
   reportFailure,
-  say,
+  complain,
   type Output,
 } from "../io.ts";
 import type { Caller } from "../caller.ts";
@@ -54,7 +54,7 @@ async function endOld(url: string, token: string, io: Output): Promise<void> {
   try {
     await endSession(url, token);
   } catch (error) {
-    say(io, `couldn't end the earlier sign-in at ${url}: ${messageOf(error)}`);
+    complain(io, `couldn't end the earlier sign-in at ${url}: ${messageOf(error)}`);
   }
 }
 
@@ -81,7 +81,7 @@ async function login({ values, positionals }: Arguments, io: Output): Promise<nu
   const url = originOf(typed);
   const before = (await readHosts(settings.configDir)).hosts.find((host) => host.url === url);
   const granted = await deviceLogin(url, values["read-only"] === true ? "read" : "write", {
-    pause: io.pause ?? pauseFor,
+    pause: io.pause ?? delay,
     now: Date.now,
     show: showApproval(settings, io),
     userAgent: userAgent(),
@@ -127,11 +127,11 @@ async function logout({ values, positionals }: Arguments, io: Output): Promise<n
     if (!(error instanceof ServerError)) {
       throw error;
     }
-    say(io, error.message);
+    complain(io, error.message);
   }
   await removeHost(configDir, url);
   if (!ended) {
-    say(
+    complain(
       io,
       `this computer forgot its sign-in to ${url}, but the server didn't confirm that it ended. End it from your sign-ins in Dipper.`,
     );

@@ -14,7 +14,7 @@ import { ROLE_NAMES } from "../../data/person.ts";
 import { useSessionUpdate } from "../../data/session.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { Tag } from "../../components/tag.tsx";
-import { PanelHeader, Row, Rows, Section } from "./parts.tsx";
+import { Row, Rows, Section, SettingsPanel } from "./parts.tsx";
 
 export type ProfileApi = Pick<Api, "session" | "updateName">;
 
@@ -32,11 +32,10 @@ export function ProfileSection({ api }: { readonly api: ProfileApi }): ReactNode
   const [saved, setSaved] = useState<Session>();
   const updateSession = useSessionUpdate();
   return (
-    <div className="flex flex-col gap-5">
-      <PanelHeader
-        title="Profile"
-        intro="Your name and how Dipper knows you. Your role and groups are set by an admin."
-      />
+    <SettingsPanel
+      title="Profile"
+      intro="Your name and how Dipper knows you. Your role and groups are set by an admin."
+    >
       <Loaded load={load}>
         {(session) => (
           <Profile
@@ -49,7 +48,7 @@ export function ProfileSection({ api }: { readonly api: ProfileApi }): ReactNode
           />
         )}
       </Loaded>
-    </div>
+    </SettingsPanel>
   );
 }
 

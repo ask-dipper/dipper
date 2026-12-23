@@ -6,9 +6,8 @@
 import { dimensionDraftSummary } from "../dimensions/summary.ts";
 import Type from "typebox";
 import { DimensionDraft, DimensionDraftBody, KeptDimensionDraft } from "../dimensions/draft.ts";
-import { DIMENSION_DRAFTS } from "../dimensions/stored.ts";
 import { draftShapes } from "../drafts/kind.ts";
-import { planDimensionWithDrafts } from "./model-batch.ts";
+import { MEMBERS } from "./model-batch.ts";
 import { draftCommands } from "./model-drafts.ts";
 import { MEMBER_NAME } from "../model/names.ts";
 
@@ -33,11 +32,7 @@ export const { draft: dimensionDraft, kept: dimensionKept } = draftCommands({
   drafting:
     "Checks a new dimension, what metrics are split and filtered by, for a cube the model already has, and saves it as that dimension's draft, replacing the draft it had. Returns it as publishing would write it, with the groups that would see it and the draft's new version. Developers and Dipper's support account only, who all share the drafts. Use columns reviewed in the cube's warehouse metadata, or for a dbt mart use the columns described by mart.get. For a cube with SQL of its own written by hand, that is the mart cube.change named with mart. A group never sees a column here that the cube, or another cube on the mart, hides from it, and a column flagged as customer details stays flagged unless the draft says pii false for a dimension the cube already has: that takes its flag off, which shows it to everyone who sees the dimension and is said in warnings, and is refused while dbt flags the column. Under the name of a dimension the cube already has, made in Dipper or written by hand, the draft changes that dimension when published, and uses lists the apps, metrics, and the rest that would show the change. It doesn't run the dimension: draft.publish has Cube run it, then adds it to the model.",
   written: "The dimension as the cube file will hold it, in YAML.",
-  publishing: {
-    drafts: DIMENSION_DRAFTS,
-    plan: planDimensionWithDrafts,
-    check: (plan) => ({ dimensions: [plan.name], limit: 1 }),
-  },
+  publishing: MEMBERS.dimension.publishing,
   Drafted,
   Named,
   Kept: KeptDimensionDraft,

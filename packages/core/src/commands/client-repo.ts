@@ -39,6 +39,12 @@ const NOW = "2026-11-18T14:00:00.000Z";
 /** Who commits what a test sets up. */
 const SETUP = ["-c", "user.name=Setup", "-c", "user.email=setup@acme.com"];
 
+/** Commits everything a test wrote in its repo. */
+export async function commitAll(repoDir: string, message: string): Promise<void> {
+  await git(repoDir, ["add", "."]);
+  await git(repoDir, [...SETUP, "commit", "--quiet", `--message=${message}`]);
+}
+
 /** Each repo a test file builds, by what it holds, built once and copied for every test. */
 const built = new Map<string, Promise<string>>();
 
@@ -63,8 +69,7 @@ export async function clientRepo(history: boolean, app = SALES): Promise<string>
       await git(repoDir, ["init", "--quiet"]);
       // copyOfRepo also copies .git. A background maintenance.lock can vanish mid-copy.
       await git(repoDir, ["config", "--local", "maintenance.auto", "false"]);
-      await git(repoDir, ["add", "."]);
-      await git(repoDir, [...SETUP, "commit", "--quiet", "--message=Start"]);
+      await commitAll(repoDir, "Start");
       return repoDir;
     });
   }
@@ -87,9 +92,7 @@ export async function clientRepoWith(
   const repoDir = await clientRepo(history);
   await writeFile(join(repoDir, file), text);
   if (history) {
-    await git(repoDir, ["add", file]);
-    const message = `--message=Add ${parse(file).name}`;
-    await git(repoDir, [...SETUP, "commit", "--quiet", message]);
+    await commitAll(repoDir, `Add ${parse(file).name}`);
   }
   return repoDir;
 }

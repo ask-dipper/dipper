@@ -3,14 +3,11 @@
 // conversation.
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
-import { CommandError } from "../errors.ts";
+import { required } from "../errors.ts";
 import type { WebReader } from "../web/reader.ts";
 
 function readerOf(context: Context): WebReader {
-  if (context.web === undefined) {
-    throw new CommandError("upstream", "Reading web pages isn't set up here.");
-  }
-  return context.web;
+  return required(context.web, "Reading web pages isn't set up here.", "upstream");
 }
 
 export const webRead = defineCommand({

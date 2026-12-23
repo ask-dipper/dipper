@@ -9,17 +9,11 @@ import { defineCommand } from "../command.ts";
 import { loadMeta, type Meta } from "../cube/client.ts";
 import { visibleMeta } from "../cube/request.ts";
 import { maskedMembers } from "../cube/personal.ts";
-import { titleOf, wordingOf, type MetaMember } from "../cube/wording.ts";
+import { titledMember, titleOf, wordingOf, type MetaMember } from "../cube/wording.ts";
 import { calculationsOf } from "../cubes/calculation.ts";
 import { joinsOf } from "../cubes/joins.ts";
 import { lookupsIn } from "../model/lookups.ts";
-import {
-  CubeList,
-  DEFAULT_CUBE_ICON,
-  type CubeColumn,
-  type CubeSegment,
-  type ListedCube,
-} from "../cubes/listed.ts";
+import { CubeList, DEFAULT_CUBE_ICON, type CubeColumn, type ListedCube } from "../cubes/listed.ts";
 import { readModel, type Located } from "../model/model.ts";
 import { readModelReach, type ModelReach } from "../model/view-reach.ts";
 import { splitsOnly, type ViewReach } from "../cube/view-reach.ts";
@@ -144,7 +138,7 @@ function cubesOf(own: Meta, whole: Meta, personal: ReadonlySet<string>): CubeLis
           ...dimensions.map((member) => toColumn(member, "dimension")),
           ...measures.map((member) => toColumn(member, "metric")),
         ],
-        segments: (cube.segments ?? []).map(toSegment),
+        segments: (cube.segments ?? []).map(titledMember),
         joins: [],
         restrictedColumns: Math.max(
           columnCount(all.get(name)) - dimensions.length - measures.length,
@@ -163,11 +157,6 @@ function dateOf(cube: MetaCube): string | undefined {
   return cube.dimensions.some((dimension) => dimension.name === name && dimension.type === "time")
     ? name
     : undefined;
-}
-
-function toSegment(member: MetaMember): CubeSegment {
-  const { name, description } = member;
-  return { name, title: titleOf(member), ...(description === undefined ? {} : { description }) };
 }
 
 function toColumn(member: MetaMember, kind: CubeColumn["kind"]): CubeColumn {

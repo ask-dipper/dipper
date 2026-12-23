@@ -168,27 +168,17 @@ export const hubSave = defineCommand({
   effects: "write",
   role: "editor",
   run: async (hub, context) => {
-    let changed = false;
-    await changeRepoFile(
-      context,
-      hubFile(hub.id),
-      async (before) => {
-        // Inside the write lock, so the hub and its apps' sharing are read as the save finds them.
-        const kept = await keepStored(context, hub, before);
-        refuseAny(await ownProblems(context, hub));
-        refuseAny(await savedProblems(context, hub, kept));
-        const text = textOf(before, kept.hub);
-        changed = text !== before;
-        return {
-          text,
-          message: `${before === undefined ? "Create" : "Update"} hub "${hub.title}"`,
-          result: undefined,
-        };
-      },
-      () => {
-        void changed;
-      },
-    );
+    await changeRepoFile(context, hubFile(hub.id), async (before) => {
+      // Inside the write lock, so the hub and its apps' sharing are read as the save finds them.
+      const kept = await keepStored(context, hub, before);
+      refuseAny(await ownProblems(context, hub));
+      refuseAny(await savedProblems(context, hub, kept));
+      return {
+        text: textOf(before, kept.hub),
+        message: `${before === undefined ? "Create" : "Update"} hub "${hub.title}"`,
+        result: undefined,
+      };
+    });
     const [summary] = (await listSummaries(context)).filter(({ id }) => id === hub.id);
     if (summary === undefined) {
       throw new CommandError("not_found", `There is no hub ${hub.id}.`);

@@ -25,7 +25,6 @@ function appsApi(commands: Partial<Api> = {}): Api {
   return sampleApi({
     listApps: async () => Promise.resolve(SAMPLE_APPS),
     listHubs: async () => Promise.resolve(SAMPLE_HUBS),
-    calendar: async () => Promise.resolve({ weekStart: "monday", timezone: "America/New_York" }),
     listPins: async () => Promise.resolve(SAMPLE_PINS),
     recentApps: async () => Promise.resolve(SAMPLE_RECENT),
     listArchivedApps: async () => Promise.resolve(SAMPLE_ARCHIVED),

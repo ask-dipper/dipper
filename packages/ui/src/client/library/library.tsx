@@ -6,15 +6,15 @@ import { ArchiveIcon, LayoutGridIcon } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { AskButton } from "../chat/ask-button.tsx";
 import type { Load } from "../data/load.ts";
-import { usePins, type Pins, type PinsApi } from "../data/pins.ts";
-import type { RowMenu } from "./app-rows.tsx";
+import { pinIds, pinnedHubs, usePins, type PinsApi } from "../data/pins.ts";
+import type { HubMenu, RowMenu } from "./app-rows.tsx";
 import { useArchive, type Archive, type ArchiveApi } from "./archive.ts";
 import { Archived } from "./archived.tsx";
-import { HubListing, type HubMenu } from "./hub-listing.tsx";
+import { HubListing } from "./hub-listing.tsx";
 import { Listing, type ListingProps } from "./listing.tsx";
 import { iconOf, inkOf } from "../components/look.tsx";
-import { Rail, type RailEntry, type RailSection } from "./rail.tsx";
-import { hrefOf, useLibraryView, type LibraryView, type Place } from "./view.ts";
+import { Rail, type RailEntry, type RailSection } from "../components/rail.tsx";
+import { hrefOf, samePlace, useLibraryView, type LibraryView, type Place } from "./view.ts";
 
 /** Who is viewing: their email, for Mine, and whether they're an editor, who gets the archive. */
 export interface Viewer {
@@ -44,21 +44,29 @@ const NO_HUBS: readonly HubSummary[] = [];
 const byTitle = (a: HubSummary, b: HubSummary): number =>
   a.title.localeCompare(b.title, "en-US", { sensitivity: "base" }) || a.id.localeCompare(b.id);
 
-function sectionsOf({ apps, hubs, archived }: Archive, editor: boolean): RailSection[] {
+function sectionsOf(
+  { apps, hubs, archived }: Archive,
+  editor: boolean,
+  current: Place,
+): RailSection[] {
+  const link = (place: Place) => ({
+    href: hrefOf(go(place)),
+    here: samePlace(place, current),
+  });
   const all: RailEntry = {
-    place: { kind: "all" },
+    ...link({ kind: "all" }),
     label: "All apps",
     icon: LayoutGridIcon,
     count: apps.length + hubs.length,
   };
   const archive: RailEntry = {
-    place: { kind: "archived" },
+    ...link({ kind: "archived" }),
     label: "Archived",
     icon: ArchiveIcon,
     count: archived.state === "loaded" ? archived.value.length : undefined,
   };
   const entries = hubs.toSorted(byTitle).map((hub): RailEntry => ({
-    place: { kind: "hub", id: hub.id },
+    ...link({ kind: "hub", id: hub.id }),
     label: hub.title,
     icon: iconOf(hub, true),
     ink: inkOf(hub),
@@ -71,37 +79,16 @@ function sectionsOf({ apps, hubs, archived }: Archive, editor: boolean): RailSec
   ];
 }
 
-/** The pinned apps and the pinned hubs, apart, since a hub's id may be an app's too. */
-interface PinnedIds {
-  readonly apps: ReadonlySet<string>;
-  readonly hubs: ReadonlySet<string>;
-}
-
-/** The pinned ids, with Retry loading the store's lists again. */
-function pinnedIds({ pinned, refresh }: Pins): Load<PinnedIds> {
-  switch (pinned.state) {
-    case "loading":
-      return pinned;
-    case "loaded": {
-      const ids = (hub: boolean): Set<string> =>
-        new Set(pinned.value.flatMap(({ id, kind }) => ((kind === "hub") === hub ? [id] : [])));
-      return { state: "loaded", value: { apps: ids(false), hubs: ids(true) } };
-    }
-    case "failed":
-      return { ...pinned, retry: refresh };
-  }
-}
-
-const NO_PINS: PinnedIds = { apps: new Set(), hubs: new Set() };
-
 function useMarks(api: LibraryApi) {
   const store = usePins(api);
-  const opened =
-    store.recent.state === "failed" ? { ...store.recent, retry: store.refresh } : store.recent;
-  const all = useMemo(() => pinnedIds(store), [store]);
-  const pins: Load<ReadonlySet<string>> =
-    all.state === "loaded" ? { state: "loaded", value: all.value.apps } : all;
-  return { pins, opened, pinned: all.state === "loaded" ? all.value : NO_PINS };
+  // The store's failures carry no retry of their own.
+  const retrying = <T,>(load: Load<T>): Load<T> =>
+    load.state === "failed" ? { ...load, retry: store.refresh } : load;
+  const pinned = useMemo(
+    () => ({ apps: new Set(pinIds(store).pinned), hubs: new Set(pinnedHubs(store)) }),
+    [store],
+  );
+  return { pins: retrying(store.pinned), opened: retrying(store.recent), pinned };
 }
 
 /** What the agent is asked for a new hub. It asks what to call it and which apps go in. */
@@ -124,20 +111,18 @@ interface PickedProps {
   readonly view: LibraryView;
   readonly archive: Archive;
   readonly listing: Omit<ListingProps, "apps" | "hubs">;
-  readonly clock: { readonly now: Date; readonly timezone: string };
-  readonly hubMenu: HubMenu | undefined;
 }
 
 /** The list the rail picked. A hub that isn't there, such as a hidden one, reads as every app. */
-function Picked({ view, archive, listing, clock, hubMenu }: PickedProps): ReactNode {
+function Picked({ view, archive, listing }: PickedProps): ReactNode {
   const { place } = view;
   const { apps, hubs } = archive;
   if (place.kind === "archived") {
-    return <Archived {...archive} clock={clock} />;
+    return <Archived {...archive} clock={listing.context} />;
   }
   const hub = place.kind === "hub" ? hubs.find(({ id }) => id === place.id) : undefined;
   if (hub !== undefined) {
-    return <HubListing hub={hub} apps={apps} context={listing.context} menu={hubMenu} />;
+    return <HubListing hub={hub} apps={apps} context={listing.context} />;
   }
   return <Listing {...listing} apps={apps} hubs={hubs} />;
 }
@@ -163,9 +148,9 @@ export function Library(props: LibraryProps): ReactNode {
     <div className="grid items-start gap-6 md:grid-cols-[220px_minmax(0,1fr)] md:gap-8">
       <div className="flex flex-col">
         <Rail
-          sections={sectionsOf(archive, viewer.editor)}
-          current={view.place}
-          hrefOf={(place) => hrefOf(go(place))}
+          label="App lists"
+          className="gap-5.5"
+          sections={sectionsOf(archive, viewer.editor, view.place)}
         />
         <NewHub editor={viewer.editor} />
       </div>
@@ -174,8 +159,6 @@ export function Library(props: LibraryProps): ReactNode {
           view={view}
           archive={archive}
           listing={{ view, change, search, editor: viewer.editor, pins, opened, context }}
-          clock={{ now, timezone }}
-          hubMenu={props.hubMenu}
         />
       </section>
     </div>

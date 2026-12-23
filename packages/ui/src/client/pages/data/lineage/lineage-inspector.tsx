@@ -3,33 +3,28 @@ import type { LineageNode } from "@dipper/core/browser";
 import { CrosshairIcon, ExternalLinkIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
-import type { Clock } from "../../../data/clock.ts";
-import { sinceText } from "../../../data/when.ts";
-import { isTechnicalName, LayerIcon, layerShortLabel, openActionLabel } from "./lineage-labels.tsx";
+import {
+  agoText,
+  healthOf,
+  isTechnicalName,
+  LayerIcon,
+  layerShortLabel,
+  openActionLabel,
+} from "./lineage-labels.tsx";
+import type { Explorer } from "./use-explorer.ts";
 
-interface LineageInspectorProps {
+interface InspectorProps {
   readonly node: LineageNode;
-  readonly focusId: string;
-  readonly upstreamCount: number;
-  readonly downstreamCount: number;
-  readonly dagsterConnected: boolean;
-  readonly showFreshness: boolean;
-  readonly clock: Clock | undefined;
-  readonly onFocus: (node: LineageNode) => void;
-  readonly onOpen: (node: LineageNode) => void;
-  readonly onClose: () => void;
+  readonly explorer: Explorer;
 }
 
-function dagsterChipText(node: LineageNode, clock: Clock | undefined): string | undefined {
-  if (node.dagster === undefined) {
+function dagsterChipText({ node, explorer }: InspectorProps): string | undefined {
+  if (!explorer.graph.dagsterConnected || node.dagster === undefined) {
     return undefined;
   }
-  const built =
-    node.dagster.lastBuiltAt !== undefined && clock !== undefined
-      ? sinceText(node.dagster.lastBuiltAt, clock.now, clock.timezone)
-      : undefined;
-  const parts = [node.dagster.job, built].filter((part): part is string => part !== undefined);
-  return parts.length > 0 ? parts.join(" · ") : node.dagster.key;
+  const { job, lastBuiltAt, key } = node.dagster;
+  const parts = [job, agoText(lastBuiltAt, explorer.clock)].filter((part) => part !== undefined);
+  return parts.length > 0 ? parts.join(" · ") : key;
 }
 
 // "Cube · Cube" and "Intermediate · dbt Intermediate" say the kind twice, so the group shows only
@@ -39,43 +34,10 @@ function kindText(node: LineageNode): string {
   return node.group.toLowerCase().includes(kind.toLowerCase()) ? kind : `${kind} · ${node.group}`;
 }
 
-function HealthPill({
-  node,
-  showFreshness,
-}: {
-  readonly node: LineageNode;
-  readonly showFreshness: boolean;
-}): ReactNode {
-  if (!showFreshness || node.freshness === undefined || node.freshness.status === "fresh") {
-    return null;
-  }
-  const isFailed = node.freshness.status === "failed";
-  const label = node.freshness.note ?? (isFailed ? "Last run failed" : "Source behind");
-  return (
-    <span
-      className={cn(
-        "rounded-full px-2 py-0.5 text-[11px] font-semibold",
-        isFailed ? "bg-bad-bg text-bad" : "bg-warning-bg text-warning",
-      )}
-    >
-      {label}
-    </span>
-  );
-}
-
-function InspectorDetails({
-  node,
-  upstreamCount,
-  downstreamCount,
-  dagsterText,
-  showFreshness,
-}: {
-  readonly node: LineageNode;
-  readonly upstreamCount: number;
-  readonly downstreamCount: number;
-  readonly dagsterText: string | undefined;
-  readonly showFreshness: boolean;
-}): ReactNode {
+function InspectorDetails({ node, explorer }: InspectorProps): ReactNode {
+  const { edges } = explorer.graph;
+  const dagsterText = dagsterChipText({ node, explorer });
+  const health = explorer.showFreshness ? healthOf(node) : undefined;
   return (
     <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-center gap-2">
@@ -94,45 +56,43 @@ function InspectorDetails({
             {dagsterText}
           </span>
         )}
-        <HealthPill node={node} showFreshness={showFreshness} />
+        {health === undefined ? null : (
+          <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", health.pill)}>
+            {node.freshness?.note ?? health.note}
+          </span>
+        )}
       </div>
       {node.description === undefined ? null : (
         <p className="mt-1 truncate text-[12.5px] text-fg-2">{node.description}</p>
       )}
       <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[12.5px] text-fg-3">
         <span>
-          Built from: <strong className="font-medium text-foreground">{upstreamCount}</strong>
+          Built from:{" "}
+          <strong className="font-medium text-foreground">
+            {edges.filter(({ to }) => to === node.id).length}
+          </strong>
         </span>
         <span>
-          Used by: <strong className="font-medium text-foreground">{downstreamCount}</strong>
+          Used by:{" "}
+          <strong className="font-medium text-foreground">
+            {edges.filter(({ from }) => from === node.id).length}
+          </strong>
         </span>
       </div>
     </div>
   );
 }
 
-function InspectorActions({
-  node,
-  canFocus,
-  canOpen,
-  onFocus,
-  onOpen,
-  onClose,
-}: {
-  readonly node: LineageNode;
-  readonly canFocus: boolean;
-  readonly canOpen: boolean;
-  readonly onFocus: (node: LineageNode) => void;
-  readonly onOpen: (node: LineageNode) => void;
-  readonly onClose: () => void;
-}): ReactNode {
+function InspectorActions({ node, explorer }: InspectorProps): ReactNode {
+  const canOpen = node.href !== undefined;
+  const canFocus = canOpen && node.id !== explorer.focusId && node.layer !== "consumer";
   return (
     <div className="flex shrink-0 items-center gap-2">
       {canFocus ? (
         <button
           type="button"
           onClick={() => {
-            onFocus(node);
+            explorer.onFocusNode(node);
           }}
           className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-[12.5px] font-medium text-primary-foreground outline-none hover:opacity-90 focus-visible:ring-[3px] focus-visible:ring-ring"
         >
@@ -144,7 +104,7 @@ function InspectorActions({
         <button
           type="button"
           onClick={() => {
-            onOpen(node);
+            explorer.onOpenNode(node);
           }}
           className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-[12.5px] font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring"
         >
@@ -155,7 +115,7 @@ function InspectorActions({
       <button
         type="button"
         aria-label="Close details"
-        onClick={onClose}
+        onClick={explorer.clearSelection}
         className="flex size-8 items-center justify-center rounded-md text-fg-3 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
       >
         <XIcon className="size-4" aria-hidden="true" />
@@ -164,43 +124,15 @@ function InspectorActions({
   );
 }
 
-export function LineageInspector({
-  node,
-  focusId,
-  upstreamCount,
-  downstreamCount,
-  dagsterConnected,
-  showFreshness,
-  clock,
-  onFocus,
-  onOpen,
-  onClose,
-}: LineageInspectorProps): ReactNode {
-  const dagsterText = dagsterConnected ? dagsterChipText(node, clock) : undefined;
-  const canFocus = node.id !== focusId && node.layer !== "consumer" && node.href !== undefined;
-  const canOpen = node.href !== undefined;
-
+export function LineageInspector({ node, explorer }: InspectorProps): ReactNode {
   return (
     <div
       role="region"
       aria-label={`Selected: ${node.title}`}
       className="flex flex-wrap items-center justify-between gap-4 border-t border-border bg-card px-4 py-3"
     >
-      <InspectorDetails
-        node={node}
-        upstreamCount={upstreamCount}
-        downstreamCount={downstreamCount}
-        dagsterText={dagsterText}
-        showFreshness={showFreshness}
-      />
-      <InspectorActions
-        node={node}
-        canFocus={canFocus}
-        canOpen={canOpen}
-        onFocus={onFocus}
-        onOpen={onOpen}
-        onClose={onClose}
-      />
+      <InspectorDetails node={node} explorer={explorer} />
+      <InspectorActions node={node} explorer={explorer} />
     </div>
   );
 }

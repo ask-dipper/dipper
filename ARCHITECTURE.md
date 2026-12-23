@@ -441,15 +441,18 @@ flowchart TB
   server["@dipper/server"] --> agent
   server --> mcp["@dipper/mcp-server"]
   server --> core
+  server --> appkit["@dipper/app-kit"]
   cli["@dipper/cli"] --> core
   cli --> mcp
   mcp --> core
   agent --> core
   core --> contracts["@dipper/contracts"]
+  appkit --> contracts
 ```
 
 - `packages/contracts/src/index.ts` leads to the app file, edit, and dataset contracts. Follow
   them into `packages/core/src/apps/` for permissions, persistence, and execution.
+- `packages/app-kit/src/` is what a custom component's code runs with, inside its sandboxed frame.
 - `packages/charts/src/index.ts` leads to the chart primitives. The web client's page components
   choose the dataset, translate its fields, and pass rows into those primitives.
 - `packages/core/src/loads/run-reader.ts` defines what commands need to know about a run.

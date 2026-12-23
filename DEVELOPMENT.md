@@ -35,6 +35,7 @@ them, in `packages/core`, and every way in runs the same list:
 | `packages/server`     | The web server: serves the client, runs commands, hosts chat and external MCP         | [AGENTS.md](packages/server/AGENTS.md)                   |
 | `packages/contracts`  | Browser-safe app files, edits, dataset dependencies, and query and calendar schemas | [AGENTS.md](packages/contracts/AGENTS.md)                |
 | `packages/charts`     | Browser-only chart primitives: line, bar, scatter, axes, and tooltips                 | [AGENTS.md](packages/charts/AGENTS.md)                   |
+| `packages/app-kit`    | What a custom component's code runs with inside its sandboxed frame                    | [AGENTS.md](packages/app-kit/AGENTS.md)                  |
 | `packages/agent`      | The in-app chat agent on Pi Durable: its prompt, tools, and phrases                    | [AGENTS.md](packages/agent/AGENTS.md)                    |
 | `packages/cli`        | The `dipper` command                                                                  | [AGENTS.md](packages/cli/AGENTS.md)                      |
 | `packages/mcp-server` | External MCP, so Claude or ChatGPT can use Dipper                                     | [AGENTS.md](packages/mcp-server/AGENTS.md)               |

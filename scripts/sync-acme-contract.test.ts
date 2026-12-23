@@ -1,27 +1,13 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import {
   ACME_SOURCES,
   buildAcmeStagingContract,
   parseToolkitVersion,
   syncAcmeContract,
 } from "./sync-acme-contract.ts";
-
-const tempDirs: string[] = [];
-
-afterEach(async () => {
-  await Promise.all(
-    tempDirs.splice(0).map(async (dir) => rm(dir, { recursive: true, force: true })),
-  );
-});
-
-async function makeTempDir(prefix: string): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), prefix));
-  tempDirs.push(dir);
-  return dir;
-}
+import { tempFolder } from "./test/temp-folder.ts";
 
 function makeFakePipelinesContract() {
   const bySource: Record<string, Record<string, { name: string; type: string }[]>> = {
@@ -73,15 +59,15 @@ describe("buildAcmeStagingContract", () => {
       { name: "complete_until", type: "timestamp with time zone" },
     ]);
 
-    expect(() =>
-      buildAcmeStagingContract(makeFakePipelinesContract(), "2.1.1", ["nonexistent"]),
-    ).toThrow("nonexistent");
+    const incomplete = makeFakePipelinesContract();
+    delete incomplete.staging.by_source["loop_returns"];
+    expect(() => buildAcmeStagingContract(incomplete, "2.1.1")).toThrow("loop_returns");
   });
 });
 
 describe("syncAcmeContract", () => {
   it("detects drift from the repo's own Pipelines before syncing", async () => {
-    const repoRoot = await makeTempDir("sync-acme-");
+    const repoRoot = await tempFolder();
     const pipelinesDir = join(repoRoot, "pipelines");
     await mkdir(join(pipelinesDir, "examples", "sample-client"), { recursive: true });
     await mkdir(join(repoRoot, "fixtures", "client", "generator"), { recursive: true });
@@ -95,16 +81,14 @@ describe("syncAcmeContract", () => {
     );
 
     const checkBefore = await syncAcmeContract({ repoRoot, check: true });
-    expect(checkBefore.changed).toBe(true);
     expect(checkBefore.driftedFiles).toHaveLength(2);
 
     const synced = await syncAcmeContract({ repoRoot, check: false });
-    expect(synced.changed).toBe(true);
+    expect(synced.driftedFiles).toHaveLength(2);
     expect(synced.toolkitVersion).toBe("2.1.1");
     expect(synced.tableCount).toBe(ACME_SOURCES.length);
 
     const checkAfter = await syncAcmeContract({ repoRoot, check: true });
-    expect(checkAfter.changed).toBe(false);
     expect(checkAfter.driftedFiles).toEqual([]);
 
     const writtenToolkit = await readFile(

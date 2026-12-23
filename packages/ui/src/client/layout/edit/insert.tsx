@@ -1,5 +1,5 @@
 import { smallestSize, type Component } from "@dipper/core/browser";
-import { FileText, Heading, Plus, TextQuote } from "lucide-react";
+import { FileText, Heading, Plus, TextQuote, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
@@ -100,6 +100,23 @@ export function useInsertFocus(
   return edit === undefined ? undefined : send;
 }
 
+function Choice({
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onClick: () => void;
+}): ReactNode {
+  return (
+    <Button variant="ghost" className="justify-start" size="sm" onClick={onClick}>
+      <Icon />
+      {label}
+    </Button>
+  );
+}
+
 function Choices({
   add,
   summary,
@@ -109,28 +126,9 @@ function Choices({
 }): ReactNode {
   return (
     <>
-      <Button
-        variant="ghost"
-        className="justify-start"
-        size="sm"
-        onClick={() => void add("markdown")}
-      >
-        <FileText />
-        Markdown
-      </Button>
-      <Button variant="ghost" className="justify-start" size="sm" onClick={summary}>
-        <TextQuote />
-        Dynamic summary
-      </Button>
-      <Button
-        variant="ghost"
-        className="justify-start"
-        size="sm"
-        onClick={() => void add("section")}
-      >
-        <Heading />
-        Section
-      </Button>
+      <Choice icon={FileText} label="Markdown" onClick={() => void add("markdown")} />
+      <Choice icon={TextQuote} label="Dynamic summary" onClick={summary} />
+      <Choice icon={Heading} label="Section" onClick={() => void add("section")} />
     </>
   );
 }

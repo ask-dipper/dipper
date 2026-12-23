@@ -89,12 +89,12 @@ it("keeps Auto's mode and line, with the judge's probabilities", async () => {
 it("reads a conversation saved before modes as Auto with a judge and Manual without", async () => {
   const t = await saved();
   expect((await t.harness.snapshot(InfoDoc, t.conversation.id, context))?.approval).toBe(undefined);
-  expect(await approvalConversations(t.store, false).setting(t.conversation)).toMatchObject({
+  expect(await approvalConversations(t.store, () => false).setting(t.conversation)).toMatchObject({
     approval: "manual",
   });
   expect(await t.runs(false)).toBe(false);
   expect(await t.kept()).toEqual([]);
-  expect(await approvalConversations(t.store, true).setting(t.conversation)).toMatchObject({
+  expect(await approvalConversations(t.store, () => true).setting(t.conversation)).toMatchObject({
     approval: "auto",
   });
   expect(await t.runs(true)).toBe(true);

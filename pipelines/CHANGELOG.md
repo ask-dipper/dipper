@@ -14,6 +14,13 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- `contract.json` now lists every role a job can have
+  (`startable_jobs.role_values`), every role a schedule can have
+  (`schedule_tags.role_values`), and the metadata labels that a run of
+  `dbt_check` or `dbt_rules` reports (`dbt_jobs.metadata`). Upgrade step: none.
+
+## 8.2.0
+
 - Pipelines moved to the `pipelines/` folder of the
   [Dipper repository](https://github.com/ask-dipper/dipper)
   ([ADR 0097](docs/adrs/0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md)).

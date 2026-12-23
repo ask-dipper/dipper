@@ -10,4 +10,5 @@ Dipper's TypeScript, theme tokens, and shadow rules:
   `src/shadows.test.ts`).
 - `popover.tsx` takes the control's 12px corner, `rounded-control`, as DESIGN.md gives popovers
   (checked by `src/popover-corners.test.ts`).
+- Parts nothing in Dipper uses are left out. Copy one back from upstream when a screen needs it.
 - `utils.ts` provides the shared `cn()` helper built on `clsx` and `tailwind-merge`.

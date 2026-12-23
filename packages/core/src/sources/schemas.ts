@@ -64,6 +64,50 @@ const SourceEntry = Type.Object({
 
 export const SourceList = Type.Object({ sources: Type.Array(SourceEntry) });
 
+/** One key, by its settings file, with what reads it. */
+const SourceKey = Type.Object({
+  source: Type.String({
+    description: "The name the source.key commands take: a library source's, or a custom pipe's.",
+  }),
+  connection: Type.Optional(Connection),
+  label: Type.String({ description: "What people call it, such as Shopify or BigQuery Vendor." }),
+  source_label: Type.String({
+    description: "The source's own label without the connection, such as BigQuery.",
+  }),
+  file: Type.String({ description: "The settings file the key is in." }),
+  sources: Type.Array(Type.String(), {
+    description:
+      "The sources that read the file: those client.yaml turns on, or every one that could when none is on.",
+  }),
+  form: Type.Boolean({
+    description: "Whether source.key.form shows a form for it. False: an operator writes it.",
+  }),
+  on: Type.Boolean({ description: "Whether client.yaml turns on something that reads it." }),
+  pipe: Type.Boolean({ description: "Whether it is the client's own pipe's." }),
+  connector: Type.Optional(
+    Type.String({ description: "The tool it signs in to, as Pipelines names it." }),
+  ),
+  key: KeyStatus,
+});
+
+/** What source.key.list returns: never a key. */
+export const SourceKeyList = Type.Object({
+  set_up: Type.Boolean({ description: "Whether sources are set up in this workspace." }),
+  connections: Type.Array(SourceKey, {
+    description: "One for each settings file that something in client.yaml reads or that is set.",
+  }),
+  others: Type.Array(
+    Type.Object({
+      source: Type.String({ description: "The source's name, which source.key.form takes." }),
+      label: Type.String({ description: "What people call it." }),
+      connections: Type.Boolean({
+        description: "Whether its key is entered for a named connection.",
+      }),
+    }),
+    { description: "Library sources whose key has a form and isn't among connections." },
+  ),
+});
+
 export const KeyForm = Type.Object({
   source: Type.String(),
   connection: Type.Optional(Connection),
@@ -117,6 +161,8 @@ export const KeySet = Type.Object({
 
 export type KeyField = Static<typeof KeyField>;
 export type KeyStatus = Static<typeof KeyStatus>;
+export type SourceKey = Static<typeof SourceKey>;
+export type SourceKeyList = Static<typeof SourceKeyList>;
 export type KeyForm = Static<typeof KeyForm>;
 export type AddedSource = Static<typeof AddedSource>;
 export type RemovedSource = Static<typeof RemovedSource>;

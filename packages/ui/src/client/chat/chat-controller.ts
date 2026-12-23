@@ -7,8 +7,7 @@ import type {
   ThinkingLevel,
 } from "@dipper/agent/browser";
 import type { RoutineView } from "@dipper/core/browser";
-import type { ListFailure } from "../page-chat.ts";
-import type { Message } from "./chat-api.ts";
+import type { Message } from "../page-chat.ts";
 import type { ChatView } from "./state.ts";
 
 export interface SpeedControl {
@@ -58,7 +57,6 @@ export interface RoutineController {
   readonly pendingFollowUps: readonly RoutineView[];
   readonly busy: RoutineBusy | undefined;
   readonly error: string | undefined;
-  readonly refresh: () => void;
   readonly pause: (id: string) => void;
   readonly resume: (id: string) => void;
   readonly runNow: (id: string) => void;
@@ -70,10 +68,6 @@ type Send = (message: Message) => void;
 
 export interface ChatController {
   readonly conversations: readonly ConversationSummary[];
-  /** Whether the conversations have loaded, so an empty list means there are none. */
-  readonly listed: boolean;
-  /** Why the conversations didn't load, and a way to load them again. */
-  readonly listFailure: ListFailure | undefined;
   /** Loads the conversations again. */
   readonly refresh: () => void;
   /** Reads the open conversation and the conversations again, as when a run Dipper waits on ends. */

@@ -1,12 +1,13 @@
 // Resolve the service settings with real Compose. Only `config` reaches Docker.
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, it } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { NODE } from "./test/node.ts";
+import { tempFolder } from "./test/temp-folder.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const Preview = Type.Object({
@@ -20,55 +21,51 @@ async function cubeSettings(lines: readonly string[]) {
   if (docker === null) {
     throw new Error("Stack tests require Docker Compose.");
   }
-  const home = await realpath(await mkdtemp(join(tmpdir(), "cube-settings-")));
-  try {
-    const dir = join(home, "sample");
-    await mkdir(join(dir, "model"), { recursive: true });
-    execFileSync("git", ["init", "--quiet", dir]);
-    await writeFile(join(dir, "cube.js"), "");
-    await writeFile(join(dir, ".gitignore"), ".env\n");
-    await writeFile(
-      join(dir, ".env"),
-      [
-        "DIPPER_PORT_OFFSET=8",
-        "DIPPER_AUTH_SECRET=web-only",
-        "DIPPER_GOOGLE_CLIENT_SECRET=oauth-only",
-        "DIPPER_POSTMARK_TOKEN=email-only",
-        "AI_PROVIDER_KEY=model-only",
-        "CUBEJS_API_SECRET=signing",
-        ...lines,
-      ].join("\n"),
-      { mode: 0o600 },
-    );
-    await writeFile(
-      join(home, "docker"),
-      [
-        "#!/bin/sh",
-        'if [ "$1 $2" = "compose up" ]; then',
-        '  exec "$REAL_DOCKER" compose --env-file /dev/null config --format json',
-        "fi",
-      ].join("\n"),
-      { mode: 0o700 },
-    );
-    const result = execFileSync(join(root, "stack/client.sh"), [join(root, "stack/up.sh")], {
-      cwd: root,
-      env: {
-        PATH: [home, "/usr/bin", "/bin", resolve(NODE, "..")].join(":"),
-        HOME: home,
-        REAL_DOCKER: docker,
-        DOCKER_CONFIG: join(homedir(), ".docker"),
-        DIPPER_ENV_FILE: "/dev/null",
-        DIPPER_CLIENT_DIR: dir,
-        PGPASSWORD: "another-workspace",
-        CUBEJS_DB_PASS: "another-workspace",
-      },
-      encoding: "utf8",
-    });
-    const raw: unknown = JSON.parse(result);
-    return Value.Parse(Preview, raw).services.cube.environment;
-  } finally {
-    await rm(home, { recursive: true, force: true });
-  }
+  const home = await tempFolder();
+  const dir = join(home, "sample");
+  await mkdir(join(dir, "model"), { recursive: true });
+  execFileSync("git", ["init", "--quiet", dir]);
+  await writeFile(join(dir, "cube.js"), "");
+  await writeFile(join(dir, ".gitignore"), ".env\n");
+  await writeFile(
+    join(dir, ".env"),
+    [
+      "DIPPER_PORT_OFFSET=8",
+      "DIPPER_AUTH_SECRET=web-only",
+      "DIPPER_GOOGLE_CLIENT_SECRET=oauth-only",
+      "DIPPER_POSTMARK_TOKEN=email-only",
+      "AI_PROVIDER_KEY=model-only",
+      "CUBEJS_API_SECRET=signing",
+      ...lines,
+    ].join("\n"),
+    { mode: 0o600 },
+  );
+  await writeFile(
+    join(home, "docker"),
+    [
+      "#!/bin/sh",
+      'if [ "$1 $2" = "compose up" ]; then',
+      '  exec "$REAL_DOCKER" compose --env-file /dev/null config --format json',
+      "fi",
+    ].join("\n"),
+    { mode: 0o700 },
+  );
+  const result = execFileSync(join(root, "stack/client.sh"), [join(root, "stack/up.sh")], {
+    cwd: root,
+    env: {
+      PATH: [home, "/usr/bin", "/bin", resolve(NODE, "..")].join(":"),
+      HOME: home,
+      REAL_DOCKER: docker,
+      DOCKER_CONFIG: join(homedir(), ".docker"),
+      DIPPER_ENV_FILE: "/dev/null",
+      DIPPER_CLIENT_DIR: dir,
+      PGPASSWORD: "another-workspace",
+      CUBEJS_DB_PASS: "another-workspace",
+    },
+    encoding: "utf8",
+  });
+  const raw: unknown = JSON.parse(result);
+  return Value.Parse(Preview, raw).services.cube.environment;
 }
 
 it("gives Cube only the client's DuckLake reader, signing and readiness settings", async () => {

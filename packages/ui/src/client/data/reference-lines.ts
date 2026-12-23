@@ -54,42 +54,50 @@ export function presetMark(line: Preset, key: string, value: string): ReferenceM
   return { key, value: line.value, text, hint: text, color: themeColor(line.color ?? "neutral") };
 }
 
-function ofTotals(line: Computed, key: string, data: ChartData): ReferenceMark[] {
-  const level = levelOf(
-    line.how,
-    numbers(data.rows.map((row) => totals(data.series, row).current)),
-  );
+/** An average's or a median's mark over the values, or none when there are no values. */
+export function computedMark(
+  line: Pick<Computed, "how" | "label">,
+  key: string,
+  values: readonly number[],
+  { write, of }: { readonly write: (value: number) => string; readonly of: string },
+): ReferenceMark[] {
+  const level = levelOf(line.how, values);
   if (level === null) {
     return [];
   }
-  const value = written(level, data.series[0]);
+  const name = NAMES[line.how];
+  const value = write(level);
   return [
     {
-      key: `${key}-total`,
+      key,
       value: level,
-      text: `${line.label ?? NAMES[line.how]} ${value}`,
-      hint: `${NAMES[line.how]} of the totals: ${value}`,
+      text: `${line.label ?? name} ${value}`,
+      hint: `${name} of ${of}: ${value}`,
       color: themeColor("neutral"),
     },
   ];
 }
 
+function ofTotals(line: Computed, key: string, data: ChartData): ReferenceMark[] {
+  const values = numbers(data.rows.map((row) => totals(data.series, row).current));
+  return computedMark(line, `${key}-total`, values, {
+    write: (value) => written(value, data.series[0]),
+    of: "the totals",
+  });
+}
+
 function ofSeries(line: Computed, key: string, data: ChartData): ReferenceMark[] {
   const drawn = data.series.filter((s) => line.of === undefined || s.column.name === line.of);
   return drawn.flatMap((series) => {
-    const level = levelOf(line.how, numbers(data.rows.map((row) => row[series.key])));
-    if (level === null) {
-      return [];
-    }
-    const value = written(level, series);
-    return {
-      key: `${key}-${series.key}`,
-      value: level,
+    const values = numbers(data.rows.map((row) => row[series.key]));
+    const write = (value: number): string => written(value, series);
+    const marks = computedMark(line, `${key}-${series.key}`, values, { write, of: series.label });
+    return marks.map((mark) => ({
+      ...mark,
       // Several lines each say only their value: their colors say whose they are.
-      text: drawn.length === 1 ? `${line.label ?? NAMES[line.how]} ${value}` : value,
-      hint: `${NAMES[line.how]} of ${series.label}: ${value}`,
+      text: drawn.length === 1 ? mark.text : write(mark.value),
       color: series.color,
-    };
+    }));
   });
 }
 

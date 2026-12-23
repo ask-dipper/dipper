@@ -1,7 +1,7 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { CommandError } from "../errors.ts";
-import { modelFiles, readModel, VIEWS_DIR } from "../model/model.ts";
+import { ifRefused } from "../errors.ts";
+import { modelFiles, readModel, VIEWS_DIR, type Located } from "../model/model.ts";
 import { checkYaml } from "../parse.ts";
 
 const Name = "[A-Za-z_][A-Za-z0-9_]*";
@@ -49,12 +49,7 @@ export async function viewCoverageMeta(
   if (paths.size === 0) {
     return new Map();
   }
-  const cubes = await readModel(repoDir).catch((error: unknown) => {
-    if (error instanceof CommandError && error.code === "invalid_file") {
-      return [];
-    }
-    throw error;
-  });
+  const cubes = await readModel(repoDir).catch(ifRefused<Located[]>([], "invalid_file"));
   const meta = new Map(cubes.map(({ cube }) => [cube.name, cube.meta]));
   return new Map(
     [...paths].map(([name, sources]) => [

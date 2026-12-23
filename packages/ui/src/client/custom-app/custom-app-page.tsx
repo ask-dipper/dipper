@@ -4,11 +4,10 @@ import type { App } from "@dipper/core/browser";
 import { AppWindowIcon, Maximize2Icon, Minimize2Icon, ShieldCheckIcon } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
-import { cn } from "../../vendor/shadcn/utils.ts";
 import type { Api } from "../api.ts";
-import { STATUS_CHIP } from "../components/status-chip.tsx";
+import { KindChip } from "../components/status-chip.tsx";
 import { useLoad } from "../data/load.ts";
-import { DraftHeading } from "../drafts/heading.tsx";
+import { PageHeading } from "../drafts/heading.tsx";
 import type { DraftOnPage } from "../drafts/use-draft.ts";
 import { DataSafetyDialog } from "./data-safety-dialog.tsx";
 import { SandboxFrame, type SandboxApi } from "./sandbox-frame.tsx";
@@ -72,15 +71,6 @@ function HeaderControls({
   );
 }
 
-function CustomAppMark(): ReactNode {
-  return (
-    <span className={cn(STATUS_CHIP, "gap-1 border text-fg-2")}>
-      <AppWindowIcon aria-hidden="true" className="size-3" />
-      Custom app
-    </span>
-  );
-}
-
 function FullscreenShell({
   title,
   canvas,
@@ -126,25 +116,15 @@ function CustomAppHeader({
 }): ReactNode {
   return (
     <header className="border-b px-6 py-3">
-      {draft.view === undefined ? (
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="flex min-w-0 items-center gap-3">
-            {heading}
-            <CustomAppMark />
-          </div>
-          {controls}
-        </div>
-      ) : (
-        <DraftHeading
-          view={draft.view}
-          title={title}
-          timezone={timezone}
-          actions={draft.actions}
-          heading={heading}
-          status={<CustomAppMark />}
-          toggle={controls}
-        />
-      )}
+      <PageHeading
+        view={draft.view}
+        title={title}
+        timezone={timezone}
+        actions={draft.actions}
+        heading={heading}
+        status={<KindChip icon={AppWindowIcon}>Custom app</KindChip>}
+        toggle={controls}
+      />
     </header>
   );
 }

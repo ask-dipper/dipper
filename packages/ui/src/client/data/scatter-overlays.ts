@@ -1,15 +1,14 @@
 // What a scatter plot draws over its points (concept/apps.md#reference-lines, #trendlines): each
 // axis's reference lines, and its trendline. An average, a median, and the trendline are worked
 // out from every point the plot draws, whatever its group.
-import {
-  levelOf,
-  type AxisReferenceLine,
-  type ScatterReferenceLines,
-  type Trendline,
-  type TrendlineKind,
+import type {
+  AxisReferenceLine,
+  ScatterReferenceLines,
+  Trendline,
+  TrendlineKind,
 } from "@dipper/core/browser";
 import { columnLabel, formatNumber } from "./format.ts";
-import { NAMES, presetMark, themeColor, type ReferenceMark } from "./reference-lines.ts";
+import { computedMark, presetMark, type ReferenceMark } from "./reference-lines.ts";
 import type { ScatterAxis, ScatterData } from "./scatter.ts";
 import { trendOf, type LogAxes, type XY } from "./trendline.ts";
 
@@ -53,24 +52,13 @@ function markOf(
   axis: ScatterAxis,
   values: readonly number[] | undefined,
 ): ReferenceMark[] {
-  const written = (value: number): string => formatNumber(value, axis.column.format, axis.format);
+  const write = (value: number): string => formatNumber(value, axis.column.format, axis.format);
   if (!("how" in line)) {
-    return [presetMark(line, key, written(line.value))];
+    return [presetMark(line, key, write(line.value))];
   }
-  const level = values === undefined ? null : levelOf(line.how, values);
-  if (level === null) {
-    return [];
-  }
-  const name = NAMES[line.how];
-  return [
-    {
-      key,
-      value: level,
-      text: `${line.label ?? name} ${written(level)}`,
-      hint: `${name} of ${columnLabel(axis.column)}: ${written(level)}`,
-      color: themeColor("neutral"),
-    },
-  ];
+  return values === undefined
+    ? []
+    : computedMark(line, key, values, { write, of: columnLabel(axis.column) });
 }
 
 function trendlineOf(

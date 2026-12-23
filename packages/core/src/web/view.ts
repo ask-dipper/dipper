@@ -55,46 +55,31 @@ export type Destination =
 const withQuery = (path: string, query = new URLSearchParams()): string =>
   query.size === 0 ? path : `${path}?${query.toString()}`;
 
-/** The Apps page, searching for the words if there are any. */
-const appsPath = (words = ""): string =>
-  words === ""
-    ? topPage("apps").path
-    : withQuery(topPage("apps").path, new URLSearchParams({ q: words }));
+const searching = (words = ""): URLSearchParams | undefined =>
+  words === "" ? undefined : new URLSearchParams({ q: words });
 
-/** A hub's page, on one app's tab or its first. */
-const hubPath = (hub: string, app?: string): string =>
-  `/hubs/${encodeURIComponent(hub)}${app === undefined ? "" : `/${encodeURIComponent(app)}`}`;
-
-/** The Metrics page, on one metric or none. */
-const metricsPath = (metric?: string): string =>
-  metric === undefined
-    ? topPage("metrics").path
-    : `${topPage("metrics").path}#${encodeURIComponent(metric)}`;
-
-/** The Alerts page, or one alert's page. */
-const alertsPath = (alert?: string): string =>
-  alert === undefined
-    ? topPage("alerts").path
-    : `${topPage("alerts").path}/${encodeURIComponent(alert)}`;
+/** An optional ID after its mark, such as /weekly or #sales.net_revenue. */
+const after = (mark: "/" | "#", id?: string): string =>
+  id === undefined ? "" : `${mark}${encodeURIComponent(id)}`;
 
 /** The page's address, such as /apps?q=margin or /metrics#sales.net_revenue. */
 export function pathOf(to: Destination): string {
-  if (to.page === "apps") {
-    return appsPath(to.search);
+  switch (to.page) {
+    case "apps":
+      return withQuery("/apps", searching(to.search));
+    case "app":
+      return withQuery(`/apps${after("/", to.app)}`, to.search);
+    case "hub":
+      return withQuery(`/hubs${after("/", to.hub)}${after("/", to.app)}`, to.search);
+    case "metrics":
+      return `/metrics${after("#", to.metric)}`;
+    case "alerts":
+      return `/alerts${after("/", to.alert)}`;
+    case "home":
+    case "settings":
+    case "data-health":
+      return topPage(to.page).path;
   }
-  if (to.page === "metrics") {
-    return metricsPath(to.metric);
-  }
-  if (to.page === "app") {
-    return withQuery(`/apps/${encodeURIComponent(to.app)}`, to.search);
-  }
-  if (to.page === "hub") {
-    return withQuery(hubPath(to.hub, to.app), to.search);
-  }
-  if (to.page === "alerts") {
-    return alertsPath(to.alert);
-  }
-  return topPage(to.page).path;
 }
 
 export const ViewOpened = Type.Object({

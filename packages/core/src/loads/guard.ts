@@ -1,12 +1,12 @@
 // What every load command checks first: that Dagster is set up (concept/data-stack.md#loading).
 // Who may change a load is each command's own role: developers.
 import type { Context } from "../command.ts";
-import { CommandError } from "../errors.ts";
+import { CommandError, required } from "../errors.ts";
 import { hasCustomTiming } from "./calendar.ts";
 import { calendarPath, readCalendar } from "./calendar-file.ts";
 import { scheduleSettings, type ScheduleSettings } from "./client-yaml.ts";
 import { readClientYaml } from "./current.ts";
-import type { Drops } from "./drop-runner.ts";
+import type { HistoryTrims } from "./drop-runner.ts";
 import type { LoadHistories } from "./history.ts";
 import { listableLoads } from "./listable.ts";
 import { loadsShown } from "./shown.ts";
@@ -17,43 +17,23 @@ export function actor(context: Context): Record<string, string> {
   return { "dipper/started-by": context.person.email, "dipper/surface": context.surface.name };
 }
 
-const notSetUp = () =>
-  new CommandError("not_set_up", "Loads aren't set up here. Set DIPPER_DAGSTER_URL.");
+const NO_LOADS = "Loads aren't set up here. Set DIPPER_DAGSTER_URL.";
 
 /** The stack's loads, or not_set_up where there is no Dagster. */
 export function loadsOf(context: Context): LoadRunner {
-  if (context.loads === undefined) {
-    throw notSetUp();
-  }
-  return context.loads;
+  return required(context.loads, NO_LOADS);
 }
 
 /** The loads' history loads, or not_set_up where there is no Dagster. */
 export function historiesOf(context: Context): LoadHistories {
-  if (context.histories === undefined) {
-    throw notSetUp();
-  }
-  return context.histories;
+  return required(context.histories, NO_LOADS);
 }
 
-type TrimJobs = Required<Pick<Drops, "startTrim" | "trimBuild" | "trimRevisions">>;
-
-/** Offer a trim only when the stack supports the whole operation, including its reporting build. */
-export function trimJobSupport({ drops }: Context): TrimJobs | { reason: string } {
-  const { startTrim, trimBuild, trimRevisions } = drops ?? {};
-  if (startTrim === undefined || trimBuild === undefined || trimRevisions === undefined) {
-    return { reason: "Connect to a Pipelines stack that supports history trimming." };
-  }
-  return { startTrim, trimBuild, trimRevisions };
-}
+export const NO_TRIMS = "Connect to a Pipelines stack that supports history trimming.";
 
 /** A command that needs these jobs refuses with the same reason the history view shows. */
-export function trimJobsOf(context: Context): TrimJobs {
-  const support = trimJobSupport(context);
-  if ("reason" in support) {
-    throw new CommandError("not_set_up", support.reason);
-  }
-  return support;
+export function trimJobsOf({ trims }: Context): HistoryTrims {
+  return required(trims, NO_TRIMS);
 }
 
 /** Use the same source origins and inclusion rule for discovery, single jobs and batches. */

@@ -5,7 +5,7 @@
 // staging model can read the tables with source('<pipe>', '<table>').
 import { declaredText, type PiiDecisions } from "../sources/dbt-source.ts";
 import type { CheckedTable } from "./checks.ts";
-import type { PipeDraft } from "./draft.ts";
+import type { PipeDraft } from "./schema.ts";
 
 /**
  * The type a source column declares, for the type dlt found. Pipelines builds an empty copy of the

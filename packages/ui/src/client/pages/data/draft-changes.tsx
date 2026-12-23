@@ -1,12 +1,11 @@
 // What a dbt model's draft shows from its preview on the Models layer
 // (concept/interface.md#drafts-in-the-app): its latest check above the columns, and the SQL and
 // YAML as publishing would change them.
-import { counted, formatCount } from "../../data/format.ts";
+import { formatCount } from "../../data/format.ts";
 import { inFlight } from "../../data/run-status.ts";
 import type { DbtModelPreview } from "@dipper/core/browser";
 import type { ReactNode } from "react";
-import { cn } from "../../../vendor/shadcn/utils.ts";
-import { lineDiff, type DiffLine } from "../../drafts/line-diff.ts";
+import { FileDiff } from "../../drafts/file-diff.tsx";
 import { sinceText } from "../../data/when.ts";
 import type { Clock } from "../../data/clock.ts";
 
@@ -92,28 +91,6 @@ export function CheckLine({ preview, clock }: CheckLineProps): ReactNode {
   );
 }
 
-const LINE_LOOK: Readonly<Record<"same" | "removed" | "added", string>> = {
-  same: "",
-  removed: "bg-bad-bg",
-  added: "bg-good-bg",
-};
-const SIGN = { same: " ", removed: "-", added: "+" } as const;
-
-function Line({ line }: { line: DiffLine }): ReactNode {
-  if (line.change === "folded") {
-    return <div className="px-3 py-0.5 text-fg-3">⋯ {counted(line.count, "unchanged line")}</div>;
-  }
-  return (
-    <div className={cn("px-3 whitespace-pre-wrap", LINE_LOOK[line.change])}>
-      <span aria-hidden className="mr-3 inline-block w-2 text-fg-3 select-none">
-        {SIGN[line.change]}
-      </span>
-      <span className="sr-only">{line.change === "same" ? "" : `${line.change}: `}</span>
-      {line.text}
-    </div>
-  );
-}
-
 /** Each file the draft changes, as it is now against what publishing would write. */
 export function FileChanges({ files }: { files: DbtModelPreview["files"] }): ReactNode {
   const changed = files.filter(({ before, text }) => before !== text);
@@ -123,17 +100,7 @@ export function FileChanges({ files }: { files: DbtModelPreview["files"] }): Rea
   return (
     <div className="flex flex-col gap-3 py-3">
       {changed.map(({ file, before, text }) => (
-        <figure key={file} className="overflow-hidden rounded-control bg-sunken">
-          <figcaption className="px-3 pt-2.5 pb-1.5 font-mono text-[12.5px] text-fg-2">
-            {file}
-            {before === undefined ? " (new file)" : ""}
-          </figcaption>
-          <div className="pb-2.5 font-mono text-[12.5px] leading-relaxed">
-            {lineDiff(before, text).map((line, at) => (
-              <Line key={at} line={line} />
-            ))}
-          </div>
-        </figure>
+        <FileDiff key={file} file={file} before={before} after={text} />
       ))}
     </div>
   );

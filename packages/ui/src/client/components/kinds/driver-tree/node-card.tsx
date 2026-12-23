@@ -21,46 +21,57 @@ import type { ReactNode } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
 import { FitValue } from "../../fit-value.tsx";
 import {
+  cardAmount,
   cardImpact,
   type CardImpact,
-  formatCardExactPriorValue,
-  formatCardPriorValue,
-  formatNodeExactValue,
-  formatNodeValue,
   formatPctBadge,
-  formatRootDelta,
-  formatRootExactDelta,
+  formatSignedDelta,
   nodeTitle,
 } from "./format.ts";
 import { NodeHoverCard } from "./hover-card.tsx";
+import type { TreeLayout } from "./layout.ts";
 import { SplitNodeMenu, type SplitControl } from "./split-menu.tsx";
 
 export type TreeSurface = "page" | "well";
 
-export interface NodeCardProps {
-  readonly node: ResolvedDriverNode;
-  readonly parent?: ResolvedDriverNode | undefined;
-  readonly root?: ResolvedDriverNode | undefined;
+/** What every card in one tree shares. */
+export interface TreeCards {
+  readonly root: ResolvedDriverNode;
   readonly impactUnits?: DriverImpactUnits | undefined;
-  readonly suppressHover?: boolean | undefined;
+  readonly suppressHover: boolean;
   readonly surface: TreeSurface;
-  readonly width: number;
-  readonly height: number;
+  readonly onSelectNode: (nodeId: string) => void;
+  readonly onToggleExpand: (nodeId: string) => void;
+  readonly onRequestSparkline: (dataset: string) => void;
+}
+
+export interface NodeCardProps {
+  readonly item: TreeLayout["nodes"][number];
+  readonly tree: TreeCards;
   readonly isSelected: boolean;
   readonly isExpanded: boolean;
   readonly sparkline?: DriverDatasetState | undefined;
-  readonly onSelectNode: (nodeId: string) => void;
-  readonly onToggleExpand: (nodeId: string) => void;
-  readonly onRetryDataset: (dataset: string) => void;
-  readonly onRequestSparkline: (dataset: string) => void;
+  readonly onRetry: () => void;
   readonly onAskAbout?: (() => void) | undefined;
   readonly splitControl?: SplitControl | undefined;
 }
 
-const TONE_CLASS: Readonly<Record<ResolvedDriverNode["sentiment"], string>> = {
+type ToneClasses = Readonly<Record<ResolvedDriverNode["sentiment"], string>>;
+
+const TONE_CLASS: ToneClasses = {
   good: "bg-good-bg text-good",
   bad: "bg-bad-bg text-bad",
   neutral: "bg-neutral-bg text-neutral",
+};
+export const TONE_TEXT: ToneClasses = {
+  good: "text-good",
+  bad: "text-bad",
+  neutral: "text-fg-2",
+};
+export const TONE_BAR: ToneClasses = {
+  good: "bg-good",
+  bad: "bg-bad",
+  neutral: "bg-fg-3",
 };
 
 function surfaceClass(surface: TreeSurface, isSelected: boolean): string {
@@ -256,50 +267,25 @@ function AskNodeButton({
 }
 
 function PriorLine({ node }: { readonly node: ResolvedDriverNode }): ReactNode {
-  const prior = formatCardPriorValue(node);
+  const prior = cardAmount(node, node.prior);
   if (prior === undefined) {
     return null;
   }
-  const exactPrior = formatCardExactPriorValue(node);
-  if (node.depth === 0) {
-    const rootDelta = formatRootDelta(node);
-    const exactDelta = formatRootExactDelta(node);
-    const label =
-      rootDelta === undefined ? `was ${prior}` : `was ${prior} · ${rootDelta} vs prior period`;
-    const tooltip =
-      exactPrior !== undefined || exactDelta !== undefined
-        ? `was ${exactPrior ?? prior}${exactDelta === undefined ? "" : ` · ${exactDelta} vs prior period`}`
-        : undefined;
-    return (
-      <div className="pt-0.5">
-        <span title={tooltip} className="block truncate text-xs text-fg-3 tabular-nums">
-          {label}
-        </span>
-      </div>
-    );
-  }
+  const delta = node.depth === 0 ? cardAmount(node, node.delta, formatSignedDelta) : undefined;
+  const say = (was: string, change: string | undefined): string =>
+    change === undefined ? `was ${was}` : `was ${was} · ${change} vs prior period`;
+  const shortened = prior.exact !== undefined || delta?.exact !== undefined;
   return (
     <div className="pt-0.5">
       <span
-        title={exactPrior === undefined ? undefined : `was ${exactPrior}`}
+        title={shortened ? say(prior.exact ?? prior.text, delta?.exact) : undefined}
         className="block truncate text-xs text-fg-3 tabular-nums"
       >
-        {`was ${prior}`}
+        {say(prior.text, delta?.text)}
       </span>
     </div>
   );
 }
-
-const IMPACT_TEXT: Readonly<Record<CardImpact["sentiment"], string>> = {
-  good: "text-good",
-  bad: "text-bad",
-  neutral: "text-fg-2",
-};
-const IMPACT_BAR: Readonly<Record<CardImpact["sentiment"], string>> = {
-  good: "bg-good",
-  bad: "bg-bad",
-  neutral: "bg-fg-3",
-};
 
 /** What the node added to or took from the result, as an amount and a bar comparable across cards. */
 function ImpactRow({ impact }: { readonly impact: CardImpact }): ReactNode {
@@ -311,7 +297,7 @@ function ImpactRow({ impact }: { readonly impact: CardImpact }): ReactNode {
     >
       <span className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-sunken">
         <span
-          className={cn("block h-full rounded-full", IMPACT_BAR[impact.sentiment])}
+          className={cn("block h-full rounded-full", TONE_BAR[impact.sentiment])}
           style={{ width: `${String(Math.round(fill * 100))}%` }}
         />
       </span>
@@ -319,7 +305,7 @@ function ImpactRow({ impact }: { readonly impact: CardImpact }): ReactNode {
         className={cn(
           "shrink-0 text-xs tabular-nums",
           impact.emphasized ? "font-semibold" : "font-medium",
-          IMPACT_TEXT[impact.sentiment],
+          TONE_TEXT[impact.sentiment],
         )}
       >
         {impact.label}
@@ -328,24 +314,18 @@ function ImpactRow({ impact }: { readonly impact: CardImpact }): ReactNode {
   );
 }
 
-interface ReadyCardBodyProps {
-  readonly node: ResolvedDriverNode;
-  readonly impact?: CardImpact | undefined;
-  readonly isSelected: boolean;
-  readonly onSelectNode: (nodeId: string) => void;
-  readonly onAskAbout?: (() => void) | undefined;
-  readonly splitControl?: SplitControl | undefined;
-}
+type CardContentProps = NodeCardProps & { readonly impact?: CardImpact | undefined };
 
-function ReadyCardBody(props: ReadyCardBodyProps): ReactNode {
-  const { node, impact, isSelected, onSelectNode, onAskAbout, splitControl } = props;
+function ReadyCardBody(props: CardContentProps): ReactNode {
+  const { impact, isSelected, onAskAbout, splitControl } = props;
+  const { node } = props.item;
   const title = nodeTitle(node);
-  const displayValue = formatNodeValue(node);
-  const exactValue = formatNodeExactValue(node);
+  const amount = cardAmount(node, node.current);
+  const displayValue = amount?.text ?? "–";
   return (
     <>
       <div className="flex items-start justify-between gap-1.5">
-        <NodeTitleButton node={node} onSelectNode={onSelectNode} />
+        <NodeTitleButton node={node} onSelectNode={props.tree.onSelectNode} />
         {splitControl === undefined && onAskAbout === undefined ? null : (
           <div className="flex shrink-0 items-center gap-0.5">
             {splitControl === undefined ? null : (
@@ -362,7 +342,7 @@ function ReadyCardBody(props: ReadyCardBodyProps): ReactNode {
         <FitValue
           text={displayValue}
           baseSize={20}
-          title={exactValue}
+          title={amount?.exact}
           className="flex-1 text-[20px] leading-none font-bold tracking-tight text-foreground tabular-nums"
         >
           {displayValue}
@@ -405,44 +385,20 @@ function ActiveSplitBadge({
   );
 }
 
-function impactOf(props: NodeCardProps): CardImpact | undefined {
-  const { node, parent, root, impactUnits } = props;
-  return parent === undefined || node.status !== "ready"
-    ? undefined
-    : cardImpact(parent, node, { root, impactUnits });
-}
-
-function CardContent(
-  props: NodeCardProps & { readonly impact?: CardImpact | undefined },
-): ReactNode {
-  const { node, isSelected, onSelectNode, onRetryDataset, onAskAbout, splitControl } = props;
-  if (node.status === "ready") {
-    return (
-      <ReadyCardBody
-        node={node}
-        impact={props.impact}
-        isSelected={isSelected}
-        onSelectNode={onSelectNode}
-        onAskAbout={onAskAbout}
-        splitControl={splitControl}
-      />
-    );
-  }
-  return (
-    <NonReadyBody
-      node={node}
-      onRetry={() => {
-        onRetryDataset(node.node.dataset);
-      }}
-    />
+function CardContent(props: CardContentProps): ReactNode {
+  const { node } = props.item;
+  return node.status === "ready" ? (
+    <ReadyCardBody {...props} />
+  ) : (
+    <NonReadyBody node={node} onRetry={props.onRetry} />
   );
 }
 
 export function NodeCard(props: NodeCardProps): ReactNode {
-  const { node, parent, root, impactUnits, suppressHover, surface, width, height } = props;
-  const { isSelected, isExpanded, sparkline, onToggleExpand, onRequestSparkline, splitControl } =
-    props;
-  const impact = impactOf(props);
+  const { item, tree, isSelected, isExpanded, sparkline, splitControl } = props;
+  const { node, parent, width, height } = item;
+  const impact =
+    parent === undefined || node.status !== "ready" ? undefined : cardImpact(parent, node, tree);
   const stepsBack = impact?.negligible === true && !isSelected;
   const cardSurface = (
     <div
@@ -450,7 +406,7 @@ export function NodeCard(props: NodeCardProps): ReactNode {
       data-negligible={stepsBack ? "true" : undefined}
       className={cn(
         "relative flex h-full w-full flex-col justify-between overflow-hidden rounded-card px-3.5 py-2.5 transition-[box-shadow,border-color,opacity] duration-150 motion-reduce:transition-none",
-        surfaceClass(surface, isSelected),
+        surfaceClass(tree.surface, isSelected),
         stepsBack
           ? "opacity-60 group-hover/node:opacity-100 group-focus-within/node:opacity-100"
           : "",
@@ -466,11 +422,11 @@ export function NodeCard(props: NodeCardProps): ReactNode {
         <NodeHoverCard
           node={node}
           parent={parent}
-          root={root}
-          impactUnits={impactUnits}
-          suppressed={suppressHover}
+          root={tree.root}
+          impactUnits={tree.impactUnits}
+          suppressed={tree.suppressHover}
           sparkline={sparkline}
-          onRequestSparkline={onRequestSparkline}
+          onRequestSparkline={tree.onRequestSparkline}
           trigger={cardSurface}
         />
       ) : (
@@ -484,7 +440,7 @@ export function NodeCard(props: NodeCardProps): ReactNode {
           onClear={splitControl.onClearSplit}
         />
       ) : null}
-      <BranchToggle node={node} isExpanded={isExpanded} onToggleExpand={onToggleExpand} />
+      <BranchToggle node={node} isExpanded={isExpanded} onToggleExpand={tree.onToggleExpand} />
     </div>
   );
 }

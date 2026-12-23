@@ -135,13 +135,11 @@ function header(thread: Thread, options: Options): string[] {
   ];
 }
 
-/** Notes about the store itself, such as a schema newer than this reader. */
-export function warnings(thread: Thread): string[] {
+/** A warning when the store's schema isn't the one this reader knows. */
+export function schemaWarning(thread: Thread): string | undefined {
   return thread.schema === KNOWN_SCHEMA
-    ? []
-    : [
-        `The chat store has schema ${String(thread.schema)}; this reader knows ${String(KNOWN_SCHEMA)}. Entries it can't read print raw.`,
-      ];
+    ? undefined
+    : `The chat store has schema ${String(thread.schema)}; this reader knows ${String(KNOWN_SCHEMA)}. Entries it can't read print raw.`;
 }
 
 /** The thread as text. */

@@ -5,6 +5,7 @@ import { metricDraft } from "./commands/metric-drafts.ts";
 import { segmentDraft } from "./commands/segment-commands.ts";
 import { DRAFT_KINDS } from "./commands/draft.ts";
 import { commandIndex, commands } from "./registry.ts";
+import { isRecord } from "./json.ts";
 
 /** A dotted word, such as a command name (load.list), a file (access.yaml), or a draft kind. */
 const DOTTED = /\b[a-z][a-z_]*(?:\.[a-z_]+)+\b/g;
@@ -86,9 +87,6 @@ const EXISTING_RUN = new Set([
   "load.history.cancel",
   "load.history.trim.status",
 ]);
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The keys a result can carry: the schema's own, or those of any shape a union allows. */
 const propertiesOf = (schema: unknown): string[] => {

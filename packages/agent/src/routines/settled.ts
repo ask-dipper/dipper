@@ -1,5 +1,6 @@
 // A routine may span several idle turns while a confirmation or a followed run is open.
 import {
+  formatQuietRoutineDivider,
   type RoutineWait,
   recordRoutineOutcome,
   type Routine,
@@ -16,7 +17,6 @@ import { FOLLOWED, FollowedDoc } from "../conversations/docs.ts";
 import { usageOf } from "../usage/conversation.ts";
 import { messageText } from "../content/blocks.ts";
 import {
-  quietRoutineLine,
   ROUTINE_OUTCOME_ENTRY,
   routineInfoOf,
   routineLine,
@@ -99,7 +99,7 @@ async function applySettledOutcome(
         quiet,
         costUsd,
         line: quiet
-          ? quietRoutineLine(timezone, options.at)
+          ? formatQuietRoutineDivider(options.at.toISOString(), timezone)
           : routineLine(routine, timezone, options.at),
       },
     });

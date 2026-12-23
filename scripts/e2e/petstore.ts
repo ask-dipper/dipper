@@ -1,7 +1,7 @@
 // The synthetic Petstore, served inside the local stack: draft a custom pipe, check and load
 // it, model the result in dbt, read the expected number through Cube, then remove it all.
 import { at, entryWith, listAt, numberAt, textAt } from "./read.ts";
-import { cubeSteps, loadNamed, loadOnce, modelSteps } from "./shared.ts";
+import { checked, cubeSteps, loadNamed, loadOnce, modelSteps } from "./shared.ts";
 import { removalSteps } from "./removal.ts";
 import { StepFailed, type Kit, type Step } from "./steps.ts";
 
@@ -49,11 +49,7 @@ function publishStep(versionNow: () => number): Step {
     name: "Publish the pipe",
     run: async (kit) => {
       const input = { kind: "source.pipe", name: PIPE, version: versionNow(), pii: PII };
-      const published = await kit.ok({
-        as: kit.people.developer,
-        command: "draft.publish",
-        input,
-      });
+      const published = await kit.ok({ command: "draft.publish", input });
       if (textAt(published, "load", "name") !== LOAD) {
         throw new StepFailed(`Publishing returned no load named ${LOAD}.`);
       }
@@ -67,31 +63,13 @@ function publishStep(versionNow: () => number): Step {
   };
 }
 
-/** The check of the pipe's draft once it has ended, or undefined while it waits or runs. */
-async function endedCheck(kit: Kit): Promise<unknown> {
-  const input = { kind: "source.pipe", name: PIPE };
-  const got = await kit.ok({ as: kit.people.developer, command: "draft.check.get", input });
-  const check = at(got, "check");
-  const status = textAt(check, "run", "status");
-  if (at(check, "current") !== true || status === "queued" || status === "running") {
-    return undefined;
-  }
-  if (status !== "succeeded") {
-    throw new StepFailed(
-      `The pipe's check ${status ?? "is missing"}: ${textAt(check, "reason") ?? "no reason given"}`,
-    );
-  }
-  return check;
-}
-
 function pipeSteps(): Step[] {
   let version = 0;
   return [
     {
       name: "Draft the Petstore pipe",
       run: async (kit) => {
-        const as = kit.people.developer;
-        const saved = await kit.ok({ as, command: "source.pipe.draft", input: DRAFT });
+        const saved = await kit.ok({ command: "source.pipe.draft", input: DRAFT });
         version = numberAt(saved, "version") ?? 0;
         return `Version ${String(version)} would write ${textAt(saved, "file") ?? "?"}.`;
       },
@@ -99,8 +77,7 @@ function pipeSteps(): Step[] {
     {
       name: "Enter the pipe's key in its form",
       run: async (kit) => {
-        const as = kit.people.developer;
-        const form = await kit.ok({ as, command: "source.key.form", input: { source: PIPE } });
+        const form = await kit.ok({ command: "source.key.form", input: { source: PIPE } });
         const hosts = listAt(form, "hosts");
         if (!hosts.includes(HOST)) {
           throw new StepFailed(`The key form names ${JSON.stringify(hosts)}, not ${HOST}.`);
@@ -110,7 +87,7 @@ function pipeSteps(): Step[] {
           confirmed: { file: `${PIPE}.json`, hosts: [HOST] },
           values: { api_key: "special-key" },
         };
-        const set = await kit.ok({ as, command: "source.key.set", input });
+        const set = await kit.ok({ command: "source.key.set", input });
         if (at(set, "key", "set") !== true) {
           throw new StepFailed("source.key.set says the key isn't set.");
         }
@@ -120,9 +97,7 @@ function pipeSteps(): Step[] {
     {
       name: "Test-load the draft into a scratch dataset",
       run: async (kit) => {
-        const input = { kind: "source.pipe", name: PIPE, version };
-        await kit.ok({ as: kit.people.developer, command: "draft.check", input });
-        const check = await kit.until("the pipe's check to end", async () => endedCheck(kit));
+        const check = await checked(kit, { kind: "source.pipe", name: PIPE, version });
         const pets = numberAt(entryWith(listAt(check, "tables"), "name", "pets"), "rows") ?? 0;
         if (pets <= 0) {
           throw new StepFailed(`The check loaded no pets: ${JSON.stringify(at(check, "tables"))}`);
@@ -144,13 +119,12 @@ async function refreshSchedule(kit: Kit): Promise<unknown> {
 }
 
 async function applySchedule(kit: Kit, input: Record<string, unknown>): Promise<void> {
-  const as = kit.people.developer;
-  const plan = await kit.ok({ as, command: "load.schedule.preview", input });
+  const plan = await kit.ok({ command: "load.schedule.preview", input });
   const version = textAt(plan, "version");
   if (version === undefined || !listAt(listAt(plan, "changes")[0], "next").length) {
     throw new StepFailed("No version or upcoming starts in the schedule preview.");
   }
-  await kit.ok({ as, command: "load.schedule.apply", input: { ...input, version } });
+  await kit.ok({ command: "load.schedule.apply", input: { ...input, version } });
 }
 
 const scheduleSteps: Step[] = [
@@ -159,7 +133,7 @@ const scheduleSteps: Step[] = [
     run: async (kit) => {
       const schedule = textAt(await refreshSchedule(kit), "name") ?? "";
       const input = { load: LOAD, schedule, on: true };
-      await kit.ok({ as: kit.people.developer, command: "load.schedule", input });
+      await kit.ok({ command: "load.schedule", input });
       const now = await refreshSchedule(kit);
       if (at(now, "on") !== true || textAt(now, "nextRunAt") === undefined) {
         throw new StepFailed(`${schedule} isn't on with a next run.`);
@@ -197,16 +171,15 @@ const scheduleSteps: Step[] = [
   {
     name: "Change the pipe cadence and switch the schedule off",
     run: async (kit) => {
-      const as = kit.people.developer;
       const schedule = textAt(await refreshSchedule(kit), "name") ?? "";
       const input = { load: LOAD, schedule, cadence: "hourly" };
-      await kit.ok({ as, command: "load.cadence.preview", input });
-      await kit.ok({ as, command: "load.cadence.set", input });
+      await kit.ok({ command: "load.cadence.preview", input });
+      await kit.ok({ command: "load.cadence.set", input });
       const now = await refreshSchedule(kit);
       if (textAt(now, "cadence", "current") !== "hourly" || at(now, "on") !== true) {
         throw new StepFailed(`After the change the schedule is ${JSON.stringify(now)}.`);
       }
-      await kit.ok({ as, command: "load.schedule", input: { load: LOAD, schedule, on: false } });
+      await kit.ok({ command: "load.schedule", input: { load: LOAD, schedule, on: false } });
       return "Hourly now, then switched off.";
     },
   },

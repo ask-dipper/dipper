@@ -2,8 +2,8 @@
 import Type, { type Static, type TSchema } from "typebox";
 import { defineCommand, type Command } from "../command.ts";
 import { Version } from "../drafts/schemas.ts";
-import { modelKept, type DraftStep, type KeptKind } from "../drafts/kind.ts";
-import { saveDraft, type DraftPublishApproval } from "../drafts/versioned.ts";
+import { modelKept, type DraftStep, type Kept, type KeptKind } from "../drafts/kind.ts";
+import { saveDraft } from "../drafts/versioned.ts";
 import { DraftRef } from "../metrics/draft-deps.ts";
 import { plannedOf, publishDraft, type Publishing } from "../metrics/publish.ts";
 import { MEMBER_NAME } from "../model/names.ts";
@@ -50,26 +50,17 @@ export const Planned = {
   ),
 };
 
-/** What every draft's definition says of what it is called. */
-interface Titled {
-  readonly name?: string;
+/** What a member's definition says whatever its kind: the cube it joins and its title. */
+interface Definition {
+  readonly cube: string;
   readonly title: string;
 }
 
-/** A metric's or a segment's definition, which also says the cube it joins. */
-interface Definition extends Titled {
-  readonly cube: string;
-}
-
 /** What a metric's, a segment's, or a dimension's draft brings to the commands they share. */
-interface Kind<D extends Definition, I extends TSchema> {
-  readonly approval: DraftPublishApproval;
-  readonly Named: TSchema;
-  readonly Kept: TSchema;
-  readonly singular?: string;
-  readonly plural?: string;
-  readonly batchable?: "cube" | "dbt";
-  readonly unpreviewed?: string;
+interface Kind<D extends Definition, I extends TSchema> extends Pick<
+  Kept<D>,
+  "approval" | "Named" | "Kept" | "batchable" | "unpreviewed"
+> {
   /** What draft.preview runs, for a kind that has a preview. */
   readonly preview?: DraftStep;
   /** What the draft command says it does, and what its result's definition is. */
@@ -81,11 +72,6 @@ interface Kind<D extends Definition, I extends TSchema> {
   readonly Drafted: I;
   /** The definition in the draft command's input, and the version the caller read. */
   readonly drafted: (input: Static<I>) => { definition: D; expected: number | undefined };
-}
-
-interface Shared {
-  readonly draft: Command;
-  readonly kept: KeptKind;
 }
 
 /** The kind's draft command, which checks a definition and saves it. */
@@ -117,23 +103,24 @@ function draftCommand<D extends Definition, I extends TSchema>(
   });
 }
 
-/** What draft.publish runs for the kind: Cube runs the draft, then it is written and committed. */
-function publishStep<D extends Definition>(publishing: Publishing<D>): DraftStep {
-  return {
-    output: Type.Object(Planned),
-    run: async ({ name, version }, context) => publishDraft(context, publishing, { name, version }),
-  };
-}
-
-/** The kind's draft command, and its kind for the draft.* commands, with its preview and publish. */
-export function draftCommands<D extends Definition, I extends TSchema>(kind: Kind<D, I>): Shared {
+/**
+ * The kind's draft command, and its kind for the draft.* commands, with its preview and publish:
+ * Cube runs the draft, then it is written and committed.
+ */
+export function draftCommands<D extends Definition, I extends TSchema>(
+  kind: Kind<D, I>,
+): { readonly draft: Command; readonly kept: KeptKind } {
   const { preview, publishing } = kind;
   return {
     draft: draftCommand(kind),
     kept: {
       ...modelKept({ ...kind, drafts: publishing.drafts }),
       ...(preview === undefined ? {} : { preview }),
-      publish: publishStep(publishing),
+      publish: {
+        output: Type.Object(Planned),
+        run: async ({ name, version }, context) =>
+          publishDraft(context, publishing, { name, version }),
+      },
     },
   };
 }

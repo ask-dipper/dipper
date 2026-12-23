@@ -6,9 +6,10 @@ import type { Static } from "typebox";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { Load, LoadSchedule } from "./runner.ts";
-import type { CadenceChange, CadenceSet } from "./cadence.ts";
+import type { CadenceChange, CadenceInput, CadenceSet } from "./cadence.ts";
 import { cadenceAdvice, cadenceInWords } from "./cadence.ts";
 import {
+  notSet,
   type ScheduleSettings,
   withCadence,
   withoutAuditSlot,
@@ -22,13 +23,6 @@ import { loadShown } from "./shown.ts";
 import { runsAt } from "../sources/schedule-observation.ts";
 import { findLoad, loadsOf, namedSchedule } from "./guard.ts";
 import { TIMED_CADENCES } from "./time.ts";
-
-interface CadenceInput {
-  readonly load: string;
-  readonly schedule: string;
-  readonly cadence: string;
-}
-type CadenceChange = Static<typeof CadenceChange>;
 
 /** The schedule, by name among the load's, when client.yaml sets its cadence. */
 async function timedSchedule(context: Context, { load, schedule }: CadenceInput) {
@@ -49,18 +43,11 @@ async function timedSchedule(context: Context, { load, schedule }: CadenceInput)
 }
 
 /** A time of day or audit slot client.yaml gives a schedule that becomes invalid at the new cadence. */
-type Dropped =
-  | {
-      readonly kind: "time";
-      readonly settings: { readonly cadence: string; readonly time: string };
-      readonly at: string;
-    }
-  | {
-      readonly kind: "audit";
-      readonly schedulePath: string;
-      readonly settings: { readonly cadence: string; readonly time: string };
-      readonly at: string | undefined;
-    };
+interface Dropped {
+  readonly settings: { readonly cadence: string; readonly time: string };
+  readonly at: string | undefined;
+  readonly remove: (text: string | undefined) => string | undefined;
+}
 
 /** The time of day or daily audit override to remove when changing to ``to``. */
 function droppedTime(
@@ -73,13 +60,16 @@ function droppedTime(
     const at = current.time(timeSetting);
     return timeSetting === undefined || at === undefined
       ? undefined
-      : { kind: "time", settings: { cadence: setting, time: timeSetting }, at };
+      : {
+          settings: { cadence: setting, time: timeSetting },
+          at,
+          remove: (text) => withoutTime(text, timeSetting),
+        };
   }
   const schedulePath = setting.replace(/\.refresh$/u, "");
   const auditAt = `${schedulePath}.audits.daily.at`;
-  const at = current.time(auditAt);
-  const removed = withoutAuditSlot(current.text, schedulePath, "daily");
-  if (removed === current.text || current.text === undefined) {
+  const remove = (text: string | undefined) => withoutAuditSlot(text, schedulePath, "daily");
+  if (remove(current.text) === current.text || current.text === undefined) {
     return undefined;
   }
   const calendar = readCalendar(current.text, `${schedulePath}.audits.daily.calendar`);
@@ -90,24 +80,14 @@ function droppedTime(
     );
   }
   return {
-    kind: "audit",
-    schedulePath,
     settings: { cadence: setting, time: auditAt },
-    at,
+    at: current.time(auditAt),
+    remove,
   };
 }
 
 /** What the change would be, refused before anything is written when it can't be made. */
-async function planned(
-  context: Context,
-  input: CadenceInput,
-): Promise<{
-  readonly found: Load;
-  readonly named: LoadSchedule;
-  readonly before: string | undefined;
-  readonly change: CadenceChange;
-  readonly dropped: Dropped | undefined;
-}> {
+async function planned(context: Context, input: CadenceInput) {
   const { found, named, cadence, current } = await timedSchedule(context, input);
   const { setting, allowed } = cadence;
   if (!allowed.includes(input.cadence)) {
@@ -118,12 +98,12 @@ async function planned(
   }
   const from = current.cadence(setting);
   if (from === undefined) {
-    throw new CommandError("not_found", `client.yaml in the client repo doesn't set ${setting}.`);
+    throw notSet(setting);
   }
   const inWords = `${cadenceInWords(from)} to ${cadenceInWords(input.cadence).toLowerCase()}`;
   const { origin } = found;
   const recommended = allowed.find((value) => cadenceAdvice(allowed, value) === "recommended");
-  const change = {
+  const change: CadenceChange = {
     setting,
     from,
     to: input.cadence,
@@ -196,15 +176,8 @@ export async function setCadence(
   const listed = await changeSchedule(context, plan, {
     kind: "cadence",
     cadenceSetting: setting,
-    write: (before, hasOwn) => {
-      const cleaned =
-        dropped === undefined || !hasOwn
-          ? before
-          : dropped.kind === "time"
-            ? withoutTime(before, dropped.settings.time)
-            : withoutAuditSlot(before, dropped.schedulePath, "daily");
-      return withCadence(cleaned, setting, to);
-    },
+    write: (before, hasOwn) =>
+      withCadence(dropped !== undefined && hasOwn ? dropped.remove(before) : before, setting, to),
     undo: (now) => {
       const cadence = withCadence(now, setting, from);
       return dropped?.at === undefined ? cadence : withTime(cadence, dropped.settings, dropped.at);

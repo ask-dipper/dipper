@@ -29,11 +29,6 @@ const MEMBER = /^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$/;
 /** What a member in braces is read as while DuckDB parses the expression. */
 const REF_PREFIX = "dipper_ref_";
 
-const Parsed = Type.Object({
-  error: Type.Literal(false),
-  statements: Type.Array(Type.Object({ node: Type.Record(Type.String(), Type.Unknown()) })),
-});
-const ParseError = Type.Object({ error: Type.Literal(true), error_message: Type.String() });
 const Tree = Type.Record(Type.String(), Type.Unknown());
 const ColumnRef = Type.Object({
   class: Type.Literal("COLUMN_REF"),
@@ -129,11 +124,8 @@ function isNow({ column_names: names, query_location: at }: ColumnRef, statement
 async function parse(sql: string, what: string, of: Owner): Promise<unknown> {
   const refused = (part: string, why: string): CommandError => refusedFor(of, part, why);
   const parsed = await parseSql(sql);
-  if (Value.Check(ParseError, parsed)) {
+  if (parsed.error) {
     throw refused(what, `isn't SQL DuckDB can read: ${parsed.error_message}`);
-  }
-  if (!Value.Check(Parsed, parsed)) {
-    throw new CommandError("upstream", "DuckDB couldn't read the metric's SQL.");
   }
   const [statement, ...more] = parsed.statements;
   if (statement === undefined || more.length > 0 || !isOneExpression(statement.node)) {

@@ -2,7 +2,7 @@
 // whether publishing replaces changes made to the published app, and every change with who made it and when, each with Undo. Publish
 // commits the whole draft, and Discard drops it.
 import type { DraftChange, DraftView } from "@dipper/core/browser";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import {
   Dialog,
@@ -12,10 +12,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../vendor/shadcn/dialog.tsx";
+import { ConfirmAction } from "../components/confirm-action.tsx";
 import { usePageChat } from "../page-chat.ts";
 import { Problem } from "../states/problem.tsx";
+import { counted } from "../data/format.ts";
 import { sinceText } from "../data/when.ts";
 import { CustomReviewSection } from "./custom-review.tsx";
+import { FileDiff } from "./file-diff.tsx";
 import type { DraftActions } from "./use-draft.ts";
 
 const HEADING = "text-[12.5px] font-semibold tracking-tight text-fg-2";
@@ -78,6 +81,28 @@ function Drift({ view }: { view: DraftView }): ReactNode {
   ) : null;
 }
 
+/** The custom components' code the draft changes, closed until someone wants to read it. */
+function Code({ code = [] }: { readonly code: DraftView["code"] }): ReactNode {
+  return code.length === 0 ? null : (
+    <details className="group/code">
+      <summary className={`${HEADING} cursor-pointer select-none`}>
+        Code changes in {counted(code.length, "file")}
+      </summary>
+      <div className="flex flex-col gap-3 pt-2">
+        {code.map(({ path, before, after }) =>
+          after === null ? (
+            <p key={path} className="font-mono text-[12.5px] text-fg-2">
+              {path} (removed)
+            </p>
+          ) : (
+            <FileDiff key={path} file={path} before={before ?? undefined} after={after} />
+          ),
+        )}
+      </div>
+    </details>
+  );
+}
+
 interface ChangesProps {
   readonly changes: readonly DraftChange[];
   readonly timezone: string;
@@ -128,38 +153,21 @@ function Changes({ changes, timezone, onUndo, busy }: ChangesProps): ReactNode {
 
 /** Discard asks once more, since it drops every change. */
 function Discard({ actions, count }: { actions: DraftActions; count: number }): ReactNode {
-  const [asking, setAsking] = useState(false);
-  if (!asking) {
-    return (
-      <Button
-        type="button"
-        variant="outline"
-        disabled={actions.busy}
-        onClick={() => {
-          setAsking(true);
-        }}
-      >
-        Discard draft…
-      </Button>
-    );
-  }
   return (
-    <span className="flex items-center gap-2 text-[13px]">
+    <ConfirmAction
+      className="flex items-center gap-2 text-[13px]"
+      confirm="Discard"
+      keep="Keep"
+      busy={actions.busy}
+      onConfirm={actions.discard}
+      trigger={(ask) => (
+        <Button type="button" variant="outline" disabled={actions.busy} onClick={ask}>
+          Discard draft…
+        </Button>
+      )}
+    >
       Drop {count === 1 ? "the change" : `all ${String(count)} changes`}?
-      <Button type="button" variant="destructive" disabled={actions.busy} onClick={actions.discard}>
-        Discard
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        disabled={actions.busy}
-        onClick={() => {
-          setAsking(false);
-        }}
-      >
-        Keep
-      </Button>
-    </span>
+    </ConfirmAction>
   );
 }
 
@@ -195,6 +203,7 @@ export function Review({ view, title, timezone, actions, onClose }: ReviewProps)
             onUndo={canEdit && view.customReview === undefined ? actions.undo : undefined}
             busy={actions.busy}
           />
+          <Code code={view.code} />
         </div>
         <Problem text={actions.problem} className="text-sm" />
         {canEdit ? (

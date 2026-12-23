@@ -9,6 +9,8 @@ import {
   CubePreviewResult,
   DraftPreview,
   KeyForm,
+  McpServerId,
+  McpToolName,
   QueryResult,
   ModeSet,
   SEED_FILE_CAP,
@@ -24,6 +26,10 @@ import { DriverNodeSelection } from "./attachments/node-selection.ts";
 import { PlanStatus, statusFrom, type RunStatus } from "./plans/plan-status.ts";
 
 export { BarSelection, DriverNodeSelection, PlanStatus, statusFrom, ThinkingLevel, type RunStatus };
+
+/** The tool of an MCP server that a step called (concept/mcp-servers.md), for the chat to name. */
+export const McpToolUsed = Type.Object({ server: McpServerId, tool: McpToolName });
+export type McpToolUsed = Static<typeof McpToolUsed>;
 
 /**
  * The question and answer shapes (concept/chat.md#asking-questions), defined once. Strict, they
@@ -91,6 +97,8 @@ export const Question = Type.Object({
   ...loose.Question.properties,
   // Only Dipper can add a preview. Re-read it as the signed-in person instead of storing rows here.
   warehouse: Type.Optional(Type.Array(WarehouseRequest)),
+  // All that a call to an outside service would send. Only Dipper can add it.
+  sends: Type.Optional(Type.String()),
 });
 export type Question = Static<typeof Question>;
 
@@ -334,6 +342,7 @@ export const HistoryItem = Type.Union([
     type: Type.Literal("tool"),
     callId: Type.String(),
     tool: Type.String(),
+    mcp: Type.Optional(McpToolUsed),
     /**
      * Set when Dipper let this write run without asking, in Auto since the person's own messages
      * asked for it, or in Approve all: what the chat says of it, such as "Ran without asking:
@@ -398,6 +407,7 @@ export const AgentEvent = Type.Union([
     type: Type.Literal("tool_start"),
     callId: Type.String(),
     tool: Type.String(),
+    mcp: Type.Optional(McpToolUsed),
   }),
   Type.Object({
     type: Type.Literal("tool_end"),

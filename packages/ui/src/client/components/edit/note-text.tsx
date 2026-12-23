@@ -1,8 +1,8 @@
 // A note's text in its Edit menu (concept/apps.md#hand-edits): Markdown in a box, which the card
 // shows once it is kept. Leaving the box or Cmd/Ctrl+Enter keeps it, and Escape puts the old back.
-import type { KeyboardEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { update, type SendOp } from "../../data/app-edit.ts";
-import { useTyped } from "./typed.ts";
+import { useKeptBox } from "./typed.ts";
 
 interface NoteTextProps {
   readonly id: string;
@@ -11,14 +11,12 @@ interface NoteTextProps {
 }
 
 export function NoteText({ id, text, edit }: NoteTextProps): ReactNode {
-  const { typed, type, putBack, leave } = useTyped();
-  const onKey = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-      event.currentTarget.blur();
-    } else if (event.key === "Escape") {
-      putBack();
-    }
-  };
+  const box = useKeptBox({
+    text,
+    keep: (next): Promise<void> | undefined =>
+      next === text ? undefined : edit(update(id, { text: next })),
+    multiline: true,
+  });
   return (
     <>
       <textarea
@@ -26,16 +24,7 @@ export function NoteText({ id, text, edit }: NoteTextProps): ReactNode {
         placeholder="Write a note…"
         rows={6}
         className="min-h-30 max-h-[42dvh] field-sizing-content w-full resize-y rounded-md border border-input bg-transparent px-2.5 py-2 text-sm leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
-        value={typed ?? text}
-        onChange={(event) => {
-          type(event.target.value);
-        }}
-        onBlur={() => {
-          leave((next): Promise<void> | undefined =>
-            next === text ? undefined : edit(update(id, { text: next })),
-          );
-        }}
-        onKeyDown={onKey}
+        {...box}
       />
       <details className="text-xs text-fg-2">
         <summary className="w-fit cursor-pointer hover:text-foreground">Markdown help</summary>

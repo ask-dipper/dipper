@@ -19,7 +19,7 @@ import {
 import { REVIEW, type Arguments } from "./arguments.ts";
 import { runCall } from "./execute.ts";
 import { help } from "./help.ts";
-import { argumentError, CallError, messageOf, reportFailure, type Io, type Output } from "./io.ts";
+import { argumentError, CallError, complain, reportFailure, type Io, type Output } from "./io.ts";
 import { localCaller, localConfig, openStores } from "./local.ts";
 import { runShared } from "./shared-main.ts";
 
@@ -37,12 +37,12 @@ async function showHelp(
       scoped = commandsFor(context);
     }
   } catch (error) {
-    io.err(`dipper: ${messageOf(error)}`);
+    complain(io, error);
     return 1;
   }
   const result = help(target, all, scoped, editHelp);
   if ("error" in result) {
-    io.err(`dipper: ${result.error}`);
+    complain(io, result.error);
     return 1;
   }
   io.out(result.text);
@@ -73,12 +73,12 @@ function mcpConnection({ values, positionals }: Arguments) {
 async function runMcp(args: Arguments, io: Io): Promise<number> {
   const connection = mcpConnection(args);
   if (connection === undefined || io.streams === undefined) {
-    io.err(`dipper: ${MCP_USAGE}`);
+    complain(io, MCP_USAGE);
     return 1;
   }
   const { email, profile, scope } = connection;
   const say = (error: unknown) => {
-    io.err(`dipper: ${messageOf(error)}`);
+    complain(io, error);
   };
   let stores;
   try {
@@ -125,13 +125,13 @@ async function review(io: Io, days = "30"): Promise<number> {
       throw new Error("feedback-review reads the stack's database: set the sign-in settings.");
     }
     stores = await postgresStores(auth.databaseUrl, (error) => {
-      io.err(`dipper: ${messageOf(error)}`);
+      complain(io, error);
     });
     const since = reviewSince(count, new Date());
     io.out(reviewText(await stores.feedback.review(since), since));
     return 0;
   } catch (error) {
-    io.err(`dipper: ${messageOf(error)}`);
+    complain(io, error);
     return 1;
   } finally {
     await stores?.close();
@@ -147,7 +147,7 @@ async function validate(io: Io): Promise<number> {
   try {
     reports = await validateRepo(readConfig(io.env));
   } catch (error) {
-    io.err(`dipper: ${messageOf(error)}`);
+    complain(io, error);
     return 1;
   }
   for (const { file, problems, warnings = [] } of reports) {

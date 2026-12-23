@@ -2,20 +2,18 @@
 // this machine) and for tests. They last as long as the process.
 import { OPEN_COMMAND, type UsageEvent } from "./events.ts";
 import {
-  bookedMonth,
+  bookedAround,
+  bookedFor,
   costOf,
+  onHostKeys,
   type LedgerRun,
   type LedgerTotals,
   type PersonSpend,
   type UsageLedger,
 } from "./ledger.ts";
+import { isoInstant } from "../schedule/store.ts";
 import { dayOf, firstNamedDay } from "./rollup.ts";
 import type { UsageStore } from "./store.ts";
-
-/** An instant in the one form the stores answer with, so instants compare as text. */
-function instant(at: string): string {
-  return new Date(at).toISOString();
-}
 
 /** Orders text by its characters, as Postgres does under the C collation. */
 function order(a: string, b: string): number {
@@ -31,14 +29,14 @@ export function memoryUsage(): UsageStore & { readonly events: () => readonly Us
   return {
     events: () => events,
     insert: async (event) => {
-      events.push({ ...event, at: instant(event.at) });
+      events.push({ ...event, at: isoInstant(event.at) });
       return Promise.resolve();
     },
     opened: async (person, since) => {
       const last = new Map<string, string>();
       for (const { at, app, ...event } of events) {
         const opens = event.command === OPEN_COMMAND && event.ok && event.person === person;
-        if (opens && app !== null && at >= instant(since) && at > (last.get(app) ?? "")) {
+        if (opens && app !== null && at >= isoInstant(since) && at > (last.get(app) ?? "")) {
           last.set(app, at);
         }
       }
@@ -75,20 +73,26 @@ function addTotals(a: LedgerTotals, b: LedgerTotals): LedgerTotals {
 /** The usage ledger in memory. `runs` is every row it holds, for tests to read. */
 export function memoryLedger(): UsageLedger & { readonly runs: () => readonly LedgerRun[] } {
   const runs: LedgerRun[] = [];
-  const monthCost = (month: string): number => costOf(runs.filter((run) => run.month === month));
   return {
     lasts: false,
     runs: () => runs,
     add: async (run) => {
-      runs.push({ ...run, at: instant(run.at) });
+      runs.push({ ...run, at: isoInstant(run.at) });
       return Promise.resolve();
     },
     // Reading and writing with no await between them, so no other record comes in between.
     book: async (rows) => {
-      const month = bookedMonth(rows);
-      const before = monthCost(month);
-      runs.push(...rows.map((row) => ({ ...row, at: instant(row.at) })));
-      return Promise.resolve({ before, after: before + costOf(rows) });
+      const { month, person } = bookedFor(rows);
+      const earlier = runs.filter((run) => run.month === month);
+      const own = earlier.filter((run) => run.person === person);
+      const before = {
+        all: costOf(earlier),
+        host: costOf(onHostKeys(earlier)),
+        person: costOf(own),
+      };
+      const booked = bookedAround(before, rows);
+      runs.push(...rows.map((row) => ({ ...row, at: isoInstant(row.at) })));
+      return Promise.resolve(booked);
     },
     spend: async (month) => {
       const people = new Map<string, PersonSpend>();
@@ -100,6 +104,8 @@ export function memoryLedger(): UsageLedger & { readonly runs: () => readonly Le
         [...people.values()].toSorted((a, b) => b.costUsd - a.costUsd || order(a.person, b.person)),
       );
     },
+    hostSpend: async (month) =>
+      Promise.resolve(costOf(onHostKeys(runs.filter((run) => run.month === month)))),
     conversation: async (conversation) => {
       const models: Record<string, LedgerTotals> = {};
       for (const run of runs.filter((each) => each.conversation === conversation)) {

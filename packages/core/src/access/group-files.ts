@@ -1,8 +1,8 @@
 // The client repo's files that can name a group, each with its kind: access.yaml, every app and
 // hub, events.yaml, every skill, and every YAML file of the Cube model, cubes and views alike.
-import { readdir, readFile } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { ifMissing } from "../repo/files.ts";
+import { ifMissing, repoText } from "../repo/files.ts";
 import type { GroupFileKind } from "./group-names.ts";
 
 /** A file that can name a group, with its path in the client repo and its text. */
@@ -44,7 +44,7 @@ async function pathsIn(repoDir: string): Promise<[string, GroupFileKind][]> {
 export async function groupFiles(repoDir: string): Promise<GroupFile[]> {
   const read = await Promise.all(
     (await pathsIn(repoDir)).map(async ([file, kind]) => {
-      const text = await readFile(join(repoDir, file), "utf8").catch(ifMissing(undefined));
+      const text = await repoText(repoDir, file);
       return text === undefined ? [] : [{ file, kind, text }];
     }),
   );

@@ -25,12 +25,10 @@ const WAITING: Plan = {
 };
 
 const FAILED: Plan = {
-  title: "Bring in Klaviyo data",
-  steps: [
-    { text: "Read how Klaviyo shares its data", status: "done" },
-    { text: "Connect to Klaviyo with your key", status: "failed" },
-    { text: "Load a week of emails", status: "pending" },
-  ],
+  ...WAITING,
+  steps: WAITING.steps.map((step) =>
+    step.status === "waiting" ? { ...step, status: "failed" } : step,
+  ),
 };
 
 const DONE: Plan = {
@@ -75,7 +73,7 @@ describe("splitActivePlan", () => {
     const rows: Row[] = [{ kind: "plan", callId: "c1", plan: ACTIVE }];
 
     const split = splitActivePlan(rows, "plan-0");
-    expect(split.activePlan?.key).toBe("plan-0");
+    expect(split.activePlan).toBeUndefined();
     expect(split.rows).toHaveLength(1);
     expect(split.rows[0]).toEqual(rows[0]);
   });

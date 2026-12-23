@@ -8,15 +8,16 @@ import { FeedbackProvider } from "./feedback-tools.ts";
 import { ChatPanel } from "./panel.tsx";
 import { startersFor } from "./starters.ts";
 import { EMPTY_VIEW, type ChatView } from "./state.ts";
-import type { ChatController } from "./use-chat.ts";
+import type { ChatController } from "./chat-controller.ts";
 import { WIDTH_KEY } from "./width-math.ts";
-import type { ApprovalMode, HistoryItem, ShownAnswer, Speed } from "@dipper/agent/browser";
+import type { ApprovalMode, HistoryItem, Speed } from "@dipper/agent/browser";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
+import { NEW_CUSTOMERS } from "../../../stories/sample-answer.ts";
+import { sampleChatController } from "../../../test/client/chat/sample-chat.ts";
 
 /** A chat that shows `view` and does nothing when used. */
 function sampleChat(view: Partial<ChatView>): ChatController {
-  const none = (): void => undefined;
-  return {
+  return sampleChatController({
     conversations: [
       {
         id: "c1",
@@ -26,21 +27,10 @@ function sampleChat(view: Partial<ChatView>): ChatController {
         unread: false,
       },
     ],
-    listed: true,
-    listFailure: undefined,
     current: "c1",
     view: { ...EMPTY_VIEW, ...view },
-    send: none,
-    answer: async () => Promise.resolve(),
-    stop: none,
-    withdraw: none,
-    retry: none,
-    select: none,
-    startNew: none,
-    remove: async () => Promise.resolve(),
-    refresh: none,
-    readAgain: none,
-  };
+    retry: () => undefined,
+  });
 }
 
 const EARLIER: HistoryItem[] = [
@@ -103,33 +93,6 @@ export const Empty: Story = {
 };
 
 export const Answered: Story = { args: { chat: sampleChat({ history: EARLIER }) } };
-
-const CUSTOMERS = "customers.new_count";
-
-const NEW_CUSTOMERS: ShownAnswer = {
-  line: "New customers, last week",
-  app: {
-    id: "answer",
-    title: "New customers, last week",
-    datasets: { answer: { limit: 500, measures: [CUSTOMERS] } },
-    layout: {
-      fill: {
-        type: "kpi",
-        id: "answer",
-        dataset: "answer",
-        field: CUSTOMERS,
-        title: "New customers",
-      },
-    },
-  },
-  result: {
-    columns: [{ name: CUSTOMERS, title: "New customers", type: "number", aggType: "sum" }],
-    current: { dates: null, rows: [{ [CUSTOMERS]: 21_824 }], truncated: false },
-    comparison: null,
-    note: null,
-  },
-  asOf: null,
-};
 
 /** What to do next with an answer, under a reply that showed a number (concept/chat.md#next-steps). */
 export const NextSteps: Story = {
@@ -454,6 +417,36 @@ export const AskingBeforeAWrite: Story = {
                   label: "Allow",
                   description:
                     'Run app.set with {"app":"weekly-sales","title":"Weekly revenue"} once.',
+                },
+                { label: "Don't allow", description: "Don't run it." },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+  },
+};
+
+/** Dipper asks before a tool of an outside MCP server, and shows all that would be sent. */
+export const AskingBeforeAnMcpTool: Story = {
+  args: {
+    chat: sampleChat({
+      history: [{ type: "person", text: "Reply to ticket 4821 that the refund is on its way." }],
+      questions: [
+        {
+          id: "write-call-2",
+          kind: "write",
+          questions: [
+            {
+              header: "Permission",
+              question: "Run send_reply in Gorgias?",
+              sends: `"ticket_id": 4821\n"text": "Hi Priya,\\n\\n${"Your refund is on its way, and it reaches your card within five working days. ".repeat(12)}"\n"close_ticket": true`,
+              options: [
+                {
+                  label: "Allow",
+                  description:
+                    "As sam@acme.com, with your own sign-in. At mcp.gorgias.com. This tool can make changes. Sends the 3 values above. Takes effect there straight away.",
                 },
                 { label: "Don't allow", description: "Don't run it." },
               ],

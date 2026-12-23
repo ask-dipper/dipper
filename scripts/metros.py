@@ -13,7 +13,6 @@ boundaries. Never join population estimates from one vintage to another vintage'
 """
 
 import csv
-import hashlib
 import sys
 from html import escape
 from pathlib import Path
@@ -23,6 +22,7 @@ import shapefile
 from pyproj import Transformer
 from shapely.geometry import shape
 from shapely.ops import transform
+from us_markets import verify
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -194,9 +194,7 @@ cubes:
 
 def main(folder: Path) -> None:
     """Verify every input before replacing either part of the reference release."""
-    for file, digest in CHECKSUMS.items():
-        if hashlib.sha256((folder / file).read_bytes()).hexdigest() != digest:
-            raise ValueError(file)
+    verify(folder, CHECKSUMS)
     with (folder / PEOPLE).open(encoding="latin1", newline="") as source:
         rows = [r for r in csv.DictReader(source) if r["LSAD"] == "Metropolitan Statistical Area"]
     names = {r["CBSA"]: r["NAME"] for r in rows}

@@ -35,5 +35,19 @@ export const Bars: Story = {};
 /** A line over time. */
 export const Line: Story = { args: { result: queryOf(REVENUE_WEEKLY) } };
 
+/** Rows with nothing to plot. */
+export const Table: Story = {
+  args: {
+    result: {
+      columns: [
+        { name: "orders.id", title: "Order", type: "string" },
+        { name: "orders.status", title: "Status", type: "string" },
+      ],
+      rows: [{ "orders.id": "A1", "orders.status": "Shipped" }],
+      truncated: false,
+    },
+  },
+};
+
 /** When the tool can't tell how current the data is. */
 export const FreshnessUnknown: Story = { args: { asOf: null } };

@@ -8,23 +8,18 @@ import { readFile } from "node:fs/promises";
 import { basename, dirname, join, sep } from "node:path";
 import { parseDocument, YAMLMap, YAMLSeq, type Document } from "yaml";
 import { CommandError } from "../errors.ts";
-import { projectFiles, readMarts } from "../marts/dbt.ts";
+import { projectFiles, readMarts, YAML } from "../marts/dbt.ts";
 import { layerOf, readLayerFolders } from "../marts/layer.ts";
 import { printYaml } from "../repo/yaml-print.ts";
 import type { DbtColumn, DbtDraft } from "./draft.ts";
 import { keptEntry } from "./kept.ts";
 import { layerSection } from "./layers.ts";
 import { readSql, type Reads } from "./sql.ts";
-
-/** One file a draft writes: its path in the client repo and its new text. */
-interface DraftFile {
-  readonly file: string;
-  readonly text: string;
-}
+import type { RepoFile } from "../repo/files.ts";
 
 /** What a draft writes, and what its SQL reads. */
 export interface DraftFiles {
-  readonly files: readonly DraftFile[];
+  readonly files: readonly RepoFile[];
   readonly reads: Reads;
   /** True when the project has the model already, so publishing changes it. */
   readonly changes: boolean;
@@ -70,6 +65,20 @@ function metaOf({ pii, identity, temporal, currency }: DbtColumn): Record<string
   };
 }
 
+/** The test that no two rows share a key of several columns. A key of one is its column's own test. */
+export function keyTests(
+  name: string,
+  key: readonly string[] = [],
+): { readonly data_tests?: readonly unknown[] } {
+  return key.length > 1
+    ? {
+        data_tests: [
+          { unique_combination: { name: `${name}_unique_key`, arguments: { columns: key } } },
+        ],
+      }
+    : {};
+}
+
 /** The model's own meta and tests: its owner, its grain, and its key or why it has none. */
 function declaredOf(draft: DbtDraft): Record<string, unknown> {
   const { key, noKeyReason, owner } = draft;
@@ -79,11 +88,7 @@ function declaredOf(draft: DbtDraft): Record<string, unknown> {
     ...(key === undefined ? {} : { key }),
     ...(noKeyReason === undefined ? {} : { no_unique_key_reason: noKeyReason }),
   };
-  const together =
-    key !== undefined && key.length > 1
-      ? [{ unique_combination: { name: `${draft.model}_unique_key`, arguments: { columns: key } } }]
-      : [];
-  return { config: { meta }, ...(together.length === 0 ? {} : { data_tests: together }) };
+  return { config: { meta }, ...keyTests(draft.model, key) };
 }
 
 /** The model's entry in a YAML file's models list. */
@@ -180,7 +185,7 @@ interface Place {
   /** The YAML file's text now, unless it is new. */
   readonly before: string | undefined;
   readonly changes: boolean;
-  readonly path: readonly string[];
+  readonly folders: readonly string[];
 }
 
 /** Where a new model goes: the folder it names, or marts, in the project's first model folder. */
@@ -189,34 +194,74 @@ function newFolder(folders: readonly string[], draft: DbtDraft): string {
 }
 
 /** Files other drafts written alongside this one already hold, by path. */
-type Written = ReadonlyMap<string, string>;
+export type Written = ReadonlyMap<string, string>;
 
 async function textOf(repoDir: string, file: string, written: Written): Promise<string> {
   return written.get(file) ?? (await readFile(join(repoDir, file), "utf8"));
 }
 
-async function placeOf(repoDir: string, draft: DbtDraft, written: Written): Promise<Place> {
+/** A model's SQL file and the YAML file that describes it, where the project has them. */
+export async function modelFilesOf(
+  repoDir: string,
+  model: string,
+): Promise<{ folders: string[]; sqlFile: string | undefined; yamlFile: string | undefined }> {
   const [marts, { folders, files }] = await Promise.all([
     readMarts(repoDir),
     projectFiles(repoDir),
   ]);
-  const sqlFile = files.find((file) => basename(file) === `${draft.model}.sql`);
-  const described = marts.find(({ name }) => name === draft.model)?.file ?? "";
-  const yamlFile = /\.ya?ml$/.test(described) ? described : undefined;
+  const described = marts.find(({ name }) => name === model)?.file ?? "";
+  return {
+    folders,
+    sqlFile: files.find((file) => basename(file) === `${model}.sql`),
+    yamlFile: YAML.test(described) ? described : undefined,
+  };
+}
+
+async function placeOf(repoDir: string, draft: DbtDraft, written: Written): Promise<Place> {
+  const { folders, sqlFile, yamlFile } = await modelFilesOf(repoDir, draft.model);
   const own = sqlFile ?? yamlFile;
   const folder = own === undefined ? newFolder(folders, draft) : dirname(own);
-  const sql = sqlFile ?? `${folder}/${draft.model}.sql`;
-  const root = folders.find((each) => sql.startsWith(`${each}/`));
-  const inFolder = root === undefined ? basename(sql) : sql.slice(root.length + 1);
   return {
-    sqlFile: sql,
-    path: inFolder.replace(/\.sql$/, "").split("/"),
+    folders,
+    sqlFile: sqlFile ?? `${folder}/${draft.model}.sql`,
     yamlFile: yamlFile ?? `${folder}/${draft.model}.yml`,
     before:
       yamlFile === undefined
         ? written.get(`${folder}/${draft.model}.yml`)
         : await textOf(repoDir, yamlFile, written),
     changes: own !== undefined,
+  };
+}
+
+/** What the SQL reads. Throws invalid_input for SQL a drafted model may not hold. */
+export function mustRead(sql: string): Reads {
+  const read = readSql(sql);
+  if ("problems" in read) {
+    throw new CommandError("invalid_input", read.problems.join(" "));
+  }
+  return read.reads;
+}
+
+/**
+ * A SQL file's path in its model folder, whether that makes it a mart, and the section
+ * dbt_project.yml needs for its layer, if it lacks one.
+ */
+export async function layerFor(
+  repoDir: string,
+  { folders, sqlFile }: { readonly folders: readonly string[]; readonly sqlFile: string },
+  written: Written,
+): Promise<Pick<DraftFiles, "mart" | "path"> & { readonly section: readonly RepoFile[] }> {
+  const root = folders.find((each) => sqlFile.startsWith(`${each}/`));
+  const inFolder = root === undefined ? basename(sqlFile) : sqlFile.slice(root.length + 1);
+  const path = inFolder.replace(/\.sql$/, "").split("/");
+  const [section, layers] = await Promise.all([
+    layerSection(repoDir, path, written),
+    readLayerFolders(repoDir),
+  ]);
+  return {
+    section: section === undefined ? [] : [section],
+    mart: layerOf(path.join(sep), layers) === "mart",
+    path,
   };
 }
 
@@ -228,15 +273,9 @@ export async function draftFiles(
   draft: DbtDraft,
   written: Written = new Map(),
 ): Promise<DraftFiles> {
-  const read = readSql(draft.sql);
-  if ("problems" in read) {
-    throw new CommandError("invalid_input", read.problems.join(" "));
-  }
+  const reads = mustRead(draft.sql);
   const place = await placeOf(repoDir, draft, written);
-  const [section, layers] = await Promise.all([
-    layerSection(repoDir, place.path, written),
-    readLayerFolders(repoDir),
-  ]);
+  const { section, ...layer } = await layerFor(repoDir, place, written);
   return {
     files: [
       { file: place.sqlFile, text: sqlText(draft.sql) },
@@ -248,11 +287,10 @@ export async function draftFiles(
           node: (doc, was) => entryNodeOf(doc, keptEntry(was, entryOf(draft))),
         }),
       },
-      ...(section === undefined ? [] : [section]),
+      ...section,
     ],
-    reads: read.reads,
+    reads,
     changes: place.changes,
-    mart: layerOf(place.path.join(sep), layers) === "mart",
-    path: place.path,
+    ...layer,
   };
 }

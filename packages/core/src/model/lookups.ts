@@ -4,18 +4,13 @@
 // reads it back without parsing SQL. No Node modules, so the browser can read the schemas too.
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { MODEL_NAME } from "./names.ts";
-
-/** A column's name as SQL takes it with no quotes. */
-const COLUMN = "^[A-Za-z_][A-Za-z0-9_]*$";
-/** A table's name with what comes before it, such as lake.marts.dim_products. */
-const TABLE = "^[A-Za-z_][A-Za-z0-9_]*([.][A-Za-z_][A-Za-z0-9_]*)*$";
+import { COLUMN_NAME, MODEL_NAME, TABLE_NAME } from "./names.ts";
 
 /** What the base mart's rows are joined to the lookup's by, as a column pair. */
 const Pair = Type.Object(
   {
     column: Type.String({
-      pattern: COLUMN,
+      pattern: COLUMN_NAME,
       description: "The column of the cube's own mart, or of the lookup from names.",
     }),
     from: Type.Optional(
@@ -26,7 +21,7 @@ const Pair = Type.Object(
       }),
     ),
     to_column: Type.String({
-      pattern: COLUMN,
+      pattern: COLUMN_NAME,
       description: "The lookup mart's column that holds the same value.",
     }),
   },
@@ -36,10 +31,10 @@ const Pair = Type.Object(
 /** A column the cube takes from the lookup, under the name the cube reads it by. */
 const Picked = Type.Object(
   {
-    column: Type.String({ pattern: COLUMN, description: "The lookup mart's column." }),
+    column: Type.String({ pattern: COLUMN_NAME, description: "The lookup mart's column." }),
     as: Type.Optional(
       Type.String({
-        pattern: COLUMN,
+        pattern: COLUMN_NAME,
         maxLength: 60,
         description:
           "The name the cube reads it by, such as product_category. Left out, it is the column's own name. Needed where the cube's mart or another lookup has a column by that name.",
@@ -80,7 +75,7 @@ const Lookup = Type.Object(
     ),
     table: Type.Optional(
       Type.String({
-        pattern: TABLE,
+        pattern: TABLE_NAME,
         maxLength: 200,
         description:
           "The lookup mart's table as Cube reads it. Leave it out: Dipper names it the way the model's other cubes name theirs.",
@@ -126,7 +121,7 @@ const Reads = Type.Object({
   table: Type.String(),
   lookups: Type.Array(Stored, { minItems: 1 }),
 });
-export type LookupReads = Static<typeof Reads>;
+type LookupReads = Static<typeof Reads>;
 
 /** What a cube with SQL of its own reads, by its meta. Undefined for any other cube. */
 export function lookupsIn(cube: {

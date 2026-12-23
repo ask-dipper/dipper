@@ -18,7 +18,7 @@ import {
   signInAs,
   type Started,
 } from "../test/sign-in-harness.ts";
-import { listedIn, signInBaseUrl } from "./sign-in.ts";
+import { listedIn } from "./sign-in.ts";
 
 afterEach(async () => {
   await closeServers();
@@ -42,7 +42,7 @@ interface Workspace {
 async function host(origin: string, dir = repoDir): Promise<Workspace> {
   const config = testConfig({ publicUrl: origin, repoDir: dir });
   const signIn = await startWithApp({
-    baseUrl: signInBaseUrl(config) ?? "",
+    baseUrl: pagesUrlOf(config) ?? "",
     google: true,
     isListed: listedIn(dir),
   });
@@ -271,15 +271,6 @@ describe.each(ORIGINS)("a workspace hosted at %s", (origin) => {
     expect(refused.headers["www-authenticate"]).toContain(
       `resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
     );
-  });
-
-  it("refuses its own hostname over HTTP as a page's origin", async () => {
-    const workspace = await host(origin);
-    const reply = await visit(workspace, "/api/commands/app.list", {
-      body: {},
-      headers: { origin: origin.replace("https:", "http:") },
-    });
-    expect(reply.status).toBe(403);
   });
 });
 

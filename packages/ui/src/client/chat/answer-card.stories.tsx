@@ -1,6 +1,7 @@
 // An answer the agent showed in the chat: a chart, a table, and one number, each with its line,
 // "as of" time, and "..." menu, and one followed by the agent's reply. Made-up Acme data.
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { NEW_CUSTOMERS } from "../../../stories/sample-answer.ts";
 import { AnswerCard } from "./answer-card.tsx";
 import { AgentAnswer } from "./messages.tsx";
 import type { ShownAnswer } from "@dipper/agent/browser";
@@ -110,44 +111,12 @@ export const LongTable: Story = {
   },
 };
 
-/** In the full-page view, where there is nothing left to expand. */
-export const Expanded: Story = {
-  render: (args) => <AnswerCard answer={args.answer} callId={args.callId} />,
-};
-
-const CUSTOMERS = "customers.new_count";
-
 /** One number, with no "as of" time, so nothing sits between the card and the reply. */
-const number: ShownAnswer = {
-  ...answer,
-  line: "New customers, last week",
-  app: {
-    ...answer.app,
-    datasets: { answer: { limit: 500, measures: [CUSTOMERS] } },
-    layout: {
-      fill: {
-        type: "kpi",
-        id: "answer",
-        dataset: "answer",
-        field: CUSTOMERS,
-        title: "New customers",
-      },
-    },
-  },
-  result: {
-    columns: [{ name: CUSTOMERS, title: "New customers", type: "number", aggType: "sum" }],
-    current: { dates: null, rows: [{ [CUSTOMERS]: 21_824 }], truncated: false },
-    comparison: null,
-    note: null,
-  },
-  asOf: null,
-};
-
-export const Number: Story = { args: { answer: number } };
+export const Number: Story = { args: { answer: NEW_CUSTOMERS } };
 
 /** As in the chat: the card, then the agent's reply, as far apart as any two rows. */
 export const WithTheReply: Story = {
-  args: { answer: number },
+  args: { answer: NEW_CUSTOMERS },
   render: (args) => (
     <div className="flex flex-col gap-4">
       <AnswerCard answer={args.answer} callId={args.callId} />

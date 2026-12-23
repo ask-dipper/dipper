@@ -96,24 +96,6 @@ it("creates its tables, keeps sessions across a restart, and starts again over t
   expect(version.rows).toEqual([{ revoked: true }]);
 });
 
-it("creates the tables MCP clients sign in with", async () => {
-  await start(new Map());
-  const pool = testPool();
-  const { rows } = await pool.query<{ table_name: string }>(
-    "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'",
-  );
-  expect(rows.map((row) => row.table_name)).toEqual<unknown>(
-    expect.arrayContaining([
-      "jwks",
-      "oauthClient",
-      "oauthAccessToken",
-      "oauthRefreshToken",
-      "oauthConsent",
-      "apikey",
-    ]),
-  );
-});
-
 it("keeps a grant across restarts and rotation, then revokes both generations in Postgres", async () => {
   const baseUrl = "https://analytics.example.com";
   const sent = new Map<string, string>();

@@ -7,34 +7,25 @@ import { CommandError } from "../errors.ts";
 import type { Ask } from "./ask.ts";
 import type { Startable } from "./jobs.ts";
 import { DRY_RUN } from "./queries.ts";
-import { Tags } from "./schedules.ts";
+import { Nullable, Tags } from "./reply.ts";
 
 const Request = Type.Object({
   runConfigYaml: Type.String(),
   tags: Tags,
-  assetSelection: Type.Optional(
-    Type.Union([Type.Null(), Type.Array(Type.Object({ path: Type.Array(Type.String()) }))]),
-  ),
+  assetSelection: Nullable(Type.Array(Type.Object({ path: Type.Array(Type.String()) }))),
 });
 
 const DryRun = Type.Object({
-  data: Type.Object({
-    scheduleDryRun: Type.Object({
-      __typename: Type.String(),
-      message: Type.Optional(Type.String()),
-      evaluationResult: Type.Optional(
-        Type.Union([
-          Type.Null(),
-          Type.Object({
-            skipReason: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-            error: Type.Optional(
-              Type.Union([Type.Null(), Type.Object({ message: Type.String() })]),
-            ),
-            runRequests: Type.Optional(Type.Union([Type.Null(), Type.Array(Request)])),
-          }),
-        ]),
-      ),
-    }),
+  scheduleDryRun: Type.Object({
+    __typename: Type.String(),
+    message: Type.Optional(Type.String()),
+    evaluationResult: Nullable(
+      Type.Object({
+        skipReason: Nullable(Type.String()),
+        error: Nullable(Type.Object({ message: Type.String() })),
+        runRequests: Nullable(Type.Array(Request)),
+      }),
+    ),
   }),
 });
 
@@ -66,7 +57,7 @@ export async function scheduledStart(
     selector: { repositoryLocationName, repositoryName, scheduleName: schedule },
     at: Date.now() / 1000,
   };
-  const { scheduleDryRun: dry } = (await ask({ query: DRY_RUN, variables, signal }, DryRun)).data;
+  const { scheduleDryRun: dry } = await ask({ query: DRY_RUN, variables, signal }, DryRun);
   const result = dry.evaluationResult;
   if (result === undefined || result === null || typeof result.error?.message === "string") {
     throw new CommandError(

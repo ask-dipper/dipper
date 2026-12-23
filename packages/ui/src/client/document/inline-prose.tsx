@@ -1,37 +1,14 @@
-// Renders inline prose (bold, italic, code, and live {{metric:dataset:measure}} tokens) for both
-// Notebook editable mounts and Reader/Present views.
-import { pathOf, type DatasetResult } from "@dipper/core/browser";
+// Inline prose (bold, italic, code, and live {{metric:dataset:measure}} tokens) in Reader and
+// Present, and the summary of a live metric that Notebook shares.
+import { pathOf, splitInlineMetricParts, type InlineMetricRef } from "@dipper/core/browser";
 import { Fragment, type ReactNode } from "react";
 import Markdown from "react-markdown";
+import { AltText } from "../components/alt-text.tsx";
 import { MarkdownText } from "../components/markdown.tsx";
 import { TagCard, useMetrics } from "../components/metric-card.tsx";
-import type { Load } from "../data/load.ts";
 import { Link } from "../navigation/location.tsx";
 import { usePage } from "../page.ts";
-import {
-  resolveInlineMetric,
-  splitInlineMetricParts,
-  type InlineMetricRef,
-  type ResolvedInlineMetric,
-} from "./inline-metrics.ts";
-
-const INLINE_MARKS = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/;
-
-function renderFormattedText(text: string, prefix: string): ReactNode[] {
-  return text.split(INLINE_MARKS).map((part, index) => {
-    const key = `${prefix}-${String(index)}`;
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-      return <strong key={key}>{part.slice(2, -2)}</strong>;
-    }
-    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
-      return <em key={key}>{part.slice(1, -1)}</em>;
-    }
-    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
-      return <code key={key}>{part.slice(1, -1)}</code>;
-    }
-    return part;
-  });
-}
+import { resolveInlineMetric, type ResolvedInlineMetric } from "./inline-metrics.ts";
 
 /** Shared summary body for live metric cards in both Reader hover cards and Notebook chip menus. */
 export function LiveMetricSummary({
@@ -87,7 +64,7 @@ function ReaderMetricChip({
       data-state={resolved.state}
       aria-label={`${resolved.text}, live metric: ${label}`}
       title={resolved.title}
-      className="doc-metric-inline"
+      className="doc-metric-chip"
     >
       {resolved.text}
     </button>
@@ -103,11 +80,7 @@ function InlineParagraph({ children }: { readonly children?: ReactNode }): React
   return <>{children}</>;
 }
 
-function AltOnly({ alt }: { readonly alt?: string | undefined }): ReactNode {
-  return alt;
-}
-
-const INLINE_MARKDOWN_COMPONENTS = { p: InlineParagraph, img: AltOnly };
+const INLINE_MARKDOWN_COMPONENTS = { p: InlineParagraph, img: AltText };
 
 function renderReaderText(text: string, key: string): ReactNode {
   const body = text.trim();
@@ -127,52 +100,6 @@ function renderReaderText(text: string, key: string): ReactNode {
   );
 }
 
-/** Splits stored inline Markdown and live metric tokens into React nodes. */
-export function renderInlineProse(
-  text: string,
-  datasets: ReadonlyMap<string, Load<DatasetResult>>,
-  editable: boolean,
-): ReactNode[] {
-  const nodes: ReactNode[] = [];
-  for (const [partIndex, part] of splitInlineMetricParts(text).entries()) {
-    if (part.kind === "text") {
-      if (editable) {
-        nodes.push(...renderFormattedText(part.value, String(partIndex)));
-      } else {
-        nodes.push(renderReaderText(part.value, `md-${String(partIndex)}`));
-      }
-      continue;
-    }
-    const resolved = resolveInlineMetric(part.ref, datasets);
-    if (editable) {
-      nodes.push(
-        <span
-          key={`metric-${String(partIndex)}`}
-          contentEditable={false}
-          role="button"
-          tabIndex={0}
-          aria-label={`${resolved.text}, live metric: ${resolved.label}`}
-          data-metric={part.ref.token}
-          data-state={resolved.state}
-          title={resolved.title}
-          className="doc-metric-chip"
-        >
-          {resolved.text}
-        </span>,
-      );
-    } else {
-      nodes.push(
-        <ReaderMetricChip
-          key={`metric-${String(partIndex)}`}
-          metricRef={part.ref}
-          resolved={resolved}
-        />,
-      );
-    }
-  }
-  return nodes;
-}
-
 /** Renders prose in Reader/Present modes with live inline metrics when tokens are present. */
 export function InlineProse({ text }: { readonly text: string }): ReactNode {
   const { datasets } = usePage();
@@ -181,7 +108,17 @@ export function InlineProse({ text }: { readonly text: string }): ReactNode {
   }
   return (
     <div className="doc-prose-inline [&_a]:underline [&_a]:decoration-line-strong [&_a]:underline-offset-2 hover:[&_a]:decoration-current">
-      {renderInlineProse(text, datasets, false)}
+      {splitInlineMetricParts(text).map((part, index): ReactNode =>
+        part.kind === "text" ? (
+          renderReaderText(part.value, `md-${String(index)}`)
+        ) : (
+          <ReaderMetricChip
+            key={`metric-${String(index)}`}
+            metricRef={part.ref}
+            resolved={resolveInlineMetric(part.ref, datasets)}
+          />
+        ),
+      )}
     </div>
   );
 }

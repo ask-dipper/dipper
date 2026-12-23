@@ -26,7 +26,6 @@ import {
   DEFAULT_CUBE_ICON,
   DraftNamed,
   DraftSummary,
-  Freshness,
   GroupMembers,
   HistoryCanceled,
   type HistoryLoad,
@@ -42,6 +41,15 @@ import {
   LoadList,
   LoadStarted,
   LONGEST_TEXT,
+  McpChanged,
+  type McpPage,
+  McpServerList,
+  McpSignedIn,
+  type McpSignIn,
+  McpProvider,
+  McpSignInStarted,
+  McpToolList,
+  type McpChoiceChange,
   MetricPreviewResult,
   MetricWording,
   ModelCleanup,
@@ -50,6 +58,7 @@ import {
   ModelSql,
   ModelSummary,
   NewToken,
+  type OneLoad,
   OneRun,
   PersonInfo,
   PipeCheckNow,
@@ -76,7 +85,7 @@ import Type, { type Static, type TSchema } from "typebox";
 import { parsed } from "./response.ts";
 
 /** Runs a command and returns its result, checked against the schema. */
-type Run = <T extends TSchema>(
+export type Run = <T extends TSchema>(
   name: string,
   input: object,
   schema: T,
@@ -294,37 +303,23 @@ function scheduleCommands(run: Run) {
     applySchedules: async (input: CalendarRequest, version: string) =>
       run("load.schedule.apply", { ...input, version }, CalendarApplied),
     /** Switches one of a load's schedules on or off, and answers with the load as it now is. */
-    switchSchedule: async (
-      load: string,
-      schedule: string,
-      on: boolean,
-    ): Promise<LoadList["loads"][number]> =>
+    switchSchedule: async (load: string, schedule: string, on: boolean): Promise<OneLoad> =>
       (await run("load.schedule", { load, schedule, on }, SwitchedLoad)).load,
     /** Changes how often one of a load's schedules runs, and answers with the load as it now is. */
-    setCadence: async (
-      load: string,
-      schedule: string,
-      cadence: string,
-    ): Promise<LoadList["loads"][number]> =>
+    setCadence: async (load: string, schedule: string, cadence: string): Promise<OneLoad> =>
       (await run("load.cadence.set", { load, schedule, cadence }, CadenceSet)).load,
   };
 }
 
 function healthCommands(run: Run) {
   return {
-    /** How far each source's data is known to be complete, for the Data health page. */
-    listFreshness: async (): Promise<Freshness> => run("freshness.list", {}, Freshness),
     /** The loads Dagster offers, each with its last and next run, for the Data health page. */
     listLoads: async (signal?: AbortSignal): Promise<LoadList> =>
       run("load.list", {}, LoadList, signal),
     ...scheduleCommands(run),
     /** Starts one run of a load, for developers. */
     startLoad: async (load: string, schedule?: string): Promise<void> => {
-      await run(
-        "load.start",
-        { load, ...(schedule === undefined ? {} : { schedule }) },
-        LoadStarted,
-      );
+      await run("load.start", { load, schedule }, LoadStarted);
     },
     /** A load's days, which of them are loaded, and its newest history loads. */
     loadHistory: async (load: string, signal?: AbortSignal): Promise<LoadHistory> =>
@@ -353,12 +348,7 @@ function healthCommands(run: Run) {
       values: Readonly<Record<string, string>>,
       confirmed: Pick<KeyForm, "file" | "hosts">,
       connection?: string,
-    ): Promise<KeySet> =>
-      run(
-        "source.key.set",
-        { source, values, confirmed, ...(connection === undefined ? {} : { connection }) },
-        KeySet,
-      ),
+    ): Promise<KeySet> => run("source.key.set", { source, values, confirmed, connection }, KeySet),
     /** A pipe's draft: what it loads, the hosts it reaches, and whether it runs its own Python. */
     getPipeDraft: async (pipe: string): Promise<KeptPipeDraft> =>
       run("draft.get", { kind: "source.pipe", name: pipe }, KeptPipeDraft),
@@ -465,6 +455,74 @@ function routineCommands(run: Run) {
   };
 }
 
+/** What adding or editing an MCP server sets. Null clears an optional setting. */
+export interface McpServerFields {
+  readonly title?: string;
+  readonly url?: string;
+  readonly signIn?: McpSignIn;
+  readonly scopes?: readonly string[] | null;
+  readonly clientId?: string | null;
+  readonly keyHeader?: string | null;
+}
+
+/** What a provider sends someone back with, after they sign in to an MCP server. */
+export interface McpSignInAnswer {
+  readonly state: string;
+  readonly code?: string;
+  readonly iss?: string;
+  readonly error?: string;
+}
+
+/** A key or a client secret, with where the page said it goes. */
+interface McpSecretToSave {
+  readonly secret: string;
+  /** The server as the person saw it. */
+  readonly url: string;
+  readonly signIn: McpSignIn;
+  readonly clientId?: string;
+  /** For a client secret, the provider's host. */
+  readonly provider?: string;
+}
+
+/** The outside MCP servers the chat can use (concept/mcp-servers.md), not Dipper's own. */
+function mcpCommands(run: Run) {
+  const change = async (name: string, input: object): Promise<void> => {
+    await run(name, input, McpChanged);
+  };
+  return {
+    /** The workspace's MCP servers, with this person's status and settings for each. */
+    listMcpServers: async (): Promise<McpServerList> => run("mcp.list", {}, McpServerList),
+    listMcpTools: async (server: string): Promise<McpToolList> =>
+      run("mcp.tool.list", { server }, McpToolList),
+    addMcpServer: async (server: string, fields: McpServerFields): Promise<void> =>
+      change("mcp.server.add", { server, ...fields }),
+    editMcpServer: async (server: string, fields: McpServerFields): Promise<void> =>
+      change("mcp.server.edit", { server, ...fields }),
+    removeMcpServer: async (server: string): Promise<void> =>
+      change("mcp.server.remove", { server }),
+    /** Sets what the server's tools may do for everyone. */
+    setMcpLimit: async (server: string, uses: McpChoiceChange): Promise<void> =>
+      change("mcp.limit.set", { server, ...uses }),
+    /** Sets what the server's tools may do for this person, within the workspace's limits. */
+    setMcpChoice: async (server: string, uses: McpChoiceChange): Promise<void> =>
+      change("mcp.choice.set", { server, ...uses }),
+    /** Starts a sign-in from a settings page, and gives the provider's page to open. */
+    startMcpSignIn: async (server: string, page: McpPage): Promise<string> =>
+      (await run("mcp.signin.start", { server, page }, McpSignInStarted)).url,
+    finishMcpSignIn: async (answer: McpSignInAnswer): Promise<McpSignedIn> =>
+      run("mcp.signin.finish", answer, McpSignedIn),
+    signOutOfMcp: async (server: string): Promise<void> => change("mcp.signout", { server }),
+    /** The host a client secret would be sent to, to show before it is saved. */
+    findMcpProvider: async (server: string): Promise<string> =>
+      (await run("mcp.provider.get", { server }, McpProvider)).host,
+    /** Saves the shared key or client secret, for the address or the provider the page showed. */
+    saveMcpSecret: async (server: string, saved: McpSecretToSave): Promise<void> =>
+      change("mcp.secret.set", { server, ...saved }),
+    removeMcpSecret: async (server: string): Promise<void> =>
+      change("mcp.secret.remove", { server }),
+  };
+}
+
 function buildStackCommands(run: Run) {
   return {
     ...alertCommands(run),
@@ -475,6 +533,7 @@ function buildStackCommands(run: Run) {
     ...healthCommands(run),
     ...peopleCommands(run),
     ...tokenCommands(run),
+    ...mcpCommands(run),
   };
 }
 
@@ -487,6 +546,7 @@ export type AlertStartCommands = Pick<
 export type TrimHistoryCommands = ReturnType<typeof trimHistoryCommands>;
 export type HealthCommands = ReturnType<typeof healthCommands>;
 export type PeopleCommands = ReturnType<typeof peopleCommands>;
+export type McpCommands = ReturnType<typeof mcpCommands>;
 
 /** Builds every workspace command outside apps, hubs, and app drafts over api.ts's `run`. */
 export function stackCommands(run: Run): ReturnType<typeof buildStackCommands> {

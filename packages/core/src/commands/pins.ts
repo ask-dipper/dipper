@@ -14,7 +14,6 @@ import { kept } from "../kept.ts";
 import { HUB_PIN, PinnedApp, type PinStore } from "../home/pins.ts";
 import { NOTHING, strict } from "../strict.ts";
 import { NAMED_DAYS, RecentApp } from "../usage/events.ts";
-import { idOf, type Noun } from "./app-or-hub.ts";
 import { personOf } from "../access/person.ts";
 import { dayOf } from "../usage/rollup.ts";
 
@@ -58,6 +57,8 @@ async function pinsShown(context: Context): Promise<PinnedApp[]> {
   });
 }
 
+type Noun = "app" | "hub";
+
 /** What a person pins: an app or a hub. */
 interface Pinnable {
   /** What its pins' ids start with in the store. */
@@ -86,10 +87,6 @@ const PinInput = Type.Union(
   { description: "The app, as { app }, or the hub, as { hub }." },
 );
 
-/** Whether the input names an app or a hub. */
-const nounOf = (input: { readonly app: string } | { readonly hub: string }): Noun =>
-  "app" in input ? "app" : "hub";
-
 function pinCommand(
   name: string,
   description: string,
@@ -106,7 +103,9 @@ function pinCommand(
     mcp: false,
     example: { app: "weekly-sales" },
     run: async (given, context) => {
-      await change(context, nounOf(given), idOf(given));
+      await ("app" in given
+        ? change(context, "app", given.app)
+        : change(context, "hub", given.hub));
       return { result: await pinsShown(context) };
     },
   });

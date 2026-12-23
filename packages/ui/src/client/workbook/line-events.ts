@@ -1,7 +1,7 @@
 // Univer owns the header hit-test, including scrolling and non-default sizes.
 // The native contextmenu event supplies the pointer location and keyboard menu.
-import type { createUniver } from "@univerjs/presets";
 import type { FWorkbook } from "@univerjs/preset-sheets-core";
+import type { Api } from "./repaint.ts";
 import {
   limit,
   lineRange,
@@ -13,7 +13,7 @@ import {
 } from "./structure.ts";
 
 interface Options {
-  readonly api: ReturnType<typeof createUniver>["univerAPI"];
+  readonly api: Api;
   readonly container: HTMLElement;
   readonly book: FWorkbook;
   readonly locked: ReadonlySet<string>;

@@ -3,6 +3,7 @@ import {
   datasetsRead,
   filterLeaves,
   parseRef,
+  custom,
   driverTree,
   walkDriverNodes,
   kpi,
@@ -13,22 +14,43 @@ import {
   type App,
   type Component,
   type CubeDataset,
+  type CustomComponent,
   type Dataset,
   type DatasetFilter,
   type Input,
 } from "@dipper/contracts";
 
-export function cardReads(component: Component): { name: string; path: (string | number)[] }[] {
+interface Read {
+  name: string;
+  path: (string | number)[];
+}
+
+function customReads({ dataset, also = [] }: CustomComponent): Read[] {
+  return [
+    ...(dataset === undefined ? [] : [{ name: dataset, path: ["dataset"] }]),
+    ...also.map((name, index) => ({ name, path: ["also", index] })),
+  ];
+}
+
+export function cardReads(component: Component): Read[] {
   if (driverTree.is(component)) {
     return walkDriverNodes(component.root).map(({ node, path }) => ({
       name: node.dataset,
       path: ["root", ...path.flatMap((i) => ["children", i]), "dataset"],
     }));
   }
+  if (custom.is(component)) {
+    return customReads(component);
+  }
   if (!("dataset" in component)) {
     return [];
   }
-  const reads = [{ name: component.dataset, path: ["dataset"] }];
+  return [{ name: component.dataset, path: ["dataset"] }, ...moreReads(component)];
+}
+
+/** A map's other layers, and what a KPI compares with and draws small. */
+function moreReads(component: Component): Read[] {
+  const reads: Read[] = [];
   if (mapChart.is(component)) {
     for (const key of ["states", "counties"] as const) {
       const layer = component[key];

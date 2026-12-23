@@ -4,6 +4,7 @@ import { strict } from "../../strict.ts";
 import Type, { type Static } from "typebox";
 import { AppDocument, DocumentBlock, MAX_DOCUMENT_BLOCKS } from "../document.ts";
 import { At, Callout, Component, Dataset, Input, Name } from "../schema.ts";
+import { CodeName, CodePath } from "../kinds/custom.ts";
 import { DriverNodeSchema } from "../kinds/driver-tree.ts";
 import { SIZE_GUIDE } from "../sizes.ts";
 
@@ -55,6 +56,38 @@ const UpdateComponent = Type.Object(
 const RemoveComponent = Type.Object(
   { op: Type.Literal("component.remove"), id: Name },
   about("Removes a component from the page."),
+);
+const PatchCode = Type.Object(
+  {
+    path: CodePath,
+    find: Type.String({ minLength: 1, description: "The exact text to replace, found once." }),
+    replace: Type.String(),
+    all: Type.Optional(Type.Boolean({ description: "Replaces every match." })),
+  },
+  strict,
+);
+export const ComponentCode = Type.Object(
+  {
+    op: Type.Literal("component.code"),
+    name: CodeName,
+    files: Type.Optional(
+      Type.Record(CodePath, Type.Union([Type.String(), Type.Null()]), {
+        ...strict,
+        minProperties: 1,
+        description: "Each file's whole text by its path in the folder. Null removes the file.",
+      }),
+    ),
+    patches: Type.Optional(
+      Type.Array(PatchCode, {
+        minItems: 1,
+        maxItems: 100,
+        description: "Small changes to files already there, made in order after files.",
+      }),
+    ),
+  },
+  about(
+    "Writes the code of a custom component, in the app's components/<name>/ folder. Put it before the component.add that names it. Read the guide build-a-custom-component first.",
+  ),
 );
 const MoveComponent = Type.Object(
   { op: Type.Literal("layout.move"), id: Name, x: At.properties.x, y: At.properties.y },
@@ -231,6 +264,7 @@ export const AppOp = Type.Union([
   AddComponent,
   UpdateComponent,
   RemoveComponent,
+  ComponentCode,
   MoveComponent,
   ResizeComponent,
   AddDataset,

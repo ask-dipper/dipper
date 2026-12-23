@@ -101,8 +101,8 @@ function Tab({ app, hub, tab, ...page }: HubTabProps & { readonly app: LiveApp }
   const state = useMemo<InputState>(
     () => ({
       inputs,
-      change: (name, value) => {
-        change(mapped.urlName(name), value);
+      change: (name, value, options) => {
+        change(mapped.urlName(name), value, options);
       },
       apply,
       hub: { id: hub.id, title: hub.title },

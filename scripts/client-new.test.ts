@@ -28,6 +28,8 @@ beforeEach(async () => {
   target = join(home, "beta-blankets");
 });
 
+const read = async (file: string) => readFile(join(target, file), "utf8");
+
 const git = (args: readonly string[]) =>
   execFileSync("git", [`--git-dir=${join(target, ".git")}`, `--work-tree=${target}`, ...args], {
     cwd: target,
@@ -119,7 +121,6 @@ describe("makeClientRepo", () => {
 
   it("starts with no source, in the shape Pipelines reads", async () => {
     await made();
-    const read = async (file: string) => readFile(join(target, file), "utf8");
     const config = await read("client.yaml");
     expect(config).toContain("client: beta-blankets\nreporting_time_zone: America/Los_Angeles\n");
     expect(config).toContain("warehouse: snowflake\n");
@@ -143,7 +144,6 @@ describe("makeClientRepo", () => {
 
   it("builds a Snowflake drill from the normal client, with scoped people and a table in its own schema", async () => {
     await prepareSnowflake(target, "DEV.DIPPER_CHECK_0123456789ABCDEF");
-    const read = async (file: string) => readFile(join(target, file), "utf8");
     expect(await read("client.yaml")).toContain("warehouse: snowflake");
     expect(await read("cube.js")).toContain("CUBEJS_DB_SNOWFLAKE_PRIVATE_KEY");
     expect(await read("cube.js")).not.toContain("lakeDriver");
@@ -172,7 +172,7 @@ describe("makeClientRepo", () => {
 
   it("includes a US metro reference cube with two population estimates", async () => {
     await made();
-    const cube = await readFile(join(target, "model/cubes/geo.yml"), "utf8");
+    const cube = await read("model/cubes/geo.yml");
     expect(cube).toContain("  - name: geo\n");
     expect(cube).toContain("reference: { id: us_metros, version: 1, vintage: 2024 }");
     const codes = [...cube.matchAll(/\('(\d{5})',/g)].map((match) => match[1]);
@@ -184,38 +184,27 @@ describe("makeClientRepo", () => {
     expect(cube).toContain("population_2024");
   });
 
-  it("ships separate state and county population references", async () => {
+  it("starts with coverage, calendar and population references in Snowflake's SQL and the client's time zone", async () => {
     await made();
+    const coverage = await read("model/cubes/coverage.yml");
+    expect(coverage).toContain("  - name: coverage\n    sql_table: pipelines.coverage\n");
+    expect(coverage).toContain("to_char(convert_timezone('UTC', complete_until)");
+    const calendar = await read("model/cubes/calendar.yml");
+    expect(calendar).toContain("  - name: calendar\n");
+    expect(calendar).toContain("    calendar: true\n");
+    expect(calendar).toContain("reference: { id: calendar, version: 1 }");
+    expect(calendar).toContain("TABLE(GENERATOR(ROWCOUNT => 18263))");
+    expect(calendar).toContain("America/Los_Angeles");
+    expect(calendar).not.toContain("generate_series");
     for (const level of ["states", "counties"]) {
-      const cube = await readFile(join(target, `model/cubes/geo_${level}.yml`), "utf8");
+      const cube = await read(`model/cubes/geo_${level}.yml`);
       expect(cube).toContain(`id: us_${level}, version: 1, vintage: 2024`);
       expect(cube).toContain("population_2024");
     }
   });
 
-  it("starts with the coverage cube, so freshness shows once a load has run", async () => {
-    await made();
-    const cube = await readFile(join(target, "model/cubes/coverage.yml"), "utf8");
-    expect(cube).toContain("  - name: coverage\n    sql_table: pipelines.coverage\n");
-    // Snowflake's SQL, as the client's cube.js reads Snowflake.
-    expect(cube).toContain("to_char(convert_timezone('UTC', complete_until)");
-  });
-
-  it("starts with the calendar cube, in the warehouse's SQL and the client's time zone", async () => {
-    await made();
-    const cube = await readFile(join(target, "model/cubes/calendar.yml"), "utf8");
-    expect(cube).toContain("  - name: calendar\n");
-    expect(cube).toContain("    calendar: true\n");
-    expect(cube).toContain("reference: { id: calendar, version: 1 }");
-    // Snowflake's SQL, as the client's cube.js reads Snowflake.
-    expect(cube).toContain("TABLE(GENERATOR(ROWCOUNT => 18263))");
-    expect(cube).toContain("America/Los_Angeles");
-    expect(cube).not.toContain("generate_series");
-  });
-
   it("creates a DuckLake client with read-only Cube access and an editor admin", async () => {
     await made({ warehouse: "ducklake", adminRole: "editor" });
-    const read = async (file: string) => readFile(join(target, file), "utf8");
     expect(await read("client.yaml")).toContain("warehouse: ducklake\n");
     expect(await read("access.yaml")).toContain("email: dev@beta.com, role: editor, admin: true");
     const env = await read(".env.example");
@@ -241,7 +230,6 @@ describe("makeClientRepo", () => {
 
   it("creates a MotherDuck client that Cube reads with a token and no lake to attach", async () => {
     await made({ warehouse: "motherduck", database: "beta_blankets" });
-    const read = async (file: string) => readFile(join(target, file), "utf8");
     expect(await read("client.yaml")).toContain("warehouse: motherduck\n");
     const env = await read(".env.example");
     expect(env).toContain("CUBEJS_DB_TYPE=duckdb\n");
@@ -274,17 +262,9 @@ describe("makeClientRepo", () => {
   it("refuses a folder that holds files", async () => {
     await made();
     await writeFile(join(target, "notes.txt"), "mine");
-    const client = clientFrom({ folder: target, ...ASKED }, TOOLKIT);
-    expect(
-      (await rejectionOf(makeClientRepo(target, typeof client === "string" ? never() : client)))
-        .message,
-    ).toMatch(/holds files already/u);
+    expect((await rejectionOf(made())).message).toMatch(/holds files already/u);
   });
 });
-
-function never(): never {
-  throw new Error("The choices are valid.");
-}
 
 it("generates the client from the release even when the checkout's template changed", async () => {
   const folder = dirname(target);
@@ -336,8 +316,8 @@ esac
       ],
       { env: { PATH: `${bin}:/usr/bin:/bin`, TMPDIR: folder } },
     );
-    expect(await readFile(join(target, "result.txt"), "utf8")).toBe("released template");
-    expect(await readFile(join(target, "dipper.env"), "utf8")).toBe("DIPPER_VERSION=1.2.3\n");
+    expect(await read("result.txt")).toBe("released template");
+    expect(await read("dipper.env")).toBe("DIPPER_VERSION=1.2.3\n");
     expect(runGit("worktree", "list", "--porcelain")).toBe(before);
   } finally {
     await rm(folder, { recursive: true, force: true });

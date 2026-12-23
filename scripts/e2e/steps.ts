@@ -1,29 +1,24 @@
 // The steps of one path and what runs them: each step calls Dipper's commands as a person would
 // and says what it saw, or fails with what it expected. A path stops at its first failed step,
 // since each step builds on the one before, and the steps after it are reported as not run.
-import type { Call, Dipper } from "./dipper.ts";
+import { DEVELOPER, type Call, type Dipper } from "./dipper.ts";
 
 /** A step's failure: what it expected and what it got instead. */
 export class StepFailed extends Error {}
 
-/** The made-up people of the scratch client (access.yaml), by what they may do. */
-interface People {
-  readonly admin: string;
-  readonly developer: string;
+/** The value a command should have returned, or a failed step that says what is missing. */
+export function need(value: string | undefined, what: string): string {
+  if (value === undefined) {
+    throw new StepFailed(`Dipper did not report ${what}.`);
+  }
+  return value;
 }
 
-/** How long a wait may take, and how often it looks. */
-export interface Patience {
-  readonly timeoutMs: number;
-  readonly everyMs: number;
-}
+/** How often a wait looks again. */
+const POLL_MS = 5000;
 
 /** What a step works with. */
 export interface Kit {
-  readonly people: People;
-  readonly patience: Patience;
-  /** Where the marts' tables are, as Cube names them, such as lake.development_marts. */
-  readonly marts: string;
   /** Runs a command and returns its result, failing the step with the command's own error. */
   readonly ok: (call: Call) => Promise<unknown>;
   /** Runs a command that may fail, and returns its envelope. */
@@ -33,7 +28,6 @@ export interface Kit {
    * StepFailed to stop waiting, as when a run failed.
    */
   readonly until: <T>(what: string, probe: () => Promise<T | undefined>) => Promise<T>;
-  readonly now: () => Date;
 }
 
 export interface Step {
@@ -61,34 +55,31 @@ const sleep = async (ms: number): Promise<void> =>
   });
 
 /** The kit's commands and waits, over one way of calling Dipper. */
-export function kitFor(
-  call: Dipper,
-  { people, marts, patience }: Pick<Kit, "people" | "marts"> & { readonly patience: Patience },
-): Kit {
+export function kitFor(call: Dipper, timeoutMs: number): Kit {
   const until: Kit["until"] = async (what, probe) => {
-    const deadline = Date.now() + patience.timeoutMs;
+    const deadline = Date.now() + timeoutMs;
     for (;;) {
       const found = await probe();
       if (found !== undefined) {
         return found;
       }
       if (Date.now() >= deadline) {
-        const minutes = Math.round(patience.timeoutMs / 60_000);
+        const minutes = Math.round(timeoutMs / 60_000);
         throw new StepFailed(`Waited ${String(minutes)} minutes for ${what}.`);
       }
-      await sleep(patience.everyMs);
+      await sleep(POLL_MS);
     }
   };
   const ok: Kit["ok"] = async (each) => {
     const reply = await call(each);
     if (!reply.ok) {
       throw new StepFailed(
-        `${each.command} as ${each.as} failed (${reply.code}): ${reply.message}`,
+        `${each.command} as ${DEVELOPER} failed (${reply.code}): ${reply.message}`,
       );
     }
     return reply.result;
   };
-  return { people, marts, patience, call, ok, until, now: () => new Date() };
+  return { call, ok, until };
 }
 
 async function runStep(step: Step, kit: Kit): Promise<StepReport> {

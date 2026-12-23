@@ -7,6 +7,7 @@ import type { Config } from "@dipper/core";
 import { startServer } from "../src/server.ts";
 import { listedIn, startSignIn } from "../src/sign-in.ts";
 import { call, portOf } from "./http-harness.ts";
+import { cookiesOf } from "./sign-in-harness.ts";
 
 async function sessionCookie(port: number, email: string, delivery: () => string | undefined) {
   const requested = await call(port, "/api/auth/sign-in/magic-link", { body: { email } });
@@ -16,10 +17,7 @@ async function sessionCookie(port: number, email: string, delivery: () => string
   }
   const url = new URL(link);
   const opened = await call(port, url.pathname + url.search);
-  const cookies = opened.headers["set-cookie"] ?? [];
-  return (Array.isArray(cookies) ? cookies : [cookies])
-    .map((text) => text.split(";")[0])
-    .join("; ");
+  return cookiesOf(opened);
 }
 
 /** Keep the fixture key off process arguments and use the same authenticated route as the form. */

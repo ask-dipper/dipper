@@ -13,7 +13,7 @@ import { useAccessChanges, type Change } from "./access-changes.ts";
 import { BulkBar } from "./bulk-bar.tsx";
 import { ActionTable } from "../../components/action-table.tsx";
 import { SearchBox } from "../../components/search-box.tsx";
-import { PanelHeader, Section } from "./parts.tsx";
+import { Section, SettingsPanel } from "./parts.tsx";
 import { PersonRow } from "./people-row.tsx";
 import { RolePicker } from "./role-picker.tsx";
 
@@ -29,11 +29,10 @@ const ADD_PERSON = ["add person"];
 export function PeopleSection({ api, session }: PeopleProps): ReactNode {
   const { load, problem, change, busy } = useAccessChanges(api);
   return (
-    <div className="flex flex-col gap-5">
-      <PanelHeader
-        title="People"
-        intro="Everyone who can sign in. A role decides what a person can do, a group opens apps and hubs, and a scope shows sensitive values inside them. Each change is saved as you make it."
-      />
+    <SettingsPanel
+      title="People"
+      intro="Everyone who can sign in. A role decides what a person can do, a group opens apps and hubs, and a scope shows sensitive values inside them. Each change is saved as you make it."
+    >
       <Section title="Add a person">
         <AddPerson
           change={change}
@@ -48,7 +47,7 @@ export function PeopleSection({ api, session }: PeopleProps): ReactNode {
           )}
         </Loaded>
       </Section>
-    </div>
+    </SettingsPanel>
   );
 }
 

@@ -1,12 +1,14 @@
 """The strict contract between a stats command and its run: no queries, keys, or paths."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 Cell = str | float | int | bool | None
 Row = dict[str, Cell]
 MethodName = Literal["correlate", "trend", "anomaly", "compare", "cluster", "drivers"]
+# A season's length in periods.
+Season = Annotated[int, Field(ge=2, le=366)]
 
 
 class WireModel(BaseModel):
@@ -31,8 +33,8 @@ class Request(WireModel):
     group: str = ""
     group_value: Cell = None
     lag: int = Field(default=0, ge=-365, le=365)
-    candidate_seasons: list[int] = Field(default_factory=list[int], max_length=2)
-    seasons: list[int] = Field(default_factory=list[int], max_length=2)
+    candidate_seasons: list[Season] = Field(default_factory=list[Season], max_length=2)
+    seasons: list[Season] = Field(default_factory=list[Season], max_length=2)
 
 
 class Evidence(WireModel):

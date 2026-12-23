@@ -6,8 +6,8 @@ import { Segmented } from "../../components/segmented.tsx";
 import { useTouch } from "../../components/use-touch.ts";
 import { formatCount } from "../../data/format.ts";
 import type { Load } from "../../data/load.ts";
+import { Loaded } from "../../states/loaded.tsx";
 import { TableSkeleton } from "../../states/skeleton.tsx";
-import { TileError } from "../../states/tile-states.tsx";
 import { CellPeek } from "./cell-peek.tsx";
 import { kindOfWarehouseType, TypeIcon } from "./type-icon.tsx";
 
@@ -106,17 +106,15 @@ function RowsTable({ columns: types, rows }: WarehouseRows): ReactNode {
 
 /** The table's first rows, or what stands in for them. */
 export function Rows({ rows }: { rows: Load<WarehouseRows | undefined> }): ReactNode {
-  if (rows.state === "loading") {
-    return <TableSkeleton />;
-  }
-  if (rows.state === "failed") {
-    return (
-      <TileError heading="Couldn’t read the rows." message={rows.message} onRetry={rows.retry} />
-    );
-  }
-  return rows.value === undefined ? (
-    <p className="py-6 text-[13px] text-fg-2">The warehouse no longer has this table.</p>
-  ) : (
-    <RowsTable {...rows.value} />
+  return (
+    <Loaded load={rows} skeleton={<TableSkeleton />} heading="Couldn’t read the rows.">
+      {(read) =>
+        read === undefined ? (
+          <p className="py-6 text-[13px] text-fg-2">The warehouse no longer has this table.</p>
+        ) : (
+          <RowsTable {...read} />
+        )
+      }
+    </Loaded>
   );
 }

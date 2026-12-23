@@ -1,7 +1,7 @@
 // Reads a conversation's usage independently of its displayed transcript.
+import type { LedgerTotals } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { UsageDoc, type ConversationId, type Harness } from "@earendil-works/pi-durable";
-import type { UsageTotals } from "../types.ts";
 import { combine, NONE, totalsOf, type ConversationUsage } from "./spending.ts";
 
 export async function readUsage(
@@ -15,7 +15,7 @@ export async function readUsage(
 export async function usageOf(
   harness: Harness,
   conversation: ConversationId,
-): Promise<UsageTotals> {
+): Promise<LedgerTotals> {
   const usage = await readUsage(harness, conversation);
   if (usage === undefined) {
     return NONE;

@@ -12,6 +12,7 @@
     "@dipper/contracts": "workspace:*",
     "@duckdb/node-api": "1.5.6-r.2",
     "@guanmingchiu/sqlparser-ts": "0.64.0",
+    "@modelcontextprotocol/client": "2.4.0",
     "@univerjs/core": "1.6.3",
     "@univerjs/engine-formula": "1.6.3",
     "@univerjs/sheets": "1.6.3",

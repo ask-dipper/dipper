@@ -113,6 +113,14 @@ function pairSlices(
   );
 }
 
+/**
+ * Names a slice by what it is, not by its place, since places change with the split and the data.
+ * What a page keeps by this ID, such as a trend or a nested split, then stays with its slice.
+ */
+export function driverSliceId(parentId: string, dimension: string, value: string | null): string {
+  return `${parentId}__split__${JSON.stringify([dimension, value])}`;
+}
+
 interface ChildBuildContext {
   readonly parent: DriverNode;
   readonly parentId: string;
@@ -154,7 +162,7 @@ function buildSliceChild(
   env: SplitEnv,
 ): DriverNode {
   const { parent, parentId, parentOrigin, spec } = ctx;
-  const childId = `${parentId}__split__${String(index)}`;
+  const childId = driverSliceId(parentId, spec.dimension, entry.rawValue);
   const dsKey = `__split__:${childId}`;
   env.states.set(dsKey, {
     status: "ready",

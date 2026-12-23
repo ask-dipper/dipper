@@ -3,18 +3,13 @@
 // it didn't. client.ts asks; this file says what to ask and reads the reply.
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import {
-  CHECK_JOB,
-  CHECK_TAGS,
-  CheckProblem,
-  type CheckNode,
-  type DbtCheck,
-} from "../dbt/checks.ts";
+import { CHECK_TAGS, CheckProblem, type CheckNode, type DbtCheck } from "../dbt/checks.ts";
 import { CommandError } from "../errors.ts";
 import type { LoadRun } from "../loads/runner.ts";
 import { Run, runOf } from "./job-runs.ts";
 import { oneLine } from "./run-logs.ts";
 import type { Ask } from "./ask.ts";
+import { Nullable, Tags, tagValue } from "./reply.ts";
 import {
   ENTRY,
   EventPage,
@@ -23,7 +18,7 @@ import {
   type Entry,
   type ReportEvent,
 } from "./run-events.ts";
-import { Tags } from "./schedules.ts";
+import { parsedJson } from "../json.ts";
 
 // The latest run of dbt_check that carries the draft's tag, with the events that hold its report.
 const LATEST_CHECK = `query Check($filter: RunsFilter!) {
@@ -44,11 +39,6 @@ const LATEST_CHECK = `query Check($filter: RunsFilter!) {
 
 ${ENTRY}`;
 
-/** The filter that finds a model's checks, by dbt_check or by another job, such as dbt_rules. */
-export function checkFilter(model: string, job = CHECK_JOB): Record<string, unknown> {
-  return { filter: { pipelineName: job, tags: [{ key: CHECK_TAGS.model, value: model }] } };
-}
-
 const CheckRun = Type.Object({
   ...Run.properties,
   tags: Tags,
@@ -57,11 +47,9 @@ const CheckRun = Type.Object({
 
 /** What Dipper reads from Dagster's reply. */
 const Checked = Type.Object({
-  data: Type.Object({
-    runsOrError: Type.Object({
-      __typename: Type.String(),
-      results: Type.Optional(Type.Array(CheckRun)),
-    }),
+  runsOrError: Type.Object({
+    __typename: Type.String(),
+    results: Type.Optional(Type.Array(CheckRun)),
   }),
 });
 
@@ -70,15 +58,19 @@ export interface CheckedRun {
   event: ReportEvent | undefined;
 }
 
-/** Follow the selected run by id even if a newer check starts between pages. */
+/**
+ * The newest run the filter finds, with its report. Follow the selected run by id even if a newer
+ * check starts between pages.
+ */
 export async function readCheck(
   ask: Ask,
-  variables: unknown,
+  filter: Readonly<Record<string, unknown>>,
   signal: AbortSignal | undefined,
 ): Promise<CheckedRun | undefined> {
-  const {
-    data: { runsOrError },
-  } = await ask({ query: LATEST_CHECK, variables, signal }, Checked);
+  const { runsOrError } = await ask(
+    { query: LATEST_CHECK, variables: { filter }, signal },
+    Checked,
+  );
   if (runsOrError.results === undefined) {
     throw new CommandError(
       "upstream",
@@ -102,25 +94,16 @@ export async function readCheck(
 const ReportedNode = Type.Object({
   node: Type.String(),
   status: Type.String(),
-  rows: Type.Optional(Type.Union([Type.Integer(), Type.Null()])),
-  failures: Type.Optional(Type.Union([Type.Integer(), Type.Null()])),
-  message: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  rows: Nullable(Type.Integer()),
+  failures: Nullable(Type.Integer()),
+  message: Nullable(Type.String()),
 });
 
 /** Where a node's message is cut: past a contract's mismatch table, as Pipelines cuts it. */
 const MAX_NODE_MESSAGE = 4000;
 
-/** The report's nodes, or none where its JSON can't be read as Pipelines writes it. */
-function nodesOf(json: string | undefined): CheckNode[] {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(json ?? "[]");
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return [];
-    }
-    throw error;
-  }
+/** The report's nodes, or none where it isn't as Pipelines writes it. */
+function nodesOf(parsed: unknown): CheckNode[] {
   if (!Value.Check(Type.Array(ReportedNode), parsed)) {
     return [];
   }
@@ -195,24 +178,14 @@ function reportOf(event: ReportEvent | undefined): Omit<DbtCheck, "run" | "versi
     ...(namespace === undefined ? {} : { namespace }),
     ...(typeof failed === "number" ? { failed } : {}),
     ...(reason === undefined ? {} : { reason }),
-    nodes: nodesOf(entries.find((each) => each.label === "nodes")?.jsonString),
+    nodes: nodesOf(jsonOf(entries, "nodes")),
   };
 }
 
 /** The JSON an entry holds, read, or undefined where it isn't JSON. */
 export function jsonOf(entries: Entries, label: string): unknown {
   const json = entries.find((each) => each.label === label)?.jsonString;
-  if (json === undefined) {
-    return undefined;
-  }
-  try {
-    return JSON.parse(json);
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
-  }
+  return json === undefined ? undefined : parsedJson(json);
 }
 
 /**
@@ -228,7 +201,7 @@ export function latestRun<R extends object>(
     return undefined;
   }
   const { run, event } = checked;
-  const version = Number(run.tags.find(({ key }) => key === versionTag)?.value);
+  const version = Number(tagValue(run.tags, versionTag));
   return {
     ...report(event),
     run: runOf(run),

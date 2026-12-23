@@ -118,7 +118,7 @@ function nextFor(load: Load): string {
  */
 async function declaringOf(context: Context, source: string): Promise<string> {
   const staging = await readStaging(sourcesOf(context));
-  if (staging === undefined || staging.by_source[source] !== undefined) {
+  if (staging.by_source[source] !== undefined) {
     return "";
   }
   return " Pipelines builds no cleaned tables of it: after its first load, source.declare declares its raw tables, so a dbt model can read them.";

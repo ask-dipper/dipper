@@ -2,7 +2,7 @@
 // for an admin or a developer who doesn't want to wait for the schedule, as after a late load.
 import Type from "typebox";
 import { defineCommand, mayRun, type Context } from "../command.ts";
-import { CommandError } from "../errors.ts";
+import { required } from "../errors.ts";
 import { refreshHomeMirror } from "../home/mirror/refresh.ts";
 import { NOTHING } from "../strict.ts";
 
@@ -30,12 +30,10 @@ export const homeMirrorRefresh = defineCommand({
   // don't refresh it. Dipper's own agent does when an admin or a developer asks.
   mcp: "developer",
   run: async (_input, context) => {
-    if (context.homeMirror === undefined) {
-      throw new CommandError(
-        "not_set_up",
-        "The Home mirror is kept by the web server, in its data folder, and this Dipper keeps none.",
-      );
-    }
-    return { result: await refreshHomeMirror({ ...context, homeMirror: context.homeMirror }) };
+    const homeMirror = required(
+      context.homeMirror,
+      "The Home mirror is kept by the web server, in its data folder, and this Dipper keeps none.",
+    );
+    return { result: await refreshHomeMirror({ ...context, homeMirror }) };
   },
 });

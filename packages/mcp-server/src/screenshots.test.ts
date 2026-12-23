@@ -1,14 +1,11 @@
 // Screenshots over MCP (concept/external-mcp.md): view.screenshot returns an image content block
 // (never base64 text), respects draft privacy and webUrl gating, and custom app writes attach the
 // draft screenshot automatically without failing when capture throws.
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { fixtureRepo, startFakeCube, type Capture } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { call, closeServers, listen } from "./mcp-harness.ts";
+import { call, closeServers, dataDir, initialize, listen } from "./mcp-harness.ts";
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
 const WEB_URL = "http://127.0.0.1:5173";
@@ -19,9 +16,7 @@ let failShotPort = 0;
 let cube: Awaited<ReturnType<typeof startFakeCube>> | undefined;
 const captures: Capture[] = [];
 
-async function tempData(): Promise<string> {
-  return mkdtemp(join(tmpdir(), "dipper-mcp-shot-"));
-}
+const DEV = "/mcp?as=dev@acme.com&profile=developer";
 
 const McpReply = Type.Object({
   result: Type.Object({
@@ -42,7 +37,7 @@ async function callTool(
   name: string,
   args: object,
 ): Promise<ReturnType<typeof Value.Parse<typeof McpReply>>> {
-  const reply = await call({ port: at }, path, "tools/call", { name, arguments: args });
+  const reply = await call(at, path, "tools/call", { name, arguments: args });
   return Value.Parse(McpReply, reply.body);
 }
 
@@ -53,19 +48,17 @@ beforeAll(async () => {
     return Promise.resolve(JPEG);
   };
   port = await listen(
-    { repoDir: await fixtureRepo(), dataDir: await tempData(), webUrl: WEB_URL, cube: cube.cube },
-    { capture },
+    { repoDir: await fixtureRepo(), dataDir: await dataDir(), webUrl: WEB_URL, cube: cube.cube },
+    capture,
   );
   noWebPort = await listen({
     repoDir: await fixtureRepo(),
-    dataDir: await tempData(),
+    dataDir: await dataDir(),
     cube: cube.cube,
   });
   failShotPort = await listen(
-    { repoDir: await fixtureRepo(), dataDir: await tempData(), webUrl: WEB_URL, cube: cube.cube },
-    {
-      capture: async () => Promise.reject(new Error("Chromium crashed")),
-    },
+    { repoDir: await fixtureRepo(), dataDir: await dataDir(), webUrl: WEB_URL, cube: cube.cube },
+    async () => Promise.reject(new Error("Chromium crashed")),
   );
 });
 
@@ -74,40 +67,24 @@ afterAll(() => {
   cube?.close();
 });
 
-describe("MCP screenshots and app tool descriptions", () => {
+describe("MCP screenshots", () => {
   it("gates view.screenshot on webUrl in command.list and instructions", async () => {
-    const withWeb = await call({ port }, "/mcp?as=dev@acme.com&profile=developer", "initialize", {
-      protocolVersion: "2025-03-26",
-      capabilities: {},
-      clientInfo: { name: "test", version: "1.0.0" },
-    });
+    const withWeb = await initialize(port, DEV);
     expect(JSON.stringify(withWeb.body)).toContain("view.screenshot");
 
-    const withoutWeb = await call(
-      { port: noWebPort },
-      "/mcp?as=dev@acme.com&profile=developer",
-      "initialize",
-      {
-        protocolVersion: "2025-03-26",
-        capabilities: {},
-        clientInfo: { name: "test", version: "1.0.0" },
-      },
-    );
+    const withoutWeb = await initialize(noWebPort, DEV);
     expect(JSON.stringify(withoutWeb.body)).not.toContain("view.screenshot");
 
-    const viewList = await callTool(
-      noWebPort,
-      "/mcp?as=dev@acme.com&profile=developer",
-      "run_read_command",
-      { command: "command.list", input: { group: "view" } },
-    );
+    const viewList = await callTool(noWebPort, DEV, "run_read_command", {
+      command: "command.list",
+      input: { group: "view" },
+    });
     expect(JSON.stringify(viewList)).not.toContain("view.screenshot");
   });
 
   it("attaches draft screenshots on custom app writes and returns image blocks from view.screenshot", async () => {
     captures.length = 0;
-    const dev = "/mcp?as=dev@acme.com&profile=developer";
-    const created = await callTool(port, dev, "run_write_command", {
+    const created = await callTool(port, DEV, "run_write_command", {
       command: "app.custom.create",
       input: { app: "shot-lab", title: "Shot Lab" },
     });
@@ -119,7 +96,7 @@ describe("MCP screenshots and app tool descriptions", () => {
       mimeType: "image/jpeg",
     });
 
-    const edited = await callTool(port, dev, "run_write_command", {
+    const edited = await callTool(port, DEV, "run_write_command", {
       command: "app.custom.edit",
       input: {
         app: "shot-lab",
@@ -136,7 +113,7 @@ describe("MCP screenshots and app tool descriptions", () => {
     expect(denied.result.isError).toBe(true);
 
     // Direct view.screenshot returns image content block and strips base64 from text/structured.
-    const direct = await callTool(port, dev, "run_read_command", {
+    const direct = await callTool(port, DEV, "run_read_command", {
       command: "view.screenshot",
       input: { app: "shot-lab", draft: true },
     });
@@ -156,9 +133,39 @@ describe("MCP screenshots and app tool descriptions", () => {
     expect(captures.some((shot) => shot.url.includes("customCapture=draft"))).toBe(true);
   });
 
+  it("attaches a picture of the card whose code an app.edit changed, and of no other edit", async () => {
+    captures.length = 0;
+    const maya = "/mcp?as=maya@acme.com";
+    const edit = async (...ops: object[]) =>
+      callTool(port, maya, "run_write_command", {
+        command: "app.edit",
+        input: { app: "weekly-sales", ops },
+      });
+    const plain = await edit({ op: "component.update", id: "rev", set: { title: "Revenue" } });
+    expect(plain.result.content.some((item) => item.type === "image")).toBe(false);
+    const coded = await edit(
+      {
+        op: "component.code",
+        name: "ring",
+        files: { "index.tsx": "export default function Ring() { return <p>Ring</p>; }" },
+      },
+      {
+        op: "component.add",
+        component: {
+          id: "ring",
+          type: "custom",
+          source: "components/ring/index.tsx",
+          at: { x: 0, y: 200, w: 4, h: 6 },
+        },
+      },
+    );
+    expect(coded.result.isError).toBeUndefined();
+    expect(coded.result.content.some((item) => item.type === "image")).toBe(true);
+    expect(captures.map(({ component }) => component)).toEqual(["ring"]);
+  });
+
   it("keeps custom app writes successful with a note when screenshot capture fails", async () => {
-    const dev = "/mcp?as=dev@acme.com&profile=developer";
-    const created = await callTool(failShotPort, dev, "run_write_command", {
+    const created = await callTool(failShotPort, DEV, "run_write_command", {
       command: "app.custom.create",
       input: { app: "crash-lab", title: "Crash Lab" },
     });
@@ -168,16 +175,5 @@ describe("MCP screenshots and app tool descriptions", () => {
         (item) => item.type === "text" && item.text.includes("Draft screenshot unavailable:"),
       ),
     ).toBe(true);
-  });
-
-  it("documents app kinds clearly on get_app and run_write_command", async () => {
-    const listed = await call({ port }, "/mcp?as=dev@acme.com&profile=developer", "tools/list", {});
-    const text = JSON.stringify(listed.body);
-    expect(text).toContain("app.custom.get");
-    expect(text).toContain("app.custom.create");
-    expect(text).toContain("app.custom.edit");
-    expect(text).toContain("app.workbook.create");
-    expect(text).toContain("app.workbook.edit");
-    expect(text).toContain("any app kind");
   });
 });

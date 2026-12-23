@@ -2,27 +2,55 @@
 // as commands on the web get it, with the app drafts and the stores, on the chat surface; the usage
 // ledger each run's AI model use is written to; and AI usage alerts and failures in the agent's
 // background work, in the server's log (concept/models-and-usage.md#caps).
-import type { AgentOptions, UsageAlert } from "@dipper/agent";
+import type { AgentOptions } from "@dipper/agent";
+import { codeTools } from "./code-tools.ts";
 import {
   contextFor,
   proxyWebReader,
   type Config,
+  type McpServers,
   type Context,
   type Stores,
   type TokenStore,
+  type UsageAlert,
 } from "@dipper/core";
 import { reportDraft } from "./commands.ts";
 import { log, reportError } from "./telemetry/log.ts";
 
-/** Logs that the month's AI model spend crossed a line, with its numbers and nobody's data. */
+/** Logs that the month's AI model spend crossed a line, with its numbers and nobody's data or name. */
 function logAlert(alert: UsageAlert): void {
+  const { alert: line, month, spentUsd } = alert;
+  const { fairUseUsd, ceilingUsd, hostLimitUsd, personLimitUsd } = alert;
   log("warn", "ai_usage_alert", {
-    alert: alert.alert,
-    month: alert.month,
-    spent_usd: alert.spentUsd,
-    fair_use_usd: alert.fairUseUsd,
-    ceiling_usd: alert.ceilingUsd,
+    alert: line,
+    month,
+    spent_usd: spentUsd,
+    ...(fairUseUsd === undefined ? {} : { fair_use_usd: fairUseUsd }),
+    ...(ceilingUsd === undefined ? {} : { ceiling_usd: ceilingUsd }),
+    ...(hostLimitUsd === undefined ? {} : { host_limit_usd: hostLimitUsd }),
+    ...(personLimitUsd === undefined ? {} : { person_limit_usd: personLimitUsd }),
   });
+}
+
+/**
+ * Warns, as the server starts, that nobody said what may be spent on the server's own AI keys. Until
+ * they do, admins can't raise the workspace's limit while Dipper runs on one of those keys.
+ */
+export function warnNoHostLimit({
+  aiServerKeys = [],
+  aiHostLimit,
+  aiLocal,
+  piAuthFile,
+}: Pick<Config, "aiServerKeys" | "aiHostLimit" | "aiLocal" | "piAuthFile">): void {
+  if (aiServerKeys.length === 0 || aiHostLimit !== undefined) {
+    return;
+  }
+  if (aiLocal !== true && piAuthFile === undefined) {
+    log("warn", "ai_host_limit_not_set", {
+      setting: "DIPPER_AI_HOST_LIMIT",
+      providers: aiServerKeys.join(", "),
+    });
+  }
 }
 
 /**
@@ -47,14 +75,19 @@ type ChatAgentOptions = Required<
 export function chatAgentOptions(
   config: Config,
   stores: Stores,
-  tokens?: TokenStore,
+  { tokens, mcp }: { readonly tokens?: TokenStore | undefined; readonly mcp: McpServers },
 ): ChatAgentOptions {
   // Pages reach the agent only through the stack's outbound proxy. Without one, web.read says
   // it can't read pages (concept/agent-runtime.md#untrusted-content).
   const proxy = config.outboundProxyUrl;
   const web = proxy === undefined ? undefined : proxyWebReader(proxy);
   const contextOf = async (email: string): Promise<Context> =>
-    contextFor(config, email, { name: "chat" }, { report: reportDraft, stores, web, tokens });
+    contextFor(
+      config,
+      email,
+      { name: "chat" },
+      { report: reportDraft, stores, web, tokens, mcp, code: codeTools },
+    );
   return {
     contextOf,
     feedback: stores.feedback,

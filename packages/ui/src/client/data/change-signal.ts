@@ -5,7 +5,6 @@ import { store } from "./store.ts";
 /** A way to say a change happened, and how many there have been since the page loaded. */
 function changeSignal(): {
   readonly report: () => void;
-  readonly subscribe: (listener: () => void) => () => void;
   readonly useChanges: () => number;
 } {
   const changes = store(0);
@@ -13,7 +12,6 @@ function changeSignal(): {
     report: () => {
       changes.set(changes.get() + 1);
     },
-    subscribe: changes.subscribe,
     useChanges: changes.use,
   };
 }
@@ -34,11 +32,16 @@ export const { report: reportDraftChanged, useChanges: useDraftChanges } = chang
 export const { report: reportHubChanged, useChanges: useHubChanges } = changeSignal();
 
 /** A routine was created, updated, paused, resumed, removed, or changed grants. */
-export const { report: reportRoutinesChanged, subscribe: subscribeRoutinesChanged } =
-  changeSignal();
+export const { report: reportRoutinesChanged, useChanges: useRoutinesChanges } = changeSignal();
 
 /**
  * Any command that changes something ran, so everything the page loaded with useLoad, and the
  * pins, are read again: an app's icon on the Apps page, an alert in its list, a pin on Home.
  */
 export const { report: reportWrote, useChanges: useWrites } = changeSignal();
+
+/**
+ * A chat's run ended, so the month's AI spend went up. Only a page that shows the spend follows
+ * it: a run that changed nothing else is no reason for every page to read again.
+ */
+export const { report: reportAnswered, useChanges: useAnswers } = changeSignal();

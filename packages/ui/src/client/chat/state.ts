@@ -1,7 +1,8 @@
 // What the chat shows of one conversation: its stored history, and the run in progress built up from
 // the agent's events. The history is the truth once a run ends, so the run's own part is dropped
 // whenever a fresh history arrives after it.
-import type { Message } from "./chat-api.ts";
+import type { Message } from "../page-chat.ts";
+import type { ConversationSetting } from "./chat-api.ts";
 import {
   toolDisplayOf,
   type StreamEvent,
@@ -10,6 +11,7 @@ import {
   type ConversationDetail,
   type FollowedRun,
   type HistoryItem,
+  type McpToolUsed,
   type OpenQuestions,
   type ApprovalMode,
   type Speed,
@@ -33,6 +35,8 @@ export type Segment =
       readonly state: "running" | "ok" | "failed";
       /** Set when Dipper let this write run without asking: what the chat says of it. */
       readonly unasked?: string;
+      /** The MCP server's tool it calls. */
+      readonly mcp?: McpToolUsed;
     });
 
 /** A message in the browser, with the ID used to send it and find it in saved history. */
@@ -105,16 +109,10 @@ export type ChatAction =
       readonly conversation: string;
       readonly detail: Detail;
     }
-  | { readonly type: "speed"; readonly conversation: string | undefined; readonly speed: Speed }
   | {
-      readonly type: "thinking";
+      readonly type: "setting";
       readonly conversation: string | undefined;
-      readonly thinking: ThinkingLevel;
-    }
-  | {
-      readonly type: "approval";
-      readonly conversation: string | undefined;
-      readonly approval: ApprovalMode;
+      readonly setting: ConversationSetting;
     }
   | { readonly type: "event"; readonly event: StreamEvent }
   | { readonly type: "sent"; readonly submission: Submitted; readonly starting?: true }
@@ -194,12 +192,15 @@ function endTool(
 function toolsAfter(view: ChatView, event: StreamEvent): readonly Segment[] {
   const { live } = view;
   if (event.type === "tool_start") {
-    const { callId, tool } = event;
+    const { callId, tool, mcp } = event;
     if (view.history.some((item) => item.type === "tool_result" && item.callId === callId)) {
       return live;
     }
     const unasked = view.unaskedEarly?.[callId];
-    const mark = unasked === undefined ? {} : { unasked };
+    const mark = {
+      ...(unasked === undefined ? {} : { unasked }),
+      ...(mcp === undefined ? {} : { mcp }),
+    };
     return [...live, { kind: "tool", callId, tool, state: "running", ...mark }];
   }
   if (event.type === "unasked") {
@@ -372,9 +373,7 @@ function withDetail(view: ChatView, detail: Detail) {
 const isStale = (view: ChatView, action: ChatAction): boolean =>
   (action.type === "loaded" ||
     action.type === "failed" ||
-    action.type === "speed" ||
-    action.type === "thinking" ||
-    action.type === "approval" ||
+    action.type === "setting" ||
     action.type === "answered") &&
   action.conversation !== view.conversation;
 
@@ -451,23 +450,6 @@ function isSendChange(action: ChatAction): action is SendChange {
   return SEND_CHANGES.has(action.type);
 }
 
-type SettingChange = Extract<ChatAction, { type: "speed" | "thinking" | "approval" }>;
-
-const SETTING_CHANGES = new Set<ChatAction["type"]>(["speed", "thinking", "approval"]);
-
-function isSettingChange(action: ChatAction): action is SettingChange {
-  return SETTING_CHANGES.has(action.type);
-}
-
-function settingState(view: ChatView, action: SettingChange): ChatView {
-  if (action.type === "approval") {
-    return { ...view, approval: action.approval };
-  }
-  return action.type === "speed"
-    ? { ...view, speed: action.speed }
-    : { ...view, thinking: action.thinking };
-}
-
 const RECONNECTING = "The chat connection closed. Reconnecting…";
 
 function streamState(view: ChatView, connected: boolean): ChatView {
@@ -485,12 +467,11 @@ export function chatReducer(view: ChatView, action: ChatAction): ChatView {
   if (isSendChange(action)) {
     return sentState(view, action);
   }
-  if (isSettingChange(action)) {
-    return settingState(view, action);
-  }
   switch (action.type) {
     case "loaded":
       return withDetail(view, action.detail);
+    case "setting":
+      return { ...view, ...action.setting };
     case "event":
       return withEvent(view, action.event);
     case "answered":

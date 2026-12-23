@@ -82,13 +82,13 @@ export function bindTab(hub: Hub, entry: HubApp, app: App): Binding {
   return { inputs, unbound, problems };
 }
 
-/** Each of the hub's apps as its file reads, in tab order. Undefined for an app that is missing. */
+/** Each entry's app as its file reads, in order. Undefined for an app that is missing. */
 export async function readTabApps(
   context: Pick<Context, "repoDir" | "weekStart">,
-  hub: Hub,
+  apps: readonly HubApp[],
 ): Promise<(Checked | undefined)[]> {
   return Promise.all(
-    hub.apps.map(async (entry) => readApp(context.repoDir, appOf(entry), context.weekStart)),
+    apps.map(async (entry) => readApp(context.repoDir, appOf(entry), context.weekStart)),
   );
 }
 

@@ -9,22 +9,25 @@ import { peersFlag, peersShow, readersOf } from "../model/visibility.ts";
 import type { DraftFile } from "../model/cube-draft.ts";
 import { repoText } from "../repo/files.ts";
 
-type Geography = "geo" | "geo_states" | "geo_counties" | "geo_cities";
+const GEOGRAPHIES = {
+  geo: { level: "metro", key: "metro_code" },
+  geo_states: { level: "state", key: "state_code" },
+  geo_counties: { level: "county", key: "county_code" },
+  geo_cities: { level: "city", key: "city_code" },
+} as const;
+type Geography = keyof typeof GEOGRAPHIES;
+type Level = (typeof GEOGRAPHIES)[Geography]["level"];
 
 export function isGeography(name: string): name is Geography {
-  return (
-    name === "geo" || name === "geo_states" || name === "geo_counties" || name === "geo_cities"
-  );
+  return Object.hasOwn(GEOGRAPHIES, name);
 }
 
 export function geographyKey(name: Geography): string {
-  if (name === "geo_cities") {
-    return "city_code";
-  }
-  if (name === "geo_states") {
-    return "state_code";
-  }
-  return name === "geo_counties" ? "county_code" : "metro_code";
+  return GEOGRAPHIES[name].key;
+}
+
+export function matchLevel(target: string): Level {
+  return isGeography(target) ? GEOGRAPHIES[target].level : "metro";
 }
 
 /** Pinned, public reference SQL. Works on read-only warehouses, without a load or API key. */
@@ -57,13 +60,12 @@ export function metroCodes(): ReadonlySet<string> {
   return codes;
 }
 
-export function areaCodes(level: "state" | "county" | "city" | "metro"): ReadonlySet<string> {
+export function areaCodes(level: Level): ReadonlySet<string> {
   if (level === "metro") {
     return metroCodes();
   }
-  const text = geoCubeText(
-    level === "city" ? "geo_cities" : level === "state" ? "geo_states" : "geo_counties",
-  );
+  const names = { state: "geo_states", county: "geo_counties", city: "geo_cities" } as const;
+  const text = geoCubeText(names[level]);
   return new Set([...text.matchAll(/\('([A-Z]{2}|\d{5}|\d{7})',/g)].map((match) => match[1] ?? ""));
 }
 

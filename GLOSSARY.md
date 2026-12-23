@@ -41,7 +41,7 @@ What a person can do: viewer, editor, or developer.
 _Avoid_: using "role" for what a component needs
 
 **Admin**:
-A flag on a person, with any role, that lets them manage people, groups, settings, and which groups see a cube. It builds nothing: sources, loads, dbt models, cubes, and metrics take the developer role.
+A flag on a person, with any role, that lets them manage people, groups, which groups see a cube, and the workspace's settings, such as its keys, AI models, and spending limits. It builds nothing: sources, loads, dbt models, cubes, and metrics take the developer role.
 _Avoid_: admin role
 
 **Support account**:
@@ -115,6 +115,10 @@ _Avoid_: upload, lookup table, dataset
 The language model behind the agent, such as Claude or DeepSeek.
 _Avoid_: bare "model", LLM
 
+**AI provider**:
+A service that runs AI models for Dipper, such as Anthropic. Dipper comes with several. A **custom provider** is one an admin adds by its base URL.
+_Avoid_: vendor, bare "provider" where a data source could be meant
+
 ## Data
 
 **Lake**:
@@ -164,7 +168,7 @@ _Avoid_: dashboard as a synonym (a dashboard is one kind of app), report, board
 The sheets in one spreadsheet app. Each sheet has a tab. A warehouse tab shows the read-only result of a saved dataset.
 
 **Custom app**:
-A full-page app built with custom React/TypeScript/JavaScript code from Dipper's curated library catalog, running in a sandboxed iframe with governed Cube reads, optional Dipper-managed operational tables, on-demand Python functions, and host-owned approvals.
+A full-page app built with custom React/TypeScript/JavaScript code from the [packages Dipper supplies](concept/custom-code.md), running in a sandboxed iframe with governed Cube reads, optional Dipper-managed operational tables, on-demand Python functions, and host-owned approvals.
 
 **Named range**:
 A name that formulas can use to refer to a block of cells in a workbook.
@@ -191,6 +195,10 @@ _Avoid_: parameter, variable
 
 **Component**:
 One block in an app's layout. Governed components ship with Dipper.
+
+**Custom component**:
+A component drawn by code written for one app. Dipper runs its datasets, passes it the results, and owns the card around it. The data it receives is governed; what its code works out from that data isn't.
+_Avoid_: widget, plugin, custom app (which fills the whole page)
 _Avoid_: widget, tile, card (for the block itself)
 
 **Reference line**:
@@ -304,12 +312,28 @@ _Avoid_: suggestion
 **Thinking level**:
 How much reasoning the AI model uses before it answers. Anyone can choose a supported level for their conversation. This is separate from Speed. The agent can change it until the person's next message, unless the person chose it.
 
+**Primary model**:
+The AI model a client's conversations run on. The app calls it the regular model.
+_Avoid_: default model, which is the one Dipper uses when nobody chose
+
 **Fast model**:
 A client's cheaper AI model. It writes dynamic summaries, and answers conversations whose first message routing judged simple.
 _Avoid_: small model, cheap model (as a name); Fast, which is a Speed
 
 **Routing**:
 Choosing, on the first message of a new conversation, whether it runs on the primary or the fast model. The choice holds for the conversation.
+
+**Spending limit**:
+The AI model cost in a month at which new runs stop, for the workspace or for one person. The config file calls the workspace's `ceiling`.
+_Avoid_: quota, budget; fair use, above which runs go on
+
+**Host key**:
+An AI key that whoever hosts Dipper sets in the server's environment. Only they can change or remove it. An admin can use the workspace's own key instead.
+_Avoid_: server key, default key
+
+**Host limit**:
+What the host keys may cost in a month, set by the host in `DIPPER_AI_HOST_LIMIT`. No command or page changes it. It is separate from the workspace's spending limit.
+_Avoid_: ceiling, workspace limit
 
 **Speed**:
 How soon a Developer asks the provider to answer a conversation on local Codex: Standard, Fast (the provider’s priority service), or Ultrafast on the models that offer it where `DIPPER_ULTRAFAST` turns it on. It does not change the thinking level, switch models, or bypass usage caps.
@@ -333,6 +357,14 @@ _Avoid_: task list, to-do list, checklist as a name
 **Agent guide**:
 Dipper's instructions for how to do a task well across brands. The agent consults them as needed, including while running a **skill**.
 _Avoid_: hidden skill, system skill
+
+**MCP server**:
+An outside service whose tools Dipper's chat can use, such as Gorgias or Gmail, added in `mcp.yaml`. It loads no data into the warehouse. Not the **external MCP**, which is Dipper's own server.
+_Avoid_: connector, integration, plugin, app
+
+**External MCP**:
+Dipper's own MCP server, at `/mcp`, through which Claude, ChatGPT, and other MCP clients use Dipper.
+_Avoid_: MCP server (as a name for it)
 
 **Skill**:
 A written method the agent follows when someone asks for a job the brand repeats.

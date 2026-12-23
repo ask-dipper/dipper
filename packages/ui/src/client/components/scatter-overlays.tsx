@@ -8,11 +8,7 @@ import type { ReferenceMark } from "../data/reference-lines.ts";
 import type { ScatterOverlays } from "../data/scatter-overlays.ts";
 import type { ScatterData } from "../data/scatter.ts";
 import type { XY } from "../data/trendline.ts";
-
-/** The height a line's text needs, in pixels: each x line's text has a row of its own. */
-const TEXT_HEIGHT = 14;
-/** The gap between a line and its text. */
-const GAP = 4;
+import { GAP, MarkText, TEXT_HEIGHT } from "./reference-lines.tsx";
 
 /**
  * The x axis's ends when it has reference lines: round numbers that hold every point and every
@@ -115,23 +111,13 @@ function XReferenceLabels({ marks }: XLinesProps): ReactNode {
     const x = xAt(mark.value);
     const left = x > innerWidth / 2;
     return (
-      <text
+      <MarkText
         key={mark.key}
-        data-reference-label={mark.key}
+        mark={mark}
         x={left ? x - GAP : x + GAP}
         y={TEXT_HEIGHT * (row + 1) - GAP}
-        textAnchor={left ? "end" : "start"}
-        className="text-xs font-medium"
-        fill={mark.color}
-        stroke="var(--chart-background)"
-        strokeWidth={3}
-        strokeLinejoin="round"
-        paintOrder="stroke"
-        pointerEvents="none"
-      >
-        <title>{mark.hint}</title>
-        {mark.text}
-      </text>
+        anchor={left ? "end" : "start"}
+      />
     );
   });
 }
@@ -189,15 +175,6 @@ export function overlayMarks(overlays: ScatterOverlays): ReactNode[] {
 /** The x lines' texts, which the chart draws last. */
 export function overlayLabels(overlays: ScatterOverlays): ReactNode[] {
   return overlays.x.length === 0 ? [] : [<XReferenceLabels key="x-labels" marks={overlays.x} />];
-}
-
-/** Why the plot's trendline isn't drawn, under the plot. */
-export function OverlayNote({ note }: { readonly note: string | undefined }): ReactNode {
-  return note === undefined ? null : (
-    <p role="status" className="text-xs text-fg-2">
-      {note}
-    </p>
-  );
 }
 
 /** What the plot draws over its points, for a screen reader: its trendline, then each line. */

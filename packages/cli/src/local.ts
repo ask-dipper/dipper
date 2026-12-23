@@ -15,7 +15,7 @@ import {
   type OpenStores,
 } from "@dipper/core";
 import type { Caller, Download } from "./caller.ts";
-import { CallError, messageOf, say, type Io, type Output, type Reply } from "./io.ts";
+import { CallError, complain, messageOf, type Io, type Output, type Reply } from "./io.ts";
 import { ServerError } from "./remote/errors.ts";
 import { isLoopback } from "./remote/http.ts";
 import { serverCaller } from "./remote/server.ts";
@@ -47,10 +47,10 @@ export async function openStores(config: Config, io: Io): Promise<OpenStores | u
   }
   try {
     return await postgresStores(config.auth.databaseUrl, (error) => {
-      say(io, `this call wasn't recorded as usage: ${messageOf(error)}`);
+      complain(io, `this call wasn't recorded as usage: ${messageOf(error)}`);
     });
   } catch (error) {
-    say(io, `usage and pins are off, without the database: ${messageOf(error)}`);
+    complain(io, `usage and pins are off, without the database: ${messageOf(error)}`);
     return undefined;
   }
 }
@@ -65,7 +65,7 @@ function processCaller(config: Config, email: string, io: Output): OpenCaller {
   const open = async (): Promise<Context> => {
     stores = await openStores(config, io);
     const report = (error: unknown) => {
-      say(io, messageOf(error));
+      complain(io, error);
     };
     return contextFor(config, email, { name: "cli" }, { report, stores });
   };
@@ -91,7 +91,7 @@ function processCaller(config: Config, email: string, io: Output): OpenCaller {
         if (!io.json) {
           throw error;
         }
-        say(io, `Couldn't close the usage database: ${messageOf(error)}`);
+        complain(io, `Couldn't close the usage database: ${messageOf(error)}`);
       }
     },
   };

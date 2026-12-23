@@ -4,30 +4,12 @@
 import type { ListedDraft, Metric, MetricList } from "@dipper/core/browser";
 import { useCallback, useState, type ReactNode } from "react";
 import type { Api } from "../../api.ts";
-import { useLoad, type Load } from "../../data/load.ts";
+import type { Load } from "../../data/load.ts";
+import { useKeptDrafts } from "../../drafts/use-kept-drafts.ts";
 import type { Browse } from "./browse.ts";
 import { DraftDetail, type DraftDetailApi, type MetricDraftRow } from "./draft-detail.tsx";
 import { areaOf } from "../../data/metric-area.ts";
 import { matching } from "./shown.ts";
-
-const NONE: readonly ListedDraft[] = [];
-
-/**
- * The metrics' drafts, read only for the people who may publish them. Anyone else, and a list
- * that fails, gets none: the page is a reference first, and drafts are extra.
- */
-function useMetricDrafts(
-  api: Pick<Api, "listKeptDrafts">,
-  allowed: boolean,
-): readonly ListedDraft[] {
-  const drafts = useLoad(
-    useCallback(
-      async () => (allowed ? api.listKeptDrafts("metric") : Promise.resolve(NONE)),
-      [api, allowed],
-    ),
-  );
-  return drafts.state === "loaded" ? drafts.value : NONE;
-}
 
 /** The drafts in the area picked and matching what the person typed, beside the metrics they change. */
 function draftRows(
@@ -64,7 +46,7 @@ interface DraftingProps {
 /** The page's drafts: which are listed, which is open, and what publishing or discarding one does. */
 export function useDrafting({ api, load, browse, notify }: DraftingProps): Drafting {
   const loaded = load.state === "loaded" ? load.value : undefined;
-  const drafts = useMetricDrafts(api, loaded?.can.addMetric === true);
+  const drafts = useKeptDrafts(api, loaded?.can.addMetric === true ? ["metric"] : []);
   const [open, setOpen] = useState<string>();
   const rows = draftRows(drafts, loaded?.metrics ?? [], browse);
   const opened = rows.find((row) => row.draft.name === open);

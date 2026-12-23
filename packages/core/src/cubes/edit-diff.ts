@@ -54,6 +54,19 @@ const namesIn = (fields: readonly Fields[]): string[] => fields.map(nameOf);
 export const memberIn = (cube: ModelCube, name: string): ModelMember | undefined =>
   membersOf(cube).find((member) => member.name === name);
 
+/** Throws when something uses a member the draft would remove, ending with what to do about it. */
+export function refuseInUse(
+  gone: readonly { readonly name: string; readonly uses: readonly string[] }[],
+  advice: string,
+): void {
+  const said = gone
+    .filter(({ uses }) => uses.length > 0)
+    .map(({ name, uses }) => `${name} can't be removed: it is used by ${uses.join(", ")}.`);
+  if (said.length > 0) {
+    throw new CommandError("conflict", `${said.join(" ")} The draft stays as it was. ${advice}`);
+  }
+}
+
 /** One text of the file. Throws when it isn't one Dipper can read. */
 export function sideOf(file: string, text: string, name: string): FileSide {
   if (/\{%|\{\{|\{#/.test(text)) {

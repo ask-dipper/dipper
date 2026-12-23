@@ -1,12 +1,11 @@
 // The address sign-in names as every app token's audience is one /mcp answers at, however the
 // server's addresses are set.
-import type { Config } from "@dipper/core";
+import { pagesUrlOf, type Config } from "@dipper/core";
 import { afterEach, describe, expect, it } from "bun:test";
 import { call } from "../test/http-harness.ts";
 import { closeServers, startTestServer, testConfig } from "../test/server-harness.ts";
 import { fakeSignIn } from "../test/sign-in-harness.ts";
 import { mcpResource } from "./oauth.ts";
-import { signInBaseUrl } from "./sign-in.ts";
 
 afterEach(closeServers);
 
@@ -43,7 +42,7 @@ describe("the audience of a token sign-in gives an app", () => {
         Promise.resolve({ email: "sam@acme.com", scope: "read", via: "app" }),
     });
     const { port } = await startTestServer({ signIn }, config);
-    const audience = mcpResource(signInBaseUrl(config) ?? "");
+    const audience = mcpResource(pagesUrlOf(config) ?? "");
     expect((await listTools(port, hostOf(audience, port))).status).toBe(200);
     expect((await listTools(port, "evil.example")).status).toBe(403);
   });

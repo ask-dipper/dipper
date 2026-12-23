@@ -1,4 +1,4 @@
-// Revoke browser sessions, app grants and API tokens when someone joins or leaves. Removing
+// Revoke browser sessions, app grants, API tokens and MCP sign-ins when someone joins or leaves. Removing
 // access takes effect at once. Listing an address again also clears credentials that a direct
 // edit of access.yaml could have left behind (concept/access.md, API tokens).
 import { parseAccess, type Access } from "../access/access.ts";
@@ -33,18 +33,16 @@ export function noteMoves<T>(editor: Editor<T>, moved: Set<string>): Editor<T> {
  * person's credentials on the first refusal instead (sign-in.ts).
  */
 export async function revokeTokensOf(context: Context, emails: ReadonlySet<string>): Promise<void> {
-  const { tokens } = context;
-  if (tokens === undefined || emails.size === 0) {
-    return;
-  }
+  const { tokens, mcp } = context;
   try {
     for (const email of emails) {
-      await tokens.revokeAll(email);
+      await tokens?.revokeAll(email);
+      await mcp?.forgetPerson(email);
     }
   } catch (error) {
     throw new CommandError(
       "upstream",
-      `access.yaml changed, but Dipper couldn't revoke all sessions, app grants and API tokens for ${listed([...emails])}. Unlisted people are still refused. Check sign-in storage before restoring access.`,
+      `access.yaml changed, but Dipper couldn't revoke all sessions, app grants, API tokens and MCP sign-ins for ${listed([...emails])}. Unlisted people are still refused. Check sign-in storage before restoring access.`,
       { cause: error },
     );
   }

@@ -1,10 +1,14 @@
 // Pure helpers for document apps: block IDs, section grouping for outlines and Present mode,
 // numbered list ordinals, natural component heights, and block duplication.
-import type { Component, DocumentBlock, DocumentHeadingLevel } from "@dipper/core/browser";
+import {
+  freeName,
+  type Component,
+  type DocumentBlock,
+  type DocumentHeadingLevel,
+} from "@dipper/core/browser";
 
 /** A logical section of a document: an optional heading and the blocks beneath it. */
 export interface DocumentSection {
-  readonly id: string;
   readonly title: string;
   readonly blocks: readonly DocumentBlock[];
 }
@@ -13,18 +17,6 @@ export interface OutlineEntry {
   readonly id: string;
   readonly title: string;
   readonly level: DocumentHeadingLevel;
-}
-
-/** Whether a block carries editable inline prose text. */
-export function isEditableTextBlock(
-  block: DocumentBlock,
-): block is Extract<DocumentBlock, { type: "text" | "heading" | "bullet" | "numbered" }> {
-  return (
-    block.type === "text" ||
-    block.type === "heading" ||
-    block.type === "bullet" ||
-    block.type === "numbered"
-  );
 }
 
 /** 1-based ordinal for a `numbered` block by counting consecutive preceding numbered blocks. */
@@ -67,7 +59,7 @@ function blockToMarkdown(
   }
 }
 
-/** Serializes document blocks to clean Markdown for clipboard copy when all blocks are selected. */
+/** Serializes document blocks to clean Markdown for a copy of several blocks. */
 export function blocksToMarkdown(blocks: readonly DocumentBlock[]): string {
   let out = "";
   for (let i = 0; i < blocks.length; i += 1) {
@@ -88,42 +80,26 @@ export function blocksToMarkdown(blocks: readonly DocumentBlock[]): string {
   return out;
 }
 
-/** Generates a unique Name-compliant block id (`b1`, `b2`, ...) unused by existing blocks. */
-export function nextBlockId(blocks: readonly DocumentBlock[]): string {
-  const used = new Set(blocks.map((block) => block.id));
-  let n = blocks.length + 1;
-  while (used.has(`b${String(n)}`)) {
-    n += 1;
-  }
-  return `b${String(n)}`;
-}
+/** A new block's ID. It is random, so two people who add a block at once never pick the same. */
+export const newBlockId = (): string => `b${crypto.randomUUID().slice(0, 8)}`;
 
-/** Generates a unique Name-compliant component id when duplicating a component block. */
-function nextComponentId(base: string, blocks: readonly DocumentBlock[]): string {
-  const used = new Set(
-    blocks.flatMap((block) => (block.type === "component" ? [block.component.id] : [])),
-  );
-  let n = 2;
-  let candidate = `${base}_${String(n)}`;
-  while (used.has(candidate)) {
-    n += 1;
-    candidate = `${base}_${String(n)}`;
-  }
-  return candidate;
-}
+/** Each heading level's element, below the page's own `h1`. */
+export const HEADING_TAGS = { 1: "h2", 2: "h2", 3: "h3" } as const;
 
 /** Creates an independent copy of a block with fresh unique IDs. */
 export function duplicateBlock(
   block: DocumentBlock,
   blocks: readonly DocumentBlock[],
 ): DocumentBlock {
-  const id = nextBlockId(blocks);
+  const id = newBlockId();
   if (block.type === "component") {
-    const componentId = nextComponentId(block.component.id, blocks);
+    const taken = new Set(
+      blocks.flatMap((item) => (item.type === "component" ? [item.component.id] : [])),
+    );
     return {
       ...block,
       id,
-      component: { ...block.component, id: componentId },
+      component: { ...block.component, id: freeName(block.component.id, taken) },
     };
   }
   return { ...block, id };
@@ -145,21 +121,17 @@ export function sectionsOf(
   blocks: readonly DocumentBlock[],
   fallbackTitle: string,
 ): DocumentSection[] {
-  const sections: { id: string; title: string; blocks: DocumentBlock[] }[] = [];
-  let current: { id: string; title: string; blocks: DocumentBlock[] } | undefined;
+  const sections: { title: string; blocks: DocumentBlock[] }[] = [];
+  let current: { title: string; blocks: DocumentBlock[] } | undefined;
 
   for (const block of blocks) {
     if (block.type === "heading" && (block.level ?? 2) <= 2) {
-      current = {
-        id: block.id,
-        title: block.text.trim() || "Untitled section",
-        blocks: [block],
-      };
+      current = { title: block.text.trim() || "Untitled section", blocks: [block] };
       sections.push(current);
       continue;
     }
     if (current === undefined) {
-      current = { id: block.id, title: fallbackTitle || "Overview", blocks: [] };
+      current = { title: fallbackTitle || "Overview", blocks: [] };
       sections.push(current);
     }
     current.blocks.push(block);
@@ -187,6 +159,7 @@ const BASE_HEIGHTS: Readonly<Record<Component["type"], number | undefined>> = {
   area: 380,
   bar: 380,
   combo: 380,
+  custom: 380,
   line: 380,
   map: 420,
   sankey: 380,

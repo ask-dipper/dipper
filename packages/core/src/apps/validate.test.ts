@@ -1,14 +1,15 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
 import { makeAcmeRepo } from "../../../../scripts/acme-repo.ts";
 import type { Weekday } from "../dates/calendar.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
+import { checkApp } from "./check.ts";
 import { validateApps } from "./validate.ts";
+import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 
 const GROUPS = ["everyone", "pii", "lake", "finance", "marketing"];
 let fake: FakeCube;
@@ -50,7 +51,7 @@ beforeEach(() => {
 
 /** A repo with one app, sales, whose file has the given dataset and access lines. */
 async function repoWith(extra: string): Promise<string> {
-  const repoDir = await mkdtemp(join(tmpdir(), "dipper-validate-"));
+  const repoDir = await tempFolder();
   await mkdir(join(repoDir, "apps", "sales"), { recursive: true });
   const app = `id: sales
 title: Sales
@@ -118,34 +119,40 @@ async function fixtureEveryoneMembers(fixtureRepo: string) {
 describe("validateApps", () => {
   it("passes the fixture apps", async () => {
     // Validate the same model Acme starts with, including generated geographic joins.
-    const home = await mkdtemp(join(tmpdir(), "dipper-validate-acme-"));
+    const home = await tempFolder();
     const fixtureRepo = join(home, "repo");
-    try {
-      await makeAcmeRepo(fixtureRepo);
-      fake.members.set("everyone", await fixtureEveryoneMembers(fixtureRepo));
-      expect(
-        await validateApps({
-          repoDir: fixtureRepo,
-          cube: fake.cube,
-          weekStart: "monday",
-          groups: GROUPS,
-        }),
-      ).toEqual([
-        { file: "apps/customer-retention/app.yaml", problems: [] },
-        { file: "apps/executive-overview/app.yaml", problems: [] },
-        { file: "apps/inventory-health/app.yaml", problems: [] },
-        { file: "apps/margins/app.yaml", problems: [] },
-        { file: "apps/market-reach/app.yaml", problems: [] },
-        { file: "apps/monthly-review/app.yaml", problems: [] },
-        { file: "apps/paid-acquisition/app.yaml", problems: [] },
-        { file: "apps/products/app.yaml", problems: [] },
-        { file: "apps/returns-exchanges/app.yaml", problems: [] },
-        { file: "apps/storefront-funnel/app.yaml", problems: [] },
-        { file: "apps/weekly-sales/app.yaml", problems: [] },
-      ]);
-    } finally {
-      await rm(home, { recursive: true, force: true });
-    }
+    await makeAcmeRepo(fixtureRepo);
+    fake.members.set("everyone", await fixtureEveryoneMembers(fixtureRepo));
+    expect(
+      await validateApps({
+        repoDir: fixtureRepo,
+        cube: fake.cube,
+        weekStart: "monday",
+        groups: GROUPS,
+      }),
+    ).toEqual([
+      { file: "apps/component-lab/app.yaml", problems: [] },
+      { file: "apps/customer-retention/app.yaml", problems: [] },
+      { file: "apps/executive-overview/app.yaml", problems: [] },
+      { file: "apps/inventory-health/app.yaml", problems: [] },
+      { file: "apps/margins/app.yaml", problems: [] },
+      { file: "apps/market-reach/app.yaml", problems: [] },
+      { file: "apps/monthly-review/app.yaml", problems: [] },
+      { file: "apps/paid-acquisition/app.yaml", problems: [] },
+      { file: "apps/products/app.yaml", problems: [] },
+      { file: "apps/returns-exchanges/app.yaml", problems: [] },
+      { file: "apps/storefront-funnel/app.yaml", problems: [] },
+      { file: "apps/weekly-sales/app.yaml", problems: [] },
+    ]);
+  });
+
+  it("names the mistake in an app with a custom component", () => {
+    const source = "components/ring/index.tsx";
+    const card = { id: "ring", type: "custom", at: { x: 0, y: 0, w: 4, h: 6 }, source };
+    const app = { id: "sales", title: "Sales", icon: "nope", layout: [card] };
+    expect(checkApp(app, "monday")).toMatchObject({
+      problems: ["/icon must be equal to one of the allowed values"],
+    });
   });
 
   it("reports members that aren't in the model", async () => {
@@ -258,13 +265,6 @@ datasets:
     expect(problems?.[0]).toMatch(/main/);
   });
 
-  const tempDirs: string[] = [];
-  afterEach(async () => {
-    await Promise.all(
-      tempDirs.splice(0).map(async (dir) => rm(dir, { recursive: true, force: true })),
-    );
-  });
-
   it("refuses app datasets that group, filter, or sort a multi-fact view metric by an incompatible one-fact field", async () => {
     fake.members.set("everyone", [
       { name: "scorecard.net_revenue", kind: "measure" },
@@ -275,7 +275,6 @@ datasets:
       { name: "scorecard.day", kind: "dimension" },
     ]);
     const writeModel = async (repoDir: string) => {
-      tempDirs.push(repoDir);
       await mkdir(join(repoDir, "model/cubes"), { recursive: true });
       await mkdir(join(repoDir, "model/views"), { recursive: true });
       await writeFile(
@@ -407,7 +406,6 @@ datasets:
       { name: "products.ecommerce", kind: "segment" },
     ]);
     const writeModel = async (repoDir: string) => {
-      tempDirs.push(repoDir);
       await mkdir(join(repoDir, "model/cubes"), { recursive: true });
       await writeFile(
         join(repoDir, "model/cubes/orders.yml"),

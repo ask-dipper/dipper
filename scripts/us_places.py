@@ -10,9 +10,7 @@ https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Ga
 """
 
 import csv
-import hashlib
 import io
-import re
 import sys
 from collections import Counter
 from html import escape
@@ -20,15 +18,11 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from metros import ALASKA, HAWAII, MAIN, PROJECTIONS, ROOT
-from us_markets import city_key
+from us_markets import city_key, short_name, verify
 
 SOURCE = "2024_Gaz_place_national.zip"
 SHA = "cf262fc92b2326f7a8c62a89d156a60eb17d64d6d35f7a62310c43bb08972c06"
 PARTS = 5
-
-
-def _name(name: str) -> str:
-    return re.sub(r" (?:CDP|city|town|village|borough|municipality)(?: \(balance\))?$", "", name)
 
 
 def _key(row: dict[str, str]) -> str:
@@ -40,7 +34,7 @@ def _point(row: dict[str, str]) -> str:
     layout = {"AK": ALASKA, "HI": HAWAII}.get(state, MAIN)
     _, scale, left, top = layout
     x, y = PROJECTIONS[layout].transform(float(row["INTPTLONG"]), float(row["INTPTLAT"]))
-    name = escape(_name(row["NAME"]))
+    name = escape(short_name(row["NAME"]))
     return (
         f'<circle id="p{row["GEOID"]}" aria-label="{name}, {state}" '
         f'cx="{round(left + x / scale)}" cy="{round(top - y / scale)}" r="4"/>'
@@ -49,10 +43,8 @@ def _point(row: dict[str, str]) -> str:
 
 def main(folder: Path) -> None:
     """A repeated name within a state has no name join key. Its FIPS still works."""
-    source = folder / SOURCE
-    if hashlib.sha256(source.read_bytes()).hexdigest() != SHA:
-        raise ValueError(SOURCE)
-    with ZipFile(source) as archive, archive.open(archive.namelist()[0]) as raw:
+    verify(folder, {SOURCE: SHA})
+    with ZipFile(folder / SOURCE) as archive, archive.open(archive.namelist()[0]) as raw:
         rows = [
             r
             for r in csv.DictReader(
@@ -67,7 +59,7 @@ def main(folder: Path) -> None:
         for row in group:
             key = _key(row)
             token = f"'{key}'" if keys[key] == 1 else "NULL"
-            name = _name(row["NAME"]).replace("'", "''")
+            name = short_name(row["NAME"]).replace("'", "''")
             values.append(f"('{row['GEOID']}','{name}','{row['USPS']}',{token})")
         sql = ROOT / f"packages/core/src/cubes/us-places-{i}.sql"
         sql.write_text(",\n".join(values) + "\n", encoding="utf-8")

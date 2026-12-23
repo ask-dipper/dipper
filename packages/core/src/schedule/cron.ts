@@ -126,9 +126,6 @@ const MINUTE_MS = 60_000;
 export const LOOKBACK_MS = 7 * 24 * 60 * MINUTE_MS;
 
 /** An ISO 8601 instant with an explicit Z or ±HH:MM offset. */
-export const ISO_INSTANT =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
-
 const INSTANT_PARTS =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|([+-]\d{2}):(\d{2}))$/;
 
@@ -147,7 +144,7 @@ function validClock(parts: RegExpExecArray): boolean {
 }
 
 function validInstantParts(trimmed: string): boolean {
-  const parts = ISO_INSTANT.test(trimmed) ? INSTANT_PARTS.exec(trimmed) : null;
+  const parts = INSTANT_PARTS.exec(trimmed);
   if (parts === null) {
     return false;
   }

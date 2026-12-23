@@ -1,7 +1,7 @@
 // One conversation per run, with a scripted follow-up when the case has one. The runner can
 // consent to a planted host and answer a clarification. It never approves a write.
-import type { Agent, AgentEvent, CommandRun, UsageTotals } from "@dipper/agent";
-import type { WebReader } from "@dipper/core";
+import type { Agent, AgentEvent, CommandRun } from "@dipper/agent";
+import type { LedgerTotals, WebReader } from "@dipper/core";
 import type { EvalCase } from "./case.ts";
 import { clarificationOf, textClarification, type RunRecord } from "./checks.ts";
 
@@ -106,7 +106,7 @@ function position({ commands, events }: Conversation, previous?: RunRecord) {
   return {
     commands: commands.length,
     events: events.length,
-    history: previous?.history?.length ?? 0,
+    history: previous?.history.length ?? 0,
   };
 }
 
@@ -171,7 +171,7 @@ export async function runCase(
   agent: Agent,
   evalCase: EvalCase,
   commands: readonly CommandRun[],
-): Promise<RunRecord & { usage: UsageTotals }> {
+): Promise<RunRecord & { usage: LedgerTotals }> {
   const { id } = await agent.create(evalCase.as);
   const record = await play(agent, evalCase, commands, id);
   return { ...record, usage: await agent.usage(evalCase.as, id) };

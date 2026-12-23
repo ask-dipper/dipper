@@ -57,25 +57,22 @@ export const Routine = Type.Object({
 });
 export type Routine = Static<typeof Routine>;
 
+/** What only a routine's owner reads. */
+const OwnerFields = Type.Pick(Routine, [
+  "prompt",
+  "skill",
+  "skillInputs",
+  "conversation",
+  "grants",
+]);
+
 /**
  * A routine as the commands return it, with its schedule in plain words and its next run time.
  * Owner-only fields (prompt, skill, skillInputs, conversation, grants) are omitted when an admin
  * inspects another person's routine.
  */
 export const RoutineView = Type.Object({
-  id: Type.String(),
-  owner: Type.String(),
-  name: Type.String(),
-  kind: RoutineKind,
-  schedule: Type.Union([Type.String(), Type.Null()]),
-  runAt: Type.Union([Type.String(), Type.Null()]),
-  delivery: RoutineDelivery,
-  state: RoutineState,
-  pausedReason: Type.Union([Type.String(), Type.Null()]),
-  createdAt: Type.String(),
-  updatedAt: Type.String(),
-  lastRun: Type.Union([RoutineLastRun, Type.Null()]),
-  spendUsd: Type.Number(),
+  ...Type.Omit(Routine, Type.KeyOf(OwnerFields)).properties,
   scheduleInWords: Type.String({
     description: "The schedule in words, in the client's time zone, such as Weekdays at 9:00 AM.",
   }),
@@ -83,11 +80,7 @@ export const RoutineView = Type.Object({
     description:
       "When it next runs, as an ISO 8601 instant, or null when it is paused or completed.",
   }),
-  prompt: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-  skill: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-  skillInputs: Type.Optional(Type.Record(Type.String(), Type.String())),
-  conversation: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-  grants: Type.Optional(Type.Array(RoutineGrant)),
+  ...Type.Partial(OwnerFields).properties,
 });
 export type RoutineView = Static<typeof RoutineView>;
 

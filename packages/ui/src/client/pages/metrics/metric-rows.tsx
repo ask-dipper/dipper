@@ -12,7 +12,8 @@ import type { Browse } from "./browse.ts";
 import type { MetricDraftRow } from "./draft-detail.tsx";
 import { CARD } from "../../components/card-style.ts";
 import { Tag } from "../../components/tag.tsx";
-import { IconTile, Pill } from "./parts.tsx";
+import { Pill } from "../../components/pill.tsx";
+import { IconTile } from "./parts.tsx";
 import { areaOf, areaTitle } from "../../data/metric-area.ts";
 
 const MetricRow = memo(function MetricRow(props: {
@@ -211,23 +212,15 @@ export function Toolbar({
 function AreaPills({ browse, areas }: { browse: Browse; areas: readonly string[] }): ReactNode {
   return (
     <div role="group" aria-label="Areas" className="flex flex-wrap gap-1.5">
-      <Pill
-        selected={browse.area === undefined}
-        onClick={() => {
-          browse.showArea(undefined);
-        }}
-      >
-        All
-      </Pill>
-      {areas.map((area) => (
+      {[undefined, ...areas].map((area) => (
         <Pill
-          key={area}
+          key={area ?? ""}
           selected={browse.area === area}
           onClick={() => {
             browse.showArea(area);
           }}
         >
-          {areaTitle(area)}
+          {area === undefined ? "All" : areaTitle(area)}
         </Pill>
       ))}
     </div>

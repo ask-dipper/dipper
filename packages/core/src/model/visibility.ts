@@ -1,7 +1,7 @@
 // Which groups see a new metric (concept/metrics.md#adding-a-metric): only those that already see
 // everything it is built from, so a metric can't show a group data its cube's access policy hides.
 import { CommandError } from "../errors.ts";
-import { membersOf, type Located, type ModelCube, type PolicyEntry } from "./model.ts";
+import { membersOf, sqlOf, type Located, type ModelCube, type PolicyEntry } from "./model.ts";
 import { EVERYONE, isPersonal, sees } from "./policy.ts";
 
 /** What a new metric is built from. */
@@ -17,9 +17,7 @@ export function readersOf(cube: ModelCube, column: string): string[] {
   // SQL names match in any case, and a member may write its cube as {CUBE} or by name.
   const word = new RegExp(String.raw`(?<![\w.])${column}(?!\w)|\{\w+\}\.${column}(?!\w)`, "i");
   return membersOf(cube)
-    .filter(({ sql = "", filters = [] }) =>
-      [sql, ...filters.map((f) => f.sql)].some((s) => word.test(s)),
-    )
+    .filter((member) => sqlOf(member).some((sql) => word.test(sql)))
     .map((member) => member.name);
 }
 
@@ -65,6 +63,13 @@ export function personalIn(cube: ModelCube, columns: readonly string[]): string[
   return columns.filter((column) => readersOf(cube, column).some((name) => flagged.has(name)));
 }
 
+function customerDetails(names: readonly string[]): CommandError {
+  return new CommandError(
+    "forbidden",
+    `${names.join(", ")} holds customer details (pii: true), which Dipper metrics and segments can't read. Use a hashed key or a count instead.`,
+  );
+}
+
 /** Throws when a column holds customer details, which Dipper metrics and segments may not read. */
 function refusePersonal({ home, sources, peers = [], personalMartColumns }: Asked): void {
   const { columns } = sources;
@@ -76,10 +81,7 @@ function refusePersonal({ home, sources, peers = [], personalMartColumns }: Aske
       peersFlag(peers, column),
   );
   if (personal.length > 0) {
-    throw new CommandError(
-      "forbidden",
-      `${personal.join(", ")} holds customer details (pii: true), which Dipper metrics and segments can't read. Use a hashed key or a count instead.`,
-    );
+    throw customerDetails(personal);
   }
 }
 
@@ -113,10 +115,7 @@ function refuseUnread(
     .map(({ member }) => member);
   // A dimension that reads one is flagged in its turn, so masking still holds.
   if (personal.length > 0 && !flags) {
-    throw new CommandError(
-      "forbidden",
-      `${personal.join(", ")} holds customer details (pii: true), which Dipper metrics and segments can't read. Use a hashed key or a count instead.`,
-    );
+    throw customerDetails(personal);
   }
 }
 

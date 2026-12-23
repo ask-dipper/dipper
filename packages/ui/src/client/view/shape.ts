@@ -12,36 +12,23 @@ export type UnitSplit =
   | { readonly kind: "dual"; readonly left: string[]; readonly right: string[] }
   | { readonly kind: "many" };
 
+const nameOf = (column: Column): string => column.name;
+
 /**
  * Splits numeric columns by effective unit style (currency, percent, number). When two styles are
  * mixed and one is percent, percent moves to the right axis so rates never flatten currency bars/lines.
  */
 export function unitSplit(columns: readonly Column[]): UnitSplit {
-  const byStyle = new Map<string, string[]>();
-  for (const column of columns) {
-    if (column.type !== "number") {
-      continue;
-    }
-    const style = styleOf(column.format);
-    const list = byStyle.get(style) ?? [];
-    list.push(column.name);
-    byStyle.set(style, list);
-  }
-  if (byStyle.size <= 1) {
-    return { kind: "single" };
-  }
-  if (byStyle.size >= 3) {
-    return { kind: "many" };
-  }
-  const entries = [...byStyle.entries()];
-  const [first, second] = entries;
+  const numbers = columns.filter((column) => column.type === "number");
+  const [first, second, ...more] = Map.groupBy(numbers, ({ format }) => styleOf(format));
   if (first === undefined || second === undefined) {
     return { kind: "single" };
   }
-  if (first[0] === "percent") {
-    return { kind: "dual", left: second[1], right: first[1] };
+  if (more.length > 0) {
+    return { kind: "many" };
   }
-  return { kind: "dual", left: first[1], right: second[1] };
+  const [left, right] = first[0] === "percent" ? [second, first] : [first, second];
+  return { kind: "dual", left: left[1].map(nameOf), right: right[1].map(nameOf) };
 }
 
 function axisShape(other: Column, units: UnitSplit): Shape {

@@ -17,8 +17,10 @@ export const navigation = [
     names: [
       "use-an-app",
       "build-an-app",
+      "custom-components",
       "custom-apps",
       "custom-app-sdk",
+      "custom-code-packages",
       "hubs",
       "share-an-app",
       "spreadsheets",
@@ -26,7 +28,7 @@ export const navigation = [
   },
   {
     title: "Automate and connect",
-    names: ["alerts", "routines", "skills", "external-chat", "terminal"],
+    names: ["alerts", "routines", "skills", "mcp-servers", "external-chat", "terminal"],
   },
   {
     title: "Notes and lineage",

@@ -12,13 +12,13 @@ import { changeable, madeInDipper, usesNote, type Existing, type Named } from ".
 import { mustKnowGroups, planMember } from "../model/member-plan.ts";
 import { findCube, type Located, type ModelCube } from "../model/model.ts";
 import type { DraftFile } from "../model/cube-draft.ts";
-import { overlayModel, type DraftRef, type PlanOptions } from "./draft-deps.ts";
+import { overlayModel, targetIn, type DraftRef, type PlanOptions } from "./draft-deps.ts";
 import { retireNotes, termsReplacedBy } from "./retire.ts";
 import { wordingWarnings } from "../model/wording-check.ts";
 import { segmentOf, type SegmentDraft } from "./segment-draft.ts";
 import { printMeasure, type Measure, type MemberList } from "../model/write.ts";
 import { peersAround, personalMartColumns } from "../model/reads.ts";
-import { isModelName } from "../model/names.ts";
+import { isColumnName, isModelName } from "../model/names.ts";
 import type { Warehouse } from "../cube/client.ts";
 
 export interface Plan {
@@ -49,7 +49,6 @@ export interface Plan {
   readonly beside?: readonly DraftFile[];
 }
 
-const COLUMN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const NOTHING: Expression = { columns: [], refs: [] };
 
 /** What tells a new metric from a new segment, wherever the two are placed alike. */
@@ -213,7 +212,7 @@ function nameIn(draft: Drafted, { noun }: Kind): string {
 
 /** The columns, when each is a name Dipper can check against the model. Throws otherwise. */
 function plainColumns(columns: readonly string[]): string[] {
-  const odd = columns.filter((column) => !COLUMN.test(column));
+  const odd = columns.filter((column) => !isColumnName(column));
   if (odd.length > 0) {
     throw new CommandError(
       "invalid_input",
@@ -278,12 +277,9 @@ export function membersRead(
   home: Located,
   refs: readonly string[],
 ): string[] {
-  const joined = new Set([home.cube.name, ...(home.cube.joins ?? []).map((join) => join.name)]);
   return refs.map((ref) => {
-    const [first = "", second] = ref.split(".");
-    const cubeName = second === undefined ? home.cube.name : first;
-    const name = second ?? first;
-    if (!joined.has(cubeName)) {
+    const { cubeName, memberName: name, joined } = targetIn(home.cube, ref);
+    if (!joined) {
       throw new CommandError(
         "invalid_input",
         `{${ref}} is in the ${cubeName} cube, which ${home.cube.name} doesn't join. A metric can be calculated only from its own cube and the cubes it joins.`,
@@ -300,7 +296,6 @@ export function membersRead(
   });
 }
 
-/** Whether the member with this full name is a metric, not a dimension. */
 /** Throws when the metric a draft says it copies is itself, or isn't a metric in the model. */
 function mustCopyAnother(model: readonly Located[], name: string, copyOf?: string): void {
   if (copyOf === undefined) {
@@ -316,6 +311,7 @@ function mustCopyAnother(model: readonly Located[], name: string, copyOf?: strin
   }
 }
 
+/** Whether the member with this full name is a metric, not a dimension. */
 function isMetric(model: readonly Located[], member: string): boolean {
   const [cubeName = "", name = ""] = member.split(".");
   const { cube } = findCube(model, cubeName);

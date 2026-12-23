@@ -57,8 +57,3 @@ export async function mustBeFreeName(context: Context, kind: Kind, name: string)
     }
   }
 }
-
-/** The kind's check that a name is free, as its drafts run it under the repo lock on a save. */
-export function freeNameFor(kind: Kind): (context: Context, name: string) => Promise<void> {
-  return async (context, name) => mustBeFreeName(context, kind, name);
-}

@@ -78,3 +78,13 @@ a load uses, repeat safely, and refuse to run until their `confirm` setting is
 true. A client has them only when it sets `DUCKLAKE_MOVE_BUCKET`, so the
 contract's fixture client does not load them; a test of their own holds them
 to a description and described run settings.
+
+## Addendum: 2026-12-23
+
+A tag's name alone does not let a consumer read it. The contract also lists
+what a consumer compares with: each role a job can have
+(`startable_jobs.role_values`), each role a schedule can have
+(`schedule_tags.role_values`), and the metadata labels that a run of
+`dbt_check` or `dbt_rules` reports (`dbt_jobs.metadata`). The packages' records
+take them from the code that sets them. A new role or label is an added entry,
+so a consumer passes over one it does not know.

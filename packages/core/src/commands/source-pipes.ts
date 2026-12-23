@@ -8,19 +8,12 @@ import { saveDraft, unsummed } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { PIPE_CHECKING, pipeCheck } from "../pipes/check-draft.ts";
 import { PUBLISHED_VERSION } from "../pipes/checks.ts";
-import {
-  PipeDraft,
-  pipeCodeFile,
-  pipeFile,
-  pipeProblems,
-  pipeText,
-  secretsOf,
-} from "../pipes/draft.ts";
+import { pipeCodeFile, pipeFile, pipeProblems, pipeText } from "../pipes/draft.ts";
 import { mustNotShadow } from "../pipes/keys.ts";
 import { sourcePipePublish } from "../pipes/publish-draft.ts";
-import { KeptPipeDraft, NamedPipe } from "../pipes/schema.ts";
+import { KeptPipeDraft, NamedPipe, PipeDraft, secretsOf } from "../pipes/schema.ts";
 import { PIPE_DRAFTS } from "../pipes/stored.ts";
-import { readLibrary, readPipeCodeRules } from "../sources/library.ts";
+import { readLibrary } from "../sources/library.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 /** Refuses a draft that breaks Pipelines' rules, or takes a library source's name. */
@@ -33,12 +26,6 @@ async function mustBeValid(context: Context, draft: PipeDraft): Promise<void> {
     return;
   }
   mustNotShadow(await readLibrary(context.sources), draft.pipe);
-  if (draft.code !== undefined && (await readPipeCodeRules(context.sources)) === undefined) {
-    throw new CommandError(
-      "not_set_up",
-      "This Pipelines version runs a pipe's settings only, not Python. Draft the pipe as settings, or upgrade Pipelines.",
-    );
-  }
 }
 
 export const sourcePipeDraft = defineCommand({

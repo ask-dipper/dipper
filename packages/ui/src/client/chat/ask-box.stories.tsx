@@ -6,8 +6,9 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ACME_METRICS } from "../../../stories/sample-metrics.ts";
 import { ACME_SKILLS } from "../../../stories/sample-skills.ts";
 import { AskBox } from "./ask-box.tsx";
-import type { Places } from "./at-menu.ts";
-import { MentionablesProvider, type Mentionable } from "./mentions.ts";
+import type { Places } from "./chat-catalog.ts";
+import { MentionablesProvider } from "./mentions.ts";
+import type { Mentionable } from "../page-chat.ts";
 import { MetricsProvider, metricsByName } from "../components/metric-card.tsx";
 
 /** Acme's metrics, with "revenue" as a word for gross revenue too. */

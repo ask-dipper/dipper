@@ -22,7 +22,12 @@ export function draftBody<D extends TSchema>(
   by: TString;
   at: TString;
 }> {
-  return Type.Object({ name: Type.String(), definition, by: Type.String(), at: Type.String() });
+  return Type.Object({
+    name: Type.String({ description: "The name the draft is kept by." }),
+    definition,
+    by: Type.String({ description: "The email of whoever last changed the draft." }),
+    at: Type.String({ description: "When they did, as an ISO time." }),
+  });
 }
 
 export const Version = Type.Integer({

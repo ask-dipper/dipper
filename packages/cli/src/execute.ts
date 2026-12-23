@@ -1,5 +1,6 @@
 // Runs one command through a caller and prints what comes back: its envelope, the file it holds
 // with --out, or with --wait how the runs it started ended.
+import { setTimeout as delay } from "node:timers/promises";
 import type { Arguments } from "./arguments.ts";
 import { EXPORT_DATASET, type Caller } from "./caller.ts";
 import {
@@ -7,10 +8,9 @@ import {
   CallError,
   messageOf,
   outputEnvelope,
-  pauseFor,
   refused,
   reportFailure,
-  say,
+  complain,
   type Output,
   type Reply,
 } from "./io.ts";
@@ -36,7 +36,7 @@ interface CommandCall {
 /** Prints about a file that went to a path, or on stderr about one that went to stdout. */
 function reportWritten(io: Output, written: { readonly path: string; readonly size: number }) {
   if (written.path === "-") {
-    say(io, `wrote ${String(written.size)} bytes to stdout.`);
+    complain(io, `wrote ${String(written.size)} bytes to stdout.`);
     return 0;
   }
   return outputEnvelope(io, { ok: true, result: written });
@@ -67,9 +67,9 @@ async function waitAndOutput(
   };
   try {
     const runs = await waitOnRuns({ input, result: envelope.result }, reads, {
-      pause: io.pause ?? pauseFor,
+      pause: io.pause ?? delay,
       say: (text) => {
-        say(io, text);
+        complain(io, text);
       },
     });
     io.out(JSON.stringify({ ...envelope, runs }, null, 2));
@@ -127,7 +127,7 @@ async function execute(call: CommandCall, caller: Caller, io: Output): Promise<n
     if (!io.json) {
       throw error;
     }
-    say(io, messageOf(error));
+    complain(io, error);
     return reportFailure(
       io,
       "upstream",

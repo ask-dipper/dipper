@@ -48,7 +48,7 @@ export function reportFailure(io: Output, code: string, message: string): number
   if (io.json) {
     return outputEnvelope(io, refused(code, message));
   }
-  io.err(`dipper: ${message}`);
+  complain(io, message);
   return 1;
 }
 
@@ -56,15 +56,10 @@ export function argumentError(io: Output, message: string): number {
   return reportFailure(io, "invalid_input", io.json ? message : `${message}\n\n${USAGE}`);
 }
 
-/** Says something beside the result, on stderr. */
-export function say(io: Io, text: string): void {
-  io.err(`dipper: ${text}`);
+/** Prints an error, or a message already in words, on stderr beside the result. */
+export function complain(io: Pick<Io, "err">, error: unknown): void {
+  io.err(`dipper: ${messageOf(error)}`);
 }
-
-export const pauseFor = async (ms: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
 
 /** A failure to report as the envelope the command would have given. */
 export class CallError extends Error {

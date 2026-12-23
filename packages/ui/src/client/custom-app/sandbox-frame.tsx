@@ -17,6 +17,7 @@ import { AppError } from "./app-error.tsx";
 import {
   captureRead,
   dispatchBridgeCall,
+  pressOnPage,
   SandboxErrorEvent,
   SandboxKeyEvent,
   SandboxRequest,
@@ -99,20 +100,6 @@ interface ListenerOptions {
   readonly onNavigate: (path: string) => void;
   readonly onRuntimeError: (message: string) => void;
   readonly onConfirmAction: (preview: CustomActionPreview) => Promise<boolean>;
-}
-
-/** Presses the app's shortcut on the page, so search and the chat answer as they do elsewhere. */
-function pressOnPage({ key, metaKey, ctrlKey, shiftKey }: SandboxKeyEvent): void {
-  window.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key,
-      metaKey,
-      ctrlKey,
-      shiftKey,
-      bubbles: true,
-      cancelable: true,
-    }),
-  );
 }
 
 function handleFrameSignal(
