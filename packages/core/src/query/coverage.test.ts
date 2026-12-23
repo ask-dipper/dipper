@@ -204,41 +204,6 @@ describe("published data", () => {
     },
   );
 
-  it("keeps asOf on compareDateRange queries across both periods", async () => {
-    fake.members.set("everyone", [
-      { name: "orders.count", kind: "measure" },
-      { name: "orders.ordered_at", kind: "dimension", type: "time" },
-    ]);
-    fake.replies.push(coverageReply(COVERAGE), count("12"), count("15"));
-    expect(
-      await runCommand(
-        "query.run",
-        {
-          measures: ["orders.count"],
-          timeDimensions: [
-            {
-              dimension: "orders.ordered_at",
-              compareDateRange: [
-                ["2025-03-01", "2025-03-07"],
-                ["2025-02-22", "2025-02-28"],
-              ],
-            },
-          ],
-        },
-        sam(),
-      ),
-    ).toMatchObject({
-      ok: true,
-      asOf: COVERAGE["shopify.orders"],
-      result: {
-        rows: [
-          { compareDateRange: "2025-03-01 to 2025-03-07", "orders.count": 12 },
-          { compareDateRange: "2025-02-22 to 2025-02-28", "orders.count": 15 },
-        ],
-      },
-    });
-  });
-
   it("keeps the source cutoff separate when all reports use an older publication", async () => {
     const repoDir = await mkdtemp(join(tmpdir(), "report-proof-"));
     try {
@@ -374,7 +339,16 @@ describe("asOf", () => {
         },
         sam(),
       ),
-    ).toMatchObject({ ok: true, asOf: COVERAGE["shopify.orders"] });
+    ).toMatchObject({
+      ok: true,
+      asOf: COVERAGE["shopify.orders"],
+      result: {
+        rows: [
+          { compareDateRange: "2025-03-01 to 2025-03-07", "orders.count": 12 },
+          { compareDateRange: "2025-02-22 to 2025-02-28", "orders.count": 15 },
+        ],
+      },
+    });
     fake.replies.push(coverageReply(COVERAGE), count("12"));
     expect(
       await runCommand(

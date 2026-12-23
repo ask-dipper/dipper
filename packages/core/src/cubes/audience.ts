@@ -8,7 +8,7 @@ import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { listed } from "../listed.ts";
-import { editPolicy, printPolicy } from "../model/member-edit.ts";
+import { editPolicy } from "../model/member-edit.ts";
 import {
   findCube,
   membersOf,
@@ -21,6 +21,7 @@ import {
 import { usesOfCube } from "../model-uses.ts";
 import { peersShow, type Peer } from "../model/visibility.ts";
 import { EVERYONE, sees } from "../model/policy.ts";
+import { printPolicy } from "../model/write.ts";
 import type { AudienceDraft } from "./audience-draft.ts";
 import { checkOf } from "./change.ts";
 import { peersOf, readingOf } from "../model/reads.ts";

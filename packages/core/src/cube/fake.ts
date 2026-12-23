@@ -48,7 +48,7 @@ export interface FakeCube {
   close(): void;
 }
 
-export interface FakeCubeOptions {
+interface FakeCubeOptions {
   /**
    * Answers each /load itself, in place of the queued replies: at once, later, or never, as a Cube
    * that holds a query does.
@@ -203,36 +203,18 @@ function meta(
 }
 
 function describe(visible: readonly FakeMember[]): object {
+  const ofKind = (kind: FakeMember["kind"]) => visible.filter((member) => member.kind === kind);
   return {
-    measures: visible
-      .filter(({ kind }) => kind === "measure")
-      .map(({ name, aggType, title, shortTitle, description, type, meta: own }) => ({
-        name,
-        aggType,
-        title,
-        shortTitle,
-        description,
-        type,
-        meta: own,
-      })),
-    dimensions: visible
-      .filter(({ kind }) => kind === "dimension")
-      .map(({ name, title, shortTitle, description, type, meta: own, granularities = [] }) => ({
-        name,
-        title,
-        shortTitle,
-        description,
-        type,
-        meta: own,
-        granularities: granularities.map((g) => ({ name: g })),
-      })),
-    segments: visible
-      .filter(({ kind }) => kind === "segment")
-      .map(({ name, title, shortTitle, description }) => ({
-        name,
-        title,
-        shortTitle,
-        description,
-      })),
+    measures: ofKind("measure").map(({ kind: _kind, granularities: _none, ...rest }) => rest),
+    dimensions: ofKind("dimension").map(({ kind: _kind, granularities = [], ...rest }) => ({
+      ...rest,
+      granularities: granularities.map((name) => ({ name })),
+    })),
+    segments: ofKind("segment").map(({ name, title, shortTitle, description }) => ({
+      name,
+      title,
+      shortTitle,
+      description,
+    })),
   };
 }

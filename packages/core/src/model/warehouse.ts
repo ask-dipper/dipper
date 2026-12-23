@@ -62,22 +62,12 @@ export function warehouseMarts(cube: ModelCube): Mart[] {
   if (!Value.Check(WarehouseMeta, cube.meta)) {
     return [];
   }
-  const { warehouse } = cube.meta;
-  const baseName =
-    (warehouse.table !== undefined && warehouse.table !== ""
-      ? warehouse.table.split(".").at(-1)
-      : undefined) ?? cube.name;
-  return [
-    relationMart(
-      {
-        ...(warehouse.table === undefined ? {} : { table: warehouse.table }),
-        name: baseName,
-        columns: warehouse.columns,
-      },
-      `model/cubes/${cube.name}.yml`,
-    ),
-    ...warehouse.lookups.map((relation) => relationMart(relation, `model/cubes/${cube.name}.yml`)),
-  ];
+  const { table, columns, lookups } = cube.meta.warehouse;
+  const name = table !== undefined && table !== "" ? table.split(".").at(-1) : undefined;
+  const file = `model/cubes/${cube.name}.yml`;
+  return [{ name: name ?? cube.name, columns }, ...lookups].map((relation) =>
+    relationMart(relation, file),
+  );
 }
 
 /** Only the absence of a dbt project is optional. Malformed metadata still fails closed. */
