@@ -80,7 +80,10 @@ describe.each(CASES)("the $accent accent in $mode mode", ({ mode, accent, theme 
   });
 
   it("keeps text readable on its tint", () => {
-    expect(contrast(token("text"), preset("-tint"))).toBeGreaterThanOrEqual(4.5);
+    // A summary card also draws its status and its error on the tint.
+    for (const text of ["text", "text-2", "bad"]) {
+      expect(contrast(token(text), preset("-tint"))).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   // The person's chat bubble is the page with a wash of the accent, mixed in sRGB.

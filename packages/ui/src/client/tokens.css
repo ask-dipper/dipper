@@ -6,7 +6,7 @@
 
   Rules the values keep:
   - The accent is for the bird, focus rings, and small marks, and a pale wash of it colors the
-    person's own chat messages. It never appears in charts or number tiles. Each person picks it from the presets below (theme/accent.ts); coral is the default.
+    person's own chat messages. Its tint fills a summary card. It never appears in charts or number tiles. Each person picks it from the presets below (theme/accent.ts); coral is the default.
   - "Bad" is a clearer red than the accent, and always comes with an arrow or sign.
   - Text has 4.5:1 contrast on every surface, and each series color 3:1 on cards.
 */
