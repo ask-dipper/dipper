@@ -106,7 +106,7 @@ export async function namesUnder(repoDir: string, folder: string): Promise<strin
 }
 
 /** Freeze the value and everything in it, since every later request shares it. */
-function deepFreeze(value: unknown): void {
+export function deepFreeze(value: unknown): void {
   if (typeof value !== "object" || value === null || Object.isFrozen(value)) {
     return;
   }

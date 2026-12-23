@@ -1,0 +1,221 @@
+// How queries from many people share Cube: a few at a time, in turn by person, and a turn that
+// always ends, however its request does.
+import type { ServerResponse } from "node:http";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { fixtureRepo } from "../commands/client-repo.ts";
+import { contextFor } from "../context.ts";
+import { requestFor } from "../query/request.ts";
+import { loadQuery, type CubeConnection } from "./client.ts";
+import { startFakeCube, type FakeCube } from "./fake.ts";
+import { configureCubeGate } from "./turns.ts";
+
+const ROWS = JSON.stringify({
+  annotation: {
+    measures: { "orders.count": { title: "Orders", type: "number" } },
+    dimensions: {},
+    timeDimensions: {},
+  },
+  data: [{ "orders.count": 12 }],
+});
+const WAIT = JSON.stringify({ error: "Continue wait" });
+
+/** A query Cube has and hasn't answered, and whose limit says which it is. */
+interface Held {
+  readonly limit: unknown;
+  readonly response: ServerResponse;
+}
+
+let fake: FakeCube;
+let held: Held[];
+
+/** Starts a query as the person, told apart by its limit. */
+async function ask(owner: string | undefined, limit: number, signal?: AbortSignal) {
+  const cube: CubeConnection = owner === undefined ? fake.cube : { ...fake.cube, owner };
+  return loadQuery(cube, {
+    query: { measures: ["orders.count"], limit },
+    groups: ["everyone"],
+    timezone: "UTC",
+    signal,
+    modelGroups: async () => Promise.resolve(["everyone"]),
+  });
+}
+
+/** Everything that can reach Cube has. */
+const settled = async () => new Promise((resolve) => setTimeout(resolve, 60));
+const limits = () => held.map(({ limit }) => limit);
+
+/** Takes a query out of Cube's hands once it is there. */
+async function taken(limit: number): Promise<ServerResponse> {
+  for (;;) {
+    const at = held.findIndex((each) => each.limit === limit);
+    const [found] = at === -1 ? [] : held.splice(at, 1);
+    if (found !== undefined) {
+      return found.response;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
+
+/** Answers a query, and lets the next one start. */
+async function answer(limit: number, body = ROWS, status = 200): Promise<void> {
+  (await taken(limit)).writeHead(status).end(body);
+  await settled();
+}
+
+beforeEach(async () => {
+  held = [];
+  fake = await startFakeCube({
+    load(query, response) {
+      const limit = typeof query === "object" && query !== null && "limit" in query && query.limit;
+      held.push({ limit, response });
+    },
+  });
+  fake.members.set("everyone", [{ name: "orders.count", kind: "measure" }]);
+});
+
+afterEach(() => {
+  fake.close();
+  configureCubeGate({ slots: 10, perOwner: 4 });
+});
+
+describe("queries from many people", () => {
+  it("start at once for someone else while one person's 120 wait", async () => {
+    const heavy = Array.from({ length: 120 }, async (_, at) => ask("dev@acme.com", at + 1));
+    await settled();
+    expect(limits()).toEqual([1, 2, 3, 4]);
+    const light = ask("sam@acme.com", 500);
+    const background = ask(undefined, 501);
+    await settled();
+    expect(limits()).toEqual([1, 2, 3, 4, 500, 501]);
+    await answer(500);
+    await answer(501);
+    expect(await light).toMatchObject({ rows: [{ "orders.count": 12 }] });
+    await background;
+    while (held.length > 0) {
+      expect(held.length).toBeLessThanOrEqual(4);
+      for (const { response } of held.splice(0)) {
+        response.end(ROWS);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 15));
+    }
+    expect(await Promise.all(heavy)).toHaveLength(120);
+  }, 20_000);
+
+  it("take turns as the person whose request it is", async () => {
+    configureCubeGate({ slots: 2, perOwner: 1 });
+    const config = { repoDir: await fixtureRepo(), cube: fake.cube };
+    const count = async (email: string) => {
+      const context = await contextFor(config, email, { name: "cli" });
+      return loadQuery(context.cube, requestFor(context, { measures: ["orders.count"] }));
+    };
+    const all = [count("sam@acme.com"), count("sam@acme.com"), count("dev@acme.com")];
+    while (held.length < 2) {
+      await settled();
+    }
+    // One of sam's and dev's. Neither set a limit, so each asks for a row more than a page holds.
+    expect(limits()).toEqual([10_001, 10_001]);
+    await answer(10_001);
+    await answer(10_001);
+    await answer(10_001);
+    await Promise.all(all);
+  });
+
+  it("wait for one query to end when every slot is taken", async () => {
+    configureCubeGate({ slots: 2, perOwner: 2 });
+    const all = [ask("dev@acme.com", 1), ask("dev@acme.com", 2), ask("dev@acme.com", 3)];
+    await settled();
+    all.push(ask("sam@acme.com", 4));
+    await settled();
+    expect(limits()).toEqual([1, 2]);
+    await answer(1);
+    expect(limits()).toEqual([2, 4]);
+    for (const limit of [2, 3, 4]) {
+      await answer(limit);
+    }
+    await Promise.all(all);
+  });
+
+  it("take a new turn when Cube says to ask again", async () => {
+    configureCubeGate({ slots: 1, perOwner: 1 });
+    const all = [ask("dev@acme.com", 1)];
+    await settled();
+    all.push(ask("sam@acme.com", 2));
+    await settled();
+    await answer(1, WAIT);
+    expect(limits()).toEqual([2]);
+    await answer(2);
+    expect(limits()).toEqual([1]);
+    await answer(1);
+    await Promise.all(all);
+  });
+});
+
+describe("a turn", () => {
+  beforeEach(() => {
+    configureCubeGate({ slots: 1, perOwner: 1 });
+  });
+
+  it("ends when the caller stops waiting, before or after Cube has the query", async () => {
+    const stop = new AbortController();
+    const gone = [1, 2].map(async (limit) => rejectionOf(ask("dev@acme.com", limit, stop.signal)));
+    await settled();
+    const next = ask("sam@acme.com", 3);
+    stop.abort();
+    for (const error of await Promise.all(gone)) {
+      expect(error).toMatchObject({ code: "upstream" });
+      expect(error.message).toContain("The caller stopped waiting");
+    }
+    await settled();
+    await answer(3);
+    await next;
+    expect(fake.queries).toHaveLength(2);
+  });
+
+  it("ends when Cube drops the connection, refuses the query or sends no JSON", async () => {
+    const failed = [1, 2, 3].map(async (limit) => rejectionOf(ask("dev@acme.com", limit)));
+    await settled();
+    // The first is asked again once, so Cube drops it twice.
+    (await taken(1)).req.socket.destroy();
+    (await taken(1)).req.socket.destroy();
+    await answer(2, JSON.stringify({ error: "Error: no such table" }), 500);
+    await answer(3, "<html>");
+    expect((await Promise.all(failed)).map(({ message }) => message)).toEqual([
+      `Can't reach Cube at ${fake.cube.apiUrl}.`,
+      "Cube failed (500): no such table",
+      "Cube sent a reply that isn't JSON (200).",
+    ]);
+    const next = ask("sam@acme.com", 4);
+    await settled();
+    await answer(4);
+    await next;
+  });
+
+  it("gives Cube its full two minutes, however long the query waited", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const first = ask("dev@acme.com", 1);
+    const second = ask("sam@acme.com", 2);
+    await settled();
+    const start = Date.now();
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => start + 50_000);
+    await answer(1);
+    clock.mockRestore();
+    await answer(2);
+    await Promise.all([first, second]);
+    expect(timeout.mock.lastCall?.[0]).toBeGreaterThan(119_000);
+  });
+
+  it("never tells Cube whose it is", async () => {
+    const asked = ask("dev@acme.com", 1);
+    const response = await taken(1);
+    const { url, headers } = response.req;
+    const [, payload = ""] = headers.authorization?.split(".") ?? [];
+    const claims: unknown = JSON.parse(Buffer.from(payload, "base64url").toString());
+    expect(claims).toMatchObject({ groups: ["everyone"] });
+    const names = typeof claims === "object" && claims !== null ? Object.keys(claims) : [];
+    expect(names).toEqual(["groups", "iat", "exp"]);
+    expect(JSON.stringify([url, headers, fake.queries])).not.toContain("dev@");
+    response.end(ROWS);
+    await asked;
+  });
+});

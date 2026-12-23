@@ -403,7 +403,7 @@ export async function contextFor(
   return {
     person,
     surface,
-    cube: cubeForRequest(config.cube),
+    cube: { ...cubeForRequest(config.cube), owner: person.email },
     // Code runs and statistics each start a container (concept/sandbox.md).
     ...(config.sandbox === undefined
       ? config.sandboxUnavailable === undefined
