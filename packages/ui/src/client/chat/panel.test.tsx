@@ -28,8 +28,6 @@ const HISTORY: HistoryItem[] = [
 
 const CHAT: ChatController = {
   conversations: [],
-  listed: true,
-  listFailure: undefined,
   current: "c1",
   view: { ...EMPTY_VIEW, conversation: "c1", history: HISTORY },
   send: none,
