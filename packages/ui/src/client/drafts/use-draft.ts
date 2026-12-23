@@ -13,7 +13,7 @@ import { isTyping } from "../navigation/typing.ts";
 
 export type DraftCalls = Pick<
   Api,
-  "getDraft" | "undoChange" | "editApp" | "editAppBatch" | "publishDraft" | "discardDraft"
+  "getDraft" | "undoChange" | "editApp" | "publishDraft" | "discardDraft"
 >;
 
 /** How a draft ended: published (maybe with a warning), discarded, or gone by someone else's hand. */
@@ -332,7 +332,7 @@ function useBatchEdit(
       }
       let saved = false;
       await changed(
-        async () => api.editAppBatch(app, ops),
+        async () => api.editApp(app, ops),
         "wait",
         () => {
           saved = true;
@@ -364,7 +364,7 @@ export function useDraft(options: DraftOptions): DraftOnPage {
   }, [changed, api, app]);
   useUndoKey(undoLast, editor && view !== undefined && view.changes.length > 0, canUndo);
   const edit = useCallback<SendOp>(
-    async (op, onSaved) => changed(async () => api.editApp(app, op), "wait", onSaved),
+    async (op, onSaved) => changed(async () => api.editApp(app, [op]), "wait", onSaved),
     [changed, api, app],
   );
   const editBatch = useBatchEdit(api, app, changed);
