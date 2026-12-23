@@ -77,6 +77,36 @@ test("check.yml runs for, and compares, the same paths", () => {
   });
 });
 
+const Checkouts = Type.Object({
+  jobs: Type.Record(
+    Type.String(),
+    Type.Object({
+      steps: Type.Optional(
+        Type.Array(
+          Type.Object({
+            uses: Type.Optional(Type.String()),
+            with: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+          }),
+        ),
+      ),
+    }),
+  ),
+});
+
+test.each([
+  ["check.yml", "test"],
+  ["check.yml", "python"],
+  ["stack.yml", "stack"],
+])("%s's %s job checks out no Pipelines, so Dipper is tested without it", (file, job) => {
+  const text = readFileSync(resolve(ROOT, ".github/workflows", file), "utf8");
+  const steps = Value.Parse(Checkouts, parse(text)).jobs[job]?.steps ?? [];
+  const checkout = steps.find(({ uses }) => (uses ?? "").startsWith("actions/checkout@"));
+  expect(checkout?.with).toMatchObject({
+    "sparse-checkout": "/*\n!pipelines/**\n",
+    "sparse-checkout-cone-mode": false,
+  });
+});
+
 const Steps = Type.Object({
   jobs: Type.Object({
     "last-pass": Type.Object({
