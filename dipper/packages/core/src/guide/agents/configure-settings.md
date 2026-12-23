@@ -37,10 +37,11 @@ with `docs.get`. Use `command.describe` to check what this connection can actual
   the mapping after saving. Never expose private data as a shared label.
 - For the colors every chart uses, an admin can use `theme.palette.set`. Offer another
   color when one is refused, and let the person choose.
-- For any other workspace default, such as the week start, Home's default numbers, the
-  AI models, or when alerts stay quiet, read `settings.get`, say what it is now and who
-  it affects, and use `settings.set` once the person confirms. `settings.list` says who
-  may change each setting. Never ask anyone to edit a settings file.
+- For any other workspace default, such as the week start, Home's default numbers,
+  or when alerts stay quiet, read `settings.get`, say what it is now and who it affects,
+  and use `settings.set` once the person confirms. `settings.list` says who may change
+  each setting, and which command changes it when `settings.set` doesn't. Never ask
+  anyone to edit a settings file.
 - For people, groups, invitations or sensitive-data access consult `guide.get`
   with name manage-access if listed. Don't infer a role from an admin flag.
 - Use `usage.status` for monthly AI usage. Distinguish personal spend from workspace

@@ -217,3 +217,15 @@ test("A draft doesn't publish over a file that changed on main, and only develop
   const viewer = { ...context, person: authorIn(fake, "sam@acme.com", repoDir).person };
   expect(await edit(viewer, macro)).toMatchObject(refusal("developer", "forbidden"));
 });
+
+test("A macro is taken out by replacing its text with nothing.", async () => {
+  const { context } = await setup();
+  const file = "transform/macros/tax.sql";
+  expect(await edit(context, { file, edits: [{ old: MACRO, new: "" }] })).toMatchObject({
+    ok: true,
+  });
+  expect(await runCommand("dbt.project.get", { file }, context)).toMatchObject({
+    ok: true,
+    result: { draft: "" },
+  });
+});

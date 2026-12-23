@@ -165,10 +165,11 @@ Ask Dipper in chat to change what everyone starts with. It says what the setting
 is now, asks you to confirm and saves the change under your name:
 
 - **Admins and developers:** the first day of the week, Home’s default numbers
-  and when they refresh, the hours alerts stay quiet, which built-in skills are
-  offered, and the AI models chat uses. A new AI model is used once Dipper next
-  restarts.
-- **Admins:** the colors every chart uses, and lowering the monthly AI amounts.
+  and when they refresh, the hours alerts stay quiet and which built-in skills are
+  offered.
+- **Admins:** the colors every chart uses, the
+  [AI models](#choose-ai-models-and-enter-keys) and the
+  [spending limits](#set-spending-limits).
 - **Developers:** the reporting time zone, before any source is on, and how the
   loading service builds and keeps data.
 

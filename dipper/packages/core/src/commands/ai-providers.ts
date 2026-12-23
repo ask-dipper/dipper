@@ -1,7 +1,7 @@
 // ai.key.set, ai.key.remove, ai.provider.save and ai.provider.remove (concept/models-and-usage.md
 // #providers-and-keys): where the workspace's AI requests go, and the keys they carry. Only the
-// page in Settings runs these, never the chat or MCP, since an address decides who reads every
-// conversation. Only the page's form sends a key, and no result, error, or commit holds one.
+// page in Settings and the CLI run these, never the chat or MCP, since an address decides who reads every
+// conversation. Only the page's form and the CLI send a key, and no result, error, or commit holds one.
 import Type from "typebox";
 import { pricedByDipper } from "../ai/ai-catalog.ts";
 import { parseBaseUrl } from "../ai/base-url.ts";

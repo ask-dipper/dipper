@@ -214,7 +214,7 @@ What holds for models holds here unless this section says otherwise: developers 
 
 The client's macros, tests, `dbt_project.yml`, and `packages.yml` change the way a model does: a draft, a check, a preview, and a publish that commits as the person.
 
-- **One draft.** These files share one draft, kind `dbt.project`, since a macro and the setting it needs often change together. `dbt.project.get` lists the files and reads one. `dbt.project.edit` replaces text in one, or adds a macro or a test.
+- **One draft.** These files share one draft, kind `dbt.project`, since a macro and the setting it needs often change together. `dbt.project.get` lists the files and reads one. `dbt.project.edit` replaces text in one, or adds a macro or a test. A macro is taken out by replacing its text with nothing.
 - **The chat asks before saving one.** A model's draft reaches only that model. A macro reaches every model that uses it, in a check too, so the person sees the change first.
 - **A macro returns SQL text only.** dbt runs macros with the warehouse's write login, in a check's build as well. One that runs its own SQL, reads an environment variable, uses dbt's internals, or replaces a macro dbt looks up by name, such as `generate_schema_name`, is refused with the reason. So is a second statement.
 - **What stays.** The project's name, profile, databases, and hooks. A package is added by its name and version on dbt's hub, and one from a folder or git, such as Pipelines' own, stays as it is.

@@ -80,7 +80,7 @@ export const skillPublish = defineCommand({
 export const skillRemove = defineCommand({
   name: "skill.remove",
   description:
-    "Removes the brand's skill with this name, and commits the change as the person. A built-in skill of the same name comes back. Admins and developers only. A built-in skill can't be removed: switch it off in dipper.config.yaml instead.",
+    "Removes the brand's skill with this name, and commits the change as the person. A built-in skill of the same name comes back. Admins and developers only. A built-in skill can't be removed: switch it off with skill.switch instead.",
   input: Type.Object({ skill: SkillName }, { additionalProperties: false }),
   output: Type.Object({ file: Type.String() }),
   effects: "write",

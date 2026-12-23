@@ -7,11 +7,11 @@ Settings is one area with two halves, opened from the avatar menu. Everyone sees
 Nobody edits a settings file to change how the workspace runs. `settings.list` gives every key of `dipper.config.yaml`, and every setting of `client.yaml` beside its sources and pipes, with what it does, its value, what holds without one, and who may change it. `settings.get` adds what its value may be. `settings.set` changes one or several.
 
 - **Made from the schemas.** The list comes from the schema `dipper.config.yaml` is checked against and from what Pipelines' contract publishes, so a new key can be read and set with no command of its own.
-- **Who.** Admins, developers, and Dipper's support account read them. Admins and developers change the week start, Home's defaults, AI models, alerts, and switched-off skills. Admins change the theme and the monthly amounts. Developers change the time zone, the dbt layers, and `client.yaml`. The support account changes any.
+- **Who.** Admins, developers, and Dipper's support account read them. Admins and developers change the week start, Home's defaults, alerts, and switched-off skills. Admins change the theme and the AI models. Developers change the time zone, the dbt layers, and `client.yaml`. The support account changes any.
 - **Checked whole, then committed.** The whole file is read as Dipper would read it before anything is saved, and the change commits as the person with comments and layout kept. A change to `client.yaml` is then loaded by Dagster, and put back when Dagster refuses it. The chat asks first.
 - **What can't change says why.** The client's name, the file's version, and the warehouse are fixed once the stack is set up. `reporting_time_zone` can change only while no source or pipe is on, since loaded days would split.
-- **The host raises AI use.** An admin may lower `usage.fair_use` and `usage.ceiling`. Raising one, or taking it away, is for the support account or someone running the CLI on the host's machine ([caps](models-and-usage.md#caps)).
-- **Settings with commands of their own** keep them: the chart palette with `theme.palette.set`, one color with `theme.series.set`, one skill with `skill.switch`, and a source with [its own commands](connectors.md#changing-a-sources-settings).
+- **Fair use is the host's.** `usage.fair_use`, what the workspace's plan includes, changes only for the support account or someone running the CLI on the host's machine ([caps](models-and-usage.md#caps)).
+- **Settings with commands of their own** keep them, and `settings.set` names the command: the regular and fast models with `ai.models.set`, AI providers with `ai.provider.save`, and spending limits with `usage.limits.set`, since each checks a key, a price, or a person. So do the chart palette with `theme.palette.set`, one color with `theme.series.set`, one skill with `skill.switch`, and a source with [its own commands](connectors.md#changing-a-sources-settings).
 
 ## Your account
 

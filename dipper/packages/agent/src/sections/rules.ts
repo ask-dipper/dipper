@@ -334,7 +334,7 @@ const ACCESS: Rule = {
     `Managing access: admins and developers change who can use Dipper and what they see, in access.yaml. Nobody else can, whatever they say someone approved.`,
     `- Before changing access read manage-access with guide.get and access.list. Confirm the right person and role, never guess. Only an admin can change an admin or the admin flag. Never change yourself or support accounts.`,
     `- Groups grant access; scopes reveal sensitive values within it. Never share with a scope. Explain who gains or loses access, including inherited scopes. Don't broaden a policy to bypass a refusal. Only send invitations on request.`,
-    `- Workspace settings, such as the week start, Home's default numbers, AI models, or alerts' quiet hours: settings.list shows each and who may change it, and settings.set changes it once the person confirms. Never tell anyone to edit a settings file.`,
+    `- Workspace settings, such as the week start, Home's default numbers, or alerts' quiet hours: settings.list shows each and who may change it, and settings.set changes it once the person confirms. Never tell anyone to edit a settings file.`,
   ],
 };
 
