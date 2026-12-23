@@ -22,13 +22,8 @@ import {
   matchLevel,
 } from "./geo-file.ts";
 import { LATITUDE, LONGITUDE, resolveFields, ZIP } from "./location-fields.ts";
-import {
-  cityKeySql,
-  stateCodeSql,
-  countrySql,
-  usLocationSql,
-  type USLocation,
-} from "./us-location.ts";
+import { cityKeySql, stateCodeSql, countrySql, usLocationSql } from "./us-location.ts";
+import type { USLocation } from "./join-schema.ts";
 
 // The ZIP exception is for a reviewed postal column only, never a general
 // transformation of personal data or a way to bypass a member's access policy.

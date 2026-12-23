@@ -90,7 +90,7 @@ export type {
   CustomBundleOutput,
   CustomBundler,
 } from "./apps/custom/bundler.ts";
-export { JoinInput } from "./commands/cube-joins.ts";
+export { JoinInput } from "./cubes/join-schema.ts";
 export {
   COMMAND_GROUPS,
   commandGroup,
