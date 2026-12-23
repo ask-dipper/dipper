@@ -7,8 +7,7 @@ import {
   type DriverTreeComponent,
 } from "@dipper/core/browser";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { ApiError } from "../../../api.ts";
-import type { Load } from "../../../data/load.ts";
+import { settle, type Load } from "../../../data/load.ts";
 import { store, type Store } from "../../../data/store.ts";
 import { usePage } from "../../../page.ts";
 
@@ -34,14 +33,7 @@ export interface TreeDataResult {
   readonly requestSparkline: (dataset: string, origin?: DriverNodeOrigin) => void;
 }
 
-function errorState(error: unknown): DriverDatasetState {
-  if (error instanceof ApiError) {
-    return { status: "error", message: error.message, code: error.code };
-  }
-  return { status: "error", message: "Something went wrong." };
-}
-
-function mapPageDataset(entry: Load<DatasetResult> | undefined): DriverDatasetState {
+function stateOf(entry: Load<DatasetResult> | undefined): DriverDatasetState {
   if (entry === undefined || entry.state === "loading") {
     return { status: "loading" };
   }
@@ -58,7 +50,7 @@ function combineDatasetStates(
 ): Map<string, DriverDatasetState> {
   const combined = new Map<string, DriverDatasetState>();
   for (const name of needed) {
-    combined.set(name, lazyMap.get(name) ?? mapPageDataset(pageDatasets.get(name)));
+    combined.set(name, lazyMap.get(name) ?? stateOf(pageDatasets.get(name)));
   }
   return combined;
 }
@@ -103,24 +95,17 @@ function useLazyFetchRunner(trackerRef: React.RefObject<LazyTracker>, reads: Laz
       const results = isSparkline ? reads.sparklines : reads.branches;
       const target = sparklineTarget(dataset, isSparkline, origin);
       updateLazyEntry(results, dataset, { status: "loading" });
-      void api
-        .runDataset(app.id, target.dataset, inputs, {
+      void settle(
+        api.runDataset(app.id, target.dataset, inputs, {
           ...(isSparkline ? { sparkline: true } : {}),
           ...(target.slice === undefined ? {} : { slice: target.slice }),
           ...(signal === undefined ? {} : { signal }),
-        })
-        .then(
-          (result) => {
-            if (signal?.aborted !== true) {
-              updateLazyEntry(results, dataset, { status: "ready", result });
-            }
-          },
-          (error: unknown) => {
-            if (signal?.aborted !== true) {
-              updateLazyEntry(results, dataset, errorState(error));
-            }
-          },
-        );
+        }),
+      ).then((load) => {
+        if (signal?.aborted !== true) {
+          updateLazyEntry(results, dataset, stateOf(load));
+        }
+      });
     },
     [api, app.id, inputs, reads, trackerRef],
   );

@@ -1,7 +1,6 @@
 // Lazy-loaded hover diagnostic card for a driver tree node: description, optional sparkline,
 // prior period comparison, and honest attribution summary.
 import type {
-  DatasetResult,
   DriverDatasetState,
   DriverImpactUnits,
   ResolvedDriverNode,
@@ -16,9 +15,9 @@ import { datesLabel } from "../../../data/periods.ts";
 import { useMetrics } from "../../metric-card.tsx";
 import { Sparkline } from "../../sparkline.tsx";
 import {
-  formatNodeExactValue,
-  formatPriorValue,
+  cardAmount,
   formatSignedDelta,
+  formatWithFormat,
   nodeTitle,
   resolvedImpactUnits,
 } from "./format.ts";
@@ -26,7 +25,7 @@ import {
 export interface NodeHoverCardProps {
   readonly node: ResolvedDriverNode;
   readonly parent?: ResolvedDriverNode | undefined;
-  readonly root?: ResolvedDriverNode | undefined;
+  readonly root: ResolvedDriverNode;
   readonly impactUnits?: DriverImpactUnits | undefined;
   readonly suppressed?: boolean | undefined;
   readonly trigger: ReactNode;
@@ -44,25 +43,8 @@ function numericSeries(
   });
 }
 
-function buildSparklineSeries(
-  sparkline: DriverDatasetState | undefined,
-  field: string,
-):
-  | {
-      readonly current: (number | null)[];
-      readonly previous: (number | null)[];
-      readonly result: DatasetResult;
-    }
-  | undefined {
-  if (sparkline?.status !== "ready") {
-    return undefined;
-  }
-  return {
-    current: numericSeries(sparkline.result.current.rows, field),
-    previous: numericSeries(sparkline.result.comparison?.rows ?? [], field),
-    result: sparkline.result,
-  };
-}
+const wantsTrend = (node: ResolvedDriverNode): boolean =>
+  node.isSynthetic !== true && node.node.sparkline === true;
 
 function SparklineSection({
   field,
@@ -71,8 +53,6 @@ function SparklineSection({
   readonly field: string;
   readonly sparkline: DriverDatasetState | undefined;
 }): ReactNode {
-  const series = buildSparklineSeries(sparkline, field);
-
   if (sparkline === undefined || sparkline.status === "loading") {
     return (
       <div className="flex h-11 items-center rounded-sm bg-sunken px-2.5 text-xs text-fg-3">
@@ -83,30 +63,20 @@ function SparklineSection({
   if (sparkline.status === "error") {
     return <p className="text-xs text-fg-3">{sparkline.message}</p>;
   }
-  if (series === undefined || series.current.length < 2) {
+  const { current, comparison } = sparkline.result;
+  const now = numericSeries(current.rows, field);
+  if (now.length < 2) {
     return <p className="text-xs text-fg-3">Not enough buckets for a trend line.</p>;
   }
-  return <SparklineBody field={field} series={series} />;
-}
-
-function SparklineBody({
-  series,
-}: {
-  readonly field: string;
-  readonly series: {
-    readonly current: (number | null)[];
-    readonly previous: (number | null)[];
-    readonly result: DatasetResult;
-  };
-}): ReactNode {
+  const previous = numericSeries(comparison?.rows ?? [], field);
   return (
     <div className="pt-0.5">
       <div data-slot="sparkline" className="h-11 w-full">
-        <Sparkline current={series.current} previous={series.previous} className="h-11" />
+        <Sparkline current={now} previous={previous} className="h-11" />
       </div>
       <div className="mt-1 flex items-center justify-between text-xs text-fg-3 tabular-nums">
-        <span>{datesLabel(series.result.current.dates)}</span>
-        {series.previous.length > 0 ? <span>Dashed: prior period</span> : null}
+        <span>{datesLabel(current.dates)}</span>
+        {previous.length > 0 ? <span>Dashed: prior period</span> : null}
       </div>
     </div>
   );
@@ -133,12 +103,11 @@ function rootImpactSummary(
 
 function rootDeltaForSummary(
   node: ResolvedDriverNode,
-  root: ResolvedDriverNode | undefined,
+  root: ResolvedDriverNode,
   impactUnits: DriverImpactUnits | undefined,
 ): number | undefined {
   const rootDelta = node.attribution?.rootDelta;
   if (
-    root === undefined ||
     node.depth <= 1 ||
     rootDelta === null ||
     rootDelta === undefined ||
@@ -151,9 +120,9 @@ function rootDeltaForSummary(
 
 function attributionSummary(
   node: ResolvedDriverNode,
-  parent?: ResolvedDriverNode,
-  root?: ResolvedDriverNode,
-  impactUnits?: DriverImpactUnits,
+  parent: ResolvedDriverNode | undefined,
+  root: ResolvedDriverNode,
+  impactUnits: DriverImpactUnits | undefined,
 ): string {
   if (node.depth === 0) {
     return node.delta === null
@@ -171,7 +140,7 @@ function attributionSummary(
     return "Turn period comparison on to see variance attribution.";
   }
   const rootDelta = rootDeltaForSummary(node, root, impactUnits);
-  if (rootDelta !== undefined && root !== undefined) {
+  if (rootDelta !== undefined) {
     return rootImpactSummary(parent, root, attr.delta, rootDelta);
   }
   return `Contributed ${formatSignedDelta(attr.delta, parent.column, parent.format)} toward ${nodeTitle(parent)}.`;
@@ -183,18 +152,11 @@ function HoverCardBody({
   root,
   impactUnits,
   sparkline,
-}: {
-  readonly node: ResolvedDriverNode;
-  readonly parent?: ResolvedDriverNode | undefined;
-  readonly root?: ResolvedDriverNode | undefined;
-  readonly impactUnits?: DriverImpactUnits | undefined;
-  readonly sparkline?: DriverDatasetState | undefined;
-}): ReactNode {
+}: Pick<NodeHoverCardProps, "node" | "parent" | "root" | "impactUnits" | "sparkline">): ReactNode {
   const metric = useMetrics().get(node.node.field);
   const title = nodeTitle(node);
   const description = metric?.description ?? node.node.subtitle;
-  const hasSparkline = node.isSynthetic !== true && node.node.sparkline === true;
-  const exactCurrent = formatNodeExactValue(node);
+  const exactCurrent = cardAmount(node, node.current)?.exact;
   return (
     <div className="flex flex-col gap-2.5 text-[13px]">
       <div className="flex items-baseline justify-between gap-2">
@@ -206,7 +168,7 @@ function HoverCardBody({
       {description !== undefined ? (
         <p className="text-[12.5px] leading-snug text-fg-2">{description}</p>
       ) : null}
-      {hasSparkline ? <SparklineSection field={node.node.field} sparkline={sparkline} /> : null}
+      {wantsTrend(node) ? <SparklineSection field={node.node.field} sparkline={sparkline} /> : null}
       <div className="flex flex-col gap-1 border-t border-border pt-2 text-[12px]">
         {exactCurrent !== undefined ? (
           <div className="flex items-center justify-between text-fg-2 tabular-nums">
@@ -217,7 +179,9 @@ function HoverCardBody({
         {node.prior !== null ? (
           <div className="flex items-center justify-between text-fg-2 tabular-nums">
             <span>Prior period</span>
-            <span className="font-medium text-foreground">{formatPriorValue(node)}</span>
+            <span className="font-medium text-foreground">
+              {formatWithFormat(node.prior, node.column, node.format)}
+            </span>
           </div>
         ) : null}
         <p className="text-[12px] text-fg-2 tabular-nums">
@@ -232,7 +196,6 @@ export function NodeHoverCard(props: NodeHoverCardProps): ReactNode {
   const { node, parent, root, impactUnits, suppressed, trigger, sparkline, onRequestSparkline } =
     props;
   const [open, setOpen] = useState(false);
-  const hasSparkline = node.isSynthetic !== true && node.node.sparkline === true;
 
   if (suppressed === true && open) {
     setOpen(false);
@@ -243,7 +206,7 @@ export function NodeHoverCard(props: NodeHoverCardProps): ReactNode {
       return;
     }
     setOpen(nextOpen);
-    if (nextOpen && hasSparkline) {
+    if (nextOpen && wantsTrend(node)) {
       onRequestSparkline(node.node.dataset);
     }
   };

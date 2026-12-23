@@ -25,8 +25,13 @@ interface TreeSplitsBucket {
   readonly states: ReadonlyMap<string, DriverNodeSplitState>;
 }
 
-const EMPTY_SPECS: ReadonlyMap<string, ActiveSplitEntry> = new Map();
-const EMPTY_STATES: ReadonlyMap<string, DriverNodeSplitState> = new Map();
+const EMPTY_SPECS: TreeSplitsBucket["specs"] = new Map();
+const EMPTY_STATES: TreeSplitsBucket["states"] = new Map();
+
+/** The splits of this app: none when the page has moved to another app since. */
+function bucketOf(appId: string, bucket?: TreeSplitsBucket): TreeSplitsBucket {
+  return bucket?.appId === appId ? bucket : { appId, specs: EMPTY_SPECS, states: EMPTY_STATES };
+}
 
 function errorOf(error: unknown): { readonly message: string; readonly code?: string | undefined } {
   if (error instanceof ApiError) {
@@ -59,9 +64,7 @@ function withBucketState(
   if (prev.appId !== appId || dimension !== nextState.spec.dimension) {
     return prev;
   }
-  const nextStates = new Map(prev.states);
-  nextStates.set(nodeId, nextState);
-  return { ...prev, states: nextStates };
+  return { ...prev, states: new Map(prev.states).set(nodeId, nextState) };
 }
 
 function abortControllers(
@@ -95,11 +98,7 @@ function useDimensionsCache(appId: string) {
   }, [cache]);
 
   const setEntry = useCallback((key: string, value: DimensionsLoadState) => {
-    setCache((prev) => {
-      const next = new Map(prev);
-      next.set(key, value);
-      return next;
-    });
+    setCache((prev) => new Map(prev).set(key, value));
   }, []);
 
   const loadDimensions = useCallback(
@@ -134,115 +133,71 @@ function useDimensionsCache(appId: string) {
   return { dimensionsFor, loadDimensions };
 }
 
-interface FetcherDeps {
-  readonly appId: string;
-  readonly requestKey: string;
-  readonly activeSpecs: ReadonlyMap<string, ActiveSplitEntry>;
-  readonly setBucket: React.Dispatch<React.SetStateAction<TreeSplitsBucket>>;
+interface SplitRead extends Pick<ReturnType<typeof usePage>, "api" | "inputs"> {
+  readonly signal: AbortSignal;
 }
 
-interface SplitDispatchArgs {
-  readonly appId: string;
-  readonly nodeId: string;
-  readonly spec: DriverNodeSplitSpec;
-  readonly origin: DriverNodeOrigin;
-  readonly targetKey: string;
-  readonly controllers: Map<string, AbortController>;
-  readonly keyRef: React.RefObject<string>;
-  readonly api: ReturnType<typeof usePage>["api"];
-  readonly inputs: ReturnType<typeof usePage>["inputs"];
-  readonly setBucket: React.Dispatch<React.SetStateAction<TreeSplitsBucket>>;
-}
-
-function executeSplitFetch({
-  appId,
-  nodeId,
-  spec,
-  origin,
-  targetKey,
-  controllers,
-  keyRef,
-  api,
-  inputs,
-  setBucket,
-}: SplitDispatchArgs): void {
-  abortControllers(controllers, (id) => id === nodeId);
-  const controller = new AbortController();
-  controllers.set(nodeId, controller);
-  setBucket((prev) => {
-    const base = prev.appId === appId ? prev : { appId, specs: EMPTY_SPECS, states: EMPTY_STATES };
-    const nextStates = withoutSubtree(base.states, nodeId);
-    nextStates.set(nodeId, { status: "loading", spec });
-    return { ...base, states: nextStates };
-  });
-  const slice = origin.slice.length === 0 ? undefined : [...origin.slice];
-  void api
-    .runDataset(appId, origin.dataset, inputs, {
+/** A node's dataset, split by a dimension. A failed read is an answer too. */
+async function readSplit(
+  appId: string,
+  { spec, origin }: ActiveSplitEntry,
+  { api, inputs, signal }: SplitRead,
+): Promise<DriverNodeSplitState> {
+  try {
+    const result = await api.runDataset(appId, origin.dataset, inputs, {
       splitBy: spec.dimension,
-      ...(slice === undefined ? {} : { slice }),
-      signal: controller.signal,
-    })
-    .then(
-      (result) => {
-        if (keyRef.current === targetKey && !controller.signal.aborted) {
-          setBucket((prev) =>
-            withBucketState(prev, appId, nodeId, { status: "ready", spec, result }),
-          );
-        }
-      },
-      (error: unknown) => {
-        if (keyRef.current === targetKey && !controller.signal.aborted) {
-          const err = errorOf(error);
-          setBucket((prev) =>
-            withBucketState(prev, appId, nodeId, {
-              status: "error",
-              spec,
-              message: err.message,
-              code: err.code,
-            }),
-          );
-        }
-      },
-    );
+      ...(origin.slice.length === 0 ? {} : { slice: [...origin.slice] }),
+      signal,
+    });
+    return { status: "ready", spec, result };
+  } catch (error) {
+    return { status: "error", spec, ...errorOf(error) };
+  }
 }
 
-function useSplitFetcher({ appId, requestKey, activeSpecs, setBucket }: FetcherDeps) {
+function useSplitFetcher(
+  requestKey: string,
+  { appId, specs }: TreeSplitsBucket,
+  setBucket: React.Dispatch<React.SetStateAction<TreeSplitsBucket>>,
+) {
   const { api, inputs } = usePage();
   const controllersRef = useRef<Map<string, AbortController>>(new Map());
-  const keyRef = useRef(requestKey);
-  const specsRef = useRef(activeSpecs);
+  const specsRef = useRef(specs);
   const apiRef = useRef(api);
   const inputsRef = useRef(inputs);
 
   useEffect(() => {
-    keyRef.current = requestKey;
-    specsRef.current = activeSpecs;
+    specsRef.current = specs;
     apiRef.current = api;
     inputsRef.current = inputs;
-  }, [activeSpecs, api, inputs, requestKey]);
+  }, [specs, api, inputs]);
 
   const runFetch = useCallback(
-    (nodeId: string, spec: DriverNodeSplitSpec, origin: DriverNodeOrigin, targetKey: string) => {
-      executeSplitFetch({
-        appId,
-        nodeId,
-        spec,
-        origin,
-        targetKey,
-        controllers: controllersRef.current,
-        keyRef,
-        api: apiRef.current,
-        inputs: inputsRef.current,
-        setBucket,
+    (nodeId: string, entry: ActiveSplitEntry) => {
+      const controllers = controllersRef.current;
+      abortControllers(controllers, (id) => id === nodeId);
+      const controller = new AbortController();
+      controllers.set(nodeId, controller);
+      setBucket((prev) => {
+        const base = bucketOf(appId, prev);
+        const states = withoutSubtree(base.states, nodeId);
+        return { ...base, states: states.set(nodeId, { status: "loading", spec: entry.spec }) };
+      });
+      const read = { api: apiRef.current, inputs: inputsRef.current, signal: controller.signal };
+      void readSplit(appId, entry, read).then((state) => {
+        if (!controller.signal.aborted) {
+          setBucket((prev) => withBucketState(prev, appId, nodeId, state));
+        }
       });
     },
     [appId, setBucket],
   );
 
+  // New inputs read every split again. The cleanup aborts the old reads, so none can answer late.
   useEffect(() => {
     const controllers = controllersRef.current;
     for (const [nodeId, entry] of specsRef.current) {
-      runFetch(nodeId, entry.spec, entry.origin, requestKey);
+      runFetch(nodeId, entry);
     }
     return () => {
       abortControllers(controllers, () => true);
@@ -257,7 +212,7 @@ function useSplitFetcher({ appId, requestKey, activeSpecs, setBucket }: FetcherD
     (nodeId: string) => {
       const entry = specsRef.current.get(nodeId);
       if (entry !== undefined) {
-        runFetch(nodeId, entry.spec, entry.origin, keyRef.current);
+        runFetch(nodeId, entry);
       }
     },
     [runFetch],
@@ -270,34 +225,20 @@ export function useTreeSplits(requestKey: string): TreeSplitsResult {
   const { app } = usePage();
   const appId = app.id;
 
-  const [bucket, setBucket] = useState<TreeSplitsBucket>(() => ({
-    appId,
-    specs: EMPTY_SPECS,
-    states: EMPTY_STATES,
-  }));
-
-  const activeBucket =
-    bucket.appId === appId ? bucket : { appId, specs: EMPTY_SPECS, states: EMPTY_STATES };
-
-  const { runFetch, cancelNode, retrySplit } = useSplitFetcher({
-    appId,
-    requestKey,
-    activeSpecs: activeBucket.specs,
-    setBucket,
-  });
+  const [bucket, setBucket] = useState(() => bucketOf(appId));
+  const activeBucket = bucketOf(appId, bucket);
+  const { runFetch, cancelNode, retrySplit } = useSplitFetcher(requestKey, activeBucket, setBucket);
 
   const splitNode = useCallback(
     (nodeId: string, spec: DriverNodeSplitSpec, origin: DriverNodeOrigin) => {
       setBucket((prev) => {
-        const base =
-          prev.appId === appId ? prev : { appId, specs: EMPTY_SPECS, states: EMPTY_STATES };
-        const nextSpecs = withoutSubtree(base.specs, nodeId);
-        nextSpecs.set(nodeId, { spec, origin });
-        return { ...base, specs: nextSpecs, states: withoutSubtree(base.states, nodeId) };
+        const base = bucketOf(appId, prev);
+        const specs = withoutSubtree(base.specs, nodeId).set(nodeId, { spec, origin });
+        return { ...base, specs, states: withoutSubtree(base.states, nodeId) };
       });
-      runFetch(nodeId, spec, origin, requestKey);
+      runFetch(nodeId, { spec, origin });
     },
-    [appId, requestKey, runFetch],
+    [appId, runFetch],
   );
 
   const clearSplit = useCallback(

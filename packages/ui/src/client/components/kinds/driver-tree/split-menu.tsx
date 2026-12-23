@@ -95,23 +95,40 @@ function DimensionsList({
   );
 }
 
-function PopoverBody({
-  state,
-  usedDimensions,
+/** The dimensions left to split by, with a search box when there are many. */
+function DimensionPicker({
+  dimensions,
   activeDimension,
-  query,
-  onQueryChange,
-  onRetry,
   onPick,
 }: {
-  readonly state: DimensionsLoadState | undefined;
-  readonly usedDimensions: ReadonlySet<string>;
+  readonly dimensions: readonly SplitDimension[];
   readonly activeDimension: string | undefined;
-  readonly query: string;
-  readonly onQueryChange: (value: string) => void;
-  readonly onRetry: () => void;
   readonly onPick: (dim: SplitDimension) => void;
 }): ReactNode {
+  const [query, setQuery] = useState("");
+  return (
+    <>
+      {dimensions.length > SEARCH_THRESHOLD ? (
+        <DimensionSearch query={query} onChange={setQuery} />
+      ) : null}
+      <DimensionsList
+        dimensions={dimensions}
+        activeDimension={activeDimension}
+        query={query}
+        onPick={onPick}
+      />
+    </>
+  );
+}
+
+function PopoverBody({
+  control,
+  onPick,
+}: {
+  readonly control: SplitControl;
+  readonly onPick: (dim: SplitDimension) => void;
+}): ReactNode {
+  const { active, dimensionsState: state, usedDimensions, onOpenDimensions } = control;
   if (state === undefined || state.status === "loading") {
     return (
       <div className="flex flex-col gap-1.5 p-1">
@@ -126,7 +143,7 @@ function PopoverBody({
         <p className="text-xs text-bad">{state.message}</p>
         <button
           type="button"
-          onClick={onRetry}
+          onClick={onOpenDimensions}
           className="inline-flex w-fit items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[2px] focus-visible:ring-ring"
         >
           <RotateCwIcon className="size-3" aria-hidden="true" />
@@ -136,20 +153,12 @@ function PopoverBody({
     );
   }
 
-  const available = state.dimensions.filter((dim) => !usedDimensions.has(dim.name));
-
   return (
-    <>
-      {available.length > SEARCH_THRESHOLD ? (
-        <DimensionSearch query={query} onChange={onQueryChange} />
-      ) : null}
-      <DimensionsList
-        dimensions={available}
-        activeDimension={activeDimension}
-        query={query}
-        onPick={onPick}
-      />
-    </>
+    <DimensionPicker
+      dimensions={state.dimensions.filter((dim) => !usedDimensions.has(dim.name))}
+      activeDimension={active?.dimension}
+      onPick={onPick}
+    />
   );
 }
 
@@ -182,50 +191,6 @@ function ClearSplitFooter({ onClear }: { readonly onClear: () => void }): ReactN
   );
 }
 
-function SplitPopoverPanel({
-  control,
-  query,
-  onQueryChange,
-  onClose,
-}: {
-  readonly control: SplitControl;
-  readonly query: string;
-  readonly onQueryChange: (value: string) => void;
-  readonly onClose: () => void;
-}): ReactNode {
-  return (
-    <PopoverContent
-      data-node-interactive="true"
-      side="bottom"
-      align="end"
-      sideOffset={6}
-      className="w-64 p-2"
-    >
-      <p className="px-2 pb-1 text-xs font-medium text-fg-3">Split by dimension</p>
-      <PopoverBody
-        state={control.dimensionsState}
-        usedDimensions={control.usedDimensions}
-        activeDimension={control.active?.dimension}
-        query={query}
-        onQueryChange={onQueryChange}
-        onRetry={control.onOpenDimensions}
-        onPick={(dim) => {
-          control.onSelectDimension({ dimension: dim.name, dimensionTitle: dim.title });
-          onClose();
-        }}
-      />
-      {control.active === undefined ? null : (
-        <ClearSplitFooter
-          onClear={() => {
-            control.onClearSplit();
-            onClose();
-          }}
-        />
-      )}
-    </PopoverContent>
-  );
-}
-
 export function SplitNodeMenu({
   title,
   isSelected,
@@ -236,14 +201,12 @@ export function SplitNodeMenu({
   readonly control: SplitControl;
 }): ReactNode {
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const { active, onOpenDimensions } = control;
+  const { active } = control;
 
   const handleOpenChange = (next: boolean): void => {
     setOpen(next);
     if (next) {
-      setQuery("");
-      onOpenDimensions();
+      control.onOpenDimensions();
     }
   };
 
@@ -261,14 +224,30 @@ export function SplitNodeMenu({
           <GitBranchIcon className="size-3.5" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <SplitPopoverPanel
-        control={control}
-        query={query}
-        onQueryChange={setQuery}
-        onClose={() => {
-          setOpen(false);
-        }}
-      />
+      <PopoverContent
+        data-node-interactive="true"
+        side="bottom"
+        align="end"
+        sideOffset={6}
+        className="w-64 p-2"
+      >
+        <p className="px-2 pb-1 text-xs font-medium text-fg-3">Split by dimension</p>
+        <PopoverBody
+          control={control}
+          onPick={(dim) => {
+            control.onSelectDimension({ dimension: dim.name, dimensionTitle: dim.title });
+            setOpen(false);
+          }}
+        />
+        {active === undefined ? null : (
+          <ClearSplitFooter
+            onClear={() => {
+              control.onClearSplit();
+              setOpen(false);
+            }}
+          />
+        )}
+      </PopoverContent>
     </Popover>
   );
 }

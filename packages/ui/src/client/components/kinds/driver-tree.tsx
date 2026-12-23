@@ -87,15 +87,13 @@ type SharedCanvasProps = Omit<
   "surface" | "isFullscreen" | "onToggleFullscreen" | "className"
 >;
 
-function FullPageTree({
-  id,
-  title,
-  canvasProps,
-}: {
+interface TreeFrameProps {
   readonly id: string;
   readonly title: string;
   readonly canvasProps: SharedCanvasProps;
-}): ReactNode {
+}
+
+function FullPageTree({ id, title, canvasProps }: TreeFrameProps): ReactNode {
   return (
     <CardMenu id={id} title={title}>
       <div className="relative flex h-full min-h-[520px] w-full flex-1 flex-col overflow-hidden">
@@ -105,15 +103,7 @@ function FullPageTree({
   );
 }
 
-function EmbeddedTree({
-  id,
-  title,
-  canvasProps,
-}: {
-  readonly id: string;
-  readonly title: string;
-  readonly canvasProps: SharedCanvasProps;
-}): ReactNode {
+function EmbeddedTree({ id, title, canvasProps }: TreeFrameProps): ReactNode {
   const [fullscreen, setFullscreen] = useState(false);
   const { onAskAboutNode } = canvasProps;
 
@@ -205,27 +195,21 @@ function useDriverNodeAsk(
   return { askableNodeIds, onAskAboutNode };
 }
 
-function adHocOriginLookup(
-  origins: ReadonlyMap<string, DriverNodeOrigin>,
-): ReadonlyMap<string, DriverNodeOrigin> {
-  const byKey = new Map<string, DriverNodeOrigin>();
-  for (const [nodeId, origin] of origins) {
-    if (origin.isAdHoc) {
-      byKey.set(`__split__:${nodeId}`, origin);
-    }
-  }
-  return byKey;
+/** The branches Overview leaves open: the root and each split, or none when there is only one. */
+function overviewIds(
+  { root }: DriverTreeComponent,
+  allExpandable: ReadonlySet<string>,
+  splits: ReadonlyMap<string, unknown>,
+): ReadonlySet<string> {
+  return new Set(allExpandable.size <= 1 ? [] : [driverNodeId(root, []), ...splits.keys()]);
 }
 
-function useDriverTreeModel(component: DriverTreeComponent) {
-  const page = usePage();
-  const rootId = useMemo(() => driverNodeId(component.root, []), [component.root]);
+function useCanvasProps(component: DriverTreeComponent): SharedCanvasProps {
+  const { app, api, inputs } = usePage();
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() =>
     defaultDriverExpandedIds(component.root),
   );
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>(undefined);
-  const { app } = page;
-  const { inputs } = page;
   const requestKey = useMemo(
     () => `${app.id}::${datasetInputsKey(app, driverTreeDatasets(component), inputs)}`,
     [app, component, inputs],
@@ -238,16 +222,16 @@ function useDriverTreeModel(component: DriverTreeComponent) {
     () => applyDriverSplits(component.root, treeData.datasetStates, splitControl.splits),
     [component.root, treeData.datasetStates, splitControl.splits],
   );
-  const adHocOrigins = useMemo(() => adHocOriginLookup(origins), [origins]);
   const allExpandable = useMemo(() => allDriverExpandableIds(root), [root]);
+  const overview = overviewIds(component, allExpandable, splitControl.splits);
+  const allExpanded = allExpandable.size > 0 && expandedIds.size >= allExpandable.size;
   const resolved = useMemo(
-    () => resolveDriverTree(root, datasetStates, expandedIds, component.format, page.app.datasets),
-    [component.format, page.app.datasets, datasetStates, root, expandedIds],
+    () => resolveDriverTree(root, datasetStates, expandedIds, component.format, app.datasets),
+    [component.format, app.datasets, datasetStates, root, expandedIds],
   );
   const ask = useDriverNodeAsk(component.id, resolved, datasetStates, origins);
   const splitCallbacks: SplitCallbacks = {
-    app: page.app,
-    canSplitApi: page.api.listSplitDimensions !== undefined,
+    app,
     origins,
     splits: splitControl.splits,
     dimensionsFor: splitControl.dimensionsFor,
@@ -260,19 +244,26 @@ function useDriverTreeModel(component: DriverTreeComponent) {
     onRetrySplit: splitControl.retrySplit,
   };
   return {
-    isFill: !Array.isArray(page.app.layout),
-    rootId,
+    root: resolved,
+    impactUnits: component.impactUnits,
     expandedIds,
-    setExpandedIds,
+    allExpanded,
     selectedNodeId,
-    setSelectedNodeId,
-    allExpandable,
-    resolved,
-    adHocOrigins,
-    splitControl,
-    treeData,
-    ask,
-    splitCallbacks,
+    sparklines: treeData.sparklines,
+    ...ask,
+    splitCallbacks: api.listSplitDimensions === undefined ? undefined : splitCallbacks,
+    onSelectNode: setSelectedNodeId,
+    onToggleExpand: (id) => {
+      setExpandedIds((prev) => toggleSetId(prev, id));
+    },
+    onToggleExpandAll: () => {
+      setExpandedIds(allExpanded ? overview : allExpandable);
+    },
+    onRetryDataset: treeData.retryDataset,
+    onRequestSparkline: (dataset) => {
+      // A split node reads the dataset it was split from. Its own is named after its node.
+      treeData.requestSparkline(dataset, origins.get(dataset.replace(/^__split__:/, "")));
+    },
   };
 }
 
@@ -281,36 +272,8 @@ export function DriverTreeView({
 }: {
   readonly component: DriverTreeComponent;
 }): ReactNode {
-  const m = useDriverTreeModel(component);
-  const allExpanded = m.allExpandable.size > 0 && m.expandedIds.size >= m.allExpandable.size;
-  const collapseBase = new Set([m.rootId, ...m.splitControl.splits.keys()]);
-  const collapsedTarget = m.allExpandable.size <= 1 ? new Set<string>() : collapseBase;
-  const canvasProps: SharedCanvasProps = {
-    root: m.resolved,
-    impactUnits: component.impactUnits,
-    expandedIds: m.expandedIds,
-    allExpanded,
-    selectedNodeId: m.selectedNodeId,
-    sparklines: m.treeData.sparklines,
-    askableNodeIds: m.ask.askableNodeIds,
-    onAskAboutNode: m.ask.onAskAboutNode,
-    splitCallbacks: m.splitCallbacks,
-    onSelectNode: m.setSelectedNodeId,
-    onToggleExpand: (id) => {
-      m.setExpandedIds((prev) => toggleSetId(prev, id));
-    },
-    onToggleExpandAll: () => {
-      m.setExpandedIds(allExpanded ? collapsedTarget : m.allExpandable);
-    },
-    onRetryDataset: m.treeData.retryDataset,
-    onRequestSparkline: (datasetKey) => {
-      m.treeData.requestSparkline(datasetKey, m.adHocOrigins.get(datasetKey));
-    },
-  };
-  const title = component.title ?? nodeTitle(m.resolved);
-  return m.isFill ? (
-    <FullPageTree id={component.id} title={title} canvasProps={canvasProps} />
-  ) : (
-    <EmbeddedTree id={component.id} title={title} canvasProps={canvasProps} />
-  );
+  const canvasProps = useCanvasProps(component);
+  const title = component.title ?? nodeTitle(canvasProps.root);
+  const Tree = Array.isArray(usePage().app.layout) ? EmbeddedTree : FullPageTree;
+  return <Tree id={component.id} title={title} canvasProps={canvasProps} />;
 }
