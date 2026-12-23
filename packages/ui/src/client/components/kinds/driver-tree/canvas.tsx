@@ -28,7 +28,7 @@ import {
   type PositionedEdge,
   type TreeLayout,
 } from "./layout.ts";
-import { NodeCard, type TreeSurface } from "./node-card.tsx";
+import { NodeCard, type TreeCards, type TreeSurface } from "./node-card.tsx";
 import type { SplitControl } from "./split-menu.tsx";
 import type { Load } from "../../../data/load.ts";
 import { useTreeViewport, type ViewportState } from "./use-viewport.ts";
@@ -51,24 +51,22 @@ export interface SplitCallbacks {
   readonly onRetrySplit: (nodeId: string) => void;
 }
 
-export interface DriverTreeCanvasProps {
-  readonly root: ResolvedDriverNode;
-  readonly impactUnits?: DriverImpactUnits | undefined;
-  readonly surface: TreeSurface;
+/** What the canvas draws its cards from. */
+interface TreeProps extends Omit<TreeCards, "suppressHover"> {
   readonly expandedIds: ReadonlySet<string>;
-  readonly allExpanded: boolean;
   readonly selectedNodeId?: string | undefined;
   readonly sparklines: ReadonlyMap<string, DriverDatasetState>;
-  readonly isFullscreen?: boolean | undefined;
-  readonly onToggleFullscreen?: ((button: HTMLElement) => void) | undefined;
-  readonly onSelectNode: (nodeId: string) => void;
-  readonly onToggleExpand: (nodeId: string) => void;
-  readonly onToggleExpandAll: () => void;
   readonly onRetryDataset: (dataset: string) => void;
-  readonly onRequestSparkline: (dataset: string) => void;
   readonly askableNodeIds?: ReadonlySet<string> | undefined;
   readonly onAskAboutNode?: ((nodeId: string) => void) | undefined;
   readonly splitCallbacks?: SplitCallbacks | undefined;
+}
+
+export interface DriverTreeCanvasProps extends TreeProps {
+  readonly allExpanded: boolean;
+  readonly isFullscreen?: boolean | undefined;
+  readonly onToggleFullscreen?: ((button: HTMLElement) => void) | undefined;
+  readonly onToggleExpandAll: () => void;
   readonly className?: string | undefined;
 }
 
@@ -398,22 +396,8 @@ function splitErrorParentId(nodeId: string): string | undefined {
   return nodeId.endsWith(suffix) ? nodeId.slice(0, -suffix.length) : undefined;
 }
 
-interface TreeWorldProps {
+interface TreeWorldProps extends TreeProps, TreeCards {
   readonly layout: TreeLayout;
-  readonly root: ResolvedDriverNode;
-  readonly impactUnits?: DriverImpactUnits | undefined;
-  readonly suppressHover: boolean;
-  readonly surface: TreeSurface;
-  readonly expandedIds: ReadonlySet<string>;
-  readonly selectedNodeId?: string | undefined;
-  readonly sparklines: ReadonlyMap<string, DriverDatasetState>;
-  readonly onSelectNode: (nodeId: string) => void;
-  readonly onToggleExpand: (nodeId: string) => void;
-  readonly onRetryDataset: (dataset: string) => void;
-  readonly onRequestSparkline: (dataset: string) => void;
-  readonly askableNodeIds?: ReadonlySet<string> | undefined;
-  readonly onAskAboutNode?: ((nodeId: string) => void) | undefined;
-  readonly splitCallbacks?: SplitCallbacks | undefined;
 }
 
 function NodeTile({
@@ -432,31 +416,23 @@ function NodeTile({
           world.onAskAboutNode?.(node.id);
         }
       : undefined;
-  const onRetryDataset =
-    failedParent !== undefined && splitCallbacks !== undefined
-      ? () => {
-          splitCallbacks.onRetrySplit(failedParent);
-        }
-      : world.onRetryDataset;
+  const onRetry = (): void => {
+    if (failedParent !== undefined && splitCallbacks !== undefined) {
+      splitCallbacks.onRetrySplit(failedParent);
+    } else {
+      world.onRetryDataset(node.node.dataset);
+    }
+  };
 
   return (
     <div className="absolute" style={{ left: item.x, top: item.y }}>
       <NodeCard
-        node={node}
-        parent={item.parent}
-        root={world.root}
-        impactUnits={world.impactUnits}
-        suppressHover={world.suppressHover}
-        surface={world.surface}
-        width={item.width}
-        height={item.height}
+        item={item}
+        tree={world}
         isSelected={world.selectedNodeId === node.id}
         isExpanded={world.expandedIds.has(node.id)}
         sparkline={world.sparklines.get(node.node.dataset)}
-        onSelectNode={world.onSelectNode}
-        onToggleExpand={world.onToggleExpand}
-        onRetryDataset={onRetryDataset}
-        onRequestSparkline={world.onRequestSparkline}
+        onRetry={onRetry}
         onAskAbout={onAskAbout}
         splitControl={splitControlFor(node, splitCallbacks)}
       />
