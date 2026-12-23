@@ -33,8 +33,6 @@ export interface TimeSeriesChartProps {
   readonly animationDuration?: number | undefined;
   /** Motion enter transition (spring or cubic-bezier tween). */
   readonly enterTransition?: Transition | undefined;
-  /** Aspect ratio as "width / height". Default: "2 / 1". Pass an empty string to fill a sized parent. */
-  readonly aspectRatio?: string | undefined;
   /** Additional class name for the container */
   readonly className?: string | undefined;
   /** Inline container styles. */
@@ -93,7 +91,6 @@ export function TimeSeriesChartFrame({
   margin: marginProp,
   animationDuration = 1100,
   enterTransition,
-  aspectRatio = "2 / 1",
   className = "",
   style,
   children,
@@ -105,7 +102,6 @@ export function TimeSeriesChartFrame({
       className={twMerge("relative w-full", className)}
       ref={containerRef}
       style={{
-        ...(aspectRatio !== "" ? { aspectRatio } : undefined),
         // "pan-y" so a vertical swipe over the chart scrolls the page; horizontal scrubbing still
         // reaches the tooltip handlers. See use-chart-interaction.ts.
         touchAction: "pan-y",

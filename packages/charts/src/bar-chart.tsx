@@ -44,7 +44,6 @@ export interface BarChartProps {
   readonly margin?: Partial<Margin> | undefined;
   readonly animationDuration?: number | undefined;
   readonly enterTransition?: Transition | undefined;
-  readonly aspectRatio?: string | undefined;
   readonly className?: string | undefined;
   readonly orientation?: BarOrientation | undefined;
   readonly stacked?: boolean | undefined;
@@ -340,14 +339,12 @@ const ChartCore = memo(function ChartCoreImpl(core: ChartCoreProps) {
 });
 
 export function BarChart(props: BarChartProps): ReactNode {
-  const { aspectRatio = "2 / 1", className = "" } = props;
   const containerRef = useRef<HTMLDivElement>(null);
 
   return (
     <div
-      className={twMerge("relative w-full overflow-visible", className)}
+      className={twMerge("relative w-full overflow-visible", props.className)}
       ref={containerRef}
-      style={{ aspectRatio }}
     >
       <ParentSize debounceTime={10}>
         {({ width, height, ref }) =>

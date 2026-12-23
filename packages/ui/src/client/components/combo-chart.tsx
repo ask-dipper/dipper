@@ -131,7 +131,6 @@ export function ComboChart({
               data={data.rows}
               margin={marked === undefined ? MARGIN : MARKED_MARGIN}
               domainLines={scales}
-              aspectRatio=""
               {...revealMotion(reveal, true)}
               xDataKey="label"
               className="h-full"
