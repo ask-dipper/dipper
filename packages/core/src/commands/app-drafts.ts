@@ -166,7 +166,7 @@ export const appCreate = defineCommand({
   role: "editor",
   run: async ({ app: id, title, sketch, document }, context) => {
     await createApp(context, id, title, sketch, document);
-    return { result: await created(context, id) };
+    return { result: asCreated(context, await readDraftView(context, id)) };
   },
 });
 
@@ -184,17 +184,17 @@ export const appCopy = defineCommand({
   role: "editor",
   run: async (given, context) => {
     await copyAppDraft(context, given);
-    return { result: await created(context, given.app) };
+    return { result: asCreated(context, await readDraftView(context, given.app)) };
   },
 });
 
-async function created(context: Context, id: string): Promise<CreatedApp> {
-  const next: CreatedApp["next"] = { command: "app.draft.get", input: { app: id } };
-  return { ...linked(context, await readDraftView(context, id)), next };
+/** The new app's draft as a create or copy command returns it, with the command that reads it. */
+export function asCreated(context: Context, view: DraftView): CreatedApp {
+  return { ...linked(context, view), next: { command: "app.draft.get", input: { app: view.id } } };
 }
 
 /** The draft with its address in the web app, and the full link when Dipper knows its own. */
-function linked({ pagesUrl }: Context, view: DraftView): EditedApp {
+export function linked({ pagesUrl }: Context, view: DraftView): EditedApp {
   const path = pathOf({ page: "app", app: view.id });
   return pagesUrl === undefined ? { ...view, path } : { ...view, path, url: pagesUrl + path };
 }

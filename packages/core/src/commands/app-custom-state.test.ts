@@ -12,7 +12,7 @@ import { checkSharing } from "../apps/validate.ts";
 import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
-import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
+import { draftsRepo, salesCube, shareCustomApp, type DraftsRepo } from "../test/drafts-repo.ts";
 
 const fake = salesCube();
 let repo: DraftsRepo;
@@ -59,19 +59,24 @@ columns:
 
 const APP_TSX = `export default function App() { return <main>Retention CRM</main>; }\n`;
 
-function ctxFor(email: string, surface?: Context["surface"]): Context {
-  const base = repo.as(email);
-  return {
-    ...base,
-    ...(surface === undefined ? {} : { surface }),
-    customState,
-  };
+/** Runs a command on the retention app, unless the input names another, as this person. */
+async function call(
+  email: string,
+  name: string,
+  input: Record<string, unknown>,
+  surface?: Context["surface"],
+): ReturnType<typeof runCommand> {
+  return runCommand(
+    name,
+    { app: "retention-crm", ...input },
+    { ...repo.as(email), ...(surface === undefined ? {} : { surface }), customState },
+  );
 }
 
 beforeEach(async () => {
   repo = await draftsRepo(fake.cube);
   customState = memoryCustomState();
-  await repo.run("omar@acme.com", "app.custom.create", {
+  await shareCustomApp(repo, {
     app: "retention-crm",
     title: "Retention CRM",
     capabilities: {
@@ -85,53 +90,25 @@ beforeEach(async () => {
       "tables/feedback_votes.yaml": VIEWER_WRITE_SCHEMA,
     },
   });
-  const pub = await repo.run("omar@acme.com", "app.publish", { app: "retention-crm", version: 1 });
-  if (!pub.ok) {
-    throw new Error("Setup publish failed");
-  }
-  const shared = await repo.run("omar@acme.com", "app.set", {
-    app: "retention-crm",
-    visibility: "workspace",
-  });
-  if (!shared.ok) {
-    throw new Error("Setup share failed");
-  }
 });
 
 describe("app.custom.pref.*", () => {
   it("stores preferences per user, allows viewers to save their own, and isolates drafts", async () => {
-    const empty = await runCommand(
-      "app.custom.pref.get",
-      { app: "retention-crm", key: "theme" },
-      ctxFor("sam@acme.com"),
-    );
+    const empty = await call("sam@acme.com", "app.custom.pref.get", { key: "theme" });
     expect(empty).toEqual({ ok: true, result: { key: "theme", value: null } });
 
-    const setSam = await runCommand(
-      "app.custom.pref.set",
-      { app: "retention-crm", key: "theme", value: { dark: true } },
-      ctxFor("sam@acme.com"),
-    );
+    const setSam = await call("sam@acme.com", "app.custom.pref.set", {
+      key: "theme",
+      value: { dark: true },
+    });
     expect(setSam).toEqual({ ok: true, result: { key: "theme", value: { dark: true } } });
 
-    const readOmar = await runCommand(
-      "app.custom.pref.get",
-      { app: "retention-crm", key: "theme" },
-      ctxFor("omar@acme.com"),
-    );
+    const readOmar = await call("omar@acme.com", "app.custom.pref.get", { key: "theme" });
     expect(readOmar).toEqual({ ok: true, result: { key: "theme", value: null } });
 
     // Clearing with null removes the stored preference.
-    await runCommand(
-      "app.custom.pref.set",
-      { app: "retention-crm", key: "theme", value: null },
-      ctxFor("sam@acme.com"),
-    );
-    const cleared = await runCommand(
-      "app.custom.pref.get",
-      { app: "retention-crm", key: "theme" },
-      ctxFor("sam@acme.com"),
-    );
+    await call("sam@acme.com", "app.custom.pref.set", { key: "theme", value: null });
+    const cleared = await call("sam@acme.com", "app.custom.pref.get", { key: "theme" });
     expect(cleared).toEqual({ ok: true, result: { key: "theme", value: null } });
   });
 
@@ -142,37 +119,28 @@ describe("app.custom.pref.*", () => {
       capabilities: {},
       files: { "src/App.tsx": APP_TSX },
     });
-    const res = await runCommand(
-      "app.custom.pref.set",
-      { app: "stateless", key: "theme", value: "dark", draft: true },
-      ctxFor("omar@acme.com"),
-    );
+    const res = await call("omar@acme.com", "app.custom.pref.set", {
+      app: "stateless",
+      key: "theme",
+      value: "dark",
+      draft: true,
+    });
     expect(res).toMatchObject({ ok: false, error: { code: "forbidden" } });
   });
 });
 
 describe("app.table.*", () => {
   it("validates schemas, applies defaults, enforces optimistic concurrency, and supports chat queries", async () => {
-    const bad = await runCommand(
-      "app.table.insert",
-      {
-        app: "retention-crm",
-        table: "winback_notes",
-        record: { customer_key: "cust_1", stage: "invalid_stage", note: "Hello" },
-      },
-      ctxFor("omar@acme.com"),
-    );
+    const bad = await call("omar@acme.com", "app.table.insert", {
+      table: "winback_notes",
+      record: { customer_key: "cust_1", stage: "invalid_stage", note: "Hello" },
+    });
     expect(bad).toMatchObject({ ok: false, error: { code: "invalid_input" } });
 
-    const inserted = await runCommand(
-      "app.table.insert",
-      {
-        app: "retention-crm",
-        table: "winback_notes",
-        record: { customer_key: "cust_1", note: "Sent 15% winback offer" },
-      },
-      ctxFor("omar@acme.com"),
-    );
+    const inserted = await call("omar@acme.com", "app.table.insert", {
+      table: "winback_notes",
+      record: { customer_key: "cust_1", note: "Sent 15% winback offer" },
+    });
     expect(inserted.ok).toBe(true);
     if (!inserted.ok || !Value.Check(CustomRecord, inserted.result)) {
       throw new Error("Expected valid inserted CustomRecord");
@@ -187,10 +155,11 @@ describe("app.table.*", () => {
     expect(inserted.result.createdBy).toBe("omar@acme.com");
 
     // Chat agent can query live operational records as a viewer who sees the app.
-    const found = await runCommand(
+    const found = await call(
+      "sam@acme.com",
       "app.table.find",
-      { app: "retention-crm", table: "winback_notes", filter: { customer_key: "cust_1" } },
-      ctxFor("sam@acme.com", { name: "chat" }),
+      { table: "winback_notes", filter: { customer_key: "cust_1" } },
+      { name: "chat" },
     );
     expect(found).toMatchObject({
       ok: true,
@@ -202,164 +171,108 @@ describe("app.table.*", () => {
       },
     });
 
+    // li@acme.com is an editor who neither owns the app nor is an admin.
     // Stale version update returns conflict; matching version increments version and updates updatedBy.
-    const stale = await runCommand(
-      "app.table.update",
-      {
-        app: "retention-crm",
-        table: "winback_notes",
-        id: inserted.result.id,
-        patch: { stage: "replied" },
-        version: 99,
-      },
-      ctxFor("maya@acme.com"),
-    );
+    const stale = await call("li@acme.com", "app.table.update", {
+      table: "winback_notes",
+      id: inserted.result.id,
+      patch: { stage: "replied" },
+      version: 99,
+    });
     expect(stale).toMatchObject({ ok: false, error: { code: "conflict" } });
 
-    const updated = await runCommand(
-      "app.table.update",
-      {
-        app: "retention-crm",
-        table: "winback_notes",
-        id: inserted.result.id,
-        patch: { stage: "replied", attempts: 2 },
-        version: 1,
-      },
-      ctxFor("maya@acme.com"),
-    );
+    const updated = await call("li@acme.com", "app.table.update", {
+      table: "winback_notes",
+      id: inserted.result.id,
+      patch: { stage: "replied", attempts: 2 },
+      version: 1,
+    });
     expect(updated).toMatchObject({
       ok: true,
       result: {
         version: 2,
         createdBy: "omar@acme.com",
-        updatedBy: "maya@acme.com",
+        updatedBy: "li@acme.com",
         data: { stage: "replied", attempts: 2 },
       },
     });
 
-    const removed = await runCommand(
-      "app.table.delete",
-      { app: "retention-crm", table: "winback_notes", id: inserted.result.id },
-      ctxFor("omar@acme.com"),
-    );
+    const removed = await call("omar@acme.com", "app.table.delete", {
+      table: "winback_notes",
+      id: inserted.result.id,
+    });
     expect(removed).toEqual({ ok: true, result: { deleted: true, id: inserted.result.id } });
   });
 
   it("enforces table write policies (viewers vs editors vs owner)", async () => {
-    const viewerBlocked = await runCommand(
-      "app.table.insert",
-      {
-        app: "retention-crm",
-        table: "winback_notes",
-        record: { customer_key: "cust_2", note: "Should fail" },
-      },
-      ctxFor("sam@acme.com"),
-    );
+    const viewerBlocked = await call("sam@acme.com", "app.table.insert", {
+      table: "winback_notes",
+      record: { customer_key: "cust_2", note: "Should fail" },
+    });
     expect(viewerBlocked).toMatchObject({ ok: false, error: { code: "forbidden" } });
 
-    const viewerAllowed = await runCommand(
-      "app.table.insert",
-      { app: "retention-crm", table: "feedback_votes", record: { topic: "dark-mode" } },
-      ctxFor("sam@acme.com"),
-    );
+    const viewerAllowed = await call("sam@acme.com", "app.table.insert", {
+      table: "feedback_votes",
+      record: { topic: "dark-mode" },
+    });
     expect(viewerAllowed.ok).toBe(true);
 
     // li@acme.com is a non-admin editor, not the owner (omar@acme.com).
-    const nonOwnerBlocked = await runCommand(
-      "app.table.insert",
-      {
-        app: "retention-crm",
-        table: "executive_targets",
-        record: { quarter: "Q4", goal: 500_000 },
-      },
-      ctxFor("li@acme.com"),
-    );
+    const nonOwnerBlocked = await call("li@acme.com", "app.table.insert", {
+      table: "executive_targets",
+      record: { quarter: "Q4", goal: 500_000 },
+    });
     expect(nonOwnerBlocked).toMatchObject({ ok: false, error: { code: "forbidden" } });
 
     // Admin (maya@acme.com) and owner (omar@acme.com) can both write to owner-only tables.
-    const adminAllowed = await runCommand(
-      "app.table.insert",
-      {
-        app: "retention-crm",
-        table: "executive_targets",
-        record: { quarter: "Q3", goal: 400_000 },
-      },
-      ctxFor("maya@acme.com"),
-    );
+    const adminAllowed = await call("maya@acme.com", "app.table.insert", {
+      table: "executive_targets",
+      record: { quarter: "Q3", goal: 400_000 },
+    });
     expect(adminAllowed.ok).toBe(true);
 
-    const ownerAllowed = await runCommand(
-      "app.table.insert",
-      {
-        app: "retention-crm",
-        table: "executive_targets",
-        record: { quarter: "Q4", goal: 500_000 },
-      },
-      ctxFor("omar@acme.com"),
-    );
+    const ownerAllowed = await call("omar@acme.com", "app.table.insert", {
+      table: "executive_targets",
+      record: { quarter: "Q4", goal: 500_000 },
+    });
     expect(ownerAllowed.ok).toBe(true);
   });
 
   it("isolates draft scratch records from live records and clears them on app.discard", async () => {
-    await runCommand(
-      "app.table.insert",
-      {
-        app: "retention-crm",
-        table: "winback_notes",
-        record: { customer_key: "cust_live", note: "Live note" },
-      },
-      ctxFor("omar@acme.com"),
-    );
+    await call("omar@acme.com", "app.table.insert", {
+      table: "winback_notes",
+      record: { customer_key: "cust_live", note: "Live note" },
+    });
 
-    await repo.run("omar@acme.com", "app.custom.edit", {
-      app: "retention-crm",
+    await call("omar@acme.com", "app.custom.edit", {
       files: { "src/App.tsx": "export default function App() { return <main>v2</main>; }\n" },
     });
 
-    await runCommand(
-      "app.table.insert",
-      {
-        app: "retention-crm",
-        table: "winback_notes",
-        record: { customer_key: "cust_draft", note: "Scratch note" },
-        draft: true,
-      },
-      ctxFor("omar@acme.com"),
-    );
+    await call("omar@acme.com", "app.table.insert", {
+      table: "winback_notes",
+      record: { customer_key: "cust_draft", note: "Scratch note" },
+      draft: true,
+    });
 
-    const live = await runCommand(
-      "app.table.find",
-      { app: "retention-crm", table: "winback_notes" },
-      ctxFor("omar@acme.com"),
-    );
+    const live = await call("omar@acme.com", "app.table.find", { table: "winback_notes" });
     expect(live).toMatchObject({
       ok: true,
       result: { scope: "live", records: [{ data: { customer_key: "cust_live" } }] },
     });
 
-    const discarded = await runCommand(
-      "app.discard",
-      { app: "retention-crm" },
-      ctxFor("omar@acme.com"),
-    );
+    const discarded = await call("omar@acme.com", "app.discard", {});
     expect(discarded.ok).toBe(true);
 
     // Start a fresh draft and confirm the discarded scratch rows were cleared while live stays intact.
-    await repo.run("omar@acme.com", "app.custom.edit", {
-      app: "retention-crm",
+    await call("omar@acme.com", "app.custom.edit", {
       files: { "src/App.tsx": "export default function App() { return <main>v3</main>; }\n" },
     });
-    const draftAfter = await runCommand(
-      "app.table.find",
-      { app: "retention-crm", table: "winback_notes", draft: true },
-      ctxFor("omar@acme.com"),
-    );
+    const draftAfter = await call("omar@acme.com", "app.table.find", {
+      table: "winback_notes",
+      draft: true,
+    });
     expect(draftAfter).toMatchObject({ ok: true, result: { scope: "draft", records: [] } });
-    const liveAfter = await runCommand(
-      "app.table.find",
-      { app: "retention-crm", table: "winback_notes" },
-      ctxFor("omar@acme.com"),
-    );
+    const liveAfter = await call("omar@acme.com", "app.table.find", { table: "winback_notes" });
     expect(liveAfter).toMatchObject({
       ok: true,
       result: { scope: "live", records: [{ data: { customer_key: "cust_live" } }] },
@@ -367,58 +280,41 @@ describe("app.table.*", () => {
   });
 
   it("clears draft scratch state on app.publish and clears all app state on app.remove", async () => {
-    await runCommand(
-      "app.custom.pref.set",
-      { app: "retention-crm", key: "theme", value: "dark" },
-      ctxFor("omar@acme.com"),
-    );
-    await runCommand(
-      "app.table.insert",
-      {
-        app: "retention-crm",
-        table: "winback_notes",
-        record: { customer_key: "cust_live", note: "Persisted live note" },
-      },
-      ctxFor("omar@acme.com"),
-    );
+    await call("omar@acme.com", "app.custom.pref.set", { key: "theme", value: "dark" });
+    await call("omar@acme.com", "app.table.insert", {
+      table: "winback_notes",
+      record: { customer_key: "cust_live", note: "Persisted live note" },
+    });
 
-    await repo.run("omar@acme.com", "app.custom.edit", {
-      app: "retention-crm",
+    await call("omar@acme.com", "app.custom.edit", {
       files: { "src/App.tsx": "export default function App() { return <main>v2</main>; }\n" },
     });
-    await runCommand(
-      "app.table.insert",
-      {
-        app: "retention-crm",
-        table: "winback_notes",
-        record: { customer_key: "cust_scratch", note: "Draft only" },
-        draft: true,
-      },
-      ctxFor("omar@acme.com"),
-    );
-    const pub = await runCommand("app.publish", { app: "retention-crm" }, ctxFor("omar@acme.com"));
+    await call("omar@acme.com", "app.table.insert", {
+      table: "winback_notes",
+      record: { customer_key: "cust_scratch", note: "Draft only" },
+      draft: true,
+    });
+    // Any editor may publish a shared app, not only its owner.
+    const pub = await call("li@acme.com", "app.publish", {});
     expect(pub.ok).toBe(true);
 
     // Next draft starts with empty scratch state, while live state stayed intact.
-    await repo.run("omar@acme.com", "app.custom.edit", {
-      app: "retention-crm",
+    await call("omar@acme.com", "app.custom.edit", {
       files: { "src/App.tsx": "export default function App() { return <main>v3</main>; }\n" },
     });
     expect(
-      await runCommand(
-        "app.table.find",
-        { app: "retention-crm", table: "winback_notes", draft: true },
-        ctxFor("omar@acme.com"),
-      ),
+      await call("omar@acme.com", "app.table.find", { table: "winback_notes", draft: true }),
     ).toMatchObject({ ok: true, result: { records: [] } });
-    await runCommand("app.discard", { app: "retention-crm" }, ctxFor("omar@acme.com"));
+    expect(await call("omar@acme.com", "app.table.find", { table: "winback_notes" })).toMatchObject(
+      {
+        ok: true,
+        result: { scope: "live", records: [{ data: { customer_key: "cust_live" } }] },
+      },
+    );
+    await call("omar@acme.com", "app.discard", {});
 
     // Removing the app wipes live preferences & records so a recreated app with the same id starts clean.
-    const removed = await runCommand(
-      "app.remove",
-      { app: "retention-crm", confirm: true },
-      ctxFor("omar@acme.com"),
-    );
+    const removed = await call("omar@acme.com", "app.remove", { confirm: true });
     expect(removed.ok).toBe(true);
 
     await repo.run("omar@acme.com", "app.custom.create", {
@@ -427,21 +323,14 @@ describe("app.table.*", () => {
       capabilities: { preferences: true, tables: ["winback_notes"] },
       files: { "src/App.tsx": APP_TSX, "tables/winback_notes.yaml": NOTES_SCHEMA },
     });
-    await runCommand("app.publish", { app: "retention-crm" }, ctxFor("omar@acme.com"));
-    expect(
-      await runCommand(
-        "app.custom.pref.get",
-        { app: "retention-crm", key: "theme" },
-        ctxFor("omar@acme.com"),
-      ),
-    ).toEqual({ ok: true, result: { key: "theme", value: null } });
-    expect(
-      await runCommand(
-        "app.table.find",
-        { app: "retention-crm", table: "winback_notes" },
-        ctxFor("omar@acme.com"),
-      ),
-    ).toMatchObject({ ok: true, result: { records: [] } });
+    await call("omar@acme.com", "app.publish", {});
+    expect(await call("omar@acme.com", "app.custom.pref.get", { key: "theme" })).toEqual({
+      ok: true,
+      result: { key: "theme", value: null },
+    });
+    expect(await call("omar@acme.com", "app.table.find", { table: "winback_notes" })).toMatchObject(
+      { ok: true, result: { records: [] } },
+    );
   });
 });
 

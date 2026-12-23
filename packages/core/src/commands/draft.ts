@@ -221,10 +221,6 @@ function stepInput(base: TProperties, step: "preview" | "publish"): TSchema {
   return Type.Object({ ...base, ...extraInputOf(step) }, { additionalProperties: false });
 }
 
-function extraFields(raw: object, known: readonly string[]): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(raw).filter(([key]) => !known.includes(key)));
-}
-
 /** Refuses any kind-specific optional field passed on a call for another kind. */
 function checkExtra(
   step: "preview" | "publish",
@@ -250,8 +246,18 @@ function outputs(step: "preview" | "publish"): TSchema {
   );
 }
 
-const BaseNamed = Type.Object(Named.properties);
 const BaseVersioned = Type.Object({ ...Named.properties, version: ReadVersion });
+
+/** Runs the kind's step on the draft the call names, once its input fits the kind. */
+async function runStep(context: Context, step: "preview" | "publish", raw: unknown) {
+  if (!Value.Check(BaseVersioned, raw)) {
+    throw new CommandError("invalid_input", "Name the draft's kind and name.");
+  }
+  const { kind: noun, name, version, ...extra } = raw;
+  const kind = kindOf(context, noun, name);
+  checkExtra(step, kind, extra);
+  return { result: await stepOf(kind, step).run({ name, version, extra }, context) };
+}
 
 const BatchKind = Type.Enum(["metric", "segment", "dimension"], {
   description: "A model member draft kind that can be published together in one commit.",
@@ -287,16 +293,7 @@ const draftPreview = defineCommand({
   ...FOR_AUTHORS,
   orAdmin: true,
   example: { kind: "metric", name: "orders.big_orders" },
-  run: async (raw, context) => {
-    if (!Value.Check(BaseNamed, raw)) {
-      throw new CommandError("invalid_input", "Name the draft's kind and name.");
-    }
-    const resolved = kindOf(context, raw.kind, raw.name);
-    const extra = extraFields(raw, ["kind", "name"]);
-    checkExtra("preview", resolved, extra);
-    const step = stepOf(resolved, "preview");
-    return { result: await step.run({ name: raw.name, extra }, context) };
-  },
+  run: async (raw, context) => runStep(context, "preview", raw),
 });
 
 const draftPublish = defineCommand({
@@ -321,14 +318,7 @@ const draftPublish = defineCommand({
       }
       return { result: await publishDraftBatch(context, raw.drafts) };
     }
-    if (!Value.Check(BaseVersioned, raw)) {
-      throw new CommandError("invalid_input", "Name the draft's kind and name.");
-    }
-    const resolved = kindOf(context, raw.kind, raw.name);
-    const extra = extraFields(raw, ["kind", "name", "version"]);
-    checkExtra("publish", resolved, extra);
-    const step = stepOf(resolved, "publish");
-    return { result: await step.run({ name: raw.name, version: raw.version, extra }, context) };
+    return runStep(context, "publish", raw);
   },
 });
 

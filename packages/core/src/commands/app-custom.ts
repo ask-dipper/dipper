@@ -28,11 +28,10 @@ import {
 import { InputValues } from "../apps/inputs.ts";
 import { FromDraft } from "../apps/drafts/draft.ts";
 import { CreatedApp, EditedApp } from "../apps/drafts/schema.ts";
-import { defineCommand, type Context } from "../command.ts";
+import { defineCommand } from "../command.ts";
 import { QueryInput, QueryResult } from "../cube/schema.ts";
 import { strict } from "../strict.ts";
-import { pathOf } from "../web/view.ts";
-import { AppTitle } from "./app-drafts.ts";
+import { AppTitle, asCreated, linked } from "./app-drafts.ts";
 
 const Version = Type.Optional(
   Type.Integer({
@@ -41,14 +40,6 @@ const Version = Type.Optional(
       "The draft's version you read, from app.get or app.draft.get, or 0 when the app had no draft. If the draft changed since, the change is refused as a conflict.",
   }),
 );
-
-function withLink(
-  { pagesUrl }: Context,
-  view: Awaited<ReturnType<typeof createCustomAppDraft>>,
-): EditedApp {
-  const path = pathOf({ page: "app", app: view.id });
-  return pagesUrl === undefined ? { ...view, path } : { ...view, path, url: pagesUrl + path };
-}
 
 const CustomFilePatch = Type.Object(
   {
@@ -94,11 +85,9 @@ export const appCustomCreate = defineCommand({
   draft: true,
   mcp: "developer",
   role: "editor",
-  run: async (input, context) => {
-    const view = await createCustomAppDraft(context, input);
-    const next: CreatedApp["next"] = { command: "app.draft.get", input: { app: input.app } };
-    return { result: { ...withLink(context, view), next } };
-  },
+  run: async (input, context) => ({
+    result: asCreated(context, await createCustomAppDraft(context, input)),
+  }),
 });
 
 export const appCustomEdit = defineCommand({
@@ -148,7 +137,7 @@ export const appCustomEdit = defineCommand({
   mcp: "developer",
   role: "editor",
   run: async (input, context) => ({
-    result: withLink(context, await editCustomAppDraft(context, input)),
+    result: linked(context, await editCustomAppDraft(context, input)),
   }),
 });
 
