@@ -1,0 +1,23 @@
+#!/bin/sh
+# The repository's hook runs this when a commit has files in dipper/: it formats and lint-fixes them
+# in place. The full `pnpm check` runs in CI. Stage whole files, since fixes are re-staged.
+set -eu
+CDPATH='' cd -- "$(dirname -- "$0")/.."
+
+if ! command -v uv >/dev/null 2>&1; then
+  echo "pre-commit: uv is not installed. Install it with: brew install uv" >&2
+  exit 1
+fi
+
+# Added, copied, modified, or renamed files only; deleted files need no formatting. Symbolic
+# links are left out too: Prettier refuses one named on its command line.
+staged() {
+  git diff --cached --relative --name-only --diff-filter=ACMR -z -- "$@" ':!:prototypes/**' |
+    perl -0ne 'chomp; print "$_\0" unless -l'
+}
+
+staged | xargs -0 -r pnpm exec prettier --write --ignore-unknown --log-level warn
+staged '*.ts' '*.tsx' '*.js' '*.mjs' | xargs -0 -r pnpm exec oxlint --fix --max-warnings 0
+staged '*.py' | xargs -0 -r uv run --locked ruff format --quiet
+staged '*.py' | xargs -0 -r uv run --locked ruff check --fix --quiet
+staged | xargs -0 -r git add --

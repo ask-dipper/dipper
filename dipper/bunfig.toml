@@ -1,0 +1,6 @@
+# A test must never pick up a client's settings.
+env = false
+
+[test]
+preload = ["./packages/ui/test/client/setup.ts", "./scripts/test/setup.ts"]
+pathIgnorePatterns = ["prototypes/**", "**/*.stack.test.ts"]
