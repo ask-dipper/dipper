@@ -75,6 +75,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   fake.close();
   configureCubeGate({ slots: 10, perOwner: 4 });
 });
@@ -136,17 +137,41 @@ describe("queries from many people", () => {
     await Promise.all(all);
   });
 
-  it("take a new turn when Cube says to ask again", async () => {
+  it("finish however many one person has, as they did when Cube had them all at once", async () => {
+    // In the 2 minutes Cube gave them it ran 5 at a time, which takes 2.5 minutes at 4 at a time.
+    const waits = vi.spyOn(globalThis, "setTimeout");
+    const all = [1, 2, 3, 4, 5].map(async (limit) => ask("dev@acme.com", limit));
+    await settled();
+    expect(limits()).toEqual([1, 2, 3, 4]);
+    const longest = waits.mock.calls.filter(([, ms = 0]) => ms >= 10_000);
+    waits.mockRestore();
+    expect(longest).toHaveLength(1);
+    for (const [run, ms = 0] of longest) {
+      if (ms <= 150_000) {
+        run();
+      }
+    }
+    for (const limit of [1, 2, 3, 4, 5]) {
+      await answer(limit);
+    }
+    expect(await Promise.all(all)).toHaveLength(5);
+  });
+
+  it("keep their turn when Cube says to ask again, since Cube still has them", async () => {
     configureCubeGate({ slots: 1, perOwner: 1 });
     const all = [ask("dev@acme.com", 1)];
     await settled();
-    all.push(ask("sam@acme.com", 2));
+    all.push(ask("dev@acme.com", 2), ask("sam@acme.com", 3));
     await settled();
-    await answer(1, WAIT);
-    expect(limits()).toEqual([2]);
+    for (const body of [WAIT, WAIT, ROWS]) {
+      expect(limits()).toEqual([1]);
+      await answer(1, body);
+    }
+    // Cube's answer reaches its request at once, and only then does the next query start.
+    expect(await all[0]).toMatchObject({ rows: [{ "orders.count": 12 }] });
+    expect(limits()).toEqual([3]);
+    await answer(3);
     await answer(2);
-    expect(limits()).toEqual([1]);
-    await answer(1);
     await Promise.all(all);
   });
 });
@@ -191,18 +216,37 @@ describe("a turn", () => {
     await next;
   });
 
-  it("gives Cube its full two minutes, however long the query waited", async () => {
+  it("ends when the caller stops waiting after Cube said to ask again", async () => {
+    const stop = new AbortController();
+    const gone = rejectionOf(ask("dev@acme.com", 1, stop.signal));
+    await answer(1, WAIT);
+    const next = ask("sam@acme.com", 2);
+    stop.abort();
+    expect((await gone).message).toContain("The caller stopped waiting");
+    held = held.filter(({ limit }) => limit !== 1);
+    await answer(2);
+    await next;
+  });
+
+  it("gives Cube two minutes in all, not counting how long the query waited", async () => {
     const timeout = vi.spyOn(AbortSignal, "timeout");
+    const start = Date.now();
+    let later = 0;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => start + later);
     const first = ask("dev@acme.com", 1);
+    await settled();
     const second = ask("sam@acme.com", 2);
     await settled();
-    const start = Date.now();
-    const clock = vi.spyOn(Date, "now").mockImplementation(() => start + 50_000);
+    later = 50_000;
+    await answer(1, WAIT);
+    // Cube has had 50 of the first one's 120 seconds.
+    expect(timeout.mock.lastCall).toEqual([70_000]);
     await answer(1);
+    expect(timeout.mock.lastCall).toEqual([120_000]);
     clock.mockRestore();
+    timeout.mockRestore();
     await answer(2);
     await Promise.all([first, second]);
-    expect(timeout.mock.lastCall?.[0]).toBeGreaterThan(119_000);
   });
 
   it("never tells Cube whose it is", async () => {

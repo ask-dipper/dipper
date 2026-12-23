@@ -24,9 +24,10 @@ const gateWith = ({ slots, perOwner }: CubeSlots): Gate =>
     perOwner,
     waitingPerOwner: 200,
     waiting: 1000,
-    // Under the 2 minutes after which Cube drops a query nobody asks about, since a slow one takes
-    // a new turn each time Cube says to ask again. No longer than a code run's clock stands still.
-    waitMs: 60_000,
+    // Work one person starts at once used to get 2 minutes with all of Cube to itself. With their
+    // share of it, the same work takes up to 2 minutes and 40 seconds, and must still finish. A
+    // code run stops waiting before that, once its own clock runs out (sandbox/limits.ts).
+    waitMs: 180_000,
   });
 
 let gate: Gate | undefined;
@@ -40,9 +41,10 @@ export function configureCubeGate(slots: CubeSlots): void {
 const BACKGROUND = "background";
 
 /**
- * Runs one request to Cube's /load once its owner has a turn. The work must do nothing but ask
- * Cube and read the reply: a request may hold a browser, a container or a database while it waits
- * here, so nothing that holds a turn may wait for one of those.
+ * Runs one query to Cube's /load once its owner has a turn, however often Cube says to ask again.
+ * The work must do nothing but ask Cube and read the reply: a request may hold a browser, a
+ * container or a database while it waits here, so nothing that holds a turn may wait for one of
+ * those.
  */
 export async function inCubeTurn<T>(
   cube: { readonly owner?: string; readonly warehouse?: keyof typeof SLOTS },

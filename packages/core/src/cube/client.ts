@@ -259,29 +259,35 @@ export async function load<T = never>(
     signal,
     inlineLocation: filteredLocation(request.query),
   };
-  let deadline: number | undefined;
   try {
-    for (;;) {
-      const response = await inCubeTurn(cube, signal, async () => {
-        // Cube has 2 minutes from when it is first asked. A query that waited its turn isn't slow.
-        deadline ??= Date.now() + TIMEOUT_MS;
-        return exchange(cube, asked, deadline);
-      });
-      if (direct !== undefined && response.ok) {
-        const result = await readDirect(response.bytes, direct, request.query, facts);
-        if (result !== undefined) {
-          noteRollup(cube, result.usedRollup);
-          return result.page;
-        }
-      }
-      const reply = response.json();
-      noteRollup(cube, usedPreAggregation(reply));
-      if (!(Value.Check(ErrorResponse, reply) && reply.error === CONTINUE_WAIT)) {
-        return toResult(reply, request.query, facts);
+    const response = await inCubeTurn(cube, signal, async () => answerTo(cube, asked));
+    if (direct !== undefined && response.ok) {
+      const result = await readDirect(response.bytes, direct, request.query, facts);
+      if (result !== undefined) {
+        noteRollup(cube, result.usedRollup);
+        return result.page;
       }
     }
+    const reply = response.json();
+    noteRollup(cube, usedPreAggregation(reply));
+    return toResult(reply, request.query, facts);
   } catch (error) {
     throw await translatedJoinError(error, request, facts.meta);
+  }
+}
+
+/**
+ * Asks Cube until it has the answer. Cube still runs or queues a query it says to ask again, so
+ * the query keeps its turn: in line for another, its finished answer would wait there too.
+ */
+async function answerTo(cube: CubeConnection, asked: CallRequest): Promise<Reply> {
+  // Cube has 2 minutes from when it is first asked. A query that waited its turn isn't slow.
+  const deadline = Date.now() + TIMEOUT_MS;
+  for (;;) {
+    const reply = await exchange(cube, asked, deadline);
+    if (!reply.saysToAskAgain()) {
+      return reply;
+    }
   }
 }
 
@@ -595,6 +601,15 @@ class Reply {
     this.bytes = Buffer.from(bytes);
     this.ok = ok;
     this.#status = status;
+  }
+
+  /** Whether Cube has no answer yet. Only a reply with those words in it is parsed to tell. */
+  saysToAskAgain(): boolean {
+    if (!this.ok || !this.bytes.includes(CONTINUE_WAIT)) {
+      return false;
+    }
+    const body = this.json();
+    return Value.Check(ErrorResponse, body) && body.error === CONTINUE_WAIT;
   }
 
   /** What Cube said. Throws if it isn't JSON, or if Cube refused or failed. */

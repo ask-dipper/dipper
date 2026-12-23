@@ -2,7 +2,7 @@
 // person may query, so sharing one with somebody it wasn't read for would show them hidden data.
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { fixtureRepo } from "../commands/client-repo.ts";
 import { contextFor } from "../context.ts";
@@ -87,6 +87,28 @@ describe("sharedReads", () => {
     expect(await stayed).toBe("still here");
     expect(await rejectionOf(ask(LIVE, ["a"], stop.signal))).toMatchObject({ code: "upstream" });
     expect(started).toHaveLength(1);
+  });
+
+  it("isn't joined once it has run for long, so one that hangs doesn't hold up everyone", async () => {
+    const { started, ask } = reads();
+    const start = performance.now();
+    let later = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => start + later);
+    const all = [ask(LIVE, ["a"])];
+    later = 4900;
+    all.push(ask(LIVE, ["a"]));
+    expect(started).toHaveLength(1);
+    later = 5000;
+    all.push(ask(LIVE, ["a"]));
+    expect(started).toHaveLength(2);
+    // The old one ends, and the new one can still be joined.
+    started[0]?.resolve("old");
+    expect(await Promise.all(all.slice(0, 2))).toEqual(["old", "old"]);
+    all.push(ask(LIVE, ["a"]));
+    clock.mockRestore();
+    expect(started).toHaveLength(2);
+    started[1]?.resolve("new");
+    expect(await Promise.all(all.slice(2))).toEqual(["new", "new"]);
   });
 
   it("starts anew for whoever asks after newSharedReads", async () => {
