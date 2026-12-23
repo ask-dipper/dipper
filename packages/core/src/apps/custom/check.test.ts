@@ -109,7 +109,7 @@ describe("reviewCustomApp", () => {
     expect(joined).toContain("functions/churn_score.py");
   });
 
-  it("rejects imports outside the curated catalog and browser escape patterns", () => {
+  it("rejects imports Dipper doesn't supply and browser escape patterns", () => {
     const app = baseCustomApp({
       custom: { version: 1, runtime: "v1", entry: "src/App.tsx", capabilities: {} },
     });

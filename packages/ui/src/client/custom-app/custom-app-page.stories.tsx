@@ -53,9 +53,10 @@ const REVIEW: CustomReview = {
       detail: "Entry src/App.tsx present within size limits.",
     },
     {
-      name: "Catalog & sandbox safety",
+      name: "Packages & sandbox safety",
       status: "pass",
-      detail: "All imports are in the curated catalog and no blocked browser patterns were found.",
+      detail:
+        "All imports are packages Dipper supplies, and no blocked browser patterns were found.",
     },
     {
       name: "Declared capabilities",

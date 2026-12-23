@@ -1,0 +1,5 @@
+{
+  "goal": { "type": "number", "title": "Goal", "default": 100000, "min": 1 },
+  "team": { "type": "text", "title": "Label", "default": "This month" },
+  "milestones": { "type": "on_off", "title": "Show milestones", "default": true }
+}

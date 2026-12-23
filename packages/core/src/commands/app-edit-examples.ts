@@ -271,6 +271,29 @@ export const COMPONENT_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
       },
     ],
   },
+  custom: {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "component.code",
+        name: "channel-list",
+        files: {
+          "index.tsx":
+            'import { EmptyState } from "@dipper/kit";\nimport type { ComponentProps } from "@dipper/component-sdk";\n\nexport default function ChannelList({ data, format }: ComponentProps) {\n  if (data === undefined || data.rows.length === 0) return <EmptyState />;\n  const [name, amount] = data.columns;\n  return (\n    <ul>\n      {data.rows.map((row, i) => (\n        <li key={i}>{format(row[name.name], name)}: {format(row[amount.name], amount)}</li>\n      ))}\n    </ul>\n  );\n}\n',
+        },
+      },
+      {
+        op: "component.add",
+        component: {
+          id: "channel_list",
+          type: "custom",
+          title: "Revenue by channel",
+          source: "components/channel-list/index.tsx",
+          dataset: "by_channel",
+        },
+      },
+    ],
+  },
   section: {
     app: "weekly-sales",
     ops: [
@@ -397,6 +420,18 @@ export const OP_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
   "component.remove": {
     app: "weekly-sales",
     ops: [{ op: "component.remove", id: "rev" }],
+  },
+  "component.code": {
+    app: "weekly-sales",
+    ops: [
+      {
+        op: "component.code",
+        name: "channel-list",
+        patches: [
+          { path: "index.tsx", find: "<ul>", replace: '<ul className="flex flex-col gap-2">' },
+        ],
+      },
+    ],
   },
   "layout.move": {
     app: "weekly-sales",

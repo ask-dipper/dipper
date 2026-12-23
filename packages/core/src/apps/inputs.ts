@@ -1,7 +1,7 @@
 // Input values for one run of an app: the viewer's choices, or each input's default.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import type { Weekday } from "../dates/calendar.ts";
+import { Day, type Weekday } from "../dates/calendar.ts";
 import { dateRangeProblems, DateRangeValue } from "../dates/expression.ts";
 import { CommandError } from "../errors.ts";
 import { describeErrors } from "../schema/describe.ts";
@@ -67,6 +67,13 @@ function parseSelection(options: readonly string[] | object, value: unknown): Pa
     : { ok: false, problem: `${missing} isn't one of ${options.join(", ")}.` };
 }
 
+const DaysIn = Type.Object({
+  date: Type.Optional(Type.String()),
+  start: Type.Optional(Type.String()),
+  end: Type.Optional(Type.String()),
+  values: Type.Optional(Type.Array(Type.String())),
+});
+
 type Parsed =
   | { readonly ok: true; readonly value: InputValue }
   | { readonly ok: false; readonly problem: string };
@@ -110,11 +117,36 @@ function readValue(input: Input, value: unknown, weekStart: Weekday): Parsed {
   return parseValue(input, value, weekStart);
 }
 
+const OPERATORS = DateRangeValue.anyOf.flatMap(({ properties: { operator } }) =>
+  "enum" in operator ? [...operator.enum] : [operator.const],
+);
+const DATE_EXAMPLE =
+  'Send dates such as {"operator":"between","start":"2026-11-01","end":"2026-11-30"}.';
+
+const isDay = (text: string): boolean => Value.Check(Day, text);
+
+/** What is wrong with the dates, for the shape their operator takes. */
+function dateProblem(value: unknown): string {
+  const tag = Type.Object({ operator: Type.Unknown() });
+  const operator = Value.Check(tag, value) ? value.operator : undefined;
+  const shape = DateRangeValue.anyOf.find(({ properties }) =>
+    Value.Check(properties.operator, operator),
+  );
+  if (shape === undefined) {
+    return `operator must be one of ${OPERATORS.join(", ")}. ${DATE_EXAMPLE}`;
+  }
+  const days = Value.Check(DaysIn, value)
+    ? [value.date, value.start, value.end, ...(value.values ?? [])]
+    : [];
+  const bad = days.find((day) => day !== undefined && !isDay(day));
+  return `${bad === undefined ? describeErrors(shape, value) : `${bad} isn't a date`}. ${DATE_EXAMPLE}`;
+}
+
 function parseValue(input: Input, value: unknown, weekStart: Weekday): Parsed {
   switch (input.type) {
     case "date_range": {
       if (!Value.Check(DateRangeValue, value)) {
-        return { ok: false, problem: describeErrors(DateRangeValue, value) };
+        return { ok: false, problem: dateProblem(value) };
       }
       const problems = dateRangeProblems(value, weekStart);
       return problems.length === 0

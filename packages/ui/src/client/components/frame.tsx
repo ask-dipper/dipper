@@ -12,14 +12,18 @@ import { useEdit } from "../data/app-edit.ts";
 import { usePage } from "../page.ts";
 import { CardMapping } from "../inputs/card-mapping.tsx";
 import { CardFilters, useFilterHighlight } from "../inputs/coverage.tsx";
-import { CardActions } from "./card-actions.tsx";
+import { CardActions, type CustomMenu } from "./card-actions.tsx";
 
+const cutNotice = (name: string): string =>
+  `Showing the first ${formatCount(ROW_LIMIT)} rows of ${name}.`;
 const CUT_NOTICE = `Showing the first ${formatCount(ROW_LIMIT)} rows. Download the CSV for all of them.`;
 
 interface FrameProps {
   readonly id: string;
   readonly title?: string | undefined;
   readonly dataset?: string | undefined;
+  /** Other datasets it reads. Their rows aren't in its CSV. */
+  readonly also?: readonly string[] | undefined;
   /** The Cube member of the one metric the component shows, whose card its title opens. */
   readonly metric?: string | undefined;
   /** What the card says about itself beside its actions, such as a sketch's "Ready". */
@@ -30,15 +34,17 @@ interface FrameProps {
   readonly bare?: boolean | undefined;
   /** A summary has a tinted card, a stronger title and a visible refresh action, even at rest. */
   readonly briefing?: boolean;
+  /** A card drawn by code written for its app. */
+  readonly custom?: CustomMenu | undefined;
   readonly children: ReactNode;
 }
 
 type DatasetLoad = NonNullable<ReturnType<ReturnType<typeof usePage>["datasets"]["get"]>>;
 
 /** Whether the dataset's rows, or its comparison's, were cut at the row limit. */
-function isCut(load: DatasetLoad): boolean {
+function isCut(load: DatasetLoad | undefined): boolean {
   return (
-    load.state === "loaded" &&
+    load?.state === "loaded" &&
     (load.value.current.truncated || load.value.comparison?.truncated === true)
   );
 }
@@ -99,12 +105,12 @@ const LOOK = {
   },
 };
 
-type BarProps = Pick<FrameProps, "id" | "title" | "dataset" | "metric" | "status"> & {
+type BarProps = Pick<FrameProps, "id" | "title" | "dataset" | "metric" | "status" | "custom"> & {
   readonly look: (typeof LOOK)["bare"];
 };
 
 /** The card's title bar: its title, unless the card is bare, and its actions. */
-function Bar({ id, title, dataset, metric, status, look }: BarProps): ReactNode {
+function Bar({ id, title, dataset, metric, status, custom, look }: BarProps): ReactNode {
   const editing = useEdit() !== undefined;
   return (
     <header
@@ -119,9 +125,25 @@ function Bar({ id, title, dataset, metric, status, look }: BarProps): ReactNode 
       <div data-no-drag className={look.actions}>
         {status}
         <CardFilters id={id} title={title ?? id} />
-        {editing ? null : <CardActions id={id} title={title} dataset={dataset} />}
+        {editing ? null : <CardActions id={id} title={title} dataset={dataset} custom={custom} />}
       </div>
     </header>
+  );
+}
+
+/** Says which of the card's datasets were cut at the row limit. */
+function CutNotices({ dataset, also = [] }: Pick<FrameProps, "dataset" | "also">): ReactNode {
+  const { datasets } = usePage();
+  const cut = (name: string): boolean => isCut(datasets.get(name));
+  return (
+    <>
+      {dataset !== undefined && cut(dataset) ? <p>{CUT_NOTICE}</p> : null}
+      {also
+        .filter((name) => name !== dataset && cut(name))
+        .map((name) => (
+          <p key={name}>{cutNotice(name)}</p>
+        ))}
+    </>
   );
 }
 
@@ -132,7 +154,7 @@ function lookOf({ bare, briefing }: FrameProps): typeof LOOK.titled {
   return bare === true ? LOOK.bare : briefing === true ? LOOK.briefing : LOOK.titled;
 }
 export function Frame(props: FrameProps): ReactNode {
-  const { id, title, dataset, metric, status, gap, children } = props;
+  const { id, title, dataset, metric, status, gap, custom, children } = props;
   const { datasets, changed } = usePage();
   const highlighted = useFilterHighlight(id);
   const look = lookOf(props);
@@ -150,12 +172,20 @@ export function Frame(props: FrameProps): ReactNode {
       // Nothing is wider than the box: a long title wraps, and a wide table scrolls inside it.
       className={`group data-[filtered=true]:ring-1 data-[filtered=true]:ring-line-strong data-[filtered=false]:opacity-50 relative grid h-full min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] ${look.rows} gap-2 overflow-hidden rounded-card ${look.surface} p-4 shadow-card text-card-foreground transition-shadow data-[changed]:ring-2 data-[changed]:ring-warning data-[pointed]:ring-2 data-[pointed]:ring-brand data-[gap]:outline-[1.5px] data-[gap]:-outline-offset-[1.5px] data-[gap]:outline-warning data-[gap]:outline-dashed`}
     >
-      <Bar id={id} title={title} dataset={dataset} metric={metric} status={status} look={look} />
+      <Bar
+        id={id}
+        title={title}
+        dataset={dataset}
+        metric={metric}
+        status={status}
+        custom={custom}
+        look={look}
+      />
       <div className="flex min-h-0 min-w-0 flex-col gap-2">
         <CardMapping id={id} title={menuTitle(props)}>
           <div className="relative min-h-0 min-w-0 flex-1">{children}</div>
         </CardMapping>
-        {load !== undefined && isCut(load) ? <p>{CUT_NOTICE}</p> : null}
+        <CutNotices dataset={dataset} also={props.also} />
       </div>
     </section>
   );

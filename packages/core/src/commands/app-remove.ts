@@ -1,4 +1,6 @@
 import { AppId } from "@dipper/contracts";
+import { rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import Type from "typebox";
 import { appFile, findApp } from "../apps/files.ts";
 import { listAppRepoFiles } from "../apps/custom/files.ts";
@@ -9,6 +11,7 @@ import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { appsNamedIn, hubFile, listHubIds } from "../hubs/files.ts";
 import { repoText } from "../repo/files.ts";
+import { git } from "../repo/git.ts";
 import { strict } from "../strict.ts";
 
 async function checkUse(ctx: Context, id: string): Promise<void> {
@@ -34,6 +37,18 @@ async function checkUse(ctx: Context, id: string): Promise<void> {
     }
   }
 }
+
+/** The app's files a commit can remove: all of them, or in a git repo the ones Git tracks. */
+async function committedFiles(repoDir: string, id: string, gitRoot: boolean): Promise<string[]> {
+  const files = await listAppRepoFiles(repoDir, id);
+  if (!gitRoot) {
+    return files;
+  }
+  const folder = dirname(appFile(id));
+  const tracked = (await git(repoDir, ["ls-files", "-z", "--", folder])).split("\0");
+  return files.filter((file) => tracked.includes(file));
+}
+
 export const appRemove = defineCommand({
   name: "app.remove",
   description:
@@ -44,23 +59,22 @@ export const appRemove = defineCommand({
   role: "editor",
   mcp: false,
   run: async ({ app: id }, ctx) =>
-    withRepoChange(ctx, async (change) => {
+    withRepoChange(ctx, async (change, { gitRoot }) => {
       const app = await findApp(ctx, id);
       mustEdit(app, ctx.person);
       await checkUse(ctx, id);
       const primary = appFile(id);
-      const extra =
-        app.custom === undefined
-          ? []
-          : (await listAppRepoFiles(ctx.repoDir, id))
-              .filter((file) => file !== primary)
-              .map((file) => ({ file, text: undefined }));
+      const extra = (await committedFiles(ctx.repoDir, id, gitRoot))
+        .filter((file) => file !== primary)
+        .map((file) => ({ file, text: undefined }));
       await change(primary, () => ({
         text: undefined,
-        ...(extra.length === 0 ? {} : { also: extra }),
+        also: extra,
         message: `Remove app "${app.title}"`,
         result: undefined,
       }));
+      // Files Git never tracked, such as .DS_Store, would otherwise wait for the next app of this name.
+      await rm(join(ctx.repoDir, dirname(primary)), { recursive: true, force: true });
       if (app.custom !== undefined) {
         await ctx.customState?.clearApp(id);
       }

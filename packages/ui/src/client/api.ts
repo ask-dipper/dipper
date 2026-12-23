@@ -16,6 +16,7 @@ import {
   CreatedApp,
   CustomActionPreview,
   CustomActionRunResult,
+  ComponentBundleResult,
   CustomBundleResult,
   CustomCheckResult,
   CustomPackageView,
@@ -340,6 +341,11 @@ interface AsOf {
 
 export type DatasetAnswer = DatasetResult & AsOf;
 
+/** A custom component's compiled code: the page its frame opens, and the settings it declares. */
+export interface ComponentBundle extends Pick<ComponentBundleResult, "hash" | "options"> {
+  readonly frameUrl: string;
+}
+
 /** An ad-hoc query's rows, as dipper.query returns them to a custom app. */
 export type QueryAnswer = QueryResult & AsOf;
 
@@ -494,6 +500,20 @@ export const api = {
       ...bundle,
       frameUrl: `/api/custom-apps/${encodeURIComponent(app)}/frame?v=${encodeURIComponent(bundle.hash)}${draft === true ? "&draft=1" : ""}`,
     };
+  },
+  bundleComponent: async (
+    app: string,
+    component: string,
+    { draft, reads }: { readonly draft?: boolean; readonly reads?: string } = {},
+  ): Promise<ComponentBundle> => {
+    const { hash, options } = await run(
+      "app.component.bundle",
+      { app, component, ...from(draft), ...(reads === undefined ? {} : { reads }) },
+      ComponentBundleResult,
+    );
+    const path = `/api/app-components/${encodeURIComponent(app)}/${encodeURIComponent(component)}`;
+    const query = `v=${encodeURIComponent(hash)}${draft === true ? "&draft=1" : ""}`;
+    return { hash, options, frameUrl: `${path}/frame?${query}` };
   },
   runCustomDataset: async (
     app: string,
@@ -755,6 +775,7 @@ export type AppApi = Pick<Api, "runDataset" | "options"> &
       | "listEvents"
       | "listGaps"
       | "listSplitDimensions"
+      | "bundleComponent"
     > &
       AlertStartCommands
   > & {

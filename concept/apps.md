@@ -133,6 +133,7 @@ A Sankey shows observed transitions between two to six named stages in a fixed o
 - A note (`type: markdown`) shows its `text` as Markdown. The text sits in `app.yaml`, so the agent and a [hand edit](#hand-edits) change it with `component.update`, and a draft stays one file. It draws no images: an image shows as its alt text, as in a chat reply, since the agent writes notes into drafts and an image's address could carry data out as soon as the draft draws ([untrusted content](agent-runtime.md#untrusted-content)).
 - A component writes each number in its column's format from the model, unless it sets its own ([number formats](#number-formats)).
 - Metric names on governed components (KPI labels, chart axes and legends, table headers) show the same definition card as metric names in the [chat](chat.md#metric-definitions).
+- A [custom component](custom-components.md) (`type: custom`) draws its card with code written for the app.
 - Governed components render directly in the page with no iframe. That makes them faster and lighter, and lets them share hover, cross-component highlights, drag and resize, and theming.
 
 ## Number formats
