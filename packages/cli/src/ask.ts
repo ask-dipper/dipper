@@ -1,0 +1,156 @@
+// `dipper ask "<text>"`: sends Dipper a message, waits, and prints the reply as plain text. A
+// question it stops on is printed with the exact command for each answer, so a person or a program
+// can go on from there. It runs only commands, through the `call` it is given.
+import { readFile } from "node:fs/promises";
+import { basename, extname } from "node:path";
+import {
+  askDipper,
+  CommandError,
+  VALUE_TAG,
+  withoutTags,
+  type Attachment,
+  type CallCommand,
+  type ChatReply,
+  type CsvFile,
+} from "@dipper/core";
+import { commandLine } from "./help.ts";
+
+const IMAGES: Readonly<Record<string, Attachment["mimeType"]>> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+};
+
+interface Ask {
+  readonly text: string;
+  readonly conversation?: string | undefined;
+  /** Paths of the images and CSV files to send along. */
+  readonly attach?: readonly string[] | undefined;
+}
+
+interface AskIo {
+  readonly call: CallCommand;
+  /** Who asks, for the commands it prints. */
+  readonly as: string;
+  readonly out: (text: string) => void;
+  readonly err: (text: string) => void;
+  readonly json: boolean;
+}
+
+/** The files as a message carries them. conversation.send checks their number and size. */
+async function attachmentsOf(paths: readonly string[]) {
+  const images: Attachment[] = [];
+  const files: CsvFile[] = [];
+  for (const path of paths) {
+    const kind = extname(path).toLowerCase();
+    const mimeType = IMAGES[kind];
+    if (mimeType === undefined && kind !== ".csv") {
+      throw new CommandError("invalid_input", `${path} isn't a PNG, JPEG, GIF, WebP, or CSV file.`);
+    }
+    const base64 = await readFile(path, "base64").catch((error: unknown) => {
+      const why = error instanceof Error ? error.message : String(error);
+      throw new CommandError("invalid_input", `Couldn't read ${path}: ${why}`);
+    });
+    if (mimeType === undefined) {
+      files.push({ name: basename(path), base64 });
+    } else {
+      images.push({ mimeType, base64 });
+    }
+  }
+  return { images, files };
+}
+
+type Item = ChatReply["messages"][number];
+type OpenSet = ChatReply["questions"][number];
+
+/** What the terminal shows of one part of the reply. Steps show in the web app. */
+function linesOf(item: Item, conversation: string, run: string): string[] {
+  switch (item.type) {
+    case "agent":
+      return [withoutTags(item.text).replaceAll(VALUE_TAG, "$1").trim()];
+    case "dipper":
+      return [item.text];
+    case "tool":
+      return item.unasked === undefined ? [] : [item.unasked];
+    case "tool_result": {
+      if (item.answer === undefined) {
+        return [];
+      }
+      const read = commandLine(`${run} conversation.answer.get`, {
+        conversation,
+        call: item.callId,
+      });
+      return [`Shown: ${item.answer.line}\n  ${read}`];
+    }
+    case "person":
+    case "answers":
+      return [];
+  }
+}
+
+/**
+ * A set of questions with the commands that answer it: one for each choice of a single question.
+ * Several are answered together, so they share one command, with the first choice of each filled in.
+ */
+function questionText({ id, questions }: OpenSet, conversation: string, run: string): string {
+  const command = (answers: object[]) =>
+    commandLine(`${run} conversation.answer`, { conversation, questionsId: id, answers });
+  const [only, ...more] = questions;
+  const single = only !== undefined && more.length === 0;
+  const asked = questions.map(({ question, options, multiSelect }, place) => {
+    const choices = options.flatMap(({ label, description }) => [
+      `  - ${label}: ${description}`,
+      ...(single ? [`    ${command([{ question: place, picked: [label] }])}`] : []),
+    ]);
+    const several = multiSelect === true ? " (picked can hold several)" : "";
+    return [`Dipper asks: ${question}${several}`, ...choices].join("\n");
+  });
+  if (single) {
+    return asked.join("\n");
+  }
+  const first = questions.map(({ options }, question) => ({
+    question,
+    picked: options.slice(0, 1).map(({ label }) => label),
+  }));
+  return [...asked, "Answer them together, with the labels you pick:", `  ${command(first)}`].join(
+    "\n",
+  );
+}
+
+/** Sends the message and prints the reply. Returns the exit code: 1 when it ended unfinished. */
+export async function ask({ text, conversation, attach = [] }: Ask, io: AskIo): Promise<number> {
+  const { call, out, err, json } = io;
+  const run = `dipper --as ${io.as}`;
+  const attached = await attachmentsOf(attach);
+  const messages: Item[] = [];
+  let last: ChatReply | undefined;
+  for await (const reply of askDipper(call, { text, conversation, ...attached })) {
+    last = reply;
+    messages.push(...reply.messages);
+    if (!json) {
+      reply.messages.flatMap((item) => linesOf(item, reply.conversation, run)).forEach(out);
+    }
+  }
+  if (last === undefined) {
+    return 1;
+  }
+  if (json) {
+    out(JSON.stringify({ ok: true, result: { ...last, messages } }, null, 2));
+    return last.problem === undefined ? 0 : 1;
+  }
+  const { problem, questions, cursor, conversation: id } = last;
+  questions.map((set) => questionText(set, id, run)).forEach(out);
+  if (questions.length > 0) {
+    const wait = commandLine(`${run} conversation.wait`, { conversation: id, after: cursor });
+    out(`Then read the reply:\n  ${wait}`);
+  }
+  // Apart from the reply, so stdout can be piped on.
+  err(`Conversation ${id}. Go on with: dipper ask --as ${io.as} --conversation ${id} "<text>"`);
+  if (problem !== undefined) {
+    err(`dipper: ${problem}`);
+    return 1;
+  }
+  return 0;
+}

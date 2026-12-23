@@ -20,12 +20,14 @@ import {
   version,
   CommandError,
   type AppEditHelpQuery,
+  type CallCommand,
   type Config,
   type Context,
   type Envelope,
   type McpProfile,
   type OpenStores,
 } from "@dipper/core";
+import { ask } from "./ask.ts";
 import { parse, REVIEW, wantsJson, type Arguments } from "./arguments.ts";
 import { writeExportFile } from "./export-out.ts";
 import { help, USAGE } from "./help.ts";
@@ -229,6 +231,28 @@ async function run({ email, name, text, wait, out }: Call, io: Output): Promise<
       "upstream",
       "The command ended unexpectedly. A change may already have taken effect.",
     );
+  } finally {
+    await closeStores(stores, io);
+  }
+}
+
+/** `dipper ask`: one message to Dipper as the person, and its reply (ask.ts). */
+async function runAsk({ values, positionals }: Arguments, io: Output): Promise<number> {
+  const [, text] = positionals;
+  if (values.as === undefined || text === undefined || positionals.length > 2) {
+    return argumentError(io, 'dipper ask takes --as <email> and one message in quotes, "<text>".');
+  }
+  const { as: email, conversation, attach } = values;
+  let stores: OpenStores | undefined;
+  try {
+    const config = readConfig(io.env);
+    stores = await openStores(config, io);
+    const context = await contextFor(config, email, { name: "cli" }, { stores });
+    const call: CallCommand = async (name, input) => runCommand(name, input, context);
+    return await ask({ text, conversation, attach }, { ...io, call, as: email });
+  } catch (error) {
+    const code = error instanceof CommandError ? error.code : "not_set_up";
+    return reportFailure(io, code, messageOf(error));
   } finally {
     await closeStores(stores, io);
   }
@@ -466,6 +490,21 @@ function showVersion({ values, positionals }: Arguments, io: Output): number {
   return 0;
 }
 
+/** Runs what acts on a workspace, once the flags every action shares are checked. */
+async function runAction(args: Arguments, io: Output): Promise<number> {
+  const { action, values } = args;
+  if (values.days !== undefined && action !== REVIEW) {
+    return argumentError(io, "--days is only for feedback-review.");
+  }
+  if (action === "ask") {
+    return runAsk(args, io);
+  }
+  if (action === "validate" || action === REVIEW) {
+    return runOperator(args, io);
+  }
+  return runWorkspace(args, io);
+}
+
 async function dispatch(args: Arguments, io: Output): Promise<number> {
   const { action, values } = args;
   if (args.unsupportedJsonFlag) {
@@ -483,11 +522,8 @@ async function dispatch(args: Arguments, io: Output): Promise<number> {
   if (action === "mcp") {
     return runMcp(args, io);
   }
-  if (values.days !== undefined && action !== REVIEW) {
-    return argumentError(io, "--days is only for feedback-review.");
+  if (action !== "ask" && (values.conversation ?? values.attach) !== undefined) {
+    return argumentError(io, "--conversation and --attach are only for ask.");
   }
-  if (action === "validate" || action === REVIEW) {
-    return runOperator(args, io);
-  }
-  return runWorkspace(args, io);
+  return runAction(args, io);
 }

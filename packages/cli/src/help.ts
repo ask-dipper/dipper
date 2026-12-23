@@ -12,6 +12,7 @@ import {
 
 export const USAGE = `Usage:
   dipper --as <email> <command> [<JSON> | --input-file <path|->] [--json] [--wait]
+  dipper ask --as <email> "<text>" [--conversation <id>] [--attach <path>]... [--json]
   dipper help [--as <email>] [<namespace> | <command> | --all]
   dipper <command> --help
   dipper mcp --as <email> [--profile analyst|developer] [--read-only]
@@ -19,10 +20,17 @@ export const USAGE = `Usage:
   dipper feedback-review [--days <days>]
   dipper --version`;
 
+/** A command with its input, quoted so a shell takes it as it is. */
+export const commandLine = (invocation: string, input: unknown): string =>
+  `${invocation} '${JSON.stringify(input).replaceAll("'", "'\\''")}'`;
+
 const VALIDATE = "validate: Check a workspace repo's files.";
 
 const MCP =
   "mcp: Serve Dipper's MCP tools over stdio to an agent on this machine, such as Claude Code or Cursor, as one person. The developer profile adds the data stack, modeling, automation, and access commands; --profile analyst offers what Claude and ChatGPT get, and --read-only changes nothing.";
+
+const ASK =
+  "ask: Send Dipper a message, wait for the reply, and print it. When Dipper asks something first, such as whether it may make a change, it prints the command for each answer. --conversation goes on with an earlier chat, --attach adds a PNG, JPEG, GIF, WebP, or CSV file, and --json prints the reply as JSON. It needs the running web server, with an AI model set.";
 
 const REVIEW =
   "feedback-review: Print chat ratings and questions left unanswered from the stack's database. Covers 30 days unless --days is given.";
@@ -53,7 +61,7 @@ function index(): string {
   const groups = TASKS.map(
     ([id, title, start]) => `  ${title}: ${start}\n    ${namespacesOf(id).join(", ")}`,
   );
-  return `${USAGE}\n\nTasks (use dipper help <namespace> to browse):\n${groups.join("\n")}\n\n${VALIDATE}\n\n${MCP}\n\n${REVIEW}`;
+  return `${USAGE}\n\nTasks (use dipper help <namespace> to browse):\n${groups.join("\n")}\n\n${ASK}\n\n${VALIDATE}\n\n${MCP}\n\n${REVIEW}`;
 }
 
 function heading({ name, effects, role }: Command): string {
@@ -103,8 +111,7 @@ function usageLines({ name, starts, example }: Command): string[] {
     usage.push("[--out <path>]");
     notes.push(EXPORT_OUT, `Example: ${EXPORT_OUT_EXAMPLE}`);
   } else if (example !== undefined) {
-    const json = JSON.stringify(example).replaceAll("'", "'\\''");
-    notes.push(`Example: ${invocation} '${json}'`);
+    notes.push(`Example: ${commandLine(invocation, example)}`);
   }
   return [`Usage: ${usage.join(" ")}`, ...notes];
 }
@@ -189,13 +196,15 @@ export function help(
   if (local !== undefined) {
     return scoped === undefined
       ? { text: local }
-      : { error: "validate and feedback-review do not take --as." };
+      : { error: "Help for ask, validate, and feedback-review does not take --as." };
   }
   return workspaceHelp(target, all, scoped ?? commandsOn({ name: "cli" }), editHelp);
 }
 
 function localHelp(target: string | undefined): string | undefined {
   switch (target) {
+    case "ask":
+      return ASK;
     case "feedback-review":
       return REVIEW;
     case "validate":
