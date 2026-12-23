@@ -104,8 +104,8 @@ dipper hosts use acme
 dipper --host acme app.list
 ```
 
-`dipper logout` ends your sign-in and removes it from your computer. A sign-in you don’t use for seven days ends by itself. Do this before
-you give a computer away.
+`dipper logout` ends your sign-in and removes it from your computer. Do this before you
+give a computer away. A sign-in you don’t use for seven days ends by itself.
 
 ## Give Dipper a key
 

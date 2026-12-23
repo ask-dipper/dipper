@@ -1,6 +1,7 @@
 // Commands on a hosted Dipper: where they go, what they send, and what the CLI makes of the reply.
-import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { lstat, mkdtemp, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -198,12 +199,47 @@ describe("--out", () => {
     expect(await readFile(jpeg)).toEqual(picture);
     const png = join(dir, "answer.png");
     expect((await run(["conversation.answer.export", "{}", "--out", png])).code).toBe(0);
-    expect((await run(["app.list", "--out", join(dir, "apps")])).err).toContain(
-      "app.list ran, but its result holds no file for --out.",
-    );
+    // The command has run by then, so what it returned, such as a new token, is still printed.
+    const none = await run(["app.list", "--out", join(dir, "apps")]);
+    expect(none.code).toBe(1);
+    expect(none.err).toContain("app.list ran, but its result holds no file for --out.");
+    expect(printed(none)).toEqual({ ok: true, result: { apps: [] } });
     expect((await run(["view.screenshot", "--out", join(dir, "no/folder.jpg")])).err).toContain(
       "Couldn't write",
     );
+  });
+});
+
+describe("--out to a path that is already there", () => {
+  const saved = async (path: string) => {
+    const host = await startHost({
+      "/api/downloads/dataset": (_got, response) => {
+        response.writeHead(200, { "content-type": "text/csv" }).end(CSV);
+      },
+    });
+    const { run } = await laptop(token(host.url));
+    return run(["export.dataset", "{}", "--out", path]);
+  };
+
+  test("writes through a link, and keeps who may read the file", async () => {
+    const dir = await folder();
+    const file = join(dir, "private.csv");
+    await writeFile(file, "earlier", { mode: 0o600 });
+    const link = join(dir, "link.csv");
+    await symlink(file, link);
+    expect((await saved(link)).code).toBe(0);
+    expect((await lstat(link)).isSymbolicLink()).toBe(true);
+    expect(await readFile(file, "utf8")).toBe(CSV);
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+  });
+
+  test("never puts a file in place of something else, such as a device or a socket", async () => {
+    const path = join(await folder(), "socket");
+    const listening = createServer();
+    await new Promise<void>((resolve) => listening.listen(path, resolve));
+    expect((await saved(path)).err).toContain("Couldn't write");
+    expect((await stat(path)).isSocket()).toBe(true);
+    listening.close();
   });
 });
 

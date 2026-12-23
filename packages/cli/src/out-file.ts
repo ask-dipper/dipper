@@ -1,8 +1,8 @@
 // --out: the file a command's result holds, such as an app's PDF, a screenshot, or a dataset's
 // CSV, written to a path, or to stdout with --out -, in place of its bytes inside JSON.
 import { randomUUID } from "node:crypto";
-import { createWriteStream } from "node:fs";
-import { rename, rm } from "node:fs/promises";
+import { createWriteStream, statSync } from "node:fs";
+import { realpath, rename, rm } from "node:fs/promises";
 import { Readable, Transform, type Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { CallError, messageOf } from "./io.ts";
@@ -49,7 +49,7 @@ function fileIn(value: object): HeldFile | undefined {
 }
 
 /** The file a result is, or holds under one of its keys. */
-function heldFile(result: unknown): HeldFile | undefined {
+export function heldFile(result: unknown): HeldFile | undefined {
   if (typeof result !== "object" || result === null) {
     return undefined;
   }
@@ -94,14 +94,34 @@ function counter(): { readonly through: Transform; readonly size: () => number }
   return { through, size: () => size };
 }
 
-/** Sends the pieces to the path, which holds a whole file or, after a failure, what it held before. */
-async function toPath(pieces: Readable, through: Transform, path: string): Promise<void> {
+/** Sends the pieces to a file, which holds all of them or, after a failure, what it held before. */
+async function replaceFile(
+  pieces: Readable,
+  through: Transform,
+  { path, mode }: { readonly path: string; readonly mode: number | undefined },
+): Promise<void> {
   const partial = `${path}.${randomUUID()}.partial`;
+  const options = { flags: "wx", ...(mode === undefined ? {} : { mode: mode & 0o777 }) };
   try {
-    await pipeline(pieces, through, createWriteStream(partial, { flags: "wx" }));
+    await pipeline(pieces, through, createWriteStream(partial, options));
     await rename(partial, path);
   } catch (error) {
     await rm(partial, { force: true });
+    throw error;
+  }
+}
+
+/** Sends the pieces to the path. A link, a pipe or a device, such as /dev/null, stays what it is. */
+async function toPath(pieces: Readable, through: Transform, path: string): Promise<void> {
+  try {
+    const there = statSync(path, { throwIfNoEntry: false });
+    if (there === undefined || there.isFile()) {
+      const file = there === undefined ? path : await realpath(path);
+      await replaceFile(pieces, through, { path: file, mode: there?.mode });
+    } else {
+      await pipeline(pieces, through, createWriteStream(path));
+    }
+  } catch (error) {
     if (error instanceof Error && "syscall" in error && "path" in error) {
       throw new CallError("invalid_input", `Couldn't write ${path}: ${messageOf(error)}`);
     }
@@ -126,16 +146,11 @@ export async function writePieces(
   return { path, type, size: size() };
 }
 
-/** Writes the file a result holds, and returns what to print in its place. */
+/** Writes a file from a result, and returns what to print in its place. */
 export async function writeHeldFile(
-  name: string,
-  result: unknown,
+  file: HeldFile,
   out: { readonly path: string; readonly stdout: Writable | undefined },
 ): Promise<Written> {
-  const file = heldFile(result);
-  if (file === undefined) {
-    throw new CallError("invalid_input", `${name} ran, but its result holds no file for --out.`);
-  }
   const pieces = Readable.from([file.bytes]);
   return { ...(await writePieces(pieces, { ...out, type: file.type })), ...dimensionsOf(file) };
 }

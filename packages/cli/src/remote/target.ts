@@ -28,6 +28,11 @@ export function addressOf(saved: SavedHosts, typed: string): string {
   return saved.hosts.find(({ name }) => name === typed)?.url ?? originOf(typed);
 }
 
+/** DIPPER_TOKEN, unless DIPPER_HOST_URL says it belongs to another Dipper than this one. */
+function tokenFor(url: string, saved: SavedHosts, { host, token }: ClientSettings) {
+  return host === undefined || addressOf(saved, host) === url ? token : undefined;
+}
+
 function hostAt(url: string, saved: SavedHosts, token: string | undefined): RemoteHost {
   if (token !== undefined) {
     return { url, credential: token, via: "token" };
@@ -65,7 +70,7 @@ export async function targetOf(args: Arguments, settings: ClientSettings): Promi
   const saved = await readHosts(settings.configDir);
   const url = named === undefined ? saved.current : addressOf(saved, named);
   if (url !== undefined) {
-    return { kind: "remote", host: hostAt(url, saved, settings.token) };
+    return { kind: "remote", host: hostAt(url, saved, tokenFor(url, saved, settings)) };
   }
   if (saved.hosts.length > 0) {
     throw new CallError(

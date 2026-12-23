@@ -23,7 +23,7 @@ import {
 } from "../io.ts";
 import type { Caller } from "../caller.ts";
 import { originOf } from "./address.ts";
-import { deviceLogin } from "./device-login.ts";
+import { deviceLogin, grantedScope, type Granted } from "./device-login.ts";
 import { ServerError } from "./errors.ts";
 import { openPage } from "./open-page.ts";
 import { serverCaller } from "./server.ts";
@@ -62,12 +62,15 @@ async function emailAt(caller: Caller, io: Output): Promise<string | undefined> 
   }
 }
 
-/** Ends a sign-in the CLI no longer needs. The new one works either way. */
-async function endOld(url: string, token: string, io: Output): Promise<void> {
+/** Ends a sign-in the CLI doesn't keep, so it doesn't live on at the server with nobody to end it. */
+async function endUnkept(url: string, token: string, io: Output): Promise<void> {
   try {
     await endSession(url, token);
   } catch (error) {
-    complain(io, `couldn't end the earlier sign-in at ${url}: ${messageOf(error)}`);
+    complain(
+      io,
+      `couldn't end a sign-in at ${url} that this computer doesn't keep: ${messageOf(error)}`,
+    );
   }
 }
 
@@ -81,6 +84,24 @@ const named = (
   ...(name === undefined ? {} : { name }),
   ...(email === undefined ? {} : { email }),
 });
+
+/** Checks a new sign-in and saves it, or ends it when it can't be kept. */
+async function keep(
+  { url, name, asked }: { url: string; name: string | undefined; asked: SavedHost["scope"] },
+  { token, said }: Granted,
+  io: Output,
+): Promise<SavedHost> {
+  try {
+    const scope = grantedScope(asked, said);
+    const email = await emailAt(callerAt({ url, credential: token, via: "signin" }), io);
+    const host = named({ url, token, scope, signedInAt: new Date().toISOString() }, name, email);
+    await saveHost(settingsOf(io).configDir, host);
+    return host;
+  } catch (error) {
+    await endUnkept(url, token, io);
+    throw error;
+  }
+}
 
 async function login({ values, positionals }: Arguments, io: Output): Promise<number> {
   const [, typed] = positionals;
@@ -104,12 +125,9 @@ async function login({ values, positionals }: Arguments, io: Output): Promise<nu
       userAgent: userAgent(),
     },
   );
-  const email = await emailAt(callerAt({ url, credential: granted.token, via: "signin" }), io);
-  const signedInAt = new Date().toISOString();
-  const host = named({ url, ...granted, signedInAt }, values.name ?? before?.name, email);
-  await saveHost(settings.configDir, host);
+  const host = await keep({ url, name: values.name ?? before?.name, asked: scope }, granted, io);
   if (before !== undefined) {
-    await endOld(url, before.token, io);
+    await endUnkept(url, before.token, io);
   }
   return outputEnvelope(io, { ok: true, result: { ...shown(host), current: true } });
 }

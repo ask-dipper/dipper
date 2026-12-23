@@ -15,7 +15,7 @@ import {
   type Reply,
 } from "./io.ts";
 import { inputOf } from "./input.ts";
-import { writeHeldFile, writePieces } from "./out-file.ts";
+import { heldFile, writeHeldFile, writePieces } from "./out-file.ts";
 import { withSecret } from "./secret-input.ts";
 import { ServerError } from "./remote/errors.ts";
 import { allSucceeded, waitOnRuns } from "./wait.ts";
@@ -106,8 +106,15 @@ async function runAndPrint(call: CommandCall, caller: Caller, io: Output): Promi
     return outputEnvelope(io, envelope);
   }
   if (out !== undefined) {
+    const file = heldFile(envelope.result);
+    if (file === undefined) {
+      // It has run, so print what it returned, such as a new token that is shown only once.
+      complain(io, `${name} ran, but its result holds no file for --out.`);
+      outputEnvelope(io, envelope);
+      return 1;
+    }
     const held = { path: out, stdout: io.streams?.output };
-    return reportWritten(io, await writeHeldFile(name, envelope.result, held));
+    return reportWritten(io, await writeHeldFile(file, held));
   }
   return wait ? waitAndOutput(input, envelope, caller, io) : outputEnvelope(io, envelope);
 }

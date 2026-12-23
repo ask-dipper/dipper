@@ -83,6 +83,24 @@ describe("dipper login", () => {
     const login = await run(["login", writes.url, "--read-only"]);
     expect(login.code).toBe(1);
     expect(login.err).toContain("not the read-only one asked for");
+    // Nobody holds it now, so it mustn't live on at the server either.
+    expect(writes.got.at(-1)).toMatchObject({
+      path: "/api/auth/sign-out",
+      headers: { authorization: "Bearer session-token" },
+    });
+  });
+
+  test("ends a sign-in it can't keep, such as one the server already refuses", async () => {
+    const host = await startHost({
+      ...deviceRoutes([GRANTED]),
+      "/api/commands/whoami": (_got, response) => {
+        json(response, { ok: false, error: { code: "forbidden", message: "Sign in first." } }, 401);
+      },
+    });
+    const { run } = await laptop();
+    expect((await run(["login", host.url])).code).toBe(1);
+    expect(host.got.at(-1)?.path).toBe("/api/auth/sign-out");
+    expect(printed(await run(["hosts"]))).toEqual({ ok: true, result: { hosts: [] } });
   });
 
   test("believes a server that gives less than was asked", async () => {
@@ -124,6 +142,26 @@ describe("dipper login", () => {
       path: "/api/auth/sign-out",
       headers: { authorization: "Bearer session-token" },
     });
+  });
+});
+
+describe("DIPPER_TOKEN", () => {
+  test("goes only to the Dipper DIPPER_HOST_URL names, never to another picked with --host", async () => {
+    const mine = await startHost(deviceRoutes([GRANTED]));
+    const other = await startHost(deviceRoutes([GRANTED]));
+    const { run, home } = await laptop();
+    await run(["login", mine.url, "--name", "mine"]);
+    const env = { HOME: home, DIPPER_HOST_URL: other.url, DIPPER_TOKEN: "other-token" };
+    await run(["--host", "mine", "whoami"], { env });
+    expect(mine.got.at(-1)?.headers.authorization).toBe("Bearer session-token");
+    await run(["whoami"], { env });
+    expect(other.got.at(-1)?.headers.authorization).toBe("Bearer other-token");
+    await run(["--host", other.url, "whoami"], { env });
+    expect(other.got.at(-1)?.headers.authorization).toBe("Bearer other-token");
+    // With no host of its own, the token goes to the one the call names.
+    const alone = { HOME: home, DIPPER_TOKEN: "ci-token" };
+    await run(["--host", "mine", "whoami"], { env: alone });
+    expect(mine.got.at(-1)?.headers.authorization).toBe("Bearer ci-token");
   });
 });
 

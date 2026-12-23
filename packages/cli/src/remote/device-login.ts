@@ -25,7 +25,8 @@ type Scope = DeviceRequest["scope"];
 
 export interface Granted {
   readonly token: string;
-  readonly scope: Scope;
+  /** What the server says it may do, for grantedScope to check. */
+  readonly said: string | undefined;
 }
 
 export interface LoginSteps {
@@ -108,7 +109,7 @@ const expired = (origin: string): CallError =>
   );
 
 /** What the server says the sign-in may do: at most what was asked. A server that says nothing gave that. */
-function grantedScope(asked: Scope, said: string | undefined): Scope {
+export function grantedScope(asked: Scope, said: string | undefined): Scope {
   const given = said === undefined || said === "" ? asked : readDeviceScope(said)?.scope;
   if (given === undefined) {
     throw new CallError(
@@ -150,7 +151,7 @@ export async function deviceLogin(
       );
       if ("granted" in found) {
         const { token, scope: said } = found.granted;
-        return { token, scope: grantedScope(request.scope, said) };
+        return { token, said };
       }
       interval += found.slower;
     } catch (error) {
