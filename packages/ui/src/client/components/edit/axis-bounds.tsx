@@ -18,6 +18,7 @@ import { kindOf } from "./field-summary.ts";
 import { formatAxisBound, parseAxisBound } from "./numbers.ts";
 import { MENU_BOX } from "./title-box.tsx";
 import { useTyped } from "./typed.ts";
+import { Problem } from "../../states/problem.tsx";
 
 export type BoundedComponent = SeriesComponent | ComboComponent;
 
@@ -291,11 +292,7 @@ function AxisRow({
           onCommit={(value): Promise<void> | undefined => commit("max", value)}
         />
       </div>
-      {error === undefined ? null : (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
+      <Problem text={error} />
       {scale === undefined ? null : <p className="text-xs text-fg-2">Shared scale: {scale}</p>}
     </div>
   );

@@ -59,11 +59,7 @@ function Snapshot({
             setName(event.target.value);
           }}
         />
-        {valid ? null : (
-          <p role="alert" className="text-sm text-destructive">
-            Use a valid sheet name of up to 31 characters.
-          </p>
-        )}
+        {valid ? null : <Problem text="Use a valid sheet name of up to 31 characters." />}
       </div>
     </ActionDialog>
   );

@@ -13,6 +13,7 @@ import { EmptyCard } from "./listing.tsx";
 import { dayOf } from "../data/when.ts";
 
 import type { Clock } from "../data/clock.ts";
+import { Problem } from "../states/problem.tsx";
 
 /** An archived app. */
 export type ArchivedItem = Pick<AppSummary, "id" | "title" | "icon" | "color" | "archived" | "can">;
@@ -48,11 +49,7 @@ function ArchivedRow(props: { app: ArchivedItem } & Omit<ArchivedProps, "archive
           {app.title}
         </span>
         <span className="truncate text-[13px] text-fg-3">{note(app, clock)}</span>
-        {problem === undefined ? null : (
-          <span role="alert" className="text-[12.5px] text-destructive">
-            {problem}
-          </span>
-        )}
+        <Problem inline text={problem} />
       </span>
       {app.can.restore ? (
         <Button

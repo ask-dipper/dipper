@@ -13,6 +13,7 @@ import {
 import { download, fromBase64 } from "../download.ts";
 import { errorMessage } from "../data/load.ts";
 import { usePage } from "../page.ts";
+import { Problem } from "../states/problem.tsx";
 
 /** One export the menu offers. */
 export interface Download {
@@ -53,11 +54,7 @@ export function DownloadMenu({ items }: { readonly items: readonly Download[] })
   const busy = working.size > 0;
   return (
     <div className="flex items-center gap-2">
-      {problem === undefined ? null : (
-        <span role="alert" className="text-[12.5px] text-destructive">
-          {problem}
-        </span>
-      )}
+      <Problem text={problem} />
       {busy ? (
         <span role="status" className="text-[12.5px] text-fg-3">
           {[...working].join(" ")}

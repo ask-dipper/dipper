@@ -22,6 +22,7 @@ import { usePageChat } from "../page-chat.ts";
 import { AlertMeDialog, useAlertApi } from "./alert/alert-me.tsx";
 import { type Download, useComponentDownloads, useExports } from "./exports.tsx";
 import { MENU_ITEM } from "./more-menu.tsx";
+import { Problem } from "../states/problem.tsx";
 
 interface CardActionsProps {
   readonly id: string;
@@ -95,11 +96,7 @@ function ExportFeedback({
 }): ReactNode {
   return (
     <>
-      {problem === undefined ? null : (
-        <span role="alert" className="text-[12.5px] text-destructive">
-          {problem}
-        </span>
-      )}
+      <Problem text={problem} />
       {working.size > 0 ? (
         <span role="status" className="text-[12.5px] text-fg-3">
           {[...working].join(" ")}

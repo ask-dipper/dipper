@@ -5,6 +5,7 @@ import { Choice } from "../../inputs/fields.tsx";
 import { usePage } from "../../page.ts";
 import { formatAxisBound, parseAxisBound } from "./numbers.ts";
 import { MENU_BOX } from "./title-box.tsx";
+import { Problem } from "../../states/problem.tsx";
 
 type Kpi = Extract<Component, { type: "kpi" }>;
 interface Props {
@@ -49,11 +50,7 @@ function TargetValue({ component, edit, percent }: TargetProps): ReactNode {
           }}
         />
       </label>
-      {invalid ? (
-        <p role="alert" className="text-xs text-destructive">
-          Enter a number to save the target.
-        </p>
-      ) : null}
+      {invalid ? <Problem text="Enter a number to save the target." /> : null}
     </>
   );
 }
