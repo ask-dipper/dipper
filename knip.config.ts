@@ -19,6 +19,10 @@ const config: KnipConfig = {
     // The Vite plugin discovers index.html's script, but not the separate MCP view.html.
     "packages/ui": { entry: ["src/client/view/main.ts"] },
     "packages/server": { entry: ["src/main.ts"] },
+    // Code people write for custom apps and components imports this package's exports and
+    // dependencies. Dipper never does, so knip can't see their use. The `packages.ts` registry in
+    // contracts is the list, and custom-packages.test.ts in server checks this package matches it.
+    "packages/app-kit": { includeEntryExports: false, ignoreDependencies: [/.*/] },
     "packages/*": {},
   },
   ignore: ["prototypes/**"],

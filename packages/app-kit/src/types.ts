@@ -87,7 +87,7 @@ export interface ComponentProps<
   readonly seriesColor: (value: string, dimension?: string) => string;
 }
 
-export interface OfferedColumn {
+interface OfferedColumn {
   readonly name: string;
   /** The heading in the file. The name when left out. */
   readonly title?: string;

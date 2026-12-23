@@ -11,6 +11,9 @@ const client = (file: string): string =>
   fileURLToPath(new URL(`../../ui/src/client/${file}`, import.meta.url));
 const require = createRequire(import.meta.url);
 
+/** The file that defines every token. */
+export const TOKENS = client("tokens.css");
+
 const BOX = "html,body,#root{margin:0;padding:0;min-height:100%;box-sizing:border-box;}";
 const TEXT = "color:var(--theme-text);font-family:var(--theme-font);";
 
@@ -43,7 +46,7 @@ let fonts: Promise<string> | undefined;
 /** Dipper's tokens and font, and the page's own background and text. */
 export async function baseStyles(kind: CodeKind): Promise<string> {
   fonts ??= fontFaces();
-  return [await fonts, await readFile(client("tokens.css"), "utf8"), RESET[kind]].join("\n");
+  return [await fonts, await readFile(TOKENS, "utf8"), RESET[kind]].join("\n");
 }
 
 const TAILWIND: Readonly<Record<string, string>> = {

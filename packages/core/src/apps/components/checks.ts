@@ -6,5 +6,5 @@ export type DrawCheck = (
   capture: Pick<Capture, "url" | "renderToken" | "signal">,
 ) => Promise<Readonly<Record<string, string>>>;
 
-/** The type errors in a component's files, by their paths in its folder. */
+/** Type errors and unknown tokens in a component's files, by their paths in its folder. */
 export type CodeChecker = (files: Readonly<Record<string, string>>) => Promise<string[]>;

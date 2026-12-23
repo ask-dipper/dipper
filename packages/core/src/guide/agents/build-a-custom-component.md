@@ -140,7 +140,8 @@ What the code receives:
 
 What the code may call, from `@dipper/component-sdk`:
 
-- `setInput(name, value)` changes a filter for the whole app, and `null` clears it. The card
+- `setInput(name, value)` changes a filter for the whole app, and `null` clears it, which for
+  dates means all dates. To undo a click, keep `inputs[name]` from before it and set that. The card
   must list it in `sets`, and Dipper accepts it only just after the person clicks or presses a
   key in the card. It returns a promise that rejects with the reason.
 - `offerDownload({ name, columns, rows })` adds "Export what's shown" to the card's menu, for
@@ -175,7 +176,8 @@ Match Dipper unless the person asks for something else. They may choose their ow
 - Tailwind classes work, with Dipper's tokens: `text-foreground`, `text-fg-2`, `text-fg-3`,
   `bg-sunken`, `border-line-faint`, `text-good`, `text-bad`, `rounded-control`. In CSS and SVG
   use `var(--theme-text)`, `var(--theme-text-2)`, `var(--theme-border-faint)`,
-  `var(--theme-good)` and the others. They follow light and dark mode.
+  `var(--theme-good)`, `var(--theme-card)` for the card's own background, and the others. They
+  follow light and dark mode. The check names any token that doesn't exist.
 - `@dipper/kit` has `LineChart`, `BarChart`, `Tooltip`, `Legend`, `ChangeNumber`, `EmptyState`,
   `resolveColor` and `useDarkMode`. A canvas or WebGL library can't read a CSS variable: give it
   `resolveColor("var(--theme-text)")`, and again when `useDarkMode()` changes.
