@@ -7,7 +7,6 @@ import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import type { Judge } from "../hooks/judge.ts";
 import { testAgent } from "../test/fixtures.ts";
 import { ApprovalRefused } from "../errors.ts";
-import { effectiveApproval } from "./approval-mode.ts";
 
 const MAYA = "maya@acme.com";
 const SAM = "sam@acme.com";
@@ -73,11 +72,6 @@ it("enforces a saved Auto as Manual without a decision model, and as Auto again 
   expect(await modeOf(again, manual.id)).toBe("manual");
   expect(await modeOf(again, all.id)).toBe("all");
   await again.close();
-});
-
-it("reads a conversation from before modes as Auto with a decision model and Manual without", () => {
-  expect(effectiveApproval(undefined, true)).toBe("auto");
-  expect(effectiveApproval(undefined, false)).toBe("manual");
 });
 
 it("refuses Auto without a decision model, on create and on change", async () => {

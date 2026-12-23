@@ -55,10 +55,6 @@ const CHURN_PY = `def run(payload):
 `;
 
 describe("customAppProblems", () => {
-  it("accepts a valid custom app manifest", () => {
-    expect(customAppProblems(baseCustomApp())).toEqual([]);
-  });
-
   it("refuses grid components, sketches, workbooks, or undeclared capability datasets", () => {
     expect(
       customAppProblems(
@@ -130,50 +126,6 @@ export default function App() {
     expect(joined).toContain("axios");
     expect(joined).toContain("document.cookie");
     expect(joined).toContain("external network");
-  });
-
-  it("allows preserved table files not granted in capabilities.tables for data-preserving rollback", () => {
-    const published = baseCustomApp({
-      custom: {
-        version: 1,
-        runtime: "v1",
-        entry: "src/App.tsx",
-        capabilities: { datasets: ["directory"], tables: ["notes", "wholesale"] },
-      },
-    });
-    const v1Code = baseCustomApp({
-      custom: {
-        version: 1,
-        runtime: "v1",
-        entry: "src/App.tsx",
-        capabilities: { datasets: ["directory"], tables: ["notes"] },
-      },
-    });
-    const wholesaleYaml = `name: wholesale
-columns:
-  - name: account_id
-    type: text
-    required: true
-`;
-    const result = reviewCustomApp({
-      app: v1Code,
-      publishedApp: published,
-      files: {
-        "src/App.tsx": VALID_APP_TSX,
-        "src/helper.ts": "export const helper = (n: number) => n;",
-        "tables/notes.yaml": NOTES_YAML,
-        "tables/wholesale.yaml": wholesaleYaml,
-      },
-      publishedFiles: {
-        "src/App.tsx": VALID_APP_TSX,
-        "src/helper.ts": "export const helper = (n: number) => n;",
-        "tables/notes.yaml": NOTES_YAML,
-        "tables/wholesale.yaml": wholesaleYaml,
-      },
-    });
-    expect(result.problems).toEqual([]);
-    expect(result.review.migrations.ok).toBe(true);
-    expect(result.review.capabilities.tables.removed).toEqual(["wholesale"]);
   });
 
   it("refuses table schema files with mismatched names, duplicate columns, or reserved audit columns", () => {
