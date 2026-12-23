@@ -5,7 +5,7 @@ import Type, { type Static } from "typebox";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { DraftFile } from "../model/cube-draft.ts";
-import { findCube, readModel, type Located } from "../model/model.ts";
+import { findCube, readModel, type Located, type ModelCube } from "../model/model.ts";
 
 export const DraftRef = Type.Object({
   kind: Type.Enum(["metric", "dimension"]),
@@ -45,42 +45,41 @@ interface OverlayInput {
   readonly options?: PlanOptions | undefined;
 }
 
-export interface Overlaid {
+interface Overlaid {
   readonly model: Located[];
   readonly home: Located;
   readonly reliesOn: DraftRef[];
   readonly beside: DraftFile[];
 }
 
-function hasMember(model: readonly Located[], cubeName: string, memberName: string): boolean {
-  const found = model.find(({ cube }) => cube.name === cubeName);
-  if (found === undefined) {
-    return false;
-  }
-  return [...(found.cube.measures ?? []), ...(found.cube.dimensions ?? [])].some(
-    (member) => member.name === memberName,
-  );
+interface Target {
+  readonly cubeName: string;
+  readonly memberName: string;
 }
 
-function refTargets(
-  home: Located,
-  refs: readonly string[],
-  copyOf: string | undefined,
-): { cubeName: string; memberName: string }[] {
-  const joined = new Set([home.cube.name, ...(home.cube.joins ?? []).map((join) => join.name)]);
-  const targets = refs.flatMap((ref) => {
-    const [first = "", second] = ref.split(".");
-    const cubeName = second === undefined ? home.cube.name : first;
-    const memberName = second ?? first;
-    return joined.has(cubeName) ? [{ cubeName, memberName }] : [];
-  });
-  if (copyOf !== undefined) {
-    const [cubeName = "", memberName = ""] = copyOf.split(".");
-    if (cubeName !== "" && memberName !== "") {
-      targets.push({ cubeName, memberName });
-    }
-  }
-  return targets;
+function hasMember(model: readonly Located[], { cubeName, memberName }: Target): boolean {
+  const { measures = [], dimensions = [] } =
+    model.find(({ cube }) => cube.name === cubeName)?.cube ?? {};
+  return [...measures, ...dimensions].some(({ name }) => name === memberName);
+}
+
+/** The member a `{ref}` names, in the home cube unless it says one, and whether home joins that. */
+export function targetIn(home: ModelCube, ref: string): Target & { readonly joined: boolean } {
+  const [first = "", second] = ref.split(".");
+  const cubeName = second === undefined ? home.name : first;
+  return {
+    cubeName,
+    memberName: second ?? first,
+    joined: cubeName === home.name || (home.joins ?? []).some((join) => join.name === cubeName),
+  };
+}
+
+function targetsOf(home: ModelCube, refs: readonly string[], copyOf: string | undefined): Target[] {
+  const [cubeName = "", memberName = ""] = copyOf?.split(".") ?? [];
+  return [
+    ...refs.map((ref) => targetIn(home, ref)).filter(({ joined }) => joined),
+    ...(cubeName !== "" && memberName !== "" ? [{ cubeName, memberName }] : []),
+  ];
 }
 
 function pushUnique(list: DraftRef[], ref: DraftRef): void {
@@ -89,38 +88,16 @@ function pushUnique(list: DraftRef[], ref: DraftRef): void {
   }
 }
 
-async function resolveMissingTargets(
-  context: Context,
-  cubeName: string,
-  self: string,
-  targets: readonly { cubeName: string; memberName: string }[],
+/** The open draft of the member, planned. Throws when the member is already being planned. */
+async function openDraftOf(
+  name: string,
   state: PlanState,
-  resolveDraft: DraftResolver,
-  initial: { model: Located[]; home: Located },
-): Promise<{ model: Located[]; home: Located; reliesOn: DraftRef[] }> {
-  let { model, home } = initial;
-  const reliesOn: DraftRef[] = [];
-  for (const target of targets) {
-    const fullName = `${target.cubeName}.${target.memberName}`;
-    if (fullName === self || hasMember(model, target.cubeName, target.memberName)) {
-      continue;
-    }
-    if (state.visiting.has(fullName)) {
-      throw new CommandError("invalid_input", `Drafts form a cycle through ${fullName}.`);
-    }
-    const resolved = await resolveDraft(fullName, state);
-    if (resolved === undefined) {
-      continue;
-    }
-    state.edits.set(resolved.file, resolved.text);
-    for (const dep of resolved.reliesOn) {
-      pushUnique(reliesOn, dep);
-    }
-    pushUnique(reliesOn, { kind: resolved.kind, name: fullName });
-    model = await readModel(context.repoDir, state.edits);
-    home = findCube(model, cubeName);
+  resolveDraft?: DraftResolver,
+): Promise<ResolvedDraft | undefined> {
+  if (state.visiting.has(name)) {
+    throw new CommandError("invalid_input", `Drafts form a cycle through ${name}.`);
   }
-  return { model, home, reliesOn };
+  return resolveDraft?.(name, state);
 }
 
 /**
@@ -135,33 +112,40 @@ export async function overlayModel({
   copyOf,
   options,
 }: OverlayInput): Promise<Overlaid> {
-  const edits = options?.edits ?? new Map<string, string>();
-  const visiting = options?.visiting ?? new Set<string>();
+  const {
+    edits = new Map<string, string>(),
+    visiting = new Set<string>(),
+    resolveDraft,
+  } = options ?? {};
   let model = await readModel(context.repoDir, edits);
   let home = findCube(model, cubeName);
-  let reliesOn: DraftRef[] = [];
+  const reliesOn: DraftRef[] = [];
+  const targets = resolveDraft === undefined ? [] : targetsOf(home.cube, refs, copyOf);
 
-  if (options?.resolveDraft !== undefined) {
-    visiting.add(self);
-    try {
-      const resolved = await resolveMissingTargets(
-        context,
-        cubeName,
-        self,
-        refTargets(home, refs, copyOf),
-        { edits, visiting },
-        options.resolveDraft,
-        { model, home },
-      );
-      ({ model, home, reliesOn } = resolved);
-    } finally {
-      visiting.delete(self);
+  visiting.add(self);
+  try {
+    for (const target of targets) {
+      const name = `${target.cubeName}.${target.memberName}`;
+      if (name === self || hasMember(model, target)) {
+        continue;
+      }
+      const resolved = await openDraftOf(name, { edits, visiting }, resolveDraft);
+      if (resolved === undefined) {
+        continue;
+      }
+      edits.set(resolved.file, resolved.text);
+      for (const dep of [...resolved.reliesOn, { kind: resolved.kind, name }]) {
+        pushUnique(reliesOn, dep);
+      }
+      model = await readModel(context.repoDir, edits);
+      home = findCube(model, cubeName);
     }
+  } finally {
+    visiting.delete(self);
   }
 
-  const beside = [...edits.entries()]
+  const beside = [...edits]
     .filter(([file]) => file !== home.file)
     .map(([file, text]) => ({ file, text }));
-
   return { model, home, reliesOn, beside };
 }

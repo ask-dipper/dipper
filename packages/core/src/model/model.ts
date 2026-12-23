@@ -161,6 +161,12 @@ export function membersOf(cube: ModelCube): ModelMember[] {
   return [...(cube.measures ?? []), ...(cube.dimensions ?? []), ...(cube.segments ?? [])];
 }
 
+/** The SQL a member is calculated by: its own, then its filters'. */
+export const sqlOf = ({ sql = "", filters = [] }: ModelMember): string[] => [
+  sql,
+  ...filters.map((filter) => filter.sql),
+];
+
 /** Fully qualified members of this kind that a model check can run. */
 export function runnableMembersOf(cube: ModelCube, kind: "measures" | "dimensions"): string[] {
   return (cube[kind] ?? [])

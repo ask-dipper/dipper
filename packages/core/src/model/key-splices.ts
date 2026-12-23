@@ -1,87 +1,17 @@
-// Sets a metric's title, description, aliases, and icon in a cube file's text (concept/metrics.md#metrics-page).
-// Like write.ts, the text is spliced, not printed again, so every line the change doesn't touch
-// stays as it was. The result is then read back and compared with the file as it was, so a change
-// that would alter anything else can't be returned.
+// The splices that set, add, and take out keys of a member or a cube in its file's text, and of its
+// meta. Like write.ts, the text is spliced, not printed again, so every line a change doesn't
+// touch stays as it was.
 import { isDeepStrictEqual } from "node:util";
-import {
-  Document,
-  isMap,
-  isNode,
-  isScalar,
-  isSeq,
-  parseDocument,
-  type Pair,
-  type YAMLMap,
-} from "yaml";
+import { Document, isMap, isNode, isScalar, isSeq, type Pair, type YAMLMap } from "yaml";
 import type { CommandError } from "../errors.ts";
-import { applySplices, block, columnOf, unreadable, type Splice } from "./write.ts";
+import { block, columnOf, unreadable, type Splice } from "./write.ts";
 import { lineEnd } from "../repo/yaml-print.ts";
 
-/** What people read about a metric that isn't its calculation. */
-export interface Wording {
-  readonly title: string;
-  readonly description: string;
-  /** Other words people use for it. None removes the key. */
-  readonly aliases: readonly string[];
-  /** A Lucide icon's name. Left out, the icon stays as it is. */
-  readonly icon?: string | undefined;
-  /** Hidden by default from browsing and discovery. Left out, stays as it is; false removes it. */
-  readonly unlisted?: boolean | undefined;
-}
-
-/** A measure by its cube's name and its own, as the file writes them. */
-export interface MeasureRef {
-  readonly cube: string;
-  readonly measure: string;
-}
-
-/** The keys of a measure's meta to set, or to remove where the value is undefined. */
+/** The keys to set, or to remove where the value is undefined. */
 export type MetaChanges = Readonly<Record<string, unknown>>;
 
 /** The widest a line Dipper writes gets, as in write.ts. */
 const LINE_WIDTH = 96;
-
-/**
- * The file's text with the measure's wording as given. Throws invalid_file where the file doesn't
- * hold the measure or isn't laid out in a way Dipper can edit.
- */
-export function setWording(text: string, ref: MeasureRef, wording: Wording): string {
-  const measure = measureIn(parseDocument(text), ref);
-  if (measure.flow === true) {
-    throw byHand("writes the metric on one line");
-  }
-  const after = applySplices(text, [
-    ...textSplices(text, measure, { key: "title", value: wording.title, after: ["name"] }),
-    ...textSplices(text, measure, {
-      key: "description",
-      value: wording.description,
-      after: ["title", "name"],
-    }),
-    ...metaSplices(text, measure, metaChanges(wording)),
-  ]);
-  if (!isDeepStrictEqual(parseDocument(after).toJS(), expected(text, ref, wording))) {
-    throw byHand("is laid out in a way Dipper can't edit safely");
-  }
-  return after;
-}
-
-function metaChanges({ aliases, icon, unlisted }: Wording): MetaChanges {
-  return {
-    aliases: aliases.length === 0 ? undefined : [...aliases],
-    ...(icon === undefined ? {} : { icon }),
-    ...(unlisted === undefined ? {} : { unlisted: unlisted ? true : undefined }),
-  };
-}
-
-/** What the file must read as after the change: as before, but for the measure's wording. */
-function expected(text: string, ref: MeasureRef, wording: Wording): unknown {
-  const doc = parseDocument(text);
-  const measure = measureIn(doc, ref);
-  measure.set("title", wording.title);
-  measure.set("description", wording.description);
-  setMeta(measure, metaChanges(wording));
-  return doc.toJS();
-}
 
 /** Sets and removes the keys of a member's meta, and removes a meta left with none. */
 export function setMeta(member: YAMLMap, changes: MetaChanges): void {
@@ -96,43 +26,6 @@ export function setMeta(member: YAMLMap, changes: MetaChanges): void {
   if (isMap(meta) && meta.items.length === 0) {
     member.delete("meta");
   }
-}
-
-function measureIn(doc: Document, { cube, measure }: MeasureRef): YAMLMap {
-  const named = (list: unknown, name: string): unknown =>
-    isSeq(list) ? list.items.find((item) => isMap(item) && item.get("name") === name) : undefined;
-  const found = named(doc.get("cubes", true), cube);
-  const measures = isMap(found) ? found.get("measures", true) : undefined;
-  const item = named(measures, measure);
-  if (!isMap(item)) {
-    throw unreadable(`has no metric named ${measure} in a cube named ${cube}`);
-  }
-  return item;
-}
-
-interface TextEdit {
-  readonly key: string;
-  readonly value: string;
-  /** The keys to put a new line after: the first of these the measure has. */
-  readonly after: readonly string[];
-}
-
-/** Sets one of the measure's own lines of text, such as its title. */
-function textSplices(text: string, measure: YAMLMap, { key, value, after }: TextEdit): Splice[] {
-  const pair = pairOf(measure, key);
-  if (pair === undefined) {
-    const before = after.map((name) => pairOf(measure, name)).find((one) => one !== undefined);
-    if (before === undefined) {
-      throw byHand("has a metric with no name");
-    }
-    const column = columnOf(text, startOf(before.key));
-    return [insertAfter(text, before.value, printPair(key, value, column))];
-  }
-  if (isScalar(pair.value) && pair.value.value === value) {
-    return [];
-  }
-  const column = columnOf(text, startOf(pair.key));
-  return [replacePair(text, pair, printPair(key, value, column).trimStart())];
 }
 
 export function metaSplices(text: string, measure: YAMLMap, wanted: MetaChanges): Splice[] {

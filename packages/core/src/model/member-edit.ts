@@ -6,7 +6,7 @@
 import { isDeepStrictEqual } from "node:util";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { parseDocument, type YAMLMap } from "yaml";
+import { parseDocument, type Document, type YAMLMap } from "yaml";
 import type { PolicyEntry } from "./model.ts";
 import {
   byHand,
@@ -20,14 +20,14 @@ import {
   startOf,
   valueIn,
   type MetaChanges,
-} from "./wording-edit.ts";
+} from "./key-splices.ts";
 import {
   applySplices,
   columnOf,
   cubeMap,
   memberNode,
   policySplice,
-  printEntry,
+  printPolicy,
   type Measure,
   type MemberList,
   type MemberNode,
@@ -78,13 +78,19 @@ export function editMember(
   to: Measure,
   policy?: readonly PolicyEntry[],
 ): string {
+  return editKeys(text, ref, wanted(ref.place.list, to), policy);
+}
+
+function editKeys(
+  text: string,
+  ref: MemberRef,
+  to: Wanted,
+  policy?: readonly PolicyEntry[],
+): string {
   const { cube, item } = memberNode(text, ref);
-  if (item.flow === true) {
-    throw byHand(`writes ${ref.name} on one line`);
-  }
-  const splices = keySplices(text, item, memberNode(text, ref), wanted(ref.place.list, to));
+  mustBeBlock(item, ref.name);
   return applySplices(text, [
-    ...splices,
+    ...keySplices(text, item, memberNode(text, ref), to),
     ...(policy === undefined ? [] : [policySplice(text, cube, policy)]),
   ]);
 }
@@ -96,10 +102,21 @@ export function editMember(
  */
 export function editCube(text: string, cubeName: string, to: Wanted): string {
   const { item } = cubeMap(text, cubeName);
-  if (item.flow === true) {
-    throw byHand(`writes ${cubeName} on one line`);
-  }
+  mustBeBlock(item, cubeName);
   return applySplices(text, keySplices(text, item, cubeMap(text, cubeName), to));
+}
+
+function mustBeBlock(item: YAMLMap, name: string): void {
+  if (item.flow === true) {
+    throw byHand(`writes ${name} on one line`);
+  }
+}
+
+/** Throws when the changed text doesn't read as the document says it must. */
+function mustRead(changed: string, expected: Document): void {
+  if (!isDeepStrictEqual(parseDocument(changed).toJS(), expected.toJS())) {
+    throw byHand("is laid out in a way Dipper can't edit safely");
+  }
 }
 
 /**
@@ -121,9 +138,7 @@ function keySplices(
     }
   }
   setMeta(again.item, meta);
-  if (!isDeepStrictEqual(parseDocument(applySplices(text, splices)).toJS(), again.doc.toJS())) {
-    throw byHand("is laid out in a way Dipper can't edit safely");
-  }
+  mustRead(applySplices(text, splices), again.doc);
   return splices;
 }
 
@@ -154,25 +169,17 @@ function ownSplices(text: string, item: YAMLMap, own: MetaChanges): Splice[] {
   return [...set, ...added, ...removed];
 }
 
-/** The access policy as a cube file holds it, one line to a group. */
-export const printPolicy = (policy: readonly PolicyEntry[]): string =>
-  policy.map(printEntry).join("");
-
 /**
  * The file's text with the cube's access policy written as given, and every other line as it was.
  * Throws invalid_file where the file has no such cube or isn't laid out in a way Dipper can edit.
  */
 export function editPolicy(text: string, cubeName: string, policy: readonly PolicyEntry[]): string {
   const { item } = cubeMap(text, cubeName);
-  if (item.flow === true) {
-    throw byHand(`writes ${cubeName} on one line`);
-  }
+  mustBeBlock(item, cubeName);
   const changed = applySplices(text, [policySplice(text, item, policy)]);
   const again = cubeMap(text, cubeName);
   again.item.set("access_policy", parseDocument(printPolicy(policy)).contents);
-  if (!isDeepStrictEqual(parseDocument(changed).toJS(), again.doc.toJS())) {
-    throw byHand("is laid out in a way Dipper can't edit safely");
-  }
+  mustRead(changed, again.doc);
   return changed;
 }
 
@@ -181,9 +188,41 @@ export function editPolicy(text: string, cubeName: string, policy: readonly Poli
  * undefined takes it out. Every other line of the member stays.
  */
 export function setMemberKeys(text: string, ref: MemberRef, own: MetaChanges): string {
-  const { item } = memberNode(text, ref);
-  if (item.flow === true) {
-    throw byHand(`writes ${ref.name} on one line`);
-  }
-  return applySplices(text, keySplices(text, item, memberNode(text, ref), { own, meta: {} }));
+  return editKeys(text, ref, { own, meta: {} });
+}
+
+/** What people read about a metric that isn't its calculation. */
+export interface Wording {
+  readonly title: string;
+  readonly description: string;
+  /** Other words people use for it. None removes the key. */
+  readonly aliases: readonly string[];
+  /** A Lucide icon's name. Left out, the icon stays as it is. */
+  readonly icon?: string | undefined;
+  /** Hidden by default from browsing and discovery. Left out, stays as it is; false removes it. */
+  readonly unlisted?: boolean | undefined;
+}
+
+/** A measure by its cube's name and its own, as the file writes them. */
+export interface MeasureRef {
+  readonly cube: string;
+  readonly measure: string;
+}
+
+/** The file's text with the metric's wording as given, and every other line as it was. */
+export function setWording(text: string, { cube, measure }: MeasureRef, wording: Wording): string {
+  const { title, description } = wording;
+  return editKeys(
+    text,
+    { place: { cube, list: "measures" }, name: measure },
+    { own: { title, description }, meta: metaChanges(wording) },
+  );
+}
+
+function metaChanges({ aliases, icon, unlisted }: Wording): MetaChanges {
+  return {
+    aliases: aliases.length === 0 ? undefined : [...aliases],
+    ...(icon === undefined ? {} : { icon }),
+    ...(unlisted === undefined ? {} : { unlisted: unlisted ? true : undefined }),
+  };
 }

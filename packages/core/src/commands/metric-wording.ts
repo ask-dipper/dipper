@@ -9,7 +9,7 @@ import { CommandError } from "../errors.ts";
 import { readModel } from "../model/model.ts";
 import { MetricWording } from "../metrics/result.ts";
 import { rewordingWarnings } from "../model/wording-check.ts";
-import { setWording, type MeasureRef, type Wording } from "../model/wording-edit.ts";
+import { setWording, type MeasureRef, type Wording } from "../model/member-edit.ts";
 import { changeRepoFile } from "../change-repo.ts";
 import { ICON_NAME } from "@dipper/contracts";
 

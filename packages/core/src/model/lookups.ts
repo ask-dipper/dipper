@@ -126,7 +126,7 @@ const Reads = Type.Object({
   table: Type.String(),
   lookups: Type.Array(Stored, { minItems: 1 }),
 });
-export type LookupReads = Static<typeof Reads>;
+type LookupReads = Static<typeof Reads>;
 
 /** What a cube with SQL of its own reads, by its meta. Undefined for any other cube. */
 export function lookupsIn(cube: {
