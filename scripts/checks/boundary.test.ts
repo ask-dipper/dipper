@@ -15,11 +15,20 @@ test.each([
   ["cd pipelines && ./scripts/platform", 1],
   ["    working-directory: pipelines", 1],
   ['spawnSync("git", ["status"], { cwd: "pipelines" });', 1],
+  ["COPY pipelines /pipelines-src", 1],
+  ["ADD --chown=node ./pipelines /src", 1],
+  ["    build: pipelines", 1],
+  ["          path: ./pipelines", 1],
+  ["uv run --project pipelines pytest", 1],
+  ["uv run --directory=pipelines pytest", 1],
+  ['const FOLDER = "pipelines";', 1],
+  ["FOLDER = 'pipelines'  # The other side", 1],
+  ["export folder=pipelines", 1],
   ["from analytics_ingestion.kit import runtime", 1],
   ["import analytics_transformations, analytics_client_config", 2],
   ["entrypoint: [python, -m, tests.history_trim_fixture]", 1],
 ])("%s reaches into Pipelines", (text, count) => {
-  expect(countReaches(text)).toBe(count);
+  expect(countReaches(text, "any-file")).toBe(count);
 });
 
 test.each([
@@ -34,11 +43,25 @@ test.each([
   '"pipelines": [{ "name": "load" }]',
   'schema = "pipelines" if name == "coverage" else STAGING',
   'mode: "pipelines" | "bucket" = "pipelines"',
+  "COPY --from=pipelines /app /app",
+  "COPY packages /src/pipelines-client",
+  'if (side === "pipelines") {',
   "Unreleased beyond ${pipelines.latest}",
   "DIPPER_LAKE_VOLUME=analytics-pipelines-development_lake",
   "The Pipelines checkout has no nightly tag.",
 ])("%s does not", (text) => {
-  expect(countReaches(text)).toBe(0);
+  expect(countReaches(text, "any-file")).toBe(0);
+});
+
+test.each([
+  ["!pipelines", 1],
+  ["!/pipelines/packages", 1],
+  ["!**/pipelines/**", 1],
+  ["**\npipelines/\npipelines/packages", 0],
+  ["!stack/e2e/pipelines.compose.yaml", 0],
+])("a .dockerignore with %j lets in %i Pipelines paths", (text, count) => {
+  expect(countReaches(text, "stack/sandbox/Dockerfile.dockerignore")).toBe(count);
+  expect(countReaches(text, ".dockerignore")).toBe(count);
 });
 
 test("prose, fixture data, and the check itself are not scanned", () => {

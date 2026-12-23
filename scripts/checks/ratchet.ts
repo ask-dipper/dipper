@@ -64,7 +64,7 @@ interface Ratchet {
   /** The file of allowances, at the root. */
   readonly allowances: string;
   readonly scanned: (file: string) => boolean;
-  readonly count: (text: string) => number;
+  readonly count: (text: string, file: string) => number;
   readonly compare: (counts: ReadonlyMap<string, number>, allowances: Allowances) => string[];
 }
 
@@ -73,7 +73,7 @@ export function runRatchet({ check, allowances: name, scanned, count, compare }:
   const counts = new Map(
     repoFiles()
       .filter(scanned)
-      .map((file) => [file, count(textOf(file))] as const)
+      .map((file) => [file, count(textOf(file), file)] as const)
       .filter(([, found]) => found > 0),
   );
   const allowances = readAllowances(name);

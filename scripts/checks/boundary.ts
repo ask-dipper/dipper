@@ -26,8 +26,12 @@ const PATTERNS: readonly RegExp[] = [
   new RegExp(String.raw`(?<=\/)${NOT_THE_FOLDER}pipelines(?![\w/-]|\.\w)`, "g"),
   // One part of a path: join(ROOT, "pipelines"), or in Python ROOT / "pipelines".
   /(?<=[,(/]\s*)(["'`])pipelines\1|(["'`])pipelines\2(?=\s*,)/g,
-  // The folder a command runs in.
-  /(?:\bcd|-C|\b(?:cwd|context|working-directory):)\s+["']?(?:\.\/)?pipelines(?![\w./-])/g,
+  // The folder a command or a build runs in.
+  /(?:\bcd|-C|--(?:project|directory)|\b(?:cwd|context|build|path|working-directory):)[\s=]+["']?pipelines(?![\w./-])/g,
+  // The folder copied into an image.
+  /^[ \t]*(?:COPY|ADD)[ \t](?:.*[ \t])?pipelines(?=[ \t]+\S)/gm,
+  // A name for the folder: const FOLDER = "pipelines"; or in a shell, folder=pipelines.
+  /^[ \t]*(?:(?:export|readonly|local|const|let)[ \t]+)*\w+[ \t]*=[ \t]*(["'`]?)pipelines\1[ \t]*(?=[;#]|$)/gm,
   // A shell variable that holds the folder.
   /\$(?:pipelines\b|\{pipelines\})/g,
   // Python modules inside Pipelines' images.
@@ -35,9 +39,13 @@ const PATTERNS: readonly RegExp[] = [
   /\btests\.history_trim_fixture\b/g,
 ];
 
+/** In a .dockerignore only `!` lets files in, so its other lines keep Pipelines out. */
+const LET_IN = [/^!(?:.*\/)?pipelines(?:\/.*)?$/gm];
+
 /** Counts the places where one file's text reaches into Pipelines. */
-export function countReaches(text: string): number {
-  return PATTERNS.reduce((total, pattern) => total + (text.match(pattern)?.length ?? 0), 0);
+export function countReaches(text: string, file: string): number {
+  const patterns = file.endsWith(".dockerignore") ? LET_IN : PATTERNS;
+  return patterns.reduce((total, pattern) => total + (text.match(pattern)?.length ?? 0), 0);
 }
 
 /** Whether the check reads this file. */
