@@ -197,6 +197,8 @@ const WORDS: Readonly<Record<string, Words>> = {
   "dagster.sensor.list": ["Read the sensors", "Reading the sensors"],
   "dagster.asset.list": ["Read the tables jobs build", "Reading the tables jobs build"],
   "run.cancel": ["Canceled a run", "Canceling a run"],
+  whoami: ["Read who you are here", "Reading who you are here"],
+  "person.name.set": ["Changed your name", "Changing your name"],
   "access.list": ["Read who is in each group", "Reading who is in each group"],
   "access.edit": ["Changed people and groups", "Changing people and groups"],
   "access.person.invite": ["Emailed an invite", "Emailing an invite"],

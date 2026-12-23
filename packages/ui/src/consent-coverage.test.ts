@@ -18,6 +18,7 @@ const DEVELOPER_DESCRIBED = new Set([
   "lake",
   "metric",
   "model",
+  "person",
   "routine",
   "run",
   "segment",
