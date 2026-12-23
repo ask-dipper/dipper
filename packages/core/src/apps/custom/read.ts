@@ -1,6 +1,6 @@
 // Capability-gated governed reads for custom apps (concept/custom-apps.md):
 // grants only the intersection of platform allowlist, app.yaml capabilities, and viewer access.
-import { filterLeaves, membersRead, type App, type DatasetResult } from "@dipper/contracts";
+import { filterLeaves, membersRead, type DatasetResult } from "@dipper/contracts";
 import type { Context } from "../../command.ts";
 import type { QueryInput, QueryResult } from "../../cube/schema.ts";
 import { CommandError } from "../../errors.ts";
@@ -9,14 +9,6 @@ import { runQuery } from "../../query/run.ts";
 import { runDataset } from "../run.ts";
 import { findDataset } from "../run-find.ts";
 import { readCustomPackage } from "./draft.ts";
-
-async function loadCustomApp(context: Context, id: string, draft = false): Promise<App> {
-  const pkg = await readCustomPackage(context, id, draft, []);
-  if (pkg.app.custom === undefined) {
-    throw new CommandError("invalid_input", `${pkg.app.title} is not a custom app.`);
-  }
-  return pkg.app;
-}
 
 /** Runs a dataset declared in app.custom.capabilities.datasets with the viewer's permissions. */
 export async function runCustomAppDataset(
@@ -28,7 +20,7 @@ export async function runCustomAppDataset(
     readonly draft?: boolean | undefined;
   },
 ): Promise<{ readonly result: DatasetResult; readonly asOf: string | null }> {
-  const app = await loadCustomApp(context, input.app, input.draft === true);
+  const { app } = await readCustomPackage(context, input.app, input.draft, []);
   const allowed = app.custom?.capabilities.datasets ?? [];
   if (!allowed.includes(input.dataset)) {
     throw new CommandError(
@@ -73,7 +65,7 @@ export async function runCustomAppQuery(
     readonly draft?: boolean | undefined;
   },
 ): Promise<{ readonly result: QueryResult; readonly asOf?: string | null }> {
-  const app = await loadCustomApp(context, input.app, input.draft === true);
+  const { app } = await readCustomPackage(context, input.app, input.draft, []);
   const allowed = new Set(app.custom?.capabilities.queries ?? []);
   const denied = queryMembers(input.query).filter((member) => !allowed.has(member));
   if (denied.length > 0) {

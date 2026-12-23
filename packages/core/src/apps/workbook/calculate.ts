@@ -1,8 +1,7 @@
 import { workbookWorker } from "./worker.ts";
 import type { Workbook, WorkbookSheet, WorkbookImpact } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
-import { Value } from "typebox/value";
-import { CommandError } from "../../errors.ts";
+import { hasFormulas } from "./formula-cells.ts";
 
 const Reference = Type.Object({
   sheetId: Type.String(),
@@ -28,25 +27,16 @@ const Output = Type.Object({
 });
 export type Calculated = Static<typeof Output>;
 
-function resultOf(data: unknown): Calculated {
-  if (Value.Check(Output, data)) {
-    return data;
-  }
-  if (Value.Check(Type.Object({ problem: Type.String() }), data)) {
-    throw new CommandError("invalid_input", data.problem);
-  }
-  throw new CommandError("upstream", "The spreadsheet returned an unreadable result.");
-}
-
 export async function calculate(book: Workbook): Promise<Calculated> {
-  if (
-    !book.sheets.some((sheet) =>
-      Object.values(sheet.cells).some((cell) => cell.formula !== undefined),
-    )
-  ) {
+  if (!hasFormulas(book)) {
     return { values: {}, errors: [], dependencies: [] };
   }
-  return workbookWorker(new URL("./calculate-worker.ts", import.meta.url), book, resultOf);
+  return workbookWorker(
+    new URL("./calculate-worker.ts", import.meta.url),
+    book,
+    Output,
+    "The spreadsheet returned an unreadable result.",
+  );
 }
 
 export function valueAt(

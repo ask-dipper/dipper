@@ -56,14 +56,10 @@ export async function stateOf(context: Context, app: App): Promise<State> {
   return { app, published, working, version, draft, pending };
 }
 
-export async function editState(context: Context, id: string, expected?: number): Promise<State> {
+export async function editState(context: Context, id: string): Promise<State> {
   const app = await openApp(context, id);
   mustEdit(app, context.person);
-  const state = await stateOf(context, app);
-  if (expected !== undefined && expected !== state.version) {
-    throw stale(id);
-  }
-  return state;
+  return stateOf(context, app);
 }
 
 async function extraVersion(context: Context, app: App) {

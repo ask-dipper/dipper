@@ -7,7 +7,7 @@ import {
   mergePreservedTables,
   type App,
   type CustomCapabilities,
-  type CustomFilePath,
+  type CustomReview,
   type Dataset,
 } from "@dipper/contracts";
 import { Value } from "typebox/value";
@@ -27,7 +27,7 @@ import type { CustomDraft, DraftBody, DraftView } from "../drafts/schema.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
 import { appCan, canLock, canSee, mustEdit } from "../permissions.ts";
 import { appCubeProblems } from "../validate.ts";
-import { parseTablesIn, reviewCustomApp, type ReviewedCustomApp } from "./check.ts";
+import { parseTablesIn, reviewCustomApp } from "./check.ts";
 import { customFilesHash, customTreeAt, readCustomFiles } from "./files.ts";
 import type { CustomCheckResult, CustomPackageView } from "./schema.ts";
 
@@ -99,26 +99,19 @@ export default function App() {
 `;
 }
 
-function starterYaml(options: {
-  readonly id: string;
-  readonly title: string;
-  readonly owner: string;
-  readonly entry: string;
-  readonly capabilities: CustomCapabilities;
-  readonly datasets?: Readonly<Record<string, Dataset>> | undefined;
-}): string {
-  const hasDatasets = options.datasets !== undefined && Object.keys(options.datasets).length > 0;
+function starterYaml(context: Context, input: CreateCustomInput, entry: string): string {
+  const hasDatasets = Object.keys(input.datasets ?? {}).length > 0;
   const doc = {
-    id: options.id,
-    title: options.title,
-    owner: options.owner,
+    id: input.app,
+    title: input.title,
+    owner: context.person.email,
     icon: "sparkles",
-    ...(hasDatasets ? { datasets: options.datasets } : {}),
+    ...(hasDatasets ? { datasets: input.datasets } : {}),
     custom: {
       version: 1,
       runtime: CUSTOM_APP_RUNTIME,
-      entry: options.entry,
-      capabilities: options.capabilities,
+      entry,
+      capabilities: input.capabilities ?? {},
     },
     layout: [],
   };
@@ -148,15 +141,10 @@ async function cubeProblems(context: Context, app: App): Promise<string[]> {
   return appCubeProblems(app, { repoDir, cube, weekStart, ...accessNames(access) });
 }
 
-/** True when the app currently has an open custom app draft. */
-async function hasCustomDraft(context: Context, id: string): Promise<boolean> {
-  const stored = await context.drafts?.get(id);
-  return stored?.draft?.custom !== undefined;
-}
-
 /** True when the app is a published custom app or has an unpublished custom app draft. */
 export async function isCustomApp(context: Context, id: string): Promise<boolean> {
-  if (await hasCustomDraft(context, id)) {
+  const stored = await context.drafts?.get(id);
+  if (stored?.draft?.custom !== undefined) {
     return true;
   }
   const text = await repoText(context.repoDir, appFile(id));
@@ -208,13 +196,44 @@ async function resolveCustomApp(
   return app;
 }
 
-interface EvaluatedDraft {
-  readonly app: App | undefined;
+/** The draft and its custom app, or not_found when the app has no draft. */
+function customDraftIn(opened: OpenedCustom): {
+  readonly draft: DraftBody;
+  readonly custom: CustomDraft;
+} {
+  const draft = opened.stored.draft;
+  if (draft?.custom === undefined) {
+    throw new CommandError("not_found", `${opened.app.title} has no draft.`);
+  }
+  return { draft, custom: draft.custom };
+}
+
+interface MergedDraft {
   readonly appYaml: string;
-  readonly files: Record<string, string>;
   readonly drift: boolean;
+}
+
+/** The draft's app.yaml with the published app's newer settings, and whether anything else changed. */
+function mergedDraft(opened: OpenedCustom, draft: DraftBody, custom: CustomDraft): MergedDraft {
+  const live = opened.publishedText === undefined ? undefined : formatted(opened.publishedText);
+  const { settings, drift } =
+    live === undefined || draft.base.hash === null
+      ? { settings: [], drift: false }
+      : changedSince(formatted(draft.base.text), live);
+  const filesDrift =
+    opened.publishedFiles !== undefined &&
+    custom.baseFilesHash !== null &&
+    customFilesHash(opened.publishedFiles) !== custom.baseFilesHash;
+  const working = formatted(custom.appYaml);
+  const merged =
+    live === undefined || settings.length === 0 ? working : withSettings(working, live, settings);
+  return { appYaml: merged.toString(), drift: drift || filesDrift };
+}
+
+interface EvaluatedDraft extends MergedDraft {
+  readonly app?: App;
+  readonly review?: CustomReview;
   readonly problems: string[];
-  readonly reviewed: ReviewedCustomApp | undefined;
 }
 
 function evaluateDraft(
@@ -223,90 +242,91 @@ function evaluateDraft(
   draft: DraftBody,
   custom: CustomDraft,
 ): EvaluatedDraft {
-  const liveDoc = opened.publishedText === undefined ? undefined : formatted(opened.publishedText);
-  const { settings, drift: yamlDrift } =
-    liveDoc === undefined || draft.base.hash === null
-      ? { settings: [], drift: false }
-      : changedSince(formatted(draft.base.text), liveDoc);
-  const filesDrift =
-    opened.publishedFiles !== undefined &&
-    custom.baseFilesHash !== null &&
-    customFilesHash(opened.publishedFiles) !== custom.baseFilesHash;
-  const workingDoc =
-    liveDoc === undefined || settings.length === 0
-      ? formatted(custom.appYaml)
-      : withSettings(formatted(custom.appYaml), liveDoc, settings);
-  const appYaml = workingDoc.toString();
-  return finalizeEvaluation(
-    context,
-    opened,
-    draft.app,
-    appYaml,
-    custom.files,
-    yamlDrift || filesDrift,
-  );
-}
-
-function finalizeEvaluation(
-  context: Context,
-  opened: OpenedCustom,
-  id: string,
-  appYaml: string,
-  files: Record<string, string>,
-  drift: boolean,
-): EvaluatedDraft {
-  const parsed = parseCheckedApp(id, appYaml, context);
-  if (parsed.app === undefined || parsed.app.custom === undefined) {
+  const merged = mergedDraft(opened, draft, custom);
+  const { app, problems } = parseCheckedApp(draft.app, merged.appYaml, context);
+  if (app?.custom === undefined) {
     return {
-      app: undefined,
-      appYaml,
-      files,
-      drift,
-      problems: parsed.problems.length > 0 ? parsed.problems : ["Custom app manifest is invalid."],
-      reviewed: undefined,
+      ...merged,
+      problems: problems.length > 0 ? problems : ["Custom app manifest is invalid."],
     };
   }
-  const publishedApp =
-    opened.publishedText === undefined
-      ? undefined
-      : appIn(formatted(opened.publishedText), context.weekStart);
   const reviewed = reviewCustomApp({
-    app: parsed.app,
-    files,
-    publishedApp,
+    app,
+    files: custom.files,
+    publishedApp: opened.publishedText === undefined ? undefined : opened.app,
     publishedFiles: opened.publishedFiles,
   });
-  return { app: parsed.app, appYaml, files, drift, problems: [...reviewed.problems], reviewed };
+  return { ...merged, app, ...reviewed };
 }
 
-function toDraftView(
+/** One line of a draft's history: who changed which files, when, and why. */
+function receipt(
   context: Context,
-  opened: OpenedCustom,
-  draft: DraftBody,
+  at: string,
+  summary: string,
+  files: readonly string[],
+): CustomDraft["changes"][number] {
+  return { id: randomUUID(), by: context.person.email, at, summary, files: files.toSorted() };
+}
+
+/** A draft based on the published app.yaml, or on its own when the app was never published. */
+function newBody(
+  context: Context,
+  id: string,
+  at: string,
   custom: CustomDraft,
-  evaluated: EvaluatedDraft,
-): DraftView {
+  {
+    published,
+    prior,
+  }: { readonly published?: string | undefined; readonly prior?: DraftBody | undefined } = {},
+): DraftBody {
   return {
-    id: draft.app,
-    version: opened.stored.version,
-    published: opened.publishedText !== undefined,
-    app: evaluated.app ?? null,
-    can: appCan(opened.app, context.person),
-    createdAt: draft.createdAt,
-    createdBy: draft.createdBy,
-    updatedAt: draft.updatedAt,
-    changes: custom.changes.map(({ id, by, at, summary, commit }) => ({
-      id,
-      by,
-      at,
-      summary,
-      ...(commit === undefined ? {} : { commit }),
-    })),
-    ...(evaluated.reviewed === undefined ? {} : { customReview: evaluated.reviewed.review }),
-    changed: [],
-    drift: evaluated.drift,
-    problems: evaluated.problems,
+    app: id,
+    base:
+      published === undefined
+        ? { text: custom.appYaml, hash: null }
+        : { text: published, hash: hashOf(published) },
+    entries: [],
+    custom,
+    createdAt: prior?.createdAt ?? at,
+    createdBy: prior?.createdBy ?? context.person.email,
+    updatedAt: at,
   };
+}
+
+function publishedFilesHash({ publishedFiles }: OpenedCustom): string | null {
+  return publishedFiles === undefined ? null : customFilesHash(publishedFiles);
+}
+
+/**
+ * Replaces a custom app's draft, or discards it when `next` returns null. The version is checked
+ * under the repo write lock, before `next` runs.
+ */
+async function changeCustomDraft(
+  context: Context,
+  id: string,
+  expected: number | undefined,
+  action: "edit" | "discard",
+  next: (opened: OpenedCustom) => DraftBody | null,
+): Promise<void> {
+  await withWriteLock(
+    context.repoDir,
+    async () => {
+      const opened = await openCustom(context, id, { change: true });
+      const { stored } = opened;
+      if (expected !== undefined && !isVersion(stored, expected)) {
+        throw versionConflict(id, stored, expected, { action, readWith: "app.draft.get" });
+      }
+      const body = next(opened);
+      if ((await storeOf(context.drafts).update(id, stored.version, body)) === undefined) {
+        throw stale(id);
+      }
+      if (body === null) {
+        await context.customState?.clearDraftScope(id);
+      }
+    },
+    { signal: context.signal },
+  );
 }
 
 export interface CreateCustomInput {
@@ -329,14 +349,7 @@ export async function createCustomAppDraft(
     input.files !== undefined && Object.keys(input.files).length > 0
       ? { ...input.files }
       : { [entry]: starterEntry(input.title) };
-  const appYaml = starterYaml({
-    id: input.app,
-    title: input.title,
-    owner: context.person.email,
-    entry,
-    capabilities: input.capabilities ?? {},
-    datasets: input.datasets,
-  });
+  const appYaml = starterYaml(context, input, entry);
   const parsed = parseCheckedApp(input.app, appYaml, context);
   if (parsed.app === undefined) {
     throw new CommandError("invalid_input", parsed.problems.join(" "));
@@ -355,7 +368,12 @@ export async function createCustomAppDraft(
           `There is already an app ${input.app}. Pick another id.`,
         );
       }
-      const body = buildCreatedBody(context, input, appYaml, files, now);
+      const body = newBody(context, input.app, now, {
+        appYaml,
+        files,
+        baseFilesHash: null,
+        changes: [receipt(context, now, `create custom app ${input.title}`, Object.keys(files))],
+      });
       if ((await store.update(input.app, stored.version, body)) === undefined) {
         throw new CommandError("conflict", `Someone created ${input.app} just now.`);
       }
@@ -363,37 +381,6 @@ export async function createCustomAppDraft(
     { signal: context.signal },
   );
   return readCustomDraftView(context, input.app);
-}
-
-function buildCreatedBody(
-  context: Context,
-  input: CreateCustomInput,
-  appYaml: string,
-  files: Record<string, string>,
-  now: string,
-): DraftBody {
-  return {
-    app: input.app,
-    base: { text: appYaml, hash: null },
-    entries: [],
-    custom: {
-      appYaml,
-      files,
-      baseFilesHash: null,
-      changes: [
-        {
-          id: randomUUID(),
-          by: context.person.email,
-          at: now,
-          summary: `create custom app ${input.title}`,
-          files: Object.keys(files).toSorted(),
-        },
-      ],
-    },
-    createdAt: now,
-    createdBy: context.person.email,
-    updatedAt: now,
-  };
 }
 
 interface CustomFilePatchInput {
@@ -439,9 +426,6 @@ function applyManifestPatch(
   patch: Pick<EditCustomInput, "entry" | "capabilities" | "datasets">,
 ): string {
   const doc = formatted(yamlText);
-  if (!doc.has("custom")) {
-    throw new CommandError("invalid_input", "App manifest is missing its custom block.");
-  }
   if (patch.entry !== undefined) {
     doc.setIn(["custom", "entry"], patch.entry);
   }
@@ -457,18 +441,16 @@ function applyManifestPatch(
 function applyFilePatch(
   files: Readonly<Record<string, string>>,
   patch: Readonly<Record<string, string | null>> | undefined,
-): { readonly next: Record<string, string>; readonly touched: CustomFilePath[] } {
+): Record<string, string> {
   const next: Record<string, string> = { ...files };
-  const touched: CustomFilePath[] = [];
   for (const [path, content] of Object.entries(patch ?? {})) {
-    touched.push(path);
     if (content === null) {
       Reflect.deleteProperty(next, path);
     } else {
       next[path] = content;
     }
   }
-  return { next, touched: touched.toSorted() };
+  return next;
 }
 
 function replaceInFile(current: string, patch: CustomFilePatchInput): string {
@@ -492,9 +474,8 @@ function replaceInFile(current: string, patch: CustomFilePatchInput): string {
 function applyFilePatches(
   files: Readonly<Record<string, string>>,
   patches: readonly CustomFilePatchInput[] | undefined,
-): { readonly next: Record<string, string>; readonly touched: CustomFilePath[] } {
+): Record<string, string> {
   const next: Record<string, string> = { ...files };
-  const touched = new Set<CustomFilePath>();
   for (const patch of patches ?? []) {
     const current = Object.hasOwn(next, patch.path) ? next[patch.path] : undefined;
     if (current === undefined) {
@@ -504,9 +485,8 @@ function applyFilePatches(
       );
     }
     next[patch.path] = replaceInFile(current, patch);
-    touched.add(patch.path);
   }
-  return { next, touched: [...touched].toSorted() };
+  return next;
 }
 
 function defaultEditSummary(input: EditCustomInput, touched: readonly string[]): string {
@@ -551,8 +531,7 @@ function buildEditedBody(
   const baseCustom: CustomDraft = existingDraft?.custom ?? {
     appYaml: opened.publishedText ?? "",
     files: opened.publishedFiles ?? {},
-    baseFilesHash:
-      opened.publishedFiles === undefined ? null : customFilesHash(opened.publishedFiles),
+    baseFilesHash: publishedFilesHash(opened),
     changes: [],
   };
   const nextYaml = applyManifestPatch(baseCustom.appYaml, input);
@@ -560,40 +539,24 @@ function buildEditedBody(
   if (checked.app === undefined) {
     throw new CommandError("invalid_input", checked.problems.join(" "));
   }
-  const fileStep = applyFilePatch(baseCustom.files, input.files);
-  const patchStep = applyFilePatches(fileStep.next, input.patches);
-  const nextFiles = patchStep.next;
-  const touched = [...new Set([...fileStep.touched, ...patchStep.touched])].toSorted();
+  const touched = [
+    ...new Set([
+      ...Object.keys(input.files ?? {}),
+      ...(input.patches ?? []).map(({ path }) => path),
+    ]),
+  ];
   const nextCustom: CustomDraft = {
     ...baseCustom,
     appYaml: nextYaml,
-    files: nextFiles,
+    files: applyFilePatches(applyFilePatch(baseCustom.files, input.files), input.patches),
     changes: [
       ...baseCustom.changes,
-      {
-        id: randomUUID(),
-        by: context.person.email,
-        at: now,
-        summary: defaultEditSummary(input, touched),
-        files: touched,
-      },
+      receipt(context, now, defaultEditSummary(input, touched), touched),
     ],
   };
-  if (existingDraft !== undefined) {
-    return { ...existingDraft, custom: nextCustom, updatedAt: now };
-  }
-  return {
-    app: input.app,
-    base: {
-      text: opened.publishedText ?? nextYaml,
-      hash: opened.publishedText === undefined ? null : hashOf(opened.publishedText),
-    },
-    entries: [],
-    custom: nextCustom,
-    createdAt: now,
-    createdBy: context.person.email,
-    updatedAt: now,
-  };
+  return existingDraft === undefined
+    ? newBody(context, input.app, now, nextCustom, { published: opened.publishedText })
+    : { ...existingDraft, custom: nextCustom, updatedAt: now };
 }
 
 /** Edits a custom app's shared draft atomically (starting a draft from published files if needed). */
@@ -607,24 +570,9 @@ export async function editCustomAppDraft(
       "Provide at least one change to files, patches, capabilities, datasets, or entry.",
     );
   }
-  const store = storeOf(context.drafts);
   const now = context.now().toISOString();
-  await withWriteLock(
-    context.repoDir,
-    async () => {
-      const opened = await openCustom(context, input.app, { change: true });
-      if (input.version !== undefined && !isVersion(opened.stored, input.version)) {
-        throw versionConflict(input.app, opened.stored, input.version, {
-          action: "edit",
-          readWith: "app.draft.get",
-        });
-      }
-      const body = buildEditedBody(context, opened, input, now);
-      if ((await store.update(input.app, opened.stored.version, body)) === undefined) {
-        throw stale(input.app);
-      }
-    },
-    { signal: context.signal },
+  await changeCustomDraft(context, input.app, input.version, "edit", (opened) =>
+    buildEditedBody(context, opened, input, now),
   );
   return readCustomDraftView(context, input.app);
 }
@@ -632,12 +580,23 @@ export async function editCustomAppDraft(
 /** Reads the DraftView for a custom app draft, including capability diff, migrations, and checks. */
 export async function readCustomDraftView(context: Context, id: string): Promise<DraftView> {
   const opened = await openCustom(context, id, { change: false });
-  const draft = opened.stored.draft;
-  if (draft?.custom === undefined) {
-    throw new CommandError("not_found", `${opened.app.title} has no draft.`);
-  }
-  const evaluated = evaluateDraft(context, opened, draft, draft.custom);
-  return toDraftView(context, opened, draft, draft.custom, evaluated);
+  const { draft, custom } = customDraftIn(opened);
+  const { app, review, drift, problems } = evaluateDraft(context, opened, draft, custom);
+  return {
+    id: draft.app,
+    version: opened.stored.version,
+    published: opened.publishedText !== undefined,
+    app: app ?? null,
+    can: appCan(opened.app, context.person),
+    createdAt: draft.createdAt,
+    createdBy: draft.createdBy,
+    updatedAt: draft.updatedAt,
+    changes: custom.changes.map(({ files: _files, ...change }) => change),
+    ...(review === undefined ? {} : { customReview: review }),
+    changed: [],
+    drift,
+    problems,
+  };
 }
 
 async function readDraftPackage(
@@ -649,25 +608,22 @@ async function readDraftPackage(
     throw new CommandError("forbidden", "Only editors can read an app's draft.");
   }
   const opened = await openCustom(context, id, { change: false });
-  const storedDraft = opened.stored.draft;
-  if (storedDraft?.custom === undefined) {
-    throw new CommandError("not_found", `${opened.app.title} has no draft.`);
-  }
-  const evaluated = evaluateDraft(context, opened, storedDraft, storedDraft.custom);
-  if (evaluated.app === undefined || evaluated.reviewed === undefined) {
+  const { draft, custom } = customDraftIn(opened);
+  const { app, review, problems } = evaluateDraft(context, opened, draft, custom);
+  if (app === undefined || review === undefined) {
     throw new CommandError(
       "invalid_input",
-      `The draft of ${opened.app.title} is invalid: ${evaluated.problems.join(" ")}`,
+      `The draft of ${opened.app.title} is invalid: ${problems.join(" ")}`,
     );
   }
   return {
     id,
-    app: evaluated.app,
+    app,
     draft: true,
-    files: filterFiles(evaluated.files, paths),
-    tables: evaluated.reviewed.review.tables,
-    review: evaluated.reviewed.review,
-    problems: evaluated.problems,
+    files: filterFiles(custom.files, paths),
+    tables: review.tables,
+    review,
+    problems,
   };
 }
 
@@ -686,15 +642,20 @@ export async function readCustomPackage(
     throw new CommandError("invalid_input", `${app.title} is not a custom app.`);
   }
   const files = await readCustomFiles(context.repoDir, id);
-  const reviewed = reviewCustomApp({ app, files, publishedApp: app, publishedFiles: files });
+  const { review, problems } = reviewCustomApp({
+    app,
+    files,
+    publishedApp: app,
+    publishedFiles: files,
+  });
   return {
     id,
     app,
     draft: false,
     files: filterFiles(files, paths),
-    tables: reviewed.review.tables,
-    review: reviewed.review,
-    problems: [...reviewed.problems],
+    tables: review.tables,
+    review,
+    problems,
   };
 }
 
@@ -702,17 +663,9 @@ function filterFiles(
   files: Readonly<Record<string, string>>,
   paths: readonly string[] | undefined,
 ): Record<string, string> {
-  if (paths === undefined) {
-    return { ...files };
-  }
-  const wanted = new Set(paths);
-  const out: Record<string, string> = {};
-  for (const [path, content] of Object.entries(files)) {
-    if (wanted.has(path)) {
-      out[path] = content;
-    }
-  }
-  return out;
+  return Object.fromEntries(
+    Object.entries(files).filter(([path]) => paths === undefined || paths.includes(path)),
+  );
 }
 
 /** Runs all static, capability, migration, and Cube checks on a custom app (published or draft). */
@@ -796,11 +749,8 @@ export async function publishCustomDraft(
       readWith: "app.draft.get",
     });
   }
-  const draft = checked.stored.draft;
-  if (draft?.custom === undefined) {
-    throw new CommandError("not_found", `${checked.app.title} has no draft.`);
-  }
-  const evaluated = evaluateDraft(context, checked, draft, draft.custom);
+  const { draft, custom } = customDraftIn(checked);
+  const evaluated = evaluateDraft(context, checked, draft, custom);
   if (evaluated.drift) {
     throw new CommandError(
       "conflict",
@@ -815,10 +765,18 @@ export async function publishCustomDraft(
   const app = evaluated.app;
   const message = customPublishMessage(
     app.title,
-    draft.custom.changes,
+    custom.changes,
     checked.publishedText === undefined,
   );
-  return commitCustomPublish(context, { id, app, draft, checked, evaluated, message });
+  return commitCustomPublish(context, {
+    id,
+    app,
+    draft,
+    checked,
+    appYaml: evaluated.appYaml,
+    files: custom.files,
+    message,
+  });
 }
 
 function publishedUnchanged(opened: OpenedCustom, checked: OpenedCustom): boolean {
@@ -836,11 +794,12 @@ async function commitCustomPublish(
     readonly app: App;
     readonly draft: DraftBody;
     readonly checked: OpenedCustom;
-    readonly evaluated: EvaluatedDraft;
+    readonly appYaml: string;
+    readonly files: Readonly<Record<string, string>>;
     readonly message: string;
   },
 ): Promise<PublishedApp> {
-  const { id, app, draft, checked, evaluated, message } = input;
+  const { id, app, draft, checked, appYaml, files, message } = input;
   return withWriteLock(
     context.repoDir,
     async ({ gitRoot }) => {
@@ -848,7 +807,7 @@ async function commitCustomPublish(
       if (!publishedUnchanged(opened, checked)) {
         throw publishConflict(id);
       }
-      const sent = { hash: hashOf(evaluated.appYaml), entries: [] };
+      const sent = { hash: hashOf(appYaml), entries: [] };
       const marked = await storeOf(context.drafts).update(id, opened.stored.version, {
         ...draft,
         sent,
@@ -858,9 +817,9 @@ async function commitCustomPublish(
       }
       const changes = fileChangesForPublish(
         id,
-        evaluated.appYaml,
+        appYaml,
         opened.publishedText,
-        evaluated.files,
+        files,
         opened.publishedFiles,
       );
       if (changes.length > 0) {
@@ -880,26 +839,10 @@ export async function discardCustomDraft(
   id: string,
   expected?: number,
 ): Promise<void> {
-  await withWriteLock(
-    context.repoDir,
-    async () => {
-      const opened = await openCustom(context, id, { change: true });
-      if (expected !== undefined && !isVersion(opened.stored, expected)) {
-        throw versionConflict(id, opened.stored, expected, {
-          action: "discard",
-          readWith: "app.draft.get",
-        });
-      }
-      if (opened.stored.draft?.custom === undefined) {
-        throw new CommandError("not_found", `${opened.app.title} has no draft.`);
-      }
-      if ((await storeOf(context.drafts).update(id, opened.stored.version, null)) === undefined) {
-        throw stale(id);
-      }
-      await context.customState?.clearDraftScope(id);
-    },
-    { signal: context.signal },
-  );
+  await changeCustomDraft(context, id, expected, "discard", (opened) => {
+    customDraftIn(opened);
+    return null;
+  });
 }
 
 function accessIn(text: string): unknown {
@@ -913,16 +856,13 @@ function buildRestoredFiles(
   snapshotFiles: Readonly<Record<string, string>>,
   tables: Readonly<Record<string, unknown>>,
 ): Record<string, string> {
-  const files: Record<string, string> = {};
-  for (const [path, content] of Object.entries(snapshotFiles)) {
-    if (!path.startsWith("tables/")) {
-      files[path] = content;
-    }
-  }
-  for (const [name, schema] of Object.entries(tables)) {
-    files[`tables/${name}.yaml`] = stringify(schema, { lineWidth: 100 });
-  }
-  return files;
+  return Object.fromEntries([
+    ...Object.entries(snapshotFiles).filter(([path]) => !path.startsWith("tables/")),
+    ...Object.entries(tables).map(([name, schema]): [string, string] => [
+      `tables/${name}.yaml`,
+      stringify(schema, { lineWidth: 100 }),
+    ]),
+  ]);
 }
 
 function prepareRestoredPackage(
@@ -985,73 +925,24 @@ export async function restoreCustomVersion(
   if (snapshot === undefined) {
     throw new CommandError("not_found", `The app ${id} has no version at ${commit}.`);
   }
-  const restored = prepareRestoredPackage(context, id, commit, opened, snapshot);
+  const { appYaml, files, summary } = prepareRestoredPackage(context, id, commit, opened, snapshot);
   const now = context.now().toISOString();
-  await withWriteLock(
-    context.repoDir,
-    async () => {
-      const current = await openCustom(context, id, { change: true });
-      if (expected !== undefined && !isVersion(current.stored, expected)) {
-        throw versionConflict(id, current.stored, expected, {
-          action: "edit",
-          readWith: "app.draft.get",
-        });
-      }
-      const existingChanges = current.stored.draft?.custom?.changes.length ?? 0;
-      if (existingChanges > 0 && !replace) {
-        throw new CommandError(
-          "conflict",
-          `The draft already has ${String(existingChanges)} changes. Restore with replace: true to discard them.`,
-        );
-      }
-      const body = buildRestoredBody(context, id, commit, current, restored, now);
-      if ((await storeOf(context.drafts).update(id, current.stored.version, body)) === undefined) {
-        throw stale(id);
-      }
-    },
-    { signal: context.signal },
-  );
+  await changeCustomDraft(context, id, expected, "edit", (current) => {
+    const prior = current.stored.draft;
+    const existingChanges = prior?.custom?.changes.length ?? 0;
+    if (existingChanges > 0 && !replace) {
+      throw new CommandError(
+        "conflict",
+        `The draft already has ${String(existingChanges)} changes. Restore with replace: true to discard them.`,
+      );
+    }
+    const custom: CustomDraft = {
+      appYaml,
+      files,
+      baseFilesHash: publishedFilesHash(current),
+      changes: [{ ...receipt(context, now, summary, Object.keys(files)), commit }],
+    };
+    return newBody(context, id, now, custom, { published: current.publishedText, prior });
+  });
   return readCustomDraftView(context, id);
-}
-
-function buildRestoredBody(
-  context: Context,
-  id: string,
-  commit: string,
-  current: OpenedCustom,
-  restored: {
-    readonly appYaml: string;
-    readonly files: Record<string, string>;
-    readonly summary: string;
-  },
-  now: string,
-): DraftBody {
-  const nextCustom: CustomDraft = {
-    appYaml: restored.appYaml,
-    files: restored.files,
-    baseFilesHash:
-      current.publishedFiles === undefined ? null : customFilesHash(current.publishedFiles),
-    changes: [
-      {
-        id: randomUUID(),
-        by: context.person.email,
-        at: now,
-        summary: restored.summary,
-        files: Object.keys(restored.files).toSorted(),
-        commit,
-      },
-    ],
-  };
-  return {
-    app: id,
-    base: {
-      text: current.publishedText ?? restored.appYaml,
-      hash: current.publishedText === undefined ? null : hashOf(current.publishedText),
-    },
-    entries: [],
-    custom: nextCustom,
-    createdAt: current.stored.draft?.createdAt ?? now,
-    createdBy: current.stored.draft?.createdBy ?? context.person.email,
-    updatedAt: now,
-  };
 }

@@ -171,6 +171,13 @@ describe("app.table.*", () => {
       },
     });
 
+    expect(
+      await call("sam@acme.com", "app.table.find", {
+        table: "winback_notes",
+        filter: { customer_key: "cust_2" },
+      }),
+    ).toMatchObject({ ok: true, result: { records: [] } });
+
     // li@acme.com is an editor who neither owns the app nor is an admin.
     // Stale version update returns conflict; matching version increments version and updates updatedBy.
     const stale = await call("li@acme.com", "app.table.update", {
@@ -197,11 +204,11 @@ describe("app.table.*", () => {
       },
     });
 
-    const removed = await call("omar@acme.com", "app.table.delete", {
-      table: "winback_notes",
-      id: inserted.result.id,
-    });
-    expect(removed).toEqual({ ok: true, result: { deleted: true, id: inserted.result.id } });
+    const { id } = inserted.result;
+    const remove = async () =>
+      call("omar@acme.com", "app.table.delete", { table: "winback_notes", id });
+    expect(await remove()).toEqual({ ok: true, result: { deleted: true, id } });
+    expect(await remove()).toMatchObject({ ok: false, error: { code: "not_found" } });
   });
 
   it("enforces table write policies (viewers vs editors vs owner)", async () => {

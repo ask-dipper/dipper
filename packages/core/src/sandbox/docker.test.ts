@@ -102,47 +102,24 @@ describe("code runs in Docker", () => {
 
   it("require a runtime unless the dev opt-in is set, and refuse option-like names", () => {
     expect(readConfig(BASE).sandbox).toBeUndefined();
-    expect(() => readConfig({ ...BASE, DIPPER_SANDBOX_IMAGE: "dipper-sandbox:local" })).toThrow(
-      "DIPPER_SANDBOX_RUNTIME",
-    );
-    expect(() =>
-      readConfig({
-        ...BASE,
-        DIPPER_SANDBOX_IMAGE: "dipper-sandbox:local",
-        DIPPER_SANDBOX_RUNTIME: "",
-      }),
-    ).toThrow("DIPPER_SANDBOX_RUNTIME");
-    expect(() =>
-      readConfig({
-        ...BASE,
-        DIPPER_SANDBOX_IMAGE: "dipper-sandbox:local",
-        DIPPER_SANDBOX_ALLOW_NO_RUNTIME: "true",
-      }),
-    ).toThrow("DIPPER_SANDBOX_RUNTIME");
-    expect(
-      readConfig({
-        ...BASE,
-        DIPPER_SANDBOX_IMAGE: "dipper-sandbox:local",
-        DIPPER_SANDBOX_RUNTIME: "runsc",
-      }).sandbox,
-    ).toEqual({ image: "dipper-sandbox:local", runtime: "runsc" });
-    expect(
-      readConfig({
-        ...BASE,
-        DIPPER_SANDBOX_IMAGE: "dipper-sandbox:local",
-        DIPPER_SANDBOX_ALLOW_NO_RUNTIME: "1",
-      }).sandbox,
-    ).toEqual({ image: "dipper-sandbox:local" });
-    expect(() =>
-      readConfig({
-        ...BASE,
-        DIPPER_SANDBOX_IMAGE: "--privileged",
-        DIPPER_SANDBOX_RUNTIME: "runsc",
-      }),
-    ).toThrow("DIPPER_SANDBOX_IMAGE isn't a Docker name: --privileged");
-    expect(() =>
-      readConfig({ ...BASE, DIPPER_SANDBOX_IMAGE: "img", DIPPER_SANDBOX_RUNTIME: "-x" }),
-    ).toThrow("DIPPER_SANDBOX_RUNTIME isn't a Docker name");
+    const image = "dipper-sandbox:local";
+    const read = (env: Record<string, string>) =>
+      readConfig({ ...BASE, DIPPER_SANDBOX_IMAGE: image, ...env }).sandbox;
+    expect(read({ DIPPER_SANDBOX_RUNTIME: "runsc" })).toEqual({ image, runtime: "runsc" });
+    expect(read({ DIPPER_SANDBOX_ALLOW_NO_RUNTIME: "1" })).toEqual({ image });
+    const refused: [env: Record<string, string>, message: string][] = [
+      [{}, "DIPPER_SANDBOX_RUNTIME"],
+      [{ DIPPER_SANDBOX_RUNTIME: "" }, "DIPPER_SANDBOX_RUNTIME"],
+      [{ DIPPER_SANDBOX_ALLOW_NO_RUNTIME: "true" }, "DIPPER_SANDBOX_RUNTIME"],
+      [
+        { DIPPER_SANDBOX_IMAGE: "--privileged", DIPPER_SANDBOX_RUNTIME: "runsc" },
+        "DIPPER_SANDBOX_IMAGE isn't a Docker name: --privileged",
+      ],
+      [{ DIPPER_SANDBOX_RUNTIME: "-x" }, "DIPPER_SANDBOX_RUNTIME isn't a Docker name"],
+    ];
+    for (const [env, message] of refused) {
+      expect(() => read(env)).toThrow(message);
+    }
   });
 
   it("kills the client and removes the container by name when docker kill exits non-zero", async () => {
