@@ -10,11 +10,16 @@ import {
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
+import { maskContacts } from "../privacy/mask.ts";
 import { parsedJson } from "./json.ts";
 import type { McpServer } from "./file.ts";
 
 /** How much of a server's own words an error passes on. */
 const REASON_LENGTH = 500;
+
+/** A long reason is masked before it's cut, since half a contact no longer looks like one. */
+const shortened = (reason: string): string =>
+  reason.length <= REASON_LENGTH ? reason : maskContacts(reason).slice(0, REASON_LENGTH);
 
 /** Where a person signs in to servers. */
 export const MCP_SIGN_INS = "Settings → MCP sign-ins";
@@ -70,7 +75,7 @@ function explained({ data }: SdkHttpError): string | undefined {
       : body.result.content
           .flatMap((block) => (Value.Check(Text, block) ? [block.text] : []))
           .join("\n");
-  return text.trim() === "" ? undefined : text.slice(0, REASON_LENGTH);
+  return text.trim() === "" ? undefined : shortened(text);
 }
 
 /** The error behind fetch's own, which Dipper's fetch wrote for people. */
@@ -107,7 +112,7 @@ function unexplained(server: McpServer, error: unknown): CommandError {
     return new CommandError("upstream", message, { cause: error });
   }
   if (error instanceof ProtocolError) {
-    const reason = error.message.slice(0, REASON_LENGTH);
+    const reason = shortened(error.message);
     return new CommandError("upstream", `${server.title} answered: ${reason}`, { cause: error });
   }
   return new CommandError("upstream", `Dipper couldn't get an answer from ${server.title}.`, {

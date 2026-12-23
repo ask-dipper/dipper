@@ -9,10 +9,15 @@ const SVG = '<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"></sv
 
 let web: Record<string, string | Buffer<ArrayBuffer>> = {};
 let asked: string[] = [];
+/** Where a page is found after its redirects. */
+let moved: Record<string, string> = {};
+let broken = "";
 
 beforeEach(() => {
   web = {};
   asked = [];
+  moved = {};
+  broken = "";
 });
 
 async function iconOf(self: McpSelf = {}, url = "https://mcp.shipdesk.example/mcp") {
@@ -27,8 +32,14 @@ async function iconOf(self: McpSelf = {}, url = "https://mcp.shipdesk.example/mc
   const icon = await findIcon(server, self, async (at, init) => {
     expect(new Headers(init?.headers).has("authorization")).toBe(false);
     asked.push(String(at));
+    if (String(at) === broken) {
+      const cut = async () => Promise.reject(new Error("The connection dropped."));
+      return Promise.resolve(new Response(new ReadableStream({ pull: cut })));
+    }
     const body = web[String(at)];
-    return Promise.resolve(new Response(body ?? null, { status: body === undefined ? 404 : 200 }));
+    const response = new Response(body ?? null, { status: body === undefined ? 404 : 200 });
+    const value = moved[String(at)] ?? String(at);
+    return Promise.resolve(Object.defineProperty(response, "url", { value }));
   });
   return icon?.mimeType;
 }
@@ -62,6 +73,45 @@ it("tries the server's own host, then the one above it, for a server it doesn't 
 it("uses the product's own site for a server Dipper knows", async () => {
   web["https://mail.google.com/favicon.ico"] = PNG;
   expect(await iconOf(undefined, "https://gmailmcp.googleapis.com/mcp/v1self")).toBe("image/png");
+});
+
+it("takes a picture written into the address itself, and skips addresses it can't use", async () => {
+  const inline = `data:image/png;base64,${PNG.toString("base64")}`;
+  const unusable = Array.from({ length: 5 }, () => ({ src: "http://cdn.example/a.png" }));
+  expect(await iconOf({ icons: [...unusable, { src: inline }] })).toBe("image/png");
+  expect(await iconOf({ icons: [{ src: "data:image/svg+xml,%E0%A4%A" }] })).toBeUndefined();
+});
+
+it("follows a page's links from where the page was found", async () => {
+  const at = "https://www.shipdesk.example/en/";
+  const server = { icons: [], websiteUrl: "https://shipdesk.example" };
+  web[`${at}i.png`] = PNG;
+  web[server.websiteUrl] = '<link rel="icon" href="i.png">';
+  moved[server.websiteUrl] = at;
+  expect(await iconOf(server)).toBe("image/png");
+});
+
+it("passes over a place whose answer breaks off", async () => {
+  broken = "https://cdn.example/a.png";
+  web["https://cdn.example/b.png"] = PNG;
+  const icons = [{ src: broken }, { src: "https://cdn.example/b.png" }];
+  expect(await iconOf({ icons })).toBe("image/png");
+});
+
+it("isn't held up by a file or a page made to be slow to read", async () => {
+  // In Node, as the server runs: Bun's engine reads the same pattern far faster.
+  const script = `
+    const { findIcon } = await import(${JSON.stringify(import.meta.resolve("./icon.ts"))});
+    const bodies = {
+      "/favicon.ico": "<!---->".repeat(290) + "<html>",
+      "/": "<div>".repeat(25_000) + "<link ".repeat(20_000),
+    };
+    const fetch = async (url) => new Response(bodies[new URL(url).pathname]);
+    const icon = await findIcon({ url: "https://slow.example/mcp" }, {}, fetch);
+    process.stdout.write(String(icon));`;
+  const node = Bun.spawn(["node", "--input-type=module", "-e", script], { timeout: 4000 });
+  expect(await new Response(node.stdout).text()).toBe("undefined");
+  expect(await node.exited).toBe(0);
 });
 
 it("finds none where every place fails or is too long, and gives up after a few", async () => {

@@ -195,10 +195,10 @@ class LiveMcpServers implements McpServers {
       return remembered.icon;
     }
     const icon = this.#findIcon(server, this.#fetch);
-    const kept = { icon, until: now + ICON_FOR_MS };
+    const kept = { icon, until: now + NO_ICON_FOR_MS };
     this.#icons.set(server.url, kept);
-    if ((await icon) === undefined) {
-      kept.until = now + NO_ICON_FOR_MS;
+    if ((await icon) !== undefined) {
+      kept.until = now + ICON_FOR_MS;
     }
     return icon;
   }

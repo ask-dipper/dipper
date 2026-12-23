@@ -15,8 +15,8 @@ import {
   McpUse,
   type McpUses,
 } from "../mcp/schema.ts";
-import { hasContactMask, maskContacts } from "../privacy/mask.ts";
-import { contactsMaskedFor } from "../surface.ts";
+import { hasContactMask } from "../privacy/mask.ts";
+import { maskFor } from "../surface.ts";
 import { textRank, words } from "../text-rank.ts";
 import { liveMcp, mcpPerson, mcpServer, mcpUsesOf } from "./mcp-access.ts";
 
@@ -41,10 +41,6 @@ function fitted(text: string, length: number): string {
   }
   return kept.length === text.length ? text : `${kept}…`;
 }
-
-/** The server's words as this person's model may see them, masked whole: a cut could split a contact. */
-const seenBy = (context: Context, text: string): string =>
-  contactsMaskedFor(context) ? maskContacts(text) : text;
 
 const cut = (text: string, length: number): string =>
   text.length <= length ? text : `${text.slice(0, length)}…`;
@@ -136,6 +132,7 @@ export const mcpToolFind = defineCommand({
   run: async ({ server, words: asked = "" }, context) => {
     const found = await toolsOf(context, server);
     const terms = words(asked);
+    const mask = await maskFor(context);
     const usable = found.tools
       .map((tool) => toolView(found, tool))
       .filter(({ use }) => use !== "never")
@@ -151,7 +148,7 @@ export const mcpToolFind = defineCommand({
       .toSorted((a, b) => b.rank - a.rank);
     const tools = usable.slice(0, FOUND).map(({ tool: { name, description, kind, use } }) => ({
       name,
-      description: cut(seenBy(context, description), SHORT_DESCRIPTION),
+      description: cut(mask(description), SHORT_DESCRIPTION),
       kind,
       use,
     }));
@@ -189,13 +186,14 @@ export const mcpToolGet = defineCommand({
     const found = await toolsOf(context, server);
     const tool = toolNamed(found, name);
     const { description, kind, use } = toolView(found, tool);
+    const mask = await maskFor(context);
     return {
       result: {
         name,
-        description: cut(seenBy(context, description), LONG_DESCRIPTION),
+        description: cut(mask(description), LONG_DESCRIPTION),
         kind,
         use,
-        input: shortSchema(tool.inputSchema),
+        input: shortSchema(mask(tool.inputSchema)),
       },
     };
   },
@@ -294,7 +292,7 @@ export const mcpCall = defineCommand({
     refuseUse(toolView(found, tool).use, server, context);
     const caller = { person: mcpPerson(context), signal: context.signal };
     const answer = await liveMcp(context).call(server, caller, { tool: name, arguments: input });
-    const seen = seenBy(context, answer.text);
+    const seen = (await maskFor(context))(answer.text);
     if (answer.failed) {
       throw new CommandError("upstream", `${server.title} answered: ${cut(seen, 2000)}`);
     }

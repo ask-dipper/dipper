@@ -47,7 +47,7 @@ function goesText(goes: Load<Goes>): string {
 export function SaveSecret({
   api,
   server: current,
-  name,
+  name: currentName,
   onChanged,
   ...dialog
 }: {
@@ -58,8 +58,8 @@ export function SaveSecret({
   readonly onChanged: () => void;
   readonly onClose: () => void;
 }): ReactNode {
-  // As it was when the dialog opened. If the address changes meanwhile, saving is refused.
-  const [server] = useState(current);
+  // As it was when the dialog opened. If it changes meanwhile, saving is refused.
+  const [{ server, name }] = useState({ server: current, name: currentName });
   const input = useRef<HTMLInputElement>(null);
   const goes = useGoes(api, server);
   const send = async (): Promise<void> => {
@@ -68,9 +68,12 @@ export function SaveSecret({
       return;
     }
     const { provider } = goes.value;
+    const clientId = server.setup?.clientId;
     await api.saveMcpSecret(server.id, {
       secret: field.value.trim(),
       url: server.url,
+      signIn: server.signIn,
+      ...(clientId === undefined ? {} : { clientId }),
       ...(provider === undefined ? {} : { provider }),
     });
     field.value = "";

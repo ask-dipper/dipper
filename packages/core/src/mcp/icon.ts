@@ -3,7 +3,7 @@
 // so a person's browser never contacts the server. Which picture it is stays the server's word, so
 // it is only decoration, and never stands in a permission question.
 import type { FetchLike } from "@modelcontextprotocol/client";
-import { parse, type DefaultTreeAdapterMap } from "parse5";
+import { parseFragment } from "parse5";
 import type { McpServer } from "./file.ts";
 import { KNOWN_MCP_SERVERS } from "./known.ts";
 
@@ -21,7 +21,7 @@ export interface McpSelf {
 /** Enough for any icon file with several sizes in it. */
 const MAX_ICON = 256 * 1024;
 /** How much of a page is read. Its head, which names the icons, comes first. */
-const MAX_PAGE = 512 * 1024;
+const MAX_PAGE = 128 * 1024;
 /** How many addresses are tried, so a page can't send Dipper on a long hunt. */
 const MAX_TRIES = 4;
 
@@ -52,8 +52,9 @@ const STARTS: readonly (readonly [string, RegExp])[] = [
   ["image/webp", /^52494646.{8}57454250/u],
   ["image/x-icon", /^00000100/u],
 ];
+/** A comment here can't run past its own end, or a file of many would take forever to refuse. */
 const SVG =
-  /^\uFEFF?\s*(?:<\?xml[^>]*>\s*)?(?:<!--[^]*?-->\s*)*(?:<!DOCTYPE svg[^>]*>\s*)?<svg[\s>]/iu;
+  /^\uFEFF?\s*(?:<\?xml[^>]*>\s*)?(?:<!--(?:(?!-->)[^])*-->\s*)*(?:<!DOCTYPE svg[^>]*>\s*)?<svg[\s>]/iu;
 
 /** What kind of picture the bytes are, by the bytes alone: a site can call a page an icon. */
 function pictureType(bytes: Uint8Array): string | undefined {
@@ -63,20 +64,22 @@ function pictureType(bytes: Uint8Array): string | undefined {
   return raster ?? (SVG.test(start.toString("utf8")) ? "image/svg+xml" : undefined);
 }
 
-type Node = DefaultTreeAdapterMap["node"];
+/** One tag, up to a length no real one reaches. */
+const LINK = /<link\s[^>]{1,2000}>/giu;
 
-/** The addresses of the icons a page names, in its order. */
+/**
+ * The addresses of the icons a page names, in its order. Only its link tags are parsed, each alone:
+ * the page is anyone's, and one nested deeply enough would hold up the whole server.
+ */
 function iconLinks(html: string, at: string): string[] {
-  const linksOf = (node: Node): string[] => {
-    if (node.nodeName === "link" && "attrs" in node) {
-      const read = (name: string) => node.attrs.find((attr) => attr.name === name)?.value ?? "";
-      const isIcon = /(?:^|\s)(?:icon|apple-touch-icon)(?:\s|$)/iu.test(read("rel"));
-      const url = isIcon && read("href") !== "" ? URL.parse(read("href"), at) : null;
-      return url === null ? [] : [url.href];
-    }
-    return "childNodes" in node ? node.childNodes.flatMap(linksOf) : [];
-  };
-  return linksOf(parse(html));
+  return (html.match(LINK) ?? []).flatMap((tag) => {
+    const [link] = parseFragment(tag).childNodes;
+    const attrs = link !== undefined && "attrs" in link ? link.attrs : [];
+    const read = (name: string) => attrs.find((attr) => attr.name === name)?.value ?? "";
+    const isIcon = /(?:^|\s)(?:icon|apple-touch-icon)(?:\s|$)/iu.test(read("rel"));
+    const url = isIcon && read("href") !== "" ? URL.parse(read("href"), at) : null;
+    return url === null ? [] : [url.href];
+  });
 }
 
 /** The website behind a server. Without a named one, its own host, then the one above it. */
@@ -90,32 +93,58 @@ function sitesOf({ url }: McpServer, named: string | undefined): string[] {
   return (above.includes(".") ? [host, above] : [host]).map((each) => `https://${each}`);
 }
 
+interface Read {
+  readonly bytes: Uint8Array<ArrayBuffer>;
+  readonly whole: boolean;
+  /** Where it came from, after any redirects. */
+  readonly at: string;
+}
+
 /** What an https address answers. A place that fails is passed over: the page shows a tile. */
-async function get(url: string, fetch: FetchLike): Promise<Response | undefined> {
-  if (URL.parse(url)?.protocol !== "https:") {
-    return undefined;
-  }
+async function readAt(url: string, max: number, fetch: FetchLike): Promise<Read | undefined> {
   try {
     const response = await fetch(url, { headers: { accept: "image/*,text/html;q=0.5" } });
-    if (response.ok) {
-      return response;
+    if (!response.ok) {
+      await response.body?.cancel();
+      return undefined;
     }
-    await response.body?.cancel();
+    return { ...(await readUpTo(response, max)), at: response.url === "" ? url : response.url };
+  } catch {
     return undefined;
+  }
+}
+
+/** The bytes a data: address holds, or undefined for one that is malformed. */
+function dataIn(url: string): Uint8Array<ArrayBuffer> | undefined {
+  const comma = url.indexOf(",");
+  const held = url.slice(comma + 1);
+  if (/;base64$/iu.test(url.slice(0, comma))) {
+    return new Uint8Array(Buffer.from(held, "base64"));
+  }
+  try {
+    return new TextEncoder().encode(decodeURIComponent(held));
   } catch {
     return undefined;
   }
 }
 
 async function iconAt(url: string, fetch: FetchLike): Promise<McpIcon | undefined> {
-  const response = await get(url, fetch);
-  const read = response === undefined ? undefined : await readUpTo(response, MAX_ICON);
-  const mimeType = read?.whole === true ? pictureType(read.bytes) : undefined;
-  return read === undefined || mimeType === undefined ? undefined : { mimeType, bytes: read.bytes };
+  if (url.startsWith("data:")) {
+    const bytes = dataIn(url);
+    return bytes === undefined || bytes.length > MAX_ICON ? undefined : pictureOf(bytes);
+  }
+  const read = await readAt(url, MAX_ICON, fetch);
+  return read?.whole === true ? pictureOf(read.bytes) : undefined;
+}
+
+function pictureOf(bytes: Uint8Array<ArrayBuffer>): McpIcon | undefined {
+  const mimeType = pictureType(bytes);
+  return mimeType === undefined ? undefined : { mimeType, bytes };
 }
 
 async function firstOf(urls: readonly string[], fetch: FetchLike): Promise<McpIcon | undefined> {
-  for (const url of urls.slice(0, MAX_TRIES)) {
+  const usable = urls.filter((url) => /^(?:https|data):/u.test(url));
+  for (const url of usable.slice(0, MAX_TRIES)) {
     const icon = await iconAt(url, fetch);
     if (icon !== undefined) {
       return icon;
@@ -126,16 +155,14 @@ async function firstOf(urls: readonly string[], fetch: FetchLike): Promise<McpIc
 
 /** A website's icon: the file at the usual address, or else one its front page names. */
 async function siteIcon(site: string, fetch: FetchLike): Promise<McpIcon | undefined> {
-  const usual = await iconAt(new URL("/favicon.ico", site).href, fetch);
-  if (usual !== undefined) {
+  const usual = await firstOf([new URL("/favicon.ico", site).href], fetch);
+  if (usual !== undefined || !site.startsWith("https:")) {
     return usual;
   }
-  const page = await get(site, fetch);
-  if (page === undefined) {
-    return undefined;
-  }
-  const { bytes } = await readUpTo(page, MAX_PAGE);
-  return firstOf(iconLinks(Buffer.from(bytes).toString("utf8"), site), fetch);
+  const page = await readAt(site, MAX_PAGE, fetch);
+  return page === undefined
+    ? undefined
+    : firstOf(iconLinks(Buffer.from(page.bytes).toString("utf8"), page.at), fetch);
 }
 
 /** Finds the server's picture: its own, or else the one of the website behind it. */

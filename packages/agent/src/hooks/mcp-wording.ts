@@ -66,9 +66,10 @@ function useLines(input: unknown): string[] {
       ? []
       : [`${String(label)}: ${use === null ? "follow the workspace’s limit" : useText(use)}.`],
   );
-  const tools = [...fieldsOf(fields.get("tools"))].map(([tool, use]) =>
-    use === null ? `${tool}: same as its group.` : `${tool}: ${useText(use)}.`,
-  );
+  const tools = [...fieldsOf(fields.get("tools"))].map(([name, use]) => {
+    const tool = name.replaceAll(UNSEEN, escaped);
+    return use === null ? `${tool}: same as its group.` : `${tool}: ${useText(use)}.`;
+  });
   return [...groups, ...tools];
 }
 

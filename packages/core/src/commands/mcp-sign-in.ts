@@ -9,6 +9,7 @@ import {
   McpPage,
   McpProvider,
   McpServerId,
+  McpSignIn,
   McpSignedIn,
   McpSignInStarted,
 } from "../mcp/schema.ts";
@@ -98,8 +99,10 @@ export const mcpSecretSet = defineCommand({
     {
       server: McpServerId,
       secret: Type.String({ pattern: "^\\S+$", maxLength: 8000 }),
-      /** The address the admin saw, so a secret can't go to one someone just changed it to. */
+      /** The server as the admin saw it, so a secret can't go to what someone just made of it. */
       url: Type.String(),
+      signIn: McpSignIn,
+      clientId: Type.Optional(Type.String()),
       /** For a client secret, the host mcp.provider.get gave, as the admin saw it. */
       provider: Type.Optional(Type.String()),
     },
@@ -109,16 +112,17 @@ export const mcpSecretSet = defineCommand({
   effects: "write",
   ...MCP_MANAGERS,
   ...WEB_ONLY,
-  run: async ({ server: id, secret, url, provider }, context) => {
+  run: async ({ server: id, secret, provider, ...saw }, context) => {
     const mcp = mcpInWebApp(context);
     const server = await mcpServer(context, id);
-    if (server.url !== url) {
+    const { url, signIn, clientId } = server;
+    if (url !== saw.url || signIn !== saw.signIn || clientId !== saw.clientId) {
       throw new CommandError(
         "conflict",
-        `Someone changed the address of ${server.title}. Reload the page and check it first.`,
+        `Someone changed how Dipper connects to ${server.title}. Reload the page and check it first.`,
       );
     }
-    if (server.signIn === "none") {
+    if (signIn === "none") {
       throw new CommandError("invalid_input", `${server.title} takes no key.`);
     }
     await mcp.saveSecret(server, { secret, by: context.person.email, provider });

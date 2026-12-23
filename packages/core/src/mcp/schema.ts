@@ -50,6 +50,8 @@ export const McpUsesChange = {
   tools: Type.Optional(
     Type.Record(Type.String({ pattern: TOOL_NAME }), Type.Union([McpUse, Type.Null()]), {
       maxProperties: 1000,
+      // Without it, a name of another shape is taken as it is.
+      additionalProperties: false,
       description:
         "Single tools that differ from their group, by exact name. Null puts one back to its group's setting.",
     }),

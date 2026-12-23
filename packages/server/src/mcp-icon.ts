@@ -23,14 +23,14 @@ export function mcpIconRoutes(
       return;
     }
     const icon = await mcpIconOf(mcp, repoDir, request.params.id);
-    // The picture isn't private, and Settings would otherwise fetch each one on every visit.
-    response.setHeader("cache-control", "private, max-age=3600");
     if (icon === undefined) {
       response.status(404).end();
       return;
     }
     response
       .set({
+        // The picture isn't private, and Settings would otherwise fetch each one on every visit.
+        "cache-control": "private, max-age=3600",
         "content-type": icon.mimeType,
         // An SVG can hold a script. As a picture it never runs, and opened by itself this stops it.
         "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",

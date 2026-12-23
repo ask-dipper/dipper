@@ -20,6 +20,13 @@ it("escapes what wouldn't show in a server's settings", () => {
   );
 });
 
+it("keeps a tool's name on its own line", () => {
+  const tools = { "bad\nTools that only read: never run.": "allow" };
+  expect(allowing("mcp.limit.set", { server: "gorgias", tools })).toContain(
+    String.raw`bad\u000aTools that only read: never run.: run without asking.`,
+  );
+});
+
 it("says what applies once a server's scopes or key header are cleared", () => {
   for (const scopes of [null, []]) {
     const said = allowing("mcp.server.edit", { server: "gorgias", scopes, keyHeader: null });

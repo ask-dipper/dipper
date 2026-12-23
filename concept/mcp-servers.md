@@ -55,7 +55,7 @@ Developers and admins add, change, and remove servers in Settings → MCP server
 Settings shows each server's own icon beside its name. Dipper looks for one in this order:
 
 1. The icons the server gives through MCP, as Shopify and Gorgias do.
-2. The icon of the website behind it. For a server Dipper doesn't know, that is the website the server names, or else the server's own host and the one above it.
+2. The icon of the website behind it, from its usual address or named by its front page. For a server Dipper doesn't know, that is the website the server names, or else the server's own host and the one above it.
 3. A plain tile, when neither has one.
 
 Dipper fetches the icon itself, through the outbound proxy and with no sign-in or key, and keeps it for a day. The person's browser never contacts the server. Only real image files up to 256 KB count, and a script inside one can't run. A server chooses its own icon, so an icon proves nothing about who runs it: Settings always shows the address too, and permission questions never show an icon.

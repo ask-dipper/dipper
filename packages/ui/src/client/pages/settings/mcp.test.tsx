@@ -239,7 +239,7 @@ it("saves a key for the address it showed, and keeps it nowhere", async () => {
   fireEvent.change(field, { target: { value: "made-up-key" } });
   await press("Save key");
   expect(saveMcpSecret.mock.calls).toEqual([
-    ["shipdesk", { secret: "made-up-key", url: SHIPDESK.url }],
+    ["shipdesk", { secret: "made-up-key", url: SHIPDESK.url, signIn: "key" }],
   ]);
   expect(document.documentElement.outerHTML).not.toContain("made-up-key");
   saved();
@@ -268,7 +268,16 @@ it("saves a client secret only once it can say which host gets it", async () => 
   await press("Save client secret");
   await waitFor(() => {
     expect(saveMcpSecret.mock.calls).toEqual([
-      ["gmail", { secret: "made-up-secret", url: GMAIL.url, provider: "oauth2.googleapis.com" }],
+      [
+        "gmail",
+        {
+          secret: "made-up-secret",
+          url: GMAIL.url,
+          signIn: "person",
+          clientId: GMAIL.setup?.clientId ?? "",
+          provider: "oauth2.googleapis.com",
+        },
+      ],
     ]);
   });
 });

@@ -127,7 +127,8 @@ export function proxyFetch(proxyUrl: string): FetchLike {
       const response = await send(at, init, agent);
       const next = redirectOf(at, response, init);
       if (next === undefined) {
-        return response;
+        // As fetch says it. A Response made by hand has no address.
+        return Object.defineProperty(response, "url", { value: at.href });
       }
       await response.body?.cancel();
       at = next;

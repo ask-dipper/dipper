@@ -495,7 +495,10 @@ export interface McpSignInAnswer {
 /** A key or a client secret, with where the page said it goes. */
 interface McpSecretToSave {
   readonly secret: string;
+  /** The server as the person saw it. */
   readonly url: string;
+  readonly signIn: McpSignIn;
+  readonly clientId?: string;
   /** For a client secret, the provider's host. */
   readonly provider?: string;
 }

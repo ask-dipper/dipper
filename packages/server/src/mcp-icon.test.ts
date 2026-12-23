@@ -31,7 +31,10 @@ it("sends a picture that can run nothing, and 404 for a server without one", asy
     "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
     "x-content-type-options": "nosniff",
   });
-  expect((await get("notion")).status).toBe(404);
+  expect(reply.headers["cache-control"]).toBe("private, max-age=3600");
+  const none = await get("notion");
+  // The next look may find one, so the browser doesn't keep this.
+  expect([none.status, none.headers["cache-control"]]).toEqual([404, "no-store"]);
   // Only for servers in mcp.yaml, and those Dipper knows.
   expect((await get("elsewhere")).status).toBe(404);
   expect(icon).toHaveBeenCalledTimes(2);
