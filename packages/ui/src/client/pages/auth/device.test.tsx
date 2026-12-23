@@ -1,4 +1,4 @@
-import { deviceScope, type DeviceRequest } from "@dipper/core";
+import { deviceScope, type DeviceRequest } from "@dipper/core/browser";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "bun:test";
 import type { Api } from "../../api.ts";

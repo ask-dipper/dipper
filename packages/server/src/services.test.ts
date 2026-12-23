@@ -51,7 +51,12 @@ async function serve() {
     tokens: { ...started.signIn.tokens, revokeAll },
   };
   const startRoutine = vi.fn(async () =>
-    Promise.resolve({ outcome: "failed" as const, error: "The test runs none.", fatal: false }),
+    Promise.resolve({
+      outcome: "failed" as const,
+      conversation: null,
+      error: "The test runs none.",
+      fatal: false,
+    }),
   );
   const routineRunner = {
     createConversation: async () => Promise.resolve("c1"),
