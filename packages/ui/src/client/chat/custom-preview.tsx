@@ -4,9 +4,8 @@ import type { CustomAppPreview } from "@dipper/agent/browser";
 import { AppWindowIcon, ExternalLinkIcon, PanelRightOpenIcon, XIcon } from "lucide-react";
 import { createContext, useContext, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
-import { cn } from "../../vendor/shadcn/utils.ts";
 import { api as dipperApi } from "../api.ts";
-import { STATUS_CHIP } from "../components/status-chip.tsx";
+import { KindChip } from "../components/status-chip.tsx";
 import { SandboxFrame, type SandboxApi } from "../custom-app/sandbox-frame.tsx";
 import { navigate } from "../navigation/router.tsx";
 
@@ -39,10 +38,7 @@ export function CustomPreviewCard({ preview }: { readonly preview: CustomAppPrev
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className={cn(STATUS_CHIP, "gap-1 border text-fg-2")}>
-            <AppWindowIcon aria-hidden="true" className="size-3" />
-            Custom app
-          </span>
+          <KindChip icon={AppWindowIcon}>Custom app</KindChip>
           <span className="text-[12px] text-fg-3">
             {preview.published
               ? `Draft v${String(preview.version)}`
@@ -101,10 +97,7 @@ function PreviewHeader({
   return (
     <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
       <div className="flex min-w-0 items-center gap-2">
-        <span className={cn(STATUS_CHIP, "gap-1 border text-fg-2")}>
-          <AppWindowIcon aria-hidden="true" className="size-3" />
-          Live preview
-        </span>
+        <KindChip icon={AppWindowIcon}>Live preview</KindChip>
         <span className="truncate text-[13.5px] font-semibold text-foreground">
           {preview.title}
         </span>

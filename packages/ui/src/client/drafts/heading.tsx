@@ -85,7 +85,7 @@ function Publish({ view, actions }: Pick<DraftHeadingProps, "view" | "actions">)
   );
 }
 
-export function DraftHeading(props: DraftHeadingProps): ReactNode {
+function DraftHeading(props: DraftHeadingProps): ReactNode {
   const { view, title, timezone, actions, heading, status, toggle } = props;
   const [reviewing, setReviewing] = useState(false);
   return (
@@ -135,6 +135,28 @@ export function DraftHeading(props: DraftHeadingProps): ReactNode {
         text={reviewing ? undefined : actions.problem}
         className="basis-full text-destructive"
       />
+    </div>
+  );
+}
+
+interface PageHeadingProps extends Omit<DraftHeadingProps, "view"> {
+  readonly view: DraftView | undefined;
+}
+
+/** The app's heading: the draft's, or while it has none, its name and status, then the toggle. */
+export function PageHeading({ view, ...props }: PageHeadingProps): ReactNode {
+  if (view !== undefined) {
+    return <DraftHeading view={view} {...props} />;
+  }
+  return (
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="flex min-w-0 items-center gap-3">
+        {props.heading}
+        {props.status}
+      </div>
+      <div data-export-hidden className="flex items-center empty:hidden">
+        {props.toggle}
+      </div>
     </div>
   );
 }

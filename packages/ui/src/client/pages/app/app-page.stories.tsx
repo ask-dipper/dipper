@@ -7,7 +7,7 @@ import { storyTheme } from "../../../../stories/theme.ts";
 import { AppHeading } from "./app-heading.tsx";
 import { AppView } from "../../app-view/app-view.tsx";
 import { SketchStatus } from "../../app-view/sketch-status.tsx";
-import { DraftHeading } from "../../drafts/heading.tsx";
+import { PageHeading } from "../../drafts/heading.tsx";
 import { EditToggle } from "../../layout/edit/mode.tsx";
 import { DRAFT_ACTIONS, draftView } from "../../../../test/client/fake-api.ts";
 
@@ -433,7 +433,7 @@ export const EditingADraft: Story = {
     edit: sendNowhere,
     canEdit: true,
     heading: (
-      <DraftHeading
+      <PageHeading
         view={draftView(MOSTLY_REAL, {
           changes: ["c1", "c2", "c3", "c4"].map((id) => ({
             id,
