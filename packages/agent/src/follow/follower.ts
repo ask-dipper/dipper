@@ -4,7 +4,14 @@
 // row with no message from the person, or an owner over the month's ceiling, and Dipper adds the
 // line alone, without the AI model. An owner access.yaml no longer lists pauses following: the runs
 // are kept, nobody is told, and following picks up again once they are listed (concept/chat.md#a-followed-run).
-import { CommandError, followedNow, notFoundLine, type Context, type Followed } from "@dipper/core";
+import {
+  CommandError,
+  followedNow,
+  ifRefused,
+  notFoundLine,
+  type Context,
+  type Followed,
+} from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
 import { findConversation, type Store } from "../conversations/conversations.ts";
@@ -59,14 +66,7 @@ async function whatToTell(run: Followed, as: Context): Promise<Told | undefined>
 
 /** The owner's context, or undefined when access.yaml doesn't list them, which pauses following. */
 async function ownerContext(following: Following, owner: string): Promise<Context | undefined> {
-  try {
-    return await following.contextOf(owner);
-  } catch (error) {
-    if (error instanceof CommandError && error.code === "forbidden") {
-      return undefined;
-    }
-    throw error;
-  }
+  return following.contextOf(owner).catch(ifRefused(undefined, "forbidden"));
 }
 
 /**

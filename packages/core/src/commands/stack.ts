@@ -2,22 +2,11 @@
 // workspace, for Settings -> Stack (concept/settings.md). Visible to developers, admins, and
 // Dipper's support account.
 import { defineCommand } from "../command.ts";
-import { CommandError } from "../errors.ts";
+import { ifRefused } from "../errors.ts";
 import { NOTHING } from "../strict.ts";
 import { byVersion, NIGHTLY, pinnedVersion, readReleases } from "../toolkit/releases.ts";
 import { StackInfo, type PipelinesVersion } from "../toolkit/schema.ts";
 import { version as dipperVersion } from "../version.ts";
-
-async function readOptionalReleases(path: string) {
-  try {
-    return await readReleases(path);
-  } catch (error) {
-    if (error instanceof CommandError && error.code === "not_set_up") {
-      return undefined;
-    }
-    throw error;
-  }
-}
 
 function summarizePipelines(
   pinned: string,
@@ -46,7 +35,7 @@ async function readPipelines(
   if (toolkitNotes === undefined) {
     return { pinned };
   }
-  const changelog = await readOptionalReleases(toolkitNotes);
+  const changelog = await readReleases(toolkitNotes).catch(ifRefused(undefined, "not_set_up"));
   return changelog === undefined ? { pinned } : summarizePipelines(pinned, changelog);
 }
 

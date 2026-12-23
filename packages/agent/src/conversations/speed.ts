@@ -1,4 +1,4 @@
-import { CommandError, DEFAULT_THINKING_LEVEL, type Context } from "@dipper/core";
+import { DEFAULT_THINKING_LEVEL, ifRefused, type Context } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Model, Models } from "@earendil-works/pi-ai";
 import { clampThinkingLevel, hasApi } from "@earendil-works/pi-ai/models";
@@ -82,14 +82,8 @@ function offeredSpeed(info: Parameters<typeof savedSpeed>[0], offered: readonly 
 type ContextOf = (email: string) => Promise<Pick<Context, "person">>;
 
 async function isDeveloper(contextOf: ContextOf, email: string): Promise<boolean> {
-  try {
-    return (await contextOf(email)).person.role === "developer";
-  } catch (error) {
-    if (error instanceof CommandError && error.code === "forbidden") {
-      return false;
-    }
-    throw error;
-  }
+  const as = await contextOf(email).catch(ifRefused(undefined, "forbidden"));
+  return as?.person.role === "developer";
 }
 
 export interface SpeedConversations {

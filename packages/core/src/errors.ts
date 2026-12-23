@@ -15,3 +15,13 @@ export function required<T>(
   }
   return part;
 }
+
+/** For a promise's catch: a refusal with one of the codes gives the fallback, and other errors pass through. */
+export function ifRefused<T>(fallback: T, ...codes: ErrorCode[]): (error: unknown) => T {
+  return (error) => {
+    if (error instanceof CommandError && codes.includes(error.code)) {
+      return fallback;
+    }
+    throw error;
+  };
+}
