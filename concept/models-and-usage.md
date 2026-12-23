@@ -63,4 +63,5 @@ Each client has two monthly amounts in `dipper.config.yaml`:
 - **Fair use.** Use above it keeps working and is recorded as overage for that month. A warning goes in the server's log at 80% and at 100%. Client admins see the month's use and any overage on a Usage page.
 - **Ceiling.** At the ceiling, new in-app chat runs stop until the next month or until I raise it. The agent says so in plain words. Dynamic summaries stop being rewritten too and keep showing their last text. The rest of an app and the external MCP keep working, since they don't use AI model tokens.
 - **Runaway guard.** A single run stops after 25 turns and reports that it stopped, so one looping conversation can't use up the month.
+- **Changing them.** `settings.set` lets an admin lower either amount. Only Dipper's host raises one or takes it away: the support account, or someone running the CLI on the host's machine.
 - `usage.status` (read) shows the month so far to admins and me.

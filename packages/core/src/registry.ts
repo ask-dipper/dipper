@@ -120,7 +120,9 @@ import { skillPreview, skillPublish, skillRemove } from "./commands/skill-writes
 import { skillReference } from "./commands/skill-reference.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
 import { termPreview, termList, termPublish, termRemove } from "./commands/terms.ts";
-import { themeGet, themeSeriesSet } from "./commands/theme.ts";
+import { sourceSet, sourceTableSet } from "./commands/source-settings.ts";
+import { settingsGet, settingsList, settingsSet } from "./commands/settings.ts";
+import { themeGet, themePaletteSet, themeSeriesSet } from "./commands/theme.ts";
 import { tokenCreate, tokenList, tokenRevoke } from "./commands/tokens.ts";
 import { usageStatus } from "./commands/usage.ts";
 import { viewScreenshot } from "./commands/screenshot.ts";
@@ -287,6 +289,10 @@ export const commands: readonly Command[] = [
   exportApp,
   themeGet,
   themeSeriesSet,
+  themePaletteSet,
+  settingsList,
+  settingsGet,
+  settingsSet,
   calendarGet,
   pinAdd,
   pinRemove,
@@ -361,6 +367,8 @@ export const commands: readonly Command[] = [
   sourceKeyRemove,
   sourceAdd,
   sourceTableOptions,
+  sourceSet,
+  sourceTableSet,
   sourceTableAdd,
   sourceTableRemove,
   sourceTableDataRemove,

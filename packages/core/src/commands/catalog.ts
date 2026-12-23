@@ -49,7 +49,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     app: "Read apps and change their settings.",
     hub: "Read hubs, which hold apps as tabs under shared filters, and change them.",
     input: "List the values an app's input can take.",
-    theme: "Read the client's theme.",
+    theme: "Read the workspace's chart colors, and change them.",
     view: "Take the person to an app or a page in the web app, and change its light or dark mode and accent color.",
     home: "Read and choose the metrics and days on the person's home page, and read each one's number.",
     pin: "List, add, and remove the person's pinned apps and hubs.",
@@ -90,6 +90,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     dagster: "List Dagster jobs, sensors, and assets.",
   }),
   ...cliTask("access", {
+    settings: "Read and change every setting of the workspace.",
     access: "Read people, roles, and groups.",
     usage: "Read this month's AI model spend against the client's caps.",
     feedback: "File an issue with the Dipper team about a problem in Dipper.",

@@ -1,0 +1,231 @@
+import { copyFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, test } from "bun:test";
+import type { Context } from "../command.ts";
+import type { ErrorCode } from "../errors.ts";
+import type { Load } from "../loads/runner.ts";
+import { runCommand } from "../registry.ts";
+import { git } from "../repo/git.ts";
+import { runsWith } from "../test/active-runs.ts";
+import { fakeCube } from "../test/fake-cube.ts";
+import { contractWithSheets, setUp } from "../test/sources.ts";
+import { logOf } from "./client-repo.ts";
+
+const COLUMNS = [
+  "table_catalog",
+  "table_schema",
+  "table_name",
+  "column_name",
+  "data_type",
+  "ordinal_position",
+].map((name) => `dipper_raw_look.${name}`);
+
+const fake = fakeCube((cube) => {
+  cube.draftMembers.set(
+    "everyone",
+    COLUMNS.map((name) => ({ name, type: "string", kind: "dimension" })),
+  );
+});
+
+const YAML = `version: 1
+sources:
+  # The vendor's warehouse.
+  bigquery:
+    vendor:
+      project: vendor-data
+      dataset: exports
+      billing_project: acme-old # moves in May
+      location: US
+      tables:
+        orders: { mode: snapshot }
+        refunds: { mode: snapshot }
+  loop_returns:
+    shop_id: gid://shopify/Shop/1
+    history_start: "2025-01-01T00:00:00Z"
+`;
+
+const VENDOR = { source: "bigquery", connection: "vendor" };
+
+const loadOf = (name: string, dataset: string): Load => ({
+  name,
+  title: name,
+  location: "ingestion",
+  dataset,
+  settings: [],
+  schedules: [],
+});
+
+async function setup({ email = "omar@acme.com", yaml = YAML } = {}) {
+  const base = await setUp(email);
+  await writeFile(join(base.repoDir, "client.yaml"), yaml);
+  await git(base.repoDir, ["add", "."]);
+  await git(base.repoDir, ["-c", "user.name=S", "-c", "user.email=s@a.com", "commit", "-qm", "S"]);
+  base.loads.list
+    .mockReset()
+    .mockResolvedValue([
+      loadOf("bigquery_vendor_load", "raw_vendor"),
+      loadOf("loop_returns_dlt_snapshot", "loop_returns"),
+      loadOf("google_sheets_catalog_load", "raw_catalog"),
+    ]);
+  const context: Context = { ...base.context, cube: fake.cube, cubeDrafts: base.settingsDir };
+  return { ...base, context };
+}
+
+/** The warehouse's next answer: one column of each table by these names. */
+const holds = (...names: string[]) => {
+  fake.replies.push({
+    annotation: {
+      measures: {},
+      dimensions: Object.fromEntries(
+        COLUMNS.map((name) => [name, { title: name, type: "string" }]),
+      ),
+      timeDimensions: {},
+    },
+    data: names.map((name) => ({
+      "dipper_raw_look.table_catalog": "lake",
+      "dipper_raw_look.table_schema": "raw",
+      "dipper_raw_look.table_name": name,
+      "dipper_raw_look.column_name": "id",
+      "dipper_raw_look.data_type": "varchar",
+      "dipper_raw_look.ordinal_position": 1,
+    })),
+  });
+};
+
+const containing = (text: string): unknown => expect.stringContaining(text);
+const refusal = (message: string, code: ErrorCode = "invalid_input") => ({
+  ok: false,
+  error: { code, message: containing(message) },
+});
+
+test("source.set changes a setting of a source that is on, and nothing else in the file.", async () => {
+  const { context, clientYaml, repoDir } = await setup();
+  const input = { ...VENDOR, settings: { billing_project: "acme-data" } };
+  expect(await runCommand("source.set", input, context)).toMatchObject({
+    ok: true,
+    result: {
+      ...VENDOR,
+      changed: [{ key: "billing_project", before: "acme-old", after: "acme-data" }],
+      load: { name: "bigquery_vendor_load" },
+    },
+  });
+  expect(await clientYaml()).toBe(YAML.replace("acme-old", "acme-data"));
+  expect((await logOf(repoDir))[0]).toBe(
+    "omar@acme.com: Change billing_project of bigquery.vendor",
+  );
+  expect(await runCommand("source.set", input, context)).toMatchObject({
+    ok: true,
+    result: { changed: [] },
+  });
+});
+
+test("A setting that says which data loads changes only while nothing is loaded.", async () => {
+  const { context, clientYaml } = await setup();
+  const input = { ...VENDOR, settings: { dataset: "exports_v2" } };
+  holds("orders");
+  expect(await runCommand("source.set", input, context)).toMatchObject(
+    refusal("rows loaded without the change are in raw_vendor", "conflict"),
+  );
+  expect(await clientYaml()).toBe(YAML);
+  holds();
+  expect(await runCommand("source.set", input, context)).toMatchObject({ ok: true });
+  expect(await clientYaml()).toBe(YAML.replace("dataset: exports", "dataset: exports_v2"));
+  const { cubeDrafts: _drafts, ...without } = context;
+  expect(
+    await runCommand("source.set", { ...VENDOR, settings: { project: "other" } }, without),
+  ).toMatchObject(refusal("nothing is loaded", "not_set_up"));
+});
+
+test("source.set refuses what another command changes, and names that command.", async () => {
+  const { context, clientYaml } = await setup();
+  const loop = "loop_returns";
+  const refused: [object, string][] = [
+    [{ ...VENDOR, settings: { schedule: { refresh: "daily" } } }, "load.cadence.set"],
+    [{ ...VENDOR, settings: { tables: {} } }, "source.table.add"],
+    [{ ...VENDOR, settings: { colour: "red" } }, "takes no setting named colour"],
+    [{ ...VENDOR, settings: { billing_project: null } }, "billing_project"],
+    [
+      { source: loop, settings: { history_start: "2024-01-01T00:00:00Z" } },
+      "load.history.extend moves it earlier",
+    ],
+  ];
+  for (const [input, message] of refused) {
+    expect(await runCommand("source.set", input, context)).toMatchObject(refusal(message));
+  }
+  expect(
+    await runCommand("source.set", { source: "klaviyo", settings: { x: 1 } }, context),
+  ).toMatchObject(refusal("source.add turns it on", "not_found"));
+  expect(await clientYaml()).toBe(YAML);
+});
+
+test("A later first day needs no empty table.", async () => {
+  const { context, clientYaml } = await setup();
+  const settings = { history_start: "2025-06-01T00:00:00Z" };
+  expect(
+    await runCommand("source.set", { source: "loop_returns", settings }, context),
+  ).toMatchObject({ ok: true });
+  expect(await clientYaml()).toBe(YAML.replace("2025-01-01", "2025-06-01"));
+});
+
+test("A change waits for a run, and is put back when Dagster refuses it.", async () => {
+  const { context, clientYaml, loads } = await setup();
+  const input = { ...VENDOR, settings: { location: "EU" } };
+  const runs = runsWith([
+    {
+      id: "run-1",
+      job: "bigquery_vendor_load",
+      status: "running",
+      queuedAt: "2026-10-27T10:00:00.000Z",
+    },
+  ]);
+  expect(await runCommand("source.set", input, { ...context, runs })).toMatchObject(
+    refusal("is loading now", "conflict"),
+  );
+  loads.reload.mockResolvedValueOnce({ ok: false, reason: "client.yaml: no such location" });
+  expect(await runCommand("source.set", input, context)).toMatchObject(
+    refusal("no such location", "upstream"),
+  );
+  expect(await clientYaml()).toBe(YAML);
+});
+
+test("source.table.set changes one table, and guards how its rows are kept.", async () => {
+  const { context, clientYaml } = await setup();
+  const input = { ...VENDOR, table: "orders", settings: { mode: "scd2" } };
+  holds("orders");
+  expect(await runCommand("source.table.set", input, context)).toMatchObject(
+    refusal("mode says which data orders of bigquery.vendor holds", "conflict"),
+  );
+  holds("refunds");
+  expect(await runCommand("source.table.set", input, context)).toMatchObject({ ok: true });
+  expect(await clientYaml()).toBe(YAML.replace("mode: snapshot", "mode: scd2"));
+  expect(await runCommand("source.table.set", { ...input, table: "none" }, context)).toMatchObject(
+    refusal("It lists orders, refunds", "not_found"),
+  );
+});
+
+test("A tab stays the tab it was added as.", async () => {
+  const yaml = `sources:
+  google_sheets:
+    catalog:
+      tables:
+        prices: { spreadsheet_id: sheet, tab_id: 0 }
+`;
+  const { context, clientYaml } = await setup({ yaml });
+  if (context.sources === undefined) {
+    throw new Error("No source fixture");
+  }
+  await copyFile(await contractWithSheets(), context.sources.contract);
+  const at = { source: "google_sheets", connection: "catalog", table: "prices" };
+  expect(
+    await runCommand("source.table.set", { ...at, settings: { tab_id: 7 } }, context),
+  ).toMatchObject(refusal("tab_id is chosen when a table is added", "conflict"));
+  expect(await clientYaml()).toBe(yaml);
+});
+
+test("Only a developer changes a source's settings.", async () => {
+  const { context } = await setup({ email: "maya@acme.com" });
+  const input = { ...VENDOR, settings: { location: "EU" } };
+  expect(await runCommand("source.set", input, context)).toMatchObject(
+    refusal("needs the developer role", "forbidden"),
+  );
+});

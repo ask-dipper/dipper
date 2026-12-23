@@ -61,7 +61,7 @@ const COMMAND_SETS: readonly CommandSet[] = [
   },
   {
     name: "access",
-    groups: ["access"],
+    groups: ["access", "settings"],
   },
   {
     name: "web",

@@ -1,7 +1,7 @@
 ---
 title: Manage workspace settings
 for: everyone
-commands: [access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, theme.get, theme.series.set, stack.get, view.open]
+commands: [access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, settings.list, settings.get, settings.set, theme.get, theme.palette.set, theme.series.set, stack.get, view.open]
 ---
 
 # Manage workspace settings
@@ -72,6 +72,21 @@ conversations:
 - **Stack:** Admins and developers can check the workspace’s Dipper and
   Pipelines versions and see whether newer Pipelines releases are available.
 
+## Change the workspace’s defaults
+
+Ask Dipper in chat to change what everyone starts with. It says what the setting
+is now, asks you to confirm and saves the change under your name:
+
+- **Admins and developers:** the first day of the week, Home’s default numbers
+  and when they refresh, the hours alerts stay quiet, which built-in skills are
+  offered, and the AI models chat uses. A new AI model is used once Dipper next
+  restarts.
+- **Admins:** the colors every chart uses, and lowering the monthly AI amounts.
+- **Developers:** the reporting time zone, before any source is on, and how the
+  loading service builds and keeps data.
+
+Ask “show me the workspace settings” to see them all, with who can change each.
+
 ## Troubleshooting
 
 - **You can’t remove a group or scope.** Dipper names the file that still relies
@@ -79,7 +94,7 @@ conversations:
   update that rule first, then try again.
 - **In-app chat stopped answering mid-month.** Check **Settings → Usage** to see
   whether the workspace hit its monthly **Ceiling**. Ask whoever hosts your
-  Dipper to raise it if needed.
+  Dipper to raise it if needed: an admin can only lower it.
 - **You’re an admin, but can’t turn someone else’s alert back on.** Only an
   alert’s owner can resume or edit it; ask them to choose **Turn on** under
   **Alerts**.
