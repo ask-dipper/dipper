@@ -211,23 +211,15 @@ export function Toolbar({
 function AreaPills({ browse, areas }: { browse: Browse; areas: readonly string[] }): ReactNode {
   return (
     <div role="group" aria-label="Areas" className="flex flex-wrap gap-1.5">
-      <Pill
-        selected={browse.area === undefined}
-        onClick={() => {
-          browse.showArea(undefined);
-        }}
-      >
-        All
-      </Pill>
-      {areas.map((area) => (
+      {[undefined, ...areas].map((area) => (
         <Pill
-          key={area}
+          key={area ?? ""}
           selected={browse.area === area}
           onClick={() => {
             browse.showArea(area);
           }}
         >
-          {areaTitle(area)}
+          {area === undefined ? "All" : areaTitle(area)}
         </Pill>
       ))}
     </div>

@@ -3,39 +3,11 @@
 import { counted } from "../../data/format.ts";
 import type { ListedCube, ListedDraft } from "@dipper/core/browser";
 import { ChevronRightIcon } from "lucide-react";
-import { useCallback, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
-import type { Api } from "../../api.ts";
 import { DraftMark } from "../../components/draft-mark.tsx";
-import { useLoad } from "../../data/load.ts";
 import { CubeDraftPanel, type CubeDraftApi } from "./cube-draft-panel.tsx";
-import type { CubeDraftKind } from "../../drafts/cube-kinds.ts";
 import { cubeDraftRows, type CubeDraftRow } from "./cube-drafts.ts";
-
-const NONE: readonly ListedDraft[] = [];
-
-/**
- * The drafts of the kinds the person may publish, read once for every cube. A list that fails
- * gives none: the page is for browsing first, and drafts are extra.
- */
-export function useCubeDrafts(
-  api: Pick<Api, "listKeptDrafts">,
-  kinds: readonly CubeDraftKind[],
-): readonly ListedDraft[] {
-  const asked = kinds.join(" ");
-  const drafts = useLoad(
-    useCallback(
-      async () =>
-        asked === ""
-          ? Promise.resolve(NONE)
-          : (
-              await Promise.all(asked.split(" ").map(async (kind) => api.listKeptDrafts(kind)))
-            ).flat(),
-      [api, asked],
-    ),
-  );
-  return drafts.state === "loaded" ? drafts.value : NONE;
-}
 
 /** How many drafts the cube has, beside its title. */
 export function DraftCount({ rows }: { rows: readonly CubeDraftRow[] }): ReactNode {

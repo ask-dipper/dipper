@@ -2,21 +2,24 @@
 // /data/raw, for developers: what each load wrote to the warehouse, before any cleaning. Dipper
 // reads the tables and a table's first rows at once, through Cube's read-only login.
 import type { RawTable } from "@dipper/core/browser";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { api as dipperApi, type Api } from "../../api.ts";
 import { useLoad } from "../../data/load.ts";
 import { useSearch } from "../../navigation/router.tsx";
+import { Loaded } from "../../states/loaded.tsx";
 import { NotHerePage } from "../../states/not-here.tsx";
 import { TableSkeleton } from "../../states/skeleton.tsx";
-import { CardError, TileError } from "../../states/tile-states.tsx";
+import { CardError } from "../../states/tile-states.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { LayerLoading, LayerLine, LayerOf, LayersKnown, type LayersApi } from "./layers.tsx";
+import type { LineagePanelApi } from "./lineage/lineage-panel.tsx";
 import { isLineageSearch } from "./lineage/lineage-view-url.ts";
 import { RawFrame, RawTableView, type Picking } from "./raw-browse.tsx";
 import { rawLoads, rawPath, tableIn, type RawLoad } from "./raw-view.ts";
+import { useReadOnceOpen } from "./use-read-once-open.ts";
 
 /** The commands the layer runs. Tests and stories pass their own. */
-type RawApi = Pick<Api, "listLoads" | "lookAtRaw"> & LayersApi;
+type RawApi = Pick<Api, "listLoads" | "lookAtRaw"> & LayersApi & LineagePanelApi;
 
 interface TableShownProps {
   readonly picking: Picking;
@@ -26,16 +29,11 @@ interface TableShownProps {
 
 function TableShown({ picking, table, api }: TableShownProps): ReactNode {
   const load = picking.load.name;
-  const showingLineage = isLineageSearch(useSearch());
-  const [rowsOpened, setRowsOpened] = useState(!showingLineage);
-  if (!showingLineage && !rowsOpened) {
-    setRowsOpened(true);
-  }
   const readRows = useCallback(async () => {
     const found = tableIn(await api.lookAtRaw(load, table.name), table.name);
     return found === undefined ? undefined : { columns: found.columns, rows: found.sample };
   }, [api, load, table.name]);
-  const rows = useLoad(rowsOpened ? readRows : undefined);
+  const rows = useReadOnceOpen(readRows, !isLineageSearch(useSearch()));
   return <RawTableView picking={picking} table={table} rows={rows} api={api} />;
 }
 
@@ -66,17 +64,11 @@ function LoadShown({ load, loads, named, api }: LoadShownProps): ReactNode {
   }
   return (
     <RawFrame picking={picking} title={load.title} current={rawPath(load.name)} line="">
-      {listed.state === "loading" ? (
-        <TableSkeleton />
-      ) : listed.state === "failed" ? (
-        <TileError
-          heading="Couldn’t read the tables."
-          message={listed.message}
-          onRetry={listed.retry}
-        />
-      ) : (
-        <p className="py-6 text-[13px] text-fg-2">This load hasn’t written any tables yet.</p>
-      )}
+      <Loaded load={listed} skeleton={<TableSkeleton />} heading="Couldn’t read the tables.">
+        {() => (
+          <p className="py-6 text-[13px] text-fg-2">This load hasn’t written any tables yet.</p>
+        )}
+      </Loaded>
     </RawFrame>
   );
 }

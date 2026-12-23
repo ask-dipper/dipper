@@ -18,92 +18,54 @@ import type { Clock } from "../../../data/clock.ts";
 import { counted } from "../../../data/format.ts";
 import { sinceText } from "../../../data/when.ts";
 
-const LAYER_ICONS: Readonly<Record<LineageLayer, LucideIcon>> = {
-  raw: DatabaseIcon,
-  staging: BrushCleaningIcon,
-  intermediate: GitMergeIcon,
-  model: LayersIcon,
-  cube: BoxIcon,
-  consumer: LayoutGridIcon,
+interface Looks {
+  readonly Icon: LucideIcon;
+  readonly label: string;
+  readonly open: string;
+}
+
+const LAYERS: Readonly<Record<LineageLayer, Looks>> = {
+  raw: { Icon: DatabaseIcon, label: "Raw", open: "Open in Raw tables" },
+  staging: { Icon: BrushCleaningIcon, label: "Staging", open: "Open in Staging" },
+  intermediate: { Icon: GitMergeIcon, label: "Intermediate", open: "Open in Staging" },
+  model: { Icon: LayersIcon, label: "Model", open: "Open in Models" },
+  cube: { Icon: BoxIcon, label: "Cube", open: "Open in Cubes" },
+  consumer: { Icon: LayoutGridIcon, label: "App", open: "Open app" },
 };
 
-const CONSUMER_ICONS: Readonly<Record<LineageConsumerKind, LucideIcon>> = {
-  app: LayoutGridIcon,
-  alert: BellIcon,
-  home: HomeIcon,
+const CONSUMERS: Readonly<Record<LineageConsumerKind, Looks & { readonly meta: string }>> = {
+  app: { Icon: LayoutGridIcon, label: "App", open: "Open app", meta: "Published app" },
+  alert: { Icon: BellIcon, label: "Alert", open: "Open alert", meta: "Scheduled alert" },
+  home: { Icon: HomeIcon, label: "Home", open: "Open Home", meta: "Home tiles" },
 };
 
-const LAYER_SHORT_LABELS: Readonly<Record<LineageLayer, string>> = {
-  raw: "Raw",
-  staging: "Staging",
-  intermediate: "Intermediate",
-  model: "Model",
-  cube: "Cube",
-  consumer: "App",
+const RESOURCE_LABELS: Readonly<Record<NonNullable<LineageNode["resource"]>, string>> = {
+  seed: "Seed",
+  snapshot: "Snapshot",
+  view: "View",
 };
 
-const OPEN_LABELS: Readonly<Record<LineageLayer, string>> = {
-  raw: "Open in Raw tables",
-  staging: "Open in Staging",
-  intermediate: "Open in Staging",
-  model: "Open in Models",
-  cube: "Open in Cubes",
-  consumer: "Open app",
-};
+interface Kind {
+  readonly layer: LineageLayer;
+  readonly consumerKind?: LineageConsumerKind | undefined;
+}
 
-const CONSUMER_LABELS: Readonly<Record<LineageConsumerKind, string>> = {
-  app: "App",
-  alert: "Alert",
-  home: "Home",
-};
-
-const CONSUMER_OPEN_LABELS: Readonly<Record<LineageConsumerKind, string>> = {
-  app: "Open app",
-  alert: "Open alert",
-  home: "Open Home",
-};
-
-const CONSUMER_META: Readonly<Record<LineageConsumerKind, string>> = {
-  app: "Published app",
-  alert: "Scheduled alert",
-  home: "Home tiles",
-};
+const looksOf = ({ layer, consumerKind }: Kind): Looks =>
+  layer === "consumer" && consumerKind !== undefined ? CONSUMERS[consumerKind] : LAYERS[layer];
 
 /** Layer or consumer icon for a lineage node. */
 export function LayerIcon({
   layer,
   consumerKind,
   className,
-}: {
-  readonly layer: LineageLayer;
-  readonly consumerKind?: LineageConsumerKind | undefined;
-  readonly className?: string | undefined;
-}): ReactNode {
-  const Icon =
-    layer === "consumer" && consumerKind !== undefined
-      ? CONSUMER_ICONS[consumerKind]
-      : LAYER_ICONS[layer];
+}: Kind & { readonly className?: string | undefined }): ReactNode {
+  const { Icon } = looksOf({ layer, consumerKind });
   return <Icon aria-hidden="true" className={cn("size-3.5 shrink-0", className)} />;
 }
 
-/** Short noun for a lineage node's layer or resource type. */
-export function layerShortLabel(
-  node: Pick<LineageNode, "layer" | "consumerKind" | "resource">,
-): string {
-  if (node.layer === "consumer" && node.consumerKind !== undefined) {
-    return CONSUMER_LABELS[node.consumerKind];
-  }
-  if (node.resource === "seed") {
-    return "Seed";
-  }
-  if (node.resource === "snapshot") {
-    return "Snapshot";
-  }
-  if (node.resource === "view") {
-    return "View";
-  }
-  return LAYER_SHORT_LABELS[node.layer];
-}
+/** Short noun for a lineage node: its resource type when it has one, or its layer. */
+export const layerShortLabel = (node: LineageNode): string =>
+  node.resource === undefined ? looksOf(node).label : RESOURCE_LABELS[node.resource];
 
 /** Whether the node's layer uses a technical identifier (monospace font). */
 export function isTechnicalName(layer: LineageLayer): boolean {
@@ -111,12 +73,7 @@ export function isTechnicalName(layer: LineageLayer): boolean {
 }
 
 /** Button label for opening the node in its native Dipper page. */
-export function openActionLabel(node: Pick<LineageNode, "layer" | "consumerKind">): string {
-  if (node.layer === "consumer" && node.consumerKind !== undefined) {
-    return CONSUMER_OPEN_LABELS[node.consumerKind];
-  }
-  return OPEN_LABELS[node.layer];
-}
+export const openActionLabel = (node: LineageNode): string => looksOf(node).open;
 
 function cubeFooterText(node: LineageNode, clock: Clock | undefined): string {
   const parts: string[] = [];
@@ -141,7 +98,7 @@ export function nodeFooterText(node: LineageNode, clock: Clock | undefined): str
     return cubeFooterText(node, clock);
   }
   if (node.layer === "consumer") {
-    return node.consumerKind === undefined ? "Consumer" : CONSUMER_META[node.consumerKind];
+    return node.consumerKind === undefined ? "Consumer" : CONSUMERS[node.consumerKind].meta;
   }
   return node.columnCount === undefined
     ? layerShortLabel(node)

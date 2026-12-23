@@ -16,9 +16,9 @@ import { CardError } from "../../states/tile-states.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Browse } from "./browse.tsx";
-import { useCubeDrafts } from "./cube-draft-list.tsx";
 import type { CubeDraftApi } from "./cube-draft-panel.tsx";
 import type { CubeDraftKind } from "../../drafts/cube-kinds.ts";
+import { useKeptDrafts } from "../../drafts/use-kept-drafts.ts";
 import { LayerLoading, LayerLine, LayerOf, LayersKnown, type LayersApi } from "./layers.tsx";
 import { joinedTo } from "./view.ts";
 
@@ -98,7 +98,7 @@ function EmptyCubes({ author, restricted }: { author: boolean; restricted: boole
 function CubeContent(props: LoadedProps): ReactNode {
   const { list: loaded, named, changesIcons, layers, api } = props;
   const { values: icons, keep } = useOverlay<string>(loaded);
-  const drafts = useCubeDrafts(api, props.drafts);
+  const drafts = useKeptDrafts(api, props.drafts);
   const [toast, notify] = useToast();
   // The same cube from one render to the next, so its rows are read again only when it changes.
   const list = useMemo(() => withIcons(loaded.value, icons), [loaded, icons]);

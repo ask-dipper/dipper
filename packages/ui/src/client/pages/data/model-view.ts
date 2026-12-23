@@ -98,14 +98,10 @@ export function groupsOf(
   words: string,
 ): { label: string; items: Listed[] }[] {
   const sought = words.trim().toLowerCase();
-  const groups = new Map<string, Listed[]>();
-  for (const item of listed) {
-    const texts = [item.name, item.description ?? ""];
-    if (texts.some((text) => text.toLowerCase().includes(sought))) {
-      groups.set(item.group, [...(groups.get(item.group) ?? []), item]);
-    }
-  }
-  return [...groups].map(([label, items]) => ({ label, items }));
+  const found = listed.filter(({ name, description = "" }) =>
+    [name, description].some((text) => text.toLowerCase().includes(sought)),
+  );
+  return [...Map.groupBy(found, ({ group }) => group)].map(([label, items]) => ({ label, items }));
 }
 
 /** One thing a model is built from or used by. Without an address it is only named. */
