@@ -5,6 +5,7 @@
 // or closes a connector's group, which stays as they left it while the page is open.
 import { ApiError } from "../../api.ts";
 import { Problem } from "../../states/problem.tsx";
+import type { Failed } from "../../states/loaded.tsx";
 import {
   hasCustomTiming,
   placeOfLoad,
@@ -54,7 +55,7 @@ interface LoadChanges extends HistoryChanges {
   readonly api: LoadCommands;
 }
 
-/** The code load.list fails with where the stack has no Dagster. */
+/** The code load.list fails with where the stack has no Dagster, or a toolkit Dipper can't read. */
 const NOT_SET_UP = "not_set_up";
 
 interface LoadsCardProps {
@@ -93,7 +94,7 @@ export function LoadsCard(props: LoadsCardProps): ReactNode {
         problem={problem ?? (drafts.state === "failed" ? draftsFailed(drafts.message) : undefined)}
         said={said}
       />
-      <Ready load={load} clock={clock} what="the loads" instead={notConnected}>
+      <Ready load={load} clock={clock} what="the loads" instead={notSetUp}>
         {(_, zone) =>
           everyday.length === 0 && listed.length === 0 ? (
             <Quiet>No loads can be started here yet.</Quiet>
@@ -186,9 +187,9 @@ function useGroupToggles(): GroupToggles {
   };
 }
 
-/** Where the stack has no Dagster, one quiet line stands in for the error. */
-const notConnected = (code: string | undefined): ReactNode =>
-  code === NOT_SET_UP ? <Quiet>Loads aren’t connected on this Dipper.</Quiet> : undefined;
+/** Where loads aren't set up, the server's reason is one quiet line in place of an error. */
+const notSetUp = ({ code, message }: Failed): ReactNode =>
+  code === NOT_SET_UP ? <Quiet>{message}</Quiet> : undefined;
 
 interface ChangedLoad {
   readonly load: OneLoad;

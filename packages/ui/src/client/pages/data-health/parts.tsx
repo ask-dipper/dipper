@@ -6,7 +6,7 @@ import type { Clock } from "../../data/clock.ts";
 import { formatAsOf } from "../../data/as-of.ts";
 import type { Load } from "../../data/load.ts";
 import { Block } from "../../states/skeleton.tsx";
-import { Loaded } from "../../states/loaded.tsx";
+import { type Failed, Loaded } from "../../states/loaded.tsx";
 import { CARD } from "../../components/card-style.ts";
 
 interface HealthCardProps {
@@ -71,8 +71,8 @@ interface ReadyProps<T> {
   readonly clock: Clock | undefined;
   /** What the card lists, as its error and its skeleton name it, such as "the loads". */
   readonly what: string;
-  /** What to show in place of an error for a failure with this code, if anything. */
-  readonly instead?: (code: string | undefined) => ReactNode;
+  /** What to show in place of the error for this failure, if anything. */
+  readonly instead?: ((failure: Failed) => ReactNode) | undefined;
   readonly children: (value: T, clock: Clock) => ReactNode;
 }
 
@@ -80,12 +80,7 @@ interface ReadyProps<T> {
 export function Ready<T>({ load, clock, what, instead, children }: ReadyProps<T>): ReactNode {
   const skeleton = <RowsSkeleton label={`Loading ${what}`} />;
   return (
-    <Loaded
-      load={load}
-      skeleton={skeleton}
-      heading={`Couldn’t load ${what}.`}
-      failed={instead === undefined ? undefined : ({ code }): ReactNode => instead(code)}
-    >
+    <Loaded load={load} skeleton={skeleton} heading={`Couldn’t load ${what}.`} failed={instead}>
       {(value): ReactNode => (clock === undefined ? skeleton : children(value, clock))}
     </Loaded>
   );
