@@ -10,26 +10,22 @@ import { gradeSummary, metrics } from "./metrics.ts";
 
 const repository = "ask-dipper/evals";
 const github = `https://github.com/${repository}.git`;
-export function requirePrivate(identity: string): void {
+function verifyDestination() {
+  const identity = execFileSync(
+    "gh",
+    [
+      "api",
+      "--hostname",
+      "github.com",
+      `repos/${repository}`,
+      "--jq",
+      '[.full_name,.visibility] | join(" ")',
+    ],
+    { encoding: "utf8", timeout: 30000 },
+  );
   if (identity.trim() !== `${repository} private`) {
     throw new Error(`Expected the private ${repository} repository`);
   }
-}
-function verifyDestination() {
-  requirePrivate(
-    execFileSync(
-      "gh",
-      [
-        "api",
-        "--hostname",
-        "github.com",
-        `repos/${repository}`,
-        "--jq",
-        '[.full_name,.visibility] | join(" ")',
-      ],
-      { encoding: "utf8", timeout: 30000 },
-    ),
-  );
 }
 
 async function runs(root: string, archived: boolean) {
@@ -144,16 +140,8 @@ async function transfer(local: string, repo: string, publish: boolean) {
   return count;
 }
 
-export async function exchange(
-  action: "publish" | "sync",
-  local: string,
-  remote = github,
-): Promise<number> {
-  if (remote === github) {
-    verifyDestination();
-  } else if (!remote.startsWith("file:///")) {
-    throw new Error("Expected a local test repository");
-  }
+async function exchange(action: "publish" | "sync", local: string): Promise<number> {
+  verifyDestination();
   const repo = await mkdtemp(join(tmpdir(), "dipper-evals-"));
   const git = (...args: string[]) =>
     gitBytes([
@@ -166,7 +154,7 @@ export async function exchange(
       ...args,
     ]);
   try {
-    git("clone", "--quiet", "--depth=1", "--branch=main", remote, ".");
+    git("clone", "--quiet", "--depth=1", "--branch=main", github, ".");
     const count = await transfer(local, repo, action === "publish");
     if (action === "sync") {
       await rebuild(local);
@@ -181,9 +169,8 @@ export async function exchange(
         "-m",
         `Archive ${String(count)} Acme experiment(s)`,
       );
-      if (remote === github) {
-        verifyDestination();
-      }
+      // Check again right before anything is sent.
+      verifyDestination();
       git("push", "origin", "HEAD:main");
     }
     return count;

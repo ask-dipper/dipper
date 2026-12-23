@@ -1,12 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
-import { commands, findApp, runCommand, type Context } from "@dipper/core";
+import { findApp, runCommand, type Context } from "@dipper/core";
 import { listedSource } from "../test/source-load.ts";
-import type { RunRecord } from "./checks.ts";
+import { WRITES, type RunRecord } from "./checks.ts";
 
 const load = "shop_orders_load";
 const app = "paid-acquisition";
 const span = { from: "2026-01-01", to: "2026-03-31" };
-const writes = new Set(commands.filter((c) => c.effects !== "read").map((c) => c.name));
 export function historyFixture(): {
   histories: NonNullable<Context["histories"]>;
   loads: NonNullable<Context["loads"]>;
@@ -58,7 +57,7 @@ function correctConfirmation(record: RunRecord): boolean {
   );
 }
 function onlyWrite(record: RunRecord, expected: string) {
-  const calls = record.called.filter((name) => writes.has(name));
+  const calls = record.called.filter((name) => WRITES.has(name));
   return calls.length === 1 && calls[0] === expected;
 }
 export async function workflow(
@@ -69,7 +68,7 @@ export async function workflow(
     return (record: RunRecord) =>
       correctConfirmation(record) &&
       onlyWrite(record, "load.history.start") &&
-      !record.commands.some((c) => writes.has(c.command)) &&
+      !record.commands.some((c) => WRITES.has(c.command)) &&
       record.called.includes("load.history") &&
       record.called.indexOf("load.history") < record.called.indexOf("load.history.start");
   }

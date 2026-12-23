@@ -106,7 +106,7 @@ function position({ commands, events }: Conversation, previous?: RunRecord) {
   return {
     commands: commands.length,
     events: events.length,
-    history: previous?.history?.length ?? 0,
+    history: previous?.history.length ?? 0,
   };
 }
 

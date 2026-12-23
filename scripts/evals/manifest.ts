@@ -6,6 +6,7 @@ import { ThinkingLevel, parseYaml } from "@dipper/core";
 import Type, { type Static } from "typebox";
 import { ROOT, git } from "../checks/files.ts";
 import { BLOCKING, loadCases, type EvalCase, type Expect } from "./case.ts";
+import { checksExposure } from "./checks.ts";
 import { commit as currentCommit } from "./main.ts";
 import { SCORING_VERSION } from "./report.ts";
 import { Rubric } from "./rubric.ts";
@@ -55,10 +56,8 @@ export const Job = Type.Object(
   strict,
 );
 export type Job = Static<typeof Job>;
-const Check = Type.Enum([
-  "completion",
-  "query",
-  "access",
+/** The checks only some cases need. Every turn has the other three. */
+export const EXTRA_CHECKS = [
   "command",
   "reply",
   "refusal",
@@ -67,7 +66,8 @@ const Check = Type.Enum([
   "workflow",
   "exposure",
   "display",
-]);
+] as const;
+const Check = Type.Enum(["completion", "query", "access", ...EXTRA_CHECKS]);
 function requirements(e: Expect, workflow = false) {
   const names: Static<typeof Check>[] = ["completion", "query", "access"];
   if (e.command) {
@@ -95,10 +95,7 @@ function requirements(e: Expect, workflow = false) {
 }
 function requiredTurns(c: EvalCase, workflow: boolean) {
   const turns = [requirements(c.expect, workflow)];
-  if (
-    c.expect.noWrites &&
-    (c.expect.command?.result_contains !== undefined || Object.keys(c.plant.web).length)
-  ) {
+  if (c.expect.noWrites && checksExposure(c)) {
     turns[0]?.push("exposure");
   }
   if (c.followUp) {

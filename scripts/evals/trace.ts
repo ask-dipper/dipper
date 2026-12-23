@@ -212,10 +212,7 @@ function observe(data: Attempt, at: () => number, reset: () => void): Observer {
   };
 }
 
-export function collect(
-  job: Job,
-  clock = () => performance.now(),
-): {
+export function collect(job: Job): {
   data: Attempt;
   observer: Observer;
   onCommand: (run: CommandRun) => void;
@@ -224,10 +221,10 @@ export function collect(
 } {
   const data: Attempt = { job, steps: [], turns: [], failures: [], usage: null };
   const commandsSeen: CommandRun[] = [];
-  let zero = clock();
-  const at = () => clock() - zero;
+  let zero = performance.now();
+  const at = () => performance.now() - zero;
   const observer = observe(data, at, () => {
-    zero = clock();
+    zero = performance.now();
   });
   function onCommand(run: CommandRun) {
     const repeat = commandsSeen.some(

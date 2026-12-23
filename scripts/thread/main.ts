@@ -3,7 +3,7 @@
 // unless --client or --data-dir names it, or a stack on another machine with --ssh and
 // --data-dir. It only reads.
 import { parseArgs } from "node:util";
-import { formatThread, warnings } from "./format.ts";
+import { formatThread, schemaWarning } from "./format.ts";
 import { localStacks, readLocal, readRemote, stackDataDir, type Row } from "./read.ts";
 import { threadOf } from "./thread.ts";
 
@@ -91,7 +91,8 @@ try {
   if (!thread.exists) {
     throw new Error(`${source} has no thread ${id}.`);
   }
-  for (const warning of warnings(thread)) {
+  const warning = schemaWarning(thread);
+  if (warning !== undefined) {
     console.error(warning);
   }
   console.log(formatThread(thread, { full: values.full, source }));

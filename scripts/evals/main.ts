@@ -47,7 +47,7 @@ interface Settings {
   readonly out: string;
 }
 
-export function readSettings(args: readonly string[]): Settings | undefined {
+function readSettings(args: readonly string[]): Settings | undefined {
   const { values } = parseArgs({
     args: [...args],
     options: {
@@ -240,7 +240,7 @@ async function readBaseline(file: string | undefined): Promise<Report | undefine
   return parsed;
 }
 
-export async function writeReports(
+async function writeReports(
   out: string,
   report: Report,
   runs: readonly (RunResult & { name: string })[],

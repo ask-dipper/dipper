@@ -16,7 +16,7 @@ export interface ReviewTurn {
 
 export function reviewOf(record: RunRecord): ReviewTurn[] {
   const first: ReviewTurn = {
-    history: record.history ?? [],
+    history: record.history,
     pending: record.asked,
     commands: record.commands.map(({ command, input, envelope }) => ({
       name: command,
