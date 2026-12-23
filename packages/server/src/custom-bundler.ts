@@ -227,6 +227,9 @@ function insideParens(css: string, start: number): string {
   return css.slice(start + 1);
 }
 
+/** What Vite reads as CSS. It goes by the whole name, so "rows.json?a=.css" is CSS too. */
+const CSS_NAME = /\.(?:css|less|sass|scss|styl|stylus|pcss|postcss|sss)(?:$|\?)/u;
+
 /**
  * Vite reads the file a CSS url(), image-set() or @import names, with a resolver that skips this
  * bundler's plugins, and inlines it into the bundle. An app holds no image or font files, so its
@@ -307,7 +310,7 @@ function allowlistPlugin(realRoot: string): Plugin {
     },
     transform(code, id) {
       const [file = ""] = id.split("?");
-      if (isInside(realRoot, file) && file.endsWith(".css")) {
+      if (isInside(realRoot, file) && CSS_NAME.test(id)) {
         checkCss(code);
       }
       return null;
@@ -350,6 +353,9 @@ async function compilePackage(input: CustomBundleInput, hash: string): Promise<C
       logLevel: "silent",
       plugins: [allowlistPlugin(realRoot), importMetaGuard(realRoot)],
       oxc: { jsx: { runtime: "automatic", development: false } },
+      // Named here, so Vite doesn't look for a PostCSS config, which is code it runs on this server.
+      // A CSS module could read any file here through "composes", so there are none.
+      css: { postcss: {}, modules: false },
       define: { "process.env.NODE_ENV": JSON.stringify("production") },
       build: {
         write: false,
