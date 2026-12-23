@@ -118,13 +118,67 @@ test.each([
 });
 
 const Steps = Type.Object({
-  jobs: Type.Object({
-    "last-pass": Type.Object({
-      steps: Type.Array(
-        Type.Object({ id: Type.Optional(Type.String()), run: Type.Optional(Type.String()) }),
+  jobs: Type.Record(
+    Type.String(),
+    Type.Object({
+      steps: Type.Optional(
+        Type.Array(
+          Type.Object({ id: Type.Optional(Type.String()), run: Type.Optional(Type.String()) }),
+        ),
       ),
     }),
-  }),
+  ),
+});
+
+/** The script of one step in dipper.yml. */
+function stepScript(job: string, step: string): string {
+  const steps = Value.Parse(Steps, workflow).jobs[job]?.steps ?? [];
+  return steps.find(({ id }) => id === step)?.run ?? "exit 1";
+}
+
+test("until a push has passed, a push is compared with the commit that added the workflow", () => {
+  const repo = mkdtempSync(join(tmpdir(), "dipper-base-"));
+  try {
+    mkdirSync(join(repo, "dipper"));
+    const run = (command: string, args: readonly string[], env: Record<string, string> = {}) => {
+      const { status, stdout, stderr } = spawnSync(command, args, {
+        cwd: join(repo, "dipper"),
+        encoding: "utf8",
+        env: { PATH: "/usr/bin:/bin", HOME: repo, ...env },
+      });
+      if (status !== 0) {
+        throw new Error(stderr);
+      }
+      return stdout.trim();
+    };
+    const git = (...args: string[]) =>
+      run("git", ["-c", "user.name=Dipper Test", "-c", "user.email=test@example.com", ...args]);
+    const commit = (path: string, text: string) => {
+      mkdirSync(dirname(join(repo, path)), { recursive: true });
+      writeFileSync(join(repo, path), text);
+      git("add", "..");
+      git("commit", "--quiet", "--message", path);
+      return git("rev-parse", "HEAD");
+    };
+    const base = (passed: string) => {
+      const script = stepScript("checks", "base");
+      run("bash", ["-euo", "pipefail", "-c", script], { PASSED: passed });
+      return git("rev-parse", "refs/dipper/pushed-from");
+    };
+    git("init", "--quiet", "-b", "main", "..");
+    git("remote", "add", "origin", repo);
+    commit(".github/workflows/check.yml", "name: check\n");
+    // Git would call this a rename, not a new file.
+    git("mv", "../.github/workflows/check.yml", "../.github/workflows/dipper.yml");
+    const moved = commit("dipper/a.ts", "first\n");
+    expect(base("")).toBe(moved);
+    commit(".github/workflows/dipper.yml", "name: Dipper\n");
+    const later = commit("dipper/a.ts", "second\n");
+    expect(base("")).toBe(moved);
+    expect(base(later)).toBe(later);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
 });
 
 /** Runs dipper.yml's step that chooses the unit tests, on a schedule with nothing to release. */
@@ -161,8 +215,7 @@ function scheduledScope(merge: readonly { path: string; daysAgo: number }[]): st
       git(5, "switch", "--quiet", "main");
       git(daysAgo, "merge", "--quiet", "--no-ff", "--no-edit", `branch-${String(index)}`);
     }
-    const steps = Value.Parse(Steps, workflow).jobs["last-pass"].steps;
-    const script = steps.find(({ id }) => id === "scope")?.run ?? "exit 1";
+    const script = stepScript("last-pass", "scope");
     const output = join(repo, "output");
     run("bash", ["-euo", "pipefail", "-c", script], {
       EVENT: "schedule",

@@ -161,11 +161,14 @@ jobs:
           restore-keys: |
             prettier-${{ runner.os }}-${{ hashFiles('dipper/pnpm-lock.yaml', 'dipper/.prettierignore') }}-
             prettier-${{ runner.os }}-
-      # Records the commit a push is compared with. Without one, check:py-test compares with main as it is.
-      - env:
+      # Records the commit a push is compared with. Until a push has passed here, that is the commit
+      # that added this file. Without one, the checks would compare main with itself and find nothing.
+      - id: base
+        env:
           PASSED: ${{ needs.last-pass.outputs.sha }}
         run: |
           git update-ref -d refs/dipper/pushed-from
+          PASSED=${PASSED:-$(git log -1 --first-parent --no-renames --diff-filter=A --format=%H -- :/.github/workflows/dipper.yml)}
           # A --depth here would cut off the history that check:secrets scans.
           if [ -n "$PASSED" ] && git fetch --quiet origin "$PASSED"; then
             git update-ref refs/dipper/pushed-from "$PASSED"
