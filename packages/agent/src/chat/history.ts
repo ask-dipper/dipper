@@ -201,8 +201,8 @@ function readRoutineEntry(entry: EntryRecord, reading: Reading): boolean {
   }
   reading.items.push({
     type: "dipper",
-    text: info.text,
-    ...(info.ran && info.at !== undefined ? { at: info.at } : {}),
+    text: info.line,
+    ...(info.ran ? { at: info.at } : {}),
   });
   return true;
 }

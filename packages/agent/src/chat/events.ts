@@ -12,7 +12,7 @@ import { closedForChat, watchQuestions } from "../conversations/questions-state.
 import type { QuestionsState } from "../conversations/docs.ts";
 import { stoppedAtLimit } from "../hooks/run-limits.ts";
 import { followedOf } from "../follow/followed-entry.ts";
-import { routineOf } from "../routines/routine-entry.ts";
+import { routineInfoOf } from "../routines/routine-entry.ts";
 import { imageRefs } from "../attachments/images.ts";
 import { phraseOf, type SettledPhrase } from "../phrases/phrases.ts";
 import { calledOf } from "./called.ts";
@@ -197,7 +197,9 @@ function submissionEvents(event: PiEvent): AgentEvent[] {
 /** Dipper's line once a run it followed ended, or when a scheduled routine ran. */
 function followedEvents(event: PiEvent): AgentEvent[] {
   const text =
-    event.type === "message_end" ? (followedOf(event.entry) ?? routineOf(event.entry)) : undefined;
+    event.type === "message_end"
+      ? (followedOf(event.entry) ?? routineInfoOf(event.entry)?.line)
+      : undefined;
   return text === undefined ? [] : [{ type: "dipper", text }];
 }
 
