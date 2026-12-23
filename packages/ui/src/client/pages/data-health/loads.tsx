@@ -5,6 +5,7 @@
 // or closes a connector's group, which stays as they left it while the page is open.
 import { ApiError } from "../../api.ts";
 import { Problem } from "../../states/problem.tsx";
+import type { Failed } from "../../states/loaded.tsx";
 import {
   hasCustomTiming,
   placeOfLoad,
@@ -23,7 +24,7 @@ import { rowKey, type LoadEdits } from "./way-cells.tsx";
 import type { HealthCommands } from "../../stack-api.ts";
 import type { Clock } from "../../data/clock.ts";
 import { useScheduleManager } from "./manage-schedules.tsx";
-import { HealthCard, Quiet, Ready } from "./parts.tsx";
+import { HealthCard, NOT_SET_UP, Quiet, Ready, RowsSkeleton } from "./parts.tsx";
 import { PipeDraftRow, usePipeDrafts, type PipeDraftApi } from "./pipe-draft-row.tsx";
 import type { RunActions } from "./run-details.tsx";
 
@@ -54,13 +55,12 @@ interface LoadChanges extends HistoryChanges {
   readonly api: LoadCommands;
 }
 
-/** The code load.list fails with where the stack has no Dagster. */
-const NOT_SET_UP = "not_set_up";
-
 interface LoadsCardProps {
   readonly load: Load<LoadList & { readonly beganAt: number }>;
   /** Unset until the client's time zone is known. */
   readonly clock: Clock | undefined;
+  /** Whether the stack has a Dagster. Unset until the page knows. */
+  readonly hasDagster: boolean | undefined;
   /** Unset for someone who may not change schedules or start loads. */
   readonly changes?: LoadChanges | undefined;
   /** What the loads' History buttons and dialogs read, which anyone who sees loads may. */
@@ -70,7 +70,7 @@ interface LoadsCardProps {
 }
 
 export function LoadsCard(props: LoadsCardProps): ReactNode {
-  const { load, clock, changes, history, getRun } = props;
+  const { load, clock, hasDagster, changes, history, getRun } = props;
   const beganAt = load.state === "loaded" ? load.value.beganAt : 0;
   const [said, say] = useState<string>();
   const { edits, problem, shown } = useChanged(changes, beganAt, say);
@@ -82,6 +82,7 @@ export function LoadsCard(props: LoadsCardProps): ReactNode {
     load.state === "loaded"
       ? shown(load.value.loads.filter((each) => placeOfLoad(each) !== undefined))
       : [];
+  const instead = notSetUp(hasDagster, changes !== undefined);
   const manager = useScheduleManager(everyday, changes, say);
   return (
     <HealthCard
@@ -93,7 +94,7 @@ export function LoadsCard(props: LoadsCardProps): ReactNode {
         problem={problem ?? (drafts.state === "failed" ? draftsFailed(drafts.message) : undefined)}
         said={said}
       />
-      <Ready load={load} clock={clock} what="the loads" instead={notConnected}>
+      <Ready load={load} clock={clock} what="the loads" instead={instead}>
         {(_, zone) =>
           everyday.length === 0 && listed.length === 0 ? (
             <Quiet>No loads can be started here yet.</Quiet>
@@ -186,9 +187,25 @@ function useGroupToggles(): GroupToggles {
   };
 }
 
-/** Where the stack has no Dagster, one quiet line stands in for the error. */
-const notConnected = (code: string | undefined): ReactNode =>
-  code === NOT_SET_UP ? <Quiet>Loads aren’t connected on this Dipper.</Quiet> : undefined;
+/**
+ * One quiet line in place of an error where loads aren't set up. The server's reason is written
+ * for whoever runs the stack, so only a developer reads it.
+ */
+function notSetUp(hasDagster: boolean | undefined, isDeveloper: boolean) {
+  return ({ code, message }: Failed): ReactNode => {
+    if (code !== NOT_SET_UP) {
+      return undefined;
+    }
+    if (hasDagster === undefined) {
+      return <RowsSkeleton label="Loading the loads" />;
+    }
+    if (!hasDagster) {
+      return <Quiet>Loads aren’t connected on this Dipper.</Quiet>;
+    }
+    const plain = "Loads can’t be shown until whoever hosts this workspace updates its setup.";
+    return <Quiet>{isDeveloper ? message : plain}</Quiet>;
+  };
+}
 
 interface ChangedLoad {
   readonly load: OneLoad;

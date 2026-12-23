@@ -153,7 +153,8 @@ Dagster's API reports each job's tags, description and run settings, so a
 tool can list the tagged jobs and build a run without knowing the toolkit.
 
 Every startable job also carries `analytics/job-role`, recorded as
-`startable_jobs.role_tag` in `contract.json`. Use the role, not a job's name,
+`startable_jobs.role_tag` in `contract.json`, with every role a job can have
+under `startable_jobs.role_values`. Use the role, not a job's name,
 schedule, dataset or queue lane, to tell a load from other work. A role alone
 does not make a job startable. `raw_look` accepts a dataset only when a
 startable job with the `load` role names it.
@@ -341,8 +342,8 @@ schema or local file, neither moves it.
 
 `tests/fixtures/contract.json` is ingestion's part of the toolkit's
 `contract.json`: the coverage relation, the tagged jobs with their run
-settings, each source's settings file and, under `secrets_folder.forms`, the
-form for each file a person may fill in. `secrets_folder.encryption`
+settings, the roles a job or a schedule can have, each source's settings file
+and, under `secrets_folder.forms`, the form for each file a person may fill in. `secrets_folder.encryption`
 describes the [encrypted representation](../../docs/encrypted-source-settings.md)
 of the same settings. `tests/test_contract.py` keeps it
 equal to the code. After a deliberate change, review the diff and regenerate:

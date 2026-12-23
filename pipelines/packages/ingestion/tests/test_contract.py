@@ -1,7 +1,7 @@
 """What users of the toolkit may rely on from ingestion: the jobs that are
-safe to start by hand and which of them load history by day, the tags on
-schedules whose cadence client.yaml sets, the coverage relation and the
-settings files.
+safe to start by hand, the roles a job can have and which jobs load history
+by day, the tags on schedules whose cadence client.yaml sets and the roles a
+schedule can have, the coverage relation and the settings files.
 
 ``tests/fixtures/contract.json`` is the reviewed record. The repository's
 ``contract.json`` is built from it and from the other packages' records
@@ -15,7 +15,7 @@ import json
 import os
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import TypedDict, cast
+from typing import TypedDict, cast, get_args
 
 import dagster as dg
 import pytest
@@ -36,6 +36,8 @@ from analytics_client_config.run_tags import (
     SCHEDULE_ROLE,
     STARTABLE,
     TIME_SETTING,
+    JobRole,
+    ScheduleRole,
 )
 from dagster._config import ConfigType, ConfigTypeKind
 from dagster._config import Field as DagsterField
@@ -401,12 +403,14 @@ def fragment(monkeypatch: pytest.MonkeyPatch, root: Path) -> dict[str, object]:
         "startable_jobs": {
             "tag": STARTABLE,
             "role_tag": JOB_ROLE,
+            "role_values": list(get_args(JobRole)),
             "dataset_tag": DATASET,
             "by_source": jobs,
             "history": history(loaded),
         },
         "schedule_tags": {
             "role": SCHEDULE_ROLE,
+            "role_values": list(get_args(ScheduleRole)),
             "setting": CADENCE_SETTING,
             "cadences": CADENCES_ALLOWED,
             "time_setting": TIME_SETTING,
