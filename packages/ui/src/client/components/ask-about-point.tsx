@@ -1,5 +1,6 @@
 // Hover stays with Bklit. Click or use the keyboard to pin a bucket, then explicitly choose
-// the series to attach. Nothing is sent until the person sends their question in chat.
+// what to ask, and of which series when several have values there. Nothing is sent until the
+// person sends their question in chat.
 import type { BarSelection } from "@dipper/agent/browser";
 import {
   ChartTooltip,
@@ -11,7 +12,9 @@ import {
   type TooltipRow,
 } from "@dipper/charts";
 import { COMPARISON } from "../data/series.ts";
-import { MessageCircleIcon, XIcon } from "lucide-react";
+import type { AskAboutSelection } from "../page-chat.ts";
+import { AskActions } from "./ask-actions.tsx";
+import { XIcon } from "lucide-react";
 import {
   createContext,
   useCallback,
@@ -27,7 +30,7 @@ import { Button } from "../../vendor/shadcn/button.tsx";
 import { Popover, PopoverAnchor, PopoverContent } from "../../vendor/shadcn/popover.tsx";
 
 interface Props {
-  readonly choose: (selection: BarSelection) => void;
+  readonly choose: AskAboutSelection;
   readonly selectionFor: (index: number, key: string) => BarSelection | undefined;
   readonly count: number;
   readonly children: ReactNode;
@@ -36,7 +39,9 @@ interface Actions {
   readonly choose: Props["choose"];
   readonly selectionFor: Props["selectionFor"];
   readonly index: number | undefined;
-  readonly pin: (index: number | undefined) => void;
+  /** The series to ask about, by key. It stays as the arrow keys move between dates. */
+  readonly series: string | undefined;
+  readonly pin: (index: number | undefined, series?: string) => void;
   readonly restore: () => void;
 }
 const Context = createContext<Actions | undefined>(undefined);
@@ -59,11 +64,16 @@ function nextIndex(key: string, index: number | undefined, count: number) {
 
 export function AskAboutPoint({ selectionFor, choose, count, children }: Props): ReactNode {
   const group = useRef<HTMLDivElement>(null);
-  const [picked, setPicked] = useState<{ index: number; source: Props["selectionFor"] }>();
+  const [picked, setPicked] = useState<{
+    index: number;
+    series: string | undefined;
+    source: Props["selectionFor"];
+  }>();
   // Never carry the index into another result or filter selection.
   const index = picked?.source === selectionFor ? picked.index : undefined;
-  const pin = (next: number | undefined) => {
-    setPicked(next === undefined ? undefined : { index: next, source: selectionFor });
+  const series = index === undefined ? undefined : picked?.series;
+  const pin = (next: number | undefined, key = series) => {
+    setPicked(next === undefined ? undefined : { index: next, series: key, source: selectionFor });
   };
   const restore = useCallback(() => {
     group.current?.focus({ preventScroll: true });
@@ -86,18 +96,21 @@ export function AskAboutPoint({ selectionFor, choose, count, children }: Props):
       ref={group}
       role="group"
       tabIndex={0}
-      aria-label="Line chart. Use left and right arrows to inspect dates, then choose a value to ask about."
+      aria-label="Line chart. Use left and right arrows to inspect dates, then choose what to ask."
       className="h-full rounded-control focus-visible:outline-2 focus-visible:outline-ring"
       onKeyDown={navigate}
     >
-      <Context.Provider value={{ selectionFor, choose, index, pin, restore }}>
+      <Context.Provider value={{ selectionFor, choose, index, series, pin, restore }}>
         {children}
       </Context.Provider>
     </div>
   );
 }
 
-type Tooltip = ComponentProps<typeof ChartTooltip>;
+type Tooltip = ComponentProps<typeof ChartTooltip> & {
+  /** What else a selected date shows, such as the events on it and close by. */
+  readonly at?: ((index: number) => ReactNode) | undefined;
+};
 export function PointTooltip(props: Tooltip): ReactNode {
   const actions = useContext(Context);
   return actions === undefined ? (
@@ -153,6 +166,19 @@ function mark(
 }
 type Mark = NonNullable<ReturnType<typeof mark>>;
 
+/** The series whose value on the row is nearest the pointer, to ask about first. */
+function nearestSeries(
+  chart: Chart,
+  index: number,
+  actions: Actions,
+  at: number,
+): string | undefined {
+  return chart.lines
+    .map((line) => mark(chart, line, index, actions, undefined))
+    .filter((m) => m !== undefined)
+    .toSorted((a, b) => Math.abs(a.y - at) - Math.abs(b.y - at))[0]?.key;
+}
+
 function PointLayer({
   actions,
   tooltip,
@@ -186,9 +212,10 @@ function PointLayer({
         fill="transparent"
         className="cursor-pointer"
         onClick={(event) => {
-          const offset = event.clientX - event.currentTarget.getBoundingClientRect().left;
-          const next = nearestIndex(chart.x, chart.data, offset);
-          pin(next === index ? undefined : next);
+          const plot = event.currentTarget.getBoundingClientRect();
+          const next = nearestIndex(chart.x, chart.data, event.clientX - plot.left);
+          const at = event.clientY - plot.top;
+          pin(next === index ? undefined : next, nearestSeries(chart, next, actions, at));
         }}
       />
       {first === undefined || row === undefined ? (
@@ -197,7 +224,9 @@ function PointLayer({
           <Hint actions={actions} />
         </ChartTooltip>
       ) : (
-        <Pinned actions={actions} x={chart.x.at(row)} marks={marks} first={first} />
+        <Pinned actions={actions} x={chart.x.at(row)} marks={marks} first={first}>
+          {index === undefined ? null : tooltip.at?.(index)}
+        </Pinned>
       )}
     </>
   );
@@ -236,50 +265,68 @@ function PinMarks({ x, marks, first }: Marks) {
   );
 }
 
-function Choices({
+/** The series with a value on the selected date, one of which the question is about. */
+function SeriesChoice({
   marks,
+  chosen,
   actions,
-  close,
 }: {
-  readonly marks: Mark[];
+  readonly marks: readonly Mark[];
+  readonly chosen: Mark;
   readonly actions: Actions;
-  readonly close: () => void;
 }) {
   return (
+    <div role="group" aria-label="Ask about" className="max-h-48 overflow-y-auto p-1">
+      {marks.map(({ key, color, selection }) => (
+        <Button
+          key={key}
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-pressed={key === chosen.key}
+          className="h-auto w-full justify-start py-1.5 text-left whitespace-normal text-fg-2 aria-pressed:bg-selected aria-pressed:text-foreground"
+          onClick={() => {
+            actions.pin(actions.index, key);
+          }}
+        >
+          <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+          {selection.label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+function Choices({
+  marks,
+  first,
+  actions,
+  close,
+  children,
+}: {
+  readonly marks: readonly Mark[];
+  readonly first: Mark;
+  readonly actions: Actions;
+  readonly close: () => void;
+  readonly children: ReactNode;
+}) {
+  const chosen = marks.find(({ key }) => key === actions.series) ?? first;
+  return (
     <div className="flex items-start gap-1 p-1">
-      <div className="min-w-0">
-        {marks.map(({ selection, key, color, detail, title }) => (
-          <div key={key}>
-            {marks.length === 1 && detail !== undefined ? (
-              <TooltipContent title={title} rows={[detail]} />
-            ) : null}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-auto w-full justify-start py-2 text-left whitespace-normal"
-              onClick={() => {
-                close();
-                actions.choose(selection);
-              }}
-            >
-              {marks.length === 1 ? (
-                <>
-                  <MessageCircleIcon className="size-4" />
-                  Ask about this value
-                </>
-              ) : (
-                <>
-                  <span
-                    className="size-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: color }}
-                  />
-                  Ask about {selection.label}
-                </>
-              )}
-            </Button>
-          </div>
-        ))}
+      <div className="min-w-0 flex-1">
+        {marks.length > 1 ? (
+          <SeriesChoice marks={marks} chosen={chosen} actions={actions} />
+        ) : chosen.detail === undefined ? null : (
+          <TooltipContent title={chosen.title} rows={[chosen.detail]} />
+        )}
+        <div className="px-3 pb-2 empty:hidden">{children}</div>
+        <AskActions
+          selection={chosen.selection}
+          choose={(...asked) => {
+            close();
+            actions.choose(...asked);
+          }}
+        />
       </div>
       <Button
         type="button"
@@ -297,7 +344,13 @@ function Choices({
   );
 }
 
-function Pinned({ actions, x, marks, first }: Marks & { readonly actions: Actions }) {
+function Pinned({
+  actions,
+  x,
+  marks,
+  first,
+  children,
+}: Marks & { readonly actions: Actions; readonly children: ReactNode }) {
   const { containerRef, setTooltipData } = useChartStable();
   const close = () => {
     setTooltipData(null);
@@ -342,7 +395,9 @@ function Pinned({ actions, x, marks, first }: Marks & { readonly actions: Action
           }
         }}
       >
-        <Choices marks={marks} actions={actions} close={close} />
+        <Choices marks={marks} first={first} actions={actions} close={close}>
+          {children}
+        </Choices>
       </PopoverContent>
     </Popover>
   );

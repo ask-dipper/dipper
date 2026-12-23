@@ -8,6 +8,8 @@ would notice, starting breaking ones with "Breaking:", and the steps a client up
 
 ## Unreleased
 
+- Select a bar or a dated line point and choose **Explain this**, **Break this down** or **Ask a question**. Each opens chat with a draft to edit and the value's series, dates, filters and comparison attached; nothing is sent. Upgrade step: none.
+- Chart event markers are easier to notice. Inspecting a date close to an event names it under **Nearby** in the tooltip and darkens its marker, selecting a line point lists every event there with its link, and markers respond to a tap and to the keyboard. Upgrade step: none.
 - A summary block stands out from a Markdown block: its card is tinted in your accent color, with a sparkle by its title, and its text is larger. Upgrade step: none.
 - Counts of a thousand or more now read with a comma in a few more places: the days a history load has loaded in chat, the rows of a CSV preview and a scatter chart's description for screen readers. A warehouse preview with one column says "1 column". Upgrade step: none.
 - The guide's "Build and use a custom app" page now explains how to have Dipper test an app's controls, and points to **Ask** in the top bar instead of a header button that was removed. Upgrade step: none.

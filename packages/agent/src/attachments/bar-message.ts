@@ -45,13 +45,20 @@ export function barBlock(bar: BarSelection): TextContent {
   }
   const point =
     "This is a line point. Use its selected bucket, not the whole period. The displayed value and any paired comparison are context only. Verify them with a query before explaining changes.";
+  const shown =
+    "This is a bar. Its displayed value and any paired comparison are context only. Verify them with a query before explaining a difference.";
   const verify =
     bar.derivedPeriod === undefined
       ? "Apply all category filters and intersect any date bucket with the original resolved dates on their respective members."
       : VERIFY_DERIVED;
   return selectionBlock(
     TAG,
-    [NOTE, verify, ...(bar.point === undefined ? [] : [point])].join("\n"),
+    [
+      NOTE,
+      verify,
+      ...(bar.point === undefined ? [] : [point]),
+      ...(bar.displayed === undefined ? [] : [shown]),
+    ].join("\n"),
     bar,
   );
 }

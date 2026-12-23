@@ -328,7 +328,10 @@ function useSelectionRequest(setOpen: (open: boolean) => void) {
   const [about, setAbout] = useState<About>();
   const select = useCallback(
     (
-      selection: { component: Mentionable } | { bar: BarSelection } | { node: DriverNodeSelection },
+      selection:
+        | { component: Mentionable }
+        | { bar: BarSelection; question: string | undefined }
+        | { node: DriverNodeSelection },
     ) => {
       setAbout({
         ...selection,
@@ -347,8 +350,8 @@ function useSelectionRequest(setOpen: (open: boolean) => void) {
     [select],
   );
   const askAboutBar = useCallback(
-    (selection: BarSelection) => {
-      select({ bar: structuredClone(selection) });
+    (selection: BarSelection, question?: string) => {
+      select({ bar: structuredClone(selection), question });
     },
     [select],
   );

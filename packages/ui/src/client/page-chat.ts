@@ -36,6 +36,9 @@ export interface ListFailure {
   readonly retry: () => void;
 }
 
+/** Opens the composer with a chart selection, and the question to draft beside it, if any. */
+export type AskAboutSelection = (selection: BarSelection, question?: string) => void;
+
 export interface PageChat {
   /** The person's conversations. Undefined until they load. */
   readonly conversations: readonly ConversationSummary[] | undefined;
@@ -48,7 +51,7 @@ export interface PageChat {
   /** Opens the panel with the component of the open app in the ask box, to ask about it. */
   readonly askAbout?: (component: Mentionable) => void;
   /** Opens the composer with a bar, line point or metro as a removable attachment. Does not send. */
-  readonly askAboutBar?: (selection: BarSelection) => void;
+  readonly askAboutBar?: AskAboutSelection;
   /** Opens the composer with the driver-tree node as a removable attachment. Does not send. */
   readonly askAboutNode?: (selection: DriverNodeSelection) => void;
 }

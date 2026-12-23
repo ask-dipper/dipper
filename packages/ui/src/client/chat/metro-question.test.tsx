@@ -58,3 +58,23 @@ it("drafts a question beside a removable metro, preserves existing words, and wa
   fireEvent.keyDown(input, { key: "Enter" });
   expect(sent).toMatchObject([{ bar, text: "How did repeat orders compare?" }]);
 });
+it("drafts the question picked on a chart, replaces it with the next one, and never sends it", async () => {
+  const sent: Message[] = [];
+  const { metro: _metro, ...point } = bar;
+  const box = (question: string | undefined, selected: BarSelection = point) => (
+    <AskBox
+      placeholder="Ask"
+      onSend={(m) => sent.push(m)}
+      about={{ bar: selected, question, taken: () => undefined }}
+    />
+  );
+  const { rerender } = render(box("What explains this value?"));
+  const input = await screen.findByRole("textbox");
+  expect(input.textContent).toBe("What explains this value?");
+  rerender(box("Break this value down.", { ...point, label: "Another day" }));
+  expect(input.textContent).toBe("Break this value down.");
+  expect(screen.getByText("Another day")).toBeTruthy();
+  rerender(box(undefined));
+  expect(input.textContent).toBe("");
+  expect(sent).toHaveLength(0);
+});

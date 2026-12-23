@@ -39,35 +39,57 @@ const data = channels.map((channel, i) =>
     sales: i === 0 ? n : Math.round(n * (0.7 + (j % 4) * 0.04)),
   })),
 );
-const pages = data.map((points, i): Page => {
-  const result: DatasetResult = {
-    columns: [
-      { name: `${dimension}.day`, type: "time", title: "Day" },
-      { name: metric, type: "number", title: "Net sales", format: "currency" },
-    ],
-    current: {
-      dates: { match: "in", periods: [{ first: "2026-09-15", last: "2026-09-28" }] },
-      truncated: false,
-      rows: points.map((p) => ({ [`${dimension}.day`]: p.date, [metric]: p.sales })),
-    },
-    comparison: null,
-    note: null,
-  };
-  return {
-    app: {
-      id: "store-performance",
-      title: "Store performance",
-      datasets: { daily: { measures: [metric], timeDimension: { dimension, granularity: "day" } } },
-      layout: [chart],
-    },
-    api: fakeApi({}),
-    inputs: { channel: channels[i] },
-    datasets: new Map([["daily", { state: "loaded", value: result }]]),
-    slotMap: {},
-    weekStart: "monday",
-    timezone: "America/New_York",
-  };
-});
+/** The two weeks before, a little lower. */
+const BEFORE: DatasetResult["comparison"] = {
+  compare: "previous_period",
+  dates: { match: "in", periods: [{ first: "2026-09-01", last: "2026-09-14" }] },
+  truncated: false,
+  rows: totals.map((n, j) => ({
+    [`${dimension}.day`]: `2026-09-${String(1 + j).padStart(2, "0")}`,
+    [metric]: Math.round(n * (0.75 + (j % 3) * 0.05)),
+  })),
+};
+const pagesOf = (comparison: DatasetResult["comparison"]) =>
+  data.map((points, i): Page => {
+    const result: DatasetResult = {
+      columns: [
+        { name: `${dimension}.day`, type: "time", title: "Day" },
+        { name: metric, type: "number", title: "Net sales", format: "currency" },
+      ],
+      current: {
+        dates: { match: "in", periods: [{ first: "2026-09-15", last: "2026-09-28" }] },
+        truncated: false,
+        rows: points.map((p) => ({ [`${dimension}.day`]: p.date, [metric]: p.sales })),
+      },
+      comparison,
+      note: null,
+    };
+    return {
+      app: {
+        id: "store-performance",
+        title: "Store performance",
+        datasets: {
+          daily: { measures: [metric], timeDimension: { dimension, granularity: "day" } },
+        },
+        layout: [chart],
+      },
+      api: fakeApi({}),
+      inputs: { channel: channels[i] },
+      datasets: new Map([["daily", { state: "loaded", value: result }]]),
+      events: [
+        {
+          id: "gear-guide",
+          type: "press",
+          title: "Featured in a gear guide",
+          dates: { start: "2026-09-23" },
+          added: { by: "sam@acme.com", at: "2026-09-24" },
+        },
+      ],
+      slotMap: {},
+      weekStart: "monday",
+      timezone: "America/New_York",
+    };
+  });
 
 // A deterministic readout, not an invented explanation for a spike.
 function answer(bar: BarSelection | undefined) {
@@ -150,16 +172,20 @@ function StoreHeader({
   );
 }
 
-function Example() {
+const PLAIN = pagesOf(null);
+const COMPARED = pagesOf(BEFORE);
+
+function Example({ compared = false }: { readonly compared?: boolean }) {
   const [channel, filter] = useState(0);
   const [open, show] = useState(false);
   const [about, attach] = useState<About>();
   const chat = useSampleChat();
-  const page = pages[channel];
-  const ask = (bar: BarSelection) => {
+  const page = (compared ? COMPARED : PLAIN)[channel];
+  const ask = (bar: BarSelection, question?: string) => {
     show(true);
     attach({
       bar,
+      question,
       taken: () => {
         attach(undefined);
       },
@@ -178,7 +204,8 @@ function Example() {
             </PageChatProvider>
           </div>
           <p className="mt-4 text-sm text-fg-2">
-            Select a day, then choose “Ask about this value”. Try the September 24 spike.
+            Select a day, then choose what to ask. Try the September 24 spike, beside a press
+            mention.
           </p>
           <p className="mt-2 text-xs text-fg-3">
             Sample store · Replies compare daily totals locally. No live AI or customer data.
@@ -206,3 +233,6 @@ const meta = {
 } satisfies Meta<typeof Example>;
 export default meta;
 export const SalesByDay: StoryObj<typeof meta> = {};
+
+/** Two values share each date, so the one nearest the pointer is picked and the other is offered. */
+export const WithComparison: StoryObj<typeof meta> = { args: { compared: true } };

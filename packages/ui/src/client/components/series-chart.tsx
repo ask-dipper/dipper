@@ -216,7 +216,7 @@ function overlays(
   },
 ): ReactNode[] {
   return [
-    <PointTooltip key="tooltip" {...tooltip}>
+    <PointTooltip key="tooltip" at={marked?.at} {...tooltip}>
       {marked?.tooltip}
     </PointTooltip>,
     marked?.icons,
