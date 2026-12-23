@@ -1,7 +1,16 @@
 ---
 description: Change refreshes, audit timing, pauses and dependencies.
 for: schedulers
-commands: [load.schedule, load.schedule.preview, load.schedule.apply, load.cadence.preview, load.cadence.set, load.time.set, source.schedule.add]
+commands:
+  [
+    load.schedule,
+    load.schedule.preview,
+    load.schedule.apply,
+    load.cadence.preview,
+    load.cadence.set,
+    load.time.set,
+    source.schedule.add,
+  ]
 ---
 
 ## Find the right schedule

@@ -9,9 +9,9 @@ name: dipper
 
 services:
   smokescreen:
-    # Stripe's outbound proxy. web.read sends every request through it, and it refuses private and
-    # internal addresses after the DNS lookup, so no page address reaches Cube or Postgres
-    # (concept/agent-runtime.md#untrusted-content).
+    # Stripe's outbound proxy. web.read and MCP servers send every request through it, and it
+    # refuses private and internal addresses after the DNS lookup, so no such address reaches
+    # Cube or Postgres (concept/agent-runtime.md#untrusted-content).
     build:
       context: stack/smokescreen
     ports: ["127.0.0.1:${DIPPER_PROXY_PORT:-4750}:4750"]

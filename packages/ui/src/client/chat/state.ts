@@ -10,6 +10,7 @@ import {
   type ConversationDetail,
   type FollowedRun,
   type HistoryItem,
+  type McpToolUsed,
   type OpenQuestions,
   type ApprovalMode,
   type Speed,
@@ -33,6 +34,8 @@ export type Segment =
       readonly state: "running" | "ok" | "failed";
       /** Set when Dipper let this write run without asking: what the chat says of it. */
       readonly unasked?: string;
+      /** The MCP server's tool it calls. */
+      readonly mcp?: McpToolUsed;
     });
 
 /** A message in the browser, with the ID used to send it and find it in saved history. */
@@ -188,12 +191,15 @@ function endTool(
 function toolsAfter(view: ChatView, event: StreamEvent): readonly Segment[] {
   const { live } = view;
   if (event.type === "tool_start") {
-    const { callId, tool } = event;
+    const { callId, tool, mcp } = event;
     if (view.history.some((item) => item.type === "tool_result" && item.callId === callId)) {
       return live;
     }
     const unasked = view.unaskedEarly?.[callId];
-    const mark = unasked === undefined ? {} : { unasked };
+    const mark = {
+      ...(unasked === undefined ? {} : { unasked }),
+      ...(mcp === undefined ? {} : { mcp }),
+    };
     return [...live, { kind: "tool", callId, tool, state: "running", ...mark }];
   }
   if (event.type === "unasked") {

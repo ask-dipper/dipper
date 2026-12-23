@@ -10,6 +10,8 @@ export interface Choice<T extends string> {
   readonly value: T;
   readonly label: string;
   readonly hint?: string;
+  /** Why it can't be picked. It stays in the tab order, so the reason can be read. */
+  readonly off?: string | undefined;
 }
 
 interface SegmentedProps<T extends string> {
@@ -31,6 +33,9 @@ const VIEW_BUTTON =
 const RANGE_BUTTON =
   "h-[26px] rounded-chip px-2.5 text-[12.5px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring";
 const UNSELECTED = "text-fg-2 hover:text-foreground";
+
+const viewLook = (selected: boolean): string =>
+  selected ? "bg-card text-foreground shadow-card dark:bg-hover" : UNSELECTED;
 
 function Ranges<T extends string>({
   choices,
@@ -81,19 +86,19 @@ export function Segmented<T extends string>(props: SegmentedProps<T>): ReactNode
         <button
           key={choice.value}
           type="button"
-          title={choice.hint}
+          title={choice.off ?? choice.hint}
           aria-label={choice.hint}
           aria-pressed={choice.value === value}
-          className={
-            look === "edit"
-              ? TOGGLE
-              : cn(
-                  VIEW_BUTTON,
-                  choice.value === value ? "bg-card text-foreground shadow-card" : UNSELECTED,
-                )
-          }
+          aria-disabled={choice.off === undefined ? undefined : true}
+          className={cn(
+            look === "edit" ? TOGGLE : VIEW_BUTTON,
+            look === "edit" ? "" : viewLook(choice.value === value),
+            choice.off === undefined ? "" : "cursor-not-allowed opacity-45 hover:text-fg-2",
+          )}
           onClick={() => {
-            onChange(choice.value);
+            if (choice.off === undefined) {
+              onChange(choice.value);
+            }
           }}
         >
           {choice.label}

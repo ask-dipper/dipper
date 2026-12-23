@@ -8,6 +8,8 @@ import { ALLOW } from "../conversations/permission-choices.ts";
 export interface Wording {
   readonly question: string;
   readonly allowing: string;
+  /** All that would be sent to an outside service, a value on each line. */
+  readonly sends?: string;
 }
 
 /**

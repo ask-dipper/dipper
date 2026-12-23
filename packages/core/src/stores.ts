@@ -8,6 +8,8 @@ import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
 import { memoryHomeMetrics, sqlHomeMetrics } from "./home/metrics.ts";
 import { memoryPins, sqlPins } from "./home/pins.ts";
 import { memoryHomeOffers, sqlHomeOffers } from "./home/offer-store.ts";
+import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
+import { memoryMcpVault, sqlMcpVault } from "./mcp/vault.ts";
 import { sqlRoutines } from "./routines/sql.ts";
 import { memoryRoutines } from "./routines/store.ts";
 import { memoryLedger, memoryUsage } from "./usage/memory.ts";
@@ -53,6 +55,8 @@ export function memoryStores(report: Report): OpenStores {
       feedback: memoryFeedback(),
       alerts: memoryAlerts(),
       routines: memoryRoutines(),
+      mcpChoices: memoryMcpChoices(),
+      mcpVault: memoryMcpVault(),
       customState: memoryCustomState(),
     },
     { report },
@@ -94,6 +98,8 @@ async function sqlStores(
       feedback: sqlFeedback(sql),
       alerts: sqlAlerts(sql),
       routines: sqlRoutines(sql),
+      mcpChoices: sqlMcpChoices(sql),
+      mcpVault: sqlMcpVault(sql),
       customState: sqlCustomState(sql),
     },
     { report, close: sql.close },
