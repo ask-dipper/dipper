@@ -214,10 +214,10 @@ it("sets an option from the Edit menu, refuses one that doesn't fit, and puts ba
   expect(target.value).toBe("12");
   fireEvent.change(target, { target: { value: "500" } });
   // Said before the box is left, so the press that leaves it still lands on the control it was for.
-  expect(screen.getByRole("alert").textContent).toContain("Target needs a number from");
+  expect(screen.getByRole("alert").textContent).toBe("Target needs a number of 100 or less.");
   fireEvent.blur(target);
   expect(target.value).toBe("500");
-  expect(screen.getByRole("alert").textContent).toContain("Target needs a number from");
+  expect(screen.getByRole("alert").textContent).toBe("Target needs a number of 100 or less.");
   expect(ops).toEqual([]);
   fireEvent.click(screen.getByLabelText("Labels"));
   await waitFor(() => {

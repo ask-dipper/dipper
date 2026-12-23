@@ -171,9 +171,14 @@ function numberProblem(
   if (typeof value !== "number") {
     return "needs a number";
   }
-  return value < min || value > max
-    ? `needs a number from ${String(min)} to ${String(max)}`
-    : undefined;
+  return value < min || value > max ? `needs a number ${rangeOf(min, max)}` : undefined;
+}
+
+function rangeOf(min: number, max: number): string {
+  if (max === Infinity) {
+    return `of ${String(min)} or more`;
+  }
+  return min === -Infinity ? `of ${String(max)} or less` : `from ${String(min)} to ${String(max)}`;
 }
 
 const WORDS = { text: "text", field: "a field's name" } as const;
