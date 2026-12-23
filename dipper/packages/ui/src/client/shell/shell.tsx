@@ -102,8 +102,10 @@ function chromeHeight(session: Session): Record<`--${string}`, string> {
 const searchTop = (session: Session): string => `${String(stripHeight(session) + 0.25)}rem`;
 
 /** What the top bar's Ask button shows while there is a chat. */
-function askButton({ open, toggle, unread }: Dock): TopBarProps["chat"] {
-  return toggle === undefined ? undefined : { open, onToggle: toggle, unread };
+function askButton({ open, toggle, unread, ask }: Dock): TopBarProps["chat"] {
+  return toggle === undefined
+    ? undefined
+    : { open, onToggle: toggle, unread, asks: ask !== undefined };
 }
 
 /** The person's pins for search, and the chat dock, which names their apps in its starters. */

@@ -25,7 +25,7 @@ import { useDark } from "../theme/mode.ts";
 import { partsOf } from "./add-to-app.tsx";
 import { AnswerToolsProvider, type AddToApp, type AnswerTools } from "./answer-tools.ts";
 import type { About } from "./ask-box.tsx";
-import type { ChatApi } from "./chat-api.ts";
+import { forgetStatus, type ChatApi } from "./chat-api.ts";
 import { FeedbackProvider, useConversationFeedback } from "./feedback-tools.ts";
 import { MentionablesProvider } from "./mentions.ts";
 import { DrawnProvider } from "../components/draw-in.tsx";
@@ -366,8 +366,14 @@ function useAvailable(api: ChatApi): {
   readonly available: boolean;
   readonly off: ChatOffReason | undefined;
 } {
-  // Coming back to the tab asks again. While chat is off that reaches the server, since an admin may
-  // have turned it on elsewhere.
+  // Coming back to the tab asks the server again, since an admin may have turned chat on or off
+  // elsewhere. This listener comes first, so the count below finds the kept answer dropped.
+  useEffect(() => {
+    window.addEventListener("focus", forgetStatus);
+    return () => {
+      window.removeEventListener("focus", forgetStatus);
+    };
+  }, []);
   const load = useLoad(api.status, { again: useFocusCount() + useChatRefusals() });
   if (load.state !== "loaded") {
     return { available: false, off: undefined };

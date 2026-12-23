@@ -75,11 +75,17 @@ it("has chat once the person comes back to a tab where it was off", async () => 
     window.dispatchEvent(new Event("focus"));
   });
   expect(await screen.findByRole("button", { name: "Ask" })).toBeTruthy();
+});
+
+it("has no chat once the person comes back to a tab after an admin turned it off", async () => {
+  available = true;
+  render(<Shell />);
+  expect(await screen.findByRole("button", { name: "Ask" })).toBeTruthy();
+  available = false;
   act(() => {
     window.dispatchEvent(new Event("focus"));
   });
-  await act(async () => Promise.resolve());
-  expect(asked).toBe(2);
+  expect(await screen.findByText("No chat")).toBeTruthy();
 });
 
 /** Opens a conversation, and answers with what its stream sends events to. */

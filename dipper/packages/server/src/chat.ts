@@ -130,7 +130,7 @@ export function chatRoutes(options: ChatOptions): Router {
   router.get("/api/chat/conversations/:id/feedback", evenOff(getFeedback(options.feedback)));
   router.post(
     "/api/chat/conversations/:id/feedback/:answer",
-    asPerson(rateAnswer(options.feedback)),
+    evenOff(rateAnswer(options.feedback)),
   );
   return router;
 }

@@ -428,7 +428,16 @@ export function createRoutineRunner(parts: RoutineRunnerParts): RoutineRunner {
         ? undefined
         : (await usageOf(store.harness, conversation.id)).costUsd;
       if (beforeCost !== undefined) {
-        await prepareConversationTurn(parts, { conversation, routine, options });
+        try {
+          await prepareConversationTurn(parts, { conversation, routine, options });
+        } catch (error) {
+          // Chat went off since prepareRun looked.
+          const held = heldWhileOff(parts, id);
+          if (error instanceof ModelNotReady && held !== undefined) {
+            return held;
+          }
+          throw error;
+        }
         if (!(await submitRoutineInput(prepared, routine, options, beforeCost))) {
           return { outcome: "skipped", conversation: id, reason: "busy" };
         }

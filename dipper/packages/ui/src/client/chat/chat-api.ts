@@ -125,8 +125,8 @@ let reading: Promise<ChatStatus> | undefined;
 
 /**
  * Whether chat is set up, reads images, and offers faster speeds, read once and shared by everything
- * that asks, until Settings changes it (`forgetStatus`) or a new page loads, as when switching
- * people. A read that failed is asked again, and so is chat that was off, which an admin may have
+ * that asks, until Settings changes it, the person comes back to the tab (`forgetStatus`), or a new
+ * page loads, as when switching people. A read that failed is asked again, and so is chat that was off, which an admin may have
  * turned on elsewhere.
  */
 async function status(): Promise<ChatStatus> {

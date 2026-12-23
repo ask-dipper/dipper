@@ -94,7 +94,12 @@ it("stops everything new while an admin has chat off, and keeps the conversation
   expect(await ask("/api/chat/conversations/2/messages", { text: "Hello" })).toMatchObject(refused);
   const answers = { questionsId: "q", answers: [] };
   expect(await ask("/api/chat/conversations/2/answers", answers)).toMatchObject(refused);
-  // An answer under way finishes, so the person can still read it, and stop it.
+  // An answer under way finishes, so the person can still read it, rate it, and stop it.
+  const rating = await ask("/api/chat/conversations/2/feedback/0", { rating: "up" });
+  expect(rating).toMatchObject({
+    status: 400,
+    reply: { error: { message: "The conversation has no such answer." } },
+  });
   expect(await ask("/api/chat/conversations/2")).toMatchObject({ status: 200 });
   expect(await ask("/api/chat/conversations/2/read", {})).toMatchObject({ status: 200 });
   expect(await ask("/api/chat/conversations/2/abort", {})).toMatchObject({ status: 200 });

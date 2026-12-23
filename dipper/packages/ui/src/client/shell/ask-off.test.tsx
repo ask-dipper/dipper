@@ -81,10 +81,12 @@ it("keeps an open chat to read once chat goes off, and takes messages again afte
   await focus();
   const note = "An admin turned AI chat off. It takes no new messages.";
   expect(await screen.findByText(note)).toBeTruthy();
+  expect(screen.queryByText("Ask Dipper or search…")).toBeNull();
   expect(screen.getByRole("textbox")).toBeTruthy();
   reason = undefined;
   await focus();
   expect(screen.queryByText(note)).toBeNull();
+  expect(screen.getByText("Ask Dipper or search…")).toBeTruthy();
   reason = "off";
   await focus();
   // Closed, it stays closed, and Ask says why.

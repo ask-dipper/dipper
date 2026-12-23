@@ -70,6 +70,8 @@ export interface TopBarProps {
         readonly onToggle: () => void;
         /** Whether a conversation holds a reply the person hasn't read. */
         readonly unread?: boolean;
+        /** Whether search also asks Dipper. A panel left open as chat went off takes no question. */
+        readonly asks: boolean;
       }
     | undefined;
   /** Why there is no chat, which the Ask button then says. */
@@ -77,7 +79,11 @@ export interface TopBarProps {
 }
 
 /** Opens and closes the chat panel, and stays lit while it is open. */
-function AskButton({ open, onToggle, unread }: NonNullable<TopBarProps["chat"]>): ReactNode {
+function AskButton({
+  open,
+  onToggle,
+  unread,
+}: Omit<NonNullable<TopBarProps["chat"]>, "asks">): ReactNode {
   return (
     <button
       type="button"
@@ -150,7 +156,7 @@ export function TopBar(props: TopBarProps): ReactNode {
       </div>
       <SearchButton
         onClick={onOpenSearch}
-        prompt={chat === undefined ? SEARCH_PROMPT : ASK_PROMPT}
+        prompt={chat?.asks === true ? ASK_PROMPT : SEARCH_PROMPT}
       />
       <div className="flex items-center justify-end gap-1">
         {chat === undefined ? null : <AskButton {...chat} />}
