@@ -1,6 +1,7 @@
 // Optimistic block mutations and edit op dispatch for DocumentView.
 import type { DocumentFocus } from "@dipper/agent/browser";
 import {
+  isRecipe,
   nextBlockId,
   planComponentCopy,
   type App,
@@ -552,6 +553,11 @@ function makeMutators(ctx: ActionContext) {
   };
 }
 
+/** The one plain op, for a client that saves ops singly. */
+function singleOp([op, ...rest]: readonly AppEditOp[]): AppOp | undefined {
+  return op === undefined || rest.length > 0 || isRecipe(op) ? undefined : op;
+}
+
 function useSenders(
   edit: SendOp | undefined,
   editBatch: SendBatch | undefined,
@@ -575,7 +581,7 @@ function useSenders(
       if (ops.length === 0 || (editBatch === undefined && edit === undefined)) {
         return;
       }
-      const single = ops.length === 1 ? ops[0] : undefined;
+      const single = singleOp(ops);
       const run = editBatch?.(ops) ?? (single && edit?.(single));
       if (!run) {
         // Never split one gesture across separate saves for single-op clients.

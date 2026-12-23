@@ -5,7 +5,6 @@ import {
   AccessResult,
   AddedAnswer,
   type AnswerParts,
-  type AppOp,
   type AppEditOp,
   AppSummary,
   AppSettingsResult,
@@ -662,7 +661,7 @@ export const api = {
   undoChange: async (app: string, change?: string): Promise<DraftView> =>
     run("app.draft.undo", change === undefined ? { app } : { app, change }, DraftView),
   /** Makes one op's change in the draft as it is now. Starts the draft if there is none. */
-  editApp: async (app: string, op: AppOp): Promise<DraftView> =>
+  editApp: async (app: string, op: AppEditOp): Promise<DraftView> =>
     run("app.edit", { app, ops: [op] }, EditedApp),
   /** Applies several ops atomically in one app.edit call. */
   editAppBatch: async (app: string, ops: readonly AppEditOp[]): Promise<DraftView> =>

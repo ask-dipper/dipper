@@ -13,7 +13,14 @@ import {
   type RunAsk,
 } from "@dipper/core";
 import type { AgentContext, WritePreview } from "../runtime.ts";
-import { Audience, audienceText } from "@dipper/core/browser";
+import {
+  Audience,
+  audienceText,
+  cronOf,
+  PlainSchedule,
+  Preset,
+  presetName,
+} from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
 import { ACCESS_WORDINGS } from "./access-wording.ts";
@@ -29,17 +36,22 @@ import { batchQuestion, type Worded, type Wording } from "./approval.ts";
 import { LOAD_WORDINGS, publishWording } from "./load-wording.ts";
 
 function timing(input: unknown) {
-  const schedule = fieldsOf(input).get("schedule");
+  const asked = fieldsOf(input).get("schedule");
+  const schedule = Value.Check(PlainSchedule, asked) ? cronOf(asked) : asked;
   return typeof schedule === "string" ? `${scheduleInWords(schedule)} · workspace time` : "";
 }
+
 function alertWording(input: unknown): Wording {
   const d = fieldsOf(input);
+  const preset = d.get("preset");
+  const watched = Value.Check(Preset, preset) ? presetName(preset, preset.measure) : undefined;
+  const name = d.has("name") ? d.get("name") : watched;
   return {
-    question: `Activate the alert “${String(d.get("name"))}”?`,
+    question: `Activate the alert “${String(name)}”?`,
     allowing: [
       timing(input),
       "Email me when this check becomes true.",
-      String(d.get("sql")),
+      watched ?? String(d.get("sql")),
       JSON.stringify(d.get("query")),
       JSON.stringify(d.get("options")),
       d.get("app"),

@@ -1,11 +1,11 @@
-import { addressOf } from "@dipper/core/browser";
+import { addressOf, type CsvSheet } from "@dipper/core/browser";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { Input } from "../../vendor/shadcn/input.tsx";
 import { Label } from "../../vendor/shadcn/label.tsx";
 import { counted } from "../data/format.ts";
 import { readSnapshot, type Snapshot } from "./csv.ts";
 
-export function CsvPreview({ table }: { readonly table: Snapshot }): ReactNode {
+export function CsvPreview({ table }: { readonly table: CsvSheet }): ReactNode {
   const { header, rows, columns } = table;
   const sample = rows.slice(0, 5);
   return (

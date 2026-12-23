@@ -78,7 +78,7 @@ function baseline(book: Workbook | undefined, ops: readonly WorkbookOp[], id: st
   if (ops.some((op) => op.sheetId === id && "axis" in op)) {
     return undefined;
   }
-  if (ops.some((op) => op.sheetId === id && op.op === "addSheet")) {
+  if (ops.some((op) => op.sheetId === id && (op.op === "addSheet" || op.op === "importCsv"))) {
     return {};
   }
   return book?.sheets.find((s) => s.id === id)?.cells;

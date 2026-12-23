@@ -55,7 +55,10 @@ export function warehouseRequests(input: unknown): Question["warehouse"] {
 }
 
 function addition(
-  op: Extract<WorkbookOp, { op: "addWarehouse" | "snapshot" | "addOutput" | "addSheet" }>,
+  op: Extract<
+    WorkbookOp,
+    { op: "addWarehouse" | "snapshot" | "addOutput" | "addSheet" | "importCsv" }
+  >,
   names: Map<string, string>,
 ) {
   if (op.op === "addWarehouse") {
@@ -76,7 +79,9 @@ function addition(
     return [`Add ${op.name} linked to ${op.source.app} / ${op.source.id}.`];
   }
   names.set(op.sheetId, op.name);
-  return [`Add the sheet ${op.name}.`];
+  return op.op === "importCsv"
+    ? [`Add ${op.name} from a CSV as ordinary editable cells.`]
+    : [`Add the sheet ${op.name}.`];
 }
 
 function lineWords(op: Extract<WorkbookOp, { axis: "row" | "column" }>, name: string) {

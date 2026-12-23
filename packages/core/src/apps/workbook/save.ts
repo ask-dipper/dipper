@@ -8,6 +8,7 @@ import { hashOf } from "../drafts/replay.ts";
 import type { DraftBody } from "../drafts/schema.ts";
 import { editYaml } from "../edit.ts";
 import { appFile } from "../files.ts";
+import { csvSheet } from "./csv-sheet.ts";
 import { attach, snapshot } from "./warehouse/results.ts";
 import { editWorkbook, type PreparedOp } from "../workbook.ts";
 import { assess, checkTabRemoval, evaluate, type Evaluated, type Links } from "./dependencies.ts";
@@ -151,6 +152,10 @@ async function prepare(context: Context, state: State, ops: WorkbookOp[]) {
         { op: "addSheet", sheetId: op.id, name: op.name },
         { op: "setCells", sheetId: op.id, cells },
       );
+    } else if (op.op === "importCsv") {
+      const { sheetId, name, csv } = op;
+      const { cells } = csvSheet(csv);
+      ready.push({ op: "addSheet", sheetId, name }, { op: "setCells", sheetId, cells });
     } else {
       ready.push(op);
     }

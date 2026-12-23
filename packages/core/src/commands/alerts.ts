@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import Type, { type Static } from "typebox";
 import { runCheck } from "../alerts/check.ts";
+import { alertName, checkSql, cronLine } from "../alerts/settings.ts";
 import { nextRun, parseCron } from "../schedule/cron.ts";
 import {
   AlertSettings,
@@ -22,7 +23,7 @@ import { personOf } from "../access/person.ts";
 export const alertsOf = (context: Context): AlertStore => kept(context.alerts, "Alerts are");
 
 const Settings = Type.Object(AlertSettings, { additionalProperties: false });
-type AlertChanges = Static<typeof Settings>;
+type AlertChanges = Partial<Static<typeof Settings>>;
 
 const OneAlert = Type.Object({ id: Type.String() }, { additionalProperties: false });
 
@@ -86,10 +87,18 @@ async function write(context: Context, alert: StoredAlert): Promise<AlertView> {
   return viewOf(context, (await store.get(alert.id)) ?? { ...written, lastRun: null });
 }
 
-/** The alert with the settings a person gave, each trimmed as alert.create trims it. */
-function withChanges(alert: StoredAlert, changes: Partial<AlertChanges>): StoredAlert {
-  const changed = { ...alert, ...changes };
-  return { ...changed, name: changed.name.trim(), schedule: changed.schedule.trim() };
+/** The alert with the settings a person gave, each written out as alert.create writes it. */
+function withChanges(
+  alert: StoredAlert,
+  { preset, sql, name, schedule, ...rest }: AlertChanges,
+): StoredAlert {
+  const changed = { ...alert, ...rest };
+  return {
+    ...changed,
+    name: name?.trim() ?? alert.name,
+    sql: checkSql(changed.query, { preset, sql }) ?? alert.sql,
+    schedule: schedule === undefined ? alert.schedule : cronLine(schedule),
+  };
 }
 
 export const alertList = defineCommand({
@@ -127,25 +136,43 @@ export const alertGet = defineCommand({
 export const alertCreate = defineCommand({
   name: "alert.create",
   description:
-    "Makes an alert for you: a query, a check over its rows, and a schedule. The check runs once first, as you, and a check that fails is refused. Use alert.preview to see what a check finds before making it.",
+    "Makes an alert for you: a query, a check over its rows, and a schedule. Give the check as preset, such as net revenue goes above 50,000, or as sql, and the schedule as plain choices or a cron line. The check runs once first, as you, and a check that fails is refused. Use alert.preview to see what a check finds before making it.",
   input: Settings,
+  example: {
+    query: {
+      measures: ["orders.count"],
+      dates: {
+        dimension: "orders.ordered_at",
+        range: { operator: "in_last", count: 1, unit: "day", completed: true },
+      },
+    },
+    preset: { measure: "orders.count", comparison: "below", threshold: 50 },
+    schedule: { every: "day", hour: 9 },
+  },
   output: AlertView,
   effects: "write",
   role: "viewer",
   run: async (input, context) => {
     const store = alertsOf(context);
     await checkRoom(context);
-    parseCron(input.schedule);
-    await runCheck(context, input);
+    const schedule = cronLine(input.schedule);
+    parseCron(schedule);
+    const { query, preset } = input;
+    const sql = checkSql(query, input);
+    if (sql === undefined) {
+      throw new CommandError("invalid_input", "Give the alert a check, as preset or as sql.");
+    }
+    const name = await alertName(context, input.name, preset);
+    await runCheck(context, { query, sql });
     const at = context.now().toISOString();
     const alert: StoredAlert = {
       id: randomUUID(),
       owner: personOf(context),
-      name: input.name.trim(),
+      name,
       note: input.note ?? null,
-      query: input.query,
-      sql: input.sql,
-      schedule: input.schedule.trim(),
+      query,
+      sql,
+      schedule,
       channel: "email",
       options: input.options ?? {},
       app: input.app ?? null,
@@ -174,7 +201,7 @@ export const alertUpdate = defineCommand({
     const { lastRun: _lastRun, ...alert } = await owned(context, id, "change it");
     const changed = withChanges(alert, changes);
     parseCron(changed.schedule);
-    if (changes.query !== undefined || changes.sql !== undefined) {
+    if (changed.sql !== alert.sql || changes.query !== undefined) {
       await runCheck(context, changed);
     }
     return { result: await write(context, changed) };

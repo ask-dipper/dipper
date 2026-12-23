@@ -27,7 +27,8 @@ import {
 } from "../apps/drafts/schema.ts";
 import { checkPicker, filterCatalog } from "./app-filters.ts";
 import { checkApp } from "../apps/check.ts";
-import { isRecipe, recipeOps, recipeSources } from "../apps/recipes/expand.ts";
+import { recipeOps, recipeSources } from "../apps/recipes/expand.ts";
+import { isRecipe } from "../apps/recipes/recipe.ts";
 import {
   AppEditOp,
   type AppOp,
