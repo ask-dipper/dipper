@@ -94,7 +94,7 @@ export const appWorkbookRead = defineCommand({
     if (selected.length === 0) {
       throw new CommandError("invalid_input", "Choose up to 200 cells, starting at the top left.");
     }
-    const computed = await calculate(workbook);
+    const computed = await calculate(workbook, context);
     const cells = selected.map((address) => {
       const cell = sheet.cells[address];
       return {

@@ -31,10 +31,10 @@ export async function rewriteReferences(
   if (!hasFormulas(book)) {
     return;
   }
-  const changes = await workbookWorker(
-    new URL("./references-worker.ts", import.meta.url),
-    { book, op },
-    updates,
-  );
+  const changes = await workbookWorker(new URL("./references-worker.ts", import.meta.url), {
+    data: { book, op },
+    parse: updates,
+    signal: undefined,
+  });
   applyFormulas(book, changes);
 }

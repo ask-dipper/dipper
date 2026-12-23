@@ -64,7 +64,7 @@ async function affectedBy(
   const books = state.pending ? [state.published, state.working] : [state.working];
   const affected = new Set<string>();
   for (const book of books) {
-    const snapshot = await evaluate(book);
+    const snapshot = await evaluate(context, book);
     for (const ref of referencesTo(snapshot, sheet.id, locations, links)) {
       affected.add(ref);
     }

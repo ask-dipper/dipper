@@ -8,6 +8,22 @@ export function hasFormulas(book: Workbook): boolean {
   );
 }
 
+/**
+ * Whether a formula gives another result each time. The names count anywhere outside quotes, as
+ * the engine also takes "NOW ()" and a function passed by its name.
+ */
+export function changesByItself(book: Workbook): boolean {
+  return book.sheets.some((sheet) =>
+    Object.values(sheet.cells).some(
+      ({ formula }) =>
+        formula !== undefined &&
+        /\b(?:NOW|TODAY|RAND|RANDBETWEEN|RANDARRAY)\b/i.test(
+          formula.replaceAll(/"(?:[^"]|"")*"|'(?:[^']|'')*'/g, " "),
+        ),
+    ),
+  );
+}
+
 export function applyFormulas(
   book: Workbook,
   changes: { sheetId: string; address: string; formula: string }[],

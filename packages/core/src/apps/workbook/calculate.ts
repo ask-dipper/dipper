@@ -1,8 +1,13 @@
-import { workbookWorker } from "./worker.ts";
+import { createHash } from "node:crypto";
 import type { Workbook, WorkbookSheet, WorkbookImpact } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
+import type { Context } from "../../command.ts";
 import { CommandError } from "../../errors.ts";
+import { createGate } from "../../gate.ts";
+import { changesByItself, hasFormulas } from "./formula-cells.ts";
+import { rememberedResults } from "./remembered.ts";
+import { readyWorkers } from "./worker.ts";
 
 const Reference = Type.Object({
   sheetId: Type.String(),
@@ -38,15 +43,48 @@ function resultOf(data: unknown): Calculated {
   throw new CommandError("upstream", "The spreadsheet returned an unreadable result.");
 }
 
-export async function calculate(book: Workbook): Promise<Calculated> {
-  if (
-    !book.sheets.some((sheet) =>
-      Object.values(sheet.cells).some((cell) => cell.formula !== undefined),
-    )
-  ) {
+/** Whom a calculation runs for, so it takes its turn among theirs and stops when they do. */
+export type Reader = Pick<Context, "person" | "signal">;
+
+/**
+ * How many workbooks calculate at once, each in a worker of up to 416 MB. A calculation takes its
+ * place last and waits for nothing else while it holds it.
+ */
+const calculations = createGate({
+  name: "workbook calculations",
+  slots: 2,
+  perOwner: 1,
+  waitingPerOwner: 8,
+  waiting: 64,
+  waitMs: 60_000,
+});
+
+const workers = readyWorkers(new URL("./calculate-worker.ts", import.meta.url));
+
+const remembered = rememberedResults<Calculated>({ results: 64, size: 16 * 1024 ** 2 });
+
+/**
+ * All that a result comes from. The book holds the warehouse and linked cells this person may see,
+ * so nobody gets a result from cells they can't. The year is here because the engine reads a date
+ * without one, such as "5-Jul", as this year's.
+ */
+function keyOf(book: Workbook): string {
+  const source = [new Date().getFullYear(), { ...book, revision: 1 }];
+  return createHash("sha256").update(JSON.stringify(source)).digest("hex");
+}
+
+export async function calculate(book: Workbook, { person, signal }: Reader): Promise<Calculated> {
+  if (!hasFormulas(book)) {
     return { values: {}, errors: [], dependencies: [] };
   }
-  return workbookWorker(new URL("./calculate-worker.ts", import.meta.url), book, resultOf);
+  const turn = async (run: () => Promise<Calculated>) =>
+    calculations.run(person.email, signal, run);
+  const compute = async (stop: AbortSignal | undefined) =>
+    workers.run({ data: book, parse: resultOf, signal: stop });
+  if (changesByItself(book)) {
+    return turn(async () => compute(signal));
+  }
+  return remembered(keyOf(book), signal, { turn, compute });
 }
 
 export function valueAt(

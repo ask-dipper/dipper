@@ -50,8 +50,8 @@ async function review(context: Context, state: State): Promise<DraftView> {
     throw new CommandError("not_found", `${app.title} has no draft.`);
   }
   const links = await consumers(context, app.id);
-  const first = await evaluate(await materialize(context, app.id, published));
-  const last = await evaluate(await materialize(context, app.id, working));
+  const first = await evaluate(context, await materialize(context, app.id, published));
+  const last = await evaluate(context, await materialize(context, app.id, working));
   return {
     id: app.id,
     version,
