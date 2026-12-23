@@ -55,7 +55,7 @@ export interface Bar {
 /** A wait shorter than this isn't drawn: every run waits a moment. */
 const WAIT_WORTH_SHOWING = MINUTE;
 
-const ms = (iso: string | undefined): number | undefined =>
+export const ms = (iso: string | undefined): number | undefined =>
   iso === undefined ? undefined : Date.parse(iso);
 
 /** The run's bars: its wait in the queue where that was long or isn't over, then the run itself. */

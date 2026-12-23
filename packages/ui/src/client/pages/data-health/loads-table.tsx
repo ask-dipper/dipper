@@ -41,14 +41,15 @@ interface LoadsTableProps {
   /** Reads one run, for why a failed last run failed. */
   readonly getRun: RunActions["getRun"];
   readonly groups: GroupToggles;
-  /** Rows above the sources, such as pipes' drafts, given how many columns follow the source's. */
+  /**
+   * Rows above the sources, such as pipes' drafts, given how many columns follow the source's.
+   * When set, the table shows even with no published sources yet.
+   */
   readonly drafts?: ((span: number) => ReactNode) | undefined;
-  /** Whether any pipe drafts are present, so the table renders even with no published sources yet. */
-  readonly hasDrafts?: boolean | undefined;
 }
 
 export function LoadsTable(props: LoadsTableProps): ReactNode {
-  const { loads, clock, edits, getRun, hasDrafts = false } = props;
+  const { loads, clock, edits, getRun, drafts } = props;
   // Only Build models sits above the table. A job that is neither it nor a source's load shows
   // nowhere, even if a server that lists it is older than this page.
   const strips = loads.filter((load) => placeOfLoad(load) === "build");
@@ -58,7 +59,9 @@ export function LoadsTable(props: LoadsTableProps): ReactNode {
       {strips.map((load) => (
         <BuildStrip key={load.name} load={load} clock={clock} edits={edits} getRun={getRun} />
       ))}
-      {tableLoads.length > 0 || hasDrafts ? <SourcesTable {...props} loads={tableLoads} /> : null}
+      {tableLoads.length > 0 || drafts !== undefined ? (
+        <SourcesTable {...props} loads={tableLoads} />
+      ) : null}
     </div>
   );
 }
@@ -152,20 +155,19 @@ function SourcesTable(props: LoadsTableProps): ReactNode {
         <tbody>
           {drafts?.(columns.length - 1)}
           {entriesOf(loads).flatMap((entry) => {
-            if (entry.kind === "load") {
-              return <LoadRows key={entry.load.name} load={entry.load} {...rows} />;
+            if (!("loads" in entry)) {
+              return <LoadRows key={entry.name} load={entry} {...rows} />;
             }
-            const { group } = entry;
-            const open = groups.isOpen(group);
+            const open = groups.isOpen(entry);
             const toggle = () => {
               remember();
-              groups.toggle(group);
+              groups.toggle(entry);
             };
             return [
-              <GroupRow key={group.id} {...{ group, open, toggle, clock, columns }} />,
+              <GroupRow key={entry.id} group={entry} {...{ open, toggle, clock, columns }} />,
               ...(open
-                ? group.loads.map((load) => (
-                    <LoadRows key={load.name} load={load} inGroup={group} {...rows} />
+                ? entry.loads.map((load) => (
+                    <LoadRows key={load.name} load={load} inGroup={entry} {...rows} />
                   ))
                 : []),
             ];

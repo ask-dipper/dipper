@@ -48,11 +48,7 @@ export function BuildStrip({ load, clock, edits, getRun }: BuildStripProps): Rea
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-5 text-[13px] tabular-nums">
-        {way.lastRun === undefined ? (
-          <span className="text-fg-3">Not run yet</span>
-        ) : (
-          <LastRun run={way.lastRun} clock={clock} getRun={getRun} />
-        )}
+        <LastRun run={way.lastRun} clock={clock} getRun={getRun} />
         <Duration took={took} average={average} />
         {edits === undefined ? null : <RunNow load={load} way={way} edits={edits} />}
       </div>

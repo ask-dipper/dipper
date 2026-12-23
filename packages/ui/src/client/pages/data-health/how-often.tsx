@@ -69,7 +69,7 @@ interface HowOftenProps {
   readonly label: string;
   readonly schedule: OneSchedule;
   /** Whether to say which cadence Dipper recommends: only for a standard-library source. */
-  readonly advise?: boolean;
+  readonly advise: boolean;
   readonly advanced?: (() => void) | undefined;
   readonly pending?: ScheduleEdit | undefined;
   readonly change: (edit: ScheduleEdit) => Promise<void>;
@@ -150,7 +150,7 @@ function FrequencyButton({
 export function HowOften({
   label,
   schedule,
-  advise = false,
+  advise,
   advanced,
   pending,
   change,
@@ -172,13 +172,18 @@ export function HowOften({
       <PopoverContent align="start" className="flex w-[220px] flex-col gap-0.5 p-1">
         <Choices label={label} all={all} at={picked ?? at} advised={advised} pick={pick} />
         {advanced ? (
-          <Advanced
-            busy={busy}
-            open={() => {
+          <Button
+            disabled={busy}
+            variant="ghost"
+            size="sm"
+            className="justify-start"
+            onClick={() => {
               show(false);
               advanced();
             }}
-          />
+          >
+            Advanced schedule
+          </Button>
         ) : null}
         <Advice advised={advised} at={picked ?? at} />
         {picked === undefined ? (
@@ -211,20 +216,6 @@ function SwitchNote({ schedule }: { readonly schedule: OneSchedule }): ReactNode
         ? "Off stops future starts. Queued and running work continues."
         : "Audits wait while the refresh is off."}
     </p>
-  );
-}
-
-function Advanced({
-  busy,
-  open,
-}: {
-  readonly busy: boolean;
-  readonly open: () => void;
-}): ReactNode {
-  return (
-    <Button disabled={busy} variant="ghost" size="sm" className="justify-start" onClick={open}>
-      Advanced schedule
-    </Button>
   );
 }
 

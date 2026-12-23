@@ -233,8 +233,7 @@ function Editor({
           review={review}
           close={close}
         />
-      ) : null}
-      {!selected.length ? (
+      ) : (
         <div className="flex justify-between gap-2 border-t pt-3">
           <Button
             variant="ghost"
@@ -249,7 +248,7 @@ function Editor({
             Cancel
           </Button>
         </div>
-      ) : null}
+      )}
     </div>
   );
 }

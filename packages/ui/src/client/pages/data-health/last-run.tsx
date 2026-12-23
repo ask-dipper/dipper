@@ -38,13 +38,13 @@ const STATUS: Readonly<
 };
 
 interface LastRunProps {
-  readonly run: Run;
+  readonly run: Run | undefined;
   readonly clock: Clock;
   readonly getRun: RunActions["getRun"];
 }
 
 /** How the run went, as an icon and a word unless it succeeded, and when it ended or started. */
-function Status({ run, clock }: Omit<LastRunProps, "getRun">): ReactNode {
+function Status({ run, clock }: { readonly run: Run; readonly clock: Clock }): ReactNode {
   const { icon: Icon, tone, word, spins } = STATUS[run.status];
   const at = run.endedAt ?? run.startedAt;
   return (
@@ -76,8 +76,11 @@ function Status({ run, clock }: Omit<LastRunProps, "getRun">): ReactNode {
 
 const STATUS_LINE = "inline-flex h-7 items-center gap-1.5 align-top";
 
-/** The last run's status. A failed one is a button that says why on hover or focus. */
+/** The last run's status, if it ran. A failed one is a button that says why on hover or focus. */
 export function LastRun({ run, clock, getRun }: LastRunProps): ReactNode {
+  if (run === undefined) {
+    return <span className="text-fg-3">Not run yet</span>;
+  }
   if (run.status !== "failed") {
     return (
       <span className={STATUS_LINE}>

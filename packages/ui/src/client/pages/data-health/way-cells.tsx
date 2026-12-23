@@ -29,7 +29,7 @@ export interface LoadEdits {
     edit: ScheduleEdit,
   ) => Promise<void>;
   /** Starts the row's run: its schedule's, or the load's own where it has none. */
-  readonly start: (load: string, schedule: string | undefined) => Promise<void>;
+  readonly start: (load: string, schedule: string | undefined) => void;
   /** The row whose run is being started, as rowKey names it. */
   readonly starting: string | undefined;
 }
@@ -119,22 +119,6 @@ function DurationText({ ms }: { readonly ms: number | undefined }): ReactNode {
   return ms === undefined ? <Dash /> : compactDuration(ms);
 }
 
-function LastRunCell({
-  run,
-  clock,
-  getRun,
-}: {
-  readonly run: Run | undefined;
-  readonly clock: Clock;
-  readonly getRun: RunActions["getRun"];
-}): ReactNode {
-  return run === undefined ? (
-    <span className="text-fg-3">Not run yet</span>
-  ) : (
-    <LastRun run={run} clock={clock} getRun={getRun} />
-  );
-}
-
 function ScheduleLabel({ show, way }: { readonly show: boolean; readonly way: Way }): ReactNode {
   return show && way.schedule !== undefined ? (
     <span className="text-[12px] leading-5 text-fg-3">{way.title}</span>
@@ -201,7 +185,7 @@ export function WayCells(props: WayCellsProps): ReactNode {
         edits={edits}
       />
       <td className={cell}>
-        <LastRunCell run={lastRun} clock={clock} getRun={getRun} />
+        <LastRun run={lastRun} clock={clock} getRun={getRun} />
       </td>
       <td className={cn(cell, "text-foreground")}>
         {next === undefined ? <Dash /> : <When at={next} clock={clock} />}
@@ -298,7 +282,7 @@ export function RunNow({ load, way, edits }: RunNowProps): ReactNode {
       aria-label={`Run ${what} now`}
       disabled={edits.starting !== undefined || inFlight(way.lastRun?.status)}
       onClick={() => {
-        void edits.start(load.name, way.schedule?.name);
+        edits.start(load.name, way.schedule?.name);
       }}
       className={cn(
         "inline-flex h-7 items-center gap-1.5 rounded-md px-2 align-top text-[12.5px] font-medium whitespace-nowrap",
