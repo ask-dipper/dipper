@@ -42,13 +42,13 @@ describe("access.edit", () => {
     expect(findPerson(saved, "sam@acme.com").role).toBe("developer");
   });
 
-  it("changes nothing when one op is refused", async () => {
+  it.each([
+    { op: "group.add_people", group: "brand", people: ["nobody@acme.com"] },
+    { op: "person.change", email: "nobody@acme.com", role: "editor" },
+  ])("changes nothing when one op, $op, names someone unlisted", async (refused) => {
     const dir = await clientRepo(true);
     const before = await accessIn(dir);
-    const ops = [
-      { op: "group.create", group: "brand", description: "Campaigns" },
-      { op: "group.add_people", group: "brand", people: ["nobody@acme.com"] },
-    ];
+    const ops = [{ op: "group.create", group: "brand", description: "Campaigns" }, refused];
     const answer = await runCommand("access.edit", { ops }, fake.as("maya@acme.com", dir));
     expect(answer).toEqual(
       failed(
