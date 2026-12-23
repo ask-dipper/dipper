@@ -13,6 +13,7 @@ import { definitionsOf } from "../cube/definitions.ts";
 import { modelGroups } from "../cube/request.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
+import type { FilePlan } from "../model/file-edit.ts";
 import { phraseOf } from "../model/match-names.ts";
 import { dateOf } from "../metrics/preview.ts";
 import { joinsNaming, usesOf } from "../model-uses.ts";
@@ -41,18 +42,7 @@ import { columnsOf } from "../model/reads.ts";
 const READS = ["sql", "sql_table", "extends", "data_source", "joins"];
 
 /** The draft worked out and not yet published. */
-export interface CubeEditPlan {
-  readonly name: string;
-  readonly file: string;
-  readonly text: string;
-  /** The published file the draft was checked against. */
-  readonly checkedInputs: string;
-  /** What the draft changes, one sentence for each kind of change. */
-  readonly changes: string[];
-  /** What uses each member the draft changes. */
-  readonly uses: string[];
-  /** What the person should know before publishing, which Dipper doesn't block. */
-  readonly warnings: string[];
+export interface CubeEditPlan extends FilePlan {
   /** What Cube runs: each member the draft adds or changes, in any cube of the file, that a query may name. */
   readonly checks: { readonly what: string; readonly query: CubeQuery }[];
   /**
