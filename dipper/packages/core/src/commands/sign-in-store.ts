@@ -4,18 +4,17 @@ import Type from "typebox";
 import { RevokedAccess, type AccountStore } from "../access/accounts.ts";
 import { defineCommand, type Command, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { needsWebServer } from "../kept.ts";
 import { strict } from "../strict.ts";
 import { signedIn } from "../surface.ts";
 
-/** Why a command that needs sign-in's database can't run here. */
-export function needsSignIn({ signsIn }: Context): CommandError {
-  return new CommandError(
-    "not_set_up",
-    signsIn === true
-      ? "Dipper's web server keeps sign-ins, so this needs it running. Start it and try again."
-      : "Nobody signs in to this Dipper, so it keeps no accounts, tokens, sign-ins, or connected apps.",
+/** Why a command that reads or changes what sign-in keeps can't run here. */
+export const needsSignIn = (context: Context, doing: string, what: string): CommandError =>
+  needsWebServer(
+    context,
+    doing,
+    `Nobody signs in to this Dipper, so it keeps no ${what}. Set DIPPER_AUTH_SECRET first.`,
   );
-}
 
 /**
  * The store, for someone signed in with write access. A personal token, an app, or a sign-in that
@@ -25,11 +24,11 @@ export function credentialStore<T>(context: Context, store: T | undefined, what:
   if (!signedIn(context.surface)) {
     throw new CommandError(
       "forbidden",
-      `Sign in to Dipper's web app or its CLI, with write access, to see or change ${what}.`,
+      `Only someone signed in to Dipper, or on its CLI, can see or change ${what}.`,
     );
   }
   if (store === undefined) {
-    throw needsSignIn(context);
+    throw needsSignIn(context, `Seeing or changing ${what}`, what);
   }
   return store;
 }

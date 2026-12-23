@@ -10,6 +10,7 @@
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { signedIn } from "../surface.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import type { Load } from "../loads/runner.ts";
 import { readClientYaml } from "../loads/current.ts";
@@ -136,8 +137,9 @@ export const sourceKeyList = defineCommand({
 
 export const sourceKeySet = defineCommand({
   name: "source.key.set",
+  webSession: true,
   description:
-    "Writes a source's key to Pipelines' settings folder from its form, for developers and admins. The form on the web sends it, and on the CLI it asks for each value without showing it, or reads them all from --input-file. Never put a key in the command itself. Returns whether the key is set and whether Dagster loaded the sources that read it, never the key.",
+    "Writes a source's key to Pipelines' settings folder from its form, for developers and admins. The form on the web sends it, and on the CLI it asks for each value without showing it, or reads them all from --input-file. It never comes from an AI model. Never put a key in the command itself. Returns whether the key is set and whether Dagster loaded the sources that read it, never the key.",
   input: Type.Object(
     {
       ...NamedSource.properties,
@@ -161,6 +163,12 @@ export const sourceKeySet = defineCommand({
   role: "developer",
   orAdmin: true,
   run: async ({ source, connection, values, confirmed }, context) => {
+    if (!signedIn(context.surface)) {
+      throw new CommandError(
+        "forbidden",
+        "Sign in to Dipper’s web app and enter the key in its form, or set it from the CLI.",
+      );
+    }
     // Keep a save and its host confirmation together with the draft and client.yaml
     // they were checked against. Release the lock before waiting for Dagster.
     const { key, sharing } = await withWriteLock(

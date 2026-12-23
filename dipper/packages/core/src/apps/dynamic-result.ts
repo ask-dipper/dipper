@@ -7,6 +7,7 @@ import { mayRaiseWorkspace } from "../ai/host-key.ts";
 import { readClientConfig } from "../context.ts";
 import { callerStopped } from "../in-turn.ts";
 import { changeLibrary, records } from "../library/db.ts";
+import { needsWebServer } from "../kept.ts";
 import { maskContacts, seesContacts } from "../privacy/mask.ts";
 import { reportCoverage } from "../query/coverage.ts";
 import { within } from "../upstream.ts";
@@ -38,6 +39,7 @@ const Entry = Type.Object({
 type Entry = Static<typeof Entry>;
 const summaries = records("app-summary", Type.Array(Entry));
 const RETRY_MS = 5 * 60_000;
+const NO_FAST_MODEL = "A fast AI model isn't available for this summary.";
 const FAILED = "The summary couldn't refresh. Try again.";
 // Leave room for the 30s model call, booking, and the final access check before a web request times out.
 const PREPARE_MS = 105_000;
@@ -258,6 +260,17 @@ async function whenReady(job: Generation, seen: Entry | undefined, force: boolea
   }
 }
 
+/** What an app shows where nothing writes summaries: the last one, and why it can't be newer. */
+function withoutWriter(context: Context, mode: "open" | "refresh", previous?: Entry) {
+  if (context.served === true) {
+    return display(previous, NO_FAST_MODEL);
+  }
+  if (mode === "refresh") {
+    throw needsWebServer(context, "Writing a summary", NO_FAST_MODEL);
+  }
+  return display(previous, "Only Dipper's web server writes this summary.");
+}
+
 /** Opening an app and the background timer take the same path. A render only reads, so
  * exporting an app (or taking a screenshot to write a summary) can never spend tokens. */
 export async function dynamicResult(
@@ -279,8 +292,11 @@ export async function dynamicResult(
     return display(undefined, "Add a data component to summarize.");
   }
   const { summaryWriter: writer, libraryDir, ledger } = ctx;
-  if (!writer || libraryDir === undefined || !ledger) {
-    return display(previous, "A fast AI model isn't available for this summary.");
+  if (!writer) {
+    return withoutWriter(context, mode, previous);
+  }
+  if (libraryDir === undefined || !ledger) {
+    return display(previous, NO_FAST_MODEL);
   }
   const job = { ctx, view, target, ledger, writer };
   return withWriter(

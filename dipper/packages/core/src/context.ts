@@ -233,7 +233,7 @@ function alertSettingsOf(alerts: Static<typeof ClientConfigFile>["alerts"]): Ale
 }
 
 /** What a surface hands contextFor beside the person: where to report bad drafts, stores, and services. */
-interface ContextOptions extends SignInServices {
+export interface ContextOptions extends SignInServices {
   /** Told of a draft file that couldn't be read, which the draft list leaves out. */
   readonly report?: Report | undefined;
   /** Where commands record usage, pins, Home's metrics and the ledger. Unset, they keep none. */
@@ -248,10 +248,14 @@ interface ContextOptions extends SignInServices {
   readonly routineRunner?: RoutineRunner | undefined;
   /** What the agent knows of AI models. Unset, the ai.* commands show only what providers say. */
   readonly aiCatalog?: AiCatalog | undefined;
-  /** Compiles and checks custom code. Unset, as in the CLI, nothing does. */
+  /** Compiles and checks custom code. Unset, as in the CLI's own process, nothing does. */
   readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
   /** Captures Dipper pages for view.screenshot. Unset, Chromium does. Tests pass a stand-in. */
   readonly capture?: Context["capture"] | undefined;
+  /** Writes dynamic summaries, with the agent's fast AI model. */
+  readonly summaryWriter?: Context["summaryWriter"];
+  /** True when the web server builds the context. */
+  readonly served?: boolean | undefined;
 }
 
 /** The address people open Dipper's pages at: the public one, or else the web server's. */
@@ -295,8 +299,18 @@ function signInOf(
 
 function servicesOf(
   config: Config,
-  { stores, web, mcp, routineRunner, ...signIn }: ContextOptions,
-): Pick<Context, keyof CommandStores | "signsIn" | SignInPorts | "web" | "mcp" | "routineRunner"> {
+  { stores, web, mcp, routineRunner, summaryWriter, served, ...signIn }: ContextOptions,
+): Pick<
+  Context,
+  | keyof CommandStores
+  | "signsIn"
+  | SignInPorts
+  | "web"
+  | "mcp"
+  | "routineRunner"
+  | "summaryWriter"
+  | "served"
+> {
   const reader =
     web ??
     (config.outboundProxyUrl === undefined ? undefined : proxyWebReader(config.outboundProxyUrl));
@@ -306,6 +320,8 @@ function servicesOf(
     web: reader,
     mcp,
     routineRunner,
+    summaryWriter,
+    served,
   };
 }
 

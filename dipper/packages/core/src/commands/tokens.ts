@@ -1,16 +1,15 @@
 // The token commands (concept/external-mcp.md): each person makes, lists, and revokes their own
-// tokens, and admins list and revoke everyone's. Only someone signed in to the web app, or the CLI
-// with write access, reaches the store, so Claude, ChatGPT, and scripts can't, and an agent never
-// makes a token (concept/commands.md).
+// tokens, and admins list and revoke everyone's. Only someone signed in to the web app or
+// on a CLI that may write reaches the store, so Claude, ChatGPT, and scripts can't, and an agent
+// never makes a token (concept/commands.md).
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { NewToken, RevokedToken, TokenDays, TokenInfo, type TokenStore } from "../access/tokens.ts";
 import { credentialStore, ownerOf, revocableBy } from "./sign-in-store.ts";
 
-const TOKENS = "API tokens";
-
-const storeOf = (context: Context): TokenStore => credentialStore(context, context.tokens, TOKENS);
+const storeOf = (context: Context): TokenStore =>
+  credentialStore(context, context.tokens, "tokens");
 
 export const tokenCreate = defineCommand({
   name: "token.create",

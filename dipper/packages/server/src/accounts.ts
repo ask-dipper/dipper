@@ -7,7 +7,7 @@ import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { accountId, EVERY_ROW, withOwners } from "./account-owners.ts";
 import { revokeAppConnection } from "./app-grants.ts";
-import { deviceOf } from "./device-name.ts";
+import { browserNamed } from "./device-name.ts";
 
 /** A date from the database, which Better Auth returns as a Date. */
 const When = Type.Refine(Type.Unsafe<Date>({}), (value) => value instanceof Date);
@@ -19,7 +19,22 @@ const SessionRow = Type.Object({
   updatedAt: When,
   expiresAt: When,
   userAgent: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  cliScope: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  cliMachine: Type.Optional(Type.Union([Type.String(), Type.Null()])),
 });
+
+/** Where a sign-in is: a CLI on the computer it named (device-sign-in.ts), or a browser. */
+function deviceOf({
+  userAgent,
+  cliScope,
+  cliMachine,
+}: Static<typeof SessionRow>): Pick<StoredSession, "kind" | "device" | "write"> {
+  if (typeof cliScope !== "string") {
+    return { kind: "browser", device: browserNamed(userAgent), write: true };
+  }
+  const device = typeof cliMachine === "string" ? `Dipper CLI on ${cliMachine}` : "Dipper CLI";
+  return { kind: "cli", device, write: cliScope === "write" };
+}
 
 const ConsentRow = Type.Object({
   id: Type.String(),
@@ -85,7 +100,7 @@ async function listSessions<Options extends BetterAuthOptions>(
   const owned = await withOwners(context, isListed, rows, (row) => row.userId);
   return owned.map(({ row, owner: email }) => ({
     id: row.id,
-    ...deviceOf(row.userAgent),
+    ...deviceOf(row),
     owner: email,
     signedInAt: row.createdAt.toISOString(),
     lastUsedAt: row.updatedAt.toISOString(),

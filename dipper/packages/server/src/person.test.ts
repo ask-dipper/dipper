@@ -1,6 +1,13 @@
 // Who a request is made as: the picker only when the web server's address is this machine.
 import { readFileSync } from "node:fs";
-import { contextFor, RENDER_COOKIE, runCommand, signRenderToken, Whoami } from "@dipper/core";
+import {
+  contextFor,
+  RENDER_COOKIE,
+  runCommand,
+  signOperatorToken,
+  signRenderToken,
+  Whoami,
+} from "@dipper/core";
 import { afterEach, describe, expect, it } from "bun:test";
 import { Value } from "typebox/value";
 import { identify, identifyMcp, sessionOf } from "./person.ts";
@@ -28,6 +35,10 @@ const signIn = fakeSignIn({
   mcpPersonOf: async (authorization) => {
     const email = await bearer(authorization);
     return email === undefined ? undefined : { email, scope: "read", via: "app" };
+  },
+  cliPersonOf: async (authorization) => {
+    const email = /^Bearer cli:(.+)$/.exec(authorization ?? "")?.[1];
+    return Promise.resolve(email === undefined ? undefined : { email, scope: "read" });
   },
   tokenEmailOf: async (authorization) =>
     Promise.resolve(/^Bearer token:(.+)$/.exec(authorization ?? "")?.[1]),
@@ -71,6 +82,25 @@ describe("identify", () => {
       via: "token",
     });
     expect(await identify(hosted, signIn)(token("Bearer maya@acme.com"))).toBeUndefined();
+  });
+
+  it("takes a CLI's credential ahead of a cookie, and says which kind it is", async () => {
+    const headers = (token: string) => ({
+      query: {},
+      headers: { authorization: `Bearer ${token}`, cookie: "session=maya@acme.com" },
+    });
+    expect(await identify(hosted, signIn)(headers("cli:sam@acme.com"))).toEqual({
+      email: "sam@acme.com",
+      via: "signin",
+      scope: "read",
+    });
+    expect(
+      await identify(hosted, signIn)(headers(signOperatorToken(SECRET, "sam@acme.com"))),
+    ).toEqual({ email: "sam@acme.com", via: "operator" });
+    // One signed with another secret, or where nobody signs in, names nobody.
+    const forged = headers(signOperatorToken(`${SECRET}-other`, "sam@acme.com"));
+    expect(await identify(hosted, signIn)(forged)).toMatchObject({ email: "maya@acme.com" });
+    expect(await identify(local, undefined)(forged)).toBeUndefined();
   });
 
   it("keeps the signed answer and conversation together on a render request", async () => {

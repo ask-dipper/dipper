@@ -18,10 +18,11 @@ const contextAs = (email: string, more: Partial<Context> = {}): Context => ({
 const signedIn = (email: string, accounts: AccountStore, more: Partial<Context> = {}): Context =>
   contextAs(email, { surface: SESSION, accounts, signsIn: true, ...more });
 
-const NEEDS_SERVER =
-  "Dipper's web server keeps sign-ins, so this needs it running. Start it and try again.";
-const NO_SIGN_IN =
-  "Nobody signs in to this Dipper, so it keeps no accounts, tokens, sign-ins, or connected apps.";
+const needsServer = (what: string) =>
+  failed(
+    "not_set_up",
+    `${what} needs Dipper's running web server. Start it, or run dipper login to use a hosted one.`,
+  );
 
 describe("whoami", () => {
   it("tells a viewer their own role, groups, scopes, admins, and connection", async () => {
@@ -84,12 +85,8 @@ describe("person.name.set", () => {
       ok: false,
       error: { code: "not_found" },
     });
-    const name = { name: "Sam" };
-    expect(
-      await runCommand("person.name.set", name, contextAs("sam@acme.com", { signsIn: true })),
-    ).toEqual(failed("not_set_up", NEEDS_SERVER));
-    expect(await runCommand("person.name.set", name, contextAs("sam@acme.com"))).toEqual(
-      failed("not_set_up", NO_SIGN_IN),
+    expect(await runCommand("person.name.set", { name: "Sam" }, contextAs("sam@acme.com"))).toEqual(
+      needsServer("Changing your name"),
     );
   });
 });
@@ -162,13 +159,37 @@ describe("connection.* and session.*", () => {
     expect(await accounts.sessions()).toHaveLength(2);
   });
 
-  it("say the CLI needs the web server when it runs without one", async () => {
-    const cli = contextAs("sam@acme.com", { signsIn: true });
-    for (const name of ["connection.list", "session.list", "token.list"]) {
-      expect(await runCommand(name, {}, cli)).toEqual(failed("not_set_up", NEEDS_SERVER));
+  it("say what is missing where sign-in keeps nothing: the web server, or sign-in itself", async () => {
+    for (const [name, what] of [
+      ["connection.list", "connected apps"],
+      ["session.list", "sign-ins"],
+      ["token.list", "tokens"],
+    ] as const) {
+      expect(await runCommand(name, {}, contextAs("sam@acme.com"))).toEqual(
+        needsServer(`Seeing or changing ${what}`),
+      );
+      expect(await runCommand(name, {}, contextAs("sam@acme.com", { served: true }))).toEqual(
+        failed(
+          "not_set_up",
+          `Nobody signs in to this Dipper, so it keeps no ${what}. Set DIPPER_AUTH_SECRET first.`,
+        ),
+      );
     }
-    expect(await runCommand("session.list", {}, contextAs("sam@acme.com"))).toEqual(
-      failed("not_set_up", NO_SIGN_IN),
-    );
+  });
+
+  it("work for a CLI signed in to write, and refuse one that only reads", async () => {
+    const accounts = memoryAccounts();
+    const from = (scope: "read" | "write") =>
+      signedIn("sam@acme.com", accounts, { surface: { name: "cli", via: "signin", scope } });
+    for (const name of ["connection.list", "session.list"]) {
+      expect(await runCommand(name, {}, from("write"))).toMatchObject({ ok: true });
+      expect(await runCommand(name, {}, from("read"))).toMatchObject({
+        ok: false,
+        error: { code: "forbidden" },
+      });
+    }
+    expect(await runCommand("whoami", {}, from("read"))).toMatchObject({
+      result: { connection: { surface: "cli", via: "signin", write: false } },
+    });
   });
 });

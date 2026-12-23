@@ -146,7 +146,10 @@ if (import.meta.main) {
   if (config.repoDir !== join(acme, "repo") || config.dataDir !== acme) {
     throw new Error("The demo only runs on local Acme.");
   }
-  await seedDemo(await contextFor(config, "maya@acme.com", { name: "cli" }), {
-    reset: process.argv.includes("--reset"),
-  });
+  await seedDemo(
+    await contextFor(config, "maya@acme.com", { name: "cli", via: "process", scope: "write" }),
+    {
+      reset: process.argv.includes("--reset"),
+    },
+  );
 }

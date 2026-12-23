@@ -54,7 +54,8 @@ export function localMcp(
   };
   input.once("end", end);
   input.once("close", end);
-  const handle = serveStdio(serverForStdio({ config, person, stores, report }), {
+  const options = async () => Promise.resolve({ stores, report });
+  const handle = serveStdio(serverForStdio({ config, person, options }), {
     transport,
     onerror: logError,
   });

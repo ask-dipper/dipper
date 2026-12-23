@@ -5,6 +5,7 @@ export const SAMS_BROWSER: StoredSession = {
   id: "s1",
   kind: "browser",
   device: "Chrome on macOS",
+  write: true,
   owner: "sam@acme.com",
   signedInAt: "2026-11-16T12:00:00.000Z",
   lastUsedAt: "2026-11-18T12:00:00.000Z",

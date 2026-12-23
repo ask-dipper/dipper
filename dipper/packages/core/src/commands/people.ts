@@ -71,7 +71,7 @@ export const personNameSet = defineCommand({
   run: async ({ name: typed }, context) => {
     const { accounts, person } = context;
     if (accounts === undefined) {
-      throw needsSignIn(context);
+      throw needsSignIn(context, "Changing your name", "names");
     }
     const name = typed.trim();
     if (!(await accounts.rename(person.email, name))) {

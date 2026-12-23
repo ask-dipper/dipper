@@ -72,21 +72,6 @@ function infoOf(row: Row, owner: string): TokenInfo {
   };
 }
 
-/** The account a token is made for, or why none can be. */
-async function makerOf<Options extends BetterAuthOptions>(
-  context: AuthContext<Options>,
-  email: string,
-): Promise<string> {
-  const id = await accountId(context, email);
-  if (id === undefined) {
-    throw new CommandError(
-      "not_found",
-      `${email} has never signed in, so there is no account to make a token for. Sign in once first.`,
-    );
-  }
-  return id;
-}
-
 /**
  * The unexpired tokens, of one account or of everyone, oldest first, with their listed owners'
  * emails (account-owners.ts).
@@ -110,7 +95,7 @@ async function listTokens<Options extends BetterAuthOptions>(
   return owned.map(({ row, owner }) => infoOf(row, owner));
 }
 
-/** Membership ended or restarted. Close every browser session and count the deleted API keys. */
+/** Membership ended or restarted. Close every browser and CLI session and count the deleted API keys. */
 async function revokeAllOf<Options extends BetterAuthOptions>(
   context: AuthContext<Options>,
   email: string,
@@ -121,6 +106,11 @@ async function revokeAllOf<Options extends BetterAuthOptions>(
   }
   await context.internalAdapter.deleteUserSessions(found.user.id);
   await revokeAppGrants(context, found.user.id);
+  // A CLI sign-in they allowed but the CLI hasn't collected yet would outlive the sessions.
+  await context.adapter.deleteMany({
+    model: "deviceCode",
+    where: [{ field: "userId", value: found.user.id }],
+  });
   return context.adapter.deleteMany({
     model: "apikey",
     where: [{ field: "referenceId", value: found.user.id }],
@@ -137,7 +127,14 @@ export function tokenStore<Options extends BetterAuthOptions>(
 ): TokenStore {
   return {
     create: async (owner: string, name: string, days: TokenDays) => {
-      const userId = await makerOf(await auth.$context, owner);
+      const userId = await accountId(await auth.$context, owner);
+      if (userId === undefined) {
+        // An operator's CLI can name someone who never has.
+        throw new CommandError(
+          "not_found",
+          `${owner} has never signed in to this Dipper, so it can't keep a token for them yet. Sign in once, then try again.`,
+        );
+      }
       const made = await auth.api.createApiKey({
         body: { userId, name, expiresIn: days * DAY_SECONDS },
       });

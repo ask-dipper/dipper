@@ -59,12 +59,12 @@ type NameProps = Pick<PersonRowProps, "person" | "ticked" | "onTick"> & {
   readonly onInvite: (() => void) | undefined;
 };
 
-/** Says the person hasn't signed in since they were added, with a button to email them again. */
-function Invited({ email, onInvite }: { email: string; onInvite: (() => void) | undefined }) {
+/** Says the person hasn't signed in, with a button to email them again where Dipper sends email. */
+function NotSignedIn({ email, onInvite }: { email: string; onInvite: (() => void) | undefined }) {
   const [sent, setSent] = useState(false);
   return (
     <span className="flex items-center gap-2 text-[12px] font-normal text-fg-3">
-      Invited, not signed in yet
+      {onInvite === undefined ? "Not signed in yet" : "Invited, not signed in yet"}
       {onInvite === undefined ? null : (
         <Button
           size="xs"
@@ -105,7 +105,7 @@ function Name({ person, note, ticked, onTick, onInvite }: NameProps): ReactNode 
         {note === undefined ? null : (
           <span className="text-[12px] font-normal text-fg-3">{note}</span>
         )}
-        {person.signedIn === false ? <Invited email={email} onInvite={onInvite} /> : null}
+        {person.signedIn === false ? <NotSignedIn email={email} onInvite={onInvite} /> : null}
       </span>
     </span>
   );

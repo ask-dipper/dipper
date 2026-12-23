@@ -21,6 +21,13 @@ import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { Pool } from "pg";
 import { accountStore } from "./accounts.ts";
+import {
+  cliSessionIdReader,
+  cliSignInReader,
+  CLI_SESSION_FIELDS,
+  devicePlugins,
+  type CliSignIn,
+} from "./device-sign-in.ts";
 import { API_TOKEN_ROUTES, apiTokenPlugin, apiTokenReader, tokenStore } from "./api-tokens.ts";
 import { currentAccount, forgetWithdrawnGrant } from "./app-grants.ts";
 import { postmark, postmarkMail, type Mail } from "./email.ts";
@@ -60,12 +67,14 @@ export interface SignIn extends SignInServices {
   readonly handler: (request: IncomingMessage, response: ServerResponse) => Promise<void>;
   /** The signed-in person's email, from the session cookie in these headers. */
   readonly emailOf: (headers: IncomingHttpHeaders) => Promise<string | undefined>;
-  /** The ID of the sign-in these headers carry, never its token. */
+  /** The ID of the sign-in these headers carry, a browser's or a CLI's, never its token. */
   readonly sessionIdOf: (headers: IncomingHttpHeaders) => Promise<string | undefined>;
+  /** Whoever `dipper login` signed in, from this Authorization header, and what they may do. */
+  readonly cliPersonOf: (authorization: string | undefined) => Promise<CliSignIn | undefined>;
   /**
-   * Whoever an MCP client acts as, from the app's access token or a personal API token in this
-   * Authorization header, and whether they may change anything: only an app granted `write` may,
-   * since a personal token only reads.
+   * Whoever an MCP client acts as, from the app's access token, a CLI's sign-in or a personal API
+   * token in this Authorization header, and whether they may change anything: only a sign-in or an
+   * app granted `write` may, since a personal token only reads.
    */
   readonly mcpPersonOf: (authorization: string | undefined) => Promise<McpPerson | undefined>;
   /** The email of a personal API token's owner, from this Authorization header. */
@@ -74,8 +83,8 @@ export interface SignIn extends SignInServices {
   readonly tokens: TokenStore;
   /** Names, connected apps, and sign-ins, for the account commands. */
   readonly accounts: AccountStore;
-  /** Invite emails and who has signed in, where this Dipper sends email. */
-  readonly invites: Invites | undefined;
+  /** Who has signed in, and invite emails where this Dipper sends email. */
+  readonly invites: Invites;
   /** What /mcp answers an app that sends no valid token, so the app starts sign-in. */
   readonly mcpChallenge: string;
 }
@@ -179,12 +188,12 @@ function sendToListed(
   };
 }
 
-/** Invite emails, where this Dipper sends email. An account exists once its owner signs in. */
+/** Who has signed in, and invite emails where this Dipper sends email. An account exists once its owner signs in. */
 function invitesOf(
   { baseUrl, sendMail }: SignInOptions,
   hasAccount: (email: string) => Promise<boolean>,
-): Invites | undefined {
-  return sendMail === undefined ? undefined : invitesFor({ baseUrl, sendMail, hasAccount });
+): Invites {
+  return invitesFor({ baseUrl, sendMail, hasAccount });
 }
 
 /**
@@ -306,9 +315,11 @@ function authSettings(options: SignInOptions) {
         ? []
         : [magicLink({ sendMagicLink: sendToListed(sendLink, isListed) })]),
       apiTokenPlugin(),
+      ...devicePlugins(isListed),
     ],
     // The JWT plugin's own route would hand out session JWTs, which /mcp has no use for.
     disabledPaths: ["/token", ...API_TOKEN_ROUTES, ...ACCOUNT_ROUTES],
+    session: { additionalFields: CLI_SESSION_FIELDS },
     user: {
       validateUserInfo: checkPerson(isListed),
       additionalFields: {
@@ -339,14 +350,23 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
   const apiToken = apiTokenReader(auth);
   const readApiToken = async (authorization: string | undefined) =>
     listed(await apiToken(authorization));
+  const cliPersonOf = cliSignInReader(auth, listed);
+  const cliSessionIdOf = cliSessionIdReader(auth);
   const sessionOf = async (headers: IncomingHttpHeaders) =>
     auth.api.getSession({ headers: fromNodeHeaders(headers) });
   return {
     methods: waysOf(options),
     handler: withAuthAddress(toNodeHandler(auth), options.trustLoopbackProxy === true),
     emailOf: async (headers) => listed((await sessionOf(headers))?.user.email),
-    sessionIdOf: async (headers) => (await sessionOf(headers))?.session.id,
+    sessionIdOf: async (headers) =>
+      (await cliSessionIdOf(headers.authorization)) ?? (await sessionOf(headers))?.session.id,
+    cliPersonOf,
     mcpPersonOf: async (authorization) => {
+      const cli = await cliPersonOf(authorization);
+      if (cli !== undefined) {
+        // The person's role decides the rest: only a developer reaches the developer profile.
+        return { ...cli, via: "signin", profile: "developer" };
+      }
       const app = await readToken(authorization);
       const email = app === undefined ? await readApiToken(authorization) : await listed(app.email);
       return email === undefined ? undefined : (app ?? { email, scope: "read", via: "token" });

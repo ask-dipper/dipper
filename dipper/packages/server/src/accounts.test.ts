@@ -10,6 +10,7 @@ import {
   refreshToken,
   startWithApp,
 } from "../test/oauth-harness.ts";
+import { loginCli } from "../test/device-harness.ts";
 import { call, closeServers, signInAs, start } from "../test/sign-in-harness.ts";
 
 afterEach(() => {
@@ -56,6 +57,27 @@ describe("sign-ins", () => {
     expect(await emailOf({ cookie: first })).toBeUndefined();
     expect(await emailOf({ cookie: second })).toBe(SAM);
     expect(await accounts.sessions("zoe@acme.com")).toEqual([]);
+  });
+
+  it("name a CLI by its computer, say whether it writes, and end it like a browser", async () => {
+    const started = await start();
+    const cookie = await signInAs(started, SAM);
+    const token = await loginCli(started, cookie, { scope: "read", machine: "sams-laptop" });
+    const { accounts, cliPersonOf, sessionIdOf } = started.signIn;
+    const authorization = `Bearer ${token}`;
+    const id = (await sessionIdOf({ authorization })) ?? "";
+    const mine = await accounts.sessions(SAM);
+    expect(mine).toHaveLength(2);
+    expect(JSON.stringify(mine)).not.toContain(token);
+    expect(mine.find((session) => session.id === id)).toMatchObject({
+      kind: "cli",
+      device: "Dipper CLI on sams-laptop",
+      write: false,
+    });
+    expect(await accounts.endSession(id, SAM)).toBe(true);
+    expect(await cliPersonOf(authorization)).toBeUndefined();
+    expect(await sessionIdOf({ authorization })).toBeUndefined();
+    expect(await started.signIn.emailOf({ cookie })).toBe(SAM);
   });
 
   it("leave out people access.yaml no longer lists", async () => {

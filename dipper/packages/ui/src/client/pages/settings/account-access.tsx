@@ -153,9 +153,12 @@ function DeviceTable({ api, rows, owners, clock }: TableProps<SessionInfo>): Rea
       problem={undefined}
       empty={shown.length === 0 ? "Nobody is signed in." : undefined}
     >
-      {shown.map(({ id, device, owner, signedInAt, lastUsedAt, current }) => (
+      {shown.map(({ id, device, write, owner, signedInAt, lastUsedAt, current }) => (
         <TableRow key={id}>
-          <TableCell className="font-medium">{device}</TableCell>
+          <TableCell>
+            <span className="font-medium">{device}</span>
+            {write ? null : <span className="block text-[12px] text-fg-3">Read only</span>}
+          </TableCell>
           {owners ? <TableCell>{owner}</TableCell> : null}
           <TableCell>{dayOf(signedInAt, now, timezone)}</TableCell>
           <TableCell>{dayOf(lastUsedAt, now, timezone)}</TableCell>

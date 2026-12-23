@@ -13,7 +13,11 @@ const { repoDir } = stackConfig;
 
 /** Runs a command from the CLI as the person with this email. */
 export async function runAs(email: string, command: string, input: unknown): Promise<Envelope> {
-  return runCommand(command, input, await contextFor(stackConfig, email, { name: "cli" }));
+  return runCommand(
+    command,
+    input,
+    await contextFor(stackConfig, email, { name: "cli", via: "process", scope: "write" }),
+  );
 }
 
 /** The message of the repo's last commit. */

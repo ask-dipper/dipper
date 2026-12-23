@@ -34,7 +34,13 @@ export type ConnectionInfo = Static<typeof ConnectionInfo>;
 export const SessionInfo = Type.Object({
   id: Type.String({ description: "Names the sign-in for session.revoke. It signs nobody in." }),
   kind: Type.Union([Type.Literal("browser"), Type.Literal("cli")]),
-  device: Type.String({ description: "The browser and system, such as Chrome on macOS." }),
+  device: Type.String({
+    description:
+      "The browser and system, such as Chrome on macOS, or the computer a CLI said it is on.",
+  }),
+  write: Type.Boolean({
+    description: "Whether it may make changes. False for a CLI signed in with --read-only.",
+  }),
   owner: Type.String({ description: "The email of the person signed in." }),
   signedInAt: Type.String(),
   lastUsedAt: Type.String({

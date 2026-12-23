@@ -37,6 +37,7 @@ interface Step {
   readonly show?: true;
 }
 
+const CLI: Surface = { name: "cli", via: "process", scope: "write" };
 const CHAT: Surface = { name: "chat" };
 const MCP_WRITES: Surface = { name: "mcp", scope: "write" };
 const MCP_READS: Surface = { name: "mcp", scope: "read" };
@@ -175,11 +176,11 @@ describe("who runs scripts", () => {
     });
   });
 
-  it("offers the chat code.run alone, and the CLI neither", async () => {
+  it("offers the chat code.run alone, and the CLI both", async () => {
     const unknown = { ok: false, error: { code: "unknown_command" } };
     expect((await script("code.read", CHAT, [])).envelope).toMatchObject(unknown);
-    expect((await script("code.run", { name: "cli" }, [])).envelope).toMatchObject(unknown);
-    expect((await script("code.read", { name: "cli" }, [])).envelope).toMatchObject(unknown);
+    expect((await script("code.run", CLI, [])).envelope).toMatchObject({ ok: true });
+    expect((await script("code.read", CLI, [])).envelope).toMatchObject({ ok: true });
   });
 });
 

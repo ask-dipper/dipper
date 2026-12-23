@@ -8,8 +8,7 @@ import {
   readBrandContext,
   version,
   type Config,
-  type Context,
-  type Stores,
+  type ContextOptions,
   type Surface,
 } from "@dipper/core";
 import { McpServer } from "@modelcontextprotocol/server";
@@ -20,15 +19,10 @@ import { DIRECT_COMMANDS, registerTools, type McpPerson, type ContextResult } fr
 interface ServerSetup {
   readonly config: Config;
   readonly person: McpPerson | undefined;
-  readonly stores?: Stores | undefined;
-  readonly report?: ((error: unknown) => void) | undefined;
+  /** What each command's context is built with, such as the web server's services. */
+  readonly options?: (() => Promise<ContextOptions>) | undefined;
   /** Reads the view's HTML. Left out, tools answer with no view. */
   readonly viewHtml?: () => Promise<string>;
-  readonly capture?: Context["capture"] | undefined;
-  readonly aiCatalog?: Context["aiCatalog"] | undefined;
-  readonly code?: Pick<Context, "bundleCustomApp" | "checkCode"> | undefined;
-  readonly mcp?: Context["mcp"];
-  readonly tokens?: Context["tokens"];
 }
 
 /** Share one read of access.yaml across the prompts and tool calls in this HTTP request. */
@@ -67,32 +61,14 @@ const NO_PERSON =
   "Add ?as= and your email to the MCP server's URL, such as /mcp?as=you@example.com.";
 
 /** Missing or unlisted people get a refusal. Let setup errors reach the server's error handler. */
-async function personContext({
-  config,
-  person,
-  stores,
-  report,
-  capture,
-  aiCatalog,
-  code,
-  mcp,
-  tokens,
-}: ServerSetup): Promise<ContextResult> {
+async function personContext({ config, person, options }: ServerSetup): Promise<ContextResult> {
   if (person === undefined) {
     return { error: NO_PERSON };
   }
   const { email, scope, profile = "analyst" } = person;
   try {
     const surface: Surface = { name: "mcp", scope, profile };
-    const opened = await contextFor(config, email, surface, {
-      report,
-      stores,
-      capture,
-      aiCatalog,
-      code,
-      mcp,
-      tokens,
-    });
+    const opened = await contextFor(config, email, surface, await options?.());
     const allowed =
       profile === "developer" && opened.person.role !== "developer" && !opened.person.support
         ? { ...opened, surface: { ...surface, profile: "analyst" as const } }

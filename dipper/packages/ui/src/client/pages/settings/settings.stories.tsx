@@ -64,6 +64,7 @@ const BROWSER: SessionInfo = {
   id: "s1",
   kind: "browser",
   device: "Chrome on macOS",
+  write: true,
   owner: "sam@acme.com",
   signedInAt: "2026-11-08T15:00:00.000Z",
   lastUsedAt: "2026-11-10T14:00:00.000Z",
@@ -73,7 +74,14 @@ const BROWSER: SessionInfo = {
 
 const SESSIONS: SessionInfo[] = [
   BROWSER,
-  { ...BROWSER, id: "s2", kind: "cli", device: "Dipper CLI on sams-laptop", current: false },
+  {
+    ...BROWSER,
+    id: "s2",
+    kind: "cli",
+    device: "Dipper CLI on sams-laptop",
+    write: false,
+    current: false,
+  },
 ];
 
 /** An Api whose session is this one, and whose tokens are these. */

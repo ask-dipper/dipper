@@ -16,7 +16,6 @@ import { DatasetResult } from "@dipper/core/browser";
 import { Router, type Request } from "express";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import type { AgentPorts } from "./agent-ports.ts";
 import type { AnswerSite } from "./chat.ts";
 import { supportAnswers } from "./support-answers.ts";
 
@@ -75,15 +74,11 @@ function reviews() {
 }
 
 interface Site extends AnswerSite {
-  readonly agent: AgentPorts;
+  /** The person's chat context, with this server's services. */
   readonly contextOf: (email: string) => Promise<Context>;
 }
 
-function forConversation(
-  as: Context,
-  { routineRunner }: Awaited<ReturnType<AgentPorts>>,
-  body: Operation,
-): Context | undefined {
+function forConversation(as: Context, body: Operation): Context | undefined {
   const { role, support, admin, email } = as.person;
   if (role !== "developer" || !(support || admin)) {
     return undefined;
@@ -95,7 +90,6 @@ function forConversation(
   return {
     ...as,
     ...(origin === undefined ? {} : { origin }),
-    ...(routineRunner === undefined ? {} : { routineRunner }),
     ...(body.chart === undefined ? {} : { chartResult: async () => Promise.resolve(body.chart) }),
   };
 }
@@ -110,7 +104,7 @@ async function contextForWindow(
     return undefined;
   }
   const as = await site.contextOf(account.email).catch(ifRefused(undefined, "forbidden"));
-  return as && forConversation(as, await site.agent(), body);
+  return as && forConversation(as, body);
 }
 
 async function operate(

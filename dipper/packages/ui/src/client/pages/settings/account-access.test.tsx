@@ -16,6 +16,7 @@ const HERE: SessionInfo = {
   id: "s1",
   kind: "browser",
   device: "Chrome on macOS",
+  write: true,
   owner: "sam@acme.com",
   signedInAt: "2026-10-20T15:00:00.000Z",
   lastUsedAt: "2026-10-21T15:00:00.000Z",
@@ -31,7 +32,14 @@ it("disconnects an app and signs out another device, but never this one", async 
     listSessions: async () =>
       Promise.resolve([
         HERE,
-        { ...HERE, id: "s2", kind: "cli" as const, device: "Dipper CLI on laptop", current: false },
+        {
+          ...HERE,
+          id: "s2",
+          kind: "cli" as const,
+          device: "Dipper CLI on laptop",
+          write: false,
+          current: false,
+        },
       ]),
     calendar: async () =>
       Promise.resolve({
@@ -45,7 +53,7 @@ it("disconnects an app and signs out another device, but never this one", async 
   render(<AccountAccessSection api={api} admin={false} />);
 
   expect(await screen.findByText("claude.ai")).toBeDefined();
-  expect(screen.getByText("Read only")).toBeDefined();
+  expect(screen.getAllByText("Read only")).toHaveLength(2);
   fireEvent.click(screen.getByRole("button", { name: "Disconnect Claude" }));
   fireEvent.click(screen.getByRole("button", { name: "Yes, disconnect" }));
   await screen.findByText("No apps are connected.");

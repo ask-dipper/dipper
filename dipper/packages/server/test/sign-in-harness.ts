@@ -39,6 +39,8 @@ export interface Started {
 
 export interface Ways {
   readonly google?: boolean;
+  /** Signs sessions. Left out, a new one. */
+  readonly secret?: string;
   /** Use a real fixture allowlist instead of the mutable set. */
   readonly isListed?: SignInOptions["isListed"];
   readonly forgetPerson?: SignInOptions["forgetPerson"];
@@ -100,7 +102,7 @@ export async function start(ways: Ways = {}): Promise<Started> {
   };
   const database = new DatabaseSync(":memory:");
   const signIn = await startSignIn({
-    secret: randomUUID(),
+    secret: ways.secret ?? randomUUID(),
     baseUrl,
     database,
     trustLoopbackProxy: true,
@@ -126,7 +128,9 @@ export async function call(
   const site = sites.get(port);
   const origin = body === undefined ? {} : { origin: site?.origin ?? localOrigin(port) };
   const headers = { "content-type": type, ...origin, ...site?.headers, ...extra };
-  return callServer(port, path, { body, headers });
+  // An empty origin stands for a caller that isn't a page, which sends no such header.
+  const sent = Object.entries(headers).filter(([name, value]) => name !== "origin" || value !== "");
+  return callServer(port, path, { body, headers: Object.fromEntries(sent) });
 }
 
 /** The cookies a reply sets, as a Cookie header sends them back. */
@@ -182,7 +186,8 @@ export function fakeSignIn(overrides: Partial<SignIn> = {}): SignIn {
       sessions: unexpected,
       endSession: unexpected,
     },
-    invites: undefined,
+    cliPersonOf: async () => Promise.resolve(undefined),
+    invites: { signedIn: async () => Promise.resolve(new Set()) },
     ...overrides,
   };
 }
