@@ -4,12 +4,9 @@
 // name is a button: pointing at it fades the chart's other series, a click leaves its series out
 // of the chart or puts it back, and a double-click shows it alone (legend-toggle.ts).
 import type { ReactNode } from "react";
-import type { LegendToggle } from "./legend-toggle.ts";
+import type { LegendKey, LegendToggle } from "./legend-toggle.ts";
 
-export interface LegendItem {
-  readonly key: string;
-  /** The series' identity across data changes. Defaults to `key`. */
-  readonly id?: string | undefined;
+export interface LegendItem extends LegendKey {
   readonly label: string;
   readonly color: string;
   /**

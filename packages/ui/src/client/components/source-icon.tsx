@@ -19,25 +19,18 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import type { Color } from "@dipper/core/browser";
 import { cn } from "../../vendor/shadcn/utils.ts";
+import { TINT } from "./look.tsx";
 
-type Tone = "sky" | "honey" | "sage" | "lavender" | "teal" | "plum" | "slate" | "sunken";
+type Tone = Color | "sunken";
 
 interface IconSpec {
   readonly icon: LucideIcon;
   readonly tone: Tone;
 }
 
-const TONE_CLASS: Readonly<Record<Tone, string>> = {
-  sky: "bg-look-sky/15 text-look-sky",
-  honey: "bg-look-honey/15 text-look-honey",
-  sage: "bg-look-sage/15 text-look-sage",
-  lavender: "bg-look-lavender/15 text-look-lavender",
-  teal: "bg-look-teal/15 text-look-teal",
-  plum: "bg-look-plum/15 text-look-plum",
-  slate: "bg-look-slate/15 text-look-slate",
-  sunken: "bg-sunken text-fg-2",
-};
+const TONE_CLASS: Readonly<Record<Tone, string>> = { ...TINT, sunken: "bg-sunken text-fg-2" };
 
 const CONNECTOR_ICONS: Readonly<Record<string, IconSpec>> = {
   shopify: { icon: ShoppingBagIcon, tone: "sage" },

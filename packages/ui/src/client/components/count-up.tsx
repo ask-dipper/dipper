@@ -3,7 +3,8 @@
 // browser, it shows its value at once.
 import { animate } from "motion/react";
 import { useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { REVEAL_EASE, useDrawIn } from "./draw-in.tsx";
+import { EASE } from "../motion.ts";
+import { useDrawIn } from "./draw-in.tsx";
 
 interface CountUpProps {
   /** The number's name on its page, by which the page remembers it has counted. */
@@ -41,7 +42,7 @@ export function CountUp({ id, value, written }: CountUpProps): ReactNode {
     write(0);
     return animate(0, value, {
       duration: reveal / 1000,
-      ease: REVEAL_EASE,
+      ease: EASE,
       onUpdate: write,
       onComplete: () => {
         setCounting(false);

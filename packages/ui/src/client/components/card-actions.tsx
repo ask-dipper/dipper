@@ -20,7 +20,7 @@ import {
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { usePageChat } from "../page-chat.ts";
 import { AlertMeDialog, useAlertApi } from "./alert/alert-me.tsx";
-import { type Download, useComponentDownloads, useExports } from "./exports.tsx";
+import { type Download, ExportFeedback, useComponentDownloads, useExports } from "./exports.tsx";
 import { MENU_ITEM } from "./more-menu.tsx";
 
 interface CardActionsProps {
@@ -81,29 +81,6 @@ function PrimaryItems({
           <BellIcon aria-hidden="true" className="size-4 text-fg-2" />
           Alert me
         </DropdownMenuItem>
-      ) : null}
-    </>
-  );
-}
-
-function ExportFeedback({
-  problem,
-  working,
-}: {
-  readonly problem: string | undefined;
-  readonly working: ReadonlySet<string>;
-}): ReactNode {
-  return (
-    <>
-      {problem === undefined ? null : (
-        <span role="alert" className="text-[12.5px] text-destructive">
-          {problem}
-        </span>
-      )}
-      {working.size > 0 ? (
-        <span role="status" className="text-[12.5px] text-fg-3">
-          {[...working].join(" ")}
-        </span>
       ) : null}
     </>
   );
